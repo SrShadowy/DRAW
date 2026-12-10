@@ -7,6 +7,9 @@ const pages = [...document.querySelectorAll('.page')];
 const tabs = [...document.querySelectorAll('.tabs a')];
 const SITE_TITLE = document.title;
 const up = document.getElementById('up');
+const topBar = document.querySelector('.top');
+const menu = document.getElementById('menu');
+const menuLabel = document.getElementById('menu-label');
 const pageShown = new Map();
 const LEAVE_MS = 260; // igual à animação .leaving do CSS
 let leaving = 0;
@@ -24,11 +27,12 @@ function showPage(page, { focus }) {
   for (const tab of tabs) {
     if (tab.hash === `#${page.id}`) {
       tab.setAttribute('aria-current', 'page');
-      tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      menuLabel.textContent = tab.textContent;
     } else {
       tab.removeAttribute('aria-current');
     }
   }
+  setMenu(false);
   const previous = pages[pages.indexOf(page) - 1];
   up.hidden = !previous;
   if (previous) {
@@ -44,6 +48,22 @@ function showPage(page, { focus }) {
   if (focus) heading.focus({ preventScroll: true });
   pageShown.get(page.id)?.();
 }
+
+// Menu do celular
+function setMenu(open) {
+  topBar.classList.toggle('open', open);
+  menu.setAttribute('aria-expanded', String(open));
+}
+menu.addEventListener('click', () => setMenu(!topBar.classList.contains('open')));
+topBar.querySelector('nav').addEventListener('click', (e) => {
+  if (e.target.closest('a')) setMenu(false);
+});
+document.addEventListener('click', (e) => {
+  if (!topBar.contains(e.target)) setMenu(false);
+});
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') setMenu(false);
+});
 
 addEventListener('hashchange', () => {
   const next = pageFor(location.hash.slice(1));
