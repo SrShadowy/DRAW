@@ -1,0 +1,34 @@
+// CoopClient: Linework (F14/C3b). Separado de coop_client_layers.cpp (teto G5).
+// A UI ja mostrou a previa; o Host devolve o estado oficial e a replica substitui o modelo
+// inteiro (inclusive o id provisorio do autor). Os tiles oficiais chegam no COMMIT seguinte.
+
+#include "coop_client.hpp"
+
+namespace Draw::Coop {
+
+void CoopClient::PublishLocalLineworkEdits(int32_t layer_id, const std::vector<LineworkDelta>& deltas) {
+    if (!SessionAlive()) {
+        return;
+    }
+    for (const LineworkDelta& d : deltas) {
+        LineworkOpRequestMsg request;
+        request.client_ref = ++next_ref_;
+        request.layer_id = layer_id;
+        request.kind = d.kind;
+        request.stroke_id = d.stroke_id;   // definitivo em Replace/Remove, provisorio em Add
+        request.stroke = d.stroke;
+        MarkAction();
+        SendReliable(MsgType::LineworkOpRequest, Encode(request));
+    }
+}
+
+void CoopClient::HandleLineworkOp(const Frame& frame) {
+    const auto op = DecodeLineworkOp(frame.payload);
+    if (!op || !replica_->ApplyLineworkOp(*op)) {
+        Fail("A sala enviou uma edição inválida.");
+        return;
+    }
+    emit lineworkChanged(op->layer_id);
+}
+
+} // namespace Draw::Coop

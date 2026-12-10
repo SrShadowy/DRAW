@@ -1,0 +1,28 @@
+#pragma once
+
+#include "canvas_pointer_handler.hpp"
+#include <QPainter>
+
+namespace Draw {
+
+class CanvasWidget;
+
+// Ferramentas da camada Linework (Pen, Curve, Line, Edit, Pressure, Weight, Color, Eraser).
+// Toda mutação passa por DocumentTransaction (undo/redo de traços, F8b).
+// Os Handle* devolvem true quando consumiram o evento: com ferramenta Linework ativa o evento
+// nunca segue para o caminho do pincel raster.
+class CanvasLineworkHandler {
+public:
+    static bool HandlePress(CanvasWidget& w, const CanvasPointerEvent& ev);
+    static bool HandleMove(CanvasWidget& w, const CanvasPointerEvent& ev);
+    static bool HandleRelease(CanvasWidget& w, const CanvasPointerEvent& ev);
+    static bool HandleDoubleClick(CanvasWidget& w);
+    // Enter conclui Curve/Line; Esc cancela o traço em andamento ou o arrasto.
+    static bool HandleKey(CanvasWidget& w, int key);
+    // Descarta traço em andamento e desfaz arrasto aberto (troca de ferramenta).
+    static void Cancel(CanvasWidget& w);
+    // Prévia e alças, em coordenadas de canvas (painter já com a transformação de visão).
+    static void DrawOverlay(QPainter& painter, CanvasWidget& w);
+};
+
+} // namespace Draw

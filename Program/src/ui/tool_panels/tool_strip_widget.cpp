@@ -1,0 +1,95 @@
+#include "tool_strip_widget.hpp"
+#include "../brush/brush_icon_factory.hpp"
+#include "../theme/project/tool_panel_theme.hpp"
+#include <QVBoxLayout>
+
+namespace Draw {
+
+ToolStripWidget::ToolStripWidget(QWidget* parent)
+    : QWidget(parent) {
+    setFixedWidth(Theme::Active().metrics.panel.strip_width_px);
+    SetupUI();
+}
+
+void ToolStripWidget::SetupUI() {
+    const auto& panel_m = Theme::Active().metrics.panel;
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(
+        panel_m.strip_margin_h_px,
+        panel_m.strip_margin_v_px,
+        panel_m.strip_margin_h_px,
+        panel_m.strip_margin_v_px);
+    layout->setSpacing(panel_m.strip_spacing_px);
+
+    auto add_item = [this, layout, &panel_m](ToolCategory cat, ToolId def_id, const QString& tip) {
+        auto* btn = new QToolButton(this);
+        btn->setFixedSize(panel_m.strip_button_size_px, panel_m.strip_button_size_px);
+        btn->setIconSize(QSize(panel_m.strip_icon_size_px, panel_m.strip_icon_size_px));
+        btn->setIcon(BrushIconFactory::GetCategoryIcon(cat, panel_m.strip_icon_size_px));
+        btn->setToolTip(tip);
+        btn->setAutoRaise(true);
+
+        connect(btn, &QToolButton::clicked, this, [this, cat, def_id]() {
+            SetActiveCategory(cat);
+            emit categorySelected(cat);
+            emit toolSelected(def_id);
+        });
+
+        layout->addWidget(btn);
+        buttons_.push_back({cat, def_id, tip, btn});
+    };
+
+    add_item(ToolCategory::Navigation, ToolId::Hand, "Navegação / Pan [Espaço]");
+    add_item(ToolCategory::Move, ToolId::Move, "Mover Camada [V]");
+    add_item(ToolCategory::Selection, ToolId::SelectRect, "Seleção [M / W]");
+    add_item(ToolCategory::Eyedropper, ToolId::Eyedropper, "Conta-gotas [I]");
+    add_item(ToolCategory::Pen, ToolId::Pen, "Caneta / Tinta [P]");
+    add_item(ToolCategory::Pencil, ToolId::Marker, "Lápis / Marcador");
+    add_item(ToolCategory::Brush, ToolId::Brush, "Pincel / Pintura [B]");
+    add_item(ToolCategory::Airbrush, ToolId::Airbrush, "Aerógrafo [A]");
+    add_item(ToolCategory::Blend, ToolId::Smudge, "Mistura / Borrão [J]");
+    add_item(ToolCategory::Eraser, ToolId::Eraser, "Borracha [E]");
+    add_item(ToolCategory::Fill, ToolId::Bucket, "Balde / Preenchimento [G]");
+    add_item(ToolCategory::Linework, ToolId::LineworkPen, "Linework (vetorial)");
+
+    layout->addStretch();
+    UpdateButtonStyles();
+    SetVectorMode(false);
+}
+
+void ToolStripWidget::SetVectorMode(bool vector_mode) {
+    for (auto& item : buttons_) {
+        if (!item.button) {
+            continue;
+        }
+        const bool is_linework = (item.category == ToolCategory::Linework);
+        const bool neutral = IsLayerNeutralTool(item.default_tool);
+        item.button->setVisible(neutral || (vector_mode == is_linework));
+    }
+}
+
+void ToolStripWidget::UpdateButtonStyles() {
+    const QString active_style = ThemeProject::ToolPanelTheme::StripButtonStyle(true);
+    const QString normal_style = ThemeProject::ToolPanelTheme::StripButtonStyle(false);
+
+    for (auto& item : buttons_) {
+        if (!item.button) {
+            continue;
+        }
+        item.button->setStyleSheet((item.category == active_category_) ? active_style : normal_style);
+    }
+}
+
+void ToolStripWidget::SetActiveCategory(ToolCategory cat) {
+    if (active_category_ != cat) {
+        active_category_ = cat;
+        UpdateButtonStyles();
+    }
+}
+
+void ToolStripWidget::SetActiveTool(ToolId id) {
+    ToolCategory cat = GetToolCategory(id);
+    SetActiveCategory(cat);
+}
+
+} // namespace Draw

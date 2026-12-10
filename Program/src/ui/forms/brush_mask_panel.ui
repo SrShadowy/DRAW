@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>BrushMaskPanel</class>
+ <widget class="QWidget" name="BrushMaskPanel">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>600</width>
+    <height>500</height>
+   </rect>
+  </property>
+  <layout class="QVBoxLayout" name="panelLayout" stretch="0,0,1,0,0">
+   <property name="leftMargin">
+    <number>6</number>
+   </property>
+   <property name="topMargin">
+    <number>6</number>
+   </property>
+   <property name="rightMargin">
+    <number>6</number>
+   </property>
+   <property name="bottomMargin">
+    <number>6</number>
+   </property>
+   <item>
+    <layout class="QHBoxLayout" name="toolsLayout" stretch="0,0,0,0,0,0,0,1">
+     <item>
+      <widget class="QToolButton" name="btnPaint">
+       <property name="text">
+        <string>Pintar</string>
+       </property>
+       <property name="checkable">
+        <bool>true</bool>
+       </property>
+       <property name="checked">
+        <bool>true</bool>
+       </property>
+       <property name="autoExclusive">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QToolButton" name="btnErase">
+       <property name="text">
+        <string>Apagar</string>
+       </property>
+       <property name="checkable">
+        <bool>true</bool>
+       </property>
+       <property name="autoExclusive">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="labelBrushSize">
+       <property name="text">
+        <string>Tamanho:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QSpinBox" name="spinBrushSize">
+       <property name="suffix">
+        <string> px</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="labelBrushOpacity">
+       <property name="text">
+        <string>Opacidade:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QSpinBox" name="spinBrushOpacity">
+       <property name="suffix">
+        <string> %</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QCheckBox" name="checkMirror">
+       <property name="toolTip">
+        <string>Espelha cada pincelada na horizontal</string>
+       </property>
+       <property name="text">
+        <string>Simetria</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="toolsSpacer">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>0</width>
+         <height>0</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="actionsLayout" stretch="0,0,0,0,0,1,0">
+     <item>
+      <widget class="QPushButton" name="btnNew">
+       <property name="toolTip">
+        <string>Começar uma máscara vazia do tamanho escolhido</string>
+       </property>
+       <property name="text">
+        <string>Nova...</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="comboSize"/>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnImport">
+       <property name="text">
+        <string>Importar imagem...</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnInvert">
+       <property name="text">
+        <string>Inverter</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnClear">
+       <property name="text">
+        <string>Limpar</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="actionsSpacer">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>0</width>
+         <height>0</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnRemove">
+       <property name="text">
+        <string>Remover</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="Draw::BrushMaskEditor" name="editor"/>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="framesBox">
+     <property name="title">
+      <string>Quadros (ponta animada)</string>
+     </property>
+     <layout class="QHBoxLayout" name="framesLayout" stretch="1,0">
+      <item>
+       <widget class="QListWidget" name="framesList">
+        <property name="maximumSize">
+         <size>
+          <width>16777215</width>
+          <height>92</height>
+         </size>
+        </property>
+        <property name="viewMode">
+         <enum>QListView::IconMode</enum>
+        </property>
+        <property name="flow">
+         <enum>QListView::LeftToRight</enum>
+        </property>
+        <property name="wrapping">
+         <bool>false</bool>
+        </property>
+        <property name="movement">
+         <enum>QListView::Static</enum>
+        </property>
+        <property name="iconSize">
+         <size>
+          <width>56</width>
+          <height>56</height>
+         </size>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <layout class="QVBoxLayout" name="frameButtons">
+        <item>
+         <widget class="QPushButton" name="btnFrameAdd">
+          <property name="toolTip">
+           <string>Novo quadro vazio do mesmo tamanho</string>
+          </property>
+          <property name="text">
+           <string>+ Quadro</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnFrameDuplicate">
+          <property name="toolTip">
+           <string>Copiar o quadro selecionado (para fazer variações)</string>
+          </property>
+          <property name="text">
+           <string>Duplicar</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnFrameImport">
+          <property name="toolTip">
+           <string>Uma imagem por quadro (seleção múltipla)</string>
+          </property>
+          <property name="text">
+           <string>Importar quadros...</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnFrameRemove">
+          <property name="text">
+           <string>Remover quadro</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="labelInfo">
+     <property name="text">
+      <string/>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>Draw::BrushMaskEditor</class>
+   <extends>QWidget</extends>
+   <header>src/ui/brush/brush_mask_editor.hpp</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

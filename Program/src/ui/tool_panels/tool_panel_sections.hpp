@@ -1,0 +1,100 @@
+#pragma once
+
+#include <QBoxLayout>
+#include <QCheckBox>
+#include <QComboBox>
+#include "../../brush/brush_params.hpp"
+#include "../../io/user_settings_bucket_io.hpp"
+#include <QLabel>
+#include <QSlider>
+#include <QVBoxLayout>
+#include <QWidget>
+#include <functional>
+
+namespace Draw {
+
+inline constexpr int kLineworkWeightSliderMin = 1;
+inline constexpr int kLineworkWeightSliderMax = 100;
+inline constexpr int kLineworkDefaultWeightSliderPx = 4;
+
+class ToolPanelSections {
+public:
+    static QComboBox* BuildStabilizerRow(
+        QWidget* owner,
+        QBoxLayout* parent_layout,
+        int default_index,
+        const std::function<void(int)>& on_changed);
+
+    // Tipo de mistura e, no dedo, tinta própria (tool_panel_mix.cpp).
+    struct MixControls {
+        QWidget* container = nullptr;
+        QComboBox* mix = nullptr;
+        QSlider* paint = nullptr;
+        QWidget* paint_row = nullptr;
+        QLabel* paint_value = nullptr;
+        void Sync(const BrushParams& params) const;
+    };
+    static void FillMixModes(QComboBox* combo);
+    static MixControls BuildMixOptions(
+        QWidget* parent, QVBoxLayout* layout,
+        std::function<void(ColorMixMode)> on_mix, std::function<void(int)> on_paint);
+
+    static QSlider* BuildSliderRow(
+        QWidget* owner,
+        QBoxLayout* parent_layout,
+        const QString& title,
+        int min_v,
+        int max_v,
+        int cur_v,
+        QLabel*& val_label,
+        const std::function<void(int)>& on_changed);
+
+    static void BuildSizePresets(
+        QWidget* owner,
+        QBoxLayout* parent_layout,
+        const std::function<void(double)>& on_size_clicked);
+
+    static QWidget* BuildMoveOptions(
+        QWidget* owner,
+        QVBoxLayout* parent_layout,
+        const std::function<void(int, int)>& on_nudge);
+
+    // Opções das ferramentas Linework: espessura base (px) dos traços novos e da ferramenta Weight.
+    static QWidget* BuildLineworkOptions(
+        QWidget* owner,
+        QVBoxLayout* parent_layout,
+        int initial_weight_px,
+        const std::function<void(int)>& on_weight_changed);
+
+    // F23b — opções do balde (tool_panel_bucket.cpp). Read() devolve o que está na tela; Sync() mostra
+    // `settings` sem disparar `on_changed`.
+    struct BucketControls {
+        QWidget* container = nullptr;
+        QLabel* title = nullptr;   // "[Balde]" ou "[Varinha]" (F23f)
+        QSlider* tolerance = nullptr;
+        QLabel* tolerance_value = nullptr;
+        QSlider* expand = nullptr;
+        QLabel* expand_value = nullptr;
+        QCheckBox* antialias = nullptr;
+        QComboBox* source = nullptr;   // F23c: onde detectar a região
+        QComboBox* gesture = nullptr;  // F23e: clique, arrastar ou laço (só o balde)
+        QWidget* gesture_row = nullptr;
+        QSlider* gap = nullptr;        // F23d: fechar vãos (px)
+        QLabel* gap_value = nullptr;
+        void Sync(const BucketSettings& settings) const;
+        [[nodiscard]] BucketSettings Read() const;
+    };
+    static BucketControls BuildBucketOptions(
+        QWidget* owner,
+        QVBoxLayout* parent_layout,
+        const std::function<void()>& on_changed);
+
+    // Exibição da seleção: transparente (só contorno, estilo SAI) ou colorida (contorno + preenchimento)
+    static QWidget* BuildSelectionOptions(
+        QWidget* owner,
+        QVBoxLayout* parent_layout,
+        bool initial_filled,
+        const std::function<void(bool)>& on_fill_changed);
+};
+
+} // namespace Draw

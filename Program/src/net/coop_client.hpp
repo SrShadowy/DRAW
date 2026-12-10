@@ -1,0 +1,206 @@
+#pragma once
+
+#include "coop_connection.hpp"
+#include "coop_reliable.hpp"
+#include "coop_replica.hpp"
+#include "coop_session.hpp"
+
+#include <QElapsedTimer>
+#include <QTimer>
+#include <chrono>
+#include <deque>
+#include <memory>
+#include <set>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace Draw::Coop {
+
+struct ClientConfig {
+    QString host;
+    uint16_t port = kDefaultPort;
+    std::string nick;
+    std::string password;
+    std::string app_version = kCoopAppVersion;
+    SessionTimeouts timeouts;
+    ResendLimits resend;   // teto da fila de ações ainda não confirmadas pelo Host (F35)
+};
+
+// Participante que entra numa sala (ficha 16 §4): handshake, recebe o snapshot e a presenca.
+class CoopClient final : public CoopSession {
+    Q_OBJECT
+public:
+    explicit CoopClient(QObject* parent = nullptr);
+    ~CoopClient() override;
+
+    // Assincrono: termina em joined() ou ended(motivo).
+    void Connect(const ClientConfig& config);
+
+    [[nodiscard]] bool IsHost() const noexcept override { return false; }
+    [[nodiscard]] bool IsActive() const noexcept override { return stage_ == Stage::Ready; }
+    [[nodiscard]] std::vector<PeerInfo> Peers() const override { return peers_; }
+    [[nodiscard]] uint16_t LocalPeerId() const noexcept override { return my_id_; }
+    [[nodiscard]] const std::string& RoomName() const noexcept { return room_name_; }
+    [[nodiscard]] uint64_t LastAppliedSeq() const noexcept {
+        return replica_ ? replica_->LastSeq() : 0;
+    }
+    void SendLocalCursor(const CursorMsg& cursor) override;
+    void Leave() override;
+
+    [[nodiscard]] std::shared_ptr<Canvas> Document() const override { return document_; }
+    [[nodiscard]] RoomMode Mode() const noexcept override;
+    [[nodiscard]] bool CanEditLayer(int32_t layer_id) const override;
+    [[nodiscard]] uint16_t OwnerOf(int32_t layer_id) const override;
+    uint32_t BeginLocalStroke(int32_t layer_id, const BrushParams& params, Color32 color,
+                              const StrokePoint& first) override;
+    void AddLocalPoint(uint32_t client_ref, const StrokePoint& point) override;
+    void TrackLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles* live_old_tiles) override;
+    void EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles& old_tiles) override;
+    void RequestAddLayer(const std::string& name, int32_t above_layer_id,
+                         LayerType type = LayerType::Raster) override;
+    [[nodiscard]] std::optional<RejectedReason> CheckLocalLayerEdits() const override;
+    void RevertLocalLayerEdits() override;
+    void PublishLocalLayerEdits() override;
+    void RequestMergeDown(int32_t layer_id) override;
+    void RequestDuplicate(int32_t layer_id) override;
+    void PublishLocalLineworkEdits(int32_t layer_id, const std::vector<LineworkDelta>& deltas) override;
+    void SubmitDelta(int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
+                     const OldTiles& old_tiles) override;
+    void RequestUndo() override;
+    [[nodiscard]] bool CanUndoInSession() const override;
+    [[nodiscard]] bool CanRedoInSession() const override;
+    void RequestRedo() override;
+    [[nodiscard]] bool IsSpectator() const override;
+
+    // --- Retomar depois de queda (F35, coop_client_resume.cpp) --------------------------------
+    // A conexão caiu e a sessão está tentando voltar. O documento local continua editável: o que
+    // for feito vai para a fila e é reenviado, em ordem, quando a conexão voltar.
+    [[nodiscard]] bool IsReconnecting() const noexcept { return resuming_; }
+    // Ações locais que o Host ainda não começou a receber.
+    [[nodiscard]] size_t QueuedActions() const noexcept;
+    // Diagnóstico e testes: quadros confiáveis ainda não confirmados pelo Host.
+    [[nodiscard]] size_t PendingResendFrames() const noexcept { return outbox_.PendingFrames(); }
+    // Testes: corta a conexão como uma queda de rede (sem Bye, sem esvaziar a fila de saída).
+    void DebugDropConnection();
+
+signals:
+    // Documento da sala (.draw em memoria, CRC conferido). A UI carrega via DrawIO::LoadFromBuffer.
+    void snapshotReceived(const std::vector<uint8_t>& draw_bytes);
+    void joined();
+
+private:
+    // Reconnecting: sem conexão, esperando a próxima tentativa (os estágios de handshake se repetem
+    // a cada tentativa, com `resuming_` ligado).
+    enum class Stage { Idle, Connecting, AwaitChallenge, AwaitWelcome, AwaitSnapshot, Snapshot, Ready,
+                       Reconnecting, Ended };
+
+    void OnConnected();
+    void OnFrame(const Frame& frame);
+    void HandleChallenge(const Frame& frame);
+    void HandleWelcome(const Frame& frame);
+    void HandleSnapshotBegin(const Frame& frame);
+    void HandleSnapshotChunk(const Frame& frame);
+    void HandleSnapshotEnd();
+    void HandlePeerJoined(const Frame& frame);
+    void HandlePeerLeft(const Frame& frame);
+    void HandleReject(const Frame& frame);
+    void HandlePong(const Frame& frame);
+    // Edicao (coop_client_edit.cpp). false = mensagem desconhecida.
+    bool HandleEditFrame(const Frame& frame);
+    void HandleCommit(const Frame& frame);
+    void HandleCommitTile(const Frame& frame);
+    void HandleLayerOp(const Frame& frame);
+    void HandleRejected(const Frame& frame);
+    void HandleLayerTree(const Frame& frame);
+    void HandleLineworkOp(const Frame& frame);
+    void HandleRemoteStrokeBegin(const Frame& frame);
+    void HandleRemoteStrokePoints(const Frame& frame);
+    void HandleRemoteStrokeEnd(const Frame& frame);
+    void HandleLayerChecksum(const Frame& frame);
+    // Diferenca entre a ultima arvore oficial (ou ja enviada) e o documento agora.
+    [[nodiscard]] LayerEditRequestMsg PendingLayerEdits() const;
+    [[nodiscard]] CanEditFn MyPermissions() const;
+    void RecordCommitLatency(const AppliedCommit& applied);
+    void SendPingProbe();
+    // Lote de StrokePoints: a ordem (inclusive os tiques do catch-up) e FIFO e o fim do traco
+    // sempre descarrega antes de enviar STROKE_END.
+    void FlushStrokeBatch();
+    void DiscardStrokeBatch();
+    void OnHeartbeat();
+    void Fail(const QString& reason);
+    // Retomada (coop_client_resume.cpp)
+    // Há documento e sessão viva: conectado, ou caído e tentando voltar. Vale para aceitar edições.
+    [[nodiscard]] bool SessionAlive() const noexcept {
+        return replica_ != nullptr && (stage_ == Stage::Ready || resuming_);
+    }
+    void OpenConnection();
+    // A conexão acabou sem a sala recusar: tenta voltar se der; senão encerra com `final_reason`.
+    void OnLinkLost(const QString& final_reason);
+    void TryReconnect();
+    void HandleResumed(const Frame& frame);
+    void HandleAck(const Frame& frame);
+    void HandlePeerLink(const Frame& frame);
+    // Envia um quadro do fluxo confiável: entra na fila de reenvio e sai agora se houver conexão.
+    void SendReliable(MsgType type, const Bytes& payload);
+    // Marca o começo de uma ação local (um pedido ao Host), para contar o que está na fila.
+    void MarkAction();
+    void ResendPending();
+    void ScheduleAck();
+    void SendAck();
+    // Novo fluxo com o Host (documento inteiro a caminho): nada do que foi recebido antes conta.
+    void ResetIncomingStream() noexcept;
+    // O documento vai ser trocado: fecha o traço em andamento para o Host não ficar esperando o fim.
+    void CloseOpenStroke();
+    [[nodiscard]] bool LoadSnapshotIntoSession();
+
+    ClientConfig config_;
+    std::unique_ptr<CoopConnection> conn_;
+    QTimer heartbeat_;
+    QTimer stroke_batch_timer_;
+    std::vector<StrokePoint> stroke_batch_;
+    uint32_t stroke_batch_ref_ = 0;
+    Stage stage_ = Stage::Idle;
+    Nonce client_nonce_{};
+    uint16_t my_id_ = 0;
+    std::string room_name_;
+    std::vector<PeerInfo> peers_;
+    Bytes snapshot_;
+    uint64_t snapshot_expected_ = 0;
+    uint32_t snapshot_crc_ = 0;
+    uint64_t snapshot_base_seq_ = 0;
+    uint64_t ping_token_ = 0;
+    uint64_t pending_ping_token_ = 0;
+    QElapsedTimer ping_rtt_timer_;
+    bool awaiting_pong_ = false;
+    bool net_degraded_ = false;
+    bool intentional_leave_ = false;
+    int last_snapshot_percent_ = -1;
+    int last_rtt_ms_ = -1;
+    int last_sync_ms_ = -1;
+    std::unordered_map<uint32_t, std::chrono::steady_clock::time_point> stroke_end_times_;
+    std::shared_ptr<Canvas> document_;
+    std::unique_ptr<CoopReplica> replica_;
+    uint32_t next_ref_ = 0;
+    // Recusas que chegaram ANTES do fim do meu traco (o Host recusa ja no BEGIN).
+    std::set<uint32_t> rejected_refs_;
+    // Estrutura que o Host conhece (oficial) mais o que ja foi enviado: base da proxima diferenca.
+    LayerTree expected_tree_;
+    std::unordered_set<uint64_t> sent_tip_hashes_;
+    uint64_t SendTipOnce(const BrushTip& tip);
+    // --- Retomada (F35) ---
+    ReliableOutbox outbox_;              // meus quadros confiáveis ainda não confirmados
+    std::deque<uint64_t> action_marks_;  // número do primeiro quadro de cada ação na fila
+    uint64_t rx_count_ = 0;              // quadros confiáveis do Host já recebidos
+    uint64_t rx_acked_ = 0;              // o último valor que confirmei ao Host
+    QTimer ack_timer_;
+    QTimer reconnect_timer_;
+    QElapsedTimer offline_since_;
+    Nonce session_token_{};
+    int reconnect_attempt_ = 0;
+    uint32_t open_stroke_ref_ = 0;       // traço local começado e ainda sem fim
+    bool has_session_ = false;           // já recebi o Welcome (tenho token para voltar)
+    bool resuming_ = false;              // caí e ainda não voltei ao estado pronto
+};
+
+} // namespace Draw::Coop

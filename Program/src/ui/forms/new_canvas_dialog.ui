@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>NewCanvasDialog</class>
+ <widget class="QDialog" name="NewCanvasDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>360</width>
+    <height>290</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Novo Canvas</string>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>360</width>
+    <height>290</height>
+   </size>
+  </property>
+  <property name="maximumSize">
+   <size>
+    <width>360</width>
+    <height>290</height>
+   </size>
+  </property>
+  <property name="modal">
+   <bool>true</bool>
+  </property>
+  <layout class="QVBoxLayout" name="mainLayout">
+   <item>
+    <layout class="QHBoxLayout" name="presetLayout" stretch="0,1">
+     <item>
+      <widget class="QLabel" name="labelPreset">
+       <property name="text">
+        <string>Predefinição:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="comboPresets"/>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="groupDimensions">
+     <property name="title">
+      <string>Dimensões da Tela</string>
+     </property>
+     <layout class="QGridLayout" name="gridDimensions">
+      <item row="0" column="0">
+       <widget class="QLabel" name="labelWidth">
+        <property name="text">
+         <string>Largura (px):</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QSpinBox" name="spinWidth">
+        <property name="minimum">
+         <number>16</number>
+        </property>
+        <property name="maximum">
+         <number>32768</number>
+        </property>
+        <property name="value">
+         <number>1920</number>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="2">
+       <widget class="QPushButton" name="btnSwap">
+        <property name="toolTip">
+         <string>Inverter Largura e Altura (Retrato / Paisagem)</string>
+        </property>
+        <property name="text">
+         <string>Inverter</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="labelHeight">
+        <property name="text">
+         <string>Altura (px):</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QSpinBox" name="spinHeight">
+        <property name="minimum">
+         <number>16</number>
+        </property>
+        <property name="maximum">
+         <number>32768</number>
+        </property>
+        <property name="value">
+         <number>1080</number>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="labelDpi">
+        <property name="text">
+         <string>Resolução (DPI):</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QSpinBox" name="spinDpi">
+        <property name="minimum">
+         <number>36</number>
+        </property>
+        <property name="maximum">
+         <number>1200</number>
+        </property>
+        <property name="value">
+         <number>300</number>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="groupBackground">
+     <property name="title">
+      <string>Fundo Inicial</string>
+     </property>
+     <layout class="QHBoxLayout" name="bgLayout" stretch="1,0">
+      <item>
+       <widget class="QComboBox" name="comboBackground">
+        <item>
+         <property name="text">
+          <string>Branco (Papel)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Transparente</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Cor Personalizada...</string>
+         </property>
+        </item>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnPickColor">
+        <property name="minimumSize">
+         <size>
+          <width>32</width>
+          <height>22</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>32</width>
+          <height>22</height>
+         </size>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="orientation">
+      <enum>Qt::Horizontal</enum>
+     </property>
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

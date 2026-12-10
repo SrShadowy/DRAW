@@ -1,0 +1,148 @@
+#pragma once
+
+#include "coop_edit_messages.hpp"
+#include "coop_protocol.hpp"
+
+#include "../core/canvas.hpp"
+#include "coop_linework_messages.hpp"
+#include "../core/tile.hpp"
+
+#include <QObject>
+#include <QString>
+#include <memory>
+#include <optional>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace Draw::Coop {
+
+using TileList = std::vector<std::pair<int32_t, int32_t>>;
+using OldTiles = std::unordered_map<uint64_t, TilePtr>;
+
+// Classificacao das notificacoes de rede exibidas no overlay da UI.
+enum class NetworkNoticeKind : uint8_t {
+    Loading = 0,
+    Progress,
+    Ok,
+    Slow,
+    Unstable,
+    Disconnected,
+    Reconnecting,   // a conexão caiu e a sessão está tentando voltar (F35)
+};
+
+// O que a UI enxerga de uma sala, seja ela Host ou Cliente (F14/C1-C2).
+class CoopSession : public QObject {
+    Q_OBJECT
+public:
+    explicit CoopSession(QObject* parent = nullptr) : QObject(parent) {}
+    ~CoopSession() override = default;
+
+    [[nodiscard]] virtual bool IsHost() const noexcept = 0;
+    [[nodiscard]] virtual bool IsActive() const noexcept = 0;
+    // Participantes PRONTOS (inclui o proprio usuario).
+    [[nodiscard]] virtual std::vector<PeerInfo> Peers() const = 0;
+    [[nodiscard]] virtual uint16_t LocalPeerId() const noexcept = 0;
+    // Cursor do usuario local; o peer_id e preenchido pela sessao.
+    virtual void SendLocalCursor(const CursorMsg& cursor) = 0;
+    // Sai da sala (Cliente) ou fecha a sala (Host). Emite ended().
+    virtual void Leave() = 0;
+
+    // --- Documento e permissoes (C2, ficha 16 §6b) -------------------------------------
+    // Host: o documento oficial. Cliente: a replica (nullptr ate o snapshot chegar).
+    [[nodiscard]] virtual std::shared_ptr<Canvas> Document() const = 0;
+    [[nodiscard]] virtual RoomMode Mode() const noexcept = 0;
+    [[nodiscard]] virtual bool CanEditLayer(int32_t layer_id) const = 0;
+    [[nodiscard]] virtual uint16_t OwnerOf(int32_t layer_id) const = 0;
+
+    // --- Traco do usuario local (a UI ja pintou a previa no Document()) ----------------
+    // Devolve o client_ref do traco. `first` e o primeiro ponto (BeginStroke).
+    virtual uint32_t BeginLocalStroke(int32_t layer_id, const BrushParams& params, Color32 color,
+                                      const StrokePoint& first) = 0;
+    virtual void AddLocalPoint(uint32_t client_ref, const StrokePoint& point) = 0;
+    // Tiles que o traco EM ANDAMENTO ja pintou (BrushEngine::StrokeOldTiles do motor da previa,
+    // vivo ate EndLocalStroke). Com isso, um commit atrasado de traco anterior nao apaga a previa
+    // sob a caneta. Opcional: o Host pinta direto no oficial e nao precisa.
+    virtual void TrackLocalStroke(uint32_t /*client_ref*/, int32_t /*layer_id*/,
+                                  const OldTiles* /*live_old_tiles*/) {}
+    // `old_tiles`: tiles de ANTES do traco (BrushEngine::StrokeOldTiles), para o Host saber o que
+    // difundir e o Cliente poder desfazer a previa se for recusado.
+    virtual void EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles& old_tiles) = 0;
+    virtual void RequestAddLayer(const std::string& name, int32_t above_layer_id,
+                                 LayerType type = LayerType::Raster) = 0;
+
+    // --- Estrutura de camadas (C3a, ficha 16 §6c) --------------------------------------
+    // A UI ja fez a mudanca no Document() (pasta, mover, propriedades...). Verificar ANTES de
+    // publicar: nullopt = permitido; senao RevertLocalLayerEdits volta ao estado oficial.
+    [[nodiscard]] virtual std::optional<RejectedReason> CheckLocalLayerEdits() const = 0;
+    virtual void RevertLocalLayerEdits() = 0;
+    // Host: difunde a arvore. Convidado: manda a diferenca ao Host.
+    virtual void PublishLocalLayerEdits() = 0;
+    // Mexem em pixels: pedido ao Host, que responde com arvore + tiles.
+    virtual void RequestMergeDown(int32_t layer_id) = 0;
+    virtual void RequestDuplicate(int32_t layer_id) = 0;
+    // Linework (C3b): a UI ja mutou o modelo vetorial; calcula o delta e publica.
+    virtual void PublishLocalLineworkEdits(int32_t layer_id,
+                                            const std::vector<LineworkDelta>& deltas) = 0;
+
+    // --- C4: Ferramentas nao-traco (CAS), Undo cooperativo e papel Espectador --------
+    virtual void SubmitDelta(int32_t /*layer_id*/,
+                             const std::vector<std::pair<int32_t, int32_t>>& /*tiles*/,
+                             const OldTiles& /*old_tiles*/) {}
+    virtual void RequestUndo() {}
+    [[nodiscard]] virtual bool CanUndoInSession() const { return false; }
+    // C4: refazer um desfazer cooperativo (stub ate a implementacao).
+    virtual void RequestRedo() {}
+    [[nodiscard]] virtual bool CanRedoInSession() const { return false; }
+    [[nodiscard]] virtual bool IsSpectator() const { return false; }
+    virtual void SetPeerSpectator(uint16_t /*peer_id*/, bool /*spectator*/) {}
+
+signals:
+    void peersChanged();
+    void remoteCursor(const Draw::Coop::CursorMsg& cursor);
+    void remotePeerLeft(quint16 peer_id);
+    // Outro participante caiu e está tentando voltar (`online` = false) ou voltou (F35). Enquanto
+    // está fora ele continua na sala: mesmas camadas, mesmo id.
+    void remotePeerLink(quint16 peer_id, bool online);
+    // F35: a retomada precisou do documento completo, e ele vai ser recarregado no MESMO Canvas.
+    // Antes (`documentAboutToReload`) a UI encerra o que estiver em andamento nele; depois
+    // (`documentReloaded`) camadas, ladrilhos e ponteiros de antes não valem mais.
+    void documentAboutToReload();
+    void documentReloaded();
+    // Fim definitivo da sessao (saida, queda, recusa). `reason` e legivel para o usuario.
+    void ended(const QString& reason);
+    // Pixels do Document() mudaram por acao remota: repintar estes tiles desta camada.
+    void tilesChanged(int layer_id, const Draw::Coop::TileList& tiles);
+    // Pilha de camadas mudou (camada nova). `select_layer_id` >= 0: tornar ativa (fui eu que criei).
+    void layersChanged(int select_layer_id);
+    void ownersChanged();
+    void roomModeChanged(int mode);
+    // O Host recusou uma acao minha (a previa ja foi desfeita). Texto legivel.
+    void editRejected(const QString& reason);
+    // Estado e progresso da rede (carregando, porcentagem, lentidao, queda). `progress_percent` < 0 = sem barra.
+    void networkNotice(Draw::Coop::NetworkNoticeKind kind, const QString& text, int progress_percent);
+    // Telemetria continua de latencia (ms) para o HUD F9. < 0 = ainda nao medido.
+    void networkLatencyUpdated(int rtt_ms, int sync_ms);
+    // Modelo vetorial de uma camada Linework mudou (repintar overlay de nos/alcas).
+    void lineworkChanged(int layer_id);
+    // Previa ao vivo do traco de outro participante (C2b: overlay por peer, nunca toca o Canvas).
+    void remoteStrokeBegan(quint16 author, quint32 client_ref, int layer_id, double size_px,
+                           quint32 color_rgba, bool is_eraser);
+    void remoteStrokePoints(quint16 author, quint32 client_ref,
+                            const std::vector<Draw::StrokePoint>& points);
+    void remoteStrokeEnded(quint16 author, quint32 client_ref);
+    void remoteStrokeCommitted(quint16 author, quint32 client_ref);
+};
+
+// Cor do participante por id (paleta fixa e distinguivel).
+[[nodiscard]] uint32_t PeerColorFor(uint16_t peer_id) noexcept;
+
+// Texto legivel para o usuario.
+[[nodiscard]] QString DescribeReject(RejectReason reason);
+[[nodiscard]] QString DescribeRejected(RejectedReason reason);
+[[nodiscard]] QString DescribeRoomMode(RoomMode mode);
+// Formata "<verbo>... XX%" (e tamanho em MB quando >= 1 MiB) + devolve o percentual em [0, 100].
+[[nodiscard]] QString FormatSnapshotProgress(const QString& verb, uint64_t done_bytes,
+                                             uint64_t total_bytes, int* out_percent = nullptr);
+
+} // namespace Draw::Coop

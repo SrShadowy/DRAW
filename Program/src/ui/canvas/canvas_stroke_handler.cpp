@@ -1,0 +1,227 @@
+#include "canvas_stroke_handler.hpp"
+#include "canvas_auto_shape_handler.hpp"
+#include "canvas_cursor_region.hpp"
+#include "canvas_widget.hpp"
+#include <cmath>
+#include <algorithm>
+#include <chrono>
+
+namespace Draw {
+
+namespace {
+
+// O nivel do estabilizador em uso e configurado a parte (SetStabilizerLevel), nao vem de
+// Params().stabilizer: o Host precisa do nivel EFETIVO para reproduzir o mesmo traco.
+BrushParams EffectiveParams(const BrushEngine& engine) {
+    BrushParams params = engine.Params();
+    params.stabilizer = static_cast<StabilizerLevel>(engine.StabilizerLevel());
+    return params;
+}
+
+// Alcance do filtro suave da tela, em pixels do canvas, para cada lado de um pixel alterado.
+constexpr int kSmoothFilterReachPx = 1;
+
+} // namespace
+
+void CanvasStrokeHandler::BeginStrokeTransaction(CanvasWidget& w) {
+    if (w.canvas_) {
+        w.stroke_tx_ = std::make_unique<DocumentTransaction>(*w.canvas_, w.History(), "Traço");
+    }
+}
+
+void CanvasStrokeHandler::CommitStrokeTransaction(CanvasWidget& w) {
+    if (w.stroke_tx_ && w.canvas_) {
+        Layer* cur = w.canvas_->ActiveLayer();
+        if (cur) {
+            w.stroke_tx_->AdoptOldTiles(cur->Id(), w.brush_engine_.StrokeOldTiles());
+            w.stroke_tx_->Commit();
+            emit w.historyChanged();
+        }
+        w.brush_engine_.ClearStrokeOldTiles();
+        w.FlushPendingDirtyTiles();
+        w.viewport_cache_.Invalidate();
+        w.stroke_tx_.reset();
+    }
+}
+
+QRect CanvasStrokeHandler::CalculateCursorScreenRect(const CanvasWidget& w, QPoint screen_pt) {
+    double r = w.brush_engine_.Params().size * 0.5 * w.ViewportZoom();
+    int ir = static_cast<int>(std::ceil(r)) + kCursorRingMarginPx;
+    return QRect(screen_pt.x() - ir, screen_pt.y() - ir, ir * 2 + 1, ir * 2 + 1);
+}
+
+QRect CanvasStrokeHandler::MapCanvasRectToScreen(const CanvasWidget& w, const RectI& canvas_rect) {
+    if (canvas_rect.IsEmpty() || !w.canvas_) {
+        return QRect();
+    }
+    // O filtro suave da tela mistura cada pixel do canvas com o vizinho: um pixel alterado aparece
+    // até um pixel de canvas além dele, o que em zoom alto são vários pixels de tela.
+    const double left = canvas_rect.x0 - kSmoothFilterReachPx;
+    const double top = canvas_rect.y0 - kSmoothFilterReachPx;
+    const double right = canvas_rect.x1 + kSmoothFilterReachPx;
+    const double bottom = canvas_rect.y1 + kSmoothFilterReachPx;
+    Vec2 sc(w.width() * 0.5, w.height() * 0.5);
+    Vec2 c0 = w.CanvasToScreen(Vec2(left, top), sc);
+    Vec2 c1 = w.CanvasToScreen(Vec2(right, top), sc);
+    Vec2 c2 = w.CanvasToScreen(Vec2(left, bottom), sc);
+    Vec2 c3 = w.CanvasToScreen(Vec2(right, bottom), sc);
+    double min_x = std::min({c0.x, c1.x, c2.x, c3.x});
+    double max_x = std::max({c0.x, c1.x, c2.x, c3.x});
+    double min_y = std::min({c0.y, c1.y, c2.y, c3.y});
+    double max_y = std::max({c0.y, c1.y, c2.y, c3.y});
+    int x1 = static_cast<int>(std::floor(min_x)) - 2;
+    int y1 = static_cast<int>(std::floor(min_y)) - 2;
+    int x2 = static_cast<int>(std::ceil(max_x)) + 2;
+    int y2 = static_cast<int>(std::ceil(max_y)) + 2;
+    return QRect(x1, y1, x2 - x1, y2 - y1);
+}
+
+void CanvasStrokeHandler::UpdateCursorAt(CanvasWidget& w, QPoint screen_pt) {
+    QRect new_rect = CalculateCursorScreenRect(w, screen_pt);
+    QRect dirty = w.last_cursor_screen_rect_.isValid() ? w.last_cursor_screen_rect_.united(new_rect) : new_rect;
+    w.last_cursor_screen_rect_ = new_rect;
+    if (!dirty.isEmpty()) {
+        w.update(dirty);
+    }
+}
+
+void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
+    if (!w.canvas_) {
+        return;
+    }
+    Layer* cur = w.canvas_->ActiveLayer();
+    const int layer_id = cur ? cur->Id() : -1;
+    if (w.coop_hooks_.allow_stroke && !w.coop_hooks_.allow_stroke(layer_id)) {
+        return;
+    }
+    auto tx = w.BeginTransaction("Linha Reta");
+    int prev_stab = w.brush_engine_.StabilizerLevel();
+    w.brush_engine_.SetStabilizerLevel(0);
+
+    double dist = std::hypot(p1.x - p0.x, p1.y - p0.y);
+    int steps = std::max(2, static_cast<int>(dist / 2.0));
+    const StrokePoint first(p0, 1.0, 0.0, 0.0);
+    w.brush_engine_.BeginStroke(*w.canvas_, first);
+    if (w.coop_hooks_.stroke_begin) {
+        w.coop_hooks_.stroke_begin(layer_id, EffectiveParams(w.brush_engine_), w.brush_engine_.ActiveColor(), first);
+    }
+    for (int i = 1; i <= steps; ++i) {
+        double t = static_cast<double>(i) / steps;
+        const StrokePoint pt(Vec2(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t), 1.0, 0.0, 0.0);
+        w.brush_engine_.UpdateStroke(*w.canvas_, pt);
+        if (w.coop_hooks_.stroke_point) {
+            w.coop_hooks_.stroke_point(pt);
+        }
+    }
+    w.brush_engine_.EndStroke(*w.canvas_);
+    w.brush_engine_.SetStabilizerLevel(prev_stab);
+    if (w.coop_hooks_.stroke_end) {
+        w.coop_hooks_.stroke_end(layer_id, w.brush_engine_.StrokeOldTiles());
+    }
+
+    if (cur) {
+        tx.AdoptOldTiles(cur->Id(), w.brush_engine_.StrokeOldTiles());
+        tx.Commit();
+        emit w.historyChanged();
+    }
+    std::vector<std::pair<int32_t, int32_t>> all_modified_tiles;
+    const auto& old_tiles = w.brush_engine_.StrokeOldTiles();
+    all_modified_tiles.reserve(old_tiles.size() + w.brush_engine_.LastDirtyTiles().size());
+    for (const auto& [key, _] : old_tiles) {
+        all_modified_tiles.emplace_back(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
+    }
+    for (const auto& pt : w.brush_engine_.LastDirtyTiles()) {
+        all_modified_tiles.push_back(pt);
+    }
+    std::sort(all_modified_tiles.begin(), all_modified_tiles.end());
+    all_modified_tiles.erase(std::unique(all_modified_tiles.begin(), all_modified_tiles.end()), all_modified_tiles.end());
+
+    w.UpdateCompositeTiles(all_modified_tiles);
+    w.brush_engine_.ClearStrokeOldTiles();
+    w.viewport_cache_.Invalidate();
+    w.update();
+    emit w.strokeUpdated();
+    emit w.strokeFinished();
+}
+
+void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, double pressure, double tilt, double azimuth, double timestamp) {
+    if (!w.canvas_) {
+        return;
+    }
+    Layer* active = w.canvas_->ActiveLayer();
+    if (active && active->Type() == LayerType::Folder) {
+        for (size_t i = 0; i < w.canvas_->LayerCount(); ++i) {
+            if (w.canvas_->GetLayer(i)->Type() == LayerType::Raster) {
+                w.canvas_->SetActiveLayerIndex(i);
+                emit w.historyChanged();
+                break;
+            }
+        }
+    }
+
+    Vec2 canvas_pos = w.MapScreenToCanvas(QPointF(screen_pos.x, screen_pos.y));
+    StrokePoint pt(canvas_pos, pressure, tilt, azimuth, timestamp);
+    w.last_stroke_input_ = {screen_pos, pressure, tilt, azimuth, timestamp};   // F19: airbrush parado
+    w.last_stroke_input_clock_.start();
+
+    const auto t0 = std::chrono::high_resolution_clock::now();
+    if (!w.brush_engine_.IsInStroke()) {
+        const int layer_id = w.canvas_->ActiveLayer() ? w.canvas_->ActiveLayer()->Id() : -1;
+        if (w.coop_hooks_.allow_stroke && !w.coop_hooks_.allow_stroke(layer_id)) {
+            return;   // Draw Coop: camada sem permissao nesta sala (o gancho ja avisou)
+        }
+        BeginStrokeTransaction(w);
+        if (!w.record_file_path_.empty()) {
+            RecordedStroke rec;
+            rec.params = w.brush_engine_.Params();
+            rec.color = w.brush_engine_.ActiveColor();
+            rec.target_layer_id = w.canvas_->ActiveLayer() ? w.canvas_->ActiveLayer()->Id() : -1;
+            rec.points.push_back(pt);
+            w.recorded_session_.strokes.push_back(std::move(rec));
+        }
+        w.brush_engine_.BeginStroke(*w.canvas_, pt);
+        CanvasAutoShapeHandler::RecordPoint(w, pt, true);
+        if (w.coop_hooks_.stroke_begin) {
+            w.coop_stroke_layer_id_ = layer_id;
+            w.coop_last_raw_point_ = pt;
+            w.coop_hooks_.stroke_begin(layer_id, EffectiveParams(w.brush_engine_),
+                                       w.brush_engine_.ActiveColor(), pt);
+        }
+    } else {
+        if (!w.record_file_path_.empty() && !w.recorded_session_.strokes.empty()) {
+            w.recorded_session_.strokes.back().points.push_back(pt);
+        }
+        w.brush_engine_.UpdateStroke(*w.canvas_, pt);
+        CanvasAutoShapeHandler::RecordPoint(w, pt, false);
+        if (w.coop_stroke_layer_id_ >= 0 && w.coop_hooks_.stroke_point) {
+            w.coop_last_raw_point_ = pt;
+            w.coop_hooks_.stroke_point(pt);
+        }
+    }
+    const auto t1 = std::chrono::high_resolution_clock::now();
+    w.perf_monitor_.RecordDabTime(std::chrono::duration<double, std::milli>(t1 - t0).count());
+
+    // Só o trecho carimbado de cada ladrilho é recomposto na tela.
+    w.pending_dirty_tiles_.MarkRects(w.brush_engine_.LastDirtyTiles(), w.brush_engine_.LastDirtyTileRects());
+
+    QPoint cursor_pt(static_cast<int>(std::round(screen_pos.x)), static_cast<int>(std::round(screen_pos.y)));
+    const QRect cursor_rect = CalculateCursorScreenRect(w, cursor_pt);
+    const QRect dirty_screen = MapCanvasRectToScreen(w, w.brush_engine_.LastDirtyRect());
+    // Em 100% ou menos repintar o retângulo inteiro é quase uma cópia e sai mais barato que o
+    // recorte em faixas; ampliada, cada pixel repintado custa (medições em done.md). Com a vista
+    // girada fica o retângulo: ali o Qt não pinta um recorte igual ao todo, e mais recortes
+    // espalhariam essa diferença (até 3/255, medida) por mais pixels.
+    const bool ring_bands = w.ViewportZoom() > 1 && w.view_state_.rotation_rad == 0;
+    const QRegion combined = ring_bands
+        ? StrokeRepaintRegion(dirty_screen, cursor_rect, w.last_cursor_screen_rect_)
+        : QRegion(StrokeRepaintBounds(dirty_screen, cursor_rect, w.last_cursor_screen_rect_));
+    w.last_cursor_screen_rect_ = cursor_rect;
+
+    if (!combined.isEmpty()) {
+        w.update(combined);
+    } else {
+        w.update();
+    }
+}
+
+} // namespace Draw

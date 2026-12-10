@@ -1,0 +1,22 @@
+#pragma once
+
+#include <QPoint>
+#include <QPointF>
+#include "../../core/types.hpp"
+
+namespace Draw {
+
+class CanvasWidget;
+
+class CanvasNavigationHandler {
+public:
+    static bool HandlePress(CanvasWidget& w, QPoint pos, bool ctrl, bool shift, bool space);
+    static bool HandleMove(CanvasWidget& w, QPoint pos, Vec2 c_pos);
+    static bool HandleRelease(CanvasWidget& w);
+    static void ClampPan(CanvasWidget& w);
+    static void UpdateCursorShape(CanvasWidget& w);
+    static void SetZoomAt(CanvasWidget& w, float zoom, QPointF screen_anchor);
+    static void SetPan(CanvasWidget& w, float cx, float cy);
+};
+
+} // namespace Draw

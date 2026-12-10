@@ -1,0 +1,88 @@
+#pragma once
+
+#include <string>
+#include <chrono>
+#include <cstddef>
+#include <deque>
+#include <QRect>
+#include <QTimer>
+
+class QPainter;
+class QWidget;
+
+namespace Draw {
+
+class Canvas;
+class Renderer;
+
+// Monitor de performance e observabilidade do Canvas (F4b).
+// Coleta métricas de tempo por fase (Dab, Composite, Paint),
+// calcula FPS e renderiza o HUD de diagnóstico em tempo real (F9).
+class CanvasPerfMonitor {
+public:
+    CanvasPerfMonitor();
+    ~CanvasPerfMonitor();
+
+    void Attach(QWidget* widget) noexcept;
+
+    [[nodiscard]] bool IsOverlayVisible() const noexcept { return is_overlay_visible_; }
+    void ToggleOverlay() noexcept;
+    void SetOverlayVisible(bool visible) noexcept;
+
+    void RecordDabTime(double ms) noexcept;
+    void RecordCompositeTime(double ms, size_t dirty_tiles) noexcept;
+    void RecordPaintTime(double ms) noexcept;
+    void RecordFrameEnd() noexcept;
+    void SetCoopNetworkState(bool active, int peer_count, int rtt_ms = -1,
+                             int sync_ms = -1, bool stalled = false) noexcept;
+
+    [[nodiscard]] double CurrentFps() const noexcept { return smoothed_fps_; }
+    [[nodiscard]] double LastDabMs() const noexcept { return last_dab_ms_; }
+    [[nodiscard]] double LastCompositeMs() const noexcept { return last_composite_ms_; }
+    [[nodiscard]] double LastPaintMs() const noexcept { return last_paint_ms_; }
+    [[nodiscard]] size_t LastDirtyTiles() const noexcept { return last_dirty_tiles_; }
+    [[nodiscard]] bool IsCoopActive() const noexcept { return coop_active_; }
+    [[nodiscard]] int CoopRttMs() const noexcept { return coop_rtt_ms_; }
+    [[nodiscard]] int CoopSyncMs() const noexcept { return coop_sync_ms_; }
+    [[nodiscard]] double AvgDabMs() const noexcept;
+    [[nodiscard]] double AvgCompositeMs() const noexcept;
+    [[nodiscard]] std::string DetectBottleneck() const;
+
+    [[nodiscard]] QRect GetOverlayRect(int widget_w, int widget_h) const noexcept;
+    [[nodiscard]] bool IsHudTickInFlight() const noexcept { return is_hud_tick_in_flight_; }
+    void ClearHudTickInFlight() noexcept { is_hud_tick_in_flight_ = false; }
+
+    void DrawOverlay(QPainter& painter, int widget_w, int widget_h,
+                     const Canvas* canvas, const Renderer* renderer);
+
+private:
+    void OnTimerTick();
+    void UpdateFps() noexcept;
+
+    QWidget* parent_widget_ = nullptr;
+    QTimer timer_;
+    bool is_overlay_visible_ = false;
+    bool is_hud_tick_in_flight_ = false;
+
+    double last_dab_ms_ = 0.0;
+    double last_composite_ms_ = 0.0;
+    double last_paint_ms_ = 0.0;
+    size_t last_dirty_tiles_ = 0;
+
+    std::deque<double> dab_history_;
+    std::deque<double> composite_history_;
+    static constexpr size_t kHistoryCapacity = 60;
+
+    std::deque<std::chrono::high_resolution_clock::time_point> frame_times_;
+    std::chrono::high_resolution_clock::time_point last_frame_time_;
+    bool has_last_frame_time_ = false;
+    double smoothed_fps_ = 60.0;
+
+    bool coop_active_ = false;
+    int coop_peer_count_ = 0;
+    int coop_rtt_ms_ = -1;
+    int coop_sync_ms_ = -1;
+    bool coop_stalled_ = false;
+};
+
+} // namespace Draw

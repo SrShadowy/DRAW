@@ -1,0 +1,81 @@
+// Ícones que antes eram caracteres de fonte ("⇄", "⧉", "▲"): desenhados aqui para não depender
+// de a fonte do sistema ter o glifo. Coordenadas inteiras numa malha fixa, escalada para o tamanho.
+#include "ui_icons.hpp"
+#include <QPainter>
+#include <QPolygon>
+
+namespace Draw {
+
+namespace {
+
+constexpr int kGrid = 16;
+constexpr int kGridCenter = kGrid / 2;
+constexpr int kStrokeTenths = 13;   // espessura do traço em décimos de unidade da malha
+constexpr int kTenthsPerUnit = 10;
+constexpr int kQuarterTurnDeg = 90;
+const QColor kGlyphColor(180, 190, 205);
+
+template <typename DrawFn>
+QIcon PaintOnGrid(int size, DrawFn&& draw) {
+    QPixmap pix(size, size);
+    pix.fill(Qt::transparent);
+
+    QPainter p(&pix);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const qreal scale = static_cast<qreal>(size) / kGrid;
+    p.scale(scale, scale);
+    const qreal stroke = static_cast<qreal>(kStrokeTenths) / kTenthsPerUnit;
+    p.setPen(QPen(kGlyphColor, stroke, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    draw(p);
+    return QIcon(pix);
+}
+
+// Quartos de volta a partir de "para cima".
+int QuarterTurns(Qt::ArrowType direction) noexcept {
+    switch (direction) {
+        case Qt::RightArrow: return 1;
+        case Qt::DownArrow:  return 2;
+        case Qt::LeftArrow:  return 3;
+        default:             return 0;
+    }
+}
+
+} // namespace
+
+QIcon UiIcons::Swap(int size) {
+    return PaintOnGrid(size, [](QPainter& p) {
+        // Seta para a direita em cima, para a esquerda embaixo.
+        p.drawLine(3, 6, 13, 6);
+        p.drawPolyline(QPolygon({QPoint(10, 3), QPoint(13, 6), QPoint(10, 9)}));
+        p.drawLine(13, 11, 3, 11);
+        p.drawPolyline(QPolygon({QPoint(6, 8), QPoint(3, 11), QPoint(6, 14)}));
+    });
+}
+
+QIcon UiIcons::Detach(int size) {
+    return PaintOnGrid(size, [](QPainter& p) {
+        // Quadrado da frente inteiro; do de trás, só a parte que aparece.
+        p.drawRect(3, 6, 7, 7);
+        p.drawPolyline(QPolygon({QPoint(6, 6), QPoint(6, 3), QPoint(13, 3), QPoint(13, 10), QPoint(10, 10)}));
+    });
+}
+
+QIcon UiIcons::Close(int size) {
+    return PaintOnGrid(size, [](QPainter& p) {
+        p.drawLine(4, 4, 12, 12);
+        p.drawLine(12, 4, 4, 12);
+    });
+}
+
+QIcon UiIcons::Triangle(Qt::ArrowType direction, int size) {
+    return PaintOnGrid(size, [direction](QPainter& p) {
+        p.translate(kGridCenter, kGridCenter);
+        p.rotate(QuarterTurns(direction) * kQuarterTurnDeg);
+        p.translate(-kGridCenter, -kGridCenter);
+        p.setPen(Qt::NoPen);
+        p.setBrush(kGlyphColor);
+        p.drawPolygon(QPolygon({QPoint(8, 4), QPoint(13, 11), QPoint(3, 11)}));
+    });
+}
+
+} // namespace Draw

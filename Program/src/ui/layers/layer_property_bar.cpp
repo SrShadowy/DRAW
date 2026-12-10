@@ -1,0 +1,233 @@
+#include "layer_property_bar.hpp"
+#include "../theme/project/layer_panel_theme.hpp"
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QColorDialog>
+#include <QPainter>
+#include <QPixmap>
+
+namespace Draw {
+
+static QIcon CreateLayerColorIcon(QColor main_col, QColor sub_col) {
+    QPixmap pix(16, 16);
+    pix.fill(Qt::transparent);
+    QPainter p(&pix);
+    p.setRenderHint(QPainter::Antialiasing, false);
+    // Quadrado de fundo (Sub cor)
+    p.fillRect(5, 5, 9, 9, sub_col);
+    p.setPen(QColor(60, 60, 60));
+    p.drawRect(5, 5, 8, 8);
+    // Quadrado da frente (Cor da camada)
+    p.fillRect(1, 1, 9, 9, main_col);
+    p.setPen(QColor(30, 30, 30));
+    p.drawRect(1, 1, 8, 8);
+    return QIcon(pix);
+}
+
+LayerPropertyBar::LayerPropertyBar(QWidget* parent)
+    : QWidget(parent) {
+    SetupUI();
+}
+
+void LayerPropertyBar::SetupUI() {
+    const auto& panel_m = Theme::Active().metrics.panel;
+    auto* main_layout = new QVBoxLayout(this);
+    main_layout->setContentsMargins(0, 0, 0, 0);
+    main_layout->setSpacing(panel_m.panel_spacing_px);
+
+    // Linha 1: Modo de Mesclagem e Opacidade
+    auto* blend_row = new QHBoxLayout();
+    blend_row->setSpacing(panel_m.panel_spacing_px);
+
+    combo_blend_ = new QComboBox(this);
+    combo_blend_->addItems({
+        "Normal",
+        "Multiplicar",
+        "Tela",
+        "Sobreposição",
+        "Luminosidade (Adição)",
+        "Sombra",
+        "Cor",
+        "Binário (1-bit)",
+        "Escurecer",
+        "Clarear",
+        "Subexposição (Dodge)",
+        "Superexposição (Burn)",
+        "Luz Direta",
+        "Luz Suave",
+        "Diferença"
+    });
+    combo_blend_->setStyleSheet(ThemeProject::LayerPanelTheme::BlendComboStyle());
+    connect(combo_blend_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &LayerPropertyBar::OnBlendIndexChanged);
+    blend_row->addWidget(combo_blend_, 1);
+
+    auto* lbl_op = new QLabel("Opac:", this);
+    lbl_op->setStyleSheet(ThemeProject::LayerPanelTheme::OpacityLabelStyle());
+    blend_row->addWidget(lbl_op);
+
+    slider_opacity_ = new QSlider(Qt::Horizontal, this);
+    slider_opacity_->setRange(0, 100);
+    slider_opacity_->setValue(100);
+    slider_opacity_->setFixedHeight(18);
+    connect(slider_opacity_, &QSlider::valueChanged, this, &LayerPropertyBar::OnOpacitySliderChanged);
+    blend_row->addWidget(slider_opacity_, 1);
+
+    label_opacity_val_ = new QLabel("100%", this);
+    label_opacity_val_->setFixedWidth(32);
+    label_opacity_val_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    label_opacity_val_->setStyleSheet(ThemeProject::LayerPanelTheme::OpacityValueStyle());
+    blend_row->addWidget(label_opacity_val_);
+
+    main_layout->addLayout(blend_row);
+
+    // Linha 2: Trava de Alfa, Recorte e Efeito "Cor da Camada" (Clip Studio Paint style)
+    auto* lock_row = new QHBoxLayout();
+    lock_row->setSpacing(panel_m.panel_spacing_px);
+
+    check_lock_alpha_ = new QCheckBox("Travar Alfa", this);
+    check_lock_alpha_->setToolTip("Bloqueia a transparência da camada");
+    check_lock_alpha_->setStyleSheet(ThemeProject::LayerPanelTheme::LockAlphaCheckStyle());
+    connect(check_lock_alpha_, &QCheckBox::toggled, this, &LayerPropertyBar::OnLockAlphaBoxToggled);
+    lock_row->addWidget(check_lock_alpha_);
+
+    check_clipping_ = new QCheckBox("Corte", this);
+    check_clipping_->setToolTip("Recorta à camada de baixo");
+    check_clipping_->setStyleSheet(ThemeProject::LayerPanelTheme::ClippingCheckStyle());
+    connect(check_clipping_, &QCheckBox::toggled, this, &LayerPropertyBar::OnClippingBoxToggled);
+    lock_row->addWidget(check_clipping_);
+
+    check_reference_ = new QCheckBox("Referência", this);
+    check_reference_->setToolTip("O balde pode detectar a área a pintar olhando só as camadas de referência");
+    check_reference_->setStyleSheet(ThemeProject::LayerPanelTheme::ClippingCheckStyle());
+    connect(check_reference_, &QCheckBox::toggled, this, &LayerPropertyBar::OnReferenceBoxToggled);
+    lock_row->addWidget(check_reference_);
+    lock_row->addStretch();
+
+    btn_layer_color_ = new QToolButton(this);
+    btn_layer_color_->setCheckable(true);
+    btn_layer_color_->setText(" Cor");
+    btn_layer_color_->setToolTip("Alterar cor da camada (Efeito Clip Studio Paint)");
+    btn_layer_color_->setStyleSheet(ThemeProject::LayerPanelTheme::LayerColorToggleStyle());
+    connect(btn_layer_color_, &QToolButton::toggled, this, &LayerPropertyBar::OnLayerColorToggled);
+    lock_row->addWidget(btn_layer_color_);
+
+    swatch_main_color_ = new QPushButton(this);
+    swatch_main_color_->setFixedSize(18, 18);
+    swatch_main_color_->setToolTip("Cor da Camada (Tons Escuros / Linhas)");
+    swatch_main_color_->setCursor(Qt::PointingHandCursor);
+    connect(swatch_main_color_, &QPushButton::clicked, this, &LayerPropertyBar::OnPickMainColor);
+    lock_row->addWidget(swatch_main_color_);
+
+    swatch_sub_color_ = new QPushButton(this);
+    swatch_sub_color_->setFixedSize(18, 18);
+    swatch_sub_color_->setToolTip("Sub Cor (Tons Claros / Fundo)");
+    swatch_sub_color_->setCursor(Qt::PointingHandCursor);
+    connect(swatch_sub_color_, &QPushButton::clicked, this, &LayerPropertyBar::OnPickSubColor);
+    lock_row->addWidget(swatch_sub_color_);
+
+    UpdateColorSwatches();
+    main_layout->addLayout(lock_row);
+}
+
+void LayerPropertyBar::UpdateColorSwatches() {
+    QColor c1(cur_main_color_.r, cur_main_color_.g, cur_main_color_.b);
+    QColor c2(cur_sub_color_.r, cur_sub_color_.g, cur_sub_color_.b);
+
+    if (btn_layer_color_) {
+        btn_layer_color_->setIcon(CreateLayerColorIcon(c1, c2));
+    }
+    if (swatch_main_color_) {
+        swatch_main_color_->setStyleSheet(ThemeProject::LayerPanelTheme::ColorSwatchStyle(c1));
+        swatch_main_color_->setEnabled(btn_layer_color_ && btn_layer_color_->isChecked());
+    }
+    if (swatch_sub_color_) {
+        swatch_sub_color_->setStyleSheet(ThemeProject::LayerPanelTheme::ColorSwatchStyle(c2));
+        swatch_sub_color_->setEnabled(btn_layer_color_ && btn_layer_color_->isChecked());
+    }
+}
+
+void LayerPropertyBar::SyncActiveLayer(const Layer* active) {
+    if (!active) {
+        setEnabled(false);
+        return;
+    }
+    setEnabled(true);
+
+    slider_opacity_->blockSignals(true);
+    slider_opacity_->setValue(static_cast<int>(active->Opacity() * 100));
+    slider_opacity_->blockSignals(false);
+
+    label_opacity_val_->setText(QString("%1%").arg(static_cast<int>(active->Opacity() * 100)));
+
+    combo_blend_->blockSignals(true);
+    combo_blend_->setCurrentIndex(static_cast<int>(active->Mode()));
+    combo_blend_->blockSignals(false);
+
+    check_clipping_->blockSignals(true);
+    check_clipping_->setChecked(active->IsClippingGroup());
+    check_clipping_->blockSignals(false);
+
+    check_lock_alpha_->blockSignals(true);
+    check_lock_alpha_->setChecked(active->IsLockTransparency());
+    check_lock_alpha_->blockSignals(false);
+
+    check_reference_->blockSignals(true);
+    check_reference_->setChecked(active->IsReference());
+    check_reference_->blockSignals(false);
+
+    btn_layer_color_->blockSignals(true);
+    btn_layer_color_->setChecked(active->HasLayerColor());
+    btn_layer_color_->blockSignals(false);
+
+    cur_main_color_ = active->LayerColor();
+    cur_sub_color_ = active->SubColor();
+    UpdateColorSwatches();
+}
+
+void LayerPropertyBar::OnBlendIndexChanged(int index) {
+    emit blendModeChanged(index);
+}
+
+void LayerPropertyBar::OnOpacitySliderChanged(int value) {
+    label_opacity_val_->setText(QString("%1%").arg(value));
+    emit opacityChanged(value);
+}
+
+void LayerPropertyBar::OnLockAlphaBoxToggled(bool checked) {
+    emit lockAlphaToggled(checked);
+}
+
+void LayerPropertyBar::OnClippingBoxToggled(bool checked) {
+    emit clippingToggled(checked);
+}
+
+void LayerPropertyBar::OnReferenceBoxToggled(bool checked) {
+    emit referenceToggled(checked);
+}
+
+void LayerPropertyBar::OnLayerColorToggled(bool checked) {
+    UpdateColorSwatches();
+    emit layerColorToggled(checked);
+}
+
+void LayerPropertyBar::OnPickMainColor() {
+    QColor cur(cur_main_color_.r, cur_main_color_.g, cur_main_color_.b);
+    QColor chosen = QColorDialog::getColor(cur, this, "Cor da Camada (Tons Escuros / Linhas)");
+    if (chosen.isValid()) {
+        cur_main_color_ = Color32(chosen.red(), chosen.green(), chosen.blue(), 255);
+        UpdateColorSwatches();
+        emit layerColorChanged(cur_main_color_, cur_sub_color_);
+    }
+}
+
+void LayerPropertyBar::OnPickSubColor() {
+    QColor cur(cur_sub_color_.r, cur_sub_color_.g, cur_sub_color_.b);
+    QColor chosen = QColorDialog::getColor(cur, this, "Sub Cor (Tons Claros / Fundo)");
+    if (chosen.isValid()) {
+        cur_sub_color_ = Color32(chosen.red(), chosen.green(), chosen.blue(), 255);
+        UpdateColorSwatches();
+        emit layerColorChanged(cur_main_color_, cur_sub_color_);
+    }
+}
+
+} // namespace Draw

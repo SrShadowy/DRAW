@@ -1,0 +1,158 @@
+#pragma once
+
+#include "brush_params.hpp"
+#include "brush_tip.hpp"
+#include "brush_dab_variation.hpp"
+#include "smudge_source.hpp"
+#include "stroke_point.hpp"
+#include "stabilizer.hpp"
+#include "interpolator.hpp"
+#include "brush_tile_stamper.hpp"
+#include "../core/canvas.hpp"
+#include <unordered_map>
+#include <chrono>
+
+namespace Draw {
+
+// Orquestrador de Pintura e Execução de Traços
+class BrushEngine {
+public:
+    BrushEngine() noexcept;
+    ~BrushEngine() noexcept = default;
+
+    // Configuração do Pincel e Cor Ativa
+    void SetParams(const BrushParams& params) noexcept;
+    [[nodiscard]] const BrushParams& Params() const noexcept { return params_; }
+
+    void SetActiveColor(Color32 color) noexcept { active_color_ = color; }
+    [[nodiscard]] Color32 ActiveColor() const noexcept { return active_color_; }
+
+    void SetStabilizerLevel(int level) noexcept { 
+        stabilizer_.SetLevel(static_cast<Draw::StabilizerLevel>(level)); 
+    }
+    [[nodiscard]] int StabilizerLevel() const noexcept { 
+        return static_cast<int>(stabilizer_.Level()); 
+    }
+
+    // Camada alvo explicita (Draw Coop: o Host aplica o traco de outro participante na camada
+    // DELE, sem mexer na camada ativa de ninguem). kActiveLayerTarget = camada ativa (padrao).
+    static constexpr int kActiveLayerTarget = -1;
+    void SetTargetLayerId(int layer_id) noexcept { target_layer_id_ = layer_id; }
+    [[nodiscard]] int TargetLayerId() const noexcept { return target_layer_id_; }
+
+    // Ciclo de Vida do Traço
+    void BeginStroke(Canvas& canvas, const StrokePoint& initial_pt);
+    void UpdateStroke(Canvas& canvas, const StrokePoint& raw_pt);
+    bool StepCatchUp(Canvas& canvas);
+    void EndStroke(Canvas& canvas);
+
+    [[nodiscard]] bool IsInStroke() const noexcept { return is_in_stroke_; }
+    [[nodiscard]] size_t StrokeDabCount() const noexcept { return stroke_dab_count_; }
+    [[nodiscard]] bool HasPendingCatchUp() const noexcept { return stabilizer_.HasPendingDistance(); }
+    // Retângulo do canvas (x1/y1 exclusivos) que os carimbos do último passo tocaram: a união de
+    // LastDirtyTileRects(), não os ladrilhos inteiros. Fora dele nada mudou neste passo.
+    [[nodiscard]] const RectI& LastDirtyRect() const noexcept { return last_dirty_rect_; }
+    [[nodiscard]] const std::vector<std::pair<int32_t, int32_t>>& LastDirtyTiles() const noexcept { return last_dirty_tiles_; }
+    // Mesmo índice de LastDirtyTiles(): o retângulo do canvas (x1/y1 exclusivos) que os carimbos do
+    // último passo tocaram em cada ladrilho. Fora dele o ladrilho não mudou neste passo.
+    [[nodiscard]] const std::vector<RectI>& LastDirtyTileRects() const noexcept { return last_dirty_tile_rects_; }
+    [[nodiscard]] const std::unordered_map<uint64_t, TilePtr>& StrokeOldTiles() const noexcept { return stroke_old_tiles_; }
+    void ClearStrokeOldTiles() noexcept { stroke_old_tiles_.clear(); }
+private:
+    [[nodiscard]] Layer* ResolveTargetLayer(Canvas& canvas) const noexcept;
+
+    BrushParams params_;
+    int target_layer_id_ = kActiveLayerTarget;
+    Color32 active_color_{0, 0, 0, 255};
+    // Bloco 4: cor sorteada uma vez no começo do traço (variação de cor por traço). Sem essa
+    // variação, BaseColor() é a cor ativa, lida na hora (o de antes).
+    Color32 stroke_color_{0, 0, 0, 255};
+    [[nodiscard]] Color32 BaseColor() const noexcept;
+    // Bloco 4 (brush_engine_color.cpp): sorteia a cor do traço; cor do carimbo; tinta do carimbo.
+    void BeginStrokeColor(const StrokePoint& initial_pt);
+    [[nodiscard]] Color32 DabColor(const DabVariation& variation) const noexcept;
+    void ApplyDabInk(DabContext& ctx, const DabVariation& variation, Color32 dab_color) const noexcept;
+    Color32 picked_ink_color_{0, 0, 0, 255}; // Tinta atual retida na ponta do pincel
+    double ink_r_ = 0.0;
+    double ink_g_ = 0.0;
+    double ink_b_ = 0.0;
+
+    Stabilizer stabilizer_;
+    StrokeInterpolator interpolator_;
+
+    bool is_in_stroke_ = false;
+    RectI last_dirty_rect_;
+    std::vector<std::pair<int32_t, int32_t>> last_dirty_tiles_;
+    std::vector<RectI> last_dirty_tile_rects_;
+    std::unordered_map<uint64_t, TilePtr> stroke_old_tiles_;
+    // Reaproveitado entre dabs: evita uma alocação no heap por dab (só cresce, nunca encolhe).
+    std::vector<TileWorkItem> dab_work_list_;
+
+    Vec2 last_dab_pos_{0, 0};
+    bool has_last_dab_pos_ = false;
+    SmudgeAccumulator smudge_accum_;   // patch de tinta do dedo (Smudge)
+    SmudgeMixPatch smudge_mix_patch_;  // dedo com mistura perceptual/pigmento ou tinta própria
+    DabRng dab_rng_;                   // F17: semeado pelo 1º ponto de cada traço
+    // Bloco 5 (brush_engine_sensors.cpp): estado das entradas dos sensores neste traço.
+    DabRng sensor_rng_;
+    StrokePoint sensor_prev_;
+    bool sensor_has_prev_ = false;
+    double sensor_distance_ = 0;
+    double sensor_speed_ = 0;
+    double sensor_direction_ = 0;
+    SensorFactors sensor_factors_;
+    void BeginStrokeSensors(const StrokePoint& initial_pt);
+    void StepSensors(const StrokePoint& dab);
+    [[nodiscard]] DabVariation Sensed(DabVariation variation) const noexcept;
+    std::vector<Vec2> sketch_points_;  // F18: pontos do traço já percorridos (modo Sketch)
+    // F18: grade espacial dos pontos (célula ≈ raio máximo): cada passo só testa as células vizinhas.
+    std::unordered_map<uint64_t, std::vector<uint32_t>> sketch_cells_;
+    std::vector<uint32_t> sketch_candidates_;   // reaproveitado entre passos
+    double sketch_cell_px_ = 0;
+    // F19 — airbrush: carimbos devidos pelo tempo de evento, e onde a ponta está agora.
+    StrokePoint airbrush_point_;
+    bool has_airbrush_point_ = false;
+    double airbrush_debt_ = 0;
+    double last_event_ms_ = 0;
+
+    // Fita: vértice anterior do caminho, comprimento já percorrido e a maior cobertura de cada pixel
+    // neste traço (por tile). Compor sempre a partir do pixel de antes do traço (stroke_old_tiles_)
+    // com a cobertura máxima faz as dobras não escurecerem e o traço ao vivo sair igual ao de uma vez.
+    bool ribbon_has_last_ = false;
+    bool ribbon_first_segment_ = true;
+    Vec2 ribbon_last_pos_{0, 0};
+    Vec2 ribbon_last_dir_{0, 0};
+    double ribbon_last_width_ = 0;
+    double ribbon_arc_ = 0;
+    std::unordered_map<uint64_t, std::vector<uint8_t>> ribbon_coverage_;
+
+    std::chrono::steady_clock::time_point stroke_start_time_;
+    size_t stroke_dab_count_ = 0;
+
+    // Um passo do traço: um carimbo, ou N sorteados quando há variação (F17)
+    void StampDab(Canvas& canvas, const StrokePoint& dab);
+    void StampVaried(Canvas& canvas, const StrokePoint& dab);
+    // F19 (brush_engine_sketch.cpp): carimbos do airbrush pelo tempo de evento da caneta
+    void AirbrushTick(Canvas& canvas, double event_ms);
+    // F18 (brush_engine_sketch.cpp): ligações do modo Sketch, desenhadas com carimbos finos
+    void SketchStep(Canvas& canvas, const StrokePoint& dab);
+    void CollectSketchCandidates(Vec2 center, double radius);
+    void AddSketchPoint(Vec2 point);
+    void StampLine(Canvas& canvas, Vec2 from, Vec2 to, double width, double pressure);
+    // Bloco 7 (brush_engine_ribbon.cpp): a fita — um segmento do caminho por passo do traço.
+    void RibbonStep(Canvas& canvas, const StrokePoint& dab);
+    void ResetRibbon() noexcept;
+    // Marca tiles e retângulo sujos do passo (o mesmo acúmulo dos carimbos).
+    void NoteDirty(const std::vector<std::pair<int32_t, int32_t>>& tiles, const RectI& bounds);
+    // Executa um carimbo (dab) circular ou de ponta customizada no canvas
+    void StampOne(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation);
+    // Smudge (brush_engine_smudge.cpp): o patch absorve o que está sob a ponta antes do carimbo.
+    // Devolve true se o carimbo usa o patch de mistura (pigmento/perceptual, tinta própria ou mistura
+    // na ponta) em vez do acumulador do dedo normal.
+    bool AbsorbSmudgePatch(const Canvas& canvas, const SparseGrid& grid, Vec2 pos, double radius,
+                           double smudge_fraction);
+    // Smudge: divide um passo longo em sub-dabs (evita faixas).
+    void StampSmudgeSubsteps(Canvas& canvas, const StrokePoint& dab, double step, double max_step);
+};
+
+} // namespace Draw

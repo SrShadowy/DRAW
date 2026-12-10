@@ -1,0 +1,54 @@
+#pragma once
+
+#include "../../io/user_settings_io.hpp"
+#include "../../io/workspace_profile_io.hpp"
+#include "shortcuts_preferences_page.hpp"
+#include "theme_editor_page.hpp"
+#include "theme_preview_session.hpp"
+#include <QDialog>
+#include <memory>
+#include <utility>
+#include <vector>
+
+class QCheckBox;
+class StartMain;
+
+namespace Ui {
+class PreferencesDialog;
+}
+
+namespace Draw {
+
+// F9a — diálogo "Preferências..." (menu ajustes / Ctrl+,). Seções: Geral, Interface (editor de
+// tema, F16), Layouts/Workspaces, Atalhos (F12) e Canvas Flutuante (F11/F9c).
+// O layout vive em preferences_dialog.ui; aqui só ficam o estado e a ligação com os subsistemas.
+class PreferencesDialog : public QDialog {
+    Q_OBJECT
+
+public:
+    explicit PreferencesDialog(StartMain& window, QWidget* parent = nullptr);
+    ~PreferencesDialog() override;
+
+    // Abre modalmente e aplica o que o usuário confirmar. Devolve true se houve "OK".
+    static bool Show(StartMain& window);
+
+private:
+    void SetupGeneral();
+    void SetupPages();
+    void SetupLayouts();
+    void SetupFooter();
+    void LoadVisibility(int index);
+    void LoadAutoShape();   // F26
+    void ResetToDefaults();
+    void CommitChanges();
+
+    StartMain& window_;
+    Ui::PreferencesDialog* ui;
+    UserSettings settings_;
+    ThemeEditorPage* theme_page_ = nullptr;
+    ShortcutsPreferencesPage* shortcuts_page_ = nullptr;
+    std::unique_ptr<ThemePreviewSession> theme_session_;
+    std::vector<std::pair<ComponentVisibility, QCheckBox*>> visibility_boxes_;
+};
+
+} // namespace Draw

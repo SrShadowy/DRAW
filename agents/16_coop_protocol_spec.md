@@ -1,0 +1,291 @@
+# 16 — Protocolo do Draw Coop (rede LAN / VPN mesh)
+
+## 1. Propósito
+
+Contrato de fio do modo cooperativo (proposta em `.agentes/rfc/001-draw-coop-lan-mesh.md`).
+**Objetivo**: N participantes (Linux e Windows misturados) terminam com **canvas idênticos byte a
+byte**, com latência de LAN/VPN, sem servidor central e sem que um pacote malformado derrube ou
+corrompa ninguém.
+
+**Base medida (F14/C0, 2026-12-01)**: com `-ffp-contract=off` no motor, gcc/clang/MinGW produzem
+pixels idênticos nas 17 sessões do medidor. A prévia local tende a ser igual ao resultado do Host,
+mas **o estado oficial é sempre o do Host** (Wine ≠ Windows real; divergências acumulam).
+
+---
+
+## 2. Princípios (Matriz de Decisão)
+
+| Situação | Decisão | Justificativa |
+|---|---|---|
+| Topologia | **Estrela**: Host (peer 0) é sequenciador e verdade; clientes só falam com ele | Uma ordem global, sem consenso distribuído. |
+| Transporte | **TCP** (`QTcpServer`/`QTcpSocket` em `src/net/`), porta padrão **24680** | Entrega ordenada; funciona igual em LAN, Tailscale, ZeroTier, Radmin. |
+| Mutação | **Entrada vai ao Host, estado vem do Host** | Autor também recebe e aplica o resultado oficial. |
+| O próprio Host pinta | Passa pelo **mesmo sequenciador** que os clientes | Um caminho só de aplicação. |
+| Estado por usuário | Camada ativa, seleção, viewport, ferramenta e **histórico local** **não** são replicados | São do usuário, não do documento (I7). |
+| Endianness | **Little-endian explícito**, campo a campo; nunca `memcpy` de struct | Portável entre compiladores. |
+| Números | Inteiros com largura fixa; reais em IEEE-754 binary64; strings UTF-8 com prefixo `u16` | Sem ambiguidade de plataforma. |
+| Entrada não confiável | Quadro malformado/fora de limite → **desconecta o peer**, nada é aplicado pela metade | Segurança em rede aberta. |
+| Versão | v1 exige **versão de protocolo igual**; diferente → `REJECT(version)` | Simplicidade; negociação fica para v2. |
+| Versão do app | `HELLO.app_version` deve bater **exatamente** com `kCoopAppVersion`; diferente → `REJECT(VersionMismatch)` | Evita dois builds diferentes na mesma sala (P2 item 9). Vale também fora da UI: `HostConfig`/`ClientConfig` já trazem o default. |
+
+---
+
+## 3. Quadro (framing)
+
+Cabeçalho fixo de **12 bytes**, seguido de `payload_len` bytes:
+
+| Campo | Tipo | Valor |
+|---|---|---|
+| `magic` | `u32` | `0x504F4344` (`"DCOP"`) |
+| `version` | `u16` | `3` (`kProtocolVersion`; 2 desde a F17, 3 desde a F35) |
+| `type` | `u16` | tabela §5 |
+| `payload_len` | `u32` | `≤ kMaxFramePayload` |
+
+Limites (constantes nomeadas em `src/net/coop_protocol.hpp`):
+`kMaxFramePayload = 1 MiB` · `kMaxPeers = 8` · `kMaxNickBytes = 32` · `kMaxPointsPerFrame = 4096` ·
+handshake `10 s` · `PING` a cada `5 s` · sem tráfego por `15 s` → desconecta.
+
+Payload grande (snapshot, commit com muitos tiles) é **sempre fatiado** em quadros ≤ 1 MiB; nunca
+se aumenta o limite.
+
+---
+
+## 4. Ciclo de Vida
+
+1. **Handshake** — `HELLO{proto, app_version, nick, client_nonce[16]}` →
+   `CHALLENGE{host_nonce[16], room_name}` → `AUTH{HMAC-SHA256(PBKDF2-SHA256(domínio ‖ senha, domínio ‖ host_nonce, 20000), domínio ‖ host_nonce ‖ client_nonce)}` →
+   `WELCOME{peer_id, role, cor, lista de peers}` ou `REJECT{motivo}`. A senha **nunca** trafega.
+   Senha **obrigatória** ao ouvir fora de `127.0.0.1`.
+   `app_version` é comparada com `kCoopAppVersion` (`coop_protocol.hpp`): divergência →
+   `REJECT(VersionMismatch)` antes mesmo do `CHALLENGE`. `PING`/`PONG` **antes de `AwaitReady`/
+   `Ready`** são recusados pelo Host (`ProtocolError`) e descartados pelo Cliente — um intruso não
+   usa ping para segurar vaga nem para fazer o outro lado ecoar payload. O relógio do handshake
+   conta desde a **conexão** (`MsSinceConnect()`), não desde o último quadro.
+2. **Snapshot** — `SNAPSHOT_BEGIN{total_bytes u64, crc32, base_seq u64}` + `SNAPSHOT_CHUNK`* +
+   `SNAPSHOT_END`. O conteúdo é o `.draw` do Host serializado em memória (`DrawIO` em buffer, C0).
+   `base_seq` = `CoopAuthority::LastSeq()` **no instante da cópia** (não no envio): a réplica
+   nasce com `last_seq_ = base_seq`, então recusa qualquer commit com `seq <= base_seq`. Commits
+   com `seq > base_seq` gerados durante a transferência ficam **enfileirados** para esse cliente
+   e são entregues após `READY`.
+3. **Sessão** — mensagens §5. `seq` (`u64`) é global, atribuído pelo Host, estritamente crescente.
+4. **Saída** — `BYE` ou timeout → Host difunde `PEER_LEFT`; traço em andamento do peer é descartado.
+   Reconexão = novo handshake + novo snapshot.
+
+---
+
+## 5. Mensagens
+
+`C→H` cliente para Host · `H→*` Host para todos · `H→C` Host para um cliente.
+
+| Tipo | Nome | Direção | Payload | Fase |
+|---|---|---|---|---|
+| 1–6 | `HELLO` `CHALLENGE` `AUTH` `WELCOME` `REJECT` `BYE` | handshake | §4 | C1 |
+| 7–8 | `PING` `PONG` | ambos | `u64` eco | C1 |
+| 10–13 | `SNAPSHOT_BEGIN/CHUNK/END`, `READY` | H→C / C→H | §4 | C1 |
+| 20–22 | `PEER_JOINED` `PEER_LEFT` `PEER_ROLE` | H→* | `peer_id`, nick, cor, papel | C1 |
+| 23 | `CURSOR` | C→H→* | `x,y f64` canvas, `tool u8`, `layer_id i32` | C1 |
+| 24 | `ROOM_SETTINGS` | H→* | `mode u8` (§6b); enviado após `WELCOME` e a cada mudança | C2 |
+| 53 | `LAYER_OWNERS` | H→C | tabela completa `n × (layer_id i32, owner u16)`; após o snapshot | C2 |
+| 54 | `LAYER_OWNER` | H→* | `layer_id i32`, `owner u16` (criação, saída de convidado, transferência) | C2 |
+| 55 | `LAYER_TREE` | H→* | `seq u64` + `n ×` camada (§6c): id, tipo, pasta-mãe, nome, opacidade, mesclagem, flags, cores, etiqueta — de baixo para cima; **estado completo**, não diferença | C3a |
+| 56 | `LAYER_EDIT_REQUEST` | C→H | `client_ref` + `n ×` mudança (§6c): id (negativo = pasta nova provisória), campos marcados, `below_id`, valores | C3a |
+| 30 | `STROKE_BEGIN` | C→H, H→* (prévia) | `client_ref u32`, `target_layer_id i32`, `BrushParams` **completo**, `Color32` | C2 |
+| 31 | `STROKE_POINTS` | C→H, H→* | `client_ref`, `n ≤ kMaxPointsPerFrame` × `StrokePoint` (6 × f64) | C2 |
+| 32 | `STROKE_END` | C→H, H→* | `client_ref` | C2 |
+| 40 | `COMMIT` | H→* | `seq`, `author`, `client_ref`, `kind`, `layer_id`, `tile_count` | C2 |
+| 41 | `COMMIT_TILE` | H→* | `seq`, `tx,ty i32`, `version u32`, `enc u8`, dados | C2 |
+| 42 | `REJECTED` | H→C | `client_ref`, motivo | C2 |
+| 50–51 | `LAYER_OP_REQUEST` / `LAYER_OP` | C→H / H→* | `Add` (C2, com `layer_type` desde C3b); `MergeDown` e `Duplicate` (C3a: o Host responde com `LAYER_TREE` + `COMMIT` dos tiles) | C2/C3a/C3b |
+| 52 | `LINEWORK_OP` | H→* | `seq u64`, `author u16`, `client_ref u32`, `layer_id i32`, **`n × LineworkStroke` com id definitivo** — estado completo do modelo vetorial, não diferença (§6d) | C3b |
+| 57 | `LINEWORK_OP_REQUEST` | C→H | `client_ref`, `layer_id`, `kind` (Add/Remove/Replace), `stroke_id`, `LineworkStroke` (nós, cor, flags) | C3b |
+| 60 | `DELTA_SUBMIT` | C→H | `client_ref`, `layer_id`, tiles com `base_version` | C4 |
+| 61 | `UNDO_REQUEST` | C→H | `seq` do próprio commit | C4 |
+| 62–63 | `LAYER_CHECKSUM` / `RESYNC_REQUEST` | H→* / C→H | `layer_id`, `crc32` | C4 |
+| 64 | `CUSTOM_TIP_DATA` | ambos | hash + imagem da ponta | C2 |
+| 65 | `TILE_VERSIONS` | H→C | até 4096 `(layer_id, tx, ty, versão)` por quadro, depois do snapshot | C4 |
+| 66 | `REDO_REQUEST` | C→H | `client_ref`, `target_seq` = seq do `COMMIT` de Undo a refazer | C4 |
+| 67 | `ACK` | ambos | `received u64`: quantos quadros **confiáveis** do outro lado já chegaram (§6f) | F35 |
+| 68 | `RESUME` | C→H | no lugar do `HELLO`: `app_version`, `nick`, `client_nonce[16]`, `session_token[16]`, `received u64` | F35 |
+| 69 | `RESUMED` | H→C | `received u64`, `snapshot u8` (1 = documento inteiro a seguir), lista de peers | F35 |
+| 70 | `PEER_LINK` | H→* | `peer_id u16`, `online u8`: caiu e está reconectando, ou voltou | F35 |
+
+**`BrushParams` completo**: todos os campos de `brush_params.hpp` (inclui `tip_angle_deg`,
+`follow_direction`, `roundness`, textura, blotmap). O formato `DRAWSTRK` v1 de `stroke_session.cpp`
+**não serve**: omite esses campos. Ponta customizada vai por **hash**; Host pede `CUSTOM_TIP_DATA`
+se não conhece.
+
+**Tile** (`COMMIT_TILE`): 256×256 `Color32` **straight** (ADR-001), `enc = 0` vazio (tile
+removido) ou `1` zlib. Um commit só é aplicado quando **todos** os `tile_count` tiles chegaram,
+como **uma** atualização atômica.
+
+---
+
+## 6. Regras de Aplicação
+
+- **Traço (C2)**: o autor pinta a prévia localmente e transmite `BEGIN/POINTS/END` enquanto desenha;
+  o Host repassa como prévia aos outros (overlay por peer, nunca no `Canvas`) e, no `END`, aplica
+  com o `BrushEngine` daquele peer na **camada alvo explícita**, faz commit e difunde
+  `COMMIT`+tiles. Todos substituem os tiles. `REJECTED` (camada removida/travada, espectador) →
+  o autor faz rollback da prévia.
+- **Prévia não muda ao soltar (2026-12-01)**: a réplica conhece os tiles do traço **em andamento**
+  (`TrackLocalStroke`) e dos pendentes. Commit que chega para um tile que um traço meu ainda não
+  confirmado já pintou **não sobrescreve** o tile local (oficial anterior + minha prévia): vira a
+  nova **base** daquele traço (rebase). Na confirmação, tiles que a prévia pintou e o Host não
+  voltam à base oficial (sem sobra permanente). Troca declarada: o traço de **outra pessoa** num
+  tile sob a minha prévia aparece quando o meu commit chega (≈ 1 RTT), em vez de apagar a minha.
+- **Catch-up do estabilizador**: todo tique do timer vai à sala (mesmo sem passo), como
+  `UpdateStroke(último ponto cru)` — equivalente exato a `StepCatchUp`; omitir o tique sem passo
+  desalinhava o relógio do estabilizador do Host (mesa parada mandando eventos).
+- **Versão por tile**: `(layer_id, tile)` → `u32`, incrementada pelo Host a cada commit.
+- **Camadas (C3)**: só o Host aloca `Layer::Id()` (I1). `CropCanvas` → novo snapshot para todos.
+- **Ferramentas não-traço (C4)**: `DELTA_SUBMIT` com `base_version`; Host aceita só se todas as
+  versões batem (compare-and-swap), senão `REJECTED(conflito)` + reenvio dos tiles atuais.
+- `DELTA_SUBMIT` acima de 1 MiB vai em partes (`more = 1`, mesmo `client_ref`), aplicadas de uma vez na última. `RESYNC_REQUEST` devolve todas as posições de tile do canvas, inclusive vazias.
+- **Desfazer (C4)**: só o próprio commit, só se nenhum tile dele mudou de versão depois.
+- **Histórico local**: em sessão, `HistoryManager::Undo/Redo` fica **desativado** (I7); vale só o
+  par `UNDO_REQUEST`/`REDO_REQUEST` acima. Ambos exigem que o `seq` alvo seja do próprio autor e
+  que as versões dos tiles ainda batam (CAS). O UNDO guarda o tile retirado para o REDO poder
+  devolvê-lo; um commit novo nos mesmos tiles descarta os REDOs pendentes.
+
+### 6b. Permissões da sala (decisões do usuário, 2026-12-01)
+
+| Regra | Decisão |
+|---|---|
+| Modo (`ROOM_SETTINGS.mode`, **uma** escolha) | `0` **Cada um nas suas camadas** · `1` **Livre** · `2` **Só o anfitrião pinta** |
+| Anfitrião | edita **qualquer** camada em qualquer modo |
+| Camadas existentes ao abrir a sala | dono = anfitrião (`0`) |
+| Camada criada por alguém | dono = quem criou (o Host aloca o `Layer::Id()` e difunde `LAYER_OWNER`) |
+| Convidado sai | as camadas dele passam ao anfitrião (`LAYER_OWNER` para cada uma) |
+| Transferência | só o anfitrião passa uma camada a outro participante (escolhido pelo apelido) |
+| Mudar o modo com a sala aberta | só o anfitrião, pelo menu Conexão; `ROOM_SETTINGS` para todos + aviso |
+| Interface | faixa na cor do dono + apelido na linha da camada |
+
+**Quem pode editar a camada `L`** (traço, apagar, propriedades, mover...): o anfitrião sempre; no modo
+`Livre`, todos; no modo `Cada um nas suas camadas`, só `dono(L)`; no modo `Só o anfitrião`, só ele.
+O **Host verifica** toda mutação recebida (`REJECTED(nao_permitido)`); o cliente também bloqueia na
+origem, com aviso, para não mostrar uma prévia que seria recusada.
+
+### 6c. Estrutura de camadas e pastas (C3a, decisões do usuário, 2026-12-01)
+
+| Regra | Decisão |
+|---|---|
+| Pasta | tem **dono** = quem criou (mesma tabela de donos das camadas) |
+| Pôr/tirar camada de uma pasta | quem pode editar a **camada** (pode ser a pasta de outra pessoa) |
+| Renomear, propriedades, remover pasta | quem pode editar a **pasta**; remover pasta com filha que a pessoa não pode editar → recusado |
+| Mover pasta | leva as filhas junto mesmo que sejam de outros (elas "andam" com a pasta) |
+| Mesclar com a de baixo | só se pode editar **as duas** (anfitrião sempre); resultado fica com o dono da de baixo; só Raster |
+| Duplicar | qualquer camada que a pessoa vê (não no modo "Só o anfitrião"); a cópia é de quem duplicou; Linework fica para a C3b |
+| Recolher/expandir pasta | **local**: não trafega, cada um recolhe o seu |
+
+**Como sincroniza (estado, não replay):** a hierarquia é lista plana + `ParentFolderId`, sem garantia
+de filhas contíguas; repetir a lógica da UI em cada máquina diverge. Então:
+- O **Host** difunde `LAYER_TREE` (estado completo) depois de **qualquer** mudança aceita; cada réplica
+  se ajusta a ele (`Canvas::SetLayerOrder` só permuta, cria/remove/atualiza o que difere). Converge
+  por construção.
+- O **convidado** faz a operação na própria UI (prévia), calcula a **diferença** contra a última
+  árvore oficial e manda `LAYER_EDIT_REQUEST`. Quem "andou" numa reordenação é escolhido pela
+  subsequência crescente de maior peso, com peso alto para camadas que ele não pode editar (troca
+  de vizinhas nunca vira "mover a camada do outro"). Pedido inválido é recusado inteiro (atômico);
+  o convidado verifica antes de enviar e desfaz na hora, com aviso.
+- Antes de aplicar uma `LAYER_TREE`, o convidado envia o que ainda não enviou (nada se perde).
+
+### 6d. Linework na sala (C3b, 2026-12-01)
+
+| Regra | Decisão |
+|---|---|
+| Verdade | o **modelo vetorial** do Host (nós de controle), não os pixels rasterizados |
+| `LineworkStrokeId` | alocado **pelo Host** (`LineworkModel::NextId`), invariante I1; o convidado usa id provisório só na prévia |
+| Intenção → estado | o convidado manda `LINEWORK_OP_REQUEST` por transação da UI (`LineworkChangeLog`); o Host aplica, re-rasteriza e difunde `LINEWORK_OP` com o **estado completo** |
+| Quem edita | as mesmas regras de §6b (`CanEdit` por camada); recusa reenvia o estado oficial e desfaz a prévia |
+| Pixels | chegam no `COMMIT` seguinte (seq maior), sempre do Host — a rasterização usa `double`/`float`/`lround` e pode divergir 1 canal entre Linux e Windows |
+| Camada Linework nova | `LAYER_OP_REQUEST.layer_type` (C3b); `LAYER_TREE` já carrega o `type` |
+| Duplicar camada Linework | `LAYER_TREE` cria a camada, `LINEWORK_OP` leva o modelo clonado, `COMMIT` leva os tiles |
+| Mesclar | continua **recusado** para Linework (não há mescla vetorial → raster sem perda) |
+
+**Por que estado e não replay:** dois participantes podem gerar o mesmo id provisório ao mesmo tempo; só
+o Host sabe o próximo id livre. Difundir o estado (como `LAYER_TREE` em §6c) resolve colisão, rejeição
+e convergência de uma vez. Custo medido: **438 B para 2 traços**; um `COMMIT` por transação cobre todos
+os tiles ativos **mais a área suja** (para limpar tiles que esvaziaram).
+
+### 6f. Queda e retomada de conexão (F35, 2026-12-09)
+
+Enquanto a conexão vive o TCP entrega tudo em ordem; o que se perde é o que estava em trânsito na
+queda. Para retomar sem aplicar nada duas vezes nem fora de ordem, cada sentido tem um **fluxo
+confiável**:
+
+- **Quadros confiáveis** (`coop_reliable.hpp`). C→H: traço (`BEGIN/POINTS/END`), `CUSTOM_TIP_DATA`,
+  pedidos de camada, Linework, delta, desfazer e refazer. H→C: `COMMIT`, `COMMIT_TILE`, `REJECTED`,
+  `LAYER_OP`, `LINEWORK_OP`, `LAYER_TREE`, `LAYER_OWNER(S)`, `ROOM_SETTINGS`, `TILE_VERSIONS`. O resto
+  é efêmero (cursor, ping, prévia do traço dos outros, presença, checksum) e nunca é reenviado.
+- **Contagem**: cada lado numera na ordem de envio os quadros confiáveis que manda (o número não
+  vai no fio) e guarda os que o outro ainda não confirmou. O fluxo do Host para um convidado começa
+  logo depois do `SNAPSHOT_END`.
+- **`ACK{received}`**: quem recebe junta uma rajada (`kAckDelayMs` = 50 ms) e confirma de uma vez. Número
+  menor que o já confirmado ou maior que o enviado → `ProtocolError`.
+- **`WELCOME`** leva um `session_token[16]` aleatório. Ele só identifica a participação: quem volta
+  ainda responde ao desafio com a senha.
+- **Queda**: o participante autenticado que cai sem `BYE` e sem ser recusado fica **suspenso** no
+  Host por `kResumeWindowMs` (60 s): mesmo `peer_id`, mesmas camadas, desfazer e traço pela metade
+  intactos; as edições dos outros entram na fila dele. Os demais recebem `PEER_LINK{online = 0}`,
+  não `PEER_LEFT`. Vencido o prazo vale a regra de saída (§6b).
+- **Volta**: `RESUME` → `CHALLENGE` → `AUTH` → `RESUMED`.
+  - Cada lado reenvia só os quadros depois do `received` que o outro informou. Um traço cortado no
+    meio continua do ponto seguinte, com os mesmos pontos e tempos (I8).
+  - `RESUMED{snapshot = 1}`: o Host não guarda mais o que o convidado perdeu (fila estourada, ou
+    ele caiu ainda recebendo o documento). Segue o snapshot normal, o fluxo do Host recomeça do
+    zero e a fila do convidado é reenviada depois do `READY`.
+  - Token desconhecido ou vencido: o Host trata o `RESUME` como `HELLO` (participante novo, outro
+    `peer_id`); o convidado descarta a fila.
+  - Se a conexão antiga ainda parece viva no Host, a nova (token + senha) a substitui.
+- **Repetição**: os pedidos de um convidado saem com `client_ref` crescente; um pedido cujo
+  `client_ref` não passa do maior já visto é ignorado.
+- **Tetos** (`ResendLimits`): 65 536 quadros ou 64 MiB por fila. Passando disso a fila é largada: a
+  conexão viva segue, mas quem cair precisa do documento inteiro. No convidado **sem conexão**,
+  estourar encerra a sessão com aviso.
+- **Convidado fora do ar**: o documento continua editável; as ações vão para a fila. Tenta
+  reconectar com espera que dobra (`kReconnectBaseMs` a `kReconnectMaxMs`) até o prazo.
+
+### 6e. Descoberta de rede (P2 item 10, 2026-12-01)
+
+`NetworkKind` ordena os endereços oferecidos ao anfitrião: Tailscale → ZeroTier → Radmin →
+Hamachi → LAN → Outros → **`VirtualAdapter`** (Docker, `veth*`, `br-*`, `virbr*`, WSL/`vEthernet`,
+VMs) sempre no fim. O **nome da interface tem prioridade sobre o bloco IP**: uma `docker0` com
+endereço `100.64/10` (bloco Tailscale) continua sendo rede virtual, não VPN. IPv6 global e ULA
+entram na lista depois do IPv4 do mesmo ranking e são formatados como `[ipv6]:porta`
+(`FormatHostPort`); `CoopJoinDialog` aceita hostnames/MagicDNS (`nome.ts.net`).
+
+A posse é **estado da sessão**, não do documento: **não** vai para o `.draw` (inviolável 7 — o
+formato de arquivo não muda por causa do Coop) e some ao encerrar a sala.
+
+---
+
+## 7. Segurança e Privacidade
+
+- Sem criptografia própria na v1: em LAN física o tráfego é legível; **Tailscale/ZeroTier já
+  criptografam**. A UI deve dizer isso ao hospedar.
+- Senha via desafio com nonces (sem replay); limites §3 contra exaustão de memória.
+- Todo `.draw`/tile/Linework recebido passa pelos **mesmos validadores** do carregamento de arquivo.
+
+---
+
+## 8. Ações Proibidas
+
+- Aplicar mutação remota que **não** veio de `COMMIT`/`LAYER_OP` sequenciado pelo Host.
+- `memcpy` de struct no fio; depender de ordem de avaliação de argumentos ao (de)serializar.
+- `<Q*>` em `core/`, `brush/`, `render/`, `io/` (G3): Qt de rede só em `src/net/` e `ui/`.
+- Aumentar `kMaxFramePayload` em vez de fatiar.
+- Replicar estado de usuário (seleção, camada ativa, view) como se fosse documento.
+
+---
+
+## 9. Gate de Verificação
+- `test_coop_resume` e `test_coop_resume_ui` (F35, §6f): socket cortado no meio de um traço, de
+  uma operação de camada, do snapshot e com fila; mensagem repetida; fila do Host estourada; prazo
+  vencido; teto da fila do convidado; `ACK`/`RESUME` fora da faixa, token e senha errados.
+- `test_net_protocol`: ida e volta de cada mensagem; quadro truncado, `magic`/versão errados,
+  `payload_len` acima do limite, string longa, contagem de pontos/tiles mentirosa → recusa sem crash.
+- `test_coop_session` (loopback, 1 Host + 2 clientes no mesmo processo): hash do canvas idêntico
+  após entrar, após traços simultâneos no **mesmo tile** e após cada `HistoryType`.
+- Permissões (§6b): em cada modo, traço em camada alheia é recusado/aceito conforme a tabela; o
+  convidado que sai tem as camadas transferidas ao anfitrião; transferência e troca de modo chegam
+  a todos; nenhum canvas diverge depois de uma recusa.

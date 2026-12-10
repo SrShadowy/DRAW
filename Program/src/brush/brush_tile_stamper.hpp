@@ -1,0 +1,99 @@
+#pragma once
+
+#include "../core/types.hpp"
+#include "../core/tile.hpp"
+#include "../core/sparse_grid.hpp"
+#include "../core/selection.hpp"
+#include "brush_params.hpp"
+#include "smudge_source.hpp"
+#include "smudge_mix.hpp"
+#include "stroke_point.hpp"
+#include <vector>
+#include <utility>
+
+namespace Draw {
+
+struct TileWorkItem {
+    Tile* tile = nullptr;
+    int32_t tx = 0;
+    int32_t ty = 0;
+    int32_t start_x = 0;
+    int32_t end_x = 0;
+    int32_t start_y = 0;
+    int32_t end_y = 0;
+    int32_t tile_left = 0;
+    int32_t tile_top = 0;
+    bool fully_inside = false;
+    bool is_full_tile = false;
+    bool was_empty = false;
+};
+
+struct DabContext {
+    Vec2 pos;
+    double radius = 0.0;
+    double r_outer = 0.0;
+    double r_outer2 = 0.0;
+    double r_inner2 = 0.0;
+    double fade_range = 0.0;
+    double dab_alpha = 0.0;
+    double texture_strength = 0;   // F19: força da textura neste carimbo (já com a pressão)
+    // Bloco 2: origem da textura somada ao pixel do canvas (deslocamento, e −centro do carimbo quando
+    // a textura é por carimbo). 0 = presa ao canvas (o de antes).
+    int32_t texture_dx = 0;
+    int32_t texture_dy = 0;
+    double cos_ang = 1.0;
+    double sin_ang = 0.0;
+    double inv_radius = 1.0;
+    double inv_roundness = 1.0;
+    Color32 active_color;
+    Color32 picked_ink_color;
+    double ink_r = 0.0;
+    double ink_g = 0.0;
+    double ink_b = 0.0;
+    uint32_t dab_index = 0;
+    bool lock_alpha = false;
+    const Selection* selection = nullptr;
+    const BrushParams* params = nullptr;
+    SparseGrid* grid = nullptr;
+    int32_t canvas_width = 0;
+    int32_t canvas_height = 0;
+    // Patch de tinta do dedo; aponta para membro do BrushEngine, valido durante o StampBatch.
+    const SmudgeAccumulator* smudge_accum = nullptr;
+    // Preenchido no lugar de smudge_accum quando o dedo mistura fora do sRGB ou tem tinta própria.
+    const SmudgeMixPatch* smudge_mix = nullptr;
+    static constexpr int kLutSize = 8192;
+    const float* falloff_lut = nullptr;
+    double lut_scale = 0.0;
+};
+
+// Carimbos de mistura (perceptual/pigmento) custam várias vezes o Normal por pixel, e um carimbo
+// grande cabe em 1–4 tiles de 256 px: dividir o lote por tile deixa threads paradas ou desequilibradas.
+// Esses carimbos cortam TODOS os tiles do lote em faixas de linhas (StampMixBatch) e repartem as faixas
+// numa região paralela só por carimbo. Devolve 1 (serial) para área pequena (em pixels) ou dentro de
+// outra região paralela. Cada pixel é independente, então o resultado não depende da divisão.
+[[nodiscard]] int MixStampThreads(int64_t pixels) noexcept;   // smudge_mix.cpp
+// Linhas por faixa entregue a cada thread: as linhas do círculo têm larguras diferentes.
+inline constexpr int kMixStampRowChunk = 8;
+
+// Executor modular de estampagem de ladrilhos com especialização por modo (ROADMAP F2/F3)
+class BrushTileStamper {
+public:
+    static std::vector<std::pair<int32_t, int32_t>> StampBatch(
+        const DabContext& ctx, std::vector<TileWorkItem>& work_list);
+
+    static bool StampTile_Color(const DabContext& ctx, TileWorkItem& work);
+    static bool StampTile_BinaryPen(const DabContext& ctx, TileWorkItem& work);
+    static bool StampTile_Eraser(const DabContext& ctx, TileWorkItem& work);
+    static bool StampTile_Marker(const DabContext& ctx, TileWorkItem& work);
+    static bool StampTile_Blur(const DabContext& ctx, TileWorkItem& work);
+    static bool StampTile_Smudge(const DabContext& ctx, TileWorkItem& work);
+    // Os dois carimbos de mistura pintam a faixa de linhas de `work` e NÃO marcam o tile: quem marca é
+    // o StampMixBatch, uma vez por tile, depois que todas as faixas terminam.
+    static bool StampTile_ColorMix(const DabContext& ctx, TileWorkItem& work);    // brush_tile_stamper_mix.cpp
+    static bool StampTile_SmudgeMix(const DabContext& ctx, TileWorkItem& work);   // smudge_mix.cpp
+    // `ink_mix`: pincel com mistura (StampTile_ColorMix); senão, o dedo com mistura (StampTile_SmudgeMix).
+    static std::vector<std::pair<int32_t, int32_t>> StampMixBatch(
+        const DabContext& ctx, std::vector<TileWorkItem>& work_list, bool ink_mix);   // brush_tile_stamper_mix.cpp
+};
+
+} // namespace Draw

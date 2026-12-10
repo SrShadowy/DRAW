@@ -1,0 +1,132 @@
+// StartMain — estado inicial e persistência: preferências (settings.bin), layout salvo, perfis de
+// layout (F9b/F9c), atalhos (F12) e limites do histórico.
+
+#include "startmain.h"
+#include "../workspace/window_layout_builder.hpp"
+#include "../workspace/workspace_profiles_ui.hpp"
+#include <QTimer>
+
+void StartMain::InitializeDefaultStateAndPersistence() {
+    const Draw::Color32 init_col(230, 40, 40, 255);
+    color_wheel_widget_->SetColor(init_col);
+    color_sliders_widget_->SetColor(init_col);
+    brush_engine_.SetActiveColor(init_col);
+    brush_engine_.SetStabilizerLevel(Draw::WindowLayoutBuilder::kDefaultStabilizerLevel);
+    navigator_widget_->SetCanvas(canvas_);
+    tool_panel_widget_->SetColors(init_col, color_wheel_widget_->SecondaryColor(), false);
+
+    layout_store_.Initialize();
+    tool_panel_widget_->SetBrushStateStore(&layout_store_.BrushStore());
+
+    // F9a: idempotente — as preferencias ja foram carregadas no construtor (antes do Coop).
+    settings_store_.Initialize();
+
+    Draw::LayoutSnapshot saved_layout;
+    if (layout_store_.LoadWithLegacyFallback(saved_layout)) {
+        Draw::WindowLayoutBuilder::ApplySnapshot(*this, saved_layout);
+    }
+    // F9b: perfis carregam DEPOIS do legado, para o Default de fabrica existir e o perfil ativo
+    // sobrepor o draw_layout.bin (que continua sendo gravado pelo WorkspaceLayoutStore).
+    InitializeWorkspaceProfiles();
+
+    brush_engine_.SetParams(tool_panel_widget_->CurrentParams());
+    Draw::WindowLayoutBuilder::ConnectLayoutPersistence(*this);
+
+    connect(&autosave_manager_, &Draw::AutosaveManager::AutosaveTriggered, this, &StartMain::RunAutosave);
+    connect(&autosave_manager_, &Draw::AutosaveManager::AllSnapshotsFinished, this, [this]() {
+        if (canvas_widget_) {
+            canvas_widget_->HideBusyOverlay();
+        }
+    });
+    connect(&settings_store_, &Draw::UserSettingsStore::settingsChanged, this,
+            &StartMain::ApplyUserSettings);
+    ApplyUserSettings();
+
+    QTimer::singleShot(100, this, [this]() {
+        CheckRecoverySession();
+    });
+}
+
+void StartMain::ApplyHistoryLimits(Draw::HistoryManager& history) const {
+    const Draw::UserSettings& s = settings_store_.Settings();
+    history.SetMaxMemoryBytes(static_cast<size_t>(s.history_max_megabytes) * 1024u * 1024u);
+    history.SetMaxSteps(static_cast<size_t>(s.history_max_steps));
+}
+
+void StartMain::ApplyUserSettings() {
+    const Draw::UserSettings& s = settings_store_.Settings();
+    // F12: atalhos personalizados valem para o teclado (KeymapManager) e para os menus.
+    shortcuts_.ApplyOverrides(s.shortcut_overrides);
+    shortcut_binder_.ApplyAll(shortcuts_);
+    if (canvas_widget_) {
+        ApplyHistoryLimits(canvas_widget_->History());
+    }
+    for (auto& doc : docs_) {
+        if (doc.history) {
+            ApplyHistoryLimits(*doc.history);
+        }
+    }
+    if (s.autosave_enabled) {
+        autosave_manager_.Start(static_cast<int>(s.autosave_interval_seconds) * 1000);
+    } else {
+        autosave_manager_.Stop();
+    }
+    // F23b: opcoes do balde salvas valem no painel e no canvas desde a abertura.
+    tool_panel_widget_->SetBucketOptions(s.bucket);
+    tool_panel_widget_->SetWandOptions(s.wand);   // F23f
+    if (canvas_widget_) {
+        canvas_widget_->SetBucketOptions(s.bucket);
+        canvas_widget_->SetWandOptions(s.wand);
+        canvas_widget_->SetAutoShapeSettings(s.auto_shape);   // F26
+    }
+}
+
+void StartMain::BindMenuShortcut(Draw::ShortcutAction action, QAction* qaction) {
+    shortcut_binder_.Bind(action, qaction, shortcuts_);
+}
+
+void StartMain::InitializeWorkspaceProfiles() {
+    profile_store_.Initialize({}, Draw::WindowLayoutBuilder::FactorySnapshot());
+    const Draw::WorkspaceProfile* active = profile_store_.ActiveProfile();
+    if (!active) {
+        return;
+    }
+    // Perfil nomeado (indice > 0) manda no layout; o Default (0) ja veio do draw_layout.bin, que
+    // continua sendo o arquivo gravado com o perfil ativo (compatibilidade F0).
+    if (profile_store_.ActiveIndex() != 0) {
+        Draw::WindowLayoutBuilder::ApplySnapshot(*this, active->layout);
+    }
+    // Visibilidade sempre vem do perfil ativo (inclusive o Default): e o que o TAB nao persiste.
+    Draw::WindowLayoutBuilder::ApplyVisibility(*this, active->visible_components);
+    // F9b/F9c: ganchos de persistencia por perfil e aviso a QuickBar.
+    // O perfil ativo e gravado no MESMO ponto que draw_layout.bin (hook do store), sem um segundo
+    // conjunto de gatilhos: assim "escondi um painel e fechei" nunca se perde.
+    layout_store_.SetPersistHook([this]() {
+        Draw::WorkspaceProfilesUi::PersistActiveProfile(*this);
+    });
+    Draw::WorkspaceProfilesUi::Install(*this);
+    Draw::WorkspaceProfilesUi::RefreshProfileSelector(*this);
+    Draw::WorkspaceProfilesUi::ApplyFloatingAlwaysOnTop(*this);
+}
+
+bool StartMain::ApplyWorkspaceProfile(uint32_t index) {
+    const Draw::WorkspaceProfile* profile = profile_store_.ProfileAt(index);
+    if (!profile) {
+        return false;
+    }
+    if (profile_store_.ActiveIndex() != index) {
+        // Fecha a janela de perda do perfil que esta saindo: mudancas recentes (debounce) pertencem
+        // a ELE, nao ao que sera aplicado agora. O flush dispara o hook, que grava no ativo atual.
+        layout_store_.FlushPendingSave();
+    }
+    Draw::WindowLayoutBuilder::ApplySnapshot(*this, profile->layout);
+    Draw::WindowLayoutBuilder::ApplyVisibility(*this, profile->visible_components);
+    profile_store_.SetActive(index);
+    return true;
+}
+
+uint32_t StartMain::SaveCurrentAsProfile(const std::string& name) {
+    const Draw::LayoutSnapshot snapshot = Draw::WindowLayoutBuilder::CaptureSnapshot(*this);
+    const uint16_t visible = Draw::WindowLayoutBuilder::CaptureVisibility(*this);
+    return profile_store_.AddProfile(name, snapshot, visible);
+}

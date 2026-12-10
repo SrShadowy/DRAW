@@ -1,0 +1,229 @@
+#include "shortcuts_preferences_page.hpp"
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QKeySequenceEdit>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QSignalBlocker>
+#include <QTimer>
+#include <QTreeWidget>
+#include <QVBoxLayout>
+#include <map>
+
+namespace Draw {
+
+namespace {
+
+constexpr int kActionColumn = 0;
+constexpr int kFirstSlotColumn = 1;
+constexpr int kActionColumnWidth = 230;
+constexpr int kSlotColumnWidth = 110;
+
+QString Quoted(const QKeySequence& sequence) {
+    return QStringLiteral("“%1”").arg(sequence.toString(QKeySequence::NativeText));
+}
+
+QString ActionName(ShortcutAction action) {
+    const ShortcutActionInfo& info = InfoOf(action);
+    return QStringLiteral("“%1” (%2)")
+        .arg(QString::fromUtf8(info.label), QString::fromUtf8(CategoryLabel(info.category)));
+}
+
+} // namespace
+
+ShortcutsPreferencesPage::ShortcutsPreferencesPage(const ShortcutRegistry& current,
+                                                   QWidget* parent)
+    : QWidget(parent), edited_(current) {
+    auto* layout = new QVBoxLayout(this);
+
+    auto* note = new QLabel(
+        "Até 3 combinações por ação, todas valem ao mesmo tempo. Clique num campo e pressione a "
+        "combinação; o botão de limpar remove só aquele campo. TAB (modo imersivo) e Espaço "
+        "(mover a tela) são reservados.",
+        this);
+    note->setWordWrap(true);
+    layout->addWidget(note);
+
+    search_ = new QLineEdit(this);
+    search_->setPlaceholderText("Buscar ação...");
+    search_->setClearButtonEnabled(true);
+    layout->addWidget(search_);
+
+    tree_ = new QTreeWidget(this);
+    tree_->setColumnCount(kFirstSlotColumn + static_cast<int>(kShortcutSlotsPerAction));
+    tree_->setHeaderLabels({"Ação", "Atalho 1", "Atalho 2", "Atalho 3"});
+    tree_->setColumnWidth(kActionColumn, kActionColumnWidth);
+    for (size_t slot = 0; slot < kShortcutSlotsPerAction; ++slot) {
+        tree_->setColumnWidth(kFirstSlotColumn + static_cast<int>(slot), kSlotColumnWidth);
+    }
+    tree_->setSelectionMode(QAbstractItemView::NoSelection);
+    tree_->setRootIsDecorated(true);
+    layout->addWidget(tree_, 1);
+    BuildTree();
+
+    auto* footer = new QHBoxLayout();
+    auto* reset = new QPushButton("Restaurar atalhos padrão", this);
+    footer->addWidget(reset);
+    footer->addStretch(1);
+    layout->addLayout(footer);
+
+    connect(search_, &QLineEdit::textChanged, this, &ShortcutsPreferencesPage::ApplyFilter);
+    connect(reset, &QPushButton::clicked, this, [this]() {
+        edited_.ResetToDefaults();
+        RefreshAllEditors();
+    });
+}
+
+void ShortcutsPreferencesPage::BuildTree() {
+    std::map<ShortcutCategory, QTreeWidgetItem*> categories;
+    for (const auto& info : AllShortcutActions()) {
+        QTreeWidgetItem*& category = categories[info.category];
+        if (!category) {
+            category = new QTreeWidgetItem(tree_);
+            category->setText(kActionColumn, QString::fromUtf8(CategoryLabel(info.category)));
+            category->setFirstColumnSpanned(true);
+            category->setExpanded(true);
+        }
+        auto* row = new QTreeWidgetItem(category);
+        row->setText(kActionColumn, QString::fromUtf8(info.label));
+        rows_[static_cast<size_t>(info.action)] = row;
+
+        for (size_t slot = 0; slot < kShortcutSlotsPerAction; ++slot) {
+            auto* editor = new QKeySequenceEdit(tree_);
+            editor->setMaximumSequenceLength(1);
+            editor->setClearButtonEnabled(true);
+            editors_[static_cast<size_t>(info.action)][slot] = editor;
+            tree_->setItemWidget(row, kFirstSlotColumn + static_cast<int>(slot), editor);
+            RefreshEditor(info.action, slot);
+
+            const ShortcutAction action = info.action;
+            connect(editor, &QKeySequenceEdit::editingFinished, this,
+                    [this, action, slot]() { CommitEditor(action, slot); });
+            // Botao de limpar: nao passa por editingFinished. Mas o QKeySequenceEdit tambem emite
+            // vazio no INICIO de toda captura; tratar isso como "limpar" apagaria o bind antigo
+            // antes de um conflito ser recusado. Adiado um ciclo: limpeza continua vazia, captura
+            // ja tem a tecla nova (e quem decide e o editingFinished).
+            connect(editor, &QKeySequenceEdit::keySequenceChanged, this,
+                    [this, editor, action, slot](const QKeySequence& sequence) {
+                        if (!sequence.isEmpty()) {
+                            return;
+                        }
+                        QTimer::singleShot(0, editor, [this, editor, action, slot]() {
+                            if (editor->keySequence().isEmpty()) {
+                                CommitEditor(action, slot);
+                            }
+                        });
+                    });
+        }
+    }
+}
+
+void ShortcutsPreferencesPage::SetRegistry(const ShortcutRegistry& registry) {
+    edited_ = registry;
+    RefreshAllEditors();
+}
+
+ShortcutAssignResult ShortcutsPreferencesPage::TryAssign(ShortcutAction action, size_t slot,
+                                                         const QKeySequence& sequence) {
+    const ShortcutAssignResult result = edited_.Assign(action, slot, sequence);
+    RefreshEditor(action, slot);
+    if (!result.Ok()) {
+        emit assignmentRefused(RefusalMessage(action, sequence, result));
+    }
+    return result;
+}
+
+void ShortcutsPreferencesPage::CommitEditor(ShortcutAction action, size_t slot) {
+    QKeySequenceEdit* editor = EditorFor(action, slot);
+    if (!editor) {
+        return;
+    }
+    const QKeySequence typed = editor->keySequence();
+    if (typed == edited_.Binds(action)[slot]) {
+        return;
+    }
+    TryAssign(action, slot, typed);
+}
+
+void ShortcutsPreferencesPage::RefreshEditor(ShortcutAction action, size_t slot) {
+    QKeySequenceEdit* editor = EditorFor(action, slot);
+    if (!editor) {
+        return;
+    }
+    // Recarregar o valor nao e edicao do usuario: sem o bloqueio, o keySequenceChanged vazio
+    // voltaria a CommitEditor.
+    const QSignalBlocker blocker(editor);
+    editor->setKeySequence(edited_.Binds(action)[slot]);
+}
+
+void ShortcutsPreferencesPage::RefreshAllEditors() {
+    for (const auto& info : AllShortcutActions()) {
+        for (size_t slot = 0; slot < kShortcutSlotsPerAction; ++slot) {
+            RefreshEditor(info.action, slot);
+        }
+    }
+    ApplyFilter(search_ ? search_->text() : QString());
+}
+
+void ShortcutsPreferencesPage::ApplyFilter(const QString& text) {
+    const QString query = text.trimmed();
+    for (int c = 0; c < tree_->topLevelItemCount(); ++c) {
+        QTreeWidgetItem* category = tree_->topLevelItem(c);
+        const bool category_matches =
+            category->text(kActionColumn).contains(query, Qt::CaseInsensitive);
+        int visible = 0;
+        for (int r = 0; r < category->childCount(); ++r) {
+            QTreeWidgetItem* row = category->child(r);
+            bool match = query.isEmpty() || category_matches ||
+                         row->text(kActionColumn).contains(query, Qt::CaseInsensitive);
+            // Tambem acha pela tecla ("Ctrl+S" mostra quem usa Ctrl+S).
+            for (int col = kFirstSlotColumn; !match && col < tree_->columnCount(); ++col) {
+                const auto* editor = qobject_cast<QKeySequenceEdit*>(tree_->itemWidget(row, col));
+                match = editor && !editor->keySequence().isEmpty() &&
+                        editor->keySequence().toString(QKeySequence::NativeText)
+                            .contains(query, Qt::CaseInsensitive);
+            }
+            row->setHidden(!match);
+            visible += match ? 1 : 0;
+        }
+        category->setHidden(visible == 0);
+    }
+}
+
+QKeySequenceEdit* ShortcutsPreferencesPage::EditorFor(ShortcutAction action, size_t slot) const {
+    if (slot >= kShortcutSlotsPerAction) {
+        return nullptr;
+    }
+    return editors_[static_cast<size_t>(action)][slot];
+}
+
+bool ShortcutsPreferencesPage::IsRowVisible(ShortcutAction action) const {
+    const QTreeWidgetItem* row = rows_[static_cast<size_t>(action)];
+    return row && !row->isHidden() && row->parent() && !row->parent()->isHidden();
+}
+
+QString ShortcutsPreferencesPage::RefusalMessage(ShortcutAction action,
+                                                 const QKeySequence& sequence,
+                                                 const ShortcutAssignResult& result) const {
+    switch (result.status) {
+        case ShortcutAssignStatus::Conflict:
+            if (result.occupant == action) {
+                return QStringLiteral("%1 já está em outro campo de %2.")
+                    .arg(Quoted(sequence), ActionName(action));
+            }
+            return QStringLiteral("%1 já é usado por %2. O atalho anterior foi mantido.")
+                .arg(Quoted(sequence), ActionName(*result.occupant));
+        case ShortcutAssignStatus::Reserved:
+            return QStringLiteral("%1 é reservado (TAB: modo imersivo; Espaço: mover a tela) e "
+                                  "não pode ser atribuído.")
+                .arg(Quoted(sequence));
+        case ShortcutAssignStatus::InvalidSequence:
+            return QStringLiteral("Use uma única combinação de teclas (ex.: Ctrl+Shift+S).");
+        case ShortcutAssignStatus::Ok:
+            break;
+    }
+    return {};
+}
+
+} // namespace Draw

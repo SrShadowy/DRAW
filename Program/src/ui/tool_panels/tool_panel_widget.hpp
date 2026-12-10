@@ -1,0 +1,147 @@
+#pragma once
+
+#include <QWidget>
+#include <QComboBox>
+#include "tool_panel_sections.hpp"
+#include <QSlider>
+#include <QLabel>
+#include <QPushButton>
+#include <string>
+#include <unordered_set>
+#include <vector>
+#include "../../brush/brush_params.hpp"
+#include "../../core/layer.hpp"
+#include "../brush/brush_palette_widget.hpp"
+#include "tool_strip_widget.hpp"
+
+namespace Draw {
+
+class BrushStateStore;
+
+class ToolPanelWidget : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit ToolPanelWidget(QWidget* parent = nullptr);
+    ~ToolPanelWidget() override = default;
+
+    [[nodiscard]] const BrushParams& CurrentParams() const noexcept {
+        return params_;
+    }
+    [[nodiscard]] ToolId CurrentToolId() const noexcept {
+        return brush_palette_->ActiveToolId();
+    }
+    [[nodiscard]] ToolCategory ActiveCategory() const noexcept {
+        return brush_palette_ ? brush_palette_->CurrentCategory() : ToolCategory::Pen;
+    }
+    [[nodiscard]] std::string ActivePresetId() const {
+        return active_preset_id_;
+    }
+    [[nodiscard]] ToolStripWidget* GetToolStrip() const noexcept {
+        return tool_strip_;
+    }
+
+    void SetBrushStateStore(BrushStateStore* store);
+    bool RestoreSelection(ToolId id, const std::string& preset_id);
+    void SelectTool(ToolId id);
+    void ToggleEraser();
+    void SetStabilizerLevel(int level);
+    void SetBrushParams(const BrushParams& params);
+    void SetColors(Color32 primary, Color32 secondary, bool transparent = false);
+    // Camada ativa mudou de tipo: Linework troca a paleta para as ferramentas vetoriais e volta
+    // para a ferramenta raster anterior ao sair (tool_panel_linework_mode.cpp).
+    void SetLayerMode(LayerType type);
+    // F23b: mostra as opções do balde salvas, sem emitir bucketOptionsChanged (tool_panel_bucket.cpp).
+    void SetBucketOptions(const BucketSettings& options);
+    // F23f: idem para a varinha (a mesma seção, com os valores dela).
+    void SetWandOptions(const BucketSettings& options);
+    [[nodiscard]] bool IsVectorMode() const noexcept { return vector_mode_; }
+
+    static double SliderToBrushSize(int val);
+    static int BrushSizeToSlider(double sz);
+
+signals:
+    void paramsChanged(const BrushParams& params);
+    void stabilizerChanged(int level);
+    void toolChanged(ToolId id);
+    void swapColorsRequested();
+    void transparentToggled();
+    void primaryColorClicked();
+    void moveNudgeRequested(int dx, int dy);
+    void selectionFillChanged(bool filled);
+    void lineworkWeightChanged(int weight_px);
+    void bucketOptionsChanged(const BucketSettings& options);   // F23b
+    void wandOptionsChanged(const BucketSettings& options);     // F23f
+
+private slots:
+    void OnToolSelected(ToolId id);
+    void OnPresetSelected(const BrushPreset& preset);
+    void OnPresetModified(const BrushPreset& preset);
+    void OnSizePresetClicked(double size);
+    void OnSizeChanged(int value);
+    void OnStabilizerChanged(int index);
+
+private:
+    ToolPalette palette_;
+    BrushParams params_;
+    ToolId last_drawing_tool_id_ = ToolId::Pen;
+    int last_drawing_preset_idx_ = -1;
+    std::string active_preset_id_;
+    BrushStateStore* state_store_ = nullptr;
+    std::unordered_set<uint64_t> loaded_keys_;
+    bool is_syncing_ui_ = false;
+
+    ToolStripWidget* tool_strip_ = nullptr;
+    BrushPaletteWidget* brush_palette_ = nullptr;
+    QWidget* brush_controls_container_ = nullptr;
+    QWidget* move_controls_container_ = nullptr;
+    QWidget* selection_controls_container_ = nullptr;
+    ToolPanelSections::BucketControls bucket_controls_;
+    BucketSettings bucket_options_;
+    BucketSettings wand_options_;
+    bool bucket_section_for_wand_ = false;
+    void OnBucketControlsChanged();                         // tool_panel_bucket.cpp
+    void ShowBucketSectionFor(ToolId id, bool is_preset);   // tool_panel_bucket.cpp
+    QWidget* linework_controls_container_ = nullptr;
+
+    bool vector_mode_ = false;
+    ToolId last_linework_tool_ = ToolId::LineworkPen;
+    ToolId linework_tool_before_eraser_ = ToolId::LineworkPen;
+    ToolId raster_tool_before_vector_ = ToolId::Pen;
+    std::string raster_preset_before_vector_;
+    void ToggleLineworkEraser();
+    QComboBox* combo_stabilizer_ = nullptr;
+    ToolPanelSections::MixControls mix_controls_;
+
+    QSlider* slider_size_ = nullptr;
+    QSlider* slider_min_size_ = nullptr;
+    QSlider* slider_density_ = nullptr;
+    QSlider* slider_min_density_ = nullptr;
+    QSlider* slider_hardness_ = nullptr;
+    QSlider* slider_spacing_ = nullptr;
+    QSlider* slider_angle_ = nullptr;
+    QSlider* slider_blend_ = nullptr;
+    QSlider* slider_dilution_ = nullptr;
+    QSlider* slider_persistence_ = nullptr;
+
+    QLabel* label_size_val_ = nullptr;
+    QLabel* label_min_size_val_ = nullptr;
+    QLabel* label_density_val_ = nullptr;
+    QLabel* label_min_density_val_ = nullptr;
+    QLabel* label_hardness_val_ = nullptr;
+    QLabel* label_spacing_val_ = nullptr;
+    QLabel* label_angle_val_ = nullptr;
+    QLabel* label_blend_val_ = nullptr;
+    QLabel* label_dilution_val_ = nullptr;
+    QLabel* label_persistence_val_ = nullptr;
+
+    void SetupUI();
+    void SetupBrushControls(QVBoxLayout* main_layout);
+    void SetupBrushSliders(QVBoxLayout* brush_layout);
+    void ApplyScaledParam(double BrushParams::* field, QLabel* label, int value, double scale);
+    void SyncAllSlidersToParams();
+    void UpdateContainerVisibility(ToolId id, bool is_preset);
+    void PersistActiveParams();
+};
+
+} // namespace Draw

@@ -1,0 +1,305 @@
+// F12 — atalhos personalizados na StartMain real: o teclado (KeymapManager) e os menus seguem o
+// registry; 3 combinacoes por acao; persistencia entre aberturas; e a pagina Preferencias -> Atalhos
+// (conflito recusado nomeando o ocupante, TAB nao capturavel, busca, restaurar padroes).
+// O nivel puro (tabela + apendice do settings.bin) fica em test_shortcut_registry.cpp.
+#include "../src/ui/preferences/preferences_dialog.hpp"
+#include "../src/ui/shortcuts/shortcut_registry.hpp"
+#include "../src/ui/preferences/shortcuts_preferences_page.hpp"
+#include "../src/ui/main_window/startmain.h"
+#include <QAction>
+#include <QApplication>
+#include <QDialog>
+#include <QElapsedTimer>
+#include <QKeyEvent>
+#include <QKeySequenceEdit>
+#include <QPushButton>
+#include <QStandardPaths>
+#include <QTimer>
+#include <cassert>
+#include <iostream>
+
+using namespace Draw;
+
+namespace {
+
+constexpr int kTestWindowWidth = 720;
+constexpr int kTestWindowHeight = 620;
+// A captura do QKeySequenceEdit é síncrona (acontece no próprio envio da tecla, medido: 0 ms) e o
+// teste encerra a edição ele mesmo (editingFinished), sem o timer interno. A folga só pesa quando
+// nada é capturado de propósito (tecla recusada): 50 ms bastam.
+constexpr int kCaptureTimeoutMs = 50;
+
+QKeySequence Seq(const char* text) {
+    return QKeySequence::fromString(QString::fromLatin1(text), QKeySequence::PortableText);
+}
+
+void SendKey(QWidget& target, int key, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+    QKeyEvent press(QEvent::KeyPress, key, mods);
+    QApplication::sendEvent(&target, &press);
+    QKeyEvent release(QEvent::KeyRelease, key, mods);
+    QApplication::sendEvent(&target, &release);
+    QApplication::processEvents();
+}
+
+void ShowWindow(StartMain& window) {
+    window.resize(kTestWindowWidth, kTestWindowHeight);
+    window.show();
+    window.activateWindow();
+    QApplication::processEvents();
+}
+
+ToolId CurrentTool(StartMain& window) {
+    return window.GetToolPanelWidget()->CurrentToolId();
+}
+
+QList<QKeySequence> MenuShortcuts(StartMain& window, const char* object_name) {
+    auto* action = window.findChild<QAction*>(object_name);
+    assert(action);
+    return action->shortcuts();
+}
+
+void ApplyRegistry(StartMain& window, const ShortcutRegistry& registry) {
+    UserSettings settings = window.SettingsStore().Settings();
+    settings.shortcut_overrides = registry.ToOverrides();
+    window.SettingsStore().SetSettings(settings);
+    QApplication::processEvents();
+}
+
+// Teste 1 — sem configuracao: as teclas de antes continuam valendo e os menus exibem o mesmo.
+void TestDefaultsOnRealWindow() {
+    std::cout << "[1] padroes: teclado e menus iguais a antes da F12..." << std::endl;
+    StartMain window;
+    window.SettingsStore().ResetToDefaults();
+    ShowWindow(window);
+    QWidget& canvas = *window.GetCanvasWidget();
+
+    SendKey(canvas, Qt::Key_B);
+    assert(CurrentTool(window) == ToolId::Brush);
+    SendKey(canvas, Qt::Key_P);
+    assert(CurrentTool(window) == ToolId::Pen);
+    SendKey(canvas, Qt::Key_L);
+    assert(CurrentTool(window) == ToolId::SelectLasso);
+    // Compat: tecla unica com Shift segurado ainda troca de ferramenta.
+    SendKey(canvas, Qt::Key_B, Qt::ShiftModifier);
+    assert(CurrentTool(window) == ToolId::Brush);
+
+    assert(MenuShortcuts(window, "actionSalvar") == QList<QKeySequence>{Seq("Ctrl+S")});
+    assert(MenuShortcuts(window, "actionRefazer") ==
+           (QList<QKeySequence>{Seq("Ctrl+Y"), Seq("Ctrl+Shift+Z")}));
+    assert(MenuShortcuts(window, "actionEspelharHorizontal") == QList<QKeySequence>{Seq("H")});
+    assert(MenuShortcuts(window, "actionPreferencias") == QList<QKeySequence>{Seq("Ctrl+,")});
+    assert(MenuShortcuts(window, "actionGirar90Horario").isEmpty());
+}
+
+// Teste 2 — 3 combinacoes disparam a mesma acao; tirar uma nao afeta as outras; menus acompanham.
+void TestThreeBindsOnRealWindow() {
+    std::cout << "[2] tres combinacoes na janela real; menu segue o registry..." << std::endl;
+    StartMain window;
+    window.SettingsStore().ResetToDefaults();
+    ShowWindow(window);
+    QWidget& canvas = *window.GetCanvasWidget();
+
+    ShortcutRegistry registry = window.Shortcuts();
+    assert(registry.Assign(ShortcutAction::ToolPen, 1, Seq("F1")).Ok());
+    assert(registry.Assign(ShortcutAction::ToolPen, 2, Seq("Ctrl+1")).Ok());
+    assert(registry.Assign(ShortcutAction::FileSave, 0, Seq("Ctrl+Alt+S")).Ok());
+    ApplyRegistry(window, registry);
+    assert(window.Shortcuts() == registry);
+
+    const std::pair<int, Qt::KeyboardModifiers> pen_keys[] = {
+        {Qt::Key_P, Qt::NoModifier}, {Qt::Key_F1, Qt::NoModifier}, {Qt::Key_1, Qt::ControlModifier}};
+    for (const auto& [key, mods] : pen_keys) {
+        SendKey(canvas, Qt::Key_B);
+        assert(CurrentTool(window) == ToolId::Brush);
+        SendKey(canvas, key, mods);
+        assert(CurrentTool(window) == ToolId::Pen);
+    }
+    assert(MenuShortcuts(window, "actionSalvar") == QList<QKeySequence>{Seq("Ctrl+Alt+S")});
+
+    registry.Clear(ShortcutAction::ToolPen, 1);
+    ApplyRegistry(window, registry);
+    SendKey(canvas, Qt::Key_B);
+    SendKey(canvas, Qt::Key_F1);
+    assert(CurrentTool(window) == ToolId::Brush);   // F1 saiu
+    SendKey(canvas, Qt::Key_1, Qt::ControlModifier);
+    assert(CurrentTool(window) == ToolId::Pen);     // Ctrl+1 continua
+    SendKey(canvas, Qt::Key_B);
+    SendKey(canvas, Qt::Key_P);
+    assert(CurrentTool(window) == ToolId::Pen);     // P continua
+}
+
+// Teste 3 — fechar e reabrir preserva os binds; "Restaurar padrões" volta exatamente aos de fabrica.
+void TestPersistAcrossRestart() {
+    std::cout << "[3] binds sobrevivem ao reinicio; restaurar volta aos padroes..." << std::endl;
+    ShortcutRegistry expected;
+    assert(expected.Assign(ShortcutAction::ToolAirbrush, 0, Seq("F2")).Ok());
+    assert(expected.Assign(ShortcutAction::ToolAirbrush, 1, Seq("Shift+F2")).Ok());
+    assert(expected.Assign(ShortcutAction::ToolAirbrush, 2, Seq("Ctrl+F2")).Ok());
+    expected.Clear(ShortcutAction::ToolSelectLasso, 0);
+    assert(expected.Assign(ShortcutAction::ToolPen, 1, Seq("S")).Ok());
+    {
+        StartMain window;
+        window.SettingsStore().ResetToDefaults();
+        ApplyRegistry(window, expected);
+    }
+    StartMain window;
+    ShowWindow(window);
+    assert(window.Shortcuts() == expected);
+    QWidget& canvas = *window.GetCanvasWidget();
+    SendKey(canvas, Qt::Key_F2, Qt::ControlModifier);
+    assert(CurrentTool(window) == ToolId::Airbrush);
+    SendKey(canvas, Qt::Key_S);
+    assert(CurrentTool(window) == ToolId::Pen);
+
+    window.SettingsStore().ResetToDefaults();
+    QApplication::processEvents();
+    assert(window.Shortcuts() == ShortcutRegistry());
+    assert(window.SettingsStore().Settings().shortcut_overrides.empty());
+    SendKey(canvas, Qt::Key_S);
+    assert(CurrentTool(window) == ToolId::SelectLasso);
+}
+
+bool WaitForCapture(QKeySequenceEdit& editor, const QKeySequence& before) {
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < kCaptureTimeoutMs) {
+        QApplication::processEvents();
+        if (!editor.hasFocus() || editor.keySequence() != before) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void TypeInto(QKeySequenceEdit& editor, int key, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+    editor.setFocus();
+    QApplication::processEvents();
+    // O "antes" é lido ANTES da tecla: lido depois, a condição "mudou" nunca valia e cada digitação
+    // esperava o timeout inteiro. Sem captura (o TAB, de propósito) a espera vai até o fim; quem
+    // confere o resultado são as verificações do próprio teste.
+    const QKeySequence before = editor.keySequence();
+    SendKey(editor, key, mods);
+    WaitForCapture(editor, before);
+    // Encerra a captura como o usuario faria ao sair do campo.
+    QMetaObject::invokeMethod(&editor, "editingFinished", Qt::DirectConnection);
+    QApplication::processEvents();
+}
+
+// Teste 4 — a pagina: conflito recusado nomeando o ocupante, captura real, TAB, limpar, busca.
+void TestPreferencesPage() {
+    std::cout << "[4] pagina de atalhos: conflito, captura, TAB, limpar, busca, padroes..." << std::endl;
+    ShortcutsPreferencesPage page{ShortcutRegistry()};
+    page.resize(kTestWindowWidth, kTestWindowHeight);
+    page.show();
+    page.activateWindow();
+    QApplication::processEvents();
+
+    QStringList refusals;
+    QObject::connect(&page, &ShortcutsPreferencesPage::assignmentRefused,
+                     [&refusals](const QString& message) { refusals << message; });
+
+    const auto result = page.TryAssign(ShortcutAction::ToolPen, 0, Seq("B"));
+    assert(result.status == ShortcutAssignStatus::Conflict);
+    assert(refusals.size() == 1 && refusals.back().contains("Pincel"));
+    assert(page.Edited().Binds(ShortcutAction::ToolPen)[0] == Seq("P"));
+    assert(page.EditorFor(ShortcutAction::ToolPen, 0)->keySequence() == Seq("P"));
+
+    // Captura de verdade no campo 2 da Caneta: F7 entra, B (do Pincel) e recusado.
+    QKeySequenceEdit& slot2 = *page.EditorFor(ShortcutAction::ToolPen, 1);
+    TypeInto(slot2, Qt::Key_F7);
+    assert(page.Edited().Binds(ShortcutAction::ToolPen)[1] == Seq("F7"));
+    TypeInto(slot2, Qt::Key_B);
+    assert(page.Edited().Binds(ShortcutAction::ToolPen)[1] == Seq("F7"));
+    assert(slot2.keySequence() == Seq("F7"));
+    assert(refusals.size() == 2 && refusals.back().contains("Pincel"));
+
+    // TAB nunca vira atalho (o campo ou passa o foco adiante, ou a atribuicao e recusada).
+    const ShortcutRegistry before_tab = page.Edited();
+    TypeInto(*page.EditorFor(ShortcutAction::ToolPen, 2), Qt::Key_Tab);
+    assert(page.Edited() == before_tab);
+    assert(!page.Edited().Find(QKeySequence(Qt::Key_Tab)).has_value());
+
+    // Limpar um campo nao afeta os outros dois.
+    slot2.clear();
+    QApplication::processEvents();
+    assert(page.Edited().Binds(ShortcutAction::ToolPen)[1].isEmpty());
+    assert(page.Edited().Binds(ShortcutAction::ToolPen)[0] == Seq("P"));
+
+    page.ApplyFilter(QString::fromUtf8("laço"));
+    assert(page.IsRowVisible(ShortcutAction::ToolSelectLasso));
+    assert(!page.IsRowVisible(ShortcutAction::ToolPen));
+    page.ApplyFilter("Ctrl+Shift+S");
+    assert(page.IsRowVisible(ShortcutAction::FileSaveAs));
+    assert(!page.IsRowVisible(ShortcutAction::FileSave));
+    page.ApplyFilter(QString());
+    assert(page.IsRowVisible(ShortcutAction::ToolPen));
+
+    assert(page.TryAssign(ShortcutAction::ToolAirbrush, 0, Seq("F9")).Ok());
+    QPushButton* reset = nullptr;
+    for (QPushButton* button : page.findChildren<QPushButton*>()) {
+        if (button->text().contains("padrão")) {
+            reset = button;
+        }
+    }
+    assert(reset);
+    reset->click();
+    assert(page.Edited() == ShortcutRegistry());
+    assert(page.EditorFor(ShortcutAction::ToolAirbrush, 0)->keySequence().isEmpty());
+}
+
+// Teste 5 — o dialogo de Preferencias grava os atalhos so no OK; Cancelar descarta.
+void TestPreferencesDialogAppliesOnOk() {
+    std::cout << "[5] Preferencias: OK aplica os atalhos, Cancelar descarta..." << std::endl;
+    StartMain window;
+    window.SettingsStore().ResetToDefaults();
+    ShowWindow(window);
+
+    const auto run_dialog = [&window](const char* key, bool accept) {
+        bool saw_page = false;
+        QTimer::singleShot(30, [&]() {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (!dialog) {
+                return;
+            }
+            auto* page = dialog->findChild<ShortcutsPreferencesPage*>();
+            saw_page = page != nullptr;
+            if (page) {
+                page->TryAssign(ShortcutAction::ToolAirbrush, 0, Seq(key));
+            }
+            accept ? dialog->accept() : dialog->reject();
+        });
+        PreferencesDialog::Show(window);
+        assert(saw_page);
+    };
+
+    run_dialog("F3", false);
+    assert(!window.Shortcuts().Find(Seq("F3")).has_value());
+    run_dialog("F4", true);
+    const auto found = window.Shortcuts().Find(Seq("F4"));
+    assert(found == ShortcutAction::ToolAirbrush);
+    assert(window.SettingsStore().Settings().shortcut_overrides.size() == 1);
+    // O offscreen nao devolve a ativacao a janela principal quando o modal fecha; sem janela
+    // ativa a guarda ShouldBypassGlobalShortcuts (correta) ignora o teclado.
+    window.activateWindow();
+    QApplication::processEvents();
+    SendKey(*window.GetCanvasWidget(), Qt::Key_F4);
+    assert(CurrentTool(window) == ToolId::Airbrush);
+    window.SettingsStore().ResetToDefaults();
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+    QStandardPaths::setTestModeEnabled(true);
+    QApplication app(argc, argv);
+
+    TestDefaultsOnRealWindow();
+    TestThreeBindsOnRealWindow();
+    TestPersistAcrossRestart();
+    TestPreferencesPage();
+    TestPreferencesDialogAppliesOnOk();
+
+    std::cout << "[PASS] ShortcutsUi: all 5 checks passed." << std::endl;
+    return 0;
+}

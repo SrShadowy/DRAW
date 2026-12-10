@@ -1,0 +1,9 @@
+<RCC>
+    <qresource prefix="/fonts">
+        <file alias="NotoSans-Regular.ttf">fonts/NotoSans-Regular.ttf</file>
+        <file alias="NotoSans-Bold.ttf">fonts/NotoSans-Bold.ttf</file>
+    </qresource>
+    <qresource prefix="/mascot">
+        <file alias="sumi-chibi.png">mascot/sumi-chibi.png</file>
+    </qresource>
+</RCC>

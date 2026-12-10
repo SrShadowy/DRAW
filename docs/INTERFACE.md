@@ -1,0 +1,76 @@
+# A interface do DRAW
+
+Um passeio rápido pela janela principal. A ideia é simples: a pintura fica no centro e o resto
+fica à mão sem atrapalhar.
+
+## A janela
+
+| Região | O que tem |
+|---|---|
+| **Menus** | Arquivo, Editar, Seleção, Visualização, Camadas, ajustes, Conexão, Sobre e Filtros |
+| **Barra rápida** (topo) | Novo, Abrir, Salvar, desfazer/refazer, zoom, giro, Espelho, Destacar, Suavização e Layout |
+| **Abas** | Um documento por aba |
+| **Centro** | A tela de pintura |
+| **Esquerda** | Painéis **Ferramentas** e **Rascunho** |
+| **Direita** | Painéis **Cor & Navegador** e **Camadas** |
+| **Barra de status** | Tamanho do documento, memória, posição, pressão e zoom |
+
+Os painéis são docks do Qt: dá para mover, soltar como janela ou esconder. A tecla **Tab** liga o
+modo imersivo, que esconde tudo em volta da tela.
+
+## Ferramentas
+
+Uma tira de botões escolhe a categoria: navegação, mover, seleção, conta-gotas, caneta,
+lápis/marcador, pincel, aerógrafo, mistura, borracha, balde e *Linework*. Ao lado ficam os pincéis
+da categoria e as opções da ferramenta ativa.
+
+- **Pincéis:** tamanho (com botões de tamanhos prontos), tamanho mínimo, densidade, dureza,
+  espaçamento, mistura de cor e estabilizador (0 a 15 e S-1 a S-7).
+- **Editor de pincel:** ponta, textura, sensores e área de teste. Também dá para importar pincéis
+  `.abr`, `.gbr`, `.gih`, `.kpp` e `.bundle`.
+- **Seleção:** retângulo, laço e varinha (Shift adiciona, Ctrl subtrai).
+- **Balde:** clique, arraste ou laço, com tolerância, fechamento de vãos e camada de referência.
+- **Transformação** (Ctrl+T): escalar, girar e inclinar; Enter confirma, Esc cancela.
+- ***Linework*:** traços vetoriais com nós editáveis, numa camada própria.
+
+Também há gradiente, recorte, zoom, rotação, mão, desfoque, borrão (dedo) e linha binária.
+
+## Cor, rascunho e navegador
+
+O painel **Cor & Navegador** tem as abas **Roda**, **Sliders** (RGB e HSV), **Navegador**
+(miniatura para se deslocar pela tela) e **Recentes** (cores usadas e paleta extraída de uma
+imagem). O painel **Rascunho** é um cantinho para misturar tinta.
+
+## Camadas
+
+Camadas normais, vetoriais (*Linework*) e pastas. Para cada uma há 15 modos de mesclagem,
+opacidade, **Travar Alfa**, **Corte** (recorta na camada de baixo), **Referência** (para o balde),
+**Cor** (efeito de cor da camada) e etiqueta colorida.
+
+## Vista
+
+Zoom, giro e espelho mudam só o que se vê, nunca os pixels do desenho. No menu **Visualização**
+também ficam a vista em preto e branco, a janela de imagem de referência e o canvas flutuante.
+
+## Atalhos úteis
+
+| Atalho | Ação |
+|---|---|
+| Espaço ou botão do meio | Arrastar a vista |
+| Roda do mouse / Ctrl + roda | Zoom / girar |
+| Alt + clique | Pegar a cor |
+| Shift + clique | Linha reta a partir do último ponto |
+| `[` e `]` | Tamanho do pincel |
+| B, P, E, G, I | Pincel, caneta, borracha, balde, conta-gotas |
+| X / C | Trocar cores / cor transparente |
+| H / Home | Espelhar / resetar a vista |
+| Ctrl+Z / Ctrl+Y | Desfazer / refazer |
+| Tab | Modo imersivo |
+
+Os atalhos de teclado são personalizáveis em **Preferências** (Ctrl+,), que também reúne salvamento automático, histórico,
+perfis de layout e o editor de tema (ver [`THEME_SYSTEM.md`](THEME_SYSTEM.md)).
+
+## Arquivos
+
+O formato nativo é o `.draw`. O DRAW também abre e salva `.sai2` (avisando o que o formato não
+guarda), abre `.sai`, importa PNG, JPEG, BMP e WebP e exporta imagens.

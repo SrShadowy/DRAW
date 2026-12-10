@@ -1,0 +1,20 @@
+#pragma once
+
+#include "../../core/canvas.hpp"
+#include "../../core/history_manager.hpp"
+
+namespace Draw {
+
+class LayerPanelWidget;
+
+class LayerActionHandler {
+public:
+    // `type`: Raster ou VectorLinework (Folder tem AddFolder).
+    static void NewLayer(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history,
+                         LayerType type = LayerType::Raster);
+    static void AddFolder(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history);
+    static void MergeDown(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history);
+    static void DeleteLayer(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history);
+};
+
+} // namespace Draw

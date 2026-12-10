@@ -1,0 +1,175 @@
+#include "bucket_fill_writer.hpp"
+#include <algorithm>
+#include <memory>
+
+namespace Draw {
+
+namespace {
+
+constexpr uint32_t kChannelMax = 255;
+constexpr uint32_t kFullCoverage = kChannelMax;
+constexpr uint32_t kNeighborhoodCells = 9;   // 3×3 da borda suave
+
+[[nodiscard]] uint32_t Div255(uint32_t v) noexcept {
+    return (v + kChannelMax / 2) / kChannelMax;
+}
+
+[[nodiscard]] uint8_t LerpChannel(uint32_t from, uint32_t to, uint32_t weight) noexcept {
+    return static_cast<uint8_t>(Div255(from * (kChannelMax - weight) + to * weight));
+}
+
+// Cobre `dst` com `fill` na cobertura `coverage` (0–255), em alfa direto. Com transparência bloqueada
+// o alfa fica e só a cor anda até `fill`; pixel transparente não muda. Devolve false se não há o que
+// escrever.
+bool ComposeFill(Color32& dst, Color32 fill, uint32_t coverage, bool lock_alpha) noexcept {
+    const uint32_t src_a = Div255(fill.a * coverage);
+    if (lock_alpha) {
+        if (dst.a == 0) {
+            return false;
+        }
+        dst.r = LerpChannel(dst.r, fill.r, src_a);
+        dst.g = LerpChannel(dst.g, fill.g, src_a);
+        dst.b = LerpChannel(dst.b, fill.b, src_a);
+        return true;
+    }
+    const uint32_t keep = kChannelMax - src_a;
+    const uint32_t out_a = src_a + Div255(dst.a * keep);
+    if (out_a == 0) {
+        return false;
+    }
+    const uint32_t denom = out_a * kChannelMax;
+    const auto channel = [&](uint32_t src, uint32_t under) {
+        const uint32_t num = src * src_a * kChannelMax + under * dst.a * keep;
+        return static_cast<uint8_t>((num + denom / 2) / denom);
+    };
+    dst = Color32(channel(fill.r, dst.r), channel(fill.g, dst.g), channel(fill.b, dst.b),
+                  static_cast<uint8_t>(out_a));
+    return true;
+}
+
+// Escrita da região. Guarda o tile original antes da primeira escrita nele (desfazer) e só cria tile
+// quando há o que escrever.
+class FillWriter {
+public:
+    FillWriter(SparseGrid& grid, Color32 fill, bool lock_alpha,
+               std::unordered_map<uint64_t, TilePtr>* out_old_tiles)
+        : grid_(grid), fill_(fill), lock_alpha_(lock_alpha), out_old_tiles_(out_old_tiles) {}
+
+    // Cobertura cheia sem bloqueio escreve sempre, como o balde fazia antes das opções; os demais
+    // casos só quando o pixel muda.
+    bool Write(int32_t x, int32_t y, uint32_t coverage) {
+        if (!lock_alpha_ && coverage == kFullCoverage) {
+            Store(x, y, fill_);
+            return true;
+        }
+        const Color32 before = Read(x, y);
+        Color32 after = before;
+        if (!ComposeFill(after, fill_, coverage, lock_alpha_) || after == before) {
+            return false;
+        }
+        Store(x, y, after);
+        return true;
+    }
+
+    // Cobertura cheia sem bloqueio num trecho [x0, x1] da linha y: escrita direta na linha do tile.
+    void FillSpan(int32_t x0, int32_t x1, int32_t y) {
+        int32_t x = x0;
+        while (x <= x1) {
+            const int32_t lx = x & 255;
+            const int32_t count = std::min(x1 - x + 1, Tile::SIZE - lx);
+            Tile* tile = TileFor(x >> 8, y >> 8);
+            std::fill_n(tile->Data() + static_cast<size_t>(y & 255) * Tile::SIZE + lx, count, fill_);
+            tile->MarkDirty();
+            x += count;
+        }
+    }
+
+private:
+    [[nodiscard]] Color32 Read(int32_t x, int32_t y) noexcept {
+        const Tile* tile = grid_.GetTile(x >> 8, y >> 8);
+        return tile ? tile->GetPixel(x & 255, y & 255) : Color32::Transparent();
+    }
+
+    // Tile de escrita (guarda o original antes da primeira escrita nele).
+    Tile* TileFor(int32_t tx, int32_t ty) {
+        if (tx != last_tx_ || ty != last_ty_ || !tile_) {
+            last_tx_ = tx;
+            last_ty_ = ty;
+            if (out_old_tiles_) {
+                const uint64_t key = SparseGrid::MakeKey(tx, ty);
+                if (out_old_tiles_->find(key) == out_old_tiles_->end()) {
+                    Tile* orig = grid_.GetTile(tx, ty);
+                    (*out_old_tiles_)[key] = orig ? std::make_shared<Tile>(*orig) : nullptr;
+                }
+            }
+            tile_ = grid_.GetOrCreateTile(tx, ty);
+        }
+        return tile_;
+    }
+
+    void Store(int32_t x, int32_t y, Color32 color) {
+        Tile* tile = TileFor(x >> 8, y >> 8);
+        tile->SetPixel(x & 255, y & 255, color);
+        tile->MarkDirty();
+    }
+
+    SparseGrid& grid_;
+    Color32 fill_;
+    bool lock_alpha_;
+    std::unordered_map<uint64_t, TilePtr>* out_old_tiles_;
+    Tile* tile_ = nullptr;
+    int32_t last_tx_ = -999999;
+    int32_t last_ty_ = -999999;
+};
+
+} // namespace
+
+RectI WriteBucketRegion(SparseGrid& grid, const Selection& sel, const FillMask& region, Color32 fill,
+                        bool antialias, bool lock_alpha, bool grew,
+                        std::unordered_map<uint64_t, TilePtr>* out_old_tiles) {
+    RectI dirty;
+    if (region.IsEmpty()) {
+        return dirty;
+    }
+    RectI area = region.SetBounds();
+    FillWriter writer(grid, fill, lock_alpha, out_old_tiles);
+    // Caminho comum (o de antes das opções): cobertura cheia, trecho a trecho. Só a região que cresceu
+    // pode sair da seleção; a detectada já respeita a seleção.
+    if (!antialias && !lock_alpha && (!grew || !sel.HasSelection())) {
+        for (int32_t y = area.y0; y < area.y1; ++y) {
+            int32_t run_x0 = 0;
+            int32_t run_x1 = 0;
+            for (int32_t x = area.x0; region.NextRun(y, x, area.x1, run_x0, run_x1); x = run_x1 + 1) {
+                writer.FillSpan(run_x0, run_x1, y);
+                dirty.ExpandToInclude(run_x0, y);
+                dirty.ExpandToInclude(run_x1, y);
+            }
+        }
+        return dirty;
+    }
+    if (antialias) {
+        const RectI extent = region.Extent();
+        area = RectI(std::max(extent.x0, area.x0 - 1), std::max(extent.y0, area.y0 - 1),
+                     std::min(extent.x1, area.x1 + 1), std::min(extent.y1, area.y1 + 1));
+    }
+    for (int32_t y = area.y0; y < area.y1; ++y) {
+        for (int32_t x = area.x0; x < area.x1; ++x) {
+            uint32_t coverage = 0;
+            if (region.Get(x, y)) {
+                coverage = kFullCoverage;
+            } else if (antialias) {
+                coverage = static_cast<uint32_t>(region.NeighborCount(x, y)) * kFullCoverage / kNeighborhoodCells;
+            }
+            if (coverage == 0 || (sel.HasSelection() && !sel.IsSelected(x, y))) {
+                continue;
+            }
+            if (writer.Write(x, y, coverage)) {
+                dirty.ExpandToInclude(x, y);
+            }
+        }
+    }
+    return dirty;
+}
+
+
+} // namespace Draw

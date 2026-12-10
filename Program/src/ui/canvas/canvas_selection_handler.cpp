@@ -1,0 +1,380 @@
+#include "canvas_selection_handler.hpp"
+#include "canvas_widget.hpp"
+#include "selection_launcher_widget.hpp"
+#include "../layers/layer_clipboard.hpp"
+#include "../../tools/selection_tool.hpp"
+#include "../../tools/move_tool.hpp"
+#include <algorithm>
+#include <cmath>
+
+namespace Draw {
+
+void CanvasSelectionHandler::ConnectLauncher(CanvasWidget& widget, SelectionLauncherWidget& launcher) {
+    QObject::connect(&launcher, &SelectionLauncherWidget::transformRequested, &widget, &CanvasWidget::StartTransform);
+    QObject::connect(&launcher, &SelectionLauncherWidget::fillRequested, &widget, &CanvasWidget::FillSelection);
+    QObject::connect(&launcher, &SelectionLauncherWidget::clearRequested, &widget, &CanvasWidget::ClearSelection);
+    QObject::connect(&launcher, &SelectionLauncherWidget::invertRequested, &widget, &CanvasWidget::InvertSelection);
+
+    QObject::connect(&launcher, &SelectionLauncherWidget::cropRequested, &widget, [&widget]() {
+        if (widget.canvas_ && widget.canvas_->GetSelection().HasSelection()) {
+            widget.CropCanvas(widget.canvas_->GetSelection().Bounds());
+            UpdateLauncher(widget);
+        }
+    });
+
+    QObject::connect(&launcher, &SelectionLauncherWidget::deselectRequested, &widget, [&widget]() {
+        widget.canvas_->GetSelection().Clear();
+        UpdateLauncher(widget);
+        widget.update();
+    });
+
+    QObject::connect(&launcher, &SelectionLauncherWidget::confirmTransformRequested, &widget, [&widget]() {
+        ConfirmTransform(widget);
+    });
+
+    QObject::connect(&launcher, &SelectionLauncherWidget::cancelTransformRequested, &widget, [&widget]() {
+        CancelTransform(widget);
+    });
+
+    QObject::connect(&launcher, &SelectionLauncherWidget::toggleSkewRequested, &widget, [&widget]() {
+        if (widget.transform_tool_.IsActive()) {
+            TransformMode next_mode = (widget.transform_tool_.Mode() == TransformMode::Skew)
+                ? TransformMode::ScaleRotate
+                : TransformMode::Skew;
+            widget.transform_tool_.SetMode(next_mode);
+            UpdateLauncher(widget);
+            widget.update();
+        }
+    });
+
+    QObject::connect(&launcher, &SelectionLauncherWidget::rotateCwRequested, &widget, [&widget]() {
+        if (widget.transform_tool_.IsActive()) {
+            widget.transform_tool_.RotateDegrees(90.0);
+            UpdateLauncher(widget);
+            widget.update();
+        }
+    });
+}
+
+void CanvasSelectionHandler::UpdateLauncher(CanvasWidget& widget) {
+    if (!widget.selection_launcher_) {
+        return;
+    }
+
+    if (!widget.canvas_->GetSelection().HasSelection() && !widget.transform_tool_.IsActive()) {
+        widget.selection_launcher_->hide();
+        return;
+    }
+
+    widget.selection_launcher_->SetTransformActive(
+        widget.transform_tool_.IsActive(),
+        widget.transform_tool_.Mode() == TransformMode::Skew
+    );
+
+    Vec2 center(widget.width() * 0.5, widget.height() * 0.5);
+    QRectF screen_rect;
+
+    if (widget.transform_tool_.IsActive()) {
+        QRectF b = widget.transform_tool_.GetBoundingBox();
+        Vec2 s0 = widget.CanvasToScreen(Vec2(b.left(), b.top()), center);
+        Vec2 s1 = widget.CanvasToScreen(Vec2(b.right(), b.bottom()), center);
+        screen_rect = QRectF(
+            std::min(s0.x, s1.x),
+            std::min(s0.y, s1.y),
+            std::abs(s1.x - s0.x),
+            std::abs(s1.y - s0.y)
+        );
+    } else {
+        const RectI& b = widget.canvas_->GetSelection().Bounds();
+        Vec2 s0 = widget.CanvasToScreen(Vec2(b.x0, b.y0), center);
+        Vec2 s1 = widget.CanvasToScreen(Vec2(b.x1, b.y1), center);
+
+        screen_rect = QRectF(
+            std::min(s0.x, s1.x),
+            std::min(s0.y, s1.y),
+            std::abs(s1.x - s0.x),
+            std::abs(s1.y - s0.y)
+        );
+    }
+
+    widget.selection_launcher_->UpdatePosition(screen_rect, widget.size());
+}
+
+void CanvasSelectionHandler::ExecuteCrop(CanvasWidget& widget) {
+    if (widget.crop_tool_.HasSelection()) {
+        RectI r = widget.crop_tool_.SelectionRect();
+        widget.crop_tool_.Clear();
+        widget.CropCanvas(r);
+        UpdateLauncher(widget);
+    }
+}
+
+void CanvasSelectionHandler::InvertSelection(CanvasWidget& widget) {
+    widget.canvas_->GetSelection().Invert(widget.canvas_->Width(), widget.canvas_->Height());
+    UpdateLauncher(widget);
+    widget.update();
+}
+
+void CanvasSelectionHandler::ClearSelection(CanvasWidget& widget) {
+    if (!widget.canvas_) {
+        return;
+    }
+    auto tx = widget.BeginTransaction("Limpar Seleção");
+    std::unordered_map<uint64_t, TilePtr> old_tiles;
+    RectI d = SelectionTool::ClearSelectedPixels(*widget.canvas_, &old_tiles);
+    if (!d.IsEmpty()) {
+        Layer* cur = widget.canvas_->ActiveLayer();
+        if (cur) {
+            tx.CaptureOldTiles(cur->Id(), old_tiles);
+            tx.Commit();
+            widget.CoopSubmitTransaction(tx);
+            cur->BumpRevision();
+            emit widget.historyChanged();
+        }
+        widget.UpdateCompositeRect(d);
+        emit widget.strokeUpdated();
+        emit widget.strokeFinished();
+        widget.update();
+    }
+}
+
+void CanvasSelectionHandler::FillSelection(CanvasWidget& widget) {
+    if (!widget.canvas_) {
+        return;
+    }
+    auto tx = widget.BeginTransaction("Preencher Seleção");
+    std::unordered_map<uint64_t, TilePtr> old_tiles;
+    RectI d = SelectionTool::FillSelection(*widget.canvas_, widget.brush_engine_.ActiveColor(), &old_tiles);
+    if (!d.IsEmpty()) {
+        Layer* cur = widget.canvas_->ActiveLayer();
+        if (cur) {
+            tx.CaptureOldTiles(cur->Id(), old_tiles);
+            tx.Commit();
+            widget.CoopSubmitTransaction(tx);
+            cur->BumpRevision();
+            emit widget.historyChanged();
+        }
+        widget.UpdateCompositeRect(d);
+        emit widget.strokeUpdated();
+        emit widget.strokeFinished();
+        widget.update();
+    }
+}
+
+void CanvasSelectionHandler::StartTransform(CanvasWidget& widget) {
+    if (widget.transform_tool_.IsActive()) {
+        return;
+    }
+    widget.transform_tool_.Begin(*widget.canvas_);
+    widget.RecompositeAll();
+    UpdateLauncher(widget);
+    widget.update();
+}
+
+void CanvasSelectionHandler::ConfirmTransform(CanvasWidget& widget) {
+    if (widget.transform_tool_.IsActive()) {
+        bool is_pasted = widget.transform_tool_.IsPastedLayer();
+        int pasted_id = widget.transform_tool_.PastedLayerId();
+
+        RectI d = widget.transform_tool_.Confirm(*widget.canvas_);
+
+        if (is_pasted) {
+            widget.transform_tool_.ResetPastedState();
+            int idx = widget.canvas_->FindLayerIndexById(pasted_id);
+            if (idx >= 0) {
+                widget.History().RecordAddLayer(static_cast<size_t>(idx), widget.canvas_->GetLayerPtr(static_cast<size_t>(idx)));
+                emit widget.historyChanged();
+            }
+        } else {
+            Layer* cur = widget.canvas_ ? widget.canvas_->ActiveLayer() : nullptr;
+            int layer_id = cur ? cur->Id() : 0;
+            if (layer_id != 0 && !widget.transform_tool_.OldTiles().empty()) {
+                auto tx = widget.BeginTransaction("Transformação Livre");
+                tx.CaptureOldTiles(layer_id, widget.transform_tool_.OldTiles());
+                tx.Commit();
+                widget.CoopSubmitTransaction(tx);
+                if (cur) {
+                    cur->BumpRevision();
+                }
+                emit widget.historyChanged();
+            }
+        }
+
+        widget.UpdateCompositeRect(d);
+        UpdateLauncher(widget);
+        emit widget.strokeUpdated();
+        emit widget.strokeFinished();
+        widget.update();
+    }
+}
+
+void CanvasSelectionHandler::CancelTransform(CanvasWidget& widget) {
+    if (widget.transform_tool_.IsActive()) {
+        bool is_pasted = widget.transform_tool_.IsPastedLayer();
+        RectI d = widget.transform_tool_.Cancel(*widget.canvas_);
+
+        if (is_pasted) {
+            widget.RecompositeAll();
+            emit widget.historyChanged();
+        } else {
+            widget.UpdateCompositeRect(d);
+        }
+
+        UpdateLauncher(widget);
+        emit widget.strokeUpdated();
+        emit widget.strokeFinished();
+        widget.update();
+    }
+}
+
+void CanvasSelectionHandler::CropCanvas(CanvasWidget& widget, const RectI& target) {
+    if (!widget.canvas_) {
+        return;
+    }
+    int32_t clamped_x0 = std::clamp(target.x0, 0, widget.canvas_->Width() - 1);
+    int32_t clamped_y0 = std::clamp(target.y0, 0, widget.canvas_->Height() - 1);
+    int32_t clamped_x1 = std::clamp(target.x1, clamped_x0 + 1, widget.canvas_->Width());
+    int32_t clamped_y1 = std::clamp(target.y1, clamped_y0 + 1, widget.canvas_->Height());
+    RectI clamped(clamped_x0, clamped_y0, clamped_x1, clamped_y1);
+
+    auto crop_data = std::make_shared<CropCanvasData>();
+    crop_data->old_width = widget.canvas_->Width();
+    crop_data->old_height = widget.canvas_->Height();
+    for (size_t i = 0; i < widget.canvas_->LayerCount(); ++i) {
+        Layer* l = widget.canvas_->GetLayer(i);
+        if (l) {
+            // Grid de Linework e re-derivado do modelo no Undo: snapshotar os tiles seria copia
+            // profunda inutil contra o orcamento de 512 MB do historico (I3).
+            if (l->Linework()) {
+                crop_data->old_linework.emplace_back(l->Id(), *l->Linework());
+            } else {
+                crop_data->old_layer_grids.emplace_back(l->Id(), l->Grid());
+            }
+        }
+    }
+
+    if (widget.canvas_->Crop(clamped) == Status::Success) {
+        crop_data->new_width = widget.canvas_->Width();
+        crop_data->new_height = widget.canvas_->Height();
+        for (size_t i = 0; i < widget.canvas_->LayerCount(); ++i) {
+            Layer* l = widget.canvas_->GetLayer(i);
+            if (l) {
+                if (l->Linework()) {
+                    crop_data->new_linework.emplace_back(l->Id(), *l->Linework());
+                } else {
+                    crop_data->new_layer_grids.emplace_back(l->Id(), l->Grid());
+                }
+            }
+        }
+        widget.History().RecordCrop(std::move(crop_data));
+        widget.RecompositeAll();
+        emit widget.canvasCropped();
+        emit widget.strokeUpdated();
+        emit widget.strokeFinished();
+        emit widget.historyChanged();
+        UpdateLauncher(widget);
+        widget.update();
+    }
+}
+
+void CanvasSelectionHandler::MoveActiveLayer(CanvasWidget& widget, int32_t dx, int32_t dy) {
+    if (!widget.canvas_) {
+        return;
+    }
+    std::vector<std::pair<int32_t, int32_t>> dirty;
+    const Layer* active = widget.canvas_->ActiveLayer();
+    const SparseGrid before = (active && widget.CoopInSession()) ? active->Grid() : SparseGrid();
+    if (MoveTool::Nudge(*widget.canvas_, widget.History(), dx, dy, dirty)) {
+        if (widget.CoopInSession()) {
+            widget.CoopSubmitMove(active->Id(), before);
+        }
+        widget.UpdateCompositeTiles(dirty);
+        widget.update();
+        emit widget.historyChanged();
+        emit widget.strokeUpdated();
+        emit widget.strokeFinished();
+    }
+}
+
+void CanvasSelectionHandler::Copy(CanvasWidget& widget) {
+    if (widget.canvas_) {
+        LayerClipboard::Copy(*widget.canvas_);
+    }
+}
+
+void CanvasSelectionHandler::Cut(CanvasWidget& widget) {
+    if (widget.canvas_) {
+        if (widget.CoopInSession()) {
+            CutInRoom(widget);
+            return;
+        }
+        if (LayerClipboard::Cut(*widget.canvas_, &widget.History())) {
+            widget.RecompositeAll();
+            widget.update();
+            emit widget.historyChanged();
+            emit widget.strokeUpdated();
+        }
+    }
+}
+
+void CanvasSelectionHandler::CutInRoom(CanvasWidget& widget) {
+    Canvas& canvas = *widget.canvas_;
+    if (canvas.GetSelection().HasSelection()) {
+        // Copiar + limpar: o limpar ja envia o delta.
+        if (widget.CoopCanEditActive() && LayerClipboard::Copy(canvas)) {
+            ClearSelection(widget);
+        }
+        return;
+    }
+    // Sem selecao a camada sai: o pedido vai pela mesma diferenca de arvore do painel.
+    const Layer* active = canvas.ActiveLayer();
+    if (!active || !widget.coop_hooks_.allow_stroke || !widget.coop_hooks_.allow_stroke(active->Id()) ||
+        !LayerClipboard::Cut(canvas, nullptr)) {
+        return;
+    }
+    widget.RecompositeAll();
+    if (widget.coop_hooks_.layers_changed) {
+        widget.coop_hooks_.layers_changed();
+    }
+    emit widget.strokeUpdated();
+}
+
+void CanvasSelectionHandler::StartPastedTransform(CanvasWidget& widget, int layer_id) {
+    if (!widget.canvas_) {
+        return;
+    }
+    if (widget.transform_tool_.IsActive()) {
+        ConfirmTransform(widget);
+    }
+    widget.transform_tool_.BeginPastedLayer(*widget.canvas_, layer_id);
+    UpdateLauncher(widget);
+    widget.RecompositeAll();
+    widget.update();
+    emit widget.historyChanged();
+    emit widget.strokeUpdated();
+}
+
+void CanvasSelectionHandler::Paste(CanvasWidget& widget) {
+    if (!widget.canvas_) {
+        return;
+    }
+    if (widget.CoopInSession()) {
+        // Cola num canvas de rascunho e entrega o conteudo a sala, sem tocar no documento.
+        Canvas scratch(widget.canvas_->Width(), widget.canvas_->Height(), widget.canvas_->DPI());
+        scratch.GetSelection() = widget.canvas_->GetSelection();
+        const size_t before = scratch.LayerCount();
+        if (widget.coop_hooks_.paste_layer && LayerClipboard::Paste(scratch, nullptr) &&
+            scratch.LayerCount() > before) {
+            widget.coop_hooks_.paste_layer(scratch.GetLayer(scratch.LayerCount() - 1)->Clone());
+        }
+        return;
+    }
+    if (LayerClipboard::Paste(*widget.canvas_, nullptr)) {
+        Layer* pasted = widget.canvas_->ActiveLayer();
+        if (pasted) {
+            StartPastedTransform(widget, pasted->Id());
+        }
+    }
+}
+
+} // namespace Draw

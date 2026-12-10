@@ -1,0 +1,34 @@
+#pragma once
+
+#include "../../core/types.hpp"
+#include "../workspace/user_settings_store.hpp"
+#include <QWidget>
+#include <vector>
+
+class QGridLayout;
+
+namespace Draw {
+
+// F30 — cores recentes e paleta extraida de uma imagem (apenas preferencias, nunca documento).
+class ColorPaletteWidget : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit ColorPaletteWidget(UserSettingsStore& store, QWidget* parent = nullptr);
+
+    // Recria as amostras a partir do settings.bin em memoria.
+    void Refresh();
+
+signals:
+    void colorPicked(Draw::Color32 color);
+
+private:
+    void BuildUi();
+    void FillGrid(QGridLayout* grid, const std::vector<Color32>& colors);
+
+    UserSettingsStore& store_;
+    QGridLayout* recent_grid_ = nullptr;
+    QGridLayout* palette_grid_ = nullptr;
+};
+
+} // namespace Draw

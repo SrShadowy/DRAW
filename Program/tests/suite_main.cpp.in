@@ -1,0 +1,55 @@
+// Gerado pelo CMake (tests/CMakeLists.txt, draw_finalize_suite) — não editar.
+// Vários testes num executável só (liga uma vez). Cada teste roda no próprio processo:
+// `@SUITE@ <Nome>` chama só o main daquele teste (renomeado no CMake). Um conjunto
+// (draw_suite_group) é uma entrada do CTest que chama vários em sequência.
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+
+namespace {
+
+using TestMain = int (*)(int, char**);
+
+// Conjunto (draw_suite_group): roda os testes em sequência e para no primeiro que falhar.
+int RunGroup(std::initializer_list<TestMain> members, int argc, char** argv) {
+    for (TestMain run : members) {
+        const int rc = run(argc, argv);
+        if (rc != 0) {
+            return rc;
+        }
+    }
+    return 0;
+}
+
+} // namespace
+
+@SUITE_DECLS@
+namespace {
+
+struct SuiteCase {
+    const char* name;
+    int (*run)(int, char**);
+};
+
+const SuiteCase kCases[] = {
+@SUITE_ROWS@
+};
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc >= 2) {
+        for (const SuiteCase& c : kCases) {
+            if (std::strcmp(c.name, argv[1]) == 0) {
+                argv[1] = argv[0];   // o teste vê o próprio nome em argv[0], como antes
+                return c.run(argc - 1, argv + 1);
+            }
+        }
+        std::fprintf(stderr, "Teste desconhecido: %s\n", argv[1]);
+    }
+    std::fprintf(stderr, "Uso: %s <Teste>. Testes:\n", argv[0]);
+    for (const SuiteCase& c : kCases) {
+        std::fprintf(stderr, "  %s\n", c.name);
+    }
+    return 2;
+}

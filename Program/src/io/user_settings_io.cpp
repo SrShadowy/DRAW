@@ -1,0 +1,202 @@
+#include "user_settings_io.hpp"
+#include "user_settings_shortcuts_io.hpp"
+#include "user_settings_bucket_io.hpp"
+#include "atomic_file.hpp"
+#include "state_crc32.hpp"
+#include <algorithm>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <type_traits>
+#include <vector>
+
+namespace Draw {
+
+namespace {
+
+// v1 congelado a partir do dia em que foi criado; campo novo entra no FIM com bump de versao.
+struct UserSettingsHeaderV1 {
+    char magic[8]{};
+    uint32_t version = kUserSettingsVersion;
+    uint8_t autosave_enabled = kDefaultAutosaveEnabled;
+    uint8_t floating_always_on_top = kDefaultFloatingAlwaysOnTop;
+    uint16_t reserved = 0;
+    uint32_t autosave_interval_seconds = kDefaultAutosaveIntervalSeconds;
+    uint32_t history_max_megabytes = kDefaultHistoryMegabytes;
+    uint32_t history_max_steps = kDefaultHistorySteps;
+    // Dois blobs: apelido e ultimo endereco do Coop.
+    uint32_t nick_len = 0;
+    uint32_t address_len = 0;
+    uint32_t payload_crc32 = 0;
+};
+
+static_assert(std::is_trivially_copyable_v<UserSettingsHeaderV1>);
+
+bool IsSaneShortcutRecord(const ShortcutOverrideRecord& record) noexcept {
+    if (record.action_key.empty() || record.action_key.size() > kMaxShortcutTextBytes) {
+        return false;
+    }
+    return std::all_of(record.keys.begin(), record.keys.end(), [](const std::string& key) {
+        return key.size() <= kMaxShortcutTextBytes;
+    });
+}
+
+} // namespace
+
+void UserSettingsIO::Sanitize(UserSettings& s) noexcept {
+    s.autosave_interval_seconds = std::clamp(s.autosave_interval_seconds,
+                                             kAutosaveMinSeconds, kAutosaveMaxSeconds);
+    s.history_max_megabytes = std::clamp(s.history_max_megabytes,
+                                         kHistoryMinMegabytes, kHistoryMaxMegabytes);
+    s.history_max_steps = std::clamp(s.history_max_steps, kHistoryMinSteps, kHistoryMaxSteps);
+    if (s.coop_nick.size() > kMaxNickBytes) {
+        s.coop_nick.resize(kMaxNickBytes);
+    }
+    if (s.coop_last_address.size() > kMaxAddressBytes) {
+        s.coop_last_address.resize(kMaxAddressBytes);
+    }
+    std::erase_if(s.shortcut_overrides, [](const ShortcutOverrideRecord& record) {
+        return !IsSaneShortcutRecord(record);
+    });
+    if (s.shortcut_overrides.size() > kMaxShortcutOverrides) {
+        s.shortcut_overrides.resize(kMaxShortcutOverrides);
+    }
+    UserSettingsBucketIO::Sanitize(s.bucket);
+    UserSettingsBucketIO::Sanitize(s.wand);
+    UserSettingsPaletteIO::Sanitize(s.palette);
+    UserSettingsShapeIO::Sanitize(s.auto_shape);
+}
+
+bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings) {
+    UserSettings sane = settings;
+    Sanitize(sane);
+
+    std::filesystem::path fs_path(path);
+    if (fs_path.has_parent_path()) {
+        std::error_code ec;
+        std::filesystem::create_directories(fs_path.parent_path(), ec);
+    }
+
+    UserSettingsHeaderV1 hdr{};
+    std::memcpy(hdr.magic, kUserSettingsMagic, sizeof(kUserSettingsMagic));
+    hdr.version = kUserSettingsVersion;
+    hdr.autosave_enabled = sane.autosave_enabled ? 1 : 0;
+    hdr.floating_always_on_top = sane.floating_always_on_top ? 1 : 0;
+    hdr.autosave_interval_seconds = sane.autosave_interval_seconds;
+    hdr.history_max_megabytes = sane.history_max_megabytes;
+    hdr.history_max_steps = sane.history_max_steps;
+    hdr.nick_len = static_cast<uint32_t>(sane.coop_nick.size());
+    hdr.address_len = static_cast<uint32_t>(sane.coop_last_address.size());
+
+    uint32_t crc = UpdateCrc32(&hdr, offsetof(UserSettingsHeaderV1, payload_crc32));
+    if (!sane.coop_nick.empty()) {
+        crc = UpdateCrc32(sane.coop_nick.data(), sane.coop_nick.size(), crc);
+    }
+    if (!sane.coop_last_address.empty()) {
+        crc = UpdateCrc32(sane.coop_last_address.data(), sane.coop_last_address.size(), crc);
+    }
+    hdr.payload_crc32 = ~crc;
+
+    AtomicFileWriter writer(path);
+    if (!writer.IsOpen()) {
+        return false;
+    }
+    writer.Stream().write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
+    if (!sane.coop_nick.empty()) {
+        writer.Stream().write(sane.coop_nick.data(),
+                              static_cast<std::streamsize>(sane.coop_nick.size()));
+    }
+    if (!sane.coop_last_address.empty()) {
+        writer.Stream().write(sane.coop_last_address.data(),
+                              static_cast<std::streamsize>(sane.coop_last_address.size()));
+    }
+    // F12: apendice depois do payload v1 (o leitor v1 ignora bytes extras).
+    UserSettingsShortcutsIO::Write(writer.Stream(), sane.shortcut_overrides);
+    // F23b: depois do de atalhos (nenhum dos dois leitores anteriores olha alem do proprio bloco).
+    UserSettingsBucketIO::Write(writer.Stream(), sane.bucket);
+    UserSettingsBucketIO::Write(writer.Stream(), sane.wand, kWandChunkMagic);   // F23f
+    UserSettingsPaletteIO::Write(writer.Stream(), sane.palette);               // F30
+    UserSettingsShapeIO::Write(writer.Stream(), sane.auto_shape);              // F26
+    return writer.Commit() == Status::Success;
+}
+
+bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in.is_open()) {
+        return false;
+    }
+    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),
+                               std::istreambuf_iterator<char>());
+    if (bytes.size() < sizeof(UserSettingsHeaderV1) || bytes.size() > kMaxUserSettingsFileBytes) {
+        return false;
+    }
+
+    UserSettingsHeaderV1 hdr{};
+    std::memcpy(&hdr, bytes.data(), sizeof(hdr));
+    if (std::memcmp(hdr.magic, kUserSettingsMagic, sizeof(kUserSettingsMagic)) != 0) {
+        return false;
+    }
+    if (hdr.version != kUserSettingsVersion) {
+        return false;
+    }
+    if (hdr.nick_len > kMaxNickBytes || hdr.address_len > kMaxAddressBytes) {
+        return false;
+    }
+
+    const size_t expected = sizeof(hdr) + hdr.nick_len + hdr.address_len;
+    if (bytes.size() < expected) {
+        return false;
+    }
+
+    uint32_t crc = UpdateCrc32(&hdr, offsetof(UserSettingsHeaderV1, payload_crc32));
+    size_t cursor = sizeof(hdr);
+    std::string nick;
+    if (hdr.nick_len > 0) {
+        nick.assign(reinterpret_cast<const char*>(bytes.data() + cursor), hdr.nick_len);
+        cursor += hdr.nick_len;
+        crc = UpdateCrc32(nick.data(), nick.size(), crc);
+    }
+    std::string address;
+    if (hdr.address_len > 0) {
+        address.assign(reinterpret_cast<const char*>(bytes.data() + cursor), hdr.address_len);
+        crc = UpdateCrc32(address.data(), address.size(), crc);
+    }
+    if ((~crc) != hdr.payload_crc32) {
+        return false;
+    }
+
+    UserSettings s;
+    s.autosave_enabled = hdr.autosave_enabled != 0;
+    s.floating_always_on_top = hdr.floating_always_on_top != 0;
+    s.autosave_interval_seconds = hdr.autosave_interval_seconds;
+    s.history_max_megabytes = hdr.history_max_megabytes;
+    s.history_max_steps = hdr.history_max_steps;
+    s.coop_nick = std::move(nick);
+    s.coop_last_address = std::move(address);
+    // F12: apendice opcional. Ausente ou corrompido = atalhos de fabrica, sem perder o resto.
+    UserSettingsShortcutsIO::Read(bytes.data() + expected, bytes.size() - expected,
+                                  s.shortcut_overrides);
+    // F23b: apendice do balde logo depois do de atalhos (ou do payload, sem atalhos).
+    const size_t bucket_at = expected + UserSettingsShortcutsIO::ChunkBytes(bytes.data() + expected,
+                                                                            bytes.size() - expected);
+    UserSettingsBucketIO::Read(bytes.data() + bucket_at, bytes.size() - bucket_at, s.bucket);
+    // F23f: varinha logo depois do balde (ou no lugar dele, se o balde estiver no padrão).
+    const size_t wand_at = bucket_at + UserSettingsBucketIO::ChunkBytes(bytes.data() + bucket_at,
+                                                                       bytes.size() - bucket_at, kBucketChunkMagic);
+    UserSettingsBucketIO::Read(bytes.data() + wand_at, bytes.size() - wand_at, s.wand, kWandChunkMagic);
+    // F30: apendice final. Ausente/corrompido mantem as listas vazias, sem perder o resto.
+    const size_t palette_at = wand_at + UserSettingsBucketIO::ChunkBytes(bytes.data() + wand_at,
+                                                                        bytes.size() - wand_at,
+                                                                        kWandChunkMagic);
+    UserSettingsPaletteIO::Read(bytes.data() + palette_at, bytes.size() - palette_at, s.palette);
+    // F26: depois da paleta. Ausente/corrompido = padrão.
+    const size_t shape_at = palette_at + UserSettingsPaletteIO::ChunkBytes(bytes.data() + palette_at,
+                                                                          bytes.size() - palette_at);
+    UserSettingsShapeIO::Read(bytes.data() + shape_at, bytes.size() - shape_at, s.auto_shape);
+    Sanitize(s);
+    out = std::move(s);
+    return true;
+}
+
+} // namespace Draw

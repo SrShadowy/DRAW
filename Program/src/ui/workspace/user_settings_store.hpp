@@ -1,0 +1,61 @@
+#pragma once
+
+#include "../../io/user_settings_io.hpp"
+#include <QObject>
+#include <QTimer>
+#include <QString>
+#include <optional>
+
+namespace Draw {
+
+inline constexpr char kUserSettingsFileName[] = "settings.bin";
+inline constexpr int kBucketSaveDelayMs = 400;
+
+// F9a — ponte Qt entre o arquivo `settings.bin` (C++ puro, `io/user_settings_io`) e o resto da UI.
+// Guarda as preferencias em memoria e grava atomicamente a cada mudanca; nunca deixa a UI falar
+// com o disco diretamente (um unico ponto de escrita, como o WorkspaceLayoutStore faz com o layout).
+class UserSettingsStore : public QObject {
+    Q_OBJECT
+
+public:
+    explicit UserSettingsStore(QObject* parent = nullptr);
+    ~UserSettingsStore() override;   // grava opções do balde ainda pendentes
+
+    // Le `settings.bin`; ausente/corrompido mantem os padroes de fabrica. Na primeira execucao
+    // migra apelido/ultimo endereco do Coop que ainda estavam no QSettings. Devolve true se leu
+    // um arquivo valido do disco.
+    bool Initialize(const QString& data_dir = {});
+
+    [[nodiscard]] const UserSettings& Settings() const noexcept { return settings_; }
+    // Sanitiza, guarda em memoria e grava. Emite settingsChanged() mesmo se o disco falhar:
+    // o valor vale para a sessao atual (o arquivo e a persistencia, nao a verdade).
+    void SetSettings(const UserSettings& settings);
+    // F9a: atualiza a identidade do Coop, mesclando com o que ja esta em disco. `last_address`
+    // ausente = nao mexer (criar sala nao tem endereco de destino e nao pode apagar o do convite).
+    void UpdateCoopIdentity(const std::string& nick, const std::optional<std::string>& last_address);
+    // F23b: opcoes do balde. Valem na hora em memoria; o disco e gravado kBucketSaveDelayMs depois da
+    // ultima mudanca (arrastar o slider nao vira uma gravacao por passo). Nao emite settingsChanged.
+    void UpdateBucketOptions(const BucketSettings& options);
+    void UpdateWandOptions(const BucketSettings& options);   // F23f, mesma regra
+    // F30: cores recentes e paleta extraida de imagem. Mesma regra de debounce das opcoes de ferramenta.
+    void AddRecentColor(Draw::Color32 color);
+    void SetImagePalette(const std::vector<Draw::Color32>& palette);
+    // Volta aos padroes de fabrica (o dialogo "Restaurar padrões").
+    void ResetToDefaults();
+
+    void SaveNow();
+
+signals:
+    void settingsChanged();
+    // F30: o widget de amostras se atualiza sem disparar ApplyUserSettings (evita loop).
+    void paletteChanged();
+
+private:
+    void MigrateLegacySettings();
+
+    QString path_;
+    UserSettings settings_;
+    QTimer bucket_save_timer_;
+};
+
+} // namespace Draw

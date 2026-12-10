@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>BrushTextureRecipeForm</class>
+ <widget class="QWidget" name="BrushTextureRecipeForm">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>600</width>
+    <height>160</height>
+   </rect>
+  </property>
+  <layout class="QVBoxLayout" name="recipeLayout">
+   <property name="leftMargin">
+    <number>6</number>
+   </property>
+   <property name="topMargin">
+    <number>6</number>
+   </property>
+   <property name="rightMargin">
+    <number>6</number>
+   </property>
+   <property name="bottomMargin">
+    <number>6</number>
+   </property>
+   <item>
+    <widget class="QGroupBox" name="recipeBox">
+     <property name="title">
+      <string>Gerar textura</string>
+     </property>
+     <layout class="QGridLayout" name="recipeGrid">
+      <item row="0" column="0">
+       <widget class="QLabel" name="labelSource">
+        <property name="text">
+         <string>Fonte:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1" colspan="3">
+       <widget class="QComboBox" name="comboSource">
+        <item>
+         <property name="text">
+          <string>Fixa (desenhada ou importada)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Imagem (ajustável)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Ruído</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Grão de papel</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Tela (trama)</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Hachura</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Pontilhado</string>
+         </property>
+        </item>
+       </widget>
+      </item>
+      <item row="0" column="4">
+       <widget class="QPushButton" name="btnPickImage">
+        <property name="text">
+         <string>Escolher imagem...</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="labelSize">
+        <property name="text">
+         <string>Tamanho:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QComboBox" name="comboSize">
+        <item>
+         <property name="text">
+          <string>128 px</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>256 px</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>512 px</string>
+         </property>
+        </item>
+       </widget>
+      </item>
+      <item row="1" column="2">
+       <widget class="QLabel" name="labelDetail">
+        <property name="text">
+         <string>Detalhe:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="3">
+       <widget class="QSpinBox" name="spinDetail">
+        <property name="suffix">
+         <string> px</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="4">
+       <widget class="QWidget" name="seedRow">
+        <layout class="QHBoxLayout" name="seedLayout">
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="labelSeed">
+           <property name="text">
+            <string>Semente:</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QSpinBox" name="spinSeed"/>
+         </item>
+         <item>
+          <widget class="QPushButton" name="btnNewSeed">
+           <property name="toolTip">
+            <string>Outra variação do mesmo padrão</string>
+           </property>
+           <property name="text">
+            <string>Sortear</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="labelScale">
+        <property name="text">
+         <string>Escala:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QDoubleSpinBox" name="spinScale">
+        <property name="decimals">
+         <number>2</number>
+        </property>
+        <property name="suffix">
+         <string> ×</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="2">
+       <widget class="QLabel" name="labelBrightness">
+        <property name="text">
+         <string>Brilho:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="3">
+       <widget class="QDoubleSpinBox" name="spinBrightness">
+        <property name="decimals">
+         <number>2</number>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="4">
+       <widget class="QCheckBox" name="checkInvert">
+        <property name="text">
+         <string>Inverter</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="0">
+       <widget class="QLabel" name="labelContrast">
+        <property name="text">
+         <string>Contraste:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QDoubleSpinBox" name="spinContrast">
+        <property name="decimals">
+         <number>2</number>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="2">
+       <widget class="QLabel" name="labelCutoff">
+        <property name="text">
+         <string>Corte:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="3">
+       <widget class="QComboBox" name="comboCutoff">
+        <item>
+         <property name="text">
+          <string>Sem corte</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Fora da faixa vira vazio</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Fora da faixa vira cheio</string>
+         </property>
+        </item>
+       </widget>
+      </item>
+      <item row="3" column="4">
+       <widget class="QWidget" name="cutoffRow">
+        <layout class="QHBoxLayout" name="cutoffLayout">
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QSpinBox" name="spinCutoffLeft"/>
+         </item>
+         <item>
+          <widget class="QLabel" name="labelCutoffTo">
+           <property name="text">
+            <string>a</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QSpinBox" name="spinCutoffRight"/>
+         </item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

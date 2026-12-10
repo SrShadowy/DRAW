@@ -1,0 +1,622 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>StartMain</class>
+ <widget class="QMainWindow" name="StartMain">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1100</width>
+    <height>680</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>DRAW - Digital Raster Art Workspace</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="centralLayout" stretch="0,0,1">
+    <property name="spacing">
+     <number>0</number>
+    </property>
+    <property name="leftMargin">
+     <number>0</number>
+    </property>
+    <property name="topMargin">
+     <number>0</number>
+    </property>
+    <property name="rightMargin">
+     <number>0</number>
+    </property>
+    <property name="bottomMargin">
+     <number>0</number>
+    </property>
+    <item>
+     <widget class="QScrollArea" name="QuickBarScrollArea">
+      <property name="sizePolicy">
+       <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+        <horstretch>0</horstretch>
+        <verstretch>0</verstretch>
+       </sizepolicy>
+      </property>
+      <property name="frameShape">
+       <enum>QFrame::NoFrame</enum>
+      </property>
+      <property name="verticalScrollBarPolicy">
+       <enum>Qt::ScrollBarAlwaysOff</enum>
+      </property>
+      <property name="horizontalScrollBarPolicy">
+       <enum>Qt::ScrollBarAsNeeded</enum>
+      </property>
+      <property name="widgetResizable">
+       <bool>true</bool>
+      </property>
+      <widget class="Draw::QuickBarWidget" name="quickBar"/>
+     </widget>
+    </item>
+    <item>
+     <!-- F11b: cada aba carrega ◇ (desacoplar) e × (fechar). A primeira aba entra no código. -->
+     <widget class="Draw::DocTabBar" name="DocTabBar"/>
+    </item>
+    <item>
+     <!-- F11: o canvas mora aqui. Solto, o slot mostra o aviso (ou o retrato da aba encaixada, F11b);
+          reencaixar devolve o MESMO CanvasWidget (G6 = 1), inserido no código. -->
+     <widget class="QWidget" name="canvasSlot">
+      <layout class="QVBoxLayout" name="canvasSlotLayout" stretch="0,1">
+       <property name="spacing">
+        <number>0</number>
+       </property>
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QLabel" name="CanvasFloatingPlaceholder">
+         <property name="text">
+          <string>O canvas está flutuando.
+Reencaixe pela janela dele ou pelo menu Visualização.</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignCenter</set>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="Draw::CanvasSnapshotView" name="CanvasSnapshotView"/>
+       </item>
+      </layout>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QMenuBar" name="menubar">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>1103</width>
+     <height>23</height>
+    </rect>
+   </property>
+   <widget class="QMenu" name="menuArquivo">
+    <property name="title">
+     <string>&amp;Arquivo</string>
+    </property>
+    <addaction name="actionNovo"/>
+    <addaction name="actionAbrir"/>
+    <addaction name="actionImportarImagem"/>
+    <addaction name="actionSalvar"/>
+    <addaction name="actionSalvarComo"/>
+    <addaction name="separator"/>
+    <addaction name="actionExportarImagem"/>
+    <addaction name="separator"/>
+    <addaction name="actionFecharAba"/>
+    <addaction name="separator"/>
+    <addaction name="actionSair"/>
+   </widget>
+   <widget class="QMenu" name="menuEditar">
+    <property name="title">
+     <string>&amp;Editar</string>
+    </property>
+    <addaction name="actionDesfazer"/>
+    <addaction name="actionRefazer"/>
+    <addaction name="separator"/>
+    <addaction name="actionRecortar"/>
+    <addaction name="actionCopiar"/>
+    <addaction name="actionColar"/>
+    <addaction name="separator"/>
+    <addaction name="actionTransformacaoLivre"/>
+    <addaction name="actionAgruparDesagrupar"/>
+   </widget>
+   <widget class="QMenu" name="menuSelecao">
+    <property name="title">
+     <string>&amp;Seleção</string>
+    </property>
+    <addaction name="actionSelecionarTudo"/>
+    <addaction name="actionDesmarcar"/>
+    <addaction name="actionInverterSelecao"/>
+    <addaction name="separator"/>
+    <addaction name="actionPreencherSelecao"/>
+    <addaction name="actionLimparConteudo"/>
+    <addaction name="actionRecortarSelecao"/>
+   </widget>
+   <widget class="QMenu" name="menuVisualizacao">
+    <property name="title">
+     <string>&amp;Visualização</string>
+    </property>
+    <addaction name="actionZoomIn"/>
+    <addaction name="actionZoomOut"/>
+    <addaction name="actionResetarVista"/>
+    <addaction name="separator"/>
+    <addaction name="actionEspelharHorizontal"/>
+    <addaction name="actionResetarRotacao"/>
+    <addaction name="actionGirar90Horario"/>
+    <addaction name="actionGirar90AntiHorario"/>
+    <addaction name="ActionViewGrayscale"/>
+    <addaction name="ActionReferenceWindow"/>
+    <addaction name="separator"/>
+    <addaction name="actionCanvasFlutuante"/>
+   </widget>
+   <widget class="QMenu" name="menuCamadas">
+    <property name="title">
+     <string>&amp;Camadas</string>
+    </property>
+    <addaction name="actionNovaCamada"/>
+    <addaction name="actionNovoGrupo"/>
+    <addaction name="actionMesclarAbaixo"/>
+    <addaction name="separator"/>
+    <addaction name="actionExcluirCamada"/>
+    <addaction name="action_Altarar_a_cor_da_camada"/>
+   </widget>
+   <widget class="QMenu" name="menuSobre">
+    <property name="title">
+     <string>&amp;Sobre</string>
+    </property>
+    <addaction name="actionSobre_o_Programa"/>
+    <addaction name="actionSobre_a_Sumi"/>
+    <addaction name="separator"/>
+    <addaction name="actionCreditos"/>
+    <addaction name="separator"/>
+    <addaction name="actionVerLogs"/>
+   </widget>
+   <widget class="QMenu" name="menuOpc_e">
+    <property name="title">
+     <string>&amp;Filtros</string>
+    </property>
+    <addaction name="actionBrilhoContraste"/>
+    <addaction name="actionMatizSaturacao"/>
+    <addaction name="separator"/>
+    <addaction name="actionDesfoqueGaussiano"/>
+   </widget>
+   <widget class="QMenu" name="menuSettings">
+    <property name="title">
+     <string>ajustes</string>
+    </property>
+    <addaction name="actionPreferencias"/>
+   </widget>
+   <addaction name="menuArquivo"/>
+   <addaction name="menuEditar"/>
+   <addaction name="menuSelecao"/>
+   <addaction name="menuVisualizacao"/>
+   <addaction name="menuCamadas"/>
+   <addaction name="menuSettings"/>
+   <addaction name="menuSobre"/>
+   <addaction name="menuOpc_e"/>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+  <widget class="QDockWidget" name="DockTool">
+   <property name="windowTitle">
+    <string>Ferramentas</string>
+   </property>
+   <attribute name="dockWidgetArea">
+    <number>1</number>
+   </attribute>
+   <widget class="Draw::ToolPanelWidget" name="toolPanel"/>
+  </widget>
+  <widget class="QDockWidget" name="DockScratchpad">
+   <property name="windowTitle">
+    <string>Rascunho</string>
+   </property>
+   <attribute name="dockWidgetArea">
+    <number>1</number>
+   </attribute>
+   <widget class="Draw::ScratchpadWidget" name="scratchpad"/>
+  </widget>
+  <widget class="QDockWidget" name="DockColor">
+   <property name="windowTitle">
+    <string>Cor &amp; Navegador</string>
+   </property>
+   <attribute name="dockWidgetArea">
+    <number>2</number>
+   </attribute>
+   <widget class="QTabWidget" name="colorTabs">
+    <!-- A aba "Recentes" (F30) entra no código: o widget recebe a loja de preferências. -->
+    <widget class="Draw::ColorWheelWidget" name="colorWheel">
+     <attribute name="title">
+      <string>Roda</string>
+     </attribute>
+    </widget>
+    <widget class="Draw::ColorSlidersWidget" name="colorSliders">
+     <attribute name="title">
+      <string>Sliders</string>
+     </attribute>
+    </widget>
+    <widget class="Draw::NavigatorWidget" name="navigator">
+     <attribute name="title">
+      <string>Navegador</string>
+     </attribute>
+    </widget>
+   </widget>
+  </widget>
+  <!-- O painel de camadas entra no código: o widget recebe o canvas. -->
+  <widget class="QDockWidget" name="DockLayer">
+   <property name="windowTitle">
+    <string>Camadas</string>
+   </property>
+   <attribute name="dockWidgetArea">
+    <number>2</number>
+   </attribute>
+  </widget>
+  <action name="actionNovo">
+   <property name="text">
+    <string>&amp;Novo Canvas...</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+N</string>
+   </property>
+  </action>
+  <action name="actionAbrir">
+   <property name="text">
+    <string>&amp;Abrir...</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+O</string>
+   </property>
+  </action>
+  <action name="actionSalvar">
+   <property name="text">
+    <string>&amp;Salvar</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+S</string>
+   </property>
+  </action>
+  <action name="actionSalvarComo">
+   <property name="text">
+    <string>Salvar &amp;Como...</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Shift+S</string>
+   </property>
+  </action>
+  <action name="actionExportarImagem">
+   <property name="text">
+    <string>&amp;Exportar Imagem...</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+E</string>
+   </property>
+  </action>
+  <action name="actionFecharAba">
+   <property name="text">
+    <string>&amp;Fechar Aba</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+W</string>
+   </property>
+  </action>
+  <action name="actionSair">
+   <property name="text">
+    <string>&amp;Sair</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Q</string>
+   </property>
+  </action>
+  <action name="actionDesfazer">
+   <property name="text">
+    <string>&amp;Desfazer</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Z</string>
+   </property>
+  </action>
+  <action name="actionRefazer">
+   <property name="text">
+    <string>&amp;Refazer</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Y</string>
+   </property>
+  </action>
+  <action name="actionTransformacaoLivre">
+   <property name="text">
+    <string>&amp;Transformação Livre</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+T</string>
+   </property>
+  </action>
+  <action name="actionAgruparDesagrupar">
+   <property name="text">
+    <string>&amp;Agrupar / Desagrupar</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+G</string>
+   </property>
+  </action>
+  <action name="actionSelecionarTudo">
+   <property name="text">
+    <string>&amp;Selecionar Tudo</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+A</string>
+   </property>
+  </action>
+  <action name="actionDesmarcar">
+   <property name="text">
+    <string>&amp;Desmarcar</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+D</string>
+   </property>
+  </action>
+  <action name="actionInverterSelecao">
+   <property name="text">
+    <string>&amp;Inverter Seleção</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Shift+I</string>
+   </property>
+  </action>
+  <action name="actionPreencherSelecao">
+   <property name="text">
+    <string>&amp;Preencher Seleção</string>
+   </property>
+   <property name="shortcut">
+    <string>Alt+Del</string>
+   </property>
+  </action>
+  <action name="actionLimparConteudo">
+   <property name="text">
+    <string>&amp;Limpar Conteúdo</string>
+   </property>
+   <property name="shortcut">
+    <string>Del</string>
+   </property>
+  </action>
+  <action name="actionRecortarSelecao">
+   <property name="text">
+    <string>&amp;Recortar pela Seleção</string>
+   </property>
+  </action>
+  <action name="actionEspelharHorizontal">
+   <property name="text">
+    <string>&amp;Espelhar Horizontal</string>
+   </property>
+   <property name="shortcut">
+    <string>H</string>
+   </property>
+  </action>
+  <action name="actionResetarVista">
+   <property name="text">
+    <string>&amp;Resetar Vista (100%)</string>
+   </property>
+   <property name="shortcut">
+    <string>Home</string>
+   </property>
+  </action>
+  <action name="actionZoomIn">
+   <property name="text">
+    <string>&amp;Aumentar Zoom</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl++</string>
+   </property>
+  </action>
+  <action name="actionZoomOut">
+   <property name="text">
+    <string>&amp;Diminuir Zoom</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+-</string>
+   </property>
+  </action>
+  <action name="actionResetarRotacao">
+   <property name="text">
+    <string>Resetar &amp;Rotação</string>
+   </property>
+  </action>
+  <action name="actionGirar90Horario">
+   <property name="text">
+    <string>Girar 90° &amp;Horário</string>
+   </property>
+  </action>
+  <action name="actionGirar90AntiHorario">
+   <property name="text">
+    <string>Girar 90° &amp;Anti-horário</string>
+   </property>
+  </action>
+  <action name="actionNovaCamada">
+   <property name="text">
+    <string>&amp;Nova Camada</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Shift+N</string>
+   </property>
+  </action>
+  <action name="actionNovoGrupo">
+   <property name="text">
+    <string>Novo &amp;Grupo</string>
+   </property>
+  </action>
+  <action name="actionMesclarAbaixo">
+   <property name="text">
+    <string>&amp;Mesclar Camada Abaixo</string>
+   </property>
+  </action>
+  <action name="actionExcluirCamada">
+   <property name="text">
+    <string>&amp;Excluir Camada</string>
+   </property>
+  </action>
+  <action name="actionSobre_o_Programa">
+   <property name="text">
+    <string>Sobre o &amp;Programa</string>
+   </property>
+  </action>
+  <action name="actionSobre_a_Sumi">
+   <property name="text">
+    <string>Sobre a &amp;Sumi</string>
+   </property>
+  </action>
+  <action name="actionCreditos">
+   <property name="text">
+    <string>&amp;Créditos</string>
+   </property>
+  </action>
+  <action name="action_Altarar_a_cor_da_camada">
+   <property name="text">
+    <string>&amp;Alterar a cor da camada</string>
+   </property>
+  </action>
+  <action name="actionPreferencias">
+   <property name="text">
+    <string>&amp;Preferências...</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+,</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::PreferencesRole</enum>
+   </property>
+  </action>
+  <action name="actionImportarImagem">
+   <property name="text">
+    <string>Importar Imagem como Camada...</string>
+   </property>
+  </action>
+  <action name="actionRecortar">
+   <property name="text">
+    <string>&amp;Recortar</string>
+   </property>
+  </action>
+  <action name="actionCopiar">
+   <property name="text">
+    <string>&amp;Copiar</string>
+   </property>
+  </action>
+  <action name="actionColar">
+   <property name="text">
+    <string>C&amp;olar</string>
+   </property>
+  </action>
+  <action name="ActionViewGrayscale">
+   <property name="text">
+    <string>Ver em Preto e Branco</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="statusTip">
+    <string>Conferir valores em escala de cinza sem alterar a pintura (Ctrl+Shift+K)</string>
+   </property>
+  </action>
+  <action name="ActionReferenceWindow">
+   <property name="text">
+    <string>Janela de Referência</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="statusTip">
+    <string>Mostrar uma imagem de referencia com zoom, giro e conta-gotas</string>
+   </property>
+  </action>
+  <action name="actionCanvasFlutuante">
+   <property name="text">
+    <string>Canvas Flutuante</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="statusTip">
+    <string>Destacar a aba ativa numa janela propria (as outras abas continuam encaixadas)</string>
+   </property>
+  </action>
+  <action name="actionBrilhoContraste">
+   <property name="text">
+    <string>&amp;Brilho e Contraste...</string>
+   </property>
+  </action>
+  <action name="actionMatizSaturacao">
+   <property name="text">
+    <string>&amp;Matiz e Saturação...</string>
+   </property>
+  </action>
+  <action name="actionDesfoqueGaussiano">
+   <property name="text">
+    <string>Desfoque &amp;Gaussiano...</string>
+   </property>
+  </action>
+  <action name="actionVerLogs">
+   <property name="text">
+    <string>Ver &amp;Logs do Sistema...</string>
+   </property>
+   <property name="toolTip">
+    <string>Abre a janela de logs do sistema</string>
+   </property>
+  </action>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>Draw::QuickBarWidget</class>
+   <extends>QWidget</extends>
+   <header>src/ui/tool_panels/quick_bar_widget.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::DocTabBar</class>
+   <extends>QTabBar</extends>
+   <header>src/ui/document/doc_tab_bar.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::CanvasSnapshotView</class>
+   <extends>QWidget</extends>
+   <header>src/ui/canvas/canvas_snapshot_view.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::ToolPanelWidget</class>
+   <extends>QWidget</extends>
+   <header>src/ui/tool_panels/tool_panel_widget.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::ScratchpadWidget</class>
+   <extends>QWidget</extends>
+   <header>src/ui/color/scratchpad_widget.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::ColorWheelWidget</class>
+   <extends>QWidget</extends>
+   <header>src/ui/color/color_wheel_widget.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::ColorSlidersWidget</class>
+   <extends>QWidget</extends>
+   <header>src/ui/color/color_sliders_widget.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::NavigatorWidget</class>
+   <extends>QWidget</extends>
+   <header>src/ui/canvas/navigator_widget.hpp</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

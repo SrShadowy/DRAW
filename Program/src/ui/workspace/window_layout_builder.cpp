@@ -1,0 +1,157 @@
+#include "window_layout_builder.hpp"
+#include "../canvas/floating_canvas_host.hpp"
+#include "../canvas/floating_canvas_controller.hpp"
+#include "../canvas/canvas_snapshot_view.hpp"
+#include "../color/color_palette_widget.hpp"
+#include "../document/doc_tab_bar.hpp"
+#include "../main_window/startmain.h"
+#include "ui_startmain.h"
+#include <QDockWidget>
+#include <QTabWidget>
+#include <QStatusBar>
+#include <QPushButton>
+#include <QVBoxLayout>
+#include <QScrollArea>
+#include <QScreen>
+#include <QGuiApplication>
+#include <QLabel>
+#include <QAction>
+#include <QKeySequence>
+#include <algorithm>
+
+namespace Draw {
+
+void WindowLayoutBuilder::SetupCentralLayout(StartMain& window) {
+    // O centro vem do startmain.ui (QuickBar com rolagem, abas, slot do canvas com aviso e retrato).
+    // Aqui só entra o que depende de estado: o CanvasWidget, a primeira aba e as conexões.
+    Ui::StartMain* ui = window.ui;
+    window.quick_bar_widget_ = ui->quickBar;
+    ui->QuickBarScrollArea->setFixedHeight(window.quick_bar_widget_->height());
+
+    window.doc_tabs_ = ui->DocTabBar;
+    window.doc_tabs_->addTab(window.docs_[0].title);
+    QObject::connect(ui->DocTabBar, &DocTabBar::floatRequested, &window,
+                     [&window](int index) { window.FloatDocument(index); });
+
+    window.canvas_slot_ = ui->canvasSlot;
+    window.canvas_placeholder_ = ui->CanvasFloatingPlaceholder;
+    window.canvas_placeholder_->hide();
+    // F11b: com o canvas vivo numa janela flutuante, a area central mostra o retrato da aba
+    // encaixada; clicar nele traz o canvas de volta para ca.
+    window.canvas_main_snapshot_ = ui->CanvasSnapshotView;
+    window.canvas_main_snapshot_->hide();
+    QObject::connect(window.canvas_main_snapshot_, &CanvasSnapshotView::clicked, &window,
+                     [&window]() { FloatingCanvasController::ActivateMainArea(window); });
+    ui->canvasSlotLayout->addWidget(window.canvas_widget_, 1);
+
+    QObject::connect(window.doc_tabs_, &QTabBar::currentChanged, &window, &StartMain::OnTabChanged);
+    QObject::connect(window.doc_tabs_, &QTabBar::tabCloseRequested, &window, &StartMain::OnTabCloseRequested);
+    FloatingCanvasHost::InstallTabTearOff(window.doc_tabs_, &window);
+    QObject::connect(window.quick_bar_widget_, &QuickBarWidget::stabilizerChanged, &window, &StartMain::OnStabilizerChanged);
+}
+
+void WindowLayoutBuilder::SetupDocks(StartMain& window) {
+    // Os quatro docks (nomes do saveState, títulos, áreas e ordem) vêm do startmain.ui. Aqui entram os
+    // cantos e os painéis que recebem estado no construtor (paleta e camadas).
+    window.setCorner(Qt::TopLeftCorner, Qt::LeftDockWidgetArea);
+    window.setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
+    window.setCorner(Qt::TopRightCorner, Qt::RightDockWidgetArea);
+    window.setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
+
+    Ui::StartMain* ui = window.ui;
+    window.tool_panel_widget_ = ui->toolPanel;
+    window.tool_panel_widget_->setMinimumWidth(kToolPanelMinWidth);
+    window.dock_tool_ = ui->DockTool;
+
+    window.scratchpad_widget_ = ui->scratchpad;
+    window.dock_scratchpad_ = ui->DockScratchpad;
+
+    window.color_tabs_ = ui->colorTabs;
+    window.color_wheel_widget_ = ui->colorWheel;
+    window.color_sliders_widget_ = ui->colorSliders;
+    window.navigator_widget_ = ui->navigator;
+    // F30: amostras de cores recentes e da paleta extraida, nao fazem parte do documento.
+    window.color_palette_widget_ = new ColorPaletteWidget(window.settings_store_, window.color_tabs_);
+    window.color_tabs_->addTab(window.color_palette_widget_, "Recentes");
+    window.dock_color_ = ui->DockColor;
+
+    window.layer_panel_widget_ = new LayerPanelWidget(window.canvas_, &window);
+    window.layer_panel_widget_->SetHistoryManager(&window.canvas_widget_->History());
+    window.dock_layer_ = ui->DockLayer;
+    window.dock_layer_->setWidget(window.layer_panel_widget_);
+}
+
+void WindowLayoutBuilder::SetupStatusBar(StartMain& window) {
+    window.status_dim_label_ = new QLabel(
+        QString("%1 × %2 px").arg(kDefaultCanvasWidth).arg(kDefaultCanvasHeight),
+        &window);
+    window.status_mem_label_ = new QLabel("RAM: 0 KB", &window);
+    window.status_pos_label_ = new QLabel("X: 0, Y: 0", &window);
+    window.status_pres_label_ = new QLabel("Pres: 0%", &window);
+    window.status_zoom_label_ = new QLabel("100%", &window);
+
+    window.status_zoom_slider_ = new QSlider(Qt::Horizontal, &window);
+    window.status_zoom_slider_->setRange(kZoomSliderMinPercent, kZoomSliderMaxPercent);
+    window.status_zoom_slider_->setValue(kZoomSliderDefaultPercent);
+    window.status_zoom_slider_->setFixedWidth(kZoomSliderWidth);
+    window.status_zoom_slider_->setToolTip("Zoom");
+
+    QObject::connect(window.status_zoom_slider_, &QSlider::valueChanged, &window, [&window](int v) {
+        window.canvas_widget_->SetZoom(v / kPercentScale);
+    });
+
+    auto* btn_fit = new QPushButton("[ ]", &window);
+    btn_fit->setFixedSize(kFitButtonWidth, kFitButtonHeight);
+    btn_fit->setToolTip("Ajustar à Tela (100%)");
+
+    QObject::connect(btn_fit, &QPushButton::clicked, window.canvas_widget_, &CanvasWidget::ZoomReset);
+
+    window.statusBar()->addWidget(window.status_dim_label_);
+    window.statusBar()->addPermanentWidget(window.status_mem_label_);
+    window.statusBar()->addPermanentWidget(window.status_pos_label_);
+    window.statusBar()->addPermanentWidget(window.status_pres_label_);
+    window.statusBar()->addPermanentWidget(window.status_zoom_label_);
+    window.statusBar()->addPermanentWidget(window.status_zoom_slider_);
+    window.statusBar()->addPermanentWidget(btn_fit);
+    UpdateMemoryStatus(window);
+}
+
+void WindowLayoutBuilder::UpdateMemoryStatus(StartMain& window) {
+    if (!window.status_mem_label_ || !window.canvas_) {
+        return;
+    }
+    const size_t pixel_bytes = window.canvas_->TotalMemoryBytes();
+    size_t active_tiles = 0;
+    for (size_t i = 0; i < window.canvas_->LayerCount(); ++i) {
+        if (const Layer* lay = window.canvas_->GetLayer(i)) {
+            active_tiles += lay->Grid().ActiveTileCount();
+            if (lay->HasMask()) {
+                active_tiles += lay->MaskGrid().ActiveTileCount();
+            }
+        }
+    }
+    constexpr double kKb = 1024.0;
+    constexpr double kMb = 1024.0 * 1024.0;
+    QString text;
+    if (pixel_bytes >= 1024ULL * 1024ULL) {
+        text = QString("RAM: %1 MB").arg(static_cast<double>(pixel_bytes) / kMb, 0, 'f', 1);
+    } else {
+        text = QString("RAM: %1 KB").arg(static_cast<double>(pixel_bytes) / kKb, 0, 'f', 0);
+    }
+    window.status_mem_label_->setText(text);
+
+    size_t hist_bytes = 0;
+    size_t hist_max = 0;
+    if (window.canvas_widget_) {
+        hist_bytes = window.canvas_widget_->History().CurrentMemoryBytes();
+        hist_max = window.canvas_widget_->History().MaxMemoryBytes();
+    }
+    window.status_mem_label_->setToolTip(
+        QString("Pixels ativos: %1 MB (%2 tiles)\nHistórico Undo/Redo: %3 / %4 MB")
+            .arg(static_cast<double>(pixel_bytes) / kMb, 0, 'f', 2)
+            .arg(active_tiles)
+            .arg(static_cast<double>(hist_bytes) / kMb, 0, 'f', 2)
+            .arg(static_cast<double>(hist_max) / kMb, 0, 'f', 0));
+}
+
+} // namespace Draw

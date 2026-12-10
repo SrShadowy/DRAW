@@ -1,0 +1,72 @@
+#pragma once
+
+// F14/C3b — Linework (camada vetorial) no Draw Coop (ficha 16, mensagens 52/57).
+// Trafega o MODELO (nos de controle), nao os pixels: a rasterizacao usa double/float/lround e pode
+// divergir 1 canal entre Linux e Windows. Os tiles oficiais continuam vindo no COMMIT do Host.
+//
+// Desenho (igual ao LAYER_TREE da C3a): o convidado manda a INTENCAO (um delta por transacao);
+// o Host aplica no modelo oficial, aloca o LineworkStrokeId (invariante I1) e difunde o ESTADO
+// COMPLETO. Todos substituem o seu — inclusive o autor, cuja previa usava um id provisorio.
+// Assim nao ha colisao de ids, rejeicao se corrige sozinha e a convergencia e por construcao.
+
+#include "coop_edit_messages.hpp"
+
+#include "../core/linework_model.hpp"
+
+#include <vector>
+
+namespace Draw::Coop {
+
+// Teto de nos por traco e de tracos por estado (o .draw aceita bem mais; na rede nao ha motivo).
+inline constexpr size_t kMaxLineworkOpNodes = 4096;
+inline constexpr size_t kMaxLineworkStateStrokes = 4096;
+inline constexpr uint8_t kMaxLineworkInterpolation = 1;
+
+enum class LineworkOpKind : uint8_t { Add = 1, Remove = 2, Replace = 3 };
+inline constexpr uint8_t kMaxLineworkOpKind = static_cast<uint8_t>(LineworkOpKind::Replace);
+
+// C -> H (57). `stroke_id`: definitivo em Remove/Replace; provisorio (gerado localmente) em Add.
+struct LineworkOpRequestMsg {
+    uint32_t client_ref = 0;
+    int32_t layer_id = -1;
+    LineworkOpKind kind = LineworkOpKind::Add;
+    uint32_t stroke_id = 0;
+    LineworkStroke stroke;
+};
+
+// H -> * (52). ESTADO COMPLETO do modelo da camada, na ordem de pintura, com ids DEFINITIVOS.
+struct LineworkOpMsg {
+    uint64_t seq = 0;
+    uint16_t author = 0;
+    uint32_t client_ref = 0;
+    int32_t layer_id = -1;
+    std::vector<LineworkStroke> strokes;
+};
+
+// Delta entre dois estados de um mesmo modelo (o que a UI fez numa transacao).
+struct LineworkDelta {
+    LineworkOpKind kind = LineworkOpKind::Add;
+    uint32_t stroke_id = 0;
+    LineworkStroke stroke;
+    RectI dirty;   // area antes ∪ depois: o COMMIT precisa limpar tiles que ficaram vazios
+};
+
+[[nodiscard]] Bytes Encode(const LineworkOpRequestMsg& m);
+[[nodiscard]] Bytes Encode(const LineworkOpMsg& m);
+[[nodiscard]] std::optional<LineworkOpRequestMsg> DecodeLineworkOpRequest(const Bytes& p);
+[[nodiscard]] std::optional<LineworkOpMsg> DecodeLineworkOp(const Bytes& p);
+
+[[nodiscard]] std::vector<LineworkStroke> CaptureLinework(const LineworkModel& model);
+[[nodiscard]] std::vector<LineworkDelta> DiffLinework(const std::vector<LineworkStroke>& before,
+                                                      const std::vector<LineworkStroke>& after);
+[[nodiscard]] bool SameLineworkStroke(const LineworkStroke& a, const LineworkStroke& b) noexcept;
+
+// Aplica um delta no modelo SEM rasterizar (os tiles oficiais vem no COMMIT, seq maior).
+// `force_id` (> 0) substitui o id do traco em Add. false = operacao incoerente.
+[[nodiscard]] bool ApplyLineworkDelta(LineworkModel& model, const LineworkDelta& delta,
+                                      uint32_t force_id = 0);
+// Substitui o modelo inteiro pelo estado oficial (sem rasterizar).
+[[nodiscard]] bool ReplaceLineworkModel(LineworkModel& model,
+                                        const std::vector<LineworkStroke>& strokes);
+
+} // namespace Draw::Coop

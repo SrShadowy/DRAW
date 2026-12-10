@@ -1,0 +1,272 @@
+#include "../src/render/blend_row.hpp"
+#include "../src/render/blend_row_separable.hpp"
+#include "../src/render/blend_row_source.hpp"
+#include <cassert>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <vector>
+
+using namespace Draw;
+
+namespace {
+
+const BlendMode kAllModes[] = {
+    BlendMode::Normal,     BlendMode::Multiply,  BlendMode::Screen,     BlendMode::Overlay,
+    BlendMode::Luminosity, BlendMode::Shade,     BlendMode::Color,      BlendMode::BinaryThreshold,
+    BlendMode::Darken,     BlendMode::Lighten,   BlendMode::ColorDodge, BlendMode::ColorBurn,
+    BlendMode::HardLight,  BlendMode::SoftLight, BlendMode::Difference};
+
+// Os modos que têm de ter a versão de 4 pixels por vez num build com SSE2: todos menos o Normal.
+const BlendMode kFastModes[] = {
+    BlendMode::Multiply,  BlendMode::Screen,  BlendMode::Overlay, BlendMode::HardLight,
+    BlendMode::SoftLight, BlendMode::Luminosity, BlendMode::Shade, BlendMode::Darken,
+    BlendMode::Lighten,   BlendMode::Difference, BlendMode::ColorDodge, BlendMode::ColorBurn,
+    BlendMode::Color,     BlendMode::BinaryThreshold};
+
+// Opacidades de camada: a cheia, o meio, perto dos extremos, o passo de 1/255, uma subnormal e uma
+// acima de 1 (fora do uso normal: a função tem de valer para qualquer entrada).
+const float kOpacities[] = {1.0f, 0.6f, 0.5f, 0.999f, 0.01f, 1.0f / 255.0f, 1e-40f, 1.5f};
+const uint8_t kEdgeAlphas[] = {0, 1, 2, 127, 128, 254, 255};
+constexpr int kLevels = 256;
+
+struct Lcg {
+    uint32_t state;
+    uint32_t Next() noexcept {
+        state = state * 1664525u + 1013904223u;
+        return state >> 8;
+    }
+    uint8_t Byte() noexcept { return static_cast<uint8_t>(Next()); }
+};
+
+bool SameBytes(const std::vector<Color32>& a, const std::vector<Color32>& b) {
+    return a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(Color32)) == 0;
+}
+
+uint8_t MixedAlpha(Lcg& rng) {
+    constexpr uint32_t kEdgeChancePercent = 70;
+    constexpr uint32_t kPercent = 100;
+    if (rng.Next() % kPercent < kEdgeChancePercent) {
+        return kEdgeAlphas[rng.Next() % (sizeof(kEdgeAlphas) / sizeof(kEdgeAlphas[0]))];
+    }
+    return rng.Byte();
+}
+
+void ExpectSameModeRow(BlendMode mode, const std::vector<Color32>& dst, const std::vector<Color32>& src,
+                       float opacity) {
+    std::vector<Color32> expected = dst;
+    std::vector<Color32> actual = dst;
+    BlendModeRowReference(mode, expected.data(), src.data(), src.size(), opacity);
+    BlendModeRow(mode, actual.data(), src.data(), src.size(), opacity);
+    assert(SameBytes(expected, actual));
+    (void)expected;
+    (void)actual;
+}
+
+// Teste 1: num build com SSE2, os 12 modos de conta por canal usam mesmo a versão rápida.
+void TestFastModesAreFast() {
+#if defined(__SSE2__) || defined(_M_X64)
+    for (BlendMode mode : kFastModes) {
+        assert(HasFastModeRow(mode));
+        (void)mode;
+    }
+#endif
+    assert(!HasFastModeRow(BlendMode::Normal));   // o Normal tem a função própria (BlendNormalRow)
+    std::cout << "Teste 1: os 14 modos além do Normal têm a versão de 4 pixels por vez. OK" << std::endl;
+}
+
+// Teste 2: a conta de cada canal, em todo par (destino, origem) de 0 a 255. Com os dois opacos e
+// opacidade 1 o resultado é a própria função de mistura do modo.
+void TestEveryChannelPair() {
+    std::vector<Color32> src(static_cast<size_t>(kLevels) * kLevels);
+    std::vector<Color32> dst(src.size());
+    for (int d = 0; d < kLevels; ++d) {
+        for (int s = 0; s < kLevels; ++s) {
+            const size_t i = static_cast<size_t>(d) * kLevels + static_cast<size_t>(s);
+            // Três pares por pixel: (d, s), (s, d) e (255 - d, s).
+            src[i] = Color32(static_cast<uint8_t>(s), static_cast<uint8_t>(d), static_cast<uint8_t>(s), 255);
+            dst[i] = Color32(static_cast<uint8_t>(d), static_cast<uint8_t>(s), static_cast<uint8_t>(255 - d), 255);
+        }
+    }
+    for (BlendMode mode : kAllModes) {
+        ExpectSameModeRow(mode, dst, src, 1.0f);
+        ExpectSameModeRow(mode, dst, src, 0.6f);
+    }
+    std::cout << "Teste 2: todo par de canais, em todos os modos — igual à referência. OK" << std::endl;
+}
+
+// Teste 3: todo par (alfa de origem, alfa de destino), com cores variadas, em todas as opacidades.
+void TestEveryAlphaPair() {
+    constexpr size_t kPixelsPerPair = 4;
+    std::vector<Color32> src(static_cast<size_t>(kLevels) * kPixelsPerPair);
+    std::vector<Color32> dst(src.size());
+    Lcg rng{2025u};
+    for (int src_alpha = 0; src_alpha < kLevels; ++src_alpha) {
+        for (int dst_alpha = 0; dst_alpha < kLevels; ++dst_alpha) {
+            for (size_t k = 0; k < kPixelsPerPair; ++k) {
+                const size_t i = static_cast<size_t>(dst_alpha) * kPixelsPerPair + k;
+                src[i] = Color32(rng.Byte(), rng.Byte(), rng.Byte(), static_cast<uint8_t>(src_alpha));
+                dst[i] = Color32(rng.Byte(), rng.Byte(), rng.Byte(), static_cast<uint8_t>(dst_alpha));
+            }
+        }
+        for (BlendMode mode : kFastModes) {
+            for (float opacity : kOpacities) {
+                ExpectSameModeRow(mode, dst, src, opacity);
+            }
+        }
+    }
+    std::cout << "Teste 3: todo par de alfas, em todas as opacidades, nos 14 modos. OK" << std::endl;
+}
+
+// Teste 4: alfas misturados no mesmo grupo de 4; qualquer comprimento e começo, sem tocar fora.
+void TestMixedGroupsAndTails() {
+    constexpr size_t kPixels = 1 << 14;
+    constexpr size_t kMaxCount = 13;
+    constexpr size_t kMaxOffset = 4;
+    constexpr size_t kGuard = 6;
+    const Color32 guard_color(9, 8, 7, 6);
+    Lcg rng{78u};
+    std::vector<Color32> src(kPixels);
+    std::vector<Color32> dst(kPixels);
+    for (size_t i = 0; i < kPixels; ++i) {
+        src[i] = Color32(rng.Byte(), rng.Byte(), rng.Byte(), MixedAlpha(rng));
+        dst[i] = Color32(rng.Byte(), rng.Byte(), rng.Byte(), MixedAlpha(rng));
+    }
+    for (BlendMode mode : kAllModes) {
+        for (float opacity : kOpacities) {
+            ExpectSameModeRow(mode, dst, src, opacity);
+        }
+        for (size_t offset = 0; offset < kMaxOffset; ++offset) {
+            for (size_t count = 0; count <= kMaxCount; ++count) {
+                const size_t total = offset + count + kGuard;
+                std::vector<Color32> expected(dst.begin(), dst.begin() + static_cast<std::ptrdiff_t>(total));
+                for (size_t i = 0; i < total; ++i) {
+                    const bool outside = (i < offset || i >= offset + count);
+                    expected[i] = outside ? guard_color : expected[i];
+                }
+                std::vector<Color32> actual = expected;
+                BlendModeRowReference(mode, expected.data() + offset, src.data() + offset, count, 0.6f);
+                BlendModeRow(mode, actual.data() + offset, src.data() + offset, count, 0.6f);
+                assert(SameBytes(expected, actual));
+                assert(count != 0 || actual[offset] == guard_color);
+            }
+        }
+        // Opacidade zero não muda nada.
+        std::vector<Color32> untouched = dst;
+        BlendModeRow(mode, untouched.data(), src.data(), kPixels, 0.0f);
+        assert(SameBytes(untouched, dst));
+    }
+    std::cout << "Teste 4: alfas misturados, sobras e começos, em todos os modos. OK" << std::endl;
+}
+
+struct RowSources {
+    std::vector<Color32> pixels;
+    std::vector<Color32> mask;
+    std::vector<Color32> clip;
+};
+
+TileRef MakeRef(const RowSources& sources, BlendMode mode, float opacity, bool use_mask, bool use_clip,
+                bool use_color) {
+    TileRef ref;
+    ref.pixels = sources.pixels.data();
+    ref.mask_pixels = use_mask ? sources.mask.data() : nullptr;
+    ref.clip_pixels = use_clip ? sources.clip.data() : nullptr;
+    ref.mode = mode;
+    ref.opacity = opacity;
+    ref.has_layer_color = use_color;
+    ref.layer_color = Color32(200, 40, 40, 255);
+    ref.sub_color = Color32(250, 240, 230, 255);
+    return ref;
+}
+
+// Teste 5: a linha preparada (cor de camada, máscara, recorte) sai igual à de referência, em todo
+// par (alfa, fator) e com sobras.
+void TestPreparedRowMatchesReference() {
+    const size_t pixels = static_cast<size_t>(kLevels) * kLevels;
+    RowSources sources;
+    sources.pixels.resize(pixels);
+    sources.mask.resize(pixels);
+    sources.clip.resize(pixels);
+    Lcg rng{11u};
+    for (int alpha = 0; alpha < kLevels; ++alpha) {
+        for (int factor = 0; factor < kLevels; ++factor) {
+            const size_t i = static_cast<size_t>(alpha) * kLevels + static_cast<size_t>(factor);
+            sources.pixels[i] = Color32(rng.Byte(), rng.Byte(), rng.Byte(), static_cast<uint8_t>(alpha));
+            sources.mask[i] = Color32(rng.Byte(), rng.Byte(), rng.Byte(), static_cast<uint8_t>(factor));
+            sources.clip[i] = Color32(rng.Byte(), rng.Byte(), rng.Byte(), static_cast<uint8_t>(kLevels - 1 - factor));
+        }
+    }
+    constexpr size_t kOddCount = 251;   // sobra de 3 pixels no fim
+    for (int combo = 1; combo < 8; ++combo) {
+        const TileRef ref = MakeRef(sources, BlendMode::Normal, 1.0f, (combo & 1) != 0, (combo & 2) != 0,
+                                    (combo & 4) != 0);
+        for (size_t row = 0; row < static_cast<size_t>(kLevels); ++row) {
+            for (const size_t count : {static_cast<size_t>(kLevels), kOddCount}) {
+                std::vector<Color32> expected(count);
+                std::vector<Color32> actual(count);
+                PrepareLayerRowReference(ref, row * kLevels, count, expected.data());
+                PrepareLayerRow(ref, row * kLevels, count, actual.data());
+                assert(SameBytes(expected, actual));
+            }
+        }
+    }
+    std::cout << "Teste 5: linha preparada igual à referência em todo par (alfa, fator). OK" << std::endl;
+}
+
+// Teste 6: compor uma linha com máscara, recorte e cor de camada dá o mesmo que a conta de antes
+// (decidir e mesclar pixel a pixel), em todos os modos e combinações.
+void TestLayerRowMatchesOldPath() {
+    constexpr size_t kRows = 12;
+    RowSources sources;
+    sources.pixels.resize(Tile::PIXEL_COUNT);
+    sources.mask.resize(Tile::PIXEL_COUNT);
+    sources.clip.resize(Tile::PIXEL_COUNT);
+    std::vector<Color32> accum(Tile::PIXEL_COUNT);
+    Lcg rng{404u};
+    for (size_t i = 0; i < Tile::PIXEL_COUNT; ++i) {
+        sources.pixels[i] = Color32(rng.Byte(), rng.Byte(), rng.Byte(), MixedAlpha(rng));
+        sources.mask[i] = Color32(0, 0, 0, MixedAlpha(rng));
+        sources.clip[i] = Color32(rng.Byte(), rng.Byte(), rng.Byte(), MixedAlpha(rng));
+        accum[i] = Color32(rng.Byte(), rng.Byte(), rng.Byte(), MixedAlpha(rng));
+    }
+    const struct { size_t first; size_t count; } spans[] = {{0, Tile::SIZE}, {3, 250}, {17, 1}, {100, 37}};
+    for (BlendMode mode : kAllModes) {
+        for (int combo = 0; combo < 8; ++combo) {
+            for (const float opacity : {1.0f, 0.6f, 0.01f, 1.5f}) {
+                // Sem máscara, recorte nem cor, a referência do Normal é a linha (que copia a origem
+                // opaca com opacidade >= 1), não a conta pixel a pixel: acima de 1 as duas diferem,
+                // e isso já era assim.
+                if (combo == 0 && opacity > 1.0f) {
+                    continue;
+                }
+                const TileRef ref = MakeRef(sources, mode, opacity, (combo & 1) != 0, (combo & 2) != 0,
+                                            (combo & 4) != 0);
+                for (const auto& span : spans) {
+                    std::vector<Color32> expected = accum;
+                    std::vector<Color32> actual = accum;
+                    for (size_t row = 0; row < kRows; ++row) {
+                        const size_t row_offset = row * Tile::SIZE;
+                        BlendLayerRowReference(ref, expected.data(), row_offset, span.first, span.count);
+                        BlendLayerRow(ref, actual.data(), row_offset, span.first, span.count);
+                    }
+                    assert(SameBytes(expected, actual));
+                }
+            }
+        }
+    }
+    std::cout << "Teste 6: linha com máscara/recorte/cor igual à conta de antes, em todos os modos. OK"
+              << std::endl;
+}
+
+} // namespace
+
+int main(int, char**) {
+    TestFastModesAreFast();
+    TestEveryChannelPair();
+    TestEveryAlphaPair();
+    TestMixedGroupsAndTails();
+    TestPreparedRowMatchesReference();
+    TestLayerRowMatchesOldPath();
+    std::cout << "BlendRowModes: todos os testes passaram." << std::endl;
+    return 0;
+}

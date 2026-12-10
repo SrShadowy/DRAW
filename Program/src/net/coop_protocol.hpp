@@ -1,0 +1,276 @@
+#pragma once
+
+// Protocolo de fio do Draw Coop — contrato em agents/16_coop_protocol_spec.md (F14).
+// Codificacao pura (sem Qt): little-endian explicito, campo a campo, sem memcpy de struct.
+// Toda entrada e NAO confiavel: decodificar nunca le fora do buffer e recusa bytes sobrando.
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace Draw::Coop {
+
+inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endian
+// 2 (F17): StrokeBegin leva a variação de carimbo e os hashes dos quadros da ponta animada.
+// 3 (F35): Ack, Resume, Resumed e PeerLink; Welcome leva o token de sessão; StrokeBegin leva a
+//          mistura na ponta do dedo (`smudge_tip_mix`).
+inline constexpr uint16_t kProtocolVersion = 3;
+// Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
+// outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
+// valer tambem em sondas, testes e usos programaticos.
+inline constexpr char kCoopAppVersion[] = "DRAW-F14/1";
+inline constexpr size_t kFrameHeaderBytes = 12;
+inline constexpr uint32_t kMaxFramePayload = 1u << 20;   // 1 MiB; payload maior e fatiado
+inline constexpr uint16_t kDefaultPort = 24680;
+inline constexpr size_t kMaxPeers = 8;                   // inclui o Host
+inline constexpr size_t kMaxNickBytes = 32;
+inline constexpr size_t kMaxRoomNameBytes = 64;
+inline constexpr size_t kMaxVersionBytes = 32;
+inline constexpr size_t kMaxReasonBytes = 128;
+inline constexpr size_t kNonceBytes = 16;
+inline constexpr size_t kAuthProofBytes = 32;            // SHA-256
+inline constexpr uint64_t kMaxSnapshotBytes = 1ull << 32;   // 4 GiB: teto de sanidade
+inline constexpr int kHandshakeTimeoutMs = 10000;   // desde a CONEXAO, nao desde o ultimo quadro
+inline constexpr int kPingIntervalMs = 5000;
+// Limite de cursores repassados por participante no Host (~60 Hz, acima dos ~30 Hz do cliente).
+inline constexpr int kMinCursorRelayMs = 16;
+// Janela para juntar pontos da mesa num unico quadro StrokePoints (mesa a 200 Hz = ~1-2 pontos).
+inline constexpr int kStrokeBatchWindowMs = 6;
+inline constexpr int kIdleTimeoutMs = 15000;
+// Entrada na sala (serializar, transferir e carregar o documento) pode levar bem mais que o idle.
+inline constexpr int kSnapshotTimeoutMs = 120000;
+// Limiares de observabilidade de rede (avisos de lentidao e queda iminente na UI).
+inline constexpr int kSlowRttWarningMs = 250;
+inline constexpr int kStallWarningMs = 6000;
+inline constexpr size_t kBackpressureWarningBytes = 256 * 1024;
+// Fechar com elegancia: tempo para a fila TCP (REJECT/BYE) esvaziar antes de forcar abort().
+inline constexpr int kCloseGraceMs = 1500;
+// Verificacao periodica de integridade das camadas raster (C4).
+inline constexpr int kLayerChecksumIntervalMs = 5000;
+// Protecao contra flood de handshake/autenticacao e resync.
+inline constexpr int kMaxAuthFailuresPerIp = 5;
+inline constexpr int kAuthBanDurationMs = 30000;
+inline constexpr int kMaxUnauthPerIp = 3;
+inline constexpr int kMinResyncIntervalMs = 2000;
+// Retomar depois de queda (F35). Quem recebe junta os quadros de uma rajada e confirma de uma vez.
+// 50 ms: medido em loopback (400 traços seguidos), com 200 ms o p95 de ida e volta subia ~10% pelos
+// quadros retidos até o Ack; com 50 ms fica igual a antes da F35. São no máximo 20 Acks de 20 bytes
+// por segundo, e só enquanto há tráfego.
+inline constexpr int kAckDelayMs = 50;
+// Prazo para voltar com o mesmo participante (id, camadas, desfazer). Depois, entra como novo.
+inline constexpr int kResumeWindowMs = 60000;
+// Tentativas de reconexão: espera que dobra a cada falha, até o teto.
+inline constexpr int kReconnectBaseMs = 250;
+inline constexpr int kReconnectMaxMs = 4000;
+// Teto da fila de quadros ainda não confirmados (de cada lado, por conexão).
+inline constexpr size_t kMaxResendFrames = 65536;
+inline constexpr size_t kMaxResendBytes = 64u * 1024u * 1024u;
+
+// Tempos da sessao. Padrao = constantes acima; testes encurtam para provar timeouts em segundos.
+struct SessionTimeouts {
+    int handshake_ms = kHandshakeTimeoutMs;
+    int idle_ms = kIdleTimeoutMs;
+    int snapshot_ms = kSnapshotTimeoutMs;
+    int ping_interval_ms = kPingIntervalMs;
+    int stroke_batch_ms = kStrokeBatchWindowMs;   // 0 = desliga o lote (um quadro por ponto)
+    int close_grace_ms = kCloseGraceMs;
+    int slow_rtt_ms = kSlowRttWarningMs;
+    int stall_warning_ms = kStallWarningMs;
+    int layer_checksum_ms = kLayerChecksumIntervalMs;   // checksum periódico do Host (testes encurtam)
+    int ack_delay_ms = kAckDelayMs;
+    int resume_window_ms = kResumeWindowMs;             // 0 = sem retomada (a queda encerra, como antes)
+    int reconnect_base_ms = kReconnectBaseMs;
+    int reconnect_max_ms = kReconnectMaxMs;
+};
+
+// Tetos da fila de reenvio (F35). Testes encurtam para provar o estouro.
+struct ResendLimits {
+    size_t max_frames = kMaxResendFrames;
+    size_t max_bytes = kMaxResendBytes;
+};
+
+enum class MsgType : uint16_t {
+    Hello = 1,
+    Challenge = 2,
+    Auth = 3,
+    Welcome = 4,
+    Reject = 5,
+    Bye = 6,
+    Ping = 7,
+    Pong = 8,
+    SnapshotBegin = 10,
+    SnapshotChunk = 11,
+    SnapshotEnd = 12,
+    Ready = 13,
+    PeerJoined = 20,
+    PeerLeft = 21,
+    Cursor = 23,
+    // Edicao (C2) — payloads em coop_edit_messages.hpp
+    RoomSettings = 24,
+    StrokeBegin = 30,
+    StrokePoints = 31,
+    StrokeEnd = 32,
+    Commit = 40,
+    CommitTile = 41,
+    Rejected = 42,
+    LayerOpRequest = 50,
+    LayerOp = 51,
+    LineworkOp = 52,          // H→* (ficha 16 mensagem 52)
+    LineworkOpRequest = 57,   // C→H (57-58 livres; 53-56 ja usados)
+    LayerOwners = 53,
+    LayerOwner = 54,
+    // Estrutura de camadas (C3a) — payloads em coop_layer_tree.hpp
+    LayerTree = 55,
+    LayerEditRequest = 56,
+    // Ferramentas não-traço, desfazer e checksum (C4) — payloads em coop_c4_messages.hpp
+    DeltaSubmit = 60,
+    UndoRequest = 61,
+    LayerChecksum = 62,
+    ResyncRequest = 63,
+    // Ponta customizada (C2b) — payload em coop_edit_messages.hpp
+    CustomTipData = 64,
+    TileVersions = 65,   // H→C, depois do snapshot (coop_c4_messages.hpp)
+    RedoRequest = 66,    // C→H (C4): refazer um desfazer cooperativo
+    // Retomar depois de queda (F35)
+    Ack = 67,            // os dois sentidos: quantos quadros confiáveis do outro lado já chegaram
+    Resume = 68,         // C→H, no lugar do Hello: volta com o token de sessão
+    Resumed = 69,        // H→C: a sessão foi retomada (com ou sem documento inteiro a seguir)
+    PeerLink = 70,       // H→*: um participante caiu e está reconectando, ou voltou
+};
+
+enum class PeerRole : uint8_t { Painter = 0, Spectator = 1 };
+
+enum class RejectReason : uint8_t {
+    VersionMismatch = 1,
+    WrongPassword = 2,
+    RoomFull = 3,
+    BadNickname = 4,
+    ProtocolError = 5,
+    Timeout = 6,
+    HostClosed = 7,
+};
+
+using Nonce = std::array<uint8_t, kNonceBytes>;
+using AuthProof = std::array<uint8_t, kAuthProofBytes>;
+using Bytes = std::vector<uint8_t>;
+
+struct Frame {
+    MsgType type = MsgType::Bye;
+    Bytes payload;
+};
+
+struct PeerInfo {
+    uint16_t peer_id = 0;
+    std::string nick;
+    uint32_t color_rgba = 0;
+    PeerRole role = PeerRole::Painter;
+};
+
+struct HelloMsg { std::string app_version; std::string nick; Nonce client_nonce{}; };
+struct ChallengeMsg { Nonce host_nonce{}; std::string room_name; };
+struct AuthMsg { AuthProof proof{}; };
+// `session_token`: identifica esta participação para voltar depois de uma queda (F35). Não substitui
+// a senha: quem volta ainda responde ao desafio.
+struct WelcomeMsg { uint16_t peer_id = 0; std::vector<PeerInfo> peers; Nonce session_token{}; };
+struct RejectMsg { RejectReason reason = RejectReason::ProtocolError; std::string detail; };
+struct PingMsg { uint64_t token = 0; };
+struct SnapshotBeginMsg { uint64_t total_bytes = 0; uint32_t crc32 = 0; uint64_t base_seq = 0; };
+struct PeerLeftMsg { uint16_t peer_id = 0; };
+
+// --- Retomar depois de queda (F35) ------------------------------------------------------------
+// Cada lado numera, na ordem de envio, os quadros CONFIÁVEIS que manda (coop_reliable.hpp) e guarda
+// os que o outro ainda não confirmou. `received` = quantos quadros confiáveis de quem recebe o Ack
+// já chegaram a quem o envia.
+struct AckMsg { uint64_t received = 0; };
+// Volta de um participante: como o Hello, mais o token do Welcome e quantos quadros confiáveis do
+// Host ele já recebeu. Token desconhecido ou vencido = entra como participante novo.
+struct ResumeMsg {
+    std::string app_version;
+    std::string nick;
+    Nonce client_nonce{};
+    Nonce session_token{};
+    uint64_t received = 0;
+};
+// Resposta a um Resume aceito. `received` = quantos quadros confiáveis do convidado o Host já tem
+// (o convidado reenvia do seguinte em diante). `snapshot` = o Host não tem mais o que o convidado
+// perdeu: manda o documento inteiro a seguir e o fluxo do Host recomeça do zero.
+struct ResumedMsg {
+    uint64_t received = 0;
+    bool snapshot = false;
+    std::vector<PeerInfo> peers;
+};
+struct PeerLinkMsg { uint16_t peer_id = 0; bool online = true; };
+
+// `peer_id` vindo de um cliente e IGNORADO: o Host sobrescreve com o id da conexao ao repassar.
+struct CursorMsg {
+    uint16_t peer_id = 0;
+    double x = 0.0;
+    double y = 0.0;
+    uint8_t tool = 0;
+    int32_t layer_id = -1;
+    bool visible = true;
+};
+
+// --- Quadro ---------------------------------------------------------------------------------
+
+[[nodiscard]] Bytes EncodeFrame(MsgType type, const Bytes& payload);
+
+// Acumula bytes de um fluxo TCP e extrai quadros completos. Erro e definitivo: quem recebe
+// derruba a conexao (ficha 16 §2: nada aplicado pela metade).
+class FrameDecoder {
+public:
+    enum class Result { NeedMore, FrameReady, Error };
+
+    void Feed(const uint8_t* data, size_t size);
+    [[nodiscard]] Result Next(Frame& out);
+    [[nodiscard]] bool HasError() const noexcept { return error_; }
+    // Diagnostico e testes: bytes retidos no buffer (0 = tudo consumido e liberado).
+    [[nodiscard]] size_t BufferSize() const noexcept { return buffer_.size(); }
+
+private:
+    void Compact() noexcept;
+    Bytes buffer_;
+    size_t read_pos_ = 0;
+    bool error_ = false;
+};
+
+// --- Mensagens ------------------------------------------------------------------------------
+// Encode* devolve o PAYLOAD (sem cabecalho). Decode* exige consumo exato do payload.
+
+[[nodiscard]] Bytes Encode(const HelloMsg& m);
+[[nodiscard]] Bytes Encode(const ChallengeMsg& m);
+[[nodiscard]] Bytes Encode(const AuthMsg& m);
+[[nodiscard]] Bytes Encode(const WelcomeMsg& m);
+[[nodiscard]] Bytes Encode(const RejectMsg& m);
+[[nodiscard]] Bytes Encode(const PingMsg& m);
+[[nodiscard]] Bytes Encode(const SnapshotBeginMsg& m);
+[[nodiscard]] Bytes Encode(const PeerInfo& m);
+[[nodiscard]] Bytes Encode(const PeerLeftMsg& m);
+[[nodiscard]] Bytes Encode(const CursorMsg& m);
+[[nodiscard]] Bytes Encode(const AckMsg& m);
+[[nodiscard]] Bytes Encode(const ResumeMsg& m);
+[[nodiscard]] Bytes Encode(const ResumedMsg& m);
+[[nodiscard]] Bytes Encode(const PeerLinkMsg& m);
+
+[[nodiscard]] std::optional<HelloMsg> DecodeHello(const Bytes& p);
+[[nodiscard]] std::optional<ChallengeMsg> DecodeChallenge(const Bytes& p);
+[[nodiscard]] std::optional<AuthMsg> DecodeAuth(const Bytes& p);
+[[nodiscard]] std::optional<WelcomeMsg> DecodeWelcome(const Bytes& p);
+[[nodiscard]] std::optional<RejectMsg> DecodeReject(const Bytes& p);
+[[nodiscard]] std::optional<PingMsg> DecodePing(const Bytes& p);
+[[nodiscard]] std::optional<SnapshotBeginMsg> DecodeSnapshotBegin(const Bytes& p);
+[[nodiscard]] std::optional<PeerInfo> DecodePeerInfo(const Bytes& p);
+[[nodiscard]] std::optional<PeerLeftMsg> DecodePeerLeft(const Bytes& p);
+[[nodiscard]] std::optional<CursorMsg> DecodeCursor(const Bytes& p);
+[[nodiscard]] std::optional<AckMsg> DecodeAck(const Bytes& p);
+[[nodiscard]] std::optional<ResumeMsg> DecodeResume(const Bytes& p);
+[[nodiscard]] std::optional<ResumedMsg> DecodeResumed(const Bytes& p);
+[[nodiscard]] std::optional<PeerLinkMsg> DecodePeerLink(const Bytes& p);
+
+// Apelido valido: 1..kMaxNickBytes bytes, sem caracteres de controle.
+[[nodiscard]] bool IsValidNick(const std::string& nick) noexcept;
+
+} // namespace Draw::Coop

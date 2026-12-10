@@ -1,0 +1,3 @@
+// Manifesto do executavel (MinGW). 1 = CREATEPROCESS_MANIFEST_RESOURCE_ID, 24 = RT_MANIFEST.
+// No MSVC o proprio .manifest entra como fonte e o ligador faz a fusao (ver Program/CMakeLists.txt).
+1 24 "draw.exe.manifest"

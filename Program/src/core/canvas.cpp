@@ -1,0 +1,332 @@
+#include "canvas.hpp"
+#include "canvas_grid_ops.hpp"
+#include "blend_modes.hpp"
+#include "linework_rasterizer.hpp"
+#include <algorithm>
+#include <cmath>
+
+namespace Draw {
+
+namespace {
+
+int LookupLayerIndexConst(const std::vector<LayerPtr>& layers,
+                          const std::unordered_map<int, size_t>& id_to_index,
+                          int id,
+                          bool& out_used_fallback) noexcept {
+    out_used_fallback = false;
+    if (id <= 0) {
+        return -1;
+    }
+
+    auto it = id_to_index.find(id);
+    if (it != id_to_index.end() && it->second < layers.size()) {
+        if (layers[it->second] && layers[it->second]->Id() == id) {
+            return static_cast<int>(it->second);
+        }
+    }
+
+    for (size_t i = 0; i < layers.size(); ++i) {
+        if (layers[i] && layers[i]->Id() == id) {
+            out_used_fallback = true;
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+} // namespace
+
+Canvas::Canvas(int32_t width, int32_t height, double dpi)
+    : width_(width), height_(height), dpi_(dpi) {
+    AddLayer("Camada 1");
+}
+
+void Canvas::Resize(int32_t new_width, int32_t new_height) noexcept {
+    if (new_width > 0 && new_width <= 100000) {
+        width_ = new_width;
+    }
+    if (new_height > 0 && new_height <= 100000) {
+        height_ = new_height;
+    }
+}
+
+Status Canvas::Crop(const RectI& crop_rect) noexcept {
+    const int32_t new_w = crop_rect.Width();
+    const int32_t new_h = crop_rect.Height();
+    if (new_w <= 0 || new_h <= 0) {
+        return Status::InvalidParam;
+    }
+
+    for (auto& layer : layers_) {
+        if (LineworkModel* model = layer->Linework()) {
+            // O grid e DERIVADO do modelo: copiar pixels para depois joga-los fora seria desperdicio.
+            // Os nos precisam viajar com o recorte, senao a proxima edicao vetorial faria o traco
+            // saltar de volta para as coordenadas antigas.
+            model->Translate(-crop_rect.x0, -crop_rect.y0);
+            RasterizeLineworkInCanvas(*model, layer->Grid(), new_w, new_h);
+            layer->BumpRevision();
+        } else {
+            CropSingleLayerGrid(*layer, crop_rect.x0, crop_rect.y0, new_w, new_h);
+        }
+    }
+
+    width_ = new_w;
+    height_ = new_h;
+    selection_.Clear();
+    return Status::Success;
+}
+
+LayerPtr Canvas::AddLayer(const std::string& name, LayerType type) {
+    std::string layer_name = name;
+    if (layer_name.empty()) {
+        layer_name = (type == LayerType::Folder)
+            ? "Pasta " + std::to_string(layers_.size() + 1)
+            : "Camada " + std::to_string(layers_.size() + 1);
+    }
+
+    auto layer = std::make_shared<Layer>(std::move(layer_name), type);
+    layer->SetId(next_layer_id_++);
+    layers_.push_back(layer);
+    active_layer_index_ = layers_.size() - 1;
+    RebuildIdIndexMap();
+    return layer;
+}
+
+LayerPtr Canvas::AddFolder(const std::string& name) {
+    return AddLayer(name, LayerType::Folder);
+}
+
+Status Canvas::InsertLayer(size_t index, LayerPtr layer) noexcept {
+    if (!layer) {
+        return Status::InvalidParam;
+    }
+    if (index > layers_.size()) {
+        index = layers_.size();
+    }
+    layers_.insert(layers_.begin() + index, layer);
+    active_layer_index_ = index;
+    RebuildIdIndexMap();
+    return Status::Success;
+}
+
+void Canvas::ReplaceLayer(size_t index, LayerPtr layer) noexcept {
+    if (index < layers_.size() && layer) {
+        layers_[index] = layer;
+        RebuildIdIndexMap();
+    }
+}
+
+Status Canvas::MergeLayerDown(size_t index) noexcept {
+    if (index == 0 || index >= layers_.size()) {
+        return Status::InvalidParam;
+    }
+
+    Layer* src_layer = layers_[index].get();
+    Layer* dst_layer = layers_[index - 1].get();
+    if (!src_layer || !dst_layer) {
+        return Status::InvalidParam;
+    }
+
+    src_layer->Grid().ForEachTileConst([&](int32_t tx, int32_t ty, const Tile& tile) {
+        BlendLayerTileDown(*src_layer, *dst_layer, width_, height_, tx, ty, tile);
+    });
+
+    layers_.erase(layers_.begin() + index);
+    active_layer_index_ = index - 1;
+    RebuildIdIndexMap();
+    return Status::Success;
+}
+
+Status Canvas::RemoveLayer(size_t index) noexcept {
+    if (layers_.size() <= 1 || index >= layers_.size()) {
+        return Status::InvalidParam;
+    }
+
+    const int folder_id = layers_[index]->Id();
+    const bool is_folder = (layers_[index]->Type() == LayerType::Folder);
+    layers_.erase(layers_.begin() + index);
+
+    if (is_folder) {
+        for (auto& l : layers_) {
+            if (l->ParentFolderId() == folder_id) {
+                l->SetParentFolderId(0);
+            }
+        }
+    }
+    if (active_layer_index_ >= layers_.size()) {
+        active_layer_index_ = layers_.size() - 1;
+    }
+
+    RebuildIdIndexMap();
+    return Status::Success;
+}
+
+void Canvas::ClearLayers() noexcept {
+    layers_.clear();
+    id_to_index_.clear();
+    active_layer_index_ = 0;
+    next_layer_id_ = 1;
+}
+
+Status Canvas::MoveLayer(size_t from_index, size_t to_index) noexcept {
+    if (from_index >= layers_.size() || to_index >= layers_.size()) {
+        return Status::InvalidParam;
+    }
+    if (from_index == to_index) {
+        return Status::Success;
+    }
+
+    LayerPtr item = layers_[from_index];
+    std::vector<LayerPtr> children;
+    if (item->Type() == LayerType::Folder) {
+        const int folder_id = item->Id();
+        for (size_t i = 0; i < layers_.size(); ++i) {
+            if (i != from_index && layers_[i]->ParentFolderId() == folder_id) {
+                children.push_back(layers_[i]);
+            }
+        }
+    }
+
+    if (children.empty()) {
+        layers_.erase(layers_.begin() + from_index);
+        layers_.insert(layers_.begin() + to_index, item);
+        active_layer_index_ = to_index;
+        RebuildIdIndexMap();
+        return Status::Success;
+    }
+
+    children.push_back(item);
+    for (const auto& g : children) {
+        auto it = std::find(layers_.begin(), layers_.end(), g);
+        if (it != layers_.end()) {
+            layers_.erase(it);
+        }
+    }
+
+    if (to_index > layers_.size()) {
+        to_index = layers_.size();
+    }
+
+    layers_.insert(layers_.begin() + to_index, children.begin(), children.end());
+    active_layer_index_ = to_index + children.size() - 1;
+    RebuildIdIndexMap();
+    return Status::Success;
+}
+
+Status Canvas::SetLayerOrder(const std::vector<int>& ids) noexcept {
+    if (ids.size() != layers_.size()) {
+        return Status::InvalidParam;
+    }
+    std::vector<LayerPtr> ordered;
+    ordered.reserve(ids.size());
+    for (int id : ids) {
+        const int idx = FindLayerIndexById(id);
+        if (idx < 0 || std::find(ordered.begin(), ordered.end(), layers_[static_cast<size_t>(idx)]) != ordered.end()) {
+            return Status::InvalidParam;
+        }
+        ordered.push_back(layers_[static_cast<size_t>(idx)]);
+    }
+    const LayerPtr active = GetLayerPtr(active_layer_index_);
+    layers_ = std::move(ordered);
+    RebuildIdIndexMap();
+    const int restored = active ? FindLayerIndexById(active->Id()) : -1;
+    active_layer_index_ = (restored >= 0) ? static_cast<size_t>(restored) : 0;
+    return Status::Success;
+}
+
+Layer* Canvas::GetLayer(size_t index) noexcept {
+    return (index < layers_.size()) ? layers_[index].get() : nullptr;
+}
+
+const Layer* Canvas::GetLayer(size_t index) const noexcept {
+    return (index < layers_.size()) ? layers_[index].get() : nullptr;
+}
+
+LayerPtr Canvas::GetLayerPtr(size_t index) const noexcept {
+    return (index < layers_.size()) ? layers_[index] : nullptr;
+}
+
+void Canvas::RebuildIdIndexMap() noexcept {
+    id_to_index_.clear();
+    int max_id = 0;
+    for (size_t i = 0; i < layers_.size(); ++i) {
+        if (layers_[i]) {
+            const int id = layers_[i]->Id();
+            id_to_index_[id] = i;
+            if (id > max_id) {
+                max_id = id;
+            }
+        }
+    }
+    next_layer_id_ = std::max(next_layer_id_, max_id + 1);
+}
+
+Layer* Canvas::FindLayerById(int id) noexcept {
+    bool used_fallback = false;
+    const int idx = LookupLayerIndexConst(layers_, id_to_index_, id, used_fallback);
+    if (idx < 0) {
+        return nullptr;
+    }
+    if (used_fallback) {
+        RebuildIdIndexMap();
+    }
+    return layers_[static_cast<size_t>(idx)].get();
+}
+
+const Layer* Canvas::FindLayerById(int id) const noexcept {
+    bool used_fallback = false;
+    const int idx = LookupLayerIndexConst(layers_, id_to_index_, id, used_fallback);
+    return (idx >= 0) ? layers_[static_cast<size_t>(idx)].get() : nullptr;
+}
+
+int Canvas::FindLayerIndexById(int id) const noexcept {
+    bool used_fallback = false;
+    return LookupLayerIndexConst(layers_, id_to_index_, id, used_fallback);
+}
+
+void Canvas::SetActiveLayerIndex(size_t index) noexcept {
+    if (index < layers_.size()) {
+        active_layer_index_ = index;
+    }
+}
+
+Layer* Canvas::ActiveLayer() noexcept {
+    return GetLayer(active_layer_index_);
+}
+
+const Layer* Canvas::ActiveLayer() const noexcept {
+    return GetLayer(active_layer_index_);
+}
+
+size_t Canvas::TotalMemoryBytes() const noexcept {
+    size_t total = 0;
+    for (const auto& lay : layers_) {
+        if (lay) {
+            total += lay->Grid().MemoryUsageBytes();
+            if (lay->HasMask()) {
+                total += lay->MaskGrid().MemoryUsageBytes();
+            }
+        }
+    }
+    return total;
+}
+
+Color32 Canvas::SampleCompositedPixel(int32_t x, int32_t y) const noexcept {
+    if (x < 0 || x >= width_ || y < 0 || y >= height_) {
+        return paper_color_;
+    }
+
+    Color32 result = paper_color_;
+    for (const auto& l : layers_) {
+        if (!l || !l->IsVisible() || l->Type() != LayerType::Raster) {
+            continue;
+        }
+        const Color32 p = l->Grid().GetPixel(x, y);
+        if (p.a > 0) {
+            result = BlendMath::Blend(result, p, l->Mode(), l->Opacity());
+        }
+    }
+    return result;
+}
+
+} // namespace Draw

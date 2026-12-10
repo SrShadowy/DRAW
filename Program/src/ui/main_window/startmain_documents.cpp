@@ -1,0 +1,183 @@
+// StartMain — abas e ciclo de vida dos documentos: trocar e fechar aba, título, "modificado",
+// autosave e os atalhos de arquivo (que repassam ao DocumentController).
+
+#include "startmain.h"
+#include "../canvas/canvas_busy_overlay.hpp"
+#include "../document/document_controller.hpp"
+#include "../canvas/floating_canvas_controller.hpp"
+#include "../canvas/floating_canvas_host.hpp"
+#include "../layers/layer_thumbnail_service.hpp"
+#include "../workspace/window_layout_builder.hpp"
+
+void StartMain::OnTabChanged(int index) {
+    if (index < 0 || index >= static_cast<int>(docs_.size())) {
+        return;
+    }
+    Draw::LayerThumbnailService::ClearCache();
+    // F11b: o canvas vivo vai para a janela do documento (principal ou flutuante) antes de trocar.
+    Draw::FloatingCanvasController::PlaceCanvasForDocument(*this, index);
+    canvas_ = docs_[index].canvas;
+    if (!docs_[index].history) {
+        docs_[index].history = std::make_shared<Draw::HistoryManager>();
+    }
+    canvas_widget_->SetCanvas(canvas_, docs_[index].history);
+    // Documento novo ganha o historico agora (lazy): aplica os limites das preferencias.
+    ApplyHistoryLimits(*docs_[index].history);
+    layer_panel_widget_->SetCanvas(canvas_);
+    layer_panel_widget_->SetHistoryManager(&canvas_widget_->History());
+    navigator_widget_->SetCanvas(canvas_);
+    canvas_widget_->RecompositeAll();
+    layer_panel_widget_->RefreshList();
+    navigator_widget_->UpdateThumbnail(canvas_widget_->CompositeImage());
+
+    if (status_dim_label_) {
+        status_dim_label_->setText(QString("%1 × %2 px").arg(canvas_->Width()).arg(canvas_->Height()));
+    }
+    Draw::WindowLayoutBuilder::UpdateMemoryStatus(*this);
+    UpdateDocTitle(index);
+}
+
+void StartMain::OnTabCloseRequested(int index) {
+    if (index < 0 || index >= static_cast<int>(docs_.size())) {
+        return;
+    }
+
+    if (!Draw::DocumentController::PromptSaveIfModified(*this, index)) {
+        return;
+    }
+
+    autosave_manager_.OnDocumentClosed(index);
+    const std::shared_ptr<Draw::Canvas> closed_canvas = docs_[index].canvas;
+    const int active_before = doc_tabs_->currentIndex();
+    Draw::FloatingCanvasController::ForgetDocument(*this, index);
+
+    if (docs_.size() <= 1) {
+        docs_[0].canvas = std::make_shared<Draw::Canvas>(
+            Draw::WindowLayoutBuilder::kDefaultCanvasWidth,
+            Draw::WindowLayoutBuilder::kDefaultCanvasHeight,
+            Draw::WindowLayoutBuilder::kDefaultCanvasDpi);
+        docs_[0].canvas->SetModified(false);
+        docs_[0].title = "Sem título-1.draw";
+        docs_[0].file_path = "";
+        docs_[0].is_modified = false;
+        docs_[0].history = std::make_shared<Draw::HistoryManager>();
+        OnTabChanged(0);
+        UpdateDocTitle(0);
+        emit documentTabClosed(closed_canvas);
+        return;
+    }
+
+    docs_.erase(docs_.begin() + index);
+
+    doc_tabs_->blockSignals(true);
+    doc_tabs_->removeTab(index);
+
+    const int next_idx = Draw::FloatingCanvasController::PickIndexAfterClose(*this, index, active_before);
+    doc_tabs_->setCurrentIndex(next_idx);
+    doc_tabs_->blockSignals(false);
+
+    OnTabChanged(next_idx);
+    emit documentTabClosed(closed_canvas);
+}
+
+void StartMain::UpdateDocTitle(int index) {
+    if (index < 0 || index >= static_cast<int>(docs_.size())) {
+        return;
+    }
+    const auto& doc = docs_[index];
+    bool is_mod = doc.is_modified || (doc.canvas && doc.canvas->IsModified());
+    QString name = (is_mod ? "* " : "") + doc.title;
+    if (doc_tabs_ && index < doc_tabs_->count()) {
+        doc_tabs_->setTabText(index, name);
+    }
+    if (doc_tabs_ && doc_tabs_->currentIndex() == index) {
+        setWindowTitle("DRAW - " + name);
+    }
+    if (doc.floating_host) {
+        doc.floating_host->SetDocumentTitle(name);
+    }
+}
+
+void StartMain::MarkDocumentModified(int index) {
+    int idx = (index >= 0) ? index : (doc_tabs_ ? doc_tabs_->currentIndex() : 0);
+    if (idx >= 0 && idx < static_cast<int>(docs_.size())) {
+        docs_[idx].is_modified = true;
+        if (docs_[idx].canvas) {
+            docs_[idx].canvas->SetModified(true);
+        }
+        UpdateDocTitle(idx);
+    }
+}
+
+void StartMain::OnDocumentModified() {
+    MarkDocumentModified();
+    Draw::WindowLayoutBuilder::UpdateMemoryStatus(*this);
+}
+
+void StartMain::RunAutosave() {
+    std::vector<int> dirty_docs;
+    for (int i = 0; i < static_cast<int>(docs_.size()); ++i) {
+        const auto& doc = docs_[i];
+        const bool is_dirty = doc.canvas && (doc.is_modified || doc.canvas->IsModified());
+        // Sujo mas igual ao último snapshot: nada a regravar (evita a cópia do documento a cada
+        // tique com o app parado).
+        if (is_dirty && autosave_manager_.HasChangedSinceSnapshot(i, *doc.canvas)) {
+            dirty_docs.push_back(i);
+        }
+    }
+    if (dirty_docs.empty() || !canvas_widget_) {
+        return;
+    }
+
+    canvas_widget_->ShowBusyOverlay("Salvando automaticamente...");
+    // repaint() garante que a notificacao apareca mesmo se um worker terminar antes do primeiro
+    // ciclo de paint (canvas pequeno). Desenha so este widget, sem abrir o event loop.
+    if (Draw::CanvasBusyOverlay* overlay = canvas_widget_->BusyOverlay()) {
+        overlay->repaint();
+    }
+
+    int scheduled = 0;
+    for (int i : dirty_docs) {
+        const auto& doc = docs_[i];
+        if (autosave_manager_.SaveSnapshot(i, doc.title, doc.file_path, *doc.canvas)) {
+            ++scheduled;
+        }
+    }
+    // O overlay fica ate o ultimo worker: AllSnapshotsFinished (conectado no construtor) o esconde.
+    // Se nada foi escalonado E nao ha trabalho anterior em voo, esconde aqui.
+    if (scheduled == 0 && autosave_manager_.PendingSnapshots() == 0) {
+        canvas_widget_->HideBusyOverlay();
+    }
+}
+
+void StartMain::OnNewFile() {
+    Draw::DocumentController::NewFile(*this);
+}
+
+void StartMain::OnOpenFile() {
+    Draw::DocumentController::OpenFile(*this);
+}
+
+void StartMain::OnImportImage() {
+    Draw::DocumentController::ImportImage(*this);
+}
+
+void StartMain::OnSaveFile() {
+    Draw::DocumentController::SaveFile(*this);
+}
+
+void StartMain::OnSaveFileAs() {
+    Draw::DocumentController::SaveFileAs(*this);
+}
+
+void StartMain::OnExportImage() {
+    Draw::DocumentController::ExportImage(*this);
+}
+
+void StartMain::OnCloseActiveTab() {
+    Draw::DocumentController::CloseActiveTab(*this);
+}
+
+void StartMain::CheckRecoverySession() {
+    Draw::DocumentController::CheckRecoverySession(*this);
+}

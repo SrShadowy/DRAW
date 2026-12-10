@@ -1,0 +1,118 @@
+#pragma once
+
+// Lado REPLICA do documento do Draw Coop (convidado) — ficha 16 §5/§6/§6b. C++ puro, sem Qt.
+// Aplica o que o Host decidiu: commits de tiles (atomicos), camadas novas, donos e modo.
+
+#include "coop_edit_messages.hpp"
+#include "coop_layer_tree.hpp"
+#include "coop_linework_messages.hpp"
+
+#include "../core/canvas.hpp"
+#include "../core/tile.hpp"
+
+#include <deque>
+#include <map>
+#include <optional>
+#include <tuple>
+#include <unordered_map>
+#include <vector>
+
+namespace Draw::Coop {
+
+struct AppliedCommit {
+    CommitMsg header;
+    std::vector<std::pair<int32_t, int32_t>> tiles;   // para repintar
+};
+
+class CoopReplica {
+public:
+    CoopReplica(Canvas& canvas, uint16_t my_peer_id, uint64_t base_seq = 0);
+
+    // --- Permissoes (mesmas regras do Host, vistas por este participante) -------------
+    void SetMode(RoomMode mode) noexcept { mode_ = mode; }
+    [[nodiscard]] RoomMode Mode() const noexcept { return mode_; }
+    void SetOwners(const LayerOwnersMsg& table);
+    void SetOwner(const LayerOwnerMsg& owner);
+    [[nodiscard]] uint16_t OwnerOf(int32_t layer_id) const;
+    [[nodiscard]] bool CanEdit(int32_t layer_id) const;
+    // Diagnostico e testes: ultimo seq aplicado (inicializado com base_seq do snapshot).
+    [[nodiscard]] uint64_t LastSeq() const noexcept { return last_seq_; }
+    [[nodiscard]] uint16_t MyId() const noexcept { return my_id_; }
+    void SetSpectator(bool spectator) noexcept { spectator_ = spectator; }
+    [[nodiscard]] bool IsSpectator() const noexcept { return spectator_; }
+    [[nodiscard]] uint32_t TileVersion(int32_t layer_id, int32_t tx, int32_t ty) const;
+    void SetTileVersion(int32_t layer_id, int32_t tx, int32_t ty, uint32_t version) {
+        tile_versions_[{layer_id, tx, ty}] = version;
+    }
+    [[nodiscard]] uint64_t LastOwnUndoSeq() const noexcept;
+    void PopOwnUndoSeq(uint64_t seq);
+    [[nodiscard]] uint64_t LastOwnRedoSeq() const noexcept;
+    void PopOwnRedoSeq(uint64_t seq);
+
+    // --- Commits ----------------------------------------------------------------------
+    // false = mensagem incoerente (protocolo violado): a sessao deve encerrar.
+    // Commit sem tiles e aplicado na hora (retorno em `applied`).
+    [[nodiscard]] bool BeginCommit(const CommitMsg& commit, std::optional<AppliedCommit>& applied);
+    [[nodiscard]] bool AddCommitTile(const CommitTileMsg& tile, std::optional<AppliedCommit>& applied);
+
+    // --- Camadas ----------------------------------------------------------------------
+    // Cria a camada com o id ALOCADO pelo Host. A camada ativa so muda se o autor for eu.
+    [[nodiscard]] bool ApplyLayerOp(const LayerOpMsg& op);
+    // Estrutura oficial (C3a): ajusta o canvas a ela. false = fora de ordem ou incoerente.
+    [[nodiscard]] bool ApplyLayerTree(const LayerTreeMsg& tree);
+    // Linework (C3b): aplica a operacao no MODELO sem rasterizar (tiles vem no COMMIT, seq maior).
+    [[nodiscard]] bool ApplyLineworkOp(const LineworkOpMsg& op);
+
+    // --- Previa do meu traco ----------------------------------------------------------
+    // Traco local EM ANDAMENTO. `live_old_tiles` = BrushEngine::StrokeOldTiles() do motor que
+    // pinta a previa; precisa viver ate RememberPending (fim do traco).
+    void BeginLocalStroke(uint32_t client_ref, int32_t layer_id,
+                          const std::unordered_map<uint64_t, TilePtr>* live_old_tiles);
+    // Guarda os tiles de ANTES do meu traco para desfazer a previa se o Host recusar.
+    void RememberPending(uint32_t client_ref, int32_t layer_id,
+                         const std::unordered_map<uint64_t, TilePtr>& old_tiles);
+    void ForgetPending(uint32_t client_ref);
+    // Restaura os tiles de antes; devolve os tiles para repintar.
+    std::vector<std::pair<int32_t, int32_t>> RollbackPending(uint32_t client_ref);
+
+private:
+    struct PendingCommit {
+        CommitMsg header;
+        std::vector<std::pair<int32_t, int32_t>> coords;
+        std::vector<TilePtr> tiles;   // nullptr = tile removido (Empty)
+        std::vector<uint32_t> versions;
+    };
+    // Meu traco ainda nao confirmado pelo Host. `old_tiles` e a BASE OFICIAL de cada tile que a
+    // previa tocou: comeca com os tiles de antes do traco e e atualizada quando um commit anterior
+    // chega depois (rebase) — assim desfazer ou confirmar sempre volta ao estado do Host.
+    struct PendingStroke {
+        int32_t layer_id = -1;
+        std::unordered_map<uint64_t, TilePtr> old_tiles;
+        const std::unordered_map<uint64_t, TilePtr>* live_old_tiles = nullptr;   // em andamento
+        [[nodiscard]] bool Touches(uint64_t key) const;
+    };
+
+    AppliedCommit Apply(PendingCommit& commit);
+    // Um traco meu ainda pendente pintou este tile? Entao o commit vira a nova base dele e o tile
+    // local (oficial anterior + minha previa) fica: sobrescrever apagaria a previa sob a caneta.
+    [[nodiscard]] bool RebaseIfPreviewed(int32_t layer_id, uint64_t key, const TilePtr& official);
+    void WriteTile(SparseGrid& grid, int32_t tx, int32_t ty, const TilePtr& tile);
+    void UndoLeftovers(const PendingStroke& confirmed, const PendingCommit& commit,
+                       std::vector<std::pair<int32_t, int32_t>>& repaint);
+    [[nodiscard]] size_t MaxTilesPerCommit() const noexcept;
+    [[nodiscard]] bool TileInCanvas(int32_t tx, int32_t ty) const noexcept;
+
+    Canvas& canvas_;
+    uint16_t my_id_;
+    RoomMode mode_ = RoomMode::PerLayer;
+    bool spectator_ = false;
+    std::map<int32_t, uint16_t> owners_;
+    std::map<std::tuple<int32_t, int32_t, int32_t>, uint32_t> tile_versions_;
+    std::optional<PendingCommit> pending_commit_;
+    uint64_t last_seq_ = 0;
+    std::map<uint32_t, PendingStroke> pending_strokes_;
+    std::deque<uint64_t> own_undo_seqs_;
+    std::deque<uint64_t> own_redo_seqs_;
+};
+
+} // namespace Draw::Coop

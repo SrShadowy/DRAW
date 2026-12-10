@@ -1,0 +1,23 @@
+#pragma once
+
+#include "layer.hpp"
+
+namespace Draw {
+
+// Reamostra e recorta os ladrilhos da grade de uma camada para [off_x, off_x + new_w) x [off_y, off_y + new_h).
+void CropSingleLayerGrid(Layer& layer,
+                         int32_t off_x,
+                         int32_t off_y,
+                         int32_t new_w,
+                         int32_t new_h);
+
+// Mescla os pixels não transparentes de um ladrilho da camada superior na camada inferior.
+void BlendLayerTileDown(const Layer& src_layer,
+                        Layer& dst_layer,
+                        int32_t canvas_w,
+                        int32_t canvas_h,
+                        int32_t tx,
+                        int32_t ty,
+                        const Tile& src_tile);
+
+} // namespace Draw

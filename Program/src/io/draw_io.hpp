@@ -1,0 +1,32 @@
+#pragma once
+
+#include "../core/types.hpp"
+#include "../core/canvas.hpp"
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace Draw {
+
+// Problemas recuperaveis encontrados ao carregar: o documento abre, mas o usuario precisa saber.
+struct DrawLoadReport {
+    // Tiles com tamanho declarado invalido ou zlib corrompido: ficam em branco no documento.
+    uint32_t dropped_tiles = 0;
+};
+
+// Serializador e Desserializador de alta performance do formato nativo .draw
+class DrawIO {
+public:
+    static Status Save(const std::string& filepath, const Canvas& canvas);
+    static Status Load(const std::string& filepath, Canvas& out_canvas,
+                       DrawLoadReport* report = nullptr);
+
+    // Mesmo formato, em memoria (F14/C0: snapshot de entrada na sala do Draw Coop). Bytes
+    // identicos aos de Save(). A entrada de LoadFromBuffer e tratada como NAO confiavel.
+    static Status SaveToBuffer(const Canvas& canvas, std::vector<uint8_t>& out_bytes);
+    static Status LoadFromBuffer(const uint8_t* data, size_t size, Canvas& out_canvas,
+                                 DrawLoadReport* report = nullptr);
+};
+
+} // namespace Draw

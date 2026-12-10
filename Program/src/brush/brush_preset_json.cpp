@@ -1,0 +1,217 @@
+#include "brush_preset_json.hpp"
+#include "brush_param_catalog.hpp"
+#include "brush_recipe_json.hpp"
+#include "brush_tip.hpp"
+#include "mini_json.hpp"
+
+#include <fstream>
+#include <locale>
+#include <sstream>
+
+namespace Draw {
+
+using namespace MiniJson;
+
+namespace {
+
+constexpr double kFallbackJsonBrushSize = 12.0;
+
+std::string FramePathsJson(const std::vector<std::string>& paths) {
+    std::string out = "[";
+    for (std::size_t i = 0; i < paths.size(); ++i) {
+        if (i > 0) {
+            out += ", ";
+        }
+        AppendEscapedJsonString(out, paths[i]);
+    }
+    return out + "]";
+}
+
+// F17: quadros da ponta animada; o 1º já é a custom_tip carregada de tip_path.
+void LoadTipFrames(BrushPreset& p) {
+    if (p.tip_frame_paths.size() < 2) return;
+    for (const std::string& path : p.tip_frame_paths) {
+        if (BrushTipPtr frame = BrushTip::FromFile(path)) {
+            p.params.tip_frames.push_back(std::move(frame));
+        }
+    }
+    if (!p.params.custom_tip && !p.params.tip_frames.empty()) {
+        p.params.custom_tip = p.params.tip_frames.front();
+    }
+}
+
+// Um valor do catálogo como o JSON sempre o gravou: inteiro, true/false ou o double do ostream.
+void WriteParamValue(std::ostringstream& oss, const BrushParamDesc& desc, const BrushParams& params) {
+    const double value = desc.get(params);
+    switch (desc.kind) {
+        case BrushParamKind::Real:
+            oss << value;
+            break;
+        case BrushParamKind::Toggle:
+            oss << (value != 0 ? "true" : "false");
+            break;
+        case BrushParamKind::Integer:
+        case BrushParamKind::Choice:
+            oss << static_cast<int>(value);
+            break;
+    }
+}
+
+void WriteParams(std::ostringstream& oss, const BrushParams& params) {
+    bool first = true;
+    for (const BrushParamDesc& desc : BrushParamCatalog()) {
+        if ((desc.stores & kStorePresetJson) == 0) {
+            continue;
+        }
+        oss << (first ? "" : ",\n") << "      \"" << desc.id << "\": ";
+        WriteParamValue(oss, desc, params);
+        first = false;
+    }
+    oss << "\n";
+}
+
+// Chave ausente ou de outro tipo = mantém o valor atual. Escolha (enum) fora da faixa também mantém.
+void ReadParam(const JsonObject& pm, const BrushParamDesc& desc, BrushParams& params) {
+    const std::string key(desc.id);
+    const double current = desc.get(params);
+    switch (desc.kind) {
+        case BrushParamKind::Real:
+            desc.set(params, ReadDouble(pm, key.c_str(), current));
+            break;
+        case BrushParamKind::Integer:
+            desc.set(params, ReadInt(pm, key.c_str(), static_cast<int>(current)));
+            break;
+        case BrushParamKind::Toggle:
+            desc.set(params, ReadBool(pm, key.c_str(), current != 0) ? 1 : 0);
+            break;
+        case BrushParamKind::Choice: {
+            const int value = ReadInt(pm, key.c_str(), static_cast<int>(current));
+            if (desc.InRange(value)) {
+                desc.set(params, value);
+            }
+            break;
+        }
+    }
+}
+
+void ReadParams(const JsonObject& pm, BrushParams& params) {
+    for (const BrushParamDesc& desc : BrushParamCatalog()) {
+        if ((desc.stores & kStorePresetJson) != 0) {
+            ReadParam(pm, desc, params);
+        }
+    }
+}
+
+} // namespace
+
+bool SaveBrushPresetsJson(const std::string& file_path, const std::vector<BrushPreset>& presets) {
+    std::ostringstream oss;
+    oss.imbue(std::locale::classic());
+    oss << "[\n";
+    bool first = true;
+    for (const auto& p : presets) {
+        if (p.is_builtin) {
+            continue;
+        }
+        if (!first) {
+            oss << ",\n";
+        }
+        first = false;
+
+        std::string id_q, name_q, cat_q, tip_q;
+        AppendEscapedJsonString(id_q, p.id);
+        AppendEscapedJsonString(name_q, p.name);
+        AppendEscapedJsonString(cat_q, p.category);
+        AppendEscapedJsonString(tip_q, p.tip_image_path);
+        std::string texture_q;
+        AppendEscapedJsonString(texture_q, p.texture_path);
+
+        oss << "  {\n"
+            << "    \"id\": " << id_q << ",\n"
+            << "    \"name\": " << name_q << ",\n"
+            << "    \"category\": " << cat_q << ",\n"
+            << "    \"tip_path\": " << tip_q << ",\n"
+            << "    \"tip_frames\": " << FramePathsJson(p.tip_frame_paths) << ",\n"
+            << "    \"texture_path\": " << texture_q << ",\n";
+        if (p.texture_recipe.source != TextureSource::Baked) {
+            oss << "    \"texture_recipe\": " << TextureRecipeJson(p.texture_recipe) << ",\n";
+        }
+        if (p.tip_recipe.source != TipSource::Baked) {
+            oss << "    \"tip_recipe\": " << TipRecipeJson(p.tip_recipe) << ",\n";
+        }
+        if (!p.params.sensors.empty()) {
+            oss << "    \"sensors\": " << SensorsJson(p.params.sensors) << ",\n";
+        }
+        oss << "    \"params\": {\n";
+        WriteParams(oss, p.params);
+        oss << "    }\n"
+            << "  }";
+    }
+    oss << "\n]\n";
+
+    std::ofstream out(file_path, std::ios::binary | std::ios::trunc);
+    if (!out.is_open()) {
+        return false;
+    }
+    const std::string payload = oss.str();
+    out.write(payload.data(), static_cast<std::streamsize>(payload.size()));
+    return out.good();
+}
+
+bool LoadBrushPresetsJson(const std::string& file_path, std::vector<BrushPreset>& out_presets) {
+    std::ifstream in(file_path, std::ios::binary);
+    if (!in.is_open()) {
+        return false;
+    }
+    std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+
+    JsonValue root;
+    if (!ParseJson(content, root)) {
+        return false;
+    }
+    const auto* arr = std::get_if<JsonArray>(&root.data);
+    if (!arr) {
+        return false;
+    }
+
+    for (const auto& item : *arr) {
+        const auto* obj = std::get_if<JsonObject>(&item.data);
+        if (!obj) {
+            continue;
+        }
+
+        BrushPreset p;
+        p.id = ReadString(*obj, "id");
+        p.name = ReadString(*obj, "name");
+        p.category = ReadString(*obj, "category");
+        p.tip_image_path = ReadString(*obj, "tip_path");
+        p.tip_frame_paths = ReadStringArray(*obj, "tip_frames");
+        p.texture_path = ReadString(*obj, "texture_path");
+        p.texture_recipe = ReadTextureRecipe(*obj);
+        p.tip_recipe = ReadTipRecipe(*obj);
+        if (!p.texture_path.empty()) {
+            p.params.texture = BrushTip::FromFile(p.texture_path, kMaxTextureDimension);
+        }
+        p.is_builtin = false;
+        p.params.size = kFallbackJsonBrushSize;
+
+        if (!p.tip_image_path.empty()) {
+            p.params.custom_tip = BrushTip::FromFile(p.tip_image_path);
+        }
+        LoadTipFrames(p);
+
+        auto pm_it = obj->find("params");
+        if (pm_it != obj->end()) {
+            if (const auto* pm = std::get_if<JsonObject>(&pm_it->second.data)) {
+                ReadParams(*pm, p.params);
+            }
+        }
+        p.params.sensors = ReadSensors(*obj);
+
+        out_presets.push_back(std::move(p));
+    }
+
+    return true;
+}
+
+} // namespace Draw

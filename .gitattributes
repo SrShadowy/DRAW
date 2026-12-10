@@ -1,0 +1,38 @@
+# Git attributes for DRAW
+# Garante consistência de line endings entre Linux e Windows
+
+# Normalização de texto padrão (LF)
+* text=auto eol=lf
+
+# Scripts e arquivos específicos de Windows
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Formatos de Imagem e Documentos de Pintura (Binários)
+*.draw binary
+*.sai binary
+*.sai2 binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.bmp binary
+*.ppm binary
+*.ico binary
+*.webp binary
+
+# Artefatos compilados e binários
+*.gch binary
+*.pch binary
+*.exe binary
+*.bin binary
+*.lib binary
+*.dll binary
+*.so binary
+*.dylib binary
+*.a binary
+*.o binary
+*.obj binary
+
+# Fontes embutidas
+*.ttf binary
+*.otf binary

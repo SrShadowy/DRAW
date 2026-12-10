@@ -1,0 +1,104 @@
+#pragma once
+
+#include "types.hpp"
+#include "layer.hpp"
+#include "selection.hpp"
+#include <vector>
+#include <memory>
+#include <unordered_map>
+
+namespace Draw {
+
+// Orquestrador do Canvas do Documento
+class Canvas {
+public:
+    Canvas(int32_t width = 1920, int32_t height = 1080, double dpi = 300.0);
+    ~Canvas() = default;
+
+    // Dimensões do Canvas
+    [[nodiscard]] int32_t Width() const noexcept { return width_; }
+    [[nodiscard]] int32_t Height() const noexcept { return height_; }
+    [[nodiscard]] double DPI() const noexcept { return dpi_; }
+
+    [[nodiscard]] bool IsModified() const noexcept { return is_modified_; }
+    void SetModified(bool m) noexcept {
+        is_modified_ = m;
+        if (m) {
+            ++modification_count_;
+        }
+    }
+    // Quantas vezes o documento foi marcado como modificado: distingue "continua sujo" de "mudou de
+    // novo" (o autosave não regrava um documento que não mudou desde o último snapshot).
+    [[nodiscard]] uint64_t ModificationCount() const noexcept { return modification_count_; }
+
+    [[nodiscard]] Color32 PaperColor() const noexcept { return paper_color_; }
+    void SetPaperColor(Color32 color) noexcept { paper_color_ = color; }
+
+    void Resize(int32_t new_width, int32_t new_height) noexcept;
+    Status Crop(const RectI& crop_rect) noexcept;
+
+    // Gerenciamento da Pilha de Camadas (Layer Stack)
+    LayerPtr AddLayer(const std::string& name = "", LayerType type = LayerType::Raster);
+    LayerPtr AddFolder(const std::string& name = "");
+    Status InsertLayer(size_t index, LayerPtr layer) noexcept;
+    void ReplaceLayer(size_t index, LayerPtr layer) noexcept;
+    Status MergeLayerDown(size_t index) noexcept;
+    Status RemoveLayer(size_t index) noexcept;
+    void ClearLayers() noexcept;
+    Status MoveLayer(size_t from_index, size_t to_index) noexcept;
+    // Permuta as camadas para a ordem dada (ids, de baixo para cima). So reordena: nao leva filhas
+    // junto com a pasta (MoveLayer leva) nem muda pasta-mae. A ativa continua a mesma camada.
+    // InvalidParam se `ids` nao for exatamente o conjunto atual.
+    Status SetLayerOrder(const std::vector<int>& ids) noexcept;
+    
+    [[nodiscard]] size_t LayerCount() const noexcept { return layers_.size(); }
+    [[nodiscard]] int NextLayerId() noexcept { return next_layer_id_++; }
+    [[nodiscard]] Layer* GetLayer(size_t index) noexcept;
+    [[nodiscard]] const Layer* GetLayer(size_t index) const noexcept;
+    [[nodiscard]] LayerPtr GetLayerPtr(size_t index) const noexcept;
+    [[nodiscard]] Layer* FindLayerById(int id) noexcept;
+    [[nodiscard]] const Layer* FindLayerById(int id) const noexcept;
+    [[nodiscard]] int FindLayerIndexById(int id) const noexcept;
+    void EnsureNextLayerIdGreaterThan(int id) noexcept {
+        if (id >= next_layer_id_) {
+            next_layer_id_ = id + 1;
+        }
+    }
+
+    [[nodiscard]] size_t ActiveLayerIndex() const noexcept { return active_layer_index_; }
+    void SetActiveLayerIndex(size_t index) noexcept;
+    [[nodiscard]] Layer* ActiveLayer() noexcept;
+    [[nodiscard]] const Layer* ActiveLayer() const noexcept;
+
+    // Seleção Ativa do Canvas
+    [[nodiscard]] Selection& GetSelection() noexcept { return selection_; }
+    [[nodiscard]] const Selection& GetSelection() const noexcept { return selection_; }
+
+    void RebuildIdIndexMap() noexcept;
+
+    // Métricas de Consumo
+    [[nodiscard]] size_t TotalMemoryBytes() const noexcept;
+
+    // Amostragem de cor composta (com fundo de papel e mesclagem de camadas)
+    [[nodiscard]] Color32 SampleCompositedPixel(int32_t x, int32_t y) const noexcept;
+
+private:
+    int32_t width_ = 1920;
+    int32_t height_ = 1080;
+    double dpi_ = 300.0;
+    Color32 paper_color_{255, 255, 255, 255};
+    int next_layer_id_ = 1;
+
+    std::vector<LayerPtr> layers_;
+    std::unordered_map<int, size_t> id_to_index_;
+    size_t active_layer_index_ = 0;
+    Selection selection_;
+
+    bool is_modified_ = false;
+    uint64_t modification_count_ = 0;
+};
+
+
+using CanvasPtr = std::shared_ptr<Canvas>;
+
+} // namespace Draw

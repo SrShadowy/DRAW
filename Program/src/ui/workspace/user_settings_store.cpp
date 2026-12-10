@@ -1,0 +1,187 @@
+#include "user_settings_store.hpp"
+#include "../coop/coop_dialogs.hpp"
+#include "../../net/coop_protocol.hpp"
+#include <QDir>
+#include <QSettings>
+#include <QStandardPaths>
+#include <algorithm>
+#include <utility>
+
+namespace Draw {
+
+namespace {
+
+constexpr char kLegacyNickKey[] = "coop/nick";
+constexpr char kLegacyAddressKey[] = "coop/last_address";
+
+QSettings LegacySettings() {
+    return QSettings("DRAW", "DrawStudio");
+}
+
+} // namespace
+
+UserSettingsStore::UserSettingsStore(QObject* parent)
+    : QObject(parent) {
+    bucket_save_timer_.setSingleShot(true);
+    bucket_save_timer_.setInterval(kBucketSaveDelayMs);
+    connect(&bucket_save_timer_, &QTimer::timeout, this, &UserSettingsStore::SaveNow);
+}
+
+UserSettingsStore::~UserSettingsStore() {
+    if (bucket_save_timer_.isActive()) {
+        bucket_save_timer_.stop();
+        SaveNow();
+    }
+}
+
+void UserSettingsStore::UpdateBucketOptions(const BucketSettings& options) {
+    BucketSettings sane = options;
+    UserSettingsBucketIO::Sanitize(sane);
+    if (sane == settings_.bucket) {
+        return;
+    }
+    settings_.bucket = sane;
+    bucket_save_timer_.start();
+}
+
+void UserSettingsStore::UpdateWandOptions(const BucketSettings& options) {
+    BucketSettings sane = options;
+    UserSettingsBucketIO::Sanitize(sane);
+    if (sane == settings_.wand) {
+        return;
+    }
+    settings_.wand = sane;
+    bucket_save_timer_.start();
+}
+
+void UserSettingsStore::AddRecentColor(Color32 color) {
+    if (color.a == 0) {
+        return;
+    }
+    auto& recent = settings_.palette.recent_colors;
+    if (!recent.empty() && recent.front() == color) {
+        return;
+    }
+    std::erase(recent, color);
+    recent.insert(recent.begin(), color);
+    UserSettingsPaletteIO::Sanitize(settings_.palette);
+    bucket_save_timer_.start();   // mesmo debounce das demais opcoes de ferramenta
+    emit paletteChanged();
+}
+
+void UserSettingsStore::SetImagePalette(const std::vector<Color32>& palette) {
+    PaletteData sane;
+    sane.image_palette = palette;
+    UserSettingsPaletteIO::Sanitize(sane);
+    if (sane.image_palette == settings_.palette.image_palette) {
+        return;
+    }
+    settings_.palette.image_palette = std::move(sane.image_palette);
+    bucket_save_timer_.start();
+    emit paletteChanged();
+}
+
+bool UserSettingsStore::Initialize(const QString& data_dir) {
+    if (!path_.isEmpty()) {
+        return true;   // idempotente: a UI inicializa antes de construir consumidores do estado
+    }
+    QString dir_path = data_dir;
+    if (dir_path.isEmpty()) {
+        dir_path = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    }
+    QDir dir(dir_path);
+    if (!dir.exists()) {
+        dir.mkpath(".");
+    }
+    path_ = dir.filePath(kUserSettingsFileName);
+
+    const bool loaded = UserSettingsIO::Load(path_.toStdString(), settings_);
+    if (!loaded) {
+        settings_ = UserSettings{};
+        MigrateLegacySettings();
+    }
+    return loaded;
+}
+
+void UserSettingsStore::MigrateLegacySettings() {
+    // F9a: o apelido/ultimo endereco do Coop viviam no QSettings. Ler uma vez e apagar a chave
+    // evita que um settings.bin novo (com o campo vazio de proposito) seja sobrescrito depois.
+    QSettings legacy = LegacySettings();
+    if (!legacy.contains(kLegacyNickKey) && !legacy.contains(kLegacyAddressKey)) {
+        return;
+    }
+    const QString nick = legacy.value(kLegacyNickKey).toString().trimmed();
+    const QString address = legacy.value(kLegacyAddressKey).toString().trimmed();
+    legacy.remove(kLegacyNickKey);
+    legacy.remove(kLegacyAddressKey);
+    legacy.sync();
+
+    if (Coop::IsValidNick(nick.toStdString())) {
+        settings_.coop_nick = nick.toStdString();
+    }
+    if (!address.isEmpty()) {
+        settings_.coop_last_address = address.toStdString();
+    }
+    UserSettingsIO::Sanitize(settings_);
+    // Grava em seguida: a partir daqui o QSettings nao e mais fonte de nada.
+    SaveNow();
+}
+
+void UserSettingsStore::SetSettings(const UserSettings& settings) {
+    settings_ = settings;
+    UserSettingsIO::Sanitize(settings_);
+    SaveNow();
+    emit settingsChanged();
+}
+
+void UserSettingsStore::UpdateCoopIdentity(const std::string& nick,
+                                           const std::optional<std::string>& last_address) {
+    // Le do disco antes de gravar: o arquivo pode ter sido atualizado por outra instancia (uma
+    // segunda janela identificada no Coop). So os campos do Coop tocados por esta acao mudam.
+    UserSettings on_disk;
+    if (!UserSettingsIO::Load(path_.toStdString(), on_disk)) {
+        on_disk = settings_;
+    }
+    on_disk.coop_nick = nick;
+    if (last_address.has_value()) {
+        on_disk.coop_last_address = *last_address;
+    }
+    // O que esta janela guarda com atraso (balde, varinha, paleta) pode ainda não estar no disco:
+    // a memória vale para esses campos, senão a última mudança se perde.
+    on_disk.bucket = settings_.bucket;
+    on_disk.wand = settings_.wand;
+    on_disk.palette = settings_.palette;
+    UserSettingsIO::Sanitize(on_disk);
+    settings_ = on_disk;
+    SaveNow();
+    emit settingsChanged();
+}
+
+void UserSettingsStore::ResetToDefaults() {
+    const std::string nick = settings_.coop_nick;
+    const std::string address = settings_.coop_last_address;
+    const BucketSettings bucket = settings_.bucket;
+    const BucketSettings wand = settings_.wand;
+    PaletteData palette = std::move(settings_.palette);
+    settings_ = UserSettings{};
+    // Opcoes de ferramenta (balde, varinha) ficam como o usuario deixou no painel, e as cores
+    // (recentes, paleta da imagem) são dados do usuário, não preferência de fábrica.
+    settings_.bucket = bucket;
+    settings_.wand = wand;
+    settings_.palette = std::move(palette);
+    // Identidade do Coop nao e "preferencia de fabrica": preserva o que o usuario digitou.
+    settings_.coop_nick = nick;
+    settings_.coop_last_address = address;
+    SaveNow();
+    emit settingsChanged();
+    emit paletteChanged();
+}
+
+void UserSettingsStore::SaveNow() {
+    if (path_.isEmpty()) {
+        return;
+    }
+    UserSettingsIO::Save(path_.toStdString(), settings_);
+}
+
+} // namespace Draw

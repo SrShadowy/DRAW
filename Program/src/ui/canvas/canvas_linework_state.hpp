@@ -1,0 +1,37 @@
+#pragma once
+
+#include "../../core/document_transaction.hpp"
+#include "../../core/linework_editing.hpp"
+#include <memory>
+#include <vector>
+
+namespace Draw {
+
+inline constexpr float kLineworkDefaultToolWeightPx = 4;
+
+// Estado das ferramentas Linework entre eventos de ponteiro (pertence ao CanvasWidget).
+struct LineworkToolState {
+    float weight_px = kLineworkDefaultToolWeightPx;   // espessura base dos traços novos e da Weight
+
+    std::vector<FreehandPoint> freehand;      // Pen: pontos do traço em andamento
+    std::vector<ControlNode> pending_nodes;   // Curve/Line: nós já clicados
+    Vec2 hover{0, 0};                         // última posição do cursor (prévia e destaque)
+
+    // Arrasto em andamento: Edit/Pressure movem um nó; Weight/Color/Eraser varrem traços.
+    // Tudo dentro de UMA transação, que vira um único passo de desfazer ao soltar.
+    std::unique_ptr<DocumentTransaction> drag_tx;
+    LineworkStrokeId drag_stroke = kInvalidStrokeId;
+    size_t drag_node = 0;
+    double drag_start_screen_x = 0;
+    float drag_start_pressure = kLineworkDefaultPressure;
+    std::vector<LineworkStrokeId> touched;    // traços já afetados neste arrasto (Weight/Color/Eraser)
+
+    void ResetDrag() noexcept {
+        drag_tx.reset();
+        drag_stroke = kInvalidStrokeId;
+        drag_node = 0;
+        touched.clear();
+    }
+};
+
+} // namespace Draw

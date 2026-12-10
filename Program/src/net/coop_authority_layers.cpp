@@ -1,0 +1,96 @@
+// CoopAuthority: estrutura de camadas (F14/C3a, ficha 16 §6b/§6c). Separado de
+// coop_authority.cpp (teto G5).
+
+#include "coop_authority.hpp"
+
+#include "../core/sparse_grid.hpp"
+
+namespace Draw::Coop {
+
+namespace {
+
+bool PlainRaster(const Layer* layer) {
+    return layer && layer->Type() == LayerType::Raster && !layer->IsLinework();
+}
+
+} // namespace
+
+bool CoopAuthority::CanCreate(uint16_t peer) const noexcept {
+    return peer == kHostId || (mode_ != RoomMode::HostOnly && !IsSpectator(peer));
+}
+
+std::optional<RejectedReason> CoopAuthority::EditLayers(uint16_t peer, const LayerEditRequestMsg& request,
+                                                        std::vector<int32_t>& created) {
+    created.clear();
+    const CanEditFn can_edit = [this, peer](int32_t id) { return CanEdit(peer, id); };
+    if (const auto rejection = ValidateLayerEdits(canvas_, request, can_edit, CanCreate(peer))) {
+        return rejection;
+    }
+    created = ApplyLayerEdits(canvas_, request, [this]() { return canvas_.NextLayerId(); });
+    for (int32_t id : created) {
+        owners_[id] = peer;   // pasta tem dono = quem criou (§6c)
+    }
+    return std::nullopt;
+}
+
+std::optional<CommitResult> CoopAuthority::MergeDown(uint16_t peer, uint32_t client_ref, int32_t layer_id,
+                                                     std::optional<RejectedReason>& rejection) {
+    rejection.reset();
+    const int idx = canvas_.FindLayerIndexById(layer_id);
+    const Layer* upper = canvas_.FindLayerById(layer_id);
+    const Layer* lower = (idx > 0) ? canvas_.GetLayer(static_cast<size_t>(idx - 1)) : nullptr;
+    if (!PlainRaster(upper) || !PlainRaster(lower)) {
+        rejection = RejectedReason::Invalid;   // pasta/Linework/sem camada embaixo
+        return std::nullopt;
+    }
+    if (!CanEdit(peer, upper->Id()) || !CanEdit(peer, lower->Id())) {
+        rejection = RejectedReason::NotAllowed;   // precisa poder editar as duas (§6c)
+        return std::nullopt;
+    }
+    // Tiles que mudam na de baixo = onde a de cima tem conteudo.
+    std::vector<std::pair<int32_t, int32_t>> tiles;
+    upper->Grid().ForEachTileConst([&tiles](int32_t tx, int32_t ty, const Tile&) { tiles.emplace_back(tx, ty); });
+    const int32_t lower_id = lower->Id();
+    const Layer* active = canvas_.ActiveLayer();
+    const int active_id = (active && active->Id() != layer_id) ? active->Id() : lower_id;
+    canvas_.MergeLayerDown(static_cast<size_t>(idx));
+    canvas_.SetActiveLayerIndex(static_cast<size_t>(std::max(0, canvas_.FindLayerIndexById(active_id))));
+    return MakeCommit(peer, client_ref, CommitKind::LayerMerge, lower_id, tiles);
+}
+
+std::optional<int32_t> CoopAuthority::Duplicate(uint16_t peer, int32_t layer_id,
+                                                std::optional<RejectedReason>& rejection) {
+    rejection.reset();
+    const int idx = canvas_.FindLayerIndexById(layer_id);
+    const Layer* source = canvas_.FindLayerById(layer_id);
+    if (!source) {
+        rejection = RejectedReason::NoSuchLayer;
+        return std::nullopt;
+    }
+    if (!CanCreate(peer)) {
+        rejection = RejectedReason::NotAllowed;
+        return std::nullopt;
+    }
+    std::shared_ptr<Layer> copy = source->Clone();
+    copy->SetId(canvas_.NextLayerId());
+    copy->SetName(source->Name() + " (cópia)");
+    const Layer* active = canvas_.ActiveLayer();
+    const int active_id = active ? active->Id() : -1;
+    canvas_.InsertLayer(static_cast<size_t>(idx) + 1, copy);
+    const int restored = canvas_.FindLayerIndexById(active_id);
+    if (restored >= 0) {
+        canvas_.SetActiveLayerIndex(static_cast<size_t>(restored));
+    }
+    owners_[copy->Id()] = peer;   // a copia e de quem duplicou (§6c)
+    return copy->Id();
+}
+
+CommitResult CoopAuthority::ContentCommit(uint16_t author, uint32_t client_ref, CommitKind kind, int32_t layer_id) {
+    std::vector<std::pair<int32_t, int32_t>> tiles;
+    if (const Layer* layer = canvas_.FindLayerById(layer_id)) {
+        layer->Grid().ForEachTileConst([&tiles](int32_t tx, int32_t ty, const Tile&) { tiles.emplace_back(tx, ty); });
+    }
+    return MakeCommit(author, client_ref, kind, layer_id, tiles);
+}
+
+} // namespace Draw::Coop

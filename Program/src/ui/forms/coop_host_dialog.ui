@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>CoopHostDialog</class>
+ <widget class="QDialog" name="CoopHostDialog">
+  <property name="windowTitle">
+   <string>Criar sala</string>
+  </property>
+  <layout class="QVBoxLayout" name="mainLayout">
+   <item>
+    <layout class="QFormLayout" name="form">
+     <item row="0" column="0">
+      <widget class="QLabel" name="labelNick">
+       <property name="text">
+        <string>Seu apelido:</string>
+       </property>
+       <property name="buddy">
+        <cstring>editNick</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="1">
+      <widget class="QLineEdit" name="editNick"/>
+     </item>
+     <item row="1" column="0">
+      <widget class="QLabel" name="labelRoom">
+       <property name="text">
+        <string>Nome da sala:</string>
+       </property>
+       <property name="buddy">
+        <cstring>editRoom</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="1">
+      <widget class="QLineEdit" name="editRoom"/>
+     </item>
+     <item row="2" column="0">
+      <widget class="QLabel" name="labelPassword">
+       <property name="text">
+        <string>Senha:</string>
+       </property>
+       <property name="buddy">
+        <cstring>editPassword</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="1">
+      <widget class="QLineEdit" name="editPassword">
+       <property name="echoMode">
+        <enum>QLineEdit::Password</enum>
+       </property>
+       <property name="placeholderText">
+        <string>obrigatória: a sala fica visível na rede</string>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="0">
+      <widget class="QLabel" name="labelPort">
+       <property name="text">
+        <string>Porta:</string>
+       </property>
+       <property name="buddy">
+        <cstring>spinPort</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="1">
+      <widget class="QSpinBox" name="spinPort"/>
+     </item>
+     <item row="4" column="0">
+      <widget class="QLabel" name="labelMode">
+       <property name="text">
+        <string>Permissões:</string>
+       </property>
+       <property name="buddy">
+        <cstring>comboMode</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="4" column="1">
+      <widget class="QComboBox" name="comboMode">
+       <property name="toolTip">
+        <string>Quem pode pintar onde. Dá para mudar depois em Conexão → Modo da sala.</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QLabel" name="labelAddressesTitle">
+     <property name="text">
+      <string>Os amigos entram com um destes endereços:</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="labelAddresses">
+     <property name="styleSheet">
+      <string>font-family: monospace;</string>
+     </property>
+     <property name="textInteractionFlags">
+      <set>Qt::TextSelectableByMouse</set>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="labelFirewallNote">
+     <property name="styleSheet">
+      <string>color: palette(mid);</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="labelScopeNote">
+     <property name="styleSheet">
+      <string>color: palette(mid);</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="labelError">
+     <property name="styleSheet">
+      <string>color: #e53935;</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="orientation">
+      <enum>Qt::Horizontal</enum>
+     </property>
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

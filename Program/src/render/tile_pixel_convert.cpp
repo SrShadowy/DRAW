@@ -1,0 +1,106 @@
+#include "tile_pixel_convert.hpp"
+#include <algorithm>
+#include <cstring>
+
+namespace Draw {
+
+namespace {
+
+void ConvertRowToPremultipliedARGB32(const Color32* src, uint32_t* dst32, int32_t width) noexcept {
+    for (int32_t x = 0; x < width; ++x) {
+        const Color32 pixel = src[x];
+        const uint32_t a = pixel.a;
+
+        if (a == 255) {
+            dst32[x] = (255u << 24) |
+                       (static_cast<uint32_t>(pixel.r) << 16) |
+                       (static_cast<uint32_t>(pixel.g) << 8) |
+                       pixel.b;
+        } else if (a == 0) {
+            dst32[x] = 0;
+        } else {
+            const uint32_t tr = static_cast<uint32_t>(pixel.r) * a + 128u;
+            const uint32_t tg = static_cast<uint32_t>(pixel.g) * a + 128u;
+            const uint32_t tb = static_cast<uint32_t>(pixel.b) * a + 128u;
+            const uint32_t pr = (tr + (tr >> 8)) >> 8;
+            const uint32_t pg = (tg + (tg >> 8)) >> 8;
+            const uint32_t pb = (tb + (tb >> 8)) >> 8;
+            dst32[x] = (a << 24) | (pr << 16) | (pg << 8) | pb;
+        }
+    }
+}
+
+} // namespace
+
+void ClearTileOutOfBounds(const Canvas& canvas,
+                          const TileSurface& surface,
+                          int32_t tile_x0,
+                          int32_t tile_y0) {
+    const int32_t canvas_w = canvas.Width();
+    const int32_t canvas_h = canvas.Height();
+    const int32_t valid_w = std::clamp(canvas_w - tile_x0, 0, Tile::SIZE);
+    const int32_t valid_h = std::clamp(canvas_h - tile_y0, 0, Tile::SIZE);
+
+    if (valid_w >= Tile::SIZE && valid_h >= Tile::SIZE) {
+        return;
+    }
+    if (surface.data == nullptr) {
+        return;
+    }
+
+    const int32_t bpl = surface.bytes_per_line;
+    uint8_t* base = surface.data;
+    constexpr size_t pixel_bytes = sizeof(Color32);
+
+    for (int32_t y = valid_h; y < Tile::SIZE; ++y) {
+        std::memset(base + static_cast<size_t>(y) * bpl, 0, Tile::SIZE * pixel_bytes);
+    }
+    for (int32_t y = 0; y < valid_h; ++y) {
+        std::memset(base + static_cast<size_t>(y) * bpl + static_cast<size_t>(valid_w) * pixel_bytes,
+                    0,
+                    static_cast<size_t>(Tile::SIZE - valid_w) * pixel_bytes);
+    }
+}
+
+void WriteTileSurfaceRegion(int32_t tx,
+                            int32_t ty,
+                            int32_t clip_x0,
+                            int32_t clip_x1,
+                            int32_t clip_y0,
+                            int32_t clip_y1,
+                            const Color32* accum,
+                            const TileSurface& surface,
+                            bool is_tile_local) {
+    const int32_t tile_left = tx * Tile::SIZE;
+    const int32_t tile_top = ty * Tile::SIZE;
+    const int32_t width = clip_x1 - clip_x0;
+    const int32_t height = clip_y1 - clip_y0;
+
+    if (width <= 0 || height <= 0 || surface.data == nullptr) {
+        return;
+    }
+
+    const bool is_argb_premul = surface.premultiplied;
+    uint8_t* surface_data = surface.data;
+    const int32_t bytes_per_line = surface.bytes_per_line;
+
+    for (int32_t i = 0; i < height; ++i) {
+        const int32_t canvas_y = clip_y0 + i;
+        const int32_t src_row = canvas_y - tile_top;
+        const int32_t src_col = clip_x0 - tile_left;
+        const Color32* src = accum + static_cast<size_t>(src_row) * Tile::SIZE + src_col;
+        const int32_t dy = is_tile_local ? src_row : canvas_y;
+        const int32_t dx = is_tile_local ? src_col : clip_x0;
+        uint8_t* dst_row = surface_data + static_cast<size_t>(dy) * bytes_per_line;
+
+        if (is_argb_premul) {
+            uint32_t* dst32 = reinterpret_cast<uint32_t*>(dst_row) + static_cast<size_t>(dx);
+            ConvertRowToPremultipliedARGB32(src, dst32, width);
+        } else {
+            Color32* dst_c32 = reinterpret_cast<Color32*>(dst_row) + static_cast<size_t>(dx);
+            std::memcpy(dst_c32, src, static_cast<size_t>(width) * sizeof(Color32));
+        }
+    }
+}
+
+} // namespace Draw

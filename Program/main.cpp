@@ -1,0 +1,92 @@
+#include "src/ui/main_window/startmain.h"
+#include "src/cli/app_cli_runner.hpp"
+#include "src/ui/common/app_appearance.hpp"
+#include "src/ui/document/document_controller.hpp"
+#include "src/ui/qt_bridge/qt_logger_bridge.hpp"
+#include "src/ui/qt_bridge/qt_raster_codec.hpp"
+#include "src/ui/qt_bridge/brush_tip_qt_adapter.hpp"
+#include "src/ui/theme/theme_storage.hpp"
+#include "src/brush/brush_manager.hpp"
+#include "src/brush/brush_tip.hpp"
+#include "src/core/logger.hpp"
+#include "src/net/coop_protocol.hpp"
+#include <QApplication>
+#include <QFile>
+#include <QMessageBox>
+#include <QStandardPaths>
+#include <QSysInfo>
+#include <QTimer>
+
+namespace {
+
+void NotifyThemeSyntaxWarningIfNeeded(StartMain& window, const Draw::ThemeLoadResult& result) {
+    if (result.ok || !result.file_existed) {
+        return;
+    }
+    QTimer::singleShot(0, &window, [&window, result]() {
+        const QString msg = QStringLiteral(
+            "Não foi possível carregar o arquivo de tema:\n%1\n\n%2\n\n"
+            "As alterações inválidas foram ignoradas e o tema padrão foi mantido.")
+            .arg(result.file_path, result.FormattedSummary());
+        QMessageBox::warning(&window, QStringLiteral("Erro de Sintaxe no Tema (.theme)"), msg);
+    });
+}
+
+void OpenInitialDocumentIfPresent(StartMain& window, const std::string& open_doc_path) {
+    if (open_doc_path.empty()) {
+        return;
+    }
+    const QString qpath = QString::fromStdString(open_doc_path);
+    if (QFile::exists(qpath)) {
+        LOG_INFO("App", "Carregando documento via argumento: {}", open_doc_path);
+        Draw::DocumentController::OpenFilePath(window, qpath);
+    } else {
+        LOG_WARN("App", "Arquivo passado por linha de comando não foi encontrado: {}", open_doc_path);
+    }
+}
+
+} // namespace
+
+int main(int argc, char *argv[])
+{
+    QApplication a(argc, argv);
+    QApplication::setApplicationVersion(Draw::Coop::kCoopAppVersion);
+    Draw::InstallAppAppearance();
+
+    Draw::QtLoggerBridge::Install();
+    Draw::BrushManager::SetConfigDirectory(
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation).toStdString());
+    Draw::BrushTip::SetImageFileLoader(&Draw::BrushTipFromImageFile);
+    Draw::RegisterQtRasterCodec();
+    LOG_INFO("App", "=== DRAW Studio v0.2.18 Inicializado ===");
+    LOG_INFO("App", "Sistema: {} | Qt Versão: {}",
+             QSysInfo::prettyProductName().toStdString(),
+             QT_VERSION_STR);
+    LOG_INFO("App", "Arquivo de Log: {}", Draw::Logger::Instance().GetLogFilePath());
+
+    const Draw::CliOptions opts = Draw::ParseCliOptions(argc, argv);
+    int headless_code = 0;
+    if (Draw::TryRunHeadlessCli(opts, headless_code)) {
+        Draw::Logger::Instance().Shutdown();
+        return headless_code;
+    }
+
+    const Draw::ThemeLoadResult theme_result = Draw::ThemeStorage::LoadOrCreateActive();
+
+    StartMain w;
+    if (!opts.record_path.empty() && w.GetCanvasWidget()) {
+        w.GetCanvasWidget()->SetRecordFilePath(opts.record_path);
+        LOG_INFO("Record", "Sessão de entrada sendo gravada em: {}", opts.record_path);
+    }
+    w.show();
+
+    NotifyThemeSyntaxWarningIfNeeded(w, theme_result);
+    OpenInitialDocumentIfPresent(w, opts.open_doc_path);
+
+    const int result = a.exec();
+
+    LOG_INFO("App", "Encerrando DRAW Studio com código {}", result);
+    Draw::Logger::Instance().Shutdown();
+
+    return result;
+}

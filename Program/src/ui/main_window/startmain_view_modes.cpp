@@ -1,0 +1,173 @@
+// StartMain — modos de vista: canvas flutuante (F11/F11b), preto e branco (F28), janela de
+// referência (F29) e modo imersivo do TAB (F10).
+
+#include "startmain.h"
+#include "../dialogs/reference_window.h"
+#include "../canvas/floating_canvas_controller.hpp"
+#include "../workspace/workspace_profiles_ui.hpp"
+#include <QMenuBar>
+#include <QScrollArea>
+#include <QStatusBar>
+
+bool StartMain::IsCanvasFloating() const noexcept {
+    return IsDocumentFloating(doc_tabs_ ? doc_tabs_->currentIndex() : -1);
+}
+
+bool StartMain::IsDocumentFloating(int index) const noexcept {
+    return index >= 0 && index < static_cast<int>(docs_.size()) && docs_[index].floating;
+}
+
+Draw::FloatingCanvasHost* StartMain::GetFloatingCanvasHost() const noexcept {
+    return GetFloatingCanvasHost(doc_tabs_ ? doc_tabs_->currentIndex() : -1);
+}
+
+Draw::FloatingCanvasHost* StartMain::GetFloatingCanvasHost(int index) const noexcept {
+    if (index < 0 || index >= static_cast<int>(docs_.size())) {
+        return nullptr;
+    }
+    return docs_[index].floating_host;
+}
+
+bool StartMain::FloatCanvas() {
+    return FloatDocument(doc_tabs_ ? doc_tabs_->currentIndex() : -1);
+}
+
+void StartMain::DockCanvas() {
+    DockDocument(doc_tabs_ ? doc_tabs_->currentIndex() : -1);
+}
+
+bool StartMain::FloatDocument(int index) {
+    return Draw::FloatingCanvasController::FloatDocument(*this, index);
+}
+
+void StartMain::DockDocument(int index) {
+    Draw::FloatingCanvasController::DockDocument(*this, index);
+}
+
+void StartMain::DockAllCanvases() {
+    Draw::FloatingCanvasController::DockAll(*this);
+}
+
+void StartMain::ToggleFloatingCanvas() {
+    if (IsCanvasFloating()) {
+        DockCanvas();
+    } else {
+        FloatCanvas();
+    }
+}
+
+void StartMain::SetGrayscaleView(bool on) {
+    if (!canvas_widget_) {
+        return;
+    }
+    canvas_widget_->SetGrayscaleView(on);
+    emit grayscaleViewChanged(canvas_widget_->IsGrayscaleView());
+}
+
+bool StartMain::IsGrayscaleView() const noexcept {
+    return canvas_widget_ && canvas_widget_->IsGrayscaleView();
+}
+
+void StartMain::ToggleReferenceWindow() {
+    if (!reference_window_) {
+        reference_window_ = new reference_window(this);
+        connect(reference_window_, &reference_window::colorPicked,
+                this, &StartMain::OnUserColorPicked);
+        connect(reference_window_, &reference_window::windowClosed, this, [this]() {
+            emit referenceWindowChanged(false);
+        });
+    }
+    if (reference_window_->isVisible()) {
+        reference_window_->hide();
+        emit referenceWindowChanged(false);
+    } else {
+        reference_window_->show();
+        reference_window_->raise();
+        reference_window_->activateWindow();
+        emit referenceWindowChanged(true);
+    }
+}
+
+bool StartMain::IsReferenceWindowVisible() const noexcept {
+    return reference_window_ && reference_window_->isVisible();
+}
+
+bool StartMain::IsShownOutsideImmersive(const QWidget* widget) const {
+    if (!widget) {
+        return false;
+    }
+    if (immersive_mode_) {
+        for (const auto& [remembered, was_visible] : immersive_visibility_) {
+            if (remembered == widget) {
+                return was_visible;
+            }
+        }
+    }
+    return widget->isVisible();
+}
+
+QByteArray StartMain::DockStateOutsideImmersive() const {
+    return immersive_mode_ ? immersive_saved_state_ : saveState();
+}
+
+void StartMain::ToggleImmersiveMode() {
+    // F9c: o perfil ativo e o que o 2o TAB restaura. Um painel escondido ha pouco ainda pode
+    // estar so no debounce de gravacao — fechamos a janela de perda ANTES de fotografar o estado
+    // (fora da guarda, para a gravacao valer), senao o TAB ressuscitaria o painel.
+    layout_store_.FlushPendingSave();
+
+    // Esconder/reexibir docks dispara visibilityChanged -> ScheduleSave (e resize/move da janela
+    // tambem agendam). is_restoring_layout_ e a guarda que ja existe para todos esses caminhos:
+    // sem ela o TAB gravaria draw_layout.bin com a HUD escondida.
+    const bool previous_guard = is_restoring_layout_;
+    is_restoring_layout_ = true;
+
+    if (!immersive_mode_) {
+        // F11: TAB "imersa" a janela principal. Com o canvas solto nao ha o que imersar —
+        // reencaixa primeiro, para o modo imersivo valer e o canvas nao sumir da vista.
+        // F11b: TODAS as abas destacadas voltam (nenhuma janela flutuante sobra fora do modo).
+        DockAllCanvases();
+
+        immersive_saved_state_ = saveState();
+        immersive_visibility_.clear();
+
+        // saveState()/restoreState() cobrem docks e toolbars, mas NAO widgets filhos arbitrarios.
+        // Guardamos a visibilidade deles a parte para o 2o TAB devolver exatamente o estado.
+        auto remember = [this](QWidget* widget) {
+            if (widget) {
+                immersive_visibility_.emplace_back(widget, widget->isVisible());
+            }
+        };
+        remember(menuBar());
+        remember(statusBar());
+        remember(doc_tabs_);
+        remember(findChild<QScrollArea*>("QuickBarScrollArea"));
+        remember(dock_tool_);
+        remember(dock_scratchpad_);
+        remember(dock_color_);
+        remember(dock_layer_);
+
+        for (const auto& [widget, was_visible] : immersive_visibility_) {
+            (void)was_visible;
+            widget->hide();
+        }
+        if (canvas_widget_) {
+            canvas_widget_->setFocus(Qt::ShortcutFocusReason);
+        }
+        immersive_mode_ = true;
+    } else {
+        restoreState(immersive_saved_state_);
+        for (const auto& [widget, was_visible] : immersive_visibility_) {
+            widget->setVisible(was_visible);
+        }
+        immersive_visibility_.clear();
+        immersive_saved_state_.clear();
+        immersive_mode_ = false;
+        // F9c: o que volta a ser visivel e o estado do PERFIL ATIVO, nao o retrato do TAB. Um
+        // painel escondido nas Preferencias nao pode ressuscitar ao sair do modo imersivo.
+        Draw::WorkspaceProfilesUi::RestoreActiveProfileVisibility(*this);
+    }
+
+    is_restoring_layout_ = previous_guard;
+    // Nenhum RecompositeAll(): so a visibilidade mudou, o conteudo e o mesmo (F3).
+}

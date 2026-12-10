@@ -1,0 +1,226 @@
+#include "brush_ink_dynamics.hpp"
+#include "color_mix.hpp"
+#include "brush_tile_stamper_math.hpp"
+#include <algorithm>
+#include <cmath>
+
+namespace Draw {
+
+namespace {
+
+constexpr double kColorBlendFreshReduction = 0.7;
+constexpr double kEmptyTipRechargeDecay = 0.25;
+constexpr double kWaterColorDilutionAlphaScale = 0.5;
+
+// Ponta = média de cor ativa (o resto do peso), tela e tinta que já estava na ponta, no espaço de
+// mistura do pincel.
+void MixTipInk(ColorMixMode mode, Color32 canvas_color, double canvas_weight, double tip_weight,
+               double total_weight, InkState& ink) {
+    const Color32 tip(RoundChannel(ink.r), RoundChannel(ink.g), RoundChannel(ink.b), ink.active_color.a);
+    const MixVector active = EncodeMix(mode, ink.active_color);
+    const MixVector under = EncodeMix(mode, canvas_color);
+    const MixVector held = EncodeMix(mode, tip);
+    const float w_under = static_cast<float>(canvas_weight / total_weight);
+    const float w_held = static_cast<float>(tip_weight / total_weight);
+    MixVector mixed{};
+    for (int i = 0; i < kMixBands; ++i) {
+        mixed[i] = active[i] + (under[i] - active[i]) * w_under + (held[i] - active[i]) * w_held;
+    }
+    std::array<double, 3> rgb{};
+    DecodeMix(mode, mixed, rgb);
+    ink.r = rgb[0];
+    ink.g = rgb[1];
+    ink.b = rgb[2];
+}
+
+} // namespace
+
+void InitializeStrokeInk(const Canvas& /*canvas*/,
+                         const Layer* layer,
+                         const BrushParams& params,
+                         Vec2 start_pos,
+                         InkState& ink) {
+    ink.picked_ink_color = ink.active_color;
+    ink.r = static_cast<double>(ink.active_color.r);
+    ink.g = static_cast<double>(ink.active_color.g);
+    ink.b = static_cast<double>(ink.active_color.b);
+
+    if (!layer) {
+        return;
+    }
+
+    const Color32 canvas_col = layer->Grid().GetPixel(
+        static_cast<int32_t>(start_pos.x),
+        static_cast<int32_t>(start_pos.y));
+
+    if (params.mode == BrushPaintMode::Smudge) {
+        if (canvas_col.a > 0) {
+            ink.r = canvas_col.r;
+            ink.g = canvas_col.g;
+            ink.b = canvas_col.b;
+            ink.picked_ink_color = canvas_col;
+        } else {
+            ink.picked_ink_color = Color32::Transparent();
+        }
+        return;
+    }
+
+    const bool is_wet_mode =
+        (params.mode == BrushPaintMode::Brush || params.mode == BrushPaintMode::WaterColor);
+    if (!is_wet_mode || canvas_col.a == 0) {
+        return;
+    }
+
+    const double c_r = canvas_col.r;
+    const double c_g = canvas_col.g;
+    const double c_b = canvas_col.b;
+    const double sa = static_cast<double>(canvas_col.a) / kChannelMax;
+
+    const double w_fresh = (1.0 - params.dilution) * (1.0 - params.color_blending * kColorBlendFreshReduction);
+    const double w_canvas = params.color_blending * sa;
+    const double total_weight = w_fresh + w_canvas;
+    if (total_weight > kMinSignificantAlpha) {
+        const double ar = static_cast<double>(ink.active_color.r);
+        const double ag = static_cast<double>(ink.active_color.g);
+        const double ab = static_cast<double>(ink.active_color.b);
+        if (params.mix_mode != ColorMixMode::Regular) {
+            MixTipInk(params.mix_mode, canvas_col, w_canvas, 0.0, total_weight, ink);
+        } else {
+            ink.r = std::clamp(ar + ((c_r - ar) * w_canvas) / total_weight, 0.0, kChannelMax);
+            ink.g = std::clamp(ag + ((c_g - ag) * w_canvas) / total_weight, 0.0, kChannelMax);
+            ink.b = std::clamp(ab + ((c_b - ab) * w_canvas) / total_weight, 0.0, kChannelMax);
+        }
+        ink.picked_ink_color = Color32(
+            RoundChannel(ink.r), RoundChannel(ink.g), RoundChannel(ink.b), ink.active_color.a);
+    }
+}
+
+void UpdateDabInkDynamics(const Canvas& /*canvas*/,
+                          const SparseGrid& grid,
+                          const BrushParams& params,
+                          Vec2 dab_pos,
+                          InkState& ink,
+                          double& in_out_dab_alpha) {
+    if (params.mode != BrushPaintMode::WaterColor && params.mode != BrushPaintMode::Brush) {
+        return;
+    }
+
+    const double ar = static_cast<double>(ink.active_color.r);
+    const double ag = static_cast<double>(ink.active_color.g);
+    const double ab = static_cast<double>(ink.active_color.b);
+
+    const Color32 sampled = grid.GetPixel(
+        static_cast<int32_t>(dab_pos.x),
+        static_cast<int32_t>(dab_pos.y));
+
+    if (sampled.a > 0) {
+        const double c_r = sampled.r;
+        const double c_g = sampled.g;
+        const double c_b = sampled.b;
+        const double sa = static_cast<double>(sampled.a) / kChannelMax;
+
+        const double w_fresh = (1.0 - params.dilution) * (1.0 - params.color_blending * kColorBlendFreshReduction);
+        const double w_canvas = params.color_blending * sa;
+        const double w_tip = params.persistence * (1.0 - std::min(w_canvas, 1.0));
+        const double total_weight = w_fresh + w_canvas + w_tip;
+        if (total_weight > kMinSignificantAlpha && params.mix_mode != ColorMixMode::Regular) {
+            MixTipInk(params.mix_mode, sampled, w_canvas, w_tip, total_weight, ink);
+        } else if (total_weight > kMinSignificantAlpha) {
+            ink.r = std::clamp(ar + ((c_r - ar) * w_canvas + (ink.r - ar) * w_tip) / total_weight, 0.0, kChannelMax);
+            ink.g = std::clamp(ag + ((c_g - ag) * w_canvas + (ink.g - ag) * w_tip) / total_weight, 0.0, kChannelMax);
+            ink.b = std::clamp(ab + ((c_b - ab) * w_canvas + (ink.b - ab) * w_tip) / total_weight, 0.0, kChannelMax);
+        }
+    } else {
+        // Em área transparente da camada, a ponta recarrega gradualmente até a cor ativa exata
+        const double retain = 1.0 - (1.0 - params.persistence) * kEmptyTipRechargeDecay;
+        ink.r = std::clamp(ar + (ink.r - ar) * retain, 0.0, kChannelMax);
+        ink.g = std::clamp(ag + (ink.g - ag) * retain, 0.0, kChannelMax);
+        ink.b = std::clamp(ab + (ink.b - ab) * retain, 0.0, kChannelMax);
+    }
+
+    ink.picked_ink_color = Color32(
+        RoundChannel(ink.r), RoundChannel(ink.g), RoundChannel(ink.b), ink.active_color.a);
+
+    if (params.mode == BrushPaintMode::WaterColor) {
+        in_out_dab_alpha *= (1.0 - params.dilution * kWaterColorDilutionAlphaScale);
+    }
+}
+
+void CollectDabTileWorkItems(const BrushParams& params,
+                             SparseGrid& grid,
+                             Vec2 dab_pos,
+                             double r_outer2,
+                             double r_inner2,
+                             const RectI& pixel_bounds,
+                             std::unordered_map<uint64_t, TilePtr>& stroke_old_tiles,
+                             std::vector<TileWorkItem>& out_work_list) {
+    const int32_t min_tx = pixel_bounds.x0 / Tile::SIZE;
+    const int32_t max_tx = pixel_bounds.x1 / Tile::SIZE;
+    const int32_t min_ty = pixel_bounds.y0 / Tile::SIZE;
+    const int32_t max_ty = pixel_bounds.y1 / Tile::SIZE;
+
+    out_work_list.reserve(static_cast<size_t>(max_ty - min_ty + 1) * (max_tx - min_tx + 1));
+
+    for (int32_t ty = min_ty; ty <= max_ty; ++ty) {
+        const int32_t tile_top = ty * Tile::SIZE;
+        const int32_t start_y = std::max(pixel_bounds.y0, tile_top);
+        const int32_t end_y = std::min(pixel_bounds.y1, tile_top + Tile::SIZE - 1);
+
+        for (int32_t tx = min_tx; tx <= max_tx; ++tx) {
+            const int32_t tile_left = tx * Tile::SIZE;
+            const int32_t start_x = std::max(pixel_bounds.x0, tile_left);
+            const int32_t end_x = std::min(pixel_bounds.x1, tile_left + Tile::SIZE - 1);
+
+            const double cx = std::clamp(dab_pos.x, static_cast<double>(start_x) + 0.5, static_cast<double>(end_x) + 0.5);
+            const double cy = std::clamp(dab_pos.y, static_cast<double>(start_y) + 0.5, static_cast<double>(end_y) + 0.5);
+            if ((dab_pos.x - cx) * (dab_pos.x - cx) + (dab_pos.y - cy) * (dab_pos.y - cy) > r_outer2) {
+                continue;
+            }
+
+            const uint64_t k = SparseGrid::MakeKey(tx, ty);
+            const Tile* orig = grid.GetTile(tx, ty);
+            // Uma consulta por ladrilho: num ladrilho alocado e vazio ela lê os 256 KB.
+            const bool was_empty = (orig == nullptr) || orig->IsCompletelyTransparent();
+            if (was_empty && params.mode == BrushPaintMode::Eraser) {
+                continue;
+            }
+            if (stroke_old_tiles.find(k) == stroke_old_tiles.end()) {
+                stroke_old_tiles[k] = orig ? std::make_shared<Tile>(*orig) : nullptr;
+            }
+
+            Tile* tile = grid.GetOrCreateTile(tx, ty);
+
+            bool fully_inside = false;
+            if (!params.custom_tip && r_inner2 > 0.0) {
+                const double sx = static_cast<double>(start_x) + 0.5 - dab_pos.x;
+                const double ex = static_cast<double>(end_x) + 0.5 - dab_pos.x;
+                const double sy = static_cast<double>(start_y) + 0.5 - dab_pos.y;
+                const double ey = static_cast<double>(end_y) + 0.5 - dab_pos.y;
+                fully_inside = (sx * sx + sy * sy <= r_inner2 &&
+                                ex * ex + sy * sy <= r_inner2 &&
+                                sx * sx + ey * ey <= r_inner2 &&
+                                ex * ex + ey * ey <= r_inner2);
+            }
+
+            const bool is_full_tile = (start_x == tile_left && end_x == tile_left + Tile::SIZE - 1 &&
+                                       start_y == tile_top && end_y == tile_top + Tile::SIZE - 1);
+
+            TileWorkItem item;
+            item.tile = tile;
+            item.tx = tx;
+            item.ty = ty;
+            item.start_x = start_x;
+            item.end_x = end_x;
+            item.start_y = start_y;
+            item.end_y = end_y;
+            item.tile_left = tile_left;
+            item.tile_top = tile_top;
+            item.fully_inside = fully_inside;
+            item.is_full_tile = is_full_tile;
+            item.was_empty = was_empty;
+            out_work_list.push_back(item);
+        }
+    }
+}
+
+} // namespace Draw

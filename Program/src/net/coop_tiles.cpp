@@ -1,0 +1,139 @@
+#include "coop_tiles.hpp"
+
+#include <algorithm>
+#include <zlib.h>
+
+namespace Draw::Coop {
+
+namespace {
+// Nivel rapido: o tile vai para a rede a cada traco; taxa de compressao importa menos que latencia.
+constexpr int kTileZlibLevel = 1;
+constexpr uint64_t kFnvOffsetBasis = 14695981039346656037ULL;
+constexpr uint64_t kFnvPrime = 1099511628211ULL;
+constexpr int kBitsPerByte = 8;
+
+void MixU32(uint64_t& h, uint32_t v) noexcept {
+    for (size_t i = 0; i < sizeof(v); ++i) {
+        h ^= static_cast<uint8_t>(v >> (i * kBitsPerByte));
+        h *= kFnvPrime;
+    }
+}
+} // namespace
+
+void EncodeTilePayload(const Tile* tile, TileEncoding& encoding, Bytes& data) {
+    data.clear();
+    if (!tile || tile->IsCompletelyTransparent()) {
+        encoding = TileEncoding::Empty;
+        return;
+    }
+    uLongf len = compressBound(static_cast<uLong>(Tile::BYTE_SIZE));
+    data.resize(len);
+    const int z = compress2(data.data(), &len, reinterpret_cast<const Bytef*>(tile->Data()),
+                            static_cast<uLong>(Tile::BYTE_SIZE), kTileZlibLevel);
+    if (z != Z_OK) {
+        data.clear();
+        encoding = TileEncoding::Empty;
+        return;
+    }
+    data.resize(len);
+    encoding = TileEncoding::Zlib;
+}
+
+bool DecodeTilePayload(TileEncoding encoding, const Bytes& data, Tile& out) {
+    if (encoding == TileEncoding::Empty) {
+        out.Clear();
+        out.MarkDirty(true);
+        return data.empty();
+    }
+    if (encoding != TileEncoding::Zlib || data.empty()) {
+        return false;
+    }
+    uLongf raw_len = static_cast<uLongf>(Tile::BYTE_SIZE);
+    const int z = uncompress(reinterpret_cast<Bytef*>(out.Data()), &raw_len, data.data(),
+                             static_cast<uLong>(data.size()));
+    out.MarkDirty(true);
+    return z == Z_OK && raw_len == Tile::BYTE_SIZE;
+}
+
+uint64_t HashBrushTip(const BrushTip& tip) noexcept {
+    uint64_t h = kFnvOffsetBasis;
+    MixU32(h, static_cast<uint32_t>(tip.Width()));
+    MixU32(h, static_cast<uint32_t>(tip.Height()));
+    for (uint8_t b : tip.Mask()) {
+        h ^= b;
+        h *= kFnvPrime;
+    }
+    return (h == 0) ? 1ULL : h;   // 0 reservado para "sem ponta customizada"
+}
+
+bool EncodeBrushTip(const BrushTip& tip, CustomTipDataMsg& out) {
+    if (tip.Width() <= 0 || tip.Height() <= 0 ||
+        tip.Width() > kDefaultMaxTipDimension || tip.Height() > kDefaultMaxTipDimension) {
+        return false;
+    }
+    const std::vector<uint8_t>& mask = tip.Mask();
+    if (mask.size() != static_cast<size_t>(tip.Width()) * static_cast<size_t>(tip.Height())) {
+        return false;
+    }
+    uLongf len = compressBound(static_cast<uLong>(mask.size()));
+    out.compressed_mask.resize(len);
+    const int z = compress2(out.compressed_mask.data(), &len, mask.data(),
+                            static_cast<uLong>(mask.size()), kTileZlibLevel);
+    if (z != Z_OK || len > kMaxFramePayload) {
+        out.compressed_mask.clear();
+        return false;
+    }
+    out.compressed_mask.resize(len);
+    out.tip_hash = HashBrushTip(tip);
+    out.width = static_cast<uint16_t>(tip.Width());
+    out.height = static_cast<uint16_t>(tip.Height());
+    out.name = tip.Name().substr(0, kMaxResourceNameBytes);
+    return true;
+}
+
+BrushTipPtr DecodeBrushTip(const CustomTipDataMsg& msg) {
+    if (msg.tip_hash == 0 || msg.width == 0 || msg.height == 0 ||
+        msg.width > kDefaultMaxTipDimension || msg.height > kDefaultMaxTipDimension ||
+        msg.compressed_mask.empty()) {
+        return nullptr;
+    }
+    const size_t expected = static_cast<size_t>(msg.width) * static_cast<size_t>(msg.height);
+    std::vector<uint8_t> mask(expected);
+    uLongf raw_len = static_cast<uLongf>(expected);
+    const int z = uncompress(mask.data(), &raw_len, msg.compressed_mask.data(),
+                             static_cast<uLong>(msg.compressed_mask.size()));
+    if (z != Z_OK || raw_len != expected) {
+        return nullptr;
+    }
+    BrushTipPtr tip = BrushTip::FromMask(msg.width, msg.height, std::move(mask), msg.name);
+    if (!tip || HashBrushTip(*tip) != msg.tip_hash) {
+        return nullptr;
+    }
+    return tip;
+}
+
+uint32_t ComputeLayerCrc32(const Layer& layer) {
+    const auto& tiles = layer.Grid().Tiles();
+    std::vector<std::pair<int32_t, int32_t>> coords;
+    coords.reserve(tiles.size());
+    for (const auto& [key, tile] : tiles) {
+        if (tile && !tile->IsCompletelyTransparent()) {
+            coords.emplace_back(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
+        }
+    }
+    std::sort(coords.begin(), coords.end());
+    uLong crc = crc32(0L, Z_NULL, 0);
+    for (const auto& [tx, ty] : coords) {
+        const Tile* tile = layer.Grid().GetTile(tx, ty);
+        if (!tile) {
+            continue;
+        }
+        const int32_t pair[2] = {tx, ty};
+        crc = crc32(crc, reinterpret_cast<const Bytef*>(pair), sizeof(pair));
+        crc = crc32(crc, reinterpret_cast<const Bytef*>(tile->Data()),
+                    static_cast<uInt>(Tile::PIXEL_COUNT * sizeof(Color32)));
+    }
+    return static_cast<uint32_t>(crc);
+}
+
+} // namespace Draw::Coop

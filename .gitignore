@@ -1,0 +1,107 @@
+# Build directories
+build/
+build*/
+cmake-build-*/
+out/
+
+# C++ compiled objects and libraries
+*.o
+*.obj
+*.slo
+*.lo
+*.a
+*.lib
+*.la
+*.lai
+*.so
+*.so.*
+*.dll
+*.dylib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# Precompiled headers
+*.gch
+*.pch
+
+# Qt generated files
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+ui_*.h
+*.moc
+*.qmlc
+*.jsc
+*.qm
+*.prl
+*.qmlls.ini
+*.qmake.cache
+*.qmake.stash
+object_script.*
+*_plugin_import.cpp
+*_qmlcache.qrc
+target_wrapper.*
+
+# QtCreator / IDE configuration
+*.pro.user*
+*.qbs.user*
+*.qmlproject.user*
+CMakeLists.txt.user*
+*creator.user*
+compile_commands.json
+.qtcreator/
+.vscode/
+.idea/
+
+# Editors & OS temporary files
+*.autosave
+*.swp
+*.swo
+*~
+*.bak
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Rascunhos e experimentos locais
+Program/scratch/
+scratch/
+tools/scratch/
+
+# Ferramentas locais de desenvolvimento (gerador dos prints do README e afins)
+Program/devtools/
+
+# Saídas de teste e de medição. Os testes gravam em /tmp/opencode ou em pasta temporária;
+# estas regras cobrem o que uma execução local possa deixar dentro do repositório.
+Testing/
+Program/tests/**/temp_*
+Program/tests/**/*_out.*
+Program/tests/out/
+perf.data*
+*.perf
+callgrind.out.*
+massif.out.*
+gmon.out
+
+# Logs e dumps de depuração
+*.log
+*.dmp
+/core
+/core.*
+
+# Pacotes gerados (AppImage, zip do Windows)
+dist/
+
+# Arte local, ambiente de agentes e artefatos de IDE
+mascote/*.sai2
+mascote/*.draw
+.opencode/
+.claude/

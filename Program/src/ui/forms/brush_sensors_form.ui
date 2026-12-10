@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>BrushSensorsForm</class>
+ <widget class="QWidget" name="BrushSensorsForm">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>600</width>
+    <height>400</height>
+   </rect>
+  </property>
+  <layout class="QHBoxLayout" name="sensorsLayout" stretch="1,3">
+   <property name="leftMargin">
+    <number>6</number>
+   </property>
+   <property name="topMargin">
+    <number>6</number>
+   </property>
+   <property name="rightMargin">
+    <number>6</number>
+   </property>
+   <property name="bottomMargin">
+    <number>6</number>
+   </property>
+   <item>
+    <layout class="QVBoxLayout" name="sensorListLayout" stretch="1,0">
+     <item>
+      <widget class="QListWidget" name="listSensors">
+       <property name="toolTip">
+        <string>Cada linha: o que muda ← o que o comanda</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <layout class="QHBoxLayout" name="sensorButtons">
+       <item>
+        <widget class="QPushButton" name="btnAddSensor">
+         <property name="toolTip">
+          <string>Nova ligação (tamanho pela pressão; troque alvo e entrada ao lado)</string>
+         </property>
+         <property name="text">
+          <string>+ Sensor</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnRemoveSensor">
+         <property name="text">
+          <string>Remover</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="sensorBox">
+     <property name="title">
+      <string>Ligação</string>
+     </property>
+     <layout class="QVBoxLayout" name="sensorEditLayout" stretch="0,1,0,0">
+      <item>
+       <layout class="QHBoxLayout" name="sensorPickLayout" stretch="0,1,0,1,0">
+        <item>
+         <widget class="QLabel" name="labelTarget">
+          <property name="text">
+           <string>Muda:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QComboBox" name="comboTarget">
+          <item>
+           <property name="text">
+            <string>Tamanho</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string>Opacidade</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string>Rotação</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string>Espalhamento</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string>Dureza</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string>Força da textura</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string>Matiz</string>
+           </property>
+          </item>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="labelInput">
+          <property name="text">
+           <string>Pela:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QComboBox" name="comboInput">
+          <item>
+           <property name="text">
+            <string>Pressão</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string>Inclinação</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string>Velocidade</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string>Distância</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string>Direção</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string>Sorteio</string>
+           </property>
+          </item>
+         </widget>
+        </item>
+        <item>
+         <spacer name="sensorPickSpacer">
+          <property name="orientation">
+           <enum>Qt::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>0</width>
+            <height>0</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <widget class="Draw::BrushCurveEditor" name="curveEditor">
+        <property name="toolTip">
+         <string>Arraste os pontos. Clique no vazio para criar um ponto; botão direito num ponto para apagar.</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <layout class="QHBoxLayout" name="curvePresetLayout" stretch="0,0,0,0,0,1">
+        <item>
+         <widget class="QLabel" name="labelCurvePreset">
+          <property name="text">
+           <string>Curva:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnCurveLinear">
+          <property name="text">
+           <string>Linear</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnCurveInverted">
+          <property name="text">
+           <string>Invertida</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnCurveSmooth">
+          <property name="text">
+           <string>Suave</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="btnCurveStep">
+          <property name="text">
+           <string>Degrau</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="curvePresetSpacer">
+          <property name="orientation">
+           <enum>Qt::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>0</width>
+            <height>0</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <widget class="QLabel" name="labelSensorHint">
+        <property name="text">
+         <string/>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>Draw::BrushCurveEditor</class>
+   <extends>QWidget</extends>
+   <header>src/ui/brush/brush_curve_editor.hpp</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

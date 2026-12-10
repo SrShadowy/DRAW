@@ -1,0 +1,222 @@
+#include "quick_bar_widget.hpp"
+#include "../theme/project/workspace_widgets_theme.hpp"
+#include "../common/ui_icons.hpp"
+#include <QHBoxLayout>
+#include <QFrame>
+#include <QSignalBlocker>
+
+namespace Draw {
+
+QuickBarWidget::QuickBarWidget(QWidget* parent)
+    : QWidget(parent) {
+    const auto& panel_m = Theme::Active().metrics.panel;
+    setFixedHeight(std::max(34, panel_m.quickbar_height_px));
+
+    auto* layout = new QHBoxLayout(this);
+    const int margin_h = std::clamp(panel_m.quickbar_margin_h_px, 2, 8);
+    const int margin_v = std::clamp(panel_m.quickbar_margin_v_px, 1, 4);
+    layout->setContentsMargins(margin_h, margin_v, margin_h, margin_v);
+    layout->setSpacing(std::clamp(panel_m.quickbar_spacing_px, 3, 6));
+
+    auto add_sep = [this, layout]() {
+        auto* line = new QFrame(this);
+        line->setFrameShape(QFrame::VLine);
+        line->setFrameShadow(QFrame::Sunken);
+        line->setFixedHeight(18);
+        layout->addWidget(line);
+    };
+
+    auto make_text_btn = [this](const QString& label, const QString& tip, int min_w) {
+        auto* btn = new QPushButton(label, this);
+        btn->setFixedHeight(24);
+        if (min_w > 0) {
+            btn->setMinimumWidth(min_w);
+        }
+        btn->setStyleSheet("QPushButton { padding: 2px 6px; }");
+        if (!tip.isEmpty()) {
+            btn->setToolTip(tip);
+        }
+        return btn;
+    };
+
+    auto make_step_btn = [this](const QString& label, const QString& tip = QString()) {
+        auto* btn = new QPushButton(label, this);
+        btn->setFixedSize(24, 24);
+        btn->setStyleSheet("QPushButton { padding: 0px; font-weight: bold; }");
+        if (!tip.isEmpty()) {
+            btn->setToolTip(tip);
+        }
+        return btn;
+    };
+
+    // 0. Ações Rápidas de Arquivo
+    auto* btn_new = make_text_btn("Novo", "Novo Canvas (Ctrl+N)", 42);
+    connect(btn_new, &QPushButton::clicked, this, &QuickBarWidget::newRequested);
+
+    auto* btn_open = make_text_btn("Abrir", "Abrir Canvas (Ctrl+O)", 42);
+    connect(btn_open, &QPushButton::clicked, this, &QuickBarWidget::openRequested);
+
+    auto* btn_save = make_text_btn("Salvar", "Salvar Canvas (Ctrl+S)", 46);
+    connect(btn_save, &QPushButton::clicked, this, &QuickBarWidget::saveRequested);
+
+    layout->addWidget(btn_new);
+    layout->addWidget(btn_open);
+    layout->addWidget(btn_save);
+    add_sep();
+
+    // 1. Undo / Redo
+    auto* btn_undo = make_text_btn("Undo", "Desfazer (Ctrl+Z)", 42);
+    connect(btn_undo, &QPushButton::clicked, this, &QuickBarWidget::undoRequested);
+
+    auto* btn_redo = make_text_btn("Redo", "Refazer (Ctrl+Y)", 42);
+    connect(btn_redo, &QPushButton::clicked, this, &QuickBarWidget::redoRequested);
+
+    layout->addWidget(btn_undo);
+    layout->addWidget(btn_redo);
+    add_sep();
+
+    // 2. Zoom Controls
+    auto* btn_zoom_out = make_step_btn("-", "Reduzir Zoom");
+    connect(btn_zoom_out, &QPushButton::clicked, this, &QuickBarWidget::zoomOutRequested);
+
+    zoom_label_ = new QLabel("100%", this);
+    zoom_label_->setMinimumWidth(40);
+    zoom_label_->setAlignment(Qt::AlignCenter);
+
+    auto* btn_zoom_in = make_step_btn("+", "Aumentar Zoom");
+    connect(btn_zoom_in, &QPushButton::clicked, this, &QuickBarWidget::zoomInRequested);
+
+    auto* btn_zoom_100 = make_text_btn("100%", "Resetar Zoom para 100%", 40);
+    connect(btn_zoom_100, &QPushButton::clicked, this, &QuickBarWidget::zoomResetRequested);
+
+    layout->addWidget(btn_zoom_out);
+    layout->addWidget(zoom_label_);
+    layout->addWidget(btn_zoom_in);
+    layout->addWidget(btn_zoom_100);
+    add_sep();
+
+    // 3. Rotation Controls
+    auto* btn_rot_ccw = make_step_btn("<", "Rotacionar Anti-Horário");
+    connect(btn_rot_ccw, &QPushButton::clicked, this, &QuickBarWidget::rotateCcwRequested);
+
+    rot_label_ = new QLabel("0.0°", this);
+    rot_label_->setMinimumWidth(42);
+    rot_label_->setAlignment(Qt::AlignCenter);
+
+    auto* btn_rot_cw = make_step_btn(">", "Rotacionar Horário");
+    connect(btn_rot_cw, &QPushButton::clicked, this, &QuickBarWidget::rotateCwRequested);
+
+    auto* btn_rot_0 = make_text_btn("0°", "Resetar Rotação para 0°", 30);
+    connect(btn_rot_0, &QPushButton::clicked, this, &QuickBarWidget::rotateResetRequested);
+
+    layout->addWidget(btn_rot_ccw);
+    layout->addWidget(rot_label_);
+    layout->addWidget(btn_rot_cw);
+    layout->addWidget(btn_rot_0);
+    add_sep();
+
+    // 4. Flip View & Detach Canvas (F11)
+    auto* btn_flip = make_text_btn("Espelho", "Espelho da visualização horizontal", 82);
+    btn_flip->setIcon(UiIcons::Swap());
+    connect(btn_flip, &QPushButton::clicked, this, &QuickBarWidget::flipToggled);
+    layout->addWidget(btn_flip);
+
+    btn_float_ = make_text_btn("Destacar", "Destacar ou reencaixar o canvas (Ctrl+Shift+F)", 92);
+    btn_float_->setIcon(UiIcons::Detach());
+    btn_float_->setCheckable(true);
+    connect(btn_float_, &QPushButton::clicked, this, &QuickBarWidget::floatToggled);
+    layout->addWidget(btn_float_);
+    add_sep();
+
+    // 5. Suavização / Estabilizador
+    auto* stab_lbl = new QLabel("Suavização:", this);
+    stab_lbl->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::QuickBarStabilizerLabelStyle());
+    stabilizer_combo_ = new QComboBox(this);
+    stabilizer_combo_->setFixedHeight(24);
+    stabilizer_combo_->setMinimumWidth(58);
+    for (int i = 0; i <= 15; ++i) {
+        stabilizer_combo_->addItem(QString::number(i), i);
+    }
+    for (int s = 1; s <= 7; ++s) {
+        stabilizer_combo_->addItem(QString("S-%1").arg(s), 15 + s);
+    }
+    stabilizer_combo_->setCurrentIndex(3); // Default Level 3
+    connect(stabilizer_combo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
+        emit stabilizerChanged(stabilizer_combo_->itemData(idx).toInt());
+    });
+
+    layout->addWidget(stab_lbl);
+    layout->addWidget(stabilizer_combo_);
+    add_sep();
+
+    // 6. Layout: perfis de workspace (F9b). O combo lista os perfis; os botoes pedem salvar/gerir.
+    auto* layout_lbl = new QLabel("Layout:", this);
+    layout_lbl->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::QuickBarStabilizerLabelStyle());
+    profile_combo_ = new QComboBox(this);
+    profile_combo_->setFixedHeight(24);
+    profile_combo_->setMinimumWidth(90);
+    profile_combo_->setToolTip("Perfil de layout (workspace)");
+    connect(profile_combo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
+        if (idx >= 0) {
+            emit profileSelected(idx);
+        }
+    });
+
+    auto* btn_save_layout = make_step_btn("+", "Salvar layout atual como novo perfil...");
+    connect(btn_save_layout, &QPushButton::clicked, this, &QuickBarWidget::saveProfileRequested);
+
+    auto* btn_manage_layout = make_step_btn("\u2699", "Gerenciar layouts (Preferências \u2192 Layouts)");
+    connect(btn_manage_layout, &QPushButton::clicked, this, &QuickBarWidget::manageProfilesRequested);
+
+    layout->addWidget(layout_lbl);
+    layout->addWidget(profile_combo_);
+    layout->addWidget(btn_save_layout);
+    layout->addWidget(btn_manage_layout);
+    layout->addStretch();
+}
+
+void QuickBarWidget::SetZoom(float zoom) {
+    if (zoom_label_) {
+        zoom_label_->setText(QString("%1%").arg(static_cast<int>(std::round(zoom * 100.0f))));
+    }
+}
+
+void QuickBarWidget::SetRotation(float deg) {
+    if (rot_label_) {
+        rot_label_->setText(QString("%1°").arg(deg, 0, 'f', 1));
+    }
+}
+
+void QuickBarWidget::SetStabilizerLevel(int level) {
+    if (!stabilizer_combo_) {
+        return;
+    }
+    int idx = stabilizer_combo_->findData(level);
+    if (idx >= 0 && idx != stabilizer_combo_->currentIndex()) {
+        stabilizer_combo_->setCurrentIndex(idx);
+    }
+}
+
+void QuickBarWidget::SetCanvasFloating(bool floating) {
+    if (!btn_float_) {
+        return;
+    }
+    btn_float_->setChecked(floating);
+    btn_float_->setText(floating ? "Reencaixar" : "Destacar");
+}
+
+void QuickBarWidget::SetProfileNames(const QStringList& names, int active_index) {
+    if (!profile_combo_) {
+        return;
+    }
+    const QSignalBlocker blocker(profile_combo_);
+    profile_combo_->clear();
+    for (int i = 0; i < names.size(); ++i) {
+        profile_combo_->addItem(names[i], i);
+    }
+    if (active_index >= 0 && active_index < profile_combo_->count()) {
+        profile_combo_->setCurrentIndex(active_index);
+    }
+}
+
+} // namespace Draw

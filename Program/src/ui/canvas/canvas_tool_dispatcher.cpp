@@ -1,0 +1,295 @@
+#include "canvas_tool_dispatcher.hpp"
+#include "canvas_widget.hpp"
+#include "selection_cursor.hpp"
+#include "../../core/types.hpp"
+
+namespace Draw {
+
+namespace {
+
+constexpr float kToolZoomOutFactor = 0.8f;
+constexpr float kToolZoomInFactor = 1.25f;
+
+} // namespace
+
+bool CanvasToolDispatcher::ApplyBucketToolFill(CanvasWidget& w, Vec2 c_pos) {
+    if (!w.canvas_) {
+        return true;
+    }
+
+    auto tx = w.BeginTransaction("Balde de Tinta");
+    std::unordered_map<uint64_t, TilePtr> old_tiles;
+    RectI dirty = BucketTool::Fill(
+        *w.canvas_,
+        static_cast<int32_t>(c_pos.x),
+        static_cast<int32_t>(c_pos.y),
+        w.brush_engine_.ActiveColor(),
+        w.bucket_options_,
+        &old_tiles);
+
+    if (!dirty.IsEmpty()) {
+        if (Layer* cur = w.canvas_->ActiveLayer()) {
+            tx.CaptureOldTiles(cur->Id(), old_tiles);
+            tx.Commit();
+            w.CoopSubmitTransaction(tx);
+            emit w.historyChanged();
+        }
+        w.UpdateCompositeRect(dirty);
+        w.update();
+        emit w.strokeUpdated();
+        emit w.strokeFinished();
+    }
+    return true;
+}
+
+bool CanvasToolDispatcher::ApplyGradientToolFill(CanvasWidget& w) {
+    w.is_gradient_dragging_ = false;
+    if (!w.canvas_) {
+        return true;
+    }
+
+    auto tx = w.BeginTransaction("Gradiente");
+    std::unordered_map<uint64_t, TilePtr> old_tiles;
+    RectI dirty = GradientTool::Apply(
+        *w.canvas_,
+        w.gradient_start_,
+        w.gradient_end_,
+        w.brush_engine_.ActiveColor(),
+        w.secondary_color_,
+        GradientType::Linear,
+        &old_tiles);
+
+    if (!dirty.IsEmpty()) {
+        if (Layer* cur = w.canvas_->ActiveLayer()) {
+            tx.CaptureOldTiles(cur->Id(), old_tiles);
+            tx.Commit();
+            w.CoopSubmitTransaction(tx);
+            cur->BumpRevision();
+            emit w.historyChanged();
+        }
+        w.UpdateCompositeRect(dirty);
+        w.update();
+        emit w.strokeUpdated();
+        emit w.strokeFinished();
+    }
+    return true;
+}
+
+bool CanvasToolDispatcher::DispatchMoveAndSelectionPress(CanvasWidget& w, Vec2 c_pos, Qt::KeyboardModifiers mods) {
+    if (w.active_tool_id_ == ToolId::Move) {
+        if (!w.canvas_ || !w.CoopCanMoveActive()) {
+            return true;
+        }
+        if (const Layer* active = w.canvas_->ActiveLayer(); active && w.CoopInSession()) {
+            w.coop_move_before_ = active->Grid();
+            w.coop_move_layer_ = active->Id();
+        }
+        if (w.move_tool_.MousePress(*w.canvas_, c_pos)) {
+            w.setCursor(Qt::SizeAllCursor);
+        }
+        return true;
+    }
+
+    if (IsSelectionTool(w.active_tool_id_)) {
+        if (w.canvas_) {
+            const bool shift_held = (mods & Qt::ShiftModifier) || w.is_shift_held_;
+            const bool ctrl_held = (mods & Qt::ControlModifier) || w.is_ctrl_held_;
+            w.selection_tool_.Begin(w.active_tool_id_,
+                                    c_pos,
+                                    *w.canvas_,
+                                    w.wand_options_,
+                                    CombineModeFromKeys(shift_held, ctrl_held));
+            w.UpdateSelectionLauncher();
+            w.update();
+        }
+        return true;
+    }
+
+    return false;
+}
+
+bool CanvasToolDispatcher::DispatchTransformPress(CanvasWidget& w, Vec2 c_pos) {
+    if (!w.transform_tool_.IsActive()) {
+        return false;
+    }
+    if (w.transform_tool_.MousePress(c_pos)) {
+        w.update();
+        return true;
+    }
+    return true;
+}
+
+bool CanvasToolDispatcher::DispatchTransformMove(
+    CanvasWidget& w,
+    Vec2 c_pos,
+    bool keep_aspect,
+    bool ctrl_held) {
+    if (!w.transform_tool_.IsActive()) {
+        return false;
+    }
+    w.setCursor(w.transform_tool_.GetCursor(c_pos));
+    if (w.transform_tool_.MouseMove(c_pos, keep_aspect, ctrl_held)) {
+        w.update();
+        return true;
+    }
+    return false;
+}
+
+bool CanvasToolDispatcher::DispatchTransformRelease(CanvasWidget& w) {
+    if (!w.transform_tool_.IsActive()) {
+        return false;
+    }
+    w.transform_tool_.MouseRelease();
+    w.UpdateSelectionLauncher();
+    w.update();
+    return true;
+}
+
+bool CanvasToolDispatcher::DispatchToolPress(
+    CanvasWidget& w,
+    Vec2 c_pos,
+    QPoint screen_pt,
+    Qt::KeyboardModifiers mods) {
+    if (w.active_tool_id_ == ToolId::Eyedropper) {
+        if (w.canvas_) {
+            emit w.colorPicked(w.canvas_->SampleCompositedPixel(
+                static_cast<int32_t>(c_pos.x), static_cast<int32_t>(c_pos.y)));
+        }
+        return true;
+    }
+
+    if (w.active_tool_id_ == ToolId::Bucket) {
+        if (!w.CoopCanEditActive()) {
+            return true;
+        }
+        // F23e: arrastar/laço viram gesto; o clique segue no caminho de sempre.
+        if (CanvasBucketHandler::UsesGesture(w)) {
+            return CanvasBucketHandler::Press(w, c_pos);
+        }
+        return ApplyBucketToolFill(w, c_pos);
+    }
+
+    if (w.active_tool_id_ == ToolId::Gradient) {
+        if (!w.CoopCanEditActive()) {
+            return true;
+        }
+        w.is_gradient_dragging_ = true;
+        w.gradient_start_ = c_pos;
+        w.gradient_end_ = c_pos;
+        w.update();
+        return true;
+    }
+
+    if (w.active_tool_id_ == ToolId::Crop) {
+        if (w.CoopBlocksEdit("Recorte")) {
+            return true;
+        }
+        w.crop_tool_.BeginDrag(c_pos);
+        w.update();
+        return true;
+    }
+
+    if (DispatchMoveAndSelectionPress(w, c_pos, mods)) {
+        return true;
+    }
+
+    if (w.active_tool_id_ == ToolId::Zoom) {
+        const bool is_alt = (mods & Qt::AltModifier);
+        const float factor = is_alt ? kToolZoomOutFactor : kToolZoomInFactor;
+        w.SetZoomAt(static_cast<float>(w.ViewportZoom() * factor), screen_pt);
+        return true;
+    }
+
+    if (w.active_tool_id_ == ToolId::Rotate) {
+        w.RotateCW();
+        return true;
+    }
+
+    if ((mods & Qt::ShiftModifier) && w.has_last_stroke_point_) {
+        w.DrawStraightLine(w.last_stroke_point_, c_pos);
+        w.last_stroke_point_ = c_pos;
+        w.update();
+        return true;
+    }
+
+    return false;
+}
+
+bool CanvasToolDispatcher::DispatchToolMove(CanvasWidget& w, Vec2 c_pos, bool is_dragging) {
+    if (w.bucket_gesture_.active) {
+        return CanvasBucketHandler::Move(w, c_pos);
+    }
+
+    if (w.active_tool_id_ == ToolId::Gradient && w.is_gradient_dragging_) {
+        w.gradient_end_ = c_pos;
+        w.update();
+        return true;
+    }
+
+    if (w.active_tool_id_ == ToolId::Crop && is_dragging) {
+        w.crop_tool_.UpdateDrag(c_pos);
+        w.update();
+        return true;
+    }
+
+    // O mouse nao marca is_mouse_drawing_ para o mover: vale o estado da propria ferramenta.
+    if (w.active_tool_id_ == ToolId::Move && (is_dragging || w.move_tool_.IsActive())) {
+        std::vector<std::pair<int32_t, int32_t>> dirty;
+        if (w.move_tool_.MouseMove(*w.canvas_, c_pos, dirty)) {
+            w.UpdateCompositeTiles(dirty);
+            w.update();
+            emit w.strokeUpdated();
+        }
+        return true;
+    }
+
+    if (w.selection_tool_.IsActive()) {
+        w.selection_tool_.Update(w.active_tool_id_, c_pos);
+        w.update();
+        return true;
+    }
+
+    return false;
+}
+
+bool CanvasToolDispatcher::DispatchToolRelease(CanvasWidget& w, Vec2 c_pos) {
+    if (w.bucket_gesture_.active) {
+        return CanvasBucketHandler::Release(w, c_pos);
+    }
+
+    if (w.active_tool_id_ == ToolId::Move) {
+        std::vector<std::pair<int32_t, int32_t>> dirty;
+        if (w.move_tool_.MouseRelease(*w.canvas_, w.History(), dirty)) {
+            if (w.CoopInSession()) {
+                w.CoopSubmitMove(w.coop_move_layer_, w.coop_move_before_);
+                w.coop_move_before_ = SparseGrid();
+            }
+            w.UpdateCompositeTiles(dirty);
+            w.update();
+            emit w.historyChanged();
+            emit w.strokeUpdated();
+            emit w.strokeFinished();
+        }
+        w.UpdateCursorShape();
+        return true;
+    }
+
+    if (w.active_tool_id_ == ToolId::Gradient && w.is_gradient_dragging_) {
+        return ApplyGradientToolFill(w);
+    }
+
+    if (w.active_tool_id_ == ToolId::Crop) {
+        return true;
+    }
+
+    if (w.selection_tool_.IsActive()) {
+        w.selection_tool_.End(w.active_tool_id_, c_pos, *w.canvas_);
+        w.UpdateSelectionLauncher();
+        w.update();
+        return true;
+    }
+
+    return false;
+}
+
+} // namespace Draw

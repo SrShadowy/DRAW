@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>BrushEditorDialog</class>
+ <widget class="QDialog" name="BrushEditorDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1120</width>
+    <height>720</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Editor de Pincel</string>
+  </property>
+  <layout class="QVBoxLayout" name="mainLayout" stretch="0,1,0">
+   <item>
+    <layout class="QHBoxLayout" name="headerLayout" stretch="0,2,0,1">
+     <item>
+      <widget class="QLabel" name="labelName">
+       <property name="text">
+        <string>Nome:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLineEdit" name="editName"/>
+     </item>
+     <item>
+      <widget class="QLabel" name="labelCategory">
+       <property name="text">
+        <string>Categoria:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLineEdit" name="editCategory"/>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QSplitter" name="splitter">
+     <property name="orientation">
+      <enum>Qt::Horizontal</enum>
+     </property>
+     <property name="childrenCollapsible">
+      <bool>false</bool>
+     </property>
+     <widget class="QWidget" name="leftPanel">
+      <layout class="QVBoxLayout" name="leftLayout">
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QLineEdit" name="editSearch">
+         <property name="placeholderText">
+          <string>Buscar parâmetro...</string>
+         </property>
+         <property name="clearButtonEnabled">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="Draw::BrushStrokeThumbnail" name="thumbnail"/>
+       </item>
+       <item>
+        <widget class="QScrollArea" name="paramsScroll">
+         <property name="widgetResizable">
+          <bool>true</bool>
+         </property>
+         <property name="frameShape">
+          <enum>QFrame::NoFrame</enum>
+         </property>
+         <widget class="QWidget" name="paramsContainer"/>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QTabWidget" name="rightTabs">
+      <property name="currentIndex">
+       <number>0</number>
+      </property>
+      <widget class="QWidget" name="tabTest">
+       <attribute name="title">
+        <string>Testar</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="testLayout" stretch="0,1,0">
+        <item>
+         <layout class="QHBoxLayout" name="testToolbar" stretch="0,0,0,1,0,0">
+          <item>
+           <widget class="QLabel" name="labelBackground">
+            <property name="text">
+             <string>Fundo:</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QComboBox" name="comboBackground">
+            <item>
+             <property name="text">
+              <string>Branco</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Cinza médio</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Faixas coloridas</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Transparente</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnInkColor">
+            <property name="toolTip">
+             <string>Cor usada nos traços de teste</string>
+            </property>
+            <property name="text">
+             <string>Cor da tinta...</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="testSpacer">
+            <property name="orientation">
+             <enum>Qt::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnRepeatStroke">
+            <property name="toolTip">
+             <string>Limpa e desenha de novo o último traço com os parâmetros atuais</string>
+            </property>
+            <property name="text">
+             <string>Repetir último traço</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnClearTest">
+            <property name="text">
+             <string>Limpar</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="Draw::BrushPreviewCanvas" name="preview"/>
+        </item>
+        <item>
+         <widget class="QLabel" name="labelPreviewHint">
+          <property name="text">
+           <string>Rabisque aqui: é o mesmo motor de pincel do canvas (mesmos pixels).</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tabTip">
+       <attribute name="title">
+        <string>Ponta</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="tipTabLayout" stretch="0,1">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="Draw::BrushTipRecipeForm" name="tipRecipe"/>
+        </item>
+        <item>
+         <widget class="Draw::BrushMaskPanel" name="tipPanel"/>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tabTexture">
+       <attribute name="title">
+        <string>Textura</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="textureTabLayout" stretch="0,1">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="Draw::BrushTextureRecipeForm" name="textureRecipe"/>
+        </item>
+        <item>
+         <widget class="Draw::BrushMaskPanel" name="texturePanel"/>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tabSensors">
+       <attribute name="title">
+        <string>Sensores</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="sensorsTabLayout">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="Draw::BrushSensorsForm" name="sensorsForm"/>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="footerLayout" stretch="0,1,0">
+     <item>
+      <widget class="QPushButton" name="btnRestore">
+       <property name="toolTip">
+        <string>Voltar ao pincel como estava ao abrir o editor</string>
+       </property>
+       <property name="text">
+        <string>Restaurar</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="footerSpacer">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>0</width>
+         <height>0</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QDialogButtonBox" name="buttonBox">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="standardButtons">
+        <set>QDialogButtonBox::Cancel|QDialogButtonBox::Save</set>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>Draw::BrushPreviewCanvas</class>
+   <extends>QWidget</extends>
+   <header>src/ui/brush/brush_preview_canvas.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::BrushMaskPanel</class>
+   <extends>QWidget</extends>
+   <header>src/ui/brush/brush_mask_panel.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::BrushTextureRecipeForm</class>
+   <extends>QWidget</extends>
+   <header>src/ui/brush/brush_texture_recipe_form.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::BrushTipRecipeForm</class>
+   <extends>QWidget</extends>
+   <header>src/ui/brush/brush_tip_recipe_form.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::BrushStrokeThumbnail</class>
+   <extends>QWidget</extends>
+   <header>src/ui/brush/brush_stroke_thumbnail.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::BrushSensorsForm</class>
+   <extends>QWidget</extends>
+   <header>src/ui/brush/brush_sensors_form.hpp</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

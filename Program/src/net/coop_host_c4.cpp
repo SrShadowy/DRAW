@@ -1,0 +1,280 @@
+// CoopHost: C4 (DELTA_SUBMIT com CAS, UNDO_REQUEST, checksum periodico, resync e Espectador).
+// Separado de coop_host_edit.cpp (teto G5).
+
+#include "coop_host.hpp"
+#include "coop_c4_messages.hpp"
+#include "coop_tiles.hpp"
+
+#include <iterator>
+
+namespace Draw::Coop {
+
+namespace {
+
+constexpr size_t kMaxHostUndoSeqs = 64;
+constexpr size_t kMaxHostRedoSeqs = 64;
+
+} // namespace
+
+void CoopHost::StartChecksumTimer() {
+    connect(&checksum_timer_, &QTimer::timeout, this, &CoopHost::PublishLayerChecksums);
+    checksum_timer_.setInterval(config_.timeouts.layer_checksum_ms);
+    checksum_timer_.start();
+}
+
+void CoopHost::PublishLayerChecksums() {
+    if (!authority_ || !config_.document || config_.document->LayerCount() == 0) {
+        return;
+    }
+    bool any_ready = false;
+    for (const auto& [key, peer] : peers_) {
+        if (peer.stage == Stage::Ready) {
+            any_ready = true;
+            break;
+        }
+    }
+    if (!any_ready) {
+        return;
+    }
+    const size_t count = config_.document->LayerCount();
+    for (size_t attempt = 0; attempt < count; ++attempt) {
+        const size_t idx = (next_checksum_layer_ + attempt) % count;
+        const Layer* layer = config_.document->GetLayer(idx);
+        if (layer && layer->Type() == LayerType::Raster && !layer->IsLinework()) {
+            next_checksum_layer_ = (idx + 1) % count;
+            const uint32_t crc = ComputeLayerCrc32(*layer);
+            Broadcast(MsgType::LayerChecksum, Encode(LayerChecksumMsg{layer->Id(), crc}), kHostPeerId);
+            return;
+        }
+    }
+}
+
+void CoopHost::SetPeerSpectator(uint16_t peer_id, bool spectator) {
+    if (!authority_ || peer_id == kHostPeerId) {
+        return;
+    }
+    for (auto& [key, peer] : peers_) {
+        if (peer.info.peer_id == peer_id) {
+            peer.info.role = spectator ? PeerRole::Spectator : PeerRole::Painter;
+            authority_->SetSpectator(peer_id, spectator);
+            Broadcast(MsgType::PeerJoined, Encode(peer.info), kHostPeerId, /*include_joining=*/true);
+            emit peersChanged();
+            return;
+        }
+    }
+}
+
+void CoopHost::RecordHostUndo(const CommitResult& commit) {
+    const CommitKind kind = commit.header.kind;
+    if ((kind != CommitKind::Stroke && kind != CommitKind::Delta && kind != CommitKind::Redo) ||
+        commit.tiles.empty()) {
+        return;
+    }
+    if (host_undo_seqs_.size() >= kMaxHostUndoSeqs) {
+        host_undo_seqs_.pop_front();
+    }
+    host_undo_seqs_.push_back(commit.header.seq);
+}
+
+void CoopHost::RecordHostRedo(const CommitResult& commit) {
+    if (commit.header.kind != CommitKind::Undo || commit.tiles.empty()) {
+        return;
+    }
+    if (host_redo_seqs_.size() >= kMaxHostRedoSeqs) {
+        host_redo_seqs_.pop_front();
+    }
+    host_redo_seqs_.push_back(commit.header.seq);
+}
+
+bool CoopHost::CanUndoInSession() const {
+    return authority_ && !host_undo_seqs_.empty();
+}
+
+bool CoopHost::CanRedoInSession() const {
+    return authority_ && !host_redo_seqs_.empty();
+}
+
+void CoopHost::RequestUndo() {
+    if (!authority_ || host_undo_seqs_.empty()) {
+        return;
+    }
+    const uint64_t seq = host_undo_seqs_.back();
+    host_undo_seqs_.pop_back();
+    std::optional<RejectedReason> rejection;
+    const auto commit =
+        authority_->ApplyUndoRequest(kHostPeerId, UndoRequestMsg{++next_local_ref_, seq}, rejection);
+    if (commit) {
+        BroadcastCommit(*commit);
+        return;
+    }
+    emit editRejected(DescribeRejected(rejection.value_or(RejectedReason::Conflict)));
+}
+
+void CoopHost::RequestRedo() {
+    if (!authority_ || host_redo_seqs_.empty()) {
+        return;
+    }
+    const uint64_t seq = host_redo_seqs_.back();
+    host_redo_seqs_.pop_back();
+    std::optional<RejectedReason> rejection;
+    const auto commit =
+        authority_->ApplyRedoRequest(kHostPeerId, RedoRequestMsg{++next_local_ref_, seq}, rejection);
+    if (commit) {
+        BroadcastCommit(*commit);
+        return;
+    }
+    emit editRejected(DescribeRejected(rejection.value_or(RejectedReason::Conflict)));
+}
+
+void CoopHost::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldTiles& old_tiles) {
+    if (!authority_ || !config_.document || !config_.document->FindLayerById(layer_id) ||
+        tiles.empty()) {
+        return;
+    }
+    const CommitResult commit =
+        authority_->CommitLocal(layer_id, tiles, &old_tiles, CommitKind::Delta);
+    RecordHostUndo(commit);
+    BroadcastCommit(commit);
+}
+
+void CoopHost::SendTileSubsetToPeer(Peer& peer, int32_t layer_id, const TileList& tiles) {
+    if (!authority_ || !config_.document || !peer.conn || tiles.empty()) {
+        return;
+    }
+    const Layer* layer = config_.document->FindLayerById(layer_id);
+    if (!layer) {
+        return;
+    }
+    const uint64_t seq = authority_->NextSeq();
+    CommitMsg header;
+    header.seq = seq;
+    header.author = kHostPeerId;
+    header.client_ref = 0;
+    header.kind = CommitKind::Delta;
+    header.layer_id = layer_id;
+    header.tile_count = static_cast<uint32_t>(tiles.size());
+    SendReliable(peer, MsgType::Commit, Encode(header));
+    for (const auto& [tx, ty] : tiles) {
+        CommitTileMsg msg;
+        msg.seq = seq;
+        msg.tx = tx;
+        msg.ty = ty;
+        msg.version = authority_->TileVersion(layer_id, tx, ty);
+        EncodeTilePayload(layer->Grid().GetTile(tx, ty), msg.encoding, msg.data);
+        SendReliable(peer, MsgType::CommitTile, Encode(msg));
+    }
+}
+
+void CoopHost::HandleDeltaSubmit(Peer& peer, const Frame& frame) {
+    auto decoded = DecodeDeltaSubmit(frame.payload);
+    if (!decoded) {
+        Reject(peer, RejectReason::ProtocolError, "delta invalido");
+        return;
+    }
+    // Junta as partes num VALOR local, nao num std::optional ja engajado: atribuir
+    // `msg = std::move(partial)` fazia o optional destruir o valor antigo durante o
+    // move-assign, e o GCC/MinGW em -O3 nao provava que o vector desse valor estava
+    // inicializado (-Wmaybe-uninitialized). Aqui so ha construcao por move.
+    DeltaSubmitMsg combined = std::move(*decoded);
+    // Só o começo de um delta é um pedido novo; as partes seguintes continuam o mesmo.
+    if (!peer.link.partial_delta && IsRepeatedRequest(peer, combined.client_ref)) {
+        return;
+    }
+    if (peer.link.partial_delta) {
+        DeltaSubmitMsg& partial = *peer.link.partial_delta;
+        if (partial.client_ref != combined.client_ref || partial.layer_id != combined.layer_id ||
+            partial.tiles.size() + combined.tiles.size() > kMaxDeltaTilesPerMsg) {
+            Reject(peer, RejectReason::ProtocolError, "partes de delta incoerentes");
+            return;
+        }
+        // Partes anteriores primeiro, parte atual depois (ordem de chegada).
+        partial.tiles.insert(partial.tiles.end(), std::make_move_iterator(combined.tiles.begin()),
+                             std::make_move_iterator(combined.tiles.end()));
+        partial.more = combined.more;
+        combined = std::move(partial);
+        peer.link.partial_delta.reset();
+    }
+    if (combined.more) {
+        // partial_delta esta vazio aqui (reset() acima ou nunca preenchido): aloca no heap,
+        // sem reaproveitar storage inline de um optional engajado.
+        peer.link.partial_delta = std::make_unique<DeltaSubmitMsg>(std::move(combined));
+        return;
+    }
+    std::optional<RejectedReason> rejection;
+    TileList conflict_tiles;
+    const auto commit =
+        authority_->ApplyDeltaSubmit(peer.info.peer_id, combined, rejection, conflict_tiles);
+    if (commit) {
+        BroadcastCommit(*commit);
+        return;
+    }
+    SendRejected(peer, combined.client_ref, rejection.value_or(RejectedReason::Invalid));
+    if (rejection == RejectedReason::Conflict && !conflict_tiles.empty()) {
+        SendTileSubsetToPeer(peer, combined.layer_id, conflict_tiles);
+    }
+}
+
+void CoopHost::HandleUndoRequest(Peer& peer, const Frame& frame) {
+    const auto msg = DecodeUndoRequest(frame.payload);
+    if (!msg) {
+        Reject(peer, RejectReason::ProtocolError, "pedido de desfazer invalido");
+        return;
+    }
+    if (IsRepeatedRequest(peer, msg->client_ref)) {
+        return;
+    }
+    std::optional<RejectedReason> rejection;
+    const auto commit = authority_->ApplyUndoRequest(peer.info.peer_id, *msg, rejection);
+    if (commit) {
+        BroadcastCommit(*commit);
+        return;
+    }
+    SendRejected(peer, msg->client_ref, rejection.value_or(RejectedReason::Conflict));
+}
+
+void CoopHost::HandleRedoRequest(Peer& peer, const Frame& frame) {
+    const auto msg = DecodeRedoRequest(frame.payload);
+    if (!msg) {
+        Reject(peer, RejectReason::ProtocolError, "pedido de refazer invalido");
+        return;
+    }
+    if (IsRepeatedRequest(peer, msg->client_ref)) {
+        return;
+    }
+    std::optional<RejectedReason> rejection;
+    const auto commit = authority_->ApplyRedoRequest(peer.info.peer_id, *msg, rejection);
+    if (commit) {
+        BroadcastCommit(*commit);
+        return;
+    }
+    SendRejected(peer, msg->client_ref, rejection.value_or(RejectedReason::Conflict));
+}
+
+void CoopHost::HandleResyncRequest(Peer& peer, const Frame& frame) {
+    const auto msg = DecodeResyncRequest(frame.payload);
+    if (!msg || !config_.document) {
+        Reject(peer, RejectReason::ProtocolError, "pedido de resync invalido");
+        return;
+    }
+    if (peer.last_resync.isValid() && peer.last_resync.elapsed() < kMinResyncIntervalMs) {
+        return;
+    }
+    peer.last_resync.restart();
+    const Layer* layer = config_.document->FindLayerById(msg->layer_id);
+    if (!layer || layer->Type() != LayerType::Raster) {
+        return;
+    }
+    // Todas as posicoes do canvas, inclusive as vazias aqui: elas apagam sobras na replica.
+    TileList tiles;
+    const int32_t cols = (config_.document->Width() + Tile::SIZE - 1) / Tile::SIZE;
+    const int32_t rows = (config_.document->Height() + Tile::SIZE - 1) / Tile::SIZE;
+    tiles.reserve(static_cast<size_t>(cols) * static_cast<size_t>(rows));
+    for (int32_t ty = 0; ty < rows; ++ty) {
+        for (int32_t tx = 0; tx < cols; ++tx) {
+            tiles.emplace_back(tx, ty);
+        }
+    }
+    SendTileSubsetToPeer(peer, msg->layer_id, tiles);
+}
+
+} // namespace Draw::Coop

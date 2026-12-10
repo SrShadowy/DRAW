@@ -1,0 +1,104 @@
+#pragma once
+
+#include <cstdint>
+
+namespace Draw {
+
+// Assinatura mágica do formato DRAW nativo
+constexpr char DRAW_MAGIC[16] = "DRAW_CANVAS_V01";
+constexpr uint32_t DRAW_VERSION = 1;
+
+// Apêndice opcional de camadas vetoriais (F8d). Fica DEPOIS de todos os layer records: o leitor
+// da v1 para ao ler layer_count registros e ignora estes bytes, então um arquivo novo abre num
+// build antigo como raster achatado (visualmente idêntico, sem edição vetorial). A v1 sem apêndice
+// continua abrindo normalmente na v2. Não confundir com um chunk intercalado: isso quebraria o
+// leitor sequencial antigo.
+constexpr char DRAW_LINEWORK_MAGIC[16] = "DRAW_LINEWORK_1";  // 15 chars + '\0'
+constexpr uint32_t DRAW_LINEWORK_VERSION = 1;
+// Limites de robustez do leitor/escritor. 10k traços por camada mantém o custo de InsertStroke
+// (busca linear de id) em ~5x10^7 comparações no pior caso; 2M nós POR ARQUIVO ~= 56 MB de payload.
+// Se um documento real precisar de mais, troque IndexOf por um mapa id->indice ANTES de subir.
+constexpr uint32_t DRAW_LINEWORK_MAX_STROKES = 10000;
+constexpr uint32_t DRAW_LINEWORK_MAX_NODES = 100000;
+constexpr uint32_t DRAW_LINEWORK_MAX_TOTAL_NODES = 2000000;
+constexpr uint32_t DRAW_LINEWORK_MAX_CHUNK_BYTES = 200u * 1024u * 1024u;
+constexpr uint8_t DRAW_LINEWORK_FLAG_CLOSED = 0x01;
+constexpr uint8_t DRAW_LINEWORK_FLAG_LINEAR = 0x02;
+
+#pragma pack(push, 1)
+
+// Cabeçalho principal do arquivo de projeto .draw
+struct DrawFileHeader {
+    char magic[16];           // "DRAW_CANVAS_V01\0"
+    uint32_t version;         // Versão da especificação (1)
+    uint32_t width;           // Largura do Canvas em pixels
+    uint32_t height;          // Altura do Canvas em pixels
+    double dpi;               // Resolução física em DPI
+    uint8_t paper_r;          // Cor de fundo do papel (R)
+    uint8_t paper_g;          // Cor de fundo do papel (G)
+    uint8_t paper_b;          // Cor de fundo do papel (B)
+    uint8_t paper_a;          // Cor de fundo do papel (A)
+    uint32_t layer_count;     // Quantidade total de camadas no documento
+    uint32_t active_layer;    // Índice da camada atualmente selecionada
+};
+
+// Metadados de cada camada serializada
+struct DrawLayerHeader {
+    int32_t id;               // Identificador único da camada
+    int32_t parent_folder_id; // ID da pasta pai (0 se raiz)
+    uint8_t layer_type;       // 0 = Raster, 1 = VectorLinework, 2 = Folder
+    uint8_t blend_mode;       // Modo de mesclagem (Normal, Multiply, Screen, etc.)
+    float opacity;            // Opacidade (0.0f a 1.0f)
+    uint8_t flags;            // bit0=visível, bit1=bloqueado, bit2=clipping, bit3=lock_transparency, bit4=máscara, bit5=recolhido,
+                              // bit6=cor da camada, bit7=referência do balde (F23c)
+    uint32_t color_tag;       // Etiqueta de cor para organização visual
+    uint16_t name_length;     // Tamanho da string de nome em bytes UTF-8
+    uint32_t tile_count;      // Quantidade de ladrilhos esparsos salvos
+    uint32_t mask_tile_count; // Quantidade de ladrilhos de máscara salvos
+};
+
+// Cabeçalho de bloco de ladrilho comprimido (Tile 256x256)
+struct DrawTileHeader {
+    int32_t tx;               // Coordenada do ladrilho no eixo X
+    int32_t ty;               // Coordenada do ladrilho no eixo Y
+    uint32_t raw_size;        // Tamanho original descompactado (Tile::BYTE_SIZE = 262144)
+    uint32_t compressed_size; // Tamanho dos dados comprimidos via zlib
+};
+
+// Apêndice Linework: um cabeçalho por chunk, um por camada, um por traço, um por nó.
+// Todos os campos são escalares POD gravados com pack(1), sem ponteiros nem padding implícito.
+struct DrawLineworkChunkHeader {
+    char magic[16];           // DRAW_LINEWORK_MAGIC
+    uint32_t version;
+    uint32_t layer_count;      // camadas Linework com dados
+    uint32_t total_bytes;      // tamanho do apêndice INTEIRO, incluindo este cabeçalho
+};
+
+struct DrawLineworkLayerHeader {
+    int32_t layer_id;         // identidade imutável da camada (I1), não índice
+    uint32_t stroke_count;
+    uint32_t next_id;          // restaura o contador monotônico mesmo após apagar o último traço
+    uint32_t reserved;
+};
+
+struct DrawLineworkStrokeHeader {
+    uint32_t id;
+    uint8_t flags;             // bit0 = is_closed, bit1 = interpolação Linear
+    uint8_t reserved[3];
+    uint32_t node_count;
+};
+
+struct DrawLineworkNode {
+    double x;
+    double y;
+    float pressure;
+    float weight;
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+    uint8_t a;
+};
+
+#pragma pack(pop)
+
+} // namespace Draw

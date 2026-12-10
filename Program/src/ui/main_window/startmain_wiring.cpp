@@ -1,0 +1,118 @@
+// StartMain — ligação dos sinais entre canvas, painéis, QuickBar e menus (feita uma vez, no
+// construtor). A ORDEM das conexões importa: o Qt chama os slots na ordem em que foram ligados.
+
+#include "startmain.h"
+#include "../shortcuts/keymap_manager.hpp"
+#include "menu_builder.hpp"
+#include "../preferences/preferences_dialog.hpp"
+#include "../workspace/workspace_profiles_ui.hpp"
+#include "../color/color_palette_widget.hpp"
+#include <QInputDialog>
+#include <QLineEdit>
+#include <QMessageBox>
+
+void StartMain::ConnectUiActions() {
+    ConnectCanvasAndBrushSignals();
+    ConnectViewportAndMenuSignals();
+}
+
+void StartMain::ConnectCanvasAndBrushSignals() {
+    connect(color_wheel_widget_, &Draw::ColorWheelWidget::colorChanged, this, &StartMain::OnColorChanged);
+    connect(color_sliders_widget_, &Draw::ColorSlidersWidget::colorChanged, this, &StartMain::OnColorChanged);
+    connect(scratchpad_widget_, &Draw::ScratchpadWidget::colorSampled, this, &StartMain::OnColorChanged);
+
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::toolChanged, canvas_widget_, &Draw::CanvasWidget::SetActiveTool);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::moveNudgeRequested, canvas_widget_, &Draw::CanvasWidget::MoveActiveLayer);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::selectionFillChanged, canvas_widget_, &Draw::CanvasWidget::SetSelectionFilled);
+    connect(layer_panel_widget_, &Draw::LayerPanelWidget::activeLayerTypeChanged, tool_panel_widget_, &Draw::ToolPanelWidget::SetLayerMode);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::lineworkWeightChanged, canvas_widget_, &Draw::CanvasWidget::SetLineworkWeight);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::bucketOptionsChanged, this,
+            [this](const Draw::BucketSettings& options) {
+                canvas_widget_->SetBucketOptions(options);
+                settings_store_.UpdateBucketOptions(options);
+            });
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::wandOptionsChanged, this,
+            [this](const Draw::BucketSettings& options) {
+                canvas_widget_->SetWandOptions(options);
+                settings_store_.UpdateWandOptions(options);
+            });
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::paramsChanged, this, &StartMain::OnBrushParamsChanged);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::stabilizerChanged, this, &StartMain::OnStabilizerChanged);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::swapColorsRequested, color_wheel_widget_, &Draw::ColorWheelWidget::SwapColors);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::transparentToggled, color_wheel_widget_, &Draw::ColorWheelWidget::ToggleTransparent);
+    connect(canvas_widget_, &Draw::CanvasWidget::brushParamsChanged, tool_panel_widget_, &Draw::ToolPanelWidget::SetBrushParams);
+
+    connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerChanged, canvas_widget_, &Draw::CanvasWidget::RecompositeAll);
+    connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerAppearanceChanged, canvas_widget_, &Draw::CanvasWidget::RecompositeAppearance);
+    connect(canvas_widget_, &Draw::CanvasWidget::colorPicked, this, &StartMain::OnUserColorPicked);
+    connect(canvas_widget_, &Draw::CanvasWidget::colorPreviewed, this, &StartMain::OnColorChanged);
+    if (color_palette_widget_) {
+        connect(color_palette_widget_, &Draw::ColorPaletteWidget::colorPicked,
+                this, &StartMain::OnUserColorPicked);
+    }
+    connect(canvas_widget_, &Draw::CanvasWidget::viewportChanged, this, &StartMain::OnViewportChanged);
+    connect(canvas_widget_, &Draw::CanvasWidget::cursorMoved, this, &StartMain::OnCursorMoved);
+    connect(canvas_widget_, &Draw::CanvasWidget::compositeUpdated, navigator_widget_, &Draw::NavigatorWidget::UpdateThumbnail);
+
+    auto update_nav = [this]() {
+        navigator_widget_->UpdateThumbnail(canvas_widget_->CompositeImage());
+        if (status_dim_label_ && canvas_) {
+            status_dim_label_->setText(QString("%1 × %2 px").arg(canvas_->Width()).arg(canvas_->Height()));
+        }
+    };
+    connect(canvas_widget_, &Draw::CanvasWidget::strokeFinished, this, update_nav);
+    connect(canvas_widget_, &Draw::CanvasWidget::canvasCropped, this, update_nav);
+    connect(canvas_widget_, &Draw::CanvasWidget::strokeFinished, this, &StartMain::OnDocumentModified);
+    connect(canvas_widget_, &Draw::CanvasWidget::canvasCropped, this, &StartMain::OnDocumentModified);
+    connect(canvas_widget_, &Draw::CanvasWidget::historyChanged, this, &StartMain::OnDocumentModified);
+    connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerChanged, this, &StartMain::OnDocumentModified);
+    connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerAppearanceChanged, this, &StartMain::OnDocumentModified);
+    connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerMetadataChanged, this, &StartMain::OnDocumentModified);
+}
+
+void StartMain::ConnectViewportAndMenuSignals() {
+    connect(navigator_widget_, &Draw::NavigatorWidget::zoomChanged, canvas_widget_, &Draw::CanvasWidget::SetZoom);
+    connect(navigator_widget_, &Draw::NavigatorWidget::rotationChanged, canvas_widget_, &Draw::CanvasWidget::SetRotationDegrees);
+    connect(navigator_widget_, &Draw::NavigatorWidget::panChanged, canvas_widget_, &Draw::CanvasWidget::SetPan);
+    connect(navigator_widget_, &Draw::NavigatorWidget::flipToggled, canvas_widget_, &Draw::CanvasWidget::ToggleFlip);
+
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::zoomInRequested, canvas_widget_, &Draw::CanvasWidget::ZoomIn);
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::zoomOutRequested, canvas_widget_, &Draw::CanvasWidget::ZoomOut);
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::zoomResetRequested, canvas_widget_, &Draw::CanvasWidget::ZoomReset);
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::rotateCcwRequested, canvas_widget_, &Draw::CanvasWidget::RotateCCW);
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::rotateCwRequested, canvas_widget_, &Draw::CanvasWidget::RotateCW);
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::rotateResetRequested, canvas_widget_, &Draw::CanvasWidget::RotateReset);
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::flipToggled, canvas_widget_, &Draw::CanvasWidget::ToggleFlip);
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::floatToggled, this, &StartMain::ToggleFloatingCanvas);
+    connect(this, &StartMain::floatingCanvasChanged, quick_bar_widget_, &Draw::QuickBarWidget::SetCanvasFloating);
+
+    // F9b: seletor de Layout na QuickBar. A lista e sempre relida do WorkspaceProfileStore.
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::profileSelected, this, [this](int index) {
+        ApplyWorkspaceProfile(static_cast<uint32_t>(index));
+    });
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::saveProfileRequested, this, [this]() {
+        bool ok = false;
+        const QString name = QInputDialog::getText(
+            this, "Salvar layout como", "Nome do perfil:", QLineEdit::Normal, QString(), &ok);
+        if (!ok || name.trimmed().isEmpty()) {
+            return;
+        }
+        if (SaveCurrentAsProfile(name.trimmed().toStdString()) ==
+            Draw::WorkspaceProfileIO::kNoProfile) {
+            QMessageBox::warning(this, "Perfil não criado",
+                                 "Nome vazio, já usado, ou limite de perfis atingido.");
+            return;
+        }
+        Draw::WorkspaceProfilesUi::RefreshProfileSelector(*this);
+    });
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::manageProfilesRequested, this, [this]() {
+        Draw::PreferencesDialog::Show(*this);
+    });
+
+    connect(canvas_widget_, &Draw::CanvasWidget::historyChanged, layer_panel_widget_, &Draw::LayerPanelWidget::OnHistoryChanged);
+    connect(canvas_widget_, &Draw::CanvasWidget::strokeFinished, layer_panel_widget_, &Draw::LayerPanelWidget::UpdateThumbnails);
+    connect(canvas_widget_, &Draw::CanvasWidget::groupShortcutRequested, layer_panel_widget_, &Draw::LayerPanelWidget::OnGroupToggleClicked);
+
+    Draw::MenuBuilder::BuildMenus(*this);
+    keymap_manager_ = new Draw::KeymapManager(this, this);
+}

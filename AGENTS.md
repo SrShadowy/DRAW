@@ -1,0 +1,63 @@
+# AGENTS.md — DRAW
+
+Porta de entrada para agentes neste repositório. Quatro camadas:
+
+| Camada | Arquivo | Responde |
+|---|---|---|
+| **Engenharia** (como trabalhar) | [`.agentes/AGENTS.md`](.agentes/AGENTS.md) + [`.agentes/regras/`](.agentes/regras/) | menor diff, baseline, classes 1–4, verificação em camadas |
+| **Arquitetura** (o que é inviolável aqui) | [`.agentes/AGENTS.md`](.agentes/AGENTS.md) §2–§4 + [`.agentes/agentes/`](.agentes/agentes/) | invariantes, transação, determinismo, compositor, fronteiras |
+| **Execução** (o que fazer agora) | [`.agentes/ROADMAP.md`](.agentes/ROADMAP.md) | fases por fazer, ordem, gates de saída; as concluídas (F0–F20) em [`.agentes/done.md`](.agentes/done.md) |
+| **Funcional** (como o DRAW se comporta) | [`agents/`](agents/README.md) | fichas de comportamento por área |
+
+Conflito: funcional define *o quê*, arquitetura define *como*, roadmap define *quando*.
+
+---
+
+## Ficha rápida
+
+- **O que é**: estúdio de pintura digital C++20 + Qt 6, de traço leve e determinístico. Programa próprio: binários proprietários não são referência (ver [`docs/CLEANROOM_POLICY.md`](docs/CLEANROOM_POLICY.md)); `.sai`/`.sai2` são só formatos de arquivo que ele abre.
+- **Build**: `cmake -B build/Desktop_Debug -G Ninja -S . && ninja -C build/Desktop_Debug`
+- **Rodar**: `./run.sh` · headless: `QT_QPA_PLATFORM=offscreen ./build/Desktop_Debug/DRAW`
+- **Testes**: CTest em `Program/tests/` — **87/87** (2026-12-10; o anel do cursor em faixas acrescentou `test_cursor_ring_region`; os modos de mesclagem em SSE2 acrescentaram `test_blend_row_modes`; a F35 acrescentou `test_coop_resume` e `test_coop_resume_ui`; a repintura do traço acrescentou `test_stroke_repaint`; a mesclagem Normal em SSE2, `test_blend_row_normal`; editor de pincel acrescentou `test_brush_editor` e o conjunto `BrushEditorEngine` com `test_ribbon`, `test_texture_procedural`, `test_tip_procedural`, `test_color_jitter` e `test_sensors`; F26 acrescentou `test_auto_shape` e `test_auto_shape_ui`; F21a, `test_brush_param_catalog`; F28/F29/F30 acrescentaram
+  `test_view_grayscale`, `test_reference_image` e `test_color_palette`; F23e acrescentou `test_bucket_gestures`; F23c, `test_bucket_reference`; F23a/F23b, `test_bucket_options`; F21 acrescentou `test_smudge_mix`; F12 acrescentou
+  `test_shortcut_registry` e `test_shortcuts_ui`; F16, `test_theme_editor`; importar pincéis, `test_abr_reader`, `test_abr_import`, `test_gbr_reader`, `test_krita_brush_import`, `test_zip_reader`; F17, `test_dab_variation`; F18, `test_sketch_mode`; F19, `test_brush_texture`). Alguns testes gravam em `/tmp/opencode`; se a pasta sumir, `mkdir -p /tmp/opencode`. Goldens de pincel só
+  se regeneram com auditoria (causa + medição no ROADMAP, ver F13/E4 em `.agentes/done.md`). Rodar:
+  `QT_QPA_PLATFORM=offscreen ctest --test-dir build/Desktop_Debug`.
+  **Na máquina do usuário, rodar leve** (pedido de 2026-12-09: `-j` alto trava o PC): build com
+  `nice -n 19 ninja -j4 -C ...` e testes com `nice -n 19 ctest -j2 ...`; benchmark pesado só um por vez.
+  (F2 entregou replay determinístico; F8 acrescentou as suítes de Linework; F9a/F9b/F9c acrescentaram
+  `test_user_settings`, `test_workspace_profiles` e `test_workspace_profiles_ui`.)
+- **Testes em grupos** (2026-12-09): a maioria dos testes vive em 3 executáveis
+  (`test_suite_ui`, `test_suite_net`, `test_suite_engine`); cada teste continua uma entrada do CTest
+  e roda no próprio processo. Rodar um só: `ctest -R Nome` ou `./build/Desktop_Debug/test_suite_ui Nome`.
+  Teste novo: `draw_suite_test(<grupo> <Nome> arquivo.cpp)` em `Program/tests/CMakeLists.txt`, com
+  `int main(int argc, char** argv)` normal (o CMake renomeia). Executável próprio (`draw_add_test`)
+  só para quem compila fontes de `src/` direto. Funções em cabeçalho de teste: `inline` ou namespace
+  anônimo (os testes do grupo dividem o executável).
+  - **Teste pequeno** (centésimos de segundo), da mesma família de um conjunto: entra numa linha do
+    `draw_suite_group` (ex.: `BrushEditorEngine`, motor do editor de pincel) em vez de ganhar
+    entrada própria no CTest. Continua rodando sozinho: `./build/Desktop_Debug/test_suite_engine Sensors`.
+  - **Comparar documentos muitas vezes**: `tests/canvas_pixel_hash.hpp` (ladrilho a ladrilho), não
+    um laço de `GetPixel`.
+  - **Esperar pela condição** (`WaitUntil`), não por tempo fixo.
+- **Windows/Wine**: `Program/scripts/build_windows_cross.sh --tests` compila para Windows no Linux e
+  roda a suíte no Wine (cada teste com teto de 300 s). Rodar depois de mexer em caminhos de
+  arquivo, threads, fontes/ícones ou estilo: é onde essas diferenças aparecem.
+- **Alvos CMake**: `draw_engine` (motor, sem Qt) → `draw_net` → `draw_ui` (janela, widgets, temas,
+  ferramentas, `resources/`) → `DRAW` (só `main.cpp` + CLI). Teste com Qt Widgets liga `draw_ui`
+  em vez de listar fontes de `src/ui`. `src/ui` é dividida por assunto (`canvas/`, `brush/`, `layers/`,
+  `tool_panels/`, `color/`, `coop/`, `dialogs/`, `preferences/`, `shortcuts/`, `workspace/`, `document/`,
+  `qt_bridge/`, `common/`, `main_window/`, `theme/`); os formulários `.ui` ficam em `src/ui/forms/`.
+- **Fonte de verdade**: `Program/`. O `src/` da raiz foi removido (commit `4989dc2`) — não ressuscitar.
+
+## As regras essenciais
+
+1. `Program/src` é o código real. O `src/` da raiz foi removido — não ressuscitar.
+2. Identidade de camada é `Layer::Id()`, nunca índice.
+3. Engine não inclui Qt: `core/`, `brush/`, `render/`, `io/` sem `<Q*>` (gate G3 = 0 desde F6).
+4. Nenhum `GetTile`/`GetPixel` dentro de loop de pixel.
+5. Sem número antes/depois, não existe "mais rápido".
+6. Refatorar sempre, condensar nunca: guardas curtas (`if (!sel.HasSelection()) return;`) podem ficar em 1 linha; proibido compactar funções médias/maiores ou condições longas (ver [`.agentes/regras/02-organizacao.md`](.agentes/regras/02-organizacao.md)). Fora do teto, vale o menor diff.
+7. Número mágico proibido (número com semântica tem nome): declare constantes no cabeçalho do próprio domínio (`brush_params.hpp`, `tile.hpp`, `canvas.hpp`); `core/types.hpp` só para primitiva compartilhada entre camadas. O passivo não cresce.
+
+Antes de editar: leia [`.agentes/regras/05-sem-regressao.md`](.agentes/regras/05-sem-regressao.md).

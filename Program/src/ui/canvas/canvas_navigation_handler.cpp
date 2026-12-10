@@ -1,0 +1,276 @@
+#include "canvas_navigation_handler.hpp"
+#include "canvas_widget.hpp"
+#include "selection_cursor.hpp"
+#include "../../core/types.hpp"
+#include <cmath>
+#include <limits>
+
+namespace Draw {
+
+namespace {
+
+constexpr double kDragZoomSensitivity = 1.008;
+constexpr double kMinVisibleCanvasFraction = 0.10;
+constexpr double kMinVisibleCanvasPixels = 20.0;
+constexpr double kMinZoomChangeEpsilon = 1e-6;
+
+} // namespace
+
+bool CanvasNavigationHandler::HandlePress(CanvasWidget& w, QPoint pos, bool ctrl, bool shift, bool space) {
+    if (!space && w.active_nav_mode_ == CanvasWidget::NavMode::None) {
+        return false;
+    }
+    if (ctrl) {
+        w.active_nav_mode_ = CanvasWidget::NavMode::Zoom;
+        w.nav_start_pos_ = pos;
+        w.nav_start_val_ = w.ViewportZoom();
+        w.nav_start_pan_ = w.ViewportPan();
+        w.setCursor(Qt::SizeVerCursor);
+    } else if (shift) {
+        w.active_nav_mode_ = CanvasWidget::NavMode::Rotate;
+        w.nav_start_pos_ = pos;
+        w.nav_start_val_ = w.ViewportRotation();
+        w.setCursor(Qt::PointingHandCursor);
+    } else {
+        w.active_nav_mode_ = CanvasWidget::NavMode::Pan;
+        w.last_pan_pos_ = pos;
+        w.setCursor(Qt::ClosedHandCursor);
+    }
+    return true;
+}
+
+bool CanvasNavigationHandler::HandleMove(CanvasWidget& w, QPoint pos, Vec2 c_pos) {
+    if (w.active_nav_mode_ == CanvasWidget::NavMode::None) {
+        return false;
+    }
+    if (w.active_nav_mode_ == CanvasWidget::NavMode::Pan) {
+        QPoint delta = pos - w.last_pan_pos_;
+        w.last_pan_pos_ = pos;
+        Vec2 pan = w.ViewportPan();
+        w.SetViewportPan(Vec2(pan.x + delta.x(), pan.y + delta.y()));
+        w.ClampPan();
+        w.NotifyViewportChanged();
+    } else if (w.active_nav_mode_ == CanvasWidget::NavMode::Zoom) {
+        int delta = (w.nav_start_pos_.y() - pos.y()) + (pos.x() - w.nav_start_pos_.x());
+        double target_zoom = std::clamp(
+            static_cast<double>(w.nav_start_val_ * std::pow(kDragZoomSensitivity, delta)),
+            ViewState::kMinZoom,
+            ViewState::kMaxZoom);
+
+        Vec2 sc(w.width() * 0.5, w.height() * 0.5);
+        Vec2 v(w.nav_start_pos_.x() - sc.x, w.nav_start_pos_.y() - sc.y);
+        double ratio = target_zoom / w.nav_start_val_;
+        Vec2 p = v - ratio * (v - w.nav_start_pan_);
+
+        w.SetViewportZoom(target_zoom);
+        w.SetViewportPan(p);
+        w.ClampPan();
+        w.NotifyViewportChanged();
+
+    } else if (w.active_nav_mode_ == CanvasWidget::NavMode::Rotate) {
+        QPointF ctr(w.width() * 0.5, w.height() * 0.5);
+        double a0 = std::atan2(w.nav_start_pos_.y() - ctr.y(), w.nav_start_pos_.x() - ctr.x());
+        double a1 = std::atan2(pos.y() - ctr.y(), pos.x() - ctr.x());
+        w.SetRotationDegrees(static_cast<float>(RadToDeg(w.nav_start_val_ + (a1 - a0))));
+    } else if (w.active_nav_mode_ == CanvasWidget::NavMode::Eyedropper) {
+        if (w.canvas_) {
+            w.nav_picked_color_ = w.canvas_->SampleCompositedPixel(static_cast<int32_t>(c_pos.x),
+                                                                   static_cast<int32_t>(c_pos.y));
+            emit w.colorPreviewed(w.nav_picked_color_);
+        }
+    }
+    w.update();
+    return true;
+}
+
+bool CanvasNavigationHandler::HandleRelease(CanvasWidget& w) {
+    if (w.active_nav_mode_ == CanvasWidget::NavMode::None) {
+        return false;
+    }
+    if (w.active_nav_mode_ == CanvasWidget::NavMode::Eyedropper && w.canvas_) {
+        emit w.colorPicked(w.nav_picked_color_);   // só a cor final entra nas recentes
+    }
+    w.active_nav_mode_ = CanvasWidget::NavMode::None;
+    w.UpdateCursorShape();
+    return true;
+}
+
+void CanvasNavigationHandler::ClampPan(CanvasWidget& w) {
+    if (!w.canvas_ || w.width() <= 0 || w.height() <= 0) {
+        return;
+    }
+
+    double zoom = w.ViewportZoom();
+    double rot = w.ViewportRotation();
+    bool flipped = w.IsHorizontalFlipped();
+    double hw = w.canvas_->Width() * 0.5;
+    double hh = w.canvas_->Height() * 0.5;
+
+    Vec2 corners[4] = {
+        Vec2(-hw, -hh), Vec2(hw, -hh),
+        Vec2(-hw, hh), Vec2(hw, hh)
+    };
+
+    double cos_a = std::cos(rot);
+    double sin_a = std::sin(rot);
+
+    double min_x = std::numeric_limits<double>::max();
+    double max_x = std::numeric_limits<double>::lowest();
+    double min_y = std::numeric_limits<double>::max();
+    double max_y = std::numeric_limits<double>::lowest();
+
+    for (int i = 0; i < 4; ++i) {
+        double cx = corners[i].x;
+        double cy = corners[i].y;
+        if (flipped) {
+            cx = -cx;
+        }
+        cx *= zoom;
+        cy *= zoom;
+        double rx = cx * cos_a - cy * sin_a;
+        double ry = cx * sin_a + cy * cos_a;
+        min_x = std::min(min_x, rx);
+        max_x = std::max(max_x, rx);
+        min_y = std::min(min_y, ry);
+        max_y = std::max(max_y, ry);
+    }
+
+    double box_w = max_x - min_x;
+    double box_h = max_y - min_y;
+    double vw = static_cast<double>(w.width());
+    double vh = static_cast<double>(w.height());
+
+    // Pelo menos 10% da folha (ou do campo de visão) deve permanecer visível
+    double min_visible_x = std::min(
+        box_w,
+        std::max(kMinVisibleCanvasPixels, std::min(kMinVisibleCanvasFraction * box_w, vw * kMinVisibleCanvasFraction)));
+    double min_visible_y = std::min(
+        box_h,
+        std::max(kMinVisibleCanvasPixels, std::min(kMinVisibleCanvasFraction * box_h, vh * kMinVisibleCanvasFraction)));
+
+    double min_pan_x = min_visible_x - (vw * 0.5) - max_x;
+    double max_pan_x = (vw * 0.5) - min_visible_x - min_x;
+
+    double min_pan_y = min_visible_y - (vh * 0.5) - max_y;
+    double max_pan_y = (vh * 0.5) - min_visible_y - min_y;
+
+    if (min_pan_x > max_pan_x) {
+        std::swap(min_pan_x, max_pan_x);
+    }
+    if (min_pan_y > max_pan_y) {
+        std::swap(min_pan_y, max_pan_y);
+    }
+
+    Vec2 pan = w.ViewportPan();
+    double clamped_x = std::clamp(pan.x, min_pan_x, max_pan_x);
+    double clamped_y = std::clamp(pan.y, min_pan_y, max_pan_y);
+
+    if (clamped_x != pan.x || clamped_y != pan.y) {
+        w.SetViewportPan(Vec2(clamped_x, clamped_y));
+    }
+}
+
+
+void CanvasNavigationHandler::UpdateCursorShape(CanvasWidget& w) {
+    if (w.transform_tool_.IsActive()) {
+        return;
+    }
+
+    if (w.active_nav_mode_ == CanvasWidget::NavMode::Pan || w.is_panning_) {
+        w.setCursor(Qt::ClosedHandCursor);
+        return;
+    }
+    if (w.active_nav_mode_ == CanvasWidget::NavMode::Zoom) {
+        w.setCursor(Qt::SizeVerCursor);
+        return;
+    }
+    if (w.active_nav_mode_ == CanvasWidget::NavMode::Rotate) {
+        w.setCursor(Qt::PointingHandCursor);
+        return;
+    }
+
+    if (w.is_space_held_ || w.active_tool_id_ == ToolId::Hand) {
+        if (w.is_ctrl_held_) {
+            w.setCursor(Qt::SizeVerCursor);
+        } else if (w.is_shift_held_) {
+            w.setCursor(Qt::PointingHandCursor);
+        } else {
+            w.setCursor(Qt::OpenHandCursor);
+        }
+        return;
+    }
+
+    if (w.active_tool_id_ == ToolId::Pen || w.active_tool_id_ == ToolId::Brush ||
+        w.active_tool_id_ == ToolId::Airbrush || w.active_tool_id_ == ToolId::Water ||
+        w.active_tool_id_ == ToolId::Marker || w.active_tool_id_ == ToolId::Eraser ||
+        w.active_tool_id_ == ToolId::Blur || w.active_tool_id_ == ToolId::Smudge) {
+        w.setCursor(Qt::BlankCursor);
+        return;
+    }
+
+    if (IsSelectionTool(w.active_tool_id_)) {
+        w.setCursor(SelectionCursor(CombineModeFromKeys(w.is_shift_held_, w.is_ctrl_held_)));
+        return;
+    }
+
+    if (w.active_tool_id_ == ToolId::Eyedropper || w.active_tool_id_ == ToolId::Crop ||
+        w.active_tool_id_ == ToolId::Gradient || IsLineworkTool(w.active_tool_id_)) {
+        w.setCursor(Qt::CrossCursor);
+        return;
+    }
+
+    if (w.active_tool_id_ == ToolId::Move) {
+        w.setCursor(Qt::SizeAllCursor);
+        return;
+    }
+
+    w.setCursor(Qt::ArrowCursor);
+}
+
+void CanvasNavigationHandler::SetZoomAt(CanvasWidget& w, float zoom, QPointF screen_anchor) {
+    if (!w.canvas_) {
+        return;
+    }
+
+    double old_zoom = w.ViewportZoom();
+    double target_zoom = std::clamp(static_cast<double>(zoom), ViewState::kMinZoom, ViewState::kMaxZoom);
+    if (std::abs(target_zoom - old_zoom) < kMinZoomChangeEpsilon) {
+        return;
+    }
+
+    Vec2 sc(w.width() * 0.5, w.height() * 0.5);
+    Vec2 v(screen_anchor.x() - sc.x, screen_anchor.y() - sc.y);
+    Vec2 p0 = w.ViewportPan();
+
+    double ratio = target_zoom / old_zoom;
+    Vec2 p1 = v - ratio * (v - p0);
+
+    w.SetViewportZoom(target_zoom);
+    w.SetViewportPan(p1);
+    ClampPan(w);
+    w.NotifyViewportChanged();
+    w.update();
+}
+
+void CanvasNavigationHandler::SetPan(CanvasWidget& w, float cx, float cy) {
+    if (!w.canvas_) {
+        return;
+    }
+    double dx = cx - w.canvas_->Width() * 0.5;
+    double dy = cy - w.canvas_->Height() * 0.5;
+    if (w.IsHorizontalFlipped()) {
+        dx = -dx;
+    }
+    dx *= w.ViewportZoom();
+    dy *= w.ViewportZoom();
+    double cos_a = std::cos(w.ViewportRotation());
+    double sin_a = std::sin(w.ViewportRotation());
+    double rx = dx * cos_a - dy * sin_a;
+    double ry = dx * sin_a + dy * cos_a;
+    w.SetViewportPan(Vec2(-rx, -ry));
+    ClampPan(w);
+    w.NotifyViewportChanged();
+    w.update();
+}
+
+} // namespace Draw

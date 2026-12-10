@@ -1,0 +1,261 @@
+#pragma once
+
+#include <QMainWindow>
+#include <QDockWidget>
+#include <QTabWidget>
+#include <QLabel>
+#include <QTabBar>
+#include <QSlider>
+#include <QCloseEvent>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QMoveEvent>
+#include <QResizeEvent>
+#include <QByteArray>
+#include <memory>
+#include <utility>
+#include <vector>
+#include "../../core/canvas.hpp"
+#include "../../brush/brush_engine.hpp"
+#include "../../render/renderer.hpp"
+#include "../../io/file_manager.hpp"
+#include "../canvas/canvas_widget.hpp"
+#include "../color/color_wheel_widget.hpp"
+#include "../color/color_sliders_widget.hpp"
+#include "../color/scratchpad_widget.hpp"
+#include "../tool_panels/tool_panel_widget.hpp"
+#include "../layers/layer_panel_widget.hpp"
+#include "../canvas/navigator_widget.hpp"
+#include "../tool_panels/quick_bar_widget.hpp"
+#include "../document/autosave_manager.hpp"
+#include "../workspace/workspace_layout_store.hpp"
+#include "../workspace/user_settings_store.hpp"
+#include "../workspace/workspace_profile_store.hpp"
+#include "../shortcuts/shortcut_registry.hpp"
+
+class reference_window;
+
+namespace Draw {
+class MenuBuilder;
+class KeymapManager;
+class WindowLayoutBuilder;
+class DocumentController;
+class CanvasDropHandler;
+class FloatingCanvasHost;
+class FloatingCanvasController;
+class CanvasSnapshotView;
+class WorkspaceProfilesUi;
+class ColorPaletteWidget;
+}
+
+QT_BEGIN_NAMESPACE
+namespace Ui {
+class StartMain;
+}
+QT_END_NAMESPACE
+
+class StartMain : public QMainWindow {
+    Q_OBJECT
+    friend class Draw::MenuBuilder;
+    friend class Draw::KeymapManager;
+    friend class Draw::WindowLayoutBuilder;
+    friend class Draw::DocumentController;
+    friend class Draw::CanvasDropHandler;
+    friend class Draw::FloatingCanvasHost;
+    friend class Draw::FloatingCanvasController;
+
+public:
+    explicit StartMain(QWidget *parent = nullptr);
+    ~StartMain() override;
+
+    [[nodiscard]] std::shared_ptr<Draw::Canvas> ActiveCanvas() const noexcept {
+        return canvas_;
+    }
+    [[nodiscard]] Draw::CanvasWidget* GetCanvasWidget() const noexcept {
+        return canvas_widget_;
+    }
+    [[nodiscard]] Draw::ToolPanelWidget* GetToolPanelWidget() const noexcept {
+        return tool_panel_widget_;
+    }
+    [[nodiscard]] Draw::QuickBarWidget* GetQuickBarWidget() const noexcept {
+        return quick_bar_widget_;
+    }
+    [[nodiscard]] Draw::ColorWheelWidget* GetColorWheelWidget() const noexcept {
+        return color_wheel_widget_;
+    }
+    [[nodiscard]] Draw::LayerPanelWidget* GetLayerPanelWidget() const noexcept {
+        return layer_panel_widget_;
+    }
+    [[nodiscard]] Draw::AutosaveManager* GetAutosaveManager() noexcept {
+        return &autosave_manager_;
+    }
+    // F9a/F9b: preferencias e perfis de layout. Acessores para a UI (Preferencias/QuickBar) e testes.
+    [[nodiscard]] Draw::UserSettingsStore& SettingsStore() noexcept { return settings_store_; }
+    [[nodiscard]] const Draw::UserSettingsStore& SettingsStore() const noexcept { return settings_store_; }
+    [[nodiscard]] Draw::WorkspaceProfileStore& ProfileStore() noexcept { return profile_store_; }
+    [[nodiscard]] const Draw::WorkspaceProfileStore& ProfileStore() const noexcept { return profile_store_; }
+    // F12: atalhos vigentes (padrao + overrides do settings.bin). Muda so via SettingsStore().
+    [[nodiscard]] const Draw::ShortcutRegistry& Shortcuts() const noexcept { return shortcuts_; }
+    // F12: a QAction passa a exibir/obedecer as combinacoes da acao (e as reaplica a cada mudanca).
+    void BindMenuShortcut(Draw::ShortcutAction action, QAction* qaction);
+    // F9b: aplica um perfil (layout + visibilidade) e o torna ativo. Ignora indice invalido.
+    bool ApplyWorkspaceProfile(uint32_t index);
+    // F9b: "Salvar layout atual como..." — snapshot do estado atual + visibilidade deste perfil.
+    uint32_t SaveCurrentAsProfile(const std::string& name);
+    [[nodiscard]] Draw::NavigatorWidget* GetNavigatorWidget() const noexcept {
+        return navigator_widget_;
+    }
+    [[nodiscard]] bool IsImmersiveMode() const noexcept { return immersive_mode_; }
+    // F10: o que a gravacao de layout/perfil deve ver. No modo imersivo a HUD so esta escondida na
+    // tela; vale o estado de antes do TAB (senao um resize ou fechar grava tudo escondido).
+    [[nodiscard]] bool IsShownOutsideImmersive(const QWidget* widget) const;
+    [[nodiscard]] QByteArray DockStateOutsideImmersive() const;
+    // F9b: true enquanto ApplySnapshot reaplica um layout (nenhuma gravacao de perfil deve sair).
+    [[nodiscard]] bool IsRestoringLayout() const noexcept { return is_restoring_layout_; }
+    // F11/F11b: destaca o documento ATIVO numa janela propria. Nao cria segundo canvas.
+    bool FloatCanvas();
+    // Devolve o documento ativo ao layout central (idempotente).
+    void DockCanvas();
+    // F11b: destaca/reencaixa UMA aba; as demais seguem na janela principal.
+    bool FloatDocument(int index);
+    void DockDocument(int index);
+    void DockAllCanvases();
+    // O documento ATIVO esta destacado?
+    [[nodiscard]] bool IsCanvasFloating() const noexcept;
+    [[nodiscard]] bool IsDocumentFloating(int index) const noexcept;
+    // Janela do documento ativo (nullptr se ele nunca foi destacado).
+    [[nodiscard]] Draw::FloatingCanvasHost* GetFloatingCanvasHost() const noexcept;
+    [[nodiscard]] Draw::FloatingCanvasHost* GetFloatingCanvasHost(int index) const noexcept;
+    // F11: alterna canvas encaixado <-> flutuante (mesmo widget, mesmo documento).
+    void ToggleFloatingCanvas();
+    // F28: filtro de exibicao em preto e branco (so na vista, nunca no documento).
+    void SetGrayscaleView(bool on);
+    [[nodiscard]] bool IsGrayscaleView() const noexcept;
+    // F29: janela de referencia (imagem solta, fora do documento).
+    void ToggleReferenceWindow();
+    [[nodiscard]] bool IsReferenceWindowVisible() const noexcept;
+
+    void OnNewFile();
+    void OnOpenFile();
+    void OnImportImage();
+    void OnSaveFile();
+    void OnSaveFileAs();
+    void OnExportImage();
+    void OnCloseActiveTab();
+    void UpdateDocTitle(int index);
+    void MarkDocumentModified(int index = -1);
+
+signals:
+    void documentTabClosed(const std::shared_ptr<Draw::Canvas>& closed_canvas);
+    // F11: emitido ao soltar/reencaixar o canvas (o menu Visualizacao acompanha).
+    void floatingCanvasChanged(bool floating);
+    // F28: o item checkable do menu acompanha a vista ativa.
+    void grayscaleViewChanged(bool on);
+    // F29: a janela pode ser fechada pelo X do sistema, nao so pelo menu.
+    void referenceWindowChanged(bool visible);
+
+protected:
+    void closeEvent(QCloseEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+    void moveEvent(QMoveEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
+
+private slots:
+    void OnTabChanged(int index);
+    void OnTabCloseRequested(int index);
+    void OnColorChanged(Draw::Color32 color);
+    // F30: escolha do usuario (conta-gotas, janela de referencia, amostra) tambem entra nas recentes.
+    void OnUserColorPicked(Draw::Color32 color);
+    void OnBrushParamsChanged(const Draw::BrushParams& params);
+    void OnStabilizerChanged(int level);
+    void OnCursorMoved(int x, int y, float pressure);
+    void OnViewportChanged(float zoom, float rotation, const QPointF& center, const QSizeF& view_size, bool flipped);
+    void OnDocumentModified();
+    // Slot do timer de autosave: coleta documentos sujos, avisa no overlay e salva.
+    void RunAutosave();
+    // F10: TAB alterna a HUD. Captura saveState() + visibilidade dos widgets que o
+    // QMainWindow::saveState() nao cobre (menu, status, abas, QuickBar) e restaura tudo.
+    void ToggleImmersiveMode();
+
+private:
+    Ui::StartMain *ui = nullptr;
+
+    struct DocInfo {
+        std::shared_ptr<Draw::Canvas> canvas;
+        QString title;
+        QString file_path;
+        bool is_modified = false;
+        std::shared_ptr<Draw::HistoryManager> history = std::make_shared<Draw::HistoryManager>();
+        // F11b: janela propria do documento (sobrevive ao reencaixe; morre ao fechar a aba).
+        Draw::FloatingCanvasHost* floating_host = nullptr;
+        bool floating = false;
+    };
+    std::vector<DocInfo> docs_;
+
+    // Subsistemas do Motor C++
+    std::shared_ptr<Draw::Canvas> canvas_;
+    Draw::BrushEngine brush_engine_;
+    Draw::Renderer renderer_;
+    Draw::FileManager file_manager_;
+    Draw::AutosaveManager autosave_manager_;
+    Draw::WorkspaceLayoutStore layout_store_;
+    Draw::UserSettingsStore settings_store_;
+    Draw::WorkspaceProfileStore profile_store_;
+    Draw::ShortcutRegistry shortcuts_;
+    Draw::ShortcutActionBinder shortcut_binder_;
+
+    // Widgets da Interface Qt
+    Draw::CanvasWidget* canvas_widget_ = nullptr;
+    Draw::NavigatorWidget* navigator_widget_ = nullptr;
+    Draw::QuickBarWidget* quick_bar_widget_ = nullptr;
+    Draw::ColorWheelWidget* color_wheel_widget_ = nullptr;
+    Draw::ColorSlidersWidget* color_sliders_widget_ = nullptr;
+    Draw::ScratchpadWidget* scratchpad_widget_ = nullptr;
+    Draw::ColorPaletteWidget* color_palette_widget_ = nullptr;
+    Draw::ToolPanelWidget* tool_panel_widget_ = nullptr;
+    Draw::LayerPanelWidget* layer_panel_widget_ = nullptr;
+    Draw::KeymapManager* keymap_manager_ = nullptr;
+    reference_window* reference_window_ = nullptr;
+    QWidget* canvas_slot_ = nullptr;      // onde o canvas mora quando encaixado
+    QLabel* canvas_placeholder_ = nullptr;  // aviso exibido quando TODAS as abas flutuam
+    // F11b: retrato do documento encaixado enquanto o canvas vivo esta numa janela flutuante.
+    Draw::CanvasSnapshotView* canvas_main_snapshot_ = nullptr;
+    std::weak_ptr<Draw::Canvas> main_doc_;   // documento que a area central representa
+    Draw::ViewState main_view_;              // vista da area central enquanto o canvas esta fora
+    QRect last_floating_geometry_;           // ultima geometria de janela flutuante (persistida)
+    QTabBar* doc_tabs_ = nullptr;
+    QDockWidget* dock_tool_ = nullptr;
+    QDockWidget* dock_scratchpad_ = nullptr;
+    QDockWidget* dock_color_ = nullptr;
+    QDockWidget* dock_layer_ = nullptr;
+    QTabWidget* color_tabs_ = nullptr;
+    bool is_restoring_layout_ = false;
+
+    bool immersive_mode_ = false;
+    QByteArray immersive_saved_state_;
+    std::vector<std::pair<QWidget*, bool>> immersive_visibility_;
+
+    // Labels e Controles da Barra de Status
+    QLabel* status_dim_label_ = nullptr;
+    QLabel* status_zoom_label_ = nullptr;
+    QSlider* status_zoom_slider_ = nullptr;
+    QLabel* status_mem_label_ = nullptr;
+    QLabel* status_pos_label_ = nullptr;
+    QLabel* status_pres_label_ = nullptr;
+
+    void SetupDockWidgets();
+    void SetupStatusBar();
+    void InitializeDefaultStateAndPersistence();
+    void ConnectUiActions();
+    void ConnectCanvasAndBrushSignals();
+    void ConnectViewportAndMenuSignals();
+    void ApplySaiStyleSheet();
+    void CheckRecoverySession();
+
+    void ApplyUserSettings();
+    void ApplyHistoryLimits(Draw::HistoryManager& history) const;
+    //carrega/grava os perfis e sincroniza o perfil ativo com a UI.
+    void InitializeWorkspaceProfiles();
+};
