@@ -13,9 +13,14 @@
   // Tema e página antes de pintar, para não piscar.
   (() => {
     const root = document.documentElement;
+    let motion = null;
     try {
       if (localStorage.getItem('theme') === 'light') root.dataset.theme = 'light';
-    } catch { /* armazenamento bloqueado: fica o tema escuro */ }
+      motion = localStorage.getItem('motion');
+    } catch { /* armazenamento bloqueado */ }
+    // "calm" quando o sistema pede menos movimento (ex.: animações do Windows desligadas), até a pessoa escolher.
+    const systemCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    root.dataset.motion = motion === 'full' || motion === 'calm' ? motion : systemCalm ? 'calm' : 'full';
     const PAGES = ['inicio', 'camadas', 'rabisco', 'recursos', 'galeria', 'contato'];
     const asked = location.hash.slice(1);
     root.dataset.page = PAGES.includes(asked) ? asked : 'inicio';
@@ -41,7 +46,7 @@
       <li><a href="#contato">Contato</a></li>
     </ul>
   </nav>
-  <button id="theme" class="theme" aria-label="Alternar entre tema escuro e claro">☀</button>
+  <button id="theme" class="icon-btn" type="button" aria-label="Alternar entre tema escuro e claro">☀</button>
 </header>
 
 <main id="conteudo" tabindex="-1">
@@ -177,6 +182,9 @@
 </main>
 
 <a id="up" class="up" href="#inicio" aria-label="Voltar ao início" title="Voltar ao início"><span aria-hidden="true">↑</span></a>
+<button id="motion" class="icon-btn motion" type="button" aria-label="Animações" aria-pressed="true">
+  <svg viewBox="0 0 16 16" aria-hidden="true"><path class="pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="play" d="M5 2.5l8.5 5.5L5 13.5z"/></svg>
+</button>
 
 <footer>
   <p>Software livre sob a <a href="https://github.com/SrShadowy/DRAW/blob/main/LICENSE">GPL-3.0</a>. Feito por <a href="https://github.com/SrShadowy">SrShadowy</a>.</p>

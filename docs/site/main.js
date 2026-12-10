@@ -1,5 +1,6 @@
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const root = document.documentElement;
+const calm = () => root.dataset.motion === 'calm';
 
 // Páginas pelo #endereço; sem JavaScript, tudo aparece em sequência.
 const pages = [...document.querySelectorAll('.page')];
@@ -51,7 +52,6 @@ addEventListener('hashchange', () => {
   clearTimeout(leaving);
   pages.forEach((p) => p.classList.remove('leaving'));
   root.dataset.dir = pages.indexOf(next) < pages.indexOf(old) ? 'up' : 'down';
-  if (reducedMotion.matches) return showPage(next, { focus: true });
   old.classList.add('leaving');
   leaving = setTimeout(() => {
     old.classList.remove('leaving');
@@ -116,7 +116,7 @@ addEventListener('touchend', (e) => {
 const MAX_TILT_DEG = 7;
 for (const el of document.querySelectorAll('.tilt:not(.easel)')) {
   el.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || reducedMotion.matches) return;
+    if (e.pointerType !== 'mouse' || calm()) return;
     const box = el.getBoundingClientRect();
     const x = (e.clientX - box.left) / box.width - 0.5;
     const y = (e.clientY - box.top) / box.height - 0.5;
@@ -153,7 +153,7 @@ function stopLayers() {
 
 function animateOpen(to) {
   stopLayers();
-  if (reducedMotion.matches) return setOpen(to);
+  if (calm()) return setOpen(to);
   const from = opened;
   const duration = LAYERS_MS * Math.abs(to - from);
   const start = performance.now();
@@ -173,7 +173,7 @@ openRange.addEventListener('input', () => {
 toggleLayers.addEventListener('click', () => animateOpen(opened > 0.5 ? 0 : 1));
 pageShown.set('camadas', () => {
   stopLayers();
-  if (reducedMotion.matches) return setOpen(1);
+  if (calm()) return setOpen(1);
   setOpen(0);
   layersDelay = setTimeout(() => animateOpen(1), LAYERS_DELAY_MS);
 });
@@ -327,8 +327,30 @@ formButton.addEventListener('click', () => {
   form.hidden = !form.hidden;
   formButton.setAttribute('aria-expanded', String(!form.hidden));
   formButton.textContent = form.hidden ? 'Responder aqui' : 'Fechar formulário';
-  if (!form.hidden) form.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+  if (!form.hidden) form.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
 });
+
+// Animações: segue o sistema até a pessoa escolher no botão.
+const motionButton = document.getElementById('motion');
+function showMotion() {
+  motionButton.setAttribute('aria-pressed', String(!calm()));
+  motionButton.title = calm() ? 'Ligar animações' : 'Desligar animações';
+}
+motionButton.addEventListener('click', () => {
+  root.dataset.motion = calm() ? 'full' : 'calm';
+  try {
+    localStorage.setItem('motion', root.dataset.motion);
+  } catch { /* armazenamento bloqueado */ }
+  showMotion();
+});
+reducedMotion.addEventListener('change', () => {
+  try {
+    if (localStorage.getItem('motion')) return;
+  } catch { /* armazenamento bloqueado */ }
+  root.dataset.motion = reducedMotion.matches ? 'calm' : 'full';
+  showMotion();
+});
+showMotion();
 
 // Tema
 const themeButton = document.getElementById('theme');
