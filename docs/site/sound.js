@@ -43,10 +43,12 @@ const drawSound = (() => {
 
   // O contexto nasce dentro do clique/toque: é o que autoriza o áudio no navegador.
   function ensureAudio() {
-    if (soundCtx) return true;
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return false;
-    soundCtx = new Ctx();
+    if (!soundCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return false;
+      soundCtx = new Ctx();
+    }
+    // Todo gesto retoma: no celular o sistema suspende o contexto entre toques.
     soundCtx.resume().catch(() => { /* gesto sem permissão */ });
     return true;
   }
@@ -201,6 +203,13 @@ const drawSound = (() => {
   });
 
   document.addEventListener('pointerdown', startFromGesture, { passive: true });
+
+  // Baixa o motor depois que a página assenta: no toque não há tempo para ir à rede.
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(() => loadPlayer().catch(() => {}), { timeout: 3000 });
+  } else {
+    addEventListener('load', () => loadPlayer().catch(() => {}));
+  }
 
   show();
 

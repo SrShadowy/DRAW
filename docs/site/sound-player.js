@@ -156,6 +156,7 @@
   let musicBus = null;
   let tapeFilter = null;
   let wowLfo = null;
+  let wowStarted = false;
   let delay = null;
   let vinyl = null;
   let vinylGain = null;
@@ -440,7 +441,6 @@
     const wowDepth = audio.createGain();
     wowDepth.gain.value = TAPE_WOW_DEPTH_HZ;
     wowLfo.connect(wowDepth).connect(tapeFilter.frequency);
-    wowLfo.start();
     musicBus = audio.createGain();
     musicBus.gain.value = 1;
     musicBus.connect(tapeFilter);
@@ -456,11 +456,18 @@
     if (running || starting || !audio) return;
     starting = true;
     clearTimeout(suspendTimer);
-    try {
-      await audio.resume();
-    } catch {
-      starting = false;
-      return;
+    // O controlador já retomou dentro do gesto; só reforça se o sistema suspendeu depois.
+    if (audio.state !== 'running') {
+      try {
+        await audio.resume();
+      } catch {
+        starting = false;
+        return;
+      }
+    }
+    if (!wowStarted) {
+      wowLfo.start();
+      wowStarted = true;
     }
     if (vinyl) vinyl.stop();
     vinyl = makeVinyl();

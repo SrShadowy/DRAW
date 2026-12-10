@@ -253,34 +253,41 @@ das outras frentes. Só interface: não muda o motor de pincel (I8) nem o format
   Ctrl+Alt+arrastar, portanto, **pega cor**.
 
 **Sub-fases** (qualquer ordem):
-- [ ] **F36a — Setas movem o Ctrl+T** (peso P).
-  - Com a transformação ativa, cada toque numa seta move o conteúdo **1 pixel do documento**
-    (independe do zoom e da rotação da vista). Segurar repete (auto-repeat do teclado).
-  - Proposta: Shift + seta = 10 px. Constante nomeada (`kTransformNudgeStep`, `kTransformNudgeStepLarge`).
-  - Só translada: não mexe em escala, giro nem distorção já feitos. Enter confirma, Esc cancela, como
-    hoje; os toques entram no **mesmo** passo de desfazer da transformação.
-  - Gate: N toques = arrastar N px (mesmos pixels ao confirmar); teste de UI por evento de tecla.
+- [ ] **F36a — Setas movem o que está sendo transformado ou movido** (peso P).
+  - As setas **só agem** quando há algo para mover: a transformação (Ctrl+T) ativa, ou a ferramenta
+    **Mover** com uma seleção. Sem isso, a seta não faz nada no canvas (decisão de 2026-12-10).
+  - Cada toque move **1 pixel do documento** (independe do zoom e da rotação da vista). Segurar
+    repete (auto-repeat do teclado). Proposta: Shift + seta = 10 px. Constantes nomeadas.
+  - **Ctrl+T**: só translada; não mexe em escala, giro nem distorção já feitos. Enter confirma, Esc
+    cancela, como hoje; os toques entram no **mesmo** passo de desfazer da transformação.
+  - **Mover**: reaproveitar `CanvasSelectionHandler::MoveActiveLayer` → `MoveTool::Nudge`, que já
+    atende os botões "Ajuste Fino (Nudge 1px)" do painel e já envia ao coop. Hoje cada toque vira um
+    item de desfazer; medir se segurar a seta enche o histórico (I3) e, se encher, juntar toques
+    seguidos num item só.
+  - Gate: N toques = arrastar N px (mesmos pixels ao confirmar); sem seleção nem Ctrl+T, a seta não
+    muda nada; teste de UI por evento de tecla.
 - [ ] **F36b — Atalho para aumentar/diminuir o pincel no registry** (peso P; fecha parte da
   pendência "F12: atalhos fixos do canvas fora do registry").
   - Duas ações novas ("Aumentar pincel", "Diminuir pincel") no registry da F12, com `[`/`]` como
     padrão; aparecem e podem ser trocadas na tela de atalhos.
+  - O passo continua **multiplicativo**, mudando aos poucos como hoje (0,85/1,18) (decisão de
+    2026-12-10).
   - Conferir no teclado ABNT2 (onde `[`/`]` ficam em outra posição) e no Wine.
   - Gate: trocar o atalho na tela muda o comportamento; o padrão continua `[`/`]`.
-- [ ] **F36c — Ctrl+Alt + arrastar muda o tamanho do pincel** (peso P/M).
-  - Arrastar para a direita aumenta, para a esquerda diminui; o anel do cursor mostra o tamanho ao
-    vivo, preso no ponto onde o arraste começou. Soltar confirma. Não pinta nada.
+- [ ] **F36c — Ctrl+Alt + arrastar muda tamanho e opacidade do pincel** (peso M).
+  - **Vertical = tamanho, horizontal = opacidade** (decisão de 2026-12-10).
+  - Para qual lado cada eixo aumenta é **escolha do usuário**: uma preferência por eixo (subir ou
+    descer aumenta o tamanho; direita ou esquerda aumenta a opacidade), guardada nas preferências.
+  - O anel do cursor mostra o tamanho ao vivo, preso no ponto onde o arraste começou, com a
+    opacidade indicada junto. Soltar confirma. Não pinta nada.
   - Ctrl+Alt passa a ter prioridade sobre o conta-gotas do Alt; Alt sozinho continua pegando cor.
-  - Funciona com mouse e mesa digitalizadora; respeita `kMinBrushSize`/`kMaxBrushSize`.
+  - Funciona com mouse e mesa digitalizadora; respeita `kMinBrushSize`/`kMaxBrushSize` e os limites
+    da opacidade. O tamanho muda no mesmo ritmo multiplicativo da F36b.
   - Risco: alguns ambientes Linux tomam Ctrl+Alt+arrastar para si. Testar no KDE/Wayland do usuário
     antes de fechar.
-  - Gate: teste de UI por eventos (arrastar X px = tamanho esperado; Alt sozinho ainda pega cor).
-
-**Decisões em aberto** (responder antes da sub-fase):
-1. **F36a**: as setas também movem a seleção/camada com a ferramenta **Mover**, sem Ctrl+T?
-2. **F36b**: passo multiplicativo como hoje (proposta), ou degraus fixos de tamanho (1, 2, 3, 5, 8,
-   10, 15, 20...)?
-3. **F36c**: arraste só na horizontal (proposta) ou também na vertical? Ajusta a opacidade junto
-   (como Shift+arrastar em alguns programas) ou só o tamanho?
+  - Gate: teste de UI por eventos (arrastar X px na vertical = tamanho esperado e opacidade igual;
+    na horizontal, o contrário; inverter a preferência inverte o sentido; Alt sozinho ainda pega
+    cor).
 
 ---
 
