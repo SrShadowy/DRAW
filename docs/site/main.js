@@ -43,6 +43,45 @@ let color = dots[0].dataset.color;
 let target = null;
 let tip = null;
 
+// Forma automática, como no programa: parar a ponta no fim do traço e soltar.
+const HOLD_MS = 600;
+const HOLD_RADIUS = 4; // px de tela
+const notice = document.getElementById('shape');
+let before = null;  // o desenho antes do traço, para trocar o rabisco pela forma
+let trail = [];     // por onde a ponta passou
+let anchor = null;
+let holdTimer = 0;
+let shape = null;
+
+function waitForHold(point) {
+  if (anchor && Math.hypot(point.x - anchor.x, point.y - anchor.y) <= HOLD_RADIUS * devicePixelRatio) return;
+  anchor = point;
+  shape = null;
+  notice.hidden = true;
+  clearTimeout(holdTimer);
+  holdTimer = setTimeout(() => {
+    shape = recognizeShape(trail);
+    if (!shape) return;
+    notice.textContent = `${shape.name} — solte para aplicar`;
+    notice.hidden = false;
+  }, HOLD_MS);
+}
+
+function applyShape() {
+  clearTimeout(holdTimer);
+  notice.hidden = true;
+  if (!shape) return;
+  const pressure = trail.reduce((sum, p) => sum + p.p, 0) / trail.length;
+  ctx.putImageData(before, 0, 0);
+  ctx.strokeStyle = color;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.lineWidth = (1 + pressure * 8) * devicePixelRatio;
+  ctx.beginPath();
+  shape.path.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  ctx.stroke();
+  shape = null;
+}
+
 function resizePad() {
   const copy = document.createElement('canvas');
   copy.width = pad.width;
@@ -80,6 +119,8 @@ function step() {
   ctx.moveTo(tip.x, tip.y);
   ctx.lineTo(next.x, next.y);
   ctx.stroke();
+  const last = trail[trail.length - 1];
+  if (Math.hypot(next.x - last.x, next.y - last.y) > 0.5) trail.push(next);
   tip = next;
   requestAnimationFrame(step);
 }
@@ -89,11 +130,23 @@ pad.addEventListener('pointerdown', (e) => {
   const idle = !target;
   target = position(e);
   tip = { ...target };
+  before = ctx.getImageData(0, 0, pad.width, pad.height);
+  trail = [tip];
+  anchor = null;
+  waitForHold(target);
   if (idle) requestAnimationFrame(step);
 });
-pad.addEventListener('pointermove', (e) => { if (target) target = position(e); });
+pad.addEventListener('pointermove', (e) => {
+  if (!target) return;
+  target = position(e);
+  waitForHold(target);
+});
 for (const type of ['pointerup', 'pointercancel']) {
-  pad.addEventListener(type, () => { target = null; });
+  pad.addEventListener(type, () => {
+    if (!target) return;
+    target = null;
+    applyShape();
+  });
 }
 for (const dot of dots) {
   dot.setAttribute('aria-pressed', dot === dots[0]);

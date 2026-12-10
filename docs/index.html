@@ -7,6 +7,7 @@
 <meta name="description" content="DRAW (Digital Raster Art Workspace): programa leve de pintura digital, em C++20 e Qt 6, para Linux e Windows. Software livre.">
 <script>if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light';</script>
 <link rel="stylesheet" href="site/style.css">
+<script src="site/shapes.js" defer></script>
 <script src="site/main.js" defer></script>
 </head>
 <body>
@@ -62,9 +63,10 @@
   <section class="try">
     <img class="doodle" src="site/sumi-chibi.png" alt="Sumi, a mascote do DRAW, desenhando no tablet">
     <h2>Rabisque aqui</h2>
-    <p>Um brinquedo do navegador para sentir o que um estabilizador faz. O do DRAW é outro, bem melhor.</p>
+    <p>Um brinquedo do navegador para sentir o estabilizador e a forma automática: faça um círculo, uma reta ou um triângulo e segure a ponta parada antes de soltar. No DRAW os dois são bem melhores.</p>
     <div class="easel tilt">
       <canvas id="pad" aria-label="Área de rabisco"></canvas>
+      <output id="shape" class="notice" hidden></output>
     </div>
     <div class="tools">
       <label>Estabilizador <input id="stab" type="range" min="0" max="95" value="70"></label>
