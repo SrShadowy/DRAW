@@ -88,13 +88,17 @@ const drawSound = (() => {
   // O primeiro gesto em qualquer lugar da página serve como permissão de áudio.
   // O botão de som continua valendo para pausar e ajustar o volume.
   function startFromGesture(e) {
-    if (playing || userPaused || soundWrap.contains(e.target)) return;
+    if (playing || userPaused) return;
+    if (e && e.target && soundWrap && soundWrap.contains(e.target)) return;
     start();
   }
-
+  
   async function start() {
     if (playing || !ensureAudio()) return;
     document.removeEventListener('pointerdown', startFromGesture);
+    document.addEventListener('keydown', startFromGesture, { passive: true });
+    window.addEventListener('scroll', startFromGesture, { passive: true });
+    window.addEventListener('wheel', startFromGesture, { passive: true });
     userPaused = false;
     try {
       const motor = await loadPlayer();
