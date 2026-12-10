@@ -905,3 +905,128 @@ html[data-motion="calm"] :is(.tilt, .btn, .thumbs a) {
     stroke-dashoffset: 0;
   }
 }
+
+/* Som: botão discreto empilhado sobre o controle de animação. O painel só aparece no hover ou toque. */
+html:not([data-sound]) .sound-wrap {
+  display: none;
+}
+
+.sound-wrap {
+  position: fixed;
+  left: 1.25rem;
+  bottom: calc(1.25rem + 3rem + .6rem);
+  z-index: 10;
+}
+
+.sound {
+  width: 3rem;
+  height: 3rem;
+  box-shadow: 4px 4px 0 var(--edge);
+}
+
+.sound svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.sound .wave,
+.sound .mute {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.sound .mute {
+  display: none;
+}
+
+html[data-sound="off"] .sound .wave {
+  display: none;
+}
+
+html[data-sound="off"] .sound .mute {
+  display: block;
+}
+
+html[data-sound="on"][data-motion="full"] .sound .wave {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: sound-wave 1.4s ease-in-out infinite;
+}
+
+html[data-sound="on"][data-motion="full"] .sound .wave-2 {
+  animation-delay: .25s;
+}
+
+.sound-panel {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + .6rem);
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: .5rem .6rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 4px 4px 0 var(--edge);
+  font-size: .85rem;
+}
+
+.sound-panel[hidden] {
+  display: none;
+}
+
+.sound-panel label {
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.sound-panel input[type="range"] {
+  width: 6rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.sound-panel .btn.small {
+  padding: .2rem .65rem;
+  font-size: .85rem;
+}
+
+@keyframes sound-wave {
+  0%,
+  100% {
+    opacity: .45;
+    transform: scale(.9);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@media (max-width: 520px) {
+  .sound-wrap {
+    left: .9rem;
+    bottom: calc(.9rem + 2.6rem + .5rem);
+  }
+
+  .sound {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+
+  .sound-panel {
+    gap: .4rem;
+    padding: .4rem .5rem;
+    font-size: .8rem;
+  }
+
+  .sound-panel input[type="range"] {
+    width: 4.5rem;
+  }
+}

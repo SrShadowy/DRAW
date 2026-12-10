@@ -238,6 +238,52 @@ não entra no undo (I2) nem no coop.
 
 ---
 
+## F36 — Atalhos de conforto pedidos pelo vakim [PLANEJADA]
+
+Pedido do vakim em 2026-12-10, repassado pelo usuário. Três itens pequenos, independentes entre si e
+das outras frentes. Só interface: não muda o motor de pincel (I8) nem o formato de arquivo.
+
+**Ponto de partida** (conferido no código em 2026-12-10):
+- O Ctrl+T (`TransformTool`) só se move arrastando com o mouse; nenhuma tecla de seta é tratada no
+  canvas (`canvas_key_handler.cpp` não tem `Key_Left/Right/Up/Down`).
+- `[` e `]` **já** diminuem e aumentam o pincel (`HandleBrushSizeShortcut`, fator 0,85/1,18), mas
+  são teclas fixas, fora do registry da F12, e não aparecem na tela de atalhos. Quem não sabe que
+  existem não acha; quem usa outro teclado não consegue trocar.
+- Alt + clicar no canvas vira conta-gotas (`canvas_pointer_handler.cpp`), com ou sem Ctrl. Hoje
+  Ctrl+Alt+arrastar, portanto, **pega cor**.
+
+**Sub-fases** (qualquer ordem):
+- [ ] **F36a — Setas movem o Ctrl+T** (peso P).
+  - Com a transformação ativa, cada toque numa seta move o conteúdo **1 pixel do documento**
+    (independe do zoom e da rotação da vista). Segurar repete (auto-repeat do teclado).
+  - Proposta: Shift + seta = 10 px. Constante nomeada (`kTransformNudgeStep`, `kTransformNudgeStepLarge`).
+  - Só translada: não mexe em escala, giro nem distorção já feitos. Enter confirma, Esc cancela, como
+    hoje; os toques entram no **mesmo** passo de desfazer da transformação.
+  - Gate: N toques = arrastar N px (mesmos pixels ao confirmar); teste de UI por evento de tecla.
+- [ ] **F36b — Atalho para aumentar/diminuir o pincel no registry** (peso P; fecha parte da
+  pendência "F12: atalhos fixos do canvas fora do registry").
+  - Duas ações novas ("Aumentar pincel", "Diminuir pincel") no registry da F12, com `[`/`]` como
+    padrão; aparecem e podem ser trocadas na tela de atalhos.
+  - Conferir no teclado ABNT2 (onde `[`/`]` ficam em outra posição) e no Wine.
+  - Gate: trocar o atalho na tela muda o comportamento; o padrão continua `[`/`]`.
+- [ ] **F36c — Ctrl+Alt + arrastar muda o tamanho do pincel** (peso P/M).
+  - Arrastar para a direita aumenta, para a esquerda diminui; o anel do cursor mostra o tamanho ao
+    vivo, preso no ponto onde o arraste começou. Soltar confirma. Não pinta nada.
+  - Ctrl+Alt passa a ter prioridade sobre o conta-gotas do Alt; Alt sozinho continua pegando cor.
+  - Funciona com mouse e mesa digitalizadora; respeita `kMinBrushSize`/`kMaxBrushSize`.
+  - Risco: alguns ambientes Linux tomam Ctrl+Alt+arrastar para si. Testar no KDE/Wayland do usuário
+    antes de fechar.
+  - Gate: teste de UI por eventos (arrastar X px = tamanho esperado; Alt sozinho ainda pega cor).
+
+**Decisões em aberto** (responder antes da sub-fase):
+1. **F36a**: as setas também movem a seleção/camada com a ferramenta **Mover**, sem Ctrl+T?
+2. **F36b**: passo multiplicativo como hoje (proposta), ou degraus fixos de tamanho (1, 2, 3, 5, 8,
+   10, 15, 20...)?
+3. **F36c**: arraste só na horizontal (proposta) ou também na vertical? Ajusta a opacidade junto
+   (como Shift+arrastar em alguns programas) ou só o tamanho?
+
+---
+
 ## Pendências herdadas de fases concluídas
 
 Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md).

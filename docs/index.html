@@ -24,11 +24,14 @@
     const PAGES = ['inicio', 'camadas', 'rabisco', 'recursos', 'galeria', 'contato'];
     const asked = location.hash.slice(1);
     root.dataset.page = PAGES.includes(asked) ? asked : 'inicio';
+    // Som começa desligado: autoplay é bloqueado e ninguém pediu para ser interrompido.
+    root.dataset.sound = 'off';
   })();
 </script>
 <link rel="stylesheet" href="site/style.css">
 <script src="site/shapes.js" defer></script>
 <script src="site/main.js" defer></script>
+<script src="site/sound.js" defer></script>
 </head>
 <body>
 
@@ -188,6 +191,23 @@
 <button id="motion" class="icon-btn motion" type="button" aria-label="Animações" aria-pressed="true">
   <svg viewBox="0 0 16 16" aria-hidden="true"><path class="pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="play" d="M5 2.5l8.5 5.5L5 13.5z"/></svg>
 </button>
+
+<div id="sound-wrap" class="sound-wrap">
+  <button id="sound" class="icon-btn sound" type="button" aria-label="Musiquinha da Sumi pausada. Clique para tocar"
+          aria-pressed="false" aria-controls="sound-panel" aria-expanded="false" title="Tocar a musiquinha da Sumi">
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M3 8h3l4-3.5v11L6 12H3z"/>
+      <path class="wave wave-1" d="M12.5 7.5a3.5 3.5 0 0 1 0 5"/>
+      <path class="wave wave-2" d="M14.8 5.5a6.5 6.5 0 0 1 0 9"/>
+      <path class="mute" d="M13 7.5l5 5m0-5l-5 5"/>
+    </svg>
+  </button>
+  <div id="sound-panel" class="sound-panel" hidden role="group" aria-label="Controles da musiquinha da Sumi">
+    <button id="sound-play" class="btn small" type="button" aria-pressed="false">Tocar</button>
+    <label for="volume">Volume</label>
+    <input id="volume" type="range" min="0" max="100" value="22" aria-label="Volume do som lo-fi">
+  </div>
+</div>
 
 <footer>
   <p>Software livre sob a <a href="https://github.com/SrShadowy/DRAW/blob/main/LICENSE">GPL-3.0</a>. Feito por <a href="https://github.com/SrShadowy">SrShadowy</a>.</p>
