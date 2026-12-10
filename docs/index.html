@@ -5,80 +5,123 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DRAW — pintura digital leve para Linux e Windows</title>
 <meta name="description" content="DRAW (Digital Raster Art Workspace): programa leve de pintura digital, em C++20 e Qt 6, para Linux e Windows. Software livre.">
-<script>if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light';</script>
+<meta property="og:type" content="website">
+<meta property="og:title" content="DRAW — pintura digital leve para Linux e Windows">
+<meta property="og:description" content="Programa leve de pintura digital, em C++20 e Qt 6, para Linux e Windows. Software livre.">
+<meta name="theme-color" content="#17161a">
+<script>
+  // Tema e página antes de pintar, para não piscar.
+  (() => {
+    const root = document.documentElement;
+    try {
+      if (localStorage.getItem('theme') === 'light') root.dataset.theme = 'light';
+    } catch { /* armazenamento bloqueado: fica o tema escuro */ }
+    const PAGES = ['inicio', 'camadas', 'rabisco', 'recursos', 'galeria', 'contato'];
+    const asked = location.hash.slice(1);
+    root.dataset.page = PAGES.includes(asked) ? asked : 'inicio';
+  })();
+</script>
 <link rel="stylesheet" href="site/style.css">
 <script src="site/shapes.js" defer></script>
 <script src="site/main.js" defer></script>
 </head>
 <body>
 
-<header class="hero">
-  <div class="floor" aria-hidden="true"></div>
-  <button id="theme" class="theme" aria-label="Alternar entre tema escuro e claro">☀</button>
-  <p class="tag">Digital Raster Art Workspace</p>
-  <h1>
-    DRAW
-    <svg viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M4 20 C60 6 130 28 190 14 S270 10 296 16"/>
-    </svg>
-  </h1>
-  <p class="lead">Pintura digital leve para Linux e Windows. Abre rápido, responde ao traço e fica fora do seu caminho.</p>
-  <nav class="actions">
-    <a class="btn primary" href="https://github.com/SrShadowy/DRAW/releases/latest">Baixar</a>
-    <a class="btn" href="https://github.com/SrShadowy/DRAW">Ver o código</a>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="top">
+  <a class="brand" href="#inicio">DRAW</a>
+  <nav aria-label="Seções do site">
+    <ul class="tabs">
+      <li><a href="#inicio">Início</a></li>
+      <li><a href="#camadas">Camadas</a></li>
+      <li><a href="#rabisco">Rabisque</a></li>
+      <li><a href="#recursos">Recursos</a></li>
+      <li><a href="#galeria">Galeria</a></li>
+      <li><a href="#contato">Contato</a></li>
+    </ul>
   </nav>
-  <figure class="shot tilt">
-    <img src="prints/principal.png" alt="Janela principal do DRAW com uma pintura aberta">
-  </figure>
+  <button id="theme" class="theme" aria-label="Alternar entre tema escuro e claro">☀</button>
 </header>
 
-<main>
-  <section class="layers" id="camadas">
-    <div class="layers-pin">
-      <h2>Camada por camada</h2>
-      <p>Role a página e a Sumi, nossa mascote, se abre em papel, rascunho, cor e arte-final.</p>
-      <div class="stage" aria-hidden="true">
-        <div class="stack">
-          <svg class="sheet paper" viewBox="0 0 860 790">
-            <rect width="860" height="790"/>
-            <text x="28" y="770">papel</text>
-          </svg>
-          <svg class="sheet sketch" viewBox="0 0 860 790">
-            <image href="site/sumi-rascunho.webp" x="12" y="12" width="835" height="730"/>
-            <text x="28" y="770">rascunho</text>
-          </svg>
-          <svg class="sheet color" viewBox="0 0 860 790">
-            <image href="site/sumi-cor.webp" x="12" y="12" width="835" height="730"/>
-            <text x="28" y="770">cor</text>
-          </svg>
-          <svg class="sheet ink" viewBox="0 0 860 790">
-            <image href="site/sumi-arte.webp" x="12" y="12" width="835" height="730"/>
-            <text x="28" y="770">arte-final</text>
-          </svg>
-        </div>
+<main id="conteudo" tabindex="-1">
+
+  <section id="inicio" class="page hero" aria-labelledby="inicio-titulo">
+    <div class="floor" aria-hidden="true"></div>
+    <div class="hero-text">
+      <p class="tag">Digital Raster Art Workspace</p>
+      <h1 id="inicio-titulo" tabindex="-1">
+        DRAW
+        <svg viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M4 20 C60 6 130 28 190 14 S270 10 296 16"/>
+        </svg>
+      </h1>
+      <p class="lead">Pintura digital leve para Linux e Windows. Abre rápido, responde ao traço e fica fora do seu caminho.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/SrShadowy/DRAW/releases/latest">Baixar</a>
+        <a class="btn" href="https://github.com/SrShadowy/DRAW">Ver o código</a>
       </div>
     </div>
+    <figure class="shot tilt">
+      <img src="prints/principal.png" width="1440" height="900" alt="Janela principal do DRAW com uma pintura aberta">
+    </figure>
+    <a class="next" href="#camadas">Próximo: camada por camada <span aria-hidden="true">↓</span></a>
   </section>
 
-  <section class="try">
-    <img class="doodle" src="site/sumi-chibi.png" alt="Sumi, a mascote do DRAW, desenhando no tablet">
-    <h2>Rabisque aqui</h2>
-    <p>Um brinquedo do navegador para sentir o estabilizador e a forma automática: faça um círculo, uma reta ou um triângulo e segure a ponta parada antes de soltar. No DRAW os dois são bem melhores.</p>
+  <section id="camadas" class="page layers" aria-labelledby="camadas-titulo">
+    <h2 id="camadas-titulo" tabindex="-1">Camada por camada</h2>
+    <p>A Sumi, nossa mascote, se abre em papel, rascunho, cor e arte-final. Arraste para separar ou juntar as folhas.</p>
+    <div class="stage" aria-hidden="true">
+      <div class="stack">
+        <svg class="sheet paper" viewBox="0 0 860 790">
+          <rect width="860" height="790"/>
+          <text x="28" y="770">papel</text>
+        </svg>
+        <svg class="sheet sketch" viewBox="0 0 860 790">
+          <image href="site/sumi-rascunho.webp" x="12" y="12" width="835" height="730"/>
+          <text x="28" y="770">rascunho</text>
+        </svg>
+        <svg class="sheet color" viewBox="0 0 860 790">
+          <image href="site/sumi-cor.webp" x="12" y="12" width="835" height="730"/>
+          <text x="28" y="770">cor</text>
+        </svg>
+        <svg class="sheet ink" viewBox="0 0 860 790">
+          <image href="site/sumi-arte.webp" x="12" y="12" width="835" height="730"/>
+          <text x="28" y="770">arte-final</text>
+        </svg>
+      </div>
+    </div>
+    <div class="tools">
+      <label>Juntas <input id="open" type="range" min="0" max="100" value="0" aria-label="Separação das camadas"> Separadas</label>
+      <button id="toggle-layers" class="btn small" type="button">Separar</button>
+    </div>
+    <a class="next" href="#rabisco">Próximo: rabisque aqui <span aria-hidden="true">↓</span></a>
+  </section>
+
+  <section id="rabisco" class="page try" aria-labelledby="rabisco-titulo">
+    <div class="try-intro">
+      <img class="doodle" src="site/sumi-chibi.png" width="520" height="458" alt="Sumi, a mascote do DRAW, desenhando no tablet">
+      <div>
+        <h2 id="rabisco-titulo" tabindex="-1">Rabisque aqui</h2>
+        <p>Um brinquedo do navegador para sentir o estabilizador e a forma automática: faça um círculo, uma reta ou um triângulo e segure a ponta parada antes de soltar. No DRAW os dois são bem melhores.</p>
+      </div>
+    </div>
     <div class="easel tilt">
       <canvas id="pad" aria-label="Área de rabisco"></canvas>
       <output id="shape" class="notice" hidden></output>
     </div>
     <div class="tools">
       <label>Estabilizador <input id="stab" type="range" min="0" max="95" value="70"></label>
-      <button class="ink-dot" data-color="#26221e" aria-label="Nanquim" style="--c:#26221e"></button>
-      <button class="ink-dot" data-color="#d6503a" aria-label="Vermelho" style="--c:#d6503a"></button>
-      <button class="ink-dot" data-color="#2f6fb0" aria-label="Azul" style="--c:#2f6fb0"></button>
-      <button id="clear" class="btn small">Limpar</button>
+      <button class="ink-dot" type="button" data-color="#26221e" aria-label="Nanquim" style="--c:#26221e"></button>
+      <button class="ink-dot" type="button" data-color="#d6503a" aria-label="Vermelho" style="--c:#d6503a"></button>
+      <button class="ink-dot" type="button" data-color="#2f6fb0" aria-label="Azul" style="--c:#2f6fb0"></button>
+      <button id="clear" class="btn small" type="button">Limpar</button>
     </div>
+    <a class="next" href="#recursos">Próximo: o que vem na caixa <span aria-hidden="true">↓</span></a>
   </section>
 
-  <section class="features">
-    <h2>O que vem na caixa</h2>
+  <section id="recursos" class="page features" aria-labelledby="recursos-titulo">
+    <h2 id="recursos-titulo" tabindex="-1">O que vem na caixa</h2>
     <div class="cards">
       <article class="card tilt"><h3>Pincéis</h3><p>Caneta, aquarela, aerógrafo, marcador, óleo e dedo. Editor com ponta e textura. Importa pincéis do Photoshop, GIMP e Krita.</p></article>
       <article class="card tilt"><h3>Camadas</h3><p>15 modos de mesclagem, recorte, máscara, pastas e traços vetoriais com nós editáveis.</p></article>
@@ -87,34 +130,53 @@
       <article class="card tilt"><h3>Arquivos</h3><p>Formato próprio <code>.draw</code> com salvamento automático. Abre e salva <code>.sai2</code>, exporta PNG, JPEG e BMP.</p></article>
       <article class="card tilt"><h3>Pintar junto</h3><p>Draw Coop: várias pessoas no mesmo desenho, em rede local ou VPN.</p></article>
     </div>
+    <a class="next" href="#galeria">Próximo: por dentro <span aria-hidden="true">↓</span></a>
   </section>
 
-  <section class="gallery">
-    <h2>Por dentro</h2>
-    <div class="wall">
-      <figure class="tilt"><img loading="lazy" src="prints/vista_girada.png" alt="Vista ampliada e girada, com o navegador"><figcaption>Gire e amplie a folha</figcaption></figure>
-      <figure class="tilt"><img loading="lazy" src="prints/vista_preto_e_branco.png" alt="Pintura na vista em preto e branco"><figcaption>Confira os valores</figcaption></figure>
-      <figure class="tilt"><img loading="lazy" src="prints/editor_pincel.png" alt="Editor de pincel com área de teste"><figcaption>Faça o seu pincel</figcaption></figure>
-      <figure class="tilt wide"><img loading="lazy" src="prints/pintura_em_rede.png" alt="Duas pessoas pintando no mesmo canvas pelo Draw Coop, com o cursor e as camadas de cada uma"><figcaption>Pintando junto, em rede</figcaption></figure>
-      <figure class="tilt wide"><img loading="lazy" src="prints/pintura_em_rede_2.png" alt="Canvas pintado em rede: uma personagem de asas, rabiscos, risadas e a Sumi fazendo sinal de paz"><figcaption>Rabisco entre amigos (e fan art da Morrigan, de Darkstalkers)</figcaption></figure>
-    </div>
+  <section id="galeria" class="page gallery" aria-labelledby="galeria-titulo">
+    <h2 id="galeria-titulo" tabindex="-1">Por dentro</h2>
+    <figure class="viewer tilt">
+      <img id="view" src="prints/vista_girada.png" width="1440" height="900" alt="Vista ampliada e girada, com o navegador">
+      <figcaption id="view-caption" aria-live="polite">Gire e amplie a folha</figcaption>
+    </figure>
+    <ul class="thumbs" aria-label="Escolha uma imagem">
+      <li><a href="prints/vista_girada.png" data-caption="Gire e amplie a folha" aria-current="true"><img loading="lazy" src="prints/vista_girada.png" width="1440" height="900" alt="Vista ampliada e girada, com o navegador"></a></li>
+      <li><a href="prints/vista_preto_e_branco.png" data-caption="Confira os valores"><img loading="lazy" src="prints/vista_preto_e_branco.png" width="1440" height="900" alt="Pintura na vista em preto e branco"></a></li>
+      <li><a href="prints/editor_pincel.png" data-caption="Faça o seu pincel"><img loading="lazy" src="prints/editor_pincel.png" width="1120" height="728" alt="Editor de pincel com área de teste"></a></li>
+      <li><a href="prints/pintura_em_rede.png" data-caption="Pintando junto, em rede"><img loading="lazy" src="prints/pintura_em_rede.png" width="1920" height="1030" alt="Duas pessoas pintando no mesmo canvas pelo Draw Coop, com o cursor e as camadas de cada uma"></a></li>
+      <li><a href="prints/pintura_em_rede_2.png" data-caption="Rabisco entre amigos (e fan art da Morrigan, de Darkstalkers)"><img loading="lazy" src="prints/pintura_em_rede_2.png" width="825" height="463" alt="Canvas pintado em rede: uma personagem de asas, rabiscos, risadas e a Sumi fazendo sinal de paz"></a></li>
+    </ul>
+    <a class="next" href="#contato">Próximo: conta pra gente <span aria-hidden="true">↓</span></a>
   </section>
 
-  <section class="feedback">
-    <h2>Conta pra gente</h2>
+  <section id="contato" class="page feedback" aria-labelledby="contato-titulo">
+    <h2 id="contato-titulo" tabindex="-1">Conta pra gente</h2>
     <p>Achou um problema, quer pedir algo ou só mostrar o que desenhou? O DRAW melhora com isso.</p>
-    <p>Com conta no GitHub:</p>
-    <div class="actions">
-      <a class="btn primary" href="https://github.com/SrShadowy/DRAW/issues/new">Achei um bug</a>
-      <a class="btn" href="https://github.com/SrShadowy/DRAW/discussions">Ideias e desenhos</a>
+    <div class="cards contact">
+      <article class="card tilt">
+        <h3>Achei um bug</h3>
+        <p>Conte o que aconteceu e como repetir. Print ou arquivo ajudam muito.</p>
+        <div class="card-actions"><a class="btn primary" href="https://github.com/SrShadowy/DRAW/issues/new">Relatar no GitHub</a></div>
+      </article>
+      <article class="card tilt">
+        <h3>Ideias e desenhos</h3>
+        <p>Peça um recurso, tire uma dúvida ou mostre o que você fez com o DRAW.</p>
+        <div class="card-actions"><a class="btn" href="https://github.com/SrShadowy/DRAW/discussions">Ir às discussões</a></div>
+      </article>
+      <article class="card tilt">
+        <h3>Sem GitHub?</h3>
+        <p>Deixe sua opinião num formulário rápido, sem criar conta. Também dá para <a href="https://docs.google.com/forms/d/e/1FAIpQLScZ5wA-1SwYBgMVlQym4XE7Y_whSJ7LyO8_CbuQv5tNEQ07tg/viewform" target="_blank" rel="noopener">abrir em outra aba</a>.</p>
+        <div class="card-actions"><button id="open-form" class="btn" type="button" aria-expanded="false" aria-controls="form">Responder aqui</button></div>
+      </article>
     </div>
-    <details class="form">
-      <summary class="btn">Sem GitHub? Deixe sua opinião</summary>
+    <div id="form" class="form" hidden>
       <iframe loading="lazy" src="https://docs.google.com/forms/d/e/1FAIpQLScZ5wA-1SwYBgMVlQym4XE7Y_whSJ7LyO8_CbuQv5tNEQ07tg/viewform?embedded=true" title="Formulário de opinião sobre o DRAW"></iframe>
-      <p><a href="https://docs.google.com/forms/d/e/1FAIpQLScZ5wA-1SwYBgMVlQym4XE7Y_whSJ7LyO8_CbuQv5tNEQ07tg/viewform">Abrir o formulário em outra aba</a></p>
-    </details>
+    </div>
   </section>
+
 </main>
+
+<a id="up" class="up" href="#inicio" aria-label="Voltar ao início" title="Voltar ao início"><span aria-hidden="true">↑</span></a>
 
 <footer>
   <p>Software livre sob a <a href="https://github.com/SrShadowy/DRAW/blob/main/LICENSE">GPL-3.0</a>. Feito por <a href="https://github.com/SrShadowy">SrShadowy</a>.</p>

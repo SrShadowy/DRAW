@@ -1,38 +1,199 @@
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const root = document.documentElement;
 
-// Inclinação 3D que segue o ponteiro (só mouse; no toque atrapalharia a rolagem).
-const MAX_TILT_DEG = 7;
-if (!calm) {
-  for (const el of document.querySelectorAll('.tilt:not(.easel)')) {
-    el.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      const box = el.getBoundingClientRect();
-      const x = (e.clientX - box.left) / box.width - 0.5;
-      const y = (e.clientY - box.top) / box.height - 0.5;
-      el.style.setProperty('--rx', `${-y * MAX_TILT_DEG}deg`);
-      el.style.setProperty('--ry', `${x * MAX_TILT_DEG}deg`);
-    });
-    el.addEventListener('pointerleave', () => {
-      el.style.removeProperty('--rx');
-      el.style.removeProperty('--ry');
-    });
+// Páginas pelo #endereço; sem JavaScript, tudo aparece em sequência.
+const pages = [...document.querySelectorAll('.page')];
+const tabs = [...document.querySelectorAll('.tabs a')];
+const SITE_TITLE = document.title;
+const up = document.getElementById('up');
+const pageShown = new Map();
+const LEAVE_MS = 260; // igual à animação .leaving do CSS
+let leaving = 0;
+let landAtEnd = false;
+
+const currentPage = () => pages.find((p) => p.id === root.dataset.page);
+
+function pageFor(hash) {
+  const target = hash && document.getElementById(hash);
+  return target ? target.closest('.page') : null;
+}
+
+function showPage(page, { focus }) {
+  root.dataset.page = page.id;
+  for (const tab of tabs) {
+    if (tab.hash === `#${page.id}`) {
+      tab.setAttribute('aria-current', 'page');
+      tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else {
+      tab.removeAttribute('aria-current');
+    }
   }
+  const previous = pages[pages.indexOf(page) - 1];
+  up.hidden = !previous;
+  if (previous) {
+    const label = `Voltar para ${tabs.find((t) => t.hash === `#${previous.id}`).textContent}`;
+    up.href = `#${previous.id}`;
+    up.title = label;
+    up.setAttribute('aria-label', label);
+  }
+  const heading = page.querySelector('h1, h2');
+  document.title = page === pages[0] ? SITE_TITLE : `${heading.textContent.trim()} — DRAW`;
+  scrollTo(0, landAtEnd ? root.scrollHeight : 0);
+  landAtEnd = false;
+  if (focus) heading.focus({ preventScroll: true });
+  pageShown.get(page.id)?.();
 }
 
-// Camadas: abrem conforme a seção rola.
-const layers = document.querySelector('.layers');
-const stack = document.querySelector('.stack');
-const OPEN_AT = 0.7; // fração da rolagem em que as folhas já estão todas abertas
-function openLayers() {
-  const box = layers.getBoundingClientRect();
-  const travel = box.height - innerHeight;
-  const progress = travel > 0 ? -box.top / travel : 1;
-  const open = calm ? 1 : Math.min(1, Math.max(0, progress / OPEN_AT));
-  stack.style.setProperty('--open', open.toFixed(3));
+addEventListener('hashchange', () => {
+  const next = pageFor(location.hash.slice(1));
+  const old = currentPage();
+  if (!next || next === old) return;
+  clearTimeout(leaving);
+  pages.forEach((p) => p.classList.remove('leaving'));
+  root.dataset.dir = pages.indexOf(next) < pages.indexOf(old) ? 'up' : 'down';
+  if (reducedMotion.matches) return showPage(next, { focus: true });
+  old.classList.add('leaving');
+  leaving = setTimeout(() => {
+    old.classList.remove('leaving');
+    showPage(next, { focus: true });
+  }, LEAVE_MS);
+});
+
+// Rolar além do fim (ou do começo) do tópico passa para o próximo (ou o anterior).
+const EDGE_PX = 2;
+const WHEEL_GAP_MS = 220;   // pausa que separa um gesto de rolagem do outro
+const WHEEL_NEEDED_PX = 60;
+const SWIPE_PX = 60;
+const LINE_PX = 16;         // Firefox mede a roda em linhas
+let lastWheel = 0;
+let wheelSum = 0;
+let streakAtEdge = false;
+
+function atEdge(dir) {
+  if (dir > 0) return scrollY + innerHeight >= root.scrollHeight - EDGE_PX;
+  return scrollY <= EDGE_PX;
 }
-addEventListener('scroll', openLayers, { passive: true });
-addEventListener('resize', openLayers);
-openLayers();
+
+function turnPage(dir) {
+  const target = pages[pages.indexOf(currentPage()) + dir];
+  if (!target) return;
+  landAtEnd = dir < 0;
+  location.hash = target.id;
+}
+
+// O gesto só vira a página se já começou na borda: quem rola até o fim não é jogado adiante sem querer,
+// e a inércia do touchpad depois da troca não vira outra página.
+addEventListener('wheel', (e) => {
+  if (e.ctrlKey || !e.deltaY) return;
+  const dir = Math.sign(e.deltaY);
+  const now = performance.now();
+  if (now - lastWheel > WHEEL_GAP_MS) {
+    streakAtEdge = atEdge(dir);
+    wheelSum = 0;
+  }
+  lastWheel = now;
+  if (!streakAtEdge || !atEdge(dir)) return;
+  wheelSum += e.deltaY * (e.deltaMode === 1 ? LINE_PX : 1);
+  if (Math.abs(wheelSum) < WHEEL_NEEDED_PX) return;
+  streakAtEdge = false;
+  turnPage(dir);
+}, { passive: true });
+
+let touch = null;
+addEventListener('touchstart', (e) => {
+  if (e.touches.length !== 1 || e.target.closest('#pad, input, iframe')) return (touch = null);
+  touch = { y: e.touches[0].clientY, atTop: atEdge(-1), atEnd: atEdge(1) };
+}, { passive: true });
+addEventListener('touchend', (e) => {
+  if (!touch) return;
+  const dy = touch.y - e.changedTouches[0].clientY;
+  const dir = Math.sign(dy);
+  if (Math.abs(dy) >= SWIPE_PX && (dir > 0 ? touch.atEnd : touch.atTop)) turnPage(dir);
+  touch = null;
+}, { passive: true });
+
+// Inclinação 3D só com mouse: no toque atrapalharia a rolagem.
+const MAX_TILT_DEG = 7;
+for (const el of document.querySelectorAll('.tilt:not(.easel)')) {
+  el.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || reducedMotion.matches) return;
+    const box = el.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width - 0.5;
+    const y = (e.clientY - box.top) / box.height - 0.5;
+    el.style.setProperty('--rx', `${-y * MAX_TILT_DEG}deg`);
+    el.style.setProperty('--ry', `${x * MAX_TILT_DEG}deg`);
+  });
+  el.addEventListener('pointerleave', () => {
+    el.style.removeProperty('--rx');
+    el.style.removeProperty('--ry');
+  });
+}
+
+// Camadas
+const stack = document.querySelector('.stack');
+const openRange = document.getElementById('open');
+const toggleLayers = document.getElementById('toggle-layers');
+const LAYERS_MS = 1400;
+const LAYERS_DELAY_MS = 350;
+let opened = 0;
+let layersFrame = 0;
+let layersDelay = 0;
+
+function setOpen(value) {
+  opened = value;
+  stack.style.setProperty('--open', value.toFixed(3));
+  openRange.value = Math.round(value * 100);
+  toggleLayers.textContent = value > 0.5 ? 'Juntar' : 'Separar';
+}
+
+function stopLayers() {
+  cancelAnimationFrame(layersFrame);
+  clearTimeout(layersDelay);
+}
+
+function animateOpen(to) {
+  stopLayers();
+  if (reducedMotion.matches) return setOpen(to);
+  const from = opened;
+  const duration = LAYERS_MS * Math.abs(to - from);
+  const start = performance.now();
+  const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+  const frame = (now) => {
+    const t = duration > 0 ? Math.min(1, (now - start) / duration) : 1;
+    setOpen(from + (to - from) * easeInOut(t));
+    if (t < 1) layersFrame = requestAnimationFrame(frame);
+  };
+  layersFrame = requestAnimationFrame(frame);
+}
+
+openRange.addEventListener('input', () => {
+  stopLayers();
+  setOpen(Number(openRange.value) / 100);
+});
+toggleLayers.addEventListener('click', () => animateOpen(opened > 0.5 ? 0 : 1));
+pageShown.set('camadas', () => {
+  stopLayers();
+  if (reducedMotion.matches) return setOpen(1);
+  setOpen(0);
+  layersDelay = setTimeout(() => animateOpen(1), LAYERS_DELAY_MS);
+});
+
+// Galeria: sem JavaScript, cada miniatura abre a imagem inteira.
+const view = document.getElementById('view');
+const viewCaption = document.getElementById('view-caption');
+const thumbs = [...document.querySelectorAll('.thumbs a')];
+for (const thumb of thumbs) {
+  thumb.addEventListener('click', (e) => {
+    e.preventDefault();
+    const picture = thumb.querySelector('img');
+    view.src = thumb.href;
+    view.setAttribute('width', picture.getAttribute('width'));
+    view.setAttribute('height', picture.getAttribute('height'));
+    view.alt = picture.alt;
+    viewCaption.textContent = thumb.dataset.caption;
+    thumbs.forEach((t) => (t === thumb ? t.setAttribute('aria-current', 'true') : t.removeAttribute('aria-current')));
+  });
+}
 
 // Rabisco: a ponta persegue o ponteiro; quanto mais estabilizador, mais devagar.
 const pad = document.getElementById('pad');
@@ -89,7 +250,7 @@ function resizePad() {
   if (pad.width) copy.getContext('2d').drawImage(pad, 0, 0);
   const width = Math.round(pad.clientWidth * devicePixelRatio);
   const height = Math.round(pad.clientHeight * devicePixelRatio);
-  if (width === pad.width && height === pad.height) return;
+  if (!width || !height || (width === pad.width && height === pad.height)) return;
   pad.width = width;
   pad.height = height;
   if (copy.width) ctx.drawImage(copy, 0, 0);
@@ -156,17 +317,31 @@ for (const dot of dots) {
   });
 }
 document.getElementById('clear').addEventListener('click', () => ctx.clearRect(0, 0, pad.width, pad.height));
-addEventListener('resize', resizePad);
-resizePad();
+// O canvas nasce numa página escondida: ajusta quando ela aparece.
+new ResizeObserver(resizePad).observe(pad);
 
-// Tema: escuro por padrão; a escolha fica guardada no navegador.
+// Contato: o formulário só carrega quando pedem.
+const formButton = document.getElementById('open-form');
+const form = document.getElementById('form');
+formButton.addEventListener('click', () => {
+  form.hidden = !form.hidden;
+  formButton.setAttribute('aria-expanded', String(!form.hidden));
+  formButton.textContent = form.hidden ? 'Responder aqui' : 'Fechar formulário';
+  if (!form.hidden) form.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+});
+
+// Tema
 const themeButton = document.getElementById('theme');
-const root = document.documentElement;
 const showTheme = () => { themeButton.textContent = root.dataset.theme === 'light' ? '☾' : '☀'; };
 themeButton.addEventListener('click', () => {
   const next = root.dataset.theme === 'light' ? 'dark' : 'light';
   root.dataset.theme = next;
-  localStorage.setItem('theme', next);
+  try {
+    localStorage.setItem('theme', next);
+  } catch { /* armazenamento bloqueado */ }
   showTheme();
 });
 showTheme();
+
+// Por último, para a página pedida no endereço já encontrar tudo pronto.
+showPage(pageFor(location.hash.slice(1)) ?? pages[0], { focus: false });
