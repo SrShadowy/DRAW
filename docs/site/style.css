@@ -96,19 +96,21 @@ h1 path {
 /* camadas */
 .layers { height: 260vh; padding-block: 0; }
 .layers-pin { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; justify-content: center; }
-.stage { perspective: 1200px; height: 66vh; display: grid; place-items: center; }
+/* --w manda em tudo (largura, perspectiva e distância das folhas): assim a cena só aumenta ou diminui,
+   sem deformar, em qualquer tela */
+.stage { --w: min(62vw, 44vh, 640px); perspective: calc(var(--w) * 3); height: 66vh; display: grid; place-items: center; }
 .stack {
   --open: 0;
-  position: relative; width: min(62vw, 44vh); aspect-ratio: 86 / 79; transform-style: preserve-3d;
+  position: relative; width: var(--w); aspect-ratio: 86 / 79; transform-style: preserve-3d;
   transform: translateY(calc(var(--open) * 32%)) rotateX(calc(var(--open) * 58deg)) rotateZ(calc(var(--open) * -38deg));
 }
 .sheet { position: absolute; inset: 0; width: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .sheet text { opacity: var(--open); fill: var(--soft); stroke: none; font: 40px cursive; }
 .paper rect { fill: var(--card); stroke: var(--ink); stroke-width: 2; }
-.sketch { transform: translateZ(calc(var(--open) * 110px)); }
+.sketch { transform: translateZ(calc(var(--open) * var(--w) * .28)); }
 .sketch image { opacity: var(--open); } /* com as folhas juntas, só a arte pronta aparece */
-.color  { transform: translateZ(calc(var(--open) * 220px)); }
-.ink    { transform: translateZ(calc(var(--open) * 330px)); }
+.color  { transform: translateZ(calc(var(--open) * var(--w) * .56)); }
+.ink    { transform: translateZ(calc(var(--open) * var(--w) * .84)); }
 /* papel vegetal: sem ele o traço escuro some no fundo escuro quando as folhas se separam */
 .sketch, .color, .ink { background: rgba(255,253,248, calc(var(--open) * .5)); outline: 1px dashed rgba(150,140,125, calc(var(--open) * .6)); }
 
