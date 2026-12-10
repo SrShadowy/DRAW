@@ -21,6 +21,7 @@ const drawSound = (() => {
   let soundCtx = null;
   let playing = false;
   let away = false;
+  let userPaused = false;
   let lastPointer = 'mouse';
   let openTimer = 0;
   let userVolume = DEFAULT_VOLUME;
@@ -84,8 +85,17 @@ const drawSound = (() => {
     playButton.setAttribute('aria-pressed', String(playing));
   }
 
+  // O primeiro gesto em qualquer lugar da página serve como permissão de áudio.
+  // O botão de som continua valendo para pausar e ajustar o volume.
+  function startFromGesture(e) {
+    if (playing || userPaused || soundWrap.contains(e.target)) return;
+    start();
+  }
+
   async function start() {
     if (playing || !ensureAudio()) return;
+    document.removeEventListener('pointerdown', startFromGesture);
+    userPaused = false;
     try {
       const motor = await loadPlayer();
       motor.attach(soundCtx);
@@ -99,6 +109,7 @@ const drawSound = (() => {
   function stop() {
     if (!playing) return;
     playing = false;
+    userPaused = true;
     if (player) player.stop();
     show();
   }
@@ -184,6 +195,8 @@ const drawSound = (() => {
   document.addEventListener('visibilitychange', () => {
     setAway(document.hidden);
   });
+
+  document.addEventListener('pointerdown', startFromGesture, { passive: true });
 
   show();
 
