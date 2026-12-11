@@ -32,7 +32,7 @@ void BrushEngine::UpdateBristleInk(Canvas& canvas, const SparseGrid& grid, Vec2 
     InkState ink{active, Color32(RoundChannel(state.r), RoundChannel(state.g), RoundChannel(state.b), active.a),
                  state.r, state.g, state.b};
     double unused_alpha = kUnitHigh;
-    UpdateDabInkDynamics(canvas, grid, params_, pos, ink, unused_alpha, /*allow_dry=*/true);
+    UpdateDabInkDynamics(canvas, grid, params_, pos, ink, unused_alpha, /*allow_dry=*/true, stroke_wet_);
     state.r = ink.r;
     state.g = ink.g;
     state.b = ink.b;
@@ -132,6 +132,7 @@ void BrushEngine::StampBristles(Canvas& canvas, const StrokePoint& dab) {
     const std::vector<std::vector<std::pair<int32_t, int32_t>>> modified =
         BrushTileStamper::StampOrderedBatch(ctxs, works);
     for (size_t i = 0; i < modified.size(); ++i) {
+        DepositWet(canvas, ctxs[i], works[i]);
         NoteDirty(modified[i], bounds[i]);
     }
 }

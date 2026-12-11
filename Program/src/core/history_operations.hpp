@@ -9,10 +9,11 @@ void ApplyLayerPropertyTransition(Layer& layer,
                                   const LayerPropertyChangeData& change,
                                   bool revert);
 
-// Restaura um conjunto de ladrilhos capturados para a camada identificada.
+// Restaura um conjunto de ladrilhos capturados para a camada identificada (cor e, F21h, umidade).
 void ApplyTileSnapshotSet(Canvas& canvas,
                           int layer_id,
-                          const std::vector<std::pair<uint64_t, TilePtr>>& tiles);
+                          const std::vector<std::pair<uint64_t, TilePtr>>& tiles,
+                          const std::vector<std::pair<uint64_t, TilePtr>>& wet_tiles = {});
 
 // Aplica o conjunto completo de redimensionamento e grades resultante de um recorte.
 void ApplyCropSnapshot(Canvas& canvas,

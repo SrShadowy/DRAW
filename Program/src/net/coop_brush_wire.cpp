@@ -62,6 +62,12 @@ bool ReadVariation(Reader& r, BrushParams& p) {
     p.bristle_width = r.F64();
     p.bristle_tilt = r.F64();
     p.bristle_count = static_cast<int>(bristle_count);
+    // F21h: tinta molhada entre traços (protocolo 6).
+    const uint8_t wet_paint = r.U8();
+    const int32_t wet_strokes = r.I32();
+    p.dry_pickup = r.F64();
+    p.wet_paint = (wet_paint != 0);
+    p.wet_strokes = static_cast<int>(wet_strokes);
     p.mix_mode = static_cast<ColorMixMode>(mix_mode);
     p.tip_frame_order = static_cast<TipFrameOrder>(frame_order);
     p.texture_mode = static_cast<BrushTextureMode>(texture_mode);
@@ -76,7 +82,9 @@ bool ReadVariation(Reader& r, BrushParams& p) {
                             InUnit(p.bristle_spread) &&
                             p.bristle_width >= kMinBristleWidth &&
                             p.bristle_width <= kMaxBristleWidth && InUnit(p.bristle_tilt);
-    return r.Ok() && offsets_ok && color_ok && carry_ok && bristle_ok && mix_mode <= kMaxMixMode &&
+    const bool wet_ok = wet_paint <= 1 && wet_strokes >= kMinWetStrokes && wet_strokes <= kMaxWetStrokes &&
+                        InUnit(p.dry_pickup);
+    return r.Ok() && offsets_ok && color_ok && carry_ok && bristle_ok && wet_ok && mix_mode <= kMaxMixMode &&
            InUnit(p.smudge_paint) && InUnit(p.smudge_tip_mix) &&
            frame_order <= static_cast<uint8_t>(TipFrameOrder::Sequence) && ribbon <= 1 &&
            std::isfinite(p.ribbon_scale) && p.ribbon_scale >= kMinRibbonScale && p.ribbon_scale <= kMaxRibbonScale &&
@@ -178,6 +186,10 @@ void WriteParams(Writer& w, const BrushParams& p) {
     w.F64(p.bristle_spread);
     w.F64(p.bristle_width);
     w.F64(p.bristle_tilt);
+    // F21h: tinta molhada entre traços (protocolo 6).
+    w.U8(p.wet_paint ? 1 : 0);
+    w.I32(p.wet_strokes);
+    w.F64(p.dry_pickup);
     WriteSensors(w, p.sensors);
 }
 

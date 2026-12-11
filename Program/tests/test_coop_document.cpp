@@ -38,7 +38,18 @@ uint64_t HashCanvas(const Canvas& canvas) {
                 mix((uint64_t(c.r) << 24) | (uint64_t(c.g) << 16) | (uint64_t(c.b) << 8) | c.a);
             }
         }
+        // F21h: o plano de umidade também tem de convergir (ele decide a pega dos próximos traços).
+        if (layer->WetGrid().ActiveTileCount() == 0) {
+            continue;
+        }
+        for (int32_t y = 0; y < canvas.Height(); ++y) {
+            for (int32_t x = 0; x < canvas.Width(); ++x) {
+                const Color32 c = layer->WetGrid().GetPixel(x, y);
+                mix((uint64_t(c.r) << 24) | (uint64_t(c.g) << 16) | (uint64_t(c.b) << 8) | c.a);
+            }
+        }
     }
+    mix(canvas.WetClock());
     return h;
 }
 
@@ -101,6 +112,8 @@ public:
                 msg.ty = commit.tiles[i].second;
                 msg.version = commit.versions[i];
                 EncodeTilePayload(layer ? layer->Grid().GetTile(msg.tx, msg.ty) : nullptr, msg.encoding, msg.data);
+                EncodeTilePayload(layer ? layer->WetGrid().GetTile(msg.tx, msg.ty) : nullptr, msg.wet_encoding,
+                                  msg.wet_data);
                 assert(g.replica->AddCommitTile(*DecodeCommitTile(Encode(msg)), applied));
             }
             assert(applied.has_value());
@@ -124,6 +137,7 @@ public:
         preview.SetActiveColor(color);
         preview.SetStabilizerLevel(static_cast<int>(params.stabilizer));
         preview.SetTargetLayerId(layer_id);
+        preview.SetWetStateFromHost(true);   // como a UI do convidado (F21h)
         preview.BeginStroke(*g.canvas, pts.front());
         for (size_t i = 1; i < pts.size(); ++i) {
             preview.UpdateStroke(*g.canvas, pts[i]);
@@ -148,9 +162,10 @@ public:
     }
 
     // O anfitriao pinta direto no Canvas oficial (como a UI faz) e difunde os tiles.
-    void HostStroke(int32_t layer_id, const std::vector<StrokePoint>& pts, Color32 color) {
+    void HostStroke(int32_t layer_id, const std::vector<StrokePoint>& pts, Color32 color,
+                    const BrushParams& params = Pen()) {
         BrushEngine engine;
-        engine.SetParams(Pen());
+        engine.SetParams(params);
         engine.SetActiveColor(color);
         engine.SetStabilizerLevel(0);
         engine.SetTargetLayerId(layer_id);
@@ -235,6 +250,30 @@ static void TestFreeModeConverges() {
     const auto long_commit = room.GuestStroke(kBia, base, MakeStroke(20, 30, 14, 9), Color32(120, 0, 160, 255));
     assert(long_commit && long_commit->header.tile_count >= 4);
     room.AssertAllIdentical("apos 6 tracos sobrepostos, um cruzando tiles");
+}
+
+// F21h: tinta molhada no coop. O Host pinta (os traços dele e os dos convidados) e cada commit leva
+// o relógio e a umidade dos ladrilhos: convidados terminam com cor, umidade e relógio iguais.
+static void TestWetPaintConverges() {
+    std::cout << "[Teste 1b] Tinta molhada: cor, umidade e relógio convergem..." << std::endl;
+    Room room(RoomMode::Free);
+    const int base = room.BaseLayer();
+    BrushParams wet = Pen(24.0);
+    wet.wet_paint = true;
+    wet.wet_strokes = 6;
+    wet.dry_pickup = 0.2;
+    wet.color_blending = 0.8;
+    assert(room.GuestStroke(kAna, base, MakeStroke(50, 60, 4, 2), Color32(220, 30, 30, 255), wet));
+    BrushParams brush = wet;
+    brush.mode = BrushPaintMode::Brush;
+    assert(room.GuestStroke(kBia, base, MakeStroke(60, 150, 4, -2), Color32(30, 160, 60, 255), brush));
+    BrushParams carry = wet;
+    carry.carry_ink = true;
+    room.HostStroke(base, MakeStroke(55, 100, 3, 0), Color32(20, 40, 200, 255), carry);
+    const Layer* layer = room.HostCanvas().FindLayerById(base);
+    assert(layer->WetGrid().ActiveTileCount() > 0);
+    assert(room.HostCanvas().WetClock() == 3);
+    room.AssertAllIdentical("depois de três traços molhados");
 }
 
 static void TestPerLayerPermissions() {
@@ -349,6 +388,7 @@ static void TestReplicaRejectsIncoherentInput() {
 
 int main(int, char**) {
     TestFreeModeConverges();
+    TestWetPaintConverges();
     TestPerLayerPermissions();
     TestHostOnlyMode();
     TestPeerLeavesAndTransfer();

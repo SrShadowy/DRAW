@@ -32,18 +32,16 @@ prévia com pressão/inclinação simuladas, duplicar/comparar, controles visív
 `.drawbrush` básico, ponta/textura da seleção), sensores com curva (F21e), pincel que carrega tinta
 (F21f, coop v4), cerdas (F21g, coop v5), um `.drawbrush` por pincel com migração do JSON
 (F21i) e os blocos de ponta animada, textura e ponta procedurais,
-variação de cor, miniatura e fita.
+variação de cor, miniatura e fita, e a tinta molhada entre traços (F21h, ADR 002, coop v6).
 
-**Ponto de partida do que falta** (conferido em 2026-12-11): o motor já usa `azimuth` (cerdas) e
-recolhe tinta pela ponta inteira (patch da F21f) ou por cerda (F21g); falta a tinta que **permanece**
-depois do traço.
+**Ponto de partida do que falta** (conferido em 2026-12-11): o motor já usa `azimuth` (cerdas),
+recolhe tinta pela ponta inteira (patch da F21f) ou por cerda (F21g) e a tinta fica molhada entre
+traços (F21h). Falta o pacote `.drawbrushes` e parar de gravar PNG no editor/importação.
 
 ### Sub-fases (nesta ordem)
 
-- [ ] **F21h — Tinta molhada entre traços.** Escopo escolhido em 2026-12-11: a tinta fica molhada
-  entre traços e seca por contagem de traços ou pela ação "Secar" (sem escorrer, sem relevo). O
-  desenho está no [ADR 002](adr/002-tinta-molhada.md), **proposto e aguardando aprovação**: plano
-  de umidade por camada, relógio de secagem em traços, desfazer, apêndice do `.draw` e coop v6.
+- [x] **F21h — Tinta molhada entre traços.** Feita em 2026-12-11 ([ADR 002](adr/002-tinta-molhada.md),
+  medições e limitações em `done.md`). Pendência declarada: no coop, desfazer não devolve a umidade.
 
 - [ ] **F21i (resto).** Pacote `.drawbrushes` com vários pincéis no "Importar"/"Exportar"; editor e
   importação deixarem de gravar PNG em `tips/`/`textures/` (o armazenamento por pincel já guarda as
@@ -60,11 +58,8 @@ depois do traço.
 
 ### Decisões em aberto (responder antes da sub-fase indicada)
 
-1. **F21h**: aprovar o ADR 002 (relógio que não volta no desfazer; apêndice depois de um Linework
-   vazio para os builds antigos abrirem o arquivo; coop v6).
-
-(Respondidas: controles visíveis da F21c **por pincel**; F21h = **molhada entre traços, sem
-escorrer**, em 2026-12-11.)
+Nenhuma. (Respondidas: controles visíveis da F21c **por pincel**; F21h = **molhada entre traços,
+sem escorrer**, e ADR 002 aprovado, em 2026-12-11.)
 
 ---
 

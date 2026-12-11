@@ -150,6 +150,10 @@ public:
     [[nodiscard]] SparseGrid& MaskGrid() noexcept { return mask_grid_; }
     [[nodiscard]] const SparseGrid& MaskGrid() const noexcept { return mask_grid_; }
 
+    // F21h: plano de umidade (tinta molhada entre traços; célula em wet_paint.hpp). Vazio = seco.
+    [[nodiscard]] SparseGrid& WetGrid() noexcept { return wet_grid_; }
+    [[nodiscard]] const SparseGrid& WetGrid() const noexcept { return wet_grid_; }
+
     // Cópia independente: metadados, modelo vetorial e todos os pixels.
     [[nodiscard]] std::shared_ptr<Layer> Clone() const { return CloneImpl(false); }
     // Como Clone, mas os ladrilhos são DIVIDIDOS com esta camada (SparseGrid::ShareTiles), sem copiar
@@ -181,6 +185,7 @@ private:
             if (has_mask_) {
                 clone->mask_grid_ = mask_grid_.ShareTiles();
             }
+            clone->wet_grid_ = wet_grid_.ShareTiles();
             return clone;
         }
 
@@ -198,6 +203,12 @@ private:
                 }
             });
         }
+        wet_grid_.ForEachTileConst([&](int32_t tx, int32_t ty, const Tile& t) {
+            Tile* ct = clone->wet_grid_.GetOrCreateTile(tx, ty);
+            if (ct) {
+                *ct = t;
+            }
+        });
         return clone;
     }
 
@@ -221,6 +232,7 @@ private:
 
     SparseGrid grid_;
     SparseGrid mask_grid_;
+    SparseGrid wet_grid_;
     std::optional<LineworkModel> linework_;
 
     bool has_layer_color_ = false;

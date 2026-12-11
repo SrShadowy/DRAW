@@ -2,7 +2,8 @@
 #include "draw_format.hpp"
 #include "atomic_file.hpp"
 #include "draw_io_linework.hpp"
-#include <zlib.h>
+#include "draw_io_tiles.hpp"
+#include "draw_io_wet.hpp"
 #include <algorithm>
 #include <cstring>
 #include <fstream>
@@ -13,10 +14,6 @@
 namespace Draw {
 
 namespace {
-
-constexpr int kDrawZlibCompressionLevel = 6;
-constexpr uint32_t kDrawMaxCompressedTileBytes = 0x100000u;
-constexpr size_t kQtCompressHeaderBytes = 4;
 
 constexpr uint8_t kDrawFlagVisible = 0x01;
 constexpr uint8_t kDrawFlagLocked = 0x02;
@@ -83,50 +80,6 @@ void ApplyLayerFlags(Layer& layer, uint8_t flags) noexcept {
     layer.SetReference((flags & kDrawFlagReference) != 0);
 }
 
-void WriteCompressedTileGrid(
-    std::ostream& file,
-    const SparseGrid& grid,
-    const std::vector<std::pair<int32_t, int32_t>>& coords
-) {
-    const uLong raw_bytes = static_cast<uLong>(Tile::BYTE_SIZE);
-    const uLong bound_bytes = compressBound(raw_bytes);
-    std::vector<uint8_t> comp_buf(kQtCompressHeaderBytes + bound_bytes);
-
-    comp_buf[0] = static_cast<uint8_t>((raw_bytes >> 24) & 0xFFu);
-    comp_buf[1] = static_cast<uint8_t>((raw_bytes >> 16) & 0xFFu);
-    comp_buf[2] = static_cast<uint8_t>((raw_bytes >> 8) & 0xFFu);
-    comp_buf[3] = static_cast<uint8_t>(raw_bytes & 0xFFu);
-
-    for (const auto& [tx, ty] : coords) {
-        const Tile* tile = grid.GetTile(tx, ty);
-        if (!tile) {
-            continue;
-        }
-
-        uLongf comp_len = bound_bytes;
-        const int z_res = compress2(
-            comp_buf.data() + kQtCompressHeaderBytes,
-            &comp_len,
-            reinterpret_cast<const Bytef*>(tile->Data()),
-            raw_bytes,
-            kDrawZlibCompressionLevel
-        );
-        if (z_res != Z_OK) {
-            continue;
-        }
-
-        const uint32_t total_comp_size = static_cast<uint32_t>(kQtCompressHeaderBytes + comp_len);
-        DrawTileHeader tile_hdr{};
-        tile_hdr.tx = tx;
-        tile_hdr.ty = ty;
-        tile_hdr.raw_size = static_cast<uint32_t>(Tile::BYTE_SIZE);
-        tile_hdr.compressed_size = total_comp_size;
-
-        file.write(reinterpret_cast<const char*>(&tile_hdr), sizeof(DrawTileHeader));
-        file.write(reinterpret_cast<const char*>(comp_buf.data()), total_comp_size);
-    }
-}
-
 void WriteLayerRecord(std::ostream& file, const Layer& layer) {
     const auto active_tiles = CollectNonEmptyTiles(layer.Grid());
     const auto active_mask_tiles = layer.HasMask()
@@ -159,61 +112,6 @@ void WriteLayerRecord(std::ostream& file, const Layer& layer) {
 
     WriteCompressedTileGrid(file, layer.Grid(), active_tiles);
     WriteCompressedTileGrid(file, layer.MaskGrid(), active_mask_tiles);
-}
-
-// Tile ilegivel NAO aborta a carga (o resto do documento e recuperavel), mas e CONTADO em
-// `dropped`: o chamador avisa o usuario em vez de abrir com pintura faltando em silencio.
-Status ReadCompressedTileGrid(std::istream& file, SparseGrid& grid, uint32_t tile_count,
-                              uint32_t& dropped) {
-    std::vector<uint8_t> comp_buffer;
-    std::vector<uint8_t> raw_buffer(Tile::BYTE_SIZE);
-
-    for (uint32_t t = 0; t < tile_count; ++t) {
-        DrawTileHeader tile_hdr{};
-        file.read(reinterpret_cast<char*>(&tile_hdr), sizeof(DrawTileHeader));
-        if (!file.good()) {
-            return Status::CorruptedData;
-        }
-
-        if (tile_hdr.compressed_size <= kQtCompressHeaderBytes
-            || tile_hdr.compressed_size > kDrawMaxCompressedTileBytes) {
-            return Status::CorruptedData;
-        }
-
-        comp_buffer.resize(tile_hdr.compressed_size);
-        file.read(reinterpret_cast<char*>(comp_buffer.data()), tile_hdr.compressed_size);
-        if (!file.good()) {
-            return Status::CorruptedData;
-        }
-
-        const uint32_t expected_size =
-            (static_cast<uint32_t>(comp_buffer[0]) << 24)
-            | (static_cast<uint32_t>(comp_buffer[1]) << 16)
-            | (static_cast<uint32_t>(comp_buffer[2]) << 8)
-            | static_cast<uint32_t>(comp_buffer[3]);
-        if (expected_size != Tile::BYTE_SIZE) {
-            ++dropped;
-            continue;
-        }
-
-        uLongf raw_len = static_cast<uLongf>(Tile::BYTE_SIZE);
-        const int z_res = uncompress(
-            raw_buffer.data(),
-            &raw_len,
-            comp_buffer.data() + kQtCompressHeaderBytes,
-            static_cast<uLong>(tile_hdr.compressed_size - kQtCompressHeaderBytes)
-        );
-
-        if (z_res != Z_OK || raw_len != Tile::BYTE_SIZE) {
-            ++dropped;
-            continue;
-        }
-        Tile* tile = grid.GetOrCreateTile(tile_hdr.tx, tile_hdr.ty);
-        std::memcpy(tile->Data(), raw_buffer.data(), Tile::BYTE_SIZE);
-        tile->MarkDirty(true);
-    }
-
-    return Status::Success;
 }
 
 Status ReadLayerRecord(std::istream& file, uint32_t layer_index, Canvas& out_canvas,
@@ -303,6 +201,10 @@ Status WriteCanvas(std::ostream& file, const Canvas& canvas) {
     if (!IsOk(linework_status)) {
         return linework_status;
     }
+    const Status wet_status = WriteWetChunk(file, canvas);
+    if (!IsOk(wet_status)) {
+        return wet_status;
+    }
     return file.good() ? Status::Success : Status::IOError;
 }
 
@@ -333,6 +235,10 @@ Status ReadCanvas(std::istream& file, Canvas& out_canvas, DrawLoadReport* report
     const Status linework_status = ReadLineworkChunk(file, out_canvas);
     if (!IsOk(linework_status)) {
         return linework_status;
+    }
+    const Status wet_status = ReadWetChunk(file, out_canvas);
+    if (!IsOk(wet_status)) {
+        return wet_status;
     }
     if (header.active_layer < out_canvas.LayerCount()) {
         out_canvas.SetActiveLayerIndex(header.active_layer);

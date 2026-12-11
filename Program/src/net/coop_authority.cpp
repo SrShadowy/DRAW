@@ -244,6 +244,7 @@ CommitResult CoopAuthority::MakeCommit(uint16_t author, uint32_t client_ref, Com
     result.header.kind = kind;
     result.header.layer_id = layer_id;
     result.header.tile_count = static_cast<uint32_t>(tiles.size());
+    result.header.wet_clock = canvas_.WetClock();   // EndStroke já avançou o relógio (F21h)
     result.tiles = tiles;
     for (const auto& [tx, ty] : tiles) {
         result.versions.push_back(++versions_[{layer_id, tx, ty}]);

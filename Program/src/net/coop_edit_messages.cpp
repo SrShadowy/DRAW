@@ -105,6 +105,7 @@ Bytes Encode(const CommitMsg& m) {
     w.U8(static_cast<uint8_t>(m.kind));
     w.I32(m.layer_id);
     w.U32(m.tile_count);
+    w.U32(m.wet_clock);
     return w.Take();
 }
 
@@ -116,8 +117,11 @@ Bytes Encode(const CommitTileMsg& m) {
     w.U32(m.version);
     w.U8(static_cast<uint8_t>(m.encoding));
     w.U32(static_cast<uint32_t>(m.data.size()));
+    w.U8(static_cast<uint8_t>(m.wet_encoding));
+    w.U32(static_cast<uint32_t>(m.wet_data.size()));
     Bytes out = w.Take();
     out.insert(out.end(), m.data.begin(), m.data.end());
+    out.insert(out.end(), m.wet_data.begin(), m.wet_data.end());
     return out;
 }
 
@@ -250,6 +254,7 @@ std::optional<CommitMsg> DecodeCommit(const Bytes& p) {
     const uint8_t kind = r.U8();
     m.layer_id = r.I32();
     m.tile_count = r.U32();
+    m.wet_clock = r.U32();
     m.kind = static_cast<CommitKind>(kind);
     return Finish(r, m, kind <= kMaxCommitKind);
 }
@@ -263,12 +268,21 @@ std::optional<CommitTileMsg> DecodeCommitTile(const Bytes& p) {
     m.version = r.U32();
     const uint8_t enc = r.U8();
     const uint32_t len = r.U32();
-    if (!r.Ok() || enc > kMaxEncoding || len != p.size() - r.Position()) {
+    const uint8_t wet_enc = r.U8();
+    const uint32_t wet_len = r.U32();
+    if (!r.Ok() || enc > kMaxEncoding || wet_enc > kMaxEncoding ||
+        uint64_t{len} + wet_len != p.size() - r.Position()) {
         return std::nullopt;
     }
     m.encoding = static_cast<TileEncoding>(enc);
-    m.data.assign(p.begin() + static_cast<std::ptrdiff_t>(r.Position()), p.end());
-    const bool consistent = (m.encoding == TileEncoding::Empty) ? m.data.empty() : !m.data.empty();
+    m.wet_encoding = static_cast<TileEncoding>(wet_enc);
+    const auto data_begin = p.begin() + static_cast<std::ptrdiff_t>(r.Position());
+    m.data.assign(data_begin, data_begin + static_cast<std::ptrdiff_t>(len));
+    m.wet_data.assign(data_begin + static_cast<std::ptrdiff_t>(len), p.end());
+    const auto consistent_pair = [](TileEncoding e, const Bytes& d) {
+        return (e == TileEncoding::Empty) ? d.empty() : !d.empty();
+    };
+    const bool consistent = consistent_pair(m.encoding, m.data) && consistent_pair(m.wet_encoding, m.wet_data);
     return consistent ? std::optional<CommitTileMsg>(std::move(m)) : std::nullopt;
 }
 

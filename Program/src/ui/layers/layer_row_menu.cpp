@@ -1,4 +1,5 @@
 #include "layer_row_menu.hpp"
+#include "../../core/wet_paint_dry.hpp"
 #include "layer_panel_widget.hpp"
 #include "layer_batch_actions.hpp"
 #include "layer_clipboard.hpp"
@@ -145,8 +146,29 @@ void LayerRowMenu::ShowContextMenu(
             panel.OnDeleteLayerClicked();
         });
 
+    AddDryPaintActions(menu, panel, canvas, history, layer);
     AddCoopTransferMenu(menu, panel, layer, multi);
     menu.exec(list_layers.mapToGlobal(pos));
+}
+
+void LayerRowMenu::AddDryPaintActions(QMenu& menu, LayerPanelWidget& panel, Canvas& canvas,
+                                      HistoryManager* history, const Layer* layer) {
+    // F21h: a umidade é do Host e não tem mensagem própria no coop; na sala, seca só com o tempo.
+    const auto& coop = panel.CoopHooks();
+    if (!history || (coop.in_session && coop.in_session())) {
+        return;
+    }
+    const int layer_id = layer->Id();
+    const auto dry = [&panel, &canvas, history](int target) {
+        if (DryWetPaint(canvas, *history, target)) {
+            emit panel.layerMetadataChanged();
+        }
+    };
+    menu.addSeparator();
+    QAction* dry_layer = menu.addAction("Secar Tinta da Camada", &panel, [dry, layer_id]() { dry(layer_id); });
+    dry_layer->setEnabled(HasWetPaint(canvas, layer_id));
+    QAction* dry_all = menu.addAction("Secar Tinta de Todas", &panel, [dry]() { dry(kDryAllLayers); });
+    dry_all->setEnabled(HasWetPaint(canvas, kDryAllLayers));
 }
 
 void LayerRowMenu::AddCoopTransferMenu(QMenu& menu, LayerPanelWidget& panel, const Layer* layer, bool multi) {

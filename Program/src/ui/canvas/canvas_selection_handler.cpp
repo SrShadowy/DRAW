@@ -250,6 +250,9 @@ void CanvasSelectionHandler::CropCanvas(CanvasWidget& widget, const RectI& targe
             } else {
                 crop_data->old_layer_grids.emplace_back(l->Id(), l->Grid());
             }
+            if (l->WetGrid().ActiveTileCount() > 0) {
+                crop_data->old_wet_grids.emplace_back(l->Id(), l->WetGrid());
+            }
         }
     }
 
@@ -263,6 +266,13 @@ void CanvasSelectionHandler::CropCanvas(CanvasWidget& widget, const RectI& targe
                     crop_data->new_linework.emplace_back(l->Id(), *l->Linework());
                 } else {
                     crop_data->new_layer_grids.emplace_back(l->Id(), l->Grid());
+                }
+                // Mesmas camadas da lista antiga (mesmo que o recorte tenha levado toda a umidade):
+                // o refazer precisa saber que o plano ficou vazio.
+                const bool had_wet = std::any_of(crop_data->old_wet_grids.begin(), crop_data->old_wet_grids.end(),
+                                                 [&](const auto& entry) { return entry.first == l->Id(); });
+                if (had_wet) {
+                    crop_data->new_wet_grids.emplace_back(l->Id(), l->WetGrid());
                 }
             }
         }

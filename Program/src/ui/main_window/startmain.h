@@ -71,6 +71,8 @@ public:
     [[nodiscard]] std::shared_ptr<Draw::Canvas> ActiveCanvas() const noexcept {
         return canvas_;
     }
+    // F21h: o coop marca o pincel do convidado (umidade e relógio só do Host).
+    [[nodiscard]] Draw::BrushEngine& GetBrushEngine() noexcept { return brush_engine_; }
     [[nodiscard]] Draw::CanvasWidget* GetCanvasWidget() const noexcept {
         return canvas_widget_;
     }

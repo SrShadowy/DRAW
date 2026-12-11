@@ -53,6 +53,13 @@ inline constexpr double kDefaultBristleWidth = 0.25;
 inline constexpr double kDefaultBristleSpread = 0.9;
 inline constexpr double kDefaultBristleTilt = 0.5;
 
+// F21h — tinta molhada entre traços (ADR 002): o carimbo grava umidade no plano da camada, que
+// seca em `wet_strokes` traços; ao pegar tinta, o pixel seco pesa `dry_pickup` e o molhado pesa 1.
+inline constexpr int kMinWetStrokes = 1;
+inline constexpr int kMaxWetStrokes = 64;
+inline constexpr int kDefaultWetStrokes = 8;
+inline constexpr double kDefaultDryPickup = 1;
+
 // Como o pincel mistura cores (contrato em color_mix.hpp).
 enum class ColorMixMode : uint8_t {
     Regular = 0,
@@ -209,6 +216,11 @@ struct BrushParams {
     double bristle_spread = kDefaultBristleSpread;  // abertura do leque com a pressão [0.0, 1.0]
     double bristle_width = kDefaultBristleWidth;    // diâmetro de cada cerda, fração do pincel
     double bristle_tilt = kDefaultBristleTilt;      // deslocamento do conjunto pela inclinação [0.0, 1.0]
+
+    // F21h — tinta molhada entre traços (ver kDefaultWetStrokes). Desligado = o traço de antes.
+    bool wet_paint = false;
+    int wet_strokes = kDefaultWetStrokes;      // traços até secar [kMinWetStrokes, kMaxWetStrokes]
+    double dry_pickup = kDefaultDryPickup;     // quanto se pega da tinta seca [0, 1]
 };
 
 // A fita vale nos modos que pintam ou apagam com a cor ativa (dedo e desfoque continuam carimbo).
@@ -225,6 +237,11 @@ struct BrushParams {
 // O pincel usa o patch de tinta: só nos modos que pintam com a cor ativa e com a opção ligada.
 [[nodiscard]] inline bool UsesCarryInk(const BrushParams& params) noexcept {
     return params.carry_ink && SupportsCarryInk(params.mode);
+}
+
+// F21h: a tinta molhada vale nos modos que pegam tinta da tela (os mesmos do patch da F21f).
+[[nodiscard]] inline bool UsesWetPaint(const BrushParams& params) noexcept {
+    return params.wet_paint && SupportsCarryInk(params.mode);
 }
 
 // F21g: modos em que as cerdas carimbam (dedo e desfoque têm caminhos próprios de arraste).

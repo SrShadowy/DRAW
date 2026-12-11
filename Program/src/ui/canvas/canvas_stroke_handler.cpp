@@ -34,10 +34,12 @@ void CanvasStrokeHandler::CommitStrokeTransaction(CanvasWidget& w) {
         Layer* cur = w.canvas_->ActiveLayer();
         if (cur) {
             w.stroke_tx_->AdoptOldTiles(cur->Id(), w.brush_engine_.StrokeOldTiles());
+            w.stroke_tx_->AdoptOldWetTiles(cur->Id(), w.brush_engine_.StrokeOldWetTiles());
             w.stroke_tx_->Commit();
             emit w.historyChanged();
         }
         w.brush_engine_.ClearStrokeOldTiles();
+        w.brush_engine_.ClearStrokeOldWetTiles();
         w.FlushPendingDirtyTiles();
         w.viewport_cache_.Invalidate();
         w.stroke_tx_.reset();
@@ -121,6 +123,7 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
 
     if (cur) {
         tx.AdoptOldTiles(cur->Id(), w.brush_engine_.StrokeOldTiles());
+        tx.AdoptOldWetTiles(cur->Id(), w.brush_engine_.StrokeOldWetTiles());
         tx.Commit();
         emit w.historyChanged();
     }
@@ -138,6 +141,7 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
 
     w.UpdateCompositeTiles(all_modified_tiles);
     w.brush_engine_.ClearStrokeOldTiles();
+    w.brush_engine_.ClearStrokeOldWetTiles();
     w.viewport_cache_.Invalidate();
     w.update();
     emit w.strokeUpdated();

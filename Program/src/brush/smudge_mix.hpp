@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../core/wet_paint.hpp"
 #include "color_mix.hpp"
 #include "smudge_source.hpp"
 #include <vector>
@@ -35,9 +36,10 @@ public:
 
     // Absorve o canvas sob o patch e, depois, repõe `load_amount` [0, 1] do patch com `load_color`
     // (tinta própria; 0 = sem carga). As duas coisas no mesmo laço: uma passada pelas células.
+    // `wet` (F21h): cada pixel absorvido pesa pela umidade dele; inativo = como antes.
     void Update(const SparseGrid& grid, Vec2 center, int32_t extent,
                 int32_t canvas_w, int32_t canvas_h, double keep, ColorMixMode mode,
-                Color32 load_color, double load_amount);
+                Color32 load_color, double load_amount, const WetPickup& wet = {});
 
     // Mistura dentro da ponta (smudge_tip_mix): cada célula puxa `amount` [0, 1] da sua cor para a cor
     // média do que o carimbo de centro `center` e raio `radius` (pixels do canvas) carrega. A
@@ -79,8 +81,8 @@ public:
     }
 
 private:
-    void UpdateCoarse(const SmudgeTileView& view, int32_t canvas_w, int32_t canvas_h, float k,
-                      const MixPaintLoad& load);
+    void UpdateCoarse(const SmudgeTileView& view, const SmudgeTileView* wet_view, const WetPickup& wet,
+                      int32_t canvas_w, int32_t canvas_h, float k, const MixPaintLoad& load);
 
     std::vector<MixInk> cells_;
     std::vector<EncodedUnder> encoded_;   // vazio = sem cache (também com Step() > 1)

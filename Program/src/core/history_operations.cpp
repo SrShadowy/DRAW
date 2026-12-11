@@ -103,28 +103,36 @@ void ApplyLayerPropertyTransition(Layer& layer,
     }
 }
 
+void ApplyGridSnapshotSet(SparseGrid& grid, const std::vector<std::pair<uint64_t, TilePtr>>& tiles) {
+    for (const auto& [key, tile] : tiles) {
+        const int32_t tx = SparseGrid::KeyToTileX(key);
+        const int32_t ty = SparseGrid::KeyToTileY(key);
+        if (!tile) {
+            grid.RemoveTile(tx, ty);
+        } else {
+            Tile* dst = grid.GetOrCreateTile(tx, ty);
+            if (dst) {
+                *dst = *tile;
+            }
+        }
+    }
+    grid.PruneEmptyTiles();
+}
+
 void ApplyTileSnapshotSet(Canvas& canvas,
                           int layer_id,
-                          const std::vector<std::pair<uint64_t, TilePtr>>& tiles) {
+                          const std::vector<std::pair<uint64_t, TilePtr>>& tiles,
+                          const std::vector<std::pair<uint64_t, TilePtr>>& wet_tiles) {
     Layer* layer = canvas.FindLayerById(layer_id);
     if (!layer) {
         return;
     }
 
     layer->BumpRevision();
-    for (const auto& [key, tile] : tiles) {
-        const int32_t tx = SparseGrid::KeyToTileX(key);
-        const int32_t ty = SparseGrid::KeyToTileY(key);
-        if (!tile) {
-            layer->Grid().RemoveTile(tx, ty);
-        } else {
-            Tile* dst = layer->Grid().GetOrCreateTile(tx, ty);
-            if (dst) {
-                *dst = *tile;
-            }
-        }
+    ApplyGridSnapshotSet(layer->Grid(), tiles);
+    if (!wet_tiles.empty()) {
+        ApplyGridSnapshotSet(layer->WetGrid(), wet_tiles);
     }
-    layer->Grid().PruneEmptyTiles();
 }
 
 void ApplyCropSnapshot(Canvas& canvas,
@@ -175,7 +183,8 @@ void ExecuteHistoryTransition(Canvas& canvas, const HistoryItem& item, bool is_u
         }
         case HistoryType::TileChange: {
             const auto& tiles = is_undo ? item.old_tiles : item.new_tiles;
-            ApplyTileSnapshotSet(canvas, item.layer_id, tiles);
+            const auto& wet_tiles = is_undo ? item.old_wet_tiles : item.new_wet_tiles;
+            ApplyTileSnapshotSet(canvas, item.layer_id, tiles, wet_tiles);
             break;
         }
         case HistoryType::LayerProperty: {
@@ -192,6 +201,12 @@ void ExecuteHistoryTransition(Canvas& canvas, const HistoryItem& item, bool is_u
                 const auto& grids = is_undo ? item.crop_data->old_layer_grids : item.crop_data->new_layer_grids;
                 const auto& models = is_undo ? item.crop_data->old_linework : item.crop_data->new_linework;
                 ApplyCropSnapshot(canvas, w, h, grids, models);
+                const auto& wet = is_undo ? item.crop_data->old_wet_grids : item.crop_data->new_wet_grids;
+                for (const auto& [lid, grid] : wet) {
+                    if (Layer* layer = canvas.FindLayerById(lid)) {
+                        layer->WetGrid() = grid;
+                    }
+                }
             }
             break;
         }

@@ -25,6 +25,14 @@ constexpr uint32_t DRAW_LINEWORK_MAX_CHUNK_BYTES = 200u * 1024u * 1024u;
 constexpr uint8_t DRAW_LINEWORK_FLAG_CLOSED = 0x01;
 constexpr uint8_t DRAW_LINEWORK_FLAG_LINEAR = 0x02;
 
+// Apêndice opcional de tinta molhada (F21h, ADR 002). Vem DEPOIS de um apêndice Linework (vazio se
+// o documento não tem Linework): o leitor de antes tolera bytes depois de um apêndice Linework
+// válido, então o arquivo abre nele, só que seco. Sem nada molhado, o apêndice não é gravado e o
+// arquivo fica byte a byte o de antes. Ladrilhos já secos não são gravados.
+constexpr char DRAW_WET_MAGIC[16] = "DRAW_WET_1";   // 10 chars + zeros
+constexpr uint32_t DRAW_WET_VERSION = 1;
+constexpr uint32_t DRAW_WET_MAX_TILES_PER_LAYER = 1u << 20;
+
 #pragma pack(push, 1)
 
 // Cabeçalho principal do arquivo de projeto .draw
@@ -72,6 +80,19 @@ struct DrawLineworkChunkHeader {
     uint32_t version;
     uint32_t layer_count;      // camadas Linework com dados
     uint32_t total_bytes;      // tamanho do apêndice INTEIRO, incluindo este cabeçalho
+};
+
+struct DrawWetChunkHeader {
+    char magic[16];           // DRAW_WET_MAGIC
+    uint32_t version;
+    uint32_t wet_clock;        // relógio de secagem do documento (Canvas::WetClock)
+    uint32_t layer_count;      // camadas com umidade gravada
+    uint32_t reserved;
+};
+
+struct DrawWetLayerHeader {
+    int32_t layer_id;         // identidade da camada (I1), não índice
+    uint32_t tile_count;       // ladrilhos de umidade (DrawTileHeader + zlib, como a cor)
 };
 
 struct DrawLineworkLayerHeader {

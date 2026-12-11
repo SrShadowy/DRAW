@@ -64,6 +64,9 @@ enum class BrushParamId : uint8_t {
     BristleSpread,
     BristleWidth,
     BristleTilt,
+    WetPaint,
+    WetStrokes,
+    DryPickup,
     Count
 };
 

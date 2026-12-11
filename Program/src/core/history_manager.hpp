@@ -59,6 +59,9 @@ struct CropCanvasData {
     // alem dos grids (I2). Camadas raster simplesmente nao entram nestas listas.
     std::vector<std::pair<int, LineworkModel>> old_linework;
     std::vector<std::pair<int, LineworkModel>> new_linework;
+    // F21h: planos de umidade (só das camadas que tinham algum).
+    std::vector<std::pair<int, SparseGrid>> old_wet_grids;
+    std::vector<std::pair<int, SparseGrid>> new_wet_grids;
 
     [[nodiscard]] size_t Bytes() const noexcept {
         size_t bytes = sizeof(CropCanvasData);
@@ -67,6 +70,11 @@ struct CropCanvasData {
         }
         for (const auto& [id, grid] : new_layer_grids) {
             bytes += grid.ActiveTileCount() * Tile::BYTE_SIZE;
+        }
+        for (const auto* wet : {&old_wet_grids, &new_wet_grids}) {
+            for (const auto& [id, grid] : *wet) {
+                bytes += grid.ActiveTileCount() * Tile::BYTE_SIZE;
+            }
         }
         for (const auto& [id, model] : old_linework) {
             bytes += model.Bytes();
@@ -91,6 +99,9 @@ struct HistoryItem {
 
     std::vector<std::pair<uint64_t, TilePtr>> old_tiles;
     std::vector<std::pair<uint64_t, TilePtr>> new_tiles;
+    // F21h: o mesmo para o plano de umidade (Layer::WetGrid), no mesmo passo do desfazer.
+    std::vector<std::pair<uint64_t, TilePtr>> old_wet_tiles;
+    std::vector<std::pair<uint64_t, TilePtr>> new_wet_tiles;
 
     LayerPropertyChangeData property_change;
     std::shared_ptr<CropCanvasData> crop_data;

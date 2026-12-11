@@ -41,6 +41,7 @@ private:
     SparseGrid orig_grid_;
     bool has_mask_ = false;
     SparseGrid orig_mask_grid_;
+    SparseGrid orig_wet_grid_;   // F21h: a umidade anda com a tinta
 
     bool had_selection_ = false;
     Selection orig_selection_;

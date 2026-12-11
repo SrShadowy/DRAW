@@ -19,7 +19,9 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 //          mistura na ponta do dedo (`smudge_tip_mix`).
 // 4 (F21f): StrokeBegin leva o pincel que carrega tinta (`carry_ink` e `ink_charge`).
 // 5 (F21g): StrokeBegin leva as cerdas (`bristle_count/spread/width/tilt`).
-inline constexpr uint16_t kProtocolVersion = 5;
+// 6 (F21h): StrokeBegin leva a tinta molhada (`wet_paint`, `wet_strokes`, `dry_pickup`); Commit
+//           leva o relógio de secagem e CommitTile, o plano de umidade.
+inline constexpr uint16_t kProtocolVersion = 6;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
 // valer tambem em sondas, testes e usos programaticos.

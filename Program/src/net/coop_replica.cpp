@@ -85,22 +85,30 @@ bool CoopReplica::BeginCommit(const CommitMsg& commit, std::optional<AppliedComm
     return true;
 }
 
+// Empty = nullptr; outro = ladrilho decodificado. false = dado inválido.
+bool CoopReplica::DecodeCommitPayload(TileEncoding encoding, const Bytes& data, TilePtr& out) {
+    out.reset();
+    if (encoding == TileEncoding::Empty) {
+        return data.empty();
+    }
+    out = std::make_shared<Tile>();
+    return DecodeTilePayload(encoding, data, *out);
+}
+
 bool CoopReplica::AddCommitTile(const CommitTileMsg& tile, std::optional<AppliedCommit>& applied) {
     applied.reset();
     if (!pending_commit_ || tile.seq != pending_commit_->header.seq || !TileInCanvas(tile.tx, tile.ty)) {
         return false;
     }
     TilePtr decoded;
-    if (tile.encoding != TileEncoding::Empty) {
-        decoded = std::make_shared<Tile>();
-        if (!DecodeTilePayload(tile.encoding, tile.data, *decoded)) {
-            return false;   // decodificado num tile temporario: nada foi aplicado
-        }
-    } else if (!tile.data.empty()) {
-        return false;
+    TilePtr wet;
+    if (!DecodeCommitPayload(tile.encoding, tile.data, decoded) ||
+        !DecodeCommitPayload(tile.wet_encoding, tile.wet_data, wet)) {
+        return false;   // decodificado num tile temporario: nada foi aplicado
     }
     pending_commit_->coords.emplace_back(tile.tx, tile.ty);
     pending_commit_->tiles.push_back(std::move(decoded));
+    pending_commit_->wet_tiles.push_back(std::move(wet));
     pending_commit_->versions.push_back(tile.version);
     if (pending_commit_->tiles.size() == pending_commit_->header.tile_count) {
         applied = Apply(*pending_commit_);
@@ -159,6 +167,7 @@ void CoopReplica::UndoLeftovers(const PendingStroke& confirmed, const PendingCom
 AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
     AppliedCommit result;
     result.header = commit.header;
+    canvas_.SetWetClock(commit.header.wet_clock);
     result.tiles = commit.coords;
     last_seq_ = commit.header.seq;
     std::optional<PendingStroke> confirmed;
@@ -180,6 +189,10 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
             }
             if (!RebaseIfPreviewed(commit.header.layer_id, SparseGrid::MakeKey(tx, ty), commit.tiles[i])) {
                 WriteTile(grid, tx, ty, commit.tiles[i]);
+            }
+            // A umidade não tem prévia: a do Host vale sempre (só muda a pega dos próximos traços).
+            if (i < commit.wet_tiles.size()) {
+                WriteTile(layer->WetGrid(), tx, ty, commit.wet_tiles[i]);
             }
         }
         layer->BumpRevision();

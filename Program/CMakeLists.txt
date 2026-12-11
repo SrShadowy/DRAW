@@ -85,6 +85,7 @@ set(ENGINE_SOURCES
     src/core/history_operations.cpp
     src/core/history_manager.cpp
     src/core/document_transaction.cpp
+    src/core/wet_paint_dry.cpp
     src/core/logger.cpp
     src/brush/stabilizer.cpp
     src/brush/interpolator.cpp
@@ -113,6 +114,8 @@ set(ENGINE_SOURCES
     src/brush/brush_engine_smudge.cpp
     src/brush/brush_tile_stamper.cpp
     src/brush/brush_tile_stamper_ordered.cpp
+    src/brush/smudge_mix_stamp.cpp
+    src/brush/brush_wet_paint.cpp
     src/brush/brush_tile_stamper_modes.cpp
     src/brush/brush_tile_stamper_fx.cpp
     src/brush/brush_tile_stamper_mix.cpp
@@ -141,6 +144,8 @@ set(ENGINE_SOURCES
     src/io/file_manager.cpp
     src/io/draw_io.cpp
     src/io/draw_io_linework.cpp
+    src/io/draw_io_tiles.cpp
+    src/io/draw_io_wet.cpp
     src/io/sai2_writer.cpp
     src/io/raster_image_codec.cpp
     src/io/image_exporter.cpp

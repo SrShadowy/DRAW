@@ -33,6 +33,10 @@ public:
     // Contrato: os tiles já são snapshots privados que ninguém mais vai escrever (ex.: os que o
     // BrushEngine copia no primeiro toque do traço). Nunca passe tiles vivos do SparseGrid.
     void AdoptOldTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& snapshots);
+    // F21h: o mesmo para o plano de umidade (Layer::WetGrid). Touch copia o ladrilho atual; Adopt
+    // segue o contrato do AdoptOldTiles (snapshots privados do BrushEngine).
+    void TouchWetTile(int layer_id, uint64_t key);
+    void AdoptOldWetTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& snapshots);
 
     // Mutações vetoriais (camada Linework). Cada uma altera o modelo, re-rasteriza a área afetada
     // na hora e registra a mudança para undo/redo/rollback. Camada inexistente/não-Linework,
@@ -58,11 +62,16 @@ public:
     CapturedTiles() const noexcept {
         return captured_tiles_;
     }
+    [[nodiscard]] const std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>>&
+    CapturedWetTiles() const noexcept {
+        return captured_wet_tiles_;
+    }
 
 private:
     [[nodiscard]] Layer* LineworkLayer(int layer_id) noexcept;
     void CommitLineworkLogs();
     void RollbackLineworkLogs();
+    void PushTileHistory(int layer_id);
 
     Canvas& canvas_;
     HistoryManager& history_;
@@ -74,6 +83,8 @@ private:
 
     // layer_id -> (tile_key -> old_tile snapshot)
     std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> captured_tiles_;
+    // F21h: layer_id -> (tile_key -> ladrilho de umidade antigo). Vai no mesmo HistoryItem da cor.
+    std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> captured_wet_tiles_;
 
     // layer_id -> mudanças vetoriais. Ordenado: commit/rollback em ordem determinística.
     // Diferente dos tiles, a filha NÃO repassa ao pai na hora: só no Commit (Append), para que um

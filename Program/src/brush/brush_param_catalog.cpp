@@ -233,6 +233,13 @@ constexpr std::array<Entry, kBrushParamCount> kEntries = {{
      &SetReal<&BP::bristle_width>},
     {P::BristleTilt, "bristle_tilt", "Cerdas Seguem a Inclinação", G::Bristles, K::Real, kUnitMin, kUnitMax,
      kBristleModes, kStoreShared, &GetReal<&BP::bristle_tilt>, &SetReal<&BP::bristle_tilt>},
+    // F21h — tinta molhada entre traços (mesmos modos do patch de tinta).
+    {P::WetPaint, "wet_paint", "Tinta Molhada", G::Mixing, K::Toggle, 0, 1, kInkCarryModes,
+     kStoreShared, &GetToggle<&BP::wet_paint>, &SetToggle<&BP::wet_paint>},
+    {P::WetStrokes, "wet_strokes", "Traços até Secar", G::Mixing, K::Integer, kMinWetStrokes, kMaxWetStrokes,
+     kInkCarryModes, kStoreShared, &GetInt<&BP::wet_strokes>, &SetInt<&BP::wet_strokes>},
+    {P::DryPickup, "dry_pickup", "Pega da Tinta Seca", G::Mixing, K::Real, kUnitMin, kUnitMax, kInkCarryModes,
+     kStoreShared, &GetReal<&BP::dry_pickup>, &SetReal<&BP::dry_pickup>},
 }};
 
 constexpr bool EntriesInIdOrder() noexcept {

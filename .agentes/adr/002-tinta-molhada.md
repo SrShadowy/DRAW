@@ -1,6 +1,7 @@
 # ADR 002: Tinta molhada entre traços (F21h)
 
-- **Status**: Proposto. Falta a aprovação do usuário antes do código.
+- **Status**: Aprovado pelo usuário (2026-12-11) e implementado. O que mudou em relação ao proposto
+  está em §6; medições em `done.md` (F21h).
 - **Data**: 2026-12-11
 - **Fase**: F21h
 - **Agentes**: `01-invariantes-dominio`, `02-transacao-undo`, `03-determinismo-replay`,
@@ -172,3 +173,29 @@ entre elas, nesta ordem:
 3. arquivo;
 4. coop;
 5. interface.
+
+## 6. Como ficou (desvios do proposto)
+
+- **Relógio**: anda em `BrushEngine::EndStroke` (traço com carimbo), não na confirmação da tela.
+  Assim o Host conta igual os próprios traços e os dos convidados, e o `Commit` leva o valor certo
+  sem depender da ordem dos ganchos da UI. O depósito usa o relógio do começo do traço.
+- **Pega com `dry_pickup = 1`** (o padrão): o plano nem é lido (a pega não depende da umidade). Só o
+  depósito custa.
+- **Arquivo**: apêndice com cabeçalho (mágico, versão, `wet_clock`, contagem) e, por camada,
+  `LayerId` + contagem de ladrilhos; sem total de bytes. Versão desconhecida ou cauda estranha:
+  abre seco (a umidade é passageira). `LayerId` que não existe: os ladrilhos são lidos e
+  descartados. Nada molhado: nenhum apêndice (arquivo byte a byte o de antes). O codificador de
+  ladrilho saiu de `draw_io.cpp` para `draw_io_tiles.cpp`. **Leitor antigo testado**: o
+  `draw_io.cpp` do HEAD de antes abriu os arquivos novos (com e sem Linework), seco.
+- **Coop v6**: `CommitTile` leva **sempre** o ladrilho de umidade do Host junto do de cor (não um
+  campo de "qual plano"). O convidado não grava umidade nem anda o relógio
+  (`BrushEngine::SetWetStateFromHost`): a prévia não teria como desfazê-los, e o commit traz os do
+  Host.
+- **Desfazer no coop não devolve a umidade** (o `UndoRecord` guarda só a cor). Levar a umidade do
+  Host até o `UndoRecord` exigiria mudar a interface `EndLocalStroke` da sessão. A regra ficou
+  uniforme: no coop, desfazer e refazer deixam o plano como está, e todos os pares concordam
+  (cada commit leva o ladrilho de umidade do Host). Fora do coop o desfazer devolve os dois planos.
+- **Secar camada / tudo**: no menu de contexto da camada; desligado dentro de sala (a umidade é do
+  Host e não tem mensagem própria).
+- **Mover camada** também leva o plano (`MoveTool`), além do recorte.
+

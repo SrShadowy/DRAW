@@ -27,6 +27,7 @@ DocumentTransaction::DocumentTransaction(DocumentTransaction&& other) noexcept
       committed_(other.committed_),
       rolled_back_(other.rolled_back_),
       captured_tiles_(std::move(other.captured_tiles_)),
+      captured_wet_tiles_(std::move(other.captured_wet_tiles_)),
       linework_logs_(std::move(other.linework_logs_)) {
     other.committed_ = true;
 }
@@ -41,6 +42,7 @@ DocumentTransaction& DocumentTransaction::operator=(DocumentTransaction&& other)
         committed_ = other.committed_;
         rolled_back_ = other.rolled_back_;
         captured_tiles_ = std::move(other.captured_tiles_);
+        captured_wet_tiles_ = std::move(other.captured_wet_tiles_);
         linework_logs_ = std::move(other.linework_logs_);
         other.committed_ = true;
     }
@@ -130,6 +132,96 @@ void DocumentTransaction::AdoptOldTiles(int layer_id,
     }
 }
 
+void DocumentTransaction::TouchWetTile(int layer_id, uint64_t key) {
+    if (committed_ || rolled_back_) {
+        return;
+    }
+    if (parent_) {
+        parent_->TouchWetTile(layer_id, key);
+    }
+    auto& layer_map = captured_wet_tiles_[layer_id];
+    if (layer_map.find(key) == layer_map.end()) {
+        Layer* l = canvas_.FindLayerById(layer_id);
+        const Tile* orig = l
+            ? l->WetGrid().GetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key))
+            : nullptr;
+        layer_map[key] = orig ? std::make_shared<Tile>(*orig) : nullptr;
+    }
+}
+
+void DocumentTransaction::AdoptOldWetTiles(int layer_id,
+                                           const std::unordered_map<uint64_t, TilePtr>& snapshots) {
+    if (committed_ || rolled_back_) {
+        return;
+    }
+    if (parent_) {
+        parent_->AdoptOldWetTiles(layer_id, snapshots);
+    }
+    auto& layer_map = captured_wet_tiles_[layer_id];
+    for (const auto& [k, t] : snapshots) {
+        layer_map.try_emplace(k, t);
+    }
+}
+
+namespace {
+
+// Pares (chave, ladrilho atual) para os ladrilhos capturados de uma grade.
+void AppendCurrentTiles(const std::unordered_map<uint64_t, TilePtr>& captured, const SparseGrid* grid,
+                        std::vector<std::pair<uint64_t, TilePtr>>& old_out,
+                        std::vector<std::pair<uint64_t, TilePtr>>& new_out) {
+    for (const auto& [k, old_t] : captured) {
+        old_out.emplace_back(k, old_t);
+        const Tile* new_t = grid ? grid->GetTile(SparseGrid::KeyToTileX(k), SparseGrid::KeyToTileY(k)) : nullptr;
+        new_out.emplace_back(k, new_t ? std::make_shared<Tile>(*new_t) : nullptr);
+    }
+}
+
+void RestoreTiles(const std::unordered_map<uint64_t, TilePtr>& captured, SparseGrid& grid) {
+    for (const auto& [k, old_t] : captured) {
+        const int32_t tx = SparseGrid::KeyToTileX(k);
+        const int32_t ty = SparseGrid::KeyToTileY(k);
+        if (!old_t) {
+            grid.RemoveTile(tx, ty);
+        } else {
+            Tile* dst = grid.GetOrCreateTile(tx, ty);
+            if (dst) {
+                *dst = *old_t;
+            }
+        }
+    }
+    grid.PruneEmptyTiles();
+}
+
+} // namespace
+
+void DocumentTransaction::PushTileHistory(int layer_id) {
+    const auto color_it = captured_tiles_.find(layer_id);
+    const auto wet_it = captured_wet_tiles_.find(layer_id);
+    const bool has_color = color_it != captured_tiles_.end() && !color_it->second.empty();
+    const bool has_wet = wet_it != captured_wet_tiles_.end() && !wet_it->second.empty();
+    if (!has_color && !has_wet) {
+        return;
+    }
+
+    HistoryItem item;
+    item.type = HistoryType::TileChange;
+    item.description = description_;
+    item.layer_id = layer_id;
+
+    Layer* layer = canvas_.FindLayerById(layer_id);
+    if (layer) {
+        layer->BumpRevision();
+    }
+    if (has_color) {
+        AppendCurrentTiles(color_it->second, layer ? &layer->Grid() : nullptr, item.old_tiles, item.new_tiles);
+    }
+    if (has_wet) {
+        AppendCurrentTiles(wet_it->second, layer ? &layer->WetGrid() : nullptr, item.old_wet_tiles,
+                           item.new_wet_tiles);
+    }
+    history_.Push(std::move(item));
+}
+
 void DocumentTransaction::Commit() {
     if (committed_ || rolled_back_) {
         return;
@@ -143,27 +235,13 @@ void DocumentTransaction::Commit() {
     }
 
     for (const auto& [layer_id, tiles] : captured_tiles_) {
-        if (tiles.empty()) {
-            continue;
+        PushTileHistory(layer_id);
+    }
+    // Camadas só com umidade (ex.: "Secar camada").
+    for (const auto& [layer_id, tiles] : captured_wet_tiles_) {
+        if (captured_tiles_.find(layer_id) == captured_tiles_.end()) {
+            PushTileHistory(layer_id);
         }
-
-        HistoryItem item;
-        item.type = HistoryType::TileChange;
-        item.description = description_;
-        item.layer_id = layer_id;
-
-        Layer* layer = canvas_.FindLayerById(layer_id);
-        if (layer) {
-            layer->BumpRevision();
-        }
-        for (const auto& [k, old_t] : tiles) {
-            item.old_tiles.emplace_back(k, old_t);
-            const int32_t tx = SparseGrid::KeyToTileX(k);
-            const int32_t ty = SparseGrid::KeyToTileY(k);
-            const Tile* new_t = layer ? layer->Grid().GetTile(tx, ty) : nullptr;
-            item.new_tiles.emplace_back(k, new_t ? std::make_shared<Tile>(*new_t) : nullptr);
-        }
-        history_.Push(std::move(item));
     }
 }
 
@@ -180,21 +258,15 @@ void DocumentTransaction::Rollback() {
             continue;
         }
         layer->BumpRevision();
-        for (const auto& [k, old_t] : tiles) {
-            const int32_t tx = SparseGrid::KeyToTileX(k);
-            const int32_t ty = SparseGrid::KeyToTileY(k);
-            if (!old_t) {
-                layer->Grid().RemoveTile(tx, ty);
-            } else {
-                Tile* dst = layer->Grid().GetOrCreateTile(tx, ty);
-                if (dst) {
-                    *dst = *old_t;
-                }
-            }
+        RestoreTiles(tiles, layer->Grid());
+    }
+    for (const auto& [layer_id, tiles] : captured_wet_tiles_) {
+        if (Layer* layer = canvas_.FindLayerById(layer_id)) {
+            RestoreTiles(tiles, layer->WetGrid());
         }
-        layer->Grid().PruneEmptyTiles();
     }
     captured_tiles_.clear();
+    captured_wet_tiles_.clear();
 }
 
 Layer* DocumentTransaction::LineworkLayer(int layer_id) noexcept {
@@ -295,6 +367,9 @@ void DocumentTransaction::RollbackLineworkLogs() {
 size_t DocumentTransaction::CapturedTileCount() const noexcept {
     size_t count = 0;
     for (const auto& [lid, m] : captured_tiles_) {
+        count += m.size();
+    }
+    for (const auto& [lid, m] : captured_wet_tiles_) {
         count += m.size();
     }
     return count;

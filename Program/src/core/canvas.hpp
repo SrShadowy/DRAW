@@ -3,6 +3,7 @@
 #include "types.hpp"
 #include "layer.hpp"
 #include "selection.hpp"
+#include "wet_paint.hpp"
 #include <vector>
 #include <memory>
 #include <unordered_map>
@@ -30,6 +31,16 @@ public:
     // Quantas vezes o documento foi marcado como modificado: distingue "continua sujo" de "mudou de
     // novo" (o autosave não regrava um documento que não mudou desde o último snapshot).
     [[nodiscard]] uint64_t ModificationCount() const noexcept { return modification_count_; }
+
+    // F21h (ADR 002): relógio de secagem da tinta molhada, +1 por traço de pincel (BrushEngine::
+    // EndStroke). Nunca recua (nem no desfazer); vai no arquivo e, no coop, vem do Host.
+    [[nodiscard]] uint32_t WetClock() const noexcept { return wet_clock_; }
+    void AdvanceWetClock() noexcept {
+        if (wet_clock_ < kWetClockMax) {
+            ++wet_clock_;
+        }
+    }
+    void SetWetClock(uint32_t clock) noexcept { wet_clock_ = std::min(clock, kWetClockMax); }
 
     [[nodiscard]] Color32 PaperColor() const noexcept { return paper_color_; }
     void SetPaperColor(Color32 color) noexcept { paper_color_ = color; }
@@ -96,6 +107,7 @@ private:
 
     bool is_modified_ = false;
     uint64_t modification_count_ = 0;
+    uint32_t wet_clock_ = 0;
 };
 
 

@@ -2,6 +2,7 @@
 
 #include "brush_tile_stamper.hpp"
 #include "../core/canvas.hpp"
+#include "../core/wet_paint.hpp"
 #include <unordered_map>
 #include <vector>
 
@@ -16,12 +17,14 @@ struct InkState {
     double b = 0.0;
 };
 
-// Amostra a cor subjacente no início do traço para Smudge, Brush e WaterColor.
+// Amostra a cor subjacente no início do traço para Smudge, Brush e WaterColor. `wet` (F21h): a
+// tinta de baixo pesa pela umidade dela (inativo = como antes).
 void InitializeStrokeInk(const Canvas& canvas,
                          const Layer* layer,
                          const BrushParams& params,
                          Vec2 start_pos,
-                         InkState& ink);
+                         InkState& ink,
+                         const WetPickup& wet = {});
 
 // Atualiza o carregamento contínuo da ponta durante um dab de Brush ou WaterColor. `allow_dry`
 // (F21g) também deixa o Color pegar tinta do canvas quando `carry_ink` está ligado.
@@ -31,7 +34,8 @@ void UpdateDabInkDynamics(const Canvas& canvas,
                           Vec2 dab_pos,
                           InkState& ink,
                           double& in_out_dab_alpha,
-                          bool allow_dry = false);
+                          bool allow_dry = false,
+                          const WetPickup& wet = {});
 
 // Prepara a lista de TileWorkItem dentro da área delimitada pelo dab e captura snapshots de undo.
 void CollectDabTileWorkItems(const BrushParams& params,

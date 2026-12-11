@@ -69,65 +69,6 @@ const MixVector& CachedEncode(EncodedUnder& entry, Color32 under, EncodeMemo& me
     return entry.value;
 }
 
-// Deposita a tinta do patch em `dst` com taxa `rate`, incluindo alfa (mesma regra do dedo normal),
-// interpolando a cor no espaço de mistura.
-bool ApplyMixPixel(const DabContext& ctx, float rate, const MixInk& ink,
-                   const EncodedUnder* cached, EncodeMemo& memo, double dither_u, Color32& dst) noexcept {
-    if (ctx.lock_alpha && (dst.a == 0 || ink.a <= 0.0f)) {
-        return false;
-    }
-    if (ink.a <= 0.0f) {
-        if (dst.a == 0) {
-            return false;
-        }
-        const float dst_weight = static_cast<float>(dst.a * kInvChannelMax) * (1.0f - rate);
-        const uint8_t out_a = QuantizeChannel(static_cast<double>(dst_weight) * kChannelMax, dither_u);
-        if (out_a == 0) {
-            dst = Color32::Transparent();
-            return true;
-        }
-        const bool changed = (dst.a != out_a);
-        dst.a = out_a;
-        return changed;
-    }
-
-    const float da = static_cast<float>(dst.a * kInvChannelMax);
-    const float ink_weight = ink.a * rate;
-    const float dst_weight = ctx.lock_alpha ? 1.0f - ink_weight : da * (1.0f - rate);
-    const float total = dst_weight + ink_weight;
-    const Color32 old_dst = dst;
-
-    const uint8_t out_a =
-        ctx.lock_alpha ? dst.a : QuantizeChannel(static_cast<double>(total) * kChannelMax, dither_u);
-    if (out_a == 0 || total <= 0.0f) {
-        dst = Color32::Transparent();
-        return dst != old_dst;
-    }
-
-    MixVector mixed{};
-    const float inv_total = 1.0f / total;
-    const float ink_scale = (ctx.lock_alpha ? rate : ink_weight / std::max(ink.a, 1e-6f)) * inv_total;
-    if (dst_weight <= 0.0f) {
-        for (int i = 0; i < kMixBands; ++i) {
-            mixed[i] = ink.c[i] * ink_scale;
-        }
-    } else {
-        const bool hit = (cached != nullptr && cached->color == dst);
-        const MixVector& under = hit ? cached->value : memo.Get(dst);
-        const float dst_scale = dst_weight * inv_total;
-        for (int i = 0; i < kMixBands; ++i) {
-            mixed[i] = under[i] * dst_scale + ink.c[i] * ink_scale;
-        }
-    }
-    std::array<double, 3> rgb{};
-    DecodeMix(memo.mode, mixed, rgb);
-    dst.r = QuantizeChannel(rgb[0], dither_u);
-    dst.g = QuantizeChannel(rgb[1], dither_u);
-    dst.b = QuantizeChannel(rgb[2], dither_u);
-    dst.a = out_a;
-    return dst != old_dst;
-}
-
 } // namespace
 
 int MixStampThreads(int64_t pixels) noexcept {
@@ -144,7 +85,7 @@ int MixStampThreads(int64_t pixels) noexcept {
 
 void SmudgeMixPatch::Update(const SparseGrid& grid, Vec2 center, int32_t extent,
                             int32_t canvas_w, int32_t canvas_h, double keep, ColorMixMode mode,
-                            Color32 load_color, double load_amount) {
+                            Color32 load_color, double load_amount, const WetPickup& wet) {
     // Canvas sem área: nada é absorvido e o patch só recebe carga se já existia.
     const bool was_ready = ready_;
     if (!ready_) {
@@ -183,10 +124,17 @@ void SmudgeMixPatch::Update(const SparseGrid& grid, Vec2 center, int32_t extent,
         grid,
         std::clamp(x0_, 0, canvas_w - 1), std::clamp(y0_, 0, canvas_h - 1),
         std::clamp(x0_ + size_ - 1, 0, canvas_w - 1), std::clamp(y0_ + size_ - 1, 0, canvas_h - 1));
+    SmudgeTileView wet_view;
+    if (wet.Active()) {
+        wet_view = SmudgeTileView::Resolve(
+            *wet.grid,
+            std::clamp(x0_, 0, canvas_w - 1), std::clamp(y0_, 0, canvas_h - 1),
+            std::clamp(x0_ + size_ - 1, 0, canvas_w - 1), std::clamp(y0_ + size_ - 1, 0, canvas_h - 1));
+    }
 
     const float k = ready_ ? static_cast<float>(std::clamp(keep, 0.0, 1.0)) : 0.0f;
     if (grid_.step > 1) {
-        UpdateCoarse(view, canvas_w, canvas_h, k, load);
+        UpdateCoarse(view, wet.Active() ? &wet_view : nullptr, wet, canvas_w, canvas_h, k, load);
         ready_ = true;
         return;
     }
@@ -196,8 +144,12 @@ void SmudgeMixPatch::Update(const SparseGrid& grid, Vec2 center, int32_t extent,
     {
     EncodeMemo& memo = ThreadEncodeMemo(mode_);
     static thread_local std::vector<Color32> under_row;
+    static thread_local std::vector<Color32> wet_row;
     if (under_row.size() < static_cast<size_t>(size_)) {
         under_row.resize(static_cast<size_t>(size_));
+    }
+    if (wet.Active() && wet_row.size() < static_cast<size_t>(size_)) {
+        wet_row.resize(static_cast<size_t>(size_));
     }
 #if defined(_OPENMP)
     #pragma omp for schedule(static)
@@ -205,6 +157,9 @@ void SmudgeMixPatch::Update(const SparseGrid& grid, Vec2 center, int32_t extent,
     for (int32_t j = 0; j < size_; ++j) {
         const int32_t py = std::clamp(y0_ + j, 0, canvas_h - 1);
         view.CopyClampedRow(py, x0_, size_, canvas_w, under_row.data());
+        if (wet.Active()) {
+            wet_view.CopyClampedRow(py, x0_, size_, canvas_w, wet_row.data());
+        }
         MixInk* row = cells_.data() + static_cast<size_t>(j) * size_;
         EncodedUnder* cache_row = encoded_.empty()
             ? nullptr
@@ -215,7 +170,10 @@ void SmudgeMixPatch::Update(const SparseGrid& grid, Vec2 center, int32_t extent,
             cache_col = (cache_col + 1 == size_) ? 0 : cache_col + 1;
             const Color32 under = under_row[i];
             MixInk& acc = row[i];
-            const float weight = static_cast<float>(under.a * kInvChannelMax) * (1.0f - k);
+            float weight = static_cast<float>(under.a * kInvChannelMax) * (1.0f - k);
+            if (wet.Active()) {
+                weight *= static_cast<float>(wet.FactorFor(wet_row[i]));
+            }
             acc.a = acc.a * k + weight;
             if (weight <= 0.0f) {
                 for (float& c : acc.c) {
@@ -239,7 +197,8 @@ void SmudgeMixPatch::Update(const SparseGrid& grid, Vec2 center, int32_t extent,
 
 // Patch acima de kSmudgePatchMaxCells: cada célula absorve a média do seu bloco step×step, em alfa e em
 // cor codificada ponderada pelo alfa (a mesma média que a célula acumula), e depois recebe a carga.
-void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, int32_t canvas_w, int32_t canvas_h, float k,
+void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, const SmudgeTileView* wet_view,
+                                  const WetPickup& wet, int32_t canvas_w, int32_t canvas_h, float k,
                                   const MixPaintLoad& load) {
     const int32_t step = grid_.step;
     const int32_t n = grid_.cells;
@@ -251,9 +210,13 @@ void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, int32_t canvas_w, 
     {
     EncodeMemo& memo = ThreadEncodeMemo(mode_);
     static thread_local std::vector<Color32> pixels;
+    static thread_local std::vector<Color32> wet_pixels;
     static thread_local std::vector<MixInk> sums;
     if (pixels.size() < static_cast<size_t>(size_)) {
         pixels.resize(static_cast<size_t>(size_));
+    }
+    if (wet_view && wet_pixels.size() < static_cast<size_t>(size_)) {
+        wet_pixels.resize(static_cast<size_t>(size_));
     }
     if (sums.size() < static_cast<size_t>(n)) {
         sums.resize(static_cast<size_t>(n));
@@ -266,6 +229,9 @@ void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, int32_t canvas_w, 
         for (int32_t r = 0; r < step; ++r) {
             const int32_t py = std::clamp(y0_ + cj * step + r, 0, canvas_h - 1);
             view.CopyClampedRow(py, x0_, size_, canvas_w, pixels.data());
+            if (wet_view) {
+                wet_view->CopyClampedRow(py, x0_, size_, canvas_w, wet_pixels.data());
+            }
             for (int32_t ci = 0; ci < n; ++ci) {
                 MixInk& sum = sums[static_cast<size_t>(ci)];
                 const Color32* block = pixels.data() + static_cast<size_t>(ci) * step;
@@ -274,7 +240,11 @@ void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, int32_t canvas_w, 
                     if (under.a == 0) {
                         continue;
                     }
-                    const float alpha = static_cast<float>(under.a * kInvChannelMax);
+                    float alpha = static_cast<float>(under.a * kInvChannelMax);
+                    if (wet_view) {
+                        const size_t at = static_cast<size_t>(ci) * step + c;
+                        alpha *= static_cast<float>(wet.FactorFor(wet_pixels[at]));
+                    }
                     const MixVector& value = memo.Get(under);
                     sum.a += alpha;
                     for (int b = 0; b < kMixBands; ++b) {
@@ -323,63 +293,6 @@ void SmudgeMixPatch::Release() noexcept {
     cells_.shrink_to_fit();
     encoded_.clear();
     encoded_.shrink_to_fit();
-}
-
-bool BrushTileStamper::StampTile_SmudgeMix(const DabContext& ctx, TileWorkItem& work) {
-    const SmudgeMixPatch* patch = ctx.smudge_mix;
-    if (!patch || !patch->IsReady()) {
-        return false;
-    }
-    const int32_t y_begin = std::max(work.start_y, patch->Y0());
-    const int32_t y_end = std::min(work.end_y, patch->Y0() + patch->Size() - 1);
-
-    Color32* tile_data = work.tile->Data();
-    bool modified = false;
-    const bool has_selection = ctx.selection->HasSelection();
-    const bool is_custom_tip = (ctx.params->custom_tip != nullptr);
-    const bool coarse = patch->Step() > 1;
-    EncodeMemo& memo = ThreadEncodeMemo(patch->Mode());
-
-    for (int32_t y = y_begin; y <= y_end; ++y) {
-        const double dy = (static_cast<double>(y) + kHalfUnit) - ctx.pos.y;
-        const double dy2 = dy * dy;
-        int32_t rx_start = work.start_x;
-        int32_t rx_end = work.end_x;
-        if (!ComputeCircleRowSpan(ctx, work, dy2, rx_start, rx_end)) {
-            continue;
-        }
-        rx_start = std::max(rx_start, patch->X0());
-        rx_end = std::min(rx_end, patch->X0() + patch->Size() - 1);
-
-        const size_t row_offset = static_cast<size_t>(y - work.tile_top) * Tile::SIZE;
-        const uint32_t row_seed = DitherRowSeed(y, ctx.dab_index);
-        const BilinearRow brow = coarse ? patch->SampleRow(y) : BilinearRow{};
-        const EncodedUnder* cache_row = patch->EncodedRow(y);
-        int32_t cache_col = patch->WrapCoord(rx_start);
-        for (int32_t x = rx_start; x <= rx_end; ++x) {
-            const EncodedUnder* cached = cache_row ? cache_row + cache_col : nullptr;
-            cache_col = (cache_col + 1 == patch->Size()) ? 0 : cache_col + 1;
-            if (has_selection && !ctx.selection->IsSelected(x, y)) {
-                continue;
-            }
-            const double dx = (static_cast<double>(x) + kHalfUnit) - ctx.pos.x;
-            double falloff = 1.0;
-            if (!EvaluateDabPixelFalloff(ctx, work.fully_inside, is_custom_tip, x, y, dx, dy, dy2, falloff)) {
-                continue;
-            }
-            const double rate = ctx.dab_alpha * falloff;
-            if (rate <= kMinSignificantAlpha) {
-                continue;
-            }
-            Color32& dst = tile_data[row_offset + (x - work.tile_left)];
-            const MixInk ink = coarse ? patch->SampleWithRow(x, brow) : patch->At(x, y);
-            const double dither_u = DabDitherUnitWithRowSeed(x, row_seed);
-            if (ApplyMixPixel(ctx, static_cast<float>(rate), ink, cached, memo, dither_u, dst)) {
-                modified = true;
-            }
-        }
-    }
-    return modified;
 }
 
 } // namespace Draw

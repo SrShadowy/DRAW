@@ -29,6 +29,8 @@ public:
 
 private:
     static void AddCoopTransferMenu(QMenu& menu, LayerPanelWidget& panel, const Layer* layer, bool multi);
+    static void AddDryPaintActions(QMenu& menu, LayerPanelWidget& panel, Canvas& canvas,
+                                   HistoryManager* history, const Layer* layer);
 };
 
 } // namespace Draw

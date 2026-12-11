@@ -119,6 +119,7 @@ void CoopController::InstallEditHooks() {
         OnLocalLayerEdit();
     };
     window_.GetCanvasWidget()->SetCoopEditHooks(std::move(hooks));
+    window_.GetBrushEngine().SetWetStateFromHost(session_ && !session_->IsHost());
 
     LayerPanelWidget::CoopLayerHooks layer_hooks;
     layer_hooks.in_session = [this]() { return session_ && joined_ && ShowingSessionCanvas(); };
@@ -187,6 +188,7 @@ void CoopController::InstallEditHooks() {
 void CoopController::RemoveEditHooks() {
     window_.GetCanvasWidget()->CoopStrokes().Clear();
     window_.GetCanvasWidget()->SetCoopEditHooks({});
+    window_.GetBrushEngine().SetWetStateFromHost(false);
     pending_pastes_.clear();
     window_.GetLayerPanelWidget()->SetCoopHooks({});
     for (const QMetaObject::Connection& c : panel_connections_) {

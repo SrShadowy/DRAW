@@ -88,6 +88,8 @@ struct CommitMsg {
     CommitKind kind = CommitKind::Stroke;
     int32_t layer_id = -1;
     uint32_t tile_count = 0;
+    // F21h (protocolo 6): relógio de secagem do Host DEPOIS deste commit; a réplica adota.
+    uint32_t wet_clock = 0;
 };
 
 struct CommitTileMsg {
@@ -97,6 +99,9 @@ struct CommitTileMsg {
     uint32_t version = 0;
     TileEncoding encoding = TileEncoding::Empty;
     Bytes data;
+    // F21h (protocolo 6): o ladrilho de umidade do Host na mesma posição (Empty = seco).
+    TileEncoding wet_encoding = TileEncoding::Empty;
+    Bytes wet_data;
 };
 
 struct RejectedMsg {

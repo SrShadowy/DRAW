@@ -428,6 +428,10 @@ draw_suite_group(test_suite_engine BrushEditorEngine
     BrushFile test_brush_file.cpp
     BrushStore test_brush_store.cpp)
 
+# F21h: tinta molhada entre traços (plano de umidade, pega, desfazer, mover). Fica no grupo de
+# interface porque o mover (tools/move_tool) está no draw_ui.
+draw_suite_test(test_suite_ui WetPaint test_wet_paint.cpp)
+
 # Fecha os grupos (precisa vir depois de todos os draw_suite_test).
 draw_finalize_suite(test_suite_engine "")
 draw_finalize_suite(test_suite_net Qt6::Network draw_net)

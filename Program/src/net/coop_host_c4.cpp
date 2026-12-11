@@ -153,6 +153,7 @@ void CoopHost::SendTileSubsetToPeer(Peer& peer, int32_t layer_id, const TileList
     header.kind = CommitKind::Delta;
     header.layer_id = layer_id;
     header.tile_count = static_cast<uint32_t>(tiles.size());
+    header.wet_clock = config_.document->WetClock();
     SendReliable(peer, MsgType::Commit, Encode(header));
     for (const auto& [tx, ty] : tiles) {
         CommitTileMsg msg;
@@ -161,6 +162,7 @@ void CoopHost::SendTileSubsetToPeer(Peer& peer, int32_t layer_id, const TileList
         msg.ty = ty;
         msg.version = authority_->TileVersion(layer_id, tx, ty);
         EncodeTilePayload(layer->Grid().GetTile(tx, ty), msg.encoding, msg.data);
+        EncodeTilePayload(layer->WetGrid().GetTile(tx, ty), msg.wet_encoding, msg.wet_data);
         SendReliable(peer, MsgType::CommitTile, Encode(msg));
     }
 }

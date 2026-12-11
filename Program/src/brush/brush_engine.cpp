@@ -1,4 +1,5 @@
 #include "brush_engine.hpp"
+#include "brush_wet_paint.hpp"
 #include "brush_ink_dynamics.hpp"
 #include "brush_tile_stamper.hpp"
 #include "../core/logger.hpp"
@@ -53,6 +54,7 @@ void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
     stroke_start_time_ = std::chrono::steady_clock::now();
     stroke_dab_count_ = 0;
     stroke_old_tiles_.clear();
+    stroke_old_wet_tiles_.clear();
     last_dirty_tiles_.clear();
     last_dirty_tile_rects_.clear();
     stabilizer_.Reset();
@@ -67,8 +69,15 @@ void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
               initial_pt.pos.x, initial_pt.pos.y, initial_pt.pressure, params_.size);
 
     BeginStrokeColor(initial_pt);
+    Layer* target = ResolveTargetLayer(canvas);
+    const bool wet_paint = target && UsesWetPaint(params_);
+    stroke_deposits_wet_ = wet_paint && !wet_from_host_;
+    stroke_wet_clock_ = canvas.WetClock();
+    stroke_wet_ = (wet_paint && params_.dry_pickup < kWetFull)
+        ? WetPickup{&target->WetGrid(), stroke_wet_clock_, params_.dry_pickup}
+        : WetPickup{};
     InkState ink{BaseColor(), picked_ink_color_, ink_r_, ink_g_, ink_b_};
-    InitializeStrokeInk(canvas, ResolveTargetLayer(canvas), params_, initial_pt.pos, ink);
+    InitializeStrokeInk(canvas, target, params_, initial_pt.pos, ink, stroke_wet_);
     picked_ink_color_ = ink.picked_ink_color;
     ink_r_ = ink.r;
     ink_g_ = ink.g;
@@ -159,6 +168,11 @@ void BrushEngine::EndStroke(Canvas& canvas) {
     if (active && stroke_dab_count_ > 0) {
         active->Grid().PruneEmptyTiles();
         active->BumpRevision();
+        // F21h: um traço = um passo de secagem. Aqui, e não na confirmação da tela, para o Host
+        // (traços dele e dos convidados) e a réplica contarem igual; o commit do coop leva o valor.
+        if (!wet_from_host_) {
+            canvas.AdvanceWetClock();
+        }
     }
 
     // O patch do dedo só vale dentro do traço; segurá-lo prenderia a memória até o próximo dedo.
@@ -166,6 +180,8 @@ void BrushEngine::EndStroke(Canvas& canvas) {
     smudge_mix_patch_.Release();
 
     is_in_stroke_ = false;
+    stroke_wet_ = WetPickup{};
+    stroke_deposits_wet_ = false;
     ResetRibbon();   // libera a cobertura da fita (o traço já está no grid e no stroke_old_tiles_)
     has_last_dab_pos_ = false;
 }
@@ -237,6 +253,7 @@ void BrushEngine::StampOne(Canvas& canvas, const StrokePoint& dab, const DabVari
     }
     const std::vector<std::pair<int32_t, int32_t>> modified_tiles =
         BrushTileStamper::StampBatch(ctx, dab_work_list_);
+    DepositWet(canvas, ctx, dab_work_list_);
     AccumulateDirtyTiles(modified_tiles, bounds, last_dirty_tiles_, last_dirty_tile_rects_, last_dirty_rect_);
 }
 
@@ -304,7 +321,7 @@ bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVa
     // O patch carrega as cores; a dinâmica de uma cor só vale quando ele não está no comando.
     if (!carry_ink && ink_override == nullptr) {
         InkState ink{dab_color, picked_ink_color_, ink_r_, ink_g_, ink_b_};
-        UpdateDabInkDynamics(canvas, grid, params_, pos, ink, dab_alpha);
+        UpdateDabInkDynamics(canvas, grid, params_, pos, ink, dab_alpha, false, stroke_wet_);
         picked_ink_color_ = ink.picked_ink_color;
         ink_r_ = ink.r;
         ink_g_ = ink.g;
@@ -347,6 +364,20 @@ bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVa
 
     CollectDabTileWorkItems(params_, grid, pos, r_outer2, r_inner2, bounds, stroke_old_tiles_, work);
     return true;
+}
+
+void BrushEngine::DepositWet(Canvas& canvas, const DabContext& ctx, const std::vector<TileWorkItem>& work) {
+    if (!stroke_deposits_wet_) {
+        return;
+    }
+    Layer* layer = ResolveTargetLayer(canvas);
+    if (!layer) {
+        return;
+    }
+    // O relógio do começo do traço (no coop, um commit de outro traço pode mudá-lo no meio).
+    const uint32_t now = stroke_wet_clock_;
+    const uint32_t dry_at = now + static_cast<uint32_t>(std::clamp(params_.wet_strokes, kMinWetStrokes, kMaxWetStrokes));
+    DepositWetDab(ctx, work, layer->WetGrid(), now, dry_at, stroke_old_wet_tiles_);
 }
 
 void BrushEngine::NoteDirty(const std::vector<std::pair<int32_t, int32_t>>& tiles, const RectI& bounds) {

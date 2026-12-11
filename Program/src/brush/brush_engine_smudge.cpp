@@ -52,7 +52,7 @@ bool BrushEngine::AbsorbInkPatch(const Canvas& canvas, const SparseGrid& grid, V
     }
     const Color32 load_color = is_smudge ? active_color_ : dab_color;
     smudge_mix_patch_.Update(grid, pos, SmudgePatchExtent(params_), canvas.Width(), canvas.Height(),
-                             params_.persistence, params_.mix_mode, load_color, load_amount);
+                             params_.persistence, params_.mix_mode, load_color, load_amount, stroke_wet_);
 
     // Encostar a ponta não mistura nada: a mistura dentro da ponta vem com a distância percorrida.
     if (!first && params_.smudge_tip_mix > 0) {

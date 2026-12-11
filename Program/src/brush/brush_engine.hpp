@@ -58,6 +58,14 @@ public:
     [[nodiscard]] const std::vector<RectI>& LastDirtyTileRects() const noexcept { return last_dirty_tile_rects_; }
     [[nodiscard]] const std::unordered_map<uint64_t, TilePtr>& StrokeOldTiles() const noexcept { return stroke_old_tiles_; }
     void ClearStrokeOldTiles() noexcept { stroke_old_tiles_.clear(); }
+    // F21h: ladrilhos de umidade antes do traço (o desfazer adota, como StrokeOldTiles).
+    [[nodiscard]] const std::unordered_map<uint64_t, TilePtr>& StrokeOldWetTiles() const noexcept {
+        return stroke_old_wet_tiles_;
+    }
+    void ClearStrokeOldWetTiles() noexcept { stroke_old_wet_tiles_.clear(); }
+    // F21h, convidado do coop: umidade e relógio vêm só do Host (Commit/CommitTile). O traço lê a
+    // umidade para pegar tinta, mas não grava o plano nem anda o relógio (a prévia não os desfaz).
+    void SetWetStateFromHost(bool on) noexcept { wet_from_host_ = on; }
 private:
     [[nodiscard]] Layer* ResolveTargetLayer(Canvas& canvas) const noexcept;
 
@@ -89,6 +97,15 @@ private:
     std::vector<std::pair<int32_t, int32_t>> last_dirty_tiles_;
     std::vector<RectI> last_dirty_tile_rects_;
     std::unordered_map<uint64_t, TilePtr> stroke_old_tiles_;
+    std::unordered_map<uint64_t, TilePtr> stroke_old_wet_tiles_;
+    // F21h: como pegar tinta pela umidade, fixo durante o traço (camada e relógio não mudam);
+    // inativo sem tinta molhada ou com dry_pickup = 1 (a pega não depende da umidade: nem lê o
+    // plano). DepositWet grava a umidade de um carimbo já pintado, com o relógio do começo do traço.
+    WetPickup stroke_wet_;
+    bool stroke_deposits_wet_ = false;
+    uint32_t stroke_wet_clock_ = 0;
+    bool wet_from_host_ = false;
+    void DepositWet(Canvas& canvas, const DabContext& ctx, const std::vector<TileWorkItem>& work);
     // Reaproveitado entre dabs: evita uma alocação no heap por dab (só cresce, nunca encolhe).
     std::vector<TileWorkItem> dab_work_list_;
 

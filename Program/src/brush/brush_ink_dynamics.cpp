@@ -38,7 +38,8 @@ void InitializeStrokeInk(const Canvas& /*canvas*/,
                          const Layer* layer,
                          const BrushParams& params,
                          Vec2 start_pos,
-                         InkState& ink) {
+                         InkState& ink,
+                         const WetPickup& wet) {
     ink.picked_ink_color = ink.active_color;
     ink.r = static_cast<double>(ink.active_color.r);
     ink.g = static_cast<double>(ink.active_color.g);
@@ -76,7 +77,8 @@ void InitializeStrokeInk(const Canvas& /*canvas*/,
     const double sa = static_cast<double>(canvas_col.a) / kChannelMax;
 
     const double w_fresh = (1.0 - params.dilution) * (1.0 - params.color_blending * kColorBlendFreshReduction);
-    const double w_canvas = params.color_blending * sa;
+    const double w_canvas = params.color_blending * sa *
+        wet.FactorAt(static_cast<int32_t>(start_pos.x), static_cast<int32_t>(start_pos.y));
     const double total_weight = w_fresh + w_canvas;
     if (total_weight > kMinSignificantAlpha) {
         const double ar = static_cast<double>(ink.active_color.r);
@@ -100,7 +102,8 @@ void UpdateDabInkDynamics(const Canvas& /*canvas*/,
                           Vec2 dab_pos,
                           InkState& ink,
                           double& in_out_dab_alpha,
-                          bool allow_dry) {
+                          bool allow_dry,
+                          const WetPickup& wet_pickup) {
     const bool wet = params.mode == BrushPaintMode::WaterColor || params.mode == BrushPaintMode::Brush;
     if (!wet && !(allow_dry && params.carry_ink)) {
         return;
@@ -121,7 +124,8 @@ void UpdateDabInkDynamics(const Canvas& /*canvas*/,
         const double sa = static_cast<double>(sampled.a) / kChannelMax;
 
         const double w_fresh = (1.0 - params.dilution) * (1.0 - params.color_blending * kColorBlendFreshReduction);
-        const double w_canvas = params.color_blending * sa;
+        const double w_canvas = params.color_blending * sa *
+            wet_pickup.FactorAt(static_cast<int32_t>(dab_pos.x), static_cast<int32_t>(dab_pos.y));
         const double w_tip = params.persistence * (1.0 - std::min(w_canvas, 1.0));
         const double total_weight = w_fresh + w_canvas + w_tip;
         if (total_weight > kMinSignificantAlpha && params.mix_mode != ColorMixMode::Regular) {

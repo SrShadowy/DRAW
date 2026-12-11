@@ -289,6 +289,8 @@ void CoopHost::BroadcastCommit(const CommitResult& commit) {
         msg.ty = commit.tiles[i].second;
         msg.version = commit.versions[i];
         EncodeTilePayload(layer ? layer->Grid().GetTile(msg.tx, msg.ty) : nullptr, msg.encoding, msg.data);
+        EncodeTilePayload(layer ? layer->WetGrid().GetTile(msg.tx, msg.ty) : nullptr, msg.wet_encoding,
+                          msg.wet_data);
         frames.push_back(Encode(msg));
     }
     BroadcastEdit(MsgType::Commit, Encode(commit.header));

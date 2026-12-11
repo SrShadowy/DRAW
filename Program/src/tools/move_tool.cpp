@@ -27,6 +27,7 @@ bool MoveTool::MousePress(Canvas& canvas, Vec2 canvas_pos) {
     if (has_mask_) {
         orig_mask_grid_ = layer->MaskGrid();
     }
+    orig_wet_grid_ = layer->WetGrid();
 
     had_selection_ = canvas.GetSelection().HasSelection();
     if (had_selection_) {
@@ -64,6 +65,7 @@ bool MoveTool::MouseMove(Canvas& canvas, Vec2 canvas_pos,
     if (has_mask_) {
         layer->MaskGrid() = orig_mask_grid_.Translated(dx, dy);
     }
+    layer->WetGrid() = orig_wet_grid_.Translated(dx, dy);
     layer->BumpRevision();
 
     for (const auto& [k, _] : layer->Grid().Tiles()) {
@@ -161,6 +163,7 @@ void MoveTool::Cancel(Canvas& canvas, std::vector<std::pair<int32_t, int32_t>>& 
     if (has_mask_) {
         layer->MaskGrid() = std::move(orig_mask_grid_);
     }
+    layer->WetGrid() = std::move(orig_wet_grid_);
     layer->BumpRevision();
 
     if (had_selection_) {
@@ -193,6 +196,7 @@ bool MoveTool::Nudge(Canvas& canvas, HistoryManager& history, int32_t dx, int32_
     if (layer->HasMask()) {
         layer->MaskGrid() = layer->MaskGrid().Translated(dx, dy);
     }
+    layer->WetGrid() = layer->WetGrid().Translated(dx, dy);
     if (canvas.GetSelection().HasSelection()) {
         canvas.GetSelection().Translate(dx, dy);
     }

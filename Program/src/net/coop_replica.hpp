@@ -80,6 +80,7 @@ private:
         CommitMsg header;
         std::vector<std::pair<int32_t, int32_t>> coords;
         std::vector<TilePtr> tiles;   // nullptr = tile removido (Empty)
+        std::vector<TilePtr> wet_tiles;   // F21h: umidade oficial de cada tile (nullptr = seco)
         std::vector<uint32_t> versions;
     };
     // Meu traco ainda nao confirmado pelo Host. `old_tiles` e a BASE OFICIAL de cada tile que a
@@ -97,6 +98,7 @@ private:
     // local (oficial anterior + minha previa) fica: sobrescrever apagaria a previa sob a caneta.
     [[nodiscard]] bool RebaseIfPreviewed(int32_t layer_id, uint64_t key, const TilePtr& official);
     void WriteTile(SparseGrid& grid, int32_t tx, int32_t ty, const TilePtr& tile);
+    [[nodiscard]] static bool DecodeCommitPayload(TileEncoding encoding, const Bytes& data, TilePtr& out);
     void UndoLeftovers(const PendingStroke& confirmed, const PendingCommit& commit,
                        std::vector<std::pair<int32_t, int32_t>>& repaint);
     [[nodiscard]] size_t MaxTilesPerCommit() const noexcept;

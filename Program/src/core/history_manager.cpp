@@ -13,6 +13,7 @@ size_t LayerMemoryBytes(const LayerPtr& layer) noexcept {
     if (layer->HasMask()) {
         bytes += layer->MaskGrid().ActiveTileCount() * Tile::BYTE_SIZE;
     }
+    bytes += layer->WetGrid().ActiveTileCount() * Tile::BYTE_SIZE;
     // Snapshots de camada (Add/Remove/MergeDown) tambem carregam o modelo vetorial.
     if (const LineworkModel* model = layer->Linework()) {
         bytes += model->Bytes();
@@ -35,14 +36,11 @@ HistoryItem MakePropertyHistoryItem(int layer_id,
 
 size_t HistoryItem::Bytes() const noexcept {
     size_t b = sizeof(HistoryItem) + description.size();
-    for (const auto& [k, t] : old_tiles) {
-        if (t) {
-            b += Tile::BYTE_SIZE + sizeof(uint64_t);
-        }
-    }
-    for (const auto& [k, t] : new_tiles) {
-        if (t) {
-            b += Tile::BYTE_SIZE + sizeof(uint64_t);
+    for (const auto* set : {&old_tiles, &new_tiles, &old_wet_tiles, &new_wet_tiles}) {
+        for (const auto& [k, t] : *set) {
+            if (t) {
+                b += Tile::BYTE_SIZE + sizeof(uint64_t);
+            }
         }
     }
     b += LayerMemoryBytes(layer_snapshot);

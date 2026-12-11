@@ -4,18 +4,17 @@
 
 namespace Draw {
 
-void CropSingleLayerGrid(Layer& layer,
-                         int32_t off_x,
-                         int32_t off_y,
-                         int32_t new_w,
-                         int32_t new_h) {
+namespace {
+
+// A grade recortada: pixels com alfa 0 não são copiados (vale para a umidade: alfa = quantidade).
+SparseGrid CropGrid(const SparseGrid& grid, int32_t off_x, int32_t off_y, int32_t new_w, int32_t new_h) {
     SparseGrid new_grid;
     constexpr int32_t kUnsetTileCoord = std::numeric_limits<int32_t>::min();
     int32_t last_tx = kUnsetTileCoord;
     int32_t last_ty = kUnsetTileCoord;
     Tile* dst_tile = nullptr;
 
-    layer.Grid().ForEachTileConst([&](int32_t tx, int32_t ty, const Tile& tile) {
+    grid.ForEachTileConst([&](int32_t tx, int32_t ty, const Tile& tile) {
         const int32_t base_x = tx * Tile::SIZE;
         const int32_t base_y = ty * Tile::SIZE;
         const Color32* src = tile.Data();
@@ -49,8 +48,21 @@ void CropSingleLayerGrid(Layer& layer,
         }
     });
 
-    layer.Grid() = std::move(new_grid);
+    return new_grid;
+}
+
+} // namespace
+
+void CropSingleLayerGrid(Layer& layer,
+                         int32_t off_x,
+                         int32_t off_y,
+                         int32_t new_w,
+                         int32_t new_h) {
+    layer.Grid() = CropGrid(layer.Grid(), off_x, off_y, new_w, new_h);
     layer.Grid().PruneEmptyTiles();
+    if (layer.WetGrid().ActiveTileCount() > 0) {
+        layer.WetGrid() = CropGrid(layer.WetGrid(), off_x, off_y, new_w, new_h);
+    }
     layer.BumpRevision();
     if (layer.HasMask()) {
         layer.MaskGrid().PruneEmptyTiles();

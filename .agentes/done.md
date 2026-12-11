@@ -344,6 +344,56 @@ brush/ não inclui io/).
   com isso); esses PNGs não são mais lidos depois da migração. O pacote `.drawbrushes` com vários
   pincéis e o "pincel procedural guarda só a receita" (opcional no plano) não foram feitos.
 
+### F21h — Tinta molhada entre traços (2026-12-11)
+Desenho no [ADR 002](adr/002-tinta-molhada.md) (§6 traz o que mudou em relação ao proposto). A tinta
+de um traço continua molhada nos traços seguintes e seca por contagem de traços ou pela ação "Secar".
+
+- **Plano de umidade** por camada (`Layer::WetGrid`, ladrilhos `Color32`): `a` = quantidade, `rgb` =
+  `dry_at` em 24 bits (`core/wet_paint.hpp`). Relógio do documento `Canvas::WetClock`, +1 por traço
+  (`BrushEngine::EndStroke`), nunca recua. Nos últimos 4 traços a umidade cai linearmente.
+- **Pincel**: `wet_paint`, `wet_strokes` (1–64, padrão 8) e `dry_pickup` (0–1, padrão 1) no catálogo
+  (JSON, editor, coop), nos modos que pegam tinta (Color, Brush, Aquarela). Depósito em
+  `brush/brush_wet_paint.cpp`; a pega pesa pela umidade na dinâmica de uma cor, no começo do traço e
+  no patch da F21f (fino e grosso). Desligado = traço de antes (goldens sem regenerar).
+- **Desfazer**: `DocumentTransaction` captura o plano no primeiro toque; `HistoryItem` leva
+  `old/new_wet_tiles` (contados em `Bytes()`); `Rollback`, recorte, mover e `Clone` levam o plano.
+- **Arquivo**: apêndice `DRAW_WET_1` depois de um apêndice Linework (vazio, se preciso), só quando há
+  tinta molhada; ladrilhos já secos não vão. O codificador de ladrilho saiu para `draw_io_tiles.cpp`.
+  **Leitor antigo**: o `draw_io.cpp` do HEAD anterior, compilado à parte, abriu os arquivos novos
+  (com e sem Linework) com status OK, cor certa e seco.
+- **Coop v6**: parâmetros no `StrokeBegin`, relógio no `Commit`, ladrilho de umidade em todo
+  `CommitTile`; a réplica aplica e adota o relógio. O convidado não grava umidade nem anda o relógio
+  (`SetWetStateFromHost`). Teste `CoopDocument` [1b]: cor, umidade e relógio iguais em todos.
+- **Secar Tinta da Camada / de Todas** no menu de contexto da camada (`core/wet_paint_dry`), um passo
+  do desfazer; fora de sala.
+- **Teste** `WetPaint` (9 casos: célula, desligado, desfazer/refazer, cancelar, pega molhada × seca,
+  `dry_pickup` 1 = desligado, mover/copiar, `.draw` ida e volta e cauda estranha, secar).
+- **Medição** (programa à parte ligado ao `draw_engine`, traço de 120 pontos sobre tinta molhada,
+  `dry_pickup` 0,5, ms por carimbo, melhor de 3, duas rodadas):
+
+  | Tamanho | Pincel desligado → ligado | Patch desligado → ligado |
+  |---|---|---|
+  | 64 px | 0,047 → 0,054–0,055 | 0,027–0,035 → 0,040–0,045 |
+  | 200 px | 0,38–0,40 → 0,44 | 0,18 → 0,26–0,27 |
+  | 600 px | 1,13–1,18 → 1,31–1,43 | 1,19–1,21 → 1,48–1,61 |
+
+  Antes dos ajustes o ligado custava até 2× (600 px: 2,20 pincel, 2,17 patch). Três ajustes
+  medidos: depósito em paralelo por ladrilho a partir de 8 ladrilhos (com o limite 4 do carimbo de
+  cor, 200 px piorava: 0,34 contra 0,27 em série); célula que já tem o máximo do carimbo é pulada;
+  com `dry_pickup` 1 o plano nem é lido. **Caminho desligado sem regressão**: `--bench bristles` e
+  `--bench carry_ink` iguais aos de antes dentro do ruído (carry 64 px: 0,105 contra 0,100–0,105).
+- **Memória**: um ladrilho de umidade por ladrilho tocado. Traço de 200 px atravessando 2048 px: 16 +
+  16 ladrilhos; desfazer 4,0 → 8,0 MB.
+- **Faixas em 8 bits** (50 passadas de um pincel que só arrasta, densidade 0,3, sobre degradê):
+  com `dry_pickup` 1 é igual ao desligado (pincel 244 níveis, maior salto 3; patch 380 níveis, salto
+  5). Com 0,2 os níveis caem (157 e 13) porque o degradê de baixo está seco e o pincel pega pouco
+  dele: deposita a própria cor lisa. É o comportamento pedido, não quantização (o maior salto do
+  pincel foi 2). O dither não foi necessário.
+- Limitações: no coop, desfazer não devolve a umidade (todos concordam; ver ADR §6). A fita tem
+  caminho próprio e não grava umidade (carimbo, cerdas e ligações gravam); o dedo não usa a tinta
+  molhada (modo fora da F21f). O relógio também anda em traço com a tinta desligada (é a contagem de
+  traços do documento) e no traço refeito pelo autoforma (F26), que seca um passo a mais.
+
 ### Editor de pincel, blocos 1–7 (o bloco 5 é a F21e)
 1. Ponta animada com quadros aleatórios ou em sequência (base das correntes).
 2. Textura editável e procedural; receita guardada só quando não é imagem fixa.
