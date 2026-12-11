@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(DRAW VERSION 0.2.19 LANGUAGES CXX)
+project(DRAW VERSION 0.2.20 LANGUAGES CXX)
 if (WIN32)
     enable_language(RC)
 endif()
@@ -162,6 +162,7 @@ set(ENGINE_SOURCES
     src/io/user_settings_bucket_io.cpp
     src/io/user_settings_palette_io.cpp
     src/io/user_settings_shape_io.cpp
+    src/io/user_settings_update_io.cpp
     src/io/workspace_profile_io.cpp
     src/io/abr_reader.cpp
     src/io/utf16_text.cpp
@@ -308,6 +309,8 @@ set(UI_SOURCES
     src/ui/common/ui_icons_linework.cpp
     src/ui/dialogs/about_dialog.cpp
     src/ui/forms/about_dialog.ui
+    src/ui/dialogs/update_checker.cpp
+    src/ui/dialogs/update_checker.hpp
     src/ui/tool_panels/tool_strip_widget.cpp
     src/ui/dialogs/log_viewer_dialog.cpp
     src/ui/dialogs/brightness_contrast_dialog.cpp
@@ -460,7 +463,10 @@ target_include_directories(draw_ui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(draw_ui PUBLIC draw_engine draw_net Qt6::Widgets Qt6::Svg)
+target_link_libraries(draw_ui PUBLIC draw_engine draw_net Qt6::Widgets Qt6::Svg Qt6::Network)
+
+# F37: a versão do app vem de um lugar só (project(DRAW VERSION ...)).
+target_compile_definitions(draw_ui PUBLIC DRAW_APP_VERSION="${PROJECT_VERSION}")
 
 qt_add_executable(DRAW
     MANUAL_FINALIZATION

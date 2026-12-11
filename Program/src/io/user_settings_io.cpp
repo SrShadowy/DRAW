@@ -118,6 +118,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsBucketIO::Write(writer.Stream(), sane.wand, kWandChunkMagic);   // F23f
     UserSettingsPaletteIO::Write(writer.Stream(), sane.palette);               // F30
     UserSettingsShapeIO::Write(writer.Stream(), sane.auto_shape);              // F26
+    UserSettingsUpdateIO::Write(writer.Stream(), sane.updates);                // F37
     return writer.Commit() == Status::Success;
 }
 
@@ -194,6 +195,10 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     const size_t shape_at = palette_at + UserSettingsPaletteIO::ChunkBytes(bytes.data() + palette_at,
                                                                           bytes.size() - palette_at);
     UserSettingsShapeIO::Read(bytes.data() + shape_at, bytes.size() - shape_at, s.auto_shape);
+    // F37: depois da forma automática. Ausente/corrompido = checar ao abrir (padrão).
+    const size_t update_at = shape_at + UserSettingsShapeIO::ChunkBytes(bytes.data() + shape_at,
+                                                                        bytes.size() - shape_at);
+    UserSettingsUpdateIO::Read(bytes.data() + update_at, bytes.size() - update_at, s.updates);
     Sanitize(s);
     out = std::move(s);
     return true;

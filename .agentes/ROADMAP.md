@@ -1,7 +1,7 @@
 # ROADMAP — o que falta no DRAW
 
 > Aqui fica o que está **por fazer**, cada frente com o seu **gate de saída** mensurável.
-> O que já foi entregue (F0–F20, F23, F26, F28–F30, F35 e outras) está em [`done.md`](done.md);
+> O que já foi entregue (F0–F20, F23, F26, F28–F30, F35, F37 e outras) está em [`done.md`](done.md);
 > referências a essas fases no código e em outros documentos apontam para lá.
 >
 > Regra de ouro: **uma frente por vez, com o código verde entre elas.** Refactor estrutural
@@ -247,43 +247,101 @@ das outras frentes. Só interface: não muda o motor de pincel (I8) nem o format
 
 ---
 
-## F37 — Aviso de atualização pelas tags do GitHub [PLANEJADA]
+## F38 — Visibilidade em grupos aninhados [PLANEJADA]
 
-Pedido do usuário em 2026-12-11. Objetivo: o DRAW verifica **sozinho**, de tempos em tempos, se há
-versão mais nova publicada em `SrShadowy/DRAW` e avisa. **Não** baixa nem instala nada sozinho. Só
-rede e interface: não mexe em pixel, undo, coop (I8) nem no motor (G3).
+Bug relatado pelo usuário em 2026-12-11: dá para colocar um grupo dentro de outro, mas **ocultar o
+grupo superior não oculta os grupos/camadas dentro dele no canvas**. Peso P/M. É correção de bug,
+escopo declarado pelo usuário; não depende das outras frentes.
 
 **Ponto de partida** (conferido no código em 2026-12-11):
-- A versão existe em três lugares: `project(DRAW VERSION 0.2.18)` em `Program/CMakeLists.txt`, a
-  string em `about_dialog.cpp` e o log em `main.cpp`. Sem uma fonte única, a comparação mente.
-- O site já aponta para `https://github.com/SrShadowy/DRAW/releases/latest`.
-- Não há cliente de atualização. `draw_net` já carrega o transporte do coop, mas acesso HTTP externo
-  é caso novo.
+- Um grupo é `LayerType::Folder` com filhos ligados por `ParentFolderId()` (`core/layer.hpp`,
+  `ui/layers/layer_reorder_handler.cpp`); `FindLayerById` resolve a hierarquia.
+- `Renderer::ResolveTileLayers` (`render/renderer.cpp:59–69`) consulta **uma** pasta pai para
+  `IsVisible()` e `Opacity()`. Não sobe a cadeia: ocultar um avô não afeta os netos no compositor.
+- `CollectVisibleActiveTiles` (`ui/canvas/canvas_render_handler.cpp:135–146`) também olha só o
+  `IsVisible()` da própria camada, sem considerar ancestrais — ladrilhos de filhos de um grupo
+  oculto podem continuar marcados como ativos.
+- `LayerBatchActions::ApplyVisibility` (`ui/layers/layer_batch_actions.cpp:32–37`) muda só o
+  `SetVisible` das camadas escolhidas, com histórico (I2); não propaga.
+- Já há teste de hierarquia (inclusive um ciclo artificial) em `test_coop_layer_tree.cpp` e de
+  visibilidade de pasta em `test_coop_layer_session.cpp`.
 
 **Sub-fases** (nesta ordem):
-- [ ] **F37a — Versão única e comparação.** Fonte única da versão (CMake → define/header). Comparador
-  semver puro e testável (`v0.2.19` > `0.2.18`; tag com ou sem `v`; pré-release ignorada por padrão),
-  sem Qt no motor.
-- [ ] **F37b — Consulta e cache.** Consulta assíncrona a `api.github.com/.../releases/latest` (a tag
-  publicada); sem release, cai para a lista de `tags`. Não bloqueia a UI, respeita timeout, offline e
-  o limite do GitHub (60 req/h sem token): no máximo **1 consulta por dia**, com resultado e ETag em
-  cache; "Verificar agora" fura o intervalo. Preferência para desligar a checagem automática.
-- [ ] **F37c — Aviso.** Aviso discreto (barra no canvas e/ou "Sobre") com a versão nova e um botão
-  "Ver novidades" que abre a página da release. Sem download nem execução automática. Teste com feed
-  falso.
+- [ ] **F38a — Visibilidade efetiva em `core/`.** Helper puro (sem Qt) que caminha
+  `ParentFolderId()` até a raiz e considera `IsVisible()` de todos os ancestrais; opacidade
+  efetiva = produto das opacidades da cadeia (decisão registrar se isso muda o desenho atual, que
+  multiplica só um nível). Conjunto visitado/limite de profundidade para não travar em ciclos.
+  Resolver fora de laço de pixel (G1/G1c).
+- [ ] **F38b — Aplicar no compositor e no canvas.** `ResolveTileLayers` e
+  `CollectVisibleActiveTiles` passam a usar o helper; invalidar o cache de ladrilhos quando um
+  grupo muda de visibilidade, para o resultado aparecer na hora.
+- [ ] **F38c — Coop e arquivo.** Nenhum campo novo: `.draw`/`.sai2` e as mensagens do coop seguem
+  iguais — visibilidade efetiva é derivada da árvore, não transmitida.
 
 **Gate de saída:**
-- Feed falso com versão maior avisa; igual ou menor não avisa; tag malformada, timeout e offline não
-  travam nem poluem a UI.
-- Preferência desligada: nenhuma requisição sai. Ligada: no máximo uma por dia (salvo "Verificar agora").
-- Sobre, log e CLI mostram a mesma versão (fonte única).
-- G3 = 0; GoldenReplay sem regenerar; nenhum pixel, undo ou coop muda.
-- Windows/Wine: a consulta não pode segurar a abertura da janela.
+- Árvore A → B → C: ocultar A esconde A, B e C no canvas; mostrar A devolve exatamente os mesmos
+  pixels (hash ladrilho a ladrilho, `tests/canvas_pixel_hash.hpp`).
+- Ciclo artificial entre pastas não trava e mantém o comportamento atual.
+- Undo/Redo do olho do grupo volta tudo num passo (I2/I3); nos dois lados do coop o canvas
+  termina igual.
+- GoldenReplay sem regenerar; G1/G1c/G2/G3/G3b/G4 vazios, G5 vazio, G6 = 1, G7 sem crescimento.
+- Windows/Wine: mesmo resultado do compositor.
 
-**Decisões em aberto:**
-1. Avisar onde: barra discreta no canvas (proposta), só no "Sobre", ou os dois?
-2. Consultar `releases/latest` (proposta) ou a lista de `tags` crua, que pode incluir tag de teste?
-3. Pré-release conta como atualização? Proposta: não, salvo preferência "incluir pré-releases".
+---
+
+## F39 — Mover e transformar grupo / várias camadas selecionadas [PLANEJADA]
+
+Pedido do usuário em 2026-12-11: poder **mover, redimensionar e transformar (Ctrl+T) o conteúdo
+de um grupo** — e também o das **camadas selecionadas**, já que hoje o Ctrl+T atua só na primeira
+selecionada. Peso G. Não depende da F38, mas reaproveita a visibilidade efetiva dela se estiver
+pronta.
+
+**Ponto de partida** (conferido no código em 2026-12-11):
+- `TransformTool::Begin` (`tools/transform_tool.cpp:46–53`) pega só `canvas.ActiveLayer()` e
+  recusa `LayerType::Folder` e Linework; `BeginPastedLayer` (`:72–79`) tem a mesma guarda. O
+  confirma/cancela e a transação ficam em `ui/canvas/canvas_selection_handler.cpp:164–211`.
+- `MoveTool::Nudge`, usado por `CanvasSelectionHandler::MoveActiveLayer` (`:290–297`), também
+  move uma camada por vez.
+- A seleção de **pixels** (retângulo/laço) e a seleção de **camadas** (painel, Shift +
+  `VisibleLayerIdsInOrder`) são coisas distintas; hoje o Ctrl+T não usa uma lista de camadas.
+- Grupo não tem grade própria: os pixels estão nas camadas filhas (`I1`, identidade por
+  `Layer::Id()`). F22c já prevê seleção múltipla por id para o liquify; reaproveitar a ideia sem
+  depender da F22.
+- Um gesto em N camadas precisa virar **um** item de desfazer (I2/I3); o coop precisa de
+  mensagem própria para os dois lados chegarem aos mesmos pixels (I8).
+
+**Sub-fases** (nesta ordem):
+- [ ] **F39a — Seleção múltipla de camadas.** Lista de `Layer::Id()` compartilhada entre painel e
+  canvas; Mover e Ctrl+T passam a consultá-la em vez de só `ActiveLayer()`. A seleção de pixels
+  continua limitando a área, quando houver.
+- [ ] **F39b — Mover.** Arraste e setas aplicam o mesmo delta a todas as camadas selecionadas e a
+  todo o conteúdo recursivo do grupo ativo, sem alterar `ParentFolderId()`; um item de desfazer.
+- [ ] **F39c — Ctrl+T conjunto.** Captura das camadas filhas/selecionadas numa imagem temporária,
+  transformação única (mover, escalar, girar, inclinar, distorcer, espelhar), confirma num passo
+  com Enter e cancela com Esc. Sem segundo compositor (I6) e sem reamostragem repetida.
+- [ ] **F39d — Coop e persistência.** Mensagem com os ids e os parâmetros da transformação;
+  versão nova no protocolo se o formato mudar. `.draw`/`.sai2` não ganham campo novo: a
+  transformação altera pixels das camadas, não a árvore.
+
+**Gate de saída:**
+- N camadas selecionadas e grupo com subgrupo: mover N px e transformar com o mesmo gesto gera os
+  mesmos pixels da transformação feita camada a camada (comparação por hash). Antes, só a primeira
+  selecionada mudava.
+- Um gesto = um item de desfazer; `Bytes()` medido; pico de RAM dentro do teto do topo deste
+  arquivo.
+- Grupo/camada bloqueada ou oculta: comportamento declarado antes da sub-fase. Linework fica de
+  fora da primeira versão, como em F8.
+- Mesmo resultado no Linux e no Wine; GoldenReplay sem regenerar; G1/G1c/G2/G3/G3b/G4 vazios,
+  G5 vazio, G6 = 1, G7 sem crescimento.
+
+**Decisões em aberto (responder antes da F39a):**
+1. "Selecionadas" significa as camadas marcadas no painel, o que estiver selecionado no canvas,
+   ou as duas? Proposta: as duas, numa lista única de `Layer::Id()`.
+2. Subgrupos entram recursivamente? Proposta: sim.
+3. Camadas ocultas/bloqueadas dentro do grupo viajam com a transformação? Proposta: ocultas sim
+   (para voltarem alinhadas), bloqueadas não.
+4. O Ctrl+T transforma o **conteúdo**, mantendo camadas e hierarquia (proposta), ou achata o
+   grupo numa camada só?
 
 ---
 

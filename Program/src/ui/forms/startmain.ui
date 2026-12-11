@@ -39,13 +39,13 @@
        </sizepolicy>
       </property>
       <property name="frameShape">
-       <enum>QFrame::NoFrame</enum>
+       <enum>QFrame::Shape::NoFrame</enum>
       </property>
       <property name="verticalScrollBarPolicy">
-       <enum>Qt::ScrollBarAlwaysOff</enum>
+       <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
       </property>
       <property name="horizontalScrollBarPolicy">
-       <enum>Qt::ScrollBarAsNeeded</enum>
+       <enum>Qt::ScrollBarPolicy::ScrollBarAsNeeded</enum>
       </property>
       <property name="widgetResizable">
        <bool>true</bool>
@@ -54,12 +54,9 @@
      </widget>
     </item>
     <item>
-     <!-- F11b: cada aba carrega ◇ (desacoplar) e × (fechar). A primeira aba entra no código. -->
-     <widget class="Draw::DocTabBar" name="DocTabBar"/>
+     <widget class="Draw::DocTabBar" name="DocTabBar" native="true"/>
     </item>
     <item>
-     <!-- F11: o canvas mora aqui. Solto, o slot mostra o aviso (ou o retrato da aba encaixada, F11b);
-          reencaixar devolve o MESMO CanvasWidget (G6 = 1), inserido no código. -->
      <widget class="QWidget" name="canvasSlot">
       <layout class="QVBoxLayout" name="canvasSlotLayout" stretch="0,1">
        <property name="spacing">
@@ -84,12 +81,12 @@
 Reencaixe pela janela dele ou pelo menu Visualização.</string>
          </property>
          <property name="alignment">
-          <set>Qt::AlignCenter</set>
+          <set>Qt::AlignmentFlag::AlignCenter</set>
          </property>
         </widget>
        </item>
        <item>
-        <widget class="Draw::CanvasSnapshotView" name="CanvasSnapshotView"/>
+        <widget class="Draw::CanvasSnapshotView" name="CanvasSnapshotView" native="true"/>
        </item>
       </layout>
      </widget>
@@ -97,14 +94,6 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
    </layout>
   </widget>
   <widget class="QMenuBar" name="menubar">
-   <property name="geometry">
-    <rect>
-     <x>0</x>
-     <y>0</y>
-     <width>1103</width>
-     <height>23</height>
-    </rect>
-   </property>
    <widget class="QMenu" name="menuArquivo">
     <property name="title">
      <string>&amp;Arquivo</string>
@@ -197,7 +186,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
    </widget>
    <widget class="QMenu" name="menuSettings">
     <property name="title">
-     <string>ajustes</string>
+     <string>&amp;Ajustes</string>
     </property>
     <addaction name="actionPreferencias"/>
    </widget>
@@ -237,7 +226,6 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <number>2</number>
    </attribute>
    <widget class="QTabWidget" name="colorTabs">
-    <!-- A aba "Recentes" (F30) entra no código: o widget recebe a loja de preferências. -->
     <widget class="Draw::ColorWheelWidget" name="colorWheel">
      <attribute name="title">
       <string>Roda</string>
@@ -255,7 +243,6 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     </widget>
    </widget>
   </widget>
-  <!-- O painel de camadas entra no código: o widget recebe o canvas. -->
   <widget class="QDockWidget" name="DockLayer">
    <property name="windowTitle">
     <string>Camadas</string>
@@ -495,7 +482,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <string>Ctrl+,</string>
    </property>
    <property name="menuRole">
-    <enum>QAction::PreferencesRole</enum>
+    <enum>QAction::MenuRole::PreferencesRole</enum>
    </property>
   </action>
   <action name="actionImportarImagem">
@@ -519,33 +506,33 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
    </property>
   </action>
   <action name="ActionViewGrayscale">
-   <property name="text">
-    <string>Ver em Preto e Branco</string>
-   </property>
    <property name="checkable">
     <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Ver em Preto e Branco</string>
    </property>
    <property name="statusTip">
     <string>Conferir valores em escala de cinza sem alterar a pintura (Ctrl+Shift+K)</string>
    </property>
   </action>
   <action name="ActionReferenceWindow">
-   <property name="text">
-    <string>Janela de Referência</string>
-   </property>
    <property name="checkable">
     <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Janela de Referência</string>
    </property>
    <property name="statusTip">
     <string>Mostrar uma imagem de referencia com zoom, giro e conta-gotas</string>
    </property>
   </action>
   <action name="actionCanvasFlutuante">
-   <property name="text">
-    <string>Canvas Flutuante</string>
-   </property>
    <property name="checkable">
     <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Canvas Flutuante</string>
    </property>
    <property name="statusTip">
     <string>Destacar a aba ativa numa janela propria (as outras abas continuam encaixadas)</string>
@@ -582,11 +569,6 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
    <header>src/ui/tool_panels/quick_bar_widget.hpp</header>
   </customwidget>
   <customwidget>
-   <class>Draw::DocTabBar</class>
-   <extends>QTabBar</extends>
-   <header>src/ui/document/doc_tab_bar.hpp</header>
-  </customwidget>
-  <customwidget>
    <class>Draw::CanvasSnapshotView</class>
    <extends>QWidget</extends>
    <header>src/ui/canvas/canvas_snapshot_view.hpp</header>
@@ -615,6 +597,11 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
    <class>Draw::NavigatorWidget</class>
    <extends>QWidget</extends>
    <header>src/ui/canvas/navigator_widget.hpp</header>
+  </customwidget>
+  <customwidget>
+   <class>Draw::DocTabBar</class>
+   <extends>QWidget</extends>
+   <header>src/ui/document/doc_tab_bar.hpp</header>
   </customwidget>
  </customwidgets>
  <resources/>

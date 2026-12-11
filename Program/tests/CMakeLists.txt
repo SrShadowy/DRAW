@@ -434,6 +434,9 @@ draw_suite_group(test_suite_engine BrushEditorEngine
 # interface porque o mover (tools/move_tool) está no draw_ui.
 draw_suite_test(test_suite_ui WetPaint test_wet_paint.cpp)
 
+# F37 — aviso de atualização: comparação de versões e leitura da release (sem rede).
+draw_suite_test(test_suite_ui UpdateCheck test_update_check.cpp)
+
 # Fecha os grupos (precisa vir depois de todos os draw_suite_test).
 draw_finalize_suite(test_suite_engine "")
 draw_finalize_suite(test_suite_net Qt6::Network draw_net)

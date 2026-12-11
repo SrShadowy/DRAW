@@ -2,6 +2,7 @@
 #include "ui_preferences_dialog.h"
 
 #include "../canvas/canvas_widget.hpp"
+#include "../dialogs/update_checker.hpp"
 #include "shortcuts_preferences_page.hpp"
 #include "theme_editor_page.hpp"
 #include "theme_preview_session.hpp"
@@ -55,6 +56,8 @@ void PreferencesDialog::SetupGeneral() {
     ui->autosaveInterval->setEnabled(settings_.autosave_enabled);
     ui->historyMb->setValue(static_cast<int>(settings_.history_max_megabytes));
     ui->historySteps->setValue(static_cast<int>(settings_.history_max_steps));
+    ui->checkUpdatesOnStartup->setChecked(settings_.updates.check_on_startup);
+    connect(ui->checkUpdatesNow, &QPushButton::clicked, this, &PreferencesDialog::CheckUpdatesNow);
     connect(ui->autosaveEnabled, &QCheckBox::toggled,
             ui->autosaveInterval, &QSpinBox::setEnabled);
 
@@ -63,6 +66,34 @@ void PreferencesDialog::SetupGeneral() {
     ui->autoShapeHold->setSuffix(QStringLiteral(" ms"));
     LoadAutoShape();
     connect(ui->autoShapeEnabled, &QCheckBox::toggled, ui->autoShapeHold, &QSpinBox::setEnabled);
+}
+
+void PreferencesDialog::CheckUpdatesNow() {
+    if (!update_checker_) {
+        update_checker_ = new UpdateChecker(this);
+    }
+    ui->checkUpdatesNow->setEnabled(false);
+    ui->updateCheckStatus->setText(QStringLiteral("Verificando..."));
+
+    update_checker_->CheckNow(this, QString::fromLatin1(DRAW_APP_VERSION),
+                              [this](UpdateChecker::CheckResult result, const QString& tag) {
+        ui->checkUpdatesNow->setEnabled(true);
+        switch (result) {
+        case UpdateChecker::CheckResult::Newer:
+            ui->updateCheckStatus->setText(
+                QStringLiteral("Nova versão disponível: %1.").arg(NormalizeVersion(tag)));
+            break;
+        case UpdateChecker::CheckResult::UpToDate:
+            ui->updateCheckStatus->setText(
+                QStringLiteral("Você já está na última versão (%1).")
+                    .arg(QString::fromLatin1(DRAW_APP_VERSION)));
+            break;
+        case UpdateChecker::CheckResult::Failed:
+            ui->updateCheckStatus->setText(
+                QStringLiteral("Não foi possível verificar agora. Confira a conexão."));
+            break;
+        }
+    });
 }
 
 void PreferencesDialog::LoadAutoShape() {
@@ -244,6 +275,8 @@ void PreferencesDialog::ResetToDefaults() {
     ui->autosaveInterval->setValue(static_cast<int>(settings_.autosave_interval_seconds));
     ui->historyMb->setValue(static_cast<int>(settings_.history_max_megabytes));
     ui->historySteps->setValue(static_cast<int>(settings_.history_max_steps));
+    ui->checkUpdatesOnStartup->setChecked(settings_.updates.check_on_startup);
+    ui->updateCheckStatus->clear();
     ui->alwaysOnTop->setChecked(settings_.floating_always_on_top);
     LoadAutoShape();
     shortcuts_page_->SetRegistry(ShortcutRegistry());
@@ -257,6 +290,7 @@ void PreferencesDialog::CommitChanges() {
     settings_.history_max_megabytes = static_cast<uint32_t>(ui->historyMb->value());
     settings_.history_max_steps = static_cast<uint32_t>(ui->historySteps->value());
     settings_.floating_always_on_top = ui->alwaysOnTop->isChecked();
+    settings_.updates.check_on_startup = ui->checkUpdatesOnStartup->isChecked();
     settings_.auto_shape.enabled = ui->autoShapeEnabled->isChecked();
     settings_.auto_shape.hold_ms = ui->autoShapeHold->value();
     settings_.shortcut_overrides = shortcuts_page_->Edited().ToOverrides();

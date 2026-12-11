@@ -3,6 +3,7 @@
 #include "user_settings_bucket_io.hpp"
 #include "user_settings_palette_io.hpp"
 #include "user_settings_shape_io.hpp"
+#include "user_settings_update_io.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -73,6 +74,8 @@ struct UserSettings {
     PaletteData palette;
     // F26: forma automática (anexo próprio, ver user_settings_shape_io.hpp).
     AutoShapeSettings auto_shape;
+    // F37: verificar atualizações ao abrir (anexo próprio, ver user_settings_update_io.hpp).
+    UpdateSettings updates;
 };
 
 class UserSettingsIO {

@@ -132,6 +132,32 @@ Shift soma, Ctrl subtrai (Alt é do conta-gotas), com contorno tracejado e selo 
   Cancelar reverte.
 - Limite: parte dos painéis só reflete o tema depois de reiniciar.
 
+### F37 — Aviso de atualização pelas releases do GitHub (2026-12-11)
+- Preferência "Verificar atualizações ao abrir" em Preferências → Geral (padrão ligada), guardada num
+  apêndice `DRAWUPD1` no fim do `settings.bin`: arquivo sem o apêndice lê o padrão e o leitor antigo
+  ignora os bytes extras.
+- `UpdateChecker` faz GET assíncrono a `api.github.com/.../releases/latest` 1,2 s depois de a janela
+  abrir, com timeout de 10 s; nada bloqueia a UI. O limite anônimo do GitHub (60 req/h por IP) pode
+  devolver 403, então há fallback: lê o `Location` do 302 de `github.com/.../releases/latest` (sem
+  baixar o HTML) e extrai a tag.
+- Comparação numérica por ponto (`0.2.10 > 0.2.9`), ignorando o prefixo `v` e sufixos `-beta`/`+build`.
+  Só avisa se a release for maior, num `QMessageBox` não modal com "Baixar" (abre a página da release
+  no navegador) e "Depois". Nada é baixado ou executado.
+- Preferências → Geral também tem **"Verificar agora"**, que funciona com a opção ao abrir desligada.
+  O resultado aparece ao lado do botão ("já está na última versão", "nova versão disponível" ou
+  "não foi possível verificar"), e o aviso com "Baixar" continua sendo o mesmo.
+- Versão local numa fonte só: `DRAW_APP_VERSION`, gerada de `project(DRAW VERSION ...)` e usada no
+  log/`applicationVersion` (`main.cpp`), no "Sobre" e na checagem. `main.cpp` deixou de gravar
+  `0.2.18` fixo e de usar `kCoopAppVersion` como versão do app.
+- Funções puras (`NormalizeVersion`, `CompareVersions`, `ParseLatestReleaseJson`,
+  `ParseTagFromReleaseUrl`) testadas em `UpdateCheck`, sem rede.
+- Verificado: 90/90; smoke real com a API em 403 caiu no fallback e leu `v0.2.18` sem avisar (local
+  0.2.19). Nenhum pixel, undo ou coop muda; G3 continua 0.
+- Limitações: sem cache/ETag nem limite diário — cada consulta (ao abrir ou manual) gasta uma
+  requisição, e o fallback gasta outra na página; sem fallback para a lista de `tags` quando não há
+  release; não repete a checagem automaticamente durante a sessão. Rodar o build Windows/Wine antes
+  de publicar.
+
 ---
 
 ## F13 — Smudge / Dedo

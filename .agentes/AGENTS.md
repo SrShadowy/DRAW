@@ -13,7 +13,7 @@
 - **Stack**: C++20 · Qt 6 Widgets · CMake + Ninja · Linux (Wayland/X11) e Windows.
 - **Build**: `cmake -B build/Desktop_Debug -G Ninja -S . && ninja -C build/Desktop_Debug`
 - **Executar**: `QT_QPA_PLATFORM=offscreen ./build/Desktop_Debug/DRAW` (headless) · `./run.sh`
-- **Teste**: CTest em `Program/tests/`, **87/87 passando** (2026-12-10; detalhes no `AGENTS.md` da raiz).
+- **Teste**: CTest em `Program/tests/`, **90/90 passando** (2026-12-11; detalhes no `AGENTS.md` da raiz).
   Comando: `QT_QPA_PLATFORM=offscreen nice -n 19 ctest --test-dir build/Desktop_Debug -j2` (leve: o
   usuário pediu; `-j` alto trava a máquina).
 - **Regime**: `A` (projeto próprio, sem upstream de merge). **Ledger**: `n/a`.

@@ -81,6 +81,33 @@
        <item row="5" column="1">
         <widget class="QSpinBox" name="autoShapeHold"/>
        </item>
+       <item row="6" column="0" colspan="2">
+        <widget class="QCheckBox" name="checkUpdatesOnStartup">
+         <property name="toolTip">
+          <string>Consulta a página de releases do DRAW no GitHub ao abrir. Nada é baixado ou instalado automaticamente.</string>
+         </property>
+         <property name="text">
+          <string>Verificar atualizações ao abrir</string>
+         </property>
+        </widget>
+       </item>
+       <item row="7" column="0">
+        <widget class="QPushButton" name="checkUpdatesNow">
+         <property name="toolTip">
+          <string>Consulta agora, mesmo com a verificação ao abrir desligada. Nada é baixado ou instalado automaticamente.</string>
+         </property>
+         <property name="text">
+          <string>Verificar agora</string>
+         </property>
+        </widget>
+       </item>
+       <item row="7" column="1">
+        <widget class="QLabel" name="updateCheckStatus">
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
       </layout>
      </widget>
      <widget class="QWidget" name="interfaceTab">

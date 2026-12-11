@@ -2,9 +2,17 @@
 // layout (F9b/F9c), atalhos (F12) e limites do histórico.
 
 #include "startmain.h"
+#include "../dialogs/update_checker.hpp"
 #include "../workspace/window_layout_builder.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
 #include <QTimer>
+
+namespace {
+
+// F37: espera a janela aparecer antes de consultar; a consulta em si é assíncrona.
+constexpr int kUpdateCheckDelayMs = 1200;
+
+} // namespace
 
 void StartMain::InitializeDefaultStateAndPersistence() {
     const Draw::Color32 init_col(230, 40, 40, 255);
@@ -45,6 +53,14 @@ void StartMain::InitializeDefaultStateAndPersistence() {
     QTimer::singleShot(100, this, [this]() {
         CheckRecoverySession();
     });
+
+    // F37: aviso de atualização ao abrir. Assíncrono e só visual; nada é baixado.
+    if (settings_store_.Settings().updates.check_on_startup) {
+        QTimer::singleShot(kUpdateCheckDelayMs, this, [this]() {
+            auto* checker = new Draw::UpdateChecker(this);
+            checker->CheckAndNotify(this, QString::fromLatin1(DRAW_APP_VERSION));
+        });
+    }
 }
 
 void StartMain::ApplyHistoryLimits(Draw::HistoryManager& history) const {

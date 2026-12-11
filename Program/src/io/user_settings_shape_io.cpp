@@ -46,6 +46,14 @@ void UserSettingsShapeIO::Write(std::ostream& out, const AutoShapeSettings& sett
     out.write(reinterpret_cast<const char*>(&chunk), sizeof(chunk));
 }
 
+size_t UserSettingsShapeIO::ChunkBytes(const uint8_t* data, size_t size) noexcept {
+    if (!data || size < sizeof(AutoShapeChunkV1) ||
+        std::memcmp(data, kAutoShapeChunkMagic, sizeof(kAutoShapeChunkMagic)) != 0) {
+        return 0;
+    }
+    return sizeof(AutoShapeChunkV1);
+}
+
 bool UserSettingsShapeIO::Read(const uint8_t* data, size_t size, AutoShapeSettings& out) {
     if (!data || size < sizeof(AutoShapeChunkV1)) {
         return false;

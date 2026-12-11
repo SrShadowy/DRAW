@@ -62,6 +62,7 @@ void TestRoundTrip() {
     in.floating_always_on_top = true;
     in.coop_nick = "Sumi";
     in.coop_last_address = "192.168.0.10:47777";
+    in.updates.check_on_startup = false;
     assert(UserSettingsIO::Save(path, in));
 
     UserSettings out;
@@ -73,6 +74,7 @@ void TestRoundTrip() {
     assert(out.floating_always_on_top == in.floating_always_on_top);
     assert(out.coop_nick == in.coop_nick);
     assert(out.coop_last_address == in.coop_last_address);
+    assert(out.updates.check_on_startup == in.updates.check_on_startup);
 }
 
 // Teste 2 — arquivo ausente => padroes de fabrica (Load false, sem tocar no out).
@@ -90,6 +92,7 @@ void TestDefaultsWhenMissing() {
     assert(defaults.history_max_megabytes == kDefaultHistoryMegabytes);
     assert(defaults.history_max_steps == kDefaultHistorySteps);
     assert(defaults.floating_always_on_top == (kDefaultFloatingAlwaysOnTop != 0));
+    assert(defaults.updates.check_on_startup == (kDefaultCheckUpdatesOnStartup != 0));
 }
 
 // Teste 3 — Sanitize traz para a faixa (nao descarta o arquivo) e trunca textos.

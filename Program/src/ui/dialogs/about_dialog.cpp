@@ -119,9 +119,10 @@ void AboutDialog::SetupProgramUi() {
     ui->lblDescription->setStyleSheet(ThemeProject::AboutModalTheme::BodyLabelStyle());
 
     const QString platform_name = QGuiApplication::platformName();
-    ui->lblVersion->setText(QString("Versão 0.2.19 (64-bit • %1 • Qt %2)")
-                                .arg(platform_name.isEmpty() ? "Desktop" : platform_name)
-                                .arg(qVersion()));
+    ui->lblVersion->setText(QString("Versão %1 (64-bit • %2 • Qt %3)")
+                                .arg(QString::fromLatin1(DRAW_APP_VERSION),
+                                     platform_name.isEmpty() ? "Desktop" : platform_name,
+                                     qVersion()));
     ui->lblDescription->setText(QString(
         "Software de desenho e pintura digital projetado com foco em leveza, "
         "fluidez e estabilização precisa de traço.<br><br>"

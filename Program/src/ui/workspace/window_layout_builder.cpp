@@ -34,6 +34,7 @@ void WindowLayoutBuilder::SetupCentralLayout(StartMain& window) {
                      [&window](int index) { window.FloatDocument(index); });
 
     window.canvas_slot_ = ui->canvasSlot;
+    //window.canvas_slot_ = ui->canvasSlotLayout;
     window.canvas_placeholder_ = ui->CanvasFloatingPlaceholder;
     window.canvas_placeholder_->hide();
     // F11b: com o canvas vivo numa janela flutuante, a area central mostra o retrato da aba

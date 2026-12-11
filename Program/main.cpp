@@ -50,7 +50,7 @@ void OpenInitialDocumentIfPresent(StartMain& window, const std::string& open_doc
 int main(int argc, char *argv[])
 {
     QApplication a(argc, argv);
-    QApplication::setApplicationVersion(Draw::Coop::kCoopAppVersion);
+    QApplication::setApplicationVersion(QString::fromLatin1(DRAW_APP_VERSION));
     Draw::InstallAppAppearance();
 
     Draw::QtLoggerBridge::Install();
@@ -58,7 +58,7 @@ int main(int argc, char *argv[])
         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation).toStdString());
     Draw::BrushTip::SetImageFileLoader(&Draw::BrushTipFromImageFile);
     Draw::RegisterQtRasterCodec();
-    LOG_INFO("App", "=== DRAW Studio v0.2.18 Inicializado ===");
+    LOG_INFO("App", "=== DRAW Studio v{} Inicializado ===", DRAW_APP_VERSION);
     LOG_INFO("App", "Sistema: {} | Qt Versão: {}",
              QSysInfo::prettyProductName().toStdString(),
              QT_VERSION_STR);

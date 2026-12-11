@@ -17,6 +17,8 @@ public:
     static void Write(std::ostream& out, const AutoShapeSettings& settings);
     // false = ausente, de outro tipo ou corrompido (`out` fica como estava).
     static bool Read(const uint8_t* data, size_t size, AutoShapeSettings& out);
+    // Bytes do apêndice que começa em `data` (0 se não houver), para achar o seguinte.
+    [[nodiscard]] static size_t ChunkBytes(const uint8_t* data, size_t size) noexcept;
     static void Sanitize(AutoShapeSettings& settings) noexcept;
 };
 
