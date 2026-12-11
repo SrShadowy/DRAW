@@ -48,7 +48,6 @@ public:
     void CheckAndNotify(QWidget* dialog_parent, const QString& current_version);
 
     // Checagem manual (Preferências): faz o mesmo GET e sempre devolve o resultado no callback.
-    // Se houver versão nova, o mesmo aviso com "Baixar" também aparece.
     void CheckNow(QWidget* dialog_parent, const QString& current_version, ResultCallback done);
 
 private:
