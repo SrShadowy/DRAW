@@ -19,7 +19,6 @@ constexpr uint32_t kFrameChunk = MakeFourCC('F', 'R', 'A', 'M');
 constexpr uint32_t kTextureChunk = MakeFourCC('T', 'E', 'X', '0');
 constexpr uint32_t kMetaChunk = MakeFourCC('M', 'E', 'T', 'A');
 
-constexpr int kZlibCompressionLevel = 6;
 constexpr uint32_t kChunkHeaderBytes = 8;
 constexpr uint32_t kMaskHeaderBytes = 8;   // largura + altura
 constexpr std::size_t kMaxChunkBytes = 8u << 20;
@@ -43,7 +42,7 @@ void AppendChunk(std::vector<uint8_t>& out, uint32_t tag, const std::vector<uint
     out.insert(out.end(), payload.begin(), payload.end());
 }
 
-bool AppendMaskChunk(std::vector<uint8_t>& out, uint32_t tag, const BrushTip& tip) {
+bool AppendMaskChunk(std::vector<uint8_t>& out, uint32_t tag, const BrushTip& tip, int zlib_level) {
     const int width = tip.Width();
     const int height = tip.Height();
     if (width <= 0 || height <= 0) {
@@ -63,7 +62,7 @@ bool AppendMaskChunk(std::vector<uint8_t>& out, uint32_t tag, const BrushTip& ti
     uLongf comp_len = bound_bytes;
     const int z_res = compress2(payload.data() + kMaskHeaderBytes, &comp_len,
                                 reinterpret_cast<const Bytef*>(tip.Mask().data()), raw_bytes,
-                                kZlibCompressionLevel);
+                                zlib_level);
     if (z_res != Z_OK) {
         return false;
     }
@@ -95,7 +94,7 @@ std::shared_ptr<BrushTip> ReadMaskChunk(const std::vector<uint8_t>& payload) {
 
 } // namespace
 
-bool BrushFileBytes(const BrushPreset& preset, std::vector<uint8_t>& out_bytes) {
+bool BrushFileBytes(const BrushPreset& preset, std::vector<uint8_t>& out_bytes, int mask_zlib_level) {
     BrushPreset copy = preset;
     copy.is_builtin = false;
     copy.tip_image_path.clear();
@@ -113,15 +112,15 @@ bool BrushFileBytes(const BrushPreset& preset, std::vector<uint8_t>& out_bytes) 
     AppendChunk(bytes, kMetaChunk, meta_payload);
     bool ok = true;
     if (copy.params.custom_tip) {
-        ok = AppendMaskChunk(bytes, kTipChunk, *copy.params.custom_tip);
+        ok = AppendMaskChunk(bytes, kTipChunk, *copy.params.custom_tip, mask_zlib_level);
     }
     for (std::size_t i = 0; ok && i < copy.params.tip_frames.size() && i < kBrushFileMaxFrames; ++i) {
         if (copy.params.tip_frames[i]) {
-            ok = AppendMaskChunk(bytes, kFrameChunk, *copy.params.tip_frames[i]);
+            ok = AppendMaskChunk(bytes, kFrameChunk, *copy.params.tip_frames[i], mask_zlib_level);
         }
     }
     if (ok && copy.params.texture) {
-        ok = AppendMaskChunk(bytes, kTextureChunk, *copy.params.texture);
+        ok = AppendMaskChunk(bytes, kTextureChunk, *copy.params.texture, mask_zlib_level);
     }
     if (!ok) {
         return false;
@@ -149,19 +148,29 @@ bool SaveBrushFile(const std::string& file_path, const BrushPreset& preset) {
 }
 
 bool LoadBrushFile(const std::string& file_path, BrushPreset& out_preset) {
-    std::ifstream in(file_path, std::ios::binary);
+    std::ifstream in(file_path, std::ios::binary | std::ios::ate);
     if (!in.is_open()) {
         return false;
     }
-    char magic[sizeof(kBrushFileMagic)]{};
-    if (!in.read(magic, sizeof(magic)) || std::memcmp(magic, kBrushFileMagic, sizeof(magic)) != 0) {
+    const std::streamoff size = in.tellg();
+    if (size <= 0 || static_cast<std::size_t>(size) > kBrushFileMaxBytes) {
         return false;
     }
-    uint8_t version_bytes[4]{};
-    if (!in.read(reinterpret_cast<char*>(version_bytes), sizeof(version_bytes))) {
+    std::vector<uint8_t> bytes(static_cast<std::size_t>(size));
+    in.seekg(0);
+    if (!in.read(reinterpret_cast<char*>(bytes.data()), size)) {
         return false;
     }
-    if (ReadU32(version_bytes) != kBrushFileVersion) {
+    return ParseBrushFileBytes(bytes.data(), bytes.size(), out_preset);
+}
+
+bool ParseBrushFileBytes(const uint8_t* data, std::size_t size, BrushPreset& out_preset) {
+    constexpr std::size_t kHeaderBytes = sizeof(kBrushFileMagic) + sizeof(uint32_t);
+    if (data == nullptr || size < kHeaderBytes ||
+        std::memcmp(data, kBrushFileMagic, sizeof(kBrushFileMagic)) != 0) {
+        return false;
+    }
+    if (ReadU32(data + sizeof(kBrushFileMagic)) != kBrushFileVersion) {
         return false;
     }
 
@@ -171,20 +180,19 @@ bool LoadBrushFile(const std::string& file_path, BrushPreset& out_preset) {
     std::shared_ptr<BrushTip> texture;
     std::vector<std::shared_ptr<BrushTip>> frames;
 
-    while (in.peek() != std::char_traits<char>::eof()) {
-        uint8_t header[kChunkHeaderBytes]{};
-        if (!in.read(reinterpret_cast<char*>(header), sizeof(header))) {
+    std::size_t pos = kHeaderBytes;
+    while (pos < size) {
+        if (size - pos < kChunkHeaderBytes) {
             return false;
         }
-        const uint32_t tag = ReadU32(header);
-        const uint32_t size = ReadU32(header + 4);
-        if (size > kMaxChunkBytes) {
+        const uint32_t tag = ReadU32(data + pos);
+        const uint32_t chunk_size = ReadU32(data + pos + 4);
+        pos += kChunkHeaderBytes;
+        if (chunk_size > kMaxChunkBytes || chunk_size > size - pos) {
             return false;
         }
-        std::vector<uint8_t> payload(size);
-        if (size > 0 && !in.read(reinterpret_cast<char*>(payload.data()), static_cast<std::streamsize>(size))) {
-            return false;
-        }
+        const std::vector<uint8_t> payload(data + pos, data + pos + chunk_size);
+        pos += chunk_size;
 
         if (tag == kMetaChunk) {
             meta.assign(payload.begin(), payload.end());

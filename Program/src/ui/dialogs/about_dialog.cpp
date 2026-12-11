@@ -119,7 +119,7 @@ void AboutDialog::SetupProgramUi() {
     ui->lblDescription->setStyleSheet(ThemeProject::AboutModalTheme::BodyLabelStyle());
 
     const QString platform_name = QGuiApplication::platformName();
-    ui->lblVersion->setText(QString("Versão 0.2.18 (64-bit • %1 • Qt %2)")
+    ui->lblVersion->setText(QString("Versão 0.2.19 (64-bit • %1 • Qt %2)")
                                 .arg(platform_name.isEmpty() ? "Desktop" : platform_name)
                                 .arg(qVersion()));
     ui->lblDescription->setText(QString(

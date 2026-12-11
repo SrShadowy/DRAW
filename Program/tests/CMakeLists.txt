@@ -419,6 +419,7 @@ draw_suite_test(test_suite_ui BrushEditor test_brush_editor.cpp)
 #   Sensors — bloco 5, sensores com curva (entradas, alvos, JSON);
 #   BrushFile — F21c, um pincel num .drawbrush;
 #   BrushStore — F21i, um .drawbrush por pincel, ordem da paleta e migração do JSON antigo.
+#   BrushPack — F21i, pacote .drawbrushes (vários pincéis num fluxo zlib).
 draw_suite_group(test_suite_engine BrushEditorEngine
     Ribbon test_ribbon.cpp
     TextureProcedural test_texture_procedural.cpp
@@ -426,7 +427,8 @@ draw_suite_group(test_suite_engine BrushEditorEngine
     ColorJitter test_color_jitter.cpp
     Sensors test_sensors.cpp
     BrushFile test_brush_file.cpp
-    BrushStore test_brush_store.cpp)
+    BrushStore test_brush_store.cpp
+    BrushPack test_brush_pack.cpp)
 
 # F21h: tinta molhada entre traços (plano de umidade, pega, desfazer, mover). Fica no grupo de
 # interface porque o mover (tools/move_tool) está no draw_ui.

@@ -1,6 +1,7 @@
 #include "brush_import.hpp"
 #include "../../io/gbr_reader.hpp"
 #include "../../io/brush_file.hpp"
+#include "../../io/brush_pack.hpp"
 #include "abr_brush_import.hpp"
 #include "../qt_bridge/brush_tip_qt_adapter.hpp"
 #include "brush_mask_png.hpp"
@@ -160,20 +161,10 @@ BrushImportReport BuildGimpBrushPresets(const QString& path, const QString& tips
     return report;
 }
 
-// F21c: um .drawbrush vira um preset só; as máscaras voltam a PNG (tips/ e textures/) para o JSON
-// dos presets continuar guardando o pincel inteiro como hoje.
-BrushImportReport BuildDrawBrushPreset(const QString& path, const QString& tips_dir) {
-    BrushImportReport report;
-    BrushPreset preset;
-    if (!LoadBrushFile(path.toStdString(), preset)) {
-        report.error = QStringLiteral("Arquivo .drawbrush inválido ou corrompido.");
-        return report;
-    }
-    if (preset.name.empty()) {
-        preset.name = FileSafeStem(path).toStdString();
-    }
-
-    const QString base = QString("%1_%2").arg(FileSafeStem(path)).arg(QDateTime::currentMSecsSinceEpoch());
+// F21c: um pincel lido de .drawbrush/.drawbrushes vira preset novo; as máscaras voltam a PNG (tips/ e
+// textures/) como no restante da importação. false = PNG não gravado (motivo em report.error).
+bool AdoptDrawBrushPreset(BrushPreset preset, const QString& base, const QString& tips_dir,
+                          BrushImportReport& report) {
     // Importar cria um pincel novo: id próprio (o do arquivo pode colidir com um embutido ou já
     // existir, ex.: ao reimportar o .drawbrush de um pincel embutido).
     preset.id = ("import_" + base).toStdString();
@@ -185,7 +176,7 @@ BrushImportReport BuildDrawBrushPreset(const QString& path, const QString& tips_
         const QString tip_path = tips.filePath(base + QStringLiteral("_tip.png"));
         if (!WriteMaskPng(*preset.params.custom_tip, tip_path)) {
             report.error = QStringLiteral("Não foi possível gravar a ponta importada.");
-            return report;
+            return false;
         }
         preset.tip_image_path = tip_path.toStdString();
         preset.tip_frame_paths.clear();
@@ -196,7 +187,7 @@ BrushImportReport BuildDrawBrushPreset(const QString& path, const QString& tips_
                     frame_path = tips.filePath(base + QStringLiteral("_f%1.png").arg(i + 1));
                     if (!WriteMaskPng(*preset.params.tip_frames[i], frame_path)) {
                         report.error = QStringLiteral("Não foi possível gravar os quadros importados.");
-                        return report;
+                        return false;
                     }
                 }
                 preset.tip_frame_paths.push_back(frame_path.toStdString());
@@ -208,14 +199,53 @@ BrushImportReport BuildDrawBrushPreset(const QString& path, const QString& tips_
         const QString texture_path = textures.filePath(base + QStringLiteral("_texture.png"));
         if (!WriteMaskPng(*preset.params.texture, texture_path)) {
             report.error = QStringLiteral("Não foi possível gravar a textura importada.");
-            return report;
+            return false;
         }
         preset.texture_path = texture_path.toStdString();
     }
 
     preset.is_builtin = false;
     report.presets.push_back(std::move(preset));
-    report.ok = true;
+    return true;
+}
+
+BrushImportReport BuildDrawBrushPreset(const QString& path, const QString& tips_dir) {
+    BrushImportReport report;
+    BrushPreset preset;
+    if (!LoadBrushFile(path.toStdString(), preset)) {
+        report.error = QStringLiteral("Arquivo .drawbrush inválido ou corrompido.");
+        return report;
+    }
+    if (preset.name.empty()) {
+        preset.name = FileSafeStem(path).toStdString();
+    }
+    const QString base = QString("%1_%2").arg(FileSafeStem(path)).arg(QDateTime::currentMSecsSinceEpoch());
+    report.ok = AdoptDrawBrushPreset(std::move(preset), base, tips_dir, report);
+    return report;
+}
+
+// F21i: pacote .drawbrushes, cada entrada como um .drawbrush (id novo, máscaras em PNG).
+BrushImportReport BuildDrawBrushPackPresets(const QString& path, const QString& tips_dir) {
+    BrushImportReport report;
+    BrushPackReadResult pack = LoadBrushPack(path.toStdString());
+    if (!pack.ok) {
+        report.error = QStringLiteral("Pacote .drawbrushes inválido ou corrompido.");
+        return report;
+    }
+    report.skipped_invalid = pack.skipped_invalid;
+    const QString stamp = QString::number(QDateTime::currentMSecsSinceEpoch());
+    for (std::size_t i = 0; i < pack.presets.size(); ++i) {
+        BrushPreset& preset = pack.presets[i];
+        if (preset.name.empty()) {
+            preset.name = QString("%1 %2").arg(FileSafeStem(path)).arg(i + 1).toStdString();
+        }
+        const QString base = QString("%1_%2_%3").arg(FileSafeStem(path), stamp).arg(i + 1);
+        if (!AdoptDrawBrushPreset(std::move(preset), base, tips_dir, report)) {
+            report.presets.clear();
+            return report;
+        }
+    }
+    report.ok = !report.presets.empty();
     return report;
 }
 
@@ -223,7 +253,8 @@ BrushImportReport BuildDrawBrushPreset(const QString& path, const QString& tips_
 
 QString BrushImportFileFilter() {
     return QStringLiteral(
-        "Pincéis (*.drawbrush *.abr *.gbr *.gih *.kpp *.bundle);;DRAW (*.drawbrush);;"
+        "Pincéis (*.drawbrush *.drawbrushes *.abr *.gbr *.gih *.kpp *.bundle);;"
+        "DRAW (*.drawbrush *.drawbrushes);;"
         "Photoshop (*.abr);;GIMP / Krita (*.gbr *.gih);;Krita (*.kpp *.bundle);;Todos os Arquivos (*.*)");
 }
 
@@ -231,6 +262,9 @@ BrushImportReport ImportBrushFile(const QString& path, const QString& tips_dir) 
     const QString suffix = QFileInfo(path).suffix().toLower();
     if (suffix == "drawbrush") {
         return BuildDrawBrushPreset(path, tips_dir);
+    }
+    if (suffix == "drawbrushes") {
+        return BuildDrawBrushPackPresets(path, tips_dir);
     }
     if (suffix == "abr") {
         return BuildAbrPresets(path, tips_dir);
@@ -245,7 +279,7 @@ BrushImportReport ImportBrushFile(const QString& path, const QString& tips_dir) 
         return BuildBundlePresets(path, tips_dir);
     }
     BrushImportReport report;
-    report.error = QStringLiteral("Formato não suportado: .%1 (aceitos: .drawbrush, .abr, .gbr, .gih, .kpp, .bundle).").arg(suffix);
+    report.error = QStringLiteral("Formato não suportado: .%1 (aceitos: .drawbrush, .drawbrushes, .abr, .gbr, .gih, .kpp, .bundle).").arg(suffix);
     return report;
 }
 

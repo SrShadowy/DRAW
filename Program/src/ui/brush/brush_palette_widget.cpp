@@ -1,15 +1,14 @@
 #include "brush_palette_widget.hpp"
 #include "brush_import.hpp"
+#include "brush_export.hpp"
 #include "brush_icon_factory.hpp"
 #include "brush_editor_dialog.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../../brush/brush_manager.hpp"
-#include "../../io/brush_file.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QDir>
 #include <QFileDialog>
-#include <QFileInfo>
 #include <QMenu>
 #include <QMessageBox>
 #include <algorithm>
@@ -331,8 +330,10 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
     menu.setStyleSheet(ThemeProject::ToolPanelTheme::ContextMenuStyle());
 
     menu.addAction("Novo Pincel...", this, &BrushPaletteWidget::OnCreateBrushClicked);
-    menu.addAction("Importar Pincéis (.drawbrush, .abr, .gbr, .gih, .kpp, .bundle)...", this,
+    menu.addAction("Importar Pincéis (.drawbrush, .drawbrushes, .abr, .gbr, .gih, .kpp, .bundle)...", this,
                    &BrushPaletteWidget::OnImportBrushesClicked);
+    menu.addAction("Exportar Pincéis Personalizados (.drawbrushes)...", this,
+                   [this]() { ExportCustomBrushPackInteractive(this); });
 
     if (preset_idx >= 0) {
         const auto* preset = BrushManager::Instance().GetPreset(preset_idx);
@@ -362,21 +363,8 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
                 BuildToolGrid();
             });
 
-            menu.addAction("Exportar Pincel (.drawbrush)...", this, [this, preset]() {
-                QString path = QFileDialog::getSaveFileName(
-                    this, "Exportar Pincel", QString::fromStdString(preset->name) + ".drawbrush",
-                    "Pincel DRAW (*.drawbrush)");
-                if (path.isEmpty()) {
-                    return;
-                }
-                if (QFileInfo(path).suffix().isEmpty()) {
-                    path += ".drawbrush";
-                }
-                if (!SaveBrushFile(path.toStdString(), *preset)) {
-                    QMessageBox::warning(this, "Exportar Pincel",
-                                         "Não foi possível gravar o arquivo .drawbrush.");
-                }
-            });
+            menu.addAction("Exportar Pincel (.drawbrush)...", this,
+                           [this, preset]() { ExportBrushFileInteractive(this, *preset); });
 
             menu.addAction("Excluir Pincel", this, [this, preset_idx]() {
                 BrushManager::Instance().RemovePreset(preset_idx);

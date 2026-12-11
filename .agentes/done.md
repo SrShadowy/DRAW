@@ -341,8 +341,22 @@ brush/ não inclui io/).
   numa **cópia** do `draw_brushes.json` real (12 pincéis, 7 pontas, 2 texturas, 7 quadros): todos
   os valores e máscaras iguais; a 2ª abertura não regrava nenhum arquivo.
 - Limitação: editor e importação ainda gravam PNG em `tips/`/`textures/` (os testes do editor contam
-  com isso); esses PNGs não são mais lidos depois da migração. O pacote `.drawbrushes` com vários
-  pincéis e o "pincel procedural guarda só a receita" (opcional no plano) não foram feitos.
+  com isso); esses PNGs não são mais lidos depois da migração. O "pincel procedural guarda só a
+  receita" (opcional no plano) não foi feito.
+- **Pacote `.drawbrushes`** (2026-12-11, `io/brush_pack`): cabeçalho (mágico, versão, pincéis, bytes
+  descomprimidos) e **um** fluxo zlib nível 9; dentro, cada pincel é um `.drawbrush` inteiro com as
+  máscaras sem compressão (o fluxo de fora comprime metas e máscaras juntas). Tetos: 1024 pincéis,
+  256 MB descomprimidos (bomba zip), 128 MB de arquivo. Entrada ruim é pulada e as outras abrem.
+  Importar aceita `.drawbrushes` (cada pincel com id novo, como o `.drawbrush`); o menu da paleta
+  ganhou "Exportar Pincéis Personalizados" (`ui/brush/brush_export`, que também levou o exportar de
+  um pincel para fora da paleta, teto G5). `ParseBrushFileBytes` lê o `.drawbrush` da memória.
+  **Medição** (tamanho): os 12 pincéis reais do usuário (cópia só lida) 17 797 B em `.drawbrush` →
+  1 156 B no pacote; 10 pincéis com ponta macia de 128 px 132 KB → 95 KB, de 512 px 1,35 MB →
+  1,24 MB; ponta granulada quase não comprime (1,95 → 1,95 MB). A alternativa (máscaras já
+  comprimidas dentro) foi medida e perde com pontas grandes (128 px: 116 KB). Gravar 0,3 ms e ler
+  0,1 ms para os 12. Teste `BrushEditorEngine/BrushPack`.
+  Limitação: a janela do zlib é 32 KB, então a mesma ponta grande repetida em vários pincéis não é
+  deduplicada; exportar é "todos os personalizados" (sem escolher quais).
 
 ### F21h — Tinta molhada entre traços (2026-12-11)
 Desenho no [ADR 002](adr/002-tinta-molhada.md) (§6 traz o que mudou em relação ao proposto). A tinta

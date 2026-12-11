@@ -1,0 +1,66 @@
+#include "brush_export.hpp"
+#include "../../brush/brush_manager.hpp"
+#include "../../io/brush_file.hpp"
+#include "../../io/brush_pack.hpp"
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QMessageBox>
+#include <vector>
+
+namespace Draw {
+
+namespace {
+
+// Diálogo de "Salvar como" com a extensão garantida; vazio = cancelado.
+QString AskSavePath(QWidget* parent, const QString& title, const QString& suggested, const QString& filter,
+                    const QString& suffix) {
+    QString path = QFileDialog::getSaveFileName(parent, title, suggested, filter);
+    if (!path.isEmpty() && QFileInfo(path).suffix().isEmpty()) {
+        path += "." + suffix;
+    }
+    return path;
+}
+
+} // namespace
+
+void ExportBrushFileInteractive(QWidget* parent, const BrushPreset& preset) {
+    const QString path = AskSavePath(parent, "Exportar Pincel", QString::fromStdString(preset.name) + ".drawbrush",
+                                     "Pincel DRAW (*.drawbrush)", "drawbrush");
+    if (path.isEmpty()) {
+        return;
+    }
+    if (!SaveBrushFile(path.toStdString(), preset)) {
+        QMessageBox::warning(parent, "Exportar Pincel", "Não foi possível gravar o arquivo .drawbrush.");
+    }
+}
+
+void ExportCustomBrushPackInteractive(QWidget* parent) {
+    std::vector<BrushPreset> custom;
+    for (const BrushPreset& preset : BrushManager::Instance().Presets()) {
+        if (!preset.is_builtin) {
+            custom.push_back(preset);
+        }
+    }
+    if (custom.empty()) {
+        QMessageBox::information(parent, "Exportar Pincéis", "Não há pincéis personalizados para exportar.");
+        return;
+    }
+    if (custom.size() > kBrushPackMaxBrushes) {
+        QMessageBox::warning(parent, "Exportar Pincéis",
+                             QString("O pacote aceita até %1 pincéis.").arg(kBrushPackMaxBrushes));
+        return;
+    }
+    const QString path = AskSavePath(parent, "Exportar Pincéis", "Meus Pincéis.drawbrushes",
+                                     "Pacote de Pincéis DRAW (*.drawbrushes)", "drawbrushes");
+    if (path.isEmpty()) {
+        return;
+    }
+    if (!SaveBrushPack(path.toStdString(), custom)) {
+        QMessageBox::warning(parent, "Exportar Pincéis", "Não foi possível gravar o arquivo .drawbrushes.");
+        return;
+    }
+    QMessageBox::information(parent, "Exportar Pincéis",
+                             QString("%1 pincel(is) exportado(s).").arg(custom.size()));
+}
+
+} // namespace Draw

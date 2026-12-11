@@ -36,16 +36,16 @@ variação de cor, miniatura e fita, e a tinta molhada entre traços (F21h, ADR 
 
 **Ponto de partida do que falta** (conferido em 2026-12-11): o motor já usa `azimuth` (cerdas),
 recolhe tinta pela ponta inteira (patch da F21f) ou por cerda (F21g) e a tinta fica molhada entre
-traços (F21h). Falta o pacote `.drawbrushes` e parar de gravar PNG no editor/importação.
+traços (F21h). Falta parar de gravar PNG no editor/importação.
 
 ### Sub-fases (nesta ordem)
 
 - [x] **F21h — Tinta molhada entre traços.** Feita em 2026-12-11 ([ADR 002](adr/002-tinta-molhada.md),
   medições e limitações em `done.md`). Pendência declarada: no coop, desfazer não devolve a umidade.
 
-- [ ] **F21i (resto).** Pacote `.drawbrushes` com vários pincéis no "Importar"/"Exportar"; editor e
-  importação deixarem de gravar PNG em `tips/`/`textures/` (o armazenamento por pincel já guarda as
-  máscaras; ver F21i em `done.md`).
+- [ ] **F21i (resto).** Feito em 2026-12-11: pacote `.drawbrushes` no "Importar" e em "Exportar
+  Pincéis Personalizados" (ver F21i em `done.md`). Falta: editor e importação deixarem de gravar PNG
+  em `tips/`/`textures/` (o armazenamento por pincel já guarda as máscaras).
 
 ### Gate de saída (por sub-fase)
 
@@ -244,6 +244,46 @@ das outras frentes. Só interface: não muda o motor de pincel (I8) nem o format
   - Gate: teste de UI por eventos (arrastar X px na vertical = tamanho esperado e opacidade igual;
     na horizontal, o contrário; inverter a preferência inverte o sentido; Alt sozinho ainda pega
     cor).
+
+---
+
+## F37 — Aviso de atualização pelas tags do GitHub [PLANEJADA]
+
+Pedido do usuário em 2026-12-11. Objetivo: o DRAW verifica **sozinho**, de tempos em tempos, se há
+versão mais nova publicada em `SrShadowy/DRAW` e avisa. **Não** baixa nem instala nada sozinho. Só
+rede e interface: não mexe em pixel, undo, coop (I8) nem no motor (G3).
+
+**Ponto de partida** (conferido no código em 2026-12-11):
+- A versão existe em três lugares: `project(DRAW VERSION 0.2.18)` em `Program/CMakeLists.txt`, a
+  string em `about_dialog.cpp` e o log em `main.cpp`. Sem uma fonte única, a comparação mente.
+- O site já aponta para `https://github.com/SrShadowy/DRAW/releases/latest`.
+- Não há cliente de atualização. `draw_net` já carrega o transporte do coop, mas acesso HTTP externo
+  é caso novo.
+
+**Sub-fases** (nesta ordem):
+- [ ] **F37a — Versão única e comparação.** Fonte única da versão (CMake → define/header). Comparador
+  semver puro e testável (`v0.2.19` > `0.2.18`; tag com ou sem `v`; pré-release ignorada por padrão),
+  sem Qt no motor.
+- [ ] **F37b — Consulta e cache.** Consulta assíncrona a `api.github.com/.../releases/latest` (a tag
+  publicada); sem release, cai para a lista de `tags`. Não bloqueia a UI, respeita timeout, offline e
+  o limite do GitHub (60 req/h sem token): no máximo **1 consulta por dia**, com resultado e ETag em
+  cache; "Verificar agora" fura o intervalo. Preferência para desligar a checagem automática.
+- [ ] **F37c — Aviso.** Aviso discreto (barra no canvas e/ou "Sobre") com a versão nova e um botão
+  "Ver novidades" que abre a página da release. Sem download nem execução automática. Teste com feed
+  falso.
+
+**Gate de saída:**
+- Feed falso com versão maior avisa; igual ou menor não avisa; tag malformada, timeout e offline não
+  travam nem poluem a UI.
+- Preferência desligada: nenhuma requisição sai. Ligada: no máximo uma por dia (salvo "Verificar agora").
+- Sobre, log e CLI mostram a mesma versão (fonte única).
+- G3 = 0; GoldenReplay sem regenerar; nenhum pixel, undo ou coop muda.
+- Windows/Wine: a consulta não pode segurar a abertura da janela.
+
+**Decisões em aberto:**
+1. Avisar onde: barra discreta no canvas (proposta), só no "Sobre", ou os dois?
+2. Consultar `releases/latest` (proposta) ou a lista de `tags` crua, que pode incluir tag de teste?
+3. Pré-release conta como atualização? Proposta: não, salvo preferência "incluir pré-releases".
 
 ---
 

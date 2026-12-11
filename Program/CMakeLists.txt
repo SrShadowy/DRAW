@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(DRAW VERSION 0.2.18 LANGUAGES CXX)
+project(DRAW VERSION 0.2.19 LANGUAGES CXX)
 if (WIN32)
     enable_language(RC)
 endif()
@@ -151,6 +151,7 @@ set(ENGINE_SOURCES
     src/io/image_exporter.cpp
     src/io/atomic_file.cpp
     src/io/brush_file.cpp
+    src/io/brush_pack.cpp
     src/io/brush_manager_disk.cpp
     src/io/brush_store.cpp
     src/io/brush_state_store.cpp
@@ -210,6 +211,7 @@ set(UI_SOURCES
     src/ui/tool_panels/linework_tool_icons.cpp
     src/ui/brush/brush_cell_widget.cpp
     src/ui/brush/brush_palette_widget.cpp
+    src/ui/brush/brush_export.cpp
     src/ui/brush/brush_palette_names.cpp
     src/ui/brush/brush_test_pad_widget.cpp
     src/ui/brush/brush_settings_dialog.cpp
