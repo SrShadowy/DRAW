@@ -10,9 +10,12 @@
 #include <unordered_set>
 #include <vector>
 #include "../../brush/brush_params.hpp"
+#include "../../brush/brush_param_catalog.hpp"
 #include "../../core/layer.hpp"
 #include "../brush/brush_palette_widget.hpp"
+#include "../brush/brush_selection_source.hpp"
 #include "tool_strip_widget.hpp"
+#include <utility>
 
 namespace Draw {
 
@@ -56,6 +59,11 @@ public:
     // F23f: idem para a varinha (a mesma seção, com os valores dela).
     void SetWandOptions(const BucketSettings& options);
     [[nodiscard]] bool IsVectorMode() const noexcept { return vector_mode_; }
+    // F21c: esconde no painel os controles listados no pincel ativo (lista vazia = todos aparecem).
+    void ApplyToolPanelVisibility(const std::vector<BrushParamId>& hidden);
+    [[nodiscard]] bool IsToolPanelRowVisible(BrushParamId pid) const;   // testes
+    // F21d: "Da seleção" no editor de pincel.
+    void SetSelectionSource(BrushSelectionSource source);
 
     static double SliderToBrushSize(int val);
     static int BrushSizeToSlider(double sz);
@@ -112,6 +120,8 @@ private:
     void ToggleLineworkEraser();
     QComboBox* combo_stabilizer_ = nullptr;
     ToolPanelSections::MixControls mix_controls_;
+    // F21c: linha (QWidget) de cada controle do painel, para esconder por pincel.
+    std::vector<std::pair<BrushParamId, QWidget*>> tool_panel_rows_;
 
     QSlider* slider_size_ = nullptr;
     QSlider* slider_min_size_ = nullptr;

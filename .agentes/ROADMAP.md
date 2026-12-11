@@ -27,68 +27,27 @@ Pedido em 2026-12-09. Objetivo: um editor onde a pessoa **desenha o próprio pin
 mexe em todas as opções do motor, cria efeitos e dinâmicas no nível dos pincéis do Krita e, no fim,
 monta um pincel que se comporta como um real, misturando cores.
 
-**Já entregue** (ver [`done.md`](done.md)): catálogo de parâmetros (F21a), primeira versão do editor,
-sensores com curva (F21e) e os blocos de ponta animada, textura e ponta procedurais, variação de cor,
-miniatura e fita.
+**Já entregue** (ver [`done.md`](done.md)): catálogo de parâmetros (F21a), editor completo (F21b–F21d:
+prévia com pressão/inclinação simuladas, duplicar/comparar, controles visíveis por pincel,
+`.drawbrush` básico, ponta/textura da seleção), sensores com curva (F21e), pincel que carrega tinta
+(F21f, coop v4), cerdas (F21g, coop v5), um `.drawbrush` por pincel com migração do JSON
+(F21i) e os blocos de ponta animada, textura e ponta procedurais,
+variação de cor, miniatura e fita.
 
-**Ponto de partida do que falta** (conferido em 2026-12-09):
-
-- `azimuth` chega em `StrokePoint` (e no coop), mas o motor **não o usa**.
-- Pincel e Aquarela ainda recolhem tinta de **um** pixel amostrado no centro do carimbo.
+**Ponto de partida do que falta** (conferido em 2026-12-11): o motor já usa `azimuth` (cerdas) e
+recolhe tinta pela ponta inteira (patch da F21f) ou por cerda (F21g); falta a tinta que **permanece**
+depois do traço.
 
 ### Sub-fases (nesta ordem)
 
-- [~] **F21b — Prévia fiel.** Falta pressão e inclinação simuladas para quem usa mouse.
-- [~] **F21c — Janela do editor.** Faltam duplicar, comparar com o salvo, escolher **quais controles
-  aparecem no painel da ferramenta** e exportar/importar um pincel em um arquivo só (com ponta e
-  textura).
-- [~] **F21d — Desenhar a ponta e a textura.** Falta copiar da seleção do canvas.
-- [ ] **F21f — Pincel que carrega tinta.** A ponta carrega várias cores (patch, como o dedo), pega
-  tinta do canvas, gasta a carga ao longo do traço e recarrega, usando os espaços de mistura já
-  entregues.
-- [ ] **F21g — Cerdas.** Ponta formada por cerdas individuais, cada uma com cor e carga próprias, que
-  abrem com a pressão e seguem a inclinação.
-- [ ] **F21h — Tinta molhada (ADR antes de código).** Umidade que permanece entre traços, difusão,
-  secagem e relevo. É estado novo do documento: mexe em undo (I2, I3), arquivo (I10), coop e memória.
-  A secagem não pode depender do relógio (I8). O armazenamento em 8 bits por canal precisa ser
-  medido para ver se acumula faixas.
-- [ ] **F21i — Formato de pincel `.drawbrush`** (pedido do usuário em 2026-12-09; peso M).
-  - **Hoje**: um `draw_brushes.json` com todos os pincéis, mais PNGs soltos em `tips/` e `textures/`
-    apontados por caminho **absoluto**.
-  - **Problemas**:
-    - o pincel fica espalhado e não dá para mandar a alguém;
-    - os caminhos quebram ao trocar de máquina ou de pasta de usuário;
-    - sobram PNGs órfãos (36 PNGs para 12 pincéis em 2026-12-09);
-    - a gravação não é segura (`SaveBrushPresetsJson` esvazia e reescreve, sem `.bak`): uma queda no
-      meio perde todos;
-    - não há exportar.
-  - **Formato**: um arquivo por pincel, nos mesmos chunks do `.draw` (tag + tamanho), com:
-    - cabeçalho com mágico e versão;
-    - `META`: o preset em JSON, reusando o escritor atual (receitas e sensores de graça);
-    - `TIP`, `FRAM` (um por quadro) e `TEXT`: máscaras de 8 bits cruas comprimidas com **zlib**, que
-      o projeto já liga (`draw_io`, `zip_reader`), inclusive no build Windows;
-    - `THMB`: miniatura opcional.
+- [ ] **F21h — Tinta molhada entre traços.** Escopo escolhido em 2026-12-11: a tinta fica molhada
+  entre traços e seca por contagem de traços ou pela ação "Secar" (sem escorrer, sem relevo). O
+  desenho está no [ADR 002](adr/002-tinta-molhada.md), **proposto e aguardando aprovação**: plano
+  de umidade por camada, relógio de secagem em traços, desfazer, apêndice do `.draw` e coop v6.
 
-    zstd ficou de fora: dependência nova para ganho pequeno em máscaras pequenas. A versão no
-    cabeçalho deixa trocar depois, se for medido.
-  - **Armazenamento**: `DRAW/brushes/<id>.drawbrush`, mais um arquivo da ordem da paleta.
-    - Gravação atômica (temporário + renomear): uma queda afeta no máximo um pincel.
-    - Remover o pincel apaga o arquivo dele (sem órfãos).
-    - Pincel procedural pode guardar só a receita.
-  - **Compartilhar**: "Exportar pincel" (`.drawbrush`) e pacote `.drawbrushes` com vários. O
-    "Importar" da paleta passa a aceitar os dois.
-  - **Migração**: na 1ª abertura, ler o `draw_brushes.json` antigo e seus PNGs, converter, e guardar
-    o antigo como `.bak`. Nada se perde.
-  - **Cuidados**:
-    - O arquivo recebido é entrada não confiável: teto por chunk e no tamanho descomprimido de cada
-      máscara (como o `zip_reader`).
-    - A leitura e a escrita ficam no motor, sem Qt (G3).
-    - Os presets embutidos continuam no código.
-  - **Gate**:
-    - ida e volta bit a bit (parâmetros, receitas, sensores, máscaras e quadros);
-    - migração de um `draw_brushes.json` real sem perda;
-    - arquivo truncado ou corrompido recusado sem travar;
-    - queda simulada no meio da gravação não estraga os outros pincéis.
+- [ ] **F21i (resto).** Pacote `.drawbrushes` com vários pincéis no "Importar"/"Exportar"; editor e
+  importação deixarem de gravar PNG em `tips/`/`textures/` (o armazenamento por pincel já guarda as
+  máscaras; ver F21i em `done.md`).
 
 ### Gate de saída (por sub-fase)
 
@@ -101,9 +60,11 @@ miniatura e fita.
 
 ### Decisões em aberto (responder antes da sub-fase indicada)
 
-1. **F21c**: a escolha de controles visíveis é por pincel (proposta) ou global?
-2. **F21f/F21h**: "realista" é misturar e arrastar tinta enquanto pinta (F21f/F21g), ou a tinta
-   também precisa ficar molhada e escorrer depois do traço (F21h)?
+1. **F21h**: aprovar o ADR 002 (relógio que não volta no desfazer; apêndice depois de um Linework
+   vazio para os builds antigos abrirem o arquivo; coop v6).
+
+(Respondidas: controles visíveis da F21c **por pincel**; F21h = **molhada entre traços, sem
+escorrer**, em 2026-12-11.)
 
 ---
 

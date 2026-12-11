@@ -58,6 +58,12 @@ enum class BrushParamId : uint8_t {
     ColorValueJitter,
     ColorJitterPerStroke,
     Stabilizer,
+    CarryInk,
+    InkCharge,
+    BristleCount,
+    BristleSpread,
+    BristleWidth,
+    BristleTilt,
     Count
 };
 
@@ -82,7 +88,8 @@ enum class BrushParamGroup : uint8_t {
     Texture,     // textura de padrão (F19)
     Airbrush,    // carimbar com o tempo (F19)
     Ribbon,      // fita: imagem dobrada ao longo do traço (editor, bloco 7)
-    Color        // variação de cor por carimbo ou traço (editor, bloco 4)
+    Color,       // variação de cor por carimbo ou traço (editor, bloco 4)
+    Bristles     // cerdas: sub-carimbos com cor e carga próprias (F21g)
 };
 
 // Formatos que guardam o parâmetro (bits).
@@ -135,6 +142,9 @@ struct BrushParamDesc {
 
 // Todos os parâmetros, na ordem de BrushParamId.
 [[nodiscard]] std::span<const BrushParamDesc> BrushParamCatalog() noexcept;
+// F21c: parâmetros que o painel da ferramenta mostra, na ordem do painel. O editor de pincel usa a
+// mesma lista para escolher quais aparecem em cada pincel.
+[[nodiscard]] std::span<const BrushParamId> ToolPanelParamIds() noexcept;
 [[nodiscard]] const BrushParamDesc& BrushParam(BrushParamId pid) noexcept;
 // Pelo id estável; nullptr se não existe.
 [[nodiscard]] const BrushParamDesc* FindBrushParam(std::string_view id) noexcept;

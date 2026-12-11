@@ -5,9 +5,11 @@
 #include <QGridLayout>
 #include <QScrollArea>
 #include <QLabel>
+#include <utility>
 #include <vector>
 #include "../tool_panels/tool_palette.hpp"
 #include "brush_cell_widget.hpp"
+#include "brush_selection_source.hpp"
 #include "../../brush/brush_preset.hpp"
 
 namespace Draw {
@@ -35,6 +37,8 @@ public:
     bool SelectPresetById(const std::string& preset_id);
     void SetCategoryFilter(ToolCategory cat);
     void RefreshPresets();
+    // F21d: "Da seleção" no editor de pincel.
+    void SetSelectionSource(BrushSelectionSource source) { selection_source_ = std::move(source); }
 
 signals:
     void toolSelected(ToolId id);
@@ -60,6 +64,7 @@ private:
     QWidget* grid_container_ = nullptr;
     QGridLayout* grid_layout_ = nullptr;
     std::vector<BrushCellWidget*> cells_;
+    BrushSelectionSource selection_source_;   // F21d
 
     void SetupUI();
     void BuildToolGrid();

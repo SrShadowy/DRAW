@@ -36,6 +36,23 @@ inline constexpr double kSmudgeMaxStepPx = 2.0;
 // Comprimento de referencia das taxas do dedo = diametro × isto (o spacing do preset "Borrao").
 inline constexpr double kSmudgeReferenceStep = 0.08;  // folga do patch alem do diametro do dab
 
+// F21f: recarga padrão da cor ativa por comprimento de referência no pincel que carrega tinta.
+inline constexpr double kDefaultInkCharge = 0.5;
+
+// Aquarela: a diluição reduz o alfa depositado (usado pela dinâmica e pelas cerdas, que pulam a
+// dinâmica de uma cor só para não misturar duas vezes).
+inline constexpr double kWaterColorDilutionAlphaScale = 0.5;
+
+// F21g — cerdas: a ponta vira um conjunto de sub-carimbos pequenos, cada um com cor e carga próprias.
+// `bristle_count` = 0 desliga (o traço de antes). O leque abre com a pressão (`spread`) e o conjunto
+// desloca na direção da inclinação (`tilt`); `width` é o diâmetro de cada cerda como fração do pincel.
+inline constexpr int kMaxBristles = 32;
+inline constexpr double kMinBristleWidth = 0.05;
+inline constexpr double kMaxBristleWidth = 0.5;
+inline constexpr double kDefaultBristleWidth = 0.25;
+inline constexpr double kDefaultBristleSpread = 0.9;
+inline constexpr double kDefaultBristleTilt = 0.5;
+
 // Como o pincel mistura cores (contrato em color_mix.hpp).
 enum class ColorMixMode : uint8_t {
     Regular = 0,
@@ -179,11 +196,47 @@ struct BrushParams {
 
     // Nível de Estabilização
     StabilizerLevel stabilizer = StabilizerLevel::L5;
+
+    // F21f — pincel que carrega tinta: a ponta guarda um patch de várias cores (como o dedo), pega
+    // tinta do canvas, gasta a carga ao longo do traço e recarrega com a cor ativa. A retenção da
+    // carga é `persistence`. Desligado nos modos de pintura = o caminho de antes. Fica no fim da
+    // struct para não deslocar as inicializações agregadas posicionais (tool_palette).
+    bool carry_ink = false;
+    double ink_charge = kDefaultInkCharge;  // recarga da cor ativa por comprimento de referência [0.0, 1.0]
+
+    // F21g — cerdas: sub-carimbos com cor e carga próprias (ver kMaxBristles). 0 = desligado.
+    int bristle_count = 0;
+    double bristle_spread = kDefaultBristleSpread;  // abertura do leque com a pressão [0.0, 1.0]
+    double bristle_width = kDefaultBristleWidth;    // diâmetro de cada cerda, fração do pincel
+    double bristle_tilt = kDefaultBristleTilt;      // deslocamento do conjunto pela inclinação [0.0, 1.0]
 };
 
 // A fita vale nos modos que pintam ou apagam com a cor ativa (dedo e desfoque continuam carimbo).
 [[nodiscard]] inline bool UsesRibbon(const BrushParams& params) noexcept {
     return params.ribbon && params.mode != BrushPaintMode::Smudge && params.mode != BrushPaintMode::Blur;
+}
+
+// F21f: modos de pintura que podem carregar um patch de tinta próprio (o dedo tem o seu).
+[[nodiscard]] inline bool SupportsCarryInk(BrushPaintMode mode) noexcept {
+    return mode == BrushPaintMode::Color || mode == BrushPaintMode::Brush ||
+           mode == BrushPaintMode::WaterColor;
+}
+
+// O pincel usa o patch de tinta: só nos modos que pintam com a cor ativa e com a opção ligada.
+[[nodiscard]] inline bool UsesCarryInk(const BrushParams& params) noexcept {
+    return params.carry_ink && SupportsCarryInk(params.mode);
+}
+
+// F21g: modos em que as cerdas carimbam (dedo e desfoque têm caminhos próprios de arraste).
+[[nodiscard]] inline bool SupportsBristles(BrushPaintMode mode) noexcept {
+    return mode == BrushPaintMode::Color || mode == BrushPaintMode::Brush ||
+           mode == BrushPaintMode::WaterColor || mode == BrushPaintMode::Marker ||
+           mode == BrushPaintMode::Eraser || mode == BrushPaintMode::BinaryPen;
+}
+
+// Cerdas ligadas com uma contagem válida no modo atual.
+[[nodiscard]] inline bool UsesBristles(const BrushParams& params) noexcept {
+    return params.bristle_count > 0 && SupportsBristles(params.mode);
 }
 
 inline constexpr double kMaxHueJitterDeg = 180;

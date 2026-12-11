@@ -73,6 +73,14 @@ BrushParams FullParams() {
     p.texture_min_strength_ratio = 0.3;
     p.airbrush = true;
     p.airbrush_rate = 261.0;
+    // F21f: pincel que carrega tinta.
+    p.carry_ink = true;
+    p.ink_charge = 0.3;
+    // F21g: cerdas.
+    p.bristle_count = 9;
+    p.bristle_spread = 0.7;
+    p.bristle_width = 0.2;
+    p.bristle_tilt = 0.4;
     // Bloco 5: sensores viajam no fim.
     p.sensors = {SensorLink{SensorTarget::Size, SensorInput::Pressure, {{0, 0.25}, {0.5, 0.75}, {1, 1}}},
                  SensorLink{SensorTarget::Hue, SensorInput::Direction, {{0, 0}, {1, 1}}}};
@@ -95,7 +103,10 @@ bool SameParams(const BrushParams& a, const BrushParams& b) {
            a.sketch_link_previous == b.sketch_link_previous && a.texture_mode == b.texture_mode &&
            a.texture_min_strength_ratio == b.texture_min_strength_ratio && a.airbrush == b.airbrush &&
            a.airbrush_rate == b.airbrush_rate && a.mix_mode == b.mix_mode &&
-           a.smudge_paint == b.smudge_paint && a.smudge_tip_mix == b.smudge_tip_mix && a.sensors == b.sensors;
+           a.smudge_paint == b.smudge_paint && a.smudge_tip_mix == b.smudge_tip_mix &&
+           a.carry_ink == b.carry_ink && a.ink_charge == b.ink_charge && a.sensors == b.sensors &&
+           a.bristle_count == b.bristle_count && a.bristle_spread == b.bristle_spread &&
+           a.bristle_width == b.bristle_width && a.bristle_tilt == b.bristle_tilt;
 }
 
 } // namespace
@@ -218,6 +229,14 @@ static void TestInvalidValuesRejected() {
     assert(!begin_with([](BrushParams& p) { p.texture_min_strength_ratio = 2.0; }));
     assert(!begin_with([](BrushParams& p) { p.smudge_paint = 2.0; }));
     assert(!begin_with([](BrushParams& p) { p.smudge_tip_mix = 2.0; }));
+    assert(!begin_with([](BrushParams& p) { p.ink_charge = 1.5; }));
+    assert(!begin_with([](BrushParams& p) { p.ink_charge = kNaN; }));
+    assert(!begin_with([](BrushParams& p) { p.bristle_count = -1; }));
+    assert(!begin_with([](BrushParams& p) { p.bristle_count = kMaxBristles + 1; }));
+    assert(!begin_with([](BrushParams& p) { p.bristle_spread = 1.5; }));
+    assert(!begin_with([](BrushParams& p) { p.bristle_width = 0.0; }));
+    assert(!begin_with([](BrushParams& p) { p.bristle_width = 1.0; }));
+    assert(!begin_with([](BrushParams& p) { p.bristle_tilt = kNaN; }));
     assert(!begin_with([](BrushParams& p) { p.mix_mode = static_cast<ColorMixMode>(9); }));
     assert(!begin_with([](BrushParams& p) { p.airbrush_rate = kMaxAirbrushRate + 1.0; }));
     assert(!begin_with([](BrushParams& p) { p.sensors[0].curve = {{0.5, 0}, {0.25, 1}}; }));   // fora de ordem

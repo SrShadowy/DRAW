@@ -8,6 +8,7 @@
 #include "smudge_source.hpp"
 #include "smudge_mix.hpp"
 #include "stroke_point.hpp"
+#include <array>
 #include <vector>
 #include <utility>
 
@@ -75,11 +76,29 @@ struct DabContext {
 // Linhas por faixa entregue a cada thread: as linhas do círculo têm larguras diferentes.
 inline constexpr int kMixStampRowChunk = 8;
 
+using DabFalloffLut = std::array<float, DabContext::kLutSize + 1>;
+// Monta a tabela de queda radial quando compensa (ponta redonda grande) e a aponta em ctx.
+[[nodiscard]] bool WantsDabFalloffLut(const DabContext& ctx) noexcept;
+void PrepareDabFalloffLut(DabContext& ctx, DabFalloffLut& lut) noexcept;
+// Threads para um lote de `total_tiles` unidades; abaixo de kMinParallelWorkTiles o lote é serial.
+[[nodiscard]] int StampWorkerThreads(int total_tiles) noexcept;
+inline constexpr int kMinParallelWorkTiles = 4;
+
 // Executor modular de estampagem de ladrilhos com especialização por modo (ROADMAP F2/F3)
 class BrushTileStamper {
 public:
     static std::vector<std::pair<int32_t, int32_t>> StampBatch(
         const DabContext& ctx, std::vector<TileWorkItem>& work_list);
+
+    // Vários carimbos de um mesmo passo (cerdas, F21g) numa região paralela só: a unidade é o
+    // ladrilho e, dentro dele, os carimbos seguem a ordem do vetor, então cada pixel vê a mesma
+    // sequência do carimbo-a-carimbo (bit a bit igual). Devolve os ladrilhos alterados de cada carimbo.
+    // Só para CanStampOrdered (sem desfoque, dedo ou mistura, que têm lote próprio).
+    static std::vector<std::vector<std::pair<int32_t, int32_t>>> StampOrderedBatch(
+        std::vector<DabContext>& ctxs, std::vector<std::vector<TileWorkItem>>& work_lists);   // brush_tile_stamper_ordered.cpp
+    [[nodiscard]] static bool CanStampOrdered(const BrushParams& params) noexcept;
+    // Um ladrilho de um carimbo, pelo modo do pincel (Normal; a mistura passa pelo StampMixBatch).
+    static bool StampTileByMode(const DabContext& ctx, TileWorkItem& work);
 
     static bool StampTile_Color(const DabContext& ctx, TileWorkItem& work);
     static bool StampTile_BinaryPen(const DabContext& ctx, TileWorkItem& work);

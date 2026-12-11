@@ -15,6 +15,11 @@
 #include "../src/ui/brush/brush_stroke_thumbnail.hpp"
 #include "../src/ui/brush/brush_curve_editor.hpp"
 #include "../src/ui/brush/brush_sensors_form.hpp"
+#include "../src/ui/brush/brush_selection_source.hpp"
+#include "../src/ui/brush/brush_import.hpp"
+#include "../src/io/brush_file.hpp"
+#include "../src/ui/tool_panels/tool_panel_widget.hpp"
+#include "../src/core/canvas.hpp"
 #include <QGroupBox>
 #include <QListWidget>
 #include <QMouseEvent>
@@ -28,9 +33,11 @@
 #include <QSpinBox>
 #include <QDir>
 #include <QDoubleSpinBox>
+#include <QFileInfo>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QTemporaryDir>
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdint>
@@ -371,6 +378,162 @@ void TestSensors() {
     assert(dlg.GetPreset().params.sensors == with.params.sensors && list->count() == 2);
 }
 
+void TestSimulatedMouseInput() {
+    std::cout << "[11] mouse: pressao/inclinacao simuladas chegam ao traco (F21b)\n";
+    BrushPreset pen;
+    pen.params.size = 24;
+    pen.params.min_size_ratio = 0.2;
+    pen.params.spacing = 0.1;
+    BrushEditorDialog dlg(pen);
+    auto* preview = dlg.Preview();
+    preview->resize(BrushPreviewCanvas::kCanvasWidth, BrushPreviewCanvas::kCanvasHeight);
+    preview->SetBackground(BrushPreviewCanvas::Background::Transparent);
+
+    preview->SetSimulatedPressure(0.35);
+    preview->SetSimulatedTiltDegrees(40);
+    assert(std::abs(preview->SimulatedPressure() - 0.35) < 1e-12);
+    assert(std::abs(preview->SimulatedTiltDegrees() - 40) < 1e-12);
+    preview->SetSimulatedPressure(5);   // clampa em 100%
+    preview->SetSimulatedTiltDegrees(200);
+    assert(preview->SimulatedPressure() == 1.0 && preview->SimulatedTiltDegrees() == 90.0);
+    preview->SetSimulatedPressure(0.35);
+    preview->SetSimulatedTiltDegrees(40);
+
+    // Widget do tamanho do canvas: a posição do mouse vira pixel 1:1.
+    Click(preview, QEvent::MouseButtonPress, Qt::LeftButton, QPointF(80, 120));
+    Click(preview, QEvent::MouseMove, Qt::LeftButton, QPointF(200, 120));
+    Click(preview, QEvent::MouseMove, Qt::LeftButton, QPointF(320, 160));
+    Click(preview, QEvent::MouseButtonRelease, Qt::LeftButton, QPointF(320, 160));
+
+    const std::vector<StrokePoint>& stroke = preview->LastStroke();
+    assert(stroke.size() >= 3);
+    for (const StrokePoint& pt : stroke) {
+        assert(std::abs(pt.pressure - 0.35) < 1e-9);
+        assert(std::abs(pt.tilt - DegToRad(40)) < 1e-9);
+    }
+    const Canvas empty(BrushPreviewCanvas::kCanvasWidth, BrushPreviewCanvas::kCanvasHeight, 300);
+    assert(Hash(preview->GetCanvas()) != Hash(empty));
+}
+
+void TestDuplicateAndCompare() {
+    std::cout << "[12] duplicar e ver original (F21c)\n";
+    const BrushPreset oil = OilPreset();
+    BrushEditorDialog dlg(oil);
+    auto* size = qobject_cast<QDoubleSpinBox*>(dlg.Form()->ControlFor(BrushParamId::Size));
+    assert(size);
+    auto* preview = dlg.Preview();
+    preview->SetBackground(BrushPreviewCanvas::Background::Transparent);
+    preview->DrawStroke(Wave());
+    const uint64_t original_hash = Hash(preview->GetCanvas());
+
+    // Duplicar: id novo, nome com "(Cópia)", marcado para a paleta criar em vez de sobrescrever.
+    auto* duplicate = dlg.findChild<QPushButton*>("btnDuplicate");
+    assert(duplicate && !dlg.Duplicated());
+    duplicate->click();
+    assert(dlg.Duplicated());
+    assert(dlg.GetPreset().id != oil.id);
+    assert(dlg.GetPreset().name.find("(Cópia)") != std::string::npos);
+
+    // Ver original: refaz o traço com os parâmetros de quando o editor abriu.
+    size->setValue(size->value() + 40);
+    auto* compare = dlg.findChild<QPushButton*>("btnCompareSaved");
+    assert(compare && !dlg.IsComparingSaved());
+    compare->setChecked(true);
+    assert(dlg.IsComparingSaved());
+    assert(Hash(preview->GetCanvas()) == original_hash);
+
+    // Comparando, mexer num controle não troca a prévia (ela continua com o original).
+    size->setValue(size->value() + 40);
+    assert(Hash(preview->GetCanvas()) == original_hash);
+
+    compare->setChecked(false);
+    assert(!dlg.IsComparingSaved());
+    assert(Hash(preview->GetCanvas()) != original_hash);
+
+    // Aba "Painel": desmarcar esconde no pincel; Restaurar volta a marcar.
+    auto* size_check = dlg.findChild<QCheckBox*>(
+        QString("panelCheck_%1").arg(static_cast<int>(BrushParamId::Size)));
+    assert(size_check && size_check->isChecked());
+    size_check->setChecked(false);
+    const std::vector<BrushParamId> hidden = dlg.ToolPanelHidden();
+    assert(std::find(hidden.begin(), hidden.end(), BrushParamId::Size) != hidden.end());
+    dlg.findChild<QPushButton*>("btnRestore")->click();
+    assert(size_check->isChecked() && dlg.ToolPanelHidden().empty());
+}
+
+void TestToolPanelVisibility() {
+    std::cout << "[13] painel da ferramenta: esconder por pincel (F21c)\n";
+    ToolPanelWidget panel;
+    panel.ApplyToolPanelVisibility({BrushParamId::Size, BrushParamId::Density});
+    assert(!panel.IsToolPanelRowVisible(BrushParamId::Size));
+    assert(!panel.IsToolPanelRowVisible(BrushParamId::Density));
+    assert(panel.IsToolPanelRowVisible(BrushParamId::Spacing));
+    assert(panel.IsToolPanelRowVisible(BrushParamId::Persistence));
+
+    panel.ApplyToolPanelVisibility({});
+    assert(panel.IsToolPanelRowVisible(BrushParamId::Size));
+    assert(panel.IsToolPanelRowVisible(BrushParamId::Density));
+}
+
+void TestSelectionSource() {
+    std::cout << "[14] Da selecao: ponta pela cobertura e textura pela cor (F21d)\n";
+    Canvas canvas(64, 64, 300);
+    Layer* layer = canvas.ActiveLayer();
+    for (int y = 10; y < 30; ++y) {
+        for (int x = 10; x < 30; ++x) {
+            layer->Grid().SetPixel(x, y, Color32(200, 40, 30, 255));
+        }
+    }
+
+    // Sem seleção: a camada inteira; a cobertura segue o alfa dos pixels.
+    auto whole = BrushMaskFromSelection(canvas, false);
+    assert(whole && whole->Width() == 64 && whole->Height() == 64);
+    assert(whole->Mask()[15 * 64 + 15] == 255);
+    assert(whole->Mask()[0] == 0);
+
+    // Com seleção: só o retângulo, sem a área transparente em volta.
+    canvas.GetSelection().SelectRect(RectI(10, 10, 30, 30));
+    auto tip = BrushMaskFromSelection(canvas, false);
+    assert(tip && tip->Width() == 20 && tip->Height() == 20);
+    for (uint8_t value : tip->Mask()) {
+        assert(value == 255);
+    }
+
+    // Textura: a cor da camada vira máscara (cinza); fora da seleção fica neutra.
+    auto texture = BrushMaskFromSelection(canvas, true);
+    assert(texture && texture->Width() == 20 && texture->Height() == 20);
+    const uint8_t inked = texture->Mask()[10 * 20 + 10];
+    assert(inked > 40 && inked < 160);   // marrom escuro: cinza alto, mas não branco
+
+    canvas.GetSelection().SelectRect(RectI(0, 0, 10, 10));   // região vazia
+    auto empty = BrushMaskFromSelection(canvas, false);
+    assert(empty && empty->Width() == 10 && empty->Height() == 10);
+    for (uint8_t value : empty->Mask()) {
+        assert(value == 0);
+    }
+}
+
+void TestDrawBrushImport() {
+    std::cout << "[15] importar .drawbrush: id novo e mascara gravada em tips (F21c/F21i)\n";
+    BrushPreset preset;
+    preset.id = "builtin_oil_pigment";   // id de embutido: não pode ser reutilizado
+    preset.name = "Pincel importado";
+    preset.params.custom_tip = BrushTip::FromMask(6, 6, std::vector<uint8_t>(36, 210), "ponta");
+
+    QTemporaryDir dir;
+    const QString path = dir.filePath("teste.drawbrush");
+    assert(SaveBrushFile(path.toStdString(), preset));
+
+    const BrushImportReport report = ImportBrushFile(path, dir.filePath("tips"));
+    assert(report.ok && report.presets.size() == 1 && report.error.isEmpty());
+    const BrushPreset& imported = report.presets[0];
+    assert(imported.id != preset.id && imported.id.rfind("import_", 0) == 0);
+    assert(imported.name == preset.name && !imported.tip_image_path.empty());
+    assert(QFileInfo::exists(QString::fromStdString(imported.tip_image_path)));
+    const auto back = BrushTipFromImageFile(imported.tip_image_path);
+    assert(back && back->Mask() == preset.params.custom_tip->Mask());
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -385,6 +548,11 @@ int main(int argc, char** argv) {
     TestTipRecipe();
     TestThumbnail();
     TestSensors();
+    TestSimulatedMouseInput();
+    TestDuplicateAndCompare();
+    TestToolPanelVisibility();
+    TestSelectionSource();
+    TestDrawBrushImport();
     std::cout << "OK\n";
     return 0;
 }

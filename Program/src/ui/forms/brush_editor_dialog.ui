@@ -94,9 +94,9 @@
        <attribute name="title">
         <string>Testar</string>
        </attribute>
-       <layout class="QVBoxLayout" name="testLayout" stretch="0,1,0">
+       <layout class="QVBoxLayout" name="testLayout" stretch="0,0,1,0">
         <item>
-         <layout class="QHBoxLayout" name="testToolbar" stretch="0,0,0,1,0,0">
+         <layout class="QHBoxLayout" name="testToolbar" stretch="0,0,0,0,1,0,0">
           <item>
            <widget class="QLabel" name="labelBackground">
             <property name="text">
@@ -139,6 +139,19 @@
            </widget>
           </item>
           <item>
+           <widget class="QPushButton" name="btnCompareSaved">
+            <property name="toolTip">
+             <string>Redesenha o último traço com os parâmetros salvos para comparar com os atuais</string>
+            </property>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+            <property name="text">
+             <string>Ver original</string>
+            </property>
+           </widget>
+          </item>
+          <item>
            <spacer name="testSpacer">
             <property name="orientation">
              <enum>Qt::Horizontal</enum>
@@ -167,6 +180,101 @@
              <string>Limpar</string>
             </property>
            </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="testSimRow" stretch="0,1,0,0,1,0,1">
+          <item>
+           <widget class="QLabel" name="labelSimPressure">
+            <property name="text">
+             <string>Pressão:</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QSlider" name="sliderSimPressure">
+            <property name="toolTip">
+             <string>Pressão simulada para quem desenha com o mouse (a caneta usa a pressão real)</string>
+            </property>
+            <property name="minimum">
+             <number>0</number>
+            </property>
+            <property name="maximum">
+             <number>100</number>
+            </property>
+            <property name="value">
+             <number>100</number>
+            </property>
+            <property name="orientation">
+             <enum>Qt::Horizontal</enum>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="labelSimPressureValue">
+            <property name="minimumSize">
+             <size>
+              <width>42</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="text">
+             <string>100%</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="labelSimTilt">
+            <property name="text">
+             <string>Inclinação:</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QSlider" name="sliderSimTilt">
+            <property name="toolTip">
+             <string>Inclinação simulada para quem desenha com o mouse (0° = em pé, 90° = deitada)</string>
+            </property>
+            <property name="minimum">
+             <number>0</number>
+            </property>
+            <property name="maximum">
+             <number>90</number>
+            </property>
+            <property name="value">
+             <number>0</number>
+            </property>
+            <property name="orientation">
+             <enum>Qt::Horizontal</enum>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="labelSimTiltValue">
+            <property name="minimumSize">
+             <size>
+              <width>42</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="text">
+             <string>0°</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="testSimSpacer">
+            <property name="orientation">
+             <enum>Qt::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+           </spacer>
           </item>
          </layout>
         </item>
@@ -258,7 +366,7 @@
     </widget>
    </item>
    <item>
-    <layout class="QHBoxLayout" name="footerLayout" stretch="0,1,0">
+    <layout class="QHBoxLayout" name="footerLayout" stretch="0,0,1,0">
      <item>
       <widget class="QPushButton" name="btnRestore">
        <property name="toolTip">
@@ -266,6 +374,16 @@
        </property>
        <property name="text">
         <string>Restaurar</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnDuplicate">
+       <property name="toolTip">
+        <string>Cria uma cópia deste pincel com outro nome em vez de salvar por cima</string>
+       </property>
+       <property name="text">
+        <string>Duplicar</string>
        </property>
       </widget>
      </item>

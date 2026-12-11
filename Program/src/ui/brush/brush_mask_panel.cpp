@@ -12,6 +12,7 @@
 #include <QSize>
 #include <algorithm>
 #include <span>
+#include <utility>
 
 namespace Draw {
 
@@ -59,6 +60,7 @@ BrushMaskPanel::BrushMaskPanel(QWidget* parent)
     connect(ui_->checkMirror, &QCheckBox::toggled, this, &BrushMaskPanel::ApplyBrush);
     connect(ui_->btnNew, &QPushButton::clicked, this, &BrushMaskPanel::OnNew);
     connect(ui_->btnImport, &QPushButton::clicked, this, &BrushMaskPanel::OnImport);
+    connect(ui_->btnFromSelection, &QPushButton::clicked, this, &BrushMaskPanel::OnFromSelection);
     connect(ui_->btnRemove, &QPushButton::clicked, this, &BrushMaskPanel::OnRemove);
     connect(ui_->btnInvert, &QPushButton::clicked, ui_->editor, &BrushMaskEditor::Invert);
     connect(ui_->btnClear, &QPushButton::clicked, this, [this]() { ui_->editor->Fill(kEmptyMask); });
@@ -72,10 +74,36 @@ BrushMaskPanel::BrushMaskPanel(QWidget* parent)
     connect(ui_->btnFrameImport, &QPushButton::clicked, this, &BrushMaskPanel::OnFrameImport);
     connect(ui_->btnFrameRemove, &QPushButton::clicked, this, &BrushMaskPanel::OnFrameRemove);
     SetKind(Kind::Tip);
+    ui_->btnFromSelection->setEnabled(false);
     ApplyBrush();
 }
 
 BrushMaskPanel::~BrushMaskPanel() = default;
+
+void BrushMaskPanel::SetSelectionSource(BrushSelectionSource source) {
+    selection_source_ = std::move(source);
+    ui_->btnFromSelection->setEnabled(static_cast<bool>(selection_source_));
+}
+
+void BrushMaskPanel::OnFromSelection() {
+    if (!selection_source_) {
+        return;
+    }
+    const std::shared_ptr<BrushTip> tip = selection_source_(kind_ == Kind::Texture);
+    if (!tip || tip->Width() <= 0 || tip->Height() <= 0) {
+        return;
+    }
+    Frame frame{tip->Width(), tip->Height(), tip->Mask()};
+    if (frames_.empty()) {
+        frames_.push_back(std::move(frame));
+        current_ = 0;
+    } else {
+        frames_[static_cast<size_t>(current_)] = std::move(frame);
+    }
+    ShowFrame(current_);
+    RefreshFrameList();
+    MarkEdited();
+}
 
 BrushMaskEditor* BrushMaskPanel::Editor() const {
     return ui_->editor;

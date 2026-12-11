@@ -25,32 +25,52 @@ double RateForStep(double rate, double fraction) noexcept {
 
 } // namespace
 
-bool BrushEngine::AbsorbSmudgePatch(const Canvas& canvas, const SparseGrid& grid, Vec2 pos, double radius,
-                                    double smudge_fraction) {
+bool BrushEngine::AbsorbInkPatch(const Canvas& canvas, const SparseGrid& grid, Vec2 pos, double radius,
+                                 double smudge_fraction, bool is_smudge, Color32 dab_color) {
+    const bool carry_ink = UsesCarryInk(params_);
     // O dedo normal e sem tinta segue no acumulador original (golden byte a byte).
-    const bool use_mix_patch = params_.mix_mode != ColorMixMode::Regular || params_.smudge_paint > 0.0 ||
-                               params_.smudge_tip_mix > 0;
+    const bool use_mix_patch = is_smudge
+        ? (params_.mix_mode != ColorMixMode::Regular || params_.smudge_paint > 0.0 || params_.smudge_tip_mix > 0)
+        : carry_ink;
     if (!use_mix_patch) {
         smudge_accum_.Update(grid, pos, SmudgePatchExtent(params_), canvas.Width(), canvas.Height(),
                              params_.persistence);
         return false;
     }
 
-    // Pincel com tinta própria começa o traço carregado; depois repõe por distância percorrida.
+    // Pincel que carrega tinta começa o traço carregado (a cor ativa); depois repõe por distância
+    // percorrida. O dedo com tinta própria usa a mesma regra, com o controle dele.
     const bool first = !smudge_mix_patch_.IsReady();
     double load_amount{};
-    if (params_.smudge_paint > 0.0) {
+    if (is_smudge && params_.smudge_paint > 0.0) {
         const double keep_paint = 1.0 - std::min(params_.smudge_paint, 1.0);
         load_amount = first ? 1.0 : 1.0 - std::pow(keep_paint, smudge_fraction);
     }
+    if (carry_ink) {
+        const double keep_paint = kUnit - std::min(params_.ink_charge, kUnit);
+        load_amount = first ? kUnit : kUnit - std::pow(keep_paint, smudge_fraction);
+    }
+    const Color32 load_color = is_smudge ? active_color_ : dab_color;
     smudge_mix_patch_.Update(grid, pos, SmudgePatchExtent(params_), canvas.Width(), canvas.Height(),
-                             params_.persistence, params_.mix_mode, active_color_, load_amount);
+                             params_.persistence, params_.mix_mode, load_color, load_amount);
 
     // Encostar a ponta não mistura nada: a mistura dentro da ponta vem com a distância percorrida.
     if (!first && params_.smudge_tip_mix > 0) {
         smudge_mix_patch_.MixAcrossTip(pos, radius, RateForStep(params_.smudge_tip_mix, smudge_fraction));
     }
     return true;
+}
+
+// Um passo longo do dedo vira vários sub-dabs (sem faixas); cada um passa pelo caminho normal.
+void BrushEngine::StampSmudgeSubsteps(Canvas& canvas, const StrokePoint& dab, double step,
+                                      double max_step) {
+    const int count = static_cast<int>(std::ceil(step / max_step));
+    const Vec2 start = last_dab_pos_;
+    for (int i = 1; i <= count; ++i) {
+        StrokePoint sub = dab;
+        sub.pos = start + (dab.pos - start) * (static_cast<double>(i) / count);
+        StampDab(canvas, sub);
+    }
 }
 
 } // namespace Draw

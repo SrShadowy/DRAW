@@ -71,8 +71,8 @@ public:
     explicit CanvasWidget(std::shared_ptr<Canvas> canvas, BrushEngine& brush_engine, 
                           Renderer& renderer, QWidget* parent = nullptr);
     ~CanvasWidget() override = default;
-
     void SetCanvas(std::shared_ptr<Canvas> canvas, std::shared_ptr<HistoryManager> history = nullptr);
+    [[nodiscard]] std::shared_ptr<Canvas> GetCanvas() const noexcept { return canvas_; }
     void RecompositeAll();
     void RecompositeAppearance();
     [[nodiscard]] QImage GetThumbnailImage(int max_w = 180, int max_h = 180) const;

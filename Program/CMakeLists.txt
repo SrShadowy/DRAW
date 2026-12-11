@@ -109,8 +109,10 @@ set(ENGINE_SOURCES
     src/brush/brush_manager.cpp
     src/brush/brush_ink_dynamics.cpp
     src/brush/brush_engine.cpp
+    src/brush/brush_engine_bristles.cpp
     src/brush/brush_engine_smudge.cpp
     src/brush/brush_tile_stamper.cpp
+    src/brush/brush_tile_stamper_ordered.cpp
     src/brush/brush_tile_stamper_modes.cpp
     src/brush/brush_tile_stamper_fx.cpp
     src/brush/brush_tile_stamper_mix.cpp
@@ -143,6 +145,9 @@ set(ENGINE_SOURCES
     src/io/raster_image_codec.cpp
     src/io/image_exporter.cpp
     src/io/atomic_file.cpp
+    src/io/brush_file.cpp
+    src/io/brush_manager_disk.cpp
+    src/io/brush_store.cpp
     src/io/brush_state_store.cpp
     src/io/brush_state_maintenance.cpp
     src/io/layout_state_io.cpp
@@ -210,6 +215,8 @@ set(UI_SOURCES
     src/ui/brush/brush_stroke_thumbnail.cpp
     src/ui/brush/brush_mask_editor.cpp
     src/ui/brush/brush_mask_panel.cpp
+    src/ui/brush/brush_mask_png.cpp
+    src/ui/brush/brush_selection_source.cpp
     src/ui/brush/brush_texture_recipe_form.cpp
     src/ui/brush/brush_tip_recipe_form.cpp
     src/ui/brush/brush_curve_editor.cpp
@@ -222,6 +229,7 @@ set(UI_SOURCES
     src/ui/brush/brush_texture_qt.cpp
     src/ui/tool_panels/tool_panel_mix.cpp
     src/ui/tool_panels/tool_panel_bucket.cpp
+    src/ui/tool_panels/tool_panel_visibility.cpp
     src/ui/workspace/window_layout_builder.cpp
     src/ui/canvas/floating_canvas_host.cpp
     src/ui/canvas/floating_canvas_controller.cpp

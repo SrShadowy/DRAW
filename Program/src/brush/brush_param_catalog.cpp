@@ -47,6 +47,17 @@ constexpr BrushParamStores kStoreShared = kStorePresetJson | kStoreCoop;   // fo
 // Modos onde cada efeito existe (conferido no motor em 2026-12-09). Na dúvida, todos: mostrar um
 // controle sem efeito não estraga nada; esconder um que vale, sim.
 constexpr BrushModeMask kWetModes = BrushModeBit(BrushPaintMode::Brush) | BrushModeBit(BrushPaintMode::WaterColor);
+// F21f: pincel que carrega tinta (patch de várias cores) — ver UsesCarryInk em brush_params.hpp.
+constexpr BrushModeMask kInkCarryModes = BrushModeBit(BrushPaintMode::Color) |
+                                        BrushModeBit(BrushPaintMode::Brush) |
+                                        BrushModeBit(BrushPaintMode::WaterColor);
+// F21g: cerdas substituem o carimbo único por sub-carimbos; dedo e desfoque ficam de fora.
+constexpr BrushModeMask kBristleModes = BrushModeBit(BrushPaintMode::Color) |
+                                        BrushModeBit(BrushPaintMode::Brush) |
+                                        BrushModeBit(BrushPaintMode::WaterColor) |
+                                        BrushModeBit(BrushPaintMode::Marker) |
+                                        BrushModeBit(BrushPaintMode::Eraser) |
+                                        BrushModeBit(BrushPaintMode::BinaryPen);
 constexpr BrushModeMask kPersistenceModes = kWetModes | BrushModeBit(BrushPaintMode::Smudge);
 constexpr BrushModeMask kMixModes = BrushModeBit(BrushPaintMode::Color) | kWetModes |
                                     BrushModeBit(BrushPaintMode::Marker) | BrushModeBit(BrushPaintMode::Smudge);
@@ -207,6 +218,21 @@ constexpr std::array<Entry, kBrushParamCount> kEntries = {{
     {P::Stabilizer, "stabilizer", "Estabilizador", G::Basic, K::Choice, 0, kMaxStabilizer, kAllBrushModes,
      kStoreCoop | kStoreToolState, &GetChoice<StabilizerLevel, &BP::stabilizer>,
      &SetChoice<StabilizerLevel, &BP::stabilizer>},
+    // F21f: patch de tinta na ponta. Fica no JSON/coop (o painel da ferramenta não os mostra).
+    {P::CarryInk, "carry_ink", "Carregar Tinta (patch)", G::Mixing, K::Toggle, 0, 1, kInkCarryModes,
+     kStoreShared, &GetToggle<&BP::carry_ink>, &SetToggle<&BP::carry_ink>},
+    {P::InkCharge, "ink_charge", "Recarga da Tinta", G::Mixing, K::Real, kUnitMin, kUnitMax, kInkCarryModes,
+     kStoreShared, &GetReal<&BP::ink_charge>, &SetReal<&BP::ink_charge>},
+    // F21g: cerdas — sub-carimbos com cor e carga próprias. 0 cerdas = o carimbo de antes.
+    {P::BristleCount, "bristle_count", "Cerdas (quantidade)", G::Bristles, K::Integer, 0, kMaxBristles,
+     kBristleModes, kStoreShared, &GetInt<&BP::bristle_count>, &SetInt<&BP::bristle_count>},
+    {P::BristleSpread, "bristle_spread", "Abertura das Cerdas", G::Bristles, K::Real, kUnitMin, kUnitMax,
+     kBristleModes, kStoreShared, &GetReal<&BP::bristle_spread>, &SetReal<&BP::bristle_spread>},
+    {P::BristleWidth, "bristle_width", "Espessura das Cerdas", G::Bristles, K::Real, kMinBristleWidth,
+     kMaxBristleWidth, kBristleModes, kStoreShared, &GetReal<&BP::bristle_width>,
+     &SetReal<&BP::bristle_width>},
+    {P::BristleTilt, "bristle_tilt", "Cerdas Seguem a Inclinação", G::Bristles, K::Real, kUnitMin, kUnitMax,
+     kBristleModes, kStoreShared, &GetReal<&BP::bristle_tilt>, &SetReal<&BP::bristle_tilt>},
 }};
 
 constexpr bool EntriesInIdOrder() noexcept {
@@ -245,6 +271,7 @@ std::string_view BrushParamGroupLabel(BrushParamGroup group) noexcept {
         case BrushParamGroup::Airbrush: return "Airbrush";
         case BrushParamGroup::Ribbon: return "Fita";
         case BrushParamGroup::Color: return "Variação de Cor";
+        case BrushParamGroup::Bristles: return "Cerdas";
     }
     return {};
 }
@@ -269,6 +296,16 @@ const BrushParamDesc* FindBrushParam(std::string_view id) noexcept {
         }
     }
     return nullptr;
+}
+
+std::span<const BrushParamId> ToolPanelParamIds() noexcept {
+    static constexpr BrushParamId kToolPanelParams[] = {
+        BrushParamId::Size,       BrushParamId::MinSize,   BrushParamId::Density,
+        BrushParamId::MinDensity, BrushParamId::Hardness,  BrushParamId::Spacing,
+        BrushParamId::TipAngle,   BrushParamId::Blend,     BrushParamId::Dilution,
+        BrushParamId::Persistence
+    };
+    return kToolPanelParams;
 }
 
 } // namespace Draw

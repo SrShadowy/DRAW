@@ -200,7 +200,52 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     oil_smudge.params.smudge_tip_mix = 0.5;
     out_presets.push_back(oil_smudge);
 
-    // 11. Óleo Real (definido acima).
+    // 11. F21f — Pincel de Tinta: a ponta carrega várias cores (patch, como o dedo), pega tinta do
+    // canvas, gasta a carga e recarrega com a cor ativa. Mistura de pigmento para azul + amarelo
+    // virar verde. Fica antes do Óleo Real, que continua sendo o último preset padrão.
+    BrushPreset ink;
+    ink.id = "builtin_ink_brush";
+    ink.name = "Pincel de Tinta";
+    ink.category = "Pintura";
+    ink.is_builtin = true;
+    ink.params.mode = BrushPaintMode::Color;
+    ink.params.size = 30.0;
+    ink.params.min_size_ratio = 0.4;
+    ink.params.spacing = 0.06;
+    ink.params.hardness = 0.70;
+    ink.params.density = 1.0;
+    ink.params.persistence = 0.65;
+    ink.params.carry_ink = true;
+    ink.params.ink_charge = 0.35;
+    ink.params.mix_mode = ColorMixMode::Pigment;
+    out_presets.push_back(ink);
+
+    // 12. F21g — Cerdas: a ponta vira um leque de sub-carimbos; cada cerda carrega a própria cor
+    // (amostrada da tela) e a própria carga, que gasta e recarrega ao longo do traço. Fica antes do
+    // Óleo Real, que continua sendo o último preset padrão.
+    BrushPreset bristles;
+    bristles.id = "builtin_bristle_brush";
+    bristles.name = "Cerdas";
+    bristles.category = "Pintura";
+    bristles.is_builtin = true;
+    bristles.params.mode = BrushPaintMode::Color;
+    bristles.params.size = 46.0;
+    bristles.params.min_size_ratio = 0.35;
+    bristles.params.density = 0.95;
+    bristles.params.min_density_ratio = 0.5;
+    bristles.params.hardness = 0.75;
+    bristles.params.spacing = 0.05;
+    bristles.params.persistence = 0.65;
+    bristles.params.carry_ink = true;
+    bristles.params.ink_charge = 0.30;
+    bristles.params.mix_mode = ColorMixMode::Pigment;
+    bristles.params.bristle_count = 12;
+    bristles.params.bristle_spread = 0.9;
+    bristles.params.bristle_width = 0.22;
+    bristles.params.bristle_tilt = 0.6;
+    out_presets.push_back(bristles);
+
+    // 13. Óleo Real (definido acima; continua o último preset padrão).
     out_presets.push_back(real);
 }
 

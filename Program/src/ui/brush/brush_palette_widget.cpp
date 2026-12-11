@@ -4,10 +4,12 @@
 #include "brush_editor_dialog.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../../brush/brush_manager.hpp"
+#include "../../io/brush_file.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QDir>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QMenu>
 #include <QMessageBox>
 #include <algorithm>
@@ -277,6 +279,7 @@ void BrushPaletteWidget::OnCreateBrushClicked() {
     new_preset.name = "Novo Pincel " + std::to_string(next_idx);
 
     BrushEditorDialog dlg(new_preset, this);
+    dlg.SetSelectionSource(selection_source_);
     if (dlg.exec() == QDialog::Accepted) {
         BrushPreset created = dlg.GetPreset();
         if (created.id.empty()) {
@@ -328,7 +331,7 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
     menu.setStyleSheet(ThemeProject::ToolPanelTheme::ContextMenuStyle());
 
     menu.addAction("Novo Pincel...", this, &BrushPaletteWidget::OnCreateBrushClicked);
-    menu.addAction("Importar Pincéis (.abr, .gbr, .gih, .kpp, .bundle)...", this,
+    menu.addAction("Importar Pincéis (.drawbrush, .abr, .gbr, .gih, .kpp, .bundle)...", this,
                    &BrushPaletteWidget::OnImportBrushesClicked);
 
     if (preset_idx >= 0) {
@@ -337,17 +340,42 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
             menu.addSeparator();
             menu.addAction("Configurações do Pincel...", this, [this, preset, preset_idx]() {
                 BrushEditorDialog dlg(*preset, this);
+                dlg.SetSelectionSource(selection_source_);
                 if (dlg.exec() == QDialog::Accepted) {
-                    BrushPreset updated = dlg.GetPreset();
-                    BrushManager::Instance().UpdatePreset(preset_idx, updated);
-                    BuildToolGrid();
-                    emit brushPresetModified(updated);
+                    BrushPreset edited = dlg.GetPreset();
+                    if (dlg.Duplicated()) {
+                        // F21c: "Duplicar" no editor cria um pincel novo em vez de sobrescrever.
+                        BrushManager::Instance().AddPreset(edited);
+                        BuildToolGrid();
+                        OnCellClicked(ToolId::Brush,
+                                      static_cast<int>(BrushManager::Instance().PresetCount() - 1));
+                    } else {
+                        BrushManager::Instance().UpdatePreset(preset_idx, edited);
+                        BuildToolGrid();
+                        emit brushPresetModified(edited);
+                    }
                 }
             });
 
             menu.addAction("Duplicar Pincel", this, [this, preset_idx]() {
                 BrushManager::Instance().DuplicatePreset(static_cast<size_t>(preset_idx));
                 BuildToolGrid();
+            });
+
+            menu.addAction("Exportar Pincel (.drawbrush)...", this, [this, preset]() {
+                QString path = QFileDialog::getSaveFileName(
+                    this, "Exportar Pincel", QString::fromStdString(preset->name) + ".drawbrush",
+                    "Pincel DRAW (*.drawbrush)");
+                if (path.isEmpty()) {
+                    return;
+                }
+                if (QFileInfo(path).suffix().isEmpty()) {
+                    path += ".drawbrush";
+                }
+                if (!SaveBrushFile(path.toStdString(), *preset)) {
+                    QMessageBox::warning(this, "Exportar Pincel",
+                                         "Não foi possível gravar o arquivo .drawbrush.");
+                }
             });
 
             menu.addAction("Excluir Pincel", this, [this, preset_idx]() {

@@ -10,7 +10,6 @@ namespace {
 
 constexpr double kColorBlendFreshReduction = 0.7;
 constexpr double kEmptyTipRechargeDecay = 0.25;
-constexpr double kWaterColorDilutionAlphaScale = 0.5;
 
 // Ponta = média de cor ativa (o resto do peso), tela e tinta que já estava na ponta, no espaço de
 // mistura do pincel.
@@ -100,8 +99,10 @@ void UpdateDabInkDynamics(const Canvas& /*canvas*/,
                           const BrushParams& params,
                           Vec2 dab_pos,
                           InkState& ink,
-                          double& in_out_dab_alpha) {
-    if (params.mode != BrushPaintMode::WaterColor && params.mode != BrushPaintMode::Brush) {
+                          double& in_out_dab_alpha,
+                          bool allow_dry) {
+    const bool wet = params.mode == BrushPaintMode::WaterColor || params.mode == BrushPaintMode::Brush;
+    if (!wet && !(allow_dry && params.carry_ink)) {
         return;
     }
 
@@ -220,6 +221,56 @@ void CollectDabTileWorkItems(const BrushParams& params,
             item.was_empty = was_empty;
             out_work_list.push_back(item);
         }
+    }
+}
+
+namespace {
+
+// Parte do carimbo que cai no ladrilho, em pixels do canvas (x1/y1 exclusivos). `dab_bounds` tem os
+// extremos inclusivos, como sai de ComputeClampedDabBounds; nenhum carimbo escreve fora dele.
+RectI DabRectInTile(const RectI& dab_bounds, int32_t tile_left, int32_t tile_top) noexcept {
+    return RectI(std::max(dab_bounds.x0, tile_left),
+                 std::max(dab_bounds.y0, tile_top),
+                 std::min(dab_bounds.x1 + 1, tile_left + Tile::SIZE),
+                 std::min(dab_bounds.y1 + 1, tile_top + Tile::SIZE));
+}
+
+} // namespace
+
+void AccumulateDirtyTiles(const std::vector<std::pair<int32_t, int32_t>>& modified_tiles,
+                          const RectI& dab_bounds,
+                          std::vector<std::pair<int32_t, int32_t>>& last_dirty_tiles,
+                          std::vector<RectI>& last_dirty_tile_rects,
+                          RectI& last_dirty_rect) {
+    if (modified_tiles.empty()) {
+        return;
+    }
+    const bool was_empty = last_dirty_tiles.empty();
+    if (was_empty) {
+        last_dirty_tiles.reserve(modified_tiles.size());
+        last_dirty_tile_rects.reserve(modified_tiles.size());
+    }
+    for (const auto& tpos : modified_tiles) {
+        const int32_t tile_left = tpos.first * Tile::SIZE;
+        const int32_t tile_top = tpos.second * Tile::SIZE;
+        const RectI dab_rect = DabRectInTile(dab_bounds, tile_left, tile_top);
+        const auto known = was_empty
+            ? last_dirty_tiles.end()
+            : std::find(last_dirty_tiles.begin(), last_dirty_tiles.end(), tpos);
+        if (known == last_dirty_tiles.end()) {
+            last_dirty_tiles.push_back(tpos);
+            last_dirty_tile_rects.push_back(dab_rect);
+        } else {
+            RectI& rect = last_dirty_tile_rects[static_cast<size_t>(known - last_dirty_tiles.begin())];
+            rect.ExpandToInclude(dab_rect.x0, dab_rect.y0);
+            rect.ExpandToInclude(dab_rect.x1 - 1, dab_rect.y1 - 1);
+        }
+        // Sem trecho conhecido dentro do ladrilho, vale o ladrilho inteiro.
+        const RectI touched = dab_rect.IsEmpty()
+            ? RectI(tile_left, tile_top, tile_left + Tile::SIZE, tile_top + Tile::SIZE)
+            : dab_rect;
+        last_dirty_rect.ExpandToInclude(touched.x0, touched.y0);
+        last_dirty_rect.ExpandToInclude(touched.x1 - 1, touched.y1 - 1);
     }
 }
 

@@ -11,6 +11,7 @@
 #include <iomanip>
 #include <numeric>
 #include <cmath>
+#include <string>
 
 namespace Draw {
 
@@ -86,7 +87,7 @@ void PrintTable(const std::string& title, const Stats& dab_stats, const Stats& c
 int RunStrokeBench(int width, int height, int num_layers, int stroke_points, const std::string& name,
                    double brush_size = 60.0, BrushPaintMode mode = BrushPaintMode::Color,
                    ColorMixMode mix_mode = ColorMixMode::Regular, double smudge_paint = 0.0,
-                   double span_px = 0.0) {
+                   double span_px = 0.0, bool carry_ink = false, int bristle_count = 0) {
     Canvas canvas(width, height);
     for (int l = 1; l < num_layers; ++l) {
         canvas.AddLayer("Camada " + std::to_string(l + 1), LayerType::Raster);
@@ -117,6 +118,15 @@ int RunStrokeBench(int width, int height, int num_layers, int stroke_points, con
     params.mix_mode = mix_mode;
     params.smudge_paint = smudge_paint;
     params.size = brush_size;
+    params.carry_ink = carry_ink;
+    // F21g: o pincel de cerdas carrega tinta por cerda (o patch do F21f é dispensado nesse caminho).
+    params.bristle_count = bristle_count;
+    if (bristle_count > 0) {
+        params.carry_ink = true;
+        params.bristle_spread = 0.9;
+        params.bristle_width = 0.22;
+        params.bristle_tilt = 0.6;
+    }
     engine.SetParams(params);
     engine.SetActiveColor(Color32(230, 40, 40, 255));
 
@@ -156,6 +166,7 @@ int RunStrokeBench(int width, int height, int num_layers, int stroke_points, con
     }
     engine.EndStroke(canvas);
     Draw::Logger::Instance().Flush();
+    std::cout << "Dabs: " << engine.StrokeDabCount() << "\n";
 
     Stats dab_stats = ComputeStats(dab_times);
     Stats comp_stats = ComputeStats(comp_times);
@@ -215,6 +226,51 @@ int RunOpacityBench() {
     return 0;
 }
 
+// F21f — custo por carimbo do pincel que carrega tinta (patch) contra o carimbo plano, nas três
+// larguras do roadmap. Um evento avança mais que o spacing para cada dab aparecer no lote.
+int RunCarryInkBench() {
+    constexpr int kSizes[] = {64, 200, 600};
+    constexpr int kPoints = 40;
+    constexpr int kSpanPerDiameter = 8;
+    constexpr int kMargin = 400;
+    // O log de fim de traço polui a tabela do benchmark; o número de dabs é impresso à parte.
+    Logger::Instance().SetLogLevel(LogLevel::Warning);
+    for (int size : kSizes) {
+        const int span = size * kSpanPerDiameter;
+        const int w = span + kMargin;
+        const int h = size * 2 + 200;
+        for (bool carry : {false, true}) {
+            const std::string name = "Carry ink " + std::to_string(size) + "px " +
+                                     (carry ? "on" : "off");
+            RunStrokeBench(w, h, 1, kPoints, name, static_cast<double>(size), BrushPaintMode::Color,
+                           ColorMixMode::Regular, 0.0, span, carry);
+        }
+    }
+    return 0;
+}
+
+// F21g — custo por carimbo das cerdas contra o carimbo único, nas três larguras do roadmap.
+int RunBristleBench() {
+    constexpr int kSizes[] = {64, 200, 600};
+    constexpr int kPoints = 40;
+    constexpr int kSpanPerDiameter = 8;
+    constexpr int kMargin = 400;
+    constexpr int kBristles = 12;
+    Logger::Instance().SetLogLevel(LogLevel::Warning);
+    for (int size : kSizes) {
+        const int span = size * kSpanPerDiameter;
+        const int w = span + kMargin;
+        const int h = size * 2 + 200;
+        for (int count : {0, kBristles}) {
+            const std::string name = "Bristles " + std::to_string(size) + "px " +
+                                     (count > 0 ? "on" : "off");
+            RunStrokeBench(w, h, 1, kPoints, name, static_cast<double>(size), BrushPaintMode::Color,
+                           ColorMixMode::Regular, 0.0, span, false, count);
+        }
+    }
+    return 0;
+}
+
 } // namespace
 
 int BenchRunner::Run(const std::string& scenario) {
@@ -230,6 +286,10 @@ int BenchRunner::Run(const std::string& scenario) {
     } else if (scenario == "smudge_pigment") {
         return RunStrokeBench(8000, 8000, 1, 5, "Cenário SMUDGE PIGMENT (8000x8000, brush 5000px, 40px move)",
                               5000.0, BrushPaintMode::Smudge, ColorMixMode::Pigment, 0.3, 40.0);
+    } else if (scenario == "carry_ink") {
+        return RunCarryInkBench();
+    } else if (scenario == "bristles") {
+        return RunBristleBench();
     } else if (scenario == "oil_real" || scenario == "oil_real_large") {
         const bool large = (scenario == "oil_real_large");
         std::vector<BrushPreset> presets;
@@ -277,7 +337,8 @@ int BenchRunner::Run(const std::string& scenario) {
         return RunOpacityBench();
     } else {
         std::cerr << "Cenário desconhecido: " << scenario
-                  << " (opções: small, large, huge, smudge, smudge_pigment, oil_real, oil_real_large, opacity)" << std::endl;
+                  << " (opções: small, large, huge, smudge, smudge_pigment, carry_ink, bristles,"
+                     " oil_real, oil_real_large, opacity)" << std::endl;
         return 1;
     }
 }

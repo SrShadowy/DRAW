@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../brush/brush_tip.hpp"
+#include "brush_selection_source.hpp"
 #include <QWidget>
 #include <memory>
 #include <string>
@@ -41,6 +42,8 @@ public:
     void ReplaceFrames(const std::vector<std::shared_ptr<BrushTip>>& tips);
     [[nodiscard]] bool IsEdited() const noexcept { return edited_; }
     [[nodiscard]] BrushMaskEditor* Editor() const;
+    // F21d: de onde vem "Da seleção". Vazio = botão desabilitado.
+    void SetSelectionSource(BrushSelectionSource source);
 
 signals:
     // Máscara mudou (pintura, nova, importada, invertida, limpa ou removida).
@@ -61,6 +64,7 @@ private:
     void OnFrameDuplicate();
     void OnFrameImport();
     void OnFrameRemove();
+    void OnFromSelection();
 
     struct Frame {
         int width = 0;
@@ -73,6 +77,7 @@ private:
     int current_ = 0;
     Kind kind_ = Kind::Tip;
     bool edited_ = false;
+    BrushSelectionSource selection_source_;   // F21d
 };
 
 } // namespace Draw

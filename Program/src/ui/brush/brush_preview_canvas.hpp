@@ -29,6 +29,12 @@ public:
     void SetParams(const BrushParams& params);
     void SetInkColor(Color32 color);
     void SetBackground(Background background);
+    // F21b: entrada simulada dos eventos de MOUSE (a caneta usa pressão/inclinação reais). Pressão em
+    // [0, 1] (1 = 100%, o padrão); inclinação em graus [0, 90] (0 = em pé, o padrão).
+    void SetSimulatedPressure(double pressure);
+    void SetSimulatedTiltDegrees(double degrees);
+    [[nodiscard]] double SimulatedPressure() const noexcept { return simulated_pressure_; }
+    [[nodiscard]] double SimulatedTiltDegrees() const noexcept { return simulated_tilt_deg_; }
     void Clear();
     // Limpa e redesenha o último traço com os parâmetros atuais (comparar ajustes no mesmo gesto).
     void RepeatLastStroke();
@@ -61,6 +67,8 @@ private:
     std::vector<StrokePoint> last_stroke_;
     QImage image_;
     bool drawing_ = false;
+    double simulated_pressure_ = 1.0;   // F21b: só eventos de mouse
+    double simulated_tilt_deg_ = 0.0;   // F21b: só eventos de mouse
 };
 
 } // namespace Draw

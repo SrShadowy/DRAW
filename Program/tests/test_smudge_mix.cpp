@@ -229,6 +229,122 @@ void TestPaintingBrushes() {
     }
 }
 
+// F21f — pincel que carrega tinta: um traço de cor ativa vermelha atravessa uma faixa amarela já
+// pintada sobre fundo azul. Carregando, a ponta leva o amarelo para fora da faixa; sem carregar, o
+// traço depois da faixa é só a cor ativa.
+Color32 PaintCarryAcrossBand(bool carry_ink, ColorMixMode mode, double persistence, double ink_charge) {
+    constexpr int kWidth = 360;
+    constexpr int kHeight = 120;
+    constexpr int kBandLeft = 140;
+    constexpr int kBandRight = 200;
+    constexpr int kProbeX = 215;
+    Canvas canvas(kWidth, kHeight, 300.0);
+    canvas.AddLayer("Camada 1", LayerType::Raster);
+    for (int y = 0; y < kHeight; ++y) {
+        for (int x = 0; x < kWidth; ++x) {
+            const bool band = x >= kBandLeft && x < kBandRight;
+            canvas.ActiveLayer()->Grid().SetPixel(x, y, band ? kYellow : kBlue);
+        }
+    }
+    BrushParams params{};
+    params.mode = BrushPaintMode::Color;
+    params.size = 30.0;
+    params.density = 0.85;
+    params.hardness = 0.8;
+    params.spacing = 0.15;
+    params.persistence = persistence;
+    params.carry_ink = carry_ink;
+    params.ink_charge = ink_charge;
+    params.mix_mode = mode;
+    BrushEngine engine;
+    engine.SetParams(params);
+    engine.SetActiveColor(Color32(240, 20, 20, 255));
+    engine.SetStabilizerLevel(0);
+    engine.BeginStroke(canvas, StrokePoint(Vec2(40, 60), 1.0, 0.0, 0.0, 0.0));
+    engine.UpdateStroke(canvas, StrokePoint(Vec2(320, 60), 1.0, 0.0, 0.0, 16.0));
+    engine.EndStroke(canvas);
+    return canvas.ActiveLayer()->Grid().GetPixel(kProbeX, 60);
+}
+
+void TestCarryInkPickup() {
+    std::cout << "[Teste 4b] Pincel que carrega tinta: pega a cor do canvas e mistura no espaco\n";
+    // Sem o patch o traco e so a cor ativa; com ele a ponta leva o amarelo da faixa para fora.
+    const Color32 flat = PaintCarryAcrossBand(false, ColorMixMode::Pigment, 0.9, 0.0);
+    const Color32 regular = PaintCarryAcrossBand(true, ColorMixMode::Regular, 0.9, 0.0);
+    const Color32 pigment = PaintCarryAcrossBand(true, ColorMixMode::Pigment, 0.9, 0.0);
+    PrintColor("sem patch   ", flat);
+    PrintColor("com, normal ", regular);
+    PrintColor("com, pigmento", pigment);
+    assert(flat.g < 60);                         // sem carga: vermelho ativo
+    assert(regular.g > flat.g + 25);             // carregou o amarelo da faixa
+    assert(pigment.g > flat.g + 25);
+    assert(pigment.r > pigment.b + 20);          // ainda quente (vermelho + amarelo)
+}
+
+// Sem recarga a carga acaba ao longo do traco; com recarga a ponta se mantem carregada.
+void TestCarryInkSpend() {
+    std::cout << "[Teste 4c] Carga: gasta sem recarga, recarrega com ink_charge\n";
+    const auto paint = [](double ink_charge) {
+        Canvas canvas(500, 80, 300.0);
+        BrushParams params{};
+        params.mode = BrushPaintMode::Color;
+        params.size = 20.0;
+        params.density = 0.6;
+        params.spacing = 0.1;
+        params.persistence = 0.9;   // gasta devagar: da para ver a queda
+        params.carry_ink = true;
+        params.ink_charge = ink_charge;
+        BrushEngine engine;
+        engine.SetParams(params);
+        engine.SetActiveColor(kYellow);
+        engine.SetStabilizerLevel(0);
+        engine.BeginStroke(canvas, StrokePoint(Vec2(40, 40), 1.0, 0.0, 0.0, 0.0));
+        engine.UpdateStroke(canvas, StrokePoint(Vec2(460, 40), 1.0, 0.0, 0.0, 16.0));
+        engine.EndStroke(canvas);
+        return std::pair<int, int>{canvas.ActiveLayer()->Grid().GetPixel(45, 40).a,
+                                   canvas.ActiveLayer()->Grid().GetPixel(440, 40).a};
+    };
+    const auto spent = paint(0.0);
+    const auto recharged = paint(1.0);
+    std::cout << "  sem recarga: inicio " << spent.first << ", fim " << spent.second
+              << "; recarregando: inicio " << recharged.first << ", fim " << recharged.second << "\n";
+    assert(spent.first > spent.second + 40);          // a carga acabou
+    assert(recharged.second > spent.second + 40);     // a recarga repoe
+    assert(recharged.second >= recharged.first - 10); // e nao cai ao longo do traco
+}
+
+std::vector<Color32> PaintMixStroke(const BrushParams& params, bool serial);
+
+// Carimbo do patch de tinta dividido por linhas = serial, pixel a pixel (I8).
+void TestCarryInkDeterministic() {
+    std::cout << "[Teste 4d] Carregar tinta: paralelo = serial, pixel a pixel\n";
+    BrushParams carry{};
+    carry.mode = BrushPaintMode::Color;
+    carry.mix_mode = ColorMixMode::Pigment;
+    carry.size = 300.0;
+    carry.density = 0.6;
+    carry.persistence = 0.7;
+    carry.carry_ink = true;
+    carry.ink_charge = 0.3;
+    carry.spacing = 0.1;
+    assert(PaintMixStroke(carry, false) == PaintMixStroke(carry, true));
+}
+
+void TestInkPreset() {
+    std::cout << "[Teste 4e] Preset Pincel de Tinta carrega tinta e mistura pigmento\n";
+    std::vector<BrushPreset> presets;
+    AppendDefaultBrushPresets(presets);
+    const BrushPreset* ink = nullptr;
+    for (const BrushPreset& preset : presets) {
+        if (preset.id == "builtin_ink_brush") {
+            ink = &preset;
+        }
+    }
+    assert(ink != nullptr && ink->is_builtin);
+    assert(ink->params.carry_ink && ink->params.mode == BrushPaintMode::Color);
+    assert(ink->params.mix_mode == ColorMixMode::Pigment && ink->params.ink_charge > 0.0);
+}
+
 // Cores variadas (muitas codificações distintas). `skip_tile_x` >= 0 deixa essa coluna de tiles vazia.
 void FillVaried(Canvas& canvas, int w, int h, int skip_tile_x) {
     SparseGrid& grid = canvas.ActiveLayer()->Grid();
@@ -489,6 +605,10 @@ int main(int, char**) {
     TestOilSmudgePreset();
     TestTipMix();
     TestPaintingBrushes();
+    TestCarryInkPickup();
+    TestCarryInkSpend();
+    TestCarryInkDeterministic();
+    TestInkPreset();
     TestCopyClampedRow();
     TestParallelMixStampMatchesSerial();
     TestPatchGrid();

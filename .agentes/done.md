@@ -239,10 +239,110 @@ Textura presa ao canvas; airbrush carimba pelo `timestamp` do evento, nunca pelo
 formatos). JSON, estado da ferramenta e editor leem dali; o coop continua binário, coberto por teste.
 Parâmetro novo no valor padrão = traço idêntico.
 
-### F21b, F21c, F21d — Editor de pincel (primeira versão)
+### F21b, F21c, F21d — Editor de pincel
 - Janela nova com parâmetros gerados do catálogo, busca e restaurar.
 - Área de teste usando o `BrushEngine` real; ponta e textura desenháveis (com emenda sem costura).
-- O que falta está no ROADMAP.
+- **F21b — Prévia fiel**: pressão e inclinação simuladas por sliders para quem usa mouse; a caneta
+  usa as reais (`BrushEditor` [11]).
+- **F21c — Janela do editor**: duplicar, comparar com o salvo, escolher por pincel quais controles
+  aparecem no painel da ferramenta (`tool_panel_hidden`, no JSON) e exportar/importar um pincel num
+  arquivo só (`.drawbrush`: mágico + versão, `META` em JSON, `TIP`/`FRAM`/`TEXT` em zlib, gravação
+  atômica; leitor em `io/brush_file`, sem Qt). Testes `BrushEditor` [12]/[13] e
+  `BrushEditorEngine/BrushFile`. Decisão: visibilidade é **por pincel**, não global.
+- **F21d — Da seleção**: copia a cobertura da camada para a ponta ou a cor dentro da seleção para a
+  textura (`BrushEditor` [14]).
+- O resto do formato `.drawbrush` (um arquivo por pincel, migração do `draw_brushes.json`) é a F21i.
+
+### F21f — Pincel que carrega tinta
+A ponta guarda um patch de tinta (o mesmo do dedo) e pinta com ele: pega a cor do canvas sob a ponta,
+gasta a carga e recarrega com a cor ativa. `carry_ink` liga, `ink_charge` é a recarga por comprimento
+de referência e `persistence` é a retenção — o primeiro carimbo já sai com a cor ativa. Vale para
+Color/Pincel/Aquarela; o caminho de antes fica byte a byte quando `carry_ink` está desligado. Nos
+espaços Normal/Perceptual/Pigmento usa `SmudgeMixPatch` + `StampMixBatch`; a mistura na ponta
+(`smudge_tip_mix`) também vale. Preset novo "Pincel de Tinta".
+
+- Coop: `StrokeBegin` v4 leva `carry_ink`/`ink_charge`, com validação de faixa.
+- Custo por carimbo medido com `--bench carry_ink` (40 eventos, dabs contados pelo motor; mediana de
+  4 rodadas, ms/dab): 64 px 0,038 → 0,067; 200 px 0,252 → 0,219; 600 px 1,069 → 1,083. O caminho com
+  patch paga ~29 µs/dab no pincel pequeno e empata nos grandes (o lote em faixas compensa).
+- Limitação: `persistence` não aparece no painel do modo Color (a visibilidade do catálogo é só por
+  modo); o preset embutido e o JSON ainda a guardam. Cerdas e tinta molhada ficam para F21g/F21h.
+
+### F21g — Cerdas
+A ponta deixa de ser um carimbo único: cada passo vira `bristle_count` sub-carimbos em espiral de
+Vogel (determinística), com diâmetro `bristle_width` do pincel. O leque abre com a pressão
+(`bristle_spread`) e o conjunto desloca na direção do azimute conforme a inclinação (`bristle_tilt`,
+normalizada por um quarto de volta). Cada cerda mantém cor (r,g,b) e carga no traço; a cada passo ela
+amostra a tela no **próprio** ponto antes de qualquer escrita do passo (a ordem dos sub-carimbos não
+muda o resultado), deposita a carga anterior, retém `persistence` e repõe `ink_charge` da cor ativa.
+A amostragem reaproveita `UpdateDabInkDynamics(..., allow_dry=true)`, que também cobre Color quando
+`carry_ink` está ligado; o carimbo da cerda dispensa o patch da F21f para não misturar duas vezes.
+Vale para Color/Pincel/Aquarela/Marker/Borracha/BinaryPen; dedo e desfoque mantêm o caminho próprio.
+Sem cerdas (contagem 0), o traço é bit a bit o de antes (GoldenReplay sem regenerar).
+
+- Parâmetros novos: `bristle_count` (0–32), `bristle_spread`, `bristle_width` e `bristle_tilt`
+  (grupo "Cerdas" do catálogo; JSON e editor automáticos). Preset novo "Cerdas".
+- Coop: `StrokeBegin` v5 leva os quatro campos, com validação de faixa e contagem inteira.
+- Custo medido com `--bench bristles` (40 eventos, 12 cerdas; mediana de 4 rodadas). Por passo do
+  traço (o que o usuário sente): 64 px 0,113 → 0,118 ms; 200 px 0,819 → 0,705 ms; 600 px
+  2,976 → 4,610 ms. Por sub-carimbo contado pelo motor: 64 px 0,036 → 0,003 ms; 200 px 0,264 →
+  0,019 ms; 600 px 1,123 → 0,145 ms. O pincel grande paga ~1,5× por evento (12 sub-carimbos mais o
+  sorteio/amostragem por cerda); pequeno e médio ficam na faixa do carimbo único.
+- G7: brush 441 → 469 (+28). O crescimento é dado do preset novo (11 valores) e de constantes
+  nomeadas de cerda (`kMin/Max/DefaultBristle*`, ângulo áureo, quarto de volta, limites [0,1] e
+  metade do diâmetro); não há número anônimo novo no caminho quente. Demais gates:
+  G1/G1c/G2/G3/G3b/G4 = 0, G5 vazio, G6 = 1; core/render/io/tools/ui sem crescimento (render +4 =
+  preset do bench).
+- Limitação: a mistura por cerda em modo molhado ainda usa a dinâmica de uma cor só por sub-carimbo
+  (não há patch por cerda); a carga não varia a cor, só a opacidade depositada. A variação de
+  carimbo da F17 (scatter/dab_count/jitter) não é multiplicada por cerda, e Fita/Sketch têm
+  precedência sobre as cerdas.
+
+### F21g/F21f — Otimização das cerdas e da carga de tinta (2026-12-11)
+- **Causa (perf)**: o ladrilho tem 256 px e a área de um carimbo só vira região paralela com 4+
+  ladrilhos; uma cerda de 132 px (600 px × largura 0,22) toca 1–4, então os 12 sub-carimbos do passo
+  rodavam quase em série, a ~3× o custo por pixel do carimbo único.
+- **Correção**: `StampOne` virou `PrepareDab` (estado, contexto, ladrilhos e captura do desfazer) +
+  carimbo. As cerdas preparam todos os sub-carimbos e pintam numa região só
+  (`BrushTileStamper::StampOrderedBatch`, `brush_tile_stamper_ordered.cpp`): a unidade é o ladrilho
+  e, dentro dele, as cerdas seguem a ordem, então cada pixel vê a mesma sequência. "Estava vazio"
+  é recalculado quando uma cerda anterior já tocou o ladrilho inteiro (atalho do ladrilho cheio) e a
+  borracha pula ladrilho que ficou vazio, como no carimbo a carimbo. Tabelas de queda só para quem
+  usa (sem zerar 12 × 32 KB por passo). Desfoque, dedo e mistura perceptual/pigmento seguem no
+  carimbo a carimbo. `AccumulateDirtyTiles` foi para `brush_ink_dynamics.cpp` (teto G5).
+- **Bit a bit**: teste `Bristles` [8] com 9 hashes (Color, Aquarela, Marker, Borracha, BinaryPen,
+  cerda que cobre ladrilho inteiro em tela vazia, textura, alfa travado, borracha larga), tirados do
+  caminho carimbo a carimbo e conferidos iguais no lote ordenado.
+- **Medição** (`--bench bristles`, Debug, mediana de 8 rodadas, ms por evento; antes = mediana de 4):
+  64 px 0,110 → 0,100; 200 px 0,605 → 0,525; 600 px 4,415 → 2,605 (o carimbo único é 2,745).
+- **Carga de tinta a 64 px** (0,105 → 0,19–0,205 ms/evento com `carry_ink`): **não melhorou**. O tempo
+  está no laço por pixel da mistura (`StampTile_SmudgeMix`/`ApplyMixPixel`) e na atualização do patch.
+  Tentativa medida e desfeita: subir os limiares de thread da mistura só no Regular piorou (0,205 →
+  0,250). Fica como está: ~0,1 ms a mais por evento.
+
+### F21i — Um `.drawbrush` por pincel
+Os pincéis customizados saem do `draw_brushes.json` e ficam em `<config>/brushes/<id>.drawbrush` (o
+codec da F21c: META em JSON, máscaras em zlib), mais `palette_order.json` com a ordem da paleta. Ponta,
+quadros e textura vão **dentro** do arquivo: o pincel não depende mais de PNG por caminho absoluto.
+`io/brush_store` (sem Qt) e `io/brush_manager_disk.cpp` (o disco do `BrushManager` fica em io/, porque
+brush/ não inclui io/).
+
+- Gravação: cada pincel é montado em memória e só regravado se os bytes mudaram, de forma atômica
+  (`AtomicFileWriter`, com `.bak`); depois a ordem; por último os removidos (arquivo e `.bak`). Falha
+  parcial não apaga nada; queda em qualquer passo deixa o armazenamento legível.
+- Leitura: na ordem; arquivo fora da ordem entra no fim, por nome; entrada da ordem com pasta ou `..`
+  é ignorada. Arquivo ilegível é lido do `.bak`; sem cura vira `.corrupt` (fica guardado, fora da
+  paleta, e não é apagado na gravação seguinte).
+- Migração na 1ª abertura: lê o JSON antigo (com os PNGs), grava o armazenamento e renomeia o JSON
+  para `draw_brushes.json.bak`. JSON ilegível = nada é renomeado e ele continua valendo.
+- `SaveToDisk/LoadFromDisk` com caminho explícito continuam no JSON de antes (testes e exportação).
+- Teste `BrushEditorEngine/BrushStore` (ida e volta bit a bit, regravação só do que mudou, remoção,
+  truncado, `.bak`, queda simulada, ordem maliciosa, migração com PNG e JSON ilegível). Conferido
+  numa **cópia** do `draw_brushes.json` real (12 pincéis, 7 pontas, 2 texturas, 7 quadros): todos
+  os valores e máscaras iguais; a 2ª abertura não regrava nenhum arquivo.
+- Limitação: editor e importação ainda gravam PNG em `tips/`/`textures/` (os testes do editor contam
+  com isso); esses PNGs não são mais lidos depois da migração. O pacote `.drawbrushes` com vários
+  pincéis e o "pincel procedural guarda só a receita" (opcional no plano) não foram feitos.
 
 ### Editor de pincel, blocos 1–7 (o bloco 5 é a F21e)
 1. Ponta animada com quadros aleatórios ou em sequência (base das correntes).

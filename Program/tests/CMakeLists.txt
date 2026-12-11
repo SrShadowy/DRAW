@@ -228,6 +228,7 @@ draw_suite_test(test_suite_ui ColorPalette test_color_palette.cpp)
 draw_suite_test(test_suite_engine SmudgeDirection test_smudge_direction.cpp)
 
 draw_suite_test(test_suite_engine SmudgeMix test_smudge_mix.cpp)
+draw_suite_test(test_suite_engine Bristles test_bristles.cpp)
 
 draw_suite_test(test_suite_engine CanvasSnapshot test_canvas_snapshot.cpp)
 
@@ -356,6 +357,7 @@ draw_add_test(test_abr_import AbrImport Qt6::Gui
     test_abr_import.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/abr_brush_import.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/brush_import.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/brush_mask_png.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/kpp_brush_import.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/kpp_dynamics.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/brush_texture_qt.cpp
@@ -369,6 +371,7 @@ draw_add_test(test_krita_brush_import KritaBrushImport Qt6::Gui
     test_krita_brush_import.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/abr_brush_import.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/brush_import.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/brush_mask_png.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/kpp_brush_import.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/kpp_dynamics.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/brush_texture_qt.cpp
@@ -413,13 +416,17 @@ draw_suite_test(test_suite_ui BrushEditor test_brush_editor.cpp)
 #   TextureProcedural — bloco 2, textura: deslocamento, por carimbo, procedurais, receita no JSON;
 #   TipProcedural — bloco 3, ponta procedural (forma, pontas, densidade, quadros, receita no JSON);
 #   ColorJitter — bloco 4, variação de cor por carimbo ou por traço;
-#   Sensors — bloco 5, sensores com curva (entradas, alvos, JSON).
+#   Sensors — bloco 5, sensores com curva (entradas, alvos, JSON);
+#   BrushFile — F21c, um pincel num .drawbrush;
+#   BrushStore — F21i, um .drawbrush por pincel, ordem da paleta e migração do JSON antigo.
 draw_suite_group(test_suite_engine BrushEditorEngine
     Ribbon test_ribbon.cpp
     TextureProcedural test_texture_procedural.cpp
     TipProcedural test_tip_procedural.cpp
     ColorJitter test_color_jitter.cpp
-    Sensors test_sensors.cpp)
+    Sensors test_sensors.cpp
+    BrushFile test_brush_file.cpp
+    BrushStore test_brush_store.cpp)
 
 # Fecha os grupos (precisa vir depois de todos os draw_suite_test).
 draw_finalize_suite(test_suite_engine "")

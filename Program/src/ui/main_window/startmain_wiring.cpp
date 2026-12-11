@@ -7,6 +7,7 @@
 #include "../preferences/preferences_dialog.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
 #include "../color/color_palette_widget.hpp"
+#include "../brush/brush_selection_source.hpp"
 #include <QInputDialog>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -41,6 +42,18 @@ void StartMain::ConnectCanvasAndBrushSignals() {
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::swapColorsRequested, color_wheel_widget_, &Draw::ColorWheelWidget::SwapColors);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::transparentToggled, color_wheel_widget_, &Draw::ColorWheelWidget::ToggleTransparent);
     connect(canvas_widget_, &Draw::CanvasWidget::brushParamsChanged, tool_panel_widget_, &Draw::ToolPanelWidget::SetBrushParams);
+
+    // F21d: "Da seleção" no editor de pincel desenha a ponta/textura a partir do documento aberto.
+    tool_panel_widget_->SetSelectionSource([this](bool texture) -> std::shared_ptr<Draw::BrushTip> {
+        if (!canvas_widget_) {
+            return nullptr;
+        }
+        const std::shared_ptr<Draw::Canvas> canvas = canvas_widget_->GetCanvas();
+        if (!canvas) {
+            return nullptr;
+        }
+        return Draw::BrushMaskFromSelection(*canvas, texture);
+    });
 
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerChanged, canvas_widget_, &Draw::CanvasWidget::RecompositeAll);
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerAppearanceChanged, canvas_widget_, &Draw::CanvasWidget::RecompositeAppearance);

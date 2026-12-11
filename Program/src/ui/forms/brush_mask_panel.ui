@@ -24,7 +24,7 @@
     <number>6</number>
    </property>
    <item>
-    <layout class="QHBoxLayout" name="toolsLayout" stretch="0,0,0,0,0,0,0,1">
+    <layout class="QHBoxLayout" name="toolsLayout" stretch="0,0,0,0,0,0,0,0,1">
      <item>
       <widget class="QToolButton" name="btnPaint">
        <property name="text">
@@ -89,6 +89,16 @@
        </property>
        <property name="text">
         <string>Simetria</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QToolButton" name="btnFromSelection">
+       <property name="toolTip">
+        <string>Copia a seleção do canvas (ou a camada ativa inteira, sem seleção)</string>
+       </property>
+       <property name="text">
+        <string>Da seleção</string>
        </property>
       </widget>
      </item>

@@ -74,7 +74,14 @@ QSlider* ToolPanelSections::BuildSliderRow(
     int max_v,
     int cur_v,
     QLabel*& val_label,
-    const std::function<void(int)>& on_changed) {
+    const std::function<void(int)>& on_changed,
+    QWidget** container_out) {
+    // F21c: a linha inteira vive num QWidget para poder ser escondida por pincel (F21c).
+    auto* container = new QWidget(owner);
+    auto* v_box = new QVBoxLayout(container);
+    v_box->setContentsMargins(0, 0, 0, 0);
+    v_box->setSpacing(1);
+
     auto* row_l = new QHBoxLayout();
     row_l->addWidget(new QLabel(title, owner));
     val_label = new QLabel(QString::number(cur_v), owner);
@@ -92,11 +99,12 @@ QSlider* ToolPanelSections::BuildSliderRow(
         }
     });
 
-    auto* v_box = new QVBoxLayout();
-    v_box->setSpacing(1);
     v_box->addLayout(row_l);
     v_box->addWidget(slider);
-    parent_layout->addLayout(v_box);
+    parent_layout->addWidget(container);
+    if (container_out) {
+        *container_out = container;
+    }
     return slider;
 }
 

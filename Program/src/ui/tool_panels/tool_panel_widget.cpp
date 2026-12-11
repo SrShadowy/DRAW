@@ -107,9 +107,11 @@ void ToolPanelWidget::SetupBrushControls(QVBoxLayout* main_layout) {
 }
 
 void ToolPanelWidget::SetupBrushSliders(QVBoxLayout* brush_layout) {
+    QWidget* size_row = nullptr;
     slider_size_ = ToolPanelSections::BuildSliderRow(
         this, brush_layout, "Tamanho (px):", 0, 1000, BrushSizeToSlider(params_.size),
-        label_size_val_, [this](int v) { OnSizeChanged(v); });
+        label_size_val_, [this](int v) { OnSizeChanged(v); }, &size_row);
+    tool_panel_rows_.push_back({BrushParamId::Size, size_row});
 
     struct SliderSpec {
         const char* title;
@@ -119,22 +121,24 @@ void ToolPanelWidget::SetupBrushSliders(QVBoxLayout* brush_layout) {
         double scale;
         QSlider** slider_out;
         QLabel** label_out;
+        BrushParamId pid;
     };
 
     const SliderSpec specs[] = {
-        {"Tam. Mínimo (%):", 0, 100, &BrushParams::min_size_ratio, 0.01, &slider_min_size_, &label_min_size_val_},
-        {"Densidade (%):", 0, 100, &BrushParams::density, 0.01, &slider_density_, &label_density_val_},
-        {"Dens. Mínima (%):", 0, 100, &BrushParams::min_density_ratio, 0.01, &slider_min_density_, &label_min_density_val_},
-        {"Dureza da Borda (%):", 0, 100, &BrushParams::hardness, 0.01, &slider_hardness_, &label_hardness_val_},
-        {"Espaçamento (%):", 1, 200, &BrushParams::spacing, 0.01, &slider_spacing_, &label_spacing_val_},
-        {"Ângulo da Ponta (°):", 0, 360, &BrushParams::tip_angle_deg, 1.0, &slider_angle_, &label_angle_val_},
-        {"Mistura de Cor (%):", 0, 100, &BrushParams::color_blending, 0.01, &slider_blend_, &label_blend_val_},
-        {"Diluição em Água (%):", 0, 100, &BrushParams::dilution, 0.01, &slider_dilution_, &label_dilution_val_},
-        {"Persistência (%):", 0, 100, &BrushParams::persistence, 0.01, &slider_persistence_, &label_persistence_val_}
+        {"Tam. Mínimo (%):", 0, 100, &BrushParams::min_size_ratio, 0.01, &slider_min_size_, &label_min_size_val_, BrushParamId::MinSize},
+        {"Densidade (%):", 0, 100, &BrushParams::density, 0.01, &slider_density_, &label_density_val_, BrushParamId::Density},
+        {"Dens. Mínima (%):", 0, 100, &BrushParams::min_density_ratio, 0.01, &slider_min_density_, &label_min_density_val_, BrushParamId::MinDensity},
+        {"Dureza da Borda (%):", 0, 100, &BrushParams::hardness, 0.01, &slider_hardness_, &label_hardness_val_, BrushParamId::Hardness},
+        {"Espaçamento (%):", 1, 200, &BrushParams::spacing, 0.01, &slider_spacing_, &label_spacing_val_, BrushParamId::Spacing},
+        {"Ângulo da Ponta (°):", 0, 360, &BrushParams::tip_angle_deg, 1.0, &slider_angle_, &label_angle_val_, BrushParamId::TipAngle},
+        {"Mistura de Cor (%):", 0, 100, &BrushParams::color_blending, 0.01, &slider_blend_, &label_blend_val_, BrushParamId::Blend},
+        {"Diluição em Água (%):", 0, 100, &BrushParams::dilution, 0.01, &slider_dilution_, &label_dilution_val_, BrushParamId::Dilution},
+        {"Persistência (%):", 0, 100, &BrushParams::persistence, 0.01, &slider_persistence_, &label_persistence_val_, BrushParamId::Persistence}
     };
 
     for (const auto& s : specs) {
         const int initial_v = static_cast<int>(std::round((params_.*(s.field)) / s.scale));
+        QWidget* row = nullptr;
         *(s.slider_out) = ToolPanelSections::BuildSliderRow(
             this,
             brush_layout,
@@ -145,7 +149,15 @@ void ToolPanelWidget::SetupBrushSliders(QVBoxLayout* brush_layout) {
             *(s.label_out),
             [this, field = s.field, label_ptr = s.label_out, scale = s.scale](int v) {
                 ApplyScaledParam(field, *label_ptr, v, scale);
-            });
+            },
+            &row);
+        tool_panel_rows_.push_back({s.pid, row});
+    }
+}
+
+void ToolPanelWidget::SetSelectionSource(BrushSelectionSource source) {
+    if (brush_palette_) {
+        brush_palette_->SetSelectionSource(std::move(source));
     }
 }
 
@@ -303,6 +315,7 @@ void ToolPanelWidget::OnToolSelected(ToolId id) {
     params_.stabilizer = static_cast<StabilizerLevel>(combo_stabilizer_->currentIndex());
     SyncAllSlidersToParams();
     UpdateContainerVisibility(id, false);
+    ApplyToolPanelVisibility({});
 
     emit toolChanged(id);
     emit paramsChanged(params_);
@@ -324,6 +337,7 @@ void ToolPanelWidget::OnPresetSelected(const BrushPreset& preset) {
     params_.stabilizer = static_cast<StabilizerLevel>(combo_stabilizer_->currentIndex());
     SyncAllSlidersToParams();
     UpdateContainerVisibility(ToolId::Brush, true);
+    ApplyToolPanelVisibility(preset.tool_panel_hidden);
 
     emit toolChanged(ToolId::Brush);
     emit paramsChanged(params_);
@@ -335,6 +349,7 @@ void ToolPanelWidget::OnPresetModified(const BrushPreset& preset) {
     params_.stabilizer = static_cast<StabilizerLevel>(combo_stabilizer_->currentIndex());
     SyncAllSlidersToParams();
     PersistActiveParams();
+    ApplyToolPanelVisibility(preset.tool_panel_hidden);
     emit paramsChanged(params_);
 }
 

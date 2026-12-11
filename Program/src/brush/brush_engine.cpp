@@ -33,52 +33,6 @@ RectI ComputeClampedDabBounds(Vec2 pos, double r_outer, bool has_custom_tip, int
     return RectI(min_x, min_y, max_x, max_y);
 }
 
-// Parte do carimbo que cai no ladrilho, em pixels do canvas (x1/y1 exclusivos). `dab_bounds` tem os
-// extremos inclusivos, como sai de ComputeClampedDabBounds; nenhum carimbo escreve fora dele.
-RectI DabRectInTile(const RectI& dab_bounds, int32_t tile_left, int32_t tile_top) noexcept {
-    return RectI(std::max(dab_bounds.x0, tile_left),
-                 std::max(dab_bounds.y0, tile_top),
-                 std::min(dab_bounds.x1 + 1, tile_left + Tile::SIZE),
-                 std::min(dab_bounds.y1 + 1, tile_top + Tile::SIZE));
-}
-
-void AccumulateDirtyTiles(const std::vector<std::pair<int32_t, int32_t>>& modified_tiles,
-                          const RectI& dab_bounds,
-                          std::vector<std::pair<int32_t, int32_t>>& last_dirty_tiles,
-                          std::vector<RectI>& last_dirty_tile_rects,
-                          RectI& last_dirty_rect) {
-    if (modified_tiles.empty()) {
-        return;
-    }
-    const bool was_empty = last_dirty_tiles.empty();
-    if (was_empty) {
-        last_dirty_tiles.reserve(modified_tiles.size());
-        last_dirty_tile_rects.reserve(modified_tiles.size());
-    }
-    for (const auto& tpos : modified_tiles) {
-        const int32_t tile_left = tpos.first * Tile::SIZE;
-        const int32_t tile_top = tpos.second * Tile::SIZE;
-        const RectI dab_rect = DabRectInTile(dab_bounds, tile_left, tile_top);
-        const auto known = was_empty
-            ? last_dirty_tiles.end()
-            : std::find(last_dirty_tiles.begin(), last_dirty_tiles.end(), tpos);
-        if (known == last_dirty_tiles.end()) {
-            last_dirty_tiles.push_back(tpos);
-            last_dirty_tile_rects.push_back(dab_rect);
-        } else {
-            RectI& rect = last_dirty_tile_rects[static_cast<size_t>(known - last_dirty_tiles.begin())];
-            rect.ExpandToInclude(dab_rect.x0, dab_rect.y0);
-            rect.ExpandToInclude(dab_rect.x1 - 1, dab_rect.y1 - 1);
-        }
-        // Sem trecho conhecido dentro do ladrilho, vale o ladrilho inteiro.
-        const RectI touched = dab_rect.IsEmpty()
-            ? RectI(tile_left, tile_top, tile_left + Tile::SIZE, tile_top + Tile::SIZE)
-            : dab_rect;
-        last_dirty_rect.ExpandToInclude(touched.x0, touched.y0);
-        last_dirty_rect.ExpandToInclude(touched.x1 - 1, touched.y1 - 1);
-    }
-}
-
 } // namespace
 
 BrushEngine::BrushEngine() noexcept {
@@ -221,16 +175,6 @@ Layer* BrushEngine::ResolveTargetLayer(Canvas& canvas) const noexcept {
                                                     : canvas.FindLayerById(target_layer_id_);
 }
 
-void BrushEngine::StampSmudgeSubsteps(Canvas& canvas, const StrokePoint& dab, double step, double max_step) {
-    const int count = static_cast<int>(std::ceil(step / max_step));
-    const Vec2 start = last_dab_pos_;
-    for (int i = 1; i <= count; ++i) {
-        StrokePoint sub = dab;
-        sub.pos = start + (dab.pos - start) * (static_cast<double>(i) / count);
-        StampDab(canvas, sub);
-    }
-}
-
 void BrushEngine::StampDab(Canvas& canvas, const StrokePoint& dab) {
     airbrush_point_ = dab;
     has_airbrush_point_ = true;
@@ -251,6 +195,7 @@ void BrushEngine::StampDab(Canvas& canvas, const StrokePoint& dab) {
         return;
     }
     StepSensors(dab);
+    if (UsesBristles(params_)) { StampBristles(canvas, dab); return; }
     if (!HasDabVariation(params_)) {
         StampOne(canvas, dab, Sensed(DabVariation{}));
         return;
@@ -282,12 +227,27 @@ void BrushEngine::StampVaried(Canvas& canvas, const StrokePoint& dab) {
     params_.custom_tip = first_frame;
 }
 
-void BrushEngine::StampOne(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation) {
+void BrushEngine::StampOne(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation,
+                           const DabInkOverride* ink_override) {
+    DabContext ctx;
+    RectI bounds{};
+    dab_work_list_.clear();
+    if (!PrepareDab(canvas, dab, variation, ink_override, ctx, bounds, dab_work_list_)) {
+        return;
+    }
+    const std::vector<std::pair<int32_t, int32_t>> modified_tiles =
+        BrushTileStamper::StampBatch(ctx, dab_work_list_);
+    AccumulateDirtyTiles(modified_tiles, bounds, last_dirty_tiles_, last_dirty_tile_rects_, last_dirty_rect_);
+}
+
+bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation,
+                             const DabInkOverride* ink_override, DabContext& ctx, RectI& bounds,
+                             std::vector<TileWorkItem>& work) {
     stroke_dab_count_++;
     Layer* layer = ResolveTargetLayer(canvas);
     if (!layer || !layer->IsVisible() || layer->Type() == LayerType::Folder || layer->IsLocked() ||
         layer->IsLinework()) {
-        return;
+        return false;
     }
 
     const double raw_diam = PressureDiameter(params_, dab.pressure) * variation.size_scale;
@@ -323,27 +283,34 @@ void BrushEngine::StampOne(Canvas& canvas, const StrokePoint& dab, const DabVari
     const double r_inner = std::max(0.0, r_outer - fade_range);
     const double r_inner2 = r_inner * r_inner;
 
-    const RectI bounds = ComputeClampedDabBounds(
+    bounds = ComputeClampedDabBounds(
         pos, r_outer, params_.custom_tip != nullptr, canvas.Width(), canvas.Height());
     if (bounds.x0 > bounds.x1 || bounds.y0 > bounds.y1) {
-        return;
+        return false;
     }
 
     SparseGrid& grid = layer->Grid();
 
-    // Smudge: o patch absorve o que esta sob a ponta ANTES de qualquer escrita deste dab.
+    // Smudge e F21f: o patch absorve o que esta sob a ponta ANTES de qualquer escrita deste dab.
     const bool is_smudge = (params_.mode == BrushPaintMode::Smudge);
-    const bool use_mix_patch = is_smudge && AbsorbSmudgePatch(canvas, grid, pos, radius, smudge_fraction);
+    // A cerda (F21g) já absorveu a tinta e carrega a própria cor: não entra no patch nem na dinâmica
+    // de uma cor só, para não misturar duas vezes.
+    const bool carry_ink = UsesCarryInk(params_) && ink_override == nullptr;
+    const Color32 dab_color =
+        DabColor(variation, ink_override ? &ink_override->color : nullptr);
+    const bool use_mix_patch = (is_smudge || carry_ink) &&
+        AbsorbInkPatch(canvas, grid, pos, radius, smudge_fraction, is_smudge, dab_color);
 
-    const Color32 dab_color = DabColor(variation);
-    InkState ink{dab_color, picked_ink_color_, ink_r_, ink_g_, ink_b_};
-    UpdateDabInkDynamics(canvas, grid, params_, pos, ink, dab_alpha);
-    picked_ink_color_ = ink.picked_ink_color;
-    ink_r_ = ink.r;
-    ink_g_ = ink.g;
-    ink_b_ = ink.b;
+    // O patch carrega as cores; a dinâmica de uma cor só vale quando ele não está no comando.
+    if (!carry_ink && ink_override == nullptr) {
+        InkState ink{dab_color, picked_ink_color_, ink_r_, ink_g_, ink_b_};
+        UpdateDabInkDynamics(canvas, grid, params_, pos, ink, dab_alpha);
+        picked_ink_color_ = ink.picked_ink_color;
+        ink_r_ = ink.r;
+        ink_g_ = ink.g;
+        ink_b_ = ink.b;
+    }
 
-    DabContext ctx;
     ctx.pos = pos;
     ctx.radius = radius;
     ctx.r_outer = r_outer;
@@ -360,11 +327,11 @@ void BrushEngine::StampOne(Canvas& canvas, const StrokePoint& dab, const DabVari
     ctx.inv_radius = 1.0 / radius;
     ctx.inv_roundness = 1.0 / std::max(0.1, params_.roundness);
     ctx.active_color = dab_color;
-    ctx.picked_ink_color = picked_ink_color_;
+    ctx.picked_ink_color = ink_override ? ink_override->color : picked_ink_color_;
     ctx.ink_r = ink_r_;
     ctx.ink_g = ink_g_;
     ctx.ink_b = ink_b_;
-    ApplyDabInk(ctx, variation, dab_color);
+    ApplyDabInk(ctx, variation, dab_color, ink_override != nullptr);
     ctx.dab_index = static_cast<uint32_t>(stroke_dab_count_);
     ctx.lock_alpha = layer->IsLockTransparency();
     ctx.selection = &canvas.GetSelection();
@@ -378,13 +345,8 @@ void BrushEngine::StampOne(Canvas& canvas, const StrokePoint& dab, const DabVari
         ctx.dab_alpha = 1.0 - std::pow(1.0 - dab_alpha, smudge_fraction);
     }
 
-    dab_work_list_.clear();
-    CollectDabTileWorkItems(
-        params_, grid, pos, r_outer2, r_inner2, bounds, stroke_old_tiles_, dab_work_list_);
-
-    const std::vector<std::pair<int32_t, int32_t>> modified_tiles =
-        BrushTileStamper::StampBatch(ctx, dab_work_list_);
-    AccumulateDirtyTiles(modified_tiles, bounds, last_dirty_tiles_, last_dirty_tile_rects_, last_dirty_rect_);
+    CollectDabTileWorkItems(params_, grid, pos, r_outer2, r_inner2, bounds, stroke_old_tiles_, work);
+    return true;
 }
 
 void BrushEngine::NoteDirty(const std::vector<std::pair<int32_t, int32_t>>& tiles, const RectI& bounds) {

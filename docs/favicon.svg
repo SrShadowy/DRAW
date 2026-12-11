@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="DRAW — gota de nanquim">
+  <title>DRAW — gota de nanquim</title>
+  <rect width="64" height="64" rx="14" fill="#17161a"/>
+  <path d="M32 10 C32 22 47 31 47 42 a15 15 0 0 1 -30 0 C17 31 32 22 32 10 Z" fill="#ece6da"/>
+  <ellipse cx="26" cy="38" rx="3.4" ry="4.6" fill="#e8664f"/>
+</svg>

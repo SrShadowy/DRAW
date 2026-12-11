@@ -1,5 +1,6 @@
 #pragma once
 
+#include "brush_param_catalog.hpp"
 #include "brush_params.hpp"
 #include "texture_recipe.hpp"
 #include "tip_recipe.hpp"
@@ -24,6 +25,9 @@ struct BrushPreset {
     TextureRecipe texture_recipe;
     // Editor, bloco 3: ponta gerada por código (Baked = imagem/desenho/redonda, o de antes).
     TipRecipe tip_recipe;
+    // F21c: controles do painel da ferramenta escondidos NESTE pincel. Vazio = todos aparecem (o de
+    // antes); para esconder todos, a lista traz todos os controles. Não muda o traço (I8).
+    std::vector<BrushParamId> tool_panel_hidden;
     bool is_builtin = false;
 };
 

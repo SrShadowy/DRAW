@@ -70,8 +70,12 @@ private:
     [[nodiscard]] Color32 BaseColor() const noexcept;
     // Bloco 4 (brush_engine_color.cpp): sorteia a cor do traço; cor do carimbo; tinta do carimbo.
     void BeginStrokeColor(const StrokePoint& initial_pt);
-    [[nodiscard]] Color32 DabColor(const DabVariation& variation) const noexcept;
-    void ApplyDabInk(DabContext& ctx, const DabVariation& variation, Color32 dab_color) const noexcept;
+    // `base_override`: cor de uma cerda (F21g) no lugar da cor ativa, já com a variação de matiz.
+    [[nodiscard]] Color32 DabColor(const DabVariation& variation,
+                                   const Color32* base_override = nullptr) const noexcept;
+    // `force_color`: as cerdas já carregaram a própria cor; o carimbo pinta com ela.
+    void ApplyDabInk(DabContext& ctx, const DabVariation& variation, Color32 dab_color,
+                     bool force_color) const noexcept;
     Color32 picked_ink_color_{0, 0, 0, 255}; // Tinta atual retida na ponta do pincel
     double ink_r_ = 0.0;
     double ink_g_ = 0.0;
@@ -92,6 +96,14 @@ private:
     bool has_last_dab_pos_ = false;
     SmudgeAccumulator smudge_accum_;   // patch de tinta do dedo (Smudge)
     SmudgeMixPatch smudge_mix_patch_;  // dedo com mistura perceptual/pigmento ou tinta própria
+    // F21g: estado por cerda (cor retida e carga), preservado durante o traço. Vetor vazio = sem cerdas.
+    struct BristleState {
+        double r = 0.0;
+        double g = 0.0;
+        double b = 0.0;
+        double load = 1.0;
+    };
+    std::vector<BristleState> bristles_;
     DabRng dab_rng_;                   // F17: semeado pelo 1º ponto de cada traço
     // Bloco 5 (brush_engine_sensors.cpp): estado das entradas dos sensores neste traço.
     DabRng sensor_rng_;
@@ -145,12 +157,27 @@ private:
     // Marca tiles e retângulo sujos do passo (o mesmo acúmulo dos carimbos).
     void NoteDirty(const std::vector<std::pair<int32_t, int32_t>>& tiles, const RectI& bounds);
     // Executa um carimbo (dab) circular ou de ponta customizada no canvas
-    void StampOne(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation);
-    // Smudge (brush_engine_smudge.cpp): o patch absorve o que está sob a ponta antes do carimbo.
-    // Devolve true se o carimbo usa o patch de mistura (pigmento/perceptual, tinta própria ou mistura
-    // na ponta) em vez do acumulador do dedo normal.
-    bool AbsorbSmudgePatch(const Canvas& canvas, const SparseGrid& grid, Vec2 pos, double radius,
-                           double smudge_fraction);
+    struct DabInkOverride {
+        Color32 color;
+    };
+    void StampOne(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation,
+                  const DabInkOverride* ink_override = nullptr);
+    // A parte do StampOne que não pinta: estado do traço, contexto e ladrilhos do carimbo (com a
+    // captura para o desfazer). false = nada a pintar (camada travada, fora da tela).
+    bool PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation,
+                    const DabInkOverride* ink_override, DabContext& ctx, RectI& bounds,
+                    std::vector<TileWorkItem>& work);
+    // F21g (brush_engine_bristles.cpp): um passo vira N sub-carimbos; primeiro atualiza a cor/carga
+    // de todas as cerdas na tela de antes, depois carimba (a ordem não muda o resultado).
+    void StampBristles(Canvas& canvas, const StrokePoint& dab);
+    void UpdateBristleInk(Canvas& canvas, const SparseGrid& grid, Vec2 pos, Color32 active,
+                          size_t index);
+    // Smudge (brush_engine_smudge.cpp) e F21f (pincel que carrega tinta): o patch absorve o que
+    // está sob a ponta antes do carimbo. Devolve true se o carimbo usa o patch de mistura
+    // (pigmento/perceptual, tinta própria, mistura na ponta ou carry_ink) em vez do acumulador do
+    // dedo normal.
+    bool AbsorbInkPatch(const Canvas& canvas, const SparseGrid& grid, Vec2 pos, double radius,
+                        double smudge_fraction, bool is_smudge, Color32 dab_color);
     // Smudge: divide um passo longo em sub-dabs (evita faixas).
     void StampSmudgeSubsteps(Canvas& canvas, const StrokePoint& dab, double step, double max_step);
 };

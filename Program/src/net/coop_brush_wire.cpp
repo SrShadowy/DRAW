@@ -52,6 +52,16 @@ bool ReadVariation(Reader& r, BrushParams& p) {
     p.color_value_jitter = r.F64();
     const uint8_t per_stroke = r.U8();
     p.color_jitter_per_stroke = (per_stroke != 0);
+    // F21f: pincel que carrega tinta (patch de várias cores).
+    const uint8_t carry_ink = r.U8();
+    p.ink_charge = r.F64();
+    p.carry_ink = (carry_ink != 0);
+    // F21g: cerdas (contagem, abertura, espessura e inclinação).
+    const int32_t bristle_count = r.I32();
+    p.bristle_spread = r.F64();
+    p.bristle_width = r.F64();
+    p.bristle_tilt = r.F64();
+    p.bristle_count = static_cast<int>(bristle_count);
     p.mix_mode = static_cast<ColorMixMode>(mix_mode);
     p.tip_frame_order = static_cast<TipFrameOrder>(frame_order);
     p.texture_mode = static_cast<BrushTextureMode>(texture_mode);
@@ -61,7 +71,13 @@ bool ReadVariation(Reader& r, BrushParams& p) {
                             p.texture_offset_y >= 0 && p.texture_offset_y < kMaxTextureDimension && per_dab <= 1;
     const bool color_ok = FiniteWithin(p.color_hue_jitter_deg, kMaxHueJitterDeg) && p.color_hue_jitter_deg >= 0 &&
                           InUnit(p.color_saturation_jitter) && InUnit(p.color_value_jitter) && per_stroke <= 1;
-    return r.Ok() && offsets_ok && color_ok && mix_mode <= kMaxMixMode && InUnit(p.smudge_paint) && InUnit(p.smudge_tip_mix) &&
+    const bool carry_ok = carry_ink <= 1 && InUnit(p.ink_charge);
+    const bool bristle_ok = bristle_count >= 0 && bristle_count <= kMaxBristles &&
+                            InUnit(p.bristle_spread) &&
+                            p.bristle_width >= kMinBristleWidth &&
+                            p.bristle_width <= kMaxBristleWidth && InUnit(p.bristle_tilt);
+    return r.Ok() && offsets_ok && color_ok && carry_ok && bristle_ok && mix_mode <= kMaxMixMode &&
+           InUnit(p.smudge_paint) && InUnit(p.smudge_tip_mix) &&
            frame_order <= static_cast<uint8_t>(TipFrameOrder::Sequence) && ribbon <= 1 &&
            std::isfinite(p.ribbon_scale) && p.ribbon_scale >= kMinRibbonScale && p.ribbon_scale <= kMaxRibbonScale &&
            texture_mode <= kMaxTextureMode && InUnit(p.texture_min_strength_ratio) && airbrush <= 1 &&
@@ -154,6 +170,14 @@ void WriteParams(Writer& w, const BrushParams& p) {
     w.F64(p.color_saturation_jitter);
     w.F64(p.color_value_jitter);
     w.U8(p.color_jitter_per_stroke ? 1 : 0);
+    // F21f: pincel que carrega tinta (patch de várias cores).
+    w.U8(p.carry_ink ? 1 : 0);
+    w.F64(p.ink_charge);
+    // F21g: cerdas (contagem, abertura, espessura e inclinação).
+    w.I32(p.bristle_count);
+    w.F64(p.bristle_spread);
+    w.F64(p.bristle_width);
+    w.F64(p.bristle_tilt);
     WriteSensors(w, p.sensors);
 }
 

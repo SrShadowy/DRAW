@@ -28,16 +28,19 @@ void BrushEngine::BeginStrokeColor(const StrokePoint& initial_pt) {
     }
 }
 
-Color32 BrushEngine::DabColor(const DabVariation& variation) const noexcept {
-    return variation.has_color ? JitterColor(BaseColor(), variation.hue_deg, variation.saturation, variation.value)
-                               : BaseColor();
+Color32 BrushEngine::DabColor(const DabVariation& variation, const Color32* base_override) const noexcept {
+    const Color32 base = base_override ? *base_override : BaseColor();
+    return variation.has_color ? JitterColor(base, variation.hue_deg, variation.saturation, variation.value)
+                               : base;
 }
 
 // Modos secos: a tinta do carimbo é a cor sorteada. Nos molhados (Pincel, Aquarela) ela já entrou
-// como tinta fresca nas dinâmicas e se mistura com a da ponta.
-void BrushEngine::ApplyDabInk(DabContext& ctx, const DabVariation& variation, Color32 dab_color) const noexcept {
+// como tinta fresca nas dinâmicas e se mistura com a da ponta. `force_color` é a cerda da F21g: a
+// cor já foi carregada por ela, então vence a dinâmica de uma cor só.
+void BrushEngine::ApplyDabInk(DabContext& ctx, const DabVariation& variation, Color32 dab_color,
+                              bool force_color) const noexcept {
     const bool wet = params_.mode == BrushPaintMode::Brush || params_.mode == BrushPaintMode::WaterColor;
-    if (!variation.has_color || wet) {
+    if (!force_color && (wet || !variation.has_color)) {
         return;
     }
     ctx.ink_r = dab_color.r;

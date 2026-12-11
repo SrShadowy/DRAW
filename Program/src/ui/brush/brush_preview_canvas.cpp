@@ -10,6 +10,7 @@ namespace Draw {
 namespace {
 
 constexpr double kPreviewDpi = 300;
+constexpr double kMaxSimulatedTiltDeg = 90;   // F21b: caneta deitada
 constexpr int kCheckerCell = 8;
 constexpr int kStripeWidth = 80;
 const Color32 kWhite(255, 255, 255, 255);
@@ -54,6 +55,16 @@ void BrushPreviewCanvas::SetInkColor(Color32 color) {
 void BrushPreviewCanvas::SetBackground(Background background) {
     background_ = background;
     Clear();
+}
+
+void BrushPreviewCanvas::SetSimulatedPressure(double pressure) {
+    simulated_pressure_ = std::clamp<double>(pressure, 0, 1);
+    update();
+}
+
+void BrushPreviewCanvas::SetSimulatedTiltDegrees(double degrees) {
+    simulated_tilt_deg_ = std::clamp<double>(degrees, 0, kMaxSimulatedTiltDeg);
+    update();
 }
 
 void BrushPreviewCanvas::Clear() {
@@ -197,12 +208,14 @@ void BrushPreviewCanvas::End() {
 
 void BrushPreviewCanvas::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) {
-        Begin(event->position(), 1, 0, 0, static_cast<double>(event->timestamp()));
+        Begin(event->position(), simulated_pressure_, DegToRad(simulated_tilt_deg_), 0,
+              static_cast<double>(event->timestamp()));
     }
 }
 
 void BrushPreviewCanvas::mouseMoveEvent(QMouseEvent* event) {
-    Move(event->position(), 1, 0, 0, static_cast<double>(event->timestamp()));
+    Move(event->position(), simulated_pressure_, DegToRad(simulated_tilt_deg_), 0,
+         static_cast<double>(event->timestamp()));
 }
 
 void BrushPreviewCanvas::mouseReleaseEvent(QMouseEvent*) {

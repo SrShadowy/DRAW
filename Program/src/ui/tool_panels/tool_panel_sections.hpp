@@ -47,7 +47,8 @@ public:
         int max_v,
         int cur_v,
         QLabel*& val_label,
-        const std::function<void(int)>& on_changed);
+        const std::function<void(int)>& on_changed,
+        QWidget** container_out = nullptr);
 
     static void BuildSizePresets(
         QWidget* owner,

@@ -23,13 +23,15 @@ void InitializeStrokeInk(const Canvas& canvas,
                          Vec2 start_pos,
                          InkState& ink);
 
-// Atualiza o carregamento contínuo da ponta durante um dab de Brush ou WaterColor.
+// Atualiza o carregamento contínuo da ponta durante um dab de Brush ou WaterColor. `allow_dry`
+// (F21g) também deixa o Color pegar tinta do canvas quando `carry_ink` está ligado.
 void UpdateDabInkDynamics(const Canvas& canvas,
                           const SparseGrid& grid,
                           const BrushParams& params,
                           Vec2 dab_pos,
                           InkState& ink,
-                          double& in_out_dab_alpha);
+                          double& in_out_dab_alpha,
+                          bool allow_dry = false);
 
 // Prepara a lista de TileWorkItem dentro da área delimitada pelo dab e captura snapshots de undo.
 void CollectDabTileWorkItems(const BrushParams& params,
@@ -40,5 +42,12 @@ void CollectDabTileWorkItems(const BrushParams& params,
                              const RectI& pixel_bounds,
                              std::unordered_map<uint64_t, TilePtr>& stroke_old_tiles,
                              std::vector<TileWorkItem>& out_work_list);
+
+// Soma os ladrilhos alterados por um carimbo (e o trecho de cada um) ao sujo do passo.
+void AccumulateDirtyTiles(const std::vector<std::pair<int32_t, int32_t>>& modified_tiles,
+                          const RectI& dab_bounds,
+                          std::vector<std::pair<int32_t, int32_t>>& last_dirty_tiles,
+                          std::vector<RectI>& last_dirty_tile_rects,
+                          RectI& last_dirty_rect);
 
 } // namespace Draw

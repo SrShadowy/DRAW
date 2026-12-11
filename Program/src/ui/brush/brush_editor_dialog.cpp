@@ -1,6 +1,7 @@
 #include "brush_editor_dialog.hpp"
 #include "ui_brush_editor_dialog.h"
 #include "brush_mask_panel.hpp"
+#include "brush_mask_png.hpp"
 #include "brush_param_form.hpp"
 #include "brush_preview_canvas.hpp"
 #include "brush_sensors_form.hpp"
@@ -15,31 +16,22 @@
 #include <QDateTime>
 #include <QDir>
 #include <QImage>
+#include <QCheckBox>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
+#include <algorithm>
 
 namespace Draw {
 
 namespace {
 
-constexpr int kChannelMax = 255;
 constexpr int kParamsPaneWidth = 420;
 constexpr int kTestPaneWidth = 700;
-
-// Máscara -> PNG cinza (cinza = 255 − valor), o formato das pontas e texturas no disco.
-bool WriteMaskPng(const BrushTip& tip, const QString& path) {
-    QImage image(tip.Width(), tip.Height(), QImage::Format_Grayscale8);
-    const std::vector<uint8_t>& mask = tip.Mask();
-    for (int y = 0; y < tip.Height(); ++y) {
-        uchar* row = image.scanLine(y);
-        for (int x = 0; x < tip.Width(); ++x) {
-            row[x] = static_cast<uchar>(kChannelMax - mask[static_cast<size_t>(y) * tip.Width() + x]);
-        }
-    }
-    return QDir().mkpath(QFileInfo(path).absolutePath()) && image.save(path, "PNG");
-}
+constexpr int kSimPercent = 100;
 
 QString UniqueName(const BrushPreset& preset, const char* what) {
     QString id = QString::fromStdString(preset.id);
@@ -72,7 +64,9 @@ BrushEditorDialog::BrushEditorDialog(const BrushPreset& preset, QWidget* parent)
     connect(ui_->tipRecipe, &BrushTipRecipeForm::recipeChanged, this, &BrushEditorDialog::OnTipRecipeChanged);
     connect(ui_->sensorsForm, &BrushSensorsForm::sensorsChanged, this, [this](const std::vector<SensorLink>& links) {
         preset_.params.sensors = links;
-        ui_->preview->SetParams(preset_.params);
+        if (!comparing_) {
+            ui_->preview->SetParams(preset_.params);
+        }
         ui_->thumbnail->SetParams(preset_.params);
     });
     connect(ui_->comboBackground, &QComboBox::currentIndexChanged, this, [this](int index) {
@@ -81,15 +75,39 @@ BrushEditorDialog::BrushEditorDialog(const BrushPreset& preset, QWidget* parent)
     connect(ui_->btnClearTest, &QPushButton::clicked, ui_->preview, &BrushPreviewCanvas::Clear);
     connect(ui_->btnRepeatStroke, &QPushButton::clicked, ui_->preview, &BrushPreviewCanvas::RepeatLastStroke);
     connect(ui_->btnInkColor, &QPushButton::clicked, this, &BrushEditorDialog::PickInkColor);
-    connect(ui_->btnRestore, &QPushButton::clicked, this, [this]() { LoadPreset(original_); });
+    connect(ui_->btnRestore, &QPushButton::clicked, this, [this]() {
+        duplicated_ = false;
+        ui_->btnDuplicate->setEnabled(true);
+        ui_->btnDuplicate->setText(tr("Duplicar"));
+        LoadPreset(original_);
+    });
+    connect(ui_->btnDuplicate, &QPushButton::clicked, this, &BrushEditorDialog::OnDuplicate);
+    connect(ui_->btnCompareSaved, &QPushButton::toggled, this, &BrushEditorDialog::OnCompareToggled);
+    connect(ui_->sliderSimPressure, &QSlider::valueChanged, this, [this](int value) {
+        ui_->preview->SetSimulatedPressure(static_cast<double>(value) / kSimPercent);
+        ui_->labelSimPressureValue->setText(QString("%1%").arg(value));
+    });
+    connect(ui_->sliderSimTilt, &QSlider::valueChanged, this, [this](int value) {
+        ui_->preview->SetSimulatedTiltDegrees(value);
+        ui_->labelSimTiltValue->setText(QString("%1°").arg(value));
+    });
     connect(ui_->buttonBox, &QDialogButtonBox::accepted, this, &BrushEditorDialog::accept);
     connect(ui_->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     LoadPreset(preset);
+    BuildPanelTab();
 }
 
 BrushEditorDialog::~BrushEditorDialog() = default;
 
+BrushPreviewCanvas* BrushEditorDialog::Preview() const noexcept {
+    return ui_->preview;
+}
+
+void BrushEditorDialog::SetSelectionSource(BrushSelectionSource source) {
+    ui_->tipPanel->SetSelectionSource(source);
+    ui_->texturePanel->SetSelectionSource(source);
+}
 void BrushEditorDialog::LoadPreset(const BrushPreset& preset) {
     preset_ = preset;
     setWindowTitle(tr("Editor de Pincel - %1").arg(QString::fromStdString(preset.name)));
@@ -104,6 +122,7 @@ void BrushEditorDialog::LoadPreset(const BrushPreset& preset) {
     ui_->preview->SetParams(preset_.params);
     ui_->preview->Clear();
     ui_->thumbnail->SetParams(preset_.params);
+    SyncPanelChecks();
 }
 
 void BrushEditorDialog::OnParamsChanged() {
@@ -114,7 +133,9 @@ void BrushEditorDialog::OnParamsChanged() {
             desc.set(preset_.params, desc.get(edited));
         }
     }
-    ui_->preview->SetParams(preset_.params);
+    if (!comparing_) {
+        ui_->preview->SetParams(preset_.params);
+    }
     ui_->thumbnail->SetParams(preset_.params);
 }
 
@@ -146,7 +167,9 @@ void BrushEditorDialog::OnTipChanged() {
     if (!preset_.params.custom_tip) {
         preset_.tip_image_path.clear();
     }
-    ui_->preview->SetParams(preset_.params);
+    if (!comparing_) {
+        ui_->preview->SetParams(preset_.params);
+    }
     ui_->thumbnail->SetParams(preset_.params);
 }
 
@@ -180,7 +203,9 @@ void BrushEditorDialog::OnTextureChanged() {
         form_->SetParams(shown);
         preset_.params.texture_strength = 1;
     }
-    ui_->preview->SetParams(preset_.params);
+    if (!comparing_) {
+        ui_->preview->SetParams(preset_.params);
+    }
     ui_->thumbnail->SetParams(preset_.params);
 }
 
@@ -189,6 +214,74 @@ void BrushEditorDialog::PickInkColor() {
     if (color.isValid()) {
         ui_->preview->SetInkColor(Color32(color.red(), color.green(), color.blue(), color.alpha()));
         ui_->thumbnail->SetInkColor(Color32(color.red(), color.green(), color.blue(), color.alpha()));
+    }
+}
+
+void BrushEditorDialog::OnDuplicate() {
+    if (duplicated_) {
+        return;
+    }
+    duplicated_ = true;
+    const std::string base = preset_.id.empty() ? original_.id : preset_.id;
+    preset_.id = base + "_copia_" + std::to_string(QDateTime::currentMSecsSinceEpoch());
+    preset_.name += " (Cópia)";
+    preset_.is_builtin = false;
+    ui_->editName->setText(QString::fromStdString(preset_.name));
+    setWindowTitle(tr("Editor de Pincel - %1").arg(QString::fromStdString(preset_.name)));
+    ui_->btnDuplicate->setText(tr("Duplicando..."));
+    ui_->btnDuplicate->setEnabled(false);
+}
+
+void BrushEditorDialog::OnCompareToggled(bool on) {
+    comparing_ = on;
+    if (ui_->preview->LastStroke().empty()) {
+        return;
+    }
+    ui_->preview->SetParams(on ? original_.params : preset_.params);
+    ui_->preview->RepeatLastStroke();
+}
+
+// F21c: lista de controles do painel da ferramenta; desmarcado = escondido neste pincel.
+void BrushEditorDialog::BuildPanelTab() {
+    auto* tab = new QWidget(ui_->rightTabs);
+    auto* layout = new QVBoxLayout(tab);
+    layout->setContentsMargins(6, 6, 6, 6);
+    auto* hint = new QLabel(tr("Controles visíveis no painel da ferramenta quando este pincel está ativo:"), tab);
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+
+    for (BrushParamId pid : ToolPanelParamIds()) {
+        auto* check = new QCheckBox(QString::fromStdString(std::string(BrushParam(pid).label)), tab);
+        check->setObjectName(QStringLiteral("panelCheck_%1").arg(static_cast<int>(pid)));
+        const auto hidden_it =
+            std::find(preset_.tool_panel_hidden.begin(), preset_.tool_panel_hidden.end(), pid);
+        check->setChecked(hidden_it == preset_.tool_panel_hidden.end());
+        connect(check, &QCheckBox::toggled, this, [this, pid](bool shown) {
+            auto& hidden = preset_.tool_panel_hidden;
+            const auto it = std::find(hidden.begin(), hidden.end(), pid);
+            if (shown && it != hidden.end()) {
+                hidden.erase(it);
+            } else if (!shown && it == hidden.end()) {
+                hidden.push_back(pid);
+            }
+        });
+        panel_checks_.push_back({pid, check});
+        layout->addWidget(check);
+    }
+    layout->addStretch(1);
+    ui_->rightTabs->addTab(tab, tr("Painel"));
+}
+
+void BrushEditorDialog::SyncPanelChecks() {
+    for (auto& [pid, check] : panel_checks_) {
+        if (!check) {
+            continue;
+        }
+        const bool shown =
+            std::find(preset_.tool_panel_hidden.begin(), preset_.tool_panel_hidden.end(), pid) ==
+            preset_.tool_panel_hidden.end();
+        const QSignalBlocker block(check);   // não é edição à mão
+        check->setChecked(shown);
     }
 }
 

@@ -16,19 +16,7 @@ constexpr int kMinParallelWorkerThreads = 2;
 constexpr int kMaxSmallBatchWorkerThreads = 12;
 constexpr int kMaxLargeBatchWorkerThreads = 24;
 constexpr int kLargeBatchTileThreshold = 32;
-constexpr int kMinParallelWorkTiles = 4;
 constexpr double kLutMinRadius = 64.0;
-
-[[nodiscard]] int GetOptimalWorkerThreads(int total_tiles) noexcept {
-    static const int max_hw_threads = []() {
-        const unsigned int hw = std::thread::hardware_concurrency();
-        return (hw > 1) ? static_cast<int>(hw - 1) : 1;
-    }();
-    const int cap = (total_tiles >= kLargeBatchTileThreshold)
-        ? kMaxLargeBatchWorkerThreads
-        : kMaxSmallBatchWorkerThreads;
-    return std::clamp(std::min(max_hw_threads, total_tiles), kMinParallelWorkerThreads, cap);
-}
 
 bool BlendInteriorPixel(const DabContext& ctx,
                         Color32& dst,
@@ -150,7 +138,7 @@ bool BlendColorPixel(const DabContext& ctx,
     return dst != old_dst;
 }
 
-void BuildRadialFalloffLut(DabContext& ctx, std::array<float, DabContext::kLutSize + 1>& lut) noexcept {
+void BuildRadialFalloffLut(DabContext& ctx, DabFalloffLut& lut) noexcept {
     const double inv_k = 1.0 / static_cast<double>(DabContext::kLutSize);
     for (int i = 0; i <= DabContext::kLutSize; ++i) {
         const double dist2 = (static_cast<double>(i) * inv_k) * ctx.r_outer2;
@@ -185,7 +173,35 @@ std::vector<std::pair<int32_t, int32_t>> StampSequentialBatch(
            SupportsColorMix(params.mode);
 }
 
-bool DispatchParallelTileMode(const DabContext& local_ctx, TileWorkItem& work) {
+} // namespace
+
+int StampWorkerThreads(int total_tiles) noexcept {
+    static const int max_hw_threads = []() {
+        const unsigned int hw = std::thread::hardware_concurrency();
+        return (hw > 1) ? static_cast<int>(hw - 1) : 1;
+    }();
+    const int cap = (total_tiles >= kLargeBatchTileThreshold)
+        ? kMaxLargeBatchWorkerThreads
+        : kMaxSmallBatchWorkerThreads;
+    return std::clamp(std::min(max_hw_threads, total_tiles), kMinParallelWorkerThreads, cap);
+}
+
+bool WantsDabFalloffLut(const DabContext& ctx) noexcept {
+    return ctx.params->custom_tip == nullptr && ctx.radius > kLutMinRadius && ctx.r_outer2 > 0.0;
+}
+
+void PrepareDabFalloffLut(DabContext& ctx, DabFalloffLut& lut) noexcept {
+    if (WantsDabFalloffLut(ctx)) {
+        BuildRadialFalloffLut(ctx, lut);
+    }
+}
+
+bool BrushTileStamper::CanStampOrdered(const BrushParams& params) noexcept {
+    return params.mode != BrushPaintMode::Blur && params.mode != BrushPaintMode::Smudge &&
+           !UsesInkMixStamp(params);
+}
+
+bool BrushTileStamper::StampTileByMode(const DabContext& local_ctx, TileWorkItem& work) {
     // Normal segue nos carimbos originais (golden byte a byte). Os carimbos de mistura não passam
     // aqui: o StampBatch os desvia antes para o StampMixBatch.
     switch (local_ctx.params->mode) {
@@ -201,8 +217,6 @@ bool DispatchParallelTileMode(const DabContext& local_ctx, TileWorkItem& work) {
             return BrushTileStamper::StampTile_Color(local_ctx, work);
     }
 }
-
-} // namespace
 
 bool BrushTileStamper::StampTile_Color(const DabContext& ctx, TileWorkItem& work) {
     Color32* tile_data = work.tile->Data();
@@ -316,26 +330,24 @@ std::vector<std::pair<int32_t, int32_t>> BrushTileStamper::StampBatch(
     }
 
     DabContext local_ctx = ctx;
-    std::array<float, DabContext::kLutSize + 1> lut;
-    if (local_ctx.params->custom_tip == nullptr &&
-        local_ctx.radius > kLutMinRadius &&
-        local_ctx.r_outer2 > 0.0) {
-        BuildRadialFalloffLut(local_ctx, lut);
-    }
+    DabFalloffLut lut;
+    PrepareDabFalloffLut(local_ctx, lut);
 
     if (local_ctx.params->mode == BrushPaintMode::Blur) {
         return StampSequentialBatch(local_ctx, work_list);
     }
 
-    // Carimbos de mistura dividem o lote em faixas de linhas (StampMixBatch), não em tiles. A ordem do
-    // desvio é a do DispatchParallelTileMode: pincel com mistura primeiro, depois o dedo com mistura.
-    const bool ink_mix = UsesInkMixStamp(*local_ctx.params);
-    if (ink_mix || (local_ctx.smudge_mix != nullptr && local_ctx.params->mode == BrushPaintMode::Smudge)) {
-        return BrushTileStamper::StampMixBatch(local_ctx, work_list, ink_mix);
+    // Carimbos de mistura dividem o lote em faixas de linhas (StampMixBatch), não em tiles. O patch
+    // de tinta (dedo ou F21f) tem prioridade: ele já carrega as cores e ignora a cor fixa por carimbo.
+    if (local_ctx.smudge_mix != nullptr) {
+        return BrushTileStamper::StampMixBatch(local_ctx, work_list, false);
+    }
+    if (UsesInkMixStamp(*local_ctx.params)) {
+        return BrushTileStamper::StampMixBatch(local_ctx, work_list, true);
     }
 
     const int total = static_cast<int>(work_list.size());
-    const int workers = GetOptimalWorkerThreads(total);
+    const int workers = StampWorkerThreads(total);
     std::vector<uint8_t> modified_flags(static_cast<size_t>(total), 0);
 
 #if defined(_OPENMP)
@@ -343,7 +355,7 @@ std::vector<std::pair<int32_t, int32_t>> BrushTileStamper::StampBatch(
         if(total >= kMinParallelWorkTiles)
 #endif
     for (int i = 0; i < total; ++i) {
-        modified_flags[i] = DispatchParallelTileMode(local_ctx, work_list[i]) ? 1 : 0;
+        modified_flags[i] = StampTileByMode(local_ctx, work_list[i]) ? 1 : 0;
     }
 
     modified_tiles.reserve(static_cast<size_t>(total));

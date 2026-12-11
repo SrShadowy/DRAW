@@ -17,7 +17,9 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 // 2 (F17): StrokeBegin leva a variação de carimbo e os hashes dos quadros da ponta animada.
 // 3 (F35): Ack, Resume, Resumed e PeerLink; Welcome leva o token de sessão; StrokeBegin leva a
 //          mistura na ponta do dedo (`smudge_tip_mix`).
-inline constexpr uint16_t kProtocolVersion = 3;
+// 4 (F21f): StrokeBegin leva o pincel que carrega tinta (`carry_ink` e `ink_charge`).
+// 5 (F21g): StrokeBegin leva as cerdas (`bristle_count/spread/width/tilt`).
+inline constexpr uint16_t kProtocolVersion = 5;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
 // valer tambem em sondas, testes e usos programaticos.

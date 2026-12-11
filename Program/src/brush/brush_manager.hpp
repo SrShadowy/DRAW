@@ -14,7 +14,7 @@ public:
     [[nodiscard]] static BrushManager& Instance();
 
     static void SetConfigDirectory(const std::string& dir_path);
-    // Pasta dos presets (draw_brushes.json); as pontas importadas vivem em <pasta>/tips.
+    // Pasta dos presets (brushes/, antes draw_brushes.json); pontas importadas antigas em <pasta>/tips.
     [[nodiscard]] static std::string ConfigDirectory();
 
     [[nodiscard]] const std::vector<BrushPreset>& Presets() const noexcept { return presets_; }
@@ -29,13 +29,15 @@ public:
     bool RemovePreset(size_t index);
     bool UpdatePreset(size_t index, const BrushPreset& preset);
 
+    // Sem caminho: o armazenamento por pincel (F21i, <config>/brushes, com migração do JSON antigo).
+    // Com caminho: um JSON com todos os customizados (o formato de antes; testes e exportação).
+    // Definidos em io/brush_manager_disk.cpp (a seta é io -> brush, nunca o contrário).
     void SaveToDisk(const std::string& file_path = "") const;
     void LoadFromDisk(const std::string& file_path = "");
 
 private:
     std::vector<BrushPreset> presets_;
     void InitDefaults();
-    static std::string DefaultConfigPath();
 };
 
 } // namespace Draw

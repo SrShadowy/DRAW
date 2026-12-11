@@ -4,6 +4,7 @@
 #include "brush_tip.hpp"
 #include "mini_json.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <locale>
 #include <sstream>
@@ -25,6 +26,37 @@ std::string FramePathsJson(const std::vector<std::string>& paths) {
         AppendEscapedJsonString(out, paths[i]);
     }
     return out + "]";
+}
+
+// F21c: ids dos controles escondidos no painel da ferramenta (lista curta; vazia não é gravada).
+std::string ToolPanelHiddenJson(const std::vector<BrushParamId>& ids) {
+    std::string out = "[";
+    bool first = true;
+    for (BrushParamId pid : ids) {
+        if (static_cast<std::size_t>(pid) >= kBrushParamCount) {
+            continue;
+        }
+        if (!first) {
+            out += ", ";
+        }
+        AppendEscapedJsonString(out, std::string(BrushParam(pid).id));
+        first = false;
+    }
+    return out + "]";
+}
+
+void ReadToolPanelHidden(const JsonObject& obj, BrushPreset& preset) {
+    for (const std::string& id : ReadStringArray(obj, "tool_panel_hidden")) {
+        const BrushParamDesc* desc = FindBrushParam(id);
+        if (!desc) {
+            continue;
+        }
+        const bool already = std::find(preset.tool_panel_hidden.begin(), preset.tool_panel_hidden.end(),
+                                       desc->pid) != preset.tool_panel_hidden.end();
+        if (!already) {
+            preset.tool_panel_hidden.push_back(desc->pid);
+        }
+    }
 }
 
 // F17: quadros da ponta animada; o 1º já é a custom_tip carregada de tip_path.
@@ -104,7 +136,7 @@ void ReadParams(const JsonObject& pm, BrushParams& params) {
 
 } // namespace
 
-bool SaveBrushPresetsJson(const std::string& file_path, const std::vector<BrushPreset>& presets) {
+std::string BrushPresetsJson(const std::vector<BrushPreset>& presets) {
     std::ostringstream oss;
     oss.imbue(std::locale::classic());
     oss << "[\n";
@@ -133,6 +165,9 @@ bool SaveBrushPresetsJson(const std::string& file_path, const std::vector<BrushP
             << "    \"tip_path\": " << tip_q << ",\n"
             << "    \"tip_frames\": " << FramePathsJson(p.tip_frame_paths) << ",\n"
             << "    \"texture_path\": " << texture_q << ",\n";
+        if (!p.tool_panel_hidden.empty()) {
+            oss << "    \"tool_panel_hidden\": " << ToolPanelHiddenJson(p.tool_panel_hidden) << ",\n";
+        }
         if (p.texture_recipe.source != TextureSource::Baked) {
             oss << "    \"texture_recipe\": " << TextureRecipeJson(p.texture_recipe) << ",\n";
         }
@@ -148,23 +183,10 @@ bool SaveBrushPresetsJson(const std::string& file_path, const std::vector<BrushP
             << "  }";
     }
     oss << "\n]\n";
-
-    std::ofstream out(file_path, std::ios::binary | std::ios::trunc);
-    if (!out.is_open()) {
-        return false;
-    }
-    const std::string payload = oss.str();
-    out.write(payload.data(), static_cast<std::streamsize>(payload.size()));
-    return out.good();
+    return oss.str();
 }
 
-bool LoadBrushPresetsJson(const std::string& file_path, std::vector<BrushPreset>& out_presets) {
-    std::ifstream in(file_path, std::ios::binary);
-    if (!in.is_open()) {
-        return false;
-    }
-    std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-
+bool ParseBrushPresetsJson(const std::string& content, std::vector<BrushPreset>& out_presets) {
     JsonValue root;
     if (!ParseJson(content, root)) {
         return false;
@@ -187,6 +209,7 @@ bool LoadBrushPresetsJson(const std::string& file_path, std::vector<BrushPreset>
         p.tip_image_path = ReadString(*obj, "tip_path");
         p.tip_frame_paths = ReadStringArray(*obj, "tip_frames");
         p.texture_path = ReadString(*obj, "texture_path");
+        ReadToolPanelHidden(*obj, p);
         p.texture_recipe = ReadTextureRecipe(*obj);
         p.tip_recipe = ReadTipRecipe(*obj);
         if (!p.texture_path.empty()) {
@@ -212,6 +235,25 @@ bool LoadBrushPresetsJson(const std::string& file_path, std::vector<BrushPreset>
     }
 
     return true;
+}
+
+bool SaveBrushPresetsJson(const std::string& file_path, const std::vector<BrushPreset>& presets) {
+    std::ofstream out(file_path, std::ios::binary | std::ios::trunc);
+    if (!out.is_open()) {
+        return false;
+    }
+    const std::string payload = BrushPresetsJson(presets);
+    out.write(payload.data(), static_cast<std::streamsize>(payload.size()));
+    return out.good();
+}
+
+bool LoadBrushPresetsJson(const std::string& file_path, std::vector<BrushPreset>& out_presets) {
+    std::ifstream in(file_path, std::ios::binary);
+    if (!in.is_open()) {
+        return false;
+    }
+    std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return ParseBrushPresetsJson(content, out_presets);
 }
 
 } // namespace Draw

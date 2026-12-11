@@ -1,7 +1,5 @@
 #include "brush_manager.hpp"
 #include "brush_default_presets.hpp"
-#include "brush_preset_json.hpp"
-#include "../core/logger.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -131,31 +129,6 @@ bool BrushManager::UpdatePreset(size_t index, const BrushPreset& preset) {
 
 std::string BrushManager::ConfigDirectory() {
     return ResolveDefaultBrushConfigDir();
-}
-
-std::string BrushManager::DefaultConfigPath() {
-    std::filesystem::path dir(ResolveDefaultBrushConfigDir());
-    std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
-    return (dir / "draw_brushes.json").string();
-}
-
-void BrushManager::SaveToDisk(const std::string& file_path) const {
-    const std::string path = file_path.empty() ? DefaultConfigPath() : file_path;
-    if (!SaveBrushPresetsJson(path, presets_)) {
-        LOG_WARN("BrushManager", "Falha ao salvar presets de pincel em {}", path);
-    }
-}
-
-void BrushManager::LoadFromDisk(const std::string& file_path) {
-    const std::string path = file_path.empty() ? DefaultConfigPath() : file_path;
-    std::error_code ec;
-    if (!std::filesystem::exists(path, ec)) {
-        return;
-    }
-    if (!LoadBrushPresetsJson(path, presets_)) {
-        LOG_WARN("BrushManager", "Falha ao carregar presets de pincel de {}", path);
-    }
 }
 
 } // namespace Draw
