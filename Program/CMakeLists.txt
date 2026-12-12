@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(DRAW VERSION 0.2.21 LANGUAGES CXX)
+project(DRAW VERSION 0.2.22 LANGUAGES CXX)
 if (WIN32)
     enable_language(RC)
 endif()

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(DRAW_Suite
-    VERSION 0.2.21
+    VERSION 0.2.22
     DESCRIPTION "Lightweight digital painting studio"
     HOMEPAGE_URL "https://github.com/SrShadowy/DRAW"
     LANGUAGES CXX

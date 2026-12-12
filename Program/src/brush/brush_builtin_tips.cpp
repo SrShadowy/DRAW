@@ -1,4 +1,5 @@
 #include "brush_builtin_tips.hpp"
+#include "brush_texture_generators.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -6,6 +7,8 @@
 namespace Draw {
 
 namespace {
+
+constexpr int kMaxValue = 255;
 
 // Ponta de cerdas: pontos macios sorteados dentro de um círculo.
 constexpr int kBristleSide = 128;
@@ -91,6 +94,18 @@ BrushTipPtr MakeCanvasTexture() {
     return BrushTip::FromMask(kCanvasSide, kCanvasSide, std::move(mask), "Tela");
 }
 
+// Papel do Lápis Sketch: o mesmo gerador da fonte "Papel" do editor, invertido para o formato da
+// máscara no modo Subtrair (0 = pico do papel, que pega tinta; 255 = vale). Periódico, sem emenda.
+BrushTipPtr MakePaperTexture() {
+    const std::vector<uint8_t> brightness = GenerateProceduralTexture(
+        TextureSource::Paper, kPaperTextureSide, kPaperTextureDetail, kPaperTextureSeed);
+    std::vector<uint8_t> mask(brightness.size());
+    for (std::size_t i = 0; i < brightness.size(); ++i) {
+        mask[i] = static_cast<uint8_t>(kMaxValue - brightness[i]);
+    }
+    return BrushTip::FromMask(kPaperTextureSide, kPaperTextureSide, std::move(mask), "Papel");
+}
+
 } // namespace
 
 BrushTipPtr BuiltinBrushTip(std::string_view path) {
@@ -101,6 +116,10 @@ BrushTipPtr BuiltinBrushTip(std::string_view path) {
     if (path == kCanvasTexturePath) {
         static const BrushTipPtr canvas = MakeCanvasTexture();
         return canvas;
+    }
+    if (path == kPaperTexturePath) {
+        static const BrushTipPtr paper = MakePaperTexture();
+        return paper;
     }
     return nullptr;
 }

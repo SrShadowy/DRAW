@@ -1,5 +1,8 @@
 // F19 — textura de padrão e airbrush no motor. Textura presa ao canvas (repete), modos multiplicar e
 // subtrair, força pela pressão; airbrush pelo tempo do EVENTO (reproduzível, sem relógio); JSON.
+// Inclui o preset Lápis Sketch (papel embutido, pressão na opacidade/espalhamento e grão).
+#include "../src/brush/brush_builtin_tips.hpp"
+#include "../src/brush/brush_default_presets.hpp"
 #include "../src/brush/brush_engine.hpp"
 #include "../src/brush/brush_preset_json.hpp"
 #include "../src/brush/brush_tip.hpp"
@@ -14,6 +17,8 @@ using namespace Draw;
 namespace {
 
 constexpr int kSide = 128;
+constexpr int kPencilSide = 160;
+constexpr double kPencilY = 80.0;
 
 // Listras verticais de 4 px: colunas 0..3 cheias (255), 4..7 vazias (0), repetindo.
 std::shared_ptr<BrushTip> Stripes() {
@@ -142,6 +147,111 @@ void TestJsonRoundTrip() {
     std::filesystem::remove(path);
 }
 
+// Lápis Sketch: a versão DRAW do "Pencil 1 Sketch (mypaint)" do Krita. Papel embutido no modo
+// Subtrair, pressão na opacidade e no espalhamento, grão e traço reproduzível (I8).
+struct PencilStroke {
+    std::vector<uint8_t> alpha;
+    std::size_t dabs = 0;
+};
+
+PencilStroke PaintPencil(const BrushParams& params, double pressure) {
+    Canvas canvas(kPencilSide, kPencilSide, 72.0);
+    BrushEngine engine;
+    engine.SetActiveColor(Color32(34, 34, 38, 255));
+    engine.SetStabilizerLevel(0);
+    engine.SetParams(params);
+    engine.BeginStroke(canvas, StrokePoint(Vec2(20.0, kPencilY), pressure, 0.0, 0.0, 0.0));
+    for (int i = 1; i <= 40; ++i) {
+        engine.UpdateStroke(canvas, StrokePoint(Vec2(20.0 + i * 2.4, kPencilY), pressure, 0.0, 0.0, i * 12.0));
+    }
+    while (engine.StepCatchUp(canvas)) {
+    }
+    PencilStroke r;
+    r.dabs = engine.StrokeDabCount();
+    engine.EndStroke(canvas);
+    for (int y = 0; y < kPencilSide; ++y) {
+        for (int x = 0; x < kPencilSide; ++x) {
+            r.alpha.push_back(canvas.ActiveLayer()->Grid().GetPixel(x, y).a);
+        }
+    }
+    return r;
+}
+
+const BrushPreset* FindPreset(const std::vector<BrushPreset>& presets, const char* id) {
+    for (const BrushPreset& preset : presets) {
+        if (preset.id == id) return &preset;
+    }
+    return nullptr;
+}
+
+void TestPencilSketchPreset() {
+    std::cout << "[5] Lápis Sketch: grafite com papel, pressão e traço reproduzível..." << std::endl;
+    std::vector<BrushPreset> presets;
+    AppendDefaultBrushPresets(presets);
+    const BrushPreset* pencil = FindPreset(presets, "builtin_pencil_sketch");
+    assert(pencil && pencil->is_builtin);
+    assert(pencil->tool_category == ToolCategory::Pencil);
+    assert(pencil->params.mode == BrushPaintMode::Color);
+    assert(pencil->params.size >= 2.0 && pencil->params.size <= 8.0);
+    assert(pencil->params.hardness >= 0.7);
+    assert(pencil->params.spacing > 0.0 && pencil->params.spacing <= 0.3);
+
+    // O papel é um recurso embutido (0 = pico do papel), reaberto pela cópia do usuário.
+    const BrushTipPtr paper = BuiltinBrushTip(kPaperTexturePath);
+    assert(paper && !paper->Mask().empty());
+    assert(pencil->texture_path == kPaperTexturePath);
+    assert(pencil->params.texture == paper);
+    assert(pencil->params.texture_mode == BrushTextureMode::Subtract);
+    assert(pencil->params.texture_strength > 0.0);
+    assert(pencil->texture_recipe.source == TextureSource::Paper);
+    assert(pencil->texture_recipe.size == kPaperTextureSide);
+    assert(pencil->texture_recipe.detail == kPaperTextureDetail);
+    assert(pencil->texture_recipe.seed == kPaperTextureSeed);
+
+    // Sensores: a pressão manda na opacidade e no espalhamento.
+    bool opacity = false;
+    bool scatter = false;
+    for (const SensorLink& link : pencil->params.sensors) {
+        opacity = opacity || (link.target == SensorTarget::Opacity && link.input == SensorInput::Pressure);
+        scatter = scatter || (link.target == SensorTarget::Scatter && link.input == SensorInput::Pressure);
+    }
+    assert(opacity && scatter);
+
+    const PencilStroke full = PaintPencil(pencil->params, 1.0);
+    const PencilStroke light = PaintPencil(pencil->params, 0.5);
+    assert(full.dabs > 0 && light.dabs > 0);
+    long full_sum = 0;
+    long light_sum = 0;
+    int dark = 0;
+    int clear = 0;
+    for (int y = static_cast<int>(kPencilY) - 5; y <= static_cast<int>(kPencilY) + 5; ++y) {
+        for (int x = 24; x <= 116; ++x) {
+            const std::size_t i = static_cast<std::size_t>(y) * kPencilSide + x;
+            full_sum += full.alpha[i];
+            light_sum += light.alpha[i];
+            dark += full.alpha[i] > 180 ? 1 : 0;
+            clear += full.alpha[i] < 40 ? 1 : 0;
+        }
+    }
+    assert(full_sum > 0 && light_sum > 0);
+    assert(full_sum > light_sum * 3);   // pressão cheia escurece de verdade
+    assert(full_sum > 15000);           // o traço cobre a faixa com grafite visível
+    assert(dark > 100);                 // a linha cobre o centro
+    assert(clear > 100);                // o papel deixa vales claros: grão, não borrão
+    assert(PaintPencil(pencil->params, 1.0).alpha == full.alpha);
+
+    // Cópia do usuário: o caminho embutido do papel resolve na releitura do JSON.
+    BrushPreset copy = *pencil;
+    copy.is_builtin = false;
+    copy.id = "user_pencil_copy";
+    const auto path = std::filesystem::temp_directory_path() / "draw_test_pencil_preset.json";
+    assert(SaveBrushPresetsJson(path.string(), {copy}));
+    std::vector<BrushPreset> loaded;
+    assert(LoadBrushPresetsJson(path.string(), loaded) && loaded.size() == 1);
+    assert(loaded[0].params.texture && loaded[0].params.texture->Mask() == paper->Mask());
+    std::filesystem::remove(path);
+}
+
 } // namespace
 
 int main(int, char**) {
@@ -149,6 +259,7 @@ int main(int, char**) {
     TestSubtractFollowsPressure();
     TestAirbrushByEventTime();
     TestJsonRoundTrip();
-    std::cout << "[PASS] BrushTexture: all 4 checks passed." << std::endl;
+    TestPencilSketchPreset();
+    std::cout << "[PASS] BrushTexture: all 5 checks passed." << std::endl;
     return 0;
 }

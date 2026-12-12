@@ -139,6 +139,9 @@ void CanvasWidget::leaveEvent(QEvent* ev) {
 }
 
 void CanvasWidget::focusOutEvent(QFocusEvent* ev) {
+    // Foco perdido no meio do traço (outra janela ativada, mouse sem fio reconectando): o evento
+    // de soltar pode não voltar para este widget. Encerra pelo caminho normal de fim de traço.
+    CanvasPointerHandler::EndStrokeNow(*this);
     is_space_held_ = false;
     is_shift_held_ = false;
     is_ctrl_held_ = false;

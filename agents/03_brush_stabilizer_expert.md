@@ -12,5 +12,11 @@ O traço deve ser suave, previsível e determinístico: a mesma entrada gera os 
   (`brush/brush_sensors.*`).
 - **Mistura de tinta**: *mistura com o fundo*, *diluição* e *persistência* (`BrushParams`). O dedo
   está na [ficha 15](15_smudge_finger_spec.md).
+- **Presets embutidos**: ficam em `brush/brush_default_presets.cpp` e são recriados a cada execução
+  (não são gravados nos arquivos de pincel; a cópia do usuário resolve ponta/textura por caminho,
+  inclusive os recursos `builtin:`). O **Lápis Sketch** (`builtin_pencil_sketch`, tópico Lápis) é a versão DRAW
+  do "Pencil 1 Sketch (mypaint)" do Krita: ponta pequena e dura, papel procedural no modo Subtrair e
+  pressão na opacidade (com degrau) e no espalhamento; o grão vem também da variação de
+  tamanho/opacidade por carimbo.
 
 A matemática detalhada está em [`specs/01_STABILIZER_MATH.md`](../specs/01_STABILIZER_MATH.md).

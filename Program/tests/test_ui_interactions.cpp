@@ -631,6 +631,65 @@ void TestAirbrushWithMouseHeldStill() {
     QApplication::processEvents();
 }
 
+// Regressão (2026-12-12): mouse sem fio dormindo/reconectando pode perder o soltar. O traço
+// precisa terminar no próximo mover sem botão, e não ficar preso pintando a cada movimento.
+void TestLostMouseReleaseEndsOrphanStroke() {
+    std::cout << "[Teste] Soltar perdido: mover sem botão encerra o traço órfão..." << std::endl;
+    auto canvas = std::make_shared<Canvas>(256, 256, 300.0);
+    BrushEngine engine;
+    Renderer renderer(1);
+    CanvasWidget widget(canvas, engine, renderer);
+    widget.resize(400, 400);
+    widget.show();
+    QApplication::processEvents();
+    widget.SetActiveTool(ToolId::Pen);
+    engine.SetStabilizerLevel(0);
+
+    SendMouseAction(widget, QEvent::MouseButtonPress, QPointF(120.0, 120.0), Qt::LeftButton);
+    QApplication::processEvents();
+    assert(engine.IsInStroke());
+    SendMouseAction(widget, QEvent::MouseMove, QPointF(160.0, 130.0), Qt::NoButton);
+    QApplication::processEvents();
+    assert(!engine.IsInStroke());
+
+    // A entrada seguinte vale de novo.
+    SendMouseAction(widget, QEvent::MouseButtonPress, QPointF(180.0, 160.0), Qt::LeftButton);
+    QApplication::processEvents();
+    assert(engine.IsInStroke());
+    SendMouseAction(widget, QEvent::MouseButtonRelease, QPointF(200.0, 180.0), Qt::NoButton);
+    QApplication::processEvents();
+    assert(!engine.IsInStroke());
+}
+
+// Mesmo problema sem nenhum mover no meio: a próxima pressão chega com o traço anterior aberto.
+// O órfão vira um passo de desfazer e o traço novo começa do zero.
+void TestRepeatedPressEndsOrphanStroke() {
+    std::cout << "[Teste] Pressão sem soltar anterior confirma o traço órfão..." << std::endl;
+    auto canvas = std::make_shared<Canvas>(256, 256, 300.0);
+    BrushEngine engine;
+    Renderer renderer(1);
+    CanvasWidget widget(canvas, engine, renderer);
+    widget.resize(400, 400);
+    widget.show();
+    QApplication::processEvents();
+    widget.SetActiveTool(ToolId::Pen);
+    engine.SetStabilizerLevel(0);
+
+    SendMouseAction(widget, QEvent::MouseButtonPress, QPointF(120.0, 120.0), Qt::LeftButton);
+    QApplication::processEvents();
+    assert(engine.IsInStroke());
+    assert(!widget.History().CanUndo());   // traço aberto: ainda não confirmado
+
+    SendMouseAction(widget, QEvent::MouseButtonPress, QPointF(150.0, 150.0), Qt::LeftButton);
+    QApplication::processEvents();
+    assert(engine.IsInStroke());           // traço novo em andamento
+    assert(widget.History().CanUndo());    // o órfão foi confirmado
+
+    SendMouseAction(widget, QEvent::MouseButtonRelease, QPointF(170.0, 170.0), Qt::NoButton);
+    QApplication::processEvents();
+    assert(!engine.IsInStroke());
+}
+
 // O traço recompõe na tela só o trecho carimbado de cada ladrilho. O cache de ladrilhos que sobra
 // tem de ser igual ao de uma recomposição completa do mesmo documento, pintando na camada de baixo
 // com outras por cima e entrando num ladrilho que ainda não tinha imagem.
@@ -714,6 +773,8 @@ int main(int argc, char* argv[]) {
     TestCanvasResizeUi();
     TestQuickBarAndViewportShortcuts();
     TestAirbrushWithMouseHeldStill();
+    TestLostMouseReleaseEndsOrphanStroke();
+    TestRepeatedPressEndsOrphanStroke();
     TestStrokeTileCacheMatchesFullRecomposite();
 
     std::cout << "Todos os testes de UiInteractions passaram com sucesso!" << std::endl;

@@ -99,6 +99,44 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     marker.params.density = 0.50;
     out_presets.push_back(marker);
 
+    // 6b. Lápis Sketch — versão DRAW do "Pencil 1 Sketch (mypaint)" do Krita: grafite leve e
+    // granulado sobre papel. O traço é pequeno e de dureza alta; a pressão manda na opacidade (com
+    // um degrau até ~35%, como o preset original) e no espalhamento (leve = mais solto). O grão sai
+    // do papel procedural no modo Subtrair e da variação de tamanho/opacidade por carimbo.
+    BrushPreset pencil;
+    pencil.id = "builtin_pencil_sketch";
+    pencil.name = "Lápis Sketch";
+    pencil.category = "Lápis";
+    pencil.tool_category = ToolCategory::Pencil;
+    pencil.is_builtin = true;
+    pencil.tags = {"grafite", "esboço", "textura", "pressão"};
+    pencil.texture_path = kPaperTexturePath;
+    pencil.texture_recipe.source = TextureSource::Paper;
+    pencil.texture_recipe.size = kPaperTextureSide;
+    pencil.texture_recipe.detail = kPaperTextureDetail;
+    pencil.texture_recipe.seed = kPaperTextureSeed;
+    pencil.params.mode = BrushPaintMode::Color;
+    pencil.params.size = 5.0;
+    pencil.params.min_size_ratio = 1.0;      // o lápis mantém a largura; a pressão mexe na opacidade
+    pencil.params.density = 0.70;
+    pencil.params.min_density_ratio = 1.0;   // o degrau de pressão fica no sensor de opacidade
+    pencil.params.hardness = 0.80;
+    pencil.params.spacing = 0.14;            // ~3,57 carimbos por raio, o do MyPaint
+    pencil.params.color_blending = 0.08;     // leve esfumado de grafite
+    pencil.params.size_jitter = 0.20;
+    pencil.params.opacity_jitter = 0.20;
+    pencil.params.scatter = 0.35;
+    pencil.params.color_value_jitter = 0.08;
+    pencil.params.texture = BuiltinBrushTip(kPaperTexturePath);
+    pencil.params.texture_mode = BrushTextureMode::Subtract;
+    pencil.params.texture_strength = 0.95;
+    pencil.params.texture_min_strength_ratio = 0.35;
+    pencil.params.sensors = {
+        SensorLink{SensorTarget::Opacity, SensorInput::Pressure, {{0.0, 0.0}, {0.35, 0.0}, {1.0, 1.0}}},
+        SensorLink{SensorTarget::Scatter, SensorInput::Pressure, {{0.0, 1.0}, {0.4, 0.7}, {1.0, 0.2}}},
+    };
+    out_presets.push_back(pencil);
+
     // 7. Borrão
     BrushPreset smudge;
     smudge.id = "builtin_smudge";
