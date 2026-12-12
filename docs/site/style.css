@@ -435,6 +435,12 @@ h1 path {
   margin: 0 auto;
 }
 
+.shot figcaption {
+  margin-top: .85rem;
+  font-size: .9rem;
+  color: var(--soft);
+}
+
 .hero .next {
   grid-column: 1 / -1;
   margin-top: 0;
