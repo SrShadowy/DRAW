@@ -18,7 +18,7 @@ namespace Draw {
 
 namespace {
 
-constexpr int kFilterBarHeightPx = 18;
+constexpr int kMinFilterBarHeightPx = 18;
 constexpr int kFilterBarSpacingPx = 4;
 constexpr int kPresetGridColumns = 2;
 constexpr int kTagFilterMinChars = 8;   // tag longa não alarga o painel inteiro
@@ -44,12 +44,14 @@ void BrushPaletteWidget::SetupFilterBar(QVBoxLayout* layout) {
     edit_search_->setObjectName(QStringLiteral("brushPaletteSearch"));
     edit_search_->setPlaceholderText(QStringLiteral("Buscar pincel ou tag..."));
     edit_search_->setClearButtonEnabled(true);
-    edit_search_->setFixedHeight(kFilterBarHeightPx);
+    // Mínimo, não altura fixa: o tema define fonte e preenchimento vertical, e a altura fixa de
+    // 18 px cortava o texto da busca. Assim o campo cresce até o tamanho natural do tema.
+    edit_search_->setMinimumHeight(kMinFilterBarHeightPx);
     row->addWidget(edit_search_, 1);
 
     combo_tag_ = new QComboBox(this);
     combo_tag_->setObjectName(QStringLiteral("brushPaletteTagFilter"));
-    combo_tag_->setFixedHeight(kFilterBarHeightPx);
+    combo_tag_->setMinimumHeight(kMinFilterBarHeightPx);
     combo_tag_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     combo_tag_->setMinimumContentsLength(kTagFilterMinChars);
     combo_tag_->setToolTip(QStringLiteral("Filtrar pelos pincéis que têm esta tag"));

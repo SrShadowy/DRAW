@@ -7,6 +7,7 @@
 #include "../src/ui/brush/brush_editor_dialog.hpp"
 #include "../src/ui/brush/brush_palette_filter.hpp"
 #include "../src/ui/brush/brush_palette_widget.hpp"
+#include "../src/ui/theme/theme.hpp"
 #include "../src/ui/tool_panels/tool_panel_widget.hpp"
 
 #include <QApplication>
@@ -146,6 +147,17 @@ void TestPaletteVisibilityAndSearch() {
     auto* search = palette.findChild<QLineEdit*>(QStringLiteral("brushPaletteSearch"));
     auto* tag_filter = palette.findChild<QComboBox*>(QStringLiteral("brushPaletteTagFilter"));
     assert(search && tag_filter);
+
+    // Regressão: a barra de busca com altura fixa de 18 px cortava o texto; o campo tem de caber
+    // o tamanho natural que o tema (fonte + preenchimento) pede.
+    Theme::Apply(&palette);
+    palette.resize(240, 220);
+    palette.show();
+    QApplication::processEvents();
+    // O layout pode arredondar 1 px para baixo; a altura fixa antiga (18) ficava muito abaixo.
+    assert(search->height() + 1 >= search->sizeHint().height());
+    assert(tag_filter->height() + 1 >= tag_filter->sizeHint().height());
+    palette.hide();
 
     search->setText(QStringLiteral("oleo"));
     assert(palette.IsPresetVisible(oil));
