@@ -39,6 +39,34 @@
     </layout>
    </item>
    <item>
+    <layout class="QHBoxLayout" name="organizationLayout" stretch="0,1,0,2">
+     <item>
+      <widget class="QLabel" name="labelToolCategory">
+       <property name="text">
+        <string>Sub-ferramenta:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="comboToolCategory"/>
+     </item>
+     <item>
+      <widget class="QLabel" name="labelTags">
+       <property name="text">
+        <string>Tags:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLineEdit" name="editTags">
+       <property name="placeholderText">
+        <string>separadas por vírgula</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
     <widget class="QSplitter" name="splitter">
      <property name="orientation">
       <enum>Qt::Horizontal</enum>

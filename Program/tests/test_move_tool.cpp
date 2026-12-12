@@ -121,8 +121,35 @@ void TestMoveToolNudge() {
     std::cout << "  -> OK!" << std::endl;
 }
 
+void TestMoveSelectionUndoRedo() {
+    std::cout << "[Teste 6] Mover camada + seleção volta tudo no mesmo passo..." << std::endl;
+    Canvas canvas(300, 300);
+    HistoryManager history;
+    Layer* l = canvas.ActiveLayer();
+    l->Grid().SetPixel(50, 50, Color32(200, 100, 50, 255));
+    canvas.GetSelection().SelectRect(RectI(40, 40, 70, 70));
+
+    MoveTool tool;
+    std::vector<std::pair<int32_t, int32_t>> dirty;
+    assert(tool.MousePress(canvas, Vec2(50, 50)));
+    assert(tool.MouseMove(canvas, Vec2(60, 55), dirty));   // dx=10, dy=5
+    assert(tool.MouseRelease(canvas, history, dirty));
+    assert(canvas.GetSelection().Bounds().x0 == 50 && canvas.GetSelection().Bounds().y0 == 45);
+    assert(l->Grid().GetPixel(60, 55).a == 255);
+
+    assert(history.Undo(canvas));
+    assert(canvas.GetSelection().Bounds().x0 == 40 && canvas.GetSelection().Bounds().y0 == 40);
+    assert(l->Grid().GetPixel(50, 50).a == 255);
+    assert(l->Grid().GetPixel(60, 55).a == 0);
+
+    assert(history.Redo(canvas));
+    assert(canvas.GetSelection().Bounds().x0 == 50 && canvas.GetSelection().Bounds().y0 == 45);
+    assert(l->Grid().GetPixel(60, 55).a == 255);
+    std::cout << "  -> OK!" << std::endl;
+}
+
 void TestSelectionTranslate() {
-    std::cout << "[Teste 6] Selection::Translate..." << std::endl;
+    std::cout << "[Teste 7] Selection::Translate..." << std::endl;
     Selection sel;
     sel.SelectRect(RectI(10, 20, 60, 80));
     assert(sel.HasSelection());
@@ -143,7 +170,8 @@ int main() {
     TestSparseGridNegativeCoordinates();
     TestMoveToolInteractiveUndoRedo();
     TestMoveToolNudge();
+    TestMoveSelectionUndoRedo();
     TestSelectionTranslate();
-    std::cout << "=== Todos os 6 testes da Ferramenta de Mover PASSARAM com sucesso! ===" << std::endl;
+    std::cout << "=== Todos os 7 testes da Ferramenta de Mover PASSARAM com sucesso! ===" << std::endl;
     return 0;
 }

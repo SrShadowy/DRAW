@@ -10,6 +10,15 @@ namespace {
 constexpr float kToolZoomOutFactor = 0.8f;
 constexpr float kToolZoomInFactor = 1.25f;
 
+const char* SelectionHistoryDescription(ToolId tool_id) noexcept {
+    switch (tool_id) {
+        case ToolId::SelectRect: return "Seleção: Retângulo";
+        case ToolId::SelectLasso: return "Seleção: Laço";
+        case ToolId::SelectWand: return "Seleção: Varinha";
+        default: return "Seleção";
+    }
+}
+
 } // namespace
 
 bool CanvasToolDispatcher::ApplyBucketToolFill(CanvasWidget& w, Vec2 c_pos) {
@@ -99,6 +108,12 @@ bool CanvasToolDispatcher::DispatchMoveAndSelectionPress(CanvasWidget& w, Vec2 c
                                     *w.canvas_,
                                     w.wand_options_,
                                     CombineModeFromKeys(shift_held, ctrl_held));
+            if (!w.selection_tool_.IsActive()) {
+                // Varinha aplica no clique (ou não muda nada, e o registro é descartado).
+                // Retângulo/laço continuam ativos e registram ao soltar.
+                w.RecordSelectionHistory(w.selection_tool_.BeforeSelection(),
+                                         SelectionHistoryDescription(w.active_tool_id_));
+            }
             w.UpdateSelectionLauncher();
             w.update();
         }
@@ -284,6 +299,8 @@ bool CanvasToolDispatcher::DispatchToolRelease(CanvasWidget& w, Vec2 c_pos) {
 
     if (w.selection_tool_.IsActive()) {
         w.selection_tool_.End(w.active_tool_id_, c_pos, *w.canvas_);
+        w.RecordSelectionHistory(w.selection_tool_.BeforeSelection(),
+                                 SelectionHistoryDescription(w.active_tool_id_));
         w.UpdateSelectionLauncher();
         w.update();
         return true;

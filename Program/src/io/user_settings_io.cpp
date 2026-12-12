@@ -115,7 +115,8 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsShortcutsIO::Write(writer.Stream(), sane.shortcut_overrides);
     // F23b: depois do de atalhos (nenhum dos dois leitores anteriores olha alem do proprio bloco).
     UserSettingsBucketIO::Write(writer.Stream(), sane.bucket);
-    UserSettingsBucketIO::Write(writer.Stream(), sane.wand, kWandChunkMagic);   // F23f
+    UserSettingsBucketIO::Write(writer.Stream(), sane.wand, kWandChunkMagic,
+                                DefaultWandSettings());   // F23f
     UserSettingsPaletteIO::Write(writer.Stream(), sane.palette);               // F30
     UserSettingsShapeIO::Write(writer.Stream(), sane.auto_shape);              // F26
     UserSettingsUpdateIO::Write(writer.Stream(), sane.updates);                // F37

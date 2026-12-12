@@ -137,6 +137,12 @@ void ToolPanelWidget::ShowBucketSectionFor(ToolId id, bool is_preset) {
     // A seleção do DRAW é binária: borda suave não vale para a varinha.
     bucket_section_for_wand_ = is_wand;
     bucket_controls_.title->setText(is_wand ? "Propriedades [Varinha]" : "Propriedades [Balde]");
+    bucket_controls_.source->setToolTip(
+        is_wand ? "De onde a varinha lê a área a selecionar. A seleção vale para o documento inteiro;\n"
+                  "só a pintura fica na camada ativa. Referência: marque a camada da linha em\n"
+                  "\"Referência\" no painel de camadas."
+                : "De onde o balde lê a área a pintar. Ele sempre pinta só na camada atual.\n"
+                  "Referência: marque a camada da linha em \"Referência\" no painel de camadas.");
     bucket_controls_.antialias->setVisible(!is_wand);
     bucket_controls_.gesture_row->setVisible(!is_wand);
     bucket_controls_.Sync(is_wand ? wand_options_ : bucket_options_);

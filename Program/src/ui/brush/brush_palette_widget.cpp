@@ -68,6 +68,7 @@ void BrushPaletteWidget::SetupUI() {
         panel_m.brush_grid_margin_px);
     grid_layout_->setSpacing(panel_m.brush_grid_spacing_px);
 
+    SetupFilterBar(main_layout);
     scroll_area_->setWidget(grid_container_);
     main_layout->addWidget(scroll_area_);
 
@@ -79,7 +80,8 @@ void BrushPaletteWidget::UpdateHeaderTitle() {
         lbl_title_->setText(GetCategoryTitle(current_category_));
     }
     if (btn_create_brush_) {
-        btn_create_brush_->setVisible(current_category_ == ToolCategory::Brush || current_category_ == ToolCategory::All);
+        btn_create_brush_->setVisible(current_category_ == ToolCategory::All ||
+                                      IsPresetPlatformCategory(current_category_));
     }
 }
 
@@ -90,104 +92,18 @@ void BrushPaletteWidget::SetCategoryFilter(ToolCategory cat) {
         BuildToolGrid();
 
         bool tool_matches = false;
-        if (current_category_ == ToolCategory::Brush && active_preset_idx_ >= 0) {
-            tool_matches = true;
+        if (active_preset_idx_ >= 0) {
+            const auto* preset = BrushManager::Instance().GetPreset(static_cast<size_t>(active_preset_idx_));
+            tool_matches = (current_category_ == ToolCategory::All) ||
+                           (preset && preset->tool_category == current_category_);
         } else {
-            tool_matches = (current_category_ == ToolCategory::All || GetToolCategory(active_tool_id_) == current_category_);
+            tool_matches = (current_category_ == ToolCategory::All ||
+                            GetToolCategory(active_tool_id_) == current_category_);
         }
 
         if (!tool_matches) {
             ToolId def_id = GetDefaultToolForCategory(current_category_);
             SelectTool(def_id);
-        }
-    }
-}
-
-void BrushPaletteWidget::BuildToolGrid() {
-    while (QLayoutItem* item = grid_layout_->takeAt(0)) {
-        if (item->widget()) {
-            delete item->widget();
-        }
-        delete item;
-    }
-    cells_.clear();
-
-    int row = 0;
-    int col = 0;
-    const int max_cols = 2;
-
-    for (const auto& item : palette_.Tools()) {
-        if (!CategoryShowsTool(item.id)) {
-            continue;
-        }
-
-        bool is_sel = IsSelectionTool(item.id);
-        bool is_active = (item.id == active_tool_id_ && active_preset_idx_ < 0);
-        QIcon icon = BrushIconFactory::GetIcon(item.id, 14);
-        QString short_name = GetToolShortName(item.id);
-
-        auto* cell = new BrushCellWidget(item.id, -1, short_name, icon, is_sel, is_active, grid_container_);
-        connect(cell, &BrushCellWidget::cellClicked, this, &BrushPaletteWidget::OnCellClicked);
-        connect(cell, &BrushCellWidget::cellContextMenu, this, &BrushPaletteWidget::OnCellContextMenu);
-
-        cells_.push_back(cell);
-        grid_layout_->addWidget(cell, row, col);
-
-        ++col;
-        if (col >= max_cols) {
-            col = 0;
-            ++row;
-        }
-    }
-
-    if (current_category_ == ToolCategory::Brush || current_category_ == ToolCategory::All) {
-        auto& bm = BrushManager::Instance();
-        for (size_t i = 0; i < bm.PresetCount(); ++i) {
-            const auto* preset = bm.GetPreset(i);
-            if (!preset) {
-                continue;
-            }
-
-            int p_idx = static_cast<int>(i);
-            bool is_active = (active_preset_idx_ == p_idx);
-            QIcon icon = BrushIconFactory::GetPresetIcon(*preset);
-            QString short_name = QString::fromStdString(preset->name).left(10);
-
-            auto* cell = new BrushCellWidget(ToolId::Brush, p_idx, short_name, icon, false, is_active, grid_container_);
-            connect(cell, &BrushCellWidget::cellClicked, this, &BrushPaletteWidget::OnCellClicked);
-            connect(cell, &BrushCellWidget::cellContextMenu, this, &BrushPaletteWidget::OnCellContextMenu);
-
-            cells_.push_back(cell);
-            grid_layout_->addWidget(cell, row, col);
-
-            ++col;
-            if (col >= max_cols) {
-                col = 0;
-                ++row;
-            }
-        }
-    }
-
-    UpdateSelectionStyles();
-}
-
-bool BrushPaletteWidget::CategoryShowsTool(ToolId id) const {
-    const ToolCategory cat = GetToolCategory(id);
-    if (current_category_ == ToolCategory::All) {
-        return cat != ToolCategory::Linework;   // "Todas" = ferramentas raster
-    }
-    return cat == current_category_;
-}
-
-void BrushPaletteWidget::UpdateSelectionStyles() {
-    for (auto* cell : cells_) {
-        if (!cell) {
-            continue;
-        }
-        if (active_preset_idx_ >= 0) {
-            cell->SetSelected(cell->GetPresetIdx() == active_preset_idx_);
-        } else {
-            cell->SetSelected(cell->GetToolId() == active_tool_id_ && cell->GetPresetIdx() < 0);
         }
     }
 }
@@ -211,20 +127,23 @@ void BrushPaletteWidget::SelectPreset(int preset_idx) {
     if (preset_idx < 0) {
         return;
     }
+    const auto* preset = BrushManager::Instance().GetPreset(static_cast<size_t>(preset_idx));
+    if (!preset) {
+        return;   // preset apagado: não deixa a paleta num estado fantasma
+    }
     active_preset_idx_ = preset_idx;
-    active_tool_id_ = ToolId::Brush;
+    active_tool_id_ = GetDefaultToolForCategory(preset->tool_category);
 
-    if (current_category_ != ToolCategory::All && current_category_ != ToolCategory::Brush) {
-        current_category_ = ToolCategory::Brush;
+    const ToolCategory topic = preset->tool_category;
+    if (current_category_ != ToolCategory::All && current_category_ != topic) {
+        current_category_ = topic;
         UpdateHeaderTitle();
         BuildToolGrid();
     } else {
         UpdateSelectionStyles();
     }
 
-    if (const auto* p = BrushManager::Instance().GetPreset(preset_idx)) {
-        emit brushPresetSelected(*p);
-    }
+    emit brushPresetSelected(*preset);
 }
 
 std::string BrushPaletteWidget::ActivePresetId() const {
@@ -257,17 +176,11 @@ void BrushPaletteWidget::RefreshPresets() {
 }
 
 void BrushPaletteWidget::OnCellClicked(ToolId id, int preset_idx) {
-    active_tool_id_ = id;
-    active_preset_idx_ = preset_idx;
-    UpdateSelectionStyles();
-
     if (preset_idx >= 0) {
-        if (const auto* p = BrushManager::Instance().GetPreset(preset_idx)) {
-            emit brushPresetSelected(*p);
-        }
-    } else {
-        emit toolSelected(id);
+        SelectPreset(preset_idx);   // troca para o tópico do preset e emite brushPresetSelected
+        return;
     }
+    SelectTool(id);
 }
 
 void BrushPaletteWidget::OnCreateBrushClicked() {
@@ -276,6 +189,10 @@ void BrushPaletteWidget::OnCreateBrushClicked() {
     new_preset.id = "user_brush_" + std::to_string(next_idx) + "_" +
                     std::to_string(std::chrono::system_clock::now().time_since_epoch().count());
     new_preset.name = "Novo Pincel " + std::to_string(next_idx);
+    // F40: o pincel novo nasce na sub-ferramenta que o usuário está vendo.
+    if (IsPresetPlatformCategory(current_category_)) {
+        new_preset.tool_category = current_category_;
+    }
 
     BrushEditorDialog dlg(new_preset, this);
     dlg.SetSelectionSource(selection_source_);
@@ -285,8 +202,7 @@ void BrushPaletteWidget::OnCreateBrushClicked() {
             created.id = new_preset.id;
         }
         BrushManager::Instance().AddPreset(created);
-        BuildToolGrid();
-        OnCellClicked(ToolId::Brush, static_cast<int>(BrushManager::Instance().PresetCount() - 1));
+        SelectPreset(static_cast<int>(BrushManager::Instance().PresetCount() - 1));
     }
 }
 
@@ -307,8 +223,7 @@ void BrushPaletteWidget::OnImportBrushesClicked() {
     auto& manager = BrushManager::Instance();
     const size_t first_new = manager.PresetCount();
     manager.AddPresets(report.presets);
-    BuildToolGrid();
-    OnCellClicked(ToolId::Brush, static_cast<int>(first_new));
+    SelectPreset(static_cast<int>(first_new));   // importados ficam em Brush, como antes
 
     QString summary = QString("%1 pincel(is) importado(s).").arg(report.presets.size());
     if (report.skipped_computed > 0) {
@@ -338,8 +253,9 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
     if (preset_idx >= 0) {
         const auto* preset = BrushManager::Instance().GetPreset(preset_idx);
         if (preset) {
+            const ToolCategory old_topic = preset->tool_category;
             menu.addSeparator();
-            menu.addAction("Configurações do Pincel...", this, [this, preset, preset_idx]() {
+            menu.addAction("Configurações do Pincel...", this, [this, preset, preset_idx, old_topic]() {
                 BrushEditorDialog dlg(*preset, this);
                 dlg.SetSelectionSource(selection_source_);
                 if (dlg.exec() == QDialog::Accepted) {
@@ -347,31 +263,42 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
                     if (dlg.Duplicated()) {
                         // F21c: "Duplicar" no editor cria um pincel novo em vez de sobrescrever.
                         BrushManager::Instance().AddPreset(edited);
-                        BuildToolGrid();
-                        OnCellClicked(ToolId::Brush,
-                                      static_cast<int>(BrushManager::Instance().PresetCount() - 1));
+                        SelectPreset(static_cast<int>(BrushManager::Instance().PresetCount() - 1));
                     } else {
                         BrushManager::Instance().UpdatePreset(preset_idx, edited);
-                        BuildToolGrid();
-                        emit brushPresetModified(edited);
+                        if (active_preset_idx_ == preset_idx && edited.tool_category != old_topic) {
+                            SelectPreset(preset_idx);   // mudou de sub-ferramenta: segue o novo tópico
+                        } else {
+                            BuildToolGrid();
+                            emit brushPresetModified(edited);
+                        }
                     }
                 }
             });
 
             menu.addAction("Duplicar Pincel", this, [this, preset_idx]() {
-                BrushManager::Instance().DuplicatePreset(static_cast<size_t>(preset_idx));
-                BuildToolGrid();
+                const size_t new_idx =
+                    BrushManager::Instance().DuplicatePreset(static_cast<size_t>(preset_idx));
+                SelectPreset(static_cast<int>(new_idx));
             });
 
             menu.addAction("Exportar Pincel (.drawbrush)...", this,
                            [this, preset]() { ExportBrushFileInteractive(this, *preset); });
 
             menu.addAction("Excluir Pincel", this, [this, preset_idx]() {
+                const int active_before = active_preset_idx_;
                 BrushManager::Instance().RemovePreset(preset_idx);
-                active_preset_idx_ = -1;
-                active_tool_id_ = ToolId::Brush;
-                BuildToolGrid();
-                emit toolSelected(ToolId::Brush);
+                if (active_before == preset_idx) {
+                    active_preset_idx_ = -1;
+                    active_tool_id_ = GetDefaultToolForCategory(current_category_);
+                    BuildToolGrid();
+                    emit toolSelected(active_tool_id_);
+                } else {
+                    if (active_before > preset_idx) {
+                        --active_preset_idx_;
+                    }
+                    BuildToolGrid();
+                }
             });
         }
     }

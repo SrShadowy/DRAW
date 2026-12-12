@@ -2,6 +2,7 @@
 #include "canvas_widget.hpp"
 #include "selection_launcher_widget.hpp"
 #include "../layers/layer_clipboard.hpp"
+#include "../../core/history_operations.hpp"
 #include "../../tools/selection_tool.hpp"
 #include "../../tools/move_tool.hpp"
 #include <algorithm>
@@ -23,9 +24,7 @@ void CanvasSelectionHandler::ConnectLauncher(CanvasWidget& widget, SelectionLaun
     });
 
     QObject::connect(&launcher, &SelectionLauncherWidget::deselectRequested, &widget, [&widget]() {
-        widget.canvas_->GetSelection().Clear();
-        UpdateLauncher(widget);
-        widget.update();
+        widget.Deselect();
     });
 
     QObject::connect(&launcher, &SelectionLauncherWidget::confirmTransformRequested, &widget, [&widget]() {
@@ -110,7 +109,12 @@ void CanvasSelectionHandler::ExecuteCrop(CanvasWidget& widget) {
 }
 
 void CanvasSelectionHandler::InvertSelection(CanvasWidget& widget) {
+    if (!widget.canvas_) {
+        return;
+    }
+    const Selection before = widget.canvas_->GetSelection().SharedSnapshot();
     widget.canvas_->GetSelection().Invert(widget.canvas_->Width(), widget.canvas_->Height());
+    widget.RecordSelectionHistory(before, "Inverter Seleção");
     UpdateLauncher(widget);
     widget.update();
 }
@@ -175,6 +179,8 @@ void CanvasSelectionHandler::ConfirmTransform(CanvasWidget& widget) {
     if (widget.transform_tool_.IsActive()) {
         bool is_pasted = widget.transform_tool_.IsPastedLayer();
         int pasted_id = widget.transform_tool_.PastedLayerId();
+        const Selection selection_before = widget.canvas_->GetSelection().SharedSnapshot();
+        const size_t history_steps = widget.History().UndoSteps();
 
         RectI d = widget.transform_tool_.Confirm(*widget.canvas_);
 
@@ -200,6 +206,11 @@ void CanvasSelectionHandler::ConfirmTransform(CanvasWidget& widget) {
             }
         }
 
+        if (widget.History().UndoSteps() > history_steps) {
+            widget.History().AttachSelectionToLast(
+                selection_before, widget.canvas_->GetSelection().SharedSnapshot());
+        }
+
         widget.UpdateCompositeRect(d);
         UpdateLauncher(widget);
         emit widget.strokeUpdated();
@@ -223,66 +234,6 @@ void CanvasSelectionHandler::CancelTransform(CanvasWidget& widget) {
         UpdateLauncher(widget);
         emit widget.strokeUpdated();
         emit widget.strokeFinished();
-        widget.update();
-    }
-}
-
-void CanvasSelectionHandler::CropCanvas(CanvasWidget& widget, const RectI& target) {
-    if (!widget.canvas_) {
-        return;
-    }
-    int32_t clamped_x0 = std::clamp(target.x0, 0, widget.canvas_->Width() - 1);
-    int32_t clamped_y0 = std::clamp(target.y0, 0, widget.canvas_->Height() - 1);
-    int32_t clamped_x1 = std::clamp(target.x1, clamped_x0 + 1, widget.canvas_->Width());
-    int32_t clamped_y1 = std::clamp(target.y1, clamped_y0 + 1, widget.canvas_->Height());
-    RectI clamped(clamped_x0, clamped_y0, clamped_x1, clamped_y1);
-
-    auto crop_data = std::make_shared<CropCanvasData>();
-    crop_data->old_width = widget.canvas_->Width();
-    crop_data->old_height = widget.canvas_->Height();
-    for (size_t i = 0; i < widget.canvas_->LayerCount(); ++i) {
-        Layer* l = widget.canvas_->GetLayer(i);
-        if (l) {
-            // Grid de Linework e re-derivado do modelo no Undo: snapshotar os tiles seria copia
-            // profunda inutil contra o orcamento de 512 MB do historico (I3).
-            if (l->Linework()) {
-                crop_data->old_linework.emplace_back(l->Id(), *l->Linework());
-            } else {
-                crop_data->old_layer_grids.emplace_back(l->Id(), l->Grid());
-            }
-            if (l->WetGrid().ActiveTileCount() > 0) {
-                crop_data->old_wet_grids.emplace_back(l->Id(), l->WetGrid());
-            }
-        }
-    }
-
-    if (widget.canvas_->Crop(clamped) == Status::Success) {
-        crop_data->new_width = widget.canvas_->Width();
-        crop_data->new_height = widget.canvas_->Height();
-        for (size_t i = 0; i < widget.canvas_->LayerCount(); ++i) {
-            Layer* l = widget.canvas_->GetLayer(i);
-            if (l) {
-                if (l->Linework()) {
-                    crop_data->new_linework.emplace_back(l->Id(), *l->Linework());
-                } else {
-                    crop_data->new_layer_grids.emplace_back(l->Id(), l->Grid());
-                }
-                // Mesmas camadas da lista antiga (mesmo que o recorte tenha levado toda a umidade):
-                // o refazer precisa saber que o plano ficou vazio.
-                const bool had_wet = std::any_of(crop_data->old_wet_grids.begin(), crop_data->old_wet_grids.end(),
-                                                 [&](const auto& entry) { return entry.first == l->Id(); });
-                if (had_wet) {
-                    crop_data->new_wet_grids.emplace_back(l->Id(), l->WetGrid());
-                }
-            }
-        }
-        widget.History().RecordCrop(std::move(crop_data));
-        widget.RecompositeAll();
-        emit widget.canvasCropped();
-        emit widget.strokeUpdated();
-        emit widget.strokeFinished();
-        emit widget.historyChanged();
-        UpdateLauncher(widget);
         widget.update();
     }
 }

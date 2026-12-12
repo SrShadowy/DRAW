@@ -18,6 +18,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     pen.id = "builtin_pen";
     pen.name = "Caneta Tinta";
     pen.category = "Caneta";
+    pen.tool_category = ToolCategory::Pen;
     pen.is_builtin = true;
     pen.params.mode = BrushPaintMode::Color;
     pen.params.size = 10.0;
@@ -32,6 +33,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     air.id = "builtin_airbrush";
     air.name = "Aerógrafo";
     air.category = "Caneta";
+    air.tool_category = ToolCategory::Airbrush;
     air.is_builtin = true;
     air.params.mode = BrushPaintMode::Color;
     air.params.size = 50.0;
@@ -88,6 +90,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     marker.id = "builtin_marker";
     marker.name = "Marcador";
     marker.category = "Pintura";
+    marker.tool_category = ToolCategory::Pencil;
     marker.is_builtin = true;
     marker.params.mode = BrushPaintMode::Marker;
     marker.params.size = 18.0;
@@ -101,6 +104,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     smudge.id = "builtin_smudge";
     smudge.name = "Borrão / Smudge";
     smudge.category = "Pintura";
+    smudge.tool_category = ToolCategory::Blend;
     smudge.is_builtin = true;
     smudge.params.mode = BrushPaintMode::Smudge;
     smudge.params.size = 26.0;
@@ -113,6 +117,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     blur.id = "builtin_blur";
     blur.name = "Desfoque";
     blur.category = "Pintura";
+    blur.tool_category = ToolCategory::Blend;
     blur.is_builtin = true;
     blur.params.mode = BrushPaintMode::Blur;
     blur.params.size = 32.0;
@@ -125,6 +130,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     eraser.id = "builtin_eraser";
     eraser.name = "Borracha";
     eraser.category = "Caneta";
+    eraser.tool_category = ToolCategory::Eraser;
     eraser.is_builtin = true;
     eraser.params.mode = BrushPaintMode::Eraser;
     eraser.params.size = 25.0;
@@ -195,6 +201,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     BrushPreset oil_smudge = real;
     oil_smudge.id = "builtin_oil_smudge";
     oil_smudge.name = "Borrão de Óleo";
+    oil_smudge.tool_category = ToolCategory::Blend;
     oil_smudge.params.smudge_paint = 0;
     oil_smudge.params.persistence = 0.90;
     oil_smudge.params.smudge_tip_mix = 0.5;

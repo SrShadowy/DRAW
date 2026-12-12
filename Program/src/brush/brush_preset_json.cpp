@@ -17,15 +17,30 @@ namespace {
 
 constexpr double kFallbackJsonBrushSize = 12.0;
 
-std::string FramePathsJson(const std::vector<std::string>& paths) {
+std::string StringArrayJson(const std::vector<std::string>& values) {
     std::string out = "[";
-    for (std::size_t i = 0; i < paths.size(); ++i) {
+    for (std::size_t i = 0; i < values.size(); ++i) {
         if (i > 0) {
             out += ", ";
         }
-        AppendEscapedJsonString(out, paths[i]);
+        AppendEscapedJsonString(out, values[i]);
     }
     return out + "]";
+}
+
+// F40: tags do pincel, saneadas como na leitura (teto de quantidade e tamanho).
+void ReadTags(const JsonObject& obj, BrushPreset& preset) {
+    for (const std::string& tag : ReadStringArray(obj, "tags")) {
+        if (preset.tags.size() >= kBrushPresetMaxTags) {
+            break;
+        }
+        if (tag.empty() || tag.size() > kBrushTagMaxChars) {
+            continue;
+        }
+        if (std::find(preset.tags.begin(), preset.tags.end(), tag) == preset.tags.end()) {
+            preset.tags.push_back(tag);
+        }
+    }
 }
 
 // F21c: ids dos controles escondidos no painel da ferramenta (lista curta; vazia não é gravada).
@@ -150,10 +165,11 @@ std::string BrushPresetsJson(const std::vector<BrushPreset>& presets) {
         }
         first = false;
 
-        std::string id_q, name_q, cat_q, tip_q;
+        std::string id_q, name_q, cat_q, topic_q, tip_q;
         AppendEscapedJsonString(id_q, p.id);
         AppendEscapedJsonString(name_q, p.name);
         AppendEscapedJsonString(cat_q, p.category);
+        AppendEscapedJsonString(topic_q, ToolCategoryStorageId(p.tool_category));
         AppendEscapedJsonString(tip_q, p.tip_image_path);
         std::string texture_q;
         AppendEscapedJsonString(texture_q, p.texture_path);
@@ -161,9 +177,16 @@ std::string BrushPresetsJson(const std::vector<BrushPreset>& presets) {
         oss << "  {\n"
             << "    \"id\": " << id_q << ",\n"
             << "    \"name\": " << name_q << ",\n"
-            << "    \"category\": " << cat_q << ",\n"
-            << "    \"tip_path\": " << tip_q << ",\n"
-            << "    \"tip_frames\": " << FramePathsJson(p.tip_frame_paths) << ",\n"
+            << "    \"category\": " << cat_q << ",\n";
+        // Ausentes no arquivo antigo = Brush sem tags (o comportamento de hoje).
+        if (p.tool_category != ToolCategory::Brush) {
+            oss << "    \"tool_category\": " << topic_q << ",\n";
+        }
+        if (!p.tags.empty()) {
+            oss << "    \"tags\": " << StringArrayJson(p.tags) << ",\n";
+        }
+        oss << "    \"tip_path\": " << tip_q << ",\n"
+            << "    \"tip_frames\": " << StringArrayJson(p.tip_frame_paths) << ",\n"
             << "    \"texture_path\": " << texture_q << ",\n";
         if (!p.tool_panel_hidden.empty()) {
             oss << "    \"tool_panel_hidden\": " << ToolPanelHiddenJson(p.tool_panel_hidden) << ",\n";
@@ -206,6 +229,11 @@ bool ParseBrushPresetsJson(const std::string& content, std::vector<BrushPreset>&
         p.id = ReadString(*obj, "id");
         p.name = ReadString(*obj, "name");
         p.category = ReadString(*obj, "category");
+        p.tool_category = ParseToolCategoryStorageId(ReadString(*obj, "tool_category"));
+        if (!IsPresetToolCategory(p.tool_category)) {
+            p.tool_category = ToolCategory::Brush;   // valor estranho no arquivo = comportamento antigo
+        }
+        ReadTags(*obj, p);
         p.tip_image_path = ReadString(*obj, "tip_path");
         p.tip_frame_paths = ReadStringArray(*obj, "tip_frames");
         p.texture_path = ReadString(*obj, "texture_path");

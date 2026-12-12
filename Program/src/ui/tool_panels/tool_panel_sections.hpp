@@ -95,7 +95,8 @@ public:
         QWidget* owner,
         QVBoxLayout* parent_layout,
         bool initial_filled,
-        const std::function<void(bool)>& on_fill_changed);
+        const std::function<void(bool)>& on_fill_changed,
+        const std::function<void(bool)>& on_morph);
 };
 
 } // namespace Draw

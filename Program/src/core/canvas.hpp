@@ -10,6 +10,18 @@
 
 namespace Draw {
 
+// Âncora do conteúdo ao mudar o tamanho do canvas (F44). TopLeft mantém as coordenadas; Center
+// desloca o desenho para o centro continuar no centro.
+enum class CanvasAnchor : uint8_t {
+    TopLeft = 0,
+    Center
+};
+
+inline constexpr int32_t kMinCanvasDimensionPx = 1;
+inline constexpr int32_t kMaxCanvasDimensionPx = 100000;
+inline constexpr int32_t kMinCanvasDpi = 1;
+inline constexpr int32_t kMaxCanvasDpi = 100000;
+
 // Orquestrador do Canvas do Documento
 class Canvas {
 public:
@@ -20,6 +32,8 @@ public:
     [[nodiscard]] int32_t Width() const noexcept { return width_; }
     [[nodiscard]] int32_t Height() const noexcept { return height_; }
     [[nodiscard]] double DPI() const noexcept { return dpi_; }
+    // DPI é metadado físico: não reamostra pixel. Valor não finito ou <= 0 é ignorado.
+    void SetDPI(double dpi) noexcept;
 
     [[nodiscard]] bool IsModified() const noexcept { return is_modified_; }
     void SetModified(bool m) noexcept {
@@ -45,7 +59,11 @@ public:
     [[nodiscard]] Color32 PaperColor() const noexcept { return paper_color_; }
     void SetPaperColor(Color32 color) noexcept { paper_color_ = color; }
 
+    // Troca SÓ as dimensões (replay e undo de recorte/redimensionamento). A UI usa ResizeCanvas.
     void Resize(int32_t new_width, int32_t new_height) noexcept;
+    // F44: muda o tamanho do canvas preservando o conteúdo. Sem reamostragem: crescer revela área
+    // nova; diminuir descarta o que fica fora. Reamostra grid, máscara, umidade e Linework.
+    Status ResizeCanvas(int32_t new_width, int32_t new_height, CanvasAnchor anchor) noexcept;
     Status Crop(const RectI& crop_rect) noexcept;
 
     // Gerenciamento da Pilha de Camadas (Layer Stack)

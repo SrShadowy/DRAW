@@ -68,8 +68,9 @@ struct UserSettings {
     std::vector<ShortcutOverrideRecord> shortcut_overrides;
     // F23b: opcoes do balde (apendice proprio, ver user_settings_bucket_io.hpp).
     BucketSettings bucket;
-    // F23f: opcoes da varinha (mesmo bloco, magic proprio, depois do do balde).
-    BucketSettings wand;
+    // F23f: opcoes da varinha (mesmo bloco, magic proprio, depois do do balde). Detecta nas
+    // visíveis por padrão; "camada atual" continua sendo uma escolha do painel.
+    BucketSettings wand = DefaultWandSettings();
     // F30: cores recentes e paleta extraida de imagem (apendice proprio, no fim).
     PaletteData palette;
     // F26: forma automática (anexo próprio, ver user_settings_shape_io.hpp).

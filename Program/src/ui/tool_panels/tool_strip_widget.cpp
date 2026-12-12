@@ -31,8 +31,10 @@ void ToolStripWidget::SetupUI() {
 
         connect(btn, &QToolButton::clicked, this, [this, cat, def_id]() {
             SetActiveCategory(cat);
-            emit categorySelected(cat);
+            // A ferramenta vem antes do filtro: o painel escolhe o último item da categoria e só
+            // depois o filtro confirma a categoria (SetCategoryFilter não pode resetar a escolha).
             emit toolSelected(def_id);
+            emit categorySelected(cat);
         });
 
         layout->addWidget(btn);

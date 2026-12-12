@@ -21,6 +21,15 @@ size_t LayerMemoryBytes(const LayerPtr& layer) noexcept {
     return bytes;
 }
 
+size_t SelectionMemoryBytes(const std::shared_ptr<Selection>& selection) noexcept {
+    if (!selection) {
+        return 0;
+    }
+    // A máscara é o que pesa; tipo e caixa cabem no sizeof. Ladrilhos divididos são contados uma
+    // vez por cópia (conservador contra o orçamento de 512 MB).
+    return sizeof(Selection) + selection->MaskGrid().ActiveTileCount() * Tile::BYTE_SIZE;
+}
+
 HistoryItem MakePropertyHistoryItem(int layer_id,
                                     const char* description,
                                     LayerPropertyType prop) {
@@ -51,6 +60,8 @@ size_t HistoryItem::Bytes() const noexcept {
     if (linework_change) {
         b += linework_change->Bytes();
     }
+    b += SelectionMemoryBytes(selection_before);
+    b += SelectionMemoryBytes(selection_after);
     return b;
 }
 
@@ -208,6 +219,44 @@ void HistoryManager::RecordCrop(std::shared_ptr<CropCanvasData> crop_data) {
     item.description = "Recortar Canvas";
     item.crop_data = std::move(crop_data);
     Push(std::move(item));
+}
+
+void HistoryManager::RecordCanvasResize(std::shared_ptr<CropCanvasData> resize_data) {
+    HistoryItem item;
+    item.type = HistoryType::ResizeCanvas;
+    item.description = "Redimensionar Canvas";
+    item.crop_data = std::move(resize_data);
+    Push(std::move(item));
+}
+
+bool HistoryManager::RecordSelection(Selection before, Selection after, std::string description) {
+    if (before.SameState(after)) {
+        return false;
+    }
+    HistoryItem item;
+    item.type = HistoryType::SelectionChange;
+    item.description = std::move(description);
+    item.selection_before = std::make_shared<Selection>(std::move(before));
+    item.selection_after = std::make_shared<Selection>(std::move(after));
+    Push(std::move(item));
+    return true;
+}
+
+void HistoryManager::AttachSelectionToLast(Selection before, Selection after) {
+    if (undo_stack_.empty() || (undo_stack_.back().selection_before && undo_stack_.back().selection_after)) {
+        return;
+    }
+    if (before.SameState(after)) {
+        return;
+    }
+
+    HistoryItem& last = undo_stack_.back();
+    const size_t before_bytes = last.Bytes();
+    current_bytes_ = (current_bytes_ > before_bytes) ? (current_bytes_ - before_bytes) : 0;
+    last.selection_before = std::make_shared<Selection>(std::move(before));
+    last.selection_after = std::make_shared<Selection>(std::move(after));
+    current_bytes_ += last.Bytes();
+    PruneIfNeeded();
 }
 
 bool HistoryManager::Undo(Canvas& canvas) {

@@ -51,6 +51,10 @@ void ConnectFileMenu(StartMain& window, Ui::StartMain* ui) {
     ConnectTriggered(ui->actionSair, &window, &StartMain::close);
 }
 
+void ConnectImageMenu(StartMain& window, Ui::StartMain* ui) {
+    ConnectTriggered(ui->actionTamanhoDoCanvas, &window, &StartMain::OnResizeCanvas);
+}
+
 void ConnectEditMenu(StartMain& window, Ui::StartMain* ui) {
     auto* canvas_widget = window.GetCanvasWidget();
     ConnectTriggered(ui->actionDesfazer, canvas_widget, &CanvasWidget::Undo);
@@ -68,17 +72,15 @@ void ConnectSelectionMenu(StartMain& window, Ui::StartMain* ui) {
     auto* canvas_widget = window.GetCanvasWidget();
     if (ui->actionSelecionarTudo) {
         QObject::connect(ui->actionSelecionarTudo, &QAction::triggered, [&window]() {
-            if (auto c = window.ActiveCanvas()) {
-                c->GetSelection().SelectAll(c->Width(), c->Height());
-                window.GetCanvasWidget()->update();
+            if (window.ActiveCanvas()) {
+                window.GetCanvasWidget()->SelectAll();
             }
         });
     }
     if (ui->actionDesmarcar) {
         QObject::connect(ui->actionDesmarcar, &QAction::triggered, [&window]() {
-            if (auto c = window.ActiveCanvas()) {
-                c->GetSelection().Clear();
-                window.GetCanvasWidget()->update();
+            if (window.ActiveCanvas()) {
+                window.GetCanvasWidget()->Deselect();
             }
         });
     }
@@ -240,6 +242,7 @@ void MenuBuilder::BuildMenus(StartMain& window) {
     }
 
     ConnectFileMenu(window, ui);
+    ConnectImageMenu(window, ui);
     ConnectEditMenu(window, ui);
     ConnectSelectionMenu(window, ui);
     ConnectViewMenu(window, ui);

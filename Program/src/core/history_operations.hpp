@@ -15,11 +15,10 @@ void ApplyTileSnapshotSet(Canvas& canvas,
                           const std::vector<std::pair<uint64_t, TilePtr>>& tiles,
                           const std::vector<std::pair<uint64_t, TilePtr>>& wet_tiles = {});
 
-// Aplica o conjunto completo de redimensionamento e grades resultante de um recorte.
-void ApplyCropSnapshot(Canvas& canvas,
-                       int32_t width,
-                       int32_t height,
-                       const std::vector<std::pair<int, SparseGrid>>& grids);
+// F44: captura o estado antes (previous=true) ou depois (previous=false) de mudar o tamanho:
+// dimensões, DPI, grids, máscaras, umidade e modelos Linework. Os grids de camada Linework não
+// entram (são derivados do modelo); o undo re-rasteriza.
+void CaptureCanvasSizeSnapshot(const Canvas& canvas, CropCanvasData& data, bool previous);
 
 // Executa um item de histórico na direção solicitada (is_undo=true para desfazer).
 void ExecuteHistoryTransition(Canvas& canvas, const HistoryItem& item, bool is_undo);

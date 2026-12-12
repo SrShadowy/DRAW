@@ -124,6 +124,12 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <addaction name="actionTransformacaoLivre"/>
     <addaction name="actionAgruparDesagrupar"/>
    </widget>
+   <widget class="QMenu" name="menuImagem">
+    <property name="title">
+     <string>&amp;Imagem</string>
+    </property>
+    <addaction name="actionTamanhoDoCanvas"/>
+   </widget>
    <widget class="QMenu" name="menuSelecao">
     <property name="title">
      <string>&amp;Seleção</string>
@@ -192,6 +198,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
    </widget>
    <addaction name="menuArquivo"/>
    <addaction name="menuEditar"/>
+   <addaction name="menuImagem"/>
    <addaction name="menuSelecao"/>
    <addaction name="menuVisualizacao"/>
    <addaction name="menuCamadas"/>
@@ -382,6 +389,11 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   <action name="actionRecortarSelecao">
    <property name="text">
     <string>&amp;Recortar pela Seleção</string>
+   </property>
+  </action>
+  <action name="actionTamanhoDoCanvas">
+   <property name="text">
+    <string>Tamanho do &amp;Canvas...</string>
    </property>
   </action>
   <action name="actionEspelharHorizontal">

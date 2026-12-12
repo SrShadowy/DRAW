@@ -46,11 +46,7 @@ bool CanvasKeyHandler::HandleCtrlKeyShortcut(CanvasWidget& w, Qt::KeyboardModifi
             w.StartTransform();
             return true;
         case Qt::Key_D:
-            if (w.canvas_) {
-                w.canvas_->GetSelection().Clear();
-            }
-            w.UpdateSelectionLauncher();
-            w.update();
+            w.Deselect();
             return true;
         case Qt::Key_G:
             emit w.groupShortcutRequested();
@@ -65,11 +61,7 @@ bool CanvasKeyHandler::HandleCtrlKeyShortcut(CanvasWidget& w, Qt::KeyboardModifi
             w.Cut();
             return true;
         case Qt::Key_A:
-            if (w.canvas_) {
-                w.canvas_->GetSelection().SelectAll(w.canvas_->Width(), w.canvas_->Height());
-            }
-            w.UpdateSelectionLauncher();
-            w.update();
+            w.SelectAll();
             return true;
         default:
             return false;
@@ -131,9 +123,7 @@ bool CanvasKeyHandler::HandleConfirmOrCancelKey(CanvasWidget& w, int key) {
         return true;
     }
     if (w.canvas_ && w.canvas_->GetSelection().HasSelection()) {
-        w.canvas_->GetSelection().Clear();
-        w.UpdateSelectionLauncher();
-        w.update();
+        w.Deselect();
         return true;
     }
     return false;

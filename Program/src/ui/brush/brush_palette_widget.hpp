@@ -12,6 +12,10 @@
 #include "brush_selection_source.hpp"
 #include "../../brush/brush_preset.hpp"
 
+class QComboBox;
+class QLineEdit;
+class QVBoxLayout;
+
 namespace Draw {
 
 class BrushPaletteWidget : public QWidget {
@@ -37,6 +41,15 @@ public:
     bool SelectPresetById(const std::string& preset_id);
     void SetCategoryFilter(ToolCategory cat);
     void RefreshPresets();
+    // F40: a grade atual mostra este preset (sub-ferramenta + busca/tag)? Usado pelos testes.
+    [[nodiscard]] bool IsPresetVisible(int preset_idx) const noexcept {
+        for (const auto* cell : cells_) {
+            if (cell && cell->GetPresetIdx() == preset_idx) {
+                return true;
+            }
+        }
+        return false;
+    }
     // F21d: "Da seleção" no editor de pincel.
     void SetSelectionSource(BrushSelectionSource source) { selection_source_ = std::move(source); }
 
@@ -60,6 +73,8 @@ private:
     QLabel* lbl_title_ = nullptr;
     QPushButton* btn_create_brush_ = nullptr;
     QPushButton* btn_import_brushes_ = nullptr;
+    QLineEdit* edit_search_ = nullptr;   // F40: busca por nome/tag
+    QComboBox* combo_tag_ = nullptr;     // F40: filtro por tag
     QScrollArea* scroll_area_ = nullptr;
     QWidget* grid_container_ = nullptr;
     QGridLayout* grid_layout_ = nullptr;
@@ -67,7 +82,9 @@ private:
     BrushSelectionSource selection_source_;   // F21d
 
     void SetupUI();
-    void BuildToolGrid();
+    void SetupFilterBar(QVBoxLayout* layout);       // brush_palette_grid.cpp
+    void RefreshTagList();                          // brush_palette_grid.cpp
+    void BuildToolGrid();                           // brush_palette_grid.cpp
     void UpdateSelectionStyles();
     void UpdateHeaderTitle();
     [[nodiscard]] bool CategoryShowsTool(ToolId id) const;

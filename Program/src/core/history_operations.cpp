@@ -135,12 +135,52 @@ void ApplyTileSnapshotSet(Canvas& canvas,
     }
 }
 
-void ApplyCropSnapshot(Canvas& canvas,
-                       int32_t width,
-                       int32_t height,
-                       const std::vector<std::pair<int, SparseGrid>>& grids,
-                       const std::vector<std::pair<int, LineworkModel>>& models) {
+void CaptureCanvasSizeSnapshot(const Canvas& canvas, CropCanvasData& data, bool previous) {
+    auto& width = previous ? data.old_width : data.new_width;
+    auto& height = previous ? data.old_height : data.new_height;
+    auto& dpi = previous ? data.old_dpi : data.new_dpi;
+    auto& grids = previous ? data.old_layer_grids : data.new_layer_grids;
+    auto& masks = previous ? data.old_mask_grids : data.new_mask_grids;
+    auto& wet = previous ? data.old_wet_grids : data.new_wet_grids;
+    auto& models = previous ? data.old_linework : data.new_linework;
+
+    width = canvas.Width();
+    height = canvas.Height();
+    dpi = canvas.DPI();
+    grids.clear();
+    masks.clear();
+    wet.clear();
+    models.clear();
+
+    for (size_t i = 0; i < canvas.LayerCount(); ++i) {
+        const Layer* layer = canvas.GetLayer(i);
+        if (!layer) {
+            continue;
+        }
+        // O grid de Linework é derivado: guardar o modelo é menor e o undo re-rasteriza.
+        if (const LineworkModel* model = layer->Linework()) {
+            models.emplace_back(layer->Id(), *model);
+        } else {
+            grids.emplace_back(layer->Id(), layer->Grid());
+        }
+        if (layer->HasMask()) {
+            masks.emplace_back(layer->Id(), layer->MaskGrid());
+        }
+        // Sempre lista a umidade (mesmo vazia): o redo precisa saber que o plano esvaziou.
+        wet.emplace_back(layer->Id(), layer->WetGrid());
+    }
+}
+
+void ApplyCanvasSizeSnapshot(Canvas& canvas, const CropCanvasData& data, bool is_undo) {
+    const int32_t width = is_undo ? data.old_width : data.new_width;
+    const int32_t height = is_undo ? data.old_height : data.new_height;
     canvas.Resize(width, height);
+    const double dpi = is_undo ? data.old_dpi : data.new_dpi;
+    if (dpi > 0) {
+        canvas.SetDPI(dpi);
+    }
+
+    const auto& grids = is_undo ? data.old_layer_grids : data.new_layer_grids;
     for (const auto& [lid, grid] : grids) {
         Layer* layer = canvas.FindLayerById(lid);
         if (layer) {
@@ -149,15 +189,36 @@ void ApplyCropSnapshot(Canvas& canvas,
             layer->BumpRevision();
         }
     }
+
+    const auto& masks = is_undo ? data.old_mask_grids : data.new_mask_grids;
+    for (const auto& [lid, grid] : masks) {
+        Layer* layer = canvas.FindLayerById(lid);
+        if (layer) {
+            layer->MaskGrid() = grid;
+            layer->MaskGrid().PruneEmptyTiles();
+            layer->BumpRevision();
+        }
+    }
+
     // Restaura os nós e RE-deriva o grid a partir deles: modelo e pixels nunca divergem.
     // Limitacao declarada: se a camada nao existir mais ou nao for Linework, o modelo nao e
-    // restaurado. Na pilha linear de undo, Add/Remove sao desfeitos ANTES do Crop, entao isso
+    // restaurado. Na pilha linear de undo, Add/Remove sao desfeitos ANTES do resize, entao isso
     // so ocorreria com um historico corrompido; CropCanvasData nao guarda estrutura de camadas.
+    const auto& models = is_undo ? data.old_linework : data.new_linework;
     for (const auto& [lid, model] : models) {
         Layer* layer = canvas.FindLayerById(lid);
         if (layer && layer->Linework()) {
             *layer->Linework() = model;
             RasterizeLineworkInCanvas(*layer->Linework(), layer->Grid(), width, height);
+            layer->BumpRevision();
+        }
+    }
+
+    const auto& wet = is_undo ? data.old_wet_grids : data.new_wet_grids;
+    for (const auto& [lid, grid] : wet) {
+        if (Layer* layer = canvas.FindLayerById(lid)) {
+            layer->WetGrid() = grid;
+            layer->WetGrid().PruneEmptyTiles();
             layer->BumpRevision();
         }
     }
@@ -194,19 +255,10 @@ void ExecuteHistoryTransition(Canvas& canvas, const HistoryItem& item, bool is_u
             }
             break;
         }
-        case HistoryType::CropCanvas: {
+        case HistoryType::CropCanvas:
+        case HistoryType::ResizeCanvas: {
             if (item.crop_data) {
-                const int32_t w = is_undo ? item.crop_data->old_width : item.crop_data->new_width;
-                const int32_t h = is_undo ? item.crop_data->old_height : item.crop_data->new_height;
-                const auto& grids = is_undo ? item.crop_data->old_layer_grids : item.crop_data->new_layer_grids;
-                const auto& models = is_undo ? item.crop_data->old_linework : item.crop_data->new_linework;
-                ApplyCropSnapshot(canvas, w, h, grids, models);
-                const auto& wet = is_undo ? item.crop_data->old_wet_grids : item.crop_data->new_wet_grids;
-                for (const auto& [lid, grid] : wet) {
-                    if (Layer* layer = canvas.FindLayerById(lid)) {
-                        layer->WetGrid() = grid;
-                    }
-                }
+                ApplyCanvasSizeSnapshot(canvas, *item.crop_data, is_undo);
             }
             break;
         }
@@ -214,6 +266,16 @@ void ExecuteHistoryTransition(Canvas& canvas, const HistoryItem& item, bool is_u
             ExecuteLineworkTransition(canvas, item, is_undo);
             break;
         }
+        case HistoryType::SelectionChange: {
+            break;   // o estado em si é aplicado abaixo, junto com os demais tipos
+        }
+    }
+
+    // A seleção é per-user, mas participa do histórico local (I2). Itens que mudam pixels e
+    // seleção (mover, transformar, recortar, redimensionar) carregam os dois estados.
+    const Selection* selection = is_undo ? item.selection_before.get() : item.selection_after.get();
+    if (selection) {
+        canvas.GetSelection().AssignShared(*selection);
     }
 }
 

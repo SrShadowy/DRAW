@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(DRAW VERSION 0.2.20 LANGUAGES CXX)
+project(DRAW VERSION 0.2.21 LANGUAGES CXX)
 if (WIN32)
     enable_language(RC)
 endif()
@@ -74,9 +74,12 @@ set(ENGINE_SOURCES
     src/core/canvas_grid_ops.cpp
     src/core/canvas_snapshot.cpp
     src/core/canvas.cpp
+    src/core/canvas_resize.cpp
     src/core/selection.cpp
+    src/core/selection_history.cpp
     src/core/selection_combine.cpp
     src/core/selection_outline.cpp
+    src/core/selection_morph.cpp
     src/core/linework_model.cpp
     src/core/linework_spline.cpp
     src/core/linework_rasterizer.cpp
@@ -212,6 +215,8 @@ set(UI_SOURCES
     src/ui/tool_panels/linework_tool_icons.cpp
     src/ui/brush/brush_cell_widget.cpp
     src/ui/brush/brush_palette_widget.cpp
+    src/ui/brush/brush_palette_filter.cpp
+    src/ui/brush/brush_palette_grid.cpp
     src/ui/brush/brush_export.cpp
     src/ui/brush/brush_palette_names.cpp
     src/ui/brush/brush_test_pad_widget.cpp
@@ -251,6 +256,7 @@ set(UI_SOURCES
     src/ui/preferences/preferences_dialog.cpp
     src/ui/forms/preferences_dialog.ui
     src/ui/document/document_controller.cpp
+    src/ui/document/document_resize.cpp
     src/ui/layers/layer_property_bar.cpp
     src/ui/layers/layer_row_builder.cpp
     src/ui/layers/layer_row_menu.cpp
@@ -279,6 +285,9 @@ set(UI_SOURCES
     src/ui/canvas/canvas_navigation_handler.cpp
     src/ui/canvas/selection_cursor.cpp
     src/ui/canvas/canvas_selection_handler.cpp
+    src/ui/canvas/canvas_selection_morph.cpp
+    src/ui/canvas/canvas_selection_history.cpp
+    src/ui/canvas/canvas_resize_handler.cpp
     src/ui/canvas/canvas_drop_handler.cpp
     src/ui/shortcuts/keymap_manager.cpp
     src/ui/shortcuts/shortcut_actions.cpp
@@ -295,6 +304,7 @@ set(UI_SOURCES
     src/ui/tool_panels/tool_panel_state_sync.cpp
     src/ui/tool_panels/tool_panel_widget.cpp
     src/ui/tool_panels/tool_panel_linework_mode.cpp
+    src/ui/tool_panels/tool_panel_selection_memory.cpp
     src/ui/layers/layer_panel_widget.cpp
     src/ui/layers/layer_panel_history.cpp
     src/ui/layers/layer_panel_toolbar.cpp
@@ -302,6 +312,7 @@ set(UI_SOURCES
     src/ui/tool_panels/quick_bar_widget.cpp
     src/ui/canvas/selection_launcher_widget.cpp
     src/ui/dialogs/new_canvas_dialog.cpp
+    src/ui/dialogs/selection_morph_dialog.cpp
     src/ui/common/app_appearance.cpp
     src/ui/common/app_appearance.hpp
     src/ui/common/ui_icons.cpp

@@ -85,7 +85,7 @@ não trate as linhas antigas como estado atual.
 | # | Invariante | Estado | Fase · Agente |
 |---|---|---|---|
 | I1 | Identidade de camada estável sob reordenação | OK — `HistoryItem` guarda `LayerId`, `id_to_index_` O(1) | F1 · 01,02 |
-| I2 | Toda mutação é desfazível | OK para pixels/metadados/vetores; **seleção ainda fora do histórico** (pendência declarada) | F1, F8 · 02, 11 |
+| I2 | Toda mutação é desfazível | OK — pixels/metadados/vetores e **seleção** (passo próprio ou anexada ao passo que move/transforma/recorta/redimensiona) | F1, F8 · 02, 11 |
 | I3 | Undo tem custo previsível em memória | OK — orçamento em bytes; `Bytes()` conta `capacity()` | F1, F8 · 02, 11 |
 | I4 | Tiles vazios voltam ao SO | OK — `PruneEmptyTiles` com chamadores reais + rasterizador Linework | F5a, F8 · 05, 11 |
 | I5 | Composição lê tile por ponteiro | OK — `TileRef`/`GetTile` resolvidos antes do laço de pixel | F3 · 04 |
@@ -96,8 +96,8 @@ não trate as linhas antigas como estado atual.
 | I10 | Round-trip preserva metadados | OK — F0 (`.draw`/`.sai2`) e F8d (apêndice Linework versionado) | F0, F8 · 05, 11 |
 
 Pendências de **escopo funcional** (não são violação de invariante, ver `ROADMAP.md`):
-SelPen/SelErs, Eraser por segmento, mover/transformar Linework, chunks vetoriais do `.sai2`,
-seleção fora do Undo/Redo e os atalhos fixos do canvas fora do registry da F12.
+SelPen/SelErs, Eraser por segmento, mover/transformar Linework, chunks vetoriais do `.sai2`
+e os atalhos fixos do canvas fora do registry da F12.
 
 ---
 

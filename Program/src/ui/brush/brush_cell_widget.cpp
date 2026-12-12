@@ -60,7 +60,9 @@ void BrushCellWidget::paintEvent(QPaintEvent* event) {
     font.setBold(is_selected_);
     p.setFont(font);
     p.setPen(cell_colors.label_text);
-    p.drawText(QRect(3, 2, w - 16, 12), Qt::AlignLeft | Qt::AlignTop, display_name_);
+    // F40: o nome inteiro do preset pode não caber; corta com "..." em vez de vazar da célula.
+    const QString label = p.fontMetrics().elidedText(display_name_, Qt::ElideRight, w - 6);
+    p.drawText(QRect(3, 2, w - 6, 12), Qt::AlignLeft | Qt::AlignTop, label);
 
     // 3. Ícone no Canto Inferior Direito (Compacto 14x14)
     if (!icon_.isNull()) {

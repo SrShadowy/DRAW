@@ -31,7 +31,7 @@
     // "calm" quando o sistema pede menos movimento (ex.: animações do Windows desligadas), até a pessoa escolher.
     const systemCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     root.dataset.motion = motion === 'full' || motion === 'calm' ? motion : systemCalm ? 'calm' : 'full';
-    const PAGES = ['inicio', 'camadas', 'rabisco', 'recursos', 'galeria', 'contato'];
+    const PAGES = ['inicio', 'camadas', 'rabisco', 'recursos', 'roadmap', 'galeria', 'contato'];
     const asked = location.hash.slice(1);
     root.dataset.page = PAGES.includes(asked) ? asked : 'inicio';
     // O som parte desligado; sound.js tenta o autoplay e respeita quem pausou.
@@ -58,6 +58,7 @@
       <li><a href="#camadas">Camadas</a></li>
       <li><a href="#rabisco">Rabisque</a></li>
       <li><a href="#recursos">Recursos</a></li>
+      <li><a href="#roadmap">Roadmap</a></li>
       <li><a href="#galeria">Galeria</a></li>
       <li><a href="#contato">Contato</a></li>
     </ul>
@@ -153,6 +154,57 @@
       <article class="card tilt"><h3>Arquivos</h3><p>Formato próprio <code>.draw</code> com salvamento automático. Abre e salva <code>.sai2</code>, exporta PNG, JPEG e BMP.</p></article>
       <article class="card tilt"><h3>Pintar junto</h3><p>Draw Coop: várias pessoas no mesmo desenho, em rede local ou VPN.</p></article>
     </div>
+    <a class="next" href="#roadmap">Próximo: o que vem por aí <span aria-hidden="true">↓</span></a>
+  </section>
+
+  <section id="roadmap" class="page roadmap" aria-labelledby="roadmap-titulo">
+    <h2 id="roadmap-titulo" tabindex="-1">O que já saiu e o que vem</h2>
+    <p>O DRAW cresce uma frente por vez. Aqui está o que já está no programa, o que está aberto agora e o que vem depois — sem data prometida.</p>
+    <div class="roadmap-grid">
+      <section class="roadmap-col done" aria-labelledby="roadmap-feito">
+        <h3 id="roadmap-feito">
+          <svg class="roadmap-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.5l3.4 3.4L13.5 4.4"/></svg>
+          Já no DRAW
+        </h3>
+        <ul>
+          <li>Editor de pincel: ponta, textura, sensores, cerdas e tinta molhada.</li>
+          <li>Importação de pincéis do Photoshop, GIMP e Krita.</li>
+          <li>Draw Coop: pintar junto em rede e retomar depois de uma queda.</li>
+          <li>Camadas vetoriais Linework com nós editáveis.</li>
+          <li>Balde que fecha vãos, forma automática e modo rabisco.</li>
+          <li>Atalhos, temas e perfis de layout personalizáveis.</li>
+          <li>Aviso de atualização direto pelas releases do GitHub.</li>
+        </ul>
+      </section>
+      <section class="roadmap-col now" aria-labelledby="roadmap-agora">
+        <h3 id="roadmap-agora">
+          <svg class="roadmap-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3.2 6.6-6.6 2.4 2.4-6.6 6.6L3 13z"/><path d="M9.6 3.8l2.4 2.4"/></svg>
+          Na bancada
+        </h3>
+        <ul>
+          <li>Editor de pincel: acabamento da importação e do armazenamento das máscaras.</li>
+          <li>Tinta molhada: desfazer também devolve a umidade no Coop.</li>
+        </ul>
+        <p class="roadmap-blurb">O resto entra quando estes dois pontos fecharem.</p>
+      </section>
+      <section class="roadmap-col later" aria-labelledby="roadmap-depois">
+        <h3 id="roadmap-depois">
+          <svg class="roadmap-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.4" stroke-dasharray="2.4 2.6"/></svg>
+          Na fila
+        </h3>
+        <ul>
+          <li>Máscaras de camada e PSD para abrir e salvar.</li>
+          <li>Mover e transformar grupos ou várias camadas de uma vez.</li>
+          <li>Liquify suave, sem borrar a cada passada.</li>
+          <li>Simetria e guias de perspectiva para prender o traço.</li>
+          <li>Biblioteca de pincéis com busca, tags e favoritos.</li>
+          <li>Exportar PNG transparente, PDF, SVG e camada por camada.</li>
+          <li>Seletor de cor em roda, quadrado, triângulo e elipse.</li>
+          <li>Redimensionar o canvas atual sem abrir outro documento.</li>
+        </ul>
+      </section>
+    </div>
+    <p class="roadmap-note">Sem datas prometidas: cada frente entra quando a anterior fecha. O <a href="https://github.com/SrShadowy/DRAW/blob/main/.agentes/ROADMAP.md">roadmap técnico completo</a> fica no GitHub.</p>
     <a class="next" href="#galeria">Próximo: por dentro <span aria-hidden="true">↓</span></a>
   </section>
 

@@ -6,6 +6,8 @@
 #include <QSlider>
 #include <QLabel>
 #include <QPushButton>
+#include <array>
+#include <cstddef>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -77,6 +79,8 @@ signals:
     void primaryColorClicked();
     void moveNudgeRequested(int dx, int dy);
     void selectionFillChanged(bool filled);
+    // "Expandir…"/"Encolher…" nas Propriedades [Seleção]; true = expandir.
+    void selectionMorphRequested(bool expand);
     void lineworkWeightChanged(int weight_px);
     void bucketOptionsChanged(const BucketSettings& options);   // F23b
     void wandOptionsChanged(const BucketSettings& options);     // F23f
@@ -90,8 +94,23 @@ private slots:
     void OnStabilizerChanged(int index);
 
 private:
+    // Último item escolhido em cada categoria (ferramenta ou preset). Atalhos como B/P e os
+    // botões da faixa voltam a esse item em vez de resetar para a ferramenta padrão.
+    struct CategorySelection {
+        ToolId tool = ToolId::Pen;
+        int preset_idx = -1;
+        bool valid = false;
+    };
+    static constexpr std::size_t kCategoryMemorySlots =
+        static_cast<std::size_t>(ToolCategory::Linework) + 1;
+    void SelectToolExact(ToolId id);   // tool_panel_selection_memory.cpp
+    // F40: `category` All = a categoria da ferramenta; preset usa a categoria do próprio tópico.
+    void RememberCategorySelection(ToolId id, int preset_idx, ToolCategory category = ToolCategory::All);
+    bool TryRestoreCategorySelection(ToolId id);
+
     ToolPalette palette_;
     BrushParams params_;
+    std::array<CategorySelection, kCategoryMemorySlots> category_selection_{};
     ToolId last_drawing_tool_id_ = ToolId::Pen;
     int last_drawing_preset_idx_ = -1;
     std::string active_preset_id_;
@@ -106,7 +125,7 @@ private:
     QWidget* selection_controls_container_ = nullptr;
     ToolPanelSections::BucketControls bucket_controls_;
     BucketSettings bucket_options_;
-    BucketSettings wand_options_;
+    BucketSettings wand_options_ = DefaultWandSettings();
     bool bucket_section_for_wand_ = false;
     void OnBucketControlsChanged();                         // tool_panel_bucket.cpp
     void ShowBucketSectionFor(ToolId id, bool is_preset);   // tool_panel_bucket.cpp

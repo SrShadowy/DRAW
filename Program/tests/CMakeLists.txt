@@ -113,6 +113,10 @@ draw_suite_test(test_suite_engine ViewState test_view_state.cpp)
 
 draw_suite_test(test_suite_engine CanvasRecoveryHistory test_canvas_recovery_history.cpp)
 
+# F44 — tamanho do canvas: crescer/diminuir com âncora, DPI, máscara, umidade, seleção, Linework
+# e o snapshot de um passo de desfazer.
+draw_suite_test(test_suite_engine CanvasResize test_canvas_resize.cpp)
+
 draw_add_test(test_move_tool MoveTool ""
     test_move_tool.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/tools/move_tool.cpp
@@ -204,6 +208,9 @@ draw_suite_test(test_suite_ui CompositorLayers test_compositor_layers.cpp)
 # F11 — Canvas flutuante: atalhos e drop sobrevivem ao reparent; geometria persiste.
 # F15 — rolar o painel com o cursor sobre um slider nao pode mexer no pincel (Caneta G "sem riscar").
 draw_suite_test(test_suite_ui ToolPanelWheel test_tool_panel_wheel.cpp)
+
+# Atalhos B/P/E e botões da faixa voltam ao último item usado na categoria (pincel/preset).
+draw_suite_test(test_suite_ui ToolSelectionMemory test_tool_selection_memory.cpp)
 
 draw_suite_test(test_suite_ui FloatingCanvas test_floating_canvas.cpp)
 
@@ -410,6 +417,9 @@ draw_suite_test(test_suite_ui AutoShapeUi test_auto_shape_ui.cpp)
 
 # F21b/F21c/F21d — editor de pincel (parâmetros do catálogo, teste fiel, ponta e textura desenhadas).
 draw_suite_test(test_suite_ui BrushEditor test_brush_editor.cpp)
+
+# F40 — pincéis organizados por sub-ferramenta (tópico) e tags: JSON, busca/filtro e editor.
+draw_suite_test(test_suite_ui BrushOrganization test_brush_organization.cpp)
 
 # Editor de pincel, motor dos blocos (cada um leva centésimos de segundo; uma entrada só no CTest):
 #   Ribbon — bloco 7, fita (imagem dobrada ao longo do traço);

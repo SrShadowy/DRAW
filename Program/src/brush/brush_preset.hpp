@@ -4,16 +4,72 @@
 #include "brush_params.hpp"
 #include "texture_recipe.hpp"
 #include "tip_recipe.hpp"
+#include "../core/tool_category.hpp"
+#include <algorithm>
+#include <cstddef>
 #include <string>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace Draw {
+
+// F40: teto de organização por pincel (entrada não confiável também é limitada na leitura).
+inline constexpr std::size_t kBrushPresetMaxTags = 16;
+inline constexpr std::size_t kBrushTagMaxChars = 32;
+
+// "a, b ,,c" -> {"a", "b", "c"}; espaços nas pontas saem, vazias e repetidas são descartadas.
+inline std::vector<std::string> ParseBrushTags(const std::string& text) {
+    std::vector<std::string> tags;
+    std::size_t start = 0;
+    while (start <= text.size()) {
+        const std::size_t comma = text.find(',', start);
+        const std::size_t end = (comma == std::string::npos) ? text.size() : comma;
+        std::size_t first = start;
+        std::size_t last = end;
+        while (first < last && (text[first] == ' ' || text[first] == '\t' || text[first] == '\n')) {
+            ++first;
+        }
+        while (last > first && (text[last - 1] == ' ' || text[last - 1] == '\t' || text[last - 1] == '\n')) {
+            --last;
+        }
+        if (last > first) {
+            std::string tag = text.substr(first, last - first);
+            if (tag.size() <= kBrushTagMaxChars &&
+                std::find(tags.begin(), tags.end(), tag) == tags.end()) {
+                tags.push_back(std::move(tag));
+                if (tags.size() >= kBrushPresetMaxTags) {
+                    break;
+                }
+            }
+        }
+        if (comma == std::string::npos) {
+            break;
+        }
+        start = comma + 1;
+    }
+    return tags;
+}
+
+inline std::string JoinBrushTags(const std::vector<std::string>& tags) {
+    std::string out;
+    for (std::size_t i = 0; i < tags.size(); ++i) {
+        if (i > 0) {
+            out += ", ";
+        }
+        out += tags[i];
+    }
+    return out;
+}
 
 struct BrushPreset {
     std::string id;
     std::string name = "Novo Pincel";
     std::string category = "Pintura"; // "Caneta", "Pintura", "Efeitos", "Custom"
+    // F40: sub-ferramenta da paleta em que o pincel aparece. Ausente no arquivo antigo = Brush.
+    ToolCategory tool_category = ToolCategory::Brush;
+    // F40: tags livres para busca/agrupamento; não mudam o traço nem a pintura.
+    std::vector<std::string> tags;
     BrushParams params;
     std::string tip_image_path; // Caminho de arquivo caso importado do disco
     // Ponta animada (.gih importado): um PNG por quadro, o 1º igual a tip_image_path.

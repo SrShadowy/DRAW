@@ -29,7 +29,7 @@ replay e medição antes de otimizar. Regra de projeto: não se otimiza o que n�
 - `DocumentTransaction` (RAII, captura de ladrilho por cópia no primeiro toque, rollback, aninhamento
   por junção). Toda mutação de documento passa por ela.
 - Orçamento de histórico em bytes (512 MB por padrão).
-- Seleção ficou **fora** do desfazer (ver pendências no ROADMAP).
+- Seleção ficou fora do desfazer na F1; desde 2026-12-12 participa (ver "Seleção no histórico").
 
 ### F2 — Determinismo e replay
 - O estabilizador usa só o `timestamp` do evento, nunca o relógio.
@@ -86,6 +86,21 @@ replay e medição antes de otimizar. Regra de projeto: não se otimiza o que n�
 ### Seleção — somar e subtrair
 Shift soma, Ctrl subtrai (Alt é do conta-gotas), com contorno tracejado e selo `+`/`−` no cursor.
 
+### Seleção no histórico (2026-12-12)
+Selecionar, inverter, selecionar tudo e desmarcar são passos próprios (`HistoryType::SelectionChange`).
+Mover, transformar, recortar e redimensionar anexam a seleção antes/depois ao mesmo item: undo devolve
+pixels/dimensões e seleção juntos. O snapshot compartilha os ladrilhos da máscara (cópia na escrita) e
+`Bytes()` conta as máscaras no orçamento de 512 MB. A seleção continua per-user: não é replicada no coop.
+
+### Borda da seleção — Expandir/Encolher (2026-12-12)
+`Selection::Morph(delta, round_corner, w, h)` (core/selection_morph.cpp) cresce ou encolhe a borda em
+até `kMaxSelectionMorphPx = 64` px. Retângulo com canto reto ajusta a caixa; com canto redondo vira
+máscara de retângulo arredondado. Laço/varinha passam por morfologia separável (quadrado) ou em disco
+(arredondado), reaproveitando a ideia do `MorphFillMask` do balde; encolher conta a borda do canvas
+como fora da seleção. Na UI, os botões em Propriedades [Seleção] abrem `SelectionMorphDialog`
+(pixels + "Arredondar Canto."); `CanvasSelectionHandler::MorphSelection` registra um passo
+`SelectionChange`. Testes: `WandCropUndo` (formas, borda do canvas e undo/redo).
+
 ---
 
 ## Interface e organização
@@ -131,6 +146,30 @@ Shift soma, Ctrl subtrai (Alt é do conta-gotas), com contorno tracejado e selo 
 - Campos gerados do próprio JSON do tema, validados por `ThemeStorage::Parse`; prévia ao vivo,
   Cancelar reverte.
 - Limite: parte dos painéis só reflete o tema depois de reiniciar.
+
+### Seleção de ferramenta por categoria (2026-12-12)
+- Atalhos como B/P/E e os botões da faixa voltam ao **último item usado na categoria** (pincel ou
+  preset) em vez da ferramenta genérica; `E` continua alternando borracha ↔ o item exato anterior.
+- A memória vive só na sessão (`ui/tool_panels/tool_panel_selection_memory.cpp`); restauração de
+  layout/camada é exata e não passa por ela. O botão da faixa emite a ferramenta antes do filtro de
+  categoria para o `SetCategoryFilter` não resetar a escolha.
+- Teste: `test_tool_selection_memory`.
+
+### F40 (primeira entrega) — Pincéis por tópico e tags (2026-12-12)
+- `BrushPreset` ganhou `tool_category` (sub-ferramenta em que o pincel aparece) e `tags` (até 16,
+  32 caracteres cada), gravados no `META` do `.drawbrush`. Arquivo sem os campos lê como **Brush**
+  sem tags; ids de armazenamento são estáveis (`pen`, `brush`, `eraser`...), com desconhecido caindo
+  em Brush (`core/tool_category.hpp`).
+- Builtins separados: Caneta Tinta → Caneta, Aerógrafo → Aerógrafo, Marcador → Lápis, Borrões e
+  Desfoque → Borrão, Borracha → Borracha, o resto → Pincel.
+- Paleta: busca por nome/tag sem acentos (`brush_palette_filter.cpp`) e filtro por tag
+  (`brush_palette_grid.cpp`); a grade mostra só os presets do tópico aberto. Criar nasce no tópico
+  visível, importar continua em Pincel, duplicar/excluir acompanham o preset ativo.
+- Editor: **Sub-ferramenta** (combo) e **Tags** (vírgula), lidos no `accept()`.
+- Selecionar preset muda a paleta/faixa para o tópico dele; a memória B/P/E guarda o preset na
+  categoria do tópico. Preset de borracha não vira o "último traço" do E.
+- Só UI/preferências: pixels, undo e coop iguais; G3 = 0, G4 vazio, G5 vazio, G6 = 1, G7 sem
+  crescimento. Teste: `test_brush_organization`.
 
 ### F37 — Aviso de atualização pelas releases do GitHub (2026-12-11)
 - Preferência "Verificar atualizações ao abrir" em Preferências → Geral (padrão ligada), guardada num
@@ -466,7 +505,9 @@ Com as opções no padrão, os pixels são os mesmos de antes.
   livre do `.draw` e no coop).
 - **F23d**: fechar vãos de até 32 px.
 - **F23e**: gestos arrastar e laço, com um desfazer por gesto.
-- **F23f**: varinha mágica com a mesma detecção e opções próprias.
+- **F23f**: varinha mágica com a mesma detecção e opções próprias. A varinha detecta por padrão em
+  **todas as visíveis** (o caso comum: linha numa camada, cor noutra); **camada atual** e
+  **camadas de referência** continuam escolhíveis no painel.
 
 Limites: referência oculta não conta; a varinha não tem borda suave; no laço não vale fechar vãos.
 

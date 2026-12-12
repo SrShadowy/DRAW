@@ -20,6 +20,8 @@ public:
     static void OpenCanvasAsDocument(StartMain& window, std::shared_ptr<Canvas> canvas,
                                      const QString& title, const QString& path = QString());
     static void ImportImage(StartMain& window);
+    // F44: muda o tamanho do canvas atual (sem abrir documento novo).
+    static void ResizeCanvas(StartMain& window);
     static bool ImportImageAsLayer(StartMain& window, const QString& path, const QPoint* drop_canvas_pos = nullptr);
     static bool SaveFile(StartMain& window, int doc_index = -1);
     static bool SaveFileAs(StartMain& window, int doc_index = -1);

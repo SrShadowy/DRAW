@@ -100,6 +100,7 @@ void SelectionTool::Begin(ToolId tool_id, Vec2 c_pos, Canvas& canvas, int tolera
 
 void SelectionTool::Begin(ToolId tool_id, Vec2 c_pos, Canvas& canvas, const BucketSettings& wand_options,
                           SelectionCombineMode mode) {
+    before_selection_ = canvas.GetSelection().SharedSnapshot();
     start_pos_ = c_pos;
     current_pos_ = c_pos;
     is_active_ = true;
@@ -168,6 +169,7 @@ void SelectionTool::End(ToolId tool_id, Vec2 c_pos, Canvas& canvas) {
 
 void SelectionTool::Clear() noexcept {
     is_active_ = false;
+    before_selection_ = Selection();
     lasso_points_.clear();
 }
 

@@ -16,7 +16,9 @@ enum class HistoryType {
     MergeDown,
     LayerProperty,
     CropCanvas,
-    LineworkChange   // traços de camada Linework: undo volta o modelo e re-rasteriza (não pixels)
+    LineworkChange,  // traços de camada Linework: undo volta o modelo e re-rasteriza (não pixels)
+    ResizeCanvas,    // F44: dimensões/DPI + grades, máscara, umidade e Linework
+    SelectionChange  // seleção pura (retângulo/laço/varinha, inverter, selecionar tudo, desmarcar)
 };
 
 enum class LayerPropertyType {
@@ -53,8 +55,14 @@ struct CropCanvasData {
     int32_t old_height = 0;
     int32_t new_width = 0;
     int32_t new_height = 0;
+    // F44: o DPI também faz parte do estado restaurado (0 = não mexer).
+    double old_dpi = 0;
+    double new_dpi = 0;
     std::vector<std::pair<int, SparseGrid>> old_layer_grids;
     std::vector<std::pair<int, SparseGrid>> new_layer_grids;
+    // F44: máscaras reamostradas no redimensionamento (o Crop não mexe nelas).
+    std::vector<std::pair<int, SparseGrid>> old_mask_grids;
+    std::vector<std::pair<int, SparseGrid>> new_mask_grids;
     // Modelos vetoriais por LayerId: o Crop traduz os nos, entao o undo precisa restaura-los
     // alem dos grids (I2). Camadas raster simplesmente nao entram nestas listas.
     std::vector<std::pair<int, LineworkModel>> old_linework;
@@ -70,6 +78,11 @@ struct CropCanvasData {
         }
         for (const auto& [id, grid] : new_layer_grids) {
             bytes += grid.ActiveTileCount() * Tile::BYTE_SIZE;
+        }
+        for (const auto* masks : {&old_mask_grids, &new_mask_grids}) {
+            for (const auto& [id, grid] : *masks) {
+                bytes += grid.ActiveTileCount() * Tile::BYTE_SIZE;
+            }
         }
         for (const auto* wet : {&old_wet_grids, &new_wet_grids}) {
             for (const auto& [id, grid] : *wet) {
@@ -106,6 +119,10 @@ struct HistoryItem {
     LayerPropertyChangeData property_change;
     std::shared_ptr<CropCanvasData> crop_data;
     std::shared_ptr<LineworkChangeLog> linework_change;
+    // Estado da seleção antes/depois. Fica no próprio item para que a mesma entrada que muda
+    // pixels (mover, transformar, recortar, redimensionar) devolva também a seleção no undo.
+    std::shared_ptr<Selection> selection_before;
+    std::shared_ptr<Selection> selection_after;
 
     [[nodiscard]] size_t Bytes() const noexcept;
 };
@@ -148,6 +165,12 @@ public:
     void RecordLayerColorEnabled(int layer_id, bool old_val, bool new_val);
     void RecordLayerColor(int layer_id, Color32 old_c, Color32 new_c, Color32 old_sub, Color32 new_sub);
     void RecordCrop(std::shared_ptr<CropCanvasData> crop_data);
+    void RecordCanvasResize(std::shared_ptr<CropCanvasData> resize_data);
+    // Seleção pura: um passo próprio. Sem mudança de estado, não empilha nada e devolve false.
+    bool RecordSelection(Selection before, Selection after, std::string description);
+    // Anexa a seleção ao último item (mover/transformar/recortar/redimensionar): o undo daquele
+    // passo devolve pixels e seleção juntos. Sem mudança, deixa o item como está.
+    void AttachSelectionToLast(Selection before, Selection after);
 
 private:
     void PruneIfNeeded();

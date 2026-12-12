@@ -232,6 +232,36 @@ void TestWand() {
     assert(ring.GetSelection().IsSelected(2, 2) && CountSelected(ring) > inside);
 }
 
+void TestWandDefaultSource() {
+    std::cout << "[Teste 6] Varinha: padrao todas as visiveis x camada atual\n";
+    // A camada ativa (Cor) está vazia; a linha está noutra camada visível. O padrão da varinha
+    // precisa atravessar as visíveis e parar na linha; "camada atual" seleciona o vazio inteiro.
+    BucketSettings defaults = DefaultWandSettings();
+    assert(defaults.source == BucketSource::AllVisible);
+
+    Canvas visible = MakeLineAndColor();
+    Wand(visible, 30, 30, defaults);
+    assert(CountSelected(visible) == 20 * 20);
+
+    Canvas current_only = MakeLineAndColor();
+    BucketSettings current_layer;
+    current_layer.source = BucketSource::CurrentLayer;
+    Wand(current_only, 30, 30, current_layer);
+    assert(CountSelected(current_only) == 64 * 64);
+
+    // Camada ativa oculta: "todas as visíveis" ainda vê a linha; "camada atual" não vê nada.
+    Canvas hidden_active = MakeLineAndColor();
+    hidden_active.GetLayer(0)->SetVisible(false);
+    Wand(hidden_active, 30, 30, defaults);
+    assert(CountSelected(hidden_active) == 20 * 20);
+
+    Canvas hidden_current = MakeLineAndColor();
+    hidden_current.GetLayer(0)->SetVisible(false);
+    Wand(hidden_current, 30, 30, current_layer);
+    // Clique inválido não cria seleção (IsSelected sem seleção = tudo, por isso HasSelection).
+    assert(!hidden_current.GetSelection().HasSelection());
+}
+
 } // namespace
 
 int main(int, char**) {
@@ -240,6 +270,7 @@ int main(int, char**) {
     TestDetectionSources();
     TestGapClosing();
     TestWand();
+    TestWandDefaultSource();
     std::cout << "OK\n";
     return 0;
 }

@@ -50,6 +50,8 @@ void NewCanvasDialog::SetupUI() {
     spin_width_ = ui_->spinWidth;
     spin_height_ = ui_->spinHeight;
     spin_dpi_ = ui_->spinDpi;
+    ui_->labelAnchor->setVisible(false);
+    ui_->comboAnchor->setVisible(false);
     ui_->btnSwap->setIcon(UiIcons::Swap());
     connect(ui_->btnSwap, &QPushButton::clicked, this, &NewCanvasDialog::OnSwapDimensions);
 
@@ -92,6 +94,27 @@ void NewCanvasDialog::OnPickCustomColor() {
     }
 }
 
+void NewCanvasDialog::ConfigureForResize(int width, int height, double dpi) {
+    setWindowTitle("Tamanho do Canvas");
+    combo_presets_->setCurrentIndex(0);   // Personalizado
+
+    // O diálogo novo limita a 16 px para evitar canvas inútil; redimensionar aceita o mesmo
+    // contrato do motor (1..100000) para não encolher abaixo do que o arquivo permite.
+    spin_width_->setRange(kMinCanvasDimensionPx, kMaxCanvasDimensionPx);
+    spin_height_->setRange(kMinCanvasDimensionPx, kMaxCanvasDimensionPx);
+    spin_dpi_->setRange(kMinCanvasDpi, kMaxCanvasDpi);
+    spin_width_->setValue(width);
+    spin_height_->setValue(height);
+    spin_dpi_->setValue(static_cast<int>(dpi));
+
+    ui_->labelAnchor->setVisible(true);
+    ui_->comboAnchor->setVisible(true);
+    ui_->groupBackground->setVisible(false);
+    if (auto* ok = ui_->buttonBox->button(QDialogButtonBox::Ok)) {
+        ok->setText("Aplicar");
+    }
+}
+
 int NewCanvasDialog::CanvasWidth() const noexcept {
     return spin_width_->value();
 }
@@ -102,6 +125,10 @@ int NewCanvasDialog::CanvasHeight() const noexcept {
 
 double NewCanvasDialog::CanvasDpi() const noexcept {
     return static_cast<double>(spin_dpi_->value());
+}
+
+CanvasAnchor NewCanvasDialog::SelectedAnchor() const noexcept {
+    return (ui_->comboAnchor->currentIndex() == 1) ? CanvasAnchor::Center : CanvasAnchor::TopLeft;
 }
 
 QColor NewCanvasDialog::BackgroundColor() const noexcept {

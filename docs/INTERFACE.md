@@ -28,7 +28,10 @@ da categoria e as opções da ferramenta ativa.
   espaçamento, mistura de cor e estabilizador (0 a 15 e S-1 a S-7).
 - **Editor de pincel:** ponta, textura, sensores e área de teste. Também dá para importar pincéis
   `.abr`, `.gbr`, `.gih`, `.kpp` e `.bundle`.
-- **Seleção:** retângulo, laço e varinha (Shift adiciona, Ctrl subtrai).
+- **Seleção:** retângulo, laço e varinha (Shift adiciona, Ctrl subtrai). Em **Propriedades
+  [Seleção]**, **Expandir…**/**Encolher…** mexem na borda em 1–64 px, com a opção **Arredondar
+  Canto.** A varinha detecta por padrão em **todas as visíveis**; em **Propriedades [Varinha]** dá
+  para escolher **camada atual** ou **camadas de referência**.
 - **Balde:** clique, arraste ou laço, com tolerância, fechamento de vãos e camada de referência.
 - **Transformação** (Ctrl+T): escalar, girar e inclinar; Enter confirma, Esc cancela.
 - ***Linework*:** traços vetoriais com nós editáveis, numa camada própria.

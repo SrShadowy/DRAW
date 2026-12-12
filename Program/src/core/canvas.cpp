@@ -42,11 +42,17 @@ Canvas::Canvas(int32_t width, int32_t height, double dpi)
 }
 
 void Canvas::Resize(int32_t new_width, int32_t new_height) noexcept {
-    if (new_width > 0 && new_width <= 100000) {
+    if (new_width >= kMinCanvasDimensionPx && new_width <= kMaxCanvasDimensionPx) {
         width_ = new_width;
     }
-    if (new_height > 0 && new_height <= 100000) {
+    if (new_height >= kMinCanvasDimensionPx && new_height <= kMaxCanvasDimensionPx) {
         height_ = new_height;
+    }
+}
+
+void Canvas::SetDPI(double dpi) noexcept {
+    if (std::isfinite(dpi) && dpi >= kMinCanvasDpi && dpi <= kMaxCanvasDpi) {
+        dpi_ = dpi;
     }
 }
 

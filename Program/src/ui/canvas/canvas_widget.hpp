@@ -139,7 +139,7 @@ public:
     void BeginStrokeTransaction();
     void CommitStrokeTransaction();
     void CropCanvas(const RectI& target);
-
+    void ResizeCanvas(int32_t new_width, int32_t new_height, CanvasAnchor anchor, double dpi);  // F44
     void SetRecordFilePath(const std::string& path) { record_file_path_ = path; }
     [[nodiscard]] const std::string& RecordFilePath() const noexcept { return record_file_path_; }
 
@@ -224,7 +224,7 @@ public slots:
     void SetWandOptions(const BucketSettings& options) noexcept { wand_options_ = options; }
     void SetAutoShapeSettings(const AutoShapeSettings& settings) noexcept { auto_shape_ = settings; }   // F26
     void ExecuteCrop();
-    void InvertSelection();
+    void InvertSelection(); void SelectAll(); void Deselect();
     void ClearSelection();
     void FillSelection();
     void StartTransform();
@@ -237,7 +237,6 @@ public slots:
     void Cut();
     void Paste();
     void MoveActiveLayer(int32_t dx, int32_t dy);
-
 
     void SetZoom(float zoom);
     void SetZoomAt(float zoom, QPointF screen_anchor);
@@ -315,6 +314,7 @@ private:
     void InjectAirbrushInput();
     void UpdateSelectionLauncher();
     void ApplyHistoryStep(bool is_undo);
+    void RecordSelectionHistory(const Selection& before, const std::string& description);  // no-op se igual
 
     // --- Cache de viewport -------------------------------------------------
     // O conteúdo do documento (fundo + papel + ladrilhos) é mantido em resolução
@@ -378,7 +378,7 @@ private:
     int coop_move_layer_ = 0;
     bool selection_filled_ = false;
     BucketSettings bucket_options_;   // F23b: opções do balde (painel da ferramenta)
-    BucketSettings wand_options_;     // F23f: opções da varinha
+    BucketSettings wand_options_ = DefaultWandSettings();     // F23f: opções da varinha
     BucketGestureState bucket_gesture_;   // F23e: arrastar/laço do balde em andamento
     AutoShapeSettings auto_shape_;                 // F26
     std::vector<StrokePoint> auto_shape_points_;   // F26: pontos do traço em andamento

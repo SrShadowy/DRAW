@@ -5,6 +5,7 @@
 #include "../src/render/tile_projection_cache.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/document/document_controller.hpp"
+#include "../src/ui/dialogs/new_canvas_dialog.hpp"
 #include "../src/ui/layers/layer_action_handler.hpp"
 #include "../src/ui/layers/layer_batch_actions.hpp"
 #include "../src/ui/layers/layer_panel_widget.hpp"
@@ -19,9 +20,15 @@
 #include <QMetaObject>
 #include <QThreadPool>
 #include <QMenuBar>
+#include <QMenu>
 #include <QElapsedTimer>
 #include <QMouseEvent>
 #include <QTabBar>
+#include <QComboBox>
+#include <QGroupBox>
+#include <QSpinBox>
+#include <QAction>
+#include <QTimer>
 #include <QTemporaryDir>
 #include <algorithm>
 #include <cassert>
@@ -82,6 +89,12 @@ void TestCanvasPointerKeyCropAndUndoRedo() {
 
     QKeyEvent key_deselect(QEvent::KeyPress, Qt::Key_D, Qt::ControlModifier);
     QApplication::sendEvent(&widget, &key_deselect);
+    assert(!canvas->GetSelection().HasSelection());
+
+    // Selecionar tudo e desmarcar são passos do histórico, como qualquer outra mutação.
+    widget.Undo();
+    assert(canvas->GetSelection().HasSelection());
+    widget.Redo();
     assert(!canvas->GetSelection().HasSelection());
 
     widget.ToggleFlip();
@@ -416,6 +429,90 @@ void TestAutosaveProgressOverlay() {
     assert(!overlay->IsBusy());
 }
 
+void TestCanvasResizeUi() {
+    std::cout << "[Teste 9] Testando Tamanho do Canvas na UI (diálogo e CanvasWidget::ResizeCanvas)..."
+              << std::endl;
+
+    // 1. O formulário do Novo Canvas é reusado: pré-preenche tamanho/DPI, esconde a cor de fundo
+    //    e mostra a âncora. "Aplicar" (Ok) continua aceitando.
+    NewCanvasDialog dlg;
+    dlg.ConfigureForResize(800, 600, 150.0);
+    assert(dlg.CanvasWidth() == 800);
+    assert(dlg.CanvasHeight() == 600);
+    assert(dlg.CanvasDpi() == 150.0);
+    assert(dlg.SelectedAnchor() == CanvasAnchor::TopLeft);
+
+    auto* anchor = dlg.findChild<QComboBox*>("comboAnchor");
+    assert(anchor != nullptr && anchor->isVisibleTo(&dlg));
+    anchor->setCurrentIndex(1);
+    assert(dlg.SelectedAnchor() == CanvasAnchor::Center);
+
+    auto* bg_group = dlg.findChild<QGroupBox*>("groupBackground");
+    assert(bg_group != nullptr && !bg_group->isVisibleTo(&dlg));
+
+    // 2. CanvasWidget::ResizeCanvas registra um passo de desfazer e preserva o conteúdo.
+    auto canvas = std::make_shared<Canvas>(100, 100, 72.0);
+    BrushEngine engine;
+    Renderer renderer(1);
+    CanvasWidget widget(canvas, engine, renderer);
+    canvas->GetLayer(0)->Grid().SetPixel(10, 10, Color32(255, 0, 0, 255));
+
+    widget.ResizeCanvas(200, 160, CanvasAnchor::Center, 150.0);
+    assert(canvas->Width() == 200 && canvas->Height() == 160);
+    assert(canvas->DPI() == 150.0);
+    assert(canvas->GetLayer(0)->Grid().GetPixel(60, 40).a == 255);
+    assert(widget.History().CanUndo());
+
+    widget.Undo();
+    assert(canvas->Width() == 100 && canvas->Height() == 100);
+    assert(canvas->DPI() == 72.0);
+    assert(canvas->GetLayer(0)->Grid().GetPixel(10, 10).a == 255);
+
+    widget.Redo();
+    assert(canvas->Width() == 200 && canvas->Height() == 160);
+    assert(canvas->GetLayer(0)->Grid().GetPixel(60, 40).a == 255);
+
+    // 3. Caminho completo: menu Imagem → Tamanho do Canvas abre o diálogo preenchido e aplica.
+    StartMain window;
+    window.show();
+    QApplication::processEvents();
+    auto active_canvas = window.ActiveCanvas();
+    auto* active_widget = window.GetCanvasWidget();
+    assert(active_canvas && active_widget);
+    const int32_t old_w = active_canvas->Width();
+    const int32_t old_h = active_canvas->Height();
+
+    auto* action = window.findChild<QAction*>("actionTamanhoDoCanvas");
+    assert(action != nullptr && window.findChild<QMenu*>("menuImagem") != nullptr);
+
+    bool saw_dialog = false;
+    QTimer::singleShot(30, [&]() {
+        auto* dialog = qobject_cast<NewCanvasDialog*>(QApplication::activeModalWidget());
+        if (!dialog) {
+            return;
+        }
+        saw_dialog = true;
+        // O diálogo vem preenchido com o tamanho atual do documento.
+        auto* spin_w = dialog->findChild<QSpinBox*>("spinWidth");
+        auto* spin_h = dialog->findChild<QSpinBox*>("spinHeight");
+        assert(spin_w && spin_h);
+        assert(spin_w->value() == old_w && spin_h->value() == old_h);
+        spin_w->setValue(old_w + 64);
+        spin_h->setValue(old_h + 48);
+        dialog->accept();
+    });
+    action->trigger();
+
+    assert(saw_dialog);
+    assert(active_canvas->Width() == old_w + 64);
+    assert(active_canvas->Height() == old_h + 48);
+    assert(active_widget->History().CanUndo());
+
+    active_widget->Undo();
+    assert(active_canvas->Width() == old_w);
+    assert(active_canvas->Height() == old_h);
+}
+
 void TestQuickBarAndViewportShortcuts() {
     std::cout << "[Teste 8] Testando QuickBar (rotacao normalizada, Espelho) e atalhos B/P/H..." << std::endl;
     StartMain window;
@@ -426,6 +523,22 @@ void TestQuickBarAndViewportShortcuts() {
     auto* cw = window.GetCanvasWidget();
     auto* qb = window.GetQuickBarWidget();
     assert(cw && qb);
+
+    // 0. Arquivo/Undo/Redo da QuickBar precisam ter receptor: antes o sinal era emitido e o
+    //    clique nao fazia nada. Undo/Redo dao para conferir sem abrir dialogo modal.
+    auto canvas = window.ActiveCanvas();
+    auto* layer_panel = window.GetLayerPanelWidget();
+    assert(canvas && layer_panel);
+    const size_t layers_before = canvas->LayerCount();
+    layer_panel->OnNewLayerClicked();
+    QApplication::processEvents();
+    assert(canvas->LayerCount() == layers_before + 1);
+    emit qb->undoRequested();
+    QApplication::processEvents();
+    assert(canvas->LayerCount() == layers_before);
+    emit qb->redoRequested();
+    QApplication::processEvents();
+    assert(canvas->LayerCount() == layers_before + 1);
 
     // 1. Espelho via QuickBar nao pode dar duplo toggle.
     assert(!cw->IsHorizontalFlipped());
@@ -598,6 +711,7 @@ int main(int argc, char* argv[]) {
     TestCanvasOverlayRendererZoomFiltering();
     TestStartMainLayout1366x768();
     TestAutosaveProgressOverlay();
+    TestCanvasResizeUi();
     TestQuickBarAndViewportShortcuts();
     TestAirbrushWithMouseHeldStill();
     TestStrokeTileCacheMatchesFullRecomposite();

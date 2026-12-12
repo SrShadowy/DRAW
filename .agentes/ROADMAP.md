@@ -346,7 +346,7 @@ pronta.
 
 ---
 
-## F40 — Biblioteca de pincéis, texturas, paletas e referências [PLANEJADA]
+## F40 — Biblioteca de pincéis, texturas, paletas e referências [EM ANDAMENTO — primeira versão entregue]
 
 Pedido do usuário em 2026-12-11: "Pincéis, paletas, texturas, referências — a galera tem 400 brushes
 e não acha nenhum. Quer biblioteca, tags, preview." Peso G. Só interface e armazenamento de
@@ -355,6 +355,25 @@ outra sub-ferramenta, ícone, favorito e nome inteiro), que continua sendo o pri
 
 Objetivo: uma biblioteca única de recursos de pintura — pincéis, texturas, paletas e imagens de
 referência — com busca, tags, favoritos e prévia, que continue rápida com centenas de itens.
+
+**Primeira entrega (2026-12-12) — organizar por tópico e tag.**
+Responde direto ao pedido "organizar por tag e separar por tópico, para os caras conseguirem criar
+brushes, canetas, apagadores e afins", sem esperar o índice sob demanda.
+- `BrushPreset` ganhou `tool_category` (sub-ferramenta: caneta, lápis, pincel, aerógrafo, borrão,
+  borracha) e `tags` (até 16, 32 caracteres cada), gravados no `META` do `.drawbrush`. Ausentes no
+  arquivo antigo = **Brush** sem tags, comportamento de antes.
+- Os embutidos foram separados por tópico na paleta: Caneta Tinta → Caneta; Aerógrafo → Aerógrafo;
+  Marcador → Lápis; Borrões/Desfoque → Borrão; Borracha → Borracha; o resto → Pincel.
+- A paleta ganhou busca por nome/tag (sem maiúsculas nem acentos) e filtro por tag; criar pincel
+  nasce no tópico aberto, importados continuam em Pincel.
+- Editor de pincel ganhou **Sub-ferramenta** e **Tags** (separadas por vírgula). Selecionar um
+  preset muda a paleta e a faixa para o tópico dele; a memória de categoria (B/P/E) guarda o preset
+  no tópico certo. Preset de borracha não substitui o "último traço" do E.
+- Só UI/preferências: nenhum pixel, undo ou coop mudou; GoldenReplay sem regenerar; G3 = 0,
+  G4 vazio, G5 vazio, G6 = 1, G7 sem crescimento. Teste: `test_brush_organization` (93/93).
+- O que falta da F40 continua nas sub-fases abaixo: índice/carga sob demanda (F40a), favoritos,
+  ordenação e "recentes" (F40b), miniatura virtualizada (F40c), texturas/paletas nomeadas (F40d),
+  referências (F40e) e pacote da biblioteca (F40f).
 
 **Ponto de partida** (conferido no código em 2026-12-11):
 - O `BrushManager` carrega todos os pincéis e decompõe todas as máscaras no construtor
@@ -594,7 +613,7 @@ HSV e elipse cromática — com o mesmo modelo HSV, o mesmo Hex e os mesmos sina
 
 ---
 
-## F44 — Redimensionar o canvas atual [PLANEJADA]
+## F44 — Redimensionar o canvas atual [EM ANDAMENTO — primeira versão entregue]
 
 Pedido do usuário em 2026-12-12: "redimensionar um novo tamanho de canvas para não precisar criar
 um novo e sim mudar a resolução do atual". Peso M/G. Muda dimensões do documento e pixels visíveis:
@@ -634,26 +653,37 @@ diminuir descarta o que fica fora.
   `net/coop_authority_c4.cpp:108-109`), sem mensagem para mudá-las; redimensionar durante a sessão
   exige mensagem própria ou fica bloqueado na primeira versão.
 
+**Entregue em 2026-12-12 (primeira versão):** motor em `core/canvas_resize.cpp`
+(`Canvas::ResizeCanvas`, `Canvas::SetDPI`, `CanvasAnchor`), `CropGridToCanvas` público, snapshot
+em `CropCanvasData` (DPI, máscaras) com `CaptureCanvasSizeSnapshot`/`ApplyCanvasSizeSnapshot` e
+`HistoryManager::RecordCanvasResize`, comando em `ui/canvas/canvas_resize_handler.cpp`, fluxo em
+`ui/document/document_resize.cpp` e ação **Imagem → Tamanho do Canvas...** (diálogo `NewCanvasDialog`
+reusado; DPI editável; aviso ao diminuir; coop bloqueado). Testes: `test_suite_engine CanvasResize`
+(14 casos) e `test_suite_ui UiInteractions` (diálogo + comando). Suíte 91/91, gates G1/G1c/G2/G3/
+G3b/G4 vazios, G5 vazio, G6 = 1, G7 sem crescimento. **Falta:** prévia do retângulo novo e proporção
+travada no diálogo (F44c), mensagem de coop para redimensionar em sessão (F44d) e verificação no
+Wine. **Limite declarado da Linework:** o modelo vetorial preserva nós fora do canvas; o grid é
+re-rasterizado e recortado, mas crescer de novo pode revelar traços que estavam fora (não é pixel
+oculto do raster, que é descartado em definitivo).
+
 **Sub-fases** (nesta ordem):
-- [ ] **F44a — Motor (sem Qt).** Operação única em `core/` que recebe largura, altura, âncora e
+- [x] **F44a — Motor (sem Qt).** Operação única em `core/` que recebe largura, altura, âncora e
   incremento do DPI, e devolve `Status` (substitui o `noexcept` silencioso de `Canvas::Resize`):
   - crescer: mantém as coordenadas do conteúdo, desloca pela âncora e deixa a área nova
     transparente (o papel continua papel), re-rasterizando Linework;
-  - diminuir: poda ladrilhos **inteiramente** fora dos novos limites no grid, na máscara e no plano
-    de umidade (`PruneEmptyTiles` já existe), re-rasteriza Linework e ajusta a seleção;
+  - diminuir: recorta os pixels fora dos novos limites no grid, na máscara e no plano de umidade
+    (ladrilho parcial também perde a parte de fora), re-rasteriza Linework e ajusta a seleção;
   - âncoras: canto superior esquerdo e centro na primeira versão (ver decisão 2);
   - sem reamostragem: um pixel do desenho antigo continua com o mesmo valor.
-- [ ] **F44b — Desfazer/refazer num passo.** Snapshot compartilhado (`CanvasSizeData`, evoluindo
-  `CropCanvasData` ou um irmão) com dimensões, DPI, grids, máscara, umidade, Linework e seleção
-  antes/depois; `HistoryManager::RecordCanvasResize` e `Bytes()` contando tiles dos dois lados.
-  Um desfazer devolve exatamente os pixels e as dimensões anteriores; o custo entra no orçamento de
-  memória do topo deste arquivo.
-- [ ] **F44c — Diálogo e menu.** Ação "Imagem → Tamanho do canvas..." (ou no menu Arquivo, se não
-  houver menu Imagem): largura, altura, DPI, trocar dimensões, proporção travada, presets do
-  `NewCanvasDialog` e âncora; prévia do retângulo novo sobre o documento atual. Aplicar por
-  `DocumentController`, marcando o documento como modificado e recompondo a vista, como o recorte
-  faz com `canvasCropped`/`strokeFinished`.
-- [ ] **F44d — Coop e arquivo.** `.draw` e `.sai2` já guardam largura, altura e DPI: nenhum campo
+- [x] **F44b — Desfazer/refazer num passo.** Snapshot em `CropCanvasData` estendido (dimensões,
+  DPI, grids, máscara, umidade e Linework antes/depois); `HistoryManager::RecordCanvasResize` e
+  `Bytes()` contando os tiles dos dois lados. A **seleção** acompanha o conteúdo mas continua fora
+  do histórico (decisão da F1), então o undo devolve pixels e dimensões, não a seleção.
+- [ ] **F44c — Diálogo e menu (parcial).** Ação "Imagem → Tamanho do canvas..." com largura, altura,
+  DPI, trocar dimensões, presets do `NewCanvasDialog`, âncora e aviso ao diminuir; aplica por
+  `DocumentController` e recomponhe a vista com `canvasCropped`/`strokeFinished`. **Falta** a prévia
+  do retângulo novo sobre o documento e a proporção travada.
+- [x] **F44d — Coop e arquivo.** `.draw` e `.sai2` já guardam largura, altura e DPI: nenhum campo
   novo no formato (I10), só o cabeçalho com os valores novos. No coop, a primeira versão fica
   **desabilitada** (como a F22d) até existir mensagem com as novas dimensões e a réplica recusar
   ladrilhos fora dos limites; decidir antes da F44a.
@@ -670,16 +700,16 @@ diminuir descarta o que fica fora.
 - Mesmo resultado no Linux e no Wine; GoldenReplay sem regenerar (traços existentes não mudam);
   G1/G1c/G2/G3/G3b/G4 vazios, G5 vazio, G6 = 1, G7 sem crescimento.
 
-**Decisões em aberto (responder antes da F44a):**
-1. "Redimensionar" é só **tamanho do canvas** (proposta: crescer/diminuir sem reamostrar) ou
-   também **tamanho da imagem** (escala o desenho)? Se as duas, a escala vira a F44e.
-2. Âncora: canto superior esquerdo e centro (proposta), ou uma grade de 9 posições como nos apps
-   clássicos?
-3. Encolher: descartar em definitivo o que fica fora (proposta, com aviso) ou manter escondido no
-   arquivo? Manter custa RAM e surpreende quando o canvas volta a crescer.
-4. DPI muda junto, sem efeito nos pixels (proposta), ou fica para outra frente?
-5. Coop: bloqueado na primeira versão (proposta) ou mensagem nova desde a F44a?
-6. Seleção de pixels: recortar aos novos limites (proposta) ou limpar como o `Crop` faz hoje?
+**Decisões tomadas em 2026-12-12 (primeira versão):**
+1. "Redimensionar" é só **tamanho do canvas** — cresce/diminui sem reamostrar o desenho. Escala de
+   imagem fica para uma F44e futura, se pedida.
+2. Âncoras: canto superior esquerdo e centro. Grade de 9 posições fica para depois.
+3. Encolher descarta em definitivo o que fica fora, com aviso no diálogo. Não fica pixel oculto no
+   arquivo (o raster é recortado no pixel, não só o ladrilho inteiro).
+4. O DPI muda junto, sem efeito nos pixels; o valor não é reamostrado nem afeta o desenho.
+5. Coop: redimensionar fica **bloqueado** na primeira versão, com mensagem ao usuário.
+6. Seleção de pixels: acompanha o deslocamento e é recortada aos novos limites; continua fora do
+   undo, como o `Crop` já faz hoje.
 
 ---
 
@@ -692,8 +722,6 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   mapear parâmetros sem documentação aberta.
 - [ ] **F8**: editar 1 nó com área suja ampla custa 104,8 ms; cachear as amostras por traço.
 - [ ] **F8**: SelPen/SelErs, Eraser por segmento, mover/transformar Linework.
-- [ ] **F1**: seleção fora do Desfazer/Refazer. **Decisão do usuário (2026-12-09): fica fora** — é
-  complexo e problemático (e a cópia da seleção custa 4 B/pixel por passo). Não puxar sem pedido.
 - [ ] **F12**: atalhos fixos do canvas fora do registry; dicas de tecla da faixa de ferramentas fixas.
 - [ ] **F20**: Dedo e Desfoque sobre área vazia alocam ladrilhos e fazem o carimbo inteiro sem mudar
   nenhum pixel (`CollectDabTileWorkItems`, `brush/brush_ink_dynamics.cpp:186-196`, só pula a

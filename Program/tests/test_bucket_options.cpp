@@ -6,6 +6,7 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QSlider>
 
 #include <cassert>
@@ -157,6 +158,9 @@ void TestSettingsRoundTrip() {
 
     UserSettings base;
     base.shortcut_overrides.push_back({"tool.pen", {"Ctrl+1", "", ""}});
+    // Padrão de fábrica: o balde fica na camada atual; a varinha nasce nas visíveis.
+    assert(base.bucket.source == BucketSource::CurrentLayer);
+    assert(base.wand.source == BucketSource::AllVisible);
     assert(UserSettingsIO::Save(plain, base));
 
     UserSettings changed = base;
@@ -200,6 +204,14 @@ void TestSettingsRoundTrip() {
     UserSettings recovered;
     assert(UserSettingsIO::Load(custom, recovered));
     assert(recovered.bucket == BucketSettings{} && recovered.shortcut_overrides == base.shortcut_overrides);
+
+    // Escolher "camada atual" na varinha é diferente do padrão e precisa sobreviver ao arquivo.
+    UserSettings current_wand = base;
+    current_wand.wand.source = BucketSource::CurrentLayer;
+    assert(UserSettingsIO::Save(custom, current_wand));
+    UserSettings current_loaded;
+    assert(UserSettingsIO::Load(custom, current_loaded));
+    assert(current_loaded.wand.source == BucketSource::CurrentLayer);
 
     // Fora da faixa entra na faixa.
     UserSettings wild;
@@ -245,10 +257,21 @@ void TestPanel() {
     assert(antialias->isVisibleTo(&panel));
 
     // F23f: a mesma seção na varinha, com os valores dela e sem borda suave.
+    // Antes de qualquer opção salva, a varinha nasce em "todas as visíveis".
+    panel.SelectTool(ToolId::SelectWand);
+    QComboBox* source = nullptr;
+    for (QComboBox* combo : panel.findChildren<QComboBox*>()) {
+        if (combo->count() == 3 && combo->itemText(0) == "Camada atual") {
+            source = combo;
+        }
+    }
+    assert(source && source->currentData().toInt() == static_cast<int>(BucketSource::AllVisible));
+
     BucketSettings wand;
     wand.tolerance = 7;
     wand.gap_close_px = 3;
     panel.SetWandOptions(wand);
+    assert(source->currentData().toInt() == static_cast<int>(BucketSource::CurrentLayer));
     int wand_emitted = 0;
     BucketSettings wand_last;
     QObject::connect(&panel, &ToolPanelWidget::wandOptionsChanged, [&](const BucketSettings& options) {
@@ -268,6 +291,10 @@ void TestPanel() {
     tolerance->setValue(9);
     assert(wand_emitted == 1 && wand_last.tolerance == 9 && wand_last.gap_close_px == 3);
     assert(emitted == bucket_emitted);   // o balde não mudou
+    // "Todas as visíveis" volta a ser escolhível no painel da varinha.
+    source->setCurrentIndex(source->findData(static_cast<int>(BucketSource::AllVisible)));
+    assert(wand_emitted == 2 && wand_last.source == BucketSource::AllVisible && wand_last.tolerance == 9);
+    assert(emitted == bucket_emitted);
 
     panel.SelectTool(ToolId::Bucket);
     assert(tolerance->value() == 42 && antialias->isVisibleTo(&panel));

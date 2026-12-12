@@ -1,76 +1,13 @@
 #pragma once
 
 #include "../../brush/brush_params.hpp"
+#include "../../core/tool_category.hpp"
 #include "../../core/tool_id.hpp"
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 namespace Draw {
-
-// Categorias de ferramentas no estilo Clip Studio Paint
-enum class ToolCategory : uint8_t {
-    Navigation = 0,
-    Move,
-    Selection,
-    Eyedropper,
-    Pen,
-    Pencil,
-    Brush,
-    Airbrush,
-    Blend,
-    Eraser,
-    Fill,
-    All,
-    Linework   // depois de All: o valor é persistido no layout (active_category)
-};
-
-inline ToolCategory GetToolCategory(ToolId id) {
-    switch (id) {
-    case ToolId::Zoom:
-    case ToolId::Hand:
-    case ToolId::Rotate:
-        return ToolCategory::Navigation;
-    case ToolId::Move:
-        return ToolCategory::Move;
-    case ToolId::SelectRect:
-    case ToolId::SelectLasso:
-    case ToolId::SelectWand:
-        return ToolCategory::Selection;
-    case ToolId::Eyedropper:
-        return ToolCategory::Eyedropper;
-    case ToolId::Pen:
-    case ToolId::BinaryPen:
-        return ToolCategory::Pen;
-    case ToolId::Marker:
-        return ToolCategory::Pencil;
-    case ToolId::Brush:
-    case ToolId::Water:
-        return ToolCategory::Brush;
-    case ToolId::Airbrush:
-        return ToolCategory::Airbrush;
-    case ToolId::Blur:
-    case ToolId::Smudge:
-        return ToolCategory::Blend;
-    case ToolId::Eraser:
-        return ToolCategory::Eraser;
-    case ToolId::Bucket:
-    case ToolId::Gradient:
-    case ToolId::Crop:
-        return ToolCategory::Fill;
-    case ToolId::LineworkPen:
-    case ToolId::LineworkEraser:
-    case ToolId::LineworkWeight:
-    case ToolId::LineworkColor:
-    case ToolId::LineworkEdit:
-    case ToolId::LineworkPressure:
-    case ToolId::LineworkCurve:
-    case ToolId::LineworkLine:
-        return ToolCategory::Linework;
-    default:
-        return ToolCategory::Brush;
-    }
-}
 
 inline bool IsSelectionTool(ToolId id) {
     return GetToolCategory(id) == ToolCategory::Selection;
@@ -116,6 +53,45 @@ inline ToolId GetDefaultToolForCategory(ToolCategory cat) {
     default:
         return ToolId::Pen;
     }
+}
+
+// F40: sub-ferramentas que podem hospedar presets de pincel. As demais (navegação, seleção,
+// mover, preencher, Linework) só têm ferramentas fixas.
+inline bool IsPresetPlatformCategory(ToolCategory cat) {
+    return IsPresetToolCategory(cat);
+}
+
+// Rótulo curto da categoria (faixa/paleta/editor). Estável na UI, não vai para o disco.
+inline const char* ToolCategoryShortName(ToolCategory cat) {
+    switch (cat) {
+    case ToolCategory::Navigation:
+        return "Navegação";
+    case ToolCategory::Move:
+        return "Mover";
+    case ToolCategory::Selection:
+        return "Seleção";
+    case ToolCategory::Eyedropper:
+        return "Gotas";
+    case ToolCategory::Pen:
+        return "Caneta";
+    case ToolCategory::Pencil:
+        return "Lápis";
+    case ToolCategory::Brush:
+        return "Pincel";
+    case ToolCategory::Airbrush:
+        return "Aerógrafo";
+    case ToolCategory::Blend:
+        return "Borrão";
+    case ToolCategory::Eraser:
+        return "Borracha";
+    case ToolCategory::Fill:
+        return "Preencher";
+    case ToolCategory::Linework:
+        return "Linework";
+    case ToolCategory::All:
+        return "Todas";
+    }
+    return "Pincel";
 }
 
 struct ToolItem {

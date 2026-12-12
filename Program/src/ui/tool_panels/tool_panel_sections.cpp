@@ -254,7 +254,8 @@ QWidget* ToolPanelSections::BuildSelectionOptions(
     QWidget* owner,
     QVBoxLayout* parent_layout,
     bool initial_filled,
-    const std::function<void(bool)>& on_fill_changed) {
+    const std::function<void(bool)>& on_fill_changed,
+    const std::function<void(bool)>& on_morph) {
     const auto& panel_m = Theme::Active().metrics.panel;
     auto* container = new QWidget(owner);
     auto* layout = new QVBoxLayout(container);
@@ -286,7 +287,33 @@ QWidget* ToolPanelSections::BuildSelectionOptions(
         }
     });
 
-    auto* lbl_hint = new QLabel("Shift: adicionar · Ctrl: subtrair", container);
+    auto* lbl_border = new QLabel("Borda da seleção:", container);
+    lbl_border->setStyleSheet(ThemeProject::ToolPanelTheme::NudgeHeadingStyle());
+    layout->addWidget(lbl_border);
+
+    auto* morph_row = new QHBoxLayout();
+    auto* btn_expand = new QPushButton("Expandir…", container);
+    auto* btn_contract = new QPushButton("Encolher…", container);
+    btn_expand->setToolTip("Cresce a borda em N pixels; pode arredondar o canto.");
+    btn_contract->setToolTip("Encolhe a borda em N pixels; pode arredondar o canto.");
+    morph_row->addWidget(btn_expand);
+    morph_row->addWidget(btn_contract);
+    layout->addLayout(morph_row);
+    QObject::connect(btn_expand, &QPushButton::clicked, owner, [on_morph]() {
+        if (on_morph) {
+            on_morph(true);
+        }
+    });
+    QObject::connect(btn_contract, &QPushButton::clicked, owner, [on_morph]() {
+        if (on_morph) {
+            on_morph(false);
+        }
+    });
+
+    auto* lbl_hint = new QLabel(
+        "Shift: adicionar · Ctrl: subtrair\n"
+        "A varinha detecta por padrão nas camadas visíveis; mude em Propriedades [Varinha].",
+        container);
     lbl_hint->setWordWrap(true);
     lbl_hint->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
     layout->addWidget(lbl_hint);

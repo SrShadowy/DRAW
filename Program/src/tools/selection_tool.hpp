@@ -36,6 +36,8 @@ public:
     static RectI FillSelection(Canvas& canvas, Color32 color, std::unordered_map<uint64_t, TilePtr>* out_old_tiles = nullptr);
 
     [[nodiscard]] bool IsActive() const noexcept { return is_active_; }
+    // Estado da seleção antes do gesto; o dispatcher usa ao soltar para gravar um passo só.
+    [[nodiscard]] const Selection& BeforeSelection() const noexcept { return before_selection_; }
     [[nodiscard]] SelectionCombineMode CombineMode() const noexcept { return combine_mode_; }
     [[nodiscard]] Vec2 StartPos() const noexcept { return start_pos_; }
     [[nodiscard]] Vec2 CurrentPos() const noexcept { return current_pos_; }
@@ -48,6 +50,7 @@ private:
 
     bool is_active_ = false;
     SelectionCombineMode combine_mode_ = SelectionCombineMode::Replace;
+    Selection before_selection_;
     Vec2 start_pos_{0, 0};
     Vec2 current_pos_{0, 0};
     std::vector<Vec2> lasso_points_;

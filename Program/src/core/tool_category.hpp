@@ -1,0 +1,132 @@
+#pragma once
+
+#include "tool_id.hpp"
+
+#include <cstdint>
+#include <string_view>
+
+namespace Draw {
+
+// Categorias de ferramentas no estilo Clip Studio Paint. Vivem no core porque o preset de pincel
+// (brush/) também guarda a sub-ferramenta em que aparece; a UI usa os mesmos valores na faixa.
+enum class ToolCategory : uint8_t {
+    Navigation = 0,
+    Move,
+    Selection,
+    Eyedropper,
+    Pen,
+    Pencil,
+    Brush,
+    Airbrush,
+    Blend,
+    Eraser,
+    Fill,
+    All,
+    Linework   // depois de All: o valor é persistido no layout (active_category)
+};
+
+inline ToolCategory GetToolCategory(ToolId id) {
+    switch (id) {
+    case ToolId::Zoom:
+    case ToolId::Hand:
+    case ToolId::Rotate:
+        return ToolCategory::Navigation;
+    case ToolId::Move:
+        return ToolCategory::Move;
+    case ToolId::SelectRect:
+    case ToolId::SelectLasso:
+    case ToolId::SelectWand:
+        return ToolCategory::Selection;
+    case ToolId::Eyedropper:
+        return ToolCategory::Eyedropper;
+    case ToolId::Pen:
+    case ToolId::BinaryPen:
+        return ToolCategory::Pen;
+    case ToolId::Marker:
+        return ToolCategory::Pencil;
+    case ToolId::Brush:
+    case ToolId::Water:
+        return ToolCategory::Brush;
+    case ToolId::Airbrush:
+        return ToolCategory::Airbrush;
+    case ToolId::Blur:
+    case ToolId::Smudge:
+        return ToolCategory::Blend;
+    case ToolId::Eraser:
+        return ToolCategory::Eraser;
+    case ToolId::Bucket:
+    case ToolId::Gradient:
+    case ToolId::Crop:
+        return ToolCategory::Fill;
+    case ToolId::LineworkPen:
+    case ToolId::LineworkEraser:
+    case ToolId::LineworkWeight:
+    case ToolId::LineworkColor:
+    case ToolId::LineworkEdit:
+    case ToolId::LineworkPressure:
+    case ToolId::LineworkCurve:
+    case ToolId::LineworkLine:
+        return ToolCategory::Linework;
+    default:
+        return ToolCategory::Brush;
+    }
+}
+
+// Sub-ferramentas que hospedam presets de pincel (as demais só têm ferramentas fixas).
+inline constexpr bool IsPresetToolCategory(ToolCategory cat) noexcept {
+    return cat == ToolCategory::Pen || cat == ToolCategory::Pencil ||
+           cat == ToolCategory::Brush || cat == ToolCategory::Airbrush ||
+           cat == ToolCategory::Blend || cat == ToolCategory::Eraser;
+}
+
+// Ids estáveis gravados no META do `.drawbrush` (nunca traduzir nem renomear).
+inline constexpr const char* ToolCategoryStorageId(ToolCategory cat) noexcept {
+    switch (cat) {
+    case ToolCategory::Navigation:
+        return "navigation";
+    case ToolCategory::Move:
+        return "move";
+    case ToolCategory::Selection:
+        return "selection";
+    case ToolCategory::Eyedropper:
+        return "eyedropper";
+    case ToolCategory::Pen:
+        return "pen";
+    case ToolCategory::Pencil:
+        return "pencil";
+    case ToolCategory::Brush:
+        return "brush";
+    case ToolCategory::Airbrush:
+        return "airbrush";
+    case ToolCategory::Blend:
+        return "blend";
+    case ToolCategory::Eraser:
+        return "eraser";
+    case ToolCategory::Fill:
+        return "fill";
+    case ToolCategory::All:
+        return "all";
+    case ToolCategory::Linework:
+        return "linework";
+    }
+    return "brush";
+}
+
+// Desconhecido ou ausente = Brush (o comportamento de antes da F40).
+inline ToolCategory ParseToolCategoryStorageId(std::string_view id) noexcept {
+    if (id == "navigation") return ToolCategory::Navigation;
+    if (id == "move") return ToolCategory::Move;
+    if (id == "selection") return ToolCategory::Selection;
+    if (id == "eyedropper") return ToolCategory::Eyedropper;
+    if (id == "pen") return ToolCategory::Pen;
+    if (id == "pencil") return ToolCategory::Pencil;
+    if (id == "airbrush") return ToolCategory::Airbrush;
+    if (id == "blend") return ToolCategory::Blend;
+    if (id == "eraser") return ToolCategory::Eraser;
+    if (id == "fill") return ToolCategory::Fill;
+    if (id == "all") return ToolCategory::All;
+    if (id == "linework") return ToolCategory::Linework;
+    return ToolCategory::Brush;
+}
+
+} // namespace Draw

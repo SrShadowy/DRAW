@@ -47,8 +47,9 @@ void UserSettingsBucketIO::Sanitize(BucketSettings& settings) noexcept {
     }
 }
 
-void UserSettingsBucketIO::Write(std::ostream& out, const BucketSettings& settings, const ChunkMagic& magic) {
-    if (settings == BucketSettings{}) {
+void UserSettingsBucketIO::Write(std::ostream& out, const BucketSettings& settings, const ChunkMagic& magic,
+                                 const BucketSettings& baseline) {
+    if (settings == baseline) {
         return;
     }
     BucketChunkV1 chunk{};

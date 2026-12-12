@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>360</width>
-    <height>290</height>
+    <height>320</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -16,13 +16,13 @@
   <property name="minimumSize">
    <size>
     <width>360</width>
-    <height>290</height>
+    <height>320</height>
    </size>
   </property>
   <property name="maximumSize">
    <size>
     <width>360</width>
-    <height>290</height>
+    <height>320</height>
    </size>
   </property>
   <property name="modal">
@@ -117,6 +117,27 @@
         <property name="value">
          <number>300</number>
         </property>
+       </widget>
+      </item>
+      <item row="3" column="0">
+       <widget class="QLabel" name="labelAnchor">
+        <property name="text">
+         <string>Âncora:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1" colspan="2">
+       <widget class="QComboBox" name="comboAnchor">
+        <item>
+         <property name="text">
+          <string>Superior Esquerdo</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Centro</string>
+         </property>
+        </item>
        </widget>
       </item>
      </layout>

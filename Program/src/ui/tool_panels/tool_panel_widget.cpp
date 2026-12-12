@@ -3,6 +3,7 @@
 #include "tool_panel_state_sync.hpp"
 #include "../theme/theme.hpp"
 #include "../../io/brush_state_store.hpp"
+#include "../../brush/brush_manager.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QScrollArea>
@@ -46,7 +47,8 @@ void ToolPanelWidget::SetupUI() {
     main_layout->addWidget(brush_palette_);
 
     connect(tool_strip_, &ToolStripWidget::categorySelected, brush_palette_, &BrushPaletteWidget::SetCategoryFilter);
-    connect(tool_strip_, &ToolStripWidget::toolSelected, this, &ToolPanelWidget::OnToolSelected);
+    // Pelo SelectTool: o botão da faixa volta ao último item da categoria (memória de seleção).
+    connect(tool_strip_, &ToolStripWidget::toolSelected, this, &ToolPanelWidget::SelectTool);
 
     SetupBrushControls(main_layout);
 
@@ -61,9 +63,9 @@ void ToolPanelWidget::SetupUI() {
         });
 
     selection_controls_container_ = ToolPanelSections::BuildSelectionOptions(
-        this, main_layout, /*initial_filled=*/false, [this](bool filled) {
-            emit selectionFillChanged(filled);
-        });
+        this, main_layout, /*initial_filled=*/false,
+        [this](bool filled) { emit selectionFillChanged(filled); },
+        [this](bool expand) { emit selectionMorphRequested(expand); });
 
     bucket_controls_ = ToolPanelSections::BuildBucketOptions(this, main_layout, [this]() {
         OnBucketControlsChanged();
@@ -179,9 +181,7 @@ void ToolPanelWidget::ApplyScaledParam(
 void ToolPanelWidget::SetBrushStateStore(BrushStateStore* store) {
     state_store_ = store;
     loaded_keys_.clear();
-    if (!state_store_ || !state_store_->IsOpen()) {
-        return;
-    }
+    if (!state_store_ || !state_store_->IsOpen()) return;
     if (active_preset_id_.empty()) {
         ToolPanelStateSync::HydrateTool(palette_.ActiveToolId(), palette_, state_store_, loaded_keys_);
         palette_.SelectTool(palette_.ActiveToolId());
@@ -195,7 +195,8 @@ bool ToolPanelWidget::RestoreSelection(ToolId id, const std::string& preset_id) 
     if (!preset_id.empty() && brush_palette_ && brush_palette_->SelectPresetById(preset_id)) {
         return true;
     }
-    SelectTool(id);
+    // Restauração de sessão/camada é exata: não passa pela memória de categoria.
+    SelectToolExact(id);
     return true;
 }
 
@@ -267,17 +268,6 @@ void ToolPanelWidget::SetColors(Color32 primary, Color32 secondary, bool transpa
     }
 }
 
-void ToolPanelWidget::SelectTool(ToolId id) {
-    if (id != ToolId::Eraser) {
-        last_drawing_tool_id_ = id;
-        last_drawing_preset_idx_ = -1;
-    }
-    if (tool_strip_) {
-        tool_strip_->SetActiveTool(id);
-    }
-    brush_palette_->SelectTool(id);
-}
-
 void ToolPanelWidget::ToggleEraser() {
     if (vector_mode_) {
         ToggleLineworkEraser();
@@ -285,10 +275,15 @@ void ToolPanelWidget::ToggleEraser() {
     }
     const ToolId cur = CurrentToolId();
     if (cur == ToolId::Eraser) {
-        if (last_drawing_preset_idx_ >= 0 && brush_palette_) {
+        const auto* preset = last_drawing_preset_idx_ >= 0
+            ? BrushManager::Instance().GetPreset(static_cast<size_t>(last_drawing_preset_idx_))
+            : nullptr;
+        if (preset && brush_palette_) {
             brush_palette_->SelectPreset(last_drawing_preset_idx_);
         } else {
-            SelectTool(last_drawing_tool_id_);
+            // Restauração exata do que estava ativo antes do E, não o último item da categoria.
+            last_drawing_preset_idx_ = -1;
+            SelectToolExact(last_drawing_tool_id_);
         }
     } else {
         last_drawing_tool_id_ = cur;
@@ -316,17 +311,24 @@ void ToolPanelWidget::OnToolSelected(ToolId id) {
     SyncAllSlidersToParams();
     UpdateContainerVisibility(id, false);
     ApplyToolPanelVisibility({});
+    RememberCategorySelection(id, -1);
 
     emit toolChanged(id);
     emit paramsChanged(params_);
 }
 
 void ToolPanelWidget::OnPresetSelected(const BrushPreset& preset) {
+    const ToolCategory topic = preset.tool_category;
+    const ToolId topic_tool = GetDefaultToolForCategory(topic);
     active_preset_id_ = ToolPanelStateSync::ResolvePresetKeyId(preset);
-    last_drawing_tool_id_ = ToolId::Brush;
-    last_drawing_preset_idx_ = brush_palette_ ? brush_palette_->ActivePresetIdx() : -1;
+    // Preset de borracha não vira "último traço": o E deve voltar ao pincel/caneta anterior.
+    if (topic != ToolCategory::Eraser) {
+        last_drawing_tool_id_ = topic_tool;
+        last_drawing_preset_idx_ = brush_palette_ ? brush_palette_->ActivePresetIdx() : -1;
+    }
+    RememberCategorySelection(topic_tool, brush_palette_ ? brush_palette_->ActivePresetIdx() : -1, topic);
     if (tool_strip_) {
-        tool_strip_->SetActiveCategory(ToolCategory::Brush);
+        tool_strip_->SetActiveCategory(topic);
     }
     ToolPanelStateSync::HydratePreset(preset, palette_, state_store_, loaded_keys_);
     if (const auto* working = palette_.FindPresetParams(active_preset_id_)) {
@@ -336,10 +338,10 @@ void ToolPanelWidget::OnPresetSelected(const BrushPreset& preset) {
     }
     params_.stabilizer = static_cast<StabilizerLevel>(combo_stabilizer_->currentIndex());
     SyncAllSlidersToParams();
-    UpdateContainerVisibility(ToolId::Brush, true);
+    UpdateContainerVisibility(topic_tool, true);
     ApplyToolPanelVisibility(preset.tool_panel_hidden);
 
-    emit toolChanged(ToolId::Brush);
+    emit toolChanged(topic_tool);
     emit paramsChanged(params_);
 }
 

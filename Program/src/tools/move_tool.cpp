@@ -129,6 +129,13 @@ bool MoveTool::MouseRelease(Canvas& canvas, HistoryManager& history,
         item.new_tiles.emplace_back(k, new_t ? std::make_shared<Tile>(*new_t) : nullptr);
     }
 
+    // A seleção andou junto com a tinta: o mesmo passo de desfazer devolve as duas.
+    const Selection& moved_selection = canvas.GetSelection();
+    if (had_selection_ && !orig_selection_.SameState(moved_selection)) {
+        item.selection_before = std::make_shared<Selection>(orig_selection_.SharedSnapshot());
+        item.selection_after = std::make_shared<Selection>(moved_selection.SharedSnapshot());
+    }
+
     history.Push(std::move(item));
 
     out_dirty_tiles.clear();
@@ -191,6 +198,11 @@ bool MoveTool::Nudge(Canvas& canvas, HistoryManager& history, int32_t dx, int32_
         return false;
     }
 
+    Selection selection_before;
+    if (canvas.GetSelection().HasSelection()) {
+        selection_before = canvas.GetSelection().SharedSnapshot();
+    }
+
     SparseGrid old_grid = layer->Grid();
     layer->Grid() = old_grid.Translated(dx, dy);
     if (layer->HasMask()) {
@@ -224,6 +236,11 @@ bool MoveTool::Nudge(Canvas& canvas, HistoryManager& history, int32_t dx, int32_
 
         item.old_tiles.emplace_back(k, old_t ? std::make_shared<Tile>(*old_t) : nullptr);
         item.new_tiles.emplace_back(k, new_t ? std::make_shared<Tile>(*new_t) : nullptr);
+    }
+
+    if (!selection_before.SameState(canvas.GetSelection())) {
+        item.selection_before = std::make_shared<Selection>(std::move(selection_before));
+        item.selection_after = std::make_shared<Selection>(canvas.GetSelection().SharedSnapshot());
     }
 
     history.Push(std::move(item));

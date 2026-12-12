@@ -9,6 +9,7 @@
 #include "brush_texture_qt.hpp"
 #include "brush_texture_recipe_form.hpp"
 #include "brush_tip_recipe_form.hpp"
+#include "../tool_panels/tool_palette.hpp"
 #include "../../brush/brush_tip_generators.hpp"
 #include "../../brush/brush_manager.hpp"
 
@@ -52,6 +53,17 @@ BrushEditorDialog::BrushEditorDialog(const BrushPreset& preset, QWidget* parent)
     ui_->tipPanel->SetKind(BrushMaskPanel::Kind::Tip);
     ui_->texturePanel->SetKind(BrushMaskPanel::Kind::Texture);
     ui_->buttonBox->button(QDialogButtonBox::Save)->setText(tr("Salvar Pincel"));
+
+    // F40: sub-ferramenta (tópico) e tags. Só as categorias que hospedam presets na paleta.
+    for (ToolCategory cat : {ToolCategory::Pen, ToolCategory::Pencil, ToolCategory::Brush,
+                             ToolCategory::Airbrush, ToolCategory::Blend, ToolCategory::Eraser}) {
+        ui_->comboToolCategory->addItem(tr(ToolCategoryShortName(cat)), static_cast<int>(cat));
+    }
+    connect(ui_->comboToolCategory, &QComboBox::currentIndexChanged, this, [this](int) {
+        preset_.tool_category = static_cast<ToolCategory>(ui_->comboToolCategory->currentData().toInt());
+    });
+    connect(ui_->editTags, &QLineEdit::textEdited, this,
+            [this](const QString& text) { preset_.tags = ParseBrushTags(text.toStdString()); });
 
     connect(form_, &BrushParamForm::paramsChanged, this, &BrushEditorDialog::OnParamsChanged);
     connect(ui_->editSearch, &QLineEdit::textChanged, form_, &BrushParamForm::SetFilter);
@@ -113,6 +125,13 @@ void BrushEditorDialog::LoadPreset(const BrushPreset& preset) {
     setWindowTitle(tr("Editor de Pincel - %1").arg(QString::fromStdString(preset.name)));
     ui_->editName->setText(QString::fromStdString(preset.name));
     ui_->editCategory->setText(QString::fromStdString(preset.category));
+    {
+        const QSignalBlocker block(ui_->comboToolCategory);
+        const int topic_idx =
+            ui_->comboToolCategory->findData(static_cast<int>(preset.tool_category));
+        ui_->comboToolCategory->setCurrentIndex(topic_idx >= 0 ? topic_idx : 0);
+    }
+    ui_->editTags->setText(QString::fromStdString(JoinBrushTags(preset.tags)));
     form_->SetParams(preset.params);
     ui_->tipPanel->Load(preset.params.custom_tip, preset.params.tip_frames);
     ui_->tipRecipe->SetRecipe(preset.tip_recipe);
@@ -315,6 +334,9 @@ bool BrushEditorDialog::SaveDrawnMasks(const QString& config_dir) {
 }
 
 void BrushEditorDialog::accept() {
+    // F40: garante que o que está nos campos de organização vale mesmo sem sinal de edição.
+    preset_.tool_category = static_cast<ToolCategory>(ui_->comboToolCategory->currentData().toInt());
+    preset_.tags = ParseBrushTags(ui_->editTags->text().toStdString());
     if (!SaveDrawnMasks(QString::fromStdString(BrushManager::ConfigDirectory()))) {
         QMessageBox::warning(this, tr("Salvar Pincel"), tr("Não foi possível gravar a ponta ou a textura desenhada."));
         return;

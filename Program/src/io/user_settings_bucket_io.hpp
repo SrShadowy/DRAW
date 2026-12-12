@@ -51,11 +51,23 @@ struct BucketSettings {
     bool operator==(const BucketSettings&) const = default;
 };
 
+// F23f: a varinha nasce detectando em todas as camadas visíveis — o caso comum é a linha numa
+// camada e a cor em outra. "Camada atual" continua disponível no painel da varinha.
+inline constexpr BucketSource kDefaultWandSource = BucketSource::AllVisible;
+
+inline BucketSettings DefaultWandSettings() noexcept {
+    BucketSettings settings;
+    settings.source = kDefaultWandSource;
+    return settings;
+}
+
 class UserSettingsBucketIO {
 public:
-    // Escreve o apêndice (nada, se `settings` for o padrão). `settings` já vem sanitizado.
+    // Escreve o apêndice (nada, se `settings` for igual a `baseline`). `settings` já vem sanitizado.
+    // O baseline permite que a varinha tenha um padrão próprio (todas as visíveis) sem gravar bloco.
     static void Write(std::ostream& out, const BucketSettings& settings,
-                      const ChunkMagic& magic = kBucketChunkMagic);
+                      const ChunkMagic& magic = kBucketChunkMagic,
+                      const BucketSettings& baseline = BucketSettings{});
     // Lê o apêndice que começa em `data`. Ausente, de outra versão ou corrompido devolve false
     // sem tocar em `out`.
     static bool Read(const uint8_t* data, size_t size, BucketSettings& out,

@@ -158,6 +158,10 @@ void StartMain::OnOpenFile() {
     Draw::DocumentController::OpenFile(*this);
 }
 
+void StartMain::OnResizeCanvas() {
+    Draw::DocumentController::ResizeCanvas(*this);
+}
+
 void StartMain::OnImportImage() {
     Draw::DocumentController::ImportImage(*this);
 }

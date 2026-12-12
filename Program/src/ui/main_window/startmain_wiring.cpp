@@ -8,6 +8,8 @@
 #include "../workspace/workspace_profiles_ui.hpp"
 #include "../color/color_palette_widget.hpp"
 #include "../brush/brush_selection_source.hpp"
+#include "../canvas/canvas_selection_handler.hpp"
+#include "../dialogs/selection_morph_dialog.hpp"
 #include <QInputDialog>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -25,6 +27,23 @@ void StartMain::ConnectCanvasAndBrushSignals() {
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::toolChanged, canvas_widget_, &Draw::CanvasWidget::SetActiveTool);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::moveNudgeRequested, canvas_widget_, &Draw::CanvasWidget::MoveActiveLayer);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::selectionFillChanged, canvas_widget_, &Draw::CanvasWidget::SetSelectionFilled);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::selectionMorphRequested, this,
+            [this](bool expand) {
+                if (!canvas_widget_) {
+                    return;
+                }
+                auto canvas = canvas_widget_->GetCanvas();
+                if (!canvas || !canvas->GetSelection().HasSelection()) {
+                    return;
+                }
+                Draw::SelectionMorphDialog dialog(expand, this);
+                if (dialog.exec() != QDialog::Accepted) {
+                    return;
+                }
+                const int32_t pixels = dialog.Pixels();
+                Draw::CanvasSelectionHandler::MorphSelection(
+                    *canvas_widget_, expand ? pixels : -pixels, dialog.RoundCorner());
+            });
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::activeLayerTypeChanged, tool_panel_widget_, &Draw::ToolPanelWidget::SetLayerMode);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::lineworkWeightChanged, canvas_widget_, &Draw::CanvasWidget::SetLineworkWeight);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::bucketOptionsChanged, this,
@@ -89,6 +108,11 @@ void StartMain::ConnectViewportAndMenuSignals() {
     connect(navigator_widget_, &Draw::NavigatorWidget::panChanged, canvas_widget_, &Draw::CanvasWidget::SetPan);
     connect(navigator_widget_, &Draw::NavigatorWidget::flipToggled, canvas_widget_, &Draw::CanvasWidget::ToggleFlip);
 
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::newRequested, this, &StartMain::OnNewFile);
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::openRequested, this, &StartMain::OnOpenFile);
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::saveRequested, this, &StartMain::OnSaveFile);
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::undoRequested, canvas_widget_, &Draw::CanvasWidget::Undo);
+    connect(quick_bar_widget_, &Draw::QuickBarWidget::redoRequested, canvas_widget_, &Draw::CanvasWidget::Redo);
     connect(quick_bar_widget_, &Draw::QuickBarWidget::zoomInRequested, canvas_widget_, &Draw::CanvasWidget::ZoomIn);
     connect(quick_bar_widget_, &Draw::QuickBarWidget::zoomOutRequested, canvas_widget_, &Draw::CanvasWidget::ZoomOut);
     connect(quick_bar_widget_, &Draw::QuickBarWidget::zoomResetRequested, canvas_widget_, &Draw::CanvasWidget::ZoomReset);

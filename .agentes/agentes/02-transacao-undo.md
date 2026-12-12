@@ -27,7 +27,7 @@ A causa não é "faltam chamadas", é **não existir fronteira transacional**. A
 | Transação que deixa documento em estado intermediário visível | **PROIBIDO** | Falha no meio deve reverter; sem estado "meio pintado". |
 | Undo granular dentro de uma operação composta (ex.: crop) | **PROIBIDO** | Crop é 1 passo. Sub-passos são implementação. |
 | Histórico guardando cópia integral da camada | **PROIBIDO** | Viola orçamento; guarda delta de tile. |
-| Undo de seleção | **PERMITIDO e recomendado** | Seleção é estado de documento; invisível ao histórico (ver pendência F1 no ROADMAP). |
+| Undo de seleção | **OBRIGATÓRIO** | Seleção é estado de documento (I2): passo próprio (`SelectionChange`) ou anexada ao passo de mover/transformar/recortar/redimensionar. |
 | `HistoryManager` conhecer `CanvasWidget` | **PROIBIDO** | Dependência invertida; documento não conhece UI. |
 
 ---
@@ -64,6 +64,8 @@ Todas passam por transação desde a F1; mantenha assim:
 - renomear camada, visibilidade, opacidade e blend
 - reordenar (arrastar) e duplicar camada
 - redimensionar o canvas (sem chamador na UI quando a F1 foi feita)
+- selecionar, inverter, selecionar tudo, desmarcar e expandir/encolher a borda (`SelectionChange`), e
+  a seleção anexada ao mesmo passo de mover/transformar/recortar/redimensionar
 
 ---
 

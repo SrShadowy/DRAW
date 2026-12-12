@@ -139,6 +139,7 @@ public:
 
     void OnNewFile();
     void OnOpenFile();
+    void OnResizeCanvas();
     void OnImportImage();
     void OnSaveFile();
     void OnSaveFileAs();

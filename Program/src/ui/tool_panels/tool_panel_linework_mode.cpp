@@ -34,11 +34,12 @@ void ToolPanelWidget::SetLayerMode(LayerType type) {
 void ToolPanelWidget::ToggleLineworkEraser() {
     const ToolId current = CurrentToolId();
     if (current == ToolId::LineworkEraser) {
-        SelectTool(linework_tool_before_eraser_);
+        // Restauração exata: a memória da categoria Linework guarda a própria borracha.
+        SelectToolExact(linework_tool_before_eraser_);
         return;
     }
     linework_tool_before_eraser_ = IsLineworkTool(current) ? current : ToolId::LineworkPen;
-    SelectTool(ToolId::LineworkEraser);
+    SelectToolExact(ToolId::LineworkEraser);
 }
 
 } // namespace Draw
