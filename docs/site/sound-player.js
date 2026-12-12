@@ -102,6 +102,14 @@
   const VINYL_LOOP_S = 2;
   const STOP_PAD_MS = 80;
 
+  // O mix soma muitos osciladores; o limitador segura os picos sem deixar o som
+  // quadrado quando o volume vai ao máximo.
+  const LIMITER_THRESHOLD_DB = -6;
+  const LIMITER_KNEE_DB = 8;
+  const LIMITER_RATIO = 12;
+  const LIMITER_ATTACK_S = 0.004;
+  const LIMITER_RELEASE_S = 0.2;
+
   const PROGRESSION_A = [
     ['C3', 'E3', 'G3', 'B3'],
     ['A2', 'C3', 'E3', 'G3'],
@@ -430,7 +438,13 @@
     noise = makeNoise();
     master = audio.createGain();
     master.gain.value = 0;
-    master.connect(audio.destination);
+    const limiter = audio.createDynamicsCompressor();
+    limiter.threshold.value = LIMITER_THRESHOLD_DB;
+    limiter.knee.value = LIMITER_KNEE_DB;
+    limiter.ratio.value = LIMITER_RATIO;
+    limiter.attack.value = LIMITER_ATTACK_S;
+    limiter.release.value = LIMITER_RELEASE_S;
+    master.connect(limiter).connect(audio.destination);
     tapeFilter = audio.createBiquadFilter();
     tapeFilter.type = 'lowpass';
     tapeFilter.frequency.value = TAPE_FILTER_START_HZ;
@@ -453,7 +467,8 @@
   }
 
   async function start(targetGain) {
-    if (running || starting || !audio) return;
+
+    if (running || starting || !audio) return false;
     starting = true;
     clearTimeout(suspendTimer);
     // O controlador já retomou dentro do gesto; só reforça se o sistema suspendeu depois.
@@ -462,7 +477,7 @@
         await audio.resume();
       } catch {
         starting = false;
-        return;
+        return false;
       }
     }
     if (!wowStarted) {
@@ -479,6 +494,8 @@
     scheduleTimer = setInterval(schedule, SCHEDULE_MS);
     running = true;
     starting = false;
+    console.log("start song");
+    return true;
   }
 
   function stop() {
@@ -503,8 +520,11 @@
   }
 
   function resume() {
+
     if (audio && running) audio.resume();
+
   }
+
 
   window.drawSoundPlayer = { attach, start, stop, setVolume, suspend, resume };
 })();

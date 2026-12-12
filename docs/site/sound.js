@@ -1,5 +1,6 @@
-// Controle do som: só o botão e o painel. O motor Web Audio (sound-player.js)
-// é baixado na primeira vez que alguém pede som — nada de áudio no carregamento da página.
+// Controle do som: o botão, o painel e o autoplay possível. O navegador só libera áudio
+// com som depois de um gesto (ou quando já confia no site), então tentamos no load apenas
+// quando a política permite e, se não, o primeiro toque/tecla liga a música.
 
 const drawSound = (() => {
   const soundButton = document.getElementById('sound');
@@ -7,21 +8,29 @@ const drawSound = (() => {
   const soundPanel = document.getElementById('sound-panel');
   const playButton = document.getElementById('sound-play');
   const volumeRange = document.getElementById('volume');
+  const hintButton = document.getElementById('sound-hint');
 
-  const MASTER_GAIN = 0.65;       // teto um pouco maior, ainda discreto
-  const VOLUME_CURVE = 1.5;       // o slider responde mais perto do começo
-  const DEFAULT_VOLUME = 30;      // posição inicial do slider (0 a 100)
-  const AWAY_FACTOR = 0.55;       // fora do site: só um pouco mais baixo
+  const MASTER_GAIN = 1.8;        // teto do volume; o limitador segura os picos
+  const VOLUME_CURVE = 1.3;       // o slider responde mais perto do começo
+  const DEFAULT_VOLUME = 70;      // posição inicial do slider (0 a 100)
+  const AWAY_FACTOR = 0.7;        // fora do site: só um pouco mais baixo
   const AWAY_FADE_S = 0.45;       // suavidade da ida e da volta
   const VOLUME_FADE_S = 0.08;     // resposta ao arrastar o slider
   const CLOSE_DELAY_MS = 180;     // deixa o ponteiro chegar ao painel
+  const AUTOPLAY_WAIT_MS = 1200;  // sem gesto o resume pode ficar pendente; não travar
+  const HINT_DELAY_MS = 3000;     // espera o autoplay falhar antes de oferecer o som
+  const SOUND_KEY = 'sound';      // 'off' quando a pessoa pausou de propósito
+  const SILENT_KEYS = new Set(['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape']);
 
   let player = null;
   let loadPromise = null;
   let soundCtx = null;
   let playing = false;
+  let starting = false;
+  let autoTried = false;
   let away = false;
-  let userPaused = false;
+  let userPaused = false;   // pausou numa visita anterior: não insiste no autoplay
+  let pausedHere = false;   // pausou nesta visita: o gesto não religa sozinho
   let lastPointer = 'mouse';
   let openTimer = 0;
   let userVolume = DEFAULT_VOLUME;
@@ -30,8 +39,15 @@ const drawSound = (() => {
     const stored = localStorage.getItem('volume');
     const saved = stored === null ? NaN : Number(stored);
     if (Number.isFinite(saved) && saved >= 0 && saved <= 100) userVolume = saved;
+    if (localStorage.getItem(SOUND_KEY) === 'off') userPaused = true;
   } catch { /* armazenamento bloqueado */ }
   volumeRange.value = String(userVolume);
+
+  function saveSound(state) {
+    try {
+      localStorage.setItem(SOUND_KEY, state);
+    } catch { /* armazenamento bloqueado */ }
+  }
 
   function volumeGain() {
     return MASTER_GAIN * (userVolume / 100) ** VOLUME_CURVE * (away ? AWAY_FACTOR : 1);
@@ -87,37 +103,79 @@ const drawSound = (() => {
     playButton.setAttribute('aria-pressed', String(playing));
   }
 
-  // O primeiro gesto em qualquer lugar da página serve como permissão de áudio.
-  // O botão de som continua valendo para pausar e ajustar o volume.
+  // O gesto continua valendo para ligar; só quem pausou nesta visita não é
+  // surpreendido pelo som voltando enquanto navega.
   function startFromGesture(e) {
-    if (playing || userPaused) return;
+    if (playing || starting || pausedHere) return;
     if (e && e.target && soundWrap && soundWrap.contains(e.target)) return;
+    if (e && e.type === 'keydown' && SILENT_KEYS.has(e.key)) return;
     start();
   }
-  
+
   async function start() {
-    if (playing || !ensureAudio()) return;
-    document.removeEventListener('pointerdown', startFromGesture);
-    document.addEventListener('keydown', startFromGesture, { passive: true });
-    window.addEventListener('scroll', startFromGesture, { passive: true });
-    window.addEventListener('wheel', startFromGesture, { passive: true });
-    userPaused = false;
+    if (playing || starting || !ensureAudio()) return;
+    starting = true;
+    pausedHere = false;
+    hideHint();
     try {
       const motor = await loadPlayer();
       motor.attach(soundCtx);
-      await motor.start(volumeGain());
+      if (!(await motor.start(volumeGain()))) return;
       player = motor;
       playing = true;
+      saveSound('on');
       show();
     } catch { /* sem motor, o botão continua pausado */ }
+    finally {
+      starting = false;
+    }
+    if (!playing) showHint();
   }
 
   function stop() {
     if (!playing) return;
     playing = false;
+    pausedHere = true;
     userPaused = true;
+    saveSound('off');
+    hideHint();
     if (player) player.stop();
     show();
+  }
+
+  // O navegador diz se o site pode começar áudio com som sozinho. Sem essa
+  // confirmação, criar o AudioContext no load só gera o aviso de bloqueio.
+  function autoplayAllowed() {
+    try {
+      return typeof navigator.getAutoplayPolicy === 'function'
+        && navigator.getAutoplayPolicy('audiocontext') === 'allowed';
+    } catch {
+      return false;
+    }
+  }
+
+  function showHint() {
+    if (!hintButton || playing || starting || pausedHere || userPaused) return;
+    if (!soundPanel.hidden) return;
+    hintButton.hidden = false;
+  }
+
+  function hideHint() {
+    if (hintButton) hintButton.hidden = true;
+  }
+
+  // O navegador pode liberar o som sozinho (quando já confia no site); se não,
+  // o primeiro toque/tecla chama start(). Não insistimos se a pessoa pausou.
+  async function tryAutoplay() {
+    if (autoTried || playing || starting || userPaused) return;
+    autoTried = true;
+    if (!autoplayAllowed() || !ensureAudio()) return;
+    // Sem gesto, `resume` costuma ficar pendente até a primeira interação.
+    const allowed = await Promise.race([
+      soundCtx.resume().then(() => soundCtx.state === 'running').catch(() => false),
+      new Promise((resolve) => setTimeout(() => resolve(false), AUTOPLAY_WAIT_MS)),
+    ]);
+    if (allowed) await start();
   }
 
   function toggle() {
@@ -127,6 +185,7 @@ const drawSound = (() => {
 
   function openPanel() {
     clearTimeout(openTimer);
+    hideHint();
     soundPanel.hidden = false;
     soundButton.setAttribute('aria-expanded', 'true');
   }
@@ -171,6 +230,13 @@ const drawSound = (() => {
   soundPanel.addEventListener('focusin', openPanel);
   playButton.addEventListener('click', toggle);
 
+  if (hintButton) {
+    hintButton.addEventListener('click', () => {
+      hideHint();
+      start();
+    });
+  }
+
   volumeRange.addEventListener('input', () => {
     userVolume = Number(volumeRange.value);
     try {
@@ -203,6 +269,7 @@ const drawSound = (() => {
   });
 
   document.addEventListener('pointerdown', startFromGesture, { passive: true });
+  document.addEventListener('keydown', startFromGesture);
 
   // Baixa o motor depois que a página assenta: no toque não há tempo para ir à rede.
   if ('requestIdleCallback' in window) {
@@ -210,6 +277,20 @@ const drawSound = (() => {
   } else {
     addEventListener('load', () => loadPlayer().catch(() => {}));
   }
+
+  // Tenta o autoplay assim que a página carrega; o fallback é o gesto acima.
+  if (document.readyState === 'complete') {
+    tryAutoplay().catch(() => {});
+  } else {
+    addEventListener('load', () => tryAutoplay().catch(() => {}), { once: true });
+  }
+
+
+
+
+
+  // Se nada começou sozinho, um rótulo discreto mostra onde o som mora.
+  setTimeout(showHint, HINT_DELAY_MS);
 
   show();
 

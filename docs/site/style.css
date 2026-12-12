@@ -1,17 +1,40 @@
+/* Comic Neue (SIL OFL 1.1, ver fonts/OFL.txt): a fonte de display que o desenho pedia.
+   Antes não era carregada e cada sistema escolhia uma fonte diferente (aqui caía em Noto Sans). */
+@font-face {
+  font-family: "Comic Neue";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/comic-neue-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Comic Neue";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/comic-neue-700.woff2") format("woff2");
+}
+
 :root {
   color-scheme: dark;
   --paper: #17161a;
   --card: #222026;
   --ink: #ece6da;
   --soft: #a8a096;
-  --accent: #e8664f;
-  --blue: #7db4ea;
+  --accent: #8fb4f5;
+  --on-accent: var(--paper);
+  --blue: #7db4ea;          /* grade do piso */
+  --link: #5ec8b8;          /* links e foco, distinto do destaque */
   --line: rgba(236, 230, 218, .06);
-  --shadow: rgba(0, 0, 0, .5);
-  --edge: #3e3e3ec4;
-  --depth-1: #8a3b2e;
-  --depth-2: #5c281f;
+  --shadow: rgba(236, 230, 218, .12);
+  --edge: #4a4642;
+  --floor-line: color-mix(in srgb, var(--blue) 22%, transparent);
+  --depth-1: #44557a;
+  --depth-2: #2c3a55;
   --bar: 3.6rem;
+  --font-display: "Comic Neue", "Segoe Print", "Comic Sans MS", system-ui, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
 }
 
 :root[data-theme="light"] {
@@ -20,13 +43,16 @@
   --card: #fffdf8;
   --ink: #26221e;
   --soft: #6b625a;
-  --accent: #d6503a;
-  --blue: #2f6fb0;
+  --accent: #3a5fa8;
+  --on-accent: #fff;
+  --blue: #2f6fb0;          /* grade do piso */
+  --link: #17695c;          /* links e foco, distinto do destaque */
   --line: rgba(38, 34, 30, .09);
   --shadow: rgba(38, 34, 30, .16);
   --edge: #26221e;
-  --depth-1: #e7c9a9;
-  --depth-2: #dcb48c;
+  --floor-line: color-mix(in srgb, var(--blue) 35%, transparent);
+  --depth-1: #d2ddf0;
+  --depth-2: #bccce8;
 }
 
 /* a folha de desenho é sempre de papel claro, nos dois temas */
@@ -52,7 +78,9 @@ body {
     linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 32px 32px,
     var(--paper);
   color: var(--ink);
-  font: 17px/1.6 system-ui, sans-serif;
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.6;
   overflow-x: clip;
 }
 
@@ -68,8 +96,21 @@ h3,
 .tag,
 .brand,
 figcaption {
-  font-family: "Comic Neue", "Segoe Print", "Comic Sans MS", cursive, system-ui;
+  font-family: var(--font-display);
   line-height: 1.15;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* Firefox ainda não entende `pretty`; o @supports evita a regra descartada no console. */
+@supports (text-wrap: pretty) {
+  p {
+    text-wrap: pretty;
+  }
 }
 
 h2 {
@@ -86,7 +127,10 @@ h2 {
 }
 
 a {
-  color: var(--blue);
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-thickness: .06em;
+  text-underline-offset: .18em;
 }
 
 img {
@@ -96,7 +140,7 @@ img {
 }
 
 :focus-visible {
-  outline: 3px solid var(--blue);
+  outline: 3px solid var(--link);
   outline-offset: 3px;
 }
 
@@ -137,19 +181,22 @@ img {
   background: color-mix(in srgb, var(--paper) 88%, transparent);
   backdrop-filter: blur(6px);
   border-bottom: 2px dashed var(--line);
-  transition: opacity 900ms ease;
+  transition: transform .3s ease, opacity .3s ease;
 }
 
-/* some até o mouse chegar; no toque não existe hover, então fica sempre visível */
-@media (hover: hover) and (pointer: fine) {
-  .top {
-    opacity: 1%;
-  }
+/* visível por padrão; main.js recolhe a barra quando o ponteiro descansa longe do topo
+   ou a página desce, para deixar a tela limpa. Volta ao chegar no topo, ao subir ou ao
+   focar pelo teclado; `pointer-events` evita cliques na barra enquanto ela está fora. */
+.top.is-hidden {
+  opacity: 0;
+  transform: translateY(-100%);
+  pointer-events: none;
+}
 
-  .top:hover,
-  .top:focus-within {
-    opacity: 100%;
-  }
+.top:focus-within {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
 }
 
 .brand {
@@ -193,7 +240,7 @@ img {
 
 .tabs a[aria-current="page"] {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border-color: var(--ink);
   box-shadow: 3px 3px 0 var(--edge);
 }
@@ -211,7 +258,7 @@ img {
     margin: 0 auto;
     padding: .3rem 1rem;
     font: inherit;
-    color: #fff;
+    color: var(--on-accent);
     background: var(--accent);
     border: 2px solid var(--ink);
     border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
@@ -320,12 +367,25 @@ html[data-page="contato"] .page:not(#contato) {
   right: -50%;
   bottom: 0;
   height: 520px;
-  background:
-    repeating-linear-gradient(90deg, rgba(47, 111, 176, .35) 0 2px, transparent 2px 70px),
-    repeating-linear-gradient(0deg, rgba(47, 111, 176, .35) 0 2px, transparent 2px 70px);
+  overflow: hidden;
   transform: perspective(420px) rotateX(62deg);
   transform-origin: bottom;
   mask-image: linear-gradient(transparent, #000 70%);
+}
+
+/* a grade mora num filho mais alto que o piso (uma célula a mais em cima): assim ela desliza
+   uma célula inteira em `transform`, o laço fecha sem emenda e o gradiente não é repintado a
+   cada quadro — o movimento fica no compositor */
+.floor::before {
+  content: "";
+  position: absolute;
+  top: -70px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background:
+    repeating-linear-gradient(90deg, var(--floor-line) 0 2px, transparent 2px 70px),
+    repeating-linear-gradient(0deg, var(--floor-line) 0 2px, transparent 2px 70px);
 }
 
 .hero> :not(.floor) {
@@ -423,7 +483,7 @@ h1 path {
 
 .btn.primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .btn.small {
@@ -476,7 +536,8 @@ h1 path {
   opacity: var(--open);
   fill: var(--soft);
   stroke: none;
-  font: 40px cursive;
+  font-family: var(--font-display);
+  font-size: 40px;
 }
 
 .paper rect {
@@ -662,7 +723,7 @@ figcaption {
   border: 2px solid var(--ink);
   border-radius: 8px;
   overflow: hidden;
-  opacity: .65;
+  opacity: .82;
   transition: opacity .15s;
 }
 
@@ -684,7 +745,6 @@ figcaption {
 /* contato */
 .feedback .cards {
   max-width: 1000px;
-  margin-bottom: auto;
 }
 
 .contact .card {
@@ -696,6 +756,80 @@ figcaption {
 .card-actions {
   margin-top: auto;
   padding-top: .4rem;
+}
+
+/* A doação fecha a página: um convite, não um anúncio. Em telas largas o texto
+   fica à esquerda e a ação à direita; no celular tudo se empilha e centraliza. */
+.support {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 1rem 2rem;
+  align-items: center;
+  max-width: 900px;
+  margin: 2.5rem auto auto;
+  padding: 1.5rem 1.75rem;
+  border: 2px dashed var(--ink);
+  border-radius: 14px 20px 12px 18px;
+  background: var(--card);
+  box-shadow: 8px 10px 0 var(--shadow);
+}
+
+.support .tag {
+  margin: 0;
+}
+
+.support h3 {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: .25rem 0 .6rem;
+  font-size: 1.55rem;
+}
+
+.support .heart {
+  flex: none;
+  width: 1.35rem;
+  height: 1.25rem;
+  fill: var(--accent);
+}
+
+.support p {
+  max-width: 54ch;
+  margin: .55rem 0 0;
+}
+
+.support-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .65rem;
+}
+
+.support-action p {
+  margin: 0;
+}
+
+.support-note {
+  font-size: .85rem;
+  color: var(--soft);
+}
+
+@media (max-width: 700px) {
+  .support {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+
+  .support h3,
+  .support-action {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .support p {
+    margin-inline: auto;
+  }
 }
 
 .form {
@@ -729,7 +863,7 @@ figcaption {
   border-radius: 50%;
   border: 2px solid var(--ink);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 1.6rem;
   text-decoration: none;
   box-shadow: 4px 4px 0 var(--edge);
@@ -825,7 +959,7 @@ html[data-motion] .page.leaving {
   pointer-events: none;
 }
 
-html[data-motion] h1 path {
+html[data-motion="full"] h1 path {
   stroke-dasharray: 340;
   stroke-dashoffset: 340;
   animation: draw 1.4s .3s ease-out forwards;
@@ -848,8 +982,10 @@ html[data-motion="full"] .up {
   animation: pop .3s cubic-bezier(.3, 1.6, .5, 1);
 }
 
-html[data-motion="full"] .floor {
-  animation: floor 4s linear infinite;
+html[data-motion="full"] .floor::before {
+  /* uma célula (70px) a cada 28s: deriva lenta e contínua, quase um fôlego.
+     Linear porque o laço tem de emendar sem solavanco. */
+  animation: floor 28s linear infinite;
 }
 
 html[data-motion="calm"] :is(.tilt, .btn, .thumbs a) {
@@ -896,7 +1032,7 @@ html[data-motion="calm"] :is(.tilt, .btn, .thumbs a) {
 
 @keyframes floor {
   to {
-    background-position: 0 70px, 0 70px;
+    transform: translateY(70px);
   }
 }
 
@@ -996,6 +1132,43 @@ html[data-sound="on"][data-motion="full"] .sound .wave-2 {
   font-size: .85rem;
 }
 
+/* Enquanto o navegador não deixa a música começar, o convite fica visível
+   ao lado do alto-falante, em vez de escondido atrás de um ícone mudo. */
+.sound-hint {
+  position: absolute;
+  left: calc(100% + .55rem);
+  bottom: .25rem;
+  padding: .32rem .6rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: .82rem;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 3px 3px 0 var(--edge);
+  cursor: pointer;
+}
+
+.sound-hint[hidden] {
+  display: none;
+}
+
+html[data-motion="full"] .sound-hint {
+  animation: hint-nudge 2.4s ease-in-out infinite;
+}
+
+@keyframes hint-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+
 @keyframes sound-wave {
   0%,
   100% {
@@ -1028,5 +1201,32 @@ html[data-sound="on"][data-motion="full"] .sound .wave-2 {
 
   .sound-panel input[type="range"] {
     width: 4.5rem;
+  }
+}
+
+/* código inline nos cartões */
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .92em;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  padding: .08em .32em;
+  border-radius: 4px;
+}
+
+/* toque: alvos de 44px e miniaturas sem o véu que o hover não vem desfazer */
+@media (pointer: coarse) {
+  .icon-btn,
+  .ink-dot {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .menu,
+  .btn.small {
+    min-height: 2.75rem;
+  }
+
+  .thumbs a {
+    opacity: 1;
   }
 }

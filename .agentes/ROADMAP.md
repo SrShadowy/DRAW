@@ -124,19 +124,20 @@ máscara; falta criar, pintar nela, desfazer e coop), F27 M/G, F31 G, F32 G, F34
 
 | Fase | Recurso | O que entrega | Cuidado |
 |---|---|---|---|
-| [ ] F24 | **PSD** (abrir e salvar) | Camadas, pastas, modos de mesclagem, opacidade e clipping | Motor sem Qt; arquivo recebido é entrada não confiável; round-trip testado (I10); declarar o que se perde |
+| [ ] F24 | **PSD** (abrir e salvar; a exportação entra na F42e) | Camadas, pastas, modos de mesclagem, opacidade e clipping | Motor sem Qt; arquivo recebido é entrada não confiável; round-trip testado (I10); declarar o que se perde |
 | [ ] F25 | **Máscara de camada** | Esconder e revelar sem apagar pixels | Um compositor só (I6); desfazer (I2), `.draw` versionado (I10), coop |
-| [ ] F27 | **Simetria** | Espelho vertical, horizontal e radial ao desenhar | Um passo de desfazer por traço; mesmo resultado no replay e no coop (I8) |
-| [ ] F31 | **Réguas de perspectiva** | Guias de 1, 2 e 3 pontos que prendem o traço | O ajuste acontece antes do motor de pincel (I8) |
+| [ ] F27 | **Simetria** (ver F41e) | Espelho vertical, horizontal e radial ao desenhar | Um passo de desfazer por traço; mesmo resultado no replay e no coop (I8) |
+| [ ] F31 | **Réguas de perspectiva** (ver F41c) | Guias de 1, 2 e 3 pontos que prendem o traço | O ajuste acontece antes do motor de pincel (I8) |
 | [ ] F32 | **Camadas de ajuste** | Matiz/saturação, brilho e curvas sem alterar os pixels | Mexe no compositor: medir antes e depois; `.draw` versionado (I10) |
-| [ ] F34 | **Organizar pincéis e favoritos** | Arrastar pincel para outra sub-ferramenta; ícone de identificação; favorito na barra de ferramentas; nome inteiro na paleta | Só UI e preferências: não muda pixels (I8) nem o coop. Ver seção abaixo |
+| [ ] F34 | **Organizar pincéis e favoritos** (primeiro passo da F40) | Arrastar pincel para outra sub-ferramenta; ícone de identificação; favorito na barra de ferramentas; nome inteiro na paleta | Só UI e preferências: não muda pixels (I8) nem o coop. Ver seção abaixo |
 | [ ] F33 | **Timelapse** — *opcional, menor prioridade* | Gravar o processo do desenho | A pessoa já pode gravar a tela. Não descartado; só depois de todas as outras |
 
 ### F34 — Organizar pincéis e favoritos [PLANEJADA]
 
 Pedido do usuário em 2026-12-09, com um print da paleta mostrando setas dos pincéis para os ícones
 da barra de ferramentas da esquerda. Peso: M. Só interface e preferências: não muda pixels (I8),
-não entra no undo (I2) nem no coop.
+não entra no undo (I2) nem no coop. A F40 amplia esta frente com biblioteca, busca, tags e prévia em
+escala; a F34 continua sendo o primeiro passo barato.
 
 **Ponto de partida** (conferido no código em 2026-12-09):
 - Os pincéis criados e importados aparecem só na sub-ferramenta **Pincel**
@@ -345,6 +346,343 @@ pronta.
 
 ---
 
+## F40 — Biblioteca de pincéis, texturas, paletas e referências [PLANEJADA]
+
+Pedido do usuário em 2026-12-11: "Pincéis, paletas, texturas, referências — a galera tem 400 brushes
+e não acha nenhum. Quer biblioteca, tags, preview." Peso G. Só interface e armazenamento de
+preferências: não muda pixels (I8), não entra no desfazer (I2) nem no coop. Amplia a F34 (mover para
+outra sub-ferramenta, ícone, favorito e nome inteiro), que continua sendo o primeiro passo barato.
+
+Objetivo: uma biblioteca única de recursos de pintura — pincéis, texturas, paletas e imagens de
+referência — com busca, tags, favoritos e prévia, que continue rápida com centenas de itens.
+
+**Ponto de partida** (conferido no código em 2026-12-11):
+- O `BrushManager` carrega todos os pincéis e decompõe todas as máscaras no construtor
+  (`brush_manager.cpp:58-61` → `io/brush_store.cpp:225-249` → `io/brush_file.cpp:150-237`). 400
+  pontas de 512 px podem passar de 100 MB só de máscara, sem contar quadros e textura.
+- A paleta materializa um `QWidget` por pincel e gera o ícone de cada um com escala suave da ponta a
+  cada `BuildToolGrid` (`ui/brush/brush_palette_widget.cpp:106-172`,
+  `ui/brush/brush_preset_icon.cpp:48-85`). Qualquer criação, edição, duplicação, importação ou
+  exclusão reconstrói a grade inteira.
+- `BrushPreset::id` é estável (é ele que vai para `palette_order.json`); `category` é texto livre e
+  não há campo de tags, favorito nem miniatura própria no preset.
+- Textura mora dentro de cada `.drawbrush` (`params.texture`) ou como receita procedural; não há
+  biblioteca compartilhada. A janela de referência (F29) abre uma imagem; a paleta (F30) guarda
+  cores recentes e uma paleta de imagem (`DRAWPLT1`), não paletas nomeadas.
+- A ordem da paleta (`palette_order.json`) é a única lista persistida; não há índice de busca nem
+  miniaturas em disco.
+
+**Sub-fases** (nesta ordem):
+- [ ] **F40a — Índice leve e carga sob demanda.** Um índice por recurso (id, nome, tags,
+  categoria/sub-ferramenta, miniatura, tamanho/hash da máscara, mtime) que abre sem descomprimir as
+  máscaras; ponta, quadros e textura carregam quando o pincel é selecionado ou a prévia aparece. O
+  `.drawbrush` continua sendo a fonte de verdade; gravação, `.bak` e `.corrupt` seguem a F21i. O
+  hash da máscara permite guardar uma cópia só de ponta/textura idêntica repetida entre pincéis
+  (limitação da F21i: a janela do zlib não deduplica). Medir abertura a frio e pico de RAM com 400
+  pincéis antes/depois; o pincel selecionado tem de pintar bit a bit igual.
+- [ ] **F40b — Tags, busca e favoritos.** Lista de tags e favorito no preset e no índice (campo novo
+  no `META` do `.drawbrush`; ausente = comportamento de hoje). Barra de busca por nome/tag (sem
+  diferenciar maiúsculas nem acentos), chips de tag, ordenação (nome, recente, favorito) e "usados
+  recentemente". Persistir em `<config>/brushes/` (índice e preferências), nunca no `.draw`.
+- [ ] **F40c — Prévia e grade escalável.** Miniatura própria (ponta e traço) gerada uma vez e
+  guardada no índice; grade virtualizada ou paginada para não criar 400 widgets e 400 ícones de uma
+  vez; atualizar só a célula alterada; painel de prévia do item selecionado (ponta, traço,
+  parâmetros).
+- [ ] **F40d — Texturas e paletas na mesma biblioteca.** Textura compartilhada com nome, tags,
+  miniatura e id estável, referenciada pelo pincel (o `.drawbrush` pode embutir uma cópia se o id
+  sumir, como hoje); paletas nomeadas (criar, renomear, importar, exportar, tags), mantendo as cores
+  recentes da F30. O seletor de cor em si (formatos de roda) é a F43. Tudo em
+  preferências/configuração; o documento não muda.
+- [ ] **F40e — Referências.** Biblioteca de imagens de referência com nome, tags e miniatura, várias
+  abertas ao mesmo tempo (o board é a F41a); arrastar da biblioteca para o board ou para o canvas.
+  Decidir se guarda só o caminho ou uma cópia; no primeiro caso, caminho sumido mostra a miniatura e
+  um aviso.
+- [ ] **F40f — Importar/exportar a biblioteca.** O pacote `.drawbrushes` da F21i leva os pincéis;
+  acrescentar (ou criar um pacote irmão) texturas e paletas com os mesmos tetos de bomba zip,
+  entradas ruins puladas e as outras abrindo. Exportar "todos" ou "selecionados".
+
+**Gate de saída:**
+- 400 pincéis: abertura a frio, abrir a paleta e editar um pincel medidos antes/depois; máscara de
+  pincel não selecionado não é descomprimida (RSS medido), dentro do teto de memória do topo.
+- Busca, tag e favorito sobrevivem a reiniciar; `.drawbrush` e `palette_order.json` antigos abrem
+  iguais; `BrushEditorEngine/BrushStore` e `BrushPack` sem regressão.
+- Nenhum pixel, undo ou coop muda (I2, I8); GoldenReplay sem regenerar; G3 = 0, G4 vazio, G5 vazio,
+  G6 = 1, G7 sem crescimento.
+- Teste de UI por eventos de mouse, como os de hoje; duas larguras de painel.
+
+**Decisões em aberto (responder antes da F40a):**
+1. O índice fica num arquivo só (`palette_index.json`) ou dentro de cada `.drawbrush` como metadado
+   leve? Proposta: arquivo só, regravado atômico, com o `.drawbrush` como fonte de verdade.
+2. A carga sob demanda entra por uma fachada nova (`BrushLibrary`) ou muda o `BrushManager`?
+   Proposta: fachada, para o motor e os testes atuais não sentirem.
+3. Pacote da biblioteca: estender `.drawbrushes` ou criar um formato irmão? Proposta: irmão
+   (`.drawassets`), mantendo `.drawbrushes` compatível.
+4. Referência: caminho só, caminho + miniatura, ou cópia embutida? Proposta: caminho + miniatura
+   agora; cópia depois, se o usuário pedir.
+
+---
+
+## F41 — Referência integrada: board, conta-gotas, guias e simetria [PLANEJADA]
+
+Pedido do usuário em 2026-12-11: "Referência integrada. Board de referências, conta-gotas de imagem,
+grade de perspectiva, régua, simetria — sem sair do app." Peso M/G. Reaproveita a janela de
+referência da F29 e absorve a entrega de F27 (simetria) e F31 (réguas de perspectiva), que passam a
+ser as sub-fases daqui; não há duas implementações. Nada disso muda o documento: guias e board são
+apresentação (I7). Simetria e encaixe mudam pixels e precisam ser determinísticos (I8).
+
+**Ponto de partida** (conferido no código em 2026-12-11):
+- `reference_window` (F29) abre **uma** `QImage`, com zoom, giro e conta-gotas
+  (`SetPickMode`/`PickColorAt` emitem `colorPicked`); não há board, abas nem várias imagens.
+- O conta-gotas do canvas (`canvas_pointer_handler.cpp`) e o da referência são caminhos separados;
+  Alt no canvas pega do documento, nunca da referência.
+- Não há guia, régua nem simetria em `tools/`; F27 e F31 estão só no roadmap.
+- O traço é calculado antes do motor (`StrokePoint` + estabilizador); um encaixe de guia precisa
+  acontecer nesse ponto, não dentro do carimbo (I8).
+- O board pode reaproveitar a biblioteca de referências da F40e (id, tags, miniatura).
+
+**Sub-fases** (nesta ordem):
+- [ ] **F41a — Board de referências.** Várias imagens numa janela só (miniaturas/abas, arrastar
+  para reordenar, fechar), cada uma com zoom e giro próprios; arrastar arquivo para dentro
+  (pendência da F29) e escolher uma imagem para o conta-gotas. Layout do board nas preferências do
+  usuário, nunca no `.draw`.
+- [ ] **F41b — Conta-gotas de imagem integrado.** Um só atalho/modo pega cor da referência ativa (ou
+  da imagem sob o cursor, no board) e do canvas; a origem aparece no cursor/selo. O `Alt` do canvas
+  continua pegando do documento; o da referência não pinta nem cria histórico. Reaproveitar
+  `reference_window::PickColorAt` e o mesmo sinal `colorPicked` das F29/F30.
+- [ ] **F41c — Grade de perspectiva (F31).** Guias de 1, 2 e 3 pontos desenhados sobre o canvas,
+  com linhas de fuga e encaixe do traço antes do motor. Mostrar/ocultar sem recompor o documento;
+  guardar por documento ou por preferência — decidir antes.
+- [ ] **F41d — Régua.** Guias retos (qualquer ângulo, com encaixe por Shift), elipse/círculo e
+  curva; o traço segue a guia como se fosse uma máscara, sem mudar o motor. Mesma regra de
+  perspectiva: encaixe antes de `StrokePoint`.
+- [ ] **F41e — Simetria (F27).** Espelho vertical, horizontal e radial (N eixos) ao desenhar; um
+  passo de desfazer por traço e mesmo resultado no replay e no coop (I8). Primeira versão só para
+  traço de pincel (não para transformar, selecionar ou Linework) — declarar.
+- [ ] **F41f — Coop e persistência.** Simetria e encaixe viajam como parâmetros do traço (versão
+  nova do fio se o formato mudar); guias/board são locais (não entram no `.draw`). Nos dois lados o
+  traço termina com os mesmos pixels.
+
+**Gate de saída:**
+- Guia desligada = pixels de hoje, bit a bit (GoldenReplay sem regenerar); board e guias não mudam
+  pixels, undo nem arquivo (I7).
+- Simetria/encaixe ligados: mesmo evento = mesmos pixels no Linux e no Wine; um traço = um item de
+  desfazer (I2/I3); nos dois lados do coop o canvas termina igual (I8).
+- Board e conta-gotas sobrevivem a reiniciar; arquivo de referência sumido não trava o app.
+- G3 = 0, G4 vazio, G5 vazio, G6 = 1, G7 sem crescimento; memória dentro do teto do topo.
+
+**Decisões em aberto (responder antes da F41a):**
+1. Guias por documento (view) ou preferência global? Proposta: por documento, no perfil de layout,
+   sem entrar no `.draw`.
+2. Simetria vale para seleção, transformação, balde e Linework? Proposta: só traço de pincel na
+   primeira versão.
+3. Régua curva: spline livre ou arcos/elipses apenas? Proposta: reta + elipse na primeira versão.
+4. O board é janela flutuante, dock ou aba do documento? Proposta: janela própria, sempre no topo
+   como a F29, com o layout guardado.
+
+---
+
+## F42 — Exportação sem drama [PLANEJADA]
+
+Pedido do usuário em 2026-12-11: "Exportação sem drama. PSD, PNG com transparência, PDF, SVG, e
+'exportar camada por camada' que funcione." Peso G. Não muda o documento, o undo nem o coop: é só
+leitura (snapshot quando preciso). PSD aproveita a F24; esta fase cuida do fluxo e dos formatos que
+faltam.
+
+**Ponto de partida** (conferido no código em 2026-12-11):
+- `ImageExporter::RenderToRgba(canvas, flatten_paper)` já sabe compor sem o papel
+  (`flatten_paper=false`), e o codificador cobre PNG/JPEG/BMP/WebP (`io/raster_image_codec`,
+  `ui/qt_bridge/qt_raster_codec`); a UI sempre chama com `true` e o filtro só oferece PNG, JPEG e BMP
+  (`ui/document/document_controller.cpp:279-296`). Ou seja, PNG com transparência existe no motor,
+  falta expor.
+- Não há PDF, SVG nem exportação por camada; o `Renderer` compõe o documento inteiro
+  (`Renderer::CompositeRect`, I6).
+- PSD hoje é só a F24 (abrir e salvar); não há escritor de exportação separado.
+- O autosave já usa snapshot em worker (F8); exportar de um documento em edição precisa da mesma
+  ideia para não pegar um estado pela metade.
+
+**Sub-fases** (nesta ordem):
+- [ ] **F42a — PNG com transparência de verdade.** Checkbox "fundo transparente" (desliga o papel),
+  prévia com xadrez e memória da última escolha; escala/DPI. Gate: alfa do PNG comparado pixel a
+  pixel com o compositor sem papel; papel ligado = pixels de hoje.
+- [ ] **F42b — Exportar camada por camada.** Um arquivo por camada (nome, pasta, numeração estável
+  por `Layer::Id()`), com opacidade e máscara; escolher visíveis, todas ou selecionadas. Declarar o
+  que se perde (modos de mesclagem fora do app, grupos, clipping) e como pastas viram prefixo. Gate:
+  a soma das camadas exportadas recompõe o PNG achatado (hash por ladrilho,
+  `tests/canvas_pixel_hash.hpp`); nenhum pixel do documento muda.
+- [ ] **F42c — PDF.** PDF raster (uma página por documento, ou uma por camada/página escolhida), com
+  tamanho de página, margem e compressão Flate; escritor em C++ puro em `io/` (sem Qt, G3 = 0), com
+  o documento lido por snapshot. Gate: abre em dois leitores, página e pixels conferidos; sem
+  dependência nova no build Windows.
+- [ ] **F42d — SVG.** Camadas Linework saem como `<path>` vetorial; camadas raster entram como
+  `<image>` embutida (base64 PNG) ou ficam de fora, à escolha. Declarar que modos de mesclagem e
+  texturas podem não bater em todos os visualizadores. Gate: abre no navegador e no Inkscape; traço
+  vetorial comparado com o raster do app dentro da tolerância acordada.
+- [ ] **F42e — PSD.** Usa o escritor da F24 (bloqueada por ela): camadas, pastas, modos, opacidade e
+  clipping; declarar o que se perde no round-trip (I10). Sem segundo caminho de escrita.
+- [ ] **F42f — Um diálogo só.** Formato, escala/DPI, transparência, camada por arquivo, destino e
+  padrão de nome num diálogo; progresso e cancelar; erro por arquivo sem parar os outros. Exportar
+  de um snapshot em worker quando o documento estiver em edição/coop.
+
+**Gate de saída:**
+- PNG transparente e por camada conferidos por hash; PDF/SVG abrem fora do app; PSD segue o gate da
+  F24.
+- Nada do documento muda: undo, `.draw`/`.sai2` e coop intactos; GoldenReplay sem regenerar.
+- Memória: canvas grande medido antes/depois, respeitando o teto do topo (1 GB livre); exportação
+  cancelada libera o buffer.
+- G3 = 0, G4 vazio, G5 vazio, G6 = 1, G7 sem crescimento; Windows/Wine com o mesmo resultado.
+
+**Decisões em aberto (responder antes da F42a):**
+1. Camada por camada: visíveis (proposta), todas, ou selecionadas? Grupos: pasta real ou prefixo?
+2. PDF raster (proposta) ou vetorial para Linework?
+3. SVG: camadas raster embutidas (proposta) ou só Linework vetorial?
+4. Exportar durante o coop: liberado com snapshot (proposta) ou bloqueado como recortar/colar?
+
+---
+
+## F43 — Seletor de cor: roda, quadrado, triângulo e elipse [PLANEJADA]
+
+Pedido do usuário em 2026-12-12: "a roda de cor para poder variar entre os formatos conhecidos né,
+quadrado e triângulo e aquela elipse cromático." Peso M. Só interface: não muda pixels (I8), não
+entra no desfazer (I2) nem no coop; a cor que sai é a mesma que o pincel já usa. Independe da F40; a
+F40d só acrescenta as paletas nomeadas ao lado do seletor.
+
+Objetivo: trocar de formato sem perder a cor — anel+quadrado (o de hoje), quadrado SV, triângulo
+HSV e elipse cromática — com o mesmo modelo HSV, o mesmo Hex e os mesmos sinais.
+
+**Ponto de partida** (conferido no código em 2026-12-12):
+- `ColorWheelWidget` (`ui/color/color_wheel_widget.*`) desenha **um** formato, o clássico SAI: anel
+  de matiz + quadrado SV interno (`PaintHueRing`, `PaintSvSquare`, `GetSvBounds`), com cache do
+  quadrado por matiz (`RegenerateSvCache`) e arraste separado (`ColorWheelDragTarget::HueRing` /
+  `SvSquare`). Não há controle de formato.
+- O modelo é HSV (`hue_`/`sat_`/`val_`), com Hex no topo; `ColorSlidersWidget` tem abas RGB e HSV.
+  Não há HSL/CMYK nem triângulo.
+- `ColorWheel` (`ui/color/color_wheel.cpp/.hpp`, "RenderImGui") não está no CMake e não tem
+  chamador: é código morto, não o caminho vivo. Remover é classe 4 (só com pedido).
+- O estilo vem do tema (`ThemeProject::WorkspaceWidgetsTheme::ColorWheelHexInputStyle` etc.);
+  formato novo não pode usar cor nem tamanho solto.
+- Cor primária/secundária e transparência já persistem no `LayoutSnapshot`
+  (`ui/workspace/window_layout_persistence.cpp:198-201, 292-293`). O **formato** é preferência de
+  interface: apêndice novo no `settings.bin` (como F30/F37), sem mexer no layout nem no `.draw`.
+
+**Sub-fases** (nesta ordem):
+- [ ] **F43a — Formato plugável e preferência.** Enum de formato (Anel+Quadrado = atual, Quadrado
+  SV, Triângulo, Elipse), guardado no `settings.bin`; trocar de formato conserva a cor (converte de
+  HSV, não emite `colorChanged` falso) e redesenha.
+- [ ] **F43b — Quadrado SV.** Grade saturação × valor com a matiz atual (anel ou slider);
+  reaproveita o cache e o arraste de hoje. Sem perda de nitidez em painel pequeno.
+- [ ] **F43c — Triângulo.** Matiz no anel e saturação/valor no triângulo (decidir HSV × RGB);
+  hit-test e clamp na borda, indicador e teclado.
+- [ ] **F43d — Elipse cromática.** Elipse de matiz com saturação radial e valor em controle
+  separado (slider/quadrado), como nos pickers clássicos; anti-aliasing e indicador.
+- [ ] **F43e — Integração e acessibilidade.** Teclado (setas/Home/End), dica de cor e lupa opcional;
+  funciona com caneta; o mesmo `colorChanged`/Hex para todos os formatos; "trocar formato" também
+  no menu de contexto do widget.
+
+**Gate de saída:**
+- A mesma cor (mesmo hex) escolhida em qualquer formato produz o mesmo `Color32` e o mesmo
+  `colorChanged`; trocar de formato não altera a cor ativa nem o pincel.
+- Sem regressão de pixels, undo ou coop; GoldenReplay sem regenerar.
+- Teste de UI por eventos de mouse/teclado em duas larguras de painel; nenhum número/cor solto fora
+  do tema; G7 sem crescimento.
+- Preferência de formato sobrevive a reiniciar; `LayoutSnapshot` continua v1 (sem campo novo).
+
+**Decisões em aberto (responder antes da F43a):**
+1. Triângulo: HSV (proposta, coerente com o modelo) ou RGB?
+2. Elipse: matiz na elipse + quadrado SV (proposta) ou elipse inteira com valor por slider?
+3. Quadrado "puro": matiz por slider (proposta) ou uma grade fixa de matiz?
+4. O `ColorWheel` antigo (`color_wheel.cpp/.hpp`) sai agora como limpeza (classe 4) ou fica?
+
+---
+
+## F44 — Redimensionar o canvas atual [PLANEJADA]
+
+Pedido do usuário em 2026-12-12: "redimensionar um novo tamanho de canvas para não precisar criar
+um novo e sim mudar a resolução do atual". Peso M/G. Muda dimensões do documento e pixels visíveis:
+entra no desfazer (I2) e, no coop, precisa de mensagem própria (I8); não é um recurso só de
+interface como F34/F40/F43.
+
+Objetivo: mudar largura/altura (e, se decidido, o DPI) do documento aberto, preservando camadas,
+pastas, máscaras, Linework, tinta molhada e seleção, num passo de desfazer, sem abrir documento
+novo. A primeira versão é **tamanho do canvas** (não reamostra o desenho): crescer revela área nova,
+diminuir descarta o que fica fora.
+
+**Ponto de partida** (conferido no código em 2026-12-12):
+- `Canvas::Resize` (`core/canvas.cpp:44-51`) só troca `width_`/`height_` (clamp 1..100000); não
+  toca camadas, máscaras, umidade, Linework nem seleção, e **não tem chamador na UI**. Só é usado
+  pelo replay (`brush/stroke_session.cpp:152`) e pelo desfazer do recorte
+  (`core/history_operations.cpp:143`); `.agentes/agentes/02-transacao-undo.md:66` já registrava a
+  ausência de chamador.
+- A única mudança de dimensão que o usuário alcança hoje é o recorte: `Canvas::Crop`
+  (`core/canvas.cpp:53-77`), `CanvasSelectionHandler::CropCanvas`
+  (`ui/canvas/canvas_selection_handler.cpp:230-282`), snapshot em `CropCanvasData`
+  (`core/history_manager.hpp:51-89`) e `HistoryManager::RecordCrop` (`core/history_manager.cpp:205`).
+  O resize deve reusar esse desenho de snapshot, não inventar outro caminho de undo.
+- `SparseGrid` é esparso e sem limite (`core/sparse_grid.hpp`): crescer é só mudar as dimensões; os
+  ladrilhos antigos continuam nas coordenadas. Diminuir **não** descarta sozinho o que ficou fora, e
+  o `.draw` grava todos os ladrilhos ativos (`io/draw_io.cpp:30-40, 113`) — sem poda, o conteúdo
+  oculto viajaria no arquivo e reapareceria se o canvas crescesse de novo.
+- O grid de Linework é derivado do modelo: `Canvas::Crop` traduz os nós e re-rasteriza
+  (`core/canvas.cpp:61-67`). No resize, crescer precisa re-rasterizar para revelar o que antes era
+  cortado; a seleção de pixels é limpa no Crop (`canvas.cpp:75`) e aqui precisa de regra própria.
+- O DPI é escolhido na criação (`NewCanvasDialog::CanvasDpi`, `ui/dialogs/new_canvas_dialog.cpp:103-105`)
+  e gravado no cabeçalho (`io/draw_io.cpp:179`), mas `Canvas` não tem `SetDPI`
+  (`core/canvas.hpp:20-23`). Decidir se "resolução" inclui DPI.
+- Não há ação de menu nem diálogo: `startmain.ui` tem Novo/Abrir/Salvar/Exportar e
+  Seleção → Recortar (`actionRecortarSelecao`); não existe menu Imagem nem "tamanho do canvas".
+  O `NewCanvasDialog` (tamanho, DPI, presets `kPresets`, trocar largura/altura) serve de base.
+- Coop: a sala nasce com as dimensões do documento do host (`net/coop_host_c4.cpp:271-272`,
+  `net/coop_authority_c4.cpp:108-109`), sem mensagem para mudá-las; redimensionar durante a sessão
+  exige mensagem própria ou fica bloqueado na primeira versão.
+
+**Sub-fases** (nesta ordem):
+- [ ] **F44a — Motor (sem Qt).** Operação única em `core/` que recebe largura, altura, âncora e
+  incremento do DPI, e devolve `Status` (substitui o `noexcept` silencioso de `Canvas::Resize`):
+  - crescer: mantém as coordenadas do conteúdo, desloca pela âncora e deixa a área nova
+    transparente (o papel continua papel), re-rasterizando Linework;
+  - diminuir: poda ladrilhos **inteiramente** fora dos novos limites no grid, na máscara e no plano
+    de umidade (`PruneEmptyTiles` já existe), re-rasteriza Linework e ajusta a seleção;
+  - âncoras: canto superior esquerdo e centro na primeira versão (ver decisão 2);
+  - sem reamostragem: um pixel do desenho antigo continua com o mesmo valor.
+- [ ] **F44b — Desfazer/refazer num passo.** Snapshot compartilhado (`CanvasSizeData`, evoluindo
+  `CropCanvasData` ou um irmão) com dimensões, DPI, grids, máscara, umidade, Linework e seleção
+  antes/depois; `HistoryManager::RecordCanvasResize` e `Bytes()` contando tiles dos dois lados.
+  Um desfazer devolve exatamente os pixels e as dimensões anteriores; o custo entra no orçamento de
+  memória do topo deste arquivo.
+- [ ] **F44c — Diálogo e menu.** Ação "Imagem → Tamanho do canvas..." (ou no menu Arquivo, se não
+  houver menu Imagem): largura, altura, DPI, trocar dimensões, proporção travada, presets do
+  `NewCanvasDialog` e âncora; prévia do retângulo novo sobre o documento atual. Aplicar por
+  `DocumentController`, marcando o documento como modificado e recompondo a vista, como o recorte
+  faz com `canvasCropped`/`strokeFinished`.
+- [ ] **F44d — Coop e arquivo.** `.draw` e `.sai2` já guardam largura, altura e DPI: nenhum campo
+  novo no formato (I10), só o cabeçalho com os valores novos. No coop, a primeira versão fica
+  **desabilitada** (como a F22d) até existir mensagem com as novas dimensões e a réplica recusar
+  ladrilhos fora dos limites; decidir antes da F44a.
+
+**Gate de saída:**
+- Crescer e voltar ao tamanho original devolve o **mesmo documento**, bit a bit (hash ladrilho a
+  ladrilho, `tests/canvas_pixel_hash.hpp`); encolher não deixa pixel oculto reaparecer.
+- Um redimensionamento = **um** item de desfazer; `Bytes()` medido; pico de RAM dentro do teto do
+  topo deste arquivo.
+- Camadas, pastas, modos de mesclagem, opacidade, máscaras, Linework, umidade e seleção preservados
+  nos limites declarados (I1, I2, I10); nenhum `GetTile`/`GetPixel` novo dentro de laço de pixel
+  (G1/G1c).
+- Round-trip `.draw` com as dimensões novas; comportamento do `.sai2` declarado.
+- Mesmo resultado no Linux e no Wine; GoldenReplay sem regenerar (traços existentes não mudam);
+  G1/G1c/G2/G3/G3b/G4 vazios, G5 vazio, G6 = 1, G7 sem crescimento.
+
+**Decisões em aberto (responder antes da F44a):**
+1. "Redimensionar" é só **tamanho do canvas** (proposta: crescer/diminuir sem reamostrar) ou
+   também **tamanho da imagem** (escala o desenho)? Se as duas, a escala vira a F44e.
+2. Âncora: canto superior esquerdo e centro (proposta), ou uma grade de 9 posições como nos apps
+   clássicos?
+3. Encolher: descartar em definitivo o que fica fora (proposta, com aviso) ou manter escondido no
+   arquivo? Manter custa RAM e surpreende quando o canvas volta a crescer.
+4. DPI muda junto, sem efeito nos pixels (proposta), ou fica para outra frente?
+5. Coop: bloqueado na primeira versão (proposta) ou mensagem nova desde a F44a?
+6. Seleção de pixels: recortar aos novos limites (proposta) ou limpar como o `Crop` faz hoje?
+
+---
+
 ## Pendências herdadas de fases concluídas
 
 Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md).
@@ -358,14 +696,47 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   complexo e problemático (e a cópia da seleção custa 4 B/pixel por passo). Não puxar sem pedido.
 - [ ] **F12**: atalhos fixos do canvas fora do registry; dicas de tecla da faixa de ferramentas fixas.
 - [ ] **F20**: Dedo e Desfoque sobre área vazia alocam ladrilhos e fazem o carimbo inteiro sem mudar
-  nenhum pixel.
+  nenhum pixel (`CollectDabTileWorkItems`, `brush/brush_ink_dynamics.cpp:186-196`, só pula a
+  borracha). Candidato: pular a alocação e o carimbo quando não há pixel sob a ponta; gate com hash
+  idêntico, contagem de ladrilhos e tempo do traço medidos.
 - [ ] **F23**: teste de sala (coop) de ponta a ponta para o balde.
-- [ ] **F29**: arrastar um arquivo para dentro da janela de referência (hoje só "Abrir...").
+- [ ] **F29**: arrastar um arquivo para dentro da janela de referência (hoje só "Abrir..."); entra
+  na F41a.
 - [ ] **Mistura de cor**: o dedo pigmento ainda custa ~1,8× o Normal. Próximo: `DecodeMix` em lote
   (SIMD), bit a bit. **Tentativa recusada em 2026-12-09**: memo exato de `DecodeMix` teve ~28% de
   acerto, e o custo de montar a chave comeu o ganho.
 - [ ] **Dedo gigante lento**: a memória foi resolvida, mas um traço curto de 5000 px levava 7–40 s na
   última medição.
+
+### Revisão de otimização (2026-12-11, código conferido)
+
+Candidatos que não estão nas sub-fases acima. Nenhum número aqui é ganho: são pontos a medir, com a
+regra de sempre (antes/depois, mesma máquina, mesmos pixels). Os três primeiros são o mesmo problema
+da F40 visto pelo lado do desempenho.
+
+- [ ] **Gravar um pincel recomprime todos os pincéis.** `SaveBrushStore` percorre todos os presets e
+  `SaveOneBrush` monta `BrushFileBytes` (zlib de todas as máscaras) antes de comparar com o arquivo
+  (`io/brush_store.cpp:114-129, 200-212`). Com 400 pincéis, criar/editar/excluir um paga O(N)
+  compressões. Candidato: marca de "sujo" no gerenciador (ou índice com mtime + hash) e comprimir só
+  o alterado; comparar primeiro um metadado leve. Gate: mudar 1 de 400 → só 1 arquivo recomprimido;
+  gravação medida antes/depois; `BrushStore` bit a bit sem mudar.
+- [ ] **Abrir o app decompõe todas as máscaras.** `BrushManager()` → `LoadBrushStore` →
+  `LoadOneBrush` descomprime ponta, quadros e textura de todos os pincéis (`brush_manager.cpp:58-61`,
+  `io/brush_store.cpp:225-249`, `io/brush_file.cpp:150-237`). Candidato: índice leve + carga sob
+  demanda (F40a). Gate: tempo de abertura e pico de RSS com 400 pincéis antes/depois; pincel
+  selecionado pinta igual (hash).
+- [ ] **A paleta reconstrói tudo a cada mudança.** `BuildToolGrid` recria um widget por pincel e
+  chama `GetPresetIcon` (escala suave da ponta) para todos
+  (`ui/brush/brush_palette_widget.cpp:106-172`, `ui/brush/brush_preset_icon.cpp:48-85`). Candidato:
+  cache de ícone por id + ponteiro da ponta e atualização só da célula alterada; grade virtualizada
+  na F40c. Gate: 400 pincéis, reconstrução medida antes/depois; teste de UI por evento; nenhum pixel
+  muda.
+- [ ] **Carga de tinta a 64 px** (já no `done.md`): o custo está em `ApplyMixPixel`/
+  `StampTile_SmudgeMix` e no `LoadCell` por célula do patch. Candidatos a medir, bit a bit:
+  `DecodeMix` em lote/SIMD (ver a pendência "Mistura de cor"); `EncodeMemo` de 256 para 512/1024
+  entradas só se a taxa de acerto subir; preencher a célula de carga pronta e copiar quando
+  `load.amount == 1`. Gate: `--bench carry_ink` 64/200/600 e os hashes de
+  `BrushEditorEngine`/`Bristles` sem regenerar.
 
 ---
 

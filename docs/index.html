@@ -11,6 +11,13 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="DRAW — pintura digital leve para Linux e Windows">
 <meta property="og:description" content="Programa leve de pintura digital, em C++20 e Qt 6, para Linux e Windows. Software livre.">
+<meta property="og:url" content="https://srshadowy.github.io/DRAW/">
+<meta property="og:site_name" content="DRAW">
+<meta property="og:image" content="https://srshadowy.github.io/DRAW/prints/principal.png">
+<meta property="og:image:width" content="1440">
+<meta property="og:image:height" content="900">
+<meta property="og:image:alt" content="Janela principal do DRAW com uma pintura aberta">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#17161a">
 <script>
   // Tema e página antes de pintar, para não piscar.
@@ -27,7 +34,7 @@
     const PAGES = ['inicio', 'camadas', 'rabisco', 'recursos', 'galeria', 'contato'];
     const asked = location.hash.slice(1);
     root.dataset.page = PAGES.includes(asked) ? asked : 'inicio';
-    // Som começa desligado: autoplay é bloqueado e ninguém pediu para ser interrompido.
+    // O som parte desligado; sound.js tenta o autoplay e respeita quem pausou.
     root.dataset.sound = 'off';
   })();
 </script>
@@ -77,7 +84,7 @@
       </div>
     </div>
     <figure class="shot tilt">
-      <img src="prints/principal.png" width="1440" height="900" alt="Janela principal do DRAW com uma pintura aberta">
+      <img src="prints/principal.webp" width="1440" height="900" fetchpriority="high" alt="Janela principal do DRAW com uma pintura aberta">
     </figure>
     <a class="next" href="#camadas">Próximo: camada por camada <span aria-hidden="true">↓</span></a>
   </section>
@@ -114,7 +121,7 @@
 
   <section id="rabisco" class="page try" aria-labelledby="rabisco-titulo">
     <div class="try-intro">
-      <img class="doodle" src="site/sumi-chibi.png" width="520" height="458" alt="Sumi, a mascote do DRAW, desenhando no tablet">
+      <img class="doodle" src="site/sumi-chibi.webp" width="520" height="458" alt="Sumi, a mascote do DRAW, desenhando no tablet">
       <div>
         <h2 id="rabisco-titulo" tabindex="-1">Rabisque aqui</h2>
         <p>Um brinquedo do navegador para sentir o estabilizador e a forma automática: faça um círculo, uma reta ou um triângulo e segure a ponta parada antes de soltar. No DRAW os dois são bem melhores.</p>
@@ -127,8 +134,8 @@
     <div class="tools">
       <label>Estabilizador <input id="stab" type="range" min="0" max="95" value="70"></label>
       <button class="ink-dot" type="button" data-color="#26221e" aria-label="Nanquim" style="--c:#26221e"></button>
-      <button class="ink-dot" type="button" data-color="#d6503a" aria-label="Vermelho" style="--c:#d6503a"></button>
-      <button class="ink-dot" type="button" data-color="#2f6fb0" aria-label="Azul" style="--c:#2f6fb0"></button>
+      <button class="ink-dot" type="button" data-color="#3a5fa8" aria-label="Azul" style="--c:#3a5fa8"></button>
+      <button class="ink-dot" type="button" data-color="#17695c" aria-label="Verde-petróleo" style="--c:#17695c"></button>
       <button id="clear" class="btn small" type="button">Limpar</button>
     </div>
     <a class="next" href="#recursos">Próximo: o que vem na caixa <span aria-hidden="true">↓</span></a>
@@ -150,15 +157,15 @@
   <section id="galeria" class="page gallery" aria-labelledby="galeria-titulo">
     <h2 id="galeria-titulo" tabindex="-1">Por dentro</h2>
     <figure class="viewer tilt">
-      <img id="view" src="prints/vista_girada.png" width="1440" height="900" alt="Vista ampliada e girada, com o navegador">
+      <img id="view" src="prints/vista_girada.webp" width="1440" height="900" alt="Vista ampliada e girada, com o navegador">
       <figcaption id="view-caption" aria-live="polite">Gire e amplie a folha</figcaption>
     </figure>
     <ul class="thumbs" aria-label="Escolha uma imagem">
-      <li><a href="prints/vista_girada.png" data-caption="Gire e amplie a folha" aria-current="true"><img loading="lazy" src="prints/vista_girada.png" width="1440" height="900" alt="Vista ampliada e girada, com o navegador"></a></li>
-      <li><a href="prints/vista_preto_e_branco.png" data-caption="Confira os valores"><img loading="lazy" src="prints/vista_preto_e_branco.png" width="1440" height="900" alt="Pintura na vista em preto e branco"></a></li>
-      <li><a href="prints/editor_pincel.png" data-caption="Faça o seu pincel"><img loading="lazy" src="prints/editor_pincel.png" width="1120" height="728" alt="Editor de pincel com área de teste"></a></li>
-      <li><a href="prints/pintura_em_rede.png" data-caption="Pintando junto, em rede"><img loading="lazy" src="prints/pintura_em_rede.png" width="1920" height="1030" alt="Duas pessoas pintando no mesmo canvas pelo Draw Coop, com o cursor e as camadas de cada uma"></a></li>
-      <li><a href="prints/pintura_em_rede_2.png" data-caption="Rabisco entre amigos (e fan art da Morrigan, de Darkstalkers)"><img loading="lazy" src="prints/pintura_em_rede_2.png" width="825" height="463" alt="Canvas pintado em rede: uma personagem de asas, rabiscos, risadas e a Sumi fazendo sinal de paz"></a></li>
+      <li><a href="prints/vista_girada.webp" data-caption="Gire e amplie a folha" aria-current="true"><img loading="lazy" src="prints/vista_girada.webp" width="1440" height="900" alt="Vista ampliada e girada, com o navegador"></a></li>
+      <li><a href="prints/vista_preto_e_branco.webp" data-caption="Confira os valores"><img loading="lazy" src="prints/vista_preto_e_branco.webp" width="1440" height="900" alt="Pintura na vista em preto e branco"></a></li>
+      <li><a href="prints/editor_pincel.webp" data-caption="Faça o seu pincel"><img loading="lazy" src="prints/editor_pincel.webp" width="1120" height="728" alt="Editor de pincel com área de teste"></a></li>
+      <li><a href="prints/pintura_em_rede.webp" data-caption="Pintando junto, em rede"><img loading="lazy" src="prints/pintura_em_rede.webp" width="1920" height="1030" alt="Duas pessoas pintando no mesmo canvas pelo Draw Coop, com o cursor e as camadas de cada uma"></a></li>
+      <li><a href="prints/pintura_em_rede_2.webp" data-caption="Rabisco entre amigos (e fan art da Morrigan, de Darkstalkers)"><img loading="lazy" src="prints/pintura_em_rede_2.webp" width="825" height="463" alt="Canvas pintado em rede: uma personagem de asas, rabiscos, risadas e a Sumi fazendo sinal de paz"></a></li>
     </ul>
     <a class="next" href="#contato">Próximo: conta pra gente <span aria-hidden="true">↓</span></a>
   </section>
@@ -183,6 +190,23 @@
         <div class="card-actions"><button id="open-form" class="btn" type="button" aria-expanded="false" aria-controls="form">Responder aqui</button></div>
       </article>
     </div>
+    <section class="support" aria-labelledby="apoio-titulo">
+      <div class="support-copy">
+        <p class="tag">Apoio ao projeto</p>
+        <h3 id="apoio-titulo">
+          <svg class="heart" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20.5C5.5 15 2.5 11.6 2.5 8.1 2.5 5.3 4.7 3.2 7.3 3.2c1.8 0 3.4 1 4.7 2.9 1.3-1.9 2.9-2.9 4.7-2.9 2.6 0 4.8 2.1 4.8 4.9 0 3.5-3 6.9-9.5 12.4z"/></svg>
+          Considere doar
+        </h3>
+        <p>O DRAW é gratuito de verdade: sem anúncios, sem assinatura e sem uma versão "completa" atrás de um plano. O código é aberto e continua assim para todo mundo.</p>
+        <p>Enquanto a maioria dos programas parecidos cobra licença ou mensalidade, o DRAW é feito por uma pessoa, no tempo livre. Doar não compra um recurso: vira tempo para corrigir bugs, testar e manter tudo leve — e mantém o DRAW livre para quem não pode pagar.</p>
+      </div>
+      <div class="support-action">
+        <a class="btn primary" href="https://livepix.gg/srshadowy" target="_blank" rel="noopener">Doar pelo LivePix</a>
+        <a class="btn" href="https://buymeacoffee.com/srshadowy" target="_blank" rel="noopener" aria-label="Pagar um café pelo Buy Me a Coffee">Pagar um café</a>
+        <p class="support-note">Pix ou cartão no LivePix, ou um café pelo Buy Me a Coffee. Qualquer valor ajuda.</p>
+        <p class="support-note">Não pode doar? Tudo bem: usar e mostrar seus desenhos já ajuda.</p>
+      </div>
+    </section>
     <div id="form" class="form" hidden>
       <iframe loading="lazy" src="https://docs.google.com/forms/d/e/1FAIpQLScZ5wA-1SwYBgMVlQym4XE7Y_whSJ7LyO8_CbuQv5tNEQ07tg/viewform?embedded=true" title="Formulário de opinião sobre o DRAW"></iframe>
     </div>
@@ -205,10 +229,11 @@
       <path class="mute" d="M13 7.5l5 5m0-5l-5 5"/>
     </svg>
   </button>
+  <button id="sound-hint" class="sound-hint" type="button" aria-label="Tocar som: musiquinha da Sumi" hidden>Tocar som</button>
   <div id="sound-panel" class="sound-panel" hidden role="group" aria-label="Controles da musiquinha da Sumi">
     <button id="sound-play" class="btn small" type="button" aria-pressed="false">Tocar</button>
     <label for="volume">Volume</label>
-    <input id="volume" type="range" min="0" max="100" value="22" aria-label="Volume do som lo-fi">
+    <input id="volume" type="range" min="0" max="100" value="70" aria-label="Volume do som lo-fi">
   </div>
 </div>
 
@@ -216,5 +241,11 @@
   <p>Software livre sob a <a href="https://github.com/SrShadowy/DRAW/blob/main/LICENSE">GPL-3.0</a>. Feito por <a href="https://github.com/SrShadowy">SrShadowy</a>.</p>
 </footer>
 
+<script>
+
+</script>
+
+
 </body>
+
 </html>
