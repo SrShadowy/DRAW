@@ -1,7 +1,9 @@
 #include "canvas_key_handler.hpp"
 #include "canvas_widget.hpp"
 #include "canvas_linework_handler.hpp"
+#include "../tool_panels/tool_palette.hpp"
 #include <algorithm>
+#include <cmath>
 
 namespace Draw {
 
@@ -11,6 +13,11 @@ constexpr double kMinBrushSize = 0.5;
 constexpr double kMaxBrushSize = 5000.0;
 constexpr double kBrushShrinkFactor = 0.85;
 constexpr double kBrushGrowFactor = 1.18;
+// Passo das teclas de densidade e dureza (fração de [0, 1]). Densidade nunca chega a 0: o pincel
+// sumiria sem aviso.
+constexpr double kBrushDensityStep = 0.05;
+constexpr double kMinBrushDensity = 0.01;
+constexpr double kBrushHardnessStep = 0.1;
 
 } // namespace
 
@@ -68,19 +75,101 @@ bool CanvasKeyHandler::HandleCtrlKeyShortcut(CanvasWidget& w, Qt::KeyboardModifi
     }
 }
 
-bool CanvasKeyHandler::HandleBrushSizeShortcut(CanvasWidget& w, int key) {
-    if (key != Qt::Key_BracketLeft && key != Qt::Key_BracketRight) {
-        return false;
-    }
-
-    auto params = w.brush_engine_.Params();
-    if (key == Qt::Key_BracketLeft) {
-        params.size = std::max(kMinBrushSize, params.size * kBrushShrinkFactor);
-    } else {
-        params.size = std::min(kMaxBrushSize, params.size * kBrushGrowFactor);
-    }
+void CanvasKeyHandler::ApplyBrushParams(CanvasWidget& w, const BrushParams& params) {
     w.brush_engine_.SetParams(params);
     emit w.brushParamsChanged(params);
+    w.update();
+}
+
+void CanvasKeyHandler::StepBrushSize(CanvasWidget& w, bool grow) {
+    auto params = w.brush_engine_.Params();
+    if (grow) {
+        params.size = std::min(kMaxBrushSize, params.size * kBrushGrowFactor);
+    } else {
+        params.size = std::max(kMinBrushSize, params.size * kBrushShrinkFactor);
+    }
+    ApplyBrushParams(w, params);
+}
+
+void CanvasKeyHandler::StepBrushDensity(CanvasWidget& w, bool raise) {
+    const double step = raise ? kBrushDensityStep : -kBrushDensityStep;
+    SetBrushDensity(w, w.brush_engine_.Params().density + step);
+}
+
+void CanvasKeyHandler::SetBrushDensity(CanvasWidget& w, double density) {
+    auto params = w.brush_engine_.Params();
+    params.density = std::clamp(density, kMinBrushDensity, 1.0);
+    ApplyBrushParams(w, params);
+}
+
+void CanvasKeyHandler::StepBrushHardness(CanvasWidget& w, bool raise) {
+    auto params = w.brush_engine_.Params();
+    const double step = raise ? kBrushHardnessStep : -kBrushHardnessStep;
+    params.hardness = std::clamp(params.hardness + step, 0.0, 1.0);
+    ApplyBrushParams(w, params);
+}
+
+double CanvasKeyHandler::BrushSizeAfterSteps(double size, double steps) noexcept {
+    if (steps == 0) {
+        return size;
+    }
+    return std::clamp(size * std::pow(kBrushGrowFactor, steps), kMinBrushSize, kMaxBrushSize);
+}
+
+double CanvasKeyHandler::BrushDensityAfterDelta(double density, double delta) noexcept {
+    if (delta == 0) {
+        return density;
+    }
+    return std::clamp(density + delta, kMinBrushDensity, 1.0);
+}
+
+void CanvasKeyHandler::SetBrushSizeAndDensity(CanvasWidget& w, double size, double density) {
+    auto params = w.brush_engine_.Params();
+    if (params.size == size && params.density == density) {
+        return;
+    }
+    params.size = size;
+    params.density = density;
+    ApplyBrushParams(w, params);
+}
+
+// Ajuste fino pelas setas, como no Photoshop e no Clip Studio: o quadro da transformação, a
+// camada (ferramenta Mover) ou o contorno da seleção (ferramentas de seleção).
+bool CanvasKeyHandler::Nudge(CanvasWidget& w, int dx, int dy) {
+    if (!w.canvas_) {
+        return false;
+    }
+    if (w.transform_tool_.IsActive()) {
+        if (w.transform_tool_.Nudge(dx, dy)) {
+            w.UpdateSelectionLauncher();
+            w.update();
+        }
+        return true;
+    }
+    if (w.active_tool_id_ == ToolId::Move) {
+        if (!w.move_tool_.IsActive()) {
+            w.MoveActiveLayer(dx, dy);
+        }
+        return true;
+    }
+    if (IsSelectionTool(w.active_tool_id_)) {
+        return NudgeSelection(w, dx, dy);
+    }
+    return false;
+}
+
+bool CanvasKeyHandler::NudgeSelection(CanvasWidget& w, int dx, int dy) {
+    Selection& selection = w.canvas_->GetSelection();
+    if (!selection.HasSelection()) {
+        return false;
+    }
+    if (w.selection_tool_.IsActive()) {
+        return true;   // laço ou retângulo em andamento: a seta não briga com o arraste
+    }
+    const Selection before = selection.SharedSnapshot();
+    selection.Translate(dx, dy);
+    w.RecordSelectionHistory(before, "Mover Seleção");
+    w.UpdateSelectionLauncher();
     w.update();
     return true;
 }
@@ -139,6 +228,9 @@ bool CanvasKeyHandler::HandleKeyPress(CanvasWidget& w, QKeyEvent* event) {
     } else if (k == Qt::Key_Shift) {
         w.is_shift_held_ = true;
         w.UpdateCursorShape();
+    } else if (k == Qt::Key_Alt) {
+        w.is_alt_held_ = true;
+        w.UpdateCursorShape();
     }
 
     if (k == Qt::Key_Space && !event->isAutoRepeat()) {
@@ -167,10 +259,6 @@ bool CanvasKeyHandler::HandleKeyPress(CanvasWidget& w, QKeyEvent* event) {
         return true;
     }
 
-    if (HandleBrushSizeShortcut(w, k)) {
-        return true;
-    }
-
     if (HandleConfirmOrCancelKey(w, k)) {
         return true;
     }
@@ -187,6 +275,13 @@ bool CanvasKeyHandler::HandleKeyRelease(CanvasWidget& w, QKeyEvent* event) {
     } else if (event->key() == Qt::Key_Shift) {
         w.is_shift_held_ = false;
         w.UpdateCursorShape();
+    } else if (event->key() == Qt::Key_Alt) {
+        w.is_alt_held_ = false;
+        w.UpdateCursorShape();
+    }
+    if (event->key() == Qt::Key_Control || event->key() == Qt::Key_Shift || event->key() == Qt::Key_Alt) {
+        w.update();   // some a linha-guia da reta (qualquer tecla pode ser a dela, F48)
+        w.last_guide_screen_rect_ = QRect();
     }
 
     if (event->key() == Qt::Key_Space && !event->isAutoRepeat()) {
@@ -200,6 +295,7 @@ bool CanvasKeyHandler::HandleKeyRelease(CanvasWidget& w, QKeyEvent* event) {
 
     w.is_shift_held_ = (event->modifiers() & Qt::ShiftModifier);
     w.is_ctrl_held_ = (event->modifiers() & Qt::ControlModifier);
+    w.is_alt_held_ = (event->modifiers() & Qt::AltModifier);
     w.update();
     return false;
 }

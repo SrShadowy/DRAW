@@ -16,7 +16,6 @@ fi
 
 DIST_DIR="${ROOT_DIR}/dist"
 CACHE_DIR="${HOME}/.cache/draw_packaging_tools"
-VERSION="0.2.18"
 
 mkdir -p "${DIST_DIR}" "${CACHE_DIR}"
 
@@ -176,7 +175,7 @@ for ARCH in "${TARGETS[@]}"; do
 
     BUILD_DIR="${ROOT_DIR}/build/AppImage_${ARCH}"
     APPDIR="/tmp/draw_appdir_${ARCH}"
-    FINAL_APPIMAGE="${DIST_DIR}/DRAW-v${VERSION}-${ARCH}-x86_64.AppImage"
+    FINAL_APPIMAGE="${DIST_DIR}/DRAW-${ARCH}-x86_64.AppImage"
 
     cmake -B "${BUILD_DIR}" \
           -DCMAKE_BUILD_TYPE=Release \
@@ -228,7 +227,7 @@ EOF
 
     (
         cd "${TMP_OUT}"
-        export OUTPUT="DRAW-v${VERSION}-${ARCH}-x86_64.AppImage"
+        export OUTPUT="DRAW-${ARCH}-x86_64.AppImage"
         "${LINUXDEPLOY}" --appimage-extract-and-run \
                          --appdir "${APPDIR}" \
                          --custom-apprun "${CUSTOM_APPRUN}" \

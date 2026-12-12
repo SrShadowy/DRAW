@@ -38,6 +38,9 @@ public:
 
     [[nodiscard]] static ShortcutBinds DefaultBinds(ShortcutAction action);
     [[nodiscard]] static bool IsReserved(const QKeySequence& sequence);
+    // Tecla modificadora sozinha (AltGr, Super, Shift...): não é atalho. O QKeySequenceEdit do Qt
+    // ignora Shift/Ctrl/Alt/Meta, mas grava AltGr e Super como uma tecla desconhecida.
+    [[nodiscard]] static bool IsModifierOnlyKey(int key) noexcept;
 
     [[nodiscard]] const ShortcutBinds& Binds(ShortcutAction action) const noexcept;
     // Combinacoes nao vazias, na ordem dos slots (para QAction::setShortcuts).
@@ -69,6 +72,8 @@ class ShortcutActionBinder {
 public:
     void Bind(ShortcutAction action, QAction* qaction, const ShortcutRegistry& registry);
     void ApplyAll(const ShortcutRegistry& registry) const;
+    // QAction do menu ligada a `action` (nullptr se não houver), para disparar sem teclado (F48).
+    [[nodiscard]] QAction* Find(ShortcutAction action) const;
 
 private:
     std::vector<std::pair<ShortcutAction, QPointer<QAction>>> bound_;

@@ -66,6 +66,9 @@ void UserSettingsIO::Sanitize(UserSettings& s) noexcept {
     UserSettingsBucketIO::Sanitize(s.wand);
     UserSettingsPaletteIO::Sanitize(s.palette);
     UserSettingsShapeIO::Sanitize(s.auto_shape);
+    if (!IsValidInputSettings(s.input)) {
+        s.input = InputSettings{};   // F48: tabela com conflito não chega ao canvas
+    }
 }
 
 bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings) {
@@ -120,6 +123,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsPaletteIO::Write(writer.Stream(), sane.palette);               // F30
     UserSettingsShapeIO::Write(writer.Stream(), sane.auto_shape);              // F26
     UserSettingsUpdateIO::Write(writer.Stream(), sane.updates);                // F37
+    UserSettingsInputIO::Write(writer.Stream(), sane.input);                   // F48
     return writer.Commit() == Status::Success;
 }
 
@@ -200,6 +204,10 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     const size_t update_at = shape_at + UserSettingsShapeIO::ChunkBytes(bytes.data() + shape_at,
                                                                         bytes.size() - shape_at);
     UserSettingsUpdateIO::Read(bytes.data() + update_at, bytes.size() - update_at, s.updates);
+    // F48: depois da atualização. Ausente/corrompido/inválido = modificadoras e caneta de fábrica.
+    const size_t input_at = update_at + UserSettingsUpdateIO::ChunkBytes(bytes.data() + update_at,
+                                                                         bytes.size() - update_at);
+    UserSettingsInputIO::Read(bytes.data() + input_at, bytes.size() - input_at, s.input);
     Sanitize(s);
     out = std::move(s);
     return true;

@@ -1,9 +1,11 @@
 #include "canvas_pointer_handler.hpp"
 #include "canvas_auto_shape_handler.hpp"
+#include "canvas_brush_drag_handler.hpp"
 #include "canvas_tool_dispatcher.hpp"
 #include "canvas_widget.hpp"
 #include "canvas_navigation_handler.hpp"
 #include "canvas_linework_handler.hpp"
+#include "canvas_input_filter.hpp"
 #include "../../core/logger.hpp"
 #include "../../core/types.hpp"
 #include <cmath>
@@ -98,25 +100,27 @@ void CanvasPointerHandler::ProcessPointerPress(CanvasWidget& w, const CanvasPoin
         }
     }
 
-    const bool ctrl_mod = (ev.modifiers & Qt::ControlModifier) || w.is_ctrl_held_;
-    const bool shift_mod = (ev.modifiers & Qt::ShiftModifier) || w.is_shift_held_;
-    const bool space_mod = w.is_space_held_ || w.active_tool_id_ == ToolId::Hand ||
-                           (ev.buttons & Qt::MiddleButton) || (ev.button == Qt::MiddleButton);
-    const bool alt_mod = (ev.modifiers & Qt::AltModifier);
+    // F48: as teclas vêm da tabela de modificadoras (Preferências → Atalhos). O botão do meio do
+    // mouse segue sendo mão; o da caneta passa pela tabela de botões (HandleTabletEvent).
+    const bool middle_mouse = !ev.is_tablet &&
+                              ((ev.buttons & Qt::MiddleButton) || ev.button == Qt::MiddleButton);
+    const bool pan = w.ModifierHeld(ModifierFunction::Pan, ev.modifiers) ||
+                     w.active_tool_id_ == ToolId::Hand || middle_mouse;
+    const bool drag_zoom = w.ModifierHeld(ModifierFunction::DragZoom, ev.modifiers);
+    const bool drag_rotate = w.ModifierHeld(ModifierFunction::DragRotate, ev.modifiers);
+    const bool temp_eyedropper = w.TempEyedropperHeld(ev.modifiers);
 
-    if (CanvasNavigationHandler::HandlePress(w, ev.screen_pt, ctrl_mod, shift_mod, space_mod)) {
+    if (CanvasNavigationHandler::HandlePress(w, ev.screen_pt, drag_zoom, drag_rotate, pan)) {
         return;
     }
 
-    if (alt_mod && w.active_tool_id_ != ToolId::Eyedropper) {
-        w.active_nav_mode_ = CanvasWidget::NavMode::Eyedropper;
-        if (w.canvas_) {
-            w.nav_picked_color_ = w.canvas_->SampleCompositedPixel(
-                static_cast<int32_t>(ev.canvas_pos.x),
-                static_cast<int32_t>(ev.canvas_pos.y));
-            emit w.colorPreviewed(w.nav_picked_color_);
-        }
-        w.setCursor(Qt::CrossCursor);
+    // F36c: Ctrl+Alt + arrastar ajusta o pincel e vence o conta-gotas temporário.
+    if (CanvasBrushDragHandler::HandlePress(w, ev)) {
+        return;
+    }
+
+    if (temp_eyedropper && w.active_tool_id_ != ToolId::Eyedropper) {
+        BeginTempEyedropper(w, ev);
         return;
     }
 
@@ -143,13 +147,13 @@ void CanvasPointerHandler::ProcessPointerPress(CanvasWidget& w, const CanvasPoin
 }
 
 void CanvasPointerHandler::ProcessPointerMove(CanvasWidget& w, const CanvasPointerEvent& ev) {
-    const bool ctrl_mod = (ev.modifiers & Qt::ControlModifier) || w.is_ctrl_held_;
-    const bool shift_mod = (ev.modifiers & Qt::ShiftModifier) || w.is_shift_held_;
+    const bool keep_aspect = w.ModifierHeld(ModifierFunction::TransformKeepAspect, ev.modifiers);
+    const bool distort = w.ModifierHeld(ModifierFunction::TransformDistort, ev.modifiers);
 
     if (CanvasNavigationHandler::HandleMove(w, ev.screen_pt, ev.canvas_pos)) {
         return;
     }
-    if (CanvasToolDispatcher::DispatchTransformMove(w, ev.canvas_pos, shift_mod, ctrl_mod)) {
+    if (CanvasToolDispatcher::DispatchTransformMove(w, ev.canvas_pos, keep_aspect, distort)) {
         return;
     }
 
@@ -211,6 +215,76 @@ void CanvasPointerHandler::ProcessPointer(CanvasWidget& w, const CanvasPointerEv
     }
 }
 
+void CanvasPointerHandler::BeginTempEyedropper(CanvasWidget& w, const CanvasPointerEvent& ev) {
+    w.active_nav_mode_ = CanvasWidget::NavMode::Eyedropper;
+    if (w.canvas_) {
+        w.nav_picked_color_ = w.canvas_->SampleCompositedPixel(static_cast<int32_t>(ev.canvas_pos.x),
+                                                               static_cast<int32_t>(ev.canvas_pos.y));
+        emit w.colorPreviewed(w.nav_picked_color_);
+    }
+    w.setCursor(Qt::CrossCursor);
+}
+
+bool CanvasPointerHandler::HandlePenButton(CanvasWidget& w, const CanvasPointerEvent& ev,
+                                           Qt::MouseButtons buttons) {
+    using Gesture = CanvasWidget::PenButtonGesture;
+    if (ev.action == CanvasPointerEvent::Action::Move) {
+        return w.pen_button_gesture_ == Gesture::Swallow;
+    }
+    if (ev.action == CanvasPointerEvent::Action::Release) {
+        const Gesture gesture = w.pen_button_gesture_;
+        if (gesture == Gesture::None || buttons & (Qt::RightButton | Qt::MiddleButton)) {
+            return false;
+        }
+        w.pen_button_gesture_ = Gesture::None;
+        if (gesture == Gesture::Eraser) {
+            ProcessPointer(w, ev);   // fecha o traço com a borracha ainda ligada
+            emit w.penEraserHoldChanged(false);
+            return true;
+        }
+        return gesture == Gesture::Swallow;   // navegação solta pelo caminho normal
+    }
+    // Aperto: o botão lateral sozinho ou segurado enquanto a ponta toca a mesa.
+    if (w.pen_button_gesture_ != Gesture::None) {
+        return w.pen_button_gesture_ != Gesture::Eraser;
+    }
+    PenButton button;
+    if (buttons & Qt::RightButton) {
+        button = PenButton::Lower;
+    } else if (buttons & Qt::MiddleButton) {
+        button = PenButton::Upper;
+    } else {
+        return false;
+    }
+    const PenButtonBinding& binding = w.GetInputSettings().Binding(button);
+    switch (binding.action) {
+        case PenButtonAction::None:
+            w.pen_button_gesture_ = Gesture::Swallow;
+            return true;
+        case PenButtonAction::Shortcut:
+            w.pen_button_gesture_ = Gesture::Swallow;
+            emit w.penShortcutRequested(QString::fromStdString(binding.shortcut_key));
+            return true;
+        case PenButtonAction::Pan:
+        case PenButtonAction::DragZoom:
+        case PenButtonAction::DragRotate:
+            w.pen_button_gesture_ = Gesture::Navigation;
+            CanvasNavigationHandler::HandlePress(w, ev.screen_pt,
+                                                 binding.action == PenButtonAction::DragZoom,
+                                                 binding.action == PenButtonAction::DragRotate, true);
+            return true;
+        case PenButtonAction::Eyedropper:
+            w.pen_button_gesture_ = Gesture::Navigation;
+            BeginTempEyedropper(w, ev);
+            return true;
+        case PenButtonAction::EraserHold:
+            w.pen_button_gesture_ = Gesture::Eraser;
+            emit w.penEraserHoldChanged(true);
+            return false;   // a ponta segue pintando, agora com a borracha
+    }
+    return false;
+}
+
 void CanvasPointerHandler::HandleTabletEvent(CanvasWidget& w, QTabletEvent* event) {
     if (!w.hasFocus()) {
         w.setFocus(Qt::OtherFocusReason);
@@ -238,11 +312,17 @@ void CanvasPointerHandler::HandleTabletEvent(CanvasWidget& w, QTabletEvent* even
     ev.modifiers = event->modifiers();
 
     UpdatePointerCursorAndEmit(w, ev, true);
-    ProcessPointer(w, ev);
+    if (!HandlePenButton(w, ev, event->buttons())) {
+        ProcessPointer(w, ev);
+    }
     event->accept();
 }
 
 void CanvasPointerHandler::HandleMousePress(CanvasWidget& w, QMouseEvent* event) {
+    if (ShouldIgnoreMouse(*event, w.tablet_seen_)) {   // F45: toque ou cópia da caneta
+        event->accept();
+        return;
+    }
     if (!w.hasFocus()) {
         w.setFocus(Qt::MouseFocusReason);
     }
@@ -262,6 +342,10 @@ void CanvasPointerHandler::HandleMousePress(CanvasWidget& w, QMouseEvent* event)
 }
 
 void CanvasPointerHandler::HandleMouseMove(CanvasWidget& w, QMouseEvent* event) {
+    if (ShouldIgnoreMouse(*event, w.tablet_seen_)) {
+        event->accept();
+        return;
+    }
     // Mouse sem fio dormindo/reconectando (ou foco trocado no meio do arrasto) pode engolir o
     // evento de soltar: o arrasto fica preso pintando/navegando e cliques seguintes param de
     // fazer sentido. Num arrasto real o botão sempre vem em `buttons()`; sem ele, encerra.
@@ -282,6 +366,10 @@ void CanvasPointerHandler::HandleMouseMove(CanvasWidget& w, QMouseEvent* event) 
 }
 
 void CanvasPointerHandler::HandleMouseRelease(CanvasWidget& w, QMouseEvent* event) {
+    if (ShouldIgnoreMouse(*event, w.tablet_seen_)) {
+        event->accept();
+        return;
+    }
     const CanvasPointerEvent ev = BuildMousePointerEvent(
         w, event, CanvasPointerEvent::Action::Release, 0.0);
     ProcessPointer(w, ev);

@@ -45,6 +45,24 @@ constexpr ShortcutActionInfo kActions[] = {
     {A::ToggleEraser, "paint.toggle_eraser", "Alternar borracha", C::Painting, {"E", nullptr, nullptr}},
     {A::SwapColors, "paint.swap_colors", "Trocar cor principal/secundária", C::Painting, {"X", nullptr, nullptr}},
     {A::ToggleTransparent, "paint.toggle_transparent", "Alternar cor transparente", C::Painting, {"C", nullptr, nullptr}},
+    // [ e ] eram fixos no canvas antes de entrarem aqui. Shift+[ chega como Shift+{ na maioria dos
+    // teclados (US e ABNT2); os dois ficam registrados para nao cair no [ sem Shift.
+    {A::BrushSizeDown, "paint.brush_size_down", "Diminuir tamanho do pincel", C::Painting, {"[", nullptr, nullptr}},
+    {A::BrushSizeUp, "paint.brush_size_up", "Aumentar tamanho do pincel", C::Painting, {"]", nullptr, nullptr}},
+    {A::BrushDensityDown, "paint.brush_density_down", "Diminuir densidade do pincel", C::Painting, {}},
+    {A::BrushDensityUp, "paint.brush_density_up", "Aumentar densidade do pincel", C::Painting, {}},
+    {A::BrushHardnessDown, "paint.brush_hardness_down", "Diminuir dureza do pincel", C::Painting, {"Shift+{", "Shift+[", nullptr}},
+    {A::BrushHardnessUp, "paint.brush_hardness_up", "Aumentar dureza do pincel", C::Painting, {"Shift+}", "Shift+]", nullptr}},
+    {A::BrushDensity10, "paint.brush_density_10", "Densidade do pincel 10%", C::Painting, {"1", nullptr, nullptr}},
+    {A::BrushDensity20, "paint.brush_density_20", "Densidade do pincel 20%", C::Painting, {"2", nullptr, nullptr}},
+    {A::BrushDensity30, "paint.brush_density_30", "Densidade do pincel 30%", C::Painting, {"3", nullptr, nullptr}},
+    {A::BrushDensity40, "paint.brush_density_40", "Densidade do pincel 40%", C::Painting, {"4", nullptr, nullptr}},
+    {A::BrushDensity50, "paint.brush_density_50", "Densidade do pincel 50%", C::Painting, {"5", nullptr, nullptr}},
+    {A::BrushDensity60, "paint.brush_density_60", "Densidade do pincel 60%", C::Painting, {"6", nullptr, nullptr}},
+    {A::BrushDensity70, "paint.brush_density_70", "Densidade do pincel 70%", C::Painting, {"7", nullptr, nullptr}},
+    {A::BrushDensity80, "paint.brush_density_80", "Densidade do pincel 80%", C::Painting, {"8", nullptr, nullptr}},
+    {A::BrushDensity90, "paint.brush_density_90", "Densidade do pincel 90%", C::Painting, {"9", nullptr, nullptr}},
+    {A::BrushDensity100, "paint.brush_density_100", "Densidade do pincel 100%", C::Painting, {"0", nullptr, nullptr}},
 
     {A::FileNew, "file.new", "Novo Canvas", C::File, {"Ctrl+N", nullptr, nullptr}},
     {A::FileOpen, "file.open", "Abrir", C::File, {"Ctrl+O", nullptr, nullptr}},
@@ -62,6 +80,14 @@ constexpr ShortcutActionInfo kActions[] = {
     {A::EditPaste, "edit.paste", "Colar", C::Edit, {}, QKeySequence::Paste},
     {A::EditTransform, "edit.transform", "Transformação Livre", C::Edit, {"Ctrl+T", nullptr, nullptr}},
     {A::EditGroup, "edit.group", "Agrupar / Desagrupar", C::Edit, {"Ctrl+G", nullptr, nullptr}},
+    {A::NudgeLeft, "edit.nudge_left", "Mover 1 px para a esquerda", C::Edit, {"Left", nullptr, nullptr}},
+    {A::NudgeRight, "edit.nudge_right", "Mover 1 px para a direita", C::Edit, {"Right", nullptr, nullptr}},
+    {A::NudgeUp, "edit.nudge_up", "Mover 1 px para cima", C::Edit, {"Up", nullptr, nullptr}},
+    {A::NudgeDown, "edit.nudge_down", "Mover 1 px para baixo", C::Edit, {"Down", nullptr, nullptr}},
+    {A::NudgeLeftLarge, "edit.nudge_left_large", "Mover 10 px para a esquerda", C::Edit, {"Shift+Left", nullptr, nullptr}},
+    {A::NudgeRightLarge, "edit.nudge_right_large", "Mover 10 px para a direita", C::Edit, {"Shift+Right", nullptr, nullptr}},
+    {A::NudgeUpLarge, "edit.nudge_up_large", "Mover 10 px para cima", C::Edit, {"Shift+Up", nullptr, nullptr}},
+    {A::NudgeDownLarge, "edit.nudge_down_large", "Mover 10 px para baixo", C::Edit, {"Shift+Down", nullptr, nullptr}},
 
     {A::SelectAll, "select.all", "Selecionar Tudo", C::Selection, {"Ctrl+A", nullptr, nullptr}},
     {A::SelectDeselect, "select.deselect", "Desmarcar", C::Selection, {"Ctrl+D", nullptr, nullptr}},
@@ -185,6 +211,31 @@ const char* CategoryLabel(ShortcutCategory category) noexcept {
             return "Aplicativo";
     }
     return "";
+}
+
+std::optional<NudgeDelta> NudgeOfShortcutAction(ShortcutAction action) noexcept {
+    switch (action) {
+        case A::NudgeLeft: return NudgeDelta{-kNudgeStepPx, 0};
+        case A::NudgeRight: return NudgeDelta{kNudgeStepPx, 0};
+        case A::NudgeUp: return NudgeDelta{0, -kNudgeStepPx};
+        case A::NudgeDown: return NudgeDelta{0, kNudgeStepPx};
+        case A::NudgeLeftLarge: return NudgeDelta{-kNudgeLargeStepPx, 0};
+        case A::NudgeRightLarge: return NudgeDelta{kNudgeLargeStepPx, 0};
+        case A::NudgeUpLarge: return NudgeDelta{0, -kNudgeLargeStepPx};
+        case A::NudgeDownLarge: return NudgeDelta{0, kNudgeLargeStepPx};
+        default: return std::nullopt;
+    }
+}
+
+std::optional<double> DensityOfShortcutAction(ShortcutAction action) noexcept {
+    constexpr double kDensityPerAction = 0.1;   // BrushDensity10 = 10%, cada acao seguinte +10%
+    const auto first = static_cast<int>(A::BrushDensity10);
+    const auto last = static_cast<int>(A::BrushDensity100);
+    const auto value = static_cast<int>(action);
+    if (value < first || value > last) {
+        return std::nullopt;
+    }
+    return (value - first + 1) * kDensityPerAction;
 }
 
 std::optional<ToolId> ToolOfShortcutAction(ShortcutAction action) noexcept {

@@ -195,7 +195,7 @@ escala; a F34 continua sendo o primeiro passo barato.
 
 ---
 
-## F36 — Atalhos de conforto pedidos pelo vakim [PLANEJADA]
+## F36 — Atalhos de conforto pedidos pelo vakim [EM ANDAMENTO — código entregue; faltam as conferências abaixo]
 
 Pedido do vakim em 2026-12-10, repassado pelo usuário. Três itens pequenos, independentes entre si e
 das outras frentes. Só interface: não muda o motor de pincel (I8) nem o formato de arquivo.
@@ -210,7 +210,7 @@ das outras frentes. Só interface: não muda o motor de pincel (I8) nem o format
   Ctrl+Alt+arrastar, portanto, **pega cor**.
 
 **Sub-fases** (qualquer ordem):
-- [ ] **F36a — Setas movem o que está sendo transformado ou movido** (peso P).
+- [x] **F36a — Setas movem o que está sendo transformado ou movido** (peso P).
   - As setas **só agem** quando há algo para mover: a transformação (Ctrl+T) ativa, ou a ferramenta
     **Mover** com uma seleção. Sem isso, a seta não faz nada no canvas (decisão de 2026-12-10).
   - Cada toque move **1 pixel do documento** (independe do zoom e da rotação da vista). Segurar
@@ -223,7 +223,21 @@ das outras frentes. Só interface: não muda o motor de pincel (I8) nem o format
     seguidos num item só.
   - Gate: N toques = arrastar N px (mesmos pixels ao confirmar); sem seleção nem Ctrl+T, a seta não
     muda nada; teste de UI por evento de tecla.
-- [ ] **F36b — Atalho para aumentar/diminuir o pincel no registry** (peso P; fecha parte da
+  - *Entregue (conferido em 2026-12-12):* ações `Nudge*` no registry (1 px; Shift = 10 px,
+    `kNudgeStepPx`/`kNudgeLargeStepPx`), `CanvasKeyHandler::Nudge` e `TransformTool::Nudge`; testes
+    em `ShortcutsUi` (teste 6), `ShortcutRegistry` (teste 10) e `ToolsSuite` (teste 5). **Escopo
+    diferente do planejado:** com Mover a seta desloca a camada mesmo sem seleção, e com ferramenta
+    de seleção desloca só o contorno (ficha `agents/12`).
+  - *Pendente:* (1) medir se segurar a seta com Mover enche o histórico (cada toque ainda é um item
+    que copia os ladrilhos da camada); (2) o teste do Ctrl+T confere a caixa, não os pixels depois
+    de confirmar.
+  - *Resolvido (2026-12-12):* `ShortcutsUi` falhava de vez em quando (3 em 10 execuções) em
+    "cancelar a transformação devolve os mesmos pixels": o cancelar recolava uma imagem
+    premultiplicada, que arredonda a borda semitransparente, e o resultado dependia do tamanho de
+    caneta gravado, que o próprio teste muda a cada execução. `TransformTool::Cancel` agora devolve
+    os ladrilhos guardados no `Begin`, byte a byte (teste em `ToolsSuite`); 20 execuções seguidas
+    de `ShortcutsUi` passaram.
+- [x] **F36b — Atalho para aumentar/diminuir o pincel no registry** (peso P; fecha parte da
   pendência "F12: atalhos fixos do canvas fora do registry").
   - Duas ações novas ("Aumentar pincel", "Diminuir pincel") no registry da F12, com `[`/`]` como
     padrão; aparecem e podem ser trocadas na tela de atalhos.
@@ -231,7 +245,10 @@ das outras frentes. Só interface: não muda o motor de pincel (I8) nem o format
     2026-12-10).
   - Conferir no teclado ABNT2 (onde `[`/`]` ficam em outra posição) e no Wine.
   - Gate: trocar o atalho na tela muda o comportamento; o padrão continua `[`/`]`.
-- [ ] **F36c — Ctrl+Alt + arrastar muda tamanho e opacidade do pincel** (peso M).
+  - *Entregue (conferido em 2026-12-12):* `BrushSizeDown`/`BrushSizeUp` no registry com `[`/`]`
+    e o mesmo passo; vieram junto dureza (`Shift+[`/`Shift+]`) e densidade (`1`…`0`).
+    *Pendente:* conferir no teclado ABNT2 e no Wine.
+- [x] **F36c — Ctrl+Alt + arrastar muda tamanho e opacidade do pincel** (peso M).
   - **Vertical = tamanho, horizontal = opacidade** (decisão de 2026-12-10).
   - Para qual lado cada eixo aumenta é **escolha do usuário**: uma preferência por eixo (subir ou
     descer aumenta o tamanho; direita ou esquerda aumenta a opacidade), guardada nas preferências.
@@ -245,6 +262,18 @@ das outras frentes. Só interface: não muda o motor de pincel (I8) nem o format
   - Gate: teste de UI por eventos (arrastar X px na vertical = tamanho esperado e opacidade igual;
     na horizontal, o contrário; inverter a preferência inverte o sentido; Alt sozinho ainda pega
     cor).
+  - *Entregue (2026-12-12):* `CanvasBrushDragHandler` (`ui/canvas/canvas_brush_drag_handler.*`),
+    modo `NavMode::BrushAdjust`. "Opacidade" é a **densidade** do pincel (`BrushParams::density`, a
+    mesma das teclas `1`…`0`). Tamanho: 20 px de tela = um passo de `]` (×1,18), contínuo; densidade:
+    0,5% por px. Folga de 4 px por eixo, para a mão tremendo num eixo não mexer no outro. O anel fica
+    no ponto inicial com "N px · densidade N%" ao lado. Sentido de cada eixo em Preferências →
+    Teclas e caneta, gravado no anexo de entrada do `settings.bin` (v2; o v1 ainda é lido). Só vale
+    com ferramenta de pincel e fora da transformação; nas demais o Alt segue conta-gotas. Teste
+    `BrushDragUi` (mouse e caneta). CTest 96/96.
+  - *Decisão:* Ctrl+Alt é **fixo** — a tabela de modificadoras da F48 guarda uma tecla por função e
+    não expressa combinação (declarado com `// shortcut:` no handler).
+  - *Pendente:* testar no KDE/Wayland do usuário e no Windows/Wine. No Windows o AltGr chega como
+    Ctrl+Alt: AltGr + arrastar também ajusta o pincel.
 
 ---
 
@@ -710,6 +739,200 @@ oculto do raster, que é descartado em definitivo).
 5. Coop: redimensionar fica **bloqueado** na primeira versão, com mensagem ao usuário.
 6. Seleção de pixels: acompanha o deslocamento e é recortada aos novos limites; continua fora do
    undo, como o `Crop` já faz hoje.
+
+---
+
+## F45 — Ignorar interações do Windows Ink [EM ANDAMENTO — falta o teste no Windows]
+
+Pedido do usuário em 2026-12-12: "verificar a possibilidade de ignorar as interações do windows ink
+ou algo do genero". Peso P/M (investigação; pode terminar em mitigação parcial ou em "não dá"). Não
+muda pixels: filtra a entrada antes do traço.
+
+Objetivo: com caneta no Windows, desenhar sem que os gestos do Windows Ink (toque de dedo ou palma,
+pressionar e segurar, flicks) virem traço, clique ou navegação, mantendo pressão, inclinação e
+azimute da caneta como hoje.
+
+**Ponto de partida** (conferido no código em 2026-12-12):
+- A caneta chega por `CanvasWidget::tabletEvent` → `CanvasPointerHandler::HandleTabletEvent`
+  (`ui/canvas/canvas_widget.cpp:204`, `canvas_pointer_handler.cpp:214-246`), que monta o
+  `CanvasPointerEvent` com pressão, inclinação e azimute. Mouse e toque caem em
+  `mousePressEvent`/`mouseMoveEvent`.
+- Não há `Q_OS_WIN` na entrada do canvas nem filtro por tipo de ponteiro: qualquer pressão primária
+  inicia traço. O Qt liga por padrão `AA_SynthesizeMouseForUnhandledTouchEvents` e
+  `AA_SynthesizeMouseForUnhandledTabletEvents`, então um toque de palma pode virar clique.
+- `selection_launcher_widget` e `canvas_snapshot_view` também tratam `QTabletEvent`; o filtro, se
+  houver, precisa valer para os três.
+
+**Investigação (nesta ordem):**
+- [x] **F45a — Medir o que chega.** Log temporário com tipo de evento, `pointingDevice()`
+  (Mouse/Pen/TouchScreen/Eraser), botão, pressão e origem, numa mesa Windows com caneta e toque.
+  Sem isso, otimizar é chute.
+  *Entregue (2026-12-12):* `InputDiagnostics` (`ui/canvas/canvas_input_filter.cpp`), ligado só com
+  `DRAW_INPUT_LOG=1`; vai para Aplicativo → Ver Logs, tag `Entrada`, movimentos só quando a origem
+  muda. **Falta a medição na mesa Windows do usuário.**
+- [ ] **F45b — Ignorar toque e mouse sintetizado.** Desligar a síntese de mouse a partir de toque
+  (atributo de aplicação, definido antes do `QApplication`) e ignorar `TouchScreen` no canvas,
+  mantendo `Pen` e `Mouse` reais. Testar se a palma ainda pinta e se o toque de um dedo some.
+  *Feito (2026-12-12), sem desligar a síntese na aplicação inteira* (os painéis continuam
+  respondendo ao dedo em tela de toque): o `CanvasWidget::event` aceita e descarta `Touch*` (o Qt só
+  converte em mouse o toque recusado) e `ShouldIgnoreMouse` descarta, no canvas, no lançador de
+  seleção e na vista de snapshot, o mouse vindo de `TouchScreen` e, depois do primeiro evento de
+  tablet, o mouse vindo da caneta (cópia). Touchpad de notebook continua sendo mouse. Teste
+  `InputFilter`.
+- [ ] **F45c — Gestos do Windows Ink.** Se "pressionar e segurar" ou os flicks continuarem
+  aparecendo, avaliar desativar o feedback da janela (API do Windows, ex.:
+  `SetWindowFeedbackSetting`, atrás de `#if defined(_WIN32)` em `ui/`) ou capturar o evento antes do
+  Qt. Registrar o que for possível; se só der para mitigar, declarar a limitação.
+  *Implementado (2026-12-12), aguardando teste no Windows:* `DisableWindowsInkFeedback`
+  (`ui/common/windows_ink_feedback.cpp`, só `_WIN32`) chama `SetWindowFeedbackSetting` (carregada
+  em tempo de execução; Windows 8+) desligando os 11 retornos de toque/caneta e grava
+  `MicrosoftTabletPenServiceProperty` (sem pressionar-e-segurar, sem retorno de toque/botão
+  lateral, sem flicks) na janela do canvas a cada exibição (vale também para o canvas flutuante).
+  Próximo passo se ainda incomodar: opção de API da mesa (Windows Ink × Wintab, `nowmpointer`).
+  *Regressão corrigida (2026-12-12, relato do usuário):* com Windows Ink a bolinha do pincel não
+  seguia a caneta pairando: o Ink entrega o hover como mouse da caneta e `ShouldIgnoreMouse`
+  descartava também o movimento sem botão. Agora só clique/arrasto copiados são descartados.
+  Relato junto: o cursor demora a aparecer ao levar a caneta (sem clicar) para outra parte da
+  interface; causa ainda não confirmada. Para comparar na mesa: `DRAW_INK_FEEDBACK=1` pula
+  `DisableWindowsInkFeedback`.
+
+**Gate de saída:**
+- Caneta: o mesmo traço de hoje (mesmos pixels, mesma pressão/inclinação; GoldenReplay sem
+  regenerar).
+- Dedo ou palma encostando na tela não pinta, não navega e não abre menu; o botão da caneta continua
+  funcionando.
+- Linux/Wine sem mudança de comportamento; nenhum `<Q*>` novo no motor (G3 = 0).
+- Teste feito na máquina Windows do usuário (o Wine não reproduz o Windows Ink).
+
+---
+
+## F46 — Abrir documentos `.kra` do Krita [PLANEJADA]
+
+Pedido do usuário em 2026-12-12: "conseguir abrir o .kra do krita". Peso G. Diferente da importação
+de pincéis do Krita (`.bundle`/`.kpp`, já entregue): aqui é o **documento** — camadas, pastas,
+nomes, visibilidade, opacidade e modos de mesclagem. Somente leitura; salvar `.kra` fica fora
+(exportação continua na F42).
+
+**Ponto de partida** (conferido no código em 2026-12-12):
+- `.kra` é um zip com `mimetype`, `maindoc.xml`, PNGs por camada em `layers/` (grupos aninhados e
+  máscaras) e `mergedimage.png`. O `ZipArchive` (`io/zip_reader.hpp`) já lê stored/deflate com
+  CRC-32, teto de 10.000 entradas e 64 MB por entrada; hoje só o `.bundle` de pincéis o usa
+  (`ui/brush/bundle_brush_import.cpp`).
+- `FileManager::OpenDocument` reconhece `DRAW_CANVAS`, SAI 1 (`II`), SAI 2 (`SAI-`) e imagem
+  raster; `.kra` cai em "não reconhecido" (`io/file_manager.cpp:36-100`). O filtro do diálogo lista
+  `*.draw *.sai *.sai2` e imagens (`ui/document/document_controller.cpp:60-66`).
+- O projeto não tem parser XML. `maindoc.xml` pode ser lido com `QXmlStreamReader` na camada de UI
+  (sem Qt no motor, G3) ou com um leitor mínimo em `io/` — decisão em aberto.
+- Os PNGs das camadas estão **dentro** do zip; `DecodeRasterImageFile` só lê caminho
+  (`io/raster_image_codec.hpp`). Opções: decodificar em memória (novo decodificador) ou extrair
+  para pasta temporária e reusar o decodificador atual. O `QImageReader` já decodifica PNG de
+  buffer em `ui/brush/kpp_brush_import.cpp:182`.
+- `Canvas` nasce com o DPI do XML; camadas usam `LayerType::Folder` + `ParentFolderId`,
+  `SetOpacity` e `BlendMode` (`core/layer.hpp`, `core/blend_modes.hpp`).
+
+**Sub-fases (nesta ordem):**
+- [ ] **F46a — Estrutura e camadas raster.** Validar zip e mimetype, ler `maindoc.xml`, criar o
+  `Canvas` com largura/altura/DPI e uma camada por PNG, com nome, visibilidade e opacidade. Pastas
+  aninhadas por `ParentFolderId` (ou `AddFolder`).
+- [ ] **F46b — Modos de mesclagem.** Mapear os nomes do Krita para o `BlendMode` do DRAW (tabela
+  explícita; desconhecido = Normal, com aviso no relatório de carga). Conferir com um arquivo que
+  use Multiply, Screen, Overlay etc.
+- [ ] **F46c — Limites declarados.** Máscaras de camada (F25), camadas vetoriais, filtros, camadas
+  de ajuste, animação e assistentes ficam de fora da primeira versão, com um aviso único ao abrir.
+  Decidir se, quando houver algo não suportado, a primeira versão importa só a imagem mesclada.
+
+**Gate de saída:**
+- Um `.kra` com camadas e grupos abre com os mesmos pixels de cada PNG embutido (hash por camada),
+  nomes, visibilidade, opacidade e modo de mesclagem; DPI e dimensões iguais ao XML.
+- Zip corrompido, entrada faltando, nome com `../` e arquivo gigante falham com mensagem, sem
+  alocar sem limite (respeitar o teto de RAM do topo e os limites do `ZipArchive`).
+- Abrir o `.kra`, pintar e salvar em `.draw` funciona; o coop hospeda o documento aberto.
+- G3 = 0 (motor sem Qt), G4 vazio, G5 vazio, G7 sem crescimento.
+
+---
+
+## F47 — Digitar o tamanho do pincel [PLANEJADA]
+
+Pedido do usuário em 2026-12-12: "ao invez de apenas sliders verificar a possibilidade de escrever o
+tamanho do pincel manualmente". Peso P. Só interface e preferência: não muda pixels (I8) nem o undo.
+
+Objetivo: digitar o tamanho em px no painel de ferramentas (e onde o mesmo controle aparecer),
+mantendo slider, presets e atalhos sincronizados.
+
+**Ponto de partida** (conferido no código em 2026-12-12):
+- O tamanho no painel é uma linha de `BuildSliderRow` com título, um `QLabel` de valor (largura fixa
+  46) e um `QSlider` de 0 a 1000 (`ui/tool_panels/tool_panel_sections.cpp:69-110`,
+  `tool_panel_widget.cpp:111-117`). O valor é logarítmico: 0,5 a 5000 px (`SliderToBrushSize`/
+  `BrushSizeToSlider`, `tool_panel_widget.cpp:203-213`).
+- O `QLabel` só mostra o número; não aceita digitação. Presets (`OnSizePresetClicked`), slider
+  (`OnSizeChanged`) e teclado (`CanvasKeyHandler::StepBrushSize`) já convergem para `params_.size` e
+  `PersistActiveParams()` — o campo novo deve entrar no mesmo caminho.
+- No editor de pincel o mesmo parâmetro já tem slider **e** `QDoubleSpinBox`
+  (`ui/brush/brush_param_form.cpp:111-128`); o padrão pode ser reusado no painel.
+- O `BrushMaskPanel` também tem `QSpinBox` de tamanho (`ui/forms/brush_mask_panel.ui:65`), mas é a
+  máscara do pincel, não o tamanho do traço.
+
+**Sub-fases:**
+- [ ] **F47a — Campo no painel.** Trocar o `QLabel` do tamanho por um `QDoubleSpinBox` (ou
+  acrescentar um ao lado) com faixa 0,5–5000, uma casa decimal abaixo de 10 e inteiro acima; Enter
+  e perda de foco aplicam; valor inválido volta ao atual; fora da faixa, limita.
+- [ ] **F47b — Sincronizar tudo.** Slider (mapeamento log), presets, `[`/`]`, roda/gestos e troca de
+  preset atualizam o campo; digitar atualiza slider, rótulo e `params_.size` uma vez só (sem eco).
+- [ ] **F47c — Onde mais aparecer.** Conferir o painel compacto, o modo imersivo e o editor de
+  pincel; nenhum caminho duplica a fonte de verdade.
+
+**Gate de saída:**
+- Digitar `20` + Enter e `2,5` + Enter resulta exatamente nesses tamanhos; slider e traço acompanham.
+- Texto inválido, vazio ou fora da faixa não deixa o estado inconsistente; trocar de pincel
+  recarrega o valor certo.
+- Teste de UI por eventos de teclado/mouse, em duas larguras do painel; GoldenReplay sem regenerar.
+
+---
+
+## F48 — Teclas modificadoras e botões da caneta configuráveis [EM ANDAMENTO — falta o teste na mesa]
+
+Pedido de usuário em 2026-12-12 (mesa Huion H430P): "não é possível remover a tecla SHIFT ou
+atribuir apenas a tecla SHIFT a outra coisa" e "não consegui configurar os botões da minha caneta
+dentro do programa". Peso M. Não muda pixels do traço (GoldenReplay sem regenerar).
+
+**Ponto de partida** (conferido no código em 2026-12-12):
+- Modificadoras fixas no código: Shift = reta (pincel), somar seleção, proporção/passo de 15° no
+  transformar; Ctrl = subtrair seleção, distorcer no transformar; Alt = conta-gotas temporário;
+  Espaço = mão, Espaço+Ctrl = zoom ao arrastar, Espaço+Shift = girar ao arrastar
+  (`canvas_pointer_handler.cpp`, `canvas_navigation_handler.cpp`, `canvas_tool_dispatcher.cpp`).
+- A página Atalhos (F12) só grava combinações com tecla; modificador sozinho não é capturável.
+- Botões laterais da caneta chegam como `RightButton`/`MiddleButton` do `QTabletEvent`. O do meio
+  cai no pan por acaso (`space_mod` olha `MiddleButton`); o direito não é tratado e o canvas inicia
+  um traço como se fosse a ponta.
+
+**Decisões do usuário (2026-12-12):** tabela completa de modificadoras com os padrões de hoje;
+botão da caneta que envia clique direito = **Nenhum** de fábrica, o do meio = **Mão** (como hoje).
+
+**Sub-fases:**
+- [x] **F48a — Modelo e persistência.** `ModifierSettings` (função → Nenhuma/Shift/Ctrl/Alt/Espaço)
+  e `PenButtonSettings` (botão → Nenhum, Mão, Conta-gotas, Borracha enquanto segura, Zoom/Girar ao
+  arrastar, Atalho do registro) em `io/`, sem Qt, num anexo próprio do `settings.bin` (padrão dos
+  anexos F23b/F26/F37). Conflito recusado dentro do mesmo contexto (pintura, navegação,
+  transformar, seleção); Mão e conta-gotas temporário valem em todos.
+- [x] **F48b — Canvas lê a tabela.** Reta, conta-gotas, mão, zoom/girar, proporção/distorcer e
+  somar/subtrair passam a consultar a tabela; padrões = comportamento atual (teste comparando).
+- [x] **F48c — Botões da caneta.** Botão lateral nunca pinta; executa a ação escolhida enquanto
+  segura (ou dispara o atalho no aperto).
+- [x] **F48d — Preferências.** Seção "Teclas modificadoras" e "Botões da caneta" na página
+  Atalhos, com restaurar padrões e aviso de conflito como na F12.
+  *Entregue (2026-12-12):* `io/user_settings_input_io` (anexo `DRAWINP1`), `CanvasWidget::ModifierHeld`
+  / `TempEyedropperHeld`, `CanvasPointerHandler::HandlePenButton`, `KeymapManager::Trigger` (ação
+  de menu dispara a QAction) e a aba "Teclas e caneta" (`ui/preferences/input_preferences_page`).
+  Ajuste de regra: o conta-gotas temporário divide tecla com transformar e seleção (a função da
+  ferramenta vence, como no Clip Studio); só briga com a mão e a reta. Teste `PenButtonsUi`.
+  **Falta:** confirmar numa mesa de verdade (Huion H430P) que os botões chegam como direito/meio.
+
+**Gate de saída:**
+- Padrões de fábrica = comportamento de hoje, exceto o botão direito da caneta (não pinta mais).
+- Tirar o Shift da reta e pôr o Shift no conta-gotas funciona e persiste entre aberturas.
+- Botão da caneta: Mão, Conta-gotas e Atalho (ex.: Desfazer) funcionam por evento de tablet no
+  teste de UI; nenhum deles deixa traço.
+- G3 = 0, GoldenReplay sem regenerar, Windows/Wine com o mesmo resultado.
 
 ---
 

@@ -15,6 +15,11 @@ public:
                                    double pressure, double tilt, double azimuth,
                                    double timestamp = 0.0);
     static void DrawStraightLine(CanvasWidget& widget, Vec2 p0, Vec2 p1);
+    // Shift-Linha (reta do último ponto até o clique) só vale para ferramenta de pincel, sem
+    // transformação, mover ou pan em curso. Decide a guia desenhada e o clique.
+    [[nodiscard]] static bool StraightLineShiftAvailable(const CanvasWidget& widget);
+    // Retângulo de tela da linha-guia da reta (vazio quando ela não aparece).
+    [[nodiscard]] static QRect StraightGuideScreenRect(const CanvasWidget& w);
     static void BeginStrokeTransaction(CanvasWidget& widget);
     static void CommitStrokeTransaction(CanvasWidget& widget);
 

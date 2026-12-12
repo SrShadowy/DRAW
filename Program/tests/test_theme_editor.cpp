@@ -226,14 +226,14 @@ void TestPreferencesCancelReverts() {
 
     bool saw_page = false;
     bool live_applied = false;
-    bool five_tabs = false;
+    bool six_tabs = false;
     QTimer::singleShot(30, [&]() {
         auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
         if (!dialog) {
             return;
         }
         auto* tabs = dialog->findChild<QTabWidget*>();
-        five_tabs = tabs && tabs->count() == 5;
+        six_tabs = tabs && tabs->count() == 6;
         auto* page = dialog->findChild<ThemeEditorPage*>();
         saw_page = page != nullptr;
         if (page) {
@@ -246,7 +246,7 @@ void TestPreferencesCancelReverts() {
     PreferencesDialog::Show(window);
 
     assert(saw_page);
-    assert(five_tabs);
+    assert(six_tabs);
     assert(live_applied);
     assert(Theme::Active().colors.surface.window ==
            ThemePresets::SoftGraphite().colors.surface.window);

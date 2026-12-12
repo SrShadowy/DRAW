@@ -8,9 +8,22 @@ A interface deve sumir durante o trabalho: quem desenha pensa no desenho, não n
 - Mudou um controle, o valor na tela e o motor mudam na hora.
 - Sem animações ou enfeites que disputem atenção com a ilustração.
 - Widgets não devem roubar os atalhos globais (`X`, `H`, `Ctrl +/-`, `Espaço`).
+- Todo atalho de teclado novo entra no registro editável (Preferências → Atalhos), nunca fixo no
+  código. Pincel no estilo Photoshop: `[`/`]` tamanho, `Shift+[`/`Shift+]` dureza, `1`…`0`
+  densidade de 10% a 100%; aumentar/diminuir densidade existem sem tecla de fábrica.
+- `Ctrl+Alt` + arrastar com ferramenta de pincel: a vertical muda o tamanho e a horizontal a
+  densidade, sem pintar; o anel fica no ponto inicial e mostra os dois valores; soltar confirma.
+  O sentido de cada eixo se escolhe em Preferências → Teclas e caneta. Tem prioridade sobre o
+  conta-gotas do `Alt`; `Alt` sozinho continua pegando cor.
 - Entrada interrompida não prende o trabalho: se o soltar do mouse se perder (mouse sem fio
   dormindo/reconectando, foco trocado no meio do arrasto), o traço/navegação termina no próximo
   mover sem botão ou na próxima pressão, e a entrada seguinte volta a valer.
 
 Cores e medidas vêm do tema ([`docs/THEME_SYSTEM.md`](../docs/THEME_SYSTEM.md)). A descrição da
 interface está em [`docs/INTERFACE.md`](../docs/INTERFACE.md).
+- **Teclas e caneta** (Preferências → Teclas e caneta): cada função de modificador (reta, conta-gotas
+  temporário, mão, zoom/girar ao arrastar, proporção/distorcer no transformar, somar/subtrair
+  seleção) escolhe Shift, Ctrl, Alt, Espaço (só a mão) ou Nenhuma; conflito é recusado com aviso.
+  Os dois botões laterais da caneta (clique direito e do meio no driver) escolhem Nenhum, Mão,
+  Conta-gotas, Borracha enquanto segura, Zoom/Girar ao arrastar ou um atalho; botão lateral nunca
+  pinta. De fábrica: botão de baixo = Nenhum, de cima = Mão.

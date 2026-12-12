@@ -80,6 +80,8 @@ public:
     RectI Cancel(Canvas& canvas);
 
     void RotateDegrees(double deg);
+    // Setas: desloca o quadro inteiro em px de canvas. Ignorado durante um arraste de alça.
+    bool Nudge(double dx, double dy);
     void FlipH();
     void FlipV();
 

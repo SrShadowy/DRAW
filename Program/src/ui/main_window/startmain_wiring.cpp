@@ -2,6 +2,7 @@
 // construtor). A ORDEM das conexões importa: o Qt chama os slots na ordem em que foram ligados.
 
 #include "startmain.h"
+#include <memory>
 #include "../shortcuts/keymap_manager.hpp"
 #include "menu_builder.hpp"
 #include "../preferences/preferences_dialog.hpp"
@@ -152,4 +153,25 @@ void StartMain::ConnectViewportAndMenuSignals() {
 
     Draw::MenuBuilder::BuildMenus(*this);
     keymap_manager_ = new Draw::KeymapManager(this, this);
+    // F48: botões da caneta configurados como atalho ou borracha enquanto segura.
+    connect(canvas_widget_, &Draw::CanvasWidget::penShortcutRequested, keymap_manager_,
+            &Draw::KeymapManager::Trigger);
+    // Só alterna se a borracha ainda não estava ativa; ao soltar, desfaz só o que o aperto fez.
+    auto eraser_toggled = std::make_shared<bool>(false);
+    connect(canvas_widget_, &Draw::CanvasWidget::penEraserHoldChanged, this,
+            [this, eraser_toggled](bool held) {
+                auto* panel = GetToolPanelWidget();
+                if (!panel) {
+                    return;
+                }
+                if (held) {
+                    *eraser_toggled = panel->CurrentToolId() != Draw::ToolId::Eraser;
+                }
+                if (*eraser_toggled) {
+                    panel->ToggleEraser();
+                }
+                if (!held) {
+                    *eraser_toggled = false;
+                }
+            });
 }

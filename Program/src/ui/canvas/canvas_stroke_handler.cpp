@@ -2,6 +2,7 @@
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_cursor_region.hpp"
 #include "canvas_widget.hpp"
+#include "../../core/tool_category.hpp"
 #include <cmath>
 #include <algorithm>
 #include <chrono>
@@ -20,6 +21,11 @@ BrushParams EffectiveParams(const BrushEngine& engine) {
 
 // Alcance do filtro suave da tela, em pixels do canvas, para cada lado de um pixel alterado.
 constexpr int kSmoothFilterReachPx = 1;
+// Folga em volta da linha-guia da reta ao repintar: a espessura dela (1,5 px do canvas, escalada
+// pelo zoom) mais o antisserrilhado.
+constexpr double kGuideStrokeCanvasPx = 1.5;
+constexpr int kGuideRepaintSlackPx = 2;
+
 
 } // namespace
 
@@ -82,9 +88,43 @@ void CanvasStrokeHandler::UpdateCursorAt(CanvasWidget& w, QPoint screen_pt) {
     QRect new_rect = CalculateCursorScreenRect(w, screen_pt);
     QRect dirty = w.last_cursor_screen_rect_.isValid() ? w.last_cursor_screen_rect_.united(new_rect) : new_rect;
     w.last_cursor_screen_rect_ = new_rect;
+    // A linha-guia do Shift vai do último ponto até o cursor: fora do anel. Sem repintar a guia
+    // anterior, pedaços dela ficavam na tela como rastro pontilhado.
+    const QRect guide = StraightGuideScreenRect(w);
+    QRegion region(dirty);
+    region += w.last_guide_screen_rect_;
+    region += guide;
+    w.last_guide_screen_rect_ = guide;
+    if (!region.isEmpty()) {
+        w.update(region);
+        return;
+    }
     if (!dirty.isEmpty()) {
         w.update(dirty);
     }
+}
+
+QRect CanvasStrokeHandler::StraightGuideScreenRect(const CanvasWidget& w) {
+    if (!w.ModifierHeld(ModifierFunction::StraightLine) || !StraightLineShiftAvailable(w)) {
+        return QRect();
+    }
+    const Vec2 center(w.width() * 0.5, w.height() * 0.5);
+    const Vec2 a = w.CanvasToScreen(w.last_stroke_point_, center);
+    const Vec2 b = w.CanvasToScreen(w.cursor_canvas_pos_, center);
+    const int margin = static_cast<int>(std::ceil(kGuideStrokeCanvasPx * w.ViewportZoom())) +
+                       kGuideRepaintSlackPx;
+    const QRect line = QRectF(QPointF(a.x, a.y), QPointF(b.x, b.y)).normalized().toAlignedRect();
+    return line.adjusted(-margin, -margin, margin, margin);
+}
+
+bool CanvasStrokeHandler::StraightLineShiftAvailable(const CanvasWidget& w) {
+    if (!w.has_last_stroke_point_ || w.ModifierHeld(ModifierFunction::Pan)) {
+        return false;
+    }
+    if (w.transform_tool_.IsActive() || w.move_tool_.IsActive()) {
+        return false;
+    }
+    return IsPresetToolCategory(GetToolCategory(w.active_tool_id_));
 }
 
 void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {

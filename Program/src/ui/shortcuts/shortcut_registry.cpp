@@ -67,6 +67,28 @@ bool ShortcutRegistry::IsReserved(const QKeySequence& sequence) {
     return key == Qt::Key_Tab || key == Qt::Key_Backtab || key == Qt::Key_Space;
 }
 
+bool ShortcutRegistry::IsModifierOnlyKey(int key) noexcept {
+    switch (key) {
+        case Qt::Key_Shift:
+        case Qt::Key_Control:
+        case Qt::Key_Meta:
+        case Qt::Key_Alt:
+        case Qt::Key_AltGr:
+        case Qt::Key_Super_L:
+        case Qt::Key_Super_R:
+        case Qt::Key_Hyper_L:
+        case Qt::Key_Hyper_R:
+        case Qt::Key_Mode_switch:
+        case Qt::Key_CapsLock:
+        case Qt::Key_NumLock:
+        case Qt::Key_ScrollLock:
+        case Qt::Key_unknown:
+            return true;
+        default:
+            return false;
+    }
+}
+
 const ShortcutBinds& ShortcutRegistry::Binds(ShortcutAction action) const noexcept {
     return binds_[static_cast<size_t>(action)];
 }
@@ -113,7 +135,7 @@ ShortcutAssignResult ShortcutRegistry::Assign(ShortcutAction action, size_t slot
         Clear(action, slot);
         return {};
     }
-    if (sequence.count() != 1) {
+    if (sequence.count() != 1 || IsModifierOnlyKey(sequence[0].key())) {
         return {ShortcutAssignStatus::InvalidSequence, std::nullopt};
     }
     if (IsReserved(sequence)) {
@@ -195,6 +217,15 @@ void ShortcutActionBinder::Bind(ShortcutAction action, QAction* qaction,
     }
     bound_.emplace_back(action, QPointer<QAction>(qaction));
     qaction->setShortcuts(registry.ActiveSequences(action));
+}
+
+QAction* ShortcutActionBinder::Find(ShortcutAction action) const {
+    for (const auto& [bound_action, qaction] : bound_) {
+        if (bound_action == action && qaction) {
+            return qaction;
+        }
+    }
+    return nullptr;
 }
 
 void ShortcutActionBinder::ApplyAll(const ShortcutRegistry& registry) const {

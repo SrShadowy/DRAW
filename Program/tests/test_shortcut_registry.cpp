@@ -7,6 +7,7 @@
 #include <QKeySequence>
 #include <cassert>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -295,6 +296,52 @@ void TestSanitizeShortcuts() {
     assert(s.shortcut_overrides.size() == kMaxShortcutOverrides);
 }
 
+// Teste 10 — atalhos de pincel e ajuste fino pelas setas (padrões no estilo Photoshop), todos
+// editáveis como os demais; [ e ] continuam com o mesmo efeito de quando eram fixos no canvas.
+void TestBrushAndNudgeDefaults() {
+    std::cout << "[10] atalhos de pincel e setas de ajuste fino..." << std::endl;
+    const ShortcutRegistry reg;
+    struct Expected {
+        const char* key;
+        ShortcutAction action;
+    };
+    const Expected expected[] = {
+        {"[", ShortcutAction::BrushSizeDown},       {"]", ShortcutAction::BrushSizeUp},
+        {"Shift+{", ShortcutAction::BrushHardnessDown}, {"Shift+[", ShortcutAction::BrushHardnessDown},
+        {"Shift+}", ShortcutAction::BrushHardnessUp},   {"Shift+]", ShortcutAction::BrushHardnessUp},
+        {"1", ShortcutAction::BrushDensity10},      {"5", ShortcutAction::BrushDensity50},
+        {"0", ShortcutAction::BrushDensity100},
+        {"Left", ShortcutAction::NudgeLeft},        {"Right", ShortcutAction::NudgeRight},
+        {"Up", ShortcutAction::NudgeUp},            {"Down", ShortcutAction::NudgeDown},
+        {"Shift+Left", ShortcutAction::NudgeLeftLarge}, {"Shift+Down", ShortcutAction::NudgeDownLarge},
+    };
+    for (const auto& e : expected) {
+        assert(FindsAction(reg, e.key, e.action));
+    }
+    assert(reg.ActiveSequences(ShortcutAction::BrushDensityUp).isEmpty());   // sem tecla de fábrica
+
+    const auto left = NudgeOfShortcutAction(ShortcutAction::NudgeLeft);
+    assert(left && left->dx == -kNudgeStepPx && left->dy == 0);
+    const auto down = NudgeOfShortcutAction(ShortcutAction::NudgeDownLarge);
+    assert(down && down->dx == 0 && down->dy == kNudgeLargeStepPx);
+    assert(!NudgeOfShortcutAction(ShortcutAction::ToolPen));
+
+    constexpr double kEps = 1e-9;
+    assert(std::abs(*DensityOfShortcutAction(ShortcutAction::BrushDensity10) - 0.1) < kEps);
+    assert(std::abs(*DensityOfShortcutAction(ShortcutAction::BrushDensity70) - 0.7) < kEps);
+    assert(std::abs(*DensityOfShortcutAction(ShortcutAction::BrushDensity100) - 1.0) < kEps);
+    assert(!DensityOfShortcutAction(ShortcutAction::BrushSizeUp));
+
+    // Editável e persistente como as demais: trocar a seta por outra tecla vai para os overrides.
+    ShortcutRegistry edited;
+    assert(edited.Assign(ShortcutAction::NudgeLeft, 0, Seq("Alt+Left")).Ok());
+    const auto records = edited.ToOverrides();
+    ShortcutRegistry loaded;
+    loaded.ApplyOverrides(records);
+    assert(FindsAction(loaded, "Alt+Left", ShortcutAction::NudgeLeft));
+    assert(!loaded.Find(Seq("Left")).has_value());
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -310,7 +357,8 @@ int main(int argc, char** argv) {
     TestOverridesRobustness();
     TestSettingsFileAppendix();
     TestSanitizeShortcuts();
+    TestBrushAndNudgeDefaults();
 
-    std::cout << "[PASS] ShortcutRegistry: all 9 checks passed." << std::endl;
+    std::cout << "[PASS] ShortcutRegistry: all 10 checks passed." << std::endl;
     return 0;
 }

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(DRAW VERSION 0.2.22 LANGUAGES CXX)
+project(DRAW VERSION 0.2.23 LANGUAGES CXX)
 if (WIN32)
     enable_language(RC)
 endif()
@@ -166,6 +166,7 @@ set(ENGINE_SOURCES
     src/io/user_settings_palette_io.cpp
     src/io/user_settings_shape_io.cpp
     src/io/user_settings_update_io.cpp
+    src/io/user_settings_input_io.cpp
     src/io/workspace_profile_io.cpp
     src/io/abr_reader.cpp
     src/io/utf16_text.cpp
@@ -279,9 +280,11 @@ set(UI_SOURCES
     src/ui/canvas/canvas_linework_overlay.cpp
     src/ui/canvas/canvas_key_handler.cpp
     src/ui/canvas/canvas_pointer_handler.cpp
+    src/ui/canvas/canvas_input_filter.cpp
     src/ui/canvas/canvas_tool_dispatcher.cpp
     src/ui/canvas/canvas_bucket_handler.cpp
     src/ui/canvas/canvas_auto_shape_handler.cpp
+    src/ui/canvas/canvas_brush_drag_handler.cpp
     src/ui/canvas/canvas_navigation_handler.cpp
     src/ui/canvas/selection_cursor.cpp
     src/ui/canvas/canvas_selection_handler.cpp
@@ -293,6 +296,7 @@ set(UI_SOURCES
     src/ui/shortcuts/shortcut_actions.cpp
     src/ui/shortcuts/shortcut_registry.cpp
     src/ui/preferences/shortcuts_preferences_page.cpp
+    src/ui/preferences/input_preferences_page.cpp
     src/ui/preferences/theme_preview_session.cpp
     src/ui/preferences/theme_editor_page.cpp
     src/ui/preferences/theme_editor_support.cpp
@@ -316,6 +320,7 @@ set(UI_SOURCES
     src/ui/common/app_appearance.cpp
     src/ui/common/app_appearance.hpp
     src/ui/common/ui_icons.cpp
+    src/ui/common/windows_ink_feedback.cpp
     src/ui/common/ui_icons_glyphs.cpp
     src/ui/common/ui_icons_linework.cpp
     src/ui/dialogs/about_dialog.cpp

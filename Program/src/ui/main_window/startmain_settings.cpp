@@ -94,6 +94,7 @@ void StartMain::ApplyUserSettings() {
         canvas_widget_->SetBucketOptions(s.bucket);
         canvas_widget_->SetWandOptions(s.wand);
         canvas_widget_->SetAutoShapeSettings(s.auto_shape);   // F26
+        canvas_widget_->SetInputSettings(s.input);            // F48
     }
 }
 

@@ -1,4 +1,6 @@
 #include "selection_launcher_widget.hpp"
+#include "canvas_input_filter.hpp"
+#include <QMouseEvent>
 #include "../theme/project/workspace_widgets_theme.hpp"
 #include <algorithm>
 #include <QApplication>
@@ -144,13 +146,28 @@ void SelectionLauncherWidget::HandleTabletOnButton(QPushButton* btn, QTabletEven
     }
 }
 
+// F45: palma ou dedo (Windows Ink) e a cópia de mouse da caneta não apertam Aplicar/Cancelar.
+bool SelectionLauncherWidget::IgnoresMouse(QEvent* event) const {
+    const QEvent::Type type = event->type();
+    if (type != QEvent::MouseButtonPress && type != QEvent::MouseButtonRelease &&
+        type != QEvent::MouseButtonDblClick) {
+        return false;
+    }
+    return ShouldIgnoreMouse(*static_cast<QMouseEvent*>(event), tablet_seen_);
+}
+
 bool SelectionLauncherWidget::eventFilter(QObject* watched, QEvent* event) {
     auto* btn = qobject_cast<QPushButton*>(watched);
     if (btn) {
+        if (IgnoresMouse(event)) {
+            event->accept();
+            return true;
+        }
         if (event->type() == QEvent::TabletPress ||
             event->type() == QEvent::TabletMove ||
             event->type() == QEvent::TabletRelease) {
             auto* te = static_cast<QTabletEvent*>(event);
+            tablet_seen_ = true;
             HandleTabletOnButton(btn, te);
             te->accept();
             return true;
@@ -160,6 +177,7 @@ bool SelectionLauncherWidget::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void SelectionLauncherWidget::tabletEvent(QTabletEvent* event) {
+    tablet_seen_ = true;
     QPoint global_pos = event->globalPosition().toPoint();
     QWidget* child = childAt(mapFromGlobal(global_pos));
     auto* btn = qobject_cast<QPushButton*>(child);

@@ -181,7 +181,17 @@ RectI TransformTool::Cancel(Canvas& canvas) {
     } else {
         Layer* layer = canvas.ActiveLayer();
         if (layer) {
-            BlitImageToLayer(*layer, captured_image_, src_rect_.x0, src_rect_.y0);
+            // Devolve os ladrilhos guardados no Begin, byte a byte. Recolar `captured_image_`
+            // (QImage pré-multiplicada) arredondava a borda semitransparente do desenho.
+            for (const auto& [key, tile] : orig_tiles_) {
+                const int32_t tx = SparseGrid::KeyToTileX(key);
+                const int32_t ty = SparseGrid::KeyToTileY(key);
+                if (tile) {
+                    *layer->Grid().GetOrCreateTile(tx, ty) = *tile;
+                } else {
+                    layer->Grid().RemoveTile(tx, ty);
+                }
+            }
         }
     }
 
@@ -198,6 +208,17 @@ QRectF TransformTool::GetHandleRect(TransformHandle handle) const {
 
 TransformHandle TransformTool::HitTest(Vec2 pos) const {
     return TransformOverlay::HitTest(pos, corners_);
+}
+
+bool TransformTool::Nudge(double dx, double dy) {
+    if (!is_active_ || current_handle_ != TransformHandle::None) {
+        return false;
+    }
+    for (QPointF& corner : corners_) {
+        corner += QPointF(dx, dy);
+    }
+    dst_rect_.translate(dx, dy);
+    return true;
 }
 
 bool TransformTool::MousePress(Vec2 canvas_pos) {

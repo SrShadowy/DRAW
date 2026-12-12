@@ -876,6 +876,11 @@ input[type=range] {
     grid-template-columns: 1fr;
     max-width: 560px;
   }
+
+  /* espaço no fim para os botões flutuantes não cobrirem a nota */
+  .roadmap {
+    padding-bottom: 5rem;
+  }
 }
 
 /* galeria */

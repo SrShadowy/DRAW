@@ -4,6 +4,7 @@
 #include "../src/render/renderer.hpp"
 #include "../src/render/tile_projection_cache.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
+#include "../src/ui/canvas/canvas_key_handler.hpp"
 #include "../src/ui/document/document_controller.hpp"
 #include "../src/ui/dialogs/new_canvas_dialog.hpp"
 #include "../src/ui/layers/layer_action_handler.hpp"
@@ -78,9 +79,10 @@ void TestCanvasPointerKeyCropAndUndoRedo() {
     assert(canvas->Width() == 256);
     assert(canvas->Height() == 256);
 
+    // [ e ] saíram do canvas para os atalhos editáveis (KeymapManager): sem a janela principal não
+    // há teclado de atalhos, então aqui vale o comando. A tecla na janela real: ShortcutsUi [6].
     const double initial_size = engine.Params().size;
-    QKeyEvent key_grow(QEvent::KeyPress, Qt::Key_BracketRight, Qt::NoModifier);
-    QApplication::sendEvent(&widget, &key_grow);
+    CanvasKeyHandler::StepBrushSize(widget, true);
     assert(engine.Params().size > initial_size);
 
     QKeyEvent key_select_all(QEvent::KeyPress, Qt::Key_A, Qt::ControlModifier);

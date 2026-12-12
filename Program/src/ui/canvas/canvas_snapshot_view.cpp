@@ -1,4 +1,5 @@
 #include "canvas_snapshot_view.hpp"
+#include "canvas_input_filter.hpp"
 #include "../theme/theme.hpp"
 #include <QMouseEvent>
 #include <QPainter>
@@ -45,10 +46,14 @@ void CanvasSnapshotView::paintEvent(QPaintEvent* /*event*/) {
 
 void CanvasSnapshotView::mousePressEvent(QMouseEvent* event) {
     event->accept();
+    if (ShouldIgnoreMouse(*event, tablet_seen_)) {   // F45: palma, dedo ou cópia da caneta
+        return;
+    }
     emit clicked();
 }
 
 void CanvasSnapshotView::tabletEvent(QTabletEvent* event) {
+    tablet_seen_ = true;
     if (event->type() == QEvent::TabletPress) {
         event->accept();
         emit clicked();

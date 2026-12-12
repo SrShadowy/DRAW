@@ -35,6 +35,10 @@ public:
 signals:
     void assignmentRefused(const QString& message);
 
+protected:
+    // Engole AltGr/Super sozinhos antes do capturador (senão viram um símbolo desconhecido).
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
     void BuildTree();
     void CommitEditor(ShortcutAction action, size_t slot);

@@ -33,6 +33,7 @@ protected:
 private:
     QPixmap snapshot_;
     QString hint_;
+    bool tablet_seen_ = false;   // F45: depois da caneta como tablet, o mouse dela é cópia
 };
 
 } // namespace Draw

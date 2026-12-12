@@ -414,6 +414,11 @@ draw_suite_test(test_suite_engine AutoShape test_auto_shape.cpp)
 
 # F26 — forma automática no CanvasWidget real (tempo dos eventos, histórico de dois passos).
 draw_suite_test(test_suite_ui AutoShapeUi test_auto_shape_ui.cpp)
+# F45: toque e cópia da caneta (Windows Ink) não pintam.
+draw_suite_test(test_suite_ui InputFilter test_input_filter.cpp)
+draw_suite_test(test_suite_ui PenButtonsUi test_pen_buttons_ui.cpp)
+# F36c: Ctrl+Alt + arrastar muda tamanho e densidade do pincel.
+draw_suite_test(test_suite_ui BrushDragUi test_brush_drag_ui.cpp)
 
 # F21b/F21c/F21d — editor de pincel (parâmetros do catálogo, teste fiel, ponta e textura desenhadas).
 draw_suite_test(test_suite_ui BrushEditor test_brush_editor.cpp)

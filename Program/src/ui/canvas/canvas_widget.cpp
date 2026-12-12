@@ -1,4 +1,6 @@
 #include "canvas_widget.hpp"
+#include "canvas_input_filter.hpp"
+#include "../common/windows_ink_feedback.hpp"
 #include "canvas_key_handler.hpp"
 #include "canvas_pointer_handler.hpp"
 #include "canvas_selection_handler.hpp"
@@ -145,6 +147,7 @@ void CanvasWidget::focusOutEvent(QFocusEvent* ev) {
     is_space_held_ = false;
     is_shift_held_ = false;
     is_ctrl_held_ = false;
+    is_alt_held_ = false;
     is_panning_ = false;
     active_nav_mode_ = NavMode::None;
     UpdateCursorShape();
@@ -178,6 +181,10 @@ void CanvasWidget::keyReleaseEvent(QKeyEvent* event) {
 }
 
 void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
+    if (ShouldIgnoreMouse(*event, tablet_seen_)) {
+        event->accept();
+        return;
+    }
     if (event->button() == Qt::LeftButton) {
         if (transform_tool_.IsActive()) {
             CanvasSelectionHandler::ConfirmTransform(*this);
@@ -197,11 +204,61 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
     QWidget::mouseDoubleClickEvent(event);
 }
 
+bool CanvasWidget::ModifierHeld(ModifierFunction function, Qt::KeyboardModifiers event_mods) const noexcept {
+    switch (input_settings_.KeyOf(function)) {
+        case ModifierKey::None:
+            return false;
+        case ModifierKey::Shift:
+            return is_shift_held_ || (event_mods & Qt::ShiftModifier);
+        case ModifierKey::Ctrl:
+            return is_ctrl_held_ || (event_mods & Qt::ControlModifier);
+        case ModifierKey::Alt:
+            return is_alt_held_ || (event_mods & Qt::AltModifier);
+        case ModifierKey::Space:
+            return is_space_held_;
+    }
+    return false;
+}
+
+bool CanvasWidget::TempEyedropperHeld(Qt::KeyboardModifiers event_mods) const noexcept {
+    if (!ModifierHeld(ModifierFunction::TempEyedropper, event_mods)) {
+        return false;
+    }
+    const ModifierKey key = input_settings_.KeyOf(ModifierFunction::TempEyedropper);
+    const auto shares = [this, key](ModifierFunction function) {
+        return input_settings_.KeyOf(function) == key;
+    };
+    if (IsTransformActive() &&
+        (shares(ModifierFunction::TransformKeepAspect) || shares(ModifierFunction::TransformDistort))) {
+        return false;
+    }
+    if (IsSelectionTool(active_tool_id_) &&
+        (shares(ModifierFunction::SelectionAdd) || shares(ModifierFunction::SelectionSubtract))) {
+        return false;
+    }
+    return true;
+}
+
+bool CanvasWidget::event(QEvent* event) {
+    InputDiagnostics::Log(event);   // F45a: só com DRAW_INPUT_LOG=1
+    // F45b: dedo e palma (Windows Ink) não pintam. Aceitar o toque impede o Qt de convertê-lo em
+    // clique de mouse; nada mais o usa no canvas.
+    if (IsTouchEvent(event->type())) {
+        event->accept();
+        return true;
+    }
+    if (event->type() == QEvent::Show) {
+        DisableWindowsInkFeedback(this);   // F45c; a janela muda ao flutuar o canvas
+    }
+    return QWidget::event(event);
+}
+
 void CanvasWidget::paintEvent(QPaintEvent* event) {
     CanvasRenderHandler::Paint(*this, event);
 }
 
 void CanvasWidget::tabletEvent(QTabletEvent* event) {
+    tablet_seen_ = true;
     CanvasPointerHandler::HandleTabletEvent(*this, event);
 }
 

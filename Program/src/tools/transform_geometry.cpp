@@ -86,7 +86,13 @@ bool DragCornerScale(int corner_idx,
     double r2 = (std::abs(c2_start) > kMinScaleDenominator) ? (c2 / c2_start) : 1.0;
 
     if (keep_aspect) {
-        const double s = (std::abs(r1 - 1.0) > std::abs(r2 - 1.0)) ? r1 : r2;
+        // Escala única = projeção do canto arrastado na diagonal que sai da âncora. Acompanha o
+        // cursor sem pular entre os eixos (escolher o eixo que mais variou dava saltos).
+        const double diag_len_sq = d_start.x() * d_start.x() + d_start.y() * d_start.y();
+        if (diag_len_sq <= kMinScaleDenominator) {
+            return false;
+        }
+        const double s = (cur_d.x() * d_start.x() + cur_d.y() * d_start.y()) / diag_len_sq;
         r1 = s;
         r2 = s;
         c1 = r1 * c1_start;
@@ -101,10 +107,19 @@ bool DragCornerScale(int corner_idx,
     return true;
 }
 
+// Alça lateral com Shift: o quadro inteiro escala por igual em volta do meio da borda oposta,
+// então a outra dimensão acompanha e a proporção não quebra.
+void ScaleQuadAboutPoint(const QPointF src[4], QPointF dst[4], QPointF pivot, double s) noexcept {
+    for (int i = 0; i < 4; ++i) {
+        dst[i] = pivot + (src[i] - pivot) * s;
+    }
+}
+
 bool DragEdgeScale(TransformHandle handle,
                    const QPointF drag_start_corners[4],
                    double dx,
                    double dy,
+                   bool keep_aspect,
                    QRectF& dst_rect,
                    QPointF corners[4]) {
     auto [m1, m2] = TransformOverlay::GetEdgeIndices(handle);
@@ -130,8 +145,14 @@ bool DragEdgeScale(TransformHandle handle,
 
     const QPointF u = dir / len;
     const double proj = dx * u.x() + dy * u.y();
-    corners[m1] = drag_start_corners[m1] + u * proj;
-    corners[m2] = drag_start_corners[m2] + u * proj;
+    if (keep_aspect) {
+        const QPointF moved_mid = (drag_start_corners[m1] + drag_start_corners[m2]) * 0.5;
+        const QPointF pivot = moved_mid - dir;   // meio da borda oposta
+        ScaleQuadAboutPoint(drag_start_corners, corners, pivot, (len + proj) / len);
+    } else {
+        corners[m1] = drag_start_corners[m1] + u * proj;
+        corners[m2] = drag_start_corners[m2] + u * proj;
+    }
     dst_rect = QRectF(corners[0], corners[2]).normalized();
     return true;
 }
@@ -211,7 +232,7 @@ bool ApplyTransformDrag(TransformMode mode,
         return true;
     }
 
-    if (DragEdgeScale(handle, drag_start_corners, dx, dy, dst_rect, corners)) {
+    if (DragEdgeScale(handle, drag_start_corners, dx, dy, keep_aspect, dst_rect, corners)) {
         return true;
     }
 

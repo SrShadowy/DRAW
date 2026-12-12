@@ -1,7 +1,9 @@
 #include "canvas_render_handler.hpp"
 #include "canvas_widget.hpp"
+#include "canvas_brush_drag_handler.hpp"
 #include "canvas_overlay_renderer.hpp"
 #include "canvas_linework_handler.hpp"
+#include "canvas_stroke_handler.hpp"
 #include "../qt_bridge/renderer_qt_adapter.hpp"
 #include "../../core/types.hpp"
 #include "../../core/sparse_grid.hpp"
@@ -351,23 +353,24 @@ void CanvasRenderHandler::DrawOverlays(CanvasWidget& w, QPainter& painter) {
     // 4. Transformação Livre (Ctrl+T)
     w.transform_tool_.DrawOverlay(painter, *w.canvas_);
     // 5. Linha Guia de Reta (Shift-Linha estilo SAI 2)
-    if (w.is_shift_held_ && w.has_last_stroke_point_) {
+    if (w.ModifierHeld(ModifierFunction::StraightLine) && CanvasStrokeHandler::StraightLineShiftAvailable(w)) {
         CanvasOverlayRenderer::DrawStraightLineGuide(painter, w.last_stroke_point_,
                                                      w.cursor_canvas_pos_);
     }
     // 6. Círculo do Pincel
-    if (!w.is_space_held_ && w.active_tool_id_ != ToolId::Hand &&
+    if (!w.ModifierHeld(ModifierFunction::Pan) && w.active_tool_id_ != ToolId::Hand &&
         (w.active_tool_id_ == ToolId::Pen || w.active_tool_id_ == ToolId::Brush ||
          w.active_tool_id_ == ToolId::Airbrush || w.active_tool_id_ == ToolId::Water ||
          w.active_tool_id_ == ToolId::Marker || w.active_tool_id_ == ToolId::Eraser ||
          w.active_tool_id_ == ToolId::Blur || w.active_tool_id_ == ToolId::Smudge)) {
         CanvasOverlayRenderer::DrawBrushCursor(painter, w.view_state_.zoom,
-                                               w.cursor_canvas_pos_,
+                                               CanvasBrushDragHandler::RingCenter(w),
                                                w.brush_engine_.Params().size);
     }
 
     const QTransform canvas_to_screen = painter.transform();
     painter.restore();
+    CanvasBrushDragHandler::DrawReadout(painter, w);   // F36c: tamanho e densidade ao vivo
 
     // 7. Previews de tracos e cursores dos participantes do Draw Coop - em coordenadas de tela
     w.coop_strokes_.Draw(painter, canvas_to_screen, w.canvas_.get());

@@ -10,7 +10,7 @@ class CanvasWidget;
 
 class CanvasNavigationHandler {
 public:
-    static bool HandlePress(CanvasWidget& w, QPoint pos, bool ctrl, bool shift, bool space);
+    static bool HandlePress(CanvasWidget& w, QPoint pos, bool drag_zoom, bool drag_rotate, bool pan);
     static bool HandleMove(CanvasWidget& w, QPoint pos, Vec2 c_pos);
     static bool HandleRelease(CanvasWidget& w);
     static void ClampPan(CanvasWidget& w);

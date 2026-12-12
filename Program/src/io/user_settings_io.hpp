@@ -4,6 +4,7 @@
 #include "user_settings_palette_io.hpp"
 #include "user_settings_shape_io.hpp"
 #include "user_settings_update_io.hpp"
+#include "user_settings_input_io.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -77,6 +78,8 @@ struct UserSettings {
     AutoShapeSettings auto_shape;
     // F37: verificar atualizações ao abrir (anexo próprio, ver user_settings_update_io.hpp).
     UpdateSettings updates;
+    // F48: teclas modificadoras e botões da caneta (anexo próprio, ver user_settings_input_io.hpp).
+    InputSettings input;
 };
 
 class UserSettingsIO {

@@ -1,7 +1,9 @@
 #pragma once
 
 #include "../../brush/stroke_auto_shape.hpp"
+#include "../../io/user_settings_input_io.hpp"
 #include "canvas_auto_shape_handler.hpp"
+#include "canvas_brush_drag_handler.hpp"
 #include <QWidget>
 #include <functional>
 #include <QTabletEvent>
@@ -65,6 +67,7 @@ class CanvasWidget : public QWidget {
     friend class CanvasLineworkHandler;
     friend class CanvasBucketHandler;
     friend class CanvasAutoShapeHandler;
+    friend class CanvasBrushDragHandler;
     friend class LineworkOps;
 
 public:
@@ -151,6 +154,11 @@ public:
     [[nodiscard]] bool IsBusy() const noexcept;
     [[nodiscard]] CanvasBusyOverlay* BusyOverlay() noexcept { return busy_overlay_; }
     [[nodiscard]] ToolId ActiveToolId() const noexcept { return active_tool_id_; }
+    [[nodiscard]] bool IsTransformActive() const noexcept { return transform_tool_.IsActive(); }
+    // Área de tela da linha-guia do Shift no último movimento (vazia sem guia); entra na repintura
+    // seguinte para apagar a guia anterior.
+    [[nodiscard]] QRect StraightGuideRepaintRect() const noexcept { return last_guide_screen_rect_; }
+    [[nodiscard]] QRectF TransformBoundingBox() const { return transform_tool_.GetBoundingBox(); }
 
     // Draw Coop (F14/C2): grampo do traco e trava de edicoes que ainda nao sincronizam.
     // Vazio fora de sala (nada muda). Instalado pelo CoopController.
@@ -223,6 +231,16 @@ public slots:
     void SetBucketOptions(const BucketSettings& options) noexcept { bucket_options_ = options; }
     void SetWandOptions(const BucketSettings& options) noexcept { wand_options_ = options; }
     void SetAutoShapeSettings(const AutoShapeSettings& settings) noexcept { auto_shape_ = settings; }   // F26
+    // F48: teclas modificadoras e botões da caneta vindos das Preferências.
+    void SetInputSettings(const InputSettings& settings) noexcept { input_settings_ = settings; }
+    [[nodiscard]] const InputSettings& GetInputSettings() const noexcept { return input_settings_; }
+    // A tecla que a tabela dá a `function` está segurada (teclas acompanhadas pelo canvas ou os
+    // modificadores do evento em `event_mods`).
+    [[nodiscard]] bool ModifierHeld(ModifierFunction function,
+                                    Qt::KeyboardModifiers event_mods = Qt::NoModifier) const noexcept;
+    // Conta-gotas temporário segurado e não cedido à ferramenta (transformar e seleção vencem
+    // quando a tecla é a mesma).
+    [[nodiscard]] bool TempEyedropperHeld(Qt::KeyboardModifiers event_mods) const noexcept;
     void ExecuteCrop();
     void InvertSelection(); void SelectAll(); void Deselect();
     void ClearSelection();
@@ -287,8 +305,13 @@ signals:
     void historyChanged();
     void groupShortcutRequested();
     void brushParamsChanged(const BrushParams& params);
+    // F48: botão lateral da caneta configurado como atalho (id estável do registro).
+    void penShortcutRequested(const QString& action_key);
+    // F48: botão lateral configurado como borracha enquanto segura (true ao apertar, false ao soltar).
+    void penEraserHoldChanged(bool held);
 
 protected:
+    bool event(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
@@ -362,17 +385,25 @@ private:
     bool is_panning_ = false;
     QPoint last_pan_pos_;
 
-    enum class NavMode { None, Pan, Zoom, Rotate, Eyedropper };
+    enum class NavMode { None, Pan, Zoom, Rotate, Eyedropper, BrushAdjust };
     NavMode active_nav_mode_ = NavMode::None;
     QPoint nav_start_pos_;
     double nav_start_val_ = 0.0;
     Vec2 nav_start_pan_{0.0, 0.0};
     Color32 nav_picked_color_{};   // última cor do conta-gotas com Alt (vira o colorPicked ao soltar)
+    BrushDragState brush_drag_;    // F36c: Ctrl+Alt + arrastar (NavMode::BrushAdjust)
     bool is_ctrl_held_ = false;
 
+    InputSettings input_settings_;   // F48
+    // F45: a caneta já chegou como tablet; o mouse que ela gerar em seguida é cópia e é ignorado.
+    bool tablet_seen_ = false;
+    // F48: o gesto atual começou num botão lateral da caneta.
+    enum class PenButtonGesture : uint8_t { None, Swallow, Navigation, Eraser };
+    PenButtonGesture pen_button_gesture_ = PenButtonGesture::None;
     bool has_last_stroke_point_ = false;
     Vec2 last_stroke_point_{0, 0};
     bool is_shift_held_ = false;
+    bool is_alt_held_ = false;   // F48: Alt pode ser a tecla de qualquer função da tabela
     bool is_space_held_ = false;
     SparseGrid coop_move_before_;   // camada antes do arrasto do mover (so na sala)
     int coop_move_layer_ = 0;
@@ -386,6 +417,7 @@ private:
     LineworkToolState linework_state_;
     Vec2 cursor_canvas_pos_{0, 0};
     QRect last_cursor_screen_rect_;
+    QRect last_guide_screen_rect_;   // linha-guia do Shift no último quadro (para apagá-la)
     std::unique_ptr<DocumentTransaction> stroke_tx_;
     std::string record_file_path_;
     StrokeSession recorded_session_;

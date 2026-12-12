@@ -1,5 +1,6 @@
 #include "keymap_manager.hpp"
 #include "../canvas/canvas_key_handler.hpp"
+#include "../canvas/canvas_widget.hpp"
 #include "../canvas/floating_canvas_host.hpp"
 #include "shortcut_registry.hpp"
 #include "../tool_panels/tool_palette.hpp"
@@ -113,12 +114,65 @@ bool DispatchPaintingShortcut(StartMain* window, ShortcutAction action) {
     return true;
 }
 
+// Setas: so consome a tecla quando algo se moveu de fato (transformacao, Mover ou selecao). Um
+// controle deslizante com foco segue recebendo as setas, como sempre.
+bool DispatchNudgeShortcut(StartMain* window, NudgeDelta delta) {
+    auto* canvas = window->GetCanvasWidget();
+    if (!canvas) {
+        return false;
+    }
+    const QWidget* focus = QApplication::focusWidget();
+    if (focus && focus->inherits("QAbstractSlider")) {
+        return false;
+    }
+    return CanvasKeyHandler::Nudge(*canvas, delta.dx, delta.dy);
+}
+
+bool DispatchBrushShortcut(StartMain* window, ShortcutAction action) {
+    auto* canvas = window->GetCanvasWidget();
+    if (!canvas) {
+        return false;
+    }
+    if (const auto density = DensityOfShortcutAction(action)) {
+        CanvasKeyHandler::SetBrushDensity(*canvas, *density);
+        return true;
+    }
+    switch (action) {
+        case ShortcutAction::BrushSizeDown:
+        case ShortcutAction::BrushSizeUp:
+            CanvasKeyHandler::StepBrushSize(*canvas, action == ShortcutAction::BrushSizeUp);
+            return true;
+        case ShortcutAction::BrushDensityDown:
+        case ShortcutAction::BrushDensityUp:
+            CanvasKeyHandler::StepBrushDensity(*canvas, action == ShortcutAction::BrushDensityUp);
+            return true;
+        case ShortcutAction::BrushHardnessDown:
+        case ShortcutAction::BrushHardnessUp:
+            CanvasKeyHandler::StepBrushHardness(*canvas, action == ShortcutAction::BrushHardnessUp);
+            return true;
+        default:
+            return false;
+    }
+}
+
+[[nodiscard]] bool IsBrushShortcut(ShortcutAction action) noexcept {
+    const auto value = static_cast<int>(action);
+    return value >= static_cast<int>(ShortcutAction::BrushSizeDown) &&
+           value <= static_cast<int>(ShortcutAction::BrushDensity100);
+}
+
 // Acoes que o KeymapManager executa. As de documento sao o fallback de sempre para quando a QAction
 // do menu nao recebe o atalho (ex.: barra de menus escondida); as demais acoes de menu ficam so na
 // QAction, como antes da F12.
 bool DispatchShortcutAction(StartMain* window, ShortcutAction action) {
     if (const auto tool = ToolOfShortcutAction(action)) {
         return SelectToolShortcut(window, *tool);
+    }
+    if (const auto nudge = NudgeOfShortcutAction(action)) {
+        return DispatchNudgeShortcut(window, *nudge);
+    }
+    if (IsBrushShortcut(action)) {
+        return DispatchBrushShortcut(window, action);
     }
     switch (action) {
         case ShortcutAction::ToggleEraser:
@@ -199,6 +253,23 @@ bool KeymapManager::eventFilter(QObject* watched, QEvent* event) {
     }
 
     return QObject::eventFilter(watched, event);
+}
+
+bool KeymapManager::Trigger(const QString& action_key) {
+    const std::string key = action_key.toStdString();
+    const auto action = ShortcutActionFromKey(key);
+    if (!action || !window_) {
+        return false;
+    }
+    if (DispatchShortcutAction(window_, *action)) {
+        return true;
+    }
+    QAction* qaction = window_->shortcut_binder_.Find(*action);
+    if (!qaction || !qaction->isEnabled()) {
+        return false;
+    }
+    qaction->trigger();
+    return true;
 }
 
 bool KeymapManager::HandleKeyPress(QKeyEvent* event) {

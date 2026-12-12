@@ -1,4 +1,5 @@
 #include "canvas_navigation_handler.hpp"
+#include "canvas_brush_drag_handler.hpp"
 #include "canvas_widget.hpp"
 #include "selection_cursor.hpp"
 #include "../../core/types.hpp"
@@ -16,17 +17,17 @@ constexpr double kMinZoomChangeEpsilon = 1e-6;
 
 } // namespace
 
-bool CanvasNavigationHandler::HandlePress(CanvasWidget& w, QPoint pos, bool ctrl, bool shift, bool space) {
-    if (!space && w.active_nav_mode_ == CanvasWidget::NavMode::None) {
+bool CanvasNavigationHandler::HandlePress(CanvasWidget& w, QPoint pos, bool drag_zoom, bool drag_rotate, bool pan) {
+    if (!pan && w.active_nav_mode_ == CanvasWidget::NavMode::None) {
         return false;
     }
-    if (ctrl) {
+    if (drag_zoom) {
         w.active_nav_mode_ = CanvasWidget::NavMode::Zoom;
         w.nav_start_pos_ = pos;
         w.nav_start_val_ = w.ViewportZoom();
         w.nav_start_pan_ = w.ViewportPan();
         w.setCursor(Qt::SizeVerCursor);
-    } else if (shift) {
+    } else if (drag_rotate) {
         w.active_nav_mode_ = CanvasWidget::NavMode::Rotate;
         w.nav_start_pos_ = pos;
         w.nav_start_val_ = w.ViewportRotation();
@@ -78,6 +79,8 @@ bool CanvasNavigationHandler::HandleMove(CanvasWidget& w, QPoint pos, Vec2 c_pos
                                                                    static_cast<int32_t>(c_pos.y));
             emit w.colorPreviewed(w.nav_picked_color_);
         }
+    } else if (w.active_nav_mode_ == CanvasWidget::NavMode::BrushAdjust) {
+        CanvasBrushDragHandler::Drag(w, pos);
     }
     w.update();
     return true;
@@ -89,6 +92,9 @@ bool CanvasNavigationHandler::HandleRelease(CanvasWidget& w) {
     }
     if (w.active_nav_mode_ == CanvasWidget::NavMode::Eyedropper && w.canvas_) {
         emit w.colorPicked(w.nav_picked_color_);   // só a cor final entra nas recentes
+    }
+    if (w.active_nav_mode_ == CanvasWidget::NavMode::BrushAdjust) {
+        w.update();   // F36c: o indicador some e o anel volta para o cursor
     }
     w.active_nav_mode_ = CanvasWidget::NavMode::None;
     w.UpdateCursorShape();
@@ -189,10 +195,10 @@ void CanvasNavigationHandler::UpdateCursorShape(CanvasWidget& w) {
         return;
     }
 
-    if (w.is_space_held_ || w.active_tool_id_ == ToolId::Hand) {
-        if (w.is_ctrl_held_) {
+    if (w.ModifierHeld(ModifierFunction::Pan) || w.active_tool_id_ == ToolId::Hand) {
+        if (w.ModifierHeld(ModifierFunction::DragZoom)) {
             w.setCursor(Qt::SizeVerCursor);
-        } else if (w.is_shift_held_) {
+        } else if (w.ModifierHeld(ModifierFunction::DragRotate)) {
             w.setCursor(Qt::PointingHandCursor);
         } else {
             w.setCursor(Qt::OpenHandCursor);
@@ -209,7 +215,8 @@ void CanvasNavigationHandler::UpdateCursorShape(CanvasWidget& w) {
     }
 
     if (IsSelectionTool(w.active_tool_id_)) {
-        w.setCursor(SelectionCursor(CombineModeFromKeys(w.is_shift_held_, w.is_ctrl_held_)));
+        w.setCursor(SelectionCursor(CombineModeFromKeys(w.ModifierHeld(ModifierFunction::SelectionAdd),
+                                                        w.ModifierHeld(ModifierFunction::SelectionSubtract))));
         return;
     }
 

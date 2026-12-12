@@ -1,4 +1,5 @@
 #include "../src/core/canvas.hpp"
+#include "canvas_pixel_hash.hpp"
 #include "../src/tools/bucket_tool.hpp"
 #include "../src/tools/gradient_tool.hpp"
 #include "../src/tools/selection_tool.hpp"
@@ -6,6 +7,7 @@
 
 #include <QApplication>
 #include <cassert>
+#include <cmath>
 #include <iostream>
 
 using namespace Draw;
@@ -120,6 +122,20 @@ void TestTransformToolConfirmAndCancel() {
     assert(!tool.IsActive());
     assert(layer->Grid().GetPixel(25, 25) == Color32(200, 100, 50, 255));
 
+    // Cancelar devolve os ladrilhos byte a byte, inclusive a cor que o pincel deixa em pixel de
+    // alfa 0 (a recolagem pela QImage pré-multiplicada zerava essa cor).
+    const Color32 soft_edge(201, 37, 113, 3);
+    const Color32 clear_residue(90, 140, 30, 0);
+    layer->Grid().SetPixel(79, 50, soft_edge);
+    layer->Grid().SetPixel(60, 60, clear_residue);
+    const uint64_t before_cancel = TestHash::HashCanvasPixels(canvas);
+    tool.Begin(canvas);
+    tool.Nudge(1.0, 0.0);
+    tool.Cancel(canvas);
+    assert(layer->Grid().GetPixel(79, 50) == soft_edge);
+    assert(layer->Grid().GetPixel(60, 60) == clear_residue);
+    assert(TestHash::HashCanvasPixels(canvas) == before_cancel);
+
     tool.Begin(canvas);
     assert(tool.MousePress(Vec2(50.0, 50.0)));
     assert(tool.MouseMove(Vec2(90.0, 90.0), false));
@@ -131,6 +147,71 @@ void TestTransformToolConfirmAndCancel() {
     assert(layer->Grid().GetPixel(90, 90).a > 200);
 }
 
+// Shift ao escalar mantém a proporção: no canto acompanha o cursor pela diagonal e na alça lateral
+// a outra dimensão vem junto, centrada. As setas deslocam o quadro sem mudar o tamanho.
+void TestTransformKeepAspectAndNudge() {
+    std::cout << "[Teste 5] TransformTool: Shift mantém proporção (canto e lateral) e seta desloca..." << std::endl;
+    constexpr double kEps = 1e-6;
+    Canvas canvas(160, 160, 300.0);
+    Layer* layer = canvas.ActiveLayer();
+    assert(layer);
+    for (int y = 30; y < 60; ++y) {
+        for (int x = 20; x < 80; ++x) {
+            layer->Grid().SetPixel(x, y, Color32(10, 20, 30, 255));
+        }
+    }
+
+    TransformTool tool;
+    tool.Begin(canvas);
+    const QRectF box = tool.GetBoundingBox();
+    const double ratio = box.width() / box.height();
+    assert(ratio > 1.5);   // retângulo de verdade, senão o teste não distingue nada
+
+    // Canto inferior direito, arrastado quase na horizontal: sem Shift a altura quase não muda.
+    assert(tool.MousePress(Vec2(box.right(), box.bottom())));
+    assert(tool.MouseMove(Vec2(box.right() + 30.0, box.bottom() + 2.0), true));
+    tool.MouseRelease();
+    const QRectF corner_box = tool.GetBoundingBox();
+    assert(std::abs(corner_box.width() / corner_box.height() - ratio) < kEps);
+    assert(corner_box.width() > box.width());
+    assert(std::abs(corner_box.left() - box.left()) < kEps);   // âncora no canto oposto
+    assert(std::abs(corner_box.top() - box.top()) < kEps);
+    tool.Cancel(canvas);
+
+    // Alça lateral direita com Shift: largura e altura crescem juntas, centradas na vertical.
+    tool.Begin(canvas);
+    const double mid_y = box.center().y();
+    assert(tool.MousePress(Vec2(box.right(), mid_y)));
+    assert(tool.MouseMove(Vec2(box.right() + box.width() * 0.5, mid_y), true));
+    tool.MouseRelease();
+    const QRectF edge_box = tool.GetBoundingBox();
+    assert(std::abs(edge_box.width() - box.width() * 1.5) < kEps);
+    assert(std::abs(edge_box.height() - box.height() * 1.5) < kEps);
+    assert(std::abs(edge_box.center().y() - mid_y) < kEps);
+    assert(std::abs(edge_box.left() - box.left()) < kEps);
+
+    // Sem Shift a lateral só estica uma dimensão (comportamento de antes).
+    tool.Cancel(canvas);
+    tool.Begin(canvas);
+    assert(tool.MousePress(Vec2(box.right(), mid_y)));
+    assert(tool.MouseMove(Vec2(box.right() + 20.0, mid_y), false));
+    tool.MouseRelease();
+    assert(std::abs(tool.GetBoundingBox().height() - box.height()) < kEps);
+
+    // Setas: desloca o quadro inteiro; durante um arraste de alça a seta é ignorada.
+    const QRectF before_nudge = tool.GetBoundingBox();
+    assert(tool.Nudge(3.0, -2.0));
+    const QRectF after_nudge = tool.GetBoundingBox();
+    assert(std::abs(after_nudge.left() - (before_nudge.left() + 3.0)) < kEps);
+    assert(std::abs(after_nudge.top() - (before_nudge.top() - 2.0)) < kEps);
+    assert(std::abs(after_nudge.width() - before_nudge.width()) < kEps);
+    assert(tool.MousePress(Vec2(after_nudge.center().x(), after_nudge.center().y())));
+    assert(!tool.Nudge(1.0, 0.0));
+    tool.MouseRelease();
+    tool.Cancel(canvas);
+    assert(!tool.Nudge(1.0, 0.0));   // inativo
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -140,6 +221,7 @@ int main(int argc, char* argv[]) {
     TestGradientTool();
     TestSelectionToolRectFillAndClear();
     TestTransformToolConfirmAndCancel();
+    TestTransformKeepAspectAndNudge();
 
     std::cout << "Todos os testes de ToolsSuite passaram com sucesso!" << std::endl;
     return 0;

@@ -4,6 +4,7 @@
 #include "../canvas/canvas_widget.hpp"
 #include "../dialogs/update_checker.hpp"
 #include "shortcuts_preferences_page.hpp"
+#include "input_preferences_page.hpp"
 #include "theme_editor_page.hpp"
 #include "theme_preview_session.hpp"
 #include "../theme/theme_storage.hpp"
@@ -122,6 +123,15 @@ void PreferencesDialog::SetupPages() {
     connect(shortcuts_page_, &ShortcutsPreferencesPage::assignmentRefused, this,
             [this](const QString& message) {
                 QMessageBox::warning(this, QStringLiteral("Atalho não atribuído"), message);
+            });
+
+    // F48 — teclas modificadoras e botões da caneta, ao lado dos atalhos.
+    input_page_ = new InputPreferencesPage(settings_.input, ui->tabs);
+    ui->tabs->insertTab(ui->tabs->indexOf(ui->shortcutsTab) + 1, input_page_,
+                        QStringLiteral("Teclas e caneta"));
+    connect(input_page_, &InputPreferencesPage::assignmentRefused, this,
+            [this](const QString& message) {
+                QMessageBox::warning(this, QStringLiteral("Tecla não atribuída"), message);
             });
 }
 
@@ -280,6 +290,7 @@ void PreferencesDialog::ResetToDefaults() {
     ui->alwaysOnTop->setChecked(settings_.floating_always_on_top);
     LoadAutoShape();
     shortcuts_page_->SetRegistry(ShortcutRegistry());
+    input_page_->SetSettings(InputSettings{});
     theme_page_->SetSpec(ThemePresets::SoftGraphite());
 }
 
@@ -294,6 +305,7 @@ void PreferencesDialog::CommitChanges() {
     settings_.auto_shape.enabled = ui->autoShapeEnabled->isChecked();
     settings_.auto_shape.hold_ms = ui->autoShapeHold->value();
     settings_.shortcut_overrides = shortcuts_page_->Edited().ToOverrides();
+    settings_.input = input_page_->Edited();
     window_.SettingsStore().SetSettings(settings_);
 
     QString theme_error;

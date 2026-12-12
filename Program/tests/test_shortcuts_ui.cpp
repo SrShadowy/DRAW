@@ -6,6 +6,11 @@
 #include "../src/ui/shortcuts/shortcut_registry.hpp"
 #include "../src/ui/preferences/shortcuts_preferences_page.hpp"
 #include "../src/ui/main_window/startmain.h"
+#include "../src/ui/canvas/canvas_stroke_handler.hpp"
+#include "../src/ui/tool_panels/tool_panel_widget.hpp"
+#include "canvas_pixel_hash.hpp"
+#include <QMouseEvent>
+#include <cmath>
 #include <QAction>
 #include <QApplication>
 #include <QDialog>
@@ -219,6 +224,17 @@ void TestPreferencesPage() {
     assert(page.Edited() == before_tab);
     assert(!page.Edited().Find(QKeySequence(Qt::Key_Tab)).has_value());
 
+    // AltGr (ou Super) sozinho não vira um símbolo desconhecido: o campo ignora, o registro recusa.
+    const ShortcutRegistry before_altgr = page.Edited();
+    TypeInto(*page.EditorFor(ShortcutAction::ToolPen, 2), Qt::Key_AltGr);
+    assert(page.Edited() == before_altgr);
+    assert(page.EditorFor(ShortcutAction::ToolPen, 2)->keySequence().isEmpty());
+    assert(page.TryAssign(ShortcutAction::ToolPen, 2, QKeySequence(Qt::Key_AltGr)).status ==
+           ShortcutAssignStatus::InvalidSequence);
+    assert(page.TryAssign(ShortcutAction::ToolPen, 2, QKeySequence(Qt::Key_Super_L)).status ==
+           ShortcutAssignStatus::InvalidSequence);
+    refusals.clear();
+
     // Limpar um campo nao afeta os outros dois.
     slot2.clear();
     QApplication::processEvents();
@@ -287,6 +303,144 @@ void TestPreferencesDialogAppliesOnOk() {
     window.SettingsStore().ResetToDefaults();
 }
 
+void DrawStroke(CanvasWidget& canvas, std::initializer_list<Vec2> path) {
+    const Vec2 center(canvas.width() * 0.5, canvas.height() * 0.5);
+    QEvent::Type type = QEvent::MouseButtonPress;
+    Qt::MouseButtons buttons = Qt::LeftButton;
+    size_t i = 0;
+    for (const Vec2& c : path) {
+        if (i + 1 == path.size()) {
+            type = QEvent::MouseButtonRelease;
+            buttons = Qt::NoButton;
+        } else if (i > 0) {
+            type = QEvent::MouseMove;
+        }
+        const Vec2 s = canvas.CanvasToScreen(c, center);
+        const QPointF p(s.x, s.y);
+        QMouseEvent ev(type, p, p, Qt::LeftButton, buttons, Qt::NoModifier);
+        QApplication::sendEvent(&canvas, &ev);
+        ++i;
+    }
+    QApplication::processEvents();
+}
+
+uint64_t HashTranslated(const Canvas& source, int dx) {
+    Canvas reference(source.Width(), source.Height(), 300.0);
+    reference.ActiveLayer()->Grid() = source.ActiveLayer()->Grid().Translated(dx, 0);
+    return TestHash::HashCanvasPixels(reference);
+}
+
+// Teste 6 — setas de ajuste fino (Mover, transformação e seleção), teclas de pincel no estilo
+// Photoshop e a reta com Shift só onde há pincel (o pedido: Shift deixava rastro no transformar).
+void TestNudgeBrushKeysAndShiftLine() {
+    std::cout << "[6] setas, teclas de pincel e Shift-linha so com pincel..." << std::endl;
+    constexpr double kEps = 1e-9;
+    StartMain window;
+    window.SettingsStore().ResetToDefaults();
+    ShowWindow(window);
+    CanvasWidget& canvas = *window.GetCanvasWidget();
+    ToolPanelWidget& panel = *window.GetToolPanelWidget();
+    Canvas& doc = *canvas.GetCanvas();
+
+    panel.SelectTool(ToolId::Pen);
+    DrawStroke(canvas, {Vec2(120, 120), Vec2(160, 140), Vec2(200, 150)});
+    assert(doc.ActiveLayer()->Grid().ActiveTileCount() > 0);
+    assert(CanvasStrokeHandler::StraightLineShiftAvailable(canvas));
+
+    // Segurando Shift e movendo sem clicar: a repintura cobre a linha-guia inteira (do último ponto
+    // ao cursor), não só o anel do cursor. Antes ficavam pedaços dela na tela como rastro.
+    {
+        const Vec2 center(canvas.width() * 0.5, canvas.height() * 0.5);
+        // Como no sistema: o aperto do Shift traz o estado de antes (o Qt 6 inverte o bit dele).
+        QKeyEvent shift_down(QEvent::KeyPress, Qt::Key_Shift, Qt::NoModifier);
+        QApplication::sendEvent(&canvas, &shift_down);
+        assert(canvas.ModifierHeld(ModifierFunction::StraightLine));
+        const Vec2 anchor = canvas.CanvasToScreen(Vec2(200, 150), center);
+        constexpr double kHoverOffsetPx = 60.0;
+        for (const Vec2 s : {Vec2(anchor.x + kHoverOffsetPx, anchor.y + kHoverOffsetPx),
+                             Vec2(anchor.x - kHoverOffsetPx, anchor.y + kHoverOffsetPx)}) {
+            QMouseEvent hover(QEvent::MouseMove, QPointF(s.x, s.y), QPointF(s.x, s.y), Qt::NoButton,
+                              Qt::NoButton, Qt::ShiftModifier);
+            QApplication::sendEvent(&canvas, &hover);
+            const QRect guide = canvas.StraightGuideRepaintRect();
+            assert(guide.contains(QPoint(static_cast<int>(s.x), static_cast<int>(s.y))));
+            assert(guide.contains(QPoint(static_cast<int>(anchor.x), static_cast<int>(anchor.y))));
+        }
+        QKeyEvent shift_up(QEvent::KeyRelease, Qt::Key_Shift, Qt::ShiftModifier);
+        QApplication::sendEvent(&canvas, &shift_up);
+        assert(canvas.StraightGuideRepaintRect().isEmpty());
+        assert(!canvas.ModifierHeld(ModifierFunction::StraightLine));
+        QApplication::processEvents();
+    }
+
+    // Pincel: [ e ] seguem funcionando, agora pelo registry; números fixam a densidade.
+    BrushEngine& engine = window.GetBrushEngine();
+    const double size0 = engine.Params().size;
+    SendKey(canvas, Qt::Key_BracketRight);
+    assert(engine.Params().size > size0);
+    const double size1 = engine.Params().size;
+    SendKey(canvas, Qt::Key_BracketLeft);
+    assert(engine.Params().size < size1);
+    SendKey(canvas, Qt::Key_5);
+    assert(std::abs(engine.Params().density - 0.5) < kEps);
+    assert(std::abs(panel.CurrentParams().density - 0.5) < kEps);   // o painel acompanha
+    SendKey(canvas, Qt::Key_0);
+    assert(std::abs(engine.Params().density - 1.0) < kEps);
+    // Os parâmetros do pincel persistem entre execuções: parte de um valor conhecido, senão rodadas
+    // seguidas levam a dureza a 0 e o passo para baixo não tem para onde ir.
+    constexpr double kHardnessStart = 0.5;
+    constexpr double kHardnessStep = 0.1;   // passo de CanvasKeyHandler::StepBrushHardness
+    BrushParams start = engine.Params();
+    start.hardness = kHardnessStart;
+    engine.SetParams(start);
+    SendKey(canvas, Qt::Key_BraceLeft, Qt::ShiftModifier);
+    assert(std::abs(engine.Params().hardness - (kHardnessStart - kHardnessStep)) < kEps);
+    SendKey(canvas, Qt::Key_BraceRight, Qt::ShiftModifier);
+    assert(std::abs(engine.Params().hardness - kHardnessStart) < kEps);
+
+    // Com pincel ativo, seta não mexe em nada.
+    const uint64_t painted = TestHash::HashCanvasPixels(doc);
+    SendKey(canvas, Qt::Key_Right);
+    assert(TestHash::HashCanvasPixels(doc) == painted);
+
+    // Mover: 1 px, Shift = 10 px; cada toque é um passo de desfazer.
+    panel.SelectTool(ToolId::Move);
+    assert(!CanvasStrokeHandler::StraightLineShiftAvailable(canvas));
+    const uint64_t expected = HashTranslated(doc, 11);
+    SendKey(canvas, Qt::Key_Right);
+    SendKey(canvas, Qt::Key_Right, Qt::ShiftModifier);
+    assert(TestHash::HashCanvasPixels(doc) == expected);
+    canvas.Undo();
+    canvas.Undo();
+    assert(TestHash::HashCanvasPixels(doc) == painted);
+
+    // Transformação: a seta desloca o quadro e o Shift não oferece a reta (era o rastro).
+    panel.SelectTool(ToolId::Pen);
+    canvas.StartTransform();
+    assert(canvas.IsTransformActive());
+    assert(!CanvasStrokeHandler::StraightLineShiftAvailable(canvas));
+    const QRectF box0 = canvas.TransformBoundingBox();
+    SendKey(canvas, Qt::Key_Left);
+    SendKey(canvas, Qt::Key_Up, Qt::ShiftModifier);
+    const QRectF box1 = canvas.TransformBoundingBox();
+    assert(std::abs(box1.left() - (box0.left() - kNudgeStepPx)) < kEps);
+    assert(std::abs(box1.top() - (box0.top() - kNudgeLargeStepPx)) < kEps);
+    assert(std::abs(box1.width() - box0.width()) < kEps);
+    canvas.CancelTransform();
+    assert(TestHash::HashCanvasPixels(doc) == painted);
+
+    // Seleção: a seta move o contorno (não os pixels) e desfaz em um passo.
+    canvas.SelectAll();
+    panel.SelectTool(ToolId::SelectRect);
+    const RectI sel0 = doc.GetSelection().Bounds();
+    SendKey(canvas, Qt::Key_Down);
+    assert(doc.GetSelection().Bounds().y0 == sel0.y0 + kNudgeStepPx);
+    assert(TestHash::HashCanvasPixels(doc) == painted);
+    canvas.Undo();
+    assert(doc.GetSelection().Bounds().y0 == sel0.y0);
+    window.SettingsStore().ResetToDefaults();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -299,7 +453,8 @@ int main(int argc, char** argv) {
     TestPersistAcrossRestart();
     TestPreferencesPage();
     TestPreferencesDialogAppliesOnOk();
+    TestNudgeBrushKeysAndShiftLine();
 
-    std::cout << "[PASS] ShortcutsUi: all 5 checks passed." << std::endl;
+    std::cout << "[PASS] ShortcutsUi: all 6 checks passed." << std::endl;
     return 0;
 }

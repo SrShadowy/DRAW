@@ -36,6 +36,9 @@ protected:
 
 private:
     void HandleTabletOnButton(QPushButton* btn, QTabletEvent* event);
+    [[nodiscard]] bool IgnoresMouse(QEvent* event) const;
+
+    bool tablet_seen_ = false;   // F45: depois da caneta como tablet, o mouse dela é cópia
 
     QPushButton* btn_transform_ = nullptr;
     QPushButton* btn_fill_ = nullptr;

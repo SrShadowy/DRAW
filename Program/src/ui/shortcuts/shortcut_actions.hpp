@@ -60,6 +60,23 @@ enum class ShortcutAction : uint16_t {
     ToggleEraser,
     SwapColors,
     ToggleTransparent,
+    BrushSizeDown,
+    BrushSizeUp,
+    BrushDensityDown,
+    BrushDensityUp,
+    BrushHardnessDown,
+    BrushHardnessUp,
+    // Densidade fixa pelas teclas numéricas (1 = 10% ... 0 = 100%, como a opacidade do Photoshop)
+    BrushDensity10,
+    BrushDensity20,
+    BrushDensity30,
+    BrushDensity40,
+    BrushDensity50,
+    BrushDensity60,
+    BrushDensity70,
+    BrushDensity80,
+    BrushDensity90,
+    BrushDensity100,
     // Arquivo (QAction do menu; os 6 primeiros tambem tem o fallback do KeymapManager)
     FileNew,
     FileOpen,
@@ -77,6 +94,15 @@ enum class ShortcutAction : uint16_t {
     EditPaste,
     EditTransform,
     EditGroup,
+    // Ajuste fino pelas setas (transformação, Mover Camada e contorno da seleção)
+    NudgeLeft,
+    NudgeRight,
+    NudgeUp,
+    NudgeDown,
+    NudgeLeftLarge,
+    NudgeRightLarge,
+    NudgeUpLarge,
+    NudgeDownLarge,
     // Selecao
     SelectAll,
     SelectDeselect,
@@ -130,5 +156,19 @@ struct ShortcutActionInfo {
 [[nodiscard]] const char* CategoryLabel(ShortcutCategory category) noexcept;
 // Ferramenta selecionada pela acao (so para as acoes Tool*).
 [[nodiscard]] std::optional<ToolId> ToolOfShortcutAction(ShortcutAction action) noexcept;
+
+// Passo de ajuste fino das setas, em px: 1 sem Shift e 10 com Shift, como no Photoshop.
+inline constexpr int kNudgeStepPx = 1;
+inline constexpr int kNudgeLargeStepPx = 10;
+
+struct NudgeDelta {
+    int dx = 0;
+    int dy = 0;
+};
+
+// Deslocamento das acoes Nudge* (nullopt para as demais).
+[[nodiscard]] std::optional<NudgeDelta> NudgeOfShortcutAction(ShortcutAction action) noexcept;
+// Densidade das acoes BrushDensity10..100 em [0.1, 1] (nullopt para as demais).
+[[nodiscard]] std::optional<double> DensityOfShortcutAction(ShortcutAction action) noexcept;
 
 } // namespace Draw

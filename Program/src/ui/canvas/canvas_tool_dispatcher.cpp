@@ -1,6 +1,7 @@
 #include "canvas_tool_dispatcher.hpp"
 #include "canvas_widget.hpp"
 #include "selection_cursor.hpp"
+#include "canvas_stroke_handler.hpp"
 #include "../../core/types.hpp"
 
 namespace Draw {
@@ -101,8 +102,8 @@ bool CanvasToolDispatcher::DispatchMoveAndSelectionPress(CanvasWidget& w, Vec2 c
 
     if (IsSelectionTool(w.active_tool_id_)) {
         if (w.canvas_) {
-            const bool shift_held = (mods & Qt::ShiftModifier) || w.is_shift_held_;
-            const bool ctrl_held = (mods & Qt::ControlModifier) || w.is_ctrl_held_;
+            const bool shift_held = w.ModifierHeld(ModifierFunction::SelectionAdd, mods);
+            const bool ctrl_held = w.ModifierHeld(ModifierFunction::SelectionSubtract, mods);
             w.selection_tool_.Begin(w.active_tool_id_,
                                     c_pos,
                                     *w.canvas_,
@@ -220,7 +221,8 @@ bool CanvasToolDispatcher::DispatchToolPress(
         return true;
     }
 
-    if ((mods & Qt::ShiftModifier) && w.has_last_stroke_point_) {
+    if (w.ModifierHeld(ModifierFunction::StraightLine, mods) &&
+        CanvasStrokeHandler::StraightLineShiftAvailable(w)) {
         w.DrawStraightLine(w.last_stroke_point_, c_pos);
         w.last_stroke_point_ = c_pos;
         w.update();

@@ -1,6 +1,7 @@
 #include "shortcuts_preferences_page.hpp"
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QKeyEvent>
 #include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
@@ -93,6 +94,7 @@ void ShortcutsPreferencesPage::BuildTree() {
             auto* editor = new QKeySequenceEdit(tree_);
             editor->setMaximumSequenceLength(1);
             editor->setClearButtonEnabled(true);
+            editor->installEventFilter(this);
             editors_[static_cast<size_t>(info.action)][slot] = editor;
             tree_->setItemWidget(row, kFirstSlotColumn + static_cast<int>(slot), editor);
             RefreshEditor(info.action, slot);
@@ -117,6 +119,16 @@ void ShortcutsPreferencesPage::BuildTree() {
                     });
         }
     }
+}
+
+bool ShortcutsPreferencesPage::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) {
+        const auto* key_event = static_cast<QKeyEvent*>(event);
+        if (ShortcutRegistry::IsModifierOnlyKey(key_event->key())) {
+            return true;   // espera a tecla de verdade; o modificador entra junto com ela
+        }
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 void ShortcutsPreferencesPage::SetRegistry(const ShortcutRegistry& registry) {

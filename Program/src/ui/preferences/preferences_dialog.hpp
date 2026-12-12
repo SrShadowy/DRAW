@@ -2,6 +2,7 @@
 
 #include "../../io/user_settings_io.hpp"
 #include "../../io/workspace_profile_io.hpp"
+#include "input_preferences_page.hpp"
 #include "shortcuts_preferences_page.hpp"
 #include "theme_editor_page.hpp"
 #include "theme_preview_session.hpp"
@@ -50,6 +51,7 @@ private:
     UserSettings settings_;
     ThemeEditorPage* theme_page_ = nullptr;
     ShortcutsPreferencesPage* shortcuts_page_ = nullptr;
+    InputPreferencesPage* input_page_ = nullptr;   // F48
     std::unique_ptr<ThemePreviewSession> theme_session_;
     UpdateChecker* update_checker_ = nullptr;
     std::vector<std::pair<ComponentVisibility, QCheckBox*>> visibility_boxes_;

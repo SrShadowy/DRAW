@@ -15,3 +15,11 @@
 - **Transformação livre** (`Ctrl+T`): mover, escalar, girar, inclinar, distorcer e espelhar, com
   confirmação ou cancelamento. Os pixels originais ficam guardados até o fim, para o borrão de
   reamostragem não se acumular.
+- `Shift` ao escalar mantém a proporção: no canto a escala acompanha a diagonal; na alça lateral
+  a outra dimensão vem junto, centrada. No giro, `Shift` prende em passos de 15°.
+- **Ajuste fino pelas setas** (como Photoshop/Clip Studio): 1 px, `Shift` = 10 px. Com a
+  transformação aberta move o quadro; com **Mover Camada**, a camada (um passo de histórico por
+  toque); com ferramenta de seleção, só o contorno da seleção. Com pincel, as setas não fazem nada.
+  As teclas são atalhos editáveis em Preferências → Atalhos.
+- A reta com `Shift` (do último ponto até o clique) e a guia dela só existem com ferramenta de
+  pincel, nunca durante transformar, mover ou pan.
