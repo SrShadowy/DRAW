@@ -16,18 +16,31 @@ QString BrushSearchFold(const QString& text) {
     return out;
 }
 
+BrushPresetFilter MakeBrushPresetFilter(ToolCategory category,
+                                        const QString& query,
+                                        const QString& tag) {
+    BrushPresetFilter filter;
+    filter.category = category;
+    filter.needle = BrushSearchFold(query).trimmed();
+    filter.wanted_tag = BrushSearchFold(tag).trimmed();
+    return filter;
+}
+
 bool PresetMatchesFilter(const BrushPreset& preset,
                          ToolCategory category,
                          const QString& query,
                          const QString& tag) {
-    if (category != ToolCategory::All && preset.tool_category != category) {
+    return PresetMatchesFilter(preset, MakeBrushPresetFilter(category, query, tag));
+}
+
+bool PresetMatchesFilter(const BrushPreset& preset, const BrushPresetFilter& filter) {
+    if (filter.category != ToolCategory::All && preset.tool_category != filter.category) {
         return false;
     }
-    const QString wanted_tag = BrushSearchFold(tag).trimmed();
-    if (!wanted_tag.isEmpty()) {
+    if (!filter.wanted_tag.isEmpty()) {
         bool has_tag = false;
         for (const std::string& preset_tag : preset.tags) {
-            if (BrushSearchFold(QString::fromStdString(preset_tag)) == wanted_tag) {
+            if (BrushSearchFold(QString::fromStdString(preset_tag)) == filter.wanted_tag) {
                 has_tag = true;
                 break;
             }
@@ -36,15 +49,14 @@ bool PresetMatchesFilter(const BrushPreset& preset,
             return false;
         }
     }
-    const QString needle = BrushSearchFold(query).trimmed();
-    if (needle.isEmpty()) {
+    if (filter.needle.isEmpty()) {
         return true;
     }
-    if (BrushSearchFold(QString::fromStdString(preset.name)).contains(needle)) {
+    if (BrushSearchFold(QString::fromStdString(preset.name)).contains(filter.needle)) {
         return true;
     }
     for (const std::string& preset_tag : preset.tags) {
-        if (BrushSearchFold(QString::fromStdString(preset_tag)).contains(needle)) {
+        if (BrushSearchFold(QString::fromStdString(preset_tag)).contains(filter.needle)) {
             return true;
         }
     }

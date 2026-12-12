@@ -160,7 +160,11 @@ std::vector<uint8_t> MorphSquare(const std::vector<uint8_t>& src,
 
 // Disco: para cada pixel avaliado, existe fonte a ≤ r px? As linhas guardam a distância
 // horizontal à fonte mais próxima (anel de 2r+1 linhas, como o MorphFillMask do balde).
+// `square` é o resultado do quadrado de mesmo raio em `dst`: o disco cabe no quadrado, então fora
+// da dilatação quadrada não há fonte (crescer = 0) e dentro da erosão quadrada também não
+// (encolher = 1). Só a faixa da borda paga a busca nas 2r+1 linhas.
 std::vector<uint8_t> MorphDisk(const std::vector<uint8_t>& src,
+                               const std::vector<uint8_t>& square,
                                const RectI& region,
                                const RectI& dst,
                                int32_t radius,
@@ -168,7 +172,6 @@ std::vector<uint8_t> MorphDisk(const std::vector<uint8_t>& src,
                                int32_t canvas_w,
                                int32_t canvas_h) {
     const int32_t w = region.Width();
-    const int32_t h = region.Height();
     const std::vector<int32_t> half = DiskHalfWidths(radius);
     const int32_t ring_rows = 2 * radius + 1;
     const int32_t cap = radius + 1;
@@ -219,10 +222,20 @@ std::vector<uint8_t> MorphDisk(const std::vector<uint8_t>& src,
     std::vector<uint8_t> out(static_cast<size_t>(dst.Width()) * static_cast<size_t>(dst.Height()), 0);
     for (int32_t y = dst.y0; y < dst.y1; ++y) {
         for (int32_t x = dst.x0; x < dst.x1; ++x) {
+            const size_t out_index = static_cast<size_t>(y - dst.y0) * dst.Width() + (x - dst.x0);
+            const bool square_on = square[out_index] != 0;
+            if (grow != square_on) {
+                // Crescer fora da dilatação quadrada, ou encolher dentro da erosão quadrada: o
+                // quadrado já decidiu, e o disco (contido nele) dá o mesmo resultado.
+                out[out_index] = square_on ? 1 : 0;
+                continue;
+            }
             const bool selected = src[static_cast<size_t>(y - region.y0) * w + (x - region.x0)] != 0;
-            const bool near = near_source(x, y);
-            const bool on = grow ? (selected || near) : (selected && !near);
-            out[static_cast<size_t>(y - dst.y0) * dst.Width() + (x - dst.x0)] = on ? 1 : 0;
+            // Crescer mantém o que já está selecionado; encolher não liga o que está fora. Só o
+            // resto precisa procurar fonte nas 2r+1 linhas vizinhas.
+            const bool on = grow ? (selected || near_source(x, y))
+                                 : (selected && !near_source(x, y));
+            out[out_index] = on ? 1 : 0;
         }
     }
     return out;
@@ -329,10 +342,12 @@ void MorphMask(Selection& sel, int32_t delta, bool round_corner,
     }
 
     const std::vector<uint8_t> bytes = ReadMaskBytes(sel, region);
-    const std::vector<uint8_t> out = round_corner
-        ? MorphDisk(bytes, region, dst, radius, grow, canvas_w, canvas_h)
-        : MorphSquare(bytes, region, dst, radius, grow);
-    ApplyBytes(sel, dst, out);
+    const std::vector<uint8_t> square = MorphSquare(bytes, region, dst, radius, grow);
+    if (!round_corner) {
+        ApplyBytes(sel, dst, square);
+        return;
+    }
+    ApplyBytes(sel, dst, MorphDisk(bytes, square, region, dst, radius, grow, canvas_w, canvas_h));
 }
 
 } // namespace

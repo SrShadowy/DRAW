@@ -16,4 +16,17 @@ namespace Draw {
                                        const QString& query,
                                        const QString& tag);
 
+// Busca e tag já normalizadas uma vez: a grade testa todos os presets a cada tecla e não precisa
+// refazer a normalização Unicode da busca para cada um.
+struct BrushPresetFilter {
+    ToolCategory category = ToolCategory::All;
+    QString needle;       // BrushSearchFold(query).trimmed()
+    QString wanted_tag;   // BrushSearchFold(tag).trimmed()
+};
+
+[[nodiscard]] BrushPresetFilter MakeBrushPresetFilter(ToolCategory category,
+                                                      const QString& query,
+                                                      const QString& tag);
+[[nodiscard]] bool PresetMatchesFilter(const BrushPreset& preset, const BrushPresetFilter& filter);
+
 } // namespace Draw

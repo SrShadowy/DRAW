@@ -58,8 +58,9 @@ void BrushPaletteWidget::SetupFilterBar(QVBoxLayout* layout) {
     row->addWidget(combo_tag_);
 
     layout->addLayout(row);
-    connect(edit_search_, &QLineEdit::textChanged, this, [this](const QString&) { BuildToolGrid(); });
-    connect(combo_tag_, &QComboBox::currentIndexChanged, this, [this](int) { BuildToolGrid(); });
+    // Buscar ou trocar a tag não muda os presets: só refaz as células, sem remontar a lista de tags.
+    connect(edit_search_, &QLineEdit::textChanged, this, [this](const QString&) { RebuildGridCells(); });
+    connect(combo_tag_, &QComboBox::currentIndexChanged, this, [this](int) { RebuildGridCells(); });
 }
 
 void BrushPaletteWidget::RefreshTagList() {
@@ -92,6 +93,10 @@ void BrushPaletteWidget::RefreshTagList() {
 
 void BrushPaletteWidget::BuildToolGrid() {
     RefreshTagList();
+    RebuildGridCells();
+}
+
+void BrushPaletteWidget::RebuildGridCells() {
     while (QLayoutItem* item = grid_layout_->takeAt(0)) {
         if (item->widget()) {
             delete item->widget();
@@ -102,6 +107,7 @@ void BrushPaletteWidget::BuildToolGrid() {
 
     const QString query = edit_search_ ? edit_search_->text() : QString();
     const QString tag = combo_tag_ ? combo_tag_->currentData().toString() : QString();
+    const BrushPresetFilter filter = MakeBrushPresetFilter(current_category_, query, tag);
 
     int row = 0;
     int col = 0;
@@ -134,7 +140,7 @@ void BrushPaletteWidget::BuildToolGrid() {
         auto& bm = BrushManager::Instance();
         for (size_t i = 0; i < bm.PresetCount(); ++i) {
             const auto* preset = bm.GetPreset(i);
-            if (!preset || !PresetMatchesFilter(*preset, current_category_, query, tag)) {
+            if (!preset || !PresetMatchesFilter(*preset, filter)) {
                 continue;
             }
 

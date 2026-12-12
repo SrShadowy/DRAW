@@ -85,6 +85,7 @@ private:
     void SetupFilterBar(QVBoxLayout* layout);       // brush_palette_grid.cpp
     void RefreshTagList();                          // brush_palette_grid.cpp
     void BuildToolGrid();                           // brush_palette_grid.cpp
+    void RebuildGridCells();                        // brush_palette_grid.cpp
     void UpdateSelectionStyles();
     void UpdateHeaderTitle();
     [[nodiscard]] bool CategoryShowsTool(ToolId id) const;
