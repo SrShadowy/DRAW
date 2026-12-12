@@ -18,7 +18,7 @@ namespace Draw {
 
 namespace {
 
-constexpr int kMinFilterBarHeightPx = 18;
+constexpr int kMinFilterBarHeightPx = 25;
 constexpr int kFilterBarSpacingPx = 4;
 constexpr int kPresetGridColumns = 2;
 constexpr int kTagFilterMinChars = 8;   // tag longa não alarga o painel inteiro
