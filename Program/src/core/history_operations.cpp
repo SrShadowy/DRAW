@@ -158,16 +158,18 @@ void CaptureCanvasSizeSnapshot(const Canvas& canvas, CropCanvasData& data, bool 
             continue;
         }
         // O grid de Linework é derivado: guardar o modelo é menor e o undo re-rasteriza.
+        // As grades dividem os ladrilhos com a camada (cópia na escrita): o snapshot custa um
+        // ponteiro por ladrilho, e só o ladrilho que a camada pintar depois é copiado.
         if (const LineworkModel* model = layer->Linework()) {
             models.emplace_back(layer->Id(), *model);
         } else {
-            grids.emplace_back(layer->Id(), layer->Grid());
+            grids.emplace_back(layer->Id(), layer->Grid().ShareTiles());
         }
         if (layer->HasMask()) {
-            masks.emplace_back(layer->Id(), layer->MaskGrid());
+            masks.emplace_back(layer->Id(), layer->MaskGrid().ShareTiles());
         }
         // Sempre lista a umidade (mesmo vazia): o redo precisa saber que o plano esvaziou.
-        wet.emplace_back(layer->Id(), layer->WetGrid());
+        wet.emplace_back(layer->Id(), layer->WetGrid().ShareTiles());
     }
 }
 
@@ -184,7 +186,7 @@ void ApplyCanvasSizeSnapshot(Canvas& canvas, const CropCanvasData& data, bool is
     for (const auto& [lid, grid] : grids) {
         Layer* layer = canvas.FindLayerById(lid);
         if (layer) {
-            layer->Grid() = grid;
+            layer->Grid() = grid.ShareTiles();   // o histórico continua intacto: cópia na escrita
             layer->Grid().PruneEmptyTiles();
             layer->BumpRevision();
         }
@@ -194,7 +196,7 @@ void ApplyCanvasSizeSnapshot(Canvas& canvas, const CropCanvasData& data, bool is
     for (const auto& [lid, grid] : masks) {
         Layer* layer = canvas.FindLayerById(lid);
         if (layer) {
-            layer->MaskGrid() = grid;
+            layer->MaskGrid() = grid.ShareTiles();
             layer->MaskGrid().PruneEmptyTiles();
             layer->BumpRevision();
         }
@@ -217,7 +219,7 @@ void ApplyCanvasSizeSnapshot(Canvas& canvas, const CropCanvasData& data, bool is
     const auto& wet = is_undo ? data.old_wet_grids : data.new_wet_grids;
     for (const auto& [lid, grid] : wet) {
         if (Layer* layer = canvas.FindLayerById(lid)) {
-            layer->WetGrid() = grid;
+            layer->WetGrid() = grid.ShareTiles();
             layer->WetGrid().PruneEmptyTiles();
             layer->BumpRevision();
         }

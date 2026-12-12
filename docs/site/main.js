@@ -442,8 +442,8 @@ showMotion();
 const themeButton = document.getElementById('theme');
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const showTheme = () => {
+  // O ícone (sol ou lua) troca pelo CSS; aqui só a cor da barra do navegador.
   const light = root.dataset.theme === 'light';
-  themeButton.textContent = light ? '☾' : '☀';
   themeColorMeta?.setAttribute('content', light ? '#f6f1e7' : '#17161a');
 };
 themeButton.addEventListener('click', () => {

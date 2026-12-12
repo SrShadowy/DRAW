@@ -71,32 +71,10 @@ struct CropCanvasData {
     std::vector<std::pair<int, SparseGrid>> old_wet_grids;
     std::vector<std::pair<int, SparseGrid>> new_wet_grids;
 
-    [[nodiscard]] size_t Bytes() const noexcept {
-        size_t bytes = sizeof(CropCanvasData);
-        for (const auto& [id, grid] : old_layer_grids) {
-            bytes += grid.ActiveTileCount() * Tile::BYTE_SIZE;
-        }
-        for (const auto& [id, grid] : new_layer_grids) {
-            bytes += grid.ActiveTileCount() * Tile::BYTE_SIZE;
-        }
-        for (const auto* masks : {&old_mask_grids, &new_mask_grids}) {
-            for (const auto& [id, grid] : *masks) {
-                bytes += grid.ActiveTileCount() * Tile::BYTE_SIZE;
-            }
-        }
-        for (const auto* wet : {&old_wet_grids, &new_wet_grids}) {
-            for (const auto& [id, grid] : *wet) {
-                bytes += grid.ActiveTileCount() * Tile::BYTE_SIZE;
-            }
-        }
-        for (const auto& [id, model] : old_linework) {
-            bytes += model.Bytes();
-        }
-        for (const auto& [id, model] : new_linework) {
-            bytes += model.Bytes();
-        }
-        return bytes;
-    }
+    // Ladrilhos divididos (ShareTiles) entre os lados antes/depois contam uma vez: crescer sem
+    // deslocar guarda os mesmos ladrilhos dos dois lados. A divisão com a camada viva continua
+    // contada (conservador: depois que a camada pinta, só o histórico segura o ladrilho antigo).
+    [[nodiscard]] size_t Bytes() const noexcept;
 };
 
 struct HistoryItem {

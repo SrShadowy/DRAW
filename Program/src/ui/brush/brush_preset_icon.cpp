@@ -5,6 +5,8 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <algorithm>
+#include <memory>
+#include <unordered_map>
 
 namespace Draw {
 
@@ -43,6 +45,36 @@ QColor PresetStrokeColor(BrushPaintMode mode) {
     }
 }
 
+// Miniatura da ponta já reduzida, por ponta. BrushTip é imutável, então a mesma ponta dá sempre a
+// mesma miniatura; a grade refaz todas as células a cada tecla da busca e reduzir uma ponta grande
+// com suavização era o que mais pesava. O weak_ptr invalida a entrada quando a ponta é liberada
+// (um endereço reaproveitado por outra ponta não acha a miniatura antiga).
+struct TipThumbEntry {
+    std::weak_ptr<BrushTip> tip;
+    QImage thumb;
+};
+
+constexpr size_t kTipThumbSweepThreshold = 512;   // varre as pontas liberadas acima disto
+
+QImage CachedTipThumb(const std::shared_ptr<BrushTip>& tip) {
+    static std::unordered_map<const BrushTip*, TipThumbEntry> cache;
+    const auto it = cache.find(tip.get());
+    if (it != cache.end() && it->second.tip.lock() == tip) {
+        return it->second.thumb;
+    }
+
+    const QImage tip_img = BrushTipToQImage(*tip);
+    const QImage thumb = tip_img.isNull()
+        ? QImage()
+        : tip_img.scaled(kPresetTipThumbSize, kPresetTipThumbSize, Qt::KeepAspectRatio,
+                         Qt::SmoothTransformation);
+    if (cache.size() >= kTipThumbSweepThreshold) {
+        std::erase_if(cache, [](const auto& entry) { return entry.second.tip.expired(); });
+    }
+    cache[tip.get()] = TipThumbEntry{tip, thumb};
+    return thumb;
+}
+
 } // namespace
 
 QIcon BrushIconFactory::GetPresetIcon(const BrushPreset& preset) {
@@ -53,13 +85,8 @@ QIcon BrushIconFactory::GetPresetIcon(const BrushPreset& preset) {
     p.setRenderHint(QPainter::Antialiasing, true);
 
     if (preset.params.custom_tip) {
-        const QImage tip_img = BrushTipToQImage(*preset.params.custom_tip);
-        if (!tip_img.isNull()) {
-            const QImage scaled = tip_img.scaled(
-                kPresetTipThumbSize,
-                kPresetTipThumbSize,
-                Qt::KeepAspectRatio,
-                Qt::SmoothTransformation);
+        const QImage scaled = CachedTipThumb(preset.params.custom_tip);
+        if (!scaled.isNull()) {
             p.drawImage(kPresetTipLeftX, kPresetTipY, scaled);
             p.drawImage(kPresetTipRightX, kPresetTipY, scaled);
             return QIcon(pix);

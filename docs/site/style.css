@@ -35,6 +35,9 @@
   --bar: 3.6rem;
   --font-display: "Comic Neue", "Segoe Print", "Comic Sans MS", system-ui, sans-serif;
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  /* papel amassado: no escuro `soft-light` basta; no papel claro ele quase não marca */
+  --crumple-blend: soft-light;
+  --crumple-opacity: .55;
 }
 
 :root[data-theme="light"] {
@@ -53,6 +56,8 @@
   --floor-line: color-mix(in srgb, var(--blue) 35%, transparent);
   --depth-1: #d2ddf0;
   --depth-2: #bccce8;
+  --crumple-blend: hard-light;
+  --crumple-opacity: .32;
 }
 
 /* a folha de desenho é sempre de papel claro, nos dois temas */
@@ -82,6 +87,20 @@ body {
   font-size: 17px;
   line-height: 1.6;
   overflow-x: clip;
+}
+
+/* Papel amassado: só o sombreado (cinza 50% = neutro) da foto Paper003 do ambientCG (CC0),
+   calculado do mapa de normais e ladrilhável. A mesclagem (--crumple-blend) clareia e escurece
+   as dobras sem mudar a cor do papel. Camada fixa: rolar a página não repinta a textura. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("papel-amassado.webp") 0 0 / 1024px 1024px;
+  mix-blend-mode: var(--crumple-blend);
+  opacity: var(--crumple-opacity);
 }
 
 main {
@@ -258,6 +277,8 @@ img {
     margin: 0 auto;
     padding: .3rem 1rem;
     font: inherit;
+  font-family: var(--font-display);
+  font-weight: 700;
     color: var(--on-accent);
     background: var(--accent);
     border: 2px solid var(--ink);
@@ -293,8 +314,18 @@ img {
   }
 }
 
+/* botões e abas falam com a mesma letra desenhada dos títulos; vem depois do `font: inherit`
+   de cada botão (ver .btn, .menu e .sound-hint) para não ser desfeito por ele */
+.tabs a {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
 .icon-btn {
   flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
   width: 2.4rem;
   height: 2.4rem;
   border-radius: 50%;
@@ -303,6 +334,32 @@ img {
   color: var(--ink);
   font-size: 1.1rem;
   cursor: pointer;
+}
+
+/* tema: sol no escuro (vai para o claro), lua no claro; desenhados em SVG para ficarem
+   centrados e iguais em todo sistema (o glifo de texto virava emoji torto no celular) */
+.icon-btn.theme svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme .sun circle {
+  fill: currentColor;
+}
+
+.theme .moon,
+:root[data-theme="light"] .theme .sun {
+  display: none;
+}
+
+:root[data-theme="light"] .theme .moon {
+  display: inline;
+  fill: currentColor;
 }
 
 /* páginas (sem JavaScript, todas aparecem em sequência) */
@@ -473,6 +530,8 @@ h1 path {
   color: var(--ink);
   text-decoration: none;
   font: inherit;
+  font-family: var(--font-display);
+  font-weight: 700;
   cursor: pointer;
   box-shadow: 4px 4px 0 var(--edge);
   transition: transform .12s, box-shadow .12s;
@@ -1275,6 +1334,8 @@ html[data-sound="on"][data-motion="full"] .sound .wave-2 {
   background: var(--card);
   color: var(--ink);
   font: inherit;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-size: .82rem;
   line-height: 1;
   white-space: nowrap;

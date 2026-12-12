@@ -1,5 +1,6 @@
 #include "history_manager.hpp"
 #include "history_operations.hpp"
+#include <unordered_set>
 
 namespace Draw {
 
@@ -42,6 +43,33 @@ HistoryItem MakePropertyHistoryItem(int layer_id,
 }
 
 } // namespace
+
+size_t CropCanvasData::Bytes() const noexcept {
+    size_t bytes = sizeof(CropCanvasData);
+    std::unordered_set<const Tile*> counted;
+    const auto add_grids = [&](const std::vector<std::pair<int, SparseGrid>>& grids) {
+        for (const auto& [id, grid] : grids) {
+            for (const auto& [key, tile] : grid.Tiles()) {
+                if (tile && counted.insert(tile.get()).second) {
+                    bytes += Tile::BYTE_SIZE;
+                }
+            }
+        }
+    };
+    add_grids(old_layer_grids);
+    add_grids(new_layer_grids);
+    add_grids(old_mask_grids);
+    add_grids(new_mask_grids);
+    add_grids(old_wet_grids);
+    add_grids(new_wet_grids);
+    for (const auto& [id, model] : old_linework) {
+        bytes += model.Bytes();
+    }
+    for (const auto& [id, model] : new_linework) {
+        bytes += model.Bytes();
+    }
+    return bytes;
+}
 
 size_t HistoryItem::Bytes() const noexcept {
     size_t b = sizeof(HistoryItem) + description.size();

@@ -28,14 +28,15 @@ void CanvasSelectionHandler::CropCanvas(CanvasWidget& widget, const RectI& targe
         Layer* l = widget.canvas_->GetLayer(i);
         if (l) {
             // Grid de Linework e re-derivado do modelo no Undo: snapshotar os tiles seria copia
-            // profunda inutil contra o orcamento de 512 MB do historico (I3).
+            // profunda inutil contra o orcamento de 512 MB do historico (I3). As grades raster
+            // dividem os ladrilhos com a camada (ShareTiles): cópia só na escrita.
             if (l->Linework()) {
                 crop_data->old_linework.emplace_back(l->Id(), *l->Linework());
             } else {
-                crop_data->old_layer_grids.emplace_back(l->Id(), l->Grid());
+                crop_data->old_layer_grids.emplace_back(l->Id(), l->Grid().ShareTiles());
             }
             if (l->WetGrid().ActiveTileCount() > 0) {
-                crop_data->old_wet_grids.emplace_back(l->Id(), l->WetGrid());
+                crop_data->old_wet_grids.emplace_back(l->Id(), l->WetGrid().ShareTiles());
             }
         }
     }
@@ -50,14 +51,14 @@ void CanvasSelectionHandler::CropCanvas(CanvasWidget& widget, const RectI& targe
                 if (l->Linework()) {
                     crop_data->new_linework.emplace_back(l->Id(), *l->Linework());
                 } else {
-                    crop_data->new_layer_grids.emplace_back(l->Id(), l->Grid());
+                    crop_data->new_layer_grids.emplace_back(l->Id(), l->Grid().ShareTiles());
                 }
                 // Mesmas camadas da lista antiga (mesmo que o recorte tenha levado toda a umidade):
                 // o refazer precisa saber que o plano ficou vazio.
                 const bool had_wet = std::any_of(crop_data->old_wet_grids.begin(), crop_data->old_wet_grids.end(),
                                                  [&](const auto& entry) { return entry.first == l->Id(); });
                 if (had_wet) {
-                    crop_data->new_wet_grids.emplace_back(l->Id(), l->WetGrid());
+                    crop_data->new_wet_grids.emplace_back(l->Id(), l->WetGrid().ShareTiles());
                 }
             }
         }

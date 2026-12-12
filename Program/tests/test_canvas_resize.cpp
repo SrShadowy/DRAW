@@ -340,6 +340,32 @@ void TestSnapshotBytesCountsMasks() {
     assert(masked.Bytes() > sizeof(CropCanvasData));
 }
 
+void TestSnapshotBytesCountsSharedTilesOnce() {
+    std::cout << "[15] Crescer sem deslocar: os lados antes/depois dividem os ladrilhos e contam"
+                 " uma vez..." << std::endl;
+    Canvas canvas(600, 600);
+    Layer* layer = canvas.GetLayer(0);
+    layer->Grid().SetPixel(10, 10, kRed);
+    layer->Grid().SetPixel(300, 300, kBlue);
+    const size_t tiles = layer->Grid().ActiveTileCount();
+    assert(tiles == 2);
+
+    CropCanvasData grow;
+    CaptureCanvasSizeSnapshot(canvas, grow, true);
+    assert(canvas.ResizeCanvas(900, 900, CanvasAnchor::TopLeft) == Status::Success);
+    CaptureCanvasSizeSnapshot(canvas, grow, false);
+    const size_t grow_tile_bytes = grow.Bytes() - sizeof(CropCanvasData);
+    assert(grow_tile_bytes == tiles * Tile::BYTE_SIZE);
+
+    // Deslocar reamostra em ladrilhos novos: os dois lados contam.
+    CropCanvasData shift;
+    CaptureCanvasSizeSnapshot(canvas, shift, true);
+    assert(canvas.ResizeCanvas(1000, 1000, CanvasAnchor::Center) == Status::Success);
+    CaptureCanvasSizeSnapshot(canvas, shift, false);
+    const size_t shift_tile_bytes = shift.Bytes() - sizeof(CropCanvasData);
+    assert(shift_tile_bytes == (tiles + layer->Grid().ActiveTileCount()) * Tile::BYTE_SIZE);
+}
+
 } // namespace
 
 int main(int, char**) {
@@ -359,6 +385,7 @@ int main(int, char**) {
     TestLineworkResize();
     TestUndoRedoOneStep();
     TestSnapshotBytesCountsMasks();
+    TestSnapshotBytesCountsSharedTilesOnce();
 
     std::cout << "=== Todos os testes de redimensionamento passaram ===" << std::endl;
     return 0;
