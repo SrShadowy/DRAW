@@ -45,10 +45,11 @@ inline constexpr size_t kMaxCompositorWorkers = 12;
 
 // Orquestrador Canônico de Composição do Viewport e Ladrilhos (Invariantes I5, I6)
 //
-// Composição é paralela por ladrilho: cada trabalhador possui buffers e cache de
-// projeção privados, escolhidos pelo `worker_index` fixo do pool. Não há estado
-// mutável compartilhado durante a composição, então a saída independe da escala
-// de threads (verificado bit-exato em tests/test_tile_composite.cpp).
+// Composição é paralela por ladrilho: cada trabalhador possui buffers privados, escolhidos pelo
+// `worker_index` fixo do pool. O cache de projeção é do LADRILHO (CacheOf: um dos caches, escolhido
+// pela posição) e fica atrás de uma trava, porque qualquer trabalhador pode compor qualquer
+// ladrilho (roubo de trabalho no pool). O cache só guarda resultados exatos, então a saída
+// independe da escala de threads e de quem compôs o quê (bit-exato em tests/test_tile_composite.cpp).
 class Renderer {
 public:
     // `worker_count == 0` dimensiona pelo hardware, reservando um núcleo para a UI.
@@ -95,11 +96,11 @@ public:
     void SetPaperColor(Color32 color) noexcept { paper_color_ = color; }
     [[nodiscard]] Color32 PaperColor() const noexcept { return paper_color_; }
 
-    // Cache de projeção do trabalhador 0 (mantido para inspeção e testes).
-    [[nodiscard]] TileProjectionCache& ProjectionCache() noexcept { return *caches_.front(); }
-    [[nodiscard]] const TileProjectionCache& ProjectionCache() const noexcept { return *caches_.front(); }
+    // O primeiro dos caches de projeção (mantido para inspeção e testes). Só com a composição ociosa.
+    [[nodiscard]] TileProjectionCache& ProjectionCache() noexcept { return caches_.front()->cache; }
+    [[nodiscard]] const TileProjectionCache& ProjectionCache() const noexcept { return caches_.front()->cache; }
 
-    // Soma dos contadores de todos os trabalhadores (diagnóstico).
+    // Soma dos contadores de todos os caches (diagnóstico).
     [[nodiscard]] TileProjectionCache::Stats TotalCacheStats() const noexcept;
     void ResetCacheStats() noexcept;
 
@@ -124,7 +125,7 @@ private:
     Color32 paper_color_{255, 255, 255, 255};
 
     TileCompositorPool pool_;
-    std::vector<std::unique_ptr<TileProjectionCache>> caches_;
+    std::vector<std::unique_ptr<LockedProjectionCache>> caches_;
     std::vector<WorkerScratch> scratch_;
     size_t projection_cache_budget_ = kProjectionCacheTotalBytes;
 
@@ -136,8 +137,11 @@ private:
         const TileSurface& surface,
         bool is_tile_local,
         WorkerScratch& scratch,
-        TileProjectionCache& cache
+        LockedProjectionCache& cache
     );
+
+    // O cache de projeção do ladrilho (tx, ty): sempre o mesmo, seja quem for que o componha.
+    [[nodiscard]] LockedProjectionCache& CacheOf(int32_t tx, int32_t ty) noexcept;
 };
 
 } // namespace Draw

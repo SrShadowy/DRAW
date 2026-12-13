@@ -1532,15 +1532,101 @@ cenários ficaram dentro de ±5%, que é o ruído desta máquina. **Pixels iguai
 (seis casos de carimbo grande fixados por hash, gravados com o motor de antes), `GoldenReplay` e
 os hashes de `Bristles`/`BrushEditorEngine` sem regenerar; CTest 109/109.
 
-**O que sobra** (o `huge` continua em ~44 ms por evento, longe dos 5 a 8 ms):
-- [ ] **Borda esfumada**: agora ~70% do tempo de CPU do carimbo. Cada pixel tem alfa próprio e
-  paga uma divisão e quatro quantizações; não há o que tabelar. Candidato: SSE2 em `double`
-  (resultado idêntico, duas colunas por vez) ou reescrever em ponto fixo (muda pixels: classe 4).
-- [ ] **Composição** (12 ms por evento): copia a projeção em cache, mistura a camada ativa e
-  converte para a tela, ~300 ladrilhos por evento. Candidato: misturar direto do cache para a
-  superfície, sem a cópia intermediária.
+### Pincel gigante: segunda rodada, a borda esfumada (2026-12-13)
+
+Feito, de novo sem mudar nenhum byte:
+- **Mistura por pixel em SSE2** (`brush/brush_tile_stamper_color_blend.hpp`): `BlendColorPixel`
+  calcula e quantiza os quatro canais de uma vez (dois `double` por registrador), sem o desvio por
+  canal do "valor já é inteiro". A conta antiga ficou como `BlendColorPixelReference`; o teste
+  `ColorBlendPixel` (conjunto `BrushEditorEngine`) compara as duas em 3 milhões de casos sorteados
+  mais uma varredura de alfas e tintas inteiras. Vale para todo o modo Cor (borda, ponta
+  customizada, textura, seleção), em qualquer tamanho de pincel.
+- **Cobertura total fora do miolo**: os pixels da borda que ainda têm o alfa cheio do carimbo usam a
+  mesma tabela de cores do miolo (`ConstantAlphaBlender`, em `brush_tile_stamper_blend_cache.hpp`).
+  Só a partir de 16384 pixels no trecho do ladrilho (`kConstantAlphaMinPixels`): montar a tabela
+  custa 255 divisões e, sem esse limite, cerdas a 64 px ficaram **31% mais lentas** (medido e
+  corrigido antes de fechar).
+
+Medição intercalada contra o commit anterior (as duas versões alternadas na mesma carga, total do
+carimbo em ms por cenário, mediana de 5 a 7 rodadas; carga média da máquina entre 6 e 17):
+
+| Cenário | Antes | Depois | Variação |
+|---|---|---|---|
+| `huge`, carimbo (p50 por evento) | 30,8 ms | 24,5 ms | −20% |
+| `large`, carimbo | 85,9 | 67,7 | −21% |
+| `small`, carimbo | 13,8 | 11,5 | −16% |
+| `bristles` 600 px, sem / com cerdas | 109,7 / 100,0 | 79,8 / 65,8 | −27% / −34% |
+| `bristles` 200 px, sem / com cerdas | 30,5 / 21,7 | 22,2 / 19,1 | −27% / −12% |
+| `bristles` 64 px, sem / com cerdas | 4,0 / 3,8 | 3,4 / 3,3 | −16% / −12% |
+| `carry_ink` 600 / 200 / 64 px, desligado | 104,4 / 30,8 / 4,2 | 80,7 / 21,1 / 3,3 | −23% / −32% / −21% |
+| `carry_ink` ligado, `smudge`, `smudge_pigment`, `oil_real` | | | dentro do ruído (outros modos de carimbo) |
+
+Composição não mudou (não foi tocada). **Pixels iguais:** `LargeDabGolden`, `GoldenReplay` e os
+hashes de cerdas sem regenerar; CTest 109/109 duas vezes.
+
+**O que sobra** (o `huge` está em ~24 ms de carimbo + 12 ms de composição por evento, ainda longe
+dos 5 a 8 ms):
+- [ ] **Borda esfumada, resto**: sobra por pixel uma divisão, a consulta da queda radial e o hash
+  do dither, todos escalares. Candidato: dois pixels por vez (mesmos bytes, laço bem mais
+  delicado) ou ponto fixo (muda pixels: classe 4, goldens com auditoria). Medir antes onde está o
+  tempo: o perfil desta rodada é anterior ao SSE2.
+- [x] **Composição**: ver a terceira rodada, abaixo.
 - [ ] **Alocação de ladrilho**: 256 KB via `aligned_alloc` + `memset` a cada ladrilho novo.
   Candidato: reserva de ladrilhos reaproveitados.
+
+### Pincel gigante: terceira rodada, a composição (2026-12-13)
+
+Medido antes de mexer (cronômetros temporários, já retirados; `huge`, 10 eventos, 2193 ladrilhos):
+o tempo de CPU se dividia em três partes parecidas, **converter para a tela** (~230 ms), **misturar
+a camada ativa** (~230 ms) e **montar a base** das camadas de baixo (~290 ms, quase tudo nos 170
+ladrilhos montados pela primeira vez). A cópia da projeção em cache, candidata da rodada anterior,
+custava 8 ms: descartada. O achado maior foi outro: com a partição fixa por dono, **o trabalhador
+mais carregado levava quase o dobro da média** (soma 124 ms de CPU, ideal 10 ms por trabalhador,
+real 17 a 20 ms), e é ele que define o tempo da chamada.
+
+Feito, sem mudar nenhum byte:
+- **Cache de projeção do ladrilho, não do trabalhador** (`LockedProjectionCache`,
+  `Renderer::CacheOf`): o ladrilho escolhe o cache pela posição e o acessa com trava; a base é
+  composta fora dela. Antes o cache era de quem compunha, o que obrigava a partição fixa e fazia o
+  `CompositeRect` (distribuição dinâmica) gravar a projeção num cache onde o traço seguinte não a
+  procurava.
+- **Roubo de trabalho no pool** (`TileCompositorPool::RunAffine`): o dono começa pelos próprios
+  ladrilhos e quem termina ajuda nos dos outros. O `worker_index` da tarefa passou a ser o de quem
+  executa (escolhe buffers), não o do dono.
+- **Conversão para ARGB32 pré-multiplicado em SSE2** (`render/tile_pixel_convert.cpp`), 4 pixels
+  por vez; a conta é inteira e a referência ficou ao lado.
+
+Medição intercalada contra a versão anterior (total da composição em ms por cenário, mediana de 3
+a 7 rodadas, carga média da máquina entre 10 e 17):
+
+| Cenário | Antes | Depois | Variação |
+|---|---|---|---|
+| `huge` (p50 por evento) | 12,8 ms | 9,8 ms | −27% no total |
+| `opacity` (mudar a opacidade de 1 camada em 12) | 44,8 | 14,2 | −68% |
+| `bristles` 600 px, sem / com cerdas | 11,9 / 13,9 | 7,9 / 8,6 | −33% / −38% |
+| `bristles` 64 px, sem / com cerdas | 4,8 / 5,1 | 4,1 / 4,0 | −15% / −21% |
+| `small` | 7,6 | 6,3 | −17% |
+| `large` | 36,0 | 32,3 | −10% |
+
+O `opacity` ganhou mais porque era o caso do `CompositeRect` errando o cache. No `huge`, só o
+balanceamento deu −24%; a conversão SSE2 somou pouco ali (o cenário passa ~1 MB de memória por
+ladrilho e parece limitado pela banda de memória, não pela conta) e mais nos cenários de poucos
+ladrilhos. O carimbo não foi tocado.
+
+**Conferido:** `CompositorLayers` ganhou a comparação da conversão SSE2 com a referência (todo par
+canal × alfa, vários comprimentos de linha); `TileComposite` ganhou o teste de roubo de trabalho
+(partição de um dono só dividida por mais de um trabalhador) e continua conferindo a saída
+bit-exata entre 1 e N trabalhadores; um arnês temporário com ThreadSanitizer compôs pelos três
+caminhos (`CompositeRect`, `CompositeTiles`, 8 trabalhadores) com zero avisos e saída igual à de 1
+trabalhador; CTest 109/109 duas vezes.
+
+**O que sobra na composição** (`huge` em ~10 ms por evento):
+- [ ] **Banda de memória**: cada ladrilho lê a camada ativa e a base e grava a superfície, 256 KB
+  cada. Candidatos: compor linha a linha direto na superfície (sem o acumulador de 256 KB) e
+  pular a mistura quando o ladrilho só tem a camada ativa. Medir com `perf` (precisa de
+  `sudo sysctl kernel.perf_event_paranoid=1`) antes de escolher.
+- [ ] **Primeira montagem da base**: 1,6 ms por ladrilho com 11 camadas embaixo. Só pesa no
+  primeiro traço sobre uma área ainda não composta.
 
 ### Revisão de otimização (2026-12-11, código conferido)
 

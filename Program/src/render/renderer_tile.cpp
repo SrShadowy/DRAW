@@ -55,13 +55,34 @@ uint64_t ComputeBaseStackVersion(const std::vector<TileRef>& refs, size_t base_c
     return base_version;
 }
 
+// Copia para `accum`, dentro de `span`, a projeção guardada do ladrilho, se houver uma válida. A
+// cópia acontece com o cache travado: outro trabalhador pode gravar nele (e descartar entradas).
+bool CopyCachedProjection(LockedProjectionCache& cache,
+                          int32_t tx,
+                          int32_t ty,
+                          int base_top_id,
+                          uint64_t base_version,
+                          Color32* accum,
+                          const TileSpan& span) {
+    const std::lock_guard<std::mutex> lock(cache.mutex);
+    const Color32* base_projection = cache.cache.GetProjection(tx, ty, base_top_id, base_version);
+    if (base_projection == nullptr) {
+        return false;
+    }
+    for (int32_t row = span.y0; row < span.y1; ++row) {
+        const size_t start = span.RowStart(row);
+        std::memcpy(accum + start, base_projection + start, span.Width() * sizeof(Color32));
+    }
+    return true;
+}
+
 // Deixa em `accum`, dentro de `span`, a projeção das camadas abaixo da ativa e devolve quantas são.
 size_t ResolveOrComputeBaseProjection(const Canvas& canvas,
                                       int32_t tx,
                                       int32_t ty,
                                       const std::vector<TileRef>& refs,
                                       Color32* accum,
-                                      TileProjectionCache& cache,
+                                      LockedProjectionCache& cache,
                                       const TileSpan& span) {
     const size_t num_layers = refs.size();
     const int active_canvas_idx = canvas.ActiveLayer() ? static_cast<int>(canvas.ActiveLayerIndex()) : -1;
@@ -81,24 +102,19 @@ size_t ResolveOrComputeBaseProjection(const Canvas& canvas,
 
     const uint64_t base_version = ComputeBaseStackVersion(refs, base_count);
     const int base_top_id = refs[base_count - 1].layer_id;
-    const Color32* base_projection = cache.GetProjection(tx, ty, base_top_id, base_version);
-
-    if (base_projection) {
-        for (int32_t row = span.y0; row < span.y1; ++row) {
-            const size_t start = span.RowStart(row);
-            std::memcpy(accum + start, base_projection + start, span.Width() * sizeof(Color32));
-        }
-    } else {
-        // O cache guarda o ladrilho inteiro: na falta, a base é composta inteira mesmo que o pedido
-        // seja só um trecho.
-        const TileSpan whole_tile;
-        ClearSpan(accum, whole_tile);
-        for (size_t i = 0; i < base_count; ++i) {
-            BlendLayerSpan(refs[i], accum, whole_tile);
-        }
-        cache.StoreProjection(tx, ty, base_top_id, base_version, accum);
+    if (CopyCachedProjection(cache, tx, ty, base_top_id, base_version, accum, span)) {
+        return base_count;
     }
 
+    // O cache guarda o ladrilho inteiro: na falta, a base é composta inteira mesmo que o pedido
+    // seja só um trecho. A composição fica fora da trava; só a gravação entra nela.
+    const TileSpan whole_tile;
+    ClearSpan(accum, whole_tile);
+    for (size_t i = 0; i < base_count; ++i) {
+        BlendLayerSpan(refs[i], accum, whole_tile);
+    }
+    const std::lock_guard<std::mutex> lock(cache.mutex);
+    cache.cache.StoreProjection(tx, ty, base_top_id, base_version, accum);
     return base_count;
 }
 
@@ -112,7 +128,7 @@ void Renderer::CompositeSingleTile(
     const TileSurface& surface,
     bool is_tile_local,
     WorkerScratch& scratch,
-    TileProjectionCache& cache
+    LockedProjectionCache& cache
 ) {
     // Só o trecho pedido é composto e gravado: o resto do ladrilho não entra na superfície.
     const int32_t tile_left = tx * Tile::SIZE;

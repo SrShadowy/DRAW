@@ -17,11 +17,11 @@ namespace {
     return std::clamp<size_t>(usable, 1, kMaxCompositorWorkers);
 }
 
-// Dono determinístico de um ladrilho. O mesmo ladrilho cai sempre no mesmo
-// trabalhador, então o cache de projeção privado dele permanece quente entre
-// dabs. Sem essa afinidade, o ladrilho migra a cada dab, o trabalhador
-// recomputa as camadas de base do zero e o cache perde todo o efeito
-// (medido: 2083 stores contra 1387 com um único trabalhador).
+// Dono determinístico de um ladrilho: escolhe o cache de projeção dele (CacheOf) e o trabalhador
+// que começa por ele (RunAffine). O mesmo ladrilho cai sempre no mesmo cache, então a projeção
+// permanece quente entre dabs seja quem for que o componha. Com o cache escolhido por quem compõe,
+// o ladrilho migrava a cada dab, as camadas de base eram recompostas do zero e o cache perdia todo
+// o efeito (medido: 2083 stores contra 1387 com um único trabalhador).
 [[nodiscard]] inline size_t TileOwner(int32_t tx, int32_t ty) noexcept {
     uint32_t h = static_cast<uint32_t>(tx) * 73856093u ^
                  static_cast<uint32_t>(ty) * 19349663u;
@@ -113,7 +113,7 @@ Renderer::Renderer(size_t worker_count)
 
     caches_.reserve(workers);
     for (size_t i = 0; i < workers; ++i) {
-        caches_.push_back(std::make_unique<TileProjectionCache>(kProjectionCacheTotalBytes / workers));
+        caches_.push_back(std::make_unique<LockedProjectionCache>(kProjectionCacheTotalBytes / workers));
     }
 
     scratch_.resize(workers);
@@ -125,6 +125,10 @@ Renderer::Renderer(size_t worker_count)
     SetProjectionCacheBudget(kProjectionCacheTotalBytes);
 }
 
+LockedProjectionCache& Renderer::CacheOf(int32_t tx, int32_t ty) noexcept {
+    return *caches_[TileOwner(tx, ty) % caches_.size()];
+}
+
 void Renderer::SetProjectionCacheBudget(size_t total_bytes) noexcept {
     const size_t workers = pool_.WorkerCount();
     const size_t per_worker = std::clamp(total_bytes / (workers == 0 ? 1 : workers),
@@ -132,20 +136,20 @@ void Renderer::SetProjectionCacheBudget(size_t total_bytes) noexcept {
                                          kProjectionCacheMaxBytesPerWorker);
     projection_cache_budget_ = total_bytes;
     for (auto& cache : caches_) {
-        cache->SetMaxMemoryBytes(per_worker);
+        cache->cache.SetMaxMemoryBytes(per_worker);
     }
 }
 
 void Renderer::InvalidateProjectionCaches() noexcept {
     for (auto& cache : caches_) {
-        cache->InvalidateAll();
+        cache->cache.InvalidateAll();
     }
 }
 
 TileProjectionCache::Stats Renderer::TotalCacheStats() const noexcept {
     TileProjectionCache::Stats total;
     for (const auto& cache : caches_) {
-        const auto& s = cache->GetStats();
+        const auto& s = cache->cache.GetStats();
         total.hits += s.hits;
         total.misses += s.misses;
         total.stores += s.stores;
@@ -155,7 +159,7 @@ TileProjectionCache::Stats Renderer::TotalCacheStats() const noexcept {
 
 void Renderer::ResetCacheStats() noexcept {
     for (auto& cache : caches_) {
-        cache->ResetStats();
+        cache->cache.ResetStats();
     }
 }
 
@@ -164,7 +168,7 @@ bool Renderer::CompositeTile(const Canvas& canvas, int32_t tx, int32_t ty, TileS
         return false;
     }
     WorkerScratch& scratch = scratch_.front();
-    TileProjectionCache& cache = *caches_.front();
+    LockedProjectionCache& cache = CacheOf(tx, ty);
 
     ResolveTileLayers(canvas, tx, ty, scratch.refs);
     if (scratch.refs.empty()) {
@@ -203,10 +207,10 @@ std::vector<uint8_t> Renderer::CompositeTilesInto(
         }
 
         WorkerScratch& scratch = scratch_[worker_index];
-        TileProjectionCache& cache = *caches_[worker_index];
 
         const int32_t tx = tiles[index].first;
         const int32_t ty = tiles[index].second;
+        LockedProjectionCache& cache = CacheOf(tx, ty);
 
         ResolveTileLayers(canvas, tx, ty, scratch.refs);
         has_content[index] = scratch.refs.empty() ? 0u : 1u;
@@ -255,11 +259,11 @@ void Renderer::CompositeRect(const Canvas& canvas, TileSurface& surface, const R
     pool_.Run(static_cast<size_t>(max_ty - min_ty + 1) * static_cast<size_t>(max_tx - min_tx + 1),
               [&](size_t worker_index, size_t index) {
         WorkerScratch& scratch = scratch_[worker_index];
-        TileProjectionCache& cache = *caches_[worker_index];
 
         const int32_t columns = max_tx - min_tx + 1;
         const int32_t ty = min_ty + static_cast<int32_t>(index / static_cast<size_t>(columns));
         const int32_t tx = min_tx + static_cast<int32_t>(index % static_cast<size_t>(columns));
+        LockedProjectionCache& cache = CacheOf(tx, ty);
 
         const int32_t tile_x0 = tx * Tile::SIZE;
         const int32_t tile_y0 = ty * Tile::SIZE;
@@ -294,10 +298,10 @@ void Renderer::CompositeTiles(const Canvas& canvas, TileSurface& surface,
                     },
                     [&](size_t worker_index, size_t index) {
         WorkerScratch& scratch = scratch_[worker_index];
-        TileProjectionCache& cache = *caches_[worker_index];
 
         const int32_t tx = dirty_tiles[index].first;
         const int32_t ty = dirty_tiles[index].second;
+        LockedProjectionCache& cache = CacheOf(tx, ty);
         const int32_t tile_x0 = tx * Tile::SIZE;
         const int32_t tile_y0 = ty * Tile::SIZE;
         if (tile_x0 >= surface.width || tile_y0 >= surface.height) {

@@ -6,11 +6,15 @@
 #include "../src/brush/brush_engine.hpp"
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <cmath>
 #include <cstring>
 #include <functional>
 #include <iostream>
 #include <thread>
+#include <vector>
 #include <cassert>
 
 using namespace Draw;
@@ -555,19 +559,63 @@ int main(int, char**) {
         });
         assert(seen_worker == 0 && seen_thread == caller);
 
-        // Vários itens: cada um exatamente uma vez, pelo trabalhador dono.
+        // Vários itens: cada um exatamente uma vez, por um trabalhador válido. O dono começa pelos
+        // próprios itens, mas quem fica livre ajuda (roubo de trabalho), então não dá para exigir
+        // que cada item rode no dono.
         constexpr size_t kItems = 9;
         std::vector<std::atomic<int>> runs(kItems);
         std::vector<std::atomic<size_t>> ran_on(kItems);
+        for (auto& worker : ran_on) {
+            worker = kWorkers;
+        }
         pool.RunAffine(kItems, [](size_t item) { return item; }, [&](size_t worker, size_t item) {
             ++runs[item];
             ran_on[item] = worker;
         });
         for (size_t item = 0; item < kItems; ++item) {
             assert(runs[item] == 1);
-            assert(ran_on[item] == item % kWorkers);
+            assert(ran_on[item] < kWorkers);
         }
-        std::cout << " -> SUCESSO: item unico sem acordar o pool; varios itens no dono certo!" << std::endl;
+        std::cout << " -> SUCESSO: item unico sem acordar o pool; varios itens, cada um uma vez!" << std::endl;
+    }
+
+    // Teste 9: partição toda de um dono só: os outros trabalhadores ajudam em vez de ficar parados
+    {
+        std::cout << "[Teste 9] Pool: trabalhador livre ajuda na particao do outro..." << std::endl;
+        constexpr size_t kWorkers = 4;
+        constexpr size_t kItems = 32;
+        constexpr size_t kOnlyOwner = 2;
+        constexpr auto kHelpTimeout = std::chrono::seconds(30);
+        TileCompositorPool pool(kWorkers);
+
+        std::mutex mutex;
+        std::condition_variable someone_else_came;
+        std::vector<int> runs(kItems, 0);
+        std::vector<bool> worked(kWorkers, false);
+        size_t distinct_workers = 0;
+        bool timed_out = false;
+
+        // Cada item espera até um segundo trabalhador aparecer: sem roubo, o dono ficaria sozinho
+        // (e o teste acusaria pelo tempo esgotado em vez de travar).
+        pool.RunAffine(kItems, [](size_t) { return kOnlyOwner; }, [&](size_t worker, size_t item) {
+            std::unique_lock<std::mutex> lock(mutex);
+            ++runs[item];
+            if (!worked[worker]) {
+                worked[worker] = true;
+                ++distinct_workers;
+                someone_else_came.notify_all();
+            }
+            if (!someone_else_came.wait_for(lock, kHelpTimeout, [&] { return distinct_workers >= 2; })) {
+                timed_out = true;
+            }
+        });
+
+        assert(!timed_out);
+        assert(distinct_workers >= 2);
+        for (size_t item = 0; item < kItems; ++item) {
+            assert(runs[item] == 1);
+        }
+        std::cout << " -> SUCESSO: " << distinct_workers << " trabalhadores dividiram a particao de um dono!" << std::endl;
     }
 
     std::cout << "=== TODOS OS TESTES DE LADRILHO E PROJEÇÃO PASSARAM COM SUCESSO! ===" << std::endl;

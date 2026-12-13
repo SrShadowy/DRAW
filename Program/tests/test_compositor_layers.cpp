@@ -4,6 +4,7 @@
 
 #include <QApplication>
 #include <QImage>
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <iostream>
@@ -176,6 +177,46 @@ void TestOutOfBoundsAndWorkerDeterminism() {
     }
 }
 
+// A conversão para a tela em SSE2 dá os mesmos bytes da referência: todo par canal × alfa, em
+// linhas de vários comprimentos (o resto que não fecha 4 pixels cai na referência).
+void TestPremultiplyRowMatchesReference() {
+    std::cout << "[Teste 4] Conversao para ARGB32 pre-multiplicado: SSE2 igual a referencia..." << std::endl;
+    constexpr int kLevels = 256;
+    constexpr int kMaxTail = 9;        // comprimentos de 256 a 265: todos os restos de 4, duas vezes
+    constexpr int kBlueStep = 7;       // azul diferente do vermelho e do verde em cada pixel
+    constexpr uint32_t kUntouched = 0xDEADBEEFu;
+
+    std::vector<Color32> row(static_cast<size_t>(kLevels + kMaxTail));
+    std::vector<uint32_t> expected(row.size() + 1);
+    std::vector<uint32_t> actual(row.size() + 1);
+    for (int alpha = 0; alpha < kLevels; ++alpha) {
+        for (size_t i = 0; i < row.size(); ++i) {
+            const int channel = static_cast<int>(i) % kLevels;
+            row[i] = Color32(static_cast<uint8_t>(channel), static_cast<uint8_t>(kLevels - 1 - channel),
+                             static_cast<uint8_t>((channel * kBlueStep + alpha) % kLevels),
+                             static_cast<uint8_t>(alpha));
+        }
+        for (int tail = 0; tail <= kMaxTail; ++tail) {
+            const int32_t width = kLevels + tail;
+            std::fill(expected.begin(), expected.end(), kUntouched);
+            std::fill(actual.begin(), actual.end(), kUntouched);
+            ConvertRowToPremultipliedARGB32Reference(row.data(), expected.data(), width);
+            ConvertRowToPremultipliedARGB32(row.data(), actual.data(), width);
+            assert(expected == actual);                                   // mesmos bytes, pixel a pixel
+            assert(actual[static_cast<size_t>(width)] == kUntouched);     // nada gravado além da linha
+        }
+    }
+    // Linhas curtas (menos de 4 pixels) e vazia.
+    for (int32_t width = 0; width < 4; ++width) {
+        std::fill(expected.begin(), expected.end(), kUntouched);
+        std::fill(actual.begin(), actual.end(), kUntouched);
+        ConvertRowToPremultipliedARGB32Reference(row.data(), expected.data(), width);
+        ConvertRowToPremultipliedARGB32(row.data(), actual.data(), width);
+        assert(expected == actual);
+    }
+    std::cout << " -> SUCESSO: 256 alfas x 256 canais, bytes identicos!" << std::endl;
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -184,6 +225,7 @@ int main(int argc, char* argv[]) {
     TestProjectionCacheHitsAndInvalidation();
     TestClippingMasksAndFolders();
     TestOutOfBoundsAndWorkerDeterminism();
+    TestPremultiplyRowMatchesReference();
 
     std::cout << "Todos os testes de CompositorLayers passaram com sucesso!" << std::endl;
     return 0;

@@ -461,6 +461,7 @@ draw_suite_test(test_suite_ui BrushOrganization test_brush_organization.cpp)
 #   ColorJitter — bloco 4, variação de cor por carimbo ou por traço;
 #   Sensors — bloco 5, sensores com curva (entradas, alvos, JSON);
 #   BrushFile — F21c, um pincel num .drawbrush;
+#   ColorBlendPixel — a mistura por pixel em SSE2 dá os mesmos bytes da conta de referência.
 #   BrushStore — F21i, um .drawbrush por pincel, ordem da paleta e migração do JSON antigo.
 #   BrushPack — F21i, pacote .drawbrushes (vários pincéis num fluxo zlib).
 draw_suite_group(test_suite_engine BrushEditorEngine
@@ -469,6 +470,7 @@ draw_suite_group(test_suite_engine BrushEditorEngine
     TipProcedural test_tip_procedural.cpp
     ColorJitter test_color_jitter.cpp
     TransparentColor test_transparent_color.cpp
+    ColorBlendPixel test_color_blend_pixel.cpp
     Sensors test_sensors.cpp
     BrushFile test_brush_file.cpp
     BrushStore test_brush_store.cpp

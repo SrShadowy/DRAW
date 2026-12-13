@@ -6,6 +6,7 @@
 #include <list>
 #include <vector>
 #include <cstdint>
+#include <mutex>
 
 namespace Draw {
 
@@ -65,6 +66,18 @@ private:
     std::unordered_map<uint64_t, std::list<ProjectionEntry>::iterator> index_;
 
     void EvictUntilWithinBudget();
+};
+
+// Um cache de projeção com a trava de quem o usa na composição paralela. O compositor tem vários
+// (um por trabalhador) e o ladrilho escolhe o seu pela posição, não por quem o compõe: assim o
+// mesmo ladrilho acha a própria projeção seja qual for o trabalhador que o pegou. Toda leitura ou
+// gravação de `cache` durante a composição acontece com `mutex` travado; a base em si é composta
+// fora da trava.
+struct LockedProjectionCache {
+    explicit LockedProjectionCache(size_t max_bytes) noexcept : cache(max_bytes) {}
+
+    std::mutex mutex;
+    TileProjectionCache cache;
 };
 
 } // namespace Draw

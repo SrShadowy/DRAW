@@ -1,8 +1,11 @@
 #include "brush_tile_stamper.hpp"
 #include "brush_tile_stamper_math.hpp"
+#include "brush_tile_stamper_blend_cache.hpp"
+#include "brush_tile_stamper_color_blend.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <thread>
 #if defined(_OPENMP)
 #include <omp.h>
@@ -49,51 +52,6 @@ bool StampFullInteriorColor(const DabContext& ctx, TileWorkItem& work, Color32* 
         work.tile->MarkDirty();
     }
     return modified;
-}
-
-// alfa / 255 para cada alfa de 8 bits, calculado uma vez: a mesma divisão de antes, fora do laço.
-const std::array<double, 256> kAlphaUnit = []() {
-    std::array<double, 256> table{};
-    for (size_t alpha = 0; alpha < table.size(); ++alpha) {
-        table[alpha] = static_cast<double>(alpha) / kChannelMax;
-    }
-    return table;
-}();
-
-bool BlendColorPixel(const DabContext& ctx,
-                     Color32& dst,
-                     double src_a,
-                     double dither_u) noexcept {
-    const Color32 old_dst = dst;
-
-    if (dst.a == 0) {
-        if (!ctx.lock_alpha) {
-            dst.r = QuantizeChannel(ctx.ink_r, dither_u);
-            dst.g = QuantizeChannel(ctx.ink_g, dither_u);
-            dst.b = QuantizeChannel(ctx.ink_b, dither_u);
-            dst.a = QuantizeChannel(src_a * kChannelMax, dither_u);
-        }
-        return dst != old_dst;
-    }
-
-    if (ctx.lock_alpha) {
-        dst.r = QuantizeChannel(dst.r + (ctx.ink_r - dst.r) * src_a, dither_u);
-        dst.g = QuantizeChannel(dst.g + (ctx.ink_g - dst.g) * src_a, dither_u);
-        dst.b = QuantizeChannel(dst.b + (ctx.ink_b - dst.b) * src_a, dither_u);
-        return dst != old_dst;
-    }
-
-    const double da = kAlphaUnit[dst.a];
-    const double inv = da * (1.0 - src_a);
-    const double out_a = src_a + inv;
-    if (out_a > kMinComposeAlpha) {
-        const double t = src_a / out_a;
-        dst.r = QuantizeChannel(dst.r + (ctx.ink_r - dst.r) * t, dither_u);
-        dst.g = QuantizeChannel(dst.g + (ctx.ink_g - dst.g) * t, dither_u);
-        dst.b = QuantizeChannel(dst.b + (ctx.ink_b - dst.b) * t, dither_u);
-        dst.a = QuantizeChannel(out_a * kChannelMax, dither_u);
-    }
-    return dst != old_dst;
 }
 
 void BuildRadialFalloffLut(DabContext& ctx, DabFalloffLut& lut) noexcept {
@@ -193,18 +151,27 @@ bool BrushTileStamper::StampTile_Color(const DabContext& ctx, TileWorkItem& work
         if (work.fully_inside) {
             const double src_a = ctx.dab_alpha;
             if (src_a > kMinSignificantAlpha) {
+                std::optional<ConstantAlphaBlender> blender;
+                if (WorthConstantAlphaBlender(work)) {
+                    blender.emplace(ctx, src_a, ConstantAlphaFormula::Span);
+                }
                 for (int32_t y = work.start_y; y <= work.end_y; ++y) {
                     const uint32_t row_seed = DitherRowSeed(y, ctx.dab_index);
                     Color32* row = tile_data + static_cast<size_t>(y - work.tile_top) * Tile::SIZE;
                     for (int32_t x = work.start_x; x <= work.end_x; ++x) {
-                        if (BlendColorPixel(ctx, row[x - work.tile_left], src_a,
-                                            DabDitherUnitWithRowSeed(x, row_seed))) {
-                            modified = true;
-                        }
+                        Color32& dst = row[x - work.tile_left];
+                        const bool changed = blender
+                            ? blender->Blend(dst, x, row_seed)
+                            : BlendColorPixel(ctx, dst, src_a, DabDitherUnitWithRowSeed(x, row_seed));
+                        modified = changed || modified;
                     }
                 }
             }
         } else {
+            // Pixels com cobertura total (ainda dentro do miolo) têm o alfa do carimbo: a mistura
+            // deles sai da tabela por cor. Só é montada se o ladrilho tiver algum e a área compensar.
+            const bool caches_full_coverage = WorthConstantAlphaBlender(work);
+            std::optional<ConstantAlphaBlender> full_coverage;
             for (int32_t y = work.start_y; y <= work.end_y; ++y) {
                 const double dy = (static_cast<double>(y) + kHalfUnit) - ctx.pos.y;
                 const double dy2 = dy * dy;
@@ -226,8 +193,13 @@ bool BrushTileStamper::StampTile_Color(const DabContext& ctx, TileWorkItem& work
                     if (src_a <= kMinSignificantAlpha) {
                         continue;
                     }
-                    if (BlendColorPixel(ctx, row[x - work.tile_left], src_a,
-                                        DabDitherUnitWithRowSeed(x, row_seed))) {
+                    Color32& dst = row[x - work.tile_left];
+                    if (caches_full_coverage && falloff == kCoverageFull) {
+                        if (!full_coverage) {
+                            full_coverage.emplace(ctx, src_a, ConstantAlphaFormula::Span);
+                        }
+                        modified = full_coverage->Blend(dst, x, row_seed) || modified;
+                    } else if (BlendColorPixel(ctx, dst, src_a, DabDitherUnitWithRowSeed(x, row_seed))) {
                         modified = true;
                     }
                 }

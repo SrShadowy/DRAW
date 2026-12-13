@@ -5,6 +5,7 @@ namespace Draw {
 TileCompositorPool::TileCompositorPool(size_t worker_count)
     : worker_count_(worker_count == 0 ? 1 : worker_count) {
     affine_items_.resize(worker_count_);
+    affine_next_ = std::make_unique<std::atomic<size_t>[]>(worker_count_);
     threads_.reserve(worker_count_);
     for (size_t i = 0; i < worker_count_; ++i) {
         threads_.emplace_back(&TileCompositorPool::WorkerLoop, this, i);
@@ -48,12 +49,10 @@ void TileCompositorPool::WorkerLoop(size_t worker_index) {
 
         if (task && item_count > 0) {
             if (affine) {
-                // Afinidade: o trabalhador percorre apenas a própria partição.
-                // Sem contador global disputado, e o mesmo ladrilho volta
-                // sempre para o mesmo trabalhador entre chamadas, mantendo o
-                // cache de projeção privado quente.
-                for (size_t index : affine_items_[worker_index]) {
-                    (*task)(worker_index, index);
+                // Afinidade com roubo: primeiro a própria partição, depois as dos outros, a
+                // partir do vizinho. Ninguém fica parado enquanto houver item.
+                for (size_t step = 0; step < worker_count_; ++step) {
+                    DrainPartition((worker_index + step) % worker_count_, worker_index, *task);
                 }
             } else {
                 while (true) {
@@ -73,6 +72,19 @@ void TileCompositorPool::WorkerLoop(size_t worker_index) {
                 done_cv_.notify_one();
             }
         }
+    }
+}
+
+void TileCompositorPool::DrainPartition(size_t partition,
+                                        size_t worker_index,
+                                        const std::function<void(size_t, size_t)>& task) {
+    const std::vector<size_t>& items = affine_items_[partition];
+    for (;;) {
+        const size_t position = affine_next_[partition].fetch_add(1, std::memory_order_relaxed);
+        if (position >= items.size()) {
+            return;
+        }
+        task(worker_index, items[position]);
     }
 }
 
@@ -148,6 +160,9 @@ void TileCompositorPool::RunAffine(size_t item_count,
         for (size_t i = 0; i < item_count; ++i) {
             const size_t worker = owner_of_item(i) % worker_count_;
             affine_items_[worker].push_back(i);
+        }
+        for (size_t worker = 0; worker < worker_count_; ++worker) {
+            affine_next_[worker].store(0, std::memory_order_relaxed);
         }
     }
     Dispatch(task);

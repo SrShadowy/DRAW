@@ -121,6 +121,7 @@ set(ENGINE_SOURCES
     src/brush/brush_engine_smudge.cpp
     src/brush/brush_tile_stamper.cpp
     src/brush/brush_tile_stamper_interior.cpp
+    src/brush/brush_tile_stamper_color_blend.cpp
     src/brush/brush_tile_stamper_ordered.cpp
     src/brush/smudge_mix_stamp.cpp
     src/brush/brush_wet_paint.cpp

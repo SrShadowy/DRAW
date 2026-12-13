@@ -15,6 +15,13 @@ struct TileSurface {
     bool premultiplied = false;
 };
 
+// RGBA reto → ARGB32 pré-multiplicado (0xAARRGGBB), `width` pixels: cada canal de cor vira
+// c·a/255 arredondado. A Reference é a conta de referência, um pixel por vez; a outra faz 4 pixels
+// por vez onde há SSE2 e usa a referência no resto. As duas dão os mesmos bytes: a conta é inteira
+// (tests/test_compositor_layers.cpp confere todo par canal × alfa).
+void ConvertRowToPremultipliedARGB32Reference(const Color32* src, uint32_t* dst32, int32_t width) noexcept;
+void ConvertRowToPremultipliedARGB32(const Color32* src, uint32_t* dst32, int32_t width) noexcept;
+
 // Zera pixels de borda fora dos limites do canvas em um ladrilho de saída.
 void ClearTileOutOfBounds(const Canvas& canvas,
                           const TileSurface& surface,
