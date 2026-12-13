@@ -86,9 +86,10 @@ void CanvasPointerHandler::DispatchStrokeEnd(CanvasWidget& w, Vec2 c_pos, double
     w.pending_dirty_tiles_.MarkRects(w.brush_engine_.LastDirtyTiles(), w.brush_engine_.LastDirtyTileRects());
     const CanvasAutoShapeHandler::OldTiles freehand_old = CanvasAutoShapeHandler::CaptureFreehandOldTiles(w);
     w.CommitStrokeTransaction();
-    // F26. Com cópias espelhadas não há forma automática (ela refaria só o traço original): os
-    // pontos nem foram guardados, então o aviso também não aparece.
-    if (mirrored) {
+    // F26. Com cópias espelhadas não há forma automática (ela refaria só o traço original), nem ao
+    // pintar na máscara (F25: ela refaz o traço nos pixels): os pontos nem foram guardados, então o
+    // aviso também não aparece.
+    if (mirrored || w.brush_engine_.PaintsMask()) {
         w.auto_shape_points_.clear();
     } else {
         CanvasAutoShapeHandler::TryApply(w, release_ms, freehand_old);

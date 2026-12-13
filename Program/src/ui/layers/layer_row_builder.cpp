@@ -3,6 +3,7 @@
 #include "layer_panel_widget.hpp"
 #include "layer_batch_actions.hpp"
 #include "layer_list_widgets.hpp"
+#include "layer_mask_actions.hpp"
 #include "layer_thumbnail_service.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
 #include "../common/ui_icons.hpp"
@@ -16,6 +17,10 @@
 namespace Draw {
 
 namespace {
+
+// F25: botão da máscara na linha da camada (px).
+constexpr int kMaskChipWidthPx = 18;
+constexpr int kMaskChipIconPx = 14;
 
 int ComputeFolderDepth(const Canvas& canvas, const Layer* layer) {
     int depth = 0;
@@ -79,6 +84,8 @@ std::vector<LayerRowState> LayerRowBuilder::CaptureRowStates(const LayerPanelWid
         state.is_visible = layer->IsVisible();
         state.is_collapsed = layer->IsCollapsed();
         state.is_clipping = layer->IsClippingGroup();
+        state.has_mask = layer->HasMask();
+        state.paints_mask = layer->PaintsOnMask();
         state.type = layer->Type();
         state.mode = layer->Mode();
         state.opacity = layer->Opacity();
@@ -191,6 +198,23 @@ void LayerRowBuilder::BuildCenterPreviewColumn(
     typed_row->thumb_label = lbl_thumb;
     LayerThumbnailService::UpdateThumbnailAsync(lbl_thumb, &canvas, layer);
     hl->addWidget(lbl_thumb);
+
+    if (layer->HasMask()) {
+        // F25: botão da máscara. Clicar escolhe se o pincel pinta nela ou nos pixels da camada.
+        auto* btn_mask = new QPushButton(row_w);
+        btn_mask->setFixedSize(kMaskChipWidthPx, list_m.layer_thumb_size_px);
+        btn_mask->setIcon(LayerMaskActions::ChipIcon(layer->PaintsOnMask(), kMaskChipIconPx));
+        btn_mask->setIconSize(QSize(kMaskChipIconPx, kMaskChipIconPx));
+        btn_mask->setToolTip(layer->PaintsOnMask()
+                                 ? "Máscara: o pincel esconde e a borracha devolve.\nClique para voltar a pintar na camada."
+                                 : "Máscara de camada.\nClique para pintar nela (o pincel esconde, a borracha devolve).");
+        btn_mask->setStyleSheet(ThemeProject::LayerPanelTheme::ClipButtonStyle());
+        btn_mask->setObjectName(QStringLiteral("layerMaskButton"));
+        QObject::connect(btn_mask, &QPushButton::clicked, &panel, [&panel, layer]() {
+            LayerMaskActions::SetPaintTarget(panel, layer, !layer->PaintsOnMask());
+        });
+        hl->addWidget(btn_mask);
+    }
 }
 
 void LayerRowBuilder::BuildTextInfoColumn(const Layer* layer, QWidget* row_w, QHBoxLayout* hl,

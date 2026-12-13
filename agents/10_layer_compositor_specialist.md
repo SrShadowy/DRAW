@@ -5,8 +5,16 @@
   de recorte, camada de referência (para o balde), cor da camada e etiqueta de cor.
 - Mudar opacidade ou modo só recompõe a imagem; os pixels da camada não são tocados.
 - Com a transparência travada, a pintura muda a cor, mas não o alfa.
-- O modelo e o compositor suportam **máscara de camada**; não há hoje edição de máscara na
-  interface.
+- **Máscara de camada** (só camada raster): esconde partes da camada sem apagar os pixels. A
+  máscara guarda quanto esconde; camada sem nada pintado na máscara aparece inteira.
+  - Pelo menu de contexto da camada: Criar Máscara (tudo à mostra), Criar Máscara da Seleção
+    (esconde o que está fora da seleção), Aplicar (apaga de verdade o que ela esconde) e Excluir.
+  - A linha da camada mostra o botão da máscara. Clicar nele escolhe onde o pincel pinta: na
+    máscara ou nos pixels. Na máscara, **o pincel esconde e a borracha devolve**.
+  - Mover leva a máscara junto; mesclar abaixo leva as máscaras em conta; o conta-gotas não lê o
+    que está escondido. Cada operação é um passo de desfazer.
+  - Ainda não: máscara em sala do Draw Coop, no Ctrl+T, em pasta ou Linework; balde e degradê na
+    máscara; desativar a máscara por um instante.
 - **Modos de mesclagem** (`BlendMode` em `core/layer.hpp`): Normal, Multiplicar, Tela, Sobrepor,
   Luminosidade (adição), Sombra, Cor, Limiar 1 bit, Escurecer, Clarear, Subexposição de cor,
   Superexposição de cor, Luz direta, Luz suave e Diferença. As fórmulas estão em

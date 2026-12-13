@@ -37,16 +37,24 @@ RectI ComputeClampedDabBounds(Vec2 pos, double r_outer, bool has_custom_tip, int
 } // namespace
 
 BrushEngine::BrushEngine() noexcept {
-    params_.mode = BrushPaintMode::Color;
-    params_.size = 12.0;
-    params_.density = 1.0;
-    params_.hardness = 0.8;
-    params_.spacing = 0.08;
+    set_params_.mode = BrushPaintMode::Color;
+    set_params_.size = 12.0;
+    set_params_.density = 1.0;
+    set_params_.hardness = 0.8;
+    set_params_.spacing = 0.08;
+    params_ = set_params_;
 }
 
 void BrushEngine::SetParams(const BrushParams& params) noexcept {
+    set_params_ = params;
     params_ = params;
+    params_.mode = StrokePaintMode(set_params_.mode, active_color_);
     LOG_TRACE("Brush", "Parâmetros de pincel atualizados: tamanho={:.1f}, densidade={:.2f}", params_.size, params_.density);
+}
+
+void BrushEngine::SetActiveColor(Color32 color) noexcept {
+    active_color_ = color;
+    params_.mode = StrokePaintMode(set_params_.mode, active_color_);
 }
 
 void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
@@ -70,7 +78,7 @@ void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
 
     BeginStrokeColor(initial_pt);
     Layer* target = ResolveTargetLayer(canvas);
-    const bool wet_paint = target && UsesWetPaint(params_);
+    const bool wet_paint = target && UsesWetPaint(params_) && !paints_mask_;
     stroke_deposits_wet_ = wet_paint && !wet_from_host_;
     stroke_wet_clock_ = canvas.WetClock();
     stroke_wet_ = (wet_paint && params_.dry_pickup < kWetFull)
@@ -166,11 +174,12 @@ void BrushEngine::EndStroke(Canvas& canvas) {
 
     Layer* active = ResolveTargetLayer(canvas);
     if (active && stroke_dab_count_ > 0) {
-        active->Grid().PruneEmptyTiles();
+        TargetGrid(*active).PruneEmptyTiles();
         active->BumpRevision();
         // F21h: um traço = um passo de secagem. Aqui, e não na confirmação da tela, para o Host
         // (traços dele e dos convidados) e a réplica contarem igual; o commit do coop leva o valor.
-        if (!wet_from_host_) {
+        // Traço na máscara (F25) não é tinta: não anda o relógio.
+        if (!wet_from_host_ && !paints_mask_) {
             canvas.AdvanceWetClock();
         }
     }
@@ -306,7 +315,7 @@ bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVa
         return false;
     }
 
-    SparseGrid& grid = layer->Grid();
+    SparseGrid& grid = TargetGrid(*layer);
 
     // Smudge e F21f: o patch absorve o que esta sob a ponta ANTES de qualquer escrita deste dab.
     const bool is_smudge = (params_.mode == BrushPaintMode::Smudge);
@@ -350,7 +359,7 @@ bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVa
     ctx.ink_b = ink_b_;
     ApplyDabInk(ctx, variation, dab_color, ink_override != nullptr);
     ctx.dab_index = static_cast<uint32_t>(stroke_dab_count_);
-    ctx.lock_alpha = layer->IsLockTransparency();
+    ctx.lock_alpha = layer->IsLockTransparency() && !paints_mask_;
     ctx.selection = &canvas.GetSelection();
     ctx.params = &params_;
     ctx.grid = &grid;

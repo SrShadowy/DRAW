@@ -88,6 +88,8 @@ set(ENGINE_SOURCES
     src/core/history_operations.cpp
     src/core/history_manager.cpp
     src/core/document_transaction.cpp
+    src/core/document_transaction_mask.cpp
+    src/core/layer_mask.cpp
     src/core/wet_paint_dry.cpp
     src/core/logger.cpp
     src/brush/stabilizer.cpp
@@ -167,6 +169,7 @@ set(ENGINE_SOURCES
     src/io/user_settings_shape_io.cpp
     src/io/user_settings_update_io.cpp
     src/io/user_settings_input_io.cpp
+    src/io/user_settings_color_io.cpp
     src/io/workspace_profile_io.cpp
     src/io/abr_reader.cpp
     src/io/utf16_text.cpp
@@ -266,6 +269,7 @@ set(UI_SOURCES
     src/ui/layers/layer_action_handler.cpp
     src/ui/layers/layer_reorder_handler.cpp
     src/ui/layers/layer_batch_actions.cpp
+    src/ui/layers/layer_mask_actions.cpp
     src/ui/layers/layer_selection_state.cpp
     src/ui/layers/layer_clipboard.cpp
     src/ui/canvas/canvas_widget.cpp
@@ -305,6 +309,9 @@ set(UI_SOURCES
     src/ui/preferences/theme_editor_support.cpp
     src/ui/main_window/menu_builder.cpp
     src/ui/color/color_wheel_widget.cpp
+    src/ui/color/color_wheel_geometry.cpp
+    src/ui/color/color_wheel_paint.cpp
+    src/ui/color/color_wheel_shapes.cpp
     src/ui/color/color_sliders_widget.cpp
     src/ui/color/scratchpad_widget.cpp
     src/ui/tool_panels/tool_panel_sections.cpp

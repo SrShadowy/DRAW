@@ -37,6 +37,9 @@ public:
     // segue o contrato do AdoptOldTiles (snapshots privados do BrushEngine).
     void TouchWetTile(int layer_id, uint64_t key);
     void AdoptOldWetTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& snapshots);
+    // F25: o mesmo para a máscara da camada (Layer::MaskGrid), quando o traço pinta nela. Segue o
+    // contrato do AdoptOldTiles. Corpo em document_transaction_mask.cpp.
+    void AdoptOldMaskTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& snapshots);
 
     // Mutações vetoriais (camada Linework). Cada uma altera o modelo, re-rasteriza a área afetada
     // na hora e registra a mudança para undo/redo/rollback. Camada inexistente/não-Linework,
@@ -72,6 +75,8 @@ private:
     void CommitLineworkLogs();
     void RollbackLineworkLogs();
     void PushTileHistory(int layer_id);
+    void CommitMaskOnlyLayers();   // F25: camadas em que só a máscara mudou
+    void RollbackMaskTiles();
 
     Canvas& canvas_;
     HistoryManager& history_;
@@ -85,6 +90,8 @@ private:
     std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> captured_tiles_;
     // F21h: layer_id -> (tile_key -> ladrilho de umidade antigo). Vai no mesmo HistoryItem da cor.
     std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> captured_wet_tiles_;
+    // F25: layer_id -> (tile_key -> ladrilho de máscara antigo).
+    std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> captured_mask_tiles_;
 
     // layer_id -> mudanças vetoriais. Ordenado: commit/rollback em ordem determinística.
     // Diferente dos tiles, a filha NÃO repassa ao pai na hora: só no Commit (Append), para que um

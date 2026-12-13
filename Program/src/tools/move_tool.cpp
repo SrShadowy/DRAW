@@ -1,8 +1,33 @@
 #include "move_tool.hpp"
 #include <unordered_set>
 #include <cmath>
+#include <utility>
 
 namespace Draw {
+
+namespace {
+
+// F25: a máscara anda com a camada, então o mesmo passo de desfazer precisa devolvê-la. Entram os
+// ladrilhos da máscara de antes e de depois do deslocamento.
+void AppendMaskTiles(const SparseGrid& before, const SparseGrid& after, HistoryItem& item) {
+    std::unordered_set<uint64_t> keys;
+    for (const auto& [k, _] : before.Tiles()) {
+        keys.insert(k);
+    }
+    for (const auto& [k, _] : after.Tiles()) {
+        keys.insert(k);
+    }
+    for (uint64_t k : keys) {
+        const int32_t tx = SparseGrid::KeyToTileX(k);
+        const int32_t ty = SparseGrid::KeyToTileY(k);
+        const Tile* old_t = before.GetTile(tx, ty);
+        const Tile* new_t = after.GetTile(tx, ty);
+        item.old_mask_tiles.emplace_back(k, old_t ? std::make_shared<Tile>(*old_t) : nullptr);
+        item.new_mask_tiles.emplace_back(k, new_t ? std::make_shared<Tile>(*new_t) : nullptr);
+    }
+}
+
+} // namespace
 
 bool MoveTool::MousePress(Canvas& canvas, Vec2 canvas_pos) {
     Layer* layer = canvas.ActiveLayer();
@@ -129,6 +154,10 @@ bool MoveTool::MouseRelease(Canvas& canvas, HistoryManager& history,
         item.new_tiles.emplace_back(k, new_t ? std::make_shared<Tile>(*new_t) : nullptr);
     }
 
+    if (has_mask_) {
+        AppendMaskTiles(orig_mask_grid_, std::as_const(*layer).MaskGrid(), item);
+    }
+
     // A seleção andou junto com a tinta: o mesmo passo de desfazer devolve as duas.
     const Selection& moved_selection = canvas.GetSelection();
     if (had_selection_ && !orig_selection_.SameState(moved_selection)) {
@@ -205,8 +234,10 @@ bool MoveTool::Nudge(Canvas& canvas, HistoryManager& history, int32_t dx, int32_
 
     SparseGrid old_grid = layer->Grid();
     layer->Grid() = old_grid.Translated(dx, dy);
+    SparseGrid old_mask;
     if (layer->HasMask()) {
-        layer->MaskGrid() = layer->MaskGrid().Translated(dx, dy);
+        old_mask = layer->MaskGrid();
+        layer->MaskGrid() = old_mask.Translated(dx, dy);
     }
     layer->WetGrid() = layer->WetGrid().Translated(dx, dy);
     if (canvas.GetSelection().HasSelection()) {
@@ -236,6 +267,10 @@ bool MoveTool::Nudge(Canvas& canvas, HistoryManager& history, int32_t dx, int32_
 
         item.old_tiles.emplace_back(k, old_t ? std::make_shared<Tile>(*old_t) : nullptr);
         item.new_tiles.emplace_back(k, new_t ? std::make_shared<Tile>(*new_t) : nullptr);
+    }
+
+    if (layer->HasMask()) {
+        AppendMaskTiles(old_mask, std::as_const(*layer).MaskGrid(), item);
     }
 
     if (!selection_before.SameState(canvas.GetSelection())) {

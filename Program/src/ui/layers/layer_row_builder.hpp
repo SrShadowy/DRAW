@@ -28,6 +28,8 @@ struct LayerRowState {
     bool is_visible = false;
     bool is_collapsed = false;
     bool is_clipping = false;
+    bool has_mask = false;          // F25: a linha mostra o botão da máscara
+    bool paints_mask = false;       // F25: o pincel pinta na máscara desta camada
     LayerType type = LayerType::Raster;
     BlendMode mode = BlendMode::Normal;
     float opacity{};

@@ -35,12 +35,31 @@ void CanvasStrokeHandler::BeginStrokeTransaction(CanvasWidget& w) {
     }
 }
 
+void CanvasStrokeHandler::AdoptStrokeOldTiles(DocumentTransaction& tx, const BrushEngine& engine,
+                                              int layer_id) {
+    if (engine.PaintsMask()) {
+        tx.AdoptOldMaskTiles(layer_id, engine.StrokeOldTiles());
+        return;
+    }
+    tx.AdoptOldTiles(layer_id, engine.StrokeOldTiles());
+    tx.AdoptOldWetTiles(layer_id, engine.StrokeOldWetTiles());
+}
+
+bool CanvasStrokeHandler::PrepareStrokeTarget(CanvasWidget& w) {
+    const Layer* layer = w.canvas_ ? w.canvas_->ActiveLayer() : nullptr;
+    const bool on_mask = layer && layer->PaintsOnMask();
+    if (on_mask && w.CoopBlocksEdit("Pintar na máscara")) {
+        return false;
+    }
+    w.brush_engine_.SetPaintsMask(on_mask);
+    return true;
+}
+
 void CanvasStrokeHandler::CommitStrokeTransaction(CanvasWidget& w) {
     if (w.stroke_tx_ && w.canvas_) {
         Layer* cur = w.canvas_->ActiveLayer();
         if (cur) {
-            w.stroke_tx_->AdoptOldTiles(cur->Id(), w.brush_engine_.StrokeOldTiles());
-            w.stroke_tx_->AdoptOldWetTiles(cur->Id(), w.brush_engine_.StrokeOldWetTiles());
+            AdoptStrokeOldTiles(*w.stroke_tx_, w.brush_engine_, cur->Id());
             w.stroke_tx_->Commit();
             emit w.historyChanged();
         }
@@ -136,6 +155,9 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
     if (w.coop_hooks_.allow_stroke && !w.coop_hooks_.allow_stroke(layer_id)) {
         return;
     }
+    if (!PrepareStrokeTarget(w)) {
+        return;
+    }
     auto tx = w.BeginTransaction("Linha Reta");
     int prev_stab = w.brush_engine_.StabilizerLevel();
     w.brush_engine_.SetStabilizerLevel(0);
@@ -162,8 +184,7 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
     }
 
     if (cur) {
-        tx.AdoptOldTiles(cur->Id(), w.brush_engine_.StrokeOldTiles());
-        tx.AdoptOldWetTiles(cur->Id(), w.brush_engine_.StrokeOldWetTiles());
+        AdoptStrokeOldTiles(tx, w.brush_engine_, cur->Id());
         tx.Commit();
         emit w.historyChanged();
     }
@@ -217,6 +238,9 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
         if (w.coop_hooks_.allow_stroke && !w.coop_hooks_.allow_stroke(layer_id)) {
             return;   // Draw Coop: camada sem permissao nesta sala (o gancho ja avisou)
         }
+        if (!PrepareStrokeTarget(w)) {
+            return;   // F25: pintar na máscara ainda não sincroniza na sala
+        }
         BeginStrokeTransaction(w);
         if (!w.record_file_path_.empty()) {
             RecordedStroke rec;
@@ -228,7 +252,7 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
         }
         w.brush_engine_.BeginStroke(*w.canvas_, pt);
         CanvasSymmetryHandler::BeginStroke(w, pt);   // F41e: as cópias começam junto
-        if (!CanvasSymmetryHandler::StrokeHasCopies(w)) {
+        if (!CanvasSymmetryHandler::StrokeHasCopies(w) && !w.brush_engine_.PaintsMask()) {
             CanvasAutoShapeHandler::RecordPoint(w, pt, true);
         }
         if (w.coop_hooks_.stroke_begin) {
@@ -243,7 +267,7 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
         }
         w.brush_engine_.UpdateStroke(*w.canvas_, pt);
         CanvasSymmetryHandler::UpdateStroke(w, pt);
-        if (!CanvasSymmetryHandler::StrokeHasCopies(w)) {
+        if (!CanvasSymmetryHandler::StrokeHasCopies(w) && !w.brush_engine_.PaintsMask()) {
             CanvasAutoShapeHandler::RecordPoint(w, pt, false);
         }
         if (w.coop_stroke_layer_id_ >= 0 && w.coop_hooks_.stroke_point) {

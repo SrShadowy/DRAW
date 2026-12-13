@@ -65,6 +65,36 @@ void CropSingleLayerGrid(Layer& layer,
     }
 }
 
+void BakeMaskTile(Tile& color, const Tile& mask) noexcept {
+    constexpr uint32_t kOpaqueAlpha = 255;
+    Color32* pixels = color.Data();
+    const Color32* hidden = mask.Data();
+    for (size_t i = 0; i < Tile::PIXEL_COUNT; ++i) {
+        const uint32_t shown = kOpaqueAlpha - hidden[i].a;
+        pixels[i].a = static_cast<uint8_t>((static_cast<uint32_t>(pixels[i].a) * shown) / kOpaqueAlpha);
+    }
+    color.MarkDirty();
+}
+
+void BakeLayerMask(Layer& layer) {
+    if (!layer.HasMask()) {
+        return;
+    }
+    // Cada ladrilho é resolvido uma vez, fora do laço de pixel.
+    for (const auto& [key, mask_tile] : layer.MaskGrid().Tiles()) {
+        Tile* color = mask_tile ? layer.Grid().GetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key))
+                                : nullptr;
+        if (color) {
+            BakeMaskTile(*color, *mask_tile);
+        }
+    }
+    layer.Grid().PruneEmptyTiles();
+    layer.MaskGrid().Clear();
+    layer.EnableMask(false);
+    layer.SetMaskPaintTarget(false);
+    layer.BumpRevision();
+}
+
 void BlendLayerTileDown(const Layer& src_layer,
                         Layer& dst_layer,
                         int32_t canvas_w,

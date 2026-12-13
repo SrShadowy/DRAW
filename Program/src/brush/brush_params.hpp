@@ -234,6 +234,20 @@ struct BrushParams {
            mode == BrushPaintMode::WaterColor;
 }
 
+// Pintar com a cor transparente apaga. Vale nos modos que pintam com a cor ativa: o traço segue o
+// caminho da borracha, com a ponta do próprio pincel. A caneta binária grava a cor ativa pixel a
+// pixel e por isso já apaga sozinha (sem borda suave); dedo e desfoque não pintam com a cor ativa.
+[[nodiscard]] inline bool ErasesWithTransparentColor(BrushPaintMode mode) noexcept {
+    return mode == BrushPaintMode::Color || mode == BrushPaintMode::Brush ||
+           mode == BrushPaintMode::WaterColor || mode == BrushPaintMode::Marker;
+}
+
+// O modo que o traço usa de fato, dados o modo do pincel e a cor ativa.
+[[nodiscard]] inline BrushPaintMode StrokePaintMode(BrushPaintMode mode, Color32 color) noexcept {
+    const bool erases = (color.a == 0) && ErasesWithTransparentColor(mode);
+    return erases ? BrushPaintMode::Eraser : mode;
+}
+
 // O pincel usa o patch de tinta: só nos modos que pintam com a cor ativa e com a opção ligada.
 [[nodiscard]] inline bool UsesCarryInk(const BrushParams& params) noexcept {
     return params.carry_ink && SupportsCarryInk(params.mode);

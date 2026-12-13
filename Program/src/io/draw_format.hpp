@@ -62,7 +62,10 @@ struct DrawLayerHeader {
     uint32_t color_tag;       // Etiqueta de cor para organização visual
     uint16_t name_length;     // Tamanho da string de nome em bytes UTF-8
     uint32_t tile_count;      // Quantidade de ladrilhos esparsos salvos
-    uint32_t mask_tile_count; // Quantidade de ladrilhos de máscara salvos
+    uint32_t mask_tile_count; // Quantidade de ladrilhos de máscara salvos. Desde a F25 o alfa da
+                              // máscara é QUANTO ESCONDE (0 = nada, 255 = tudo; sem ladrilho =
+                              // tudo à mostra). Antes da F25 o programa não criava máscara, então
+                              // nenhum arquivo gravado por ele traz o significado antigo.
 };
 
 // Cabeçalho de bloco de ladrilho comprimido (Tile 256x256)

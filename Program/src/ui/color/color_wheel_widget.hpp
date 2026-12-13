@@ -5,15 +5,21 @@
 #include <QImage>
 #include <QLineEdit>
 #include "../../core/types.hpp"
+#include "color_wheel_geometry.hpp"
 
+class QMenu;
 class QPainter;
+class QToolButton;
 
 namespace Draw {
 
 enum class ColorWheelDragTarget : uint8_t {
     None = 0,
     HueRing,
-    SvSquare
+    SvSquare,
+    Triangle,
+    Disc,
+    SideBar     // matiz (formato Quadrado) ou valor (esfera cromática)
 };
 
 // Componente Canônico da Roda de Cores moderno estilo Clip Studio Paint / SAI 2
@@ -40,8 +46,15 @@ public:
     void SwapColors() noexcept;
     void ToggleTransparent() noexcept;
 
+    // F43: formato do seletor. Trocar não mexe na cor nem emite colorChanged.
+    [[nodiscard]] ColorWheelShape Shape() const noexcept { return shape_; }
+    void SetShape(ColorWheelShape shape);
+    // Onde as partes do formato atual ficam neste tamanho de widget.
+    [[nodiscard]] ColorWheelGeometry::Layout ShapeLayout() const noexcept;
+
 signals:
     void colorChanged(Color32 new_color);
+    void shapeChanged(Draw::ColorWheelShape shape);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -49,6 +62,7 @@ protected:
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
 
 private:
     float hue_ = 0.0f; // [0, 360)
@@ -68,8 +82,30 @@ private:
     QImage sv_image_cache_;
     float cached_hue_ = -1.0f;
 
-    QRectF GetWheelBounds() const noexcept;
-    QRectF GetSvBounds() const noexcept;
+    // F43 (color_wheel_shapes.cpp, color_wheel_paint.cpp): formato, menu e imagem do triângulo
+    // (refeita quando a matiz muda) ou da esfera (quando o valor muda).
+    ColorWheelShape shape_ = kDefaultColorWheelShape;
+    QToolButton* shape_button_ = nullptr;
+    QMenu* shape_menu_ = nullptr;
+    QImage shape_image_cache_;
+    ColorWheelShape shape_cache_shape_ = kDefaultColorWheelShape;
+    float shape_cache_key_ = -1;
+
+    void SetupShapeMenu();
+    void SyncShapeMenu();
+    void PlaceHeaderWidgets();
+    [[nodiscard]] ColorWheelGeometry::Hsv CurrentHsv() const noexcept;
+    [[nodiscard]] ColorWheelDragTarget HitTest(const QPointF& pos) const noexcept;
+    void UpdateFromMouse(const QPointF& pos);
+    void UpdateTriangleFromMouse(const QPointF& pos);
+    void UpdateDiscFromMouse(const QPointF& pos);
+    void UpdateSideBarFromMouse(const QPointF& pos);
+    void RegenerateShapeCache();
+    void PaintIndicator(QPainter& painter, const QPointF& at, double radius);
+    void PaintTriangle(QPainter& painter);
+    void PaintDisc(QPainter& painter);
+    void PaintSideBar(QPainter& painter);
+
     QRectF GetPrimaryChipBounds() const noexcept;
     QRectF GetSecondaryChipBounds() const noexcept;
     QRectF GetTransparentChipBounds() const noexcept;

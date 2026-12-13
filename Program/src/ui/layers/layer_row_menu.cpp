@@ -3,6 +3,7 @@
 #include "layer_panel_widget.hpp"
 #include "layer_batch_actions.hpp"
 #include "layer_clipboard.hpp"
+#include "layer_mask_actions.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
 #include <QMenu>
 #include <QPainter>
@@ -146,6 +147,9 @@ void LayerRowMenu::ShowContextMenu(
             panel.OnDeleteLayerClicked();
         });
 
+    if (!multi) {
+        LayerMaskActions::AddMenuActions(menu, panel, canvas, history, layer);   // F25
+    }
     AddDryPaintActions(menu, panel, canvas, history, layer);
     AddCoopTransferMenu(menu, panel, layer, multi);
     menu.exec(list_layers.mapToGlobal(pos));

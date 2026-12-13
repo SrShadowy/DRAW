@@ -125,14 +125,72 @@ máscara; falta criar, pintar nela, desfazer e coop), F27 M/G, F31 G, F32 G, F34
 | Fase | Recurso | O que entrega | Cuidado |
 |---|---|---|---|
 | [ ] F24 | **PSD** (abrir e salvar; a exportação entra na F42e) | Camadas, pastas, modos de mesclagem, opacidade e clipping | Motor sem Qt; arquivo recebido é entrada não confiável; round-trip testado (I10); declarar o que se perde |
-| [ ] F25 | **Máscara de camada** | Esconder e revelar sem apagar pixels | Um compositor só (I6); desfazer (I2), `.draw` versionado (I10), coop |
-| [ ] F27 | **Simetria** (ver F41e) | Espelho vertical, horizontal e radial ao desenhar | Um passo de desfazer por traço; mesmo resultado no replay e no coop (I8) |
-| [ ] F31 | **Réguas de perspectiva** (ver F41c) | Guias de 1, 2 e 3 pontos que prendem o traço | O ajuste acontece antes do motor de pincel (I8) |
+| [ ] F25 | **Máscara de camada** (primeira versão, em estado inicial; ver abaixo) | Esconder e revelar sem apagar pixels | Um compositor só (I6); desfazer (I2), `.draw` versionado (I10), coop |
+| [x] F27 | **Simetria** (ver F41e) | Espelho vertical, horizontal e radial ao desenhar | Um passo de desfazer por traço; mesmo resultado no replay e no coop (I8) |
+| [x] F31 | **Réguas de perspectiva** (ver F41c) | Guias de 1, 2 e 3 pontos que prendem o traço | O ajuste acontece antes do motor de pincel (I8) |
 | [ ] F32 | **Camadas de ajuste** | Matiz/saturação, brilho e curvas sem alterar os pixels | Mexe no compositor: medir antes e depois; `.draw` versionado (I10) |
 | [ ] F34 | **Organizar pincéis e favoritos** (primeiro passo da F40) | Arrastar pincel para outra sub-ferramenta; ícone de identificação; favorito na barra de ferramentas; nome inteiro na paleta | Só UI e preferências: não muda pixels (I8) nem o coop. Ver seção abaixo |
 | [ ] F33 | **Timelapse** — *opcional, menor prioridade* | Gravar o processo do desenho | A pessoa já pode gravar a tela. Não descartado; só depois de todas as outras |
 
-### F34 — Organizar pincéis e favoritos [PLANEJADA]
+### F25 — Máscara de camada [EM ANDAMENTO — primeira versão entregue em 2026-12-12, em estado inicial]
+
+> **Avaliação do usuário (2026-12-13): a máscara está em estado inicial e ainda vai precisar de
+> muita edição para ficar boa.** A primeira versão abaixo é ponto de partida, não frente
+> encerrada: não tratar a F25 como concluída nem construir sobre ela como se estivesse pronta. O
+> que falta ainda não foi listado pelo usuário; os "Limites declarados" abaixo são o mínimo
+> conhecido, não a lista completa.
+
+**Decisões do usuário (2026-12-12):**
+1. **A máscara guarda quanto esconde** (alfa 0 = nada, 255 = tudo; sem ladrilho = tudo à mostra).
+   Antes o compositor lia o alfa como "quanto aparece", mas mover, redimensionar e recortar tratam
+   área vazia como zero, o que esconderia faixas ao deslocar. Com a nova leitura a grade da máscara
+   segue as regras de qualquer grade esparsa e essas operações ficam certas como estão. É quebra de
+   contrato aprovada (classe 4): muda o significado do alfa da máscara no compositor e no `.draw`.
+   Nenhum arquivo gravado pelo programa trazia máscara (não havia como criar uma pela tela), então
+   não há migração; o layout do `.draw` não mudou (`DRAW_VERSION` segue 1).
+2. **O pincel esconde e a borracha devolve**, como no Photoshop e no Krita.
+
+**Entregue:**
+- Compositor: `HideRowAlpha` (SSE2 e referência) em `render/blend_row_source.cpp`. Medido antes e
+  depois, alternando as duas versões duas vezes (camada de 2048×2048, um trabalhador, melhor de 9,
+  três execuções por rodada): com máscara 8,05–8,93 ms antes e 8,22–8,43 ms depois; sem máscara
+  1,47–1,87 ms e 1,48–1,63 ms. Dentro do ruído, sem diferença mensurável.
+- Núcleo (`core/layer_mask.*`): criar, criar pela seleção (esconde o que está fora), excluir e
+  aplicar (grava nos pixels e remove), cada um num item de desfazer. Só camada raster desbloqueada.
+- Histórico: o item de ladrilhos ganhou os ladrilhos da máscara e o liga/desliga
+  (`old_mask_tiles`/`new_mask_tiles`/`mask_toggle`); `DocumentTransaction::AdoptOldMaskTiles`.
+- Motor: `BrushEngine::SetPaintsMask` troca a grade em que o traço escreve (sem tinta molhada nem
+  trava de transparência). Desligado, o caminho é o de antes (GoldenReplay sem regenerar).
+- Canvas: o traço pinta na máscara quando a camada ativa está com o alvo nela
+  (`Layer::PaintsOnMask`, estado de edição que não vai para o arquivo). Vale para a reta com Shift
+  e para as cópias da simetria.
+- Painel de camadas: botão da máscara na linha (clicar alterna entre pintar nela e nos pixels) e,
+  no menu de contexto, Criar Máscara, Criar Máscara da Seleção, Pintar na Máscara, Aplicar e
+  Excluir.
+- Correções que a máscara tornou alcançáveis: o desfazer do **Mover** devolve a máscara; **mesclar
+  abaixo** leva em conta as máscaras das duas camadas e a que sobra fica sem máscara; o
+  **conta-gotas** não lê o que a máscara esconde.
+- Testes: `LayerMask` (núcleo) e `LayerMaskUi` (janela real por eventos). CTest 100/100.
+
+**Limites declarados:**
+- **Em sala do Draw Coop a máscara não vale**: criar, excluir, aplicar e pintar nela avisam e não
+  executam (a máscara não trafega). Falta mensagem própria.
+- **O Ctrl+T não transforma a máscara** (segue na pendência "Ctrl+T e Mover" e na F58).
+- Balde, degradê, preencher e limpar seleção sempre agem nos pixels, mesmo com o alvo na máscara.
+- Sem desativar a máscara por um instante, sem miniatura dela (o botão é um ícone) e sem máscara
+  em pasta ou em Linework.
+- Ao pintar na máscara não há forma automática (F26).
+- `.sai2` continua sem máscara (aviso ao salvar). Um build antigo que abra um `.draw` novo com
+  máscara a mostra invertida.
+
+**Estado conferido no código em 2026-12-12:**
+- **F27 e F31 entregues** pela F41e e pela F41c (simetria local e guias de perspectiva). Da
+  simetria ficam o coop e o replay, na F41f.
+- **F24, F32 e F33 não começaram.** Não há leitor nem gravador de PSD em `io/`; não há camada de
+  ajuste nem timelapse. A F25 teve a primeira versão entregue (acima), ainda em estado inicial.
+- **F34 em parte** (pela F40): ver o estado em cada sub-fase abaixo.
+
+### F34 — Organizar pincéis e favoritos [EM ANDAMENTO — parte entregue pela F40]
 
 Pedido do usuário em 2026-12-09, com um print da paleta mostrando setas dos pincéis para os ícones
 da barra de ferramentas da esquerda. Peso: M. Só interface e preferências: não muda pixels (I8),
@@ -149,6 +207,10 @@ escala; a F34 continua sendo o primeiro passo barato.
 
 **Sub-fases** (nesta ordem):
 - [ ] **F34a — Mover para outra sub-ferramenta.**
+  - *Estado (2026-12-12):* o campo existe (`BrushPreset::tool_category`) e o editor de pincel tem
+    a lista "Sub-ferramenta" (`comboToolCategory`). **Falta arrastar**: soltar a célula sobre um
+    ícone da barra e reordenar dentro da sub-ferramenta (não há arraste em `ui/brush/` nem em
+    `ui/tool_panels/`).
   - Na paleta: arrastar a célula de um pincel e soltar sobre um ícone da barra da esquerda (Pincel,
     Borracha, Aquarela...). O pincel passa a aparecer naquela sub-ferramenta (ex.: "Borracha" e
     "Borrão" na Borracha, "Corrente" e "Renda" juntas).
@@ -173,6 +235,10 @@ escala; a F34 continua sendo o primeiro passo barato.
   - Guardar nas preferências do usuário (lista de ids de pincel). Pincel apagado: o atalho some.
   - Altura limitada: o que não couber vai para um menu "mais".
 - [ ] **F34d — Nome do pincel inteiro na paleta** (pedido do usuário em 2026-12-09; peso P).
+  - *Estado (2026-12-12):* o nome inteiro já chega à célula, é cortado pela largura real com
+    reticências (`elidedText`, `ui/brush/brush_cell_widget.cpp`) e aparece na dica. **Falta** a
+    segunda linha quando a célula é alta e a altura da faixa vir da métrica da fonte (segue em
+    12 px fixos).
   - Hoje o nome sai cortado mesmo com espaço sobrando na célula ("Renda (Fit", "Borrão de"):
     - `BrushPaletteWidget` corta o nome em **10 letras fixas** (`QString::left(10)`);
     - `BrushCellWidget::paintEvent` desenha numa faixa fixa (`QRect(3, 2, w - 16, 12)`) sem
@@ -665,6 +731,15 @@ apresentação (I7). Simetria e encaixe mudam pixels e precisam ser determiníst
   nova do fio se o formato mudar); guias/board são locais (não entram no `.draw`). Nos dois lados o
   traço termina com os mesmos pixels.
 
+- [ ] **F41g — Várias réguas e linhas de simetria independentes** (registrada em 2026-12-12).
+  Hoje há uma régua por vez (`StrokeGuide` guarda um par de pontos) e as linhas do espelho livre
+  passam todas pelo mesmo centro, igualmente espaçadas (`SymmetrySettings`). Entrega: uma lista de
+  réguas, cada uma com lugar e ângulo próprios (o traço encaixa na mais próxima de onde começa), e
+  linhas de espelho soltas, cada uma com centro e ângulo próprios. Gate: com uma régua e uma linha
+  o resultado é o de hoje (hash); apagar e reordenar não toca o documento nem o histórico; o custo
+  por cópia segue a medição da F41e. Decidir antes: como duas linhas de espelho soltas se combinam
+  (cada uma copia só o original, ou as cópias se copiam entre si).
+
 **Gate de saída:**
 - Guia desligada = pixels de hoje, bit a bit (GoldenReplay sem regenerar); board e guias não mudam
   pixels, undo nem arquivo (I7).
@@ -742,7 +817,7 @@ faltam.
 
 ---
 
-## F43 — Seletor de cor: roda, quadrado, triângulo e elipse [PLANEJADA]
+## F43 — Seletor de cor: roda, quadrado, triângulo e elipse [EM ANDAMENTO — formatos entregues; falta a F43e]
 
 Pedido do usuário em 2026-12-12: "a roda de cor para poder variar entre os formatos conhecidos né,
 quadrado e triângulo e aquela elipse cromático." Peso M. Só interface: não muda pixels (I8), não
@@ -768,14 +843,14 @@ HSV e elipse cromática — com o mesmo modelo HSV, o mesmo Hex e os mesmos sina
   interface: apêndice novo no `settings.bin` (como F30/F37), sem mexer no layout nem no `.draw`.
 
 **Sub-fases** (nesta ordem):
-- [ ] **F43a — Formato plugável e preferência.** Enum de formato (Anel+Quadrado = atual, Quadrado
+- [x] **F43a — Formato plugável e preferência.** Enum de formato (Anel+Quadrado = atual, Quadrado
   SV, Triângulo, Elipse), guardado no `settings.bin`; trocar de formato conserva a cor (converte de
   HSV, não emite `colorChanged` falso) e redesenha.
-- [ ] **F43b — Quadrado SV.** Grade saturação × valor com a matiz atual (anel ou slider);
+- [x] **F43b — Quadrado SV.** Grade saturação × valor com a matiz atual (anel ou slider);
   reaproveita o cache e o arraste de hoje. Sem perda de nitidez em painel pequeno.
-- [ ] **F43c — Triângulo.** Matiz no anel e saturação/valor no triângulo (decidir HSV × RGB);
+- [x] **F43c — Triângulo.** Matiz no anel e saturação/valor no triângulo (decidir HSV × RGB);
   hit-test e clamp na borda, indicador e teclado.
-- [ ] **F43d — Elipse cromática.** Elipse de matiz com saturação radial e valor em controle
+- [x] **F43d — Elipse cromática.** Elipse de matiz com saturação radial e valor em controle
   separado (slider/quadrado), como nos pickers clássicos; anti-aliasing e indicador.
 - [ ] **F43e — Integração e acessibilidade.** Teclado (setas/Home/End), dica de cor e lupa opcional;
   funciona com caneta; o mesmo `colorChanged`/Hex para todos os formatos; "trocar formato" também
@@ -789,11 +864,30 @@ HSV e elipse cromática — com o mesmo modelo HSV, o mesmo Hex e os mesmos sina
   do tema; G7 sem crescimento.
 - Preferência de formato sobrevive a reiniciar; `LayoutSnapshot` continua v1 (sem campo novo).
 
-**Decisões em aberto (responder antes da F43a):**
-1. Triângulo: HSV (proposta, coerente com o modelo) ou RGB?
-2. Elipse: matiz na elipse + quadrado SV (proposta) ou elipse inteira com valor por slider?
-3. Quadrado "puro": matiz por slider (proposta) ou uma grade fixa de matiz?
-4. O `ColorWheel` antigo (`color_wheel.cpp/.hpp`) sai agora como limpeza (classe 4) ou fica?
+**Entregue em 2026-12-13 (F43a–F43d), a pedido do usuário** ("formato triangular", "esfera
+cromática", "quadrado de cores padrão" e "sliders debaixo da roda"):
+- Enum `ColorWheelShape` e apêndice `DRAWCLR1` no fim do `settings.bin`
+  (`io/user_settings_color_io.*`); `LayoutSnapshot` continua v1.
+- Geometria sem estado em `ui/color/color_wheel_geometry.*` (layout por formato, ida e volta
+  posição ↔ matiz/saturação/valor); pintura em `color_wheel_paint.cpp`; menu, botão ▾ e arraste
+  em `color_wheel_shapes.cpp`. O menu também abre com o botão direito.
+- Os sliders RGB/HSV saíram da aba própria e ficam debaixo da roda, na aba **Roda**
+  (`forms/startmain.ui`). O painel passou a ter três abas: Roda, Navegador e Recentes.
+- Teste `ColorWheelShapes`: mesma cor em todos os formatos, em duas larguras de painel; trocar de
+  formato não emite `colorChanged`; arraste preso na borda; preferência entre aberturas; sliders
+  na mesma aba. CTest 101/101; G7 da `ui` caiu de 1175 para 1141.
+
+**Decisões tomadas na entrega (trocar é barato, estão isoladas na geometria):**
+1. Triângulo em HSV, com orientação fixa (não gira com a matiz): o alvo não foge da caneta.
+2. Esfera inteira (matiz no ângulo, saturação no raio) com barra de valor ao lado, em vez de
+   elipse de matiz + quadrado: é o que o usuário descreveu como "esfera cromática".
+3. Quadrado com barra de matiz ao lado, para não depender de qual aba dos sliders está aberta.
+4. O `ColorWheel` antigo (`color_wheel.cpp/.hpp`) ficou como estava (remover é classe 4).
+
+**Limites declarados:**
+- O índice da aba aberta do painel é guardado no layout (v1). Como a aba Sliders deixou de
+  existir, um layout ou perfil salvo antes pode abrir o painel numa aba vizinha na primeira vez.
+- Falta a **F43e**: teclado, dica de cor e lupa.
 
 ---
 
@@ -1091,6 +1185,149 @@ botão da caneta que envia clique direito = **Nenhum** de fábrica, o do meio = 
 
 ---
 
+## F49–F58 — Frentes novas registradas em 2026-12-12 [PLANEJADAS]
+
+Sugestões do agente depois de ler o roadmap e conferir o código; o usuário pediu para registrar
+todas em 2026-12-12. Nenhuma tem dependência obrigatória das outras. A ordem da tabela é a
+prioridade sugerida (as três primeiras são as recomendadas). **Detalhar sub-fases e decisões antes
+de começar cada uma**; os gates abaixo são o mínimo.
+
+| Fase | Recurso | Peso | O que entrega | Cuidado |
+|---|---|---|---|---|
+| [ ] F49 | **Curva de pressão global da caneta** | P/M | Ajuste da resposta da mesa para quem desenha, valendo para todos os pincéis | Antes do `StrokePoint` (I8); padrão = pixels de hoje |
+| [ ] F50 | **Abrir recente** | P | Lista dos últimos arquivos no menu Arquivo | Só preferência; arquivo sumido não trava |
+| [ ] F51 | **Girar e espelhar o documento** | M | Girar 90°/180° e espelhar a imagem inteira (não a vista) | Um passo de desfazer (I2/I3); máscara, umidade, Linework e seleção juntos; coop |
+| [ ] F52 | **Mesclar visíveis e achatar imagem** | P/M | Juntar as camadas visíveis, ou todas, numa só | Mesmo resultado do compositor (I6); um passo de desfazer; coop |
+| [ ] F53 | **Preenchimento por laço** | M | Desenhar uma forma à mão que já sai preenchida | Um passo de desfazer; borda com ou sem antisserrilhado declarada |
+| [ ] F54 | **Formas** (retângulo, elipse, linha) | M | Arrastar para desenhar a forma com o pincel ativo | Passa pelo motor de pincel (I8), sem segundo rasterizador |
+| [ ] F55 | **Presets de degradê** | P/M | Guardar e escolher degradês; mais de duas cores | Formato versionado; padrão = degradê de hoje |
+| [ ] F56 | **Texto** | G | Escrever no canvas com as fontes do sistema | Fonte é do sistema: o mesmo texto pode sair diferente em outra máquina e no Wine |
+| [ ] F57 | **Modo sem costura** (padrão repetido) | G | Pintar numa folha que se repete, para texturas e estampas | Mexe no carimbo do motor: goldens e medição |
+| [ ] F58 | **Reamostrador próprio para o Ctrl+T** | M | Escalar/girar/distorcer sem depender do `QImage` | Muda os pixels do Ctrl+T de hoje (classe 3): antes/depois declarados |
+
+### F49 — Curva de pressão global da caneta
+
+**Ponto de partida** (conferido no código em 2026-12-12):
+- A pressão chega em `CanvasPointerHandler::HandleTabletEvent` (`ev.pressure = event->pressure()`,
+  `ui/canvas/canvas_pointer_handler.cpp:313`) e vira `StrokePoint` em
+  `CanvasStrokeHandler::ProcessStrokeInput` (`ui/canvas/canvas_stroke_handler.cpp:210`), o mesmo
+  ponto único onde a régua (F41) encaixa o traço.
+- Só existe curva **por pincel** (sensores do editor, F21); não há ajuste geral da mesa. Busca por
+  `pressure_curve`/`PressureCurve`/"calibra" em `src/`: nada.
+- A página Preferências → Teclas e caneta (`ui/preferences/input_preferences_page.*`) e o anexo
+  de entrada do `settings.bin` (`io/user_settings_input_io.*`, v2) são o lugar natural.
+
+**Entrega:** uma curva (poucos pontos, ou "suave ↔ dura" num controle só) aplicada à pressão antes
+do `StrokePoint`, com um campo de teste na própria página. **Gate:** curva de fábrica = mesmos
+pixels de hoje (GoldenReplay sem regenerar); curva alterada muda o traço igual no replay e nos dois
+lados do coop (o ponto já sai ajustado); persiste entre aberturas; G3 = 0. **Decidir antes:** curva
+por mesa/dispositivo ou uma só; quantos pontos.
+
+### F50 — Abrir recente
+
+**Ponto de partida:** o menu Arquivo tem Novo, Abrir, Importar imagem, Salvar, Salvar como,
+Exportar, Fechar aba e Sair (`ui/forms/*.ui`); não há lista de recentes nem nada com esse nome em
+`src/`. Abrir passa por `StartMain::OnOpenFile` e pelo `DocumentController`.
+
+**Entrega:** submenu "Abrir recente" com os últimos N caminhos e "Limpar lista". **Gate:** abrir,
+salvar como e importar atualizam a lista; arquivo apagado ou movido some da lista com aviso, sem
+travar; a lista persiste (anexo próprio no `settings.bin`, no padrão dos anexos F23b/F26/F37);
+teste de UI. **Decidir antes:** quantos itens; se documentos de sala do coop entram.
+
+### F51 — Girar e espelhar o documento
+
+**Ponto de partida:** "Espelhar horizontal" e "Girar 90°" do menu são da **vista**
+(`ViewFlip`/`ViewRotateCw`, `ui/shortcuts/shortcut_actions.cpp`); `Canvas` não tem giro nem
+espelho de documento. O redimensionar (F44) já tem o molde: `Canvas::ResizeCanvas` e um item de
+histórico com grades, máscaras, umidade e Linework de todas as camadas (`CropCanvasData`,
+`core/history_manager.hpp`).
+
+**Entrega:** Imagem → Girar 90° horário/anti-horário, 180°, Espelhar horizontal/vertical, na folha
+inteira. **Gate:** quatro giros de 90° (ou dois espelhos iguais) devolvem os mesmos pixels (hash);
+um gesto = um item de desfazer com `Bytes()` medido; máscara, umidade, Linework e seleção acompanham;
+largura e altura trocam no giro de 90°; nos dois lados do coop o canvas termina igual, ou a ação
+fica bloqueada em sala e isso é declarado. **Decidir antes:** também para a camada ativa sozinha?
+(o Ctrl+T já espelha uma camada).
+
+### F52 — Mesclar visíveis e achatar imagem
+
+**Ponto de partida:** só existe "Mesclar abaixo" (`Canvas::MergeLayerDown`,
+`HistoryManager::RecordMergeDown`, `actionMesclarAbaixo`).
+
+**Entrega:** "Mesclar visíveis" (numa camada nova ou na ativa) e "Achatar imagem". **Gate:** a
+camada resultante tem os mesmos pixels que o `Renderer` mostra para aquele conjunto (hash contra a
+composição; sem segundo compositor, I6); modos de mesclagem, opacidade, clipping e grupos entram
+no resultado; um passo de desfazer devolve todas as camadas; coop. **Decidir antes:** o que fazer
+com camadas ocultas (descartar ou manter) e com Linework (vira raster).
+
+### F53 — Preenchimento por laço
+
+**Ponto de partida:** há o laço de **seleção** + `SelectionTool::FillSelection` (dois gestos) e o
+laço do **balde** (F23e), que preenche áreas fechadas já desenhadas. Não há ferramenta em que a
+forma traçada à mão já sai preenchida.
+
+**Entrega:** ferramenta (ou modo do balde) que preenche o contorno desenhado ao soltar, com a cor
+ativa e a borracha/transparência. **Gate:** um gesto = um item de desfazer; mesmo resultado de
+"laço + preencher seleção" quando sem antisserrilhado (hash); coop pelo delta de ladrilhos que o
+balde já usa. **Decidir antes:** borda antisserrilhada (a seleção do DRAW é binária).
+
+### F54 — Formas (retângulo, elipse, linha)
+
+**Ponto de partida:** existem a forma automática (F26, `brush/stroke_auto_shape.hpp`, reconhece
+depois do traço), a reta com Shift (`CanvasStrokeHandler::DrawStraightLine`) e as ferramentas
+Linha/Curva do Linework (vetor). Não há ferramenta raster de forma.
+
+**Entrega:** arrastar define a forma; ao soltar, o **pincel ativo** percorre o contorno (como a
+F26 e a reta com Shift fazem), com opção de preencher. Shift = proporção. **Gate:** o contorno é
+um traço do motor (mesmos pixels de alimentar os mesmos pontos, I8); um item de desfazer; coop
+pelos mesmos caminhos do traço. Reaproveitar a geometria da F26 em vez de duplicar.
+
+### F55 — Presets de degradê
+
+**Ponto de partida:** `GradientTool::Apply` recebe só cor inicial, cor final e tipo
+(`tools/gradient_tool.hpp`); não há paradas intermediárias nem biblioteca.
+
+**Entrega:** degradê com várias paradas (cor e posição), editor simples e presets guardados.
+**Gate:** degradê de duas paradas = pixels de hoje (hash); presets persistem e entram no pacote da
+biblioteca (F40) se ela existir; formato versionado. **Decidir antes:** dithering (faixas em
+degradê longo) entra aqui ou fica de fora.
+
+### F56 — Texto
+
+**Ponto de partida:** não há ferramenta de texto (`TextTool`/`text_tool`: nada em `src/`).
+
+**Entrega mínima:** digitar, escolher fonte, tamanho e cor, posicionar e **rasterizar** numa camada
+ao confirmar. Texto reeditável depois exige modelo no documento (`.draw` versionado, I10) e fica
+como segunda etapa. **Gate:** um item de desfazer; rasterização em `ui/` ou `tools/` (o motor
+segue sem Qt, G3 = 0); coop pelo delta de ladrilhos. **Limite a declarar:** fontes são do sistema,
+então o mesmo texto pode sair diferente em outra máquina e no Wine.
+
+### F57 — Modo sem costura (padrão repetido)
+
+**Ponto de partida:** o carimbo resolve os ladrilhos tocados em `CollectDabTileWorkItems`
+(`brush/brush_ink_dynamics.hpp`) sem noção de folha que se repete; o canvas mostra uma folha só.
+
+**Entrega:** com o modo ligado, o que passa de uma borda reaparece na oposta e a vista mostra a
+folha repetida. **Gate:** modo desligado = pixels de hoje (GoldenReplay sem regenerar); ligado, um
+traço que cruza a borda emenda sem falha (teste por hash das faixas das duas bordas); custo do
+carimbo medido antes/depois. **Risco:** mexe no caminho quente do motor; é a frente mais cara desta
+lista.
+
+### F58 — Reamostrador próprio para o Ctrl+T
+
+**Ponto de partida:** o confirmar do Ctrl+T captura a região num `QImage` e reamostra com
+`QImage::scaled`/`transformed` (`tools/transform_tool.cpp:149-150`). A captura guarda cor **não**
+pré-multiplicada num formato marcado como pré-multiplicado (`tools/transform_capture.cpp:62`).
+
+**Entrega:** reamostragem própria, determinística, por ladrilho de destino (mapeamento inverso),
+com pré-multiplicação correta e servindo também à máscara. **Gate:** identidade = mesmos pixels;
+escala e giro comparados com o de hoje, com a diferença medida e declarada; mesmo resultado no
+Linux e no Wine (hash); tempo e pico de RAM medidos numa camada de 4000×4000. **Por que importa:**
+é a base da F39c (várias camadas com a mesma geometria, uma por vez) e do nó não destrutivo
+adiado, e é o candidato a resolver a borda escurecida registrada nas pendências.
+
+---
+
 ## Pendências herdadas de fases concluídas
 
 Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md).
@@ -1106,6 +1343,17 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   borracha). Candidato: pular a alocação e o carimbo quando não há pixel sob a ponta; gate com hash
   idêntico, contagem de ladrilhos e tempo do traço medidos.
 - [ ] **F23**: teste de sala (coop) de ponta a ponta para o balde.
+- [ ] **Ctrl+T e Mover** (achados na análise da F39 em 2026-12-12, **por leitura do código; nenhum
+  foi reproduzido em teste**):
+  - o confirmar do Ctrl+T resolve a camada por `canvas.ActiveLayer()` na hora
+    (`tools/transform_tool.cpp:125`), não pelo id guardado no começo, e o painel de camadas não
+    consulta a transformação: trocar de camada no meio pode gravar na camada errada;
+  - o Ctrl+T não transforma a máscara nem a umidade da camada;
+  - ~~o desfazer do Mover não devolvia a máscara~~ — **corrigido na F25** (o item leva os
+    ladrilhos da máscara; teste `LayerMaskUi`). A **umidade** continua fora do item do Mover;
+  - a borda provavelmente escurece ao escalar ou girar, porque a reamostragem do Qt mistura cor não
+    pré-multiplicada com vizinho transparente (inferência; medir antes de afirmar — ver F58).
+  Primeiro passo: um teste que reproduza cada um; só então corrigir.
 - [ ] **F29**: arrastar um arquivo para dentro da janela de referência (hoje só "Abrir..."); entra
   na F41a.
 - [ ] **Mistura de cor**: o dedo pigmento ainda custa ~1,8× o Normal. Próximo: `DecodeMix` em lote

@@ -23,6 +23,9 @@ void StartMain::ConnectUiActions() {
 void StartMain::ConnectCanvasAndBrushSignals() {
     connect(color_wheel_widget_, &Draw::ColorWheelWidget::colorChanged, this, &StartMain::OnColorChanged);
     connect(color_sliders_widget_, &Draw::ColorSlidersWidget::colorChanged, this, &StartMain::OnColorChanged);
+    // F43: o formato escolhido na roda vai para o settings.bin.
+    connect(color_wheel_widget_, &Draw::ColorWheelWidget::shapeChanged, &settings_store_,
+            &Draw::UserSettingsStore::UpdateColorWheelShape);
     connect(scratchpad_widget_, &Draw::ScratchpadWidget::colorSampled, this, &StartMain::OnColorChanged);
 
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::toolChanged, canvas_widget_, &Draw::CanvasWidget::SetActiveTool);

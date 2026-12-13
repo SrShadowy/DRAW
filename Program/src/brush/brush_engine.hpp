@@ -22,9 +22,11 @@ public:
 
     // Configuração do Pincel e Cor Ativa
     void SetParams(const BrushParams& params) noexcept;
-    [[nodiscard]] const BrushParams& Params() const noexcept { return params_; }
+    // O pincel como foi configurado. Com a cor transparente o traço apaga (StrokePaintMode), mas
+    // quem lê os parâmetros (painel, preset, gravação, coop) continua vendo o pincel escolhido.
+    [[nodiscard]] const BrushParams& Params() const noexcept { return set_params_; }
 
-    void SetActiveColor(Color32 color) noexcept { active_color_ = color; }
+    void SetActiveColor(Color32 color) noexcept;
     [[nodiscard]] Color32 ActiveColor() const noexcept { return active_color_; }
 
     void SetStabilizerLevel(int level) noexcept { 
@@ -66,9 +68,22 @@ public:
     // F21h, convidado do coop: umidade e relógio vêm só do Host (Commit/CommitTile). O traço lê a
     // umidade para pegar tinta, mas não grava o plano nem anda o relógio (a prévia não os desfaz).
     void SetWetStateFromHost(bool on) noexcept { wet_from_host_ = on; }
+    // F25: o traço escreve na máscara da camada alvo (Layer::MaskGrid) em vez dos pixels. Pintar
+    // soma alfa (esconde), a borracha tira (devolve). Sem tinta molhada nem trava de transparência.
+    // Desligado (o padrão), nada muda no motor.
+    void SetPaintsMask(bool on) noexcept { paints_mask_ = on; }
+    [[nodiscard]] bool PaintsMask() const noexcept { return paints_mask_; }
 private:
     [[nodiscard]] Layer* ResolveTargetLayer(Canvas& canvas) const noexcept;
+    // A grade em que o traço escreve: os pixels da camada, ou a máscara dela (F25).
+    [[nodiscard]] SparseGrid& TargetGrid(Layer& layer) const noexcept {
+        return paints_mask_ ? layer.MaskGrid() : layer.Grid();
+    }
+    bool paints_mask_ = false;
 
+    // set_params_ é o que SetParams recebeu; params_ é o que o traço usa: igual, salvo o modo, que
+    // vira borracha enquanto a cor ativa é transparente.
+    BrushParams set_params_;
     BrushParams params_;
     int target_layer_id_ = kActiveLayerTarget;
     Color32 active_color_{0, 0, 0, 255};

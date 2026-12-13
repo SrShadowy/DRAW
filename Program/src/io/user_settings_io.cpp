@@ -69,6 +69,7 @@ void UserSettingsIO::Sanitize(UserSettings& s) noexcept {
     if (!IsValidInputSettings(s.input)) {
         s.input = InputSettings{};   // F48: tabela com conflito não chega ao canvas
     }
+    UserSettingsColorIO::Sanitize(s.color_picker);
 }
 
 bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings) {
@@ -124,6 +125,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsShapeIO::Write(writer.Stream(), sane.auto_shape);              // F26
     UserSettingsUpdateIO::Write(writer.Stream(), sane.updates);                // F37
     UserSettingsInputIO::Write(writer.Stream(), sane.input);                   // F48
+    UserSettingsColorIO::Write(writer.Stream(), sane.color_picker);            // F43
     return writer.Commit() == Status::Success;
 }
 
@@ -208,6 +210,10 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     const size_t input_at = update_at + UserSettingsUpdateIO::ChunkBytes(bytes.data() + update_at,
                                                                          bytes.size() - update_at);
     UserSettingsInputIO::Read(bytes.data() + input_at, bytes.size() - input_at, s.input);
+    // F43: depois da entrada. Ausente/corrompido = formato padrão do seletor de cor.
+    const size_t color_at = input_at + UserSettingsInputIO::ChunkBytes(bytes.data() + input_at,
+                                                                       bytes.size() - input_at);
+    UserSettingsColorIO::Read(bytes.data() + color_at, bytes.size() - color_at, s.color_picker);
     Sanitize(s);
     out = std::move(s);
     return true;

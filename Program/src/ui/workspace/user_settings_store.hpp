@@ -40,6 +40,8 @@ public:
     // F30: cores recentes e paleta extraida de imagem. Mesma regra de debounce das opcoes de ferramenta.
     void AddRecentColor(Draw::Color32 color);
     void SetImagePalette(const std::vector<Draw::Color32>& palette);
+    // F43: formato do seletor de cor. Mesma regra: vale na hora, grava depois, sem settingsChanged.
+    void UpdateColorWheelShape(ColorWheelShape shape);
     // Volta aos padroes de fabrica (o dialogo "Restaurar padrões").
     void ResetToDefaults();
 

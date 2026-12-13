@@ -133,6 +133,10 @@ Status Canvas::MergeLayerDown(size_t index) noexcept {
         return Status::InvalidParam;
     }
 
+    // F25: o que cada máscara esconde não entra na mescla, e a camada que sobra fica sem máscara
+    // (senão a de baixo esconderia também o que veio de cima).
+    BakeLayerMask(*src_layer);
+    BakeLayerMask(*dst_layer);
     src_layer->Grid().ForEachTileConst([&](int32_t tx, int32_t ty, const Tile& tile) {
         BlendLayerTileDown(*src_layer, *dst_layer, width_, height_, tx, ty, tile);
     });
@@ -327,7 +331,13 @@ Color32 Canvas::SampleCompositedPixel(int32_t x, int32_t y) const noexcept {
         if (!l || !l->IsVisible() || l->Type() != LayerType::Raster) {
             continue;
         }
-        const Color32 p = l->Grid().GetPixel(x, y);
+        Color32 p = l->Grid().GetPixel(x, y);
+        if (p.a > 0 && l->HasMask()) {
+            // F25: o que a máscara esconde não entra na cor lida (conta-gotas).
+            constexpr uint32_t kOpaqueAlpha = 255;
+            const uint32_t shown = kOpaqueAlpha - l->MaskGrid().GetPixel(x, y).a;
+            p.a = static_cast<uint8_t>((static_cast<uint32_t>(p.a) * shown) / kOpaqueAlpha);
+        }
         if (p.a > 0) {
             result = BlendMath::Blend(result, p, l->Mode(), l->Opacity());
         }

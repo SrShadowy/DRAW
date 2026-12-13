@@ -177,11 +177,11 @@ void BrushEngine::RibbonStep(Canvas& canvas, const StrokePoint& dab) {
         return;
     }
 
-    SparseGrid& grid = layer->Grid();
+    SparseGrid& grid = TargetGrid(*layer);
     const Selection& selection = canvas.GetSelection();
     const bool has_selection = selection.HasSelection();
     const bool erase = (params_.mode == BrushPaintMode::Eraser);
-    const bool lock_alpha = layer->IsLockTransparency();
+    const bool lock_alpha = layer->IsLockTransparency() && !paints_mask_;
     std::vector<std::pair<int32_t, int32_t>> modified;
     for (int32_t ty = bounds.y0 / Tile::SIZE; ty <= bounds.y1 / Tile::SIZE; ++ty) {
         for (int32_t tx = bounds.x0 / Tile::SIZE; tx <= bounds.x1 / Tile::SIZE; ++tx) {

@@ -8,6 +8,8 @@
 | PNG, JPG, BMP, PPM | sim (vira uma camada) | sim (imagem achatada) |
 
 - O formato é reconhecido pelo conteúdo do arquivo, não só pela extensão.
+- No `.draw`, o alfa da máscara de camada é **quanto esconde** (0 = nada, 255 = tudo; sem ladrilho
+  = tudo à mostra).
 - Ao salvar em `.sai2`, o Linework é achatado, máscaras de camada não vão junto e modos de
   mesclagem diferentes de Normal podem divergir. O programa avisa; para não perder nada, use `.draw`.
 - A gravação de `.draw` e `.sai2` é atômica (`io/atomic_file.*`): escreve num temporário e só então

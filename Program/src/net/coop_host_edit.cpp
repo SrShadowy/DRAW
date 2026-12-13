@@ -211,7 +211,7 @@ void CoopHost::HandleStrokeBegin(Peer& peer, const Frame& frame) {
     const quint32 rgba = (static_cast<quint32>(c.r) << 24) | (static_cast<quint32>(c.g) << 16) |
                          (static_cast<quint32>(c.b) << 8) | static_cast<quint32>(c.a);
     emit remoteStrokeBegan(begin->author, begin->client_ref, begin->layer_id, begin->params.size,
-                           rgba, begin->params.mode == BrushPaintMode::Eraser);
+                           rgba, StrokePaintMode(begin->params.mode, c) == BrushPaintMode::Eraser);
 }
 
 void CoopHost::HandleStrokePoints(Peer& peer, const Frame& frame) {

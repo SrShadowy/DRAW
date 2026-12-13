@@ -233,15 +233,33 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <number>2</number>
    </attribute>
    <widget class="QTabWidget" name="colorTabs">
-    <widget class="Draw::ColorWheelWidget" name="colorWheel">
+    <widget class="QWidget" name="colorPage">
      <attribute name="title">
       <string>Roda</string>
      </attribute>
-    </widget>
-    <widget class="Draw::ColorSlidersWidget" name="colorSliders">
-     <attribute name="title">
-      <string>Sliders</string>
-     </attribute>
+     <layout class="QVBoxLayout" name="colorPageLayout" stretch="1,0">
+      <property name="spacing">
+       <number>0</number>
+      </property>
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item>
+       <widget class="Draw::ColorWheelWidget" name="colorWheel" native="true"/>
+      </item>
+      <item>
+       <widget class="Draw::ColorSlidersWidget" name="colorSliders" native="true"/>
+      </item>
+     </layout>
     </widget>
     <widget class="Draw::NavigatorWidget" name="navigator">
      <attribute name="title">

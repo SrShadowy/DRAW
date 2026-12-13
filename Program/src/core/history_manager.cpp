@@ -73,7 +73,8 @@ size_t CropCanvasData::Bytes() const noexcept {
 
 size_t HistoryItem::Bytes() const noexcept {
     size_t b = sizeof(HistoryItem) + description.size();
-    for (const auto* set : {&old_tiles, &new_tiles, &old_wet_tiles, &new_wet_tiles}) {
+    for (const auto* set : {&old_tiles, &new_tiles, &old_wet_tiles, &new_wet_tiles, &old_mask_tiles,
+                            &new_mask_tiles}) {
         for (const auto& [k, t] : *set) {
             if (t) {
                 b += Tile::BYTE_SIZE + sizeof(uint64_t);

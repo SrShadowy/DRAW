@@ -95,13 +95,10 @@ void TestClippingMasksAndFolders() {
     LayerPtr base = canvas.AddLayer("Base Mascara", LayerType::Raster);
     base->SetParentFolderId(folder->Id());
     FillRect(*base, 20, 20, 60, 60, Color32(200, 50, 50, 255));
+    // F25: a máscara guarda quanto esconde. Metade de cima escondida (255); a de baixo fica sem
+    // nada pintado, que é o mesmo que tudo à mostra.
     base->EnableMask(true);
     for (int y = 20; y < 40; ++y) {
-        for (int x = 20; x < 60; ++x) {
-            base->MaskGrid().SetPixel(x, y, Color32(0, 0, 0, 0));
-        }
-    }
-    for (int y = 40; y < 60; ++y) {
         for (int x = 20; x < 60; ++x) {
             base->MaskGrid().SetPixel(x, y, Color32(0, 0, 0, 255));
         }
@@ -118,7 +115,7 @@ void TestClippingMasksAndFolders() {
     TileSurface surface = SurfaceFromImage(img);
     assert(renderer.CompositeTile(canvas, 0, 0, surface));
 
-    // Região com máscara alfa 0 deve ficar transparente
+    // Região que a máscara esconde por inteiro deve ficar transparente
     assert(qAlpha(img.pixel(30, 30)) == 0);
     // Fora do traço base, camada de clipping não pode vazar
     assert(qAlpha(img.pixel(15, 50)) == 0);

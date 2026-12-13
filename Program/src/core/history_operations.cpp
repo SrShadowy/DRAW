@@ -135,6 +135,26 @@ void ApplyTileSnapshotSet(Canvas& canvas,
     }
 }
 
+namespace {
+
+// F25: a máscara da camada volta ao estado do passo (ladrilhos e liga/desliga).
+void ApplyMaskSnapshot(Canvas& canvas, const HistoryItem& item, bool is_undo) {
+    Layer* layer = canvas.FindLayerById(item.layer_id);
+    if (!layer) {
+        return;
+    }
+    const auto& mask_tiles = is_undo ? item.old_mask_tiles : item.new_mask_tiles;
+    if (!mask_tiles.empty()) {
+        ApplyGridSnapshotSet(layer->MaskGrid(), mask_tiles);
+    }
+    if (item.mask_toggle) {
+        layer->EnableMask(is_undo ? item.mask_toggle->before : item.mask_toggle->after);
+    }
+    layer->BumpRevision();
+}
+
+} // namespace
+
 void CaptureCanvasSizeSnapshot(const Canvas& canvas, CropCanvasData& data, bool previous) {
     auto& width = previous ? data.old_width : data.new_width;
     auto& height = previous ? data.old_height : data.new_height;
@@ -248,6 +268,9 @@ void ExecuteHistoryTransition(Canvas& canvas, const HistoryItem& item, bool is_u
             const auto& tiles = is_undo ? item.old_tiles : item.new_tiles;
             const auto& wet_tiles = is_undo ? item.old_wet_tiles : item.new_wet_tiles;
             ApplyTileSnapshotSet(canvas, item.layer_id, tiles, wet_tiles);
+            if (!item.old_mask_tiles.empty() || !item.new_mask_tiles.empty() || item.mask_toggle) {
+                ApplyMaskSnapshot(canvas, item, is_undo);
+            }
             break;
         }
         case HistoryType::LayerProperty: {

@@ -1,0 +1,286 @@
+// F43 — formatos do seletor de cor (anel e quadrado, quadrado, triângulo, esfera cromática) e os
+// sliders debaixo da roda: geometria de ida e volta, mesma cor em todos os formatos, trocar de
+// formato sem mexer na cor, preferência entre aberturas e o lugar dos sliders na janela real.
+#include "../src/ui/color/color_sliders_widget.hpp"
+#include "../src/ui/color/color_wheel_widget.hpp"
+#include "../src/ui/main_window/startmain.h"
+#include <QApplication>
+#include <QColor>
+#include <QLineF>
+#include <QMouseEvent>
+#include <QSlider>
+#include <QStandardPaths>
+#include <QTabWidget>
+#include <cassert>
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <vector>
+
+using namespace Draw;
+namespace Geo = Draw::ColorWheelGeometry;
+
+namespace {
+
+constexpr ColorWheelShape kAllShapes[] = {ColorWheelShape::RingSquare, ColorWheelShape::Square,
+                                          ColorWheelShape::Triangle, ColorWheelShape::Disc};
+// Duas larguras de painel: estreito (perto do mínimo do dock) e largo.
+const QSize kPanelSizes[] = {QSize(180, 230), QSize(320, 360)};
+const Color32 kTargets[] = {Color32(200, 80, 40, 255), Color32(30, 160, 220, 255), Color32(120, 200, 90, 255)};
+// A posição do clique é exata (QPointF); sobra o arredondamento de matiz/saturação/valor em float e
+// da conversão HSV → RGB em 8 bits.
+constexpr int kChannelTolerance = 2;
+constexpr double kGeometryTolerance = 1e-6;
+constexpr int kGridSteps = 8;
+constexpr int kTestWindowWidth = 900;
+constexpr int kTestWindowHeight = 700;
+
+Geo::Hsv ToHsv(Color32 c) {
+    const QColor q(c.r, c.g, c.b);
+    return Geo::Hsv{q.hsvHueF() * Geo::kFullTurnDeg, q.hsvSaturationF(), q.valueF()};
+}
+
+bool Near(Color32 a, Color32 b) {
+    return std::abs(a.r - b.r) <= kChannelTolerance && std::abs(a.g - b.g) <= kChannelTolerance &&
+           std::abs(a.b - b.b) <= kChannelTolerance && a.a == b.a;
+}
+
+void SendMouse(QWidget& w, QEvent::Type type, const QPointF& pos) {
+    const Qt::MouseButtons held = (type == QEvent::MouseButtonRelease) ? Qt::NoButton : Qt::LeftButton;
+    const Qt::MouseButton button = (type == QEvent::MouseMove) ? Qt::NoButton : Qt::LeftButton;
+    QMouseEvent event(type, pos, w.mapToGlobal(pos), button, held, Qt::NoModifier);
+    QApplication::sendEvent(&w, &event);
+}
+
+void Click(QWidget& w, const QPointF& pos) {
+    SendMouse(w, QEvent::MouseButtonPress, pos);
+    SendMouse(w, QEvent::MouseButtonRelease, pos);
+}
+
+void TestTriangleGeometry() {
+    std::cout << "[1] triangulo: vertices e ida e volta de saturacao/valor..." << std::endl;
+    const Geo::Layout layout = Geo::ComputeLayout(QSizeF(kPanelSizes[1]), ColorWheelShape::Triangle);
+    const Geo::Triangle& t = layout.triangle;
+    assert(QLineF(Geo::TrianglePoint(t, 1, 1), t.hue).length() < kGeometryTolerance);
+    assert(QLineF(Geo::TrianglePoint(t, 0, 1), t.white).length() < kGeometryTolerance);
+    assert(QLineF(Geo::TrianglePoint(t, 1, 0), t.black).length() < kGeometryTolerance);
+    assert(t.hue.x() > layout.center.x());                               // matiz à direita
+    assert(t.white.y() < layout.center.y() && t.black.y() > layout.center.y());   // branco em cima
+
+    for (int si = 0; si <= kGridSteps; ++si) {
+        for (int vi = 1; vi <= kGridSteps; ++vi) {
+            const double sat = static_cast<double>(si) / kGridSteps;
+            const double val = static_cast<double>(vi) / kGridSteps;
+            double out_sat = -1;
+            double out_val = -1;
+            Geo::TriangleSatVal(t, Geo::TrianglePoint(t, sat, val), 0, out_sat, out_val);
+            assert(std::abs(out_sat - sat) < kGeometryTolerance);
+            assert(std::abs(out_val - val) < kGeometryTolerance);
+        }
+    }
+    // Fora do triângulo: o ponto é trazido para a borda, nunca sai da faixa.
+    double sat = -1;
+    double val = -1;
+    Geo::TriangleSatVal(t, t.hue + QPointF(layout.wheel.width(), 0), 0, sat, val);
+    assert(std::abs(sat - 1) < kGeometryTolerance && std::abs(val - 1) < kGeometryTolerance);
+    // No preto a saturação não existe: fica a que foi passada.
+    Geo::TriangleSatVal(t, t.black, 0.25, sat, val);
+    assert(std::abs(val) < kGeometryTolerance && std::abs(sat - 0.25) < kGeometryTolerance);
+}
+
+void TestDiscAndBarGeometry() {
+    std::cout << "[2] esfera cromatica e barra: ida e volta, borda e teto da matiz..." << std::endl;
+    const Geo::Layout layout = Geo::ComputeLayout(QSizeF(kPanelSizes[0]), ColorWheelShape::Disc);
+    assert(layout.disc_radius > 0 && !layout.side_bar.isEmpty());
+    assert(layout.side_bar.left() > layout.disc_center.x() + layout.disc_radius);   // barra fora do disco
+    for (int hi = 0; hi < kGridSteps; ++hi) {
+        const double hue = Geo::kFullTurnDeg * hi / kGridSteps;
+        const double sat = static_cast<double>(hi + 1) / kGridSteps;
+        double out_hue = -1;
+        double out_sat = -1;
+        Geo::DiscHueSat(layout.disc_center, layout.disc_radius,
+                        Geo::DiscPoint(layout.disc_center, layout.disc_radius, hue, sat), 0, out_hue, out_sat);
+        assert(std::abs(out_hue - hue) < kGeometryTolerance);
+        assert(std::abs(out_sat - sat) < kGeometryTolerance);
+    }
+    double hue = -1;
+    double sat = -1;
+    Geo::DiscHueSat(layout.disc_center, layout.disc_radius, layout.disc_center, 77, hue, sat);
+    assert(hue == 77 && sat == 0);   // no centro a matiz não existe
+    Geo::DiscHueSat(layout.disc_center, layout.disc_radius,
+                    layout.disc_center + QPointF(layout.disc_radius * 3, 0), 0, hue, sat);
+    assert(sat == 1);
+
+    assert(Geo::BarFraction(layout.side_bar, layout.side_bar.topLeft() - QPointF(0, 50)) == 0);
+    assert(Geo::BarFraction(layout.side_bar, layout.side_bar.bottomLeft() + QPointF(0, 50)) == 1);
+    assert(static_cast<float>(Geo::HueFromFraction(1)) < static_cast<float>(Geo::kFullTurnDeg));
+}
+
+void TestShapeSwitchKeepsColor() {
+    std::cout << "[3] trocar de formato nao muda a cor nem emite colorChanged..." << std::endl;
+    ColorWheelWidget wheel;
+    wheel.resize(kPanelSizes[1]);
+    const Color32 color = kTargets[0];
+    wheel.SetColor(color);
+    int color_signals = 0;
+    int shape_signals = 0;
+    QObject::connect(&wheel, &ColorWheelWidget::colorChanged, [&](Color32) { ++color_signals; });
+    QObject::connect(&wheel, &ColorWheelWidget::shapeChanged, [&](ColorWheelShape) { ++shape_signals; });
+
+    assert(wheel.Shape() == kDefaultColorWheelShape);
+    for (const ColorWheelShape shape : {ColorWheelShape::Triangle, ColorWheelShape::Disc,
+                                        ColorWheelShape::Square, ColorWheelShape::RingSquare}) {
+        wheel.SetShape(shape);
+        (void)wheel.grab();   // pinta o formato: a imagem do triângulo e da esfera é montada aqui
+        assert(wheel.Shape() == shape);
+        assert(wheel.CurrentColor() == color && wheel.PrimaryColor() == color);
+    }
+    assert(color_signals == 0);
+    assert(shape_signals == 4);
+    wheel.SetShape(wheel.Shape());   // o mesmo formato não avisa de novo
+    assert(shape_signals == 4);
+}
+
+// Escolhe `target` pelo mouse: primeiro a parte secundária (anel ou barra), depois a principal.
+Color32 PickByMouse(ColorWheelWidget& wheel, Color32 target) {
+    const Geo::Hsv hsv = ToHsv(target);
+    const Geo::Layout layout = wheel.ShapeLayout();
+    Click(wheel, Geo::SecondaryIndicator(layout, wheel.Shape(), hsv));
+    Click(wheel, Geo::MainIndicator(layout, wheel.Shape(), hsv));
+    return wheel.CurrentColor();
+}
+
+void TestSameColorInEveryShape() {
+    std::cout << "[4] a mesma cor sai de todos os formatos, em duas larguras de painel..." << std::endl;
+    for (const QSize& size : kPanelSizes) {
+        for (const ColorWheelShape shape : kAllShapes) {
+            ColorWheelWidget wheel;
+            wheel.resize(size);
+            wheel.SetShape(shape);
+            Color32 last_emitted;
+            QObject::connect(&wheel, &ColorWheelWidget::colorChanged, [&](Color32 c) { last_emitted = c; });
+            for (const Color32 target : kTargets) {
+                wheel.SetColor(Color32(10, 10, 10, 255));   // parte de outra cor
+                const Color32 picked = PickByMouse(wheel, target);
+                assert(Near(picked, target));
+                assert(last_emitted == picked);
+                assert(wheel.PrimaryColor() == picked);
+            }
+        }
+    }
+}
+
+void TestDragOutsideClamps() {
+    std::cout << "[5] arrastar para fora prende na borda do formato..." << std::endl;
+    ColorWheelWidget wheel;
+    wheel.resize(kPanelSizes[1]);
+    wheel.SetColor(Color32(255, 0, 0, 255));
+
+    wheel.SetShape(ColorWheelShape::Disc);
+    Geo::Layout layout = wheel.ShapeLayout();
+    SendMouse(wheel, QEvent::MouseButtonPress, layout.disc_center);
+    assert(wheel.CurrentColor() == Color32(255, 255, 255, 255));   // centro = sem saturação
+    SendMouse(wheel, QEvent::MouseMove, layout.disc_center + QPointF(layout.disc_radius * 4, 0));
+    assert(wheel.CurrentColor() == Color32(255, 0, 0, 255));       // borda direita = vermelho puro
+    SendMouse(wheel, QEvent::MouseButtonRelease, layout.disc_center);
+    // Barra de valor da esfera: embaixo é preto.
+    Click(wheel, QPointF(layout.side_bar.center().x(), layout.side_bar.bottom()));
+    assert(wheel.CurrentColor() == Color32(0, 0, 0, 255));
+
+    wheel.SetColor(Color32(255, 0, 0, 255));
+    wheel.SetShape(ColorWheelShape::Triangle);
+    layout = wheel.ShapeLayout();
+    SendMouse(wheel, QEvent::MouseButtonPress, layout.center);
+    SendMouse(wheel, QEvent::MouseMove, layout.triangle.white + QPointF(-layout.wheel.width(), -layout.wheel.width()));
+    assert(wheel.CurrentColor() == Color32(255, 255, 255, 255));   // preso no vértice branco
+    SendMouse(wheel, QEvent::MouseButtonRelease, layout.center);
+    // Solto o botão, mover o ponteiro não muda mais a cor.
+    SendMouse(wheel, QEvent::MouseMove, layout.triangle.black);
+    assert(wheel.CurrentColor() == Color32(255, 255, 255, 255));
+}
+
+struct ColorDock {
+    QTabWidget* tabs = nullptr;
+    ColorWheelWidget* wheel = nullptr;
+    ColorSlidersWidget* sliders = nullptr;
+};
+
+ColorDock FindColorDock(StartMain& window) {
+    ColorDock dock;
+    dock.tabs = window.findChild<QTabWidget*>("colorTabs");
+    dock.wheel = window.findChild<ColorWheelWidget*>("colorWheel");
+    dock.sliders = window.findChild<ColorSlidersWidget*>("colorSliders");
+    assert(dock.tabs && dock.wheel && dock.sliders);
+    return dock;
+}
+
+void TestSlidersBelowWheel() {
+    std::cout << "[6] janela real: sliders na mesma aba, debaixo da roda..." << std::endl;
+    StartMain window;
+    window.SettingsStore().ResetToDefaults();
+    window.resize(kTestWindowWidth, kTestWindowHeight);
+    window.show();
+    const ColorDock dock = FindColorDock(window);
+
+    QWidget* page = dock.wheel->parentWidget();
+    assert(dock.sliders->parentWidget() == page);
+    assert(dock.tabs->indexOf(page) == 0);
+    for (int i = 0; i < dock.tabs->count(); ++i) {
+        assert(dock.tabs->tabText(i) != "Sliders");   // deixou de ser uma aba
+    }
+    dock.tabs->setCurrentWidget(page);
+    QApplication::processEvents();
+    assert(dock.sliders->isVisible() && dock.wheel->isVisible());
+    assert(dock.sliders->geometry().top() >= dock.wheel->geometry().bottom());
+    assert(dock.wheel->height() >= dock.wheel->minimumHeight());
+
+    // A ligação entre os dois continua: mexer num slider muda a cor da roda.
+    auto sliders = dock.sliders->findChildren<QSlider*>();
+    assert(!sliders.empty());
+    const Color32 before = dock.wheel->CurrentColor();
+    sliders.front()->setValue(sliders.front()->value() == 0 ? 200 : 0);
+    QApplication::processEvents();
+    assert(dock.wheel->CurrentColor() != before);
+    assert(dock.wheel->CurrentColor() == dock.sliders->CurrentColor());
+}
+
+void TestShapeSurvivesRestart() {
+    std::cout << "[7] o formato escolhido volta na proxima abertura..." << std::endl;
+    {
+        StartMain window;
+        window.SettingsStore().ResetToDefaults();
+        QApplication::processEvents();
+        const ColorDock dock = FindColorDock(window);
+        assert(dock.wheel->Shape() == kDefaultColorWheelShape);
+        dock.wheel->SetShape(ColorWheelShape::Triangle);
+        assert(window.SettingsStore().Settings().color_picker.wheel_shape == ColorWheelShape::Triangle);
+    }
+    StartMain window;
+    const ColorDock dock = FindColorDock(window);
+    assert(dock.wheel->Shape() == ColorWheelShape::Triangle);
+
+    // "Restaurar padrões" devolve o formato de fábrica, na roda e no arquivo.
+    window.SettingsStore().ResetToDefaults();
+    QApplication::processEvents();
+    assert(dock.wheel->Shape() == kDefaultColorWheelShape);
+    assert(window.SettingsStore().Settings().color_picker.wheel_shape == kDefaultColorWheelShape);
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+    QStandardPaths::setTestModeEnabled(true);
+    QApplication app(argc, argv);
+
+    TestTriangleGeometry();
+    TestDiscAndBarGeometry();
+    TestShapeSwitchKeepsColor();
+    TestSameColorInEveryShape();
+    TestDragOutsideClamps();
+    TestSlidersBelowWheel();
+    TestShapeSurvivesRestart();
+
+    std::cout << "[PASS] ColorWheelShapes: all 7 checks passed." << std::endl;
+    return 0;
+}

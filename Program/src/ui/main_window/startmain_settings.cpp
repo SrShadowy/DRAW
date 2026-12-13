@@ -96,6 +96,7 @@ void StartMain::ApplyUserSettings() {
         canvas_widget_->SetAutoShapeSettings(s.auto_shape);   // F26
         canvas_widget_->SetInputSettings(s.input);            // F48
     }
+    color_wheel_widget_->SetShape(s.color_picker.wheel_shape);   // F43
 }
 
 void StartMain::BindMenuShortcut(Draw::ShortcutAction action, QAction* qaction) {

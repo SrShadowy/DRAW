@@ -6,7 +6,9 @@
 
 namespace Draw {
 
+class BrushEngine;
 class CanvasWidget;
+class DocumentTransaction;
 
 // Manipulador modular de execução e transação de traços (Clean Architecture/Gate G5)
 class CanvasStrokeHandler {
@@ -22,6 +24,12 @@ public:
     [[nodiscard]] static QRect StraightGuideScreenRect(const CanvasWidget& w);
     static void BeginStrokeTransaction(CanvasWidget& widget);
     static void CommitStrokeTransaction(CanvasWidget& widget);
+    // Entrega a `tx` os retratos dos ladrilhos que `engine` tocou: os da máscara quando o traço
+    // pinta nela (F25), senão os de cor e de umidade.
+    static void AdoptStrokeOldTiles(DocumentTransaction& tx, const BrushEngine& engine, int layer_id);
+    // O traço que vai começar pinta na máscara da camada ativa? Ajusta o motor. false = a sala do
+    // Draw Coop não deixa (a máscara não trafega) e o traço não deve começar.
+    static bool PrepareStrokeTarget(CanvasWidget& widget);
 
     static QRect CalculateCursorScreenRect(const CanvasWidget& widget, QPoint screen_pt);
     static QRect MapCanvasRectToScreen(const CanvasWidget& widget, const RectI& canvas_rect);

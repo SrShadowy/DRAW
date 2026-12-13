@@ -5,6 +5,7 @@
 #include "user_settings_shape_io.hpp"
 #include "user_settings_update_io.hpp"
 #include "user_settings_input_io.hpp"
+#include "user_settings_color_io.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -80,6 +81,8 @@ struct UserSettings {
     UpdateSettings updates;
     // F48: teclas modificadoras e botões da caneta (anexo próprio, ver user_settings_input_io.hpp).
     InputSettings input;
+    // F43: formato do seletor de cor (anexo próprio, ver user_settings_color_io.hpp).
+    ColorPickerSettings color_picker;
 };
 
 class UserSettingsIO {

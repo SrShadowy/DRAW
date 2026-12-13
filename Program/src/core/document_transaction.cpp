@@ -199,7 +199,9 @@ void DocumentTransaction::PushTileHistory(int layer_id) {
     const auto wet_it = captured_wet_tiles_.find(layer_id);
     const bool has_color = color_it != captured_tiles_.end() && !color_it->second.empty();
     const bool has_wet = wet_it != captured_wet_tiles_.end() && !wet_it->second.empty();
-    if (!has_color && !has_wet) {
+    const auto mask_it = captured_mask_tiles_.find(layer_id);
+    const bool has_mask = mask_it != captured_mask_tiles_.end() && !mask_it->second.empty();
+    if (!has_color && !has_wet && !has_mask) {
         return;
     }
 
@@ -218,6 +220,10 @@ void DocumentTransaction::PushTileHistory(int layer_id) {
     if (has_wet) {
         AppendCurrentTiles(wet_it->second, layer ? &layer->WetGrid() : nullptr, item.old_wet_tiles,
                            item.new_wet_tiles);
+    }
+    if (has_mask) {
+        AppendCurrentTiles(mask_it->second, layer ? &layer->MaskGrid() : nullptr, item.old_mask_tiles,
+                           item.new_mask_tiles);
     }
     history_.Push(std::move(item));
 }
@@ -243,6 +249,7 @@ void DocumentTransaction::Commit() {
             PushTileHistory(layer_id);
         }
     }
+    CommitMaskOnlyLayers();
 }
 
 void DocumentTransaction::Rollback() {
@@ -267,6 +274,7 @@ void DocumentTransaction::Rollback() {
     }
     captured_tiles_.clear();
     captured_wet_tiles_.clear();
+    RollbackMaskTiles();
 }
 
 Layer* DocumentTransaction::LineworkLayer(int layer_id) noexcept {

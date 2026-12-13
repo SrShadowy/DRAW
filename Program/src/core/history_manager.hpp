@@ -4,6 +4,7 @@
 #include "linework_history.hpp"
 #include <vector>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace Draw {
@@ -93,6 +94,16 @@ struct HistoryItem {
     // F21h: o mesmo para o plano de umidade (Layer::WetGrid), no mesmo passo do desfazer.
     std::vector<std::pair<uint64_t, TilePtr>> old_wet_tiles;
     std::vector<std::pair<uint64_t, TilePtr>> new_wet_tiles;
+
+    // F25: a máscara da camada no mesmo passo (traço na máscara, mover, criar/excluir/aplicar).
+    std::vector<std::pair<uint64_t, TilePtr>> old_mask_tiles;
+    std::vector<std::pair<uint64_t, TilePtr>> new_mask_tiles;
+    // Só quando o passo liga ou desliga a máscara (criar, excluir, aplicar).
+    struct MaskToggle {
+        bool before = false;
+        bool after = false;
+    };
+    std::optional<MaskToggle> mask_toggle;
 
     LayerPropertyChangeData property_change;
     std::shared_ptr<CropCanvasData> crop_data;

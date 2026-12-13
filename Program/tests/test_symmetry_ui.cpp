@@ -131,6 +131,8 @@ struct Window {
     ToolPanelWidget& panel;
     BrushEngine& engine;
     Vec2 center;   // centro da folha, em px de canvas
+    BrushParams pen;
+    bool has_pen = false;
 
     Window()
         : canvas(*InitWindow(main).GetCanvasWidget()),
@@ -144,11 +146,15 @@ struct Window {
 
     // Tamanho conhecido (o pincel gravado varia entre execuções): as cópias não se encostam.
     // Direto no motor, sem passar pelo painel, para não ficar gravado. Escolher a ferramenta
-    // recarrega os parâmetros dela, então vale de novo a cada troca.
+    // recarrega os parâmetros gravados, que outro teste rodando ao mesmo tempo pode ter mudado:
+    // a caneta volta a ser sempre a mesma, a da abertura da janela com o tamanho de teste.
     void UseTestBrushSize() {
-        BrushParams params = engine.Params();
-        params.size = kTestBrushSize;
-        engine.SetParams(params);
+        if (!has_pen) {
+            pen = engine.Params();
+            pen.size = kTestBrushSize;
+            has_pen = true;
+        }
+        engine.SetParams(pen);
     }
 
     ~Window() {

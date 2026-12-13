@@ -296,7 +296,7 @@ void CoopClient::HandleRemoteStrokeBegin(const Frame& frame) {
     const Color32 c = msg->color;
     const quint32 rgba = (static_cast<quint32>(c.r) << 24) | (static_cast<quint32>(c.g) << 16) |
                          (static_cast<quint32>(c.b) << 8) | static_cast<quint32>(c.a);
-    const bool is_eraser = (msg->params.mode == BrushPaintMode::Eraser);
+    const bool is_eraser = (StrokePaintMode(msg->params.mode, c) == BrushPaintMode::Eraser);
     emit remoteStrokeBegan(msg->author, msg->client_ref, msg->layer_id, msg->params.size, rgba,
                            is_eraser);
 }

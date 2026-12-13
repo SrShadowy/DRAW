@@ -40,7 +40,7 @@ Também há gradiente, recorte, zoom, rotação, mão, desfoque, borrão (dedo) 
 
 ## Cor, rascunho e navegador
 
-O painel **Cor & Navegador** tem as abas **Roda**, **Sliders** (RGB e HSV), **Navegador**
+O painel **Cor & Navegador** tem as abas **Roda** (com os sliders RGB e HSV embaixo), **Navegador**
 (miniatura para se deslocar pela tela) e **Recentes** (cores usadas e paleta extraída de uma
 imagem). O painel **Rascunho** é um cantinho para misturar tinta.
 

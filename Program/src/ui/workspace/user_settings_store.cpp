@@ -69,6 +69,17 @@ void UserSettingsStore::AddRecentColor(Color32 color) {
     emit paletteChanged();
 }
 
+void UserSettingsStore::UpdateColorWheelShape(ColorWheelShape shape) {
+    ColorPickerSettings sane;
+    sane.wheel_shape = shape;
+    UserSettingsColorIO::Sanitize(sane);
+    if (sane == settings_.color_picker) {
+        return;
+    }
+    settings_.color_picker = sane;
+    bucket_save_timer_.start();
+}
+
 void UserSettingsStore::SetImagePalette(const std::vector<Color32>& palette) {
     PaletteData sane;
     sane.image_palette = palette;

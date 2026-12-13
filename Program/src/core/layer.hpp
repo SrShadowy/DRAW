@@ -145,8 +145,15 @@ public:
     [[nodiscard]] const LineworkModel* Linework() const noexcept { return linework_ ? &*linework_ : nullptr; }
 
     // Máscara opcional da camada (canal alfa 8-bit por tile)
+    // Máscara de camada (F25): o alfa de cada pixel da grade diz QUANTO ESCONDE do pixel da camada
+    // (0 = nada, 255 = tudo). Sem ladrilho = tudo à mostra, então a grade segue as regras de
+    // qualquer grade esparsa (podar vazios, transladar, recortar).
     [[nodiscard]] bool HasMask() const noexcept { return has_mask_; }
     void EnableMask(bool enable = true) noexcept { has_mask_ = enable; }
+    // O que as ferramentas de pincel pintam nesta camada: os pixels ou a máscara. É escolha de
+    // quem edita (painel de camadas), não entra no arquivo nem no desfazer. Só vale com máscara.
+    [[nodiscard]] bool PaintsOnMask() const noexcept { return has_mask_ && mask_is_paint_target_; }
+    void SetMaskPaintTarget(bool on) noexcept { mask_is_paint_target_ = on; }
     [[nodiscard]] SparseGrid& MaskGrid() noexcept { return mask_grid_; }
     [[nodiscard]] const SparseGrid& MaskGrid() const noexcept { return mask_grid_; }
 
@@ -222,6 +229,7 @@ private:
     bool lock_transparency_ = false;
     bool is_reference_ = false;
     bool has_mask_ = false;
+    bool mask_is_paint_target_ = false;
 
     int id_ = 0;
     int parent_folder_id_ = 0;

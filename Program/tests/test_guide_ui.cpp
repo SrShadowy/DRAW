@@ -158,11 +158,13 @@ struct Window {
     CanvasWidget& canvas;
     ToolPanelWidget& panel;
     QPoint center;
+    BrushParams pen;   // a caneta com que a janela abriu
 
     Window() : canvas(*InitWindow(main).GetCanvasWidget()), panel(*main.GetToolPanelWidget()) {
         canvas.ZoomReset();   // 100%, sem giro: px de tela e de canvas diferem só por um deslocamento
         QApplication::processEvents();
         center = canvas.rect().center();
+        pen = main.GetBrushEngine().Params();
     }
 
     ~Window() {
@@ -181,9 +183,15 @@ struct Window {
         return window;
     }
 
+    // Escolher a ferramenta recarrega os parâmetros gravados, que outro teste rodando ao mesmo
+    // tempo pode ter mudado: a caneta volta a ser sempre a mesma, direto no motor, para os traços
+    // comparados por hash serem feitos com o mesmo pincel.
     void Select(ToolId id) {
         panel.SelectTool(id);
         QApplication::processEvents();
+        if (id == ToolId::Pen) {
+            main.GetBrushEngine().SetParams(pen);
+        }
     }
 
     void Mouse(QEvent::Type type, QPoint at) {

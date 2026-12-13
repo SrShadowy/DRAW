@@ -116,6 +116,8 @@ draw_suite_test(test_suite_engine CanvasRecoveryHistory test_canvas_recovery_his
 # F44 — tamanho do canvas: crescer/diminuir com âncora, DPI, máscara, umidade, seleção, Linework
 # e o snapshot de um passo de desfazer.
 draw_suite_test(test_suite_engine CanvasResize test_canvas_resize.cpp)
+# F25 — máscara de camada: compositor, criar/excluir/aplicar, desfazer e .draw.
+draw_suite_test(test_suite_engine LayerMask test_layer_mask.cpp)
 
 draw_add_test(test_move_tool MoveTool ""
     test_move_tool.cpp
@@ -266,6 +268,9 @@ draw_add_test(test_shortcut_registry ShortcutRegistry Qt6::Gui
 )
 # Nivel UI: StartMain real (teclado + menus seguem o registry) e a pagina Preferencias -> Atalhos.
 draw_suite_test(test_suite_ui ShortcutsUi test_shortcuts_ui.cpp)
+
+# F43 — formatos do seletor de cor (triângulo, esfera cromática, quadrado) e sliders debaixo da roda.
+draw_suite_test(test_suite_ui ColorWheelShapes test_color_wheel_shapes.cpp)
 
 # F16 — editor de tema (Preferencias -> Interface): pagina gerada do esquema, preview ao vivo.
 draw_suite_test(test_suite_ui ThemeEditor test_theme_editor.cpp)
@@ -423,6 +428,8 @@ draw_suite_test(test_suite_ui BrushDragUi test_brush_drag_ui.cpp)
 draw_suite_test(test_suite_ui GuideUi test_guide_ui.cpp)
 # F41e: simetria do traço (espelho, quatro cantos, radial) contra os traços feitos um a um.
 draw_suite_test(test_suite_ui SymmetryUi test_symmetry_ui.cpp)
+# F25: máscara de camada na janela real (pintar nela, mover, simetria, aplicar).
+draw_suite_test(test_suite_ui LayerMaskUi test_layer_mask_ui.cpp)
 
 # F21b/F21c/F21d — editor de pincel (parâmetros do catálogo, teste fiel, ponta e textura desenhadas).
 draw_suite_test(test_suite_ui BrushEditor test_brush_editor.cpp)
@@ -444,6 +451,7 @@ draw_suite_group(test_suite_engine BrushEditorEngine
     TextureProcedural test_texture_procedural.cpp
     TipProcedural test_tip_procedural.cpp
     ColorJitter test_color_jitter.cpp
+    TransparentColor test_transparent_color.cpp
     Sensors test_sensors.cpp
     BrushFile test_brush_file.cpp
     BrushStore test_brush_store.cpp

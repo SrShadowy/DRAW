@@ -116,9 +116,7 @@ void CanvasSymmetryHandler::AdoptOldTiles(CanvasWidget& w, const BrushEngine& en
     if (!w.stroke_tx_) {
         return;
     }
-    const int layer_id = w.guide_state_.symmetry.stroke_layer_id;
-    w.stroke_tx_->AdoptOldTiles(layer_id, engine.StrokeOldTiles());
-    w.stroke_tx_->AdoptOldWetTiles(layer_id, engine.StrokeOldWetTiles());
+    CanvasStrokeHandler::AdoptStrokeOldTiles(*w.stroke_tx_, engine, w.guide_state_.symmetry.stroke_layer_id);
 }
 
 void CanvasSymmetryHandler::Collect(CanvasWidget& w, const BrushEngine& engine) {
@@ -158,6 +156,7 @@ void CanvasSymmetryHandler::BeginStroke(CanvasWidget& w, const StrokePoint& firs
         engine.SetActiveColor(main.ActiveColor());
         engine.SetStabilizerLevel(main.StabilizerLevel());
         engine.SetTargetLayerId(layer->Id());
+        engine.SetPaintsMask(main.PaintsMask());   // F25: as cópias pintam onde o original pinta
         engine.BeginStroke(*w.canvas_, Mapped(w, copy, first));
         Collect(w, engine);
     }

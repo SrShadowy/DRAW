@@ -30,6 +30,8 @@ ColorSlidersWidget::ColorSlidersWidget(QWidget* parent)
     tabs->addTab(hsv_tab, "HSV");
 
     main_layout->addWidget(tabs);
+    // Fica debaixo da roda de cores: ocupa só a altura das três linhas, o resto é da roda.
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
     UpdateUiFromColor();
 }
 
