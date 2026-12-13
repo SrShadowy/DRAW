@@ -35,7 +35,9 @@ enum class ToolId : uint8_t {
     LineworkEdit,
     LineworkPressure,
     LineworkCurve,
-    LineworkLine
+    LineworkLine,
+    // F41c/F41d: régua e guias de perspectiva. Não pinta: define a guia que prende o traço.
+    Ruler
 };
 
 } // namespace Draw

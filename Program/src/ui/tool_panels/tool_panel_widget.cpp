@@ -70,6 +70,9 @@ void ToolPanelWidget::SetupUI() {
     bucket_controls_ = ToolPanelSections::BuildBucketOptions(this, main_layout, [this]() {
         OnBucketControlsChanged();
     });
+    guide_controls_ = ToolPanelSections::BuildGuideOptions(
+        this, main_layout, [this](GuideKind kind) { emit guideKindChanged(kind); },
+        [this](SymmetryMode mode, int radial_count) { emit symmetryChanged(mode, radial_count); });
 
     main_layout->addStretch();
     scroll_area->setWidget(content_widget);
@@ -231,25 +234,6 @@ void ToolPanelWidget::SyncAllSlidersToParams() {
     slider_persistence_->setValue(static_cast<int>(std::round(params_.persistence * 100.0)));
     mix_controls_.Sync(params_);
     is_syncing_ui_ = false;
-}
-
-void ToolPanelWidget::UpdateContainerVisibility(ToolId id, bool is_preset) {
-    const bool is_move = (!is_preset && GetToolCategory(id) == ToolCategory::Move);
-    const bool is_brush = is_preset || ToolPanelStateSync::IsBrushLikeTool(id);
-    if (brush_controls_container_) {
-        brush_controls_container_->setVisible(is_brush);
-    }
-    if (move_controls_container_) {
-        move_controls_container_->setVisible(is_move);
-    }
-    if (selection_controls_container_) {
-        const bool is_selection = (!is_preset && IsSelectionTool(id));
-        selection_controls_container_->setVisible(is_selection);
-    }
-    if (linework_controls_container_) {
-        linework_controls_container_->setVisible(!is_preset && IsLineworkTool(id));
-    }
-    ShowBucketSectionFor(id, is_preset);
 }
 
 void ToolPanelWidget::PersistActiveParams() {

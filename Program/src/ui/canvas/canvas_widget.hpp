@@ -4,6 +4,7 @@
 #include "../../io/user_settings_input_io.hpp"
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_brush_drag_handler.hpp"
+#include "canvas_guide_handler.hpp"
 #include <QWidget>
 #include <functional>
 #include <QTabletEvent>
@@ -68,6 +69,8 @@ class CanvasWidget : public QWidget {
     friend class CanvasBucketHandler;
     friend class CanvasAutoShapeHandler;
     friend class CanvasBrushDragHandler;
+    friend class CanvasGuideHandler;
+    friend class CanvasSymmetryHandler;
     friend class LineworkOps;
 
 public:
@@ -309,6 +312,9 @@ signals:
     void penShortcutRequested(const QString& action_key);
     // F48: botão lateral configurado como borracha enquanto segura (true ao apertar, false ao soltar).
     void penEraserHoldChanged(bool held);
+    // F41c/F41d: o tipo da guia mudou pelo canvas (ferramenta Régua ou atalho de ligar/desligar).
+    void guideKindChanged(GuideKind kind);
+    void symmetryChanged(SymmetryMode mode, int radial_count);   // F41e
 
 protected:
     bool event(QEvent* event) override;
@@ -392,6 +398,7 @@ private:
     Vec2 nav_start_pan_{0.0, 0.0};
     Color32 nav_picked_color_{};   // última cor do conta-gotas com Alt (vira o colorPicked ao soltar)
     BrushDragState brush_drag_;    // F36c: Ctrl+Alt + arrastar (NavMode::BrushAdjust)
+    CanvasGuideState guide_state_; // F41c/F41d: régua e perspectiva (da vista, I7)
     bool is_ctrl_held_ = false;
 
     InputSettings input_settings_;   // F48

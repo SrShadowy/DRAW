@@ -1,0 +1,136 @@
+#include "stroke_guide.hpp"
+#include <cmath>
+
+namespace Draw {
+
+namespace {
+
+// Abaixo disto (px de canvas) dois pontos contam como o mesmo: não há direção entre eles.
+constexpr double kGuideEpsilonPx = 1e-6;
+// Posição de fábrica dos pontos de fuga, em fração da folha.
+constexpr double kHorizonOutsideFraction = 0.25;   // dois pontos: quanto ficam fora, de cada lado
+constexpr double kThirdPointAboveFraction = 1.0;   // três pontos: quanto o terceiro fica acima
+
+[[nodiscard]] double Dot(Vec2 a, Vec2 b) noexcept {
+    return a.x * b.x + a.y * b.y;
+}
+
+void PushDirection(GuideDirections& out, Vec2 delta) noexcept {
+    const double length = delta.Length();
+    if (length < kGuideEpsilonPx || out.count >= kMaxGuideDirections) {
+        return;
+    }
+    out.dirs[out.count] = delta / length;
+    ++out.count;
+}
+
+} // namespace
+
+size_t VanishingCountOf(GuideKind kind) noexcept {
+    switch (kind) {
+        case GuideKind::Perspective1: return 1;
+        case GuideKind::Perspective2: return 2;
+        case GuideKind::Perspective3: return 3;
+        case GuideKind::Off:
+        case GuideKind::Ruler:
+            return 0;
+    }
+    return 0;
+}
+
+size_t StrokeGuide::VanishingCount() const noexcept {
+    return VanishingCountOf(kind);
+}
+
+bool StrokeGuide::Snaps() const noexcept {
+    if (kind == GuideKind::Ruler) {
+        return has_ruler;
+    }
+    return VanishingCount() > 0 && vanishing_kind == kind;
+}
+
+void PlaceDefaultVanishingPoints(StrokeGuide& guide, GuideKind kind, int32_t width, int32_t height) noexcept {
+    const double w = static_cast<double>(width);
+    const double h = static_cast<double>(height);
+    const double horizon_y = h * 0.5;
+    if (VanishingCountOf(kind) == 1) {
+        guide.vanishing[0] = Vec2(w * 0.5, horizon_y);
+    } else {
+        guide.vanishing[0] = Vec2(-w * kHorizonOutsideFraction, horizon_y);
+        guide.vanishing[1] = Vec2(w + w * kHorizonOutsideFraction, horizon_y);
+        guide.vanishing[2] = Vec2(w * 0.5, -h * kThirdPointAboveFraction);
+    }
+    guide.vanishing_kind = kind;
+}
+
+GuideDirections DirectionsFrom(const StrokeGuide& guide, Vec2 origin) noexcept {
+    GuideDirections out;
+    if (!guide.Snaps()) {
+        return out;
+    }
+    if (guide.kind == GuideKind::Ruler) {
+        PushDirection(out, guide.ruler_b - guide.ruler_a);
+        return out;
+    }
+    const size_t points = guide.VanishingCount();
+    for (size_t i = 0; i < points; ++i) {
+        PushDirection(out, guide.vanishing[i] - origin);
+    }
+    if (guide.kind == GuideKind::Perspective1) {
+        // Com um ponto de fuga, as faces de frente ficam paralelas à folha.
+        PushDirection(out, Vec2(1, 0));
+        PushDirection(out, Vec2(0, 1));
+    } else if (guide.kind == GuideKind::Perspective2) {
+        // Com dois, as verticais são perpendiculares ao horizonte.
+        const Vec2 horizon = guide.vanishing[1] - guide.vanishing[0];
+        PushDirection(out, horizon.Length() < kGuideEpsilonPx ? Vec2(0, 1) : Vec2(-horizon.y, horizon.x));
+    }
+    return out;
+}
+
+Vec2 SnapRulerAngle(Vec2 a, Vec2 b, double step_deg) noexcept {
+    const Vec2 delta = b - a;
+    const double length = delta.Length();
+    if (length < kGuideEpsilonPx || step_deg <= 0) {
+        return b;
+    }
+    const double step = DegToRad(step_deg);
+    const double angle = std::round(std::atan2(delta.y, delta.x) / step) * step;
+    return a + Vec2(std::cos(angle), std::sin(angle)) * length;
+}
+
+void GuideSnap::Begin(const StrokeGuide& guide, Vec2 start, double decide_distance) noexcept {
+    directions_ = DirectionsFrom(guide, start);
+    origin_ = start;
+    decide_distance_ = decide_distance;
+    active_ = directions_.count > 0;
+    decided_ = directions_.count == 1;
+    if (decided_) {
+        direction_ = directions_.dirs[0];
+    }
+}
+
+Vec2 GuideSnap::Apply(Vec2 raw) noexcept {
+    if (!active_) {
+        return raw;
+    }
+    const Vec2 delta = raw - origin_;
+    if (!decided_) {
+        if (delta.Length() < decide_distance_) {
+            return origin_;
+        }
+        // A direção mais alinhada com o movimento (nos dois sentidos da reta).
+        double best = -1;
+        for (size_t i = 0; i < directions_.count; ++i) {
+            const double alignment = std::abs(Dot(delta, directions_.dirs[i]));
+            if (alignment > best) {
+                best = alignment;
+                direction_ = directions_.dirs[i];
+            }
+        }
+        decided_ = true;
+    }
+    return origin_ + direction_ * Dot(delta, direction_);
+}
+
+} // namespace Draw

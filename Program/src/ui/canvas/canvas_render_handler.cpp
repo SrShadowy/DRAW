@@ -352,6 +352,9 @@ void CanvasRenderHandler::DrawOverlays(CanvasWidget& w, QPainter& painter) {
     CanvasLineworkHandler::DrawOverlay(painter, w);
     // 4. Transformação Livre (Ctrl+T)
     w.transform_tool_.DrawOverlay(painter, *w.canvas_);
+    // 4b. Régua e guias de perspectiva (F41c/F41d)
+    CanvasGuideHandler::DrawOverlay(painter, w);
+    CanvasSymmetryHandler::DrawOverlay(painter, w);   // F41e
     // 5. Linha Guia de Reta (Shift-Linha estilo SAI 2)
     if (w.ModifierHeld(ModifierFunction::StraightLine) && CanvasStrokeHandler::StraightLineShiftAvailable(w)) {
         CanvasOverlayRenderer::DrawStraightLineGuide(painter, w.last_stroke_point_,

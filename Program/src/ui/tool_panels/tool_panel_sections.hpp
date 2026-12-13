@@ -5,8 +5,11 @@
 #include <QComboBox>
 #include "../../brush/brush_params.hpp"
 #include "../../io/user_settings_bucket_io.hpp"
+#include "../../tools/stroke_guide.hpp"
+#include "../../tools/stroke_symmetry.hpp"
 #include <QLabel>
 #include <QSlider>
+#include <QSpinBox>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <functional>
@@ -89,6 +92,21 @@ public:
         QWidget* owner,
         QVBoxLayout* parent_layout,
         const std::function<void()>& on_changed);
+
+    // F41c/F41d — tipo da guia do traço (tool_panel_guide.cpp). O dado de cada item é o GuideKind.
+    // F41e — na mesma seção, o modo da simetria (dado = SymmetryMode) e os traços do radial.
+    struct GuideControls {
+        QWidget* container = nullptr;
+        QComboBox* kind = nullptr;
+        QComboBox* symmetry = nullptr;
+        QSpinBox* radial_count = nullptr;
+        QWidget* radial_row = nullptr;   // só com a simetria radial
+    };
+    static GuideControls BuildGuideOptions(
+        QWidget* owner,
+        QVBoxLayout* parent_layout,
+        const std::function<void(GuideKind)>& on_changed,
+        const std::function<void(SymmetryMode, int)>& on_symmetry_changed);
 
     // Exibição da seleção: transparente (só contorno, estilo SAI) ou colorida (contorno + preenchimento)
     static QWidget* BuildSelectionOptions(

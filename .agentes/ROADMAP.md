@@ -319,7 +319,7 @@ escopo declarado pelo usuário; não depende das outras frentes.
 
 ---
 
-## F39 — Mover e transformar grupo / várias camadas selecionadas [PLANEJADA]
+## F39 — Mover e transformar grupo / várias camadas selecionadas [PLANEJADA — caminho A decidido em 2026-12-12]
 
 Pedido do usuário em 2026-12-11: poder **mover, redimensionar e transformar (Ctrl+T) o conteúdo
 de um grupo** — e também o das **camadas selecionadas**, já que hoje o Ctrl+T atua só na primeira
@@ -346,9 +346,11 @@ pronta.
   continua limitando a área, quando houver.
 - [ ] **F39b — Mover.** Arraste e setas aplicam o mesmo delta a todas as camadas selecionadas e a
   todo o conteúdo recursivo do grupo ativo, sem alterar `ParentFolderId()`; um item de desfazer.
-- [ ] **F39c — Ctrl+T conjunto.** Captura das camadas filhas/selecionadas numa imagem temporária,
-  transformação única (mover, escalar, girar, inclinar, distorcer, espelhar), confirma num passo
-  com Enter e cancela com Esc. Sem segundo compositor (I6) e sem reamostragem repetida.
+- [ ] **F39c — Ctrl+T conjunto.** Captura da região de **cada** camada alvo numa imagem temporária
+  própria; a **mesma** matriz (mover, escalar, girar, inclinar, distorcer, espelhar) é aplicada a
+  todas, e o gizmo desenha os limites combinados. Confirma num passo com Enter e cancela com Esc,
+  gravando cada imagem na sua camada. Sem segundo compositor (I6), sem achatar camadas e uma
+  reamostragem por confirmação.
 - [ ] **F39d — Coop e persistência.** Mensagem com os ids e os parâmetros da transformação;
   versão nova no protocolo se o formato mudar. `.draw`/`.sai2` não ganham campo novo: a
   transformação altera pixels das camadas, não a árvore.
@@ -364,14 +366,105 @@ pronta.
 - Mesmo resultado no Linux e no Wine; GoldenReplay sem regenerar; G1/G1c/G2/G3/G3b/G4 vazios,
   G5 vazio, G6 = 1, G7 sem crescimento.
 
-**Decisões em aberto (responder antes da F39a):**
-1. "Selecionadas" significa as camadas marcadas no painel, o que estiver selecionado no canvas,
-   ou as duas? Proposta: as duas, numa lista única de `Layer::Id()`.
-2. Subgrupos entram recursivamente? Proposta: sim.
-3. Camadas ocultas/bloqueadas dentro do grupo viajam com a transformação? Proposta: ocultas sim
-   (para voltarem alinhadas), bloqueadas não.
-4. O Ctrl+T transforma o **conteúdo**, mantendo camadas e hierarquia (proposta), ou achata o
-   grupo numa camada só?
+**Decisões (2026-12-12):**
+1. **Alvos = camadas selecionadas no painel + subárvore do grupo da camada ativa** (união,
+   deduplicada por `Layer::Id()`); sem seleção múltipla, cai na camada ativa como hoje.
+2. **Subgrupos entram recursivamente.**
+3. **Ctrl+T pelo caminho A:** mesma matriz por camada, uma imagem temporária por camada, gizmo
+   sobre os limites combinados; as camadas continuam separadas, não achata.
+4. **Um item composto de desfazer** para o gesto inteiro (tiles/máscara/umidade por camada +
+   seleção antes/depois), no molde do `CropCanvasData`; **não** N itens.
+5. **Mover:** mesmo delta em todas as camadas alvo, sem alterar `ParentFolderId()`; um undo.
+6. **Coop:** mensagem com os ids e o delta/matriz; sobe a versão do protocolo só se o formato
+   mudar. A transformação altera pixels, não a árvore, então `.draw`/`.sai2` não ganham campo.
+7. **A opção C (nó de transformação não destrutivo) fica adiada** — escopo completo na subseção
+   abaixo, só para revisão e planejamento.
+
+**Em aberto (responder antes da F39a):**
+- Camadas **ocultas** dentro do alvo: viajam (para voltarem alinhadas) ou são puladas? Proposta:
+  viajam; **bloqueadas** ficam de fora.
+- **Linework:** mover = transladar nós (proposta); escalar/girar fica para depois, como na
+  pendência da F8.
+- **Ordem de aplicação** (de baixo para cima) e o que fazer quando a seleção de pixels não toca
+  o conteúdo de uma das camadas.
+
+### Alternativa adiada — nó de transformação não destrutivo (escopo para revisão)
+
+> **Não faz parte da F39 e não será implementado agora.** Registrado em 2026-12-12 a pedido do
+> usuário, para revisão e planejamento. Só vira frente (com número próprio) depois de decisão
+> explícita; a F39 entrega o **caminho A**.
+
+**O que é.** Em vez de reamostrar os pixels no Enter, guardar uma **matriz de transformação** por
+camada (ou por grupo) e aplicá-la na hora de compor. O Ctrl+T vira um nó vivo: arrastar, girar e
+escalar mudam só a matriz; os pixels originais ficam intactos até um "aplicar/achatar" explícito
+(ou até exportar). É o análogo da *Transform Mask* do Krita e do *Smart Object* do Photoshop —
+um recurso **diferente** de "Ctrl+T + Enter", não uma variação da F39.
+
+**Por que é uma frente grande.** O `Renderer` assume que o ladrilho `(tx, ty)` de uma camada é o
+pixel `(tx, ty)` do canvas: `ResolveTileLayers` pega `layer->Grid().GetTile(tx, ty)` e entrega o
+ponteiro direto em `TileRef` (`render/renderer.cpp:45-108`), com cache de projeção indexado por
+`layer_revision`/`tile_revision` (`render/tile_projection_cache.hpp`). Uma matriz viva quebra essa
+correspondência 1:1 e obriga a amostrar a origem por mapeamento inverso em **cada** ladrilho,
+afetando o caminho quente, o cache e a região suja.
+
+**Escopo por subsistema (conferido no código em 2026-12-12):**
+
+- **Modelo de dados (`core/`)**: matriz afim 2×3 por camada, guardada na `Layer` (identidade
+  `Layer::Id()`, I1) ou num mapa do documento; versão explícita para invalidar cache. Distorção/
+  perspectiva (não afim) fica para uma segunda etapa — o gizmo atual já faz `quadToQuad`, mas um
+  nó vivo não afim é bem mais caro.
+- **Compositor (`render/`)**: `ResolveTileLayers`/`TileRef` passam a apontar para uma amostragem
+  transformada; novo cache "ladrilho transformado" com chave `(layer_id, matriz, revisões)`;
+  invalidação ao mexer no gizmo. Máscara de camada, clipping, opacidade e modo de mesclagem
+  aplicados **depois** da amostragem, na mesma ordem de hoje (I6). Seleção de pixels precisa
+  mascarar no espaço transformado. Determinismo bit-exato entre threads e plataformas
+  (`tests/test_tile_composite.cpp`; GoldenReplay sem regenerar).
+- **`.draw` (`io/draw_format.hpp`)**: `DrawLayerHeader` (v1) não tem matriz. Caminho limpo: um
+  **apêndice opcional** `DRAW_TRANSFORM_1`, no mesmo padrão de `DRAW_LINEWORK_1`/`DRAW_WET_1`, que
+  um leitor antigo ignora — o arquivo abre achatado, visualmente igual. Alternativa: subir
+  `DRAW_VERSION`, com migração. Decidir entre apêndice (retrocompatível) e versão nova.
+- **`.sai2` (`io/sai2_writer.cpp`)**: o formato não tem matriz. Ao salvar em `.sai2`, **aplicar**
+  a transformação nos pixels (bake) ou recusar com aviso. Decisão explícita.
+- **Coop (`net/coop_protocol.hpp`, v6)**: a matriz vira estado compartilhado; mensagens de
+  "iniciar/atualizar/confirmar transformação em N camadas" com ids + matriz; os dois lados precisam
+  compor os mesmos pixels (I8). Ou se replica a matriz e cada lado compõe, ou a autoridade aplica e
+  transmite pixels (o que destrói o "não destrutivo"). A primeira é a única compatível com o
+  recurso; custo de protocolo e sincronização.
+- **Undo (`core/history_manager.hpp`)**: o passo guarda a matriz antiga/nova por camada (barato),
+  não tiles; interage com o item composto da F39.
+- **Miniaturas, exportação e leituras pontuais**: `ImageExporter::RenderToRgba`, miniaturas do
+  painel, balde/referência (`ComposeTileStraight`) e conta-gotas precisam respeitar ou aplicar a
+  matriz. O exportador compõe pelo `Renderer`, então herda a mudança; o resto é conferir caso a
+  caso.
+- **Linework**: nós vetoriais teriam a matriz aplicada na rasterização; decidir se a matriz fica no
+  modelo vetorial ou se os nós são transformados.
+
+**Sub-fases sugeridas (se um dia virar frente):**
+- [ ] **C1 — Modelo e `.draw`.** Matriz afim por camada + apêndice `DRAW_TRANSFORM_1` +
+  round-trip (I10); leitor antigo abre achatado.
+- [ ] **C2 — Compositor afim.** Amostragem transformada por ladrilho, cache e invalidação;
+  determinismo bit-exato. Gate: mesmo hash com 1 e N threads.
+- [ ] **C3 — Ctrl+T vivo.** Gizmo edita a matriz sem reamostrar; aplicar/achatar explícito;
+  seleção de pixels no espaço transformado.
+- [ ] **C4 — Coop, `.sai2`, miniaturas e exportação.** Protocolo novo, bake no `.sai2`, telas
+  coerentes; GoldenReplay sem regenerar.
+
+**Gate de saída (quando/se for feito):**
+- Mover/girar/escalar N camadas pelo gizmo **não** altera os bytes dos tiles até o "aplicar";
+  aplicar e exportar produzem os mesmos pixels do caminho A da F39 (hash).
+- `.draw` com matriz abre em build antigo como raster achatado idêntico; round-trip preserva a
+  matriz no build novo.
+- Coop: os dois lados terminam com os mesmos pixels; queda e retomada preservam a matriz.
+- RAM dentro do teto do topo; cache não estoura; G1/G1c/G2/G3/G3b/G4 vazios, G5 vazio, G6 = 1,
+  G7 sem crescimento.
+
+**Riscos que justificam adiar:** mexe no caminho quente do compositor, no formato de arquivo, no
+protocolo do coop e na exportação **ao mesmo tempo**, o que contraria a regra de uma frente por vez
+com o código verde entre elas. A F39 (caminho A) entrega o pedido com muito menos superfície.
+
+**Decisões em aberto da C:** afim primeiro ou afim + distorção; matriz por camada ou por grupo;
+apêndice vs versão nova no `.draw`; bake ou recusa no `.sai2`; replicar matriz ou autoridade aplica
+no coop.
 
 ---
 
@@ -470,7 +563,7 @@ brushes, canetas, apagadores e afins", sem esperar o índice sob demanda.
 
 ---
 
-## F41 — Referência integrada: board, conta-gotas, guias e simetria [PLANEJADA]
+## F41 — Referência integrada: board, conta-gotas, guias e simetria [EM ANDAMENTO — perspectiva (F41c), régua reta (parte da F41d) e simetria local (F41e) entregues]
 
 Pedido do usuário em 2026-12-11: "Referência integrada. Board de referências, conta-gotas de imagem,
 grade de perspectiva, régua, simetria — sem sair do app." Peso M/G. Reaproveita a janela de
@@ -497,15 +590,66 @@ apresentação (I7). Simetria e encaixe mudam pixels e precisam ser determiníst
   da imagem sob o cursor, no board) e do canvas; a origem aparece no cursor/selo. O `Alt` do canvas
   continua pegando do documento; o da referência não pinta nem cria histórico. Reaproveitar
   `reference_window::PickColorAt` e o mesmo sinal `colorPicked` das F29/F30.
-- [ ] **F41c — Grade de perspectiva (F31).** Guias de 1, 2 e 3 pontos desenhados sobre o canvas,
+- [x] **F41c — Grade de perspectiva (F31).** Guias de 1, 2 e 3 pontos desenhados sobre o canvas,
   com linhas de fuga e encaixe do traço antes do motor. Mostrar/ocultar sem recompor o documento;
   guardar por documento ou por preferência — decidir antes.
+  - *Entregue (2026-12-12), a pedido do usuário, antes da F41a:* tipos "Perspectiva: 1, 2 e 3
+    pontos" na ferramenta Régua. Cada traço fica numa reta que passa pelo ponto onde começou; a
+    direção é a linha de fuga mais alinhada com o movimento, decidida depois de 6 px de tela e
+    travada até o fim do traço. Um ponto: também horizontal e vertical. Dois: também a
+    perpendicular ao horizonte. Os pontos de fuga nascem em posição de fábrica (por tipo) e se
+    arrastam com a Régua; podem ficar fora da folha.
 - [ ] **F41d — Régua.** Guias retos (qualquer ângulo, com encaixe por Shift), elipse/círculo e
   curva; o traço segue a guia como se fosse uma máscara, sem mudar o motor. Mesma regra de
   perspectiva: encaixe antes de `StrokePoint`.
+  - *Entregue (2026-12-12): só a régua reta.* Ferramenta nova **Régua** (`ToolId::Ruler`,
+    categoria `Guide`, botão próprio na faixa): arrastar desenha a régua, as alças ajustam, Shift
+    prende o ângulo de 15 em 15 graus. Os traços de pincel correm **paralelos** à régua, a partir
+    de onde começaram. Atalhos sem tecla de fábrica: `tool.ruler` e `paint.toggle_guide`.
+  - *Como foi feito (vale para F41c e F41d):* modelo puro em `tools/stroke_guide.*`
+    (`StrokeGuide`, `GuideSnap`); canvas em `ui/canvas/canvas_guide_handler.*`. O encaixe é uma
+    chamada em `CanvasStrokeHandler::ProcessStrokeInput`, antes do `StrokePoint`: motor, gravação
+    de replay e coop recebem o ponto já encaixado, sem mudança de formato nem de protocolo. Guia
+    desligada não toca o caminho do traço. Teste `GuideUi` (traço encaixado = traço reto feito à
+    mão, por hash). CTest 97/97.
+  - *Limites declarados:* a guia é da janela do canvas (I7): não é salva, não é por documento e
+    não reinicia ao trocar de documento (decisão 1 abaixo segue aberta). Só traço de pincel
+    encaixa; Linework, reta com Shift, balde e seleção não. O anel do cursor segue o ponteiro, não
+    o ponto encaixado.
+  - *Pendente:* elipse/círculo e curva. O estabilizador fica dentro do motor e puxa o traço em
+    linha reta até o alvo, o que cortaria uma curva por dentro: a saída sem mexer no motor é gerar
+    pontos densos ao longo do arco antes do `StrokePoint`, com o estabilizador desligado no traço.
+    Falta também medir o custo do desenho das linhas de fuga durante o traço e testar no
+    Windows/Wine e com mesa de verdade.
 - [ ] **F41e — Simetria (F27).** Espelho vertical, horizontal e radial (N eixos) ao desenhar; um
   passo de desfazer por traço e mesmo resultado no replay e no coop (I8). Primeira versão só para
   traço de pincel (não para transformar, selecionar ou Linework) — declarar.
+  - *Entregue (2026-12-12): simetria local.* Modos "Espelho esquerda ↔ direita", "Espelho cima ↔
+    baixo", "Quatro cantos" e "Radial" (2 a 16 traços) na seção Propriedades [Régua]; o centro
+    nasce no meio da folha e se arrasta com a Régua. Atalho `paint.toggle_symmetry`, sem tecla de
+    fábrica. Um gesto = um passo de desfazer.
+  - *Como foi feito:* o motor guarda o estado de um traço só, então cada cópia tem um
+    `BrushEngine` próprio (`ui/canvas/canvas_symmetry_handler.*`), alimentado com os pontos do
+    original transformados (`tools/stroke_symmetry.*`), sempre na ordem original → cópias. O
+    motor não foi alterado. O desfazer recebe os retratos dos ladrilhos nessa mesma ordem e
+    `AdoptOldTiles` guarda o primeiro, que é o de antes do gesto. Funciona com todos os pincéis
+    (Smudge, molhado, cerdas, Sketch), porque cada cópia tem o próprio estado. A régua e a
+    perspectiva se combinam: o ponto é encaixado e depois copiado.
+  - *Verificado:* teste `SymmetryUi` — cada modo exato (os dois espelhos, quatro cantos, radial de
+    4) deixa os mesmos pixels dos traços feitos um a um à mão nos pontos transformados (hash);
+    desfazer e refazer num passo; centro arrastado; régua + espelho. CTest 98/98.
+  - *Medição (2026-12-12, Debug `-O3`, offscreen, caneta de 10 px, traço de 61 pontos e 346
+    carimbos, melhor de 5):* 1 traço 2,07 ms · 2 traços 2,81 ms · 8 traços 7,68 ms · 16 traços
+    13,64 ms. Cresce quase em linha reta, perto de 0,75 ms por cópia neste traço. Pincel grande
+    não foi medido.
+  - *Limites declarados:* (1) **em sala do Draw Coop a simetria não vale** (o anfitrião refaz só o
+    traço original): avisa e pinta só o original — fica para a F41f; (2) **a gravação de replay
+    guarda só o traço original** — o replay precisa saber que o traço era simétrico, também F41f;
+    por isso a caixa segue aberta; (3) com cópias não há forma automática (F26) nem a reta com
+    Shift é copiada; (4) a ponta do pincel é girada, não espelhada como imagem: ponta assimétrica
+    não sai refletida de verdade; (5) variação de cor por traço e espalhamento são sorteados por
+    cópia (a semente vem do primeiro ponto), então não saem idênticos entre as cópias; (6) o centro
+    volta ao meio da folha ao trocar de documento e não é salvo.
 - [ ] **F41f — Coop e persistência.** Simetria e encaixe viajam como parâmetros do traço (versão
   nova do fio se o formato mudar); guias/board são locais (não entram no `.draw`). Nos dois lados o
   traço termina com os mesmos pixels.

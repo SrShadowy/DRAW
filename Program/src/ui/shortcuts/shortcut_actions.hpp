@@ -56,10 +56,13 @@ enum class ShortcutAction : uint16_t {
     ToolLineworkPressure,
     ToolLineworkCurve,
     ToolLineworkLine,
+    ToolRuler,
     // Pintura (KeymapManager)
     ToggleEraser,
     SwapColors,
     ToggleTransparent,
+    ToggleGuide,   // F41c/F41d: liga/desliga a régua ou a perspectiva do traço
+    ToggleSymmetry,   // F41e: liga/desliga a simetria do traço
     BrushSizeDown,
     BrushSizeUp,
     BrushDensityDown,

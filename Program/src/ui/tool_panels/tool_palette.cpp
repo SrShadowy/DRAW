@@ -32,7 +32,8 @@ ToolPalette::ToolPalette() {
         { ToolId::LineworkPressure, "Pressão do Nó",      BrushParams{} },
         { ToolId::LineworkWeight,   "Espessura do Traço", BrushParams{} },
         { ToolId::LineworkColor,    "Cor do Traço",       BrushParams{} },
-        { ToolId::LineworkEraser,   "Borracha (Linework)", BrushParams{} }
+        { ToolId::LineworkEraser,   "Borracha (Linework)", BrushParams{} },
+        { ToolId::Ruler,            "Régua / Perspectiva", BrushParams{} }
     };
 
     for (const auto& item : tools_) {

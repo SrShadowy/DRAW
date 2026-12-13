@@ -243,6 +243,7 @@ set(UI_SOURCES
     src/ui/brush/brush_texture_qt.cpp
     src/ui/tool_panels/tool_panel_mix.cpp
     src/ui/tool_panels/tool_panel_bucket.cpp
+    src/ui/tool_panels/tool_panel_guide.cpp
     src/ui/tool_panels/tool_panel_visibility.cpp
     src/ui/workspace/window_layout_builder.cpp
     src/ui/canvas/floating_canvas_host.cpp
@@ -285,6 +286,8 @@ set(UI_SOURCES
     src/ui/canvas/canvas_bucket_handler.cpp
     src/ui/canvas/canvas_auto_shape_handler.cpp
     src/ui/canvas/canvas_brush_drag_handler.cpp
+    src/ui/canvas/canvas_guide_handler.cpp
+    src/ui/canvas/canvas_symmetry_handler.cpp
     src/ui/canvas/canvas_navigation_handler.cpp
     src/ui/canvas/selection_cursor.cpp
     src/ui/canvas/canvas_selection_handler.cpp
@@ -381,6 +384,8 @@ set(TOOL_SOURCES
     src/tools/transform_overlay.cpp
     src/tools/transform_tool.cpp
     src/tools/move_tool.cpp
+    src/tools/stroke_guide.cpp
+    src/tools/stroke_symmetry.cpp
 )
 
 add_library(draw_engine STATIC

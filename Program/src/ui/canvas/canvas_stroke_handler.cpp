@@ -203,7 +203,10 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
         }
     }
 
-    Vec2 canvas_pos = w.MapScreenToCanvas(QPointF(screen_pos.x, screen_pos.y));
+    // F41c/F41d: o encaixe na guia vem antes do StrokePoint, então motor, gravação e coop recebem
+    // o mesmo ponto (I8).
+    const Vec2 canvas_pos = CanvasGuideHandler::SnapStrokePoint(
+        w, w.MapScreenToCanvas(QPointF(screen_pos.x, screen_pos.y)));
     StrokePoint pt(canvas_pos, pressure, tilt, azimuth, timestamp);
     w.last_stroke_input_ = {screen_pos, pressure, tilt, azimuth, timestamp};   // F19: airbrush parado
     w.last_stroke_input_clock_.start();
@@ -224,7 +227,10 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
             w.recorded_session_.strokes.push_back(std::move(rec));
         }
         w.brush_engine_.BeginStroke(*w.canvas_, pt);
-        CanvasAutoShapeHandler::RecordPoint(w, pt, true);
+        CanvasSymmetryHandler::BeginStroke(w, pt);   // F41e: as cópias começam junto
+        if (!CanvasSymmetryHandler::StrokeHasCopies(w)) {
+            CanvasAutoShapeHandler::RecordPoint(w, pt, true);
+        }
         if (w.coop_hooks_.stroke_begin) {
             w.coop_stroke_layer_id_ = layer_id;
             w.coop_last_raw_point_ = pt;
@@ -236,7 +242,10 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
             w.recorded_session_.strokes.back().points.push_back(pt);
         }
         w.brush_engine_.UpdateStroke(*w.canvas_, pt);
-        CanvasAutoShapeHandler::RecordPoint(w, pt, false);
+        CanvasSymmetryHandler::UpdateStroke(w, pt);
+        if (!CanvasSymmetryHandler::StrokeHasCopies(w)) {
+            CanvasAutoShapeHandler::RecordPoint(w, pt, false);
+        }
         if (w.coop_stroke_layer_id_ >= 0 && w.coop_hooks_.stroke_point) {
             w.coop_last_raw_point_ = pt;
             w.coop_hooks_.stroke_point(pt);

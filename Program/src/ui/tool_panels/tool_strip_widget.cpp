@@ -53,6 +53,7 @@ void ToolStripWidget::SetupUI() {
     add_item(ToolCategory::Eraser, ToolId::Eraser, "Borracha [E]");
     add_item(ToolCategory::Fill, ToolId::Bucket, "Balde / Preenchimento [G]");
     add_item(ToolCategory::Linework, ToolId::LineworkPen, "Linework (vetorial)");
+    add_item(ToolCategory::Guide, ToolId::Ruler, "Régua / Guias de perspectiva");
 
     layout->addStretch();
     UpdateButtonStyles();

@@ -70,6 +70,7 @@ void CanvasPointerHandler::DispatchStrokeEnd(CanvasWidget& w, Vec2 c_pos, double
     w.is_mouse_drawing_ = false;
     w.catch_up_timer_.stop();
     w.brush_engine_.EndStroke(*w.canvas_);
+    const bool mirrored = CanvasSymmetryHandler::EndStroke(w);   // F41e
     if (w.coop_stroke_layer_id_ >= 0 && w.coop_hooks_.stroke_end) {
         w.coop_hooks_.stroke_end(w.coop_stroke_layer_id_, w.brush_engine_.StrokeOldTiles());
     }
@@ -85,9 +86,15 @@ void CanvasPointerHandler::DispatchStrokeEnd(CanvasWidget& w, Vec2 c_pos, double
     w.pending_dirty_tiles_.MarkRects(w.brush_engine_.LastDirtyTiles(), w.brush_engine_.LastDirtyTileRects());
     const CanvasAutoShapeHandler::OldTiles freehand_old = CanvasAutoShapeHandler::CaptureFreehandOldTiles(w);
     w.CommitStrokeTransaction();
-    CanvasAutoShapeHandler::TryApply(w, release_ms, freehand_old);   // F26
+    // F26. Com cópias espelhadas não há forma automática (ela refaria só o traço original): os
+    // pontos nem foram guardados, então o aviso também não aparece.
+    if (mirrored) {
+        w.auto_shape_points_.clear();
+    } else {
+        CanvasAutoShapeHandler::TryApply(w, release_ms, freehand_old);
+    }
     w.has_last_stroke_point_ = true;
-    w.last_stroke_point_ = c_pos;
+    w.last_stroke_point_ = CanvasGuideHandler::EndStroke(w, c_pos);   // o fim encaixado, com guia
     w.update();
     emit w.strokeUpdated();
     emit w.strokeFinished();

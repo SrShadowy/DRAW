@@ -419,6 +419,10 @@ draw_suite_test(test_suite_ui InputFilter test_input_filter.cpp)
 draw_suite_test(test_suite_ui PenButtonsUi test_pen_buttons_ui.cpp)
 # F36c: Ctrl+Alt + arrastar muda tamanho e densidade do pincel.
 draw_suite_test(test_suite_ui BrushDragUi test_brush_drag_ui.cpp)
+# F41c/F41d: régua reta e guias de perspectiva (modelo, ferramenta Régua e traço encaixado).
+draw_suite_test(test_suite_ui GuideUi test_guide_ui.cpp)
+# F41e: simetria do traço (espelho, quatro cantos, radial) contra os traços feitos um a um.
+draw_suite_test(test_suite_ui SymmetryUi test_symmetry_ui.cpp)
 
 # F21b/F21c/F21d — editor de pincel (parâmetros do catálogo, teste fiel, ponta e textura desenhadas).
 draw_suite_test(test_suite_ui BrushEditor test_brush_editor.cpp)

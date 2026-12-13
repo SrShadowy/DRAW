@@ -77,6 +77,13 @@ inline constexpr const char* kRotate = R"svg(
 <circle cx="12" cy="12" r="1.7" fill="#38BDF8" stroke="none"/>
 )svg";
 
+inline constexpr const char* kRuler = R"svg(
+<g transform="rotate(-45 12 12)">
+<rect x="2.500" y="8.500" width="19" height="7" rx="1.200" fill="#1B1F2A"/>
+<path d="M6 8.500v2.600M9 8.500v3.600M12 8.500v2.600M15 8.500v3.600M18 8.500v2.600" stroke="#38BDF8" stroke-width="1.2"/>
+</g>
+)svg";
+
 // ---- Pintura -------------------------------------------------------------------------------
 
 inline constexpr const char* kPenNib = R"svg(

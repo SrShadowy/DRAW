@@ -22,7 +22,8 @@ enum class ToolCategory : uint8_t {
     Eraser,
     Fill,
     All,
-    Linework   // depois de All: o valor é persistido no layout (active_category)
+    Linework,  // depois de All: o valor é persistido no layout (active_category)
+    Guide      // F41c/F41d: régua e guias de perspectiva (sempre no fim, pelo mesmo motivo)
 };
 
 inline ToolCategory GetToolCategory(ToolId id) {
@@ -67,6 +68,8 @@ inline ToolCategory GetToolCategory(ToolId id) {
     case ToolId::LineworkCurve:
     case ToolId::LineworkLine:
         return ToolCategory::Linework;
+    case ToolId::Ruler:
+        return ToolCategory::Guide;
     default:
         return ToolCategory::Brush;
     }
@@ -108,6 +111,8 @@ inline constexpr const char* ToolCategoryStorageId(ToolCategory cat) noexcept {
         return "all";
     case ToolCategory::Linework:
         return "linework";
+    case ToolCategory::Guide:
+        return "guide";
     }
     return "brush";
 }
@@ -126,6 +131,7 @@ inline ToolCategory ParseToolCategoryStorageId(std::string_view id) noexcept {
     if (id == "fill") return ToolCategory::Fill;
     if (id == "all") return ToolCategory::All;
     if (id == "linework") return ToolCategory::Linework;
+    if (id == "guide") return ToolCategory::Guide;
     return ToolCategory::Brush;
 }
 

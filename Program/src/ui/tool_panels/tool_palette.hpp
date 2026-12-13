@@ -20,7 +20,8 @@ inline bool IsLineworkTool(ToolId id) {
 // Ferramentas que não escrevem pixels e por isso valem também na camada Linework.
 inline bool IsLayerNeutralTool(ToolId id) {
     const ToolCategory cat = GetToolCategory(id);
-    return cat == ToolCategory::Navigation || cat == ToolCategory::Eyedropper;
+    return cat == ToolCategory::Navigation || cat == ToolCategory::Eyedropper ||
+           cat == ToolCategory::Guide;
 }
 
 inline ToolId GetDefaultToolForCategory(ToolCategory cat) {
@@ -49,6 +50,8 @@ inline ToolId GetDefaultToolForCategory(ToolCategory cat) {
         return ToolId::Bucket;
     case ToolCategory::Linework:
         return ToolId::LineworkPen;
+    case ToolCategory::Guide:
+        return ToolId::Ruler;
     case ToolCategory::All:
     default:
         return ToolId::Pen;
@@ -88,6 +91,8 @@ inline const char* ToolCategoryShortName(ToolCategory cat) {
         return "Preencher";
     case ToolCategory::Linework:
         return "Linework";
+    case ToolCategory::Guide:
+        return "Régua";
     case ToolCategory::All:
         return "Todas";
     }

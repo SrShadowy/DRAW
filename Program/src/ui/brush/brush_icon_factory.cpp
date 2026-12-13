@@ -45,6 +45,8 @@ const char* SvgForTool(ToolId id) {
         return ToolSvg::kZoom;
     case ToolId::Rotate:
         return ToolSvg::kRotate;
+    case ToolId::Ruler:
+        return ToolSvg::kRuler;
     case ToolId::BinaryPen:
     default:
         return ToolSvg::kPencil;
@@ -73,6 +75,8 @@ const char* SvgForCategory(ToolCategory cat) {
         return ToolSvg::kEraser;
     case ToolCategory::Fill:
         return ToolSvg::kBucket;
+    case ToolCategory::Guide:
+        return ToolSvg::kRuler;
     case ToolCategory::Brush:
     case ToolCategory::All:
     default:

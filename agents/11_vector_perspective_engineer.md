@@ -8,4 +8,33 @@ Na camada Linework, o traço continua editável depois de desenhado.
 - Os pixels da camada são gerados a partir do modelo; ferramentas raster não pintam nela.
 - O `.draw` guarda o modelo vetorial; o `.sai2` recebe só os pixels.
 
-Réguas e grades de perspectiva ainda não existem no DRAW.
+## Régua e perspectiva (guia do traço)
+
+A ferramenta **Régua** define uma guia que prende os traços de pincel. A guia é só da tela: não
+entra no documento, no desfazer nem no arquivo.
+
+- **Tipos** (Propriedades [Régua]): Desligada, Régua reta, Perspectiva de 1, 2 ou 3 pontos.
+- **Régua reta**: arrastar no canvas desenha a régua; as pontas são alças. `Shift` prende o ângulo
+  de 15 em 15 graus. Os traços correm paralelos à régua, a partir do ponto onde começaram.
+- **Perspectiva**: os pontos de fuga se arrastam com a Régua (clicar longe faz o mais próximo pular
+  para lá) e podem ficar fora da folha. Cada traço segue a linha de fuga mais alinhada com o
+  movimento; a direção é escolhida nos primeiros pixels e não muda até o traço acabar. Com um
+  ponto vale também horizontal e vertical; com dois, a perpendicular ao horizonte.
+- Só traço de pincel encaixa. Linework, reta com `Shift`, balde e seleção ignoram a guia.
+- "Ligar/desligar guia do traço" é atalho editável (sem tecla de fábrica) e devolve o último tipo.
+- Régua em elipse e em curva ainda não existem.
+
+## Simetria do traço
+
+Na mesma seção Propriedades [Régua]. Cada traço de pincel é repetido em volta de um centro, e o
+gesto inteiro é um passo de desfazer.
+
+- **Modos**: Desligada, Espelho esquerda ↔ direita, Espelho cima ↔ baixo, Quatro cantos e Radial
+  (2 a 16 traços).
+- O centro nasce no meio da folha; com a Régua, arrasta-se o ponto do centro. Ao trocar de
+  documento ele volta ao meio.
+- Combina com a régua e a perspectiva: o traço é encaixado e depois copiado.
+- "Ligar/desligar simetria do traço" é atalho editável (sem tecla de fábrica) e devolve o último
+  modo.
+- Em sala do Draw Coop a simetria não vale: o programa avisa e pinta só o traço original.
+- Com simetria ligada não há forma automática, e a reta com `Shift` não é copiada.

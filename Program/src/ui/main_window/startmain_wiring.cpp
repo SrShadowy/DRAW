@@ -47,6 +47,18 @@ void StartMain::ConnectCanvasAndBrushSignals() {
             });
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::activeLayerTypeChanged, tool_panel_widget_, &Draw::ToolPanelWidget::SetLayerMode);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::lineworkWeightChanged, canvas_widget_, &Draw::CanvasWidget::SetLineworkWeight);
+    // F41c/F41d: o painel escolhe o tipo da guia; o canvas avisa quando a Régua ou o atalho o mudam.
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::guideKindChanged, canvas_widget_,
+            [this](Draw::GuideKind kind) { Draw::CanvasGuideHandler::SetKind(*canvas_widget_, kind); });
+    connect(canvas_widget_, &Draw::CanvasWidget::guideKindChanged, tool_panel_widget_,
+            &Draw::ToolPanelWidget::SetGuideKind);
+    // F41e: o mesmo para a simetria.
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::symmetryChanged, canvas_widget_,
+            [this](Draw::SymmetryMode mode, int radial_count) {
+                Draw::CanvasSymmetryHandler::SetMode(*canvas_widget_, mode, radial_count);
+            });
+    connect(canvas_widget_, &Draw::CanvasWidget::symmetryChanged, tool_panel_widget_,
+            &Draw::ToolPanelWidget::SetSymmetry);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::bucketOptionsChanged, this,
             [this](const Draw::BucketSettings& options) {
                 canvas_widget_->SetBucketOptions(options);

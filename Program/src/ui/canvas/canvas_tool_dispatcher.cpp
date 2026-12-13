@@ -205,6 +205,10 @@ bool CanvasToolDispatcher::DispatchToolPress(
         return true;
     }
 
+    if (w.active_tool_id_ == ToolId::Ruler) {
+        return CanvasGuideHandler::HandlePress(w, c_pos);   // F41c/F41d: não pinta nem cria histórico
+    }
+
     if (DispatchMoveAndSelectionPress(w, c_pos, mods)) {
         return true;
     }
@@ -247,6 +251,10 @@ bool CanvasToolDispatcher::DispatchToolMove(CanvasWidget& w, Vec2 c_pos, bool is
         w.crop_tool_.UpdateDrag(c_pos);
         w.update();
         return true;
+    }
+
+    if (w.active_tool_id_ == ToolId::Ruler) {
+        return CanvasGuideHandler::HandleMove(w, c_pos);
     }
 
     // O mouse nao marca is_mouse_drawing_ para o mover: vale o estado da propria ferramenta.
@@ -297,6 +305,10 @@ bool CanvasToolDispatcher::DispatchToolRelease(CanvasWidget& w, Vec2 c_pos) {
 
     if (w.active_tool_id_ == ToolId::Crop) {
         return true;
+    }
+
+    if (w.active_tool_id_ == ToolId::Ruler) {
+        return CanvasGuideHandler::HandleRelease(w);
     }
 
     if (w.selection_tool_.IsActive()) {

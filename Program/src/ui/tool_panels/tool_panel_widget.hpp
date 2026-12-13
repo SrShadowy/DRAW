@@ -60,6 +60,13 @@ public:
     void SetBucketOptions(const BucketSettings& options);
     // F23f: idem para a varinha (a mesma seção, com os valores dela).
     void SetWandOptions(const BucketSettings& options);
+    // F41c/F41d: mostra o tipo da guia sem emitir guideKindChanged (tool_panel_guide.cpp).
+    void SetGuideKind(GuideKind kind);
+    [[nodiscard]] QComboBox* GuideKindCombo() const noexcept { return guide_controls_.kind; }
+    // F41e: idem para a simetria.
+    void SetSymmetry(SymmetryMode mode, int radial_count);
+    [[nodiscard]] QComboBox* SymmetryCombo() const noexcept { return guide_controls_.symmetry; }
+    [[nodiscard]] QSpinBox* RadialCountSpin() const noexcept { return guide_controls_.radial_count; }
     [[nodiscard]] bool IsVectorMode() const noexcept { return vector_mode_; }
     // F21c: esconde no painel os controles listados no pincel ativo (lista vazia = todos aparecem).
     void ApplyToolPanelVisibility(const std::vector<BrushParamId>& hidden);
@@ -84,6 +91,8 @@ signals:
     void lineworkWeightChanged(int weight_px);
     void bucketOptionsChanged(const BucketSettings& options);   // F23b
     void wandOptionsChanged(const BucketSettings& options);     // F23f
+    void guideKindChanged(GuideKind kind);                      // F41c/F41d
+    void symmetryChanged(SymmetryMode mode, int radial_count);  // F41e
 
 private slots:
     void OnToolSelected(ToolId id);
@@ -102,7 +111,7 @@ private:
         bool valid = false;
     };
     static constexpr std::size_t kCategoryMemorySlots =
-        static_cast<std::size_t>(ToolCategory::Linework) + 1;
+        static_cast<std::size_t>(ToolCategory::Guide) + 1;
     void SelectToolExact(ToolId id);   // tool_panel_selection_memory.cpp
     // F40: `category` All = a categoria da ferramenta; preset usa a categoria do próprio tópico.
     void RememberCategorySelection(ToolId id, int preset_idx, ToolCategory category = ToolCategory::All);
@@ -130,6 +139,7 @@ private:
     void OnBucketControlsChanged();                         // tool_panel_bucket.cpp
     void ShowBucketSectionFor(ToolId id, bool is_preset);   // tool_panel_bucket.cpp
     QWidget* linework_controls_container_ = nullptr;
+    ToolPanelSections::GuideControls guide_controls_;       // F41c/F41d
 
     bool vector_mode_ = false;
     ToolId last_linework_tool_ = ToolId::LineworkPen;

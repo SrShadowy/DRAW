@@ -221,7 +221,8 @@ void CanvasNavigationHandler::UpdateCursorShape(CanvasWidget& w) {
     }
 
     if (w.active_tool_id_ == ToolId::Eyedropper || w.active_tool_id_ == ToolId::Crop ||
-        w.active_tool_id_ == ToolId::Gradient || IsLineworkTool(w.active_tool_id_)) {
+        w.active_tool_id_ == ToolId::Gradient || w.active_tool_id_ == ToolId::Ruler ||
+        IsLineworkTool(w.active_tool_id_)) {
         w.setCursor(Qt::CrossCursor);
         return;
     }

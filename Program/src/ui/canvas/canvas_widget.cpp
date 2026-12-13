@@ -80,6 +80,7 @@ void CanvasWidget::OnCatchUpTimer() {
     }
     InjectAirbrushInput();
     const bool stepped = brush_engine_.StepCatchUp(*canvas_);
+    CanvasSymmetryHandler::StepCatchUp(*this);   // F41e: as cópias alcançam junto
     // Draw Coop: TODO tique vai para a sala, mesmo sem passo — o tique avanca o relogio do
     // estabilizador; omitido, o proximo ponto teria outro dt no Host e o traco mudaria ao soltar.
     // No Host, UpdateStroke(ultimo ponto cru) equivale exatamente a StepCatchUp.

@@ -179,6 +179,16 @@ bool DispatchShortcutAction(StartMain* window, ShortcutAction action) {
         case ShortcutAction::SwapColors:
         case ShortcutAction::ToggleTransparent:
             return DispatchPaintingShortcut(window, action);
+        case ShortcutAction::ToggleGuide:
+            if (auto* canvas = window->GetCanvasWidget()) {
+                CanvasGuideHandler::Toggle(*canvas);
+            }
+            return true;
+        case ShortcutAction::ToggleSymmetry:
+            if (auto* canvas = window->GetCanvasWidget()) {
+                CanvasSymmetryHandler::Toggle(*canvas);
+            }
+            return true;
         case ShortcutAction::FileNew:
             window->OnNewFile();
             return true;

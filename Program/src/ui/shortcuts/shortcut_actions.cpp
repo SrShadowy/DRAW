@@ -41,10 +41,13 @@ constexpr ShortcutActionInfo kActions[] = {
     {A::ToolLineworkPressure, "tool.linework_pressure", "Pressão do Nó (Linework)", C::Tools, {}},
     {A::ToolLineworkCurve, "tool.linework_curve", "Curva (Linework)", C::Tools, {}},
     {A::ToolLineworkLine, "tool.linework_line", "Linha (Linework)", C::Tools, {}},
+    {A::ToolRuler, "tool.ruler", "Régua / Perspectiva", C::Tools, {}},
 
     {A::ToggleEraser, "paint.toggle_eraser", "Alternar borracha", C::Painting, {"E", nullptr, nullptr}},
     {A::SwapColors, "paint.swap_colors", "Trocar cor principal/secundária", C::Painting, {"X", nullptr, nullptr}},
     {A::ToggleTransparent, "paint.toggle_transparent", "Alternar cor transparente", C::Painting, {"C", nullptr, nullptr}},
+    {A::ToggleGuide, "paint.toggle_guide", "Ligar/desligar guia do traço (régua, perspectiva)", C::Painting, {}},
+    {A::ToggleSymmetry, "paint.toggle_symmetry", "Ligar/desligar simetria do traço", C::Painting, {}},
     // [ e ] eram fixos no canvas antes de entrarem aqui. Shift+[ chega como Shift+{ na maioria dos
     // teclados (US e ABNT2); os dois ficam registrados para nao cair no [ sem Shift.
     {A::BrushSizeDown, "paint.brush_size_down", "Diminuir tamanho do pincel", C::Painting, {"[", nullptr, nullptr}},
@@ -168,6 +171,7 @@ constexpr ToolActionPair kToolActions[] = {
     {A::ToolLineworkPressure, ToolId::LineworkPressure},
     {A::ToolLineworkCurve, ToolId::LineworkCurve},
     {A::ToolLineworkLine, ToolId::LineworkLine},
+    {A::ToolRuler, ToolId::Ruler},
 };
 
 } // namespace
