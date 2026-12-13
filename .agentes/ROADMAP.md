@@ -1620,6 +1620,23 @@ bit-exata entre 1 e N trabalhadores; um arnês temporário com ThreadSanitizer c
 caminhos (`CompositeRect`, `CompositeTiles`, 8 trabalhadores) com zero avisos e saída igual à de 1
 trabalhador; CTest 109/109 duas vezes.
 
+**Windows/Wine** (`build_windows_cross.sh --tests`, 2026-12-13): compila em Release e Debug, o
+`--bench small` roda e a suíte dá **108/109**. Passam todos os testes das três rodadas
+(`TileComposite`, `CompositorLayers`, `BrushEditorEngine`, `LargeDabGolden`, `GoldenReplay`,
+`Bristles`). A única falha era o `CoopResume`, e **já existia**: o mesmo teste compilado do commit
+`4f059a3` (anterior às três rodadas; `src/net` e o teste eram idênticos) falhava igual no Wine,
+4 de 4.
+- [x] **`CoopResume` no Wine** (teste 3, `test_coop_resume.cpp`): esperava que a Bia visse "Ana
+  caiu" e depois "Ana voltou"; no Wine chegava só "Ana voltou". O teste cortava só o lado da
+  Ana, e no Windows/Wine a reconexão dela (30 ms) chega ao Host antes do aviso de queda do socket
+  antigo; o Host então retoma pelo ramo `!from_suspended` de `coop_host_resume.cpp`, que só
+  anuncia a volta. O produto se comporta bem nos dois casos; o teste é que dependia da ordem do
+  Linux. Agora ele corta as duas pontas (`DebugDropPeer` + `DebugDropConnection`), como o teste 2
+  já fazia: a queda do Host entra na fila de eventos antes de a reconexão começar. Linux 8 de 8,
+  Wine 6 de 6; os 18 testes de coop passam no Wine.
+- [ ] O ramo `!from_suspended` (a retomada chega antes de o Host notar a queda) não tem teste que
+  o force: no Linux ele não acontece sozinho, no Windows acontecia por acaso neste teste.
+
 **O que sobra na composição** (`huge` em ~10 ms por evento):
 - [ ] **Banda de memória**: cada ladrilho lê a camada ativa e a base e grava a superfície, 256 KB
   cada. Candidatos: compor linha a linha direto na superfície (sem o acumulador de 256 KB) e

@@ -450,6 +450,12 @@ static void TestQueuedActionsReplayInOrder() {
     assert(WaitUntil([&]() { return ana.Settled() && ana.client->CanUndoInSession(); }));
     const size_t layers_before = doc->LayerCount();
 
+    // A queda derruba as duas pontas, como um cabo arrancado: o Host trata a dele (já na fila de
+    // eventos) antes de qualquer coisa da reconexão da Ana, que só começa depois. Cortando só o
+    // lado da Ana, o que chega primeiro ao Host (o aviso de queda do socket antigo ou a reconexão
+    // dela) depende do sistema: no Windows/Wine a reconexão ganha, o Host retoma sem ter suspendido
+    // ninguém e a Bia só recebe o aviso de volta.
+    host.DebugDropPeer(ana_id);
     ana.client->DebugDropConnection();
     assert(ana.client->IsReconnecting());
     PaintViaSession(*ana.client, base, MakeStroke(60, 300, 5, 2), Color32(20, 160, 60, 255));
