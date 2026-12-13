@@ -1,4 +1,5 @@
 #include "tool_panel_sections.hpp"
+#include "slider_value_edit.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../common/ui_icons.hpp"
 #include <QEvent>
@@ -6,6 +7,9 @@
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QRadioButton>
+#include <algorithm>
+#include <cmath>
+#include <utility>
 #include <vector>
 
 namespace Draw {
@@ -33,6 +37,19 @@ protected:
         return QObject::eventFilter(watched, event);
     }
 };
+
+// Número digitado na caixa de uma linha comum: vira o valor do slider, arredondado e dentro da
+// faixa.
+bool ApplyTypedSliderValue(QSlider* slider, const QString& text) {
+    double typed = 0;
+    if (!SliderValueEdit::ParseNumber(text, typed)) {
+        return false;
+    }
+    const double clamped = std::clamp(typed, static_cast<double>(slider->minimum()),
+                                      static_cast<double>(slider->maximum()));
+    slider->setValue(static_cast<int>(std::lround(clamped)));
+    return true;
+}
 
 } // namespace
 
@@ -73,25 +90,38 @@ QSlider* ToolPanelSections::BuildSliderRow(
     int min_v,
     int max_v,
     int cur_v,
-    QLabel*& val_label,
+    QLineEdit*& val_label,
     const std::function<void(int)>& on_changed,
-    QWidget** container_out) {
+    QWidget** container_out,
+    std::function<bool(const QString&)> on_typed) {
     // F21c: a linha inteira vive num QWidget para poder ser escondida por pincel (F21c).
     auto* container = new QWidget(owner);
     auto* v_box = new QVBoxLayout(container);
     v_box->setContentsMargins(0, 0, 0, 0);
     v_box->setSpacing(1);
 
-    auto* row_l = new QHBoxLayout();
-    row_l->addWidget(new QLabel(title, owner));
-    val_label = new QLabel(QString::number(cur_v), owner);
-    val_label->setFixedWidth(46);
-    val_label->setAlignment(Qt::AlignRight);
-    row_l->addWidget(val_label);
-
     auto* slider = new QSlider(Qt::Horizontal, owner);
     slider->setRange(min_v, max_v);
     slider->setValue(cur_v);
+
+    const bool default_typing = !on_typed;
+    auto* value_edit = new SliderValueEdit(owner, std::move(on_typed));
+    value_edit->setText(QString::number(cur_v));
+    if (default_typing) {
+        value_edit->SetCommit([slider, value_edit](const QString& text) {
+            if (!ApplyTypedSliderValue(slider, text)) {
+                return false;
+            }
+            // Digitar o valor que já estava (ou "020") não move o slider: a caixa volta ao número limpo.
+            value_edit->setText(QString::number(slider->value()));
+            return true;
+        });
+    }
+    val_label = value_edit;
+
+    auto* row_l = new QHBoxLayout();
+    row_l->addWidget(new QLabel(title, owner));
+    row_l->addWidget(val_label);
     slider->installEventFilter(new SliderWheelGuard(slider));
     QObject::connect(slider, &QSlider::valueChanged, owner, [on_changed](int v) {
         if (on_changed) {
@@ -229,7 +259,7 @@ QWidget* ToolPanelSections::BuildLineworkOptions(
     lbl_title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
     layout->addWidget(lbl_title);
 
-    QLabel* weight_value = nullptr;
+    QLineEdit* weight_value = nullptr;
     QSlider* weight_slider = BuildSliderRow(
         container, layout, "Espessura (px):", kLineworkWeightSliderMin, kLineworkWeightSliderMax,
         initial_weight_px, weight_value, on_weight_changed);

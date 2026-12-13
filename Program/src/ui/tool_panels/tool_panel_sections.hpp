@@ -8,6 +8,7 @@
 #include "../../tools/stroke_guide.hpp"
 #include "../../tools/stroke_symmetry.hpp"
 #include <QLabel>
+#include <QLineEdit>
 #include <QSlider>
 #include <QDoubleSpinBox>
 #include <QSpinBox>
@@ -35,7 +36,7 @@ public:
         QComboBox* mix = nullptr;
         QSlider* paint = nullptr;
         QWidget* paint_row = nullptr;
-        QLabel* paint_value = nullptr;
+        QLineEdit* paint_value = nullptr;
         void Sync(const BrushParams& params) const;
     };
     static void FillMixModes(QComboBox* combo);
@@ -43,6 +44,10 @@ public:
         QWidget* parent, QVBoxLayout* layout,
         std::function<void(ColorMixMode)> on_mix, std::function<void(int)> on_paint);
 
+    // `val_label` é a caixa do valor (F47): mostra o número e aceita digitar outro. Sem `on_typed`,
+    // o número digitado é o valor do slider (arredondado e limitado à faixa dele). Com `on_typed`,
+    // quem chama interpreta o texto (o tamanho do pincel é em px, não na escala do slider) e
+    // devolve false se não for um valor válido.
     static QSlider* BuildSliderRow(
         QWidget* owner,
         QBoxLayout* parent_layout,
@@ -50,9 +55,10 @@ public:
         int min_v,
         int max_v,
         int cur_v,
-        QLabel*& val_label,
+        QLineEdit*& val_label,
         const std::function<void(int)>& on_changed,
-        QWidget** container_out = nullptr);
+        QWidget** container_out = nullptr,
+        std::function<bool(const QString&)> on_typed = {});
 
     static void BuildSizePresets(
         QWidget* owner,
@@ -77,15 +83,15 @@ public:
         QWidget* container = nullptr;
         QLabel* title = nullptr;   // "[Balde]" ou "[Varinha]" (F23f)
         QSlider* tolerance = nullptr;
-        QLabel* tolerance_value = nullptr;
+        QLineEdit* tolerance_value = nullptr;
         QSlider* expand = nullptr;
-        QLabel* expand_value = nullptr;
+        QLineEdit* expand_value = nullptr;
         QCheckBox* antialias = nullptr;
         QComboBox* source = nullptr;   // F23c: onde detectar a região
         QComboBox* gesture = nullptr;  // F23e: clique, arrastar ou laço (só o balde)
         QWidget* gesture_row = nullptr;
         QSlider* gap = nullptr;        // F23d: fechar vãos (px)
-        QLabel* gap_value = nullptr;
+        QLineEdit* gap_value = nullptr;
         void Sync(const BucketSettings& settings) const;
         [[nodiscard]] BucketSettings Read() const;
     };

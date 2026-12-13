@@ -15,6 +15,10 @@ A interface deve sumir durante o trabalho: quem desenha pensa no desenho, não n
   densidade, sem pintar; o anel fica no ponto inicial e mostra os dois valores; soltar confirma.
   O sentido de cada eixo se escolhe em Preferências → Teclas e caneta. Tem prioridade sobre o
   conta-gotas do `Alt`; `Alt` sozinho continua pegando cor.
+- Cada slider do painel de ferramentas tem ao lado uma caixa com o valor, que também aceita
+  digitar: Enter ou clicar fora aplica; Esc, vazio ou texto inválido volta ao valor de antes. O
+  tamanho do pincel é em px, com vírgula ou ponto (0,5 a 5000). Depois de aplicar, o foco sai da
+  caixa e os atalhos do teclado voltam a valer.
 - Entrada interrompida não prende o trabalho: se o soltar do mouse se perder (mouse sem fio
   dormindo/reconectando, foco trocado no meio do arrasto), o traço/navegação termina no próximo
   mover sem botão ou na próxima pressão, e a entrada seguinte volta a valer.

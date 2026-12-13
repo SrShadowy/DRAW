@@ -1100,7 +1100,7 @@ nomes, visibilidade, opacidade e modos de mesclagem. Somente leitura; salvar `.k
 
 ---
 
-## F47 — Digitar o tamanho do pincel [PLANEJADA]
+## F47 — Digitar o tamanho do pincel [EM ANDAMENTO — F47a e F47b entregues em 2026-12-13; falta a F47c]
 
 Pedido do usuário em 2026-12-12: "ao invez de apenas sliders verificar a possibilidade de escrever o
 tamanho do pincel manualmente". Peso P. Só interface e preferência: não muda pixels (I8) nem o undo.
@@ -1122,13 +1122,30 @@ mantendo slider, presets e atalhos sincronizados.
   máscara do pincel, não o tamanho do traço.
 
 **Sub-fases:**
-- [ ] **F47a — Campo no painel.** Trocar o `QLabel` do tamanho por um `QDoubleSpinBox` (ou
+- [x] **F47a — Campo no painel.** Trocar o `QLabel` do tamanho por um `QDoubleSpinBox` (ou
   acrescentar um ao lado) com faixa 0,5–5000, uma casa decimal abaixo de 10 e inteiro acima; Enter
   e perda de foco aplicam; valor inválido volta ao atual; fora da faixa, limita.
-- [ ] **F47b — Sincronizar tudo.** Slider (mapeamento log), presets, `[`/`]`, roda/gestos e troca de
+- [x] **F47b — Sincronizar tudo.** Slider (mapeamento log), presets, `[`/`]`, roda/gestos e troca de
   preset atualizam o campo; digitar atualiza slider, rótulo e `params_.size` uma vez só (sem eco).
 - [ ] **F47c — Onde mais aparecer.** Conferir o painel compacto, o modo imersivo e o editor de
   pincel; nenhum caminho duplica a fonte de verdade.
+
+**Entregue em 2026-12-13 (F47a e F47b), a pedido do usuário** ("deixa os sliders igual aos de
+RGB, dá para escrever o número; a caixa um pouco maior, principalmente pelo tamanho"):
+- `SliderValueEdit` (`ui/tool_panels/slider_value_edit.*`): caixa de 58 px no lugar do rótulo de
+  46 px. Enter ou sair da caixa aplica; Esc, vazio ou inválido volta ao valor de antes; letras não
+  entram; depois de aplicar o foco sai da caixa, para os atalhos do teclado voltarem a valer.
+- Vale em **todas** as linhas de `ToolPanelSections::BuildSliderRow`, não só no tamanho: sliders
+  do pincel, tinta própria do dedo, balde/varinha e espessura do Linework. Nelas o número digitado
+  é o valor do slider, arredondado e limitado à faixa.
+- O tamanho é digitado em px (`ToolPanelWidget::OnSizeTyped`, `tool_panel_size_input.cpp`), com
+  vírgula ou ponto, limitado a `kMinBrushSizePx`–`kMaxBrushSizePx` e na mesma grade do slider (uma
+  casa decimal abaixo de 10, inteiro a partir daí). Entra pelo caminho dos botões de tamanho: um
+  `paramsChanged`, sem eco do slider.
+- Teste `BrushValueTyping` (teclado, duas larguras de painel). CTest 102/102; G7 da `ui` sem
+  crescimento (1142 antes e depois).
+- **Não conferido** (é a F47c): painel compacto, modo imersivo e editor de pincel. Também não
+  testado com o app aberto nem no Windows/Wine.
 
 **Gate de saída:**
 - Digitar `20` + Enter e `2,5` + Enter resulta exatamente nesses tamanhos; slider e traço acompanham.

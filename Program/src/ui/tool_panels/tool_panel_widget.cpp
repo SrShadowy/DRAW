@@ -115,7 +115,8 @@ void ToolPanelWidget::SetupBrushSliders(QVBoxLayout* brush_layout) {
     QWidget* size_row = nullptr;
     slider_size_ = ToolPanelSections::BuildSliderRow(
         this, brush_layout, "Tamanho (px):", 0, 1000, BrushSizeToSlider(params_.size),
-        label_size_val_, [this](int v) { OnSizeChanged(v); }, &size_row);
+        label_size_val_, [this](int v) { OnSizeChanged(v); }, &size_row,
+        [this](const QString& text) { return OnSizeTyped(text); });
     tool_panel_rows_.push_back({BrushParamId::Size, size_row});
 
     struct SliderSpec {
@@ -125,7 +126,7 @@ void ToolPanelWidget::SetupBrushSliders(QVBoxLayout* brush_layout) {
         double BrushParams::* field;
         double scale;
         QSlider** slider_out;
-        QLabel** label_out;
+        QLineEdit** label_out;
         BrushParamId pid;
     };
 
@@ -168,7 +169,7 @@ void ToolPanelWidget::SetSelectionSource(BrushSelectionSource source) {
 
 void ToolPanelWidget::ApplyScaledParam(
     double BrushParams::* field,
-    QLabel* label,
+    QLineEdit* label,
     int value,
     double scale) {
     params_.*field = static_cast<double>(value) * scale;

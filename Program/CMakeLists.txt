@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(DRAW VERSION 0.2.23 LANGUAGES CXX)
+project(DRAW VERSION 0.2.24 LANGUAGES CXX)
 if (WIN32)
     enable_language(RC)
 endif()
@@ -315,6 +315,8 @@ set(UI_SOURCES
     src/ui/color/color_sliders_widget.cpp
     src/ui/color/scratchpad_widget.cpp
     src/ui/tool_panels/tool_panel_sections.cpp
+    src/ui/tool_panels/slider_value_edit.cpp
+    src/ui/tool_panels/tool_panel_size_input.cpp
     src/ui/tool_panels/tool_panel_state_sync.cpp
     src/ui/tool_panels/tool_panel_widget.cpp
     src/ui/tool_panels/tool_panel_linework_mode.cpp

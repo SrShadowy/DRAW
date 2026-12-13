@@ -34,6 +34,9 @@ constexpr double kGeometryTolerance = 1e-6;
 constexpr int kGridSteps = 8;
 constexpr int kTestWindowWidth = 900;
 constexpr int kTestWindowHeight = 700;
+// Sliders RGB vão de 0 a kChannelMax (os de HSV têm outros tetos); valor posto no R pelo teste.
+constexpr int kChannelMax = 255;
+constexpr int kRedAfter = 100;
 
 Geo::Hsv ToHsv(Color32 c) {
     const QColor q(c.r, c.g, c.b);
@@ -234,13 +237,24 @@ void TestSlidersBelowWheel() {
     assert(dock.sliders->geometry().top() >= dock.wheel->geometry().bottom());
     assert(dock.wheel->height() >= dock.wheel->minimumHeight());
 
-    // A ligação entre os dois continua: mexer num slider muda a cor da roda.
-    auto sliders = dock.sliders->findChildren<QSlider*>();
-    assert(!sliders.empty());
-    const Color32 before = dock.wheel->CurrentColor();
-    sliders.front()->setValue(sliders.front()->value() == 0 ? 200 : 0);
+    // A ligação entre os dois continua, nos dois sentidos. A cor de partida é escolhida aqui (a que
+    // a janela herda do layout salvo pode ser cinza ou branca, em que mexer na matiz não muda nada).
+    const Color32 picked = PickByMouse(*dock.wheel, kTargets[0]);
     QApplication::processEvents();
-    assert(dock.wheel->CurrentColor() != before);
+    assert(Near(picked, kTargets[0]));
+    assert(dock.sliders->CurrentColor() == picked);
+
+    QSlider* red = nullptr;
+    for (QSlider* slider : dock.sliders->findChildren<QSlider*>()) {
+        if (slider->maximum() == kChannelMax) {   // os três primeiros da aba RGB; o da frente é o R
+            red = slider;
+            break;
+        }
+    }
+    assert(red != nullptr && red->value() == picked.r);
+    red->setValue(kRedAfter);
+    QApplication::processEvents();
+    assert(dock.wheel->CurrentColor() == Color32(kRedAfter, picked.g, picked.b, 255));
     assert(dock.wheel->CurrentColor() == dock.sliders->CurrentColor());
 }
 

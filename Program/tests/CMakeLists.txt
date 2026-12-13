@@ -210,6 +210,8 @@ draw_suite_test(test_suite_ui CompositorLayers test_compositor_layers.cpp)
 # F11 — Canvas flutuante: atalhos e drop sobrevivem ao reparent; geometria persiste.
 # F15 — rolar o painel com o cursor sobre um slider nao pode mexer no pincel (Caneta G "sem riscar").
 draw_suite_test(test_suite_ui ToolPanelWheel test_tool_panel_wheel.cpp)
+# F47 — digitar o valor nos sliders do pincel (tamanho em px e as linhas em %).
+draw_suite_test(test_suite_ui BrushValueTyping test_brush_value_typing.cpp)
 
 # Atalhos B/P/E e botões da faixa voltam ao último item usado na categoria (pincel/preset).
 draw_suite_test(test_suite_ui ToolSelectionMemory test_tool_selection_memory.cpp)

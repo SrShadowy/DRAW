@@ -102,6 +102,8 @@ private slots:
     void OnPresetModified(const BrushPreset& preset);
     void OnSizePresetClicked(double size);
     void OnSizeChanged(int value);
+    // F47: tamanho digitado na caixa, em px. false = o texto não é um número.
+    bool OnSizeTyped(const QString& text);
     void OnStabilizerChanged(int index);
 
 private:
@@ -165,21 +167,21 @@ private:
     QSlider* slider_dilution_ = nullptr;
     QSlider* slider_persistence_ = nullptr;
 
-    QLabel* label_size_val_ = nullptr;
-    QLabel* label_min_size_val_ = nullptr;
-    QLabel* label_density_val_ = nullptr;
-    QLabel* label_min_density_val_ = nullptr;
-    QLabel* label_hardness_val_ = nullptr;
-    QLabel* label_spacing_val_ = nullptr;
-    QLabel* label_angle_val_ = nullptr;
-    QLabel* label_blend_val_ = nullptr;
-    QLabel* label_dilution_val_ = nullptr;
-    QLabel* label_persistence_val_ = nullptr;
+    QLineEdit* label_size_val_ = nullptr;
+    QLineEdit* label_min_size_val_ = nullptr;
+    QLineEdit* label_density_val_ = nullptr;
+    QLineEdit* label_min_density_val_ = nullptr;
+    QLineEdit* label_hardness_val_ = nullptr;
+    QLineEdit* label_spacing_val_ = nullptr;
+    QLineEdit* label_angle_val_ = nullptr;
+    QLineEdit* label_blend_val_ = nullptr;
+    QLineEdit* label_dilution_val_ = nullptr;
+    QLineEdit* label_persistence_val_ = nullptr;
 
     void SetupUI();
     void SetupBrushControls(QVBoxLayout* main_layout);
     void SetupBrushSliders(QVBoxLayout* brush_layout);
-    void ApplyScaledParam(double BrushParams::* field, QLabel* label, int value, double scale);
+    void ApplyScaledParam(double BrushParams::* field, QLineEdit* label, int value, double scale);
     void SyncAllSlidersToParams();
     void UpdateContainerVisibility(ToolId id, bool is_preset);
     void PersistActiveParams();
