@@ -1,6 +1,7 @@
 #include "canvas_tool_dispatcher.hpp"
 #include "canvas_widget.hpp"
 #include "selection_cursor.hpp"
+#include "canvas_selection_handler.hpp"
 #include "canvas_stroke_handler.hpp"
 #include "../../core/types.hpp"
 
@@ -94,7 +95,7 @@ bool CanvasToolDispatcher::DispatchMoveAndSelectionPress(CanvasWidget& w, Vec2 c
             w.coop_move_before_ = active->Grid();
             w.coop_move_layer_ = active->Id();
         }
-        if (w.move_tool_.MousePress(*w.canvas_, c_pos)) {
+        if (w.move_tool_.MousePress(*w.canvas_, c_pos, CanvasSelectionHandler::GestureTargets(w))) {
             w.setCursor(Qt::SizeAllCursor);
         }
         return true;

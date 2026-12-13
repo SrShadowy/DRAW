@@ -4,6 +4,10 @@
 - **Por camada**: opacidade, modo de mesclagem, visibilidade, bloqueio, travar transparência, grupo
   de recorte, camada de referência (para o balde), cor da camada e etiqueta de cor.
 - Mudar opacidade ou modo só recompõe a imagem; os pixels da camada não são tocados.
+- **Grupos (pastas)**: ocultar um grupo esconde tudo o que está dentro dele, em qualquer
+  profundidade (grupo dentro de grupo), no canvas, na exportação e no conta-gotas. O olho de cada
+  camada de dentro não muda: mostrar o grupo devolve tudo como estava. A opacidade vale em cadeia:
+  a da camada multiplicada pela de cada grupo acima dela.
 - Com a transparência travada, a pintura muda a cor, mas não o alfa.
 - **Máscara de camada** (só camada raster): esconde partes da camada sem apagar os pixels. A
   máscara guarda quanto esconde; camada sem nada pintado na máscara aparece inteira.

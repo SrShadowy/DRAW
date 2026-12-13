@@ -6,6 +6,7 @@
 #include "canvas_stroke_handler.hpp"
 #include "../qt_bridge/renderer_qt_adapter.hpp"
 #include "../../core/types.hpp"
+#include "../../core/layer_tree.hpp"
 #include "../../core/sparse_grid.hpp"
 #include <QPainter>
 #include <QPaintEvent>
@@ -138,7 +139,8 @@ std::set<std::pair<int32_t, int32_t>> CollectVisibleActiveTiles(const Canvas& ca
     std::set<std::pair<int32_t, int32_t>> active_tiles;
     for (size_t l = 0; l < canvas.LayerCount(); ++l) {
         const Layer* layer = canvas.GetLayer(l);
-        if (!layer || !layer->IsVisible() || layer->Type() == LayerType::Folder) {
+        // F38: camada dentro de um grupo oculto (em qualquer profundidade) não tem ladrilho ativo.
+        if (!layer || layer->Type() == LayerType::Folder || !IsLayerEffectivelyVisible(canvas, *layer)) {
             continue;
         }
         layer->Grid().ForEachTileConst([&active_tiles](int32_t tx, int32_t ty, const Tile&) {
@@ -366,9 +368,10 @@ void CanvasRenderHandler::DrawOverlays(CanvasWidget& w, QPainter& painter) {
          w.active_tool_id_ == ToolId::Airbrush || w.active_tool_id_ == ToolId::Water ||
          w.active_tool_id_ == ToolId::Marker || w.active_tool_id_ == ToolId::Eraser ||
          w.active_tool_id_ == ToolId::Blur || w.active_tool_id_ == ToolId::Smudge)) {
+        const BrushParams& brush = w.brush_engine_.Params();
+        const bool erases = w.brush_engine_.ActiveColor().a == 0 && ErasesWithTransparentColor(brush.mode);
         CanvasOverlayRenderer::DrawBrushCursor(painter, w.view_state_.zoom,
-                                               CanvasBrushDragHandler::RingCenter(w),
-                                               w.brush_engine_.Params().size);
+                                               CanvasBrushDragHandler::RingCenter(w), brush.size, erases);
     }
 
     const QTransform canvas_to_screen = painter.transform();

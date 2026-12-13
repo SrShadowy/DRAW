@@ -105,17 +105,29 @@ void ColorSlidersWidget::SetColor(Color32 color) {
     UpdateUiFromColor();
 }
 
+void ColorSlidersWidget::UpdateRgbSlidersFromColor() {
+    if (!r_slider_) {
+        return;
+    }
+    r_slider_->setValue(current_color_.r);
+    g_slider_->setValue(current_color_.g);
+    b_slider_->setValue(current_color_.b);
+}
+
 void ColorSlidersWidget::UpdateUiFromColor() {
     updating_ = true;
-    if (r_slider_) {
-        r_slider_->setValue(current_color_.r);
-        g_slider_->setValue(current_color_.g);
-        b_slider_->setValue(current_color_.b);
-    }
+    UpdateRgbSlidersFromColor();
     if (h_slider_) {
         QColor qcol(current_color_.r, current_color_.g, current_color_.b);
-        h_slider_->setValue(std::clamp(qcol.hsvHue(), 0, 359));
-        s_slider_->setValue(static_cast<int>(qcol.hsvSaturationF() * 100.0f));
+        // hsvHue() é -1 quando a cor não tem matiz: o slider fica onde estava.
+        if (qcol.hsvHue() >= 0) {
+            kept_hue_ = std::min(qcol.hsvHue(), h_slider_->maximum());
+        }
+        if (qcol.value() > 0) {
+            kept_saturation_ = static_cast<int>(qcol.hsvSaturationF() * 100.0f);
+        }
+        h_slider_->setValue(kept_hue_);
+        s_slider_->setValue(kept_saturation_);
         v_slider_->setValue(static_cast<int>(qcol.valueF() * 100.0f));
     }
     updating_ = false;
@@ -139,7 +151,13 @@ void ColorSlidersWidget::OnHsvSlidersChanged() {
     float v = v_slider_->value() / 100.0f;
     QColor qcol = QColor::fromHsvF(h, s, v);
     current_color_ = Color32(qcol.red(), qcol.green(), qcol.blue(), 255);
-    UpdateUiFromColor();
+    // Os sliders HSV já mostram o que a pessoa pôs: só os de RGB acompanham. Recalcular H e S a
+    // partir da cor os faria pular (cor sem matiz) ou tremer (arredondamento em 8 bits).
+    kept_hue_ = h_slider_->value();
+    kept_saturation_ = s_slider_->value();
+    updating_ = true;
+    UpdateRgbSlidersFromColor();
+    updating_ = false;
     emit colorChanged(current_color_);
 }
 

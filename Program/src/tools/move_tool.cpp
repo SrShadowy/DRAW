@@ -7,16 +7,32 @@ namespace Draw {
 
 namespace {
 
+using TileCoords = std::vector<std::pair<int32_t, int32_t>>;
+using MovedLayer = MoveTool::MovedLayer;
+
+constexpr char kMoveDescription[] = "Mover Camada";
+constexpr char kMoveManyDescription[] = "Mover Camadas";
+
+void CollectKeys(const SparseGrid& grid, std::unordered_set<uint64_t>& keys) {
+    for (const auto& [k, _] : grid.Tiles()) {
+        keys.insert(k);
+    }
+}
+
+void KeysToCoords(const std::unordered_set<uint64_t>& keys, TileCoords& out) {
+    out.clear();
+    out.reserve(keys.size());
+    for (uint64_t k : keys) {
+        out.emplace_back(SparseGrid::KeyToTileX(k), SparseGrid::KeyToTileY(k));
+    }
+}
+
 // F25: a máscara anda com a camada, então o mesmo passo de desfazer precisa devolvê-la. Entram os
 // ladrilhos da máscara de antes e de depois do deslocamento.
 void AppendMaskTiles(const SparseGrid& before, const SparseGrid& after, HistoryItem& item) {
     std::unordered_set<uint64_t> keys;
-    for (const auto& [k, _] : before.Tiles()) {
-        keys.insert(k);
-    }
-    for (const auto& [k, _] : after.Tiles()) {
-        keys.insert(k);
-    }
+    CollectKeys(before, keys);
+    CollectKeys(after, keys);
     for (uint64_t k : keys) {
         const int32_t tx = SparseGrid::KeyToTileX(k);
         const int32_t ty = SparseGrid::KeyToTileY(k);
@@ -27,75 +43,142 @@ void AppendMaskTiles(const SparseGrid& before, const SparseGrid& after, HistoryI
     }
 }
 
-} // namespace
+// A camada pode andar sozinha? (as guardas do mover de uma camada só)
+[[nodiscard]] bool CanMoveAlone(const Layer* layer) noexcept {
+    return layer && !layer->IsLocked() && layer->IsVisible() && !layer->IsLinework();
+}
 
-bool MoveTool::MousePress(Canvas& canvas, Vec2 canvas_pos) {
-    Layer* layer = canvas.ActiveLayer();
-    if (!layer || layer->IsLocked() || !layer->IsVisible() || layer->IsLinework()) {
-        is_active_ = false;
+// Guarda o estado de antes de cada camada que vai andar. `target_ids` vazio = a camada ativa, com as
+// guardas de sempre; senão as camadas pedidas (já filtradas por CollectGestureTargets). Camada sem
+// nenhum ladrilho não entra; sem nenhuma camada com conteúdo, não há o que mover.
+[[nodiscard]] std::vector<MovedLayer> CaptureLayers(Canvas& canvas, const std::vector<int>& target_ids) {
+    std::vector<Layer*> layers;
+    if (target_ids.empty()) {
+        Layer* active = canvas.ActiveLayer();
+        if (CanMoveAlone(active)) {
+            layers.push_back(active);
+        }
+    } else {
+        for (int id : target_ids) {
+            if (Layer* layer = canvas.FindLayerById(id)) {
+                layers.push_back(layer);
+            }
+        }
+    }
+
+    std::vector<MovedLayer> captured;
+    for (Layer* layer : layers) {
+        if (layer->Grid().ActiveTileCount() == 0) {
+            continue;
+        }
+        MovedLayer moved;
+        moved.id = layer->Id();
+        moved.orig_grid = layer->Grid();
+        moved.has_mask = layer->HasMask();
+        if (moved.has_mask) {
+            moved.orig_mask_grid = layer->MaskGrid();
+        }
+        moved.orig_wet_grid = layer->WetGrid();
+        captured.push_back(std::move(moved));
+    }
+    return captured;
+}
+
+// Põe cada camada no lugar original deslocado de (dx, dy). Soma em `dirty_keys` os ladrilhos de
+// antes e de depois.
+void ApplyOffset(Canvas& canvas, const std::vector<MovedLayer>& layers, int32_t dx, int32_t dy,
+                 std::unordered_set<uint64_t>& dirty_keys) {
+    for (const MovedLayer& moved : layers) {
+        Layer* layer = canvas.FindLayerById(moved.id);
+        if (!layer) {
+            continue;
+        }
+        CollectKeys(layer->Grid(), dirty_keys);
+        layer->Grid() = moved.orig_grid.Translated(dx, dy);
+        if (moved.has_mask) {
+            layer->MaskGrid() = moved.orig_mask_grid.Translated(dx, dy);
+        }
+        layer->WetGrid() = moved.orig_wet_grid.Translated(dx, dy);
+        layer->BumpRevision();
+        CollectKeys(layer->Grid(), dirty_keys);
+    }
+}
+
+// Um item de histórico por camada: ladrilhos de antes e de depois, e os da máscara.
+[[nodiscard]] HistoryItem BuildMoveItem(const MovedLayer& moved, const Layer& layer,
+                                        std::unordered_set<uint64_t>& dirty_keys) {
+    HistoryItem item;
+    item.type = HistoryType::TileChange;
+    item.description = kMoveDescription;
+    item.layer_id = moved.id;
+
+    std::unordered_set<uint64_t> keys;
+    CollectKeys(moved.orig_grid, keys);
+    CollectKeys(layer.Grid(), keys);
+    for (uint64_t k : keys) {
+        const int32_t tx = SparseGrid::KeyToTileX(k);
+        const int32_t ty = SparseGrid::KeyToTileY(k);
+        const Tile* old_t = moved.orig_grid.GetTile(tx, ty);
+        const Tile* new_t = layer.Grid().GetTile(tx, ty);
+        item.old_tiles.emplace_back(k, old_t ? std::make_shared<Tile>(*old_t) : nullptr);
+        item.new_tiles.emplace_back(k, new_t ? std::make_shared<Tile>(*new_t) : nullptr);
+    }
+    if (moved.has_mask) {
+        AppendMaskTiles(moved.orig_mask_grid, layer.MaskGrid(), item);
+    }
+    dirty_keys.insert(keys.begin(), keys.end());
+    return item;
+}
+
+// Grava o gesto como UM passo de desfazer (um item por camada, juntos) e anexa a seleção, que andou
+// com a tinta. false = nenhuma camada sobrou para registrar.
+bool RecordMove(Canvas& canvas, HistoryManager& history, const std::vector<MovedLayer>& layers,
+                const Selection& selection_before, std::unordered_set<uint64_t>& dirty_keys) {
+    std::vector<HistoryItem> parts;
+    for (const MovedLayer& moved : layers) {
+        if (const Layer* layer = canvas.FindLayerById(moved.id)) {
+            parts.push_back(BuildMoveItem(moved, *layer, dirty_keys));
+        }
+    }
+    if (parts.empty()) {
         return false;
     }
-
-    if (layer->Grid().ActiveTileCount() == 0) {
-        is_active_ = false;
-        return false;
-    }
-
-    is_active_ = true;
-    active_layer_id_ = layer->Id();
-    start_pos_ = canvas_pos;
-    last_dx_ = 0;
-    last_dy_ = 0;
-
-    orig_grid_ = layer->Grid();
-    has_mask_ = layer->HasMask();
-    if (has_mask_) {
-        orig_mask_grid_ = layer->MaskGrid();
-    }
-    orig_wet_grid_ = layer->WetGrid();
-
-    had_selection_ = canvas.GetSelection().HasSelection();
-    if (had_selection_) {
-        orig_selection_ = canvas.GetSelection();
-    }
-
+    history.PushCompound(kMoveManyDescription, std::move(parts));
+    history.AttachSelectionToLast(selection_before.SharedSnapshot(), canvas.GetSelection().SharedSnapshot());
     return true;
 }
 
-bool MoveTool::MouseMove(Canvas& canvas, Vec2 canvas_pos,
-                         std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles) {
+} // namespace
+
+bool MoveTool::MousePress(Canvas& canvas, Vec2 canvas_pos, const std::vector<int>& target_ids) {
+    layers_ = CaptureLayers(canvas, target_ids);
+    is_active_ = !layers_.empty();
     if (!is_active_) {
         return false;
     }
 
-    int32_t dx = static_cast<int32_t>(std::round(canvas_pos.x - start_pos_.x));
-    int32_t dy = static_cast<int32_t>(std::round(canvas_pos.y - start_pos_.y));
+    start_pos_ = canvas_pos;
+    last_dx_ = 0;
+    last_dy_ = 0;
 
+    had_selection_ = canvas.GetSelection().HasSelection();
+    orig_selection_ = had_selection_ ? canvas.GetSelection() : Selection();
+    return true;
+}
+
+bool MoveTool::MouseMove(Canvas& canvas, Vec2 canvas_pos, TileCoords& out_dirty_tiles) {
+    if (!is_active_) {
+        return false;
+    }
+
+    const int32_t dx = static_cast<int32_t>(std::round(canvas_pos.x - start_pos_.x));
+    const int32_t dy = static_cast<int32_t>(std::round(canvas_pos.y - start_pos_.y));
     if (dx == last_dx_ && dy == last_dy_) {
         return false;
     }
 
-    Layer* layer = canvas.FindLayerById(active_layer_id_);
-    if (!layer) {
-        is_active_ = false;
-        return false;
-    }
-
     std::unordered_set<uint64_t> dirty_keys;
-    for (const auto& [k, _] : layer->Grid().Tiles()) {
-        dirty_keys.insert(k);
-    }
-
-    layer->Grid() = orig_grid_.Translated(dx, dy);
-    if (has_mask_) {
-        layer->MaskGrid() = orig_mask_grid_.Translated(dx, dy);
-    }
-    layer->WetGrid() = orig_wet_grid_.Translated(dx, dy);
-    layer->BumpRevision();
-
-    for (const auto& [k, _] : layer->Grid().Tiles()) {
-        dirty_keys.insert(k);
-    }
+    ApplyOffset(canvas, layers_, dx, dy, dirty_keys);
 
     if (had_selection_) {
         canvas.GetSelection() = orig_selection_;
@@ -104,126 +187,54 @@ bool MoveTool::MouseMove(Canvas& canvas, Vec2 canvas_pos,
 
     last_dx_ = dx;
     last_dy_ = dy;
-
-    out_dirty_tiles.clear();
-    out_dirty_tiles.reserve(dirty_keys.size());
-    for (uint64_t k : dirty_keys) {
-        out_dirty_tiles.emplace_back(SparseGrid::KeyToTileX(k), SparseGrid::KeyToTileY(k));
-    }
-
+    KeysToCoords(dirty_keys, out_dirty_tiles);
     return true;
 }
 
-bool MoveTool::MouseRelease(Canvas& canvas, HistoryManager& history,
-                            std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles) {
+bool MoveTool::MouseRelease(Canvas& canvas, HistoryManager& history, TileCoords& out_dirty_tiles) {
     if (!is_active_) {
         return false;
     }
     is_active_ = false;
 
     if (last_dx_ == 0 && last_dy_ == 0) {
+        layers_.clear();
         return false;
     }
 
-    Layer* layer = canvas.FindLayerById(active_layer_id_);
-    if (!layer) {
+    std::unordered_set<uint64_t> dirty_keys;
+    const bool recorded = RecordMove(canvas, history, layers_, orig_selection_, dirty_keys);
+    layers_.clear();
+    if (!recorded) {
         return false;
     }
-
-    HistoryItem item;
-    item.type = HistoryType::TileChange;
-    item.description = "Mover Camada";
-    item.layer_id = active_layer_id_;
-
-    std::unordered_set<uint64_t> all_keys;
-    for (const auto& [k, _] : orig_grid_.Tiles()) {
-        all_keys.insert(k);
-    }
-    for (const auto& [k, _] : layer->Grid().Tiles()) {
-        all_keys.insert(k);
-    }
-
-    for (uint64_t k : all_keys) {
-        int32_t tx = SparseGrid::KeyToTileX(k);
-        int32_t ty = SparseGrid::KeyToTileY(k);
-
-        const Tile* old_t = orig_grid_.GetTile(tx, ty);
-        const Tile* new_t = layer->Grid().GetTile(tx, ty);
-
-        item.old_tiles.emplace_back(k, old_t ? std::make_shared<Tile>(*old_t) : nullptr);
-        item.new_tiles.emplace_back(k, new_t ? std::make_shared<Tile>(*new_t) : nullptr);
-    }
-
-    if (has_mask_) {
-        AppendMaskTiles(orig_mask_grid_, std::as_const(*layer).MaskGrid(), item);
-    }
-
-    // A seleção andou junto com a tinta: o mesmo passo de desfazer devolve as duas.
-    const Selection& moved_selection = canvas.GetSelection();
-    if (had_selection_ && !orig_selection_.SameState(moved_selection)) {
-        item.selection_before = std::make_shared<Selection>(orig_selection_.SharedSnapshot());
-        item.selection_after = std::make_shared<Selection>(moved_selection.SharedSnapshot());
-    }
-
-    history.Push(std::move(item));
-
-    out_dirty_tiles.clear();
-    out_dirty_tiles.reserve(all_keys.size());
-    for (uint64_t k : all_keys) {
-        out_dirty_tiles.emplace_back(SparseGrid::KeyToTileX(k), SparseGrid::KeyToTileY(k));
-    }
-
+    KeysToCoords(dirty_keys, out_dirty_tiles);
     return true;
 }
 
-void MoveTool::Cancel(Canvas& canvas, std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles) {
+void MoveTool::Cancel(Canvas& canvas, TileCoords& out_dirty_tiles) {
     if (!is_active_) {
         return;
     }
     is_active_ = false;
 
-    Layer* layer = canvas.FindLayerById(active_layer_id_);
-    if (!layer) {
-        return;
-    }
-
-    std::unordered_set<uint64_t> all_keys;
-    for (const auto& [k, _] : orig_grid_.Tiles()) {
-        all_keys.insert(k);
-    }
-    for (const auto& [k, _] : layer->Grid().Tiles()) {
-        all_keys.insert(k);
-    }
-
-    layer->Grid() = std::move(orig_grid_);
-    if (has_mask_) {
-        layer->MaskGrid() = std::move(orig_mask_grid_);
-    }
-    layer->WetGrid() = std::move(orig_wet_grid_);
-    layer->BumpRevision();
+    std::unordered_set<uint64_t> dirty_keys;
+    ApplyOffset(canvas, layers_, 0, 0, dirty_keys);
+    layers_.clear();
 
     if (had_selection_) {
         canvas.GetSelection() = std::move(orig_selection_);
     }
-
-    out_dirty_tiles.clear();
-    out_dirty_tiles.reserve(all_keys.size());
-    for (uint64_t k : all_keys) {
-        out_dirty_tiles.emplace_back(SparseGrid::KeyToTileX(k), SparseGrid::KeyToTileY(k));
-    }
+    KeysToCoords(dirty_keys, out_dirty_tiles);
 }
 
 bool MoveTool::Nudge(Canvas& canvas, HistoryManager& history, int32_t dx, int32_t dy,
-                     std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles) {
+                     TileCoords& out_dirty_tiles, const std::vector<int>& target_ids) {
     if (dx == 0 && dy == 0) {
         return false;
     }
-
-    Layer* layer = canvas.ActiveLayer();
-    if (!layer || layer->IsLocked() || !layer->IsVisible() || layer->IsLinework()) {
-        return false;
-    }
-    if (layer->Grid().ActiveTileCount() == 0) {
+    const std::vector<MovedLayer> layers = CaptureLayers(canvas, target_ids);
+    if (layers.empty()) {
         return false;
     }
 
@@ -232,60 +243,16 @@ bool MoveTool::Nudge(Canvas& canvas, HistoryManager& history, int32_t dx, int32_
         selection_before = canvas.GetSelection().SharedSnapshot();
     }
 
-    SparseGrid old_grid = layer->Grid();
-    layer->Grid() = old_grid.Translated(dx, dy);
-    SparseGrid old_mask;
-    if (layer->HasMask()) {
-        old_mask = layer->MaskGrid();
-        layer->MaskGrid() = old_mask.Translated(dx, dy);
-    }
-    layer->WetGrid() = layer->WetGrid().Translated(dx, dy);
+    std::unordered_set<uint64_t> dirty_keys;
+    ApplyOffset(canvas, layers, dx, dy, dirty_keys);
     if (canvas.GetSelection().HasSelection()) {
         canvas.GetSelection().Translate(dx, dy);
     }
-    layer->BumpRevision();
 
-    HistoryItem item;
-    item.type = HistoryType::TileChange;
-    item.description = "Mover Camada";
-    item.layer_id = layer->Id();
-
-    std::unordered_set<uint64_t> all_keys;
-    for (const auto& [k, _] : old_grid.Tiles()) {
-        all_keys.insert(k);
+    if (!RecordMove(canvas, history, layers, selection_before, dirty_keys)) {
+        return false;
     }
-    for (const auto& [k, _] : layer->Grid().Tiles()) {
-        all_keys.insert(k);
-    }
-
-    for (uint64_t k : all_keys) {
-        int32_t tx = SparseGrid::KeyToTileX(k);
-        int32_t ty = SparseGrid::KeyToTileY(k);
-
-        const Tile* old_t = old_grid.GetTile(tx, ty);
-        const Tile* new_t = layer->Grid().GetTile(tx, ty);
-
-        item.old_tiles.emplace_back(k, old_t ? std::make_shared<Tile>(*old_t) : nullptr);
-        item.new_tiles.emplace_back(k, new_t ? std::make_shared<Tile>(*new_t) : nullptr);
-    }
-
-    if (layer->HasMask()) {
-        AppendMaskTiles(old_mask, std::as_const(*layer).MaskGrid(), item);
-    }
-
-    if (!selection_before.SameState(canvas.GetSelection())) {
-        item.selection_before = std::make_shared<Selection>(std::move(selection_before));
-        item.selection_after = std::make_shared<Selection>(canvas.GetSelection().SharedSnapshot());
-    }
-
-    history.Push(std::move(item));
-
-    out_dirty_tiles.clear();
-    out_dirty_tiles.reserve(all_keys.size());
-    for (uint64_t k : all_keys) {
-        out_dirty_tiles.emplace_back(SparseGrid::KeyToTileX(k), SparseGrid::KeyToTileY(k));
-    }
-
+    KeysToCoords(dirty_keys, out_dirty_tiles);
     return true;
 }
 

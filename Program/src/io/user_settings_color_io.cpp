@@ -45,6 +45,14 @@ void UserSettingsColorIO::Write(std::ostream& out, const ColorPickerSettings& se
     out.write(reinterpret_cast<const char*>(&chunk), sizeof(chunk));
 }
 
+size_t UserSettingsColorIO::ChunkBytes(const uint8_t* data, size_t size) noexcept {
+    if (!data || size < sizeof(ColorChunkV1) ||
+        std::memcmp(data, kColorChunkMagic, sizeof(kColorChunkMagic)) != 0) {
+        return 0;
+    }
+    return sizeof(ColorChunkV1);
+}
+
 bool UserSettingsColorIO::Read(const uint8_t* data, size_t size, ColorPickerSettings& out) {
     if (!data || size < sizeof(ColorChunkV1)) {
         return false;

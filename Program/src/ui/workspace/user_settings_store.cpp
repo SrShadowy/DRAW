@@ -80,6 +80,37 @@ void UserSettingsStore::UpdateColorWheelShape(ColorWheelShape shape) {
     bucket_save_timer_.start();
 }
 
+void UserSettingsStore::AddRecentFile(const QString& path) {
+    RecentFilesData updated = settings_.recent_files;
+    UserSettingsRecentIO::Add(updated, path.toStdString());
+    if (updated == settings_.recent_files) {
+        return;
+    }
+    settings_.recent_files = std::move(updated);
+    bucket_save_timer_.start();
+    emit recentFilesChanged();
+}
+
+void UserSettingsStore::RemoveRecentFile(const QString& path) {
+    RecentFilesData updated = settings_.recent_files;
+    UserSettingsRecentIO::Remove(updated, path.toStdString());
+    if (updated == settings_.recent_files) {
+        return;
+    }
+    settings_.recent_files = std::move(updated);
+    bucket_save_timer_.start();
+    emit recentFilesChanged();
+}
+
+void UserSettingsStore::ClearRecentFiles() {
+    if (settings_.recent_files.paths.empty()) {
+        return;
+    }
+    settings_.recent_files.paths.clear();
+    bucket_save_timer_.start();
+    emit recentFilesChanged();
+}
+
 void UserSettingsStore::SetImagePalette(const std::vector<Color32>& palette) {
     PaletteData sane;
     sane.image_palette = palette;
@@ -174,12 +205,14 @@ void UserSettingsStore::ResetToDefaults() {
     const BucketSettings bucket = settings_.bucket;
     const BucketSettings wand = settings_.wand;
     PaletteData palette = std::move(settings_.palette);
+    RecentFilesData recent_files = std::move(settings_.recent_files);
     settings_ = UserSettings{};
     // Opcoes de ferramenta (balde, varinha) ficam como o usuario deixou no painel, e as cores
     // (recentes, paleta da imagem) são dados do usuário, não preferência de fábrica.
     settings_.bucket = bucket;
     settings_.wand = wand;
     settings_.palette = std::move(palette);
+    settings_.recent_files = std::move(recent_files);   // F50: histórico do usuário, como as cores
     // Identidade do Coop nao e "preferencia de fabrica": preserva o que o usuario digitou.
     settings_.coop_nick = nick;
     settings_.coop_last_address = address;

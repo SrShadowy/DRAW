@@ -294,6 +294,18 @@ void ExecuteHistoryTransition(Canvas& canvas, const HistoryItem& item, bool is_u
         case HistoryType::SelectionChange: {
             break;   // o estado em si é aplicado abaixo, junto com os demais tipos
         }
+        case HistoryType::Compound: {
+            if (!item.parts) {
+                break;
+            }
+            // Desfazer volta as partes de trás para a frente; refazer segue a ordem do gesto.
+            const std::vector<HistoryItem>& parts = *item.parts;
+            for (size_t step = 0; step < parts.size(); ++step) {
+                const size_t index = is_undo ? parts.size() - 1 - step : step;
+                ExecuteHistoryTransition(canvas, parts[index], is_undo);
+            }
+            break;
+        }
     }
 
     // A seleção é per-user, mas participa do histórico local (I2). Itens que mudam pixels e

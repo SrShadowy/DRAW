@@ -343,7 +343,7 @@ das outras frentes. Só interface: não muda o motor de pincel (I8) nem o format
 
 ---
 
-## F38 — Visibilidade em grupos aninhados [PLANEJADA]
+## F38 — Visibilidade em grupos aninhados [ENTREGUE em 2026-12-13 — falta conferir no Wine e no coop]
 
 Bug relatado pelo usuário em 2026-12-11: dá para colocar um grupo dentro de outro, mas **ocultar o
 grupo superior não oculta os grupos/camadas dentro dele no canvas**. Peso P/M. É correção de bug,
@@ -363,16 +363,30 @@ escopo declarado pelo usuário; não depende das outras frentes.
   visibilidade de pasta em `test_coop_layer_session.cpp`.
 
 **Sub-fases** (nesta ordem):
-- [ ] **F38a — Visibilidade efetiva em `core/`.** Helper puro (sem Qt) que caminha
+- [x] **F38a — Visibilidade efetiva em `core/`.** Helper puro (sem Qt) que caminha
   `ParentFolderId()` até a raiz e considera `IsVisible()` de todos os ancestrais; opacidade
   efetiva = produto das opacidades da cadeia (decisão registrar se isso muda o desenho atual, que
   multiplica só um nível). Conjunto visitado/limite de profundidade para não travar em ciclos.
   Resolver fora de laço de pixel (G1/G1c).
-- [ ] **F38b — Aplicar no compositor e no canvas.** `ResolveTileLayers` e
+- [x] **F38b — Aplicar no compositor e no canvas.** `ResolveTileLayers` e
   `CollectVisibleActiveTiles` passam a usar o helper; invalidar o cache de ladrilhos quando um
   grupo muda de visibilidade, para o resultado aparecer na hora.
-- [ ] **F38c — Coop e arquivo.** Nenhum campo novo: `.draw`/`.sai2` e as mensagens do coop seguem
+- [x] **F38c — Coop e arquivo.** Nenhum campo novo: `.draw`/`.sai2` e as mensagens do coop seguem
   iguais — visibilidade efetiva é derivada da árvore, não transmitida.
+
+**Entregue em 2026-12-13:**
+- `core/layer_tree.*`: `ResolveEffectiveLayerState` sobe por `ParentFolderId()` até a raiz, com teto
+  de `kMaxFolderDepth` e sem repetir pasta (um ciclo não trava e cada pasta conta uma vez).
+- Usado em `Renderer::ResolveTileLayers` (resolvido uma vez por camada, fora do laço de pixel),
+  em `CollectVisibleActiveTiles` e em `Canvas::SampleCompositedPixel` (o conta-gotas ignorava
+  grupos por inteiro).
+- **Decisão registrada: a opacidade passou a ser o produto da cadeia inteira.** Antes só a
+  pasta-mãe direta contava. Com um nível só o resultado é o mesmo, bit a bit; com grupo dentro de
+  grupo e opacidade abaixo de 100% no de cima, a imagem muda (fica como a árvore diz).
+- Nenhum campo novo no `.draw`, no `.sai2` nem no coop: é derivado da árvore.
+- Testes: `LayerTree` (compositor, conta-gotas, ciclo) e `GroupGesturesUi` [1] (tela). CTest 104/104.
+- **Não conferido:** Windows/Wine e uma sessão de coop com grupo aninhado. Pintar numa camada
+  dentro de um grupo oculto continua permitido (as ferramentas olham só o olho da própria camada).
 
 **Gate de saída:**
 - Árvore A → B → C: ocultar A esconde A, B e C no canvas; mostrar A devolve exatamente os mesmos
@@ -385,7 +399,7 @@ escopo declarado pelo usuário; não depende das outras frentes.
 
 ---
 
-## F39 — Mover e transformar grupo / várias camadas selecionadas [PLANEJADA — caminho A decidido em 2026-12-12]
+## F39 — Mover e transformar grupo / várias camadas selecionadas [EM ANDAMENTO — F39a, F39b e F39c entregues em 2026-12-13; falta a F39d (coop)]
 
 Pedido do usuário em 2026-12-11: poder **mover, redimensionar e transformar (Ctrl+T) o conteúdo
 de um grupo** — e também o das **camadas selecionadas**, já que hoje o Ctrl+T atua só na primeira
@@ -407,12 +421,12 @@ pronta.
   mensagem própria para os dois lados chegarem aos mesmos pixels (I8).
 
 **Sub-fases** (nesta ordem):
-- [ ] **F39a — Seleção múltipla de camadas.** Lista de `Layer::Id()` compartilhada entre painel e
+- [x] **F39a — Seleção múltipla de camadas.** Lista de `Layer::Id()` compartilhada entre painel e
   canvas; Mover e Ctrl+T passam a consultá-la em vez de só `ActiveLayer()`. A seleção de pixels
   continua limitando a área, quando houver.
-- [ ] **F39b — Mover.** Arraste e setas aplicam o mesmo delta a todas as camadas selecionadas e a
+- [x] **F39b — Mover.** Arraste e setas aplicam o mesmo delta a todas as camadas selecionadas e a
   todo o conteúdo recursivo do grupo ativo, sem alterar `ParentFolderId()`; um item de desfazer.
-- [ ] **F39c — Ctrl+T conjunto.** Captura da região de **cada** camada alvo numa imagem temporária
+- [x] **F39c — Ctrl+T conjunto.** Captura da região de **cada** camada alvo numa imagem temporária
   própria; a **mesma** matriz (mover, escalar, girar, inclinar, distorcer, espelhar) é aplicada a
   todas, e o gizmo desenha os limites combinados. Confirma num passo com Enter e cancela com Esc,
   gravando cada imagem na sua camada. Sem segundo compositor (I6), sem achatar camadas e uma
@@ -446,9 +460,40 @@ pronta.
 7. **A opção C (nó de transformação não destrutivo) fica adiada** — escopo completo na subseção
    abaixo, só para revisão e planejamento.
 
-**Em aberto (responder antes da F39a):**
+**Entregue em 2026-12-13 (F39a–F39c):**
+- **Alvos** (`CollectGestureTargets`, `core/layer_tree.*`): a camada ativa e as marcadas no painel;
+  onde uma delas é grupo, entra tudo o que está dentro. O canvas lê a seleção do painel por
+  `CanvasSelectionHandler::SetLayerSelectionProvider`. Só a camada ativa = o caminho de sempre.
+- **Um passo de desfazer por gesto**: `HistoryType::Compound` (partes desfeitas de trás para a
+  frente) e `HistoryManager::BeginBatch/EndBatch`. `DocumentTransaction::Commit` passou a empilhar
+  **um** passo mesmo quando a transação toca várias camadas (antes, um por camada).
+- **Mover** (`tools/move_tool.*`): arraste e setas aplicam o mesmo deslocamento a todos os alvos,
+  com máscara e umidade; `ParentFolderId()` não muda.
+- **Ctrl+T** (`tools/transform_tool_group.cpp`): o quadro cobre a seleção ou a união do conteúdo;
+  a prévia é a composição dos alvos (`Renderer::ComposeTileStraight`, sem segundo compositor); no
+  Confirm cada camada é restaurada, capturada, transformada com a MESMA matriz e gravada de volta
+  (o mesmo caminho da transformação de uma camada). A imagem de cada camada não fica guardada
+  durante o gesto: a memória extra é uma prévia mais os ladrilhos de antes, que o desfazer já
+  precisa.
+- Teste `GroupGesturesUi`: Ctrl+T no grupo gera os mesmos bytes da transformação feita camada a
+  camada com a mesma seleção; um passo de desfazer; Esc devolve tudo; seleção do painel na janela
+  real. CTest 104/104; G1/G1c/G3/G3b vazios, G6 = 1, G7 sem crescimento.
+
+**Decisões tomadas na entrega (eram as propostas em aberto):**
+- Camada **oculta** dentro do alvo viaja junto; **bloqueada**, ou dentro de grupo bloqueado, fica.
+- **Linework** fica de fora de mover e de transformar em grupo nesta versão.
+- Ordem de aplicação de baixo para cima; camada sem conteúdo na área do gesto não muda.
+
+**Limites declarados:**
+- **Coop (F39d) não feito**: numa sala vale só a camada ativa, como antes.
+- **Máscara e umidade não acompanham o Ctrl+T** (já era assim com uma camada); no Mover acompanham.
+- `Bytes()` do passo composto soma as partes, mas o pico de memória de um gesto grande não foi
+  medido. Windows/Wine não rodado.
+- `ui/canvas/canvas_widget.hpp` ganhou 1 linha (440; já estava acima do teto de 400 antes).
+
+**Em aberto (responder antes da F39d):**
 - Camadas **ocultas** dentro do alvo: viajam (para voltarem alinhadas) ou são puladas? Proposta:
-  viajam; **bloqueadas** ficam de fora.
+  viajam; **bloqueadas** ficam de fora. *(decidido acima; fica o registro da pergunta)*
 - **Linework:** mover = transladar nós (proposta); escalar/girar fica para depois, como na
   pendência da F8.
 - **Ordem de aplicação** (de baixo para cima) e o que fazer quando a seleção de pixels não toca
@@ -1100,7 +1145,7 @@ nomes, visibilidade, opacidade e modos de mesclagem. Somente leitura; salvar `.k
 
 ---
 
-## F47 — Digitar o tamanho do pincel [EM ANDAMENTO — F47a e F47b entregues em 2026-12-13; falta a F47c]
+## F47 — Digitar o tamanho do pincel [ENTREGUE em 2026-12-13]
 
 Pedido do usuário em 2026-12-12: "ao invez de apenas sliders verificar a possibilidade de escrever o
 tamanho do pincel manualmente". Peso P. Só interface e preferência: não muda pixels (I8) nem o undo.
@@ -1127,7 +1172,7 @@ mantendo slider, presets e atalhos sincronizados.
   e perda de foco aplicam; valor inválido volta ao atual; fora da faixa, limita.
 - [x] **F47b — Sincronizar tudo.** Slider (mapeamento log), presets, `[`/`]`, roda/gestos e troca de
   preset atualizam o campo; digitar atualiza slider, rótulo e `params_.size` uma vez só (sem eco).
-- [ ] **F47c — Onde mais aparecer.** Conferir o painel compacto, o modo imersivo e o editor de
+- [x] **F47c — Onde mais aparecer.** Conferir o painel compacto, o modo imersivo e o editor de
   pincel; nenhum caminho duplica a fonte de verdade.
 
 **Entregue em 2026-12-13 (F47a e F47b), a pedido do usuário** ("deixa os sliders igual aos de
@@ -1144,7 +1189,11 @@ RGB, dá para escrever o número; a caixa um pouco maior, principalmente pelo ta
   `paramsChanged`, sem eco do slider.
 - Teste `BrushValueTyping` (teclado, duas larguras de painel). CTest 102/102; G7 da `ui` sem
   crescimento (1142 antes e depois).
-- **Não conferido** (é a F47c): painel compacto, modo imersivo e editor de pincel. Também não
+- **F47c conferida em 2026-12-13, sem mudança de código:** o tamanho do pincel só aparece no
+  painel de ferramentas (caixa nova) e no editor de pincel, onde todo parâmetro numérico já tem
+  slider e `QDoubleSpinBox` (`ui/brush/brush_param_form.cpp`). A faixa de ferramentas só tem os
+  botões das ferramentas e o modo imersivo só esconde painéis: nenhum dos dois mostra o tamanho.
+- **Não conferido:** também não
   testado com o app aberto nem no Windows/Wine.
 
 **Gate de saída:**
@@ -1212,7 +1261,7 @@ de começar cada uma**; os gates abaixo são o mínimo.
 | Fase | Recurso | Peso | O que entrega | Cuidado |
 |---|---|---|---|---|
 | [ ] F49 | **Curva de pressão global da caneta** | P/M | Ajuste da resposta da mesa para quem desenha, valendo para todos os pincéis | Antes do `StrokePoint` (I8); padrão = pixels de hoje |
-| [ ] F50 | **Abrir recente** | P | Lista dos últimos arquivos no menu Arquivo | Só preferência; arquivo sumido não trava |
+| [x] F50 | **Abrir recente** | P | Lista dos últimos arquivos no menu Arquivo | Só preferência; arquivo sumido não trava |
 | [ ] F51 | **Girar e espelhar o documento** | M | Girar 90°/180° e espelhar a imagem inteira (não a vista) | Um passo de desfazer (I2/I3); máscara, umidade, Linework e seleção juntos; coop |
 | [ ] F52 | **Mesclar visíveis e achatar imagem** | P/M | Juntar as camadas visíveis, ou todas, numa só | Mesmo resultado do compositor (I6); um passo de desfazer; coop |
 | [ ] F53 | **Preenchimento por laço** | M | Desenhar uma forma à mão que já sai preenchida | Um passo de desfazer; borda com ou sem antisserrilhado declarada |
@@ -1240,7 +1289,17 @@ pixels de hoje (GoldenReplay sem regenerar); curva alterada muda o traço igual 
 lados do coop (o ponto já sai ajustado); persiste entre aberturas; G3 = 0. **Decidir antes:** curva
 por mesa/dispositivo ou uma só; quantos pontos.
 
-### F50 — Abrir recente
+### F50 — Abrir recente [ENTREGUE em 2026-12-13]
+
+**Entregue:** submenu "Abrir recente" no menu Arquivo, logo depois de Abrir
+(`ui/main_window/recent_files_menu.*`), com os últimos **10** caminhos e "Limpar lista". A lista
+fica no apêndice `DRAWREC1` do `settings.bin` (`io/user_settings_recent_io.*`), o mais recente em
+cima e sem repetição. Abrir (menu, arrastar ou o próprio submenu), Salvar como e Importar imagem
+alimentam a lista. Arquivo que não está mais no lugar sai da lista com um aviso, sem tentar abrir.
+"Restaurar padrões" não apaga a lista (é histórico do usuário, como as cores recentes).
+**Decidido:** 10 itens; documento recebido de sala do coop não entra (não tem arquivo).
+**Não coberto por teste:** o Salvar como (abre diálogo do sistema); usa a mesma chamada dos outros.
+Teste `RecentFilesUi`.
 
 **Ponto de partida:** o menu Arquivo tem Novo, Abrir, Importar imagem, Salvar, Salvar como,
 Exportar, Fechar aba e Sair (`ui/forms/*.ui`); não há lista de recentes nem nada com esse nome em

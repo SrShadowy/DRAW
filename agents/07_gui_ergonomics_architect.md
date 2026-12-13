@@ -19,6 +19,8 @@ A interface deve sumir durante o trabalho: quem desenha pensa no desenho, não n
   digitar: Enter ou clicar fora aplica; Esc, vazio ou texto inválido volta ao valor de antes. O
   tamanho do pincel é em px, com vírgula ou ponto (0,5 a 5000). Depois de aplicar, o foco sai da
   caixa e os atalhos do teclado voltam a valer.
+- **Abrir recente** (menu Arquivo): os 10 últimos arquivos abertos, salvos com outro nome ou
+  importados, o mais recente em cima, e "Limpar lista". Arquivo que sumiu sai da lista com aviso.
 - Entrada interrompida não prende o trabalho: se o soltar do mouse se perder (mouse sem fio
   dormindo/reconectando, foco trocado no meio do arrasto), o traço/navegação termina no próximo
   mover sem botão ou na próxima pressão, e a entrada seguinte volta a valer.

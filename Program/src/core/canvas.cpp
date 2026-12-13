@@ -1,5 +1,6 @@
 #include "canvas.hpp"
 #include "canvas_grid_ops.hpp"
+#include "layer_tree.hpp"
 #include "blend_modes.hpp"
 #include "linework_rasterizer.hpp"
 #include <algorithm>
@@ -328,7 +329,12 @@ Color32 Canvas::SampleCompositedPixel(int32_t x, int32_t y) const noexcept {
 
     Color32 result = paper_color_;
     for (const auto& l : layers_) {
-        if (!l || !l->IsVisible() || l->Type() != LayerType::Raster) {
+        if (!l || l->Type() != LayerType::Raster) {
+            continue;
+        }
+        // F38: o que um grupo oculto esconde não entra na cor lida, e a opacidade dos grupos conta.
+        const EffectiveLayerState effective = ResolveEffectiveLayerState(*this, *l);
+        if (!effective.visible) {
             continue;
         }
         Color32 p = l->Grid().GetPixel(x, y);
@@ -339,7 +345,7 @@ Color32 Canvas::SampleCompositedPixel(int32_t x, int32_t y) const noexcept {
             p.a = static_cast<uint8_t>((static_cast<uint32_t>(p.a) * shown) / kOpaqueAlpha);
         }
         if (p.a > 0) {
-            result = BlendMath::Blend(result, p, l->Mode(), l->Opacity());
+            result = BlendMath::Blend(result, p, l->Mode(), effective.opacity);
         }
     }
     return result;

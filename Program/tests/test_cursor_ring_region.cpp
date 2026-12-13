@@ -14,6 +14,7 @@
 #include <QPointingDevice>
 #include <QScreen>
 #include <QTabletEvent>
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -271,6 +272,51 @@ void TestScreenMatchesFullRepaintWithBigRing() {
               << std::endl;
 }
 
+// Anel do cursor em volta do centro da imagem: quantos pontos do círculo foram pintados de claro.
+int LightRingPoints(bool erases) {
+    constexpr int kImageSide = 200;
+    constexpr double kRingDiameter = 120;
+    constexpr int kSamples = 360;
+    constexpr int kLightLevel = 200;
+    QImage image(kImageSide, kImageSide, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::black);
+    QPainter painter(&image);
+    const Vec2 center(kImageSide / 2.0, kImageSide / 2.0);
+    CanvasOverlayRenderer::DrawBrushCursor(painter, 1.0, center, kRingDiameter, erases);
+    painter.end();
+
+    int light = 0;
+    for (int i = 0; i < kSamples; ++i) {
+        const double angle = i * 2.0 * 3.14159265358979323846 / kSamples;
+        const int x = static_cast<int>(std::lround(center.x + kRingDiameter / 2.0 * std::cos(angle)));
+        const int y = static_cast<int>(std::lround(center.y + kRingDiameter / 2.0 * std::sin(angle)));
+        // O traçado do círculo pode cair um pixel ao lado do ponto calculado: vale a vizinhança.
+        int brightest = 0;
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                brightest = std::max(brightest, qGray(image.pixel(x + dx, y + dy)));
+            }
+        }
+        if (brightest >= kLightLevel) {
+            ++light;
+        }
+    }
+    return light;
+}
+
+// Com a cor transparente o pincel apaga: o anel sai tracejado para avisar. O anel inteiro continua
+// no mesmo lugar e com o mesmo tamanho (a região de repintura não muda).
+void TestDashedRingWhenErasing() {
+    std::cout << "[Teste 4] Anel tracejado quando o pincel vai apagar..." << std::endl;
+    const int solid = LightRingPoints(false);
+    const int dashed = LightRingPoints(true);
+    std::cout << "  pontos claros no anel: inteiro " << solid << ", tracejado " << dashed << " (de 360)" << std::endl;
+    constexpr int kMinSolidPoints = 350;       // anel inteiro: praticamente todos os pontos claros
+    constexpr int kMinGapPoints = 50;          // tracejado: uma parte boa do círculo fica sem o claro
+    assert(solid >= kMinSolidPoints);
+    assert(dashed > kMinGapPoints && dashed <= solid - kMinGapPoints);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -278,6 +324,7 @@ int main(int argc, char** argv) {
     TestRegionCoversEveryRingPixel();
     TestRegionOnlyWhenItShrinksTheArea();
     TestScreenMatchesFullRepaintWithBigRing();
+    TestDashedRingWhenErasing();
     std::cout << "CursorRingRegion: todos os testes passaram." << std::endl;
     return 0;
 }

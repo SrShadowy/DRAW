@@ -1,5 +1,6 @@
 #include "renderer.hpp"
 #include "tile_pixel_convert.hpp"
+#include "../core/layer_tree.hpp"
 #include <algorithm>
 #include <thread>
 
@@ -56,19 +57,14 @@ void Renderer::ResolveTileLayers(const Canvas& canvas, int32_t tx, int32_t ty, s
             continue;
         }
 
-        // Resolução antecipada de pasta pai (O(1) via índice de camadas)
-        float folder_opacity = 1.0f;
-        if (layer->ParentFolderId() != 0) {
-            const Layer* folder = canvas.FindLayerById(layer->ParentFolderId());
-            if (folder) {
-                if (!folder->IsVisible()) {
-                    continue;
-                }
-                folder_opacity = folder->Opacity();
-            }
+        // F38: visibilidade e opacidade valem pela cadeia inteira de pastas, resolvida uma vez por
+        // camada, antes do laço de pixel. Camada na raiz não percorre nada.
+        const EffectiveLayerState effective = ResolveEffectiveLayerState(canvas, *layer);
+        if (!effective.visible) {
+            continue;
         }
 
-        const float total_opacity = layer->Opacity() * folder_opacity;
+        const float total_opacity = effective.opacity;
         if (total_opacity <= 0.0f) {
             continue;
         }

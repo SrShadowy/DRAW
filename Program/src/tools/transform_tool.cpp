@@ -54,6 +54,7 @@ void TransformTool::Begin(Canvas& canvas) {
 
     is_pasted_layer_ = false;
     pasted_layer_id_ = 0;
+    group_targets_.clear();
 
     src_rect_ = ResolveTransformSourceRect(canvas, *layer, /*respect_selection=*/true);
     orig_tiles_.clear();
@@ -62,6 +63,11 @@ void TransformTool::Begin(Canvas& canvas) {
     const Selection* sel_ptr = canvas.GetSelection().HasSelection() ? &canvas.GetSelection() : nullptr;
     captured_image_ = CaptureAndClearLayerRegion(*layer, src_rect_, sel_ptr);
 
+    ResetFrameToSource();
+}
+
+// O quadro começa em cima da área capturada, sem distorção, com a ferramenta ligada.
+void TransformTool::ResetFrameToSource() {
     dst_rect_ = QRectF(src_rect_.x0, src_rect_.y0, captured_image_.width(), captured_image_.height());
     ResetCornersFromRect(dst_rect_, corners_);
     is_distorted_ = false;
@@ -80,6 +86,7 @@ void TransformTool::BeginPastedLayer(Canvas& canvas, int layer_id) {
 
     is_pasted_layer_ = true;
     pasted_layer_id_ = layer_id;
+    group_targets_.clear();
 
     src_rect_ = ResolveTransformSourceRect(canvas, *layer, /*respect_selection=*/false);
     orig_tiles_.clear();
@@ -118,12 +125,7 @@ void TransformTool::FlipV() {
     FlipTransformVertical(corners_);
 }
 
-RectI TransformTool::Confirm(Canvas& canvas) {
-    if (!is_active_) {
-        return RectI();
-    }
-    Layer* layer = is_pasted_layer_ ? canvas.FindLayerById(pasted_layer_id_) : canvas.ActiveLayer();
-
+TransformTool::Placement TransformTool::ComputePlacement() const {
     const QPolygonF src_quad({
         QPointF(0, 0),
         QPointF(captured_image_.width(), 0),
@@ -132,29 +134,25 @@ RectI TransformTool::Confirm(Canvas& canvas) {
     });
     const QPolygonF dst_quad({corners_[0], corners_[1], corners_[2], corners_[3]});
 
-    QTransform xf;
-    const bool has_quad = is_distorted_ && QTransform::quadToQuad(src_quad, dst_quad, xf);
-    const QRect bounds = (is_distorted_ ? dst_quad.boundingRect().toAlignedRect() : dst_rect_.toAlignedRect());
+    Placement place;
+    place.has_quad = is_distorted_ && QTransform::quadToQuad(src_quad, dst_quad, place.xf);
+    place.bounds = (is_distorted_ ? dst_quad.boundingRect().toAlignedRect() : dst_rect_.toAlignedRect());
+    return place;
+}
 
-    const int dx0 = bounds.left();
-    const int dy0 = bounds.top();
-    const int dx1 = bounds.right();
-    const int dy1 = bounds.bottom();
-    const int dw = std::max(1, bounds.width());
-    const int dh = std::max(1, bounds.height());
+QImage TransformTool::Reshape(const QImage& image, const Placement& place) {
+    const int dw = std::max(1, place.bounds.width());
+    const int dh = std::max(1, place.bounds.height());
+    return place.has_quad
+        ? image.transformed(place.xf, Qt::SmoothTransformation)
+        : image.scaled(dw, dh, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+}
 
-    SnapshotTileRegion(layer, RectI(dx0, dy0, dx1, dy1), orig_tiles_, /*only_missing=*/true);
-
-    const QImage scaled = has_quad
-        ? captured_image_.transformed(xf, Qt::SmoothTransformation)
-        : captured_image_.scaled(dw, dh, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-
-    if (layer) {
-        BlitImageToLayer(*layer, scaled, dx0, dy0);
-        layer->Grid().PruneEmptyTiles();
-        layer->BumpRevision();
-    }
-
+RectI TransformTool::FinishConfirm(Canvas& canvas, const Placement& place) {
+    const int dx0 = place.bounds.left();
+    const int dy0 = place.bounds.top();
+    const int dx1 = place.bounds.right();
+    const int dy1 = place.bounds.bottom();
     UpdateSelectionAfterConfirm(canvas, is_distorted_, corners_, dx0, dy0, dx1, dy1);
 
     const RectI result(std::min(src_rect_.x0, dx0),
@@ -166,9 +164,37 @@ RectI TransformTool::Confirm(Canvas& canvas) {
     return result;
 }
 
+RectI TransformTool::Confirm(Canvas& canvas) {
+    if (!is_active_) {
+        return RectI();
+    }
+    if (IsGroup()) {
+        return ConfirmGroup(canvas);
+    }
+    Layer* layer = is_pasted_layer_ ? canvas.FindLayerById(pasted_layer_id_) : canvas.ActiveLayer();
+
+    const Placement place = ComputePlacement();
+    const int dx0 = place.bounds.left();
+    const int dy0 = place.bounds.top();
+    SnapshotTileRegion(layer, RectI(dx0, dy0, place.bounds.right(), place.bounds.bottom()), orig_tiles_,
+                       /*only_missing=*/true);
+
+    const QImage scaled = Reshape(captured_image_, place);
+
+    if (layer) {
+        BlitImageToLayer(*layer, scaled, dx0, dy0);
+        layer->Grid().PruneEmptyTiles();
+        layer->BumpRevision();
+    }
+    return FinishConfirm(canvas, place);
+}
+
 RectI TransformTool::Cancel(Canvas& canvas) {
     if (!is_active_) {
         return RectI();
+    }
+    if (IsGroup()) {
+        return CancelGroup(canvas);
     }
 
     if (is_pasted_layer_) {
@@ -183,15 +209,7 @@ RectI TransformTool::Cancel(Canvas& canvas) {
         if (layer) {
             // Devolve os ladrilhos guardados no Begin, byte a byte. Recolar `captured_image_`
             // (QImage pré-multiplicada) arredondava a borda semitransparente do desenho.
-            for (const auto& [key, tile] : orig_tiles_) {
-                const int32_t tx = SparseGrid::KeyToTileX(key);
-                const int32_t ty = SparseGrid::KeyToTileY(key);
-                if (tile) {
-                    *layer->Grid().GetOrCreateTile(tx, ty) = *tile;
-                } else {
-                    layer->Grid().RemoveTile(tx, ty);
-                }
-            }
+            RestoreTileSnapshot(*layer, orig_tiles_);
         }
     }
 

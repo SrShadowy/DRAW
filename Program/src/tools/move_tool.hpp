@@ -15,8 +15,10 @@ public:
 
     [[nodiscard]] bool IsActive() const noexcept { return is_active_; }
 
-    // Inicia a movimentação da camada ativa na posição canvas_pos
-    bool MousePress(Canvas& canvas, Vec2 canvas_pos);
+    // Inicia a movimentação na posição canvas_pos. `target_ids` = camadas que andam juntas (F39:
+    // seleção do painel ou conteúdo de um grupo, ver CollectGestureTargets); vazio = só a camada
+    // ativa, com as guardas de sempre (visível, desbloqueada, raster, com conteúdo).
+    bool MousePress(Canvas& canvas, Vec2 canvas_pos, const std::vector<int>& target_ids = {});
 
     // Desloca a camada ativa para a posição atual canvas_pos
     bool MouseMove(Canvas& canvas, Vec2 canvas_pos, std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles);
@@ -27,21 +29,27 @@ public:
     // Cancela o movimento em andamento e restaura o estado original
     void Cancel(Canvas& canvas, std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles);
 
-    // Executa um deslocamento direto (usado por atalhos e botões de nudge 1px)
+    // Executa um deslocamento direto (usado por atalhos e botões de nudge 1px). `target_ids` como
+    // em MousePress. Várias camadas viram um passo de desfazer só.
     static bool Nudge(Canvas& canvas, HistoryManager& history, int32_t dx, int32_t dy,
-                      std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles);
+                      std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles,
+                      const std::vector<int>& target_ids = {});
+
+    // Uma camada que anda no gesto, com o que ela tinha antes de andar.
+    struct MovedLayer {
+        int id = 0;
+        SparseGrid orig_grid;
+        bool has_mask = false;
+        SparseGrid orig_mask_grid;
+        SparseGrid orig_wet_grid;   // F21h: a umidade anda com a tinta
+    };
 
 private:
     bool is_active_ = false;
-    int active_layer_id_ = 0;
+    std::vector<MovedLayer> layers_;
     Vec2 start_pos_{0, 0};
     int32_t last_dx_ = 0;
     int32_t last_dy_ = 0;
-
-    SparseGrid orig_grid_;
-    bool has_mask_ = false;
-    SparseGrid orig_mask_grid_;
-    SparseGrid orig_wet_grid_;   // F21h: a umidade anda com a tinta
 
     bool had_selection_ = false;
     Selection orig_selection_;

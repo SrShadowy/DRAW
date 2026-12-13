@@ -127,6 +127,7 @@ bool DocumentController::OpenFilePath(StartMain& window, const QString& path) {
     if (IsOk(window.file_manager_.OpenDocument(path.toStdString(), *new_can, &load_report))) {
         WarnAboutDamagedTiles(window, path, load_report.dropped_tiles);
         OpenCanvasAsDocument(window, new_can, QFileInfo(path).fileName(), path);
+        window.settings_store_.AddRecentFile(path);   // F50
         return true;
     }
 
@@ -205,6 +206,7 @@ bool DocumentController::ImportImageAsLayer(StartMain& window, const QString& pa
         window.navigator_widget_->UpdateThumbnail(window.canvas_widget_->GetThumbnailImage(180, 180));
     }
     window.MarkDocumentModified();
+    window.settings_store_.AddRecentFile(path);   // F50
     return true;
 }
 
@@ -269,6 +271,7 @@ bool DocumentController::SaveFileAs(StartMain& window, int doc_index) {
         }
         window.autosave_manager_.OnDocumentSaved(idx);
         window.UpdateDocTitle(idx);
+        window.settings_store_.AddRecentFile(path);   // F50
         return true;
     }
 

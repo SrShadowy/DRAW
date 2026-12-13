@@ -1,6 +1,7 @@
 #include "window_layout_builder.hpp"
 #include "../canvas/floating_canvas_host.hpp"
 #include "../canvas/floating_canvas_controller.hpp"
+#include "../canvas/canvas_selection_handler.hpp"
 #include "../canvas/canvas_snapshot_view.hpp"
 #include "../color/color_palette_widget.hpp"
 #include "../document/doc_tab_bar.hpp"
@@ -78,6 +79,10 @@ void WindowLayoutBuilder::SetupDocks(StartMain& window) {
 
     window.layer_panel_widget_ = new LayerPanelWidget(window.canvas_, &window);
     window.layer_panel_widget_->SetHistoryManager(&window.canvas_widget_->History());
+    // F39a: mover e transformar alcançam as camadas selecionadas no painel.
+    CanvasSelectionHandler::SetLayerSelectionProvider(*window.canvas_widget_, [panel = window.layer_panel_widget_]() {
+        return panel->SelectionState().SelectedIds();
+    });
     window.dock_layer_ = ui->DockLayer;
     window.dock_layer_->setWidget(window.layer_panel_widget_);
 }

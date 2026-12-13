@@ -357,13 +357,18 @@ void CanvasOverlayRenderer::DrawStraightLineGuide(QPainter& painter, Vec2 p0, Ve
     painter.drawLine(QPointF(p0.x, p0.y), QPointF(p1.x, p1.y));
 }
 
-void CanvasOverlayRenderer::DrawBrushCursor(QPainter& painter, double zoom, Vec2 cursor_pos, double brush_size) {
+void CanvasOverlayRenderer::DrawBrushCursor(QPainter& painter, double zoom, Vec2 cursor_pos, double brush_size,
+                                            bool erases) {
     double r = brush_size * 0.5;
     double iz = 1.0 / std::max(0.01, zoom);
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(QColor(30, 30, 30, 160), iz * 2.0));
     painter.drawEllipse(QPointF(cursor_pos.x, cursor_pos.y), r, r);
-    painter.setPen(QPen(QColor(255, 255, 255, 220), iz));
+    QPen ring(QColor(255, 255, 255, 220), iz);
+    if (erases) {
+        ring.setDashPattern({kEraseRingDashPx, kEraseRingDashPx});
+    }
+    painter.setPen(ring);
     painter.drawEllipse(QPointF(cursor_pos.x, cursor_pos.y), r, r);
     painter.drawPoint(QPointF(cursor_pos.x, cursor_pos.y));
 }

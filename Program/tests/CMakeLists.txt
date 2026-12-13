@@ -118,6 +118,8 @@ draw_suite_test(test_suite_engine CanvasRecoveryHistory test_canvas_recovery_his
 draw_suite_test(test_suite_engine CanvasResize test_canvas_resize.cpp)
 # F25 — máscara de camada: compositor, criar/excluir/aplicar, desfazer e .draw.
 draw_suite_test(test_suite_engine LayerMask test_layer_mask.cpp)
+# F38/F39a — grupos aninhados (visibilidade e opacidade pela cadeia) e alvos de mover/transformar.
+draw_suite_test(test_suite_engine LayerTree test_layer_tree.cpp)
 
 draw_add_test(test_move_tool MoveTool ""
     test_move_tool.cpp
@@ -144,6 +146,8 @@ set_property(SOURCE test_linework_io_robustness.cpp APPEND PROPERTY COMPILE_DEFI
 draw_suite_test(test_suite_engine LineworkEditing test_linework_editing.cpp)
 
 draw_suite_test(test_suite_ui LineworkUi test_linework_ui.cpp)
+# F38/F39 — grupos no canvas real: olho do grupo de cima, mover e Ctrl+T no conteúdo do grupo.
+draw_suite_test(test_suite_ui GroupGesturesUi test_group_gestures_ui.cpp)
 
 draw_suite_test(test_suite_engine LineworkHistory test_linework_history.cpp)
 
@@ -270,6 +274,9 @@ draw_add_test(test_shortcut_registry ShortcutRegistry Qt6::Gui
 )
 # Nivel UI: StartMain real (teclado + menus seguem o registry) e a pagina Preferencias -> Atalhos.
 draw_suite_test(test_suite_ui ShortcutsUi test_shortcuts_ui.cpp)
+
+# F50 — "Abrir recente": lista no settings.bin e submenu do menu Arquivo.
+draw_suite_test(test_suite_ui RecentFilesUi test_recent_files_ui.cpp)
 
 # F43 — formatos do seletor de cor (triângulo, esfera cromática, quadrado) e sliders debaixo da roda.
 draw_suite_test(test_suite_ui ColorWheelShapes test_color_wheel_shapes.cpp)

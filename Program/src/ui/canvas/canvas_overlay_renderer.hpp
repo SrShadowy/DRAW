@@ -15,6 +15,9 @@
 namespace Draw {
 
 // Renderizador especializado de fundo, guias, cursores e sobreposições do Canvas
+// Anel do cursor quando o pincel vai apagar (cor transparente): traço e vão, em larguras da linha.
+inline constexpr double kEraseRingDashPx = 4;
+
 class CanvasOverlayRenderer {
 public:
     // Papel da folha (cor ou xadrez de transparência) e, em DrawPaper, o contorno dela.
@@ -78,7 +81,9 @@ public:
     // F23e: laço em andamento (balde), com o mesmo desenho da pré-visualização da seleção.
     static void DrawLassoPreview(QPainter& painter, const std::vector<Vec2>& points);
     static void DrawStraightLineGuide(QPainter& painter, Vec2 p0, Vec2 p1);
-    static void DrawBrushCursor(QPainter& painter, double zoom, Vec2 cursor_pos, double brush_size);
+    // `erases`: o pincel está com a cor transparente e o traço vai apagar; o anel sai tracejado.
+    static void DrawBrushCursor(QPainter& painter, double zoom, Vec2 cursor_pos, double brush_size,
+                                bool erases = false);
     static QImage CreateThumbnailImage(const std::unordered_map<uint64_t, QImage>& tile_cache,
                                        int32_t canvas_width, int32_t canvas_height,
                                        int max_w, int max_h);

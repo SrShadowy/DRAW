@@ -7,7 +7,9 @@
 #include <QRectF>
 #include <QCursor>
 #include <algorithm>
+#include <QTransform>
 #include <unordered_map>
+#include <vector>
 
 namespace Draw {
 
@@ -74,7 +76,27 @@ public:
         pasted_layer_id_ = 0;
     }
 
+    // F39c — transformar várias camadas com o mesmo gesto. Cada alvo guarda os ladrilhos de antes
+    // (para cancelar e para o desfazer); as camadas continuam separadas.
+    struct GroupTarget {
+        int layer_id = 0;
+        std::unordered_map<uint64_t, TilePtr> orig_tiles;
+    };
+    [[nodiscard]] bool IsGroup() const noexcept {
+        return !group_targets_.empty();
+    }
+    [[nodiscard]] const std::vector<GroupTarget>& GroupTargets() const noexcept {
+        return group_targets_;
+    }
+    // Depois de confirmar e registrar no histórico: a próxima transformação volta a ser de uma camada.
+    void ResetGroupState() noexcept {
+        group_targets_.clear();
+    }
+
     void Begin(Canvas& canvas);
+    // F39c: começa a transformação das camadas `layer_ids` (ver CollectGestureTargets). O gizmo
+    // cobre a seleção ou a união do conteúdo delas; sem conteúdo em nenhuma, não começa.
+    void BeginGroup(Canvas& canvas, const std::vector<int>& layer_ids);
     void BeginPastedLayer(Canvas& canvas, int layer_id);
     RectI Confirm(Canvas& canvas);
     RectI Cancel(Canvas& canvas);
@@ -93,6 +115,21 @@ public:
     [[nodiscard]] Qt::CursorShape GetCursor(Vec2 canvas_pos) const;
 
 private:
+    // Para onde a imagem capturada vai: a matriz (quando o quadro foi girado/distorcido) e a caixa
+    // de destino no canvas. Uma por confirmação, a mesma para todas as camadas do gesto.
+    struct Placement {
+        QTransform xf;
+        bool has_quad = false;
+        QRect bounds;
+    };
+    [[nodiscard]] Placement ComputePlacement() const;
+    [[nodiscard]] static QImage Reshape(const QImage& image, const Placement& place);
+    // Ajusta a seleção, desliga a ferramenta e devolve a área a recompor.
+    RectI FinishConfirm(Canvas& canvas, const Placement& place);
+    RectI ConfirmGroup(Canvas& canvas);
+    RectI CancelGroup(Canvas& canvas);
+    void ResetFrameToSource();
+
     TransformHandle HitTest(Vec2 canvas_pos) const;
     QRectF GetHandleRect(TransformHandle handle) const;
 
@@ -109,6 +146,7 @@ private:
 
     QImage captured_image_;
     std::unordered_map<uint64_t, TilePtr> orig_tiles_;
+    std::vector<GroupTarget> group_targets_;   // F39c: vazio = transformação de uma camada só
     Vec2 drag_start_pos_{0, 0};
     QRectF drag_start_rect_;
     QPointF drag_start_corners_[4];

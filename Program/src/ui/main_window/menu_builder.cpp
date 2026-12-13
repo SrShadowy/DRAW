@@ -1,4 +1,5 @@
 #include "menu_builder.hpp"
+#include "recent_files_menu.hpp"
 #include "../coop/coop_controller.hpp"
 #include "startmain.h"
 #include "ui_startmain.h"
@@ -41,6 +42,7 @@ void RunLayerFilterDialog(StartMain& window) {
 void ConnectFileMenu(StartMain& window, Ui::StartMain* ui) {
     ConnectTriggered(ui->actionNovo, &window, &StartMain::OnNewFile);
     ConnectTriggered(ui->actionAbrir, &window, &StartMain::OnOpenFile);
+    RecentFilesMenu::Install(window, *ui->menuArquivo, ui->actionImportarImagem);   // F50
 
     ConnectTriggered(ui->actionImportarImagem, &window, &StartMain::OnImportImage);
 

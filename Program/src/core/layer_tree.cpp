@@ -1,0 +1,98 @@
+#include "layer_tree.hpp"
+#include <algorithm>
+#include <array>
+
+namespace Draw {
+
+namespace {
+
+// Pastas acima de uma camada, da mais próxima para a raiz. Para na raiz, numa pasta que não existe,
+// numa pasta já visitada (ciclo) ou no teto de profundidade.
+class FolderChain {
+public:
+    FolderChain(const Canvas& canvas, const Layer& layer) noexcept {
+        int folder_id = layer.ParentFolderId();
+        while (folder_id != 0 && count_ < kMaxFolderDepth) {
+            const Layer* folder = canvas.FindLayerById(folder_id);
+            if (!folder || Contains(folder)) {
+                break;
+            }
+            folders_[static_cast<size_t>(count_++)] = folder;
+            folder_id = folder->ParentFolderId();
+        }
+    }
+
+    [[nodiscard]] const Layer* const* begin() const noexcept { return folders_.data(); }
+    [[nodiscard]] const Layer* const* end() const noexcept { return folders_.data() + count_; }
+
+private:
+    [[nodiscard]] bool Contains(const Layer* folder) const noexcept {
+        return std::find(begin(), end(), folder) != end();
+    }
+
+    std::array<const Layer*, kMaxFolderDepth> folders_{};
+    int count_ = 0;
+};
+
+[[nodiscard]] bool ContainsId(const std::vector<int>& ids, int id) noexcept {
+    return std::find(ids.begin(), ids.end(), id) != ids.end();
+}
+
+} // namespace
+
+EffectiveLayerState ResolveEffectiveLayerState(const Canvas& canvas, const Layer& layer) noexcept {
+    EffectiveLayerState state;
+    state.visible = layer.IsVisible();
+    state.opacity = layer.Opacity();
+    if (layer.ParentFolderId() == 0) {
+        return state;   // camada na raiz: o caso comum não percorre nada
+    }
+    for (const Layer* folder : FolderChain(canvas, layer)) {
+        state.visible = state.visible && folder->IsVisible();
+        state.opacity *= folder->Opacity();
+    }
+    return state;
+}
+
+bool IsLayerEffectivelyVisible(const Canvas& canvas, const Layer& layer) noexcept {
+    return ResolveEffectiveLayerState(canvas, layer).visible;
+}
+
+bool IsInsideFolder(const Canvas& canvas, const Layer& layer, int folder_id) noexcept {
+    if (folder_id == 0) {
+        return false;
+    }
+    for (const Layer* folder : FolderChain(canvas, layer)) {
+        if (folder->Id() == folder_id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::vector<int> CollectGestureTargets(const Canvas& canvas, const std::vector<int>& selected_ids) {
+    std::vector<int> roots = selected_ids;
+    if (const Layer* active = canvas.ActiveLayer()) {
+        roots.push_back(active->Id());
+    }
+
+    std::vector<int> targets;
+    for (size_t index = 0; index < canvas.LayerCount(); ++index) {
+        const Layer* layer = canvas.GetLayer(index);
+        if (!layer || layer->Type() != LayerType::Raster || layer->IsLocked()) {
+            continue;
+        }
+        bool reached = ContainsId(roots, layer->Id());
+        bool locked_above = false;
+        for (const Layer* folder : FolderChain(canvas, *layer)) {
+            reached = reached || ContainsId(roots, folder->Id());
+            locked_above = locked_above || folder->IsLocked();
+        }
+        if (reached && !locked_above) {
+            targets.push_back(layer->Id());
+        }
+    }
+    return targets;
+}
+
+} // namespace Draw

@@ -233,13 +233,16 @@ void DocumentTransaction::Commit() {
         return;
     }
     committed_ = true;
-    CommitLineworkLogs();
 
     if (parent_) {
         // Operação aninhada: delegada à transação pai
+        CommitLineworkLogs();
         return;
     }
 
+    // F39: tudo o que a transação mudou vira UM passo de desfazer, mesmo tocando várias camadas.
+    history_.BeginBatch();
+    CommitLineworkLogs();
     for (const auto& [layer_id, tiles] : captured_tiles_) {
         PushTileHistory(layer_id);
     }
@@ -250,6 +253,7 @@ void DocumentTransaction::Commit() {
         }
     }
     CommitMaskOnlyLayers();
+    history_.EndBatch(description_);
 }
 
 void DocumentTransaction::Rollback() {

@@ -90,6 +90,7 @@ set(ENGINE_SOURCES
     src/core/document_transaction.cpp
     src/core/document_transaction_mask.cpp
     src/core/layer_mask.cpp
+    src/core/layer_tree.cpp
     src/core/wet_paint_dry.cpp
     src/core/logger.cpp
     src/brush/stabilizer.cpp
@@ -170,6 +171,7 @@ set(ENGINE_SOURCES
     src/io/user_settings_update_io.cpp
     src/io/user_settings_input_io.cpp
     src/io/user_settings_color_io.cpp
+    src/io/user_settings_recent_io.cpp
     src/io/workspace_profile_io.cpp
     src/io/abr_reader.cpp
     src/io/utf16_text.cpp
@@ -295,6 +297,7 @@ set(UI_SOURCES
     src/ui/canvas/canvas_navigation_handler.cpp
     src/ui/canvas/selection_cursor.cpp
     src/ui/canvas/canvas_selection_handler.cpp
+    src/ui/canvas/canvas_selection_targets.cpp
     src/ui/canvas/canvas_selection_morph.cpp
     src/ui/canvas/canvas_selection_history.cpp
     src/ui/canvas/canvas_resize_handler.cpp
@@ -308,6 +311,7 @@ set(UI_SOURCES
     src/ui/preferences/theme_editor_page.cpp
     src/ui/preferences/theme_editor_support.cpp
     src/ui/main_window/menu_builder.cpp
+    src/ui/main_window/recent_files_menu.cpp
     src/ui/color/color_wheel_widget.cpp
     src/ui/color/color_wheel_geometry.cpp
     src/ui/color/color_wheel_paint.cpp
@@ -392,6 +396,7 @@ set(TOOL_SOURCES
     src/tools/transform_geometry.cpp
     src/tools/transform_overlay.cpp
     src/tools/transform_tool.cpp
+    src/tools/transform_tool_group.cpp
     src/tools/move_tool.cpp
     src/tools/stroke_guide.cpp
     src/tools/stroke_symmetry.cpp

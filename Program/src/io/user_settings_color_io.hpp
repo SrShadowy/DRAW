@@ -37,6 +37,8 @@ public:
     static bool Read(const uint8_t* data, size_t size, ColorPickerSettings& out);
     // Formato fora da lista volta ao padrão.
     static void Sanitize(ColorPickerSettings& settings) noexcept;
+    // Bytes do apêndice que começa em `data` (0 se não houver), para achar o seguinte.
+    [[nodiscard]] static size_t ChunkBytes(const uint8_t* data, size_t size) noexcept;
 };
 
 } // namespace Draw

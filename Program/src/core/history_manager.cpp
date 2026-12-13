@@ -91,10 +91,50 @@ size_t HistoryItem::Bytes() const noexcept {
     }
     b += SelectionMemoryBytes(selection_before);
     b += SelectionMemoryBytes(selection_after);
+    if (parts) {
+        for (const HistoryItem& part : *parts) {
+            b += part.Bytes();
+        }
+    }
     return b;
 }
 
+void HistoryManager::PushCompound(std::string description, std::vector<HistoryItem> parts) {
+    if (parts.empty()) {
+        return;
+    }
+    if (parts.size() == 1) {
+        Push(std::move(parts.front()));
+        return;
+    }
+    HistoryItem item;
+    item.type = HistoryType::Compound;
+    item.description = std::move(description);
+    item.parts = std::make_shared<std::vector<HistoryItem>>(std::move(parts));
+    Push(std::move(item));
+}
+
+void HistoryManager::BeginBatch() noexcept {
+    ++batch_depth_;
+}
+
+void HistoryManager::EndBatch(std::string description) {
+    if (batch_depth_ == 0) {
+        return;
+    }
+    if (--batch_depth_ > 0) {
+        return;
+    }
+    std::vector<HistoryItem> parts = std::move(batch_);
+    batch_.clear();
+    PushCompound(std::move(description), std::move(parts));
+}
+
 void HistoryManager::Push(HistoryItem item) {
+    if (batch_depth_ > 0) {
+        batch_.push_back(std::move(item));
+        return;
+    }
     const size_t item_bytes = item.Bytes();
     current_bytes_ += item_bytes;
     undo_stack_.push_back(std::move(item));

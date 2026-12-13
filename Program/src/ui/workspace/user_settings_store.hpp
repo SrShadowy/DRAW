@@ -42,6 +42,11 @@ public:
     void SetImagePalette(const std::vector<Draw::Color32>& palette);
     // F43: formato do seletor de cor. Mesma regra: vale na hora, grava depois, sem settingsChanged.
     void UpdateColorWheelShape(ColorWheelShape shape);
+    // F50: arquivos abertos por último ("Abrir recente"). Valem na hora e gravam depois, como as
+    // cores recentes. Avisam por recentFilesChanged, não por settingsChanged.
+    void AddRecentFile(const QString& path);
+    void RemoveRecentFile(const QString& path);
+    void ClearRecentFiles();
     // Volta aos padroes de fabrica (o dialogo "Restaurar padrões").
     void ResetToDefaults();
 
@@ -51,6 +56,7 @@ signals:
     void settingsChanged();
     // F30: o widget de amostras se atualiza sem disparar ApplyUserSettings (evita loop).
     void paletteChanged();
+    void recentFilesChanged();   // F50
 
 private:
     void MigrateLegacySettings();

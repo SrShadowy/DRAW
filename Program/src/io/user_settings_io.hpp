@@ -6,6 +6,7 @@
 #include "user_settings_update_io.hpp"
 #include "user_settings_input_io.hpp"
 #include "user_settings_color_io.hpp"
+#include "user_settings_recent_io.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -83,6 +84,8 @@ struct UserSettings {
     InputSettings input;
     // F43: formato do seletor de cor (anexo próprio, ver user_settings_color_io.hpp).
     ColorPickerSettings color_picker;
+    // F50: arquivos abertos por último (anexo próprio, ver user_settings_recent_io.hpp).
+    RecentFilesData recent_files;
 };
 
 class UserSettingsIO {

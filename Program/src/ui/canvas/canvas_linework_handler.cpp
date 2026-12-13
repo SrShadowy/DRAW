@@ -314,6 +314,16 @@ bool CanvasLineworkHandler::HandleKey(CanvasWidget& w, int key) {
     return false;
 }
 
+bool CanvasLineworkHandler::UndoPendingNode(CanvasWidget& w) {
+    auto& nodes = w.linework_state_.pending_nodes;
+    if (nodes.empty()) {
+        return false;
+    }
+    nodes.pop_back();
+    w.update();
+    return true;
+}
+
 void CanvasLineworkHandler::Cancel(CanvasWidget& w) {
     auto& st = w.linework_state_;
     st.freehand.clear();

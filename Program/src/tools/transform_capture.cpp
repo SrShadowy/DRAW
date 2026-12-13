@@ -1,4 +1,5 @@
 #include "transform_capture.hpp"
+#include "../render/renderer.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -109,6 +110,91 @@ QImage CaptureAndClearLayerRegion(Layer& layer,
 
     layer.Grid().PruneEmptyTiles();
     return captured;
+}
+
+void RestoreTileSnapshot(Layer& layer, const std::unordered_map<uint64_t, TilePtr>& orig_tiles) {
+    for (const auto& [key, tile] : orig_tiles) {
+        const int32_t tx = SparseGrid::KeyToTileX(key);
+        const int32_t ty = SparseGrid::KeyToTileY(key);
+        if (tile) {
+            *layer.Grid().GetOrCreateTile(tx, ty) = *tile;
+        } else {
+            layer.Grid().RemoveTile(tx, ty);
+        }
+    }
+}
+
+RectI ResolveGroupSourceRect(const Canvas& canvas, const std::vector<Layer*>& layers) {
+    if (canvas.GetSelection().HasSelection()) {
+        return canvas.GetSelection().Bounds();
+    }
+    RectI united;
+    for (Layer* layer : layers) {
+        layer->Grid().PruneEmptyTiles();
+        const RectI bounds = layer->Grid().ContentBounds();
+        if (bounds.IsEmpty()) {
+            continue;
+        }
+        if (united.IsEmpty()) {
+            united = bounds;
+            continue;
+        }
+        united = RectI(std::min(united.x0, bounds.x0), std::min(united.y0, bounds.y0),
+                       std::max(united.x1, bounds.x1), std::max(united.y1, bounds.y1));
+    }
+    return united;
+}
+
+QImage ComposeLayersPreview(const Canvas& canvas,
+                            const std::vector<int>& layer_ids,
+                            const RectI& src_rect,
+                            const Selection* selection) {
+    const int sw = std::max(1, src_rect.Width());
+    const int sh = std::max(1, src_rect.Height());
+    const int32_t rx0 = src_rect.x0;
+    const int32_t ry0 = src_rect.y0;
+    const int32_t rx1 = rx0 + sw;
+    const int32_t ry1 = ry0 + sh;
+
+    QImage preview(sw, sh, QImage::Format_ARGB32_Premultiplied);
+    preview.fill(Qt::transparent);
+
+    const bool has_selection = (selection != nullptr && selection->HasSelection());
+    const LayerFilter accept = [&layer_ids](const Layer& layer) {
+        return std::find(layer_ids.begin(), layer_ids.end(), layer.Id()) != layer_ids.end();
+    };
+    std::vector<TileRef> refs;
+    std::vector<Color32> composed(Tile::PIXEL_COUNT);
+
+    for (int32_t ty = FloorTileCoord(ry0); ty <= FloorTileCoord(ry1 - 1); ++ty) {
+        const int32_t tile_top = ty * Tile::SIZE;
+        const int32_t cy0 = std::max(ry0, tile_top);
+        const int32_t cy1 = std::min(ry1, tile_top + Tile::SIZE);
+
+        for (int32_t tx = FloorTileCoord(rx0); tx <= FloorTileCoord(rx1 - 1); ++tx) {
+            if (!Renderer::ComposeTileStraight(canvas, tx, ty, accept, refs, composed.data())) {
+                continue;
+            }
+            const int32_t tile_left = tx * Tile::SIZE;
+            const int32_t cx0 = std::max(rx0, tile_left);
+            const int32_t cx1 = std::min(rx1, tile_left + Tile::SIZE);
+
+            for (int32_t cy = cy0; cy < cy1; ++cy) {
+                QRgb* scan = reinterpret_cast<QRgb*>(preview.scanLine(cy - ry0));
+                const Color32* row = composed.data() + static_cast<size_t>(cy - tile_top) * Tile::SIZE;
+                for (int32_t cx = cx0; cx < cx1; ++cx) {
+                    if (has_selection && !selection->IsSelected(cx, cy)) {
+                        continue;
+                    }
+                    const Color32 pixel = row[cx - tile_left];
+                    if (pixel.a > 0) {
+                        scan[cx - rx0] = qRgba(pixel.r, pixel.g, pixel.b, pixel.a);
+                    }
+                }
+            }
+        }
+    }
+    return preview;
 }
 
 void BlitImageToLayer(Layer& layer, const QImage& img, int32_t dst_x0, int32_t dst_y0) {

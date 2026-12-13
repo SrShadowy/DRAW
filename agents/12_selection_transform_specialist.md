@@ -15,6 +15,12 @@
 - **Transformação livre** (`Ctrl+T`): mover, escalar, girar, inclinar, distorcer e espelhar, com
   confirmação ou cancelamento. Os pixels originais ficam guardados até o fim, para o borrão de
   reamostragem não se acumular.
+- **Grupo e várias camadas**: com um grupo ativo, **Mover** e **Ctrl+T** agem em tudo o que está
+  dentro dele (subgrupos incluídos); com várias camadas marcadas no painel, agem em todas elas. As
+  camadas continuam separadas (não achata) e recebem a mesma transformação; o gesto inteiro é um
+  passo de desfazer. Sem seleção de pixels, o quadro do Ctrl+T cobre a união do conteúdo.
+  Camada oculta dentro do alvo viaja junto; bloqueada (ou dentro de grupo bloqueado) e Linework
+  ficam de fora. Numa sala do Draw Coop vale só a camada ativa.
 - `Shift` ao escalar mantém a proporção: no canto a escala acompanha a diagonal; na alça lateral
   a outra dimensão vem junto, centrada. No giro, `Shift` prende em passos de 15°.
 - **Ajuste fino pelas setas** (como Photoshop/Clip Studio): 1 px, `Shift` = 10 px. Com a

@@ -156,6 +156,36 @@ static void TestCurveAndLine() {
     assert(r.Model().Strokes().size() == 2);
 }
 
+// Curva/linha em andamento ainda não está no documento: o desfazer tira o último nó clicado, sem
+// tocar no que já foi desenhado. Sem nós pendentes, volta a ser o desfazer do documento.
+static void TestUndoDuringCurveRemovesLastNode() {
+    std::cout << "[Teste 3b] Desfazer no meio da curva tira o ultimo no, nao um traco antigo..." << std::endl;
+    Rig r;
+    r.widget->SetActiveTool(ToolId::LineworkPen);
+    r.Drag(Vec2(40, 220), Vec2(200, 230));
+    assert(r.Model().Strokes().size() == 1);
+
+    r.widget->SetActiveTool(ToolId::LineworkCurve);
+    r.Click(40, 40);
+    r.Click(120, 100);
+    r.Click(200, 40);
+    r.widget->Undo();                               // tira o terceiro nó
+    assert(r.Model().Strokes().size() == 1);        // o traço da caneta continua lá
+    r.Key(Qt::Key_Return);
+    assert(r.Model().Strokes().size() == 2);
+    assert(r.Model().Strokes()[1].nodes.size() == 2);
+
+    r.widget->Undo();                               // sem curva em andamento: desfaz a curva
+    assert(r.Model().Strokes().size() == 1);
+
+    r.Click(60, 60);
+    r.widget->Undo();                               // tira o único nó: a curva em andamento acaba
+    r.Key(Qt::Key_Return);
+    assert(r.Model().Strokes().size() == 1);
+    r.widget->Undo();                               // agora sim, o traço da caneta
+    assert(r.Model().Empty());
+}
+
 static void TestEditAndPressure() {
     std::cout << "[Teste 4] Edit arrasta/apaga nó; Pressure muda a pressão; cada um = 1 undo..." << std::endl;
     Rig r;
@@ -316,6 +346,7 @@ int main(int argc, char* argv[]) {
     TestPenCreatesStrokeAndUndo();
     TestRasterToolsDoNotWrite();
     TestCurveAndLine();
+    TestUndoDuringCurveRemovesLastNode();
     TestEditAndPressure();
     TestWeightColorEraser();
     TestCropTranslatesNodesAndUndoRestoresModel();

@@ -1,4 +1,5 @@
 #include "canvas_widget.hpp"
+#include "canvas_linework_handler.hpp"
 #include "canvas_overlay_renderer.hpp"
 #include "canvas_stroke_handler.hpp"
 #include "canvas_selection_handler.hpp"
@@ -107,6 +108,8 @@ void CanvasWidget::Undo() {
         CanvasSelectionHandler::CancelTransform(*this);
         return;
     }
+    // Antes do coop e do histórico: os nós pendentes são só desta tela, não do documento.
+    if (CanvasLineworkHandler::UndoPendingNode(*this)) return;
     if (CoopInSession()) {
         if (coop_hooks_.request_undo) {
             coop_hooks_.request_undo();

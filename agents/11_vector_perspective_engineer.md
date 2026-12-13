@@ -6,6 +6,9 @@ Na camada Linework, o traço continua editável depois de desenhado.
 - A curva passa pelos nós (Catmull-Rom) ou os liga por retas.
 - **Ferramentas**: caneta, curva, linha, editar nós, pressão, espessura, cor e borracha.
 - Os pixels da camada são gerados a partir do modelo; ferramentas raster não pintam nela.
+- **Desfazer**: cada traço, edição de nó ou passada de borracha é um passo. Com uma curva ou
+  linha em andamento (nós clicados, antes do Enter), o desfazer tira o último nó clicado e não
+  mexe no que já foi desenhado; sem nós pendentes, volta a desfazer o documento.
 - O `.draw` guarda o modelo vetorial; o `.sai2` recebe só os pixels.
 
 ## Régua e perspectiva (guia do traço)

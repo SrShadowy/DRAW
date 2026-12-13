@@ -21,6 +21,9 @@ public:
     static bool HandleKey(CanvasWidget& w, int key);
     // Descarta traço em andamento e desfaz arrasto aberto (troca de ferramenta).
     static void Cancel(CanvasWidget& w);
+    // Desfazer com Curve/Line em andamento: tira o último nó clicado. A curva ainda não está no
+    // documento, então não mexe no histórico. false = não havia nó pendente (segue o desfazer comum).
+    static bool UndoPendingNode(CanvasWidget& w);
     // Prévia e alças, em coordenadas de canvas (painter já com a transformação de visão).
     static void DrawOverlay(QPainter& painter, CanvasWidget& w);
 };

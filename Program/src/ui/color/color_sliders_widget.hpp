@@ -27,9 +27,14 @@ private:
     void OnRgbSlidersChanged();
     void OnHsvSlidersChanged();
     void UpdateUiFromColor();
+    void UpdateRgbSlidersFromColor();
 
     Color32 current_color_{230, 40, 40, 255};
     bool updating_ = false;
+    // O que os sliders H e S mostram quando a cor não define o valor: cinza, branco e preto não
+    // têm matiz, e preto também não tem saturação. Sem isso o slider voltava para 0 sozinho.
+    int kept_hue_ = 0;
+    int kept_saturation_ = 0;
 
     QSlider* r_slider_ = nullptr;
     QSlider* g_slider_ = nullptr;

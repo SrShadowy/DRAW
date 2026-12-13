@@ -422,6 +422,7 @@ private:
     std::vector<StrokePoint> auto_shape_points_;   // F26: pontos do traço em andamento
     AutoShapeHint auto_shape_hint_;                // F26: aviso no overlay enquanto segura
     LineworkToolState linework_state_;
+    std::function<std::vector<int>()> selected_layer_ids_;   // F39a: seleção do painel de camadas
     Vec2 cursor_canvas_pos_{0, 0};
     QRect last_cursor_screen_rect_;
     QRect last_guide_screen_rect_;   // linha-guia do Shift no último quadro (para apagá-la)

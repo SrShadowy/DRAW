@@ -70,6 +70,7 @@ void UserSettingsIO::Sanitize(UserSettings& s) noexcept {
         s.input = InputSettings{};   // F48: tabela com conflito não chega ao canvas
     }
     UserSettingsColorIO::Sanitize(s.color_picker);
+    UserSettingsRecentIO::Sanitize(s.recent_files);
 }
 
 bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings) {
@@ -126,6 +127,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsUpdateIO::Write(writer.Stream(), sane.updates);                // F37
     UserSettingsInputIO::Write(writer.Stream(), sane.input);                   // F48
     UserSettingsColorIO::Write(writer.Stream(), sane.color_picker);            // F43
+    UserSettingsRecentIO::Write(writer.Stream(), sane.recent_files);           // F50
     return writer.Commit() == Status::Success;
 }
 
@@ -214,6 +216,10 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     const size_t color_at = input_at + UserSettingsInputIO::ChunkBytes(bytes.data() + input_at,
                                                                        bytes.size() - input_at);
     UserSettingsColorIO::Read(bytes.data() + color_at, bytes.size() - color_at, s.color_picker);
+    // F50: depois do seletor de cor. Ausente/corrompido = lista de recentes vazia.
+    const size_t recent_at = color_at + UserSettingsColorIO::ChunkBytes(bytes.data() + color_at,
+                                                                        bytes.size() - color_at);
+    UserSettingsRecentIO::Read(bytes.data() + recent_at, bytes.size() - recent_at, s.recent_files);
     Sanitize(s);
     out = std::move(s);
     return true;

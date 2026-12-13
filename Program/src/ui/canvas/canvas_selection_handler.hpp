@@ -2,6 +2,8 @@
 
 #include "../../core/types.hpp"
 #include "../../core/canvas.hpp"
+#include <functional>
+#include <vector>
 
 namespace Draw {
 
@@ -25,6 +27,11 @@ public:
     static void MorphSelection(CanvasWidget& widget, int32_t delta_px, bool round_corner);
     static void ClearSelection(CanvasWidget& widget);
     static void FillSelection(CanvasWidget& widget);
+    // F39a (canvas_selection_targets.cpp): de onde o canvas lê as camadas selecionadas no painel.
+    static void SetLayerSelectionProvider(CanvasWidget& widget, std::function<std::vector<int>()> provider);
+    // F39: camadas que mover e transformar alcançam (seleção do painel + conteúdo de grupo). Vazio
+    // = só a camada ativa, pelo caminho de sempre.
+    [[nodiscard]] static std::vector<int> GestureTargets(const CanvasWidget& widget);
     static void StartTransform(CanvasWidget& widget);
     static void ConfirmTransform(CanvasWidget& widget);
     static void CancelTransform(CanvasWidget& widget);

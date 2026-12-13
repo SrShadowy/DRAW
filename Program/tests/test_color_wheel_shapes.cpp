@@ -280,6 +280,66 @@ void TestShapeSurvivesRestart() {
     assert(window.SettingsStore().Settings().color_picker.wheel_shape == kDefaultColorWheelShape);
 }
 
+// Sliders HSV: 0 = H (0–359), 1 = S, 2 = V (0–100), na ordem em que aparecem na aba.
+struct HsvSliders {
+    QSlider* h = nullptr;
+    QSlider* s = nullptr;
+    QSlider* v = nullptr;
+};
+
+HsvSliders FindHsvSliders(ColorSlidersWidget& widget) {
+    HsvSliders found;
+    for (QSlider* slider : widget.findChildren<QSlider*>()) {
+        if (slider->maximum() == kChannelMax) {
+            continue;                                   // os três de RGB
+        }
+        if (!found.h) {
+            found.h = slider;
+        } else if (!found.s) {
+            found.s = slider;
+        } else if (!found.v) {
+            found.v = slider;
+        }
+    }
+    assert(found.h && found.s && found.v);
+    return found;
+}
+
+void TestHueSliderHoldsOnGray() {
+    std::cout << "[8] sliders H e S seguram a posicao em branco, cinza e preto..." << std::endl;
+    ColorSlidersWidget widget;
+    const HsvSliders hsv = FindHsvSliders(widget);
+    int signals_seen = 0;
+    QObject::connect(&widget, &ColorSlidersWidget::colorChanged, [&](Color32) { ++signals_seen; });
+
+    // Branco não tem matiz: mexer no H não muda a cor, mas o slider fica onde a pessoa pôs.
+    widget.SetColor(Color32(255, 255, 255, 255));
+    hsv.h->setValue(200);
+    assert(hsv.h->value() == 200);
+    assert(widget.CurrentColor() == Color32(255, 255, 255, 255));
+    // Subindo a saturação, a matiz escolhida aparece.
+    hsv.s->setValue(100);
+    assert(hsv.h->value() == 200 && hsv.s->value() == 100);
+    const QColor expected = QColor::fromHsvF(200 / 360.0f, 1.0f, 1.0f);
+    assert(widget.CurrentColor() == Color32(expected.red(), expected.green(), expected.blue(), 255));
+
+    // Preto não tem matiz nem saturação: os dois sliders ficam.
+    hsv.s->setValue(80);
+    hsv.v->setValue(0);
+    assert(widget.CurrentColor() == Color32(0, 0, 0, 255));
+    assert(hsv.h->value() == 200 && hsv.s->value() == 80);
+    hsv.h->setValue(120);
+    assert(hsv.h->value() == 120 && hsv.s->value() == 80);
+
+    // Cor que vem de fora (roda, paleta): com matiz, os sliders seguem; cinza, o H fica.
+    widget.SetColor(Color32(255, 0, 0, 255));
+    assert(hsv.h->value() == 0 && hsv.s->value() == 100 && hsv.v->value() == 100);
+    hsv.h->setValue(240);
+    widget.SetColor(Color32(128, 128, 128, 255));
+    assert(hsv.h->value() == 240 && hsv.s->value() == 0);
+    assert(signals_seen > 0);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -294,7 +354,8 @@ int main(int argc, char** argv) {
     TestDragOutsideClamps();
     TestSlidersBelowWheel();
     TestShapeSurvivesRestart();
+    TestHueSliderHoldsOnGray();
 
-    std::cout << "[PASS] ColorWheelShapes: all 7 checks passed." << std::endl;
+    std::cout << "[PASS] ColorWheelShapes: all 8 checks passed." << std::endl;
     return 0;
 }

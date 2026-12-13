@@ -169,7 +169,12 @@ void CanvasSelectionHandler::StartTransform(CanvasWidget& widget) {
     if (widget.transform_tool_.IsActive()) {
         return;
     }
-    widget.transform_tool_.Begin(*widget.canvas_);
+    const std::vector<int> targets = GestureTargets(widget);
+    if (targets.empty()) {
+        widget.transform_tool_.Begin(*widget.canvas_);
+    } else {
+        widget.transform_tool_.BeginGroup(*widget.canvas_, targets);
+    }
     widget.RecompositeAll();
     UpdateLauncher(widget);
     widget.update();
@@ -179,6 +184,7 @@ void CanvasSelectionHandler::ConfirmTransform(CanvasWidget& widget) {
     if (widget.transform_tool_.IsActive()) {
         bool is_pasted = widget.transform_tool_.IsPastedLayer();
         int pasted_id = widget.transform_tool_.PastedLayerId();
+        const bool is_group = widget.transform_tool_.IsGroup();
         const Selection selection_before = widget.canvas_->GetSelection().SharedSnapshot();
         const size_t history_steps = widget.History().UndoSteps();
 
@@ -191,6 +197,18 @@ void CanvasSelectionHandler::ConfirmTransform(CanvasWidget& widget) {
                 widget.History().RecordAddLayer(static_cast<size_t>(idx), widget.canvas_->GetLayerPtr(static_cast<size_t>(idx)));
                 emit widget.historyChanged();
             }
+        } else if (is_group) {
+            // F39c: os ladrilhos de antes de todas as camadas entram numa transação só, que vira
+            // um passo de desfazer para o gesto inteiro.
+            auto tx = widget.BeginTransaction("Transformação Livre");
+            for (const TransformTool::GroupTarget& target : widget.transform_tool_.GroupTargets()) {
+                if (!target.orig_tiles.empty()) {
+                    tx.CaptureOldTiles(target.layer_id, target.orig_tiles);
+                }
+            }
+            tx.Commit();
+            widget.transform_tool_.ResetGroupState();
+            emit widget.historyChanged();
         } else {
             Layer* cur = widget.canvas_ ? widget.canvas_->ActiveLayer() : nullptr;
             int layer_id = cur ? cur->Id() : 0;
@@ -245,7 +263,7 @@ void CanvasSelectionHandler::MoveActiveLayer(CanvasWidget& widget, int32_t dx, i
     std::vector<std::pair<int32_t, int32_t>> dirty;
     const Layer* active = widget.canvas_->ActiveLayer();
     const SparseGrid before = (active && widget.CoopInSession()) ? active->Grid() : SparseGrid();
-    if (MoveTool::Nudge(*widget.canvas_, widget.History(), dx, dy, dirty)) {
+    if (MoveTool::Nudge(*widget.canvas_, widget.History(), dx, dy, dirty, GestureTargets(widget))) {
         if (widget.CoopInSession()) {
             widget.CoopSubmitMove(active->Id(), before);
         }

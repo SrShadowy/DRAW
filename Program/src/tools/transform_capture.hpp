@@ -4,6 +4,7 @@
 #include "../core/types.hpp"
 #include <QImage>
 #include <unordered_map>
+#include <vector>
 
 namespace Draw {
 
@@ -23,6 +24,22 @@ void SnapshotTileRegion(const Layer* layer,
 QImage CaptureAndClearLayerRegion(Layer& layer,
                                   const RectI& src_rect,
                                   const Selection* selection);
+
+// Devolve à camada os ladrilhos guardados por SnapshotTileRegion, byte a byte (ladrilho que não
+// existia volta a não existir).
+void RestoreTileSnapshot(Layer& layer, const std::unordered_map<uint64_t, TilePtr>& orig_tiles);
+
+// F39c — retângulo fonte de uma transformação de várias camadas: a seleção ativa, ou a união do
+// conteúdo das camadas. Vazio = nenhuma delas tem conteúdo.
+RectI ResolveGroupSourceRect(const Canvas& canvas, const std::vector<Layer*>& layers);
+
+// F39c — prévia de uma transformação de várias camadas: as camadas `layer_ids` compostas entre si
+// (mesma mistura do canvas, sem papel) dentro de `src_rect`, só nos pixels da seleção, se houver.
+// Mesmo formato da imagem de CaptureAndClearLayerRegion. Chamar ANTES de limpar as camadas.
+QImage ComposeLayersPreview(const Canvas& canvas,
+                            const std::vector<int>& layer_ids,
+                            const RectI& src_rect,
+                            const Selection* selection);
 
 // Grava pixels com alfa > 0 da imagem na camada alvo a partir de (dst_x0, dst_y0).
 void BlitImageToLayer(Layer& layer, const QImage& img, int32_t dst_x0, int32_t dst_y0);

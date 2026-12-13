@@ -19,7 +19,8 @@ enum class HistoryType {
     CropCanvas,
     LineworkChange,  // traços de camada Linework: undo volta o modelo e re-rasteriza (não pixels)
     ResizeCanvas,    // F44: dimensões/DPI + grades, máscara, umidade e Linework
-    SelectionChange  // seleção pura (retângulo/laço/varinha, inverter, selecionar tudo, desmarcar)
+    SelectionChange, // seleção pura (retângulo/laço/varinha, inverter, selecionar tudo, desmarcar)
+    Compound         // F39: um gesto que mexe em várias camadas; desfaz e refaz as partes juntas
 };
 
 enum class LayerPropertyType {
@@ -113,6 +114,10 @@ struct HistoryItem {
     std::shared_ptr<Selection> selection_before;
     std::shared_ptr<Selection> selection_after;
 
+    // F39 (HistoryType::Compound): os passos que formam o gesto, na ordem em que foram feitos. O
+    // desfazer os aplica de trás para a frente. A seleção do gesto fica no item de fora.
+    std::shared_ptr<std::vector<HistoryItem>> parts;
+
     [[nodiscard]] size_t Bytes() const noexcept;
 };
 
@@ -123,6 +128,13 @@ public:
     ~HistoryManager() = default;
 
     void Push(HistoryItem item);
+    // F39: várias partes como UM passo de desfazer. Sem partes não empilha nada; com uma só, ela
+    // entra como item comum (o gesto numa camada continua igual ao de sempre).
+    void PushCompound(std::string description, std::vector<HistoryItem> parts);
+    // Entre BeginBatch e EndBatch, Push e PushCompound juntam os itens em vez de empilhar; EndBatch
+    // os empilha como um passo só (PushCompound). Aninhado, só o par de fora empilha.
+    void BeginBatch() noexcept;
+    void EndBatch(std::string description);
     [[nodiscard]] bool CanUndo() const noexcept { return !undo_stack_.empty(); }
     [[nodiscard]] bool CanRedo() const noexcept { return !redo_stack_.empty(); }
 
@@ -169,6 +181,9 @@ private:
     size_t current_bytes_ = 0;
     std::vector<HistoryItem> undo_stack_;
     std::vector<HistoryItem> redo_stack_;
+    // F39: itens juntados entre BeginBatch e EndBatch, e quantos BeginBatch estão abertos.
+    std::vector<HistoryItem> batch_;
+    int batch_depth_ = 0;
 };
 
 } // namespace Draw
