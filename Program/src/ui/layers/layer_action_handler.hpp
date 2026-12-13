@@ -14,6 +14,8 @@ public:
                          LayerType type = LayerType::Raster);
     static void AddFolder(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history);
     static void MergeDown(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history);
+    // F52: Mesclar visíveis (flatten = false) ou Achatar imagem (true). Um passo de desfazer.
+    static void MergeShown(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, bool flatten);
     static void DeleteLayer(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history);
 };
 

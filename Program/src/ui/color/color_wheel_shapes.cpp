@@ -7,6 +7,7 @@
 #include <QContextMenuEvent>
 #include <QMenu>
 #include <QToolButton>
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -100,6 +101,16 @@ void ColorWheelWidget::SetShape(ColorWheelShape shape) {
     SyncShapeMenu();
     update();
     emit shapeChanged(shape_);
+}
+
+void ColorWheelWidget::StepColor(double hue_deg, double saturation, double value) {
+    const double turn = ColorWheelGeometry::kFullTurnDeg;
+    const double wrapped = std::fmod(std::fmod(hue_ + hue_deg, turn) + turn, turn);
+    hue_ = static_cast<float>(ColorWheelGeometry::HueFromFraction(wrapped / turn));
+    sat_ = static_cast<float>(std::clamp(sat_ + saturation, double{0}, double{1}));
+    val_ = static_cast<float>(std::clamp(val_ + value, double{0}, double{1}));
+    RegenerateSvCache();
+    UpdateCurrentColor();
 }
 
 ColorWheelGeometry::Layout ColorWheelWidget::ShapeLayout() const noexcept {

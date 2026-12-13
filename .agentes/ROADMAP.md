@@ -897,7 +897,7 @@ HSV e elipse cromática — com o mesmo modelo HSV, o mesmo Hex e os mesmos sina
   hit-test e clamp na borda, indicador e teclado.
 - [x] **F43d — Elipse cromática.** Elipse de matiz com saturação radial e valor em controle
   separado (slider/quadrado), como nos pickers clássicos; anti-aliasing e indicador.
-- [ ] **F43e — Integração e acessibilidade.** Teclado (setas/Home/End), dica de cor e lupa opcional;
+- [ ] **F43e — Integração e acessibilidade (parcial: cor pelo teclado entregue em 2026-12-13).** Teclado (setas/Home/End), dica de cor e lupa opcional;
   funciona com caneta; o mesmo `colorChanged`/Hex para todos os formatos; "trocar formato" também
   no menu de contexto do widget.
 
@@ -932,7 +932,11 @@ cromática", "quadrado de cores padrão" e "sliders debaixo da roda"):
 **Limites declarados:**
 - O índice da aba aberta do painel é guardado no layout (v1). Como a aba Sliders deixou de
   existir, um layout ou perfil salvo antes pode abrir o painel numa aba vizinha na primeira vez.
-- Falta a **F43e**: teclado, dica de cor e lupa.
+- **F43e em parte (2026-12-13):** a cor pelo teclado entrou como seis ações de atalho editáveis
+  (`paint.color_hue_up/down`, `..._saturation_...`, `..._value_...`, passo de 5° ou 5%, sem tecla
+  de fábrica; `ColorWheelWidget::StepColor`), em vez de setas/Home/End com foco na roda: dar foco
+  de teclado à roda tiraria do canvas as teclas seguradas (Shift da reta, Alt do conta-gotas)
+  depois de cada escolha de cor. Faltam a dica de cor e a lupa.
 
 ---
 
@@ -1263,7 +1267,7 @@ de começar cada uma**; os gates abaixo são o mínimo.
 | [ ] F49 | **Curva de pressão global da caneta** | P/M | Ajuste da resposta da mesa para quem desenha, valendo para todos os pincéis | Antes do `StrokePoint` (I8); padrão = pixels de hoje |
 | [x] F50 | **Abrir recente** | P | Lista dos últimos arquivos no menu Arquivo | Só preferência; arquivo sumido não trava |
 | [ ] F51 | **Girar e espelhar o documento** | M | Girar 90°/180° e espelhar a imagem inteira (não a vista) | Um passo de desfazer (I2/I3); máscara, umidade, Linework e seleção juntos; coop |
-| [ ] F52 | **Mesclar visíveis e achatar imagem** | P/M | Juntar as camadas visíveis, ou todas, numa só | Mesmo resultado do compositor (I6); um passo de desfazer; coop |
+| [x] F52 | **Mesclar visíveis e achatar imagem** | P/M | Juntar as camadas visíveis, ou todas, numa só | Mesmo resultado do compositor (I6); um passo de desfazer; coop |
 | [ ] F53 | **Preenchimento por laço** | M | Desenhar uma forma à mão que já sai preenchida | Um passo de desfazer; borda com ou sem antisserrilhado declarada |
 | [ ] F54 | **Formas** (retângulo, elipse, linha) | M | Arrastar para desenhar a forma com o pincel ativo | Passa pelo motor de pincel (I8), sem segundo rasterizador |
 | [ ] F55 | **Presets de degradê** | P/M | Guardar e escolher degradês; mais de duas cores | Formato versionado; padrão = degradê de hoje |
@@ -1325,7 +1329,19 @@ largura e altura trocam no giro de 90°; nos dois lados do coop o canvas termina
 fica bloqueada em sala e isso é declarado. **Decidir antes:** também para a camada ativa sozinha?
 (o Ctrl+T já espelha uma camada).
 
-### F52 — Mesclar visíveis e achatar imagem
+### F52 — Mesclar visíveis e achatar imagem [ENTREGUE em 2026-12-13 — falta o coop]
+
+**Entregue:** `MergeLayers` (`render/layer_merge.*`) e os itens "Mesclar Visíveis" e "Achatar
+Imagem" no menu Camadas (atalhos editáveis `layer.merge_visible` e `layer.flatten`, sem tecla de
+fábrica). As camadas à mostra são compostas por `Renderer::ComposeTileStraight` (sem segundo
+compositor) numa camada raster nova, no topo da pilha; as de origem e as pastas que a operação
+esvaziou saem. Um passo de desfazer (`HistoryManager::BeginBatch/EndBatch`) devolve a pilha inteira.
+**Decidido:** em Mesclar visíveis as camadas ocultas ficam onde estavam; em Achatar elas são
+descartadas e sobra uma camada só. Linework vira pixels. A camada nova é sempre uma camada nova
+(não a ativa), sem tinta molhada. O papel não entra: a camada continua com transparência.
+**Limite declarado:** numa sala do Draw Coop os dois itens avisam e não executam.
+Testes `LayerMerge` (mesma imagem antes e depois, com Multiplicar, recorte e grupo com opacidade)
+e `GroupGesturesUi` [7] (itens de menu na janela real).
 
 **Ponto de partida:** só existe "Mesclar abaixo" (`Canvas::MergeLayerDown`,
 `HistoryManager::RecordMergeDown`, `actionMesclarAbaixo`).

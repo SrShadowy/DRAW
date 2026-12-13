@@ -1,5 +1,6 @@
 #include "layer_action_handler.hpp"
 #include "layer_panel_widget.hpp"
+#include "../../render/layer_merge.hpp"
 
 namespace Draw {
 
@@ -69,6 +70,20 @@ void LayerActionHandler::MergeDown(LayerPanelWidget& panel, Canvas& canvas, Hist
         panel.RefreshList();
         emit panel.layerChanged();
     }
+}
+
+void LayerActionHandler::MergeShown(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, bool flatten) {
+    // Numa sala do Draw Coop a operação ainda não trafega: avisa e não executa.
+    if (panel.CoopBlocks(flatten ? "Achatar imagem" : "Mesclar visíveis")) {
+        return;
+    }
+    if (!MergeLayers(canvas, history, flatten ? MergeScope::Flatten : MergeScope::Visible)) {
+        return;
+    }
+    const Layer* merged = canvas.ActiveLayer();
+    panel.SelectionState().SelectSingle(merged ? merged->Id() : 0);
+    panel.RefreshList();
+    emit panel.layerChanged();
 }
 
 void LayerActionHandler::DeleteLayer(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history) {

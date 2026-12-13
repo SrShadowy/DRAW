@@ -166,6 +166,8 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <addaction name="actionNovaCamada"/>
     <addaction name="actionNovoGrupo"/>
     <addaction name="actionMesclarAbaixo"/>
+    <addaction name="actionMesclarVisiveis"/>
+    <addaction name="actionAchatarImagem"/>
     <addaction name="separator"/>
     <addaction name="actionExcluirCamada"/>
     <addaction name="action_Altarar_a_cor_da_camada"/>
@@ -477,6 +479,16 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   <action name="actionMesclarAbaixo">
    <property name="text">
     <string>&amp;Mesclar Camada Abaixo</string>
+   </property>
+  </action>
+  <action name="actionMesclarVisiveis">
+   <property name="text">
+    <string>Mesclar &amp;Visíveis</string>
+   </property>
+  </action>
+  <action name="actionAchatarImagem">
+   <property name="text">
+    <string>&amp;Achatar Imagem</string>
    </property>
   </action>
   <action name="actionExcluirCamada">

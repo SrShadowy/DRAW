@@ -9,6 +9,7 @@
 #include "../src/ui/layers/layer_panel_widget.hpp"
 #include "../src/ui/main_window/startmain.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -323,6 +324,43 @@ void TestPanelSelectionReachesCanvas() {
     assert(canvas_widget.History().UndoSteps() == steps_before + 1);
 }
 
+void TestMergeMenuActions() {
+    std::cout << "[7] menu Camadas: Mesclar Visiveis e Achatar Imagem na janela real..." << std::endl;
+    StartMain window;
+    window.show();
+    QApplication::processEvents();
+    const std::shared_ptr<Canvas> canvas = window.ActiveCanvas();
+    Layer* second = canvas->AddLayer("Segunda").get();
+    Layer* hidden = canvas->AddLayer("Oculta").get();
+    PaintBlock(*canvas->GetLayer(0), 20, 20, Color32(200, 30, 30, 255));
+    PaintBlock(*second, 40, 40, Color32(30, 200, 30, 255));
+    PaintBlock(*hidden, 60, 60, Color32(30, 30, 200, 255));
+    hidden->SetVisible(false);
+    const int hidden_id = hidden->Id();
+
+    auto* merge_visible = window.findChild<QAction*>("actionMesclarVisiveis");
+    auto* flatten = window.findChild<QAction*>("actionAchatarImagem");
+    assert(merge_visible != nullptr && flatten != nullptr);
+    CanvasWidget& canvas_widget = *window.GetCanvasWidget();
+    const size_t steps_before = canvas_widget.History().UndoSteps();
+
+    merge_visible->trigger();
+    QApplication::processEvents();
+    assert(canvas->LayerCount() == 2);                       // a mesclada e a oculta
+    assert(canvas->FindLayerById(hidden_id) != nullptr);
+    assert(canvas->ActiveLayer()->Grid().GetPixel(25, 25).a == 255 && canvas->ActiveLayer()->Grid().GetPixel(45, 45).g == 200);
+    assert(canvas_widget.History().UndoSteps() == steps_before + 1);
+
+    flatten->trigger();
+    QApplication::processEvents();
+    assert(canvas->LayerCount() == 1);                       // a oculta saiu
+    assert(canvas_widget.History().UndoSteps() == steps_before + 2);
+
+    canvas_widget.Undo();
+    canvas_widget.Undo();
+    assert(canvas->LayerCount() == 3 && canvas->FindLayerById(hidden_id) != nullptr);
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -339,6 +377,7 @@ int main(int argc, char* argv[]) {
     TestTransformGroupMatchesLayerByLayer();
     TestTransformGroupCancelRestores();
     TestPanelSelectionReachesCanvas();
+    TestMergeMenuActions();
     std::cout << "GroupGesturesUi: todos os testes passaram." << std::endl;
     return 0;
 }

@@ -131,6 +131,8 @@ void ConnectLayerMenu(StartMain& window, Ui::StartMain* ui) {
     ConnectTriggered(ui->actionNovaCamada, layer_panel, &LayerPanelWidget::OnNewLayerClicked);
     ConnectTriggered(ui->actionNovoGrupo, layer_panel, &LayerPanelWidget::OnAddFolderClicked);
     ConnectTriggered(ui->actionMesclarAbaixo, layer_panel, &LayerPanelWidget::OnMergeDownClicked);
+    ConnectTriggered(ui->actionMesclarVisiveis, layer_panel, &LayerPanelWidget::OnMergeVisibleClicked);
+    ConnectTriggered(ui->actionAchatarImagem, layer_panel, &LayerPanelWidget::OnFlattenClicked);
     ConnectTriggered(ui->actionExcluirCamada, layer_panel, &LayerPanelWidget::OnDeleteLayerClicked);
 
     QObject::connect(ui->action_Altarar_a_cor_da_camada, &QAction::triggered, [&window]() {
@@ -222,6 +224,8 @@ void BindUiShortcuts(StartMain& window, Ui::StartMain* ui) {
         {ui->actionNovaCamada, ShortcutAction::LayerNew},
         {ui->actionNovoGrupo, ShortcutAction::LayerNewGroup},
         {ui->actionMesclarAbaixo, ShortcutAction::LayerMergeDown},
+        {ui->actionMesclarVisiveis, ShortcutAction::LayerMergeVisible},
+        {ui->actionAchatarImagem, ShortcutAction::LayerFlatten},
         {ui->actionExcluirCamada, ShortcutAction::LayerDelete},
         {ui->action_Altarar_a_cor_da_camada, ShortcutAction::LayerColor},
         {ui->actionPreferencias, ShortcutAction::AppPreferences},

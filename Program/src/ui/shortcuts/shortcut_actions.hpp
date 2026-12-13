@@ -63,6 +63,13 @@ enum class ShortcutAction : uint16_t {
     ToggleTransparent,
     ToggleGuide,   // F41c/F41d: liga/desliga a régua ou a perspectiva do traço
     ToggleSymmetry,   // F41e: liga/desliga a simetria do traço
+    // F43e: ajuste da cor ativa pelo teclado (sem tecla de fábrica; ver ColorStepOfShortcutAction)
+    ColorHueDown,
+    ColorHueUp,
+    ColorSaturationDown,
+    ColorSaturationUp,
+    ColorValueDown,
+    ColorValueUp,
     BrushSizeDown,
     BrushSizeUp,
     BrushDensityDown,
@@ -127,6 +134,8 @@ enum class ShortcutAction : uint16_t {
     LayerNew,
     LayerNewGroup,
     LayerMergeDown,
+    LayerMergeVisible,   // F52
+    LayerFlatten,        // F52
     LayerDelete,
     LayerColor,
     // Filtros
@@ -171,6 +180,18 @@ struct NudgeDelta {
 
 // Deslocamento das acoes Nudge* (nullopt para as demais).
 [[nodiscard]] std::optional<NudgeDelta> NudgeOfShortcutAction(ShortcutAction action) noexcept;
+// F43e — passo das ações Color*: quanto a matiz (graus), a saturação e o brilho (0 a 1) andam a
+// cada toque (nullopt para as demais). Só um dos três é diferente de zero.
+inline constexpr double kColorKeyHueStepDeg = 5;
+inline constexpr double kColorKeyStepPercent = 5;
+
+struct ColorStep {
+    double hue_deg = 0;
+    double saturation = 0;
+    double value = 0;
+};
+
+[[nodiscard]] std::optional<ColorStep> ColorStepOfShortcutAction(ShortcutAction action) noexcept;
 // Densidade das acoes BrushDensity10..100 em [0.1, 1] (nullopt para as demais).
 [[nodiscard]] std::optional<double> DensityOfShortcutAction(ShortcutAction action) noexcept;
 

@@ -48,6 +48,13 @@ constexpr ShortcutActionInfo kActions[] = {
     {A::ToggleTransparent, "paint.toggle_transparent", "Alternar cor transparente", C::Painting, {"C", nullptr, nullptr}},
     {A::ToggleGuide, "paint.toggle_guide", "Ligar/desligar guia do traço (régua, perspectiva)", C::Painting, {}},
     {A::ToggleSymmetry, "paint.toggle_symmetry", "Ligar/desligar simetria do traço", C::Painting, {}},
+    // F43e: cor pelo teclado. Sem tecla de fábrica: quem quiser escolhe em Preferências → Atalhos.
+    {A::ColorHueDown, "paint.color_hue_down", "Cor: diminuir matiz", C::Painting, {}},
+    {A::ColorHueUp, "paint.color_hue_up", "Cor: aumentar matiz", C::Painting, {}},
+    {A::ColorSaturationDown, "paint.color_saturation_down", "Cor: diminuir saturação", C::Painting, {}},
+    {A::ColorSaturationUp, "paint.color_saturation_up", "Cor: aumentar saturação", C::Painting, {}},
+    {A::ColorValueDown, "paint.color_value_down", "Cor: diminuir brilho", C::Painting, {}},
+    {A::ColorValueUp, "paint.color_value_up", "Cor: aumentar brilho", C::Painting, {}},
     // [ e ] eram fixos no canvas antes de entrarem aqui. Shift+[ chega como Shift+{ na maioria dos
     // teclados (US e ABNT2); os dois ficam registrados para nao cair no [ sem Shift.
     {A::BrushSizeDown, "paint.brush_size_down", "Diminuir tamanho do pincel", C::Painting, {"[", nullptr, nullptr}},
@@ -112,6 +119,8 @@ constexpr ShortcutActionInfo kActions[] = {
     {A::LayerNew, "layer.new", "Nova Camada", C::Layers, {"Ctrl+Shift+N", nullptr, nullptr}},
     {A::LayerNewGroup, "layer.new_group", "Novo Grupo", C::Layers, {}},
     {A::LayerMergeDown, "layer.merge_down", "Mesclar Camada Abaixo", C::Layers, {}},
+    {A::LayerMergeVisible, "layer.merge_visible", "Mesclar Visíveis", C::Layers, {}},
+    {A::LayerFlatten, "layer.flatten", "Achatar Imagem", C::Layers, {}},
     {A::LayerDelete, "layer.delete", "Excluir Camada", C::Layers, {}},
     {A::LayerColor, "layer.color", "Alterar a cor da camada", C::Layers, {"Ctrl+Alt+B", nullptr, nullptr}},
 
@@ -227,6 +236,20 @@ std::optional<NudgeDelta> NudgeOfShortcutAction(ShortcutAction action) noexcept 
         case A::NudgeRightLarge: return NudgeDelta{kNudgeLargeStepPx, 0};
         case A::NudgeUpLarge: return NudgeDelta{0, -kNudgeLargeStepPx};
         case A::NudgeDownLarge: return NudgeDelta{0, kNudgeLargeStepPx};
+        default: return std::nullopt;
+    }
+}
+
+std::optional<ColorStep> ColorStepOfShortcutAction(ShortcutAction action) noexcept {
+    constexpr double kPercentScale = 100;
+    const double unit = kColorKeyStepPercent / kPercentScale;
+    switch (action) {
+        case A::ColorHueDown: return ColorStep{-kColorKeyHueStepDeg, 0, 0};
+        case A::ColorHueUp: return ColorStep{kColorKeyHueStepDeg, 0, 0};
+        case A::ColorSaturationDown: return ColorStep{0, -unit, 0};
+        case A::ColorSaturationUp: return ColorStep{0, unit, 0};
+        case A::ColorValueDown: return ColorStep{0, 0, -unit};
+        case A::ColorValueUp: return ColorStep{0, 0, unit};
         default: return std::nullopt;
     }
 }

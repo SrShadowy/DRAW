@@ -46,6 +46,10 @@ public:
     void SwapColors() noexcept;
     void ToggleTransparent() noexcept;
 
+    // F43e: anda a cor ativa em matiz (graus, dá a volta), saturação e brilho (0 a 1, presos na
+    // faixa), como se fosse escolhida na roda. Vale em qualquer formato.
+    void StepColor(double hue_deg, double saturation, double value);
+
     // F43: formato do seletor. Trocar não mexe na cor nem emite colorChanged.
     [[nodiscard]] ColorWheelShape Shape() const noexcept { return shape_; }
     void SetShape(ColorWheelShape shape);

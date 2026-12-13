@@ -348,6 +348,18 @@ void LayerPanelWidget::OnMergeDownClicked() {
     }
 }
 
+void LayerPanelWidget::OnMergeVisibleClicked() {
+    if (canvas_) {
+        LayerActionHandler::MergeShown(*this, *canvas_, history_, /*flatten=*/false);
+    }
+}
+
+void LayerPanelWidget::OnFlattenClicked() {
+    if (canvas_) {
+        LayerActionHandler::MergeShown(*this, *canvas_, history_, /*flatten=*/true);
+    }
+}
+
 void LayerPanelWidget::OnDeleteLayerClicked() {
     if (canvas_) {
         LayerActionHandler::DeleteLayer(*this, *canvas_, history_);

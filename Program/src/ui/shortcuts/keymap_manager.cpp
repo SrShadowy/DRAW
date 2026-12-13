@@ -110,6 +110,10 @@ bool DispatchPaintingShortcut(StartMain* window, ShortcutAction action) {
         wheel->SwapColors();
         return true;
     }
+    if (const auto step = ColorStepOfShortcutAction(action)) {
+        wheel->StepColor(step->hue_deg, step->saturation, step->value);   // F43e
+        return true;
+    }
     wheel->ToggleTransparent();
     return true;
 }
@@ -178,6 +182,12 @@ bool DispatchShortcutAction(StartMain* window, ShortcutAction action) {
         case ShortcutAction::ToggleEraser:
         case ShortcutAction::SwapColors:
         case ShortcutAction::ToggleTransparent:
+        case ShortcutAction::ColorHueDown:
+        case ShortcutAction::ColorHueUp:
+        case ShortcutAction::ColorSaturationDown:
+        case ShortcutAction::ColorSaturationUp:
+        case ShortcutAction::ColorValueDown:
+        case ShortcutAction::ColorValueUp:
             return DispatchPaintingShortcut(window, action);
         case ShortcutAction::ToggleGuide:
             if (auto* canvas = window->GetCanvasWidget()) {

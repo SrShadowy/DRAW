@@ -133,6 +133,7 @@ set(ENGINE_SOURCES
     src/brush/stroke_session.cpp
     src/render/tile_pixel_convert.cpp
     src/render/renderer.cpp
+    src/render/layer_merge.cpp
     src/render/renderer_partial.cpp
     src/render/renderer_tile.cpp
     src/render/blend_row_normal.cpp

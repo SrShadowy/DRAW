@@ -120,6 +120,8 @@ draw_suite_test(test_suite_engine CanvasResize test_canvas_resize.cpp)
 draw_suite_test(test_suite_engine LayerMask test_layer_mask.cpp)
 # F38/F39a — grupos aninhados (visibilidade e opacidade pela cadeia) e alvos de mover/transformar.
 draw_suite_test(test_suite_engine LayerTree test_layer_tree.cpp)
+# F52 — Mesclar visíveis e Achatar imagem (mesma imagem do compositor, um passo de desfazer).
+draw_suite_test(test_suite_engine LayerMerge test_layer_merge.cpp)
 
 draw_add_test(test_move_tool MoveTool ""
     test_move_tool.cpp

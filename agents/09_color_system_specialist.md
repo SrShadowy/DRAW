@@ -10,6 +10,9 @@
 - Os **controles deslizantes** (RGB e HSV) ficam debaixo da roda, na mesma aba. Branco, cinza e
   preto não têm matiz (e o preto não tem saturação): nesses casos os sliders H e S ficam onde a
   pessoa pôs, em vez de voltar para 0.
+- **Cor pelo teclado**: seis ações de atalho (matiz, saturação e brilho, para cima e para baixo)
+  andam a cor ativa em passos de 5° ou 5%. Não têm tecla de fábrica: escolhe-se em Preferências →
+  Atalhos. A roda não recebe foco de teclado, para não tirar os atalhos do canvas.
 - Há **cor principal, secundária e transparente**; `X` troca as duas cores.
 - Com a **cor transparente**, o pincel apaga com a própria ponta, tamanho, densidade e textura
   (modos Cor, Pincel, Aquarela e Marcador seguem o caminho da borracha; a caneta binária apaga sem

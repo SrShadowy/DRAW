@@ -6,6 +6,8 @@
 #include "../src/ui/shortcuts/shortcut_registry.hpp"
 #include "../src/ui/preferences/shortcuts_preferences_page.hpp"
 #include "../src/ui/main_window/startmain.h"
+#include "../src/ui/color/color_sliders_widget.hpp"
+#include "../src/ui/color/color_wheel_widget.hpp"
 #include "../src/ui/canvas/canvas_stroke_handler.hpp"
 #include "../src/ui/tool_panels/tool_panel_widget.hpp"
 #include "canvas_pixel_hash.hpp"
@@ -441,6 +443,51 @@ void TestNudgeBrushKeysAndShiftLine() {
     window.SettingsStore().ResetToDefaults();
 }
 
+// F43e — cor pelo teclado: as ações Color* não têm tecla de fábrica; com uma tecla atribuída,
+// andam a cor ativa em matiz, saturação e brilho, e a roda, os sliders e o pincel acompanham.
+void TestColorStepShortcuts() {
+    std::cout << "[7] cor pelo teclado: matiz, saturacao e brilho por atalho editavel..." << std::endl;
+    assert(ShortcutRegistry().ActiveSequences(ShortcutAction::ColorHueUp).isEmpty());   // sem tecla de fábrica
+    const auto step = ColorStepOfShortcutAction(ShortcutAction::ColorSaturationDown);
+    assert(step && step->hue_deg == 0 && step->saturation < 0 && step->value == 0);
+    assert(!ColorStepOfShortcutAction(ShortcutAction::SwapColors));
+
+    StartMain window;
+    window.SettingsStore().ResetToDefaults();
+    ShowWindow(window);
+    QWidget& canvas = *window.GetCanvasWidget();
+    ShortcutRegistry registry = window.Shortcuts();
+    assert(registry.Assign(ShortcutAction::ColorHueUp, 0, Seq("F6")).Ok());
+    assert(registry.Assign(ShortcutAction::ColorHueDown, 0, Seq("F7")).Ok());
+    assert(registry.Assign(ShortcutAction::ColorValueDown, 0, Seq("F8")).Ok());
+    assert(registry.Assign(ShortcutAction::ColorSaturationDown, 0, Seq("F9")).Ok());
+    ApplyRegistry(window, registry);
+
+    ColorWheelWidget& wheel = *window.GetColorWheelWidget();
+    const auto hsv = [&wheel]() {
+        const Color32 c = wheel.CurrentColor();
+        return QColor(c.r, c.g, c.b);
+    };
+    // A cor é guardada em 8 bits por canal: a matiz lida de volta vem com fração, arredonda-se.
+    const auto hue = [&hsv]() { return static_cast<int>(std::lround(hsv().hsvHueF() * 360.0)); };
+    wheel.SetColor(Color32(255, 0, 0, 255));              // vermelho puro: matiz 0, saturação e brilho 100%
+
+    SendKey(canvas, Qt::Key_F6);
+    assert(hue() == static_cast<int>(kColorKeyHueStepDeg));
+    const auto* sliders = window.findChild<ColorSlidersWidget*>("colorSliders");
+    assert(sliders && sliders->CurrentColor() == wheel.CurrentColor());   // os sliders acompanham
+    SendKey(canvas, Qt::Key_F7);
+    SendKey(canvas, Qt::Key_F7);                           // abaixo de 0 a matiz dá a volta
+    assert(hue() == 360 - static_cast<int>(kColorKeyHueStepDeg));
+
+    SendKey(canvas, Qt::Key_F8);
+    assert(hsv().value() < 255 && hsv().value() > 230);    // brilho −5%
+    for (int i = 0; i < 30; ++i) {
+        SendKey(canvas, Qt::Key_F9);                       // saturação até o chão: não passa de 0
+    }
+    assert(hsv().hsvSaturation() == 0);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -454,7 +501,8 @@ int main(int argc, char** argv) {
     TestPreferencesPage();
     TestPreferencesDialogAppliesOnOk();
     TestNudgeBrushKeysAndShiftLine();
+    TestColorStepShortcuts();
 
-    std::cout << "[PASS] ShortcutsUi: all 6 checks passed." << std::endl;
+    std::cout << "[PASS] ShortcutsUi: all 7 checks passed." << std::endl;
     return 0;
 }

@@ -70,6 +70,8 @@ public slots:
     void OnNewLineworkLayerClicked();
     void OnAddFolderClicked();
     void OnMergeDownClicked();
+    void OnMergeVisibleClicked();   // F52
+    void OnFlattenClicked();        // F52
     void OnDeleteLayerClicked();
     void OnLayerColorToggled(bool checked);
     void OnLayerColorChanged(Color32 main_col, Color32 sub_col);

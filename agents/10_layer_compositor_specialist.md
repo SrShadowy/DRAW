@@ -9,6 +9,11 @@
   camada de dentro não muda: mostrar o grupo devolve tudo como estava. A opacidade vale em cadeia:
   a da camada multiplicada pela de cada grupo acima dela.
 - Com a transparência travada, a pintura muda a cor, mas não o alfa.
+- **Mesclar visíveis** e **Achatar imagem** (menu Camadas): juntam o que aparece numa camada
+  raster nova, no topo, com a mesma imagem de antes (modos de mesclagem, opacidade, recorte,
+  máscaras e grupos entram; Linework vira pixels). Mesclar visíveis deixa as camadas ocultas onde
+  estavam; Achatar as descarta e sobra uma camada só. Um passo de desfazer devolve tudo. Numa sala
+  do Draw Coop os dois avisam e não executam.
 - **Máscara de camada** (só camada raster): esconde partes da camada sem apagar os pixels. A
   máscara guarda quanto esconde; camada sem nada pintado na máscara aparece inteira.
   - Pelo menu de contexto da camada: Criar Máscara (tudo à mostra), Criar Máscara da Seleção
