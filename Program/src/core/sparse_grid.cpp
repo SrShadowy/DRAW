@@ -138,6 +138,11 @@ Tile* SparseGrid::GetOrCreateTile(int32_t tx, int32_t ty) {
     return ptr;
 }
 
+Tile* SparseGrid::InsertTile(int32_t tx, int32_t ty, TilePtr tile) {
+    const auto [it, inserted] = tiles_.try_emplace(MakeKey(tx, ty), std::move(tile));
+    return inserted ? it->second.get() : WritableTile(it->second);
+}
+
 void SparseGrid::RemoveTile(int32_t tx, int32_t ty) noexcept {
     tiles_.erase(MakeKey(tx, ty));
 }

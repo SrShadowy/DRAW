@@ -1,5 +1,6 @@
 #include "canvas_overlay_renderer.hpp"
 #include "canvas_display_filter.hpp"
+#include "canvas_selection_preview.hpp"
 #include "../../render/tile_projection_cache.hpp"
 #include "../../core/selection_outline.hpp"
 #include <QPainterPath>
@@ -278,32 +279,6 @@ void DrawPreviewShape(QPainter& painter, const QPainterPath& path, bool filled) 
     DrawMarchingAnts(painter, path);
 }
 
-// Forma que está sendo arrastada; nullopt quando não há prévia para mostrar.
-std::optional<QPainterPath> BuildPreviewPath(const SelectionTool& tool, ToolId active_tool) {
-    if (!tool.IsActive()) {
-        return std::nullopt;
-    }
-    if (active_tool == ToolId::SelectRect) {
-        const RectI r = RectI::FromPoints(tool.StartPos(), tool.CurrentPos());
-        QPainterPath preview;
-        preview.addRect(QRectF(r.x0, r.y0, r.Width(), r.Height()));
-        return preview;
-    }
-    const auto& lasso = tool.LassoPoints();
-    if (active_tool == ToolId::SelectLasso && lasso.size() >= 2) {
-        QPolygonF poly;
-        poly.reserve(static_cast<qsizetype>(lasso.size()));
-        for (const auto& pt : lasso) {
-            poly << QPointF(pt.x, pt.y);
-        }
-        QPainterPath preview;
-        preview.addPolygon(poly);
-        preview.closeSubpath();
-        return preview;
-    }
-    return std::nullopt;
-}
-
 } // namespace
 
 void CanvasOverlayRenderer::DrawSelection(QPainter& painter, const Canvas& canvas, const SelectionTool& tool, ToolId active_tool,
@@ -318,8 +293,11 @@ void CanvasOverlayRenderer::DrawSelection(QPainter& painter, const Canvas& canva
         painter.restore();
     }
 
-    if (const auto preview = BuildPreviewPath(tool, active_tool)) {
+    if (const auto preview = BuildSelectionPreviewPath(tool, active_tool)) {
         DrawPreviewShape(painter, *preview, filled);
+        return;
+    }
+    if (DrawSelectionBrushPreview(painter, tool, active_tool, kSelectionFillColor)) {
         return;
     }
 

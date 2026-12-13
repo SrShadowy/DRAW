@@ -45,6 +45,19 @@ inline constexpr const char* kSelectLasso = R"svg(
 <circle cx="5.7" cy="19.4" r="1.4" fill="#1B1F2A"/>
 )svg";
 
+// Caneta de seleção: contorno tracejado (a seleção) e uma ponta de caneta entrando nele.
+inline constexpr const char* kSelectPen = R"svg(
+<circle cx="9" cy="14" r="6" stroke="#38BDF8" stroke-dasharray="3 2"/>
+<path d="M12 12l7-7 2 2-7 7-3 1z" fill="#D5DBE8" stroke-width="1"/>
+)svg";
+
+// Borracha de seleção: o mesmo contorno e um bloco de borracha tirando um pedaço.
+inline constexpr const char* kSelectEraser = R"svg(
+<circle cx="9" cy="14" r="6" stroke="#38BDF8" stroke-dasharray="3 2"/>
+<path d="M13 11l5-5 3 3-5 5z" fill="#D5DBE8" stroke-width="1"/>
+<path d="M11 13l2-2 3 3-2 2z" stroke-width="1"/>
+)svg";
+
 inline constexpr const char* kWand = R"svg(
 <path d="M4 20l9-9"/>
 <path d="M17 2.5l1.3 3.2 3.2 1.3-3.2 1.3L17 11.5l-1.3-3.2L12.5 7l3.2-1.3z" fill="#38BDF8" stroke="#38BDF8" stroke-width="1.2"/>

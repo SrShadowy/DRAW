@@ -56,6 +56,8 @@ enum class ShortcutAction : uint16_t {
     ToolLineworkPressure,
     ToolLineworkCurve,
     ToolLineworkLine,
+    ToolSelectPen,
+    ToolSelectEraser,
     ToolRuler,
     // Pintura (KeymapManager)
     ToggleEraser,

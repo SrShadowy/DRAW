@@ -96,7 +96,7 @@ não trate as linhas antigas como estado atual.
 | I10 | Round-trip preserva metadados | OK — F0 (`.draw`/`.sai2`) e F8d (apêndice Linework versionado) | F0, F8 · 05, 11 |
 
 Pendências de **escopo funcional** (não são violação de invariante, ver `ROADMAP.md`):
-SelPen/SelErs, Eraser por segmento, mover/transformar Linework, chunks vetoriais do `.sai2`
+Eraser por segmento, mover/transformar Linework, chunks vetoriais do `.sai2`
 e os atalhos fixos do canvas fora do registry da F12.
 
 ---

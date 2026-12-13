@@ -72,6 +72,9 @@ public:
     [[nodiscard]] bool IsVectorMode() const noexcept { return vector_mode_; }
     // F21c: esconde no painel os controles listados no pincel ativo (lista vazia = todos aparecem).
     void ApplyToolPanelVisibility(const std::vector<BrushParamId>& hidden);
+    // Linhas que não fazem sentido para uma ferramenta fixa. Caneta e borracha de seleção só usam
+    // o tamanho; nas demais ferramentas, nenhuma linha é escondida.
+    [[nodiscard]] std::vector<BrushParamId> HiddenRowsOfFixedTool(ToolId id) const;
     [[nodiscard]] bool IsToolPanelRowVisible(BrushParamId pid) const;   // testes
     // F21d: "Da seleção" no editor de pincel.
     void SetSelectionSource(BrushSelectionSource source);

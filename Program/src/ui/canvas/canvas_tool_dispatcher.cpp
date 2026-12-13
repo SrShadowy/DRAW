@@ -17,6 +17,8 @@ const char* SelectionHistoryDescription(ToolId tool_id) noexcept {
         case ToolId::SelectRect: return "Seleção: Retângulo";
         case ToolId::SelectLasso: return "Seleção: Laço";
         case ToolId::SelectWand: return "Seleção: Varinha";
+        case ToolId::SelectPen: return "Seleção: Caneta";
+        case ToolId::SelectEraser: return "Seleção: Borracha";
         default: return "Seleção";
     }
 }
@@ -105,6 +107,8 @@ bool CanvasToolDispatcher::DispatchMoveAndSelectionPress(CanvasWidget& w, Vec2 c
         if (w.canvas_) {
             const bool shift_held = w.ModifierHeld(ModifierFunction::SelectionAdd, mods);
             const bool ctrl_held = w.ModifierHeld(ModifierFunction::SelectionSubtract, mods);
+            // Caneta e borracha de seleção usam o tamanho do painel (o mesmo do anel do cursor).
+            w.selection_tool_.SetBrushDiameter(w.brush_engine_.Params().size);
             w.selection_tool_.Begin(w.active_tool_id_,
                                     c_pos,
                                     *w.canvas_,

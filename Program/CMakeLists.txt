@@ -80,6 +80,7 @@ set(ENGINE_SOURCES
     src/core/selection_combine.cpp
     src/core/selection_outline.cpp
     src/core/selection_morph.cpp
+    src/core/selection_stroke.cpp
     src/core/linework_model.cpp
     src/core/linework_spline.cpp
     src/core/linework_rasterizer.cpp
@@ -119,6 +120,7 @@ set(ENGINE_SOURCES
     src/brush/brush_engine_bristles.cpp
     src/brush/brush_engine_smudge.cpp
     src/brush/brush_tile_stamper.cpp
+    src/brush/brush_tile_stamper_interior.cpp
     src/brush/brush_tile_stamper_ordered.cpp
     src/brush/smudge_mix_stamp.cpp
     src/brush/brush_wet_paint.cpp
@@ -299,6 +301,7 @@ set(UI_SOURCES
     src/ui/canvas/selection_cursor.cpp
     src/ui/canvas/canvas_selection_handler.cpp
     src/ui/canvas/canvas_selection_targets.cpp
+    src/ui/canvas/canvas_selection_preview.cpp
     src/ui/canvas/canvas_selection_morph.cpp
     src/ui/canvas/canvas_selection_history.cpp
     src/ui/canvas/canvas_resize_handler.cpp

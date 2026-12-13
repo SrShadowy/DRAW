@@ -122,6 +122,10 @@ draw_suite_test(test_suite_engine LayerMask test_layer_mask.cpp)
 draw_suite_test(test_suite_engine LayerTree test_layer_tree.cpp)
 # F52 — Mesclar visíveis e Achatar imagem (mesma imagem do compositor, um passo de desfazer).
 draw_suite_test(test_suite_engine LayerMerge test_layer_merge.cpp)
+# Caneta e borracha de seleção: o traço de borda dura vira seleção (núcleo).
+draw_suite_test(test_suite_engine SelectionStroke test_selection_stroke.cpp)
+# Carimbo grande do modo Cor fixado por hash (miolo de ladrilhos inteiros e borda esfumada).
+draw_suite_test(test_suite_engine LargeDabGolden test_large_dab_golden.cpp)
 
 draw_add_test(test_move_tool MoveTool ""
     test_move_tool.cpp
@@ -150,6 +154,8 @@ draw_suite_test(test_suite_engine LineworkEditing test_linework_editing.cpp)
 draw_suite_test(test_suite_ui LineworkUi test_linework_ui.cpp)
 # F38/F39 — grupos no canvas real: olho do grupo de cima, mover e Ctrl+T no conteúdo do grupo.
 draw_suite_test(test_suite_ui GroupGesturesUi test_group_gestures_ui.cpp)
+# Caneta e borracha de seleção no canvas real e no painel de ferramentas.
+draw_suite_test(test_suite_ui SelectionBrushUi test_selection_brush_ui.cpp)
 
 draw_suite_test(test_suite_engine LineworkHistory test_linework_history.cpp)
 

@@ -80,6 +80,9 @@ using DabFalloffLut = std::array<float, DabContext::kLutSize + 1>;
 // Monta a tabela de queda radial quando compensa (ponta redonda grande) e a aponta em ctx.
 [[nodiscard]] bool WantsDabFalloffLut(const DabContext& ctx) noexcept;
 void PrepareDabFalloffLut(DabContext& ctx, DabFalloffLut& lut) noexcept;
+// Miolo do carimbo do modo Cor num ladrilho inteiro que já tem conteúdo (brush_tile_stamper_interior.cpp).
+// Devolve true se algum pixel mudou.
+[[nodiscard]] bool StampFullInteriorBlended(const DabContext& ctx, const TileWorkItem& work, Color32* tile_data);
 // Threads para um lote de `total_tiles` unidades; abaixo de kMinParallelWorkTiles o lote é serial.
 [[nodiscard]] int StampWorkerThreads(int total_tiles) noexcept;
 inline constexpr int kMinParallelWorkTiles = 4;

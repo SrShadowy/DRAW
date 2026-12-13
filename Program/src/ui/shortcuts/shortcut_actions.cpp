@@ -41,6 +41,8 @@ constexpr ShortcutActionInfo kActions[] = {
     {A::ToolLineworkPressure, "tool.linework_pressure", "Pressão do Nó (Linework)", C::Tools, {}},
     {A::ToolLineworkCurve, "tool.linework_curve", "Curva (Linework)", C::Tools, {}},
     {A::ToolLineworkLine, "tool.linework_line", "Linha (Linework)", C::Tools, {}},
+    {A::ToolSelectPen, "tool.select_pen", "Caneta de Seleção", C::Tools, {}},
+    {A::ToolSelectEraser, "tool.select_eraser", "Borracha de Seleção", C::Tools, {}},
     {A::ToolRuler, "tool.ruler", "Régua / Perspectiva", C::Tools, {}},
 
     {A::ToggleEraser, "paint.toggle_eraser", "Alternar borracha", C::Painting, {"E", nullptr, nullptr}},
@@ -180,6 +182,8 @@ constexpr ToolActionPair kToolActions[] = {
     {A::ToolLineworkPressure, ToolId::LineworkPressure},
     {A::ToolLineworkCurve, ToolId::LineworkCurve},
     {A::ToolLineworkLine, ToolId::LineworkLine},
+    {A::ToolSelectPen, ToolId::SelectPen},
+    {A::ToolSelectEraser, ToolId::SelectEraser},
     {A::ToolRuler, ToolId::Ruler},
 };
 

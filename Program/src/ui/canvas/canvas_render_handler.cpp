@@ -367,7 +367,8 @@ void CanvasRenderHandler::DrawOverlays(CanvasWidget& w, QPainter& painter) {
         (w.active_tool_id_ == ToolId::Pen || w.active_tool_id_ == ToolId::Brush ||
          w.active_tool_id_ == ToolId::Airbrush || w.active_tool_id_ == ToolId::Water ||
          w.active_tool_id_ == ToolId::Marker || w.active_tool_id_ == ToolId::Eraser ||
-         w.active_tool_id_ == ToolId::Blur || w.active_tool_id_ == ToolId::Smudge)) {
+         w.active_tool_id_ == ToolId::Blur || w.active_tool_id_ == ToolId::Smudge ||
+         IsSelectionBrushTool(w.active_tool_id_))) {
         const BrushParams& brush = w.brush_engine_.Params();
         const bool erases = w.brush_engine_.ActiveColor().a == 0 && ErasesWithTransparentColor(brush.mode);
         CanvasOverlayRenderer::DrawBrushCursor(painter, w.view_state_.zoom,

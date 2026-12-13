@@ -37,7 +37,11 @@ enum class ToolId : uint8_t {
     LineworkCurve,
     LineworkLine,
     // F41c/F41d: régua e guias de perspectiva. Não pinta: define a guia que prende o traço.
-    Ruler
+    Ruler,
+    // Caneta e borracha de seleção: o traço soma ou tira área da seleção (borda dura). Também no
+    // fim, pelo mesmo motivo das de Linework.
+    SelectPen,
+    SelectEraser
 };
 
 } // namespace Draw

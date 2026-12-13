@@ -39,6 +39,10 @@ QString BrushPaletteWidget::GetToolShortName(ToolId id) {
         return "Laço";
     case ToolId::SelectWand:
         return "Varinha";
+    case ToolId::SelectPen:
+        return "Sel.Caneta";
+    case ToolId::SelectEraser:
+        return "Sel.Borracha";
     case ToolId::Move:
         return "Mover";
     case ToolId::Hand:

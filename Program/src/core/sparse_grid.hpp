@@ -47,6 +47,9 @@ public:
 
     // Obter ou criar ladrilho sob demanda (para operações de pintura)
     [[nodiscard]] Tile* GetOrCreateTile(int32_t tx, int32_t ty);
+    // Põe na grade um ladrilho já alocado por quem chama (ex.: vários criados em paralelo). Só para
+    // posição que ainda não tem ladrilho; se já houver, o existente fica e é devolvido.
+    Tile* InsertTile(int32_t tx, int32_t ty, TilePtr tile);
 
     // Remoção e liberação de ladrilho
     void RemoveTile(int32_t tx, int32_t ty) noexcept;

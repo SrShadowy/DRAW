@@ -1,11 +1,16 @@
 #include "selection_tool.hpp"
 #include "bucket_tool.hpp"
+#include "../core/selection_stroke.hpp"
+#include "../core/tool_category.hpp"
 #include <algorithm>
 
 
 namespace Draw {
 
 namespace {
+
+// Caneta/borracha de seleção: ponto novo só entra no caminho se andou ao menos 1 px (ao quadrado).
+constexpr double kMinBrushPointGapSquared = 1;
 
 RectI ApplySelectionPixelWrite(const Canvas& canvas,
                                Layer& layer,
@@ -109,6 +114,12 @@ void SelectionTool::Begin(ToolId tool_id, Vec2 c_pos, Canvas& canvas, const Buck
     if (tool_id == ToolId::SelectLasso) {
         lasso_points_.clear();
         lasso_points_.push_back(c_pos);
+    } else if (IsSelectionBrushTool(tool_id)) {
+        // O traço nunca substitui a seleção: a borracha tira; a caneta soma, salvo com a tecla de tirar.
+        const bool subtracts = (tool_id == ToolId::SelectEraser) || (mode == SelectionCombineMode::Subtract);
+        combine_mode_ = subtracts ? SelectionCombineMode::Subtract : SelectionCombineMode::Add;
+        brush_points_.clear();
+        brush_points_.push_back(c_pos);
     } else if (tool_id == ToolId::SelectWand) {
         is_active_ = false;
         Selection shape = SelectionFromMask(BucketTool::DetectRegion(
@@ -143,6 +154,13 @@ void SelectionTool::Update(ToolId tool_id, Vec2 c_pos) {
             lasso_points_.push_back(c_pos);
         }
     }
+    if (IsSelectionBrushTool(tool_id) && !brush_points_.empty()) {
+        const double dx = c_pos.x - brush_points_.back().x;
+        const double dy = c_pos.y - brush_points_.back().y;
+        if (dx * dx + dy * dy >= kMinBrushPointGapSquared) {
+            brush_points_.push_back(c_pos);
+        }
+    }
 }
 
 void SelectionTool::End(ToolId tool_id, Vec2 c_pos, Canvas& canvas) {
@@ -164,6 +182,13 @@ void SelectionTool::End(ToolId tool_id, Vec2 c_pos, Canvas& canvas) {
             ApplyShape(canvas, std::move(shape));
         }
         lasso_points_.clear();
+    } else if (IsSelectionBrushTool(tool_id)) {
+        brush_points_.push_back(c_pos);
+        Selection shape = SelectionFromStroke(brush_points_, brush_diameter_, canvas.Width(), canvas.Height());
+        brush_points_.clear();
+        if (shape.HasSelection()) {
+            ApplyShape(canvas, std::move(shape));
+        }
     }
 }
 
@@ -171,6 +196,7 @@ void SelectionTool::Clear() noexcept {
     is_active_ = false;
     before_selection_ = Selection();
     lasso_points_.clear();
+    brush_points_.clear();
 }
 
 RectI SelectionTool::ClearSelectedPixels(Canvas& canvas,

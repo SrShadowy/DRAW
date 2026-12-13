@@ -17,6 +17,19 @@ void ToolPanelWidget::ApplyToolPanelVisibility(const std::vector<BrushParamId>& 
     }
 }
 
+std::vector<BrushParamId> ToolPanelWidget::HiddenRowsOfFixedTool(ToolId id) const {
+    std::vector<BrushParamId> hidden;
+    if (!IsSelectionBrushTool(id)) {
+        return hidden;
+    }
+    for (const auto& [pid, row] : tool_panel_rows_) {
+        if (pid != BrushParamId::Size) {
+            hidden.push_back(pid);
+        }
+    }
+    return hidden;
+}
+
 // Qual seção de opções aparece para a ferramenta (ou preset) escolhida.
 void ToolPanelWidget::UpdateContainerVisibility(ToolId id, bool is_preset) {
     const bool is_move = (!is_preset && GetToolCategory(id) == ToolCategory::Move);

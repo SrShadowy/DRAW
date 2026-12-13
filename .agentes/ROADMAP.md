@@ -1428,7 +1428,17 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   parâmetros + ponta PNG embutida): exige ler SQLite (dependência nova, também no build Windows) e
   mapear parâmetros sem documentação aberta.
 - [ ] **F8**: editar 1 nó com área suja ampla custa 104,8 ms; cachear as amostras por traço.
-- [ ] **F8**: SelPen/SelErs, Eraser por segmento, mover/transformar Linework.
+- [ ] **F8**: Eraser por segmento, mover/transformar Linework.
+- [x] **F8**: SelPen/SelErs — **entregue em 2026-12-13** como Caneta de Seleção e Borracha de
+  Seleção (`ToolId::SelectPen`/`SelectEraser`, no fim do enum porque o valor é persistido).
+  `core/selection_stroke.*` transforma o caminho em máscara de borda dura (por ladrilho, limitada
+  ao canvas); `tools/selection_tool.*` reaproveita o fluxo do laço (um passo de histórico por
+  traço, `Selection::Combine` ao soltar); prévia em `ui/canvas/canvas_selection_preview.*`. O
+  tamanho vem do slider do painel, guardado por ferramenta como nos pincéis; as outras linhas do
+  painel ficam escondidas. Testes `SelectionStroke` e `SelectionBrushUi`; CTest 108/108.
+  **Limites declarados:** borda dura (a seleção não tem meio-termo); sem pressão nem
+  estabilizador (o seletor de estabilizador aparece no painel, mas não age nessas ferramentas);
+  a seleção só se atualiza ao soltar (durante o arrasto aparece a faixa do traço).
 - [ ] **F12**: atalhos fixos do canvas fora do registry; dicas de tecla da faixa de ferramentas fixas.
 - [ ] **F20**: Dedo e Desfoque sobre área vazia alocam ladrilhos e fazem o carimbo inteiro sem mudar
   nenhum pixel (`CollectDabTileWorkItems`, `brush/brush_ink_dynamics.cpp:186-196`, só pula a
@@ -1453,6 +1463,84 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   acerto, e o custo de montar a chave comeu o ganho.
 - [ ] **Dedo gigante lento**: a memória foi resolvida, mas um traço curto de 5000 px levava 7–40 s na
   última medição.
+
+### Linha de base de desempenho (medida em 2026-12-13)
+
+Para comparar antes de qualquer otimização. **Build:** `build/Desktop_Debug` (`-g -O3
+-march=x86-64-v2`, o mesmo das medições anteriores). **Máquina:** Ryzen 9 7900 (24 threads), com
+outros programas abertos (carga média 5,3). **Método:** `DRAW --bench <cenário>`, um por vez,
+mediana de 5 rodadas (3 nos cenários de 8000²); a coluna "faixa" é o menor e o maior p50 entre as
+rodadas. Tempos em ms **por evento da caneta**.
+
+| Cenário | Fase | p50 | p95 | p99 | faixa do p50 |
+|---|---|---|---|---|---|
+| `small` (1920×1080, 4 camadas, 60 px) | carimbo | 0,24 | 0,37 | 0,43 | 0,22–0,27 |
+| | composição | 0,12 | 0,25 | 0,65 | 0,09–0,14 |
+| `large` (8000², 12 camadas, 60 px) | carimbo | 0,93 | 1,28 | 1,38 | 0,92–1,02 |
+| | composição | 0,18 | 1,60 | 1,76 | 0,16–0,21 |
+| `huge` (8000², 12 camadas, pincel 5000 px) | carimbo | 37,6 | 45,6 | 45,6 | 37,3–38,0 |
+| | composição | 12,6 | 19,0 | 19,0 | 12,4–12,8 |
+| `smudge` (dedo 5000 px, 1 carimbo) | carimbo | 27,8 (o carimbo) | | | |
+| `smudge_pigment` (dedo 5000 px, pigmento) | carimbo | 55,1 (o carimbo) | | | |
+| `oil_real` (óleo 48 px, 20 px por evento) | carimbo | 0,94 | 1,68 | 1,84 | 0,90–0,96 |
+| `oil_real_large` (óleo 400 px) | carimbo | 3,66 | 4,46 | 4,47 | 3,43–3,82 |
+| `opacity` (recompor tudo, 12 camadas) | composição | 2,31 | 3,19 | 3,19 | 2,12–2,52 |
+| `carry_ink` 64 / 200 / 600 px, desligado | carimbo | 0,11 / 0,75 / 2,56 | | | |
+| `carry_ink` 64 / 200 / 600 px, ligado | carimbo | 0,20 / 0,53 / 2,53 | | | |
+| `bristles` 64 / 200 / 600 px, desligado | carimbo | 0,11 / 0,80 / 2,69 | | | |
+| `bristles` 64 / 200 / 600 px, ligado | carimbo | 0,10 / 0,56 / 2,38 | | | |
+
+Outros tempos da mesma data: a suíte (108 testes, `ctest -j2`) leva 24,9 s, com os mais longos
+entre 2,2 e 2,6 s (`SymmetryUi`, `CoopE2EUi`, `GuideUi`, `CoopResume`); abrir a janela principal
+com os pincéis de fábrica leva 65 ms na primeira vez e ~21 ms nas seguintes, mais ~11 ms para
+mostrar e pintar.
+
+**Leitura:** fora do orçamento de um evento de caneta (5 a 8 ms) só ficam os pincéis de 5000 px
+(`huge`, `smudge`, `smudge_pigment`). Contra os números de `bristles` e `carry_ink` anotados no
+`done.md`, nada piorou além do ruído. **Não medido:** perfil por função (o `perf` precisa de
+`kernel.perf_event_paranoid` ≤ 1 nesta máquina) e o antes/depois da F38 no compositor.
+
+### Pincel gigante: primeira rodada de otimização (2026-12-13)
+
+Alvo: `--bench huge` (8000², 12 camadas, pincel de 5000 px). Sem `perf` (bloqueado nesta
+máquina), a divisão do tempo saiu de cronômetros temporários no motor, já retirados: do tempo do
+carimbo, **82% era o laço de mistura por pixel** (metade no miolo, metade na borda esfumada) e
+**17% era memória numa thread só** (alocar 507 ladrilhos novos a 82 µs e copiar 173 para o desfazer
+a 106 µs).
+
+Feito, sem mudar nenhum byte do resultado:
+- **Miolo do carimbo** (`brush/brush_tile_stamper_interior.cpp`): a mistura foi separada no que
+  depende só do alfa de destino (tabela de 255 entradas por ladrilho), no que depende da cor de
+  destino (tabela de 256 cores recentes, por hash) e no dither (por pixel). O tempo de CPU do miolo
+  caiu de 2557 para ~1100 ms no cenário.
+- **Memória do carimbo grande** (`brush/brush_ink_dynamics.cpp`, `SparseGrid::InsertTile`): a
+  partir de 64 ladrilhos, as cópias para o desfazer e as alocações ficam para depois do laço e
+  são feitas em paralelo; abaixo disso, tudo segue na hora como antes.
+- **`alfa / 255` tabelado** em `BlendColorPixel` (a mesma divisão, fora do laço).
+
+| Cenário | Antes (p50) | Depois (p50) | Variação |
+|---|---|---|---|
+| `huge`, carimbo | 37,6 ms | 32,1 ms | −15% |
+| `huge`, composição | 12,6 ms | 12,2 ms | ruído |
+| `smudge_pigment` (um carimbo) | 55,1 ms | 39,5 ms | −28% |
+| `smudge` (um carimbo) | 27,8 ms | 25,7 ms | −8% |
+| `large`, carimbo | 0,93 ms | 0,84 ms | −10% |
+| `small`, carimbo | 0,24 ms | 0,21 ms | −12% |
+
+Mesma máquina e método da linha de base acima (carga média 6,3 na rodada de depois). Os demais
+cenários ficaram dentro de ±5%, que é o ruído desta máquina. **Pixels iguais:** `LargeDabGolden`
+(seis casos de carimbo grande fixados por hash, gravados com o motor de antes), `GoldenReplay` e
+os hashes de `Bristles`/`BrushEditorEngine` sem regenerar; CTest 109/109.
+
+**O que sobra** (o `huge` continua em ~44 ms por evento, longe dos 5 a 8 ms):
+- [ ] **Borda esfumada**: agora ~70% do tempo de CPU do carimbo. Cada pixel tem alfa próprio e
+  paga uma divisão e quatro quantizações; não há o que tabelar. Candidato: SSE2 em `double`
+  (resultado idêntico, duas colunas por vez) ou reescrever em ponto fixo (muda pixels: classe 4).
+- [ ] **Composição** (12 ms por evento): copia a projeção em cache, mistura a camada ativa e
+  converte para a tela, ~300 ladrilhos por evento. Candidato: misturar direto do cache para a
+  superfície, sem a cópia intermediária.
+- [ ] **Alocação de ladrilho**: 256 KB via `aligned_alloc` + `memset` a cada ladrilho novo.
+  Candidato: reserva de ladrilhos reaproveitados.
 
 ### Revisão de otimização (2026-12-11, código conferido)
 

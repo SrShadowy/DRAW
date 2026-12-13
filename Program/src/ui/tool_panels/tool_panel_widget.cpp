@@ -295,7 +295,7 @@ void ToolPanelWidget::OnToolSelected(ToolId id) {
     params_.stabilizer = static_cast<StabilizerLevel>(combo_stabilizer_->currentIndex());
     SyncAllSlidersToParams();
     UpdateContainerVisibility(id, false);
-    ApplyToolPanelVisibility({});
+    ApplyToolPanelVisibility(HiddenRowsOfFixedTool(id));
     RememberCategorySelection(id, -1);
 
     emit toolChanged(id);

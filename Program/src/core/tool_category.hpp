@@ -37,6 +37,8 @@ inline ToolCategory GetToolCategory(ToolId id) {
     case ToolId::SelectRect:
     case ToolId::SelectLasso:
     case ToolId::SelectWand:
+    case ToolId::SelectPen:
+    case ToolId::SelectEraser:
         return ToolCategory::Selection;
     case ToolId::Eyedropper:
         return ToolCategory::Eyedropper;
@@ -73,6 +75,11 @@ inline ToolCategory GetToolCategory(ToolId id) {
     default:
         return ToolCategory::Brush;
     }
+}
+
+// Ferramentas de seleção que se usam como pincel: têm tamanho e o traço vira área selecionada.
+inline constexpr bool IsSelectionBrushTool(ToolId id) noexcept {
+    return id == ToolId::SelectPen || id == ToolId::SelectEraser;
 }
 
 // Sub-ferramentas que hospedam presets de pincel (as demais só têm ferramentas fixas).

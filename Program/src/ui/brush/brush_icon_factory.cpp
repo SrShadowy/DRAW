@@ -37,6 +37,10 @@ const char* SvgForTool(ToolId id) {
         return ToolSvg::kSelectLasso;
     case ToolId::SelectWand:
         return ToolSvg::kWand;
+    case ToolId::SelectPen:
+        return ToolSvg::kSelectPen;
+    case ToolId::SelectEraser:
+        return ToolSvg::kSelectEraser;
     case ToolId::Move:
         return ToolSvg::kMove;
     case ToolId::Hand:

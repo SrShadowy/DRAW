@@ -151,6 +151,58 @@ void UpdateDabInkDynamics(const Canvas& /*canvas*/,
     }
 }
 
+namespace {
+
+// Carimbo que alcança muitos ladrilhos (pincel gigante): copiar o ladrilho de antes para o desfazer
+// e alocar os que ainda não existem custa 256 KB cada um, e feito um a um numa thread só chegava a
+// um sexto do tempo do carimbo. A partir deste tanto de ladrilhos o trabalho de memória fica para
+// depois do laço e é repartido entre threads; abaixo disso segue tudo na hora, como sempre.
+constexpr size_t kDeferredTileMemoryMinTiles = 64;
+constexpr int kMaxTileMemoryThreads = 12;
+
+// Um ladrilho cujo trabalho de memória ficou para depois: copiar `orig` (o estado de antes do
+// traço) e/ou alocar o ladrilho novo. `item_index` é a posição do item em out_work_list.
+struct DeferredTileMemory {
+    size_t item_index = 0;
+    uint64_t key = 0;
+    const Tile* orig = nullptr;
+    bool needs_snapshot = false;
+    TilePtr snapshot;
+    TilePtr created;
+};
+
+// Faz as cópias e as alocações em paralelo e entrega tudo aos mapas em série (os mapas não são de
+// várias threads). O resultado é o mesmo do caminho imediato: a cópia é tirada antes de qualquer
+// carimbo, e ladrilho novo nasce zerado.
+void ResolveDeferredTileMemory(std::vector<DeferredTileMemory>& deferred, SparseGrid& grid,
+                               std::unordered_map<uint64_t, TilePtr>& stroke_old_tiles,
+                               std::vector<TileWorkItem>& work_list) {
+    const int count = static_cast<int>(deferred.size());
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(static) num_threads(std::min(count, kMaxTileMemoryThreads))
+#endif
+    for (int i = 0; i < count; ++i) {
+        DeferredTileMemory& job = deferred[static_cast<size_t>(i)];
+        if (job.needs_snapshot && job.orig) {
+            job.snapshot = std::make_shared<Tile>(*job.orig);
+        }
+        if (!job.orig) {
+            job.created = std::make_shared<Tile>();
+        }
+    }
+    for (DeferredTileMemory& job : deferred) {
+        if (job.needs_snapshot) {
+            stroke_old_tiles[job.key] = std::move(job.snapshot);
+        }
+        if (!job.orig) {
+            TileWorkItem& item = work_list[job.item_index];
+            item.tile = grid.InsertTile(item.tx, item.ty, std::move(job.created));
+        }
+    }
+}
+
+} // namespace
+
 void CollectDabTileWorkItems(const BrushParams& params,
                              SparseGrid& grid,
                              Vec2 dab_pos,
@@ -164,7 +216,10 @@ void CollectDabTileWorkItems(const BrushParams& params,
     const int32_t min_ty = pixel_bounds.y0 / Tile::SIZE;
     const int32_t max_ty = pixel_bounds.y1 / Tile::SIZE;
 
-    out_work_list.reserve(static_cast<size_t>(max_ty - min_ty + 1) * (max_tx - min_tx + 1));
+    const size_t candidate_tiles = static_cast<size_t>(max_ty - min_ty + 1) * (max_tx - min_tx + 1);
+    out_work_list.reserve(candidate_tiles);
+    const bool defer_memory = candidate_tiles >= kDeferredTileMemoryMinTiles;
+    std::vector<DeferredTileMemory> deferred;
 
     for (int32_t ty = min_ty; ty <= max_ty; ++ty) {
         const int32_t tile_top = ty * Tile::SIZE;
@@ -189,11 +244,22 @@ void CollectDabTileWorkItems(const BrushParams& params,
             if (was_empty && params.mode == BrushPaintMode::Eraser) {
                 continue;
             }
-            if (stroke_old_tiles.find(k) == stroke_old_tiles.end()) {
-                stroke_old_tiles[k] = orig ? std::make_shared<Tile>(*orig) : nullptr;
+            const bool needs_snapshot = stroke_old_tiles.find(k) == stroke_old_tiles.end();
+            Tile* tile = nullptr;
+            if (defer_memory && (needs_snapshot || !orig)) {
+                DeferredTileMemory job;
+                job.item_index = out_work_list.size();
+                job.key = k;
+                job.orig = orig;
+                job.needs_snapshot = needs_snapshot;
+                deferred.push_back(std::move(job));
+                tile = orig ? grid.GetOrCreateTile(tx, ty) : nullptr;   // o novo entra em ResolveDeferredTileMemory
+            } else {
+                if (needs_snapshot) {
+                    stroke_old_tiles[k] = orig ? std::make_shared<Tile>(*orig) : nullptr;
+                }
+                tile = grid.GetOrCreateTile(tx, ty);
             }
-
-            Tile* tile = grid.GetOrCreateTile(tx, ty);
 
             bool fully_inside = false;
             if (!params.custom_tip && r_inner2 > 0.0) {
@@ -225,6 +291,9 @@ void CollectDabTileWorkItems(const BrushParams& params,
             item.was_empty = was_empty;
             out_work_list.push_back(item);
         }
+    }
+    if (!deferred.empty()) {
+        ResolveDeferredTileMemory(deferred, grid, stroke_old_tiles, out_work_list);
     }
 }
 

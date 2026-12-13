@@ -152,14 +152,33 @@ inline constexpr double kCoverageFull = 1;
     return DabDitherUnitWithRowSeed(x, DitherRowSeed(y, dab_index));
 }
 
-[[nodiscard]] inline uint8_t QuantizeChannel(double val, double dither_u) noexcept {
-    const double clamped = std::clamp(val, 0.0, kChannelMax);
-    const int nearest = static_cast<int>(clamped + kHalfUnit);
-    if (std::abs(clamped - static_cast<double>(nearest)) < kQuantizeExactEpsilon) {
-        return static_cast<uint8_t>(nearest);
+// A parte de QuantizeChannel que não depende do dither: quem quantiza o mesmo valor em vários pixels
+// (miolo do carimbo sobre cor repetida) prepara uma vez e só aplica o dither de cada pixel.
+struct PreparedChannel {
+    double clamped = 0;
+    uint8_t exact_value = 0;
+    bool exact = false;   // valor inteiro: o dither não entra
+};
+
+[[nodiscard]] inline PreparedChannel PrepareChannel(double val) noexcept {
+    PreparedChannel prepared;
+    prepared.clamped = std::clamp(val, 0.0, kChannelMax);
+    const int nearest = static_cast<int>(prepared.clamped + kHalfUnit);
+    prepared.exact = std::abs(prepared.clamped - static_cast<double>(nearest)) < kQuantizeExactEpsilon;
+    prepared.exact_value = static_cast<uint8_t>(nearest);
+    return prepared;
+}
+
+[[nodiscard]] inline uint8_t QuantizePrepared(const PreparedChannel& prepared, double dither_u) noexcept {
+    if (prepared.exact) {
+        return prepared.exact_value;
     }
-    const int q = static_cast<int>(clamped + dither_u);
+    const int q = static_cast<int>(prepared.clamped + dither_u);
     return static_cast<uint8_t>(q > 255 ? 255 : q);
+}
+
+[[nodiscard]] inline uint8_t QuantizeChannel(double val, double dither_u) noexcept {
+    return QuantizePrepared(PrepareChannel(val), dither_u);
 }
 
 } // namespace Draw

@@ -4,6 +4,11 @@
 - A varinha detecta por padrão em **todas as camadas visíveis**; o painel da varinha permite
   escolher **camada atual** ou **camadas de referência**. A seleção vale para o documento inteiro;
   a pintura continua indo só para a camada ativa.
+- **Caneta de seleção** e **Borracha de seleção** (junto das outras ferramentas de seleção): o
+  traço entra na seleção ou sai dela, com borda dura e a espessura do slider Tamanho (o mesmo anel
+  do cursor dos pincéis; `[` e `]` valem). Não pintam a camada. Enquanto arrasta aparece a faixa
+  do traço; ao soltar, o contorno. Cada traço é um passo do histórico. A caneta com `Ctrl` tira;
+  a borracha sem nada selecionado não faz nada. O estabilizador e a pressão não entram.
 - `Shift` soma à seleção e `Ctrl` subtrai.
 - **Expandir/Encolher** (Propriedades [Seleção]): cresce/encolhe a borda em 1–64 px, com
   **Arredondar Canto.** Retângulo com canto reto muda só a caixa; com canto redondo vira máscara

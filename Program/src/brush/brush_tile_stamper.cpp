@@ -18,57 +18,6 @@ constexpr int kMaxLargeBatchWorkerThreads = 24;
 constexpr int kLargeBatchTileThreshold = 32;
 constexpr double kLutMinRadius = 64.0;
 
-bool BlendInteriorPixel(const DabContext& ctx,
-                        Color32& dst,
-                        double src_a,
-                        double inv_src_a,
-                        double src_a_255,
-                        double dither_u) noexcept {
-    const Color32 old_dst = dst;
-
-    if (dst.a == 0) {
-        dst.r = QuantizeChannel(ctx.ink_r, dither_u);
-        dst.g = QuantizeChannel(ctx.ink_g, dither_u);
-        dst.b = QuantizeChannel(ctx.ink_b, dither_u);
-        dst.a = QuantizeChannel(src_a_255, dither_u);
-        return dst != old_dst;
-    }
-
-    const double da = static_cast<double>(dst.a) * kInvChannelMax;
-    const double inv = da * inv_src_a;
-    const double out_a = src_a + inv;
-    if (out_a > kMinComposeAlpha) {
-        const double t = src_a / out_a;
-        dst.r = QuantizeChannel(dst.r + (ctx.ink_r - dst.r) * t, dither_u);
-        dst.g = QuantizeChannel(dst.g + (ctx.ink_g - dst.g) * t, dither_u);
-        dst.b = QuantizeChannel(dst.b + (ctx.ink_b - dst.b) * t, dither_u);
-        dst.a = QuantizeChannel(out_a * kChannelMax, dither_u);
-    }
-    return dst != old_dst;
-}
-
-bool StampFullInteriorBlended(const DabContext& ctx, const TileWorkItem& work, Color32* tile_data) {
-    bool modified = false;
-    const double src_a = ctx.dab_alpha;
-    const double inv_src_a = 1.0 - src_a;
-    const double src_a_255 = src_a * kChannelMax;
-
-    for (int32_t ly = 0; ly < Tile::SIZE; ++ly) {
-        const int32_t py = work.tile_top + ly;
-        const uint32_t row_seed = DitherRowSeed(py, ctx.dab_index);
-        Color32* row = tile_data + static_cast<size_t>(ly) * Tile::SIZE;
-
-        for (int32_t lx = 0; lx < Tile::SIZE; ++lx) {
-            const int32_t px = work.tile_left + lx;
-            if (BlendInteriorPixel(ctx, row[lx], src_a, inv_src_a, src_a_255,
-                                   DabDitherUnitWithRowSeed(px, row_seed))) {
-                modified = true;
-            }
-        }
-    }
-    return modified;
-}
-
 bool StampFullInteriorColor(const DabContext& ctx, TileWorkItem& work, Color32* tile_data) {
     bool modified = false;
     if (ctx.dab_alpha >= kOpaqueAlphaThreshold) {
@@ -102,6 +51,15 @@ bool StampFullInteriorColor(const DabContext& ctx, TileWorkItem& work, Color32* 
     return modified;
 }
 
+// alfa / 255 para cada alfa de 8 bits, calculado uma vez: a mesma divisão de antes, fora do laço.
+const std::array<double, 256> kAlphaUnit = []() {
+    std::array<double, 256> table{};
+    for (size_t alpha = 0; alpha < table.size(); ++alpha) {
+        table[alpha] = static_cast<double>(alpha) / kChannelMax;
+    }
+    return table;
+}();
+
 bool BlendColorPixel(const DabContext& ctx,
                      Color32& dst,
                      double src_a,
@@ -125,7 +83,7 @@ bool BlendColorPixel(const DabContext& ctx,
         return dst != old_dst;
     }
 
-    const double da = static_cast<double>(dst.a) / kChannelMax;
+    const double da = kAlphaUnit[dst.a];
     const double inv = da * (1.0 - src_a);
     const double out_a = src_a + inv;
     if (out_a > kMinComposeAlpha) {

@@ -43,6 +43,12 @@ public:
     [[nodiscard]] Vec2 CurrentPos() const noexcept { return current_pos_; }
     [[nodiscard]] const std::vector<Vec2>& LassoPoints() const noexcept { return lasso_points_; }
 
+    // Caneta e borracha de seleção: espessura do traço (definir antes de Begin) e o caminho em
+    // andamento, para a prévia. A caneta soma (ou tira, com a tecla de subtrair); a borracha tira.
+    void SetBrushDiameter(double diameter_px) noexcept { brush_diameter_ = diameter_px; }
+    [[nodiscard]] double BrushDiameter() const noexcept { return brush_diameter_; }
+    [[nodiscard]] const std::vector<Vec2>& BrushPoints() const noexcept { return brush_points_; }
+
 private:
     static constexpr size_t kMinLassoPoints = 3;
 
@@ -54,6 +60,8 @@ private:
     Vec2 start_pos_{0, 0};
     Vec2 current_pos_{0, 0};
     std::vector<Vec2> lasso_points_;
+    double brush_diameter_ = 1;
+    std::vector<Vec2> brush_points_;
 };
 
 } // namespace Draw

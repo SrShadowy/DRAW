@@ -2,6 +2,22 @@
 
 namespace Draw {
 
+namespace {
+
+constexpr double kDefaultSelectionBrushSizePx = 20;
+
+// Caneta e borracha de seleção: do pincel só usam o tamanho (o traço é de borda dura, sem pressão).
+// O modo binário só serve para o painel não oferecer mistura de cor.
+BrushParams SelectionBrushParams(const char* name) {
+    BrushParams params;
+    params.name = name;
+    params.mode = BrushPaintMode::BinaryPen;
+    params.size = kDefaultSelectionBrushSizePx;
+    return params;
+}
+
+} // namespace
+
 ToolPalette::ToolPalette() {
     // Configura conjunto de ferramentas padrão do SAI e AzPainter
     tools_ = {
@@ -33,7 +49,9 @@ ToolPalette::ToolPalette() {
         { ToolId::LineworkWeight,   "Espessura do Traço", BrushParams{} },
         { ToolId::LineworkColor,    "Cor do Traço",       BrushParams{} },
         { ToolId::LineworkEraser,   "Borracha (Linework)", BrushParams{} },
-        { ToolId::Ruler,            "Régua / Perspectiva", BrushParams{} }
+        { ToolId::Ruler,            "Régua / Perspectiva", BrushParams{} },
+        { ToolId::SelectPen,    "Caneta de Seleção",   SelectionBrushParams("Caneta de Seleção") },
+        { ToolId::SelectEraser, "Borracha de Seleção", SelectionBrushParams("Borracha de Seleção") }
     };
 
     for (const auto& item : tools_) {
