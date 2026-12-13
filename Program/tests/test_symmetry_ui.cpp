@@ -2,7 +2,8 @@
 // modo, coeficientes exatos nos eixos e quartos de volta, ângulo da ponta) e, na StartMain real por
 // eventos de mouse, que um traço com simetria deixa os mesmos pixels dos traços feitos um a um à
 // mão nos pontos transformados, que o gesto inteiro é um passo de desfazer, que a alça do centro e
-// o atalho funcionam e que a simetria se combina com a régua.
+// o atalho funcionam, que a simetria se combina com a régua e que o espelho livre aceita qualquer
+// ângulo e várias linhas.
 #include "../src/tools/stroke_symmetry.hpp"
 #include "../src/ui/canvas/canvas_guide_handler.hpp"
 #include "../src/ui/canvas/canvas_symmetry_handler.hpp"
@@ -13,6 +14,7 @@
 #include "canvas_pixel_hash.hpp"
 #include <QApplication>
 #include <QComboBox>
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QSpinBox>
 #include <QStandardPaths>
@@ -94,6 +96,32 @@ void TestModel() {
     assert(std::abs(mirror.ApplyTipAngleDeg(30, true) + 30) < kEps);
     assert(std::abs(mirror.ApplyAzimuth(0.25) - (kPi - 0.25)) < kEps);
 
+    // Espelho livre: uma linha em pé de fábrica (igual ao espelho esquerda ↔ direita, exato).
+    SymmetrySettings free_lines;
+    free_lines.mode = SymmetryMode::FreeLines;
+    free_lines.center = Vec2(100, 50);
+    copies = SymmetryCopies(free_lines);
+    assert(copies.size() == 1 && copies[0].reflects);
+    q = copies[0].Apply(p, free_lines.center);
+    assert(q.x == 70 && q.y == 40);
+    free_lines.axis_angle_rad = kPi * 0.25;   // linha a 45°: troca os eixos, também exato
+    q = SymmetryCopies(free_lines)[0].Apply(p, free_lines.center);
+    assert(q.x == 90 && q.y == 80);
+    // Ângulo qualquer: quem está na linha não sai do lugar, e espelhar duas vezes devolve o ponto.
+    free_lines.axis_angle_rad = 0.4;
+    const SymmetryCopy tilted = SymmetryCopies(free_lines)[0];
+    const Vec2 on_axis = free_lines.center + Vec2(std::cos(0.4), std::sin(0.4)) * 37.0;
+    assert(SamePoint(tilted.Apply(on_axis, free_lines.center), on_axis));
+    assert(SamePoint(tilted.Apply(tilted.Apply(p, free_lines.center), free_lines.center), p));
+    assert(!SamePoint(tilted.Apply(p, free_lines.center), p));
+    // Várias linhas: um espelho por linha mais os giros entre elas.
+    free_lines.line_count = 3;
+    copies = SymmetryCopies(free_lines);
+    assert(copies.size() == 5);
+    assert(std::abs(free_lines.LineAngle(1) - (0.4 + kPi / 3)) < kEps);
+    free_lines.line_count = 99;
+    assert(SymmetryCopies(free_lines).size() == 2 * kMaxFreeLineCount - 1);
+
     assert(ShortcutActionFromKey("paint.toggle_symmetry") == ShortcutAction::ToggleSymmetry);
 }
 
@@ -160,6 +188,14 @@ struct Window {
         }
         Mouse(QEvent::MouseButtonRelease, path.back());
         QApplication::processEvents();
+    }
+
+    // Como o teclado de verdade: o evento do próprio Shift traz o estado de ANTES da tecla
+    // (QKeyEvent::modifiers() inverte o bit para devolver o de depois).
+    void Shift(bool down) {
+        QKeyEvent ev(down ? QEvent::KeyPress : QEvent::KeyRelease, Qt::Key_Shift,
+                     down ? Qt::NoModifier : Qt::ShiftModifier);
+        QApplication::sendEvent(&canvas, &ev);
     }
 
     void ChooseSymmetry(SymmetryMode mode) {
@@ -344,6 +380,82 @@ void TestSymmetryWithRuler() {
     assert(w.Hash() == blank);
 }
 
+// Teste 5 — espelho livre: de fábrica é uma linha em pé; a alça gira a linha (Shift em passos de
+// 15°), o painel acompanha e manda o ângulo e a quantidade de linhas; o traço bate com o feito à mão.
+void TestFreeMirror() {
+    std::cout << "[5] espelho livre: angulo pela alca e pelo painel, varias linhas..." << std::endl;
+    Window w;
+    const uint64_t blank = w.Hash();
+    const std::vector<Vec2> path = CornerStroke(w.center);
+    w.Drag(path);
+    const size_t single_pixels = w.PaintedPixels();
+    w.canvas.Undo();
+    const uint64_t left_right = w.ByHand(path, SymmetrySettings{SymmetryMode::LeftRight, kDefaultRadialCount, w.center});
+
+    w.Select(ToolId::Ruler);
+    assert(w.panel.AxisAngleSpin()->parentWidget()->isHidden());   // só com o espelho livre
+    w.ChooseSymmetry(SymmetryMode::FreeLines);
+    assert(w.Symmetry().mode == SymmetryMode::FreeLines && w.Symmetry().line_count == kMinFreeLineCount);
+    assert(!w.panel.AxisAngleSpin()->parentWidget()->isHidden());
+    constexpr double kUprightDeg = 90.0;
+    assert(std::abs(w.panel.AxisAngleSpin()->value() - kUprightDeg) < kEps);
+    w.Select(ToolId::Pen);
+    w.Drag(path);
+    assert(w.Hash() == left_right);   // linha em pé = espelho esquerda ↔ direita
+    w.canvas.Undo();
+
+    // A alça do ângulo fica sobre a linha, abaixo do centro; levá-la para a diagonal dá 45°.
+    w.Select(ToolId::Ruler);
+    const Vec2 handle = w.center + Vec2(0, kSymmetryAngleHandleDistancePx);
+    w.Drag({handle, w.center + Vec2(60, 60)});
+    constexpr double kDiagonalDeg = 45.0;
+    assert(std::abs(w.Symmetry().axis_angle_rad - DegToRad(kDiagonalDeg)) < kEps);
+    assert(std::abs(w.panel.AxisAngleSpin()->value() - kDiagonalDeg) < kEps);   // o painel acompanha
+    assert(SamePoint(w.Symmetry().center, w.center) && w.Hash() == blank);
+    assert(CanvasGuideHandler::Guide(w.canvas).kind == GuideKind::Off);   // não virou régua
+
+    SymmetrySettings diagonal = w.Symmetry();
+    CanvasSymmetryHandler::SetMode(w.canvas, SymmetryMode::Off, kDefaultRadialCount);
+    w.Select(ToolId::Pen);
+    const uint64_t diagonal_by_hand = w.ByHand(path, diagonal);
+    assert(diagonal_by_hand != left_right && diagonal_by_hand != blank);
+    CanvasSymmetryHandler::SetMode(w.canvas, SymmetryMode::FreeLines, kDefaultRadialCount);
+    w.Drag(path);
+    assert(w.Hash() == diagonal_by_hand);
+    w.canvas.Undo();
+
+    // Shift: o ângulo cai no múltiplo de 15° mais próximo.
+    w.Select(ToolId::Ruler);
+    w.Shift(true);
+    w.Drag({w.center + Vec2(1, 1) * (kSymmetryAngleHandleDistancePx / std::sqrt(2.0)), w.center + Vec2(80, 10)});
+    w.Shift(false);
+    constexpr double kAngleStepDeg = 15.0;
+    const double steps = RadToDeg(w.Symmetry().axis_angle_rad) / kAngleStepDeg;
+    assert(std::abs(steps - std::round(steps)) < kEps);
+
+    // Pelo painel: ângulo e quantidade de linhas.
+    constexpr double kPanelAngleDeg = 30.0;
+    w.panel.AxisAngleSpin()->setValue(kPanelAngleDeg);
+    QApplication::processEvents();
+    assert(std::abs(w.Symmetry().axis_angle_rad - DegToRad(kPanelAngleDeg)) < kEps);
+    constexpr int kThreeLines = 3;
+    w.panel.FreeLineCountSpin()->setValue(kThreeLines);
+    QApplication::processEvents();
+    assert(w.Symmetry().line_count == kThreeLines);
+
+    // Três linhas = seis traços (o original, três espelhos e dois giros), num passo de desfazer.
+    w.Select(ToolId::Pen);
+    const size_t undo_steps = w.UndoSteps();
+    w.Drag(path);
+    constexpr double kPixelTolerance = 0.1;
+    constexpr int kStrokesOfThreeLines = 2 * kThreeLines;
+    const double ratio = static_cast<double>(w.PaintedPixels()) / static_cast<double>(single_pixels);
+    assert(std::abs(ratio - kStrokesOfThreeLines) < kStrokesOfThreeLines * kPixelTolerance);
+    assert(w.UndoSteps() == undo_steps + 1);
+    w.canvas.Undo();
+    assert(w.Hash() == blank);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -355,7 +467,8 @@ int main(int argc, char** argv) {
     TestMatchesStrokesDoneByHand();
     TestPanelCenterAndToggle();
     TestSymmetryWithRuler();
+    TestFreeMirror();
 
-    std::cout << "[PASS] SymmetryUi: all 4 checks passed." << std::endl;
+    std::cout << "[PASS] SymmetryUi: all 5 checks passed." << std::endl;
     return 0;
 }

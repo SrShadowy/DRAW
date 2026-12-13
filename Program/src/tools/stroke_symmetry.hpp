@@ -16,18 +16,29 @@ enum class SymmetryMode : uint8_t {
     LeftRight,   // espelho num eixo vertical
     TopBottom,   // espelho num eixo horizontal
     Quadrants,   // os dois espelhos: quatro traços
-    Radial       // N traços girados em volta do centro
+    Radial,      // N traços girados em volta do centro
+    FreeLines    // espelho livre: N linhas de espelho pelo centro, em qualquer ângulo
 };
 
 // Radial: total de traços (o original mais as cópias).
 inline constexpr int kMinRadialCount = 2;
 inline constexpr int kMaxRadialCount = 16;
 inline constexpr int kDefaultRadialCount = 6;
+// Espelho livre: quantas linhas de espelho passam pelo centro (1 = um espelho só).
+inline constexpr int kMinFreeLineCount = 1;
+inline constexpr int kMaxFreeLineCount = 8;
 
 struct SymmetrySettings {
     SymmetryMode mode = SymmetryMode::Off;
     int radial_count = kDefaultRadialCount;
     Vec2 center;   // px de canvas
+    // Espelho livre: ângulo da primeira linha (as outras se espalham por igual) e quantas são.
+    // De fábrica uma linha em pé, como o espelho esquerda ↔ direita.
+    int line_count = kMinFreeLineCount;
+    double axis_angle_rad = kPi * 0.5;
+
+    // Ângulo de cada linha do espelho livre (só faz sentido nesse modo).
+    [[nodiscard]] double LineAngle(int index) const noexcept;
 };
 
 // Uma cópia do traço: transformação linear em torno do centro (giro ou espelho).
@@ -53,5 +64,6 @@ struct SymmetryCopy {
 [[nodiscard]] std::vector<SymmetryCopy> SymmetryCopies(const SymmetrySettings& settings);
 
 [[nodiscard]] int ClampRadialCount(int count) noexcept;
+[[nodiscard]] int ClampFreeLineCount(int count) noexcept;
 
 } // namespace Draw

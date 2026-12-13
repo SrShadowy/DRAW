@@ -18,11 +18,16 @@ class CanvasWidget;
 // Em sala do Draw Coop a simetria não vale (o anfitrião refaz só o traço original): avisa e pinta
 // só o original.
 
+// Espelho livre: a alça do ângulo fica a esta distância do centro (px de tela), sobre a 1ª linha.
+inline constexpr double kSymmetryAngleHandleDistancePx = 70.0;
+
 struct CanvasSymmetryState {
     SymmetrySettings settings;
     SymmetryMode last_on_mode = SymmetryMode::LeftRight;   // o que o atalho de ligar/desligar devolve
     const Canvas* centered_for = nullptr;   // documento para o qual o centro foi posto no meio
-    bool dragging_center = false;
+    // Alça que a ferramenta Régua está arrastando: o centro, ou o ângulo do espelho livre.
+    enum class Drag : uint8_t { None, Center, Angle };
+    Drag drag = Drag::None;
 
     std::vector<std::unique_ptr<BrushEngine>> engines;   // um por cópia; reaproveitados entre traços
     std::vector<SymmetryCopy> stroke_copies;             // cópias do traço em andamento (vazio = nenhuma)
@@ -32,6 +37,9 @@ struct CanvasSymmetryState {
 class CanvasSymmetryHandler {
 public:
     static void SetMode(CanvasWidget& w, SymmetryMode mode, int radial_count);
+    // Modo, traços do radial, linhas e ângulo do espelho livre de uma vez (o centro de `settings`
+    // é ignorado: quem manda nele é a alça no canvas).
+    static void Apply(CanvasWidget& w, const SymmetrySettings& settings);
     // Desliga a simetria, ou religa no último modo usado.
     static void Toggle(CanvasWidget& w);
     [[nodiscard]] static const SymmetrySettings& Settings(CanvasWidget& w);
@@ -44,7 +52,7 @@ public:
     static bool EndStroke(CanvasWidget& w);
     [[nodiscard]] static bool StrokeHasCopies(const CanvasWidget& w);
 
-    // Ferramenta Régua: a alça do centro. true = o evento era dela.
+    // Ferramenta Régua: a alça do centro e, no espelho livre, a do ângulo. true = o evento era delas.
     static bool HandlePress(CanvasWidget& w, Vec2 canvas_pos);
     static bool HandleMove(CanvasWidget& w, Vec2 canvas_pos);
     static bool HandleRelease(CanvasWidget& w);
@@ -55,6 +63,8 @@ public:
 private:
     // Põe o centro no meio da folha quando o documento é outro.
     static void EnsureCenter(CanvasWidget& w);
+    // Onde fica a alça do ângulo do espelho livre, em px de canvas.
+    [[nodiscard]] static Vec2 AngleHandle(const CanvasWidget& w);
     // Entrega ao desfazer os retratos dos ladrilhos que `engine` tocou até aqui.
     static void AdoptOldTiles(CanvasWidget& w, const BrushEngine& engine);
     // Leva para a tela e para o desfazer o que o último passo da cópia `engine` pintou.

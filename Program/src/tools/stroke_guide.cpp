@@ -33,6 +33,7 @@ size_t VanishingCountOf(GuideKind kind) noexcept {
         case GuideKind::Perspective3: return 3;
         case GuideKind::Off:
         case GuideKind::Ruler:
+        case GuideKind::RulerOnLine:
             return 0;
     }
     return 0;
@@ -43,7 +44,7 @@ size_t StrokeGuide::VanishingCount() const noexcept {
 }
 
 bool StrokeGuide::Snaps() const noexcept {
-    if (kind == GuideKind::Ruler) {
+    if (UsesRuler()) {
         return has_ruler;
     }
     return VanishingCount() > 0 && vanishing_kind == kind;
@@ -68,7 +69,7 @@ GuideDirections DirectionsFrom(const StrokeGuide& guide, Vec2 origin) noexcept {
     if (!guide.Snaps()) {
         return out;
     }
-    if (guide.kind == GuideKind::Ruler) {
+    if (guide.UsesRuler()) {
         PushDirection(out, guide.ruler_b - guide.ruler_a);
         return out;
     }
@@ -107,6 +108,10 @@ void GuideSnap::Begin(const StrokeGuide& guide, Vec2 start, double decide_distan
     decided_ = directions_.count == 1;
     if (decided_) {
         direction_ = directions_.dirs[0];
+    }
+    if (active_ && guide.kind == GuideKind::RulerOnLine) {
+        // Régua livre: a reta do traço é a própria régua, não a paralela que passa pelo começo.
+        origin_ = guide.ruler_a + direction_ * Dot(start - guide.ruler_a, direction_);
     }
 }
 

@@ -9,6 +9,7 @@
 #include "../../tools/stroke_symmetry.hpp"
 #include <QLabel>
 #include <QSlider>
+#include <QDoubleSpinBox>
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -94,19 +95,27 @@ public:
         const std::function<void()>& on_changed);
 
     // F41c/F41d — tipo da guia do traço (tool_panel_guide.cpp). O dado de cada item é o GuideKind.
-    // F41e — na mesma seção, o modo da simetria (dado = SymmetryMode) e os traços do radial.
+    // F41e — na mesma seção, o modo da simetria (dado = SymmetryMode), os traços do radial e as
+    // linhas e o ângulo do espelho livre.
     struct GuideControls {
         QWidget* container = nullptr;
         QComboBox* kind = nullptr;
         QComboBox* symmetry = nullptr;
         QSpinBox* radial_count = nullptr;
         QWidget* radial_row = nullptr;   // só com a simetria radial
+        QSpinBox* line_count = nullptr;
+        QDoubleSpinBox* axis_angle = nullptr;   // graus, de 0 a 180 (é uma linha, não uma seta)
+        QWidget* free_row = nullptr;     // só com o espelho livre
+        // O que está na tela (o centro não é do painel).
+        [[nodiscard]] SymmetrySettings ReadSymmetry() const;
+        // Mostra `settings` sem disparar sinais.
+        void SyncSymmetry(const SymmetrySettings& settings) const;
     };
     static GuideControls BuildGuideOptions(
         QWidget* owner,
         QVBoxLayout* parent_layout,
         const std::function<void(GuideKind)>& on_changed,
-        const std::function<void(SymmetryMode, int)>& on_symmetry_changed);
+        const std::function<void(const SymmetrySettings&)>& on_symmetry_changed);
 
     // Exibição da seleção: transparente (só contorno, estilo SAI) ou colorida (contorno + preenchimento)
     static QWidget* BuildSelectionOptions(

@@ -40,6 +40,17 @@ QPen CosmeticPen(const QColor& color) {
     return (a - b).Length();
 }
 
+// Distância de `p` ao segmento entre `a` e `b`.
+[[nodiscard]] double DistanceToSegment(Vec2 p, Vec2 a, Vec2 b) noexcept {
+    const Vec2 run = b - a;
+    const double length_squared = run.LengthSquared();
+    if (length_squared <= 0) {
+        return Distance(p, a);
+    }
+    const double t = std::clamp(((p.x - a.x) * run.x + (p.y - a.y) * run.y) / length_squared, 0.0, 1.0);
+    return Distance(p, a + run * t);
+}
+
 // Reta por `through` na direção de `towards`, comprida o bastante para atravessar a folha.
 void DrawLineAcross(QPainter& painter, Vec2 through, Vec2 towards, const Canvas& canvas) {
     const Vec2 delta = towards - through;
@@ -106,12 +117,13 @@ Vec2 CanvasGuideHandler::SnapStrokePoint(CanvasWidget& w, Vec2 canvas_pos) {
     if (w.brush_engine_.IsInStroke()) {
         return state.snap.Apply(canvas_pos);
     }
-    // Primeiro ponto do traço: fica onde está e vira a origem da reta.
+    // Primeiro ponto do traço: vira a origem da reta (na régua livre, já em cima dela).
     state.snap.End();
-    if (state.guide.Snaps()) {
-        state.snap.Begin(state.guide, canvas_pos, kGuideDecideDistancePx / w.ViewportZoom());
+    if (!state.guide.Snaps()) {
+        return canvas_pos;
     }
-    return canvas_pos;
+    state.snap.Begin(state.guide, canvas_pos, kGuideDecideDistancePx / w.ViewportZoom());
+    return state.snap.Active() ? state.snap.Origin() : canvas_pos;
 }
 
 Vec2 CanvasGuideHandler::EndStroke(CanvasWidget& w, Vec2 canvas_pos) {
@@ -151,6 +163,10 @@ bool CanvasGuideHandler::HandlePress(CanvasWidget& w, Vec2 canvas_pos) {
         state.drag = CanvasGuideState::Drag::RulerA;
     } else if (guide.has_ruler && Distance(guide.ruler_b, canvas_pos) <= hit) {
         state.drag = CanvasGuideState::Drag::RulerB;
+    } else if (guide.has_ruler && DistanceToSegment(canvas_pos, guide.ruler_a, guide.ruler_b) <= hit) {
+        // Pelo corpo da régua: ela anda inteira, sem mudar de ângulo.
+        state.drag = CanvasGuideState::Drag::RulerBody;
+        state.drag_start = canvas_pos;
     } else {
         // Régua nova: só substitui a atual depois de um arraste de verdade (ver HandleMove).
         state.drag = CanvasGuideState::Drag::NewRuler;
@@ -191,6 +207,13 @@ bool CanvasGuideHandler::HandleMove(CanvasWidget& w, Vec2 canvas_pos) {
             }
             break;
         }
+        case Drag::RulerBody: {
+            const Vec2 delta = canvas_pos - state.drag_start;
+            guide.ruler_a = guide.ruler_a + delta;
+            guide.ruler_b = guide.ruler_b + delta;
+            state.drag_start = canvas_pos;
+            break;
+        }
         case Drag::RulerA:
             guide.ruler_a = step_angle ? SnapRulerAngle(guide.ruler_b, canvas_pos, kRulerAngleStepDeg) : canvas_pos;
             break;
@@ -220,7 +243,7 @@ void CanvasGuideHandler::DrawOverlay(QPainter& painter, const CanvasWidget& w) {
 
     painter.save();
     painter.setBrush(Qt::NoBrush);
-    if (guide.kind == GuideKind::Ruler) {
+    if (guide.UsesRuler()) {
         if (guide.has_ruler) {
             painter.setPen(CosmeticPen(VanishingColor(0, kGuideMainLineAlpha)));
             DrawLineAcross(painter, guide.ruler_a, guide.ruler_b, canvas);

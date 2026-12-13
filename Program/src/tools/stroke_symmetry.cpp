@@ -16,6 +16,23 @@ SymmetryCopy MirrorAcrossHorizontalAxis() noexcept {
     return SymmetryCopy{1, 0, 0, -1, true, 0};
 }
 
+// Espelho numa linha pelo centro, no ângulo `axis_rad`. Linha a um múltiplo de 45° usa
+// coeficientes exatos (0 e ±1), como os espelhos de eixo alinhado.
+SymmetryCopy MirrorAcross(double axis_rad) noexcept {
+    constexpr double kExactAngleEpsilon = 1e-9;
+    double cos_2 = std::cos(2 * axis_rad);
+    double sin_2 = std::sin(2 * axis_rad);
+    const double eighths = axis_rad / (kPi / kQuarterTurns);   // ângulo em passos de 45°
+    if (std::abs(eighths - std::round(eighths)) < kExactAngleEpsilon) {
+        constexpr double kCos[kQuarterTurns] = {1, 0, -1, 0};
+        constexpr double kSin[kQuarterTurns] = {0, 1, 0, -1};
+        const int doubled = ((static_cast<int>(std::lround(eighths)) % kQuarterTurns) + kQuarterTurns) % kQuarterTurns;
+        cos_2 = kCos[doubled];
+        sin_2 = kSin[doubled];
+    }
+    return SymmetryCopy{cos_2, sin_2, sin_2, -cos_2, true, axis_rad};
+}
+
 // Giro de `step` partes de uma volta dividida em `count`.
 SymmetryCopy Rotation(int step, int count) noexcept {
     const double angle = 2 * kPi * step / count;
@@ -55,6 +72,14 @@ int ClampRadialCount(int count) noexcept {
     return std::clamp(count, kMinRadialCount, kMaxRadialCount);
 }
 
+int ClampFreeLineCount(int count) noexcept {
+    return std::clamp(count, kMinFreeLineCount, kMaxFreeLineCount);
+}
+
+double SymmetrySettings::LineAngle(int index) const noexcept {
+    return axis_angle_rad + kPi * index / ClampFreeLineCount(line_count);
+}
+
 std::vector<SymmetryCopy> SymmetryCopies(const SymmetrySettings& settings) {
     std::vector<SymmetryCopy> copies;
     switch (settings.mode) {
@@ -75,6 +100,18 @@ std::vector<SymmetryCopy> SymmetryCopies(const SymmetrySettings& settings) {
             const int count = ClampRadialCount(settings.radial_count);
             for (int step = 1; step < count; ++step) {
                 copies.push_back(Rotation(step, count));
+            }
+            break;
+        }
+        case SymmetryMode::FreeLines: {
+            // N linhas de espelho pelo centro: um espelho por linha e, entre eles, os giros que
+            // dois espelhos juntos produzem (N = 1 é um espelho só).
+            const int lines = ClampFreeLineCount(settings.line_count);
+            for (int line = 0; line < lines; ++line) {
+                copies.push_back(MirrorAcross(settings.LineAngle(line)));
+            }
+            for (int step = 1; step < lines; ++step) {
+                copies.push_back(Rotation(step, lines));
             }
             break;
         }

@@ -72,7 +72,7 @@ void ToolPanelWidget::SetupUI() {
     });
     guide_controls_ = ToolPanelSections::BuildGuideOptions(
         this, main_layout, [this](GuideKind kind) { emit guideKindChanged(kind); },
-        [this](SymmetryMode mode, int radial_count) { emit symmetryChanged(mode, radial_count); });
+        [this](const SymmetrySettings& settings) { emit symmetryChanged(settings); });
 
     main_layout->addStretch();
     scroll_area->setWidget(content_widget);

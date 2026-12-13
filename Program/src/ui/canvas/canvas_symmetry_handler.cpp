@@ -18,6 +18,8 @@ constexpr double kCenterEditHandleRadiusPx = 6.0;   // com a ferramenta Régua a
 // Raio de acerto da alça do centro, em px de tela.
 constexpr double kCenterHitRadiusPx = 9.0;
 constexpr double kFullTurnDeg = 360.0;
+// Passo do ângulo do espelho livre com Shift, em graus.
+constexpr double kAxisAngleStepDeg = 15.0;
 
 QPen AxisPen() {
     QPen pen(QColor(kAxisRed, kAxisGreen, kAxisBlue, kAxisAlpha));
@@ -52,19 +54,38 @@ const SymmetrySettings& CanvasSymmetryHandler::Settings(CanvasWidget& w) {
 }
 
 void CanvasSymmetryHandler::SetMode(CanvasWidget& w, SymmetryMode mode, int radial_count) {
+    SymmetrySettings settings = w.guide_state_.symmetry.settings;
+    settings.mode = mode;
+    settings.radial_count = radial_count;
+    Apply(w, settings);
+}
+
+void CanvasSymmetryHandler::Apply(CanvasWidget& w, const SymmetrySettings& settings) {
     CanvasSymmetryState& state = w.guide_state_.symmetry;
-    const int count = ClampRadialCount(radial_count);
-    if (state.settings.mode == mode && state.settings.radial_count == count) {
+    SymmetrySettings& current = state.settings;
+    const int radial_count = ClampRadialCount(settings.radial_count);
+    const int line_count = ClampFreeLineCount(settings.line_count);
+    if (current.mode == settings.mode && current.radial_count == radial_count &&
+        current.line_count == line_count && current.axis_angle_rad == settings.axis_angle_rad) {
         return;
     }
-    state.settings.mode = mode;
-    state.settings.radial_count = count;
-    if (mode != SymmetryMode::Off) {
-        state.last_on_mode = mode;
+    current.mode = settings.mode;
+    current.radial_count = radial_count;
+    current.line_count = line_count;
+    current.axis_angle_rad = settings.axis_angle_rad;
+    if (current.mode != SymmetryMode::Off) {
+        state.last_on_mode = current.mode;
     }
     EnsureCenter(w);
     w.update();
-    emit w.symmetryChanged(mode, count);
+    emit w.symmetryChanged(current);
+}
+
+Vec2 CanvasSymmetryHandler::AngleHandle(const CanvasWidget& w) {
+    const SymmetrySettings& settings = w.guide_state_.symmetry.settings;
+    const double distance = kSymmetryAngleHandleDistancePx / w.ViewportZoom();
+    return settings.center +
+           Vec2(std::cos(settings.axis_angle_rad), std::sin(settings.axis_angle_rad)) * distance;
 }
 
 void CanvasSymmetryHandler::Toggle(CanvasWidget& w) {
@@ -193,27 +214,48 @@ bool CanvasSymmetryHandler::HandlePress(CanvasWidget& w, Vec2 canvas_pos) {
     }
     EnsureCenter(w);
     const double hit = kCenterHitRadiusPx / w.ViewportZoom();
-    if ((state.settings.center - canvas_pos).Length() > hit) {
-        return false;
+    if ((state.settings.center - canvas_pos).Length() <= hit) {
+        state.drag = CanvasSymmetryState::Drag::Center;
+        return true;
     }
-    state.dragging_center = true;
-    return true;
+    if (state.settings.mode == SymmetryMode::FreeLines && (AngleHandle(w) - canvas_pos).Length() <= hit) {
+        state.drag = CanvasSymmetryState::Drag::Angle;
+        return true;
+    }
+    return false;
 }
 
 bool CanvasSymmetryHandler::HandleMove(CanvasWidget& w, Vec2 canvas_pos) {
     CanvasSymmetryState& state = w.guide_state_.symmetry;
-    if (!state.dragging_center) {
+    if (state.drag == CanvasSymmetryState::Drag::None) {
         return false;
     }
-    state.settings.center = canvas_pos;
-    w.update();
+    if (state.drag == CanvasSymmetryState::Drag::Center) {
+        state.settings.center = canvas_pos;
+        w.update();
+        return true;
+    }
+    // Ângulo: a primeira linha do espelho passa pelo ponteiro.
+    const Vec2 toward = canvas_pos - state.settings.center;
+    if (toward.LengthSquared() <= 0) {
+        return true;
+    }
+    SymmetrySettings settings = state.settings;
+    settings.axis_angle_rad = std::atan2(toward.y, toward.x);
+    // shortcut: Shift fixo prende o ângulo em passos de 15° (a tabela de modificadoras da F48 não
+    // tem essa função); rever junto com a tabela.
+    if (w.is_shift_held_) {
+        const double step = DegToRad(kAxisAngleStepDeg);
+        settings.axis_angle_rad = std::round(settings.axis_angle_rad / step) * step;
+    }
+    Apply(w, settings);
     return true;
 }
 
 bool CanvasSymmetryHandler::HandleRelease(CanvasWidget& w) {
     CanvasSymmetryState& state = w.guide_state_.symmetry;
-    const bool was_dragging = state.dragging_center;
-    state.dragging_center = false;
+    const bool was_dragging = state.drag != CanvasSymmetryState::Drag::None;
+    state.drag = CanvasSymmetryState::Drag::None;
     return was_dragging;
 }
 
@@ -248,6 +290,19 @@ void CanvasSymmetryHandler::DrawOverlay(QPainter& painter, CanvasWidget& w) {
     }
     const bool editing = w.active_tool_id_ == ToolId::Ruler;
     const double radius = (editing ? kCenterEditHandleRadiusPx : kCenterHandleRadiusPx) / w.ViewportZoom();
+    if (mode == SymmetryMode::FreeLines) {
+        const int lines = ClampFreeLineCount(state.settings.line_count);
+        for (int i = 0; i < lines; ++i) {
+            const double angle = state.settings.LineAngle(i);
+            const Vec2 run = Vec2(std::cos(angle), std::sin(angle)) * reach;
+            painter.drawLine(QPointF(center.x - run.x, center.y - run.y),
+                             QPointF(center.x + run.x, center.y + run.y));
+        }
+        if (editing) {   // a alça do ângulo: um anel sobre a primeira linha
+            const Vec2 handle = AngleHandle(w);
+            painter.drawEllipse(QPointF(handle.x, handle.y), radius, radius);
+        }
+    }
     painter.setBrush(QColor(kAxisRed, kAxisGreen, kAxisBlue, kAxisAlpha));
     painter.drawEllipse(QPointF(center.x, center.y), radius, radius);
     painter.restore();

@@ -6,8 +6,15 @@
 #include <QLabel>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
+#include <cmath>
 
 namespace Draw {
+
+namespace {
+
+constexpr double kHalfTurnDeg = 180.0;
+
+} // namespace
 
 // F41c/F41d — Propriedades [Régua]: o tipo da guia do traço. A geometria (régua, pontos de fuga)
 // é desenhada no canvas com a ferramenta Régua. F41e: na mesma seção, a simetria do traço.
@@ -15,7 +22,7 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     QWidget* owner,
     QVBoxLayout* parent_layout,
     const std::function<void(GuideKind)>& on_changed,
-    const std::function<void(SymmetryMode, int)>& on_symmetry_changed) {
+    const std::function<void(const SymmetrySettings&)>& on_symmetry_changed) {
     const auto& panel_m = Theme::Active().metrics.panel;
     GuideControls controls;
     controls.container = new QWidget(owner);
@@ -35,7 +42,8 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     kind_row->addWidget(new QLabel("Guia:", controls.container));
     controls.kind = new QComboBox(controls.container);
     controls.kind->addItem("Desligada", static_cast<int>(GuideKind::Off));
-    controls.kind->addItem("Régua reta", static_cast<int>(GuideKind::Ruler));
+    controls.kind->addItem("Régua reta (traços paralelos)", static_cast<int>(GuideKind::Ruler));
+    controls.kind->addItem("Régua livre (traço sobre ela)", static_cast<int>(GuideKind::RulerOnLine));
     controls.kind->addItem("Perspectiva: 1 ponto", static_cast<int>(GuideKind::Perspective1));
     controls.kind->addItem("Perspectiva: 2 pontos", static_cast<int>(GuideKind::Perspective2));
     controls.kind->addItem("Perspectiva: 3 pontos", static_cast<int>(GuideKind::Perspective3));
@@ -45,8 +53,9 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     layout->addLayout(kind_row);
 
     auto* description = new QLabel(
-        "Régua reta: arraste no canvas para desenhá-la; os traços correm paralelos a ela. "
-        "Shift prende o ângulo de 15 em 15 graus.\n"
+        "Régua: arraste no canvas para desenhá-la. As pontas giram, o corpo move a régua inteira "
+        "e Shift prende o ângulo de 15 em 15 graus. Na régua reta os traços correm paralelos a ela; "
+        "na régua livre, em cima dela.\n"
         "Perspectiva: arraste os pontos de fuga; cada traço segue a linha mais próxima do seu "
         "movimento.",
         controls.container);
@@ -67,8 +76,10 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     controls.symmetry->addItem("Espelho cima ↔ baixo", static_cast<int>(SymmetryMode::TopBottom));
     controls.symmetry->addItem("Quatro cantos", static_cast<int>(SymmetryMode::Quadrants));
     controls.symmetry->addItem("Radial", static_cast<int>(SymmetryMode::Radial));
+    controls.symmetry->addItem("Espelho livre", static_cast<int>(SymmetryMode::FreeLines));
     controls.symmetry->setToolTip("Cada traço de pincel é repetido em volta do centro, num passo só de desfazer.\n"
-                                  "Com a Régua, arraste o ponto do centro para mudá-lo de lugar.\n"
+                                  "Com a Régua, arraste o ponto do centro para mudá-lo de lugar. No espelho\n"
+                                  "livre, arraste o anel para girar as linhas (Shift: de 15 em 15 graus).\n"
                                   "Em sala do Draw Coop a simetria não vale.");
     symmetry_row->addWidget(controls.symmetry, 1);
     layout->addLayout(symmetry_row);
@@ -84,32 +95,69 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     layout->addWidget(controls.radial_row);
     controls.radial_row->setVisible(false);
 
-    QComboBox* symmetry = controls.symmetry;
-    QSpinBox* radial_count = controls.radial_count;
-    QWidget* radial_row = controls.radial_row;
-    const auto notify = [symmetry, radial_count, radial_row, on_symmetry_changed]() {
-        const auto mode = static_cast<SymmetryMode>(symmetry->currentData().toInt());
-        radial_row->setVisible(mode == SymmetryMode::Radial);
-        on_symmetry_changed(mode, radial_count->value());
+    controls.free_row = new QWidget(controls.container);
+    auto* free_layout = new QHBoxLayout(controls.free_row);
+    free_layout->setContentsMargins(0, 0, 0, 0);
+    free_layout->addWidget(new QLabel("Linhas:", controls.free_row));
+    controls.line_count = new QSpinBox(controls.free_row);
+    controls.line_count->setRange(kMinFreeLineCount, kMaxFreeLineCount);
+    free_layout->addWidget(controls.line_count, 1);
+    free_layout->addWidget(new QLabel("Ângulo:", controls.free_row));
+    controls.axis_angle = new QDoubleSpinBox(controls.free_row);
+    controls.axis_angle->setRange(0, kHalfTurnDeg);
+    controls.axis_angle->setDecimals(1);
+    controls.axis_angle->setSuffix("°");
+    controls.axis_angle->setWrapping(true);
+    free_layout->addWidget(controls.axis_angle, 1);
+    layout->addWidget(controls.free_row);
+    controls.SyncSymmetry(SymmetrySettings{});
+
+    const GuideControls shown = controls;
+    const auto notify = [shown, on_symmetry_changed]() {
+        const SymmetrySettings settings = shown.ReadSymmetry();
+        shown.radial_row->setVisible(settings.mode == SymmetryMode::Radial);
+        shown.free_row->setVisible(settings.mode == SymmetryMode::FreeLines);
+        on_symmetry_changed(settings);
     };
-    QObject::connect(symmetry, QOverload<int>::of(&QComboBox::activated), owner, [notify](int) { notify(); });
-    QObject::connect(radial_count, QOverload<int>::of(&QSpinBox::valueChanged), owner, [notify](int) { notify(); });
+    QObject::connect(controls.symmetry, QOverload<int>::of(&QComboBox::activated), owner, [notify](int) { notify(); });
+    QObject::connect(controls.radial_count, QOverload<int>::of(&QSpinBox::valueChanged), owner,
+                     [notify](int) { notify(); });
+    QObject::connect(controls.line_count, QOverload<int>::of(&QSpinBox::valueChanged), owner,
+                     [notify](int) { notify(); });
+    QObject::connect(controls.axis_angle, QOverload<double>::of(&QDoubleSpinBox::valueChanged), owner,
+                     [notify](double) { notify(); });
 
     parent_layout->addWidget(controls.container);
     controls.container->setVisible(false);
     return controls;
 }
 
-void ToolPanelWidget::SetSymmetry(SymmetryMode mode, int radial_count) {
-    if (!guide_controls_.symmetry) {
-        return;
+SymmetrySettings ToolPanelSections::GuideControls::ReadSymmetry() const {
+    SymmetrySettings settings;
+    settings.mode = static_cast<SymmetryMode>(symmetry->currentData().toInt());
+    settings.radial_count = radial_count->value();
+    settings.line_count = line_count->value();
+    settings.axis_angle_rad = DegToRad(axis_angle->value());
+    return settings;
+}
+
+void ToolPanelSections::GuideControls::SyncSymmetry(const SymmetrySettings& settings) const {
+    const QSignalBlocker combo_blocker(symmetry);
+    const QSignalBlocker radial_blocker(radial_count);
+    const QSignalBlocker line_blocker(line_count);
+    const QSignalBlocker angle_blocker(axis_angle);
+    const int index = symmetry->findData(static_cast<int>(settings.mode));
+    symmetry->setCurrentIndex(index < 0 ? 0 : index);
+    radial_count->setValue(settings.radial_count);
+    line_count->setValue(settings.line_count);
+    // Uma linha a 200° é a mesma a 20°: o painel mostra de 0 a 180.
+    double degrees = std::fmod(RadToDeg(settings.axis_angle_rad), kHalfTurnDeg);
+    if (degrees < 0) {
+        degrees += kHalfTurnDeg;
     }
-    const QSignalBlocker combo_blocker(guide_controls_.symmetry);
-    const QSignalBlocker spin_blocker(guide_controls_.radial_count);
-    const int index = guide_controls_.symmetry->findData(static_cast<int>(mode));
-    guide_controls_.symmetry->setCurrentIndex(index < 0 ? 0 : index);
-    guide_controls_.radial_count->setValue(radial_count);
-    guide_controls_.radial_row->setVisible(mode == SymmetryMode::Radial);
+    axis_angle->setValue(degrees);
+    radial_row->setVisible(settings.mode == SymmetryMode::Radial);
+    free_row->setVisible(settings.mode == SymmetryMode::FreeLines);
 }
 
 void ToolPanelWidget::SetGuideKind(GuideKind kind) {
@@ -119,6 +167,12 @@ void ToolPanelWidget::SetGuideKind(GuideKind kind) {
     const QSignalBlocker blocker(guide_controls_.kind);
     const int index = guide_controls_.kind->findData(static_cast<int>(kind));
     guide_controls_.kind->setCurrentIndex(index < 0 ? 0 : index);
+}
+
+void ToolPanelWidget::SetSymmetry(const SymmetrySettings& settings) {
+    if (guide_controls_.symmetry) {
+        guide_controls_.SyncSymmetry(settings);
+    }
 }
 
 } // namespace Draw

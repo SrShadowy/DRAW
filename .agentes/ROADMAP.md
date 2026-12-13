@@ -606,6 +606,11 @@ apresentação (I7). Simetria e encaixe mudam pixels e precisam ser determiníst
     categoria `Guide`, botão próprio na faixa): arrastar desenha a régua, as alças ajustam, Shift
     prende o ângulo de 15 em 15 graus. Os traços de pincel correm **paralelos** à régua, a partir
     de onde começaram. Atalhos sem tecla de fábrica: `tool.ruler` e `paint.toggle_guide`.
+  - *Acrescentado (2026-12-12), a pedido do usuário, sem mexer no que já existia:* tipo **Régua
+    livre** (`GuideKind::RulerOnLine`): o traço corre **sobre** a régua, onde quer que comece (o
+    primeiro ponto é levado para cima dela). Nas duas réguas, arrastar pelo corpo move a régua
+    inteira sem mudar o ângulo. A "Régua reta" (traços paralelos) segue igual. Ainda é uma régua
+    só por vez.
   - *Como foi feito (vale para F41c e F41d):* modelo puro em `tools/stroke_guide.*`
     (`StrokeGuide`, `GuideSnap`); canvas em `ui/canvas/canvas_guide_handler.*`. O encaixe é uma
     chamada em `CanvasStrokeHandler::ProcessStrokeInput`, antes do `StrokePoint`: motor, gravação
@@ -628,6 +633,12 @@ apresentação (I7). Simetria e encaixe mudam pixels e precisam ser determiníst
     baixo", "Quatro cantos" e "Radial" (2 a 16 traços) na seção Propriedades [Régua]; o centro
     nasce no meio da folha e se arrasta com a Régua. Atalho `paint.toggle_symmetry`, sem tecla de
     fábrica. Um gesto = um passo de desfazer.
+  - *Acrescentado (2026-12-12), a pedido do usuário, sem mexer nos modos de antes:* modo **Espelho
+    livre** (`SymmetryMode::FreeLines`): de 1 a 8 linhas de espelho pelo centro, em qualquer
+    ângulo. Com a Régua, um anel sobre a primeira linha gira todas (Shift: de 15 em 15 graus); o
+    painel tem "Linhas" e "Ângulo". Uma linha em pé é exatamente o espelho esquerda ↔ direita;
+    N linhas dão 2N traços (um espelho por linha mais os giros entre elas). Linha a múltiplo de
+    45° usa coeficientes exatos.
   - *Como foi feito:* o motor guarda o estado de um traço só, então cada cópia tem um
     `BrushEngine` próprio (`ui/canvas/canvas_symmetry_handler.*`), alimentado com os pontos do
     original transformados (`tools/stroke_symmetry.*`), sempre na ordem original → cópias. O

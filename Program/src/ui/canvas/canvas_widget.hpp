@@ -314,7 +314,7 @@ signals:
     void penEraserHoldChanged(bool held);
     // F41c/F41d: o tipo da guia mudou pelo canvas (ferramenta Régua ou atalho de ligar/desligar).
     void guideKindChanged(GuideKind kind);
-    void symmetryChanged(SymmetryMode mode, int radial_count);   // F41e
+    void symmetryChanged(const SymmetrySettings& settings);   // F41e
 
 protected:
     bool event(QEvent* event) override;

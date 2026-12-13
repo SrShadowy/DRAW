@@ -25,10 +25,10 @@ struct CanvasGuideState {
     GuideKind last_on_kind = GuideKind::Ruler;   // o tipo que o atalho de ligar/desligar devolve
 
     // Gesto da ferramenta Régua em andamento.
-    enum class Drag : uint8_t { None, NewRuler, RulerA, RulerB, Vanishing };
+    enum class Drag : uint8_t { None, NewRuler, RulerA, RulerB, RulerBody, Vanishing };
     Drag drag = Drag::None;
     size_t drag_index = 0;   // ponto de fuga arrastado
-    Vec2 drag_start;         // onde a régua nova começou
+    Vec2 drag_start;         // onde a régua nova começou; ao mover a régua, o último ponto do arraste
 
     CanvasSymmetryState symmetry;   // F41e
 };

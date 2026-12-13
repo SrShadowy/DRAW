@@ -64,9 +64,11 @@ public:
     void SetGuideKind(GuideKind kind);
     [[nodiscard]] QComboBox* GuideKindCombo() const noexcept { return guide_controls_.kind; }
     // F41e: idem para a simetria.
-    void SetSymmetry(SymmetryMode mode, int radial_count);
+    void SetSymmetry(const SymmetrySettings& settings);
     [[nodiscard]] QComboBox* SymmetryCombo() const noexcept { return guide_controls_.symmetry; }
     [[nodiscard]] QSpinBox* RadialCountSpin() const noexcept { return guide_controls_.radial_count; }
+    [[nodiscard]] QSpinBox* FreeLineCountSpin() const noexcept { return guide_controls_.line_count; }
+    [[nodiscard]] QDoubleSpinBox* AxisAngleSpin() const noexcept { return guide_controls_.axis_angle; }
     [[nodiscard]] bool IsVectorMode() const noexcept { return vector_mode_; }
     // F21c: esconde no painel os controles listados no pincel ativo (lista vazia = todos aparecem).
     void ApplyToolPanelVisibility(const std::vector<BrushParamId>& hidden);
@@ -92,7 +94,7 @@ signals:
     void bucketOptionsChanged(const BucketSettings& options);   // F23b
     void wandOptionsChanged(const BucketSettings& options);     // F23f
     void guideKindChanged(GuideKind kind);                      // F41c/F41d
-    void symmetryChanged(SymmetryMode mode, int radial_count);  // F41e
+    void symmetryChanged(const SymmetrySettings& settings);     // F41e
 
 private slots:
     void OnToolSelected(ToolId id);

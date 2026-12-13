@@ -54,8 +54,8 @@ void StartMain::ConnectCanvasAndBrushSignals() {
             &Draw::ToolPanelWidget::SetGuideKind);
     // F41e: o mesmo para a simetria.
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::symmetryChanged, canvas_widget_,
-            [this](Draw::SymmetryMode mode, int radial_count) {
-                Draw::CanvasSymmetryHandler::SetMode(*canvas_widget_, mode, radial_count);
+            [this](const Draw::SymmetrySettings& settings) {
+                Draw::CanvasSymmetryHandler::Apply(*canvas_widget_, settings);
             });
     connect(canvas_widget_, &Draw::CanvasWidget::symmetryChanged, tool_panel_widget_,
             &Draw::ToolPanelWidget::SetSymmetry);

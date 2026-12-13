@@ -2,7 +2,8 @@
 // encaixe, decisão da direção, posição de fábrica dos pontos de fuga) e, na StartMain real por
 // eventos de mouse, que a ferramenta Régua desenha e ajusta a guia sem tocar documento nem
 // histórico, que o traço encaixado é igual, pixel a pixel, ao traço reto feito à mão, que guia
-// desligada não muda nada, e que a perspectiva prende o traço à linha de fuga.
+// desligada não muda nada, que a perspectiva prende o traço à linha de fuga e que a régua livre põe
+// o traço em cima dela e se move pelo corpo.
 #include "../src/tools/stroke_guide.hpp"
 #include "../src/ui/canvas/canvas_guide_handler.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
@@ -136,6 +137,17 @@ void TestModel() {
     assert(OnLine(p, mid, three.vanishing[2]));
     three.kind = GuideKind::Perspective1;
     assert(!three.Snaps());
+
+    // Régua livre: o traço corre SOBRE a régua, onde quer que comece.
+    StrokeGuide on_line;
+    on_line.kind = GuideKind::RulerOnLine;
+    on_line.has_ruler = true;
+    on_line.ruler_a = Vec2(10, 10);
+    on_line.ruler_b = Vec2(110, 10);
+    snap.Begin(on_line, Vec2(50, 80), kDecideDistance);
+    assert(snap.Active() && snap.Origin().x == 50 && snap.Origin().y == 10);
+    p = snap.Apply(Vec2(90, 95));
+    assert(p.x == 90 && p.y == 10);
 
     assert(ToolOfShortcutAction(ShortcutAction::ToolRuler) == ToolId::Ruler);
     assert(ShortcutActionFromKey("paint.toggle_guide") == ShortcutAction::ToggleGuide);
@@ -402,6 +414,51 @@ void TestPerspective() {
     assert(!w.Guide().Snaps());
 }
 
+// Teste 5 — régua livre: o traço cai em cima da régua, onde quer que comece; arrastar pelo corpo
+// move a régua inteira sem mudar o ângulo; a régua reta (paralelas) continua como era.
+void TestFreeRuler() {
+    std::cout << "[5] regua livre: traco sobre a regua; mover pelo corpo..." << std::endl;
+    Window w;
+    const uint64_t blank = w.Hash();
+    const QPoint left = w.center + QPoint(-100, -30);
+    const QPoint right = w.center + QPoint(100, -30);
+
+    // O traço reto feito à mão, na altura da régua.
+    w.Drag({w.center + QPoint(-60, -30), w.center + QPoint(-30, -30), w.center + QPoint(0, -30),
+            w.center + QPoint(50, -30)});
+    const uint64_t on_the_ruler = w.Hash();
+    w.canvas.Undo();
+
+    w.Select(ToolId::Ruler);
+    w.ChooseGuide(GuideKind::RulerOnLine);
+    w.Drag({left, right});
+    assert(w.Guide().kind == GuideKind::RulerOnLine && w.Guide().Snaps());   // o tipo escolhido fica
+
+    // Traço torto, começando 40 px abaixo da régua: sai reto e em cima dela.
+    w.Select(ToolId::Pen);
+    w.Drag({w.center + QPoint(-60, 10), w.center + QPoint(-30, 25), w.center + QPoint(0, -5),
+            w.center + QPoint(50, 30)});
+    assert(w.Hash() == on_the_ruler);
+    w.canvas.Undo();
+    assert(w.Hash() == blank);
+
+    // Pelo corpo: as duas pontas andam o mesmo tanto.
+    w.Select(ToolId::Ruler);
+    const QPoint delta(20, 45);
+    w.Drag({w.center + QPoint(10, -30), w.center + QPoint(10, -30) + delta});
+    assert(SamePoint(w.Guide().ruler_a, w.ToCanvas(left + delta)));
+    assert(SamePoint(w.Guide().ruler_b, w.ToCanvas(right + delta)));
+    assert(w.Guide().kind == GuideKind::RulerOnLine && w.Hash() == blank);
+
+    // A régua reta de antes segue valendo: com ela o traço fica na altura em que começou.
+    w.ChooseGuide(GuideKind::Ruler);
+    w.Select(ToolId::Pen);
+    w.Drag({w.center + QPoint(-60, -30), w.center + QPoint(-30, -12), w.center + QPoint(0, -41),
+            w.center + QPoint(50, -20)});
+    assert(w.Hash() == on_the_ruler);
+    w.canvas.Undo();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -413,7 +470,8 @@ int main(int argc, char** argv) {
     TestRulerTool();
     TestStrokeFollowsRuler();
     TestPerspective();
+    TestFreeRuler();
 
-    std::cout << "[PASS] GuideUi: all 4 checks passed." << std::endl;
+    std::cout << "[PASS] GuideUi: all 5 checks passed." << std::endl;
     return 0;
 }

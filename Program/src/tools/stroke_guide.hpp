@@ -18,9 +18,10 @@ enum class GuideKind : uint8_t {
     Ruler,          // régua reta: o traço corre paralelo à régua, a partir de onde começou
     Perspective1,   // um ponto de fuga + horizontal e vertical
     Perspective2,   // dois pontos de fuga + perpendicular ao horizonte
-    Perspective3    // três pontos de fuga
+    Perspective3,   // três pontos de fuga
+    RulerOnLine     // régua livre: o traço corre SOBRE a régua, onde ela foi posta
 };
-inline constexpr size_t kGuideKindCount = 5;
+inline constexpr size_t kGuideKindCount = 6;
 inline constexpr size_t kMaxVanishingPoints = 3;
 // Um traço escolhe entre, no máximo, três direções (ver DirectionsFrom).
 inline constexpr size_t kMaxGuideDirections = 3;
@@ -46,6 +47,10 @@ struct StrokeGuide {
     [[nodiscard]] size_t VanishingCount() const noexcept;
     // Há geometria para encaixar um traço (régua desenhada, ou perspectiva posicionada).
     [[nodiscard]] bool Snaps() const noexcept;
+    // O tipo usa a régua desenhada (paralelas ou régua livre).
+    [[nodiscard]] bool UsesRuler() const noexcept {
+        return kind == GuideKind::Ruler || kind == GuideKind::RulerOnLine;
+    }
 };
 
 [[nodiscard]] size_t VanishingCountOf(GuideKind kind) noexcept;
@@ -64,9 +69,10 @@ struct GuideDirections {
 // `b` girado em torno de `a` para o múltiplo de `step_deg` mais próximo, mantendo a distância.
 [[nodiscard]] Vec2 SnapRulerAngle(Vec2 a, Vec2 b, double step_deg) noexcept;
 
-// Encaixe de UM traço. O traço fica preso a uma reta que passa pelo primeiro ponto. Com mais de
-// uma direção possível, ela é decidida quando o ponteiro se afasta `decide_distance` (px de canvas)
-// do começo — até lá o traço espera no ponto inicial — e não muda mais até o traço acabar.
+// Encaixe de UM traço. O traço fica preso a uma reta: a que passa pelo primeiro ponto ou, na régua
+// livre, a própria régua (o primeiro ponto é levado para cima dela). Com mais de uma direção
+// possível, ela é decidida quando o ponteiro se afasta `decide_distance` (px de canvas) do começo —
+// até lá o traço espera no ponto inicial — e não muda mais até o traço acabar.
 class GuideSnap {
 public:
     void Begin(const StrokeGuide& guide, Vec2 start, double decide_distance) noexcept;
@@ -75,6 +81,8 @@ public:
     void End() noexcept { active_ = false; }
 
     [[nodiscard]] bool Active() const noexcept { return active_; }
+    // Onde o traço começa de fato: o primeiro ponto, ou a projeção dele na régua livre.
+    [[nodiscard]] Vec2 Origin() const noexcept { return origin_; }
 
 private:
     GuideDirections directions_;

@@ -13,9 +13,12 @@ Na camada Linework, o traço continua editável depois de desenhado.
 A ferramenta **Régua** define uma guia que prende os traços de pincel. A guia é só da tela: não
 entra no documento, no desfazer nem no arquivo.
 
-- **Tipos** (Propriedades [Régua]): Desligada, Régua reta, Perspectiva de 1, 2 ou 3 pontos.
-- **Régua reta**: arrastar no canvas desenha a régua; as pontas são alças. `Shift` prende o ângulo
-  de 15 em 15 graus. Os traços correm paralelos à régua, a partir do ponto onde começaram.
+- **Tipos** (Propriedades [Régua]): Desligada, Régua reta, Régua livre, Perspectiva de 1, 2 ou 3
+  pontos.
+- **Desenhar a régua**: arrastar no canvas. As pontas são alças que giram e esticam; arrastar pelo
+  corpo move a régua inteira. `Shift` prende o ângulo de 15 em 15 graus.
+- **Régua reta**: os traços correm paralelos à régua, a partir do ponto onde começaram.
+- **Régua livre**: os traços correm em cima da régua, onde ela foi posta, comecem onde começarem.
 - **Perspectiva**: os pontos de fuga se arrastam com a Régua (clicar longe faz o mais próximo pular
   para lá) e podem ficar fora da folha. Cada traço segue a linha de fuga mais alinhada com o
   movimento; a direção é escolhida nos primeiros pixels e não muda até o traço acabar. Com um
@@ -29,8 +32,11 @@ entra no documento, no desfazer nem no arquivo.
 Na mesma seção Propriedades [Régua]. Cada traço de pincel é repetido em volta de um centro, e o
 gesto inteiro é um passo de desfazer.
 
-- **Modos**: Desligada, Espelho esquerda ↔ direita, Espelho cima ↔ baixo, Quatro cantos e Radial
-  (2 a 16 traços).
+- **Modos**: Desligada, Espelho esquerda ↔ direita, Espelho cima ↔ baixo, Quatro cantos, Radial
+  (2 a 16 traços) e Espelho livre.
+- **Espelho livre**: de 1 a 8 linhas de espelho pelo centro, em qualquer ângulo. Com a Régua, o
+  anel sobre a primeira linha gira todas (`Shift`: de 15 em 15 graus); o painel tem "Linhas" e
+  "Ângulo". Uma linha em pé é o espelho esquerda ↔ direita; N linhas dão 2N traços.
 - O centro nasce no meio da folha; com a Régua, arrasta-se o ponto do centro. Ao trocar de
   documento ele volta ao meio.
 - Combina com a régua e a perspectiva: o traço é encaixado e depois copiado.
