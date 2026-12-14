@@ -1,0 +1,60 @@
+name: Site - release.json
+
+# Grava o último release em docs/site/release.json para a página "Baixar" do site ler do próprio
+# GitHub Pages, sem gastar o limite da API (60 pedidos por hora por IP de visitante).
+#
+# Gatilhos:
+# - fim do build de uma tag v*: o release é publicado pelo token do Actions, e evento feito por esse
+#   token não dispara outro workflow; o workflow_run (fim do build) dispara;
+# - release criado, editado ou trocado de "Latest" pela página do GitHub (evento da pessoa);
+# - à mão (Actions > Site - release.json > Run workflow).
+on:
+  workflow_run:
+    workflows: ["Build & Package (Linux AppImage & Windows ZIP)"]
+    types: [completed]
+  release:
+    types: [published, edited, released, deleted]
+  workflow_dispatch:
+
+# Duas execuções seguidas não brigam pelo mesmo commit: a nova espera a anterior.
+concurrency:
+  group: site-release-json
+  cancel-in-progress: false
+
+jobs:
+  write:
+    # Do workflow_run, só o build de tag que deu certo (build de main e de PR não muda release).
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      # Sempre o ramo principal: no evento de release o ref seria a tag.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Write docs/site/release.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 Program/scripts/write_release_json.py "${{ github.repository }}" docs/site/release.json
+
+      # Só commita se mudou. Commit feito com o token do Actions não dispara o build de novo;
+      # o [skip ci] é a segunda garantia.
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- docs/site/release.json && git ls-files --error-unmatch docs/site/release.json >/dev/null 2>&1; then
+            echo "release.json sem mudança."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/site/release.json
+          git commit -m "site: release.json do último release [skip ci]"
+          git pull --rebase origin "${{ github.event.repository.default_branch }}"
+          git push origin "HEAD:${{ github.event.repository.default_branch }}"

@@ -31,7 +31,7 @@
     // "calm" quando o sistema pede menos movimento (ex.: animações do Windows desligadas), até a pessoa escolher.
     const systemCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     root.dataset.motion = motion === 'full' || motion === 'calm' ? motion : systemCalm ? 'calm' : 'full';
-    const PAGES = ['inicio', 'camadas', 'rabisco', 'recursos', 'roadmap', 'galeria', 'contato'];
+    const PAGES = ['inicio', 'camadas', 'rabisco', 'recursos', 'roadmap', 'galeria', 'contato', 'baixar'];
     const asked = location.hash.slice(1);
     root.dataset.page = PAGES.includes(asked) ? asked : 'inicio';
     // O som parte desligado; sound.js tenta o autoplay e respeita quem pausou.
@@ -42,6 +42,7 @@
 <script src="site/shapes.js" defer></script>
 <script src="site/main.js" defer></script>
 <script src="site/sound.js" defer></script>
+<script src="site/download.js" defer></script>
 </head>
 <body>
 
@@ -61,6 +62,7 @@
       <li><a href="#roadmap">Roadmap</a></li>
       <li><a href="#galeria">Galeria</a></li>
       <li><a href="#contato">Contato</a></li>
+      <li><a href="#baixar">Baixar</a></li>
     </ul>
   </nav>
   <button id="theme" class="icon-btn theme" type="button" aria-label="Alternar entre tema escuro e claro">
@@ -85,14 +87,14 @@
       </h1>
       <p class="lead">Pintura digital leve para Linux e Windows. Abre rápido, responde ao traço e fica fora do seu caminho.</p>
       <div class="actions">
-        <a class="btn primary" href="https://github.com/SrShadowy/DRAW/releases/latest">Baixar</a>
+        <a class="btn primary" href="#baixar">Baixar</a>
         <a class="btn" href="https://github.com/SrShadowy/DRAW">Ver o código</a>
       </div>
     </div>
     <figure class="shot tilt">
       <img src="prints/principal.webp" width="1440" height="900" fetchpriority="high"
            title="Captura de tela do DRAW" alt="Captura de tela da janela principal do DRAW com uma pintura aberta">
-      <figcaption>Captura de tela. Para usar o programa de verdade, <a href="https://github.com/SrShadowy/DRAW/releases/latest">baixe o DRAW</a>.</figcaption>
+      <figcaption>Captura de tela. Para usar o programa de verdade, <a href="#baixar">baixe o DRAW</a>.</figcaption>
     </figure>
     <a class="next" href="#camadas">Próximo: camada por camada <span aria-hidden="true">↓</span></a>
   </section>
@@ -278,6 +280,76 @@
     <div id="form" class="form" hidden>
       <iframe loading="lazy" src="https://docs.google.com/forms/d/e/1FAIpQLScZ5wA-1SwYBgMVlQym4XE7Y_whSJ7LyO8_CbuQv5tNEQ07tg/viewform?embedded=true" title="Formulário de opinião sobre o DRAW"></iframe>
     </div>
+    <a class="next" href="#baixar">Próximo: baixar o DRAW <span aria-hidden="true">↓</span></a>
+  </section>
+
+  <!-- Os botões apontam para releases/latest/download/<arquivo>, que o GitHub redireciona para o
+       release mais recente: funcionam sem JavaScript. download.js lê a API só para mostrar versão,
+       data e tamanhos (e trocar o link se o nome do arquivo mudar). -->
+  <section id="baixar" class="page downloads" aria-labelledby="baixar-titulo">
+    <h2 id="baixar-titulo" tabindex="-1">Baixar o DRAW</h2>
+    <p id="release-line" class="release-line" aria-live="polite">A versão mais recente, direto do GitHub. Grátis, sem cadastro.</p>
+    <p id="os-note" class="os-note" hidden></p>
+    <div class="cards download-cards">
+      <article class="card tilt download" data-os="windows">
+        <div class="os-head">
+          <svg class="os-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.6l7.4-1.1v7H3zM11.8 4.3L21 3v8.5h-9.2zM3 12.9h7.4v7L3 18.8zM11.8 12.9H21V21l-9.2-1.3z"/></svg>
+          <h3>Windows</h3>
+          <span class="os-mine" hidden>Seu sistema</span>
+        </div>
+        <p>Windows 10 ou 11, 64 bits. Não precisa instalar: extraia o <code>.zip</code> e abra o <code>DRAW.exe</code>.</p>
+        <a class="btn primary dl" data-asset="windows" href="https://github.com/SrShadowy/DRAW/releases/latest/download/DRAW-Windows-x64.zip">
+          <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.2 10l4.8 4.8 4.8-4.8M4 16.5v3.8h16v-3.8"/></svg>
+          <span class="dl-text"><span class="dl-label">Baixar para Windows</span><span class="dl-meta">.zip · 64 bits</span></span>
+        </a>
+        <details class="howto">
+          <summary>Como abrir</summary>
+          <ol>
+            <li>Clique com o botão direito no <code>.zip</code> e escolha <b>Extrair tudo</b>.</li>
+            <li>Abra o <code>DRAW.exe</code> dentro da pasta extraída.</li>
+            <li>Se o Windows avisar que o aplicativo é desconhecido, clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>.</li>
+          </ol>
+        </details>
+      </article>
+      <article class="card tilt download" data-os="linux">
+        <div class="os-head">
+          <svg class="os-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-2.8 0-4.3 2.3-4.3 5.2 0 1.6-.5 2.6-1.6 4.1C4.8 13 4 14.8 4 16.7c0 1.2.4 2.1 1 2.8L4.3 21h15.4l-.7-1.5c.6-.7 1-1.6 1-2.8 0-1.9-.8-3.7-2.1-5.4-1.1-1.5-1.6-2.5-1.6-4.1C16.3 4.3 14.8 2 12 2z"/><ellipse class="os-icon-cut" cx="12" cy="15" rx="4.3" ry="5"/><circle class="os-icon-cut" cx="10.4" cy="6.6" r=".9"/><circle class="os-icon-cut" cx="13.6" cy="6.6" r=".9"/><path class="os-icon-beak" d="M10.6 8.6h2.8L12 10.3zM6 21.6c.3-1.6 1.6-2.3 3.4-2l.4 2zM18 21.6c-.3-1.6-1.6-2.3-3.4-2l-.4 2z"/></svg>
+          <h3>Linux</h3>
+          <span class="os-mine" hidden>Seu sistema</span>
+        </div>
+        <p>AppImage: um arquivo só, roda na maioria das distribuições de 64 bits sem instalar nada.</p>
+        <a class="btn primary dl" data-asset="standard" href="https://github.com/SrShadowy/DRAW/releases/latest/download/DRAW-standard-x86_64.AppImage">
+          <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.2 10l4.8 4.8 4.8-4.8M4 16.5v3.8h16v-3.8"/></svg>
+          <span class="dl-text"><span class="dl-label">Baixar para Linux</span><span class="dl-meta">AppImage · roda em qualquer PC</span></span>
+        </a>
+        <p class="dl-more">PC de 2013 para cá? Estas versões aproveitam melhor o processador:</p>
+        <div class="dl-variants">
+          <a class="btn dl" data-asset="avx2" href="https://github.com/SrShadowy/DRAW/releases/latest/download/DRAW-avx2-x86_64.AppImage">
+            <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.2 10l4.8 4.8 4.8-4.8M4 16.5v3.8h16v-3.8"/></svg>
+            <span class="dl-text"><span class="dl-label">AVX2</span><span class="dl-meta">a mais rápida · 2013+</span></span>
+          </a>
+          <a class="btn dl" data-asset="sse4" href="https://github.com/SrShadowy/DRAW/releases/latest/download/DRAW-sse4-x86_64.AppImage">
+            <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.2 10l4.8 4.8 4.8-4.8M4 16.5v3.8h16v-3.8"/></svg>
+            <span class="dl-text"><span class="dl-label">SSE4</span><span class="dl-meta">meio-termo · 2008+</span></span>
+          </a>
+        </div>
+        <details class="howto">
+          <summary>Como abrir</summary>
+          <ol>
+            <li>Marque o arquivo como executável: botão direito, <b>Propriedades</b>, <b>Permitir executar</b>. Ou no terminal: <code>chmod +x DRAW-*.AppImage</code>.</li>
+            <li>Dê dois cliques no arquivo.</li>
+            <li>Não abriu? Algumas distribuições precisam do FUSE 2 (pacote <code>libfuse2</code>).</li>
+          </ol>
+        </details>
+      </article>
+    </div>
+    <p class="release-links">
+      <a id="release-notes" href="https://github.com/SrShadowy/DRAW/releases/latest">O que mudou nesta versão</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/SrShadowy/DRAW/releases">Versões anteriores</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/SrShadowy/DRAW">Código-fonte</a>
+    </p>
   </section>
 
 </main>

@@ -369,7 +369,8 @@ html[data-page="rabisco"] .page:not(#rabisco),
 html[data-page="recursos"] .page:not(#recursos),
 html[data-page="roadmap"] .page:not(#roadmap),
 html[data-page="galeria"] .page:not(#galeria),
-html[data-page="contato"] .page:not(#contato) {
+html[data-page="contato"] .page:not(#contato),
+html[data-page="baixar"] .page:not(#baixar) {
   display: none;
 }
 
@@ -877,10 +878,185 @@ input[type=range] {
     max-width: 560px;
   }
 
-  /* espaço no fim para os botões flutuantes não cobrirem a nota */
-  .roadmap {
+  /* espaço no fim para os botões flutuantes não cobrirem a nota (e os links do Baixar) */
+  .roadmap,
+  .downloads {
     padding-bottom: 5rem;
   }
+}
+
+/* baixar: um cartão por sistema; o do visitante vem primeiro (download.js marca .mine) */
+.release-line,
+.os-note {
+  margin-top: .4rem;
+  text-align: center;
+  color: var(--soft);
+}
+
+.os-note {
+  max-width: 560px;
+  margin-inline: auto;
+  color: var(--ink);
+}
+
+.os-note[hidden] {
+  display: none;
+}
+
+.download-cards {
+  max-width: 860px;
+  align-items: start;
+}
+
+.download {
+  display: flex;
+  flex-direction: column;
+  gap: .9rem;
+}
+
+.download.mine {
+  order: -1;
+}
+
+.os-head {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+}
+
+.card .os-head h3 {
+  margin: 0;
+}
+
+.os-icon {
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  fill: var(--accent);
+}
+
+.os-icon .os-icon-cut {
+  fill: var(--card);
+}
+
+.os-icon .os-icon-beak {
+  fill: #f2b53a;
+}
+
+.os-mine {
+  margin-left: auto;
+  padding: .15rem .6rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: .8rem;
+  white-space: nowrap;
+}
+
+.os-mine[hidden] {
+  display: none;
+}
+
+/* botão de download: ícone + nome + detalhe (formato, tamanho) */
+.btn.dl {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .7rem 1.1rem;
+  text-align: left;
+}
+
+.btn.dl[hidden] {
+  display: none;
+}
+
+.dl-icon {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dl-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.dl-label {
+  font-size: 1.08rem;
+}
+
+.dl-meta {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: .8rem;
+  opacity: .85;
+}
+
+.dl-more {
+  font-size: .9rem;
+  color: var(--soft);
+}
+
+.dl-more[hidden],
+.dl-variants[hidden] {
+  display: none;
+}
+
+.dl-variants {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: .7rem;
+}
+
+.dl-variants .btn.dl {
+  gap: .55rem;
+  padding: .45rem .8rem;
+}
+
+.dl-variants .dl-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* enquanto lê a API, os tamanhos ainda não chegaram: só um aviso discreto na linha da versão */
+.downloads.loading .release-line {
+  opacity: .6;
+}
+
+.howto summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.howto ol {
+  margin: .5rem 0 0 1.2rem;
+  font-size: .92rem;
+}
+
+.howto li + li {
+  margin-top: .35rem;
+}
+
+.release-links {
+  margin-top: 1.6rem;
+  text-align: center;
+  color: var(--soft);
+}
+
+.release-links a {
+  color: var(--accent);
 }
 
 /* galeria */
@@ -1116,9 +1292,16 @@ footer {
   font-size: .9rem;
 }
 
+/* celular: os botões flutuantes viram uma fileira só no pé da tela (animação, som e, à direita,
+   voltar ao início) e o corpo reserva essa faixa, para não cobrirem o "Próximo", o rodapé nem
+   os botões das seções. A faixa = margem + botão de toque (2.75rem) + folga. */
 @media (max-width: 520px) {
+  body {
+    padding-bottom: 4rem;
+  }
+
   footer {
-    padding-inline: 4rem;
+    padding-inline: 1.25rem;
   }
 }
 
@@ -1381,8 +1564,8 @@ html[data-motion="full"] .sound-hint {
 
 @media (max-width: 520px) {
   .sound-wrap {
-    left: .9rem;
-    bottom: calc(.9rem + 2.6rem + .5rem);
+    left: calc(.9rem + 2.75rem + .5rem);
+    bottom: .9rem;
   }
 
   .sound {
