@@ -411,6 +411,10 @@ draw_add_test(test_krita_brush_import KritaBrushImport Qt6::Gui
 # SPEC-006 §6 — leitor zip minimo (stored/deflate, CRC, limites) para o .bundle do Krita.
 draw_suite_test(test_suite_engine ZipReader test_zip_reader.cpp)
 
+# F24 — abertura de documentos .psd (Photoshop) e .kra (Krita).
+draw_suite_test(test_suite_engine PsdReader test_psd_reader.cpp)
+draw_suite_test(test_suite_engine KraReader test_kra_reader.cpp)
+
 # F17 — variacao de carimbo: sorteio reproduzivel (I8), espalhamento/spray/tamanho/opacidade/rotacao,
 # ponta animada, desligado = traco identico, e o round-trip no draw_brushes.json.
 draw_suite_test(test_suite_engine DabVariation test_dab_variation.cpp)

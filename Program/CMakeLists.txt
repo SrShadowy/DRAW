@@ -156,6 +156,11 @@ set(ENGINE_SOURCES
     src/io/sai2_tile_decoder.cpp
     src/io/sai2_reader.cpp
     src/io/sai1_reader.cpp
+    src/io/psd_channel_decoder.cpp
+    src/io/psd_layer_parser.cpp
+    src/io/psd_reader.cpp
+    src/io/kra_tile_decoder.cpp
+    src/io/kra_reader.cpp
     src/io/file_manager.cpp
     src/io/draw_io.cpp
     src/io/draw_io_linework.cpp

@@ -57,8 +57,10 @@ void DocumentController::NewFile(StartMain& window) {
 }
 
 void DocumentController::OpenFile(StartMain& window) {
-    QString filter = "Todos os Formatos Suportados (*.draw *.sai *.sai2 *.png *.jpg *.jpeg *.bmp *.webp);;"
+    QString filter = "Todos os Formatos Suportados (*.draw *.sai *.sai2 *.psd *.kra *.png *.jpg *.jpeg *.bmp *.webp);;"
                      "DRAW Nativo (*.draw);;"
+                     "Adobe Photoshop (*.psd);;"
+                     "Krita (*.kra);;"
                      "Paint Tool SAI 2 (*.sai2);;"
                      "Paint Tool SAI 1 (*.sai);;"
                      "Imagens Raster (*.png *.jpg *.jpeg *.bmp *.webp);;"
