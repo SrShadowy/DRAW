@@ -2,6 +2,7 @@
 // cai, pinta fora do ar e volta; depois cai de novo com um traço em andamento e a volta precisa
 // recarregar o documento inteiro na mesma aba.
 #include "../src/ui/main_window/startmain.h"
+#include "event_wait.hpp"
 #include "../src/net/coop_client.hpp"
 #include "../src/net/coop_host.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
@@ -41,7 +42,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitMs)
         if (timer.elapsed() > timeout_ms) {
             return false;
         }
-        QApplication::processEvents(QEventLoop::AllEvents, 5);
+        DrawTest::PumpEventsFor(5);
     }
     return true;
 }

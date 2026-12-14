@@ -4,6 +4,7 @@
 // para todos: basta codificar UMA vez e escrever o mesmo buffer nos N sockets.
 
 #include "core/canvas.hpp"
+#include "event_wait.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
 
@@ -31,7 +32,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitMs)
         if (t.elapsed() > timeout_ms) {
             return false;
         }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        DrawTest::PumpEventsFor(5);
     }
     return true;
 }
@@ -45,8 +46,13 @@ SessionTimeouts QuietTimeouts() {
 struct Guest {
     std::unique_ptr<CoopClient> client = std::make_unique<CoopClient>();
     bool joined = false;
+    bool rtt_measured = false;
     Guest() {
         QObject::connect(client.get(), &CoopClient::joined, [this]() { joined = true; });
+        // O RTT inicial chega no Pong do anfitrião: quando ele chega, o anfitrião já processou o
+        // Ready e mandou o Ping e o Pong da entrada (codificados por conexão, fora da medição).
+        QObject::connect(client.get(), &CoopClient::networkLatencyUpdated,
+                         [this](int, int) { rtt_measured = true; });
     }
     void Join(uint16_t port, const std::string& nick) {
         ClientConfig cfg;
@@ -56,7 +62,8 @@ struct Guest {
         cfg.password = kPassword;
         cfg.timeouts = QuietTimeouts();
         client->Connect(cfg);
-        assert(WaitUntil([this]() { return joined; }));
+        // Entrada concluída dos dois lados, não só o `joined` do convidado.
+        assert(WaitUntil([this]() { return joined && rtt_measured; }));
     }
 };
 

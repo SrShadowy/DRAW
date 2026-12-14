@@ -2,6 +2,7 @@
 // Contrato: agents/16_coop_protocol_spec.md §4 (handshake, snapshot, presenca, saida, recusas).
 
 #include "core/canvas.hpp"
+#include "event_wait.hpp"
 #include "io/draw_io.hpp"
 #include "net/coop_auth.hpp"
 #include "net/coop_client.hpp"
@@ -31,7 +32,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitTim
         if (timer.elapsed() > timeout_ms) {
             return false;
         }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, kEventSliceMs);
+        DrawTest::PumpEventsFor(kEventSliceMs);
     }
     return true;
 }
@@ -49,7 +50,7 @@ void Pump(int ms) {
     QElapsedTimer timer;
     timer.start();
     while (timer.elapsed() < ms) {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, kEventSliceMs);
+        DrawTest::PumpEventsFor(kEventSliceMs);
     }
 }
 

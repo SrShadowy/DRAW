@@ -20,6 +20,9 @@ class Renderer;
 // calcula FPS e renderiza o HUD de diagnóstico em tempo real (F9).
 class CanvasPerfMonitor {
 public:
+    using Clock = std::chrono::high_resolution_clock;
+    using NowFn = Clock::time_point (*)() noexcept;
+
     CanvasPerfMonitor();
     ~CanvasPerfMonitor();
 
@@ -35,6 +38,12 @@ public:
     void RecordFrameEnd() noexcept;
     void SetCoopNetworkState(bool active, int peer_count, int rtt_ms = -1,
                              int sync_ms = -1, bool stalled = false) noexcept;
+
+    // Recalcula o FPS no instante atual (com o decaimento em repouso). O timer do HUD chama a
+    // cada tique; fica público para o teste conferir o decaimento sem depender do timer.
+    void UpdateFps() noexcept;
+    // Relógio dos quadros: o teste troca por um relógio falso e anda o tempo sem dormir.
+    void SetClockForTest(NowFn now) noexcept { now_ = now; }
 
     [[nodiscard]] double CurrentFps() const noexcept { return smoothed_fps_; }
     [[nodiscard]] double LastDabMs() const noexcept { return last_dab_ms_; }
@@ -57,7 +66,7 @@ public:
 
 private:
     void OnTimerTick();
-    void UpdateFps() noexcept;
+    static Clock::time_point SystemNow() noexcept { return Clock::now(); }
 
     QWidget* parent_widget_ = nullptr;
     QTimer timer_;
@@ -73,8 +82,9 @@ private:
     std::deque<double> composite_history_;
     static constexpr size_t kHistoryCapacity = 60;
 
-    std::deque<std::chrono::high_resolution_clock::time_point> frame_times_;
-    std::chrono::high_resolution_clock::time_point last_frame_time_;
+    NowFn now_ = &SystemNow;
+    std::deque<Clock::time_point> frame_times_;
+    Clock::time_point last_frame_time_;
     bool has_last_frame_time_ = false;
     double smoothed_fps_ = 60.0;
 

@@ -10,6 +10,7 @@
 // documento: precisam ser iguais.
 
 #include "brush/brush_engine.hpp"
+#include "../event_wait.hpp"
 #include "core/canvas.hpp"
 #include "core/canvas_snapshot.hpp"
 #include "net/coop_client.hpp"
@@ -53,7 +54,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms) {
         if (timer.elapsed() > timeout_ms) {
             return false;
         }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        DrawTest::PumpEventsFor(5);
     }
     return true;
 }

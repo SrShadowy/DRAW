@@ -4,6 +4,7 @@
 #include "../src/brush/brush_manager.hpp"
 #include "../src/brush/brush_preset_json.hpp"
 #include "../src/io/brush_file.hpp"
+#include "../src/ui/brush/brush_cell_widget.hpp"
 #include "../src/ui/brush/brush_editor_dialog.hpp"
 #include "../src/ui/brush/brush_palette_filter.hpp"
 #include "../src/ui/brush/brush_palette_widget.hpp"
@@ -12,6 +13,8 @@
 
 #include <QApplication>
 #include <QComboBox>
+#include <QFont>
+#include <QFontMetrics>
 #include <QDialogButtonBox>
 #include <QLineEdit>
 #include <QTemporaryDir>
@@ -234,6 +237,44 @@ void TestEditorOrganizationFields() {
     assert(dlg.GetPreset().tags == (std::vector<std::string>{"a", "b", "c"}));
 }
 
+// F34d: nome inteiro quando cabe; em 2 linhas na célula alta; "…" só no que não couber.
+void TestCellLabelLines() {
+    QFont font = QApplication::font();
+    font.setPointSize(7);
+    const QFontMetrics metrics(font);
+    const QString name = QStringLiteral("Renda (Fita) Grossa Macia");
+    const int one_line_height = 2 + metrics.height();
+    const int two_line_height = 2 + metrics.lineSpacing() + metrics.height() + 1 + 16;
+
+    // Largura de sobra: uma linha, inteiro.
+    const int wide = metrics.horizontalAdvance(name) + 40;
+    assert(BrushCellLabelLines(metrics, name, wide, one_line_height) == QStringList{name});
+    assert(BrushCellLabelLines(metrics, name, wide, two_line_height) == QStringList{name});
+
+    // Estreita e baixa: uma linha cortada com "…".
+    const int narrow = metrics.horizontalAdvance(QStringLiteral("Renda (Fita)")) + 10;
+    const QStringList short_cell = BrushCellLabelLines(metrics, name, narrow, one_line_height);
+    assert(short_cell.size() == 1);
+    assert(short_cell.front().endsWith(QChar(0x2026)));
+
+    // Estreita e alta: quebra na palavra; a 2ª linha tem o resto (inteiro, se couber).
+    const QStringList tall = BrushCellLabelLines(metrics, name, narrow, two_line_height);
+    assert(tall.size() == 2);
+    assert(tall.at(0) == QStringLiteral("Renda (Fita)"));
+    assert(name.startsWith(tall.at(0)));
+    assert(tall.at(1) == QStringLiteral("Grossa Macia") || tall.at(1).endsWith(QChar(0x2026)));
+    for (const QString& line : tall) {
+        assert(metrics.horizontalAdvance(line) <= narrow - 6);
+    }
+
+    // Uma palavra só, maior que a célula: quebra por caractere em vez de perder a 2ª linha.
+    const QString word = QStringLiteral("Supercalifragilistico");
+    const int tiny = metrics.horizontalAdvance(word.left(6)) + 7;
+    const QStringList split = BrushCellLabelLines(metrics, word, tiny, two_line_height);
+    assert(split.size() == 2);
+    assert(!split.at(0).isEmpty() && word.startsWith(split.at(0)));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -255,6 +296,7 @@ int main(int argc, char** argv) {
     TestPanelUsesPresetTopic();
     TestEraserPresetDoesNotReplaceDrawingBrush();
     TestEditorOrganizationFields();
+    TestCellLabelLines();
 
     std::cout << "Organização de pincéis (tópico + tags): todos os testes passaram." << std::endl;
     return 0;

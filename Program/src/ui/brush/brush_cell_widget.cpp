@@ -2,8 +2,64 @@
 #include "../theme/project/tool_panel_theme.hpp"
 #include <QPainter>
 #include <QFont>
+#include <algorithm>
 
 namespace Draw {
+
+namespace {
+
+constexpr int kLabelSidePx = 3;        // margem do nome à esquerda e à direita
+constexpr int kLabelTopPx = 2;         // margem do nome em cima
+constexpr int kLabelBottomPx = 1;      // folga embaixo da última linha
+constexpr int kLabelPointSize = 7;
+constexpr int kIconSizePx = 14;
+constexpr int kIconInsetPx = 16;       // o ícone fica a 16 px da borda direita e de baixo
+constexpr int kIconGapPx = 2;          // distância do texto da 2ª linha até o ícone
+
+// Maior prefixo de `text` que cabe em `width`: até um espaço, se houver; senão por caractere.
+int FirstLineBreak(const QFontMetrics& metrics, const QString& text, int width) {
+    int last_space_fit = -1;
+    int last_char_fit = 0;
+    for (int i = 1; i <= text.size(); ++i) {
+        if (metrics.horizontalAdvance(text.left(i)) > width) {
+            break;
+        }
+        last_char_fit = i;
+        if (i < text.size() && text.at(i).isSpace()) {
+            last_space_fit = i;
+        }
+    }
+    return last_space_fit > 0 ? last_space_fit : last_char_fit;
+}
+
+} // namespace
+
+QStringList BrushCellLabelLines(const QFontMetrics& metrics,
+                                const QString& name,
+                                int cell_width,
+                                int cell_height) {
+    const int width = std::max(0, cell_width - 2 * kLabelSidePx);
+    if (metrics.horizontalAdvance(name) <= width) {
+        return {name};
+    }
+
+    const int line_height = metrics.height();
+    const int second_top = kLabelTopPx + metrics.lineSpacing();
+    const bool two_lines = second_top + line_height + kLabelBottomPx <= cell_height;
+    const int split = two_lines ? FirstLineBreak(metrics, name, width) : 0;
+    if (split <= 0) {
+        return {metrics.elidedText(name, Qt::ElideRight, width)};
+    }
+
+    // A 2ª linha encolhe só se descer até a altura do ícone.
+    const int icon_top = cell_height - kIconInsetPx;
+    const bool beside_icon = second_top + line_height > icon_top;
+    const int second_width = beside_icon
+        ? std::max(0, width - kIconSizePx - kIconGapPx)
+        : width;
+    const QString rest = name.mid(split).trimmed();
+    return {name.left(split).trimmed(), metrics.elidedText(rest, Qt::ElideRight, second_width)};
+}
 
 BrushCellWidget::BrushCellWidget(ToolId tool_id,
                                  int preset_idx,
@@ -56,17 +112,23 @@ void BrushCellWidget::paintEvent(QPaintEvent* event) {
 
     // 2. Rótulo de Nome no Canto Superior Esquerdo
     QFont font = this->font();   // família do tema; "Segoe UI" fixo caía numa fonte bitmap no Wine
-    font.setPointSize(7);
+    font.setPointSize(kLabelPointSize);
     font.setBold(is_selected_);
     p.setFont(font);
     p.setPen(cell_colors.label_text);
-    // F40: o nome inteiro do preset pode não caber; corta com "..." em vez de vazar da célula.
-    const QString label = p.fontMetrics().elidedText(display_name_, Qt::ElideRight, w - 6);
-    p.drawText(QRect(3, 2, w - 6, 12), Qt::AlignLeft | Qt::AlignTop, label);
+    // F34d: nome inteiro quando cabe, em até 2 linhas, "…" só no que não couber (dica tem o nome).
+    const QFontMetrics metrics = p.fontMetrics();
+    const QStringList lines = BrushCellLabelLines(metrics, display_name_, w, h);
+    int line_top = kLabelTopPx;
+    for (const QString& line : lines) {
+        p.drawText(QRect(kLabelSidePx, line_top, w - 2 * kLabelSidePx, metrics.height()),
+                   Qt::AlignLeft | Qt::AlignTop, line);
+        line_top += metrics.lineSpacing();
+    }
 
     // 3. Ícone no Canto Inferior Direito (Compacto 14x14)
     if (!icon_.isNull()) {
-        icon_.paint(&p, w - 16, h - 16, 14, 14);
+        icon_.paint(&p, w - kIconInsetPx, h - kIconInsetPx, kIconSizePx, kIconSizePx);
     }
 }
 

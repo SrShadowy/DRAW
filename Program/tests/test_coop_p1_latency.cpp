@@ -7,6 +7,7 @@
 // Uso: test_coop_p1_latency [nome] — sem nome roda todos.
 
 #include "brush/brush_engine.hpp"
+#include "event_wait.hpp"
 #include "core/canvas.hpp"
 #include "io/draw_io.hpp"
 #include "net/coop_auth.hpp"
@@ -44,7 +45,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitMs)
         if (timer.elapsed() > timeout_ms) {
             return false;
         }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        DrawTest::PumpEventsFor(5);
     }
     return true;
 }

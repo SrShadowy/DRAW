@@ -121,7 +121,7 @@ void CanvasPerfMonitor::RecordPaintTime(double ms) noexcept {
 }
 
 void CanvasPerfMonitor::RecordFrameEnd() noexcept {
-    const auto now = std::chrono::high_resolution_clock::now();
+    const auto now = now_();
     frame_times_.push_back(now);
     while (!frame_times_.empty() &&
            std::chrono::duration<double>(now - frame_times_.front()).count() > 0.8) {
@@ -133,7 +133,7 @@ void CanvasPerfMonitor::RecordFrameEnd() noexcept {
 }
 
 void CanvasPerfMonitor::UpdateFps() noexcept {
-    const auto now = std::chrono::high_resolution_clock::now();
+    const auto now = now_();
     while (!frame_times_.empty() &&
            std::chrono::duration<double>(now - frame_times_.front()).count() > 0.8) {
         frame_times_.pop_front();

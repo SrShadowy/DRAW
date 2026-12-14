@@ -7,6 +7,7 @@
 //  docker      : interface virtual com IP 100.64/10 e classificada como Tailscale
 
 #include "core/canvas.hpp"
+#include "event_wait.hpp"
 #include "net/coop_address.hpp"
 #include "net/coop_auth.hpp"
 #include "net/coop_client.hpp"
@@ -37,7 +38,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitMs)
         if (t.elapsed() > timeout_ms) {
             return false;
         }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        DrawTest::PumpEventsFor(5);
     }
     return true;
 }

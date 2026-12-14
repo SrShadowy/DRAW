@@ -2,6 +2,7 @@
 // Criterio: modelo vetorial (ids, nos, ordem) E pixels IDENTICOS nos tres ao fim de cada operacao.
 
 #include "core/canvas.hpp"
+#include "event_wait.hpp"
 #include "core/linework_history.hpp"
 #include "core/linework_model.hpp"
 #include "net/coop_client.hpp"
@@ -31,7 +32,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitMs)
         if (timer.elapsed() > timeout_ms) {
             return false;
         }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        DrawTest::PumpEventsFor(5);
     }
     return true;
 }

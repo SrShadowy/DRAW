@@ -2,6 +2,7 @@
 // saida e entrada tardia. Criterio: Host e convidados terminam com pixels IDENTICOS.
 
 #include "brush/brush_engine.hpp"
+#include "event_wait.hpp"
 #include "brush/brush_tip.hpp"
 #include "core/canvas.hpp"
 #include "net/coop_client.hpp"
@@ -31,7 +32,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitTim
         if (timer.elapsed() > timeout_ms) {
             return false;
         }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, kEventSliceMs);
+        DrawTest::PumpEventsFor(kEventSliceMs);
     }
     return true;
 }

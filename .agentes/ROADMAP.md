@@ -234,11 +234,17 @@ escala; a F34 continua sendo o primeiro passo barato.
   - Atalho de teclado opcional pelo registry da F12 ("Favorito 1..N").
   - Guardar nas preferências do usuário (lista de ids de pincel). Pincel apagado: o atalho some.
   - Altura limitada: o que não couber vai para um menu "mais".
-- [ ] **F34d — Nome do pincel inteiro na paleta** (pedido do usuário em 2026-12-09; peso P).
-  - *Estado (2026-12-12):* o nome inteiro já chega à célula, é cortado pela largura real com
-    reticências (`elidedText`, `ui/brush/brush_cell_widget.cpp`) e aparece na dica. **Falta** a
-    segunda linha quando a célula é alta e a altura da faixa vir da métrica da fonte (segue em
-    12 px fixos).
+- [x] **F34d — Nome do pincel inteiro na paleta** (pedido do usuário em 2026-12-09; peso P).
+  **Entregue em 2026-12-14.** `BrushCellLabelLines` (`ui/brush/brush_cell_widget.*`) monta o nome
+  em 1 ou 2 linhas: inteiro numa linha quando cabe; senão quebra na palavra (ou no caractere, se a
+  primeira palavra não cabe) e usa a 2ª linha quando a altura da célula comporta, com "…" só no
+  que sobrar. A 2ª linha desvia do ícone do canto; a altura da linha vem de `QFontMetrics`
+  (`height`/`lineSpacing`), não mais de 12 px fixos. Recalcula a cada pintura (redimensionar o
+  painel já refaz). No tema padrão (célula de 29 px, fonte 7 pt) cabem as 2 linhas. Teste
+  `TestCellLabelLines` em `BrushOrganization` (duas larguras e duas alturas); conferido em imagem
+  da célula em 80/120/180 px.
+  - *Estado anterior (2026-12-12):* o nome inteiro já chegava à célula, cortado pela largura real
+    com reticências e com a dica.
   - Hoje o nome sai cortado mesmo com espaço sobrando na célula ("Renda (Fit", "Borrão de"):
     - `BrushPaletteWidget` corta o nome em **10 letras fixas** (`QString::left(10)`);
     - `BrushCellWidget::paintEvent` desenha numa faixa fixa (`QRect(3, 2, w - 16, 12)`) sem
@@ -1605,13 +1611,26 @@ inteira no Wine 48/48 duas vezes seguidas (296 s cada), a primeira partindo do e
 e a segunda por cima do que a primeira deixou.
 
 **Testes lentos, medidos e deixados como estão:** os que mais demoram no Linux ou esperam relógio
-de propósito (`PerfMonitor` 1,4 s dormindo, `AutoShapeUi` 0,8 s de pausa parada, os de coop com
+de propósito (`PerfMonitor` 1,4 s dormindo — resolvido, ver abaixo —, `AutoShapeUi` 0,8 s de pausa parada, os de coop com
 prazos de reconexão) ou são de robustez por força bruta (`DrawIOBuffer`: 5047 truncagens e 400
 corrupções em 1,1 s). Encurtar daria 1 a 2 s numa suíte de 19 s, com risco de teste instável.
-- [ ] `PerfMonitor` dorme 650 ms "para testar o decaimento" e não confere nada depois: ou ganha a
-  conferência (pede relógio injetável no `CanvasPerfMonitor`) ou perde a espera.
-- [ ] Os `WaitUntil` dos testes de coop giram a 100% de CPU (`processEvents` não bloqueia); não
-  custa tempo de relógio, só CPU.
+- [x] `PerfMonitor` dormia 650 ms "para testar o decaimento" e não conferia nada depois.
+  **Resolvido em 2026-12-14:** `CanvasPerfMonitor` ganhou relógio injetável (`SetClockForTest`) e
+  `UpdateFps` ficou público; o teste anda o tempo num relógio falso e confere o decaimento (cai
+  aos 300 ms de repouso, zera aos 650 ms). As outras esperas do teste (20×30 ms e 10×16 ms) também
+  saíram. `PerfMonitor`: ~1,4 s → 0,06 s.
+- [x] Os `WaitUntil` dos testes de coop giravam a 100% de CPU (`processEvents` não bloqueia).
+  **Resolvido em 2026-12-14:** `tests/event_wait.hpp` (`DrawTest::PumpEventsFor`) dorme até o
+  próximo evento (um timer limita a espera à fatia) e depois drena as rodadas seguintes como o
+  `processEvents(flags, ms)` antigo. As 14 cópias de `WaitUntil` e os 3 `Pump` trocaram só a linha
+  do `processEvents`. Testes de coop (`-R Coop -j1`): relógio igual (~9,5 s), CPU 10,3 → 4,5 s.
+  **Achado no caminho:** vários testes esperavam só o `joined` do convidado, que vale antes de o
+  Host processar o `Ready`; o giro antigo escondia a janela. `CoopBroadcast` e `CoopResume` agora
+  esperam o RTT inicial (o Pong do Host só chega depois do `Ready`) e o `host.Peers()` do teste 8
+  virou `WaitUntil`. Os outros arquivos com o mesmo padrão (`test_coop_session`,
+  `test_coop_edit_session`, `test_coop_hardening`, `test_coop_layer_session`,
+  `test_coop_linework_session`, `test_coop_p1_latency`, `test_coop_redo`, `test_coop_p2_gaps`)
+  passam 5×5 com a drenagem, mas continuam dependendo dela.
 
 ### Pincel gigante: primeira rodada de otimização (2026-12-13)
 
@@ -1775,18 +1794,44 @@ da F40 visto pelo lado do desempenho.
   `io/brush_store.cpp:225-249`, `io/brush_file.cpp:150-237`). Candidato: índice leve + carga sob
   demanda (F40a). Gate: tempo de abertura e pico de RSS com 400 pincéis antes/depois; pincel
   selecionado pinta igual (hash).
-- [ ] **A paleta reconstrói tudo a cada mudança.** `BuildToolGrid` recria um widget por pincel e
-  chama `GetPresetIcon` (escala suave da ponta) para todos
-  (`ui/brush/brush_palette_widget.cpp:106-172`, `ui/brush/brush_preset_icon.cpp:48-85`). Candidato:
-  cache de ícone por id + ponteiro da ponta e atualização só da célula alterada; grade virtualizada
-  na F40c. Gate: 400 pincéis, reconstrução medida antes/depois; teste de UI por evento; nenhum pixel
-  muda.
+- [ ] **A paleta reconstrói tudo a cada mudança** (parcial em 2026-12-12). `BuildToolGrid` recria
+  um widget por pincel (`ui/brush/brush_palette_grid.cpp`). **Feito:** a miniatura da ponta fica em
+  cache por ponta (`CachedTipThumb` em `ui/brush/brush_preset_icon.cpp`; `BrushTip` é imutável e o
+  `weak_ptr` invalida a entrada quando a ponta é liberada): 300 ícones com ponta de 512 px,
+  38 ms → 1,3 ms (lib em Debug). A busca e a tag são normalizadas uma vez por montagem
+  (`MakeBrushPresetFilter`): 300 presets, 0,33 → 0,26 ms. Digitar na busca ou trocar a tag não
+  remonta mais a lista de tags (`RebuildGridCells`). **Falta:** atualizar só a célula alterada em
+  vez de recriar todas, e a grade virtualizada na F40c. Gate: 400 pincéis, reconstrução medida
+  antes/depois; teste de UI por evento; nenhum pixel muda.
 - [ ] **Carga de tinta a 64 px** (já no `done.md`): o custo está em `ApplyMixPixel`/
   `StampTile_SmudgeMix` e no `LoadCell` por célula do patch. Candidatos a medir, bit a bit:
   `DecodeMix` em lote/SIMD (ver a pendência "Mistura de cor"); `EncodeMemo` de 256 para 512/1024
   entradas só se a taxa de acerto subir; preencher a célula de carga pronta e copiar quando
   `load.amount == 1`. Gate: `--bench carry_ink` 64/200/600 e os hashes de
   `BrushEditorEngine`/`Bristles` sem regenerar.
+
+### Revisão de otimização (2026-12-12, medida)
+
+Três ganhos fora das frentes, todos com antes/depois na mesma máquina e saída conferida. A suíte
+ficou verde em cada passo.
+
+- [x] **Expandir/encolher seleção com canto redondo** (`core/selection_morph.cpp`). O disco
+  procurava fonte nas 2r+1 linhas vizinhas para todo pixel. Agora o resultado do quadrado de mesmo
+  raio (O(área)) decide os pixels longe da borda (o disco cabe no quadrado), e só a faixa da borda
+  faz a busca. Seleção irregular 2000×2000, `-O2`: +64 px 331 → 71 ms; −64 px 352 → 65 ms;
+  +16 px 86 → 18 ms; sem arredondar, igual. Saída bit a bit idêntica (hash da máscara), também com
+  a seleção encostada na borda do canvas.
+- [x] **Redimensionar e recortar canvas sem copiar as camadas** (`core/history_operations.cpp`,
+  `ui/canvas/canvas_resize_handler.cpp`). O snapshot do histórico e o desfazer/refazer usam
+  `SparseGrid::ShareTiles` (cópia na escrita) em vez de cópia profunda. 6 camadas cheias de
+  4000×4000: gravar 227 → 0,1 ms; desfazer 131 → 0,1 ms; refazer 28 → ~0 ms. Pintar depois do
+  refazer não altera o estado guardado (conferido).
+- [x] **Histórico conta ladrilho dividido uma vez** (`CropCanvasData::Bytes`, em
+  `core/history_manager.cpp`). Os lados antes/depois que dividem o mesmo ladrilho contam uma vez
+  por item; a divisão com a camada viva segue contada (conservador). Mesmo cenário acima, crescendo
+  sem deslocar: 768 → 384 MB contados; antes o passo passava do teto de 512 MB e apagava o passo
+  anterior, agora os dois ficam. Teste `TestSnapshotBytesCountsSharedTilesOnce` em
+  `test_canvas_resize.cpp`.
 
 ---
 

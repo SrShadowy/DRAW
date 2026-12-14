@@ -5,6 +5,7 @@
 // Usa um participante "cru" (socket falando o protocolo a mao) para parar no meio do caminho.
 
 #include "brush/brush_engine.hpp"
+#include "event_wait.hpp"
 #include "core/canvas.hpp"
 #include "io/draw_io.hpp"
 #include "net/coop_auth.hpp"
@@ -39,7 +40,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitMs)
         if (timer.elapsed() > timeout_ms) {
             return false;
         }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        DrawTest::PumpEventsFor(5);
     }
     return true;
 }
@@ -48,7 +49,7 @@ void Pump(int ms) {
     QElapsedTimer timer;
     timer.start();
     while (timer.elapsed() < ms) {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        DrawTest::PumpEventsFor(5);
     }
 }
 

@@ -2,6 +2,7 @@
 // devolver o conteudo, e CanvasWidget::Redo() ficava bloqueado com CoopBlocksEdit("Refazer").
 
 #include "brush/brush_engine.hpp"
+#include "event_wait.hpp"
 #include "core/canvas.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
@@ -29,7 +30,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitMs)
         if (t.elapsed() > timeout_ms) {
             return false;
         }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        DrawTest::PumpEventsFor(5);
     }
     return true;
 }

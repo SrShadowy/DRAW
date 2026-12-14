@@ -3,6 +3,7 @@
 // Host e do convidado ficam iguais, sem ação duplicada nem perdida.
 
 #include "brush/brush_engine.hpp"
+#include "event_wait.hpp"
 #include "canvas_pixel_hash.hpp"
 #include "core/canvas.hpp"
 #include "net/coop_auth.hpp"
@@ -39,7 +40,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitTim
         if (timer.elapsed() > timeout_ms) {
             return false;
         }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, kEventSliceMs);
+        DrawTest::PumpEventsFor(kEventSliceMs);
     }
     return true;
 }
@@ -48,7 +49,7 @@ void Pump(int ms) {
     QElapsedTimer timer;
     timer.start();
     while (timer.elapsed() < ms) {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, kEventSliceMs);
+        DrawTest::PumpEventsFor(kEventSliceMs);
     }
 }
 
@@ -140,6 +141,7 @@ struct Guest {
     bool ended = false;
     QString end_reason;
     int reloads = 0;
+    bool rtt_measured = false;
     int rejections = 0;
     int peers_left = 0;
     std::vector<std::pair<int, bool>> links;   // (peer_id, online) na ordem em que chegaram
@@ -148,6 +150,8 @@ struct Guest {
 
     Guest() {
         QObject::connect(client.get(), &CoopClient::joined, [this]() { joined = true; });
+        QObject::connect(client.get(), &CoopClient::networkLatencyUpdated,
+                         [this](int, int) { rtt_measured = true; });
         QObject::connect(client.get(), &CoopSession::ended, [this](const QString& reason) {
             ended = true;
             end_reason = reason;
@@ -180,7 +184,10 @@ struct Guest {
     }
     void Join(const ClientConfig& cfg) {
         client->Connect(cfg);
-        assert(WaitUntil([this]() { return joined; }));
+        // Entrada concluída dos dois lados: o Pong do RTT inicial só chega depois de o Host
+        // processar o Ready. Só `joined` deixa uma janela em que o Host ainda está na entrada, e um
+        // corte ali recarrega o documento em vez de retomar.
+        assert(WaitUntil([this]() { return joined && rtt_measured; }));
     }
     void Join(uint16_t port, const std::string& nick) { Join(Config(port, nick)); }
     [[nodiscard]] bool Online() const { return client->IsActive() && !client->IsReconnecting(); }
@@ -696,7 +703,8 @@ static void TestExpiredSessionJoinsAsNew() {
     assert(ana.client->QueuedActions() == 0);
     assert(WaitUntil([&]() { return SameDocument(host, ana); }));
     assert(Hash(*doc) == committed);   // o traço feito fora do ar não entrou
-    assert(host.Peers().size() == 2);
+    // O Host lista a participante só depois de processar o Ready dela (assíncrono ao `Settled`).
+    assert(WaitUntil([&]() { return host.Peers().size() == 2; }));
     host.Leave();
 }
 

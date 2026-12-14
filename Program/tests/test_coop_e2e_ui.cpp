@@ -3,6 +3,7 @@
 // mouse; o documento do anfitriao precisa terminar identico ao do convidado.
 
 #include "../src/ui/main_window/startmain.h"
+#include "event_wait.hpp"
 #include "../src/core/canvas_snapshot.hpp"
 #include "../src/net/coop_linework_messages.hpp"
 #include "../src/net/coop_layer_tree.hpp"
@@ -54,7 +55,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitMs)
         if (timer.elapsed() > timeout_ms) {
             return false;
         }
-        QApplication::processEvents(QEventLoop::AllEvents, 5);
+        DrawTest::PumpEventsFor(5);
     }
     return true;
 }

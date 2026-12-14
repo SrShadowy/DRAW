@@ -6,10 +6,24 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
-#include <thread>
 #include <chrono>
 
 using namespace Draw;
+
+namespace {
+
+// Relógio falso: o teste anda o tempo em vez de dormir (o FPS e o decaimento leem o relógio).
+CanvasPerfMonitor::Clock::time_point g_fake_now{};
+
+CanvasPerfMonitor::Clock::time_point FakeNow() noexcept {
+    return g_fake_now;
+}
+
+void AdvanceMs(int ms) {
+    g_fake_now += std::chrono::milliseconds(ms);
+}
+
+} // namespace
 
 void TestInitialState() {
     std::cout << "[Teste 1] Estado inicial do CanvasPerfMonitor..." << std::endl;
@@ -96,12 +110,13 @@ void TestBottleneckDetection() {
     // Cenário 4: Gargalo em Paint (FPS baixo e Paint alto)
     {
         CanvasPerfMonitor mon;
+        mon.SetClockForTest(&FakeNow);
         mon.RecordDabTime(1.0);
         mon.RecordCompositeTime(1.0, 1);
         mon.RecordPaintTime(14.0);
-        // Simula FPS baixo
+        // Simula FPS baixo (~33 quadros/s)
         for (int i = 0; i < 20; ++i) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(30));
+            AdvanceMs(30);
             mon.RecordFrameEnd();
         }
         assert(mon.DetectBottleneck() == "Gargalo: Paint");
@@ -149,15 +164,24 @@ void TestOverlayRectAndIdleDecay() {
     assert(r.height() >= 138);
     assert(r.right() <= 1000);
 
+    mon.SetClockForTest(&FakeNow);
     for (int i = 0; i < 10; ++i) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        AdvanceMs(16);
         mon.RecordFrameEnd();
     }
-    assert(mon.CurrentFps() > 20.0);
+    const double active_fps = mon.CurrentFps();
+    assert(active_fps > 20.0);
 
-    // Aguarda inatividade para testar decaimento
-    std::this_thread::sleep_for(std::chrono::milliseconds(650));
-    mon.RecordDabTime(0.0);
+    // Repouso curto (0,25–0,6 s): o FPS cai, mas ainda não zera.
+    AdvanceMs(300);
+    mon.UpdateFps();
+    assert(mon.CurrentFps() > 0.0);
+    assert(mon.CurrentFps() < active_fps);
+
+    // Repouso longo (> 0,6 s desde o último quadro): o HUD mostra 0 em vez do último FPS.
+    AdvanceMs(350);
+    mon.UpdateFps();
+    assert(mon.CurrentFps() == 0.0);
     std::cout << "  -> OK!" << std::endl;
 }
 

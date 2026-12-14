@@ -5,9 +5,20 @@
 #include <QString>
 #include <QMouseEvent>
 #include <QContextMenuEvent>
+#include <QFontMetrics>
+#include <QStringList>
 #include "../tool_panels/tool_palette.hpp"
 
 namespace Draw {
+
+// F34d: o nome da célula em 1 ou 2 linhas. Inteiro numa linha quando cabe; senão quebra na palavra
+// (ou no caractere, se a primeira palavra já não cabe) e usa a segunda linha quando a célula tem
+// altura para ela, com "…" só no que ainda sobrar. A segunda linha desvia do ícone do canto.
+// A altura da linha vem da métrica da fonte, não de um número fixo.
+[[nodiscard]] QStringList BrushCellLabelLines(const QFontMetrics& metrics,
+                                              const QString& name,
+                                              int cell_width,
+                                              int cell_height);
 
 class BrushCellWidget : public QWidget {
     Q_OBJECT

@@ -4,6 +4,7 @@
 // IDENTICOS nos tres; recusa desfaz a mudanca de quem errou.
 
 #include "brush/brush_engine.hpp"
+#include "event_wait.hpp"
 #include "core/canvas.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
@@ -31,7 +32,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitMs)
         if (timer.elapsed() > timeout_ms) {
             return false;
         }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        DrawTest::PumpEventsFor(5);
     }
     return true;
 }
