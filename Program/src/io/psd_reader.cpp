@@ -1,4 +1,5 @@
 #include "psd_reader.hpp"
+#include "psd_format.hpp"
 #include "mapped_file.hpp"
 #include "psd_channel_decoder.hpp"
 #include "psd_layer_parser.hpp"
@@ -12,8 +13,6 @@ namespace Draw {
 
 namespace {
 
-constexpr uint16_t kPsdVersion1 = 1;
-constexpr size_t kPsdHeaderBytes = 26;
 constexpr uint32_t kPsdMinLayerInfoBytes = 2;   // só a contagem de camadas
 constexpr size_t kPsdBlockHeaderBytes = 12;     // assinatura + chave + tamanho
 

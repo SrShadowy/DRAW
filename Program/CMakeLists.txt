@@ -159,6 +159,9 @@ set(ENGINE_SOURCES
     src/io/psd_channel_decoder.cpp
     src/io/psd_layer_parser.cpp
     src/io/psd_reader.cpp
+    src/io/psd_writer.cpp
+    src/io/psd_layer_writer.cpp
+    src/io/psd_layer_record_writer.cpp
     src/io/mapped_file.cpp
     src/io/kra_tile_decoder.cpp
     src/io/kra_reader.cpp
@@ -278,6 +281,7 @@ set(UI_SOURCES
     src/ui/preferences/preferences_dialog.cpp
     src/ui/forms/preferences_dialog.ui
     src/ui/document/document_controller.cpp
+    src/ui/document/save_format_warnings.cpp
     src/ui/document/document_resize.cpp
     src/ui/layers/layer_property_bar.cpp
     src/ui/layers/layer_row_builder.cpp

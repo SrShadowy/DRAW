@@ -1,4 +1,5 @@
 #include "psd_layer_parser.hpp"
+#include "psd_format.hpp"
 #include "psd_channel_decoder.hpp"
 #include "utf16_text.hpp"
 #include <algorithm>
@@ -10,12 +11,8 @@ namespace Draw {
 
 namespace {
 
-constexpr uint16_t kPsdResourceResolution = 0x03ED;
-constexpr double kPsdDpiFixedScale = 65536;
 constexpr double kPsdDefaultDpi = 300;
 constexpr size_t kIndexedPaletteEntries = 256;
-constexpr uint8_t kPsdFlagTransparencyProtected = 0x01;
-constexpr uint8_t kPsdFlagHidden = 0x02;
 constexpr Color32 kPsdMaskHidden(0, 0, 0, kPsdMaxAlpha);
 
 // Escreve os pixels [x0, x1) da linha y (coordenadas do canvas, já recortadas ao canvas) ladrilho a

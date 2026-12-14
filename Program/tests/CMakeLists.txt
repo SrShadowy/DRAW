@@ -423,6 +423,7 @@ draw_suite_member(test_suite_engine FileReaders ZipReader test_zip_reader.cpp)
 
 # F24 — abertura de documentos .psd (Photoshop) e .kra (Krita).
 draw_suite_member(test_suite_engine FileReaders PsdReader test_psd_reader.cpp)
+draw_suite_member(test_suite_engine FileReaders PsdWriter test_psd_writer.cpp)
 draw_suite_member(test_suite_engine FileReaders KraReader test_kra_reader.cpp)
 
 # F17 — variacao de carimbo: sorteio reproduzivel (I8), espalhamento/spray/tamanho/opacidade/rotacao,

@@ -1,4 +1,5 @@
 #include "psd_channel_decoder.hpp"
+#include "psd_format.hpp"
 #include <algorithm>
 #include <cstring>
 #include <zlib.h>
@@ -12,7 +13,6 @@ constexpr size_t kBytesPerSample16 = 2;
 constexpr uint8_t kPackBitsNop = 128;
 constexpr int kPackBitsRepeatBase = 257;
 // Maior lado de um PSD (versão 1) pela especificação; o maior canal é esse quadrado em 16 bits.
-constexpr size_t kPsdMaxDimensionPx = 30000;
 constexpr size_t kMaxChannelBufferBytes = kPsdMaxDimensionPx * kPsdMaxDimensionPx * kBytesPerSample16;
 // Quanto cada byte guardado pode render ao descomprimir: o deflate chega a ~1032:1; no PackBits,
 // 2 bytes (cabeçalho + valor) viram no máximo 128. Um canal que pede mais que isso do que há no

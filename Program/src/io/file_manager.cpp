@@ -1,6 +1,7 @@
 #include "file_manager.hpp"
 #include "kra_reader.hpp"
 #include "psd_reader.hpp"
+#include "psd_writer.hpp"
 #include "raster_image_codec.hpp"
 #include "../core/logger.hpp"
 
@@ -130,6 +131,12 @@ Status FileManager::SaveDocument(const std::string& filepath, const Canvas& canv
     Status status = Status::Success;
     if (EndsWithCaseInsensitive(filepath, ".sai2")) {
         status = Sai2Writer::SaveToFile(filepath, canvas);
+    } else if (EndsWithCaseInsensitive(filepath, ".psd")) {
+        status = PsdWriter::SaveToFile(filepath, canvas);
+    } else if (EndsWithCaseInsensitive(filepath, ".sai")
+               || EndsWithCaseInsensitive(filepath, ".kra")
+               || EndsWithCaseInsensitive(filepath, ".webp")) {
+        status = Status::NotImplemented;
     } else if (EndsWithCaseInsensitive(filepath, ".png")
                || EndsWithCaseInsensitive(filepath, ".jpg")
                || EndsWithCaseInsensitive(filepath, ".jpeg")
@@ -150,6 +157,17 @@ Status FileManager::SaveDocument(const std::string& filepath, const Canvas& canv
     }
 
     return status;
+}
+
+bool FileManager::CanSaveDocumentTo(const std::string& filepath) noexcept {
+    return EndsWithCaseInsensitive(filepath, ".draw")
+        || EndsWithCaseInsensitive(filepath, ".sai2")
+        || EndsWithCaseInsensitive(filepath, ".psd")
+        || EndsWithCaseInsensitive(filepath, ".png")
+        || EndsWithCaseInsensitive(filepath, ".jpg")
+        || EndsWithCaseInsensitive(filepath, ".jpeg")
+        || EndsWithCaseInsensitive(filepath, ".bmp")
+        || EndsWithCaseInsensitive(filepath, ".ppm");
 }
 
 Status FileManager::ExportImage(const std::string& filepath, const Canvas& canvas, bool flatten_paper, int quality) {

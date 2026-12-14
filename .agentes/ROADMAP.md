@@ -124,7 +124,7 @@ máscara; falta criar, pintar nela, desfazer e coop), F27 M/G, F31 G, F32 G, F34
 
 | Fase | Recurso | O que entrega | Cuidado |
 |---|---|---|---|
-| [ ] F24 | **PSD** (abrir e salvar; a exportação entra na F42e) | Camadas, pastas, modos de mesclagem, opacidade e clipping | Motor sem Qt; arquivo recebido é entrada não confiável; round-trip testado (I10); declarar o que se perde |
+| [x] F24 | **PSD** (abrir e salvar; a exportação entra na F42e) | Camadas, pastas, modos de mesclagem, opacidade e clipping | Motor sem Qt; arquivo recebido é entrada não confiável; round-trip testado (I10); declarar o que se perde |
 | [ ] F25 | **Máscara de camada** (primeira versão, em estado inicial; ver abaixo) | Esconder e revelar sem apagar pixels | Um compositor só (I6); desfazer (I2), `.draw` versionado (I10), coop |
 | [x] F27 | **Simetria** (ver F41e) | Espelho vertical, horizontal e radial ao desenhar | Um passo de desfazer por traço; mesmo resultado no replay e no coop (I8) |
 | [x] F31 | **Réguas de perspectiva** (ver F41c) | Guias de 1, 2 e 3 pontos que prendem o traço | O ajuste acontece antes do motor de pincel (I8) |
@@ -186,7 +186,7 @@ máscara; falta criar, pintar nela, desfazer e coop), F27 M/G, F31 G, F32 G, F34
 **Estado conferido no código em 2026-12-12:**
 - **F27 e F31 entregues** pela F41e e pela F41c (simetria local e guias de perspectiva). Da
   simetria ficam o coop e o replay, na F41f.
-- **F24: leitor de PSD entregue (2026-12-14), gravador não.** `io/psd_reader.*`,
+- **F24: leitor e gravador de PSD entregues (2026-12-14).** `io/psd_reader.*`,
   `psd_layer_parser.*`, `psd_channel_decoder.*`: RGB, cinza, indexado, CMYK e bitmap em 1/8/16
   bits; RAW, PackBits, ZIP e ZIP com predição; camadas, pastas (`lsct`), nome Unicode (`luni`),
   opacidade, recorte, visibilidade, trava de transparência, máscara (com cor padrão) e imagem
@@ -227,10 +227,27 @@ máscara; falta criar, pintar nela, desfazer e coop), F27 M/G, F31 G, F32 G, F34
     saturação e a luminância do fundo (SetSat/SetLum/ClipColor do PDF), trocando a cor da origem e
     mesclando como o Normal, no mesmo esquema do modo Cor (`blend_row_recolor.cpp`, SSE2 igual à
     referência bit a bit). Lilim 32,35 → 0,12.
+  - **Gravador** (2026-12-14): `io/psd_writer.*` (cabeçalho, DPI, imagem achatada),
+    `psd_layer_writer.*` (ordem da árvore, canais em PackBits, tamanhos regravados depois) e
+    `psd_layer_record_writer.*` (registro, nome Pascal + `luni`, `iOpa`, `lsct`, máscara); constantes
+    comuns em `psd_format.hpp`. RGB 8 bits, pastas como no Photoshop (marcador, filhas, registro
+    `pass`), modos de luz com a opacidade no `iOpa` (o par do que o leitor faz), máscara invertida
+    (no PSD 255 = à mostra), retângulo de cada camada justo ao conteúdo e recortado ao canvas,
+    imagem achatada com alfa e sem papel, montada faixa a faixa (memória de uma faixa de ladrilhos).
+    Aviso antes de salvar (`ui/document/save_format_warnings.*`): Linework, Binário, Cor da Camada,
+    papel não branco; lado > 30000 px recusado. "Salvar" de documento aberto de `.kra`/`.sai`/`.webp`
+    vai para o "Salvar como" (antes gravava `.draw` com o nome do original) e o `FileManager`
+    recusa gravar com essas extensões. Medido: os 11 PSDs de ilustradora abrem → salvam → reabrem
+    com 0 camadas diferentes (pixels, nome, modo, opacidade, visibilidade, recorte, trava, pasta) e
+    a mesma composição; a imagem achatada gravada é igual à composição (erro 0); 0,6–1,5 s por
+    arquivo (Lainuura 3670×4500, 11 camadas: 540 ms, 76 MB contra 78 MB do original). Conferido
+    fora do DRAW: ImageMagick e PIL leem os arquivos; o Krita monta o documento de teste (pastas
+    aninhadas, máscara, pasta oculta) igual à imagem achatada do DRAW, menos a camada Binária (vai
+    como Normal, com aviso). Teste `PsdWriter` (conjunto `FileReaders`).
   **Falta:** PSB (versão 2, recusado como versão não suportada); canal que falha ao decodificar
   deixa a camada vazia sem aviso; 16 bits reduzidos pelo byte alto (sem arredondar); recorte em cima de pasta (o "Sylvanas"
-  fica com 1,8); efeitos de camada, camadas de ajuste e o gravador (salvar/exportar, F42e) não
-  existem.
+  fica com 1,8); efeitos de camada e camadas de ajuste não
+  existem; o gravador não grava 16 bits, efeitos nem a cor do papel.
 - **F32 e F33 não começaram.** Não há camada de ajuste nem timelapse. A F25 teve a primeira versão
   entregue (acima), ainda em estado inicial.
 - **F34 em parte** (pela F40): ver o estado em cada sub-fase abaixo.
@@ -891,8 +908,9 @@ faltam.
   `<image>` embutida (base64 PNG) ou ficam de fora, à escolha. Declarar que modos de mesclagem e
   texturas podem não bater em todos os visualizadores. Gate: abre no navegador e no Inkscape; traço
   vetorial comparado com o raster do app dentro da tolerância acordada.
-- [ ] **F42e — PSD.** Usa o escritor da F24 (bloqueada por ela): camadas, pastas, modos, opacidade e
-  clipping; declarar o que se perde no round-trip (I10). Sem segundo caminho de escrita.
+- [ ] **F42e — PSD.** Usa o escritor da F24 (desbloqueada: o gravador existe e hoje sai pelo
+  "Salvar como", com o aviso do que se perde). Falta entrar no diálogo único da F42f. Sem segundo
+  caminho de escrita.
 - [ ] **F42f — Um diálogo só.** Formato, escala/DPI, transparência, camada por arquivo, destino e
   padrão de nome num diálogo; progresso e cancelar; erro por arquivo sem parar os outros. Exportar
   de um snapshot em worker quando o documento estiver em edição/coop.

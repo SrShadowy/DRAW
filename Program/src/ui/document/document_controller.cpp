@@ -3,7 +3,7 @@
 #include "../dialogs/new_canvas_dialog.hpp"
 #include "../canvas/floating_canvas_controller.hpp"
 #include "../../core/logger.hpp"
-#include "../../io/sai2_writer.hpp"
+#include "save_format_warnings.hpp"
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QPushButton>
@@ -12,27 +12,6 @@
 #include <QTimer>
 
 namespace Draw {
-
-namespace {
-
-bool ConfirmSai2Compatibility(QWidget* parent, const Canvas& canvas) {
-    auto report = Sai2Writer::CheckCompatibility(canvas);
-    if (!report.is_fully_representable) {
-        QString msg = "O formato Paint Tool SAI 2 (.sai2) possui limitações e não preserva os seguintes recursos deste documento:\n\n";
-        for (const auto& w : report.warnings) {
-            msg += "• " + QString::fromStdString(w) + "\n";
-        }
-        msg += "\nSalvar em .sai2 resultará em perda permanente dessas propriedades.\n"
-               "Recomendamos salvar uma cópia no formato nativo (.draw).\n\n"
-               "Deseja continuar e salvar em .sai2 mesmo assim?";
-        auto res = QMessageBox::warning(parent, "Aviso de Compatibilidade com SAI 2", msg,
-                                        QMessageBox::Save | QMessageBox::Cancel, QMessageBox::Cancel);
-        return (res == QMessageBox::Save);
-    }
-    return true;
-}
-
-} // namespace
 
 void DocumentController::NewFile(StartMain& window) {
     NewCanvasDialog dlg(&window);
@@ -222,11 +201,13 @@ bool DocumentController::SaveFile(StartMain& window, int doc_index) {
     if (doc.file_path.isEmpty() || doc.title.startsWith("Sem título") || doc.title.startsWith("untitled")) {
         return SaveFileAs(window, idx);
     }
+    // Aberto de um formato que o DRAW só lê (.kra, .sai, .webp): escolher onde salvar.
+    if (!FileManager::CanSaveDocumentTo(doc.file_path.toStdString())) {
+        return SaveFileAs(window, idx);
+    }
 
-    if (doc.file_path.endsWith(".sai2", Qt::CaseInsensitive) && doc.canvas) {
-        if (!ConfirmSai2Compatibility(&window, *doc.canvas)) {
-            return false;
-        }
+    if (doc.canvas && !ConfirmFormatCompatibility(&window, doc.file_path, *doc.canvas)) {
+        return false;
     }
 
     if (IsOk(window.file_manager_.SaveDocument(doc.file_path.toStdString(), *doc.canvas))) {
@@ -252,16 +233,14 @@ bool DocumentController::SaveFileAs(StartMain& window, int doc_index) {
     QString base = doc.file_path.isEmpty() ? doc.title.section(' ', 0, 0) : QFileInfo(doc.file_path).baseName();
     QString def_name = QFileInfo(base).baseName() + ".draw";
 
-    QString filter = "DRAW Canvas (*.draw);;SAI 2 Canvas (*.sai2);;Todos (*.*)";
+    QString filter = "DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;SAI 2 Canvas (*.sai2);;Todos (*.*)";
     QString path = QFileDialog::getSaveFileName(&window, "Salvar Como", def_name, filter);
     if (path.isEmpty()) {
         return false;
     }
 
-    if (path.endsWith(".sai2", Qt::CaseInsensitive) && doc.canvas) {
-        if (!ConfirmSai2Compatibility(&window, *doc.canvas)) {
-            return false;
-        }
+    if (doc.canvas && !ConfirmFormatCompatibility(&window, path, *doc.canvas)) {
+        return false;
     }
 
     if (IsOk(window.file_manager_.SaveDocument(path.toStdString(), *doc.canvas))) {

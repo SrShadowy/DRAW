@@ -21,8 +21,14 @@ public:
     Status OpenDocument(const std::string& filepath, Canvas& out_canvas,
                         DrawLoadReport* report = nullptr);
 
-    // Salva documento em formato nativo (.draw) ou .sai2 conforme a extensão
+    // Salva documento em formato nativo (.draw), .sai2 ou .psd conforme a extensão. Formato que o
+    // DRAW só lê (.sai, .kra, .webp) devolve NotImplemented: gravar .draw com esse nome estragaria
+    // o arquivo para os outros programas.
     Status SaveDocument(const std::string& filepath, const Canvas& canvas);
+
+    // O "Salvar" (sem diálogo) pode gravar neste caminho no formato da extensão? (.draw, .sai2,
+    // .psd e as imagens que SaveDocument exporta achatadas)
+    [[nodiscard]] static bool CanSaveDocumentTo(const std::string& filepath) noexcept;
 
     // Exporta imagem rasterizada (PNG, JPEG, BMP)
     Status ExportImage(const std::string& filepath, const Canvas& canvas, bool flatten_paper = true, int quality = -1);
