@@ -77,208 +77,222 @@
 
   <section id="inicio" class="page hero" aria-labelledby="inicio-titulo">
     <div class="floor" aria-hidden="true"></div>
-    <div class="hero-text">
-      <p class="tag">Digital Raster Art Workspace</p>
-      <h1 id="inicio-titulo" tabindex="-1">
-        DRAW
-        <svg viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M4 20 C60 6 130 28 190 14 S270 10 296 16"/>
-        </svg>
-      </h1>
-      <p class="lead">Pintura digital leve para Linux e Windows. Abre rápido, responde ao traço e fica fora do seu caminho.</p>
-      <div class="actions">
-        <a class="btn primary" href="#baixar">Baixar</a>
-        <a class="btn" href="https://github.com/SrShadowy/DRAW">Ver o código</a>
+    <div class="page-body">
+      <div class="hero-text">
+        <p class="tag">Digital Raster Art Workspace</p>
+        <h1 id="inicio-titulo" tabindex="-1">
+          DRAW
+          <svg viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M4 20 C60 6 130 28 190 14 S270 10 296 16"/>
+          </svg>
+        </h1>
+        <p class="lead">Pintura digital leve para Linux e Windows. Abre rápido, responde ao traço e fica fora do seu caminho.</p>
+        <div class="actions">
+          <a class="btn primary" href="#baixar">Baixar</a>
+          <a class="btn" href="https://github.com/SrShadowy/DRAW">Ver o código</a>
+        </div>
       </div>
+      <figure class="shot tilt">
+        <img src="prints/principal.webp" width="1440" height="900" fetchpriority="high"
+             title="Captura de tela do DRAW" alt="Captura de tela da janela principal do DRAW com uma pintura aberta">
+        <figcaption>Captura de tela. Para usar o programa de verdade, <a href="#baixar">baixe o DRAW</a>.</figcaption>
+      </figure>
     </div>
-    <figure class="shot tilt">
-      <img src="prints/principal.webp" width="1440" height="900" fetchpriority="high"
-           title="Captura de tela do DRAW" alt="Captura de tela da janela principal do DRAW com uma pintura aberta">
-      <figcaption>Captura de tela. Para usar o programa de verdade, <a href="#baixar">baixe o DRAW</a>.</figcaption>
-    </figure>
     <a class="next" href="#camadas">Próximo: camada por camada <span aria-hidden="true">↓</span></a>
   </section>
 
   <section id="camadas" class="page layers" aria-labelledby="camadas-titulo">
-    <h2 id="camadas-titulo" tabindex="-1">Camada por camada</h2>
-    <p>A Sumi, nossa mascote, se abre em papel, rascunho, cor e arte-final. Arraste para separar ou juntar as folhas.</p>
-    <div class="stage" aria-hidden="true">
-      <div class="stack">
-        <svg class="sheet paper" viewBox="0 0 860 790">
-          <rect width="860" height="790"/>
-          <text x="28" y="770">papel</text>
-        </svg>
-        <svg class="sheet sketch" viewBox="0 0 860 790">
-          <image href="site/sumi-rascunho.webp" x="12" y="12" width="835" height="730"/>
-          <text x="28" y="770">rascunho</text>
-        </svg>
-        <svg class="sheet color" viewBox="0 0 860 790">
-          <image href="site/sumi-cor.webp" x="12" y="12" width="835" height="730"/>
-          <text x="28" y="770">cor</text>
-        </svg>
-        <svg class="sheet ink" viewBox="0 0 860 790">
-          <image href="site/sumi-arte.webp" x="12" y="12" width="835" height="730"/>
-          <text x="28" y="770">arte-final</text>
-        </svg>
+    <div class="page-body">
+      <h2 id="camadas-titulo" tabindex="-1">Camada por camada</h2>
+      <p>A Sumi, nossa mascote, se abre em papel, rascunho, cor e arte-final. Arraste para separar ou juntar as folhas.</p>
+      <div class="stage" aria-hidden="true">
+        <div class="stack">
+          <svg class="sheet paper" viewBox="0 0 860 790">
+            <rect width="860" height="790"/>
+            <text x="28" y="770">papel</text>
+          </svg>
+          <svg class="sheet sketch" viewBox="0 0 860 790">
+            <image href="site/sumi-rascunho.webp" x="12" y="12" width="835" height="730"/>
+            <text x="28" y="770">rascunho</text>
+          </svg>
+          <svg class="sheet color" viewBox="0 0 860 790">
+            <image href="site/sumi-cor.webp" x="12" y="12" width="835" height="730"/>
+            <text x="28" y="770">cor</text>
+          </svg>
+          <svg class="sheet ink" viewBox="0 0 860 790">
+            <image href="site/sumi-arte.webp" x="12" y="12" width="835" height="730"/>
+            <text x="28" y="770">arte-final</text>
+          </svg>
+        </div>
       </div>
-    </div>
-    <div class="tools">
-      <label>Juntas <input id="open" type="range" min="0" max="100" value="0" aria-label="Separação das camadas"> Separadas</label>
-      <button id="toggle-layers" class="btn small" type="button">Separar</button>
+      <div class="tools">
+        <label>Juntas <input id="open" type="range" min="0" max="100" value="0" aria-label="Separação das camadas"> Separadas</label>
+        <button id="toggle-layers" class="btn small" type="button">Separar</button>
+      </div>
     </div>
     <a class="next" href="#rabisco">Próximo: rabisque aqui <span aria-hidden="true">↓</span></a>
   </section>
 
   <section id="rabisco" class="page try" aria-labelledby="rabisco-titulo">
-    <div class="try-intro">
-      <img class="doodle" src="site/sumi-chibi.webp" width="520" height="458" alt="Sumi, a mascote do DRAW, desenhando no tablet">
-      <div>
-        <h2 id="rabisco-titulo" tabindex="-1">Rabisque aqui</h2>
-        <p>Um brinquedo do navegador para sentir o estabilizador e a forma automática: faça um círculo, uma reta ou um triângulo e segure a ponta parada antes de soltar. No DRAW os dois são bem melhores.</p>
+    <div class="page-body">
+      <div class="try-intro">
+        <img class="doodle" src="site/sumi-chibi.webp" width="520" height="458" alt="Sumi, a mascote do DRAW, desenhando no tablet">
+        <div>
+          <h2 id="rabisco-titulo" tabindex="-1">Rabisque aqui</h2>
+          <p>Um brinquedo do navegador para sentir o estabilizador e a forma automática: faça um círculo, uma reta ou um triângulo e segure a ponta parada antes de soltar. No DRAW os dois são bem melhores.</p>
+        </div>
       </div>
-    </div>
-    <div class="easel tilt">
-      <canvas id="pad" aria-label="Área de rabisco"></canvas>
-      <output id="shape" class="notice" hidden></output>
-    </div>
-    <div class="tools">
-      <label>Estabilizador <input id="stab" type="range" min="0" max="95" value="70"></label>
-      <button class="ink-dot" type="button" data-color="#26221e" aria-label="Nanquim" style="--c:#26221e"></button>
-      <button class="ink-dot" type="button" data-color="#3a5fa8" aria-label="Azul" style="--c:#3a5fa8"></button>
-      <button class="ink-dot" type="button" data-color="#17695c" aria-label="Verde-petróleo" style="--c:#17695c"></button>
-      <button id="clear" class="btn small" type="button">Limpar</button>
+      <div class="easel tilt">
+        <canvas id="pad" aria-label="Área de rabisco"></canvas>
+        <output id="shape" class="notice" hidden></output>
+      </div>
+      <div class="tools">
+        <label>Estabilizador <input id="stab" type="range" min="0" max="95" value="70"></label>
+        <button class="ink-dot" type="button" data-color="#26221e" aria-label="Nanquim" style="--c:#26221e"></button>
+        <button class="ink-dot" type="button" data-color="#3a5fa8" aria-label="Azul" style="--c:#3a5fa8"></button>
+        <button class="ink-dot" type="button" data-color="#17695c" aria-label="Verde-petróleo" style="--c:#17695c"></button>
+        <button id="clear" class="btn small" type="button">Limpar</button>
+      </div>
     </div>
     <a class="next" href="#recursos">Próximo: o que vem na caixa <span aria-hidden="true">↓</span></a>
   </section>
 
   <section id="recursos" class="page features" aria-labelledby="recursos-titulo">
-    <h2 id="recursos-titulo" tabindex="-1">O que vem na caixa</h2>
-    <div class="cards">
-      <article class="card tilt"><h3>Pincéis</h3><p>Caneta, aquarela, aerógrafo, marcador, óleo e dedo. Editor com ponta e textura. Importa pincéis do Photoshop, GIMP e Krita.</p></article>
-      <article class="card tilt"><h3>Camadas</h3><p>15 modos de mesclagem, recorte, máscara, pastas e traços vetoriais com nós editáveis.</p></article>
-      <article class="card tilt"><h3>Ferramentas</h3><p>Seleção, transformação, balde que fecha vãos, gradiente e forma automática.</p></article>
-      <article class="card tilt"><h3>Vista</h3><p>Zoom, giro, espelho, preto e branco para conferir valores e janela de referência.</p></article>
-      <article class="card tilt"><h3>Arquivos</h3><p>Formato próprio <code>.draw</code> com salvamento automático. Abre e salva <code>.sai2</code>, exporta PNG, JPEG e BMP.</p></article>
-      <article class="card tilt"><h3>Pintar junto</h3><p>Draw Coop: várias pessoas no mesmo desenho, em rede local ou VPN.</p></article>
+    <div class="page-body">
+      <h2 id="recursos-titulo" tabindex="-1">O que vem na caixa</h2>
+      <div class="cards">
+        <article class="card tilt"><h3>Pincéis</h3><p>Caneta, aquarela, aerógrafo, marcador, óleo e dedo. Editor com ponta e textura. Importa pincéis do Photoshop, GIMP e Krita.</p></article>
+        <article class="card tilt"><h3>Camadas</h3><p>15 modos de mesclagem, recorte, máscara, pastas e traços vetoriais com nós editáveis.</p></article>
+        <article class="card tilt"><h3>Ferramentas</h3><p>Seleção, transformação, balde que fecha vãos, gradiente e forma automática.</p></article>
+        <article class="card tilt"><h3>Vista</h3><p>Zoom, giro, espelho, preto e branco para conferir valores e janela de referência.</p></article>
+        <article class="card tilt"><h3>Arquivos</h3><p>Formato próprio <code>.draw</code> com salvamento automático. Abre e salva <code>.sai2</code>, exporta PNG, JPEG e BMP.</p></article>
+        <article class="card tilt"><h3>Pintar junto</h3><p>Draw Coop: várias pessoas no mesmo desenho, em rede local ou VPN.</p></article>
+      </div>
     </div>
     <a class="next" href="#roadmap">Próximo: o que vem por aí <span aria-hidden="true">↓</span></a>
   </section>
 
   <section id="roadmap" class="page roadmap" aria-labelledby="roadmap-titulo">
-    <h2 id="roadmap-titulo" tabindex="-1">O que já saiu e o que vem</h2>
-    <p>O DRAW cresce uma frente por vez. Aqui está o que já está no programa, o que está aberto agora e o que vem depois — sem data prometida.</p>
-    <div class="roadmap-grid">
-      <section class="roadmap-col done" aria-labelledby="roadmap-feito">
-        <h3 id="roadmap-feito">
-          <svg class="roadmap-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.5l3.4 3.4L13.5 4.4"/></svg>
-          Já no DRAW
-        </h3>
-        <ul>
-          <li>Editor de pincel: ponta, textura, sensores, cerdas e tinta molhada.</li>
-          <li>Pincéis organizados por tópico, com tags e busca.</li>
-          <li>Importação de pincéis do Photoshop, GIMP e Krita.</li>
-          <li>Draw Coop: pintar junto em rede e retomar depois de uma queda.</li>
-          <li>Camadas vetoriais Linework com nós editáveis.</li>
-          <li>Balde que fecha vãos, forma automática e modo rabisco.</li>
-          <li>Redimensionar o canvas atual, com DPI e desfazer.</li>
-          <li>Ctrl+Alt + arrastar ajusta tamanho e densidade do pincel.</li>
-          <li>Atalhos, temas e perfis de layout personalizáveis.</li>
-          <li>Aviso de atualização direto pelas releases do GitHub.</li>
-        </ul>
-      </section>
-      <section class="roadmap-col now" aria-labelledby="roadmap-agora">
-        <h3 id="roadmap-agora">
-          <svg class="roadmap-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3.2 6.6-6.6 2.4 2.4-6.6 6.6L3 13z"/><path d="M9.6 3.8l2.4 2.4"/></svg>
-          Na bancada
-        </h3>
-        <ul>
-          <li>Editor de pincel: acabamento da importação e do armazenamento das máscaras.</li>
-          <li>Tinta molhada: desfazer também devolve a umidade no Coop.</li>
-          <li>Biblioteca de pincéis: favoritos, prévia e carga leve com centenas de itens.</li>
-          <li>Canvas: prévia e proporção travada ao redimensionar; redimensionar durante o Coop.</li>
-          <li>Windows Ink: toque e palma não viram traço — em teste na mesa.</li>
-          <li>Teclas e botões da caneta configuráveis — em teste na mesa.</li>
-        </ul>
-        <p class="roadmap-blurb">Cada uma já começou; nenhuma tem data para fechar.</p>
-      </section>
-      <section class="roadmap-col later" aria-labelledby="roadmap-depois">
-        <h3 id="roadmap-depois">
-          <svg class="roadmap-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.4" stroke-dasharray="2.4 2.6"/></svg>
-          Na fila
-        </h3>
-        <ul>
-          <li>Máscaras de camada e PSD para abrir e salvar.</li>
-          <li>Mover e transformar grupos ou várias camadas de uma vez.</li>
-          <li>Liquify suave, sem borrar a cada passada.</li>
-          <li>Simetria e guias de perspectiva para prender o traço.</li>
-          <li>Biblioteca de texturas, paletas e referências, além dos pincéis.</li>
-          <li>Exportar PNG transparente, PDF, SVG e camada por camada.</li>
-          <li>Seletor de cor em roda, quadrado, triângulo e elipse.</li>
-          <li>Abrir documentos <code>.kra</code> do Krita — hoje só os pincéis vêm de lá.</li>
-          <li>Digitar o tamanho do pincel, sem depender do slider.</li>
-        </ul>
-      </section>
+    <div class="page-body">
+      <h2 id="roadmap-titulo" tabindex="-1">O que já saiu e o que vem</h2>
+      <p>O DRAW cresce uma frente por vez. Aqui está o que já está no programa, o que está aberto agora e o que vem depois — sem data prometida.</p>
+      <div class="roadmap-grid">
+        <section class="roadmap-col done" aria-labelledby="roadmap-feito">
+          <h3 id="roadmap-feito">
+            <svg class="roadmap-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.5l3.4 3.4L13.5 4.4"/></svg>
+            Já no DRAW
+          </h3>
+          <ul>
+            <li>Editor de pincel: ponta, textura, sensores, cerdas e tinta molhada.</li>
+            <li>Pincéis organizados por tópico, com tags e busca.</li>
+            <li>Importação de pincéis do Photoshop, GIMP e Krita.</li>
+            <li>Draw Coop: pintar junto em rede e retomar depois de uma queda.</li>
+            <li>Camadas vetoriais Linework com nós editáveis.</li>
+            <li>Balde que fecha vãos, forma automática e modo rabisco.</li>
+            <li>Redimensionar o canvas atual, com DPI e desfazer.</li>
+            <li>Ctrl+Alt + arrastar ajusta tamanho e densidade do pincel.</li>
+            <li>Atalhos, temas e perfis de layout personalizáveis.</li>
+            <li>Aviso de atualização direto pelas releases do GitHub.</li>
+          </ul>
+        </section>
+        <section class="roadmap-col now" aria-labelledby="roadmap-agora">
+          <h3 id="roadmap-agora">
+            <svg class="roadmap-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.8-3.2 6.6-6.6 2.4 2.4-6.6 6.6L3 13z"/><path d="M9.6 3.8l2.4 2.4"/></svg>
+            Na bancada
+          </h3>
+          <ul>
+            <li>Editor de pincel: acabamento da importação e do armazenamento das máscaras.</li>
+            <li>Tinta molhada: desfazer também devolve a umidade no Coop.</li>
+            <li>Biblioteca de pincéis: favoritos, prévia e carga leve com centenas de itens.</li>
+            <li>Canvas: prévia e proporção travada ao redimensionar; redimensionar durante o Coop.</li>
+            <li>Windows Ink: toque e palma não viram traço — em teste na mesa.</li>
+            <li>Teclas e botões da caneta configuráveis — em teste na mesa.</li>
+          </ul>
+          <p class="roadmap-blurb">Cada uma já começou; nenhuma tem data para fechar.</p>
+        </section>
+        <section class="roadmap-col later" aria-labelledby="roadmap-depois">
+          <h3 id="roadmap-depois">
+            <svg class="roadmap-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.4" stroke-dasharray="2.4 2.6"/></svg>
+            Na fila
+          </h3>
+          <ul>
+            <li>Máscaras de camada e PSD para abrir e salvar.</li>
+            <li>Mover e transformar grupos ou várias camadas de uma vez.</li>
+            <li>Liquify suave, sem borrar a cada passada.</li>
+            <li>Simetria e guias de perspectiva para prender o traço.</li>
+            <li>Biblioteca de texturas, paletas e referências, além dos pincéis.</li>
+            <li>Exportar PNG transparente, PDF, SVG e camada por camada.</li>
+            <li>Seletor de cor em roda, quadrado, triângulo e elipse.</li>
+            <li>Abrir documentos <code>.kra</code> do Krita — hoje só os pincéis vêm de lá.</li>
+            <li>Digitar o tamanho do pincel, sem depender do slider.</li>
+          </ul>
+        </section>
+      </div>
+      <p class="roadmap-note">Sem datas prometidas: cada frente entra quando a anterior fecha. O <a href="https://github.com/SrShadowy/DRAW/blob/main/.agentes/ROADMAP.md">roadmap técnico completo</a> fica no GitHub.</p>
     </div>
-    <p class="roadmap-note">Sem datas prometidas: cada frente entra quando a anterior fecha. O <a href="https://github.com/SrShadowy/DRAW/blob/main/.agentes/ROADMAP.md">roadmap técnico completo</a> fica no GitHub.</p>
     <a class="next" href="#galeria">Próximo: por dentro <span aria-hidden="true">↓</span></a>
   </section>
 
   <section id="galeria" class="page gallery" aria-labelledby="galeria-titulo">
-    <h2 id="galeria-titulo" tabindex="-1">Por dentro</h2>
-    <figure class="viewer tilt">
-      <img id="view" src="prints/vista_girada.webp" width="1440" height="900" alt="Vista ampliada e girada, com o navegador">
-      <figcaption id="view-caption" aria-live="polite">Gire e amplie a folha</figcaption>
-    </figure>
-    <ul class="thumbs" aria-label="Escolha uma imagem">
-      <li><a href="prints/vista_girada.webp" data-caption="Gire e amplie a folha" aria-current="true"><img loading="lazy" src="prints/vista_girada.webp" width="1440" height="900" alt="Vista ampliada e girada, com o navegador"></a></li>
-      <li><a href="prints/vista_preto_e_branco.webp" data-caption="Confira os valores"><img loading="lazy" src="prints/vista_preto_e_branco.webp" width="1440" height="900" alt="Pintura na vista em preto e branco"></a></li>
-      <li><a href="prints/editor_pincel.webp" data-caption="Faça o seu pincel"><img loading="lazy" src="prints/editor_pincel.webp" width="1120" height="728" alt="Editor de pincel com área de teste"></a></li>
-      <li><a href="prints/pintura_em_rede.webp" data-caption="Pintando junto, em rede"><img loading="lazy" src="prints/pintura_em_rede.webp" width="1920" height="1030" alt="Duas pessoas pintando no mesmo canvas pelo Draw Coop, com o cursor e as camadas de cada uma"></a></li>
-      <li><a href="prints/pintura_em_rede_2.webp" data-caption="Rabisco entre amigos (e fan art da Morrigan, de Darkstalkers)"><img loading="lazy" src="prints/pintura_em_rede_2.webp" width="825" height="463" alt="Canvas pintado em rede: uma personagem de asas, rabiscos, risadas e a Sumi fazendo sinal de paz"></a></li>
-      <li><a href="prints/pintura_em_rede_3.webp" data-caption="Tonni e Gabi pintando juntos, cada um na sua camada"><img loading="lazy" src="prints/pintura_em_rede_3.webp" width="1919" height="1032" alt="Dois amigos pintando no mesmo canvas pelo Draw Coop: um dragão sobre rodas, um gato de óculos escuros, um burrinho e corações rosa, com a camada de cada um no painel"></a></li>
-    </ul>
+    <div class="page-body">
+      <h2 id="galeria-titulo" tabindex="-1">Por dentro</h2>
+      <figure class="viewer tilt">
+        <img id="view" src="prints/vista_girada.webp" width="1440" height="900" alt="Vista ampliada e girada, com o navegador">
+        <figcaption id="view-caption" aria-live="polite">Gire e amplie a folha</figcaption>
+      </figure>
+      <ul class="thumbs" aria-label="Escolha uma imagem">
+        <li><a href="prints/vista_girada.webp" data-caption="Gire e amplie a folha" aria-current="true"><img loading="lazy" src="prints/vista_girada.webp" width="1440" height="900" alt="Vista ampliada e girada, com o navegador"></a></li>
+        <li><a href="prints/vista_preto_e_branco.webp" data-caption="Confira os valores"><img loading="lazy" src="prints/vista_preto_e_branco.webp" width="1440" height="900" alt="Pintura na vista em preto e branco"></a></li>
+        <li><a href="prints/editor_pincel.webp" data-caption="Faça o seu pincel"><img loading="lazy" src="prints/editor_pincel.webp" width="1120" height="728" alt="Editor de pincel com área de teste"></a></li>
+        <li><a href="prints/pintura_em_rede.webp" data-caption="Pintando junto, em rede"><img loading="lazy" src="prints/pintura_em_rede.webp" width="1920" height="1030" alt="Duas pessoas pintando no mesmo canvas pelo Draw Coop, com o cursor e as camadas de cada uma"></a></li>
+        <li><a href="prints/pintura_em_rede_2.webp" data-caption="Rabisco entre amigos (e fan art da Morrigan, de Darkstalkers)"><img loading="lazy" src="prints/pintura_em_rede_2.webp" width="825" height="463" alt="Canvas pintado em rede: uma personagem de asas, rabiscos, risadas e a Sumi fazendo sinal de paz"></a></li>
+        <li><a href="prints/pintura_em_rede_3.webp" data-caption="Tonni e Gabi pintando juntos, cada um na sua camada"><img loading="lazy" src="prints/pintura_em_rede_3.webp" width="1919" height="1032" alt="Dois amigos pintando no mesmo canvas pelo Draw Coop: um dragão sobre rodas, um gato de óculos escuros, um burrinho e corações rosa, com a camada de cada um no painel"></a></li>
+      </ul>
+    </div>
     <a class="next" href="#contato">Próximo: conta pra gente <span aria-hidden="true">↓</span></a>
   </section>
 
   <section id="contato" class="page feedback" aria-labelledby="contato-titulo">
-    <h2 id="contato-titulo" tabindex="-1">Conta pra gente</h2>
-    <p>Achou um problema, quer pedir algo ou só mostrar o que desenhou? O DRAW melhora com isso.</p>
-    <div class="cards contact">
-      <article class="card tilt">
-        <h3>Achei um bug</h3>
-        <p>Conte o que aconteceu e como repetir. Print ou arquivo ajudam muito.</p>
-        <div class="card-actions"><a class="btn primary" href="https://github.com/SrShadowy/DRAW/issues/new">Relatar no GitHub</a></div>
-      </article>
-      <article class="card tilt">
-        <h3>Ideias e desenhos</h3>
-        <p>Peça um recurso, tire uma dúvida ou mostre o que você fez com o DRAW.</p>
-        <div class="card-actions"><a class="btn" href="https://github.com/SrShadowy/DRAW/discussions">Ir às discussões</a></div>
-      </article>
-      <article class="card tilt">
-        <h3>Sem GitHub?</h3>
-        <p>Deixe sua opinião num formulário rápido, sem criar conta. Também dá para <a href="https://docs.google.com/forms/d/e/1FAIpQLScZ5wA-1SwYBgMVlQym4XE7Y_whSJ7LyO8_CbuQv5tNEQ07tg/viewform" target="_blank" rel="noopener">abrir em outra aba</a>.</p>
-        <div class="card-actions"><button id="open-form" class="btn" type="button" aria-expanded="false" aria-controls="form">Responder aqui</button></div>
-      </article>
-    </div>
-    <section class="support" aria-labelledby="apoio-titulo">
-      <div class="support-copy">
-        <p class="tag">Apoio ao projeto</p>
-        <h3 id="apoio-titulo">
-          <svg class="heart" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20.5C5.5 15 2.5 11.6 2.5 8.1 2.5 5.3 4.7 3.2 7.3 3.2c1.8 0 3.4 1 4.7 2.9 1.3-1.9 2.9-2.9 4.7-2.9 2.6 0 4.8 2.1 4.8 4.9 0 3.5-3 6.9-9.5 12.4z"/></svg>
-          Considere doar
-        </h3>
-        <p>O DRAW é gratuito de verdade: sem anúncios, sem assinatura e sem uma versão "completa" atrás de um plano. O código é aberto e continua assim para todo mundo.</p>
-        <p>Enquanto a maioria dos programas parecidos cobra licença ou mensalidade, o DRAW é feito por uma pessoa, no tempo livre. Doar não compra um recurso: vira tempo para corrigir bugs, testar e manter tudo leve — e mantém o DRAW livre para quem não pode pagar.</p>
+    <div class="page-body">
+      <h2 id="contato-titulo" tabindex="-1">Conta pra gente</h2>
+      <p>Achou um problema, quer pedir algo ou só mostrar o que desenhou? O DRAW melhora com isso.</p>
+      <div class="cards contact">
+        <article class="card tilt">
+          <h3>Achei um bug</h3>
+          <p>Conte o que aconteceu e como repetir. Print ou arquivo ajudam muito.</p>
+          <div class="card-actions"><a class="btn primary" href="https://github.com/SrShadowy/DRAW/issues/new">Relatar no GitHub</a></div>
+        </article>
+        <article class="card tilt">
+          <h3>Ideias e desenhos</h3>
+          <p>Peça um recurso, tire uma dúvida ou mostre o que você fez com o DRAW.</p>
+          <div class="card-actions"><a class="btn" href="https://github.com/SrShadowy/DRAW/discussions">Ir às discussões</a></div>
+        </article>
+        <article class="card tilt">
+          <h3>Sem GitHub?</h3>
+          <p>Deixe sua opinião num formulário rápido, sem criar conta. Também dá para <a href="https://docs.google.com/forms/d/e/1FAIpQLScZ5wA-1SwYBgMVlQym4XE7Y_whSJ7LyO8_CbuQv5tNEQ07tg/viewform" target="_blank" rel="noopener">abrir em outra aba</a>.</p>
+          <div class="card-actions"><button id="open-form" class="btn" type="button" aria-expanded="false" aria-controls="form">Responder aqui</button></div>
+        </article>
       </div>
-      <div class="support-action">
-        <a class="btn primary" href="https://livepix.gg/srshadowy" target="_blank" rel="noopener">Doar pelo LivePix</a>
-        <a class="btn" href="https://buymeacoffee.com/srshadowy" target="_blank" rel="noopener" aria-label="Pagar um café pelo Buy Me a Coffee">Pagar um café</a>
-        <p class="support-note">Pix ou cartão no LivePix, ou um café pelo Buy Me a Coffee. Qualquer valor ajuda.</p>
-        <p class="support-note">Não pode doar? Tudo bem: usar e mostrar seus desenhos já ajuda.</p>
+      <section class="support" aria-labelledby="apoio-titulo">
+        <div class="support-copy">
+          <p class="tag">Apoio ao projeto</p>
+          <h3 id="apoio-titulo">
+            <svg class="heart" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20.5C5.5 15 2.5 11.6 2.5 8.1 2.5 5.3 4.7 3.2 7.3 3.2c1.8 0 3.4 1 4.7 2.9 1.3-1.9 2.9-2.9 4.7-2.9 2.6 0 4.8 2.1 4.8 4.9 0 3.5-3 6.9-9.5 12.4z"/></svg>
+            Considere doar
+          </h3>
+          <p>O DRAW é gratuito de verdade: sem anúncios, sem assinatura e sem uma versão "completa" atrás de um plano. O código é aberto e continua assim para todo mundo.</p>
+          <p>Enquanto a maioria dos programas parecidos cobra licença ou mensalidade, o DRAW é feito por uma pessoa, no tempo livre. Doar não compra um recurso: vira tempo para corrigir bugs, testar e manter tudo leve — e mantém o DRAW livre para quem não pode pagar.</p>
+        </div>
+        <div class="support-action">
+          <a class="btn primary" href="https://livepix.gg/srshadowy" target="_blank" rel="noopener">Doar pelo LivePix</a>
+          <a class="btn" href="https://buymeacoffee.com/srshadowy" target="_blank" rel="noopener" aria-label="Pagar um café pelo Buy Me a Coffee">Pagar um café</a>
+          <p class="support-note">Pix ou cartão no LivePix, ou um café pelo Buy Me a Coffee. Qualquer valor ajuda.</p>
+          <p class="support-note">Não pode doar? Tudo bem: usar e mostrar seus desenhos já ajuda.</p>
+        </div>
+      </section>
+      <div id="form" class="form" hidden>
+        <iframe loading="lazy" src="https://docs.google.com/forms/d/e/1FAIpQLScZ5wA-1SwYBgMVlQym4XE7Y_whSJ7LyO8_CbuQv5tNEQ07tg/viewform?embedded=true" title="Formulário de opinião sobre o DRAW"></iframe>
       </div>
-    </section>
-    <div id="form" class="form" hidden>
-      <iframe loading="lazy" src="https://docs.google.com/forms/d/e/1FAIpQLScZ5wA-1SwYBgMVlQym4XE7Y_whSJ7LyO8_CbuQv5tNEQ07tg/viewform?embedded=true" title="Formulário de opinião sobre o DRAW"></iframe>
     </div>
     <a class="next" href="#baixar">Próximo: baixar o DRAW <span aria-hidden="true">↓</span></a>
   </section>
@@ -287,69 +301,75 @@
        release mais recente: funcionam sem JavaScript. download.js lê a API só para mostrar versão,
        data e tamanhos (e trocar o link se o nome do arquivo mudar). -->
   <section id="baixar" class="page downloads" aria-labelledby="baixar-titulo">
-    <h2 id="baixar-titulo" tabindex="-1">Baixar o DRAW</h2>
-    <p id="release-line" class="release-line" aria-live="polite">A versão mais recente, direto do GitHub. Grátis, sem cadastro.</p>
-    <p id="os-note" class="os-note" hidden></p>
-    <div class="cards download-cards">
-      <article class="card tilt download" data-os="windows">
-        <div class="os-head">
-          <svg class="os-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.6l7.4-1.1v7H3zM11.8 4.3L21 3v8.5h-9.2zM3 12.9h7.4v7L3 18.8zM11.8 12.9H21V21l-9.2-1.3z"/></svg>
-          <h3>Windows</h3>
-          <span class="os-mine" hidden>Seu sistema</span>
-        </div>
-        <p>Windows 10 ou 11, 64 bits. Não precisa instalar: extraia o <code>.zip</code> e abra o <code>DRAW.exe</code>.</p>
-        <a class="btn primary dl" data-asset="windows" href="https://github.com/SrShadowy/DRAW/releases/latest/download/DRAW-Windows-x64.zip">
-          <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.2 10l4.8 4.8 4.8-4.8M4 16.5v3.8h16v-3.8"/></svg>
-          <span class="dl-text"><span class="dl-label">Baixar para Windows</span><span class="dl-meta">.zip · 64 bits</span></span>
-        </a>
-        <details class="howto">
-          <summary>Como abrir</summary>
-          <ol>
-            <li>Clique com o botão direito no <code>.zip</code> e escolha <b>Extrair tudo</b>.</li>
-            <li>Abra o <code>DRAW.exe</code> dentro da pasta extraída.</li>
-            <li>Se o Windows avisar que o aplicativo é desconhecido, clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>.</li>
-          </ol>
-        </details>
-      </article>
-      <article class="card tilt download" data-os="linux">
-        <div class="os-head">
-          <svg class="os-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-2.8 0-4.3 2.3-4.3 5.2 0 1.6-.5 2.6-1.6 4.1C4.8 13 4 14.8 4 16.7c0 1.2.4 2.1 1 2.8L4.3 21h15.4l-.7-1.5c.6-.7 1-1.6 1-2.8 0-1.9-.8-3.7-2.1-5.4-1.1-1.5-1.6-2.5-1.6-4.1C16.3 4.3 14.8 2 12 2z"/><ellipse class="os-icon-cut" cx="12" cy="15" rx="4.3" ry="5"/><circle class="os-icon-cut" cx="10.4" cy="6.6" r=".9"/><circle class="os-icon-cut" cx="13.6" cy="6.6" r=".9"/><path class="os-icon-beak" d="M10.6 8.6h2.8L12 10.3zM6 21.6c.3-1.6 1.6-2.3 3.4-2l.4 2zM18 21.6c-.3-1.6-1.6-2.3-3.4-2l-.4 2z"/></svg>
-          <h3>Linux</h3>
-          <span class="os-mine" hidden>Seu sistema</span>
-        </div>
-        <p>AppImage: um arquivo só, roda na maioria das distribuições de 64 bits sem instalar nada.</p>
-        <a class="btn primary dl" data-asset="standard" href="https://github.com/SrShadowy/DRAW/releases/latest/download/DRAW-standard-x86_64.AppImage">
-          <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.2 10l4.8 4.8 4.8-4.8M4 16.5v3.8h16v-3.8"/></svg>
-          <span class="dl-text"><span class="dl-label">Baixar para Linux</span><span class="dl-meta">AppImage · roda em qualquer PC</span></span>
-        </a>
-        <p class="dl-more">PC de 2013 para cá? Estas versões aproveitam melhor o processador:</p>
-        <div class="dl-variants">
-          <a class="btn dl" data-asset="avx2" href="https://github.com/SrShadowy/DRAW/releases/latest/download/DRAW-avx2-x86_64.AppImage">
+    <div class="page-body">
+      <h2 id="baixar-titulo" tabindex="-1">Baixar o DRAW</h2>
+      <p id="release-line" class="release-line" aria-live="polite">A versão mais recente, direto do GitHub. Grátis, sem cadastro.</p>
+      <p id="os-note" class="os-note" hidden></p>
+      <div class="cards download-cards">
+        <article class="card tilt download" data-os="windows">
+          <div class="os-head">
+            <svg class="os-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.6l7.4-1.1v7H3zM11.8 4.3L21 3v8.5h-9.2zM3 12.9h7.4v7L3 18.8zM11.8 12.9H21V21l-9.2-1.3z"/></svg>
+            <h3>Windows</h3>
+            <span class="os-mine" hidden>Seu sistema</span>
+          </div>
+          <p>Windows 10 ou 11, 64 bits. Não precisa instalar: extraia o <code>.zip</code> e abra o <code>DRAW.exe</code>.</p>
+          <a class="btn primary dl" data-asset="windows" href="https://github.com/SrShadowy/DRAW/releases/latest/download/DRAW-Windows-x64.zip">
             <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.2 10l4.8 4.8 4.8-4.8M4 16.5v3.8h16v-3.8"/></svg>
-            <span class="dl-text"><span class="dl-label">AVX2</span><span class="dl-meta">a mais rápida · 2013+</span></span>
+            <span class="dl-text"><span class="dl-label">Baixar para Windows</span><span class="dl-meta">.zip · 64 bits</span></span>
+            <span class="dl-size"></span>
           </a>
-          <a class="btn dl" data-asset="sse4" href="https://github.com/SrShadowy/DRAW/releases/latest/download/DRAW-sse4-x86_64.AppImage">
+          <details class="howto">
+            <summary>Como abrir</summary>
+            <ol>
+              <li>Clique com o botão direito no <code>.zip</code> e escolha <b>Extrair tudo</b>.</li>
+              <li>Abra o <code>DRAW.exe</code> dentro da pasta extraída.</li>
+              <li>Se o Windows avisar que o aplicativo é desconhecido, clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>.</li>
+            </ol>
+          </details>
+        </article>
+        <article class="card tilt download" data-os="linux">
+          <div class="os-head">
+            <svg class="os-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-2.8 0-4.3 2.3-4.3 5.2 0 1.6-.5 2.6-1.6 4.1C4.8 13 4 14.8 4 16.7c0 1.2.4 2.1 1 2.8L4.3 21h15.4l-.7-1.5c.6-.7 1-1.6 1-2.8 0-1.9-.8-3.7-2.1-5.4-1.1-1.5-1.6-2.5-1.6-4.1C16.3 4.3 14.8 2 12 2z"/><ellipse class="os-icon-cut" cx="12" cy="15" rx="4.3" ry="5"/><circle class="os-icon-cut" cx="10.4" cy="6.6" r=".9"/><circle class="os-icon-cut" cx="13.6" cy="6.6" r=".9"/><path class="os-icon-beak" d="M10.6 8.6h2.8L12 10.3zM6 21.6c.3-1.6 1.6-2.3 3.4-2l.4 2zM18 21.6c-.3-1.6-1.6-2.3-3.4-2l-.4 2z"/></svg>
+            <h3>Linux</h3>
+            <span class="os-mine" hidden>Seu sistema</span>
+          </div>
+          <p>AppImage: um arquivo só, roda na maioria das distribuições de 64 bits sem instalar nada.</p>
+          <a class="btn primary dl" data-asset="standard" href="https://github.com/SrShadowy/DRAW/releases/latest/download/DRAW-standard-x86_64.AppImage">
             <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.2 10l4.8 4.8 4.8-4.8M4 16.5v3.8h16v-3.8"/></svg>
-            <span class="dl-text"><span class="dl-label">SSE4</span><span class="dl-meta">meio-termo · 2008+</span></span>
+            <span class="dl-text"><span class="dl-label">Baixar para Linux</span><span class="dl-meta">AppImage · qualquer PC</span></span>
+            <span class="dl-size"></span>
           </a>
-        </div>
-        <details class="howto">
-          <summary>Como abrir</summary>
-          <ol>
-            <li>Marque o arquivo como executável: botão direito, <b>Propriedades</b>, <b>Permitir executar</b>. Ou no terminal: <code>chmod +x DRAW-*.AppImage</code>.</li>
-            <li>Dê dois cliques no arquivo.</li>
-            <li>Não abriu? Algumas distribuições precisam do FUSE 2 (pacote <code>libfuse2</code>).</li>
-          </ol>
-        </details>
-      </article>
+          <p class="dl-more">PC de 2013 para cá? Estas versões aproveitam melhor o processador:</p>
+          <div class="dl-variants">
+            <a class="btn dl" data-asset="avx2" href="https://github.com/SrShadowy/DRAW/releases/latest/download/DRAW-avx2-x86_64.AppImage">
+              <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.2 10l4.8 4.8 4.8-4.8M4 16.5v3.8h16v-3.8"/></svg>
+              <span class="dl-text"><span class="dl-label">AVX2</span><span class="dl-meta">a mais rápida · PC de 2013+</span></span>
+              <span class="dl-size"></span>
+            </a>
+            <a class="btn dl" data-asset="sse4" href="https://github.com/SrShadowy/DRAW/releases/latest/download/DRAW-sse4-x86_64.AppImage">
+              <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.2 10l4.8 4.8 4.8-4.8M4 16.5v3.8h16v-3.8"/></svg>
+              <span class="dl-text"><span class="dl-label">SSE4</span><span class="dl-meta">meio-termo · PC de 2008+</span></span>
+              <span class="dl-size"></span>
+            </a>
+          </div>
+          <details class="howto">
+            <summary>Como abrir</summary>
+            <ol>
+              <li>Marque o arquivo como executável: botão direito, <b>Propriedades</b>, <b>Permitir executar</b>. Ou no terminal: <code>chmod +x DRAW-*.AppImage</code>.</li>
+              <li>Dê dois cliques no arquivo.</li>
+              <li>Não abriu? Algumas distribuições precisam do FUSE 2 (pacote <code>libfuse2</code>).</li>
+            </ol>
+          </details>
+        </article>
+      </div>
+      <p class="release-links">
+        <a id="release-notes" href="https://github.com/SrShadowy/DRAW/releases/latest">O que mudou nesta versão</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/SrShadowy/DRAW/releases">Versões anteriores</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/SrShadowy/DRAW">Código-fonte</a>
+      </p>
     </div>
-    <p class="release-links">
-      <a id="release-notes" href="https://github.com/SrShadowy/DRAW/releases/latest">O que mudou nesta versão</a>
-      <span aria-hidden="true">·</span>
-      <a href="https://github.com/SrShadowy/DRAW/releases">Versões anteriores</a>
-      <span aria-hidden="true">·</span>
-      <a href="https://github.com/SrShadowy/DRAW">Código-fonte</a>
-    </p>
   </section>
 
 </main>

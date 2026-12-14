@@ -106,9 +106,7 @@
       }
       button.hidden = false;
       button.href = asset.url;
-      const meta = button.querySelector('.dl-meta');
-      if (!meta.dataset.base) meta.dataset.base = meta.textContent;
-      meta.textContent = `${meta.dataset.base} · ${formatSize(asset.size)}`;
+      button.querySelector('.dl-size').textContent = formatSize(asset.size);
       button.title = asset.name;
     }
     const variants = page.querySelector('.dl-variants');

@@ -16,6 +16,9 @@ let leaving = 0;
 let landAtEnd = false;
 
 const currentPage = () => pages.find((p) => p.id === root.dataset.page);
+// Quem rola é o miolo da página (a página é uma moldura do tamanho da tela; ver .page-body no CSS).
+const bodyOf = (page) => page.querySelector('.page-body');
+const scroller = () => bodyOf(currentPage());
 
 function pageFor(hash) {
   const target = hash && document.getElementById(hash);
@@ -43,7 +46,9 @@ function showPage(page, { focus }) {
   }
   const heading = page.querySelector('h1, h2');
   document.title = page === pages[0] ? SITE_TITLE : `${heading.textContent.trim()} — DRAW`;
-  scrollTo(0, landAtEnd ? root.scrollHeight : 0);
+  const body = bodyOf(page);
+  body.scrollTop = landAtEnd ? body.scrollHeight : 0;
+  lastScroll = body.scrollTop;
   landAtEnd = false;
   if (focus) heading.focus({ preventScroll: true });
   pageShown.get(page.id)?.();
@@ -75,7 +80,7 @@ const hoverFine = matchMedia('(hover: hover) and (pointer: fine)');
 const TOP_ZONE_PX = 96;    // faixa do topo que traz a barra de volta
 const TOP_IDLE_MS = 2200;  // tempo de ponteiro parado antes de limpar a tela
 const TOP_INTRO_MS = 3200; // primeira visita: dá tempo de ler a navegação
-let lastScroll = scrollY;
+let lastScroll = 0;
 let scrollQueued = false;
 let topTimer = 0;
 let pointerAtTop = false;
@@ -114,7 +119,7 @@ topBar.addEventListener('focusout', () => {
 });
 
 function syncTopBar() {
-  const y = Math.max(0, scrollY);
+  const y = Math.max(0, scroller().scrollTop);
   const goingDown = y > lastScroll;
   if (goingDown && y > 80) hideTopBar();
   else if (!goingDown) showTopBar();
@@ -122,11 +127,13 @@ function syncTopBar() {
   scrollQueued = false;
 }
 
-addEventListener('scroll', () => {
-  if (scrollQueued) return;
+// O evento de rolagem de um elemento não sobe até a janela: escuta na captura e fica só com o
+// miolo da página que está à mostra.
+addEventListener('scroll', (e) => {
+  if (e.target !== scroller() || scrollQueued) return;
   scrollQueued = true;
   requestAnimationFrame(syncTopBar);
-}, { passive: true });
+}, { passive: true, capture: true });
 
 // Primeira visita: a barra aparece, dá tempo de ler e se recolhe.
 if (hoverFine.matches && !calm()) showTopBar({ linger: TOP_INTRO_MS });
@@ -156,8 +163,9 @@ let wheelSum = 0;
 let streakAtEdge = false;
 
 function atEdge(dir) {
-  if (dir > 0) return scrollY + innerHeight >= root.scrollHeight - EDGE_PX;
-  return scrollY <= EDGE_PX;
+  const body = scroller();
+  if (dir > 0) return body.scrollTop + body.clientHeight >= body.scrollHeight - EDGE_PX;
+  return body.scrollTop <= EDGE_PX;
 }
 
 function turnPage(dir) {
