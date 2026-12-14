@@ -55,7 +55,9 @@ void LayerPropertyBar::SetupUI() {
         "Superexposição (Burn)",
         "Luz Direta",
         "Luz Suave",
-        "Diferença"
+        "Diferença",
+        "Luz Linear",
+        "Matiz"
     });
     combo_blend_->setStyleSheet(ThemeProject::LayerPanelTheme::BlendComboStyle());
     connect(combo_blend_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &LayerPropertyBar::OnBlendIndexChanged);

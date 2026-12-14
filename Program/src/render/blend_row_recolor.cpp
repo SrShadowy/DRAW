@@ -1,5 +1,6 @@
 // Modos que trocam a cor da origem e depois mesclam como o Normal: Cor (a origem passa a ter a
-// luminância do destino) e Limiar 1-bit (a origem vira preto ou branco). A cor nova é calculada 4
+// luminância do destino), Matiz (a matiz da origem com a saturação e a luminância do destino) e
+// Limiar 1-bit (a origem vira preto ou branco). A cor nova é calculada 4
 // pixels por vez (SSE2) numa linha à parte e a mesclagem é a do Normal (BlendNormalRow), que já é
 // igual, bit a bit, a BlendMath::BlendNormal. Separado de blend_row_separable.cpp (teto G5).
 
@@ -71,6 +72,68 @@ inline __m128i ColorSource(__m128i src, __m128i dst) noexcept {
     return Select(dst_empty, src, recolored);
 }
 
+inline __m128 Min3(__m128 a, __m128 b, __m128 c) noexcept { return _mm_min_ps(a, _mm_min_ps(b, c)); }
+inline __m128 Max3(__m128 a, __m128 b, __m128 c) noexcept { return _mm_max_ps(a, _mm_max_ps(b, c)); }
+
+inline __m128 SelectF(__m128 mask, __m128 if_true, __m128 if_false) noexcept {
+    return _mm_or_ps(_mm_and_ps(mask, if_true), _mm_andnot_ps(mask, if_false));
+}
+
+// Os três canais de uma cor em 4 pixels, em ponto flutuante.
+struct Rgb4 {
+    __m128 r;
+    __m128 g;
+    __m128 b;
+};
+
+// Puxa a cor na direção da luminância `lum` com o fator num / den (o ClipColor de HueSource),
+// só nas pistas de `mask`.
+inline Rgb4 PullTowardLuma(const Rgb4& c, __m128 lum, __m128 num, __m128 den, __m128 mask) noexcept {
+    auto pull = [&](__m128 ch) {
+        const __m128 moved = _mm_add_ps(lum, _mm_div_ps(_mm_mul_ps(_mm_sub_ps(ch, lum), num), den));
+        return SelectF(mask, moved, ch);
+    };
+    return {pull(c.r), pull(c.g), pull(c.b)};
+}
+
+// Matiz: BlendMath::HueSource em 4 pixels, as mesmas contas na mesma ordem.
+inline __m128i HueSource(__m128i src, __m128i dst) noexcept {
+    const __m128 zero = _mm_setzero_ps();
+    const __m128 max_channel = _mm_set1_ps(kMaxChannelF);
+    const __m128 dr = ChannelAsFloat(dst, 0);
+    const __m128 dg = ChannelAsFloat(dst, kGreenShift);
+    const __m128 db = ChannelAsFloat(dst, kBlueShift);
+    const __m128 sat = _mm_sub_ps(Max3(dr, dg, db), Min3(dr, dg, db));
+    const __m128 sr = ChannelAsFloat(src, 0);
+    const __m128 sg = ChannelAsFloat(src, kGreenShift);
+    const __m128 sb = ChannelAsFloat(src, kBlueShift);
+    const __m128 src_min = Min3(sr, sg, sb);
+    const __m128 span = _mm_sub_ps(Max3(sr, sg, sb), src_min);
+    const __m128 has_span = _mm_cmpgt_ps(span, zero);
+    auto set_sat = [&](__m128 c) {
+        return SelectF(has_span, _mm_div_ps(_mm_mul_ps(_mm_sub_ps(c, src_min), sat), span), zero);
+    };
+    Rgb4 c{set_sat(sr), set_sat(sg), set_sat(sb)};
+
+    const __m128 delta = _mm_sub_ps(Luma(dr, dg, db), Luma(c.r, c.g, c.b));
+    c = {_mm_add_ps(c.r, delta), _mm_add_ps(c.g, delta), _mm_add_ps(c.b, delta)};
+
+    const __m128 lum = Luma(c.r, c.g, c.b);
+    const __m128 low = Min3(c.r, c.g, c.b);
+    const __m128 high = Max3(c.r, c.g, c.b);
+    c = PullTowardLuma(c, lum, lum, _mm_sub_ps(lum, low), _mm_cmplt_ps(low, zero));
+    c = PullTowardLuma(c, lum, _mm_sub_ps(max_channel, lum), _mm_sub_ps(high, lum), _mm_cmpgt_ps(high, max_channel));
+
+    const __m128 half = _mm_set1_ps(BlendMath::kUnitF / 2);
+    const __m128i red = ClampToChannel(_mm_add_ps(c.r, half));
+    const __m128i green = _mm_slli_epi32(ClampToChannel(_mm_add_ps(c.g, half)), kGreenShift);
+    const __m128i blue = _mm_slli_epi32(ClampToChannel(_mm_add_ps(c.b, half)), kBlueShift);
+    const __m128i src_alpha_bits = _mm_andnot_si128(_mm_set1_epi32(kColorMask), src);
+    const __m128i recolored = _mm_or_si128(_mm_or_si128(red, green), _mm_or_si128(blue, src_alpha_bits));
+    const __m128i dst_empty = _mm_cmpeq_epi32(_mm_srli_epi32(dst, kAlphaShift), _mm_setzero_si128());
+    return Select(dst_empty, src, recolored);
+}
+
 // Limiar 1-bit: preto ou branco opaco pela luminância; alfa abaixo do mínimo = pixel fora.
 inline __m128i BinarySource(__m128i src, __m128i /*dst*/) noexcept {
     const __m128 luma = Luma(ChannelAsFloat(src, 0), ChannelAsFloat(src, kGreenShift),
@@ -129,12 +192,16 @@ void RecolorAndBlend(Color32* dst, const Color32* src, size_t count, float opaci
 } // namespace
 
 bool HasRecolorRow(BlendMode mode) noexcept {
-    return mode == BlendMode::Color || mode == BlendMode::BinaryThreshold;
+    return mode == BlendMode::Color || mode == BlendMode::BinaryThreshold || mode == BlendMode::Hue;
 }
 
 void BlendRecolorRow(BlendMode mode, Color32* dst, const Color32* src, size_t count, float opacity) noexcept {
     if (mode == BlendMode::Color) {
         RecolorAndBlend(dst, src, count, opacity, &ColorSource, &ColorSourceReference);
+        return;
+    }
+    if (mode == BlendMode::Hue) {
+        RecolorAndBlend(dst, src, count, opacity, &HueSource, &BlendMath::HueSource);
         return;
     }
     RecolorAndBlend(dst, src, count, opacity, &BinarySource, &BinarySourceReference);

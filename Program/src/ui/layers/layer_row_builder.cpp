@@ -8,6 +8,7 @@
 #include "../theme/project/layer_panel_theme.hpp"
 #include "../common/ui_icons.hpp"
 #include <QVBoxLayout>
+#include <iterator>
 #include <QLabel>
 #include <QPushButton>
 #include <QInputDialog>
@@ -38,10 +39,10 @@ QString FormatBlendModeName(BlendMode mode) {
         "Normal", "Multiplicar", "Tela", "Sobreposição",
         "Luminosidade", "Sombra", "Cor", "Binário",
         "Escurecer", "Clarear", "Subexposição", "Superexposição",
-        "Luz Direta", "Luz Suave", "Diferença"
+        "Luz Direta", "Luz Suave", "Diferença", "Luz Linear", "Matiz"
     };
     const int mode_idx = static_cast<int>(mode);
-    return (mode_idx >= 0 && mode_idx < 15) ? kModes[mode_idx] : "Normal";
+    return (mode_idx >= 0 && mode_idx < static_cast<int>(std::size(kModes))) ? kModes[mode_idx] : "Normal";
 }
 
 } // namespace

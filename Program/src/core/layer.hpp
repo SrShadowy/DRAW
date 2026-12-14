@@ -15,8 +15,8 @@ enum class BlendMode : uint8_t {
     Multiply,
     Screen,
     Overlay,
-    Luminosity,   // Brilho / Shine / Adição
-    Shade,        // Sombra característica do SAI
+    Luminosity,   // Brilho / Shine / Adição (Subexposição linear do Photoshop)
+    Shade,        // Sombra / Shade do SAI: Queimar linear
     Color,
     BinaryThreshold, // Modo 1-bit para arte-final P&B
     Darken,       // Escurecer
@@ -25,7 +25,10 @@ enum class BlendMode : uint8_t {
     ColorBurn,    // Superexposição de Cor
     HardLight,    // Luz Direta
     SoftLight,    // Luz Suave
-    Difference    // Diferença
+    Difference,   // Diferença
+    LinearLight,  // Luz Linear (o "Shade/Shine" do SAI ao exportar PSD)
+    Hue           // Matiz: a matiz da camada com a saturação e a luminosidade do fundo
+    // Modo novo sempre no fim: o valor vai gravado no .draw.
 };
 
 // Tipo de Camada

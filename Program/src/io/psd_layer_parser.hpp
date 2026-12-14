@@ -30,6 +30,9 @@ struct PsdLayerRecord {
     std::vector<PsdChannelRef> channels;
     BlendMode blend_mode = BlendMode::Normal;
     uint8_t opacity = kPsdMaxAlpha;
+    // Opacidade de preenchimento (bloco "iOpa"). O SAI grava a opacidade da camada aqui e deixa a
+    // de cima em 100%; o DRAW tem uma só, o produto das duas.
+    uint8_t fill_opacity = kPsdMaxAlpha;
     bool clipping = false;
     bool visible = true;
     bool lock_transparency = false;

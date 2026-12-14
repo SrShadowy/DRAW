@@ -211,9 +211,26 @@ máscara; falta criar, pintar nela, desfazer e coop), F27 M/G, F31 G, F32 G, F34
     o ZIP descomprime direto do mapeamento. Os 4 arquivos de antes: mesmos hashes, 5–20% mais
     rápidos. Limite: arquivo encurtado por outro programa durante a leitura derruba o processo no
     Linux (SIGBUS).
+  - PSD vindo do SAI (2026-12-14), medido contra a imagem achatada que o próprio arquivo grava
+    (erro médio por canal, 0..255, em 11 PSDs de ilustradora; arquivos só locais, fora do repo):
+    o SAI grava a opacidade no bloco `iOpa` (preenchimento) e deixa a do registro em 100%, e o
+    Shade/Shine dele sai como Luz linear (`lLit`), que o DRAW não tinha. Agora: `iOpa` lido (a
+    opacidade da camada é o produto das duas); modo novo `BlendMode::LinearLight` (no fim do enum,
+    o valor vai no `.draw`); Adição, Sombra, Subexposição e Luz linear com a opacidade antes do
+    corte (`BlendMath::CompositeFadeThenClamp`), que é como o SAI e o preenchimento do Photoshop
+    fazem; a Sombra virou Queimar linear (`lbrn`, o Shade do SAI). Lainuura 50,4 → 0,37; Simon
+    Archer 8,4 → 0,25; Arillyth 10,6 → 0,21; Britte 3,7 → 0,38; 9 dos 11 abaixo de 0,4 (p99 ≤ 2).
+    Velocidade da mistura igual ou melhor (256², opacidade 0,6: Adição 0,109 → 0,106 ms, Sombra
+    0,133 → 0,116, Subexposição 0,168 → 0,144; Multiplicar, controle, 0,116 nos dois). Muda o
+    resultado das camadas Sombra/Adição/Subexposição translúcidas dos `.draw` já salvos.
+    Modo novo `BlendMode::Hue` (Matiz, `hue ` no PSD, `hue` no `.kra`): a matiz da camada com a
+    saturação e a luminância do fundo (SetSat/SetLum/ClipColor do PDF), trocando a cor da origem e
+    mesclando como o Normal, no mesmo esquema do modo Cor (`blend_row_recolor.cpp`, SSE2 igual à
+    referência bit a bit). Lilim 32,35 → 0,12.
   **Falta:** PSB (versão 2, recusado como versão não suportada); canal que falha ao decodificar
-  deixa a camada vazia sem aviso; 16 bits reduzidos pelo byte alto (sem arredondar); efeitos de camada, opacidade de preenchimento (`iOpa`), camadas de ajuste e o
-  gravador (salvar/exportar, F42e) não existem.
+  deixa a camada vazia sem aviso; 16 bits reduzidos pelo byte alto (sem arredondar); recorte em cima de pasta (o "Sylvanas"
+  fica com 1,8); efeitos de camada, camadas de ajuste e o gravador (salvar/exportar, F42e) não
+  existem.
 - **F32 e F33 não começaram.** Não há camada de ajuste nem timelapse. A F25 teve a primeira versão
   entregue (acima), ainda em estado inicial.
 - **F34 em parte** (pela F40): ver o estado em cada sub-fase abaixo.

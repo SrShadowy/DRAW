@@ -1,6 +1,7 @@
 #include "../src/io/file_manager.hpp"
 #include "../src/io/psd_reader.hpp"
 #include <cassert>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -206,6 +207,8 @@ struct SingleLayerPsd {
     bool in_lr16 = false;        // 16 bits: camadas no bloco adicional "Lr16" (bloco normal vazio)
     int32_t top = 0, left = 0, bottom = 2, right = 2;
     const char* blend_key = "norm";
+    uint8_t opacity = 255;
+    int fill_opacity = -1;       // >= 0: grava o bloco "iOpa" (opacidade de preenchimento)
     uint8_t r = 200, g = 100, b = 50;
     bool truncate_second_record = false;   // anuncia 2 camadas e corta o 2º registro
 };
@@ -245,7 +248,14 @@ std::vector<uint8_t> BuildSingleLayerPsd(const SingleLayerPsd& o) {
     const auto ch_r = SolidRawChannel(o.depth, w, h, o.r);
     const auto ch_g = SolidRawChannel(o.depth, w, h, o.g);
     const auto ch_b = SolidRawChannel(o.depth, w, h, o.b);
-    const auto extra = BuildLayerExtra("Solid", "", 99u, false);
+    auto extra = BuildLayerExtra("Solid", "", 99u, false);
+    if (o.fill_opacity >= 0) {
+        PushTag(extra, "8BIM");
+        PushTag(extra, "iOpa");
+        PushU32(extra, 4);
+        PushU8(extra, static_cast<uint8_t>(o.fill_opacity));
+        PushU8(extra, 0); PushU16(extra, 0);   // o resto do bloco de 4 bytes
+    }
 
     std::vector<uint8_t> info;
     PushU16(info, o.truncate_second_record ? 2 : 1);
@@ -254,7 +264,7 @@ std::vector<uint8_t> BuildSingleLayerPsd(const SingleLayerPsd& o) {
                        {0, static_cast<uint32_t>(ch_r.size())},
                        {1, static_cast<uint32_t>(ch_g.size())},
                        {2, static_cast<uint32_t>(ch_b.size())}},
-                      o.blend_key, 255, 0, 0, extra);
+                      o.blend_key, o.opacity, 0, 0, extra);
     if (o.truncate_second_record) {
         PushU32(info, 0);
         PushU32(info, 0);   // o registro para no meio do retângulo
@@ -341,6 +351,29 @@ void TestBlendKeysLinearDodgeAndLuminosity() {
     lumi.blend_key = "lumi";
     assert(LoadPsdBytes(BuildSingleLayerPsd(lumi), "draw_test_psd_lumi.psd").GetLayer(0)->Mode()
            == BlendMode::Normal);
+    SingleLayerPsd hue;
+    hue.blend_key = "hue ";
+    assert(LoadPsdBytes(BuildSingleLayerPsd(hue), "draw_test_psd_hue.psd").GetLayer(0)->Mode()
+           == BlendMode::Hue);
+}
+
+// O "Shade/Shine" do SAI sai como Luz linear ("lLit"), com a opacidade no bloco "iOpa" e a do
+// registro em 100%. A opacidade da camada no DRAW é o produto das duas.
+void TestLinearLightWithFillOpacity() {
+    SingleLayerPsd o;
+    o.blend_key = "lLit";
+    o.opacity = 128;
+    o.fill_opacity = 102;
+    const Canvas canvas = LoadPsdBytes(BuildSingleLayerPsd(o), "draw_test_psd_llit.psd");
+    const Layer* layer = canvas.GetLayer(0);
+    assert(layer->Mode() == BlendMode::LinearLight);
+    const float expected = (128.0f / 255.0f) * (102.0f / 255.0f);
+    assert(std::abs(layer->Opacity() - expected) < 1e-4f);
+
+    SingleLayerPsd plain;   // sem "iOpa": só a do registro
+    plain.opacity = 51;
+    const Canvas plain_canvas = LoadPsdBytes(BuildSingleLayerPsd(plain), "draw_test_psd_opac.psd");
+    assert(std::abs(plain_canvas.GetLayer(0)->Opacity() - 51.0f / 255.0f) < 1e-4f);
 }
 
 // Seção de camadas corrompida no meio: em vez de abrir camadas pela metade, abre a imagem achatada.
@@ -402,5 +435,6 @@ int main(int, char**) {
     TestSixteenBitLayersFromLr16();
     TestBlendKeysLinearDodgeAndLuminosity();
     TestCorruptedLayerSectionOpensMergedImage();
+    TestLinearLightWithFillOpacity();
     return 0;
 }

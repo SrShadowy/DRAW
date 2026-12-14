@@ -28,6 +28,12 @@ bool IsSupportedModeAndDepth(uint16_t color_mode, uint16_t depth) noexcept {
 
 // Lê a estrutura "layer info" (contagem, registros e dados dos canais). `info` começa na contagem.
 // Falso quando o bloco está truncado ou corrompido: quem chama descarta o que já entrou.
+// A opacidade da camada vezes a de preenchimento ("iOpa"), em 0..1.
+float PsdEffectiveOpacity(const PsdLayerRecord& rec) noexcept {
+    const float max_alpha = static_cast<float>(kPsdMaxAlpha);
+    return (static_cast<float>(rec.opacity) / max_alpha) * (static_cast<float>(rec.fill_opacity) / max_alpha);
+}
+
 bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
                       uint32_t width,
                       uint32_t height,
@@ -85,7 +91,7 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
                 folder->SetId(out_canvas.NextLayerId());
             }
             folder->SetName(rec.name.empty() ? "Pasta" : rec.name);
-            folder->SetOpacity(static_cast<float>(rec.opacity) / static_cast<float>(kPsdMaxAlpha));
+            folder->SetOpacity(PsdEffectiveOpacity(rec));
             folder->SetVisible(rec.visible);
             folder->SetBlendMode(rec.blend_mode);
             folder->SetCollapsed(rec.section_type == kLsctClosedFolder);
@@ -95,7 +101,7 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
         }
 
         LayerPtr layer = out_canvas.AddLayer(rec.name.empty() ? "Camada" : rec.name);
-        layer->SetOpacity(static_cast<float>(rec.opacity) / static_cast<float>(kPsdMaxAlpha));
+        layer->SetOpacity(PsdEffectiveOpacity(rec));
         layer->SetVisible(rec.visible);
         layer->SetBlendMode(rec.blend_mode);
         layer->SetClippingGroup(rec.clipping);

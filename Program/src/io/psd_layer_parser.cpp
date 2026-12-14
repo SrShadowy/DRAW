@@ -64,6 +64,8 @@ BlendMode MapPsdBlendMode(const uint8_t key[4]) noexcept {
     // camada, então ela abre como Normal (cai no fim).
     if (PsdTagEquals(key, "lddg")) return BlendMode::Luminosity;
     if (PsdTagEquals(key, "lbrn")) return BlendMode::Shade;
+    if (PsdTagEquals(key, "lLit")) return BlendMode::LinearLight;
+    if (PsdTagEquals(key, "hue ")) return BlendMode::Hue;
     return BlendMode::Normal;
 }
 
@@ -96,6 +98,8 @@ void ParseAdditionalLayerInfo(BigEndianCursor& extra, PsdLayerRecord& rec) {
             }
         } else if ((PsdTagEquals(key, "lsct") || PsdTagEquals(key, "lsdk")) && len >= 4) {
             block.U32(rec.section_type);
+        } else if (PsdTagEquals(key, "iOpa") && len >= 1) {
+            block.U8(rec.fill_opacity);
         }
 
         const size_t pad4 = (4u - (len % 4u)) % 4u;

@@ -15,14 +15,14 @@ const BlendMode kAllModes[] = {
     BlendMode::Normal,     BlendMode::Multiply,  BlendMode::Screen,     BlendMode::Overlay,
     BlendMode::Luminosity, BlendMode::Shade,     BlendMode::Color,      BlendMode::BinaryThreshold,
     BlendMode::Darken,     BlendMode::Lighten,   BlendMode::ColorDodge, BlendMode::ColorBurn,
-    BlendMode::HardLight,  BlendMode::SoftLight, BlendMode::Difference};
+    BlendMode::HardLight,  BlendMode::SoftLight, BlendMode::Difference, BlendMode::LinearLight, BlendMode::Hue};
 
 // Os modos que têm de ter a versão de 4 pixels por vez num build com SSE2: todos menos o Normal.
 const BlendMode kFastModes[] = {
     BlendMode::Multiply,  BlendMode::Screen,  BlendMode::Overlay, BlendMode::HardLight,
     BlendMode::SoftLight, BlendMode::Luminosity, BlendMode::Shade, BlendMode::Darken,
     BlendMode::Lighten,   BlendMode::Difference, BlendMode::ColorDodge, BlendMode::ColorBurn,
-    BlendMode::Color,     BlendMode::BinaryThreshold};
+    BlendMode::Color,     BlendMode::BinaryThreshold, BlendMode::LinearLight, BlendMode::Hue};
 
 // Opacidades de camada: a cheia, o meio, perto dos extremos, o passo de 1/255, uma subnormal e uma
 // acima de 1 (fora do uso normal: a função tem de valer para qualquer entrada).
@@ -72,7 +72,7 @@ void TestFastModesAreFast() {
     }
 #endif
     assert(!HasFastModeRow(BlendMode::Normal));   // o Normal tem a função própria (BlendNormalRow)
-    std::cout << "Teste 1: os 14 modos além do Normal têm a versão de 4 pixels por vez. OK" << std::endl;
+    std::cout << "Teste 1: os modos além do Normal têm a versão de 4 pixels por vez. OK" << std::endl;
 }
 
 // Teste 2: a conta de cada canal, em todo par (destino, origem) de 0 a 255. Com os dois opacos e
@@ -260,6 +260,69 @@ void TestLayerRowMatchesOldPath() {
 
 } // namespace
 
+// Teste 7: nos modos de luz (Adição, Sombra, Subexposição, Luz linear) a opacidade escala o efeito
+// antes do corte, como no SAI. Fundo 200 e origem branca em Luz linear a 31%: 200 + 0,31 * 255 passa
+// de 255 e satura (cortar antes daria 200 + 0,31 * (255 - 200) = 217); a Adição faz o mesmo.
+// Subexposição de 100 com 200 a 50%: 100 * 255 / (255 - 100) = 164,5. Sombra preta a 50% sobre 100:
+// 100 - 0,5 * 255 fica abaixo de 0 (cortar antes daria a metade, 50).
+void TestLightModesFadeBeforeClamp() {
+    constexpr uint8_t kBase = 200;
+    constexpr float kShineOpacity = 0.31f;
+    const Color32 lit = BlendMath::Blend(Color32(kBase, kBase, kBase, 255), Color32(255, 255, 255, 255),
+                                         BlendMode::LinearLight, kShineOpacity);
+    assert(lit.r == 255 && lit.a == 255);
+
+    const Color32 grey_lit = BlendMath::Blend(Color32(kBase, kBase, kBase, 255), Color32(128, 128, 128, 255),
+                                              BlendMode::LinearLight, 1.0f);
+    assert(grey_lit.r == kBase + 1);   // 128 é o neutro (o meio exato é 127,5)
+
+    constexpr uint8_t kDodgeBase = 100;
+    constexpr uint8_t kDodgeSource = 200;
+    constexpr float kHalf = 0.5f;
+    const Color32 dodged = BlendMath::Blend(Color32(kDodgeBase, kDodgeBase, kDodgeBase, 255),
+                                            Color32(kDodgeSource, kDodgeSource, kDodgeSource, 255),
+                                            BlendMode::ColorDodge, kHalf);
+    assert(dodged.r == 165);
+
+    const Color32 added = BlendMath::Blend(Color32(kBase, kBase, kBase, 255), Color32(255, 255, 255, 255),
+                                           BlendMode::Luminosity, kShineOpacity);
+    assert(added.r == 255);
+    const Color32 shaded = BlendMath::Blend(Color32(kDodgeBase, kDodgeBase, kDodgeBase, 255),
+                                            Color32(0, 0, 0, 255), BlendMode::Shade, kHalf);
+    assert(shaded.r == 0);
+    const Color32 white_shade = BlendMath::Blend(Color32(kDodgeBase, kDodgeBase, kDodgeBase, 255),
+                                                 Color32(255, 255, 255, 255), BlendMode::Shade, 1.0f);
+    assert(white_shade.r == kDodgeBase);   // branco é o neutro da Sombra
+    (void)added;
+    (void)shaded;
+    (void)white_shade;
+    (void)lit;
+    (void)grey_lit;
+    (void)dodged;
+}
+
+// Teste 8: Matiz. Azul puro sobre vermelho puro: a matiz azul com a saturação (255) e a luminância
+// (0,299 * 255) do vermelho. (0, 0, 255) + (76,245 - 29,07) passa de 255 no azul e volta para dentro
+// mantendo a luminância: r = g = 76,245 - 29,07 * 178,755 / 225,98 = 53,25, b = 255.
+// Origem cinza (sem matiz) vira cinza com a luminância do destino; destino cinza tira a saturação.
+void TestHue() {
+    const Color32 blue_on_red = BlendMath::Blend(Color32(255, 0, 0, 255), Color32(0, 0, 255, 255),
+                                                 BlendMode::Hue, 1.0f);
+    assert(blue_on_red.r == 53 && blue_on_red.g == 53 && blue_on_red.b == 255 && blue_on_red.a == 255);
+
+    constexpr uint8_t kGrey = 90;
+    const Color32 grey_source = BlendMath::Blend(Color32(255, 0, 0, 255), Color32(kGrey, kGrey, kGrey, 255),
+                                                 BlendMode::Hue, 1.0f);
+    assert(grey_source.r == 76 && grey_source.g == 76 && grey_source.b == 76);   // 0,299 * 255
+
+    const Color32 on_grey = BlendMath::Blend(Color32(kGrey, kGrey, kGrey, 255), Color32(0, 0, 255, 255),
+                                             BlendMode::Hue, 1.0f);
+    assert(on_grey.r == kGrey && on_grey.g == kGrey && on_grey.b == kGrey);
+    (void)blue_on_red;
+    (void)grey_source;
+    (void)on_grey;
+}
+
 int main(int, char**) {
     TestFastModesAreFast();
     TestEveryChannelPair();
@@ -267,6 +330,8 @@ int main(int, char**) {
     TestMixedGroupsAndTails();
     TestPreparedRowMatchesReference();
     TestLayerRowMatchesOldPath();
+    TestLightModesFadeBeforeClamp();
+    TestHue();
     std::cout << "BlendRowModes: todos os testes passaram." << std::endl;
     return 0;
 }

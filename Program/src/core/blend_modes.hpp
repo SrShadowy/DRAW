@@ -101,6 +101,65 @@ public:
         return Color32(r, g, b, a);
     }
 
+    // Como CompositeWithAlpha, mas a cobertura da origem (sa = alfa * opacidade) entra na conta do
+    // modo antes do corte em 0..255: `faded(d, s, sa)` já devolve o canal final onde os dois cobrem.
+    // É o que o SAI faz (e o Photoshop com a opacidade de preenchimento) nos modos de luz: meia
+    // opacidade é metade do efeito, não metade do caminho até o resultado já cortado.
+    template<typename FadedFn>
+    static inline Color32 CompositeFadeThenClamp(Color32 dst, Color32 src, float opacity, FadedFn&& faded) noexcept {
+        const float sa = (static_cast<float>(src.a) * kInv255) * opacity;
+        if (sa <= 0.0f) {
+            return dst;
+        }
+
+        const float da = static_cast<float>(dst.a) * kInv255;
+        if (da <= 0.0f) {
+            const uint8_t out_a = static_cast<uint8_t>(std::clamp(sa * 255.0f + 0.5f, 0.0f, 255.0f));
+            return Color32(src.r, src.g, src.b, out_a);
+        }
+
+        const float out_a = sa + da * (1.0f - sa);
+        const float inv_out_a = kUnitF / out_a;
+        const float w_empty = sa * (1.0f - da);
+
+        auto blend_ch = [&](uint8_t d, uint8_t s) -> uint8_t {
+            const float g = faded(static_cast<float>(d), static_cast<float>(s), sa);
+            const float c = (w_empty * static_cast<float>(s) + da * g) * inv_out_a;
+            return static_cast<uint8_t>(std::clamp(c + 0.5f, 0.0f, 255.0f));
+        };
+
+        const uint8_t r = blend_ch(dst.r, src.r);
+        const uint8_t g = blend_ch(dst.g, src.g);
+        const uint8_t b = blend_ch(dst.b, src.b);
+        const uint8_t a = static_cast<uint8_t>(std::clamp(out_a * 255.0f + 0.5f, 0.0f, 255.0f));
+
+        return Color32(r, g, b, a);
+    }
+
+    // Subexposição com a cobertura antes do corte: d / (1 - s * sa).
+    static inline float FadedColorDodge(float d, float s, float sa) noexcept {
+        const float faded_s = s * sa;
+        if (faded_s >= 255.0f) {
+            return 255.0f;
+        }
+        return std::min((d * 255.0f) / (255.0f - faded_s), 255.0f);
+    }
+
+    // Adição (o Brilho/Shine do SAI, a Subexposição linear do Photoshop): d + sa * s.
+    static inline float FadedAdd(float d, float s, float sa) noexcept {
+        return std::min(d + sa * s, 255.0f);
+    }
+
+    // Queimar linear (a Sombra/Shade do SAI): d + sa * (s - 255). Branco não muda nada.
+    static inline float FadedLinearBurn(float d, float s, float sa) noexcept {
+        return std::clamp(d + sa * (s - 255.0f), 0.0f, 255.0f);
+    }
+
+    // Luz linear com a cobertura antes do corte: d + sa * (2s - 255).
+    static inline float FadedLinearLight(float d, float s, float sa) noexcept {
+        return std::clamp(d + sa * (s + s - 255.0f), 0.0f, 255.0f);
+    }
+
     static inline Color32 BlendMultiply(Color32 dst, Color32 src, float opacity) noexcept {
         return CompositeWithAlpha(dst, src, opacity, [](uint8_t d, uint8_t s) {
             return (d * s) / 255;
@@ -147,15 +206,11 @@ public:
     }
 
     static inline Color32 BlendLuminosity(Color32 dst, Color32 src, float opacity) noexcept {
-        return CompositeWithAlpha(dst, src, opacity, [](uint8_t d, uint8_t s) {
-            return std::min(255, d + s);
-        });
+        return CompositeFadeThenClamp(dst, src, opacity, FadedAdd);
     }
 
     static inline Color32 BlendShade(Color32 dst, Color32 src, float opacity) noexcept {
-        return CompositeWithAlpha(dst, src, opacity, [](uint8_t d, uint8_t s) {
-            return (d * (255 - (255 - s) / 2)) / 255;
-        });
+        return CompositeFadeThenClamp(dst, src, opacity, FadedLinearBurn);
     }
 
     static inline Color32 BlendDarken(Color32 dst, Color32 src, float opacity) noexcept {
@@ -171,13 +226,7 @@ public:
     }
 
     static inline Color32 BlendColorDodge(Color32 dst, Color32 src, float opacity) noexcept {
-        return CompositeWithAlpha(dst, src, opacity, [](uint8_t d, uint8_t s) {
-            if (s >= 255) {
-                return 255;
-            }
-            int val = (d * 255) / (255 - s);
-            return std::min(255, val);
-        });
+        return CompositeFadeThenClamp(dst, src, opacity, FadedColorDodge);
     }
 
     static inline Color32 BlendColorBurn(Color32 dst, Color32 src, float opacity) noexcept {
@@ -194,6 +243,67 @@ public:
         return CompositeWithAlpha(dst, src, opacity, [](uint8_t d, uint8_t s) {
             return std::abs(static_cast<int>(d) - static_cast<int>(s));
         });
+    }
+
+    // Luz linear: d + 2s - 255. Cinza médio não muda nada; mais claro clareia, mais escuro escurece.
+    static inline Color32 BlendLinearLight(Color32 dst, Color32 src, float opacity) noexcept {
+        return CompositeFadeThenClamp(dst, src, opacity, FadedLinearLight);
+    }
+
+    // kLumaRed * r + kLumaGreen * g + kLumaBlue * b, nesta ordem (a versão SSE2 repete a ordem).
+    static inline float Luma(float r, float g, float b) noexcept {
+        return kLumaRed * r + kLumaGreen * g + kLumaBlue * b;
+    }
+
+    // Matiz, a cor nova da origem (a mistura depois é a do Normal): a matiz da origem com a
+    // saturação (máx - mín) e a luminância do destino; o que passar de 0..255 volta para dentro
+    // mantendo a luminância (SetSat, SetLum e ClipColor dos modos não separáveis do PDF/W3C).
+    // A saturação sem ordenar canais: (c - mín) * sat / (máx - mín) leva o máx a sat e o mín a 0.
+    // Destino vazio = a origem como está.
+    static inline Color32 HueSource(Color32 src, Color32 dst) noexcept {
+        if (dst.a == 0) {
+            return src;
+        }
+        const float dr = dst.r;
+        const float dg = dst.g;
+        const float db = dst.b;
+        const float sat = std::max(dr, std::max(dg, db)) - std::min(dr, std::min(dg, db));
+        const float sr = src.r;
+        const float sg = src.g;
+        const float sb = src.b;
+        const float src_min = std::min(sr, std::min(sg, sb));
+        const float span = std::max(sr, std::max(sg, sb)) - src_min;
+        auto set_sat = [&](float c) { return span > 0.0f ? ((c - src_min) * sat) / span : 0.0f; };
+        float r = set_sat(sr);
+        float g = set_sat(sg);
+        float b = set_sat(sb);
+
+        const float delta = Luma(dr, dg, db) - Luma(r, g, b);
+        r = r + delta;
+        g = g + delta;
+        b = b + delta;
+
+        const float lum = Luma(r, g, b);
+        const float low = std::min(r, std::min(g, b));
+        const float high = std::max(r, std::max(g, b));
+        if (low < 0.0f) {
+            r = lum + ((r - lum) * lum) / (lum - low);
+            g = lum + ((g - lum) * lum) / (lum - low);
+            b = lum + ((b - lum) * lum) / (lum - low);
+        }
+        if (high > 255.0f) {
+            r = lum + ((r - lum) * (255.0f - lum)) / (high - lum);
+            g = lum + ((g - lum) * (255.0f - lum)) / (high - lum);
+            b = lum + ((b - lum) * (255.0f - lum)) / (high - lum);
+        }
+        auto to_channel = [](float c) {
+            return static_cast<uint8_t>(std::clamp(c + 0.5f, 0.0f, 255.0f));
+        };
+        return Color32(to_channel(r), to_channel(g), to_channel(b), src.a);
+    }
+
+    static inline Color32 BlendHue(Color32 dst, Color32 src, float opacity) noexcept {
+        return BlendNormal(dst, HueSource(src, dst), opacity);
     }
 
     // Blend Color (Transferência de cromaticidade preservando luminância do fundo)
@@ -227,6 +337,8 @@ public:
             case BlendMode::ColorDodge:      return BlendColorDodge(dst, src, opacity);
             case BlendMode::ColorBurn:       return BlendColorBurn(dst, src, opacity);
             case BlendMode::Difference:      return BlendDifference(dst, src, opacity);
+            case BlendMode::LinearLight:     return BlendLinearLight(dst, src, opacity);
+            case BlendMode::Hue:             return BlendHue(dst, src, opacity);
             case BlendMode::Color:           return BlendColor(dst, src, opacity);
             case BlendMode::BinaryThreshold: {
                 if (src.a < kBinaryMinAlpha) {

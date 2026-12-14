@@ -67,8 +67,14 @@ void BlendModeRowReference(BlendMode mode, Color32* dst, const Color32* src, siz
         case BlendMode::Difference:
             BlendEachPixel(dst, src, count, opacity, [](C d, C s, float o) { return BlendMath::BlendDifference(d, s, o); });
             return;
+        case BlendMode::LinearLight:
+            BlendEachPixel(dst, src, count, opacity, [](C d, C s, float o) { return BlendMath::BlendLinearLight(d, s, o); });
+            return;
         case BlendMode::Color:
             BlendEachPixel(dst, src, count, opacity, [](C d, C s, float o) { return BlendMath::BlendColor(d, s, o); });
+            return;
+        case BlendMode::Hue:
+            BlendEachPixel(dst, src, count, opacity, [](C d, C s, float o) { return BlendMath::BlendHue(d, s, o); });
             return;
         default:
             // Normal e Limiar 1-bit: a escolha fica com BlendMath::Blend.
@@ -139,17 +145,6 @@ struct HardLightFn {
         return Select(dark, DoubleProduct(d, s), Invert(DoubleProduct(Invert(d), Invert(s))));
     }
 };
-struct LuminosityFn {
-    static __m128i Mix(__m128i d, __m128i s) noexcept {
-        return _mm_min_epi16(_mm_add_epi32(d, s), _mm_set1_epi32(kChannelMax));
-    }
-};
-struct ShadeFn {
-    static __m128i Mix(__m128i d, __m128i s) noexcept {
-        const __m128i factor = Invert(_mm_srli_epi32(Invert(s), 1));
-        return Div255(_mm_mullo_epi16(d, factor));
-    }
-};
 struct DarkenFn {
     static __m128i Mix(__m128i d, __m128i s) noexcept { return _mm_min_epi16(d, s); }
 };
@@ -194,13 +189,45 @@ struct SoftLightFn {
         return ClampToChannel(_mm_add_ps(_mm_mul_ps(mixed, max_channel), _mm_set1_ps(kRoundHalfF)));
     }
 };
+// Os modos de luz com a cobertura antes do corte (BlendMath::CompositeFadeThenClamp): em vez de
+// Mix, têm Faded(d, s, sa) em ponto flutuante, com as contas de BlendMath::Faded* na mesma ordem.
 struct ColorDodgeFn {
-    static __m128i Mix(__m128i d, __m128i s) noexcept {
-        const __m128i max_channel = _mm_set1_epi32(kChannelMax);
-        const __m128i dodged = DivideClamped(_mm_mullo_epi16(d, max_channel), Invert(s));
-        return Select(_mm_cmpeq_epi32(s, max_channel), max_channel, dodged);
+    static constexpr bool kFadeThenClamp = true;
+    static __m128 Faded(__m128 d, __m128 s, __m128 sa) noexcept {
+        const __m128 max_channel = _mm_set1_ps(kMaxChannelF);
+        const __m128 faded_s = _mm_mul_ps(s, sa);
+        const __m128 dodged = _mm_min_ps(
+            _mm_div_ps(_mm_mul_ps(d, max_channel), _mm_sub_ps(max_channel, faded_s)), max_channel);
+        const __m128 saturated = _mm_cmpge_ps(faded_s, max_channel);
+        return _mm_or_ps(_mm_and_ps(saturated, max_channel), _mm_andnot_ps(saturated, dodged));
     }
 };
+struct LuminosityFn {
+    static constexpr bool kFadeThenClamp = true;
+    static __m128 Faded(__m128 d, __m128 s, __m128 sa) noexcept {
+        return _mm_min_ps(_mm_add_ps(d, _mm_mul_ps(sa, s)), _mm_set1_ps(kMaxChannelF));
+    }
+};
+struct ShadeFn {
+    static constexpr bool kFadeThenClamp = true;
+    static __m128 Faded(__m128 d, __m128 s, __m128 sa) noexcept {
+        const __m128 max_channel = _mm_set1_ps(kMaxChannelF);
+        const __m128 burned = _mm_add_ps(d, _mm_mul_ps(sa, _mm_sub_ps(s, max_channel)));
+        return _mm_min_ps(_mm_max_ps(burned, _mm_setzero_ps()), max_channel);
+    }
+};
+struct LinearLightFn {
+    static constexpr bool kFadeThenClamp = true;
+    static __m128 Faded(__m128 d, __m128 s, __m128 sa) noexcept {
+        const __m128 max_channel = _mm_set1_ps(kMaxChannelF);
+        const __m128 effect = _mm_sub_ps(_mm_add_ps(s, s), max_channel);
+        const __m128 lit = _mm_add_ps(d, _mm_mul_ps(sa, effect));
+        return _mm_min_ps(_mm_max_ps(lit, _mm_setzero_ps()), max_channel);
+    }
+};
+
+template <typename BlendFn>
+constexpr bool kFadesBeforeClamp = requires { BlendFn::kFadeThenClamp; };
 struct ColorBurnFn {
     static __m128i Mix(__m128i d, __m128i s) noexcept {
         const __m128i max_channel = _mm_set1_epi32(kChannelMax);
@@ -219,6 +246,8 @@ struct CompositeWeights {
     __m128 blend;       // sa * da: a mistura onde os dois cobrem
     __m128 dst;         // da * (1 - sa): o destino onde a origem não cobre
     __m128 inv_out_a;
+    __m128 sa;          // cobertura da origem (alfa * opacidade), para os modos Faded
+    __m128 da;
 };
 
 template <typename BlendFn>
@@ -226,9 +255,15 @@ inline __m128i CompositeChannel(__m128i src, __m128i dst, int shift, const Compo
     const __m128i s = Channel(src, shift);
     const __m128i d = Channel(dst, shift);
     const __m128 src_part = _mm_mul_ps(w.empty, _mm_cvtepi32_ps(s));
-    const __m128 blend_part = _mm_mul_ps(w.blend, _mm_cvtepi32_ps(BlendFn::Mix(d, s)));
-    const __m128 dst_part = _mm_mul_ps(w.dst, _mm_cvtepi32_ps(d));
-    const __m128 sum = _mm_add_ps(_mm_add_ps(src_part, blend_part), dst_part);
+    __m128 sum;
+    if constexpr (kFadesBeforeClamp<BlendFn>) {
+        const __m128 faded = BlendFn::Faded(_mm_cvtepi32_ps(d), _mm_cvtepi32_ps(s), w.sa);
+        sum = _mm_add_ps(src_part, _mm_mul_ps(w.da, faded));
+    } else {
+        const __m128 blend_part = _mm_mul_ps(w.blend, _mm_cvtepi32_ps(BlendFn::Mix(d, s)));
+        const __m128 dst_part = _mm_mul_ps(w.dst, _mm_cvtepi32_ps(d));
+        sum = _mm_add_ps(_mm_add_ps(src_part, blend_part), dst_part);
+    }
     const __m128 value = _mm_add_ps(_mm_mul_ps(sum, w.inv_out_a), _mm_set1_ps(kRoundHalfF));
     return _mm_slli_epi32(ClampToChannel(value), shift);
 }
@@ -250,6 +285,8 @@ inline __m128i CompositeStep(__m128i src, __m128i dst, __m128 opacity) noexcept 
     weights.empty = _mm_mul_ps(sa, _mm_sub_ps(one, da));
     weights.blend = _mm_mul_ps(sa, da);
     weights.dst = _mm_mul_ps(da, inv_sa);
+    weights.sa = sa;
+    weights.da = da;
 
     const __m128i red = CompositeChannel<BlendFn>(src, dst, kRedShift, weights);
     const __m128i green = CompositeChannel<BlendFn>(src, dst, kGreenShift, weights);
@@ -315,6 +352,8 @@ FastRowFn FastRowFor(BlendMode mode) noexcept {
             return &CompositeRow<LightenFn>;
         case BlendMode::Difference:
             return &CompositeRow<DifferenceFn>;
+        case BlendMode::LinearLight:
+            return &CompositeRow<LinearLightFn>;
         case BlendMode::ColorDodge:
             return &CompositeRow<ColorDodgeFn>;
         case BlendMode::ColorBurn:

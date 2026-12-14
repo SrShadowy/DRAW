@@ -181,6 +181,8 @@ BlendMode MapKraBlendMode(std::string_view op) noexcept {
     if (op == "color") return BlendMode::Color;
     if (op == "luminize" || op == "addition" || op == "add") return BlendMode::Luminosity;
     if (op == "linear_burn") return BlendMode::Shade;
+    if (op == "linear light") return BlendMode::LinearLight;
+    if (op == "hue") return BlendMode::Hue;
     return BlendMode::Normal;
 }
 

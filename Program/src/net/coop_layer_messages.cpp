@@ -12,7 +12,7 @@ namespace Draw::Coop {
 namespace {
 
 constexpr uint8_t kMaxLayerType = static_cast<uint8_t>(LayerType::Folder);
-constexpr uint8_t kMaxBlendMode = static_cast<uint8_t>(BlendMode::Difference);
+constexpr uint8_t kMaxBlendMode = static_cast<uint8_t>(BlendMode::Hue);
 
 constexpr uint8_t kFlagVisible = 1u << 0;
 constexpr uint8_t kFlagClipping = 1u << 1;
