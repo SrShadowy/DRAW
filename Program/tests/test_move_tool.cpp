@@ -163,7 +163,7 @@ void TestSelectionTranslate() {
     std::cout << "  -> OK!" << std::endl;
 }
 
-int main() {
+int main(int, char**) {
     std::cout << "=== Executando Suíte de Testes da Ferramenta de Mover ===" << std::endl;
     TestSparseGridTranslatedAligned();
     TestSparseGridTranslatedArbitrary();

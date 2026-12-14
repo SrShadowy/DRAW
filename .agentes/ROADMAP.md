@@ -1566,6 +1566,53 @@ mostrar e pintar.
 `done.md`, nada piorou além do ruído. **Não medido:** perfil por função (o `perf` precisa de
 `kernel.perf_event_paranoid` ≤ 1 nesta máquina) e o antes/depois da F38 no compositor.
 
+### Suíte de testes: conjuntos por família (2026-12-14)
+
+Pedido do usuário: juntar testes e diminuir a quantidade de entradas. Medido antes: 111 entradas
+no CTest, 28,4 s em série no Linux (19 s com `-j2`) e **614,8 s no Wine**, onde abrir um processo
+custa uns 5 s por teste, mais que quase todo teste.
+
+Feito:
+- **`draw_suite_member(<grupo> <Conjunto> <Nome> arquivo.cpp)`**: os testes pequenos da mesma
+  família dividem uma entrada do CTest e um processo. 17 conjuntos nos três grupos (lista no
+  `AGENTS.md`), mais o `BrushEditorEngine` que já existia. Cada teste continua rodando sozinho
+  (`<grupo> <Nome>`), e o conjunto imprime o nome de cada um antes de rodá-lo.
+- **Dois mini-grupos no lugar de quatro executáveis próprios**: `test_suite_tools` (mover e
+  seleção, sem Qt) e `test_suite_brush_import` (importação de pincéis, só Qt Gui). As oito fontes
+  de `src/ui/brush` compilavam duas vezes; agora uma.
+- Ficaram com entrada e processo próprios os 26 testes que montam a janela inteira, medem tempo
+  ou passam de meio segundo, e os três executáveis que precisam ser só seus.
+
+| | Antes | Depois |
+|---|---|---|
+| Entradas no CTest | 111 | 48 (os mesmos 120 testes) |
+| Executáveis de teste | 10 | 8 |
+| Linux, em série | 28,4 s | 28,1 s |
+| Linux, `ctest -j2` | ~19 s | ~19 s |
+| Wine, suíte inteira | 614,8 s | 296 s |
+
+No Linux o tempo não muda (abrir processo é barato; o teto é o `RESOURCE_LOCK` por executável,
+que deixa o grupo de interface em série). O ganho é no Wine, pela metade.
+
+**Achado no Wine, corrigido:** a primeira rodada agrupada falhou em `FloatingCanvas` e
+`ImmersiveMode`, que nem foram agrupados. Causa antiga, que a ordem nova só expôs: no Linux cada
+teste de interface aponta `HOME`/`XDG` para uma pasta temporária, mas no Windows o Qt acha a pasta
+de dados pelo sistema, então todos os testes do executável dividiam `%APPDATA%\test_suite_ui`. O
+layout salvo por um teste mudava o seguinte, e um diário de sessão deixado para trás travava o
+próximo no diálogo de recuperação (teto de 300 s). O despachante (`suite_main.cpp.in`) agora apaga
+as pastas de dados do executável de teste antes de cada teste, só no Windows. Conferido: suíte
+inteira no Wine 48/48 duas vezes seguidas (296 s cada), a primeira partindo do estado que travava
+e a segunda por cima do que a primeira deixou.
+
+**Testes lentos, medidos e deixados como estão:** os que mais demoram no Linux ou esperam relógio
+de propósito (`PerfMonitor` 1,4 s dormindo, `AutoShapeUi` 0,8 s de pausa parada, os de coop com
+prazos de reconexão) ou são de robustez por força bruta (`DrawIOBuffer`: 5047 truncagens e 400
+corrupções em 1,1 s). Encurtar daria 1 a 2 s numa suíte de 19 s, com risco de teste instável.
+- [ ] `PerfMonitor` dorme 650 ms "para testar o decaimento" e não confere nada depois: ou ganha a
+  conferência (pede relógio injetável no `CanvasPerfMonitor`) ou perde a espera.
+- [ ] Os `WaitUntil` dos testes de coop giram a 100% de CPU (`processEvents` não bloqueia); não
+  custa tempo de relógio, só CPU.
+
 ### Pincel gigante: primeira rodada de otimização (2026-12-13)
 
 Alvo: `--bench huge` (8000², 12 camadas, pincel de 5000 px). Sem `perf` (bloqueado nesta

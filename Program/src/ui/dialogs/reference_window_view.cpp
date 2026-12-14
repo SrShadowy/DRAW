@@ -47,7 +47,7 @@ void reference_window::SetPan(const QPointF &pan)
 void reference_window::FitToView()
 {
     if (board_.Empty()) {
-        zoom_ = 1.0;
+        zoom_ = 1;
         pan_ = QPointF();
         update();
         return;
@@ -55,10 +55,10 @@ void reference_window::FitToView()
     const QRectF bounds = board_.Bounds();
     const QPointF corners[4] = {bounds.topLeft(), bounds.topRight(),
                                 bounds.bottomRight(), bounds.bottomLeft()};
-    double min_x = 0.0;
-    double min_y = 0.0;
-    double max_x = 0.0;
-    double max_y = 0.0;
+    double min_x = 0;
+    double min_y = 0;
+    double max_x = 0;
+    double max_y = 0;
     bool first = true;
     for (const QPointF& corner : corners) {
         const QPointF point = RotateReferencePoint(rotation_deg_, corner);
@@ -76,20 +76,20 @@ void reference_window::FitToView()
     const double rotated_width = max_x - min_x;
     const double rotated_height = max_y - min_y;
     const QRectF area = ImageArea();
-    if (rotated_width <= 0.0 || rotated_height <= 0.0) {
+    if (rotated_width <= 0 || rotated_height <= 0) {
         return;
     }
     zoom_ = std::clamp(std::min(area.width() / rotated_width,
                                 area.height() / rotated_height) * kFitMargin,
                        kMinZoom, kMaxZoom);
-    const QPointF rotated_center((min_x + max_x) * 0.5, (min_y + max_y) * 0.5);
+    const QPointF rotated_center((min_x + max_x) / 2, (min_y + max_y) / 2);
     pan_ = -rotated_center * zoom_;
     update();
 }
 
 void reference_window::ResetViewToActualSize()
 {
-    zoom_ = 1.0;
+    zoom_ = 1;
     pan_ = board_.Empty() ? QPointF()
                           : -RotateReferencePoint(rotation_deg_, board_.Bounds().center());
     update();
@@ -97,8 +97,8 @@ void reference_window::ResetViewToActualSize()
 
 QPointF reference_window::ViewCenter() const noexcept
 {
-    return QPointF(static_cast<double>(ui->imageView->width()) * 0.5,
-                   static_cast<double>(ui->imageView->height()) * 0.5);
+    return QPointF(static_cast<double>(ui->imageView->width()) / 2,
+                   static_cast<double>(ui->imageView->height()) / 2);
 }
 
 QPointF reference_window::PlacementForNewImage() const

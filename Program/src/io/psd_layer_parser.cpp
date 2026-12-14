@@ -9,8 +9,8 @@ namespace Draw {
 namespace {
 
 constexpr uint16_t kPsdResourceResolution = 0x03ED;
-constexpr double kPsdDpiFixedScale = 65536.0;
-constexpr double kPsdDefaultDpi = 300.0;
+constexpr double kPsdDpiFixedScale = 65536;
+constexpr double kPsdDefaultDpi = 300;
 constexpr size_t kIndexedPaletteEntries = 256;
 constexpr uint8_t kPsdFlagTransparencyProtected = 0x01;
 constexpr uint8_t kPsdFlagHidden = 0x02;

@@ -17,7 +17,7 @@ namespace Draw {
 namespace {
 
 constexpr size_t kKraMaxFileBytes = 512u * 1024u * 1024u;
-constexpr double kKraDefaultDpi = 300.0;
+constexpr double kKraDefaultDpi = 300;
 constexpr uint8_t kMaxAlpha = 255;
 
 struct KraNode {
@@ -164,7 +164,7 @@ double AttrDouble(const KraNode& node, const char* key, double def) noexcept {
     if (it == node.attrs.end() || it->second.empty()) return def;
     char* end = nullptr;
     const double v = std::strtod(it->second.c_str(), &end);
-    return (end != it->second.c_str() && v > 0.0) ? v : def;
+    return (end != it->second.c_str() && v > 0) ? v : def;
 }
 
 BlendMode MapKraBlendMode(std::string_view op) noexcept {

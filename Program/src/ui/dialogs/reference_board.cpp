@@ -9,7 +9,7 @@ std::optional<size_t> ReferenceBoard::Add(const QImage& image, const QPointF& ce
     if (image.isNull()) {
         return std::nullopt;
     }
-    items_.push_back(Item{image, center, 1.0, 0.0});
+    items_.push_back(Item{image, center, 1, 0});
     return items_.size() - 1;
 }
 
@@ -58,13 +58,13 @@ void ReferenceBoard::Rotate(size_t index, double degrees) {
 }
 
 bool ReferenceBoard::Contains(const Item& item, const QPointF& board_point) noexcept {
-    if (item.image.isNull() || item.scale <= 0.0) {
+    if (item.image.isNull() || item.scale <= 0) {
         return false;
     }
     const QPointF local =
         RotateReferencePoint(-item.rotation_deg, board_point - item.center) / item.scale;
-    const double half_w = static_cast<double>(item.image.width()) * 0.5;
-    const double half_h = static_cast<double>(item.image.height()) * 0.5;
+    const double half_w = static_cast<double>(item.image.width()) / 2;
+    const double half_h = static_cast<double>(item.image.height()) / 2;
     return std::abs(local.x()) <= half_w && std::abs(local.y()) <= half_h;
 }
 
@@ -85,8 +85,8 @@ QColor ReferenceBoard::ColorAt(const QPointF& board_point) const {
         }
         const QPointF local =
             RotateReferencePoint(-item.rotation_deg, board_point - item.center) / item.scale;
-        const double x = local.x() + static_cast<double>(item.image.width()) * 0.5;
-        const double y = local.y() + static_cast<double>(item.image.height()) * 0.5;
+        const double x = local.x() + static_cast<double>(item.image.width()) / 2;
+        const double y = local.y() + static_cast<double>(item.image.height()) / 2;
         return item.image.pixelColor(static_cast<int>(x), static_cast<int>(y));
     }
     return {};
@@ -94,16 +94,16 @@ QColor ReferenceBoard::ColorAt(const QPointF& board_point) const {
 
 QRectF ReferenceBoard::Bounds() const noexcept {
     bool has_point = false;
-    double min_x = 0.0;
-    double min_y = 0.0;
-    double max_x = 0.0;
-    double max_y = 0.0;
+    double min_x = 0;
+    double min_y = 0;
+    double max_x = 0;
+    double max_y = 0;
     for (const Item& item : items_) {
         if (item.image.isNull()) {
             continue;
         }
-        const double half_w = static_cast<double>(item.image.width()) * 0.5 * item.scale;
-        const double half_h = static_cast<double>(item.image.height()) * 0.5 * item.scale;
+        const double half_w = static_cast<double>(item.image.width()) / 2 * item.scale;
+        const double half_h = static_cast<double>(item.image.height()) / 2 * item.scale;
         const QPointF corners[4] = {
             QPointF(-half_w, -half_h), QPointF(half_w, -half_h),
             QPointF(half_w, half_h),   QPointF(-half_w, half_h)

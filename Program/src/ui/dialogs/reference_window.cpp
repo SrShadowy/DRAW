@@ -135,7 +135,7 @@ void reference_window::ConnectButtons()
     connect(ui->btnOpen, &QPushButton::clicked, this, &reference_window::OpenImages);
     connect(ui->btnPaste, &QPushButton::clicked, this, &reference_window::PasteFromClipboard);
     connect(ui->btnZoomOut, &QPushButton::clicked, this,
-            [this]() { ZoomAt(ViewCenter(), 1.0 / kZoomStep); });
+            [this]() { ZoomAt(ViewCenter(), 1 / kZoomStep); });
     connect(ui->btnZoomIn, &QPushButton::clicked, this,
             [this]() { ZoomAt(ViewCenter(), kZoomStep); });
     connect(ui->btnFit, &QPushButton::clicked, this, &reference_window::FitToView);
@@ -177,8 +177,8 @@ void reference_window::SetImage(const QImage &image)
 {
     board_ = ReferenceBoard{};
     selected_ = -1;
-    zoom_ = 1.0;
-    rotation_deg_ = 0.0;
+    zoom_ = 1;
+    rotation_deg_ = 0;
     pan_ = QPointF();
     if (!image.isNull()) {
         const auto index = board_.Add(image, QPointF());
@@ -221,16 +221,16 @@ void reference_window::AddImages(const QList<QImage> &images)
     }
 
     // Lote (abrir vários arquivos): entra em fila, centrado na vista, e o quadro se ajusta no fim.
-    double total = 0.0;
+    double total = 0;
     for (const QImage& image : valid) {
         total += static_cast<double>(image.width()) + kImageGap;
     }
     const QPointF center = BoardPointAt(ViewCenter());
-    double x = center.x() - total * 0.5;
+    double x = center.x() - total / 2;
     int last = -1;
     for (const QImage& image : valid) {
         const double width = static_cast<double>(image.width());
-        const auto index = board_.Add(image, QPointF(x + width * 0.5, center.y()));
+        const auto index = board_.Add(image, QPointF(x + width / 2, center.y()));
         if (index) {
             last = static_cast<int>(*index);
         }

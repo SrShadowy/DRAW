@@ -6,15 +6,58 @@
 #include <cstring>
 #include <initializer_list>
 
+#ifdef _WIN32
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <system_error>
+#endif
+
 namespace {
 
 using TestMain = int (*)(int, char**);
 
-// Conjunto (draw_suite_group): roda os testes em sequência e para no primeiro que falhar.
-int RunGroup(std::initializer_list<TestMain> members, int argc, char** argv) {
-    for (TestMain run : members) {
-        const int rc = run(argc, argv);
+// Cada teste começa sem estado deixado por outro. No Linux os testes de interface apontam HOME/XDG
+// para uma pasta temporária antes de criar o QApplication. No Windows o Qt acha a pasta de dados
+// pelo sistema, não por variável de ambiente: todos os testes do executável dividiriam
+// %APPDATA%\<executável>, e o que um deixasse (layout, diário de sessão, autosave) mudaria o
+// seguinte, até travar num diálogo de recuperação. Aqui essas pastas são apagadas antes de cada
+// teste. São as do executável de TESTE (o nome dele, que começa com "test_"), nunca as do DRAW.
+#ifdef _WIN32
+void ResetAppDataForTest(const char* argv0) {
+    const std::string name = std::filesystem::path(argv0).stem().string();
+    if (name.rfind("test_", 0) != 0) {
+        return;
+    }
+    for (const char* variable : {"APPDATA", "LOCALAPPDATA"}) {
+        const char* base = std::getenv(variable);
+        if (base == nullptr || *base == '\0') {
+            continue;
+        }
+        std::error_code ignored;
+        std::filesystem::remove_all(std::filesystem::path(base) / name, ignored);
+        std::filesystem::remove_all(std::filesystem::path(base) / "qttest" / name, ignored);   // QStandardPaths em modo de teste
+    }
+}
+#else
+void ResetAppDataForTest(const char*) {}
+#endif
+
+struct GroupMember {
+    const char* name;
+    TestMain run;
+};
+
+// Conjunto (draw_suite_member): roda os testes em sequência e para no primeiro que falhar. O nome
+// de cada um sai antes de ele começar: se um assert abortar o processo, a saída diz quem era.
+int RunGroup(const char* group, std::initializer_list<GroupMember> members, int argc, char** argv) {
+    for (const GroupMember& member : members) {
+        std::fprintf(stderr, "[%s] %s\n", group, member.name);
+        std::fflush(stderr);
+        ResetAppDataForTest(argv[0]);
+        const int rc = member.run(argc, argv);
         if (rc != 0) {
+            std::fprintf(stderr, "[%s] %s falhou (codigo %d)\n", group, member.name, rc);
             return rc;
         }
     }
@@ -42,6 +85,7 @@ int main(int argc, char** argv) {
         for (const SuiteCase& c : kCases) {
             if (std::strcmp(c.name, argv[1]) == 0) {
                 argv[1] = argv[0];   // o teste vê o próprio nome em argv[0], como antes
+                ResetAppDataForTest(argv[0]);
                 return c.run(argc - 1, argv + 1);
             }
         }

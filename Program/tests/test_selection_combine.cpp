@@ -239,7 +239,7 @@ static void TestRevisionChanges() {
     assert(other.Revision() != r1);
 }
 
-int main() {
+int main(int, char**) {
     TestAddDisjointRects();
     TestSubtractHole();
     TestSubtractEverythingClears();

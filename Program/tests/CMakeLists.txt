@@ -54,21 +54,30 @@ function(draw_suite_test SUITE CTEST_NAME SOURCE)
     set_property(GLOBAL APPEND PROPERTY DRAW_SUITE_${SUITE}_CTEST ${CTEST_NAME})
 endfunction()
 
-# Vários testes pequenos numa entrada só do CTest: rodam em sequência no mesmo processo e param no
-# primeiro que falhar (a mensagem do assert diz o arquivo). Cada um continua rodando sozinho:
-# `<grupo> <Nome>`. Uso: draw_suite_group(<grupo> <NomeDoConjunto> <Nome> arquivo.cpp <Nome> arquivo.cpp ...)
-function(draw_suite_group SUITE CTEST_NAME)
-    set(fns "")
+# Teste pequeno (centésimos de segundo) dentro de um CONJUNTO: os testes do conjunto dividem UMA
+# entrada do CTest, rodam em sequência no mesmo processo e param no primeiro que falhar (a saída
+# diz qual estava rodando). Abrir um processo por teste custa mais que o teste: no Wine são ~5 s
+# cada. Cada um continua rodando sozinho: `<grupo> <Nome>`. Só entra aqui teste que não depende
+# de começar com o processo limpo; os que montam a janela inteira ou medem tempo ficam em
+# draw_suite_test. O nome do conjunto não pode repetir o de um teste.
+function(draw_suite_member SUITE GROUP NAME SOURCE)
+    draw_suite_case(${SUITE} ${NAME} ${SOURCE})
+    get_filename_component(stem ${SOURCE} NAME_WE)
+    get_property(groups GLOBAL PROPERTY DRAW_SUITE_${SUITE}_GROUPS)
+    if (NOT "${GROUP}" IN_LIST groups)
+        set_property(GLOBAL APPEND PROPERTY DRAW_SUITE_${SUITE}_GROUPS ${GROUP})
+        set_property(GLOBAL APPEND PROPERTY DRAW_SUITE_${SUITE}_CTEST ${GROUP})
+    endif()
+    set_property(GLOBAL APPEND PROPERTY DRAW_SUITE_${SUITE}_GROUP_${GROUP} "${NAME}:draw_test_${stem}")
+endfunction()
+
+# Um conjunto declarado de uma vez: draw_suite_group(<grupo> <Conjunto> <Nome> arquivo.cpp <Nome> arquivo.cpp ...)
+function(draw_suite_group SUITE GROUP)
     set(pairs ${ARGN})
     while(pairs)
         list(POP_FRONT pairs name source)
-        draw_suite_case(${SUITE} ${name} ${source})
-        get_filename_component(stem ${source} NAME_WE)
-        list(APPEND fns draw_test_${stem})
+        draw_suite_member(${SUITE} ${GROUP} ${name} ${source})
     endwhile()
-    string(REPLACE ";" "," joined "${fns}")
-    set_property(GLOBAL APPEND PROPERTY DRAW_SUITE_${SUITE}_GROUPS "${CTEST_NAME}:${joined}")
-    set_property(GLOBAL APPEND PROPERTY DRAW_SUITE_${SUITE}_CTEST ${CTEST_NAME})
 endfunction()
 
 function(draw_finalize_suite SUITE QT_LIBS)
@@ -85,14 +94,18 @@ function(draw_finalize_suite SUITE QT_LIBS)
         string(APPEND SUITE_DECLS "int ${fn}(int, char**);\n")
         string(APPEND SUITE_ROWS "    {\"${name}\", &${fn}},\n")
     endforeach()
-    foreach(entry IN LISTS groups)
-        string(REPLACE ":" ";" parts "${entry}")
-        list(GET parts 0 name)
-        list(GET parts 1 joined)
-        string(REPLACE "," ", &" members "${joined}")
-        string(APPEND SUITE_DECLS "int draw_group_${name}(int argc, char** argv) {\n"
-                                  "    return RunGroup({&${members}}, argc, argv);\n}\n")
-        string(APPEND SUITE_ROWS "    {\"${name}\", &draw_group_${name}},\n")
+    foreach(group IN LISTS groups)
+        get_property(members GLOBAL PROPERTY DRAW_SUITE_${SUITE}_GROUP_${group})
+        set(member_rows "")
+        foreach(entry IN LISTS members)
+            string(REPLACE ":" ";" parts "${entry}")
+            list(GET parts 0 name)
+            list(GET parts 1 fn)
+            string(APPEND member_rows "        {\"${name}\", &${fn}},\n")
+        endforeach()
+        string(APPEND SUITE_DECLS "int draw_group_${group}(int argc, char** argv) {\n"
+                                  "    return RunGroup(\"${group}\", {\n${member_rows}    }, argc, argv);\n}\n")
+        string(APPEND SUITE_ROWS "    {\"${group}\", &draw_group_${group}},\n")
     endforeach()
     configure_file(${CMAKE_CURRENT_SOURCE_DIR}/suite_main.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/${SUITE}_main.cpp @ONLY)
     add_executable(${SUITE} ${sources} ${CMAKE_CURRENT_BINARY_DIR}/${SUITE}_main.cpp)
@@ -107,57 +120,57 @@ function(draw_finalize_suite SUITE QT_LIBS)
     endforeach()
 endfunction()
 
-draw_suite_test(test_suite_engine EngineHeadless test_engine_headless.cpp)
+draw_suite_member(test_suite_engine CanvasEngine EngineHeadless test_engine_headless.cpp)
 
-draw_suite_test(test_suite_engine ViewState test_view_state.cpp)
+draw_suite_member(test_suite_engine CanvasEngine ViewState test_view_state.cpp)
 
-draw_suite_test(test_suite_engine CanvasRecoveryHistory test_canvas_recovery_history.cpp)
+draw_suite_member(test_suite_engine CanvasEngine CanvasRecoveryHistory test_canvas_recovery_history.cpp)
 
 # F44 — tamanho do canvas: crescer/diminuir com âncora, DPI, máscara, umidade, seleção, Linework
 # e o snapshot de um passo de desfazer.
-draw_suite_test(test_suite_engine CanvasResize test_canvas_resize.cpp)
+draw_suite_member(test_suite_engine CanvasEngine CanvasResize test_canvas_resize.cpp)
 # F25 — máscara de camada: compositor, criar/excluir/aplicar, desfazer e .draw.
-draw_suite_test(test_suite_engine LayerMask test_layer_mask.cpp)
+draw_suite_member(test_suite_engine LayersEngine LayerMask test_layer_mask.cpp)
 # F38/F39a — grupos aninhados (visibilidade e opacidade pela cadeia) e alvos de mover/transformar.
-draw_suite_test(test_suite_engine LayerTree test_layer_tree.cpp)
+draw_suite_member(test_suite_engine LayersEngine LayerTree test_layer_tree.cpp)
 # F52 — Mesclar visíveis e Achatar imagem (mesma imagem do compositor, um passo de desfazer).
-draw_suite_test(test_suite_engine LayerMerge test_layer_merge.cpp)
+draw_suite_member(test_suite_engine LayersEngine LayerMerge test_layer_merge.cpp)
 # Caneta e borracha de seleção: o traço de borda dura vira seleção (núcleo).
-draw_suite_test(test_suite_engine SelectionStroke test_selection_stroke.cpp)
+draw_suite_member(test_suite_engine BrushStrokeEngine SelectionStroke test_selection_stroke.cpp)
 # Carimbo grande do modo Cor fixado por hash (miolo de ladrilhos inteiros e borda esfumada).
-draw_suite_test(test_suite_engine LargeDabGolden test_large_dab_golden.cpp)
+draw_suite_member(test_suite_engine BrushStrokeEngine LargeDabGolden test_large_dab_golden.cpp)
 
-draw_add_test(test_move_tool MoveTool ""
-    test_move_tool.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/tools/move_tool.cpp
-)
+# Ferramentas sem Qt e sem a biblioteca de interface (mover e seleção): um executável só, que
+# compila as fontes de tools/ direto, e uma entrada no CTest. Fechado mais abaixo, junto da lista
+# de fontes da seleção.
+draw_suite_member(test_suite_tools ToolsNoQt MoveTool test_move_tool.cpp)
 
-draw_suite_test(test_suite_engine Filters test_filters.cpp)
+draw_suite_member(test_suite_engine CanvasEngine Filters test_filters.cpp)
 
-draw_suite_test(test_suite_engine WandCropUndo test_wand_crop_undo.cpp)
+draw_suite_member(test_suite_engine CanvasEngine WandCropUndo test_wand_crop_undo.cpp)
 
-draw_suite_test(test_suite_engine LineworkModel test_linework_model.cpp)
+draw_suite_member(test_suite_engine LineworkEngine LineworkModel test_linework_model.cpp)
 
-draw_suite_test(test_suite_engine LineworkIO test_linework_io.cpp)
+draw_suite_member(test_suite_engine LineworkEngine LineworkIO test_linework_io.cpp)
 set_property(SOURCE test_linework_io.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     DRAW_TEST_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden"
     DRAW_TEST_TMP_PREFIX="io"
 )
 
-draw_suite_test(test_suite_engine LineworkIORobustness test_linework_io_robustness.cpp)
+draw_suite_member(test_suite_engine LineworkEngine LineworkIORobustness test_linework_io_robustness.cpp)
 set_property(SOURCE test_linework_io_robustness.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     DRAW_TEST_TMP_PREFIX="rob"
 )
 
-draw_suite_test(test_suite_engine LineworkEditing test_linework_editing.cpp)
+draw_suite_member(test_suite_engine LineworkEngine LineworkEditing test_linework_editing.cpp)
 
-draw_suite_test(test_suite_ui LineworkUi test_linework_ui.cpp)
+draw_suite_member(test_suite_ui ToolsUi LineworkUi test_linework_ui.cpp)
 # F38/F39 — grupos no canvas real: olho do grupo de cima, mover e Ctrl+T no conteúdo do grupo.
-draw_suite_test(test_suite_ui GroupGesturesUi test_group_gestures_ui.cpp)
+draw_suite_member(test_suite_ui LayersUi GroupGesturesUi test_group_gestures_ui.cpp)
 # Caneta e borracha de seleção no canvas real e no painel de ferramentas.
-draw_suite_test(test_suite_ui SelectionBrushUi test_selection_brush_ui.cpp)
+draw_suite_member(test_suite_ui ToolsUi SelectionBrushUi test_selection_brush_ui.cpp)
 
-draw_suite_test(test_suite_engine LineworkHistory test_linework_history.cpp)
+draw_suite_member(test_suite_engine LineworkEngine LineworkHistory test_linework_history.cpp)
 
 # Ferramenta de seleção sem a biblioteca de interface. F23f: a varinha usa a detecção do balde
 # (C++ puro, sem Qt), que vem junto.
@@ -170,8 +183,10 @@ set(SELECTION_TOOL_TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/tools/bucket_source.cpp
 )
 
-draw_add_test(test_selection_combine SelectionCombine ""
-    test_selection_combine.cpp
+draw_suite_member(test_suite_tools ToolsNoQt SelectionCombine test_selection_combine.cpp)
+draw_finalize_suite(test_suite_tools "")
+target_sources(test_suite_tools PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/tools/move_tool.cpp
     ${SELECTION_TOOL_TEST_SOURCES}
 )
 
@@ -185,7 +200,7 @@ target_compile_definitions(test_golden_replay PRIVATE
     DRAW_TEST_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden"
 )
 
-draw_suite_test(test_suite_ui LayerColor test_layer_color.cpp)
+draw_suite_member(test_suite_ui HeadlessUi LayerColor test_layer_color.cpp)
 
 draw_suite_test(test_suite_ui TileComposite test_tile_composite.cpp)
 
@@ -195,38 +210,38 @@ draw_add_test(test_memory_pruning MemoryPruning Qt6::Gui
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/qt_bridge/qt_raster_codec.cpp
 )
 
-draw_suite_test(test_suite_ui LayerClipboard test_layer_clipboard.cpp)
+draw_suite_member(test_suite_ui LayersUi LayerClipboard test_layer_clipboard.cpp)
 
-draw_suite_test(test_suite_ui LayerThumbnail test_layer_thumbnail.cpp)
+draw_suite_member(test_suite_ui LayersUi LayerThumbnail test_layer_thumbnail.cpp)
 
 draw_suite_test(test_suite_ui PerfMonitor test_perf_monitor.cpp)
 
-draw_suite_test(test_suite_ui AboutDialog test_about_dialog.cpp)
+draw_suite_member(test_suite_ui DialogsUi AboutDialog test_about_dialog.cpp)
 
-draw_suite_test(test_suite_ui LayerSelection test_layer_selection.cpp)
+draw_suite_member(test_suite_ui LayersUi LayerSelection test_layer_selection.cpp)
 
-draw_suite_test(test_suite_ui StatePersistence test_state_persistence.cpp)
+draw_suite_member(test_suite_ui SettingsUi StatePersistence test_state_persistence.cpp)
 
-draw_suite_test(test_suite_ui BusyOverlay test_busy_overlay.cpp)
+draw_suite_member(test_suite_ui DialogsUi BusyOverlay test_busy_overlay.cpp)
 
-draw_suite_test(test_suite_ui Theme test_theme.cpp)
+draw_suite_member(test_suite_ui DialogsUi Theme test_theme.cpp)
 
-draw_suite_test(test_suite_ui IOFormats test_io_formats.cpp)
+draw_suite_member(test_suite_ui DialogsUi IOFormats test_io_formats.cpp)
 
-draw_suite_test(test_suite_ui ToolsSuite test_tools_suite.cpp)
+draw_suite_member(test_suite_ui ToolsUi ToolsSuite test_tools_suite.cpp)
 
-draw_suite_test(test_suite_ui BrushPipeline test_brush_pipeline.cpp)
+draw_suite_member(test_suite_ui BrushUi BrushPipeline test_brush_pipeline.cpp)
 
-draw_suite_test(test_suite_ui CompositorLayers test_compositor_layers.cpp)
+draw_suite_member(test_suite_ui DialogsUi CompositorLayers test_compositor_layers.cpp)
 
 # F11 — Canvas flutuante: atalhos e drop sobrevivem ao reparent; geometria persiste.
 # F15 — rolar o painel com o cursor sobre um slider nao pode mexer no pincel (Caneta G "sem riscar").
-draw_suite_test(test_suite_ui ToolPanelWheel test_tool_panel_wheel.cpp)
+draw_suite_member(test_suite_ui ToolsUi ToolPanelWheel test_tool_panel_wheel.cpp)
 # F47 — digitar o valor nos sliders do pincel (tamanho em px e as linhas em %).
-draw_suite_test(test_suite_ui BrushValueTyping test_brush_value_typing.cpp)
+draw_suite_member(test_suite_ui BrushUi BrushValueTyping test_brush_value_typing.cpp)
 
 # Atalhos B/P/E e botões da faixa voltam ao último item usado na categoria (pincel/preset).
-draw_suite_test(test_suite_ui ToolSelectionMemory test_tool_selection_memory.cpp)
+draw_suite_member(test_suite_ui ToolsUi ToolSelectionMemory test_tool_selection_memory.cpp)
 
 draw_suite_test(test_suite_ui FloatingCanvas test_floating_canvas.cpp)
 
@@ -240,37 +255,37 @@ draw_suite_test(test_suite_ui StrokeRepaint test_stroke_repaint.cpp)
 draw_suite_test(test_suite_ui CursorRingRegion test_cursor_ring_region.cpp)
 
 # F28 — vista em preto e branco: so na apresentacao (I7), sem tocar no documento.
-draw_suite_test(test_suite_ui ViewGrayscale test_view_grayscale.cpp)
+draw_suite_member(test_suite_ui ColorUi ViewGrayscale test_view_grayscale.cpp)
 
 # F29 — janela de referencia (fora do documento).
-draw_suite_test(test_suite_ui ReferenceImage test_reference_image.cpp)
+draw_suite_member(test_suite_ui DialogsUi ReferenceImage test_reference_image.cpp)
 
 # F30 — cores recentes e paleta extraida de imagem (settings.bin + amostras).
-draw_suite_test(test_suite_ui ColorPalette test_color_palette.cpp)
+draw_suite_member(test_suite_ui ColorUi ColorPalette test_color_palette.cpp)
 
-draw_suite_test(test_suite_engine SmudgeDirection test_smudge_direction.cpp)
+draw_suite_member(test_suite_engine BrushStrokeEngine SmudgeDirection test_smudge_direction.cpp)
 
 draw_suite_test(test_suite_engine SmudgeMix test_smudge_mix.cpp)
-draw_suite_test(test_suite_engine Bristles test_bristles.cpp)
+draw_suite_member(test_suite_engine BrushStrokeEngine Bristles test_bristles.cpp)
 
-draw_suite_test(test_suite_engine CanvasSnapshot test_canvas_snapshot.cpp)
+draw_suite_member(test_suite_engine CanvasEngine CanvasSnapshot test_canvas_snapshot.cpp)
 
 # Mesclagem Normal em SSE2: igual à conta de referência, bit a bit.
-draw_suite_test(test_suite_engine BlendRowNormal test_blend_row_normal.cpp)
+draw_suite_member(test_suite_engine BlendRows BlendRowNormal test_blend_row_normal.cpp)
 
 # Demais modos em SSE2 e linha preparada (máscara, recorte, cor de camada): iguais à referência.
-draw_suite_test(test_suite_engine BlendRowModes test_blend_row_modes.cpp)
+draw_suite_member(test_suite_engine BlendRows BlendRowModes test_blend_row_modes.cpp)
 
 draw_suite_test(test_suite_ui AutosaveAsync test_autosave_async.cpp)
 
 draw_suite_test(test_suite_ui ImmersiveMode test_immersive_mode.cpp)
 
 # F9a — preferencias do usuario (settings.bin): round-trip, sanitizacao, corrupcao, migracao.
-draw_suite_test(test_suite_ui UserSettings test_user_settings.cpp)
+draw_suite_member(test_suite_ui SettingsUi UserSettings test_user_settings.cpp)
 
 # F9b/F9c — perfis de layout (workspaces.bin): Default imutavel, fallback, saveState restaurado.
 # Nivel puro: io/workspaces + Store Qt, sem montar a janela.
-draw_suite_test(test_suite_ui WorkspaceProfiles test_workspace_profiles.cpp)
+draw_suite_member(test_suite_ui SettingsUi WorkspaceProfiles test_workspace_profiles.cpp)
 # Nivel UI: StartMain real (saveState byte a byte, TAB, dialogo de Preferencias).
 draw_suite_test(test_suite_ui WorkspaceProfilesUi test_workspace_profiles_ui.cpp)
 
@@ -284,10 +299,10 @@ draw_add_test(test_shortcut_registry ShortcutRegistry Qt6::Gui
 draw_suite_test(test_suite_ui ShortcutsUi test_shortcuts_ui.cpp)
 
 # F50 — "Abrir recente": lista no settings.bin e submenu do menu Arquivo.
-draw_suite_test(test_suite_ui RecentFilesUi test_recent_files_ui.cpp)
+draw_suite_member(test_suite_ui SettingsUi RecentFilesUi test_recent_files_ui.cpp)
 
 # F43 — formatos do seletor de cor (triângulo, esfera cromática, quadrado) e sliders debaixo da roda.
-draw_suite_test(test_suite_ui ColorWheelShapes test_color_wheel_shapes.cpp)
+draw_suite_member(test_suite_ui ColorUi ColorWheelShapes test_color_wheel_shapes.cpp)
 
 # F16 — editor de tema (Preferencias -> Interface): pagina gerada do esquema, preview ao vivo.
 draw_suite_test(test_suite_ui ThemeEditor test_theme_editor.cpp)
@@ -312,31 +327,31 @@ if (OpenMP_CXX_FOUND)
 endif()
 
 # F14 — previa do convidado nao muda ao soltar com commits atrasados (rebase na replica).
-draw_suite_test(test_suite_net CoopReplicaRebase test_coop_replica_rebase.cpp)
+draw_suite_member(test_suite_net CoopModel CoopReplicaRebase test_coop_replica_rebase.cpp)
 
 # F14/C3a — estrutura de camadas e pastas sem rede: arvore, diferenca, regras de dono (ficha 16 §6c).
-draw_suite_test(test_suite_net CoopLayerTree test_coop_layer_tree.cpp)
+draw_suite_member(test_suite_net CoopModel CoopLayerTree test_coop_layer_tree.cpp)
 
 # F14 — backlog P1: TCP_NODELAY, FrameDecoder sem lixo, Ping estrito, lote de StrokePoints.
 draw_suite_test(test_suite_net CoopP1Latency test_coop_p1_latency.cpp)
 
 # F14 — broadcast: codifica o quadro uma vez em vez de uma vez por peer.
-draw_suite_test(test_suite_net CoopBroadcast test_coop_broadcast.cpp)
+draw_suite_member(test_suite_net CoopLoopback CoopBroadcast test_coop_broadcast.cpp)
 
 # F14/C4 — refazer cooperativo (espelha o UNDO_REQUEST).
-draw_suite_test(test_suite_net CoopRedo test_coop_redo.cpp)
+draw_suite_member(test_suite_net CoopLoopback CoopRedo test_coop_redo.cpp)
 
 # F14/P2 — lacunas de robustez: versao obrigatoria, Pong pre-auth, base_seq, redes virtuais.
 draw_suite_test(test_suite_net CoopP2Gaps test_coop_p2_gaps.cpp)
 
 # F14/C3b — codec de Linework no fio, delta do modelo e id alocado pelo Host.
-draw_suite_test(test_suite_net CoopLinework test_coop_linework.cpp)
+draw_suite_member(test_suite_net CoopModel CoopLinework test_coop_linework.cpp)
 
 # F14/C3b — Linework pela rede: Host + 2 convidados, ids alocados pelo Host, modelo + pixels.
-draw_suite_test(test_suite_net CoopLineworkSession test_coop_linework_session.cpp)
+draw_suite_member(test_suite_net CoopLoopback CoopLineworkSession test_coop_linework_session.cpp)
 
 # F14/C3a — estrutura de camadas pela rede (loopback): Host + 2 convidados, pastas/mesclar/duplicar.
-draw_suite_test(test_suite_net CoopLayerSession test_coop_layer_session.cpp)
+draw_suite_member(test_suite_net CoopLoopback CoopLayerSession test_coop_layer_session.cpp)
 
 # F14 — sonda de sessao REAL entre maquinas (Linux x Windows na LAN/VPN). NAO e teste do CTest:
 # o visitante compara a previa de cada traco ao soltar com o resultado oficial do anfitriao.
@@ -346,25 +361,25 @@ target_link_libraries(coop_session_probe PRIVATE draw_net Qt6::Network)
 set_target_properties(coop_session_probe PROPERTIES AUTOUIC OFF AUTORCC OFF)
 
 # F14/C1 — Draw Coop: protocolo de fio (codificacao pura, sem rede).
-draw_suite_test(test_suite_net NetProtocol test_net_protocol.cpp)
+draw_suite_member(test_suite_net CoopModel NetProtocol test_net_protocol.cpp)
 
 # F14/C1 — Draw Coop: sessao real em loopback (Host + clientes, TCP em 127.0.0.1).
-draw_suite_test(test_suite_net CoopSession test_coop_session.cpp)
+draw_suite_member(test_suite_net CoopLoopback CoopSession test_coop_session.cpp)
 
 # F14/C1 — Draw Coop na interface: menu Conexao, aba da sala e cursores remotos.
-draw_suite_test(test_suite_ui CoopUi test_coop_ui.cpp)
+draw_suite_member(test_suite_ui CoopPanelsUi CoopUi test_coop_ui.cpp)
 
 # F14/C2 — Draw Coop: mensagens de edicao (tracos, commits, camadas, permissoes).
-draw_suite_test(test_suite_net NetEditProtocol test_net_edit_protocol.cpp)
+draw_suite_member(test_suite_net CoopModel NetEditProtocol test_net_edit_protocol.cpp)
 
 # F14/C2 — documento do Draw Coop sem rede (Host autoritativo + replicas, todos os modos de sala).
-draw_suite_test(test_suite_net CoopDocument test_coop_document.cpp)
+draw_suite_member(test_suite_net CoopModel CoopDocument test_coop_document.cpp)
 
 # F14/C2 — edicao do Draw Coop pela rede (loopback): convergencia, permissoes, entrada tardia.
-draw_suite_test(test_suite_net CoopEditSession test_coop_edit_session.cpp)
+draw_suite_member(test_suite_net CoopLoopback CoopEditSession test_coop_edit_session.cpp)
 
 # F14/C2 — ganchos de edicao do Draw Coop na interface (CanvasWidget e painel de Camadas).
-draw_suite_test(test_suite_ui CoopEditUi test_coop_edit_ui.cpp)
+draw_suite_member(test_suite_ui CoopPanelsUi CoopEditUi test_coop_edit_ui.cpp)
 
 # F14/C2 — ponta a ponta pela interface (duas janelas, menu Conexao, pintura com mouse).
 draw_suite_test(test_suite_ui CoopE2EUi test_coop_e2e_ui.cpp)
@@ -380,10 +395,16 @@ draw_suite_test(test_suite_net CoopHardening test_coop_hardening.cpp)
 draw_suite_test(test_suite_net CoopResume test_coop_resume.cpp)
 
 # Importar pincel .abr (SPEC-005). Nivel puro: leitor em io/, vetores sintetizados, toda truncagem.
-draw_suite_test(test_suite_engine AbrReader test_abr_reader.cpp)
-# Ponte Qt: PNG das pontas + presets; a ponta recarregada do PNG e identica a mascara.
-draw_add_test(test_abr_import AbrImport Qt6::Gui
-    test_abr_import.cpp
+draw_suite_member(test_suite_engine FileReaders AbrReader test_abr_reader.cpp)
+# Ponte Qt da importação de pincéis (só Qt Gui, sem Widgets nem a biblioteca de interface): PNG das
+# pontas + presets do .abr (a ponta recarregada do PNG é idêntica à máscara) e pontas/presets do
+# GIMP/Krita (SPEC-006). Os dois testes dividem um executável (as fontes de src/ui/brush compilam
+# uma vez só) e uma entrada no CTest.
+draw_suite_group(test_suite_brush_import BrushImport
+    AbrImport test_abr_import.cpp
+    KritaBrushImport test_krita_brush_import.cpp)
+draw_finalize_suite(test_suite_brush_import Qt6::Gui)
+target_sources(test_suite_brush_import PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/abr_brush_import.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/brush_import.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/brush_mask_png.cpp
@@ -394,54 +415,43 @@ draw_add_test(test_abr_import AbrImport Qt6::Gui
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/qt_bridge/brush_tip_qt_adapter.cpp
 )
 
-# SPEC-006 — pontas do GIMP/Krita (.gbr/.gih) e presets do Krita (.kpp). Nivel puro + ponte Qt.
-draw_suite_test(test_suite_engine GbrReader test_gbr_reader.cpp)
-draw_add_test(test_krita_brush_import KritaBrushImport Qt6::Gui
-    test_krita_brush_import.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/abr_brush_import.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/brush_import.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/brush_mask_png.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/kpp_brush_import.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/kpp_dynamics.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/brush_texture_qt.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/brush/bundle_brush_import.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/qt_bridge/brush_tip_qt_adapter.cpp
-)
+# SPEC-006 — pontas do GIMP/Krita (.gbr/.gih) e presets do Krita (.kpp). Nivel puro.
+draw_suite_member(test_suite_engine FileReaders GbrReader test_gbr_reader.cpp)
 
 # SPEC-006 §6 — leitor zip minimo (stored/deflate, CRC, limites) para o .bundle do Krita.
-draw_suite_test(test_suite_engine ZipReader test_zip_reader.cpp)
+draw_suite_member(test_suite_engine FileReaders ZipReader test_zip_reader.cpp)
 
 # F24 — abertura de documentos .psd (Photoshop) e .kra (Krita).
-draw_suite_test(test_suite_engine PsdReader test_psd_reader.cpp)
-draw_suite_test(test_suite_engine KraReader test_kra_reader.cpp)
+draw_suite_member(test_suite_engine FileReaders PsdReader test_psd_reader.cpp)
+draw_suite_member(test_suite_engine FileReaders KraReader test_kra_reader.cpp)
 
 # F17 — variacao de carimbo: sorteio reproduzivel (I8), espalhamento/spray/tamanho/opacidade/rotacao,
 # ponta animada, desligado = traco identico, e o round-trip no draw_brushes.json.
-draw_suite_test(test_suite_engine DabVariation test_dab_variation.cpp)
+draw_suite_member(test_suite_engine BrushStrokeEngine DabVariation test_dab_variation.cpp)
 
 # F18 — modo Sketch: ligacoes entre passadas, ponta nao carimbada, raio, densidade reproduzivel, JSON.
-draw_suite_test(test_suite_engine SketchMode test_sketch_mode.cpp)
+draw_suite_member(test_suite_engine BrushStrokeEngine SketchMode test_sketch_mode.cpp)
 
 # F19 — textura de padrao (presa ao canvas, multiplicar/subtrair, forca pela pressao) e airbrush
 # pelo tempo do evento.
-draw_suite_test(test_suite_engine BrushTexture test_brush_texture.cpp)
+draw_suite_member(test_suite_engine BrushStrokeEngine BrushTexture test_brush_texture.cpp)
 
-draw_suite_test(test_suite_ui BucketOptions test_bucket_options.cpp)
+draw_suite_member(test_suite_ui ToolsUi BucketOptions test_bucket_options.cpp)
 
-draw_suite_test(test_suite_ui BucketReference test_bucket_reference.cpp)
+draw_suite_member(test_suite_ui HeadlessUi BucketReference test_bucket_reference.cpp)
 
-draw_suite_test(test_suite_ui BucketGestures test_bucket_gestures.cpp)
+draw_suite_member(test_suite_ui ToolsUi BucketGestures test_bucket_gestures.cpp)
 
 # F21a — catálogo de parâmetros do pincel (integridade; JSON, coop e estado guardam o que ele diz).
-draw_suite_test(test_suite_net BrushParamCatalog test_brush_param_catalog.cpp)
+draw_suite_member(test_suite_net CoopModel BrushParamCatalog test_brush_param_catalog.cpp)
 
 # F26 — forma automática (motor): tempo parado e reconhecimento.
-draw_suite_test(test_suite_engine AutoShape test_auto_shape.cpp)
+draw_suite_member(test_suite_engine BrushStrokeEngine AutoShape test_auto_shape.cpp)
 
 # F26 — forma automática no CanvasWidget real (tempo dos eventos, histórico de dois passos).
 draw_suite_test(test_suite_ui AutoShapeUi test_auto_shape_ui.cpp)
 # F45: toque e cópia da caneta (Windows Ink) não pintam.
-draw_suite_test(test_suite_ui InputFilter test_input_filter.cpp)
+draw_suite_member(test_suite_ui ToolsUi InputFilter test_input_filter.cpp)
 draw_suite_test(test_suite_ui PenButtonsUi test_pen_buttons_ui.cpp)
 # F36c: Ctrl+Alt + arrastar muda tamanho e densidade do pincel.
 draw_suite_test(test_suite_ui BrushDragUi test_brush_drag_ui.cpp)
@@ -456,7 +466,7 @@ draw_suite_test(test_suite_ui LayerMaskUi test_layer_mask_ui.cpp)
 draw_suite_test(test_suite_ui BrushEditor test_brush_editor.cpp)
 
 # F40 — pincéis organizados por sub-ferramenta (tópico) e tags: JSON, busca/filtro e editor.
-draw_suite_test(test_suite_ui BrushOrganization test_brush_organization.cpp)
+draw_suite_member(test_suite_ui BrushUi BrushOrganization test_brush_organization.cpp)
 
 # Editor de pincel, motor dos blocos (cada um leva centésimos de segundo; uma entrada só no CTest):
 #   Ribbon — bloco 7, fita (imagem dobrada ao longo do traço);
@@ -482,10 +492,10 @@ draw_suite_group(test_suite_engine BrushEditorEngine
 
 # F21h: tinta molhada entre traços (plano de umidade, pega, desfazer, mover). Fica no grupo de
 # interface porque o mover (tools/move_tool) está no draw_ui.
-draw_suite_test(test_suite_ui WetPaint test_wet_paint.cpp)
+draw_suite_member(test_suite_ui HeadlessUi WetPaint test_wet_paint.cpp)
 
 # F37 — aviso de atualização: comparação de versões e leitura da release (sem rede).
-draw_suite_test(test_suite_ui UpdateCheck test_update_check.cpp)
+draw_suite_member(test_suite_ui HeadlessUi UpdateCheck test_update_check.cpp)
 
 # Fecha os grupos (precisa vir depois de todos os draw_suite_test).
 draw_finalize_suite(test_suite_engine "")

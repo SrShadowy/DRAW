@@ -5,6 +5,7 @@
 #include <QPointF>
 #include <QRectF>
 #include <cmath>
+#include <numbers>
 #include <optional>
 #include <vector>
 
@@ -14,16 +15,17 @@ namespace Draw {
 // entram no histórico e não são exportadas (I7). Coordenadas do quadro em px da imagem na escala 1;
 // cada item tem centro, escala e giro próprios.
 
-inline constexpr double kReferencePi = 3.14159265358979323846;
-inline constexpr double kReferenceDegToRad = kReferencePi / 180.0;
+inline constexpr double kReferenceFullTurnDeg = 360;
+inline constexpr double kReferenceHalfTurnDeg = 180;
+inline constexpr double kReferenceDegToRad = std::numbers::pi / kReferenceHalfTurnDeg;
 
 // Normaliza para (-180, 180]; o mesmo intervalo que os botões de girar já usavam na F29.
 [[nodiscard]] inline double NormalizeReferenceAngle(double degrees) noexcept {
-    double norm = std::fmod(degrees, 360.0);
-    if (norm > 180.0) {
-        norm -= 360.0;
-    } else if (norm <= -180.0) {
-        norm += 360.0;
+    double norm = std::fmod(degrees, kReferenceFullTurnDeg);
+    if (norm > kReferenceHalfTurnDeg) {
+        norm -= kReferenceFullTurnDeg;
+    } else if (norm <= -kReferenceHalfTurnDeg) {
+        norm += kReferenceFullTurnDeg;
     }
     return norm;
 }
@@ -41,13 +43,13 @@ public:
     struct Item {
         QImage image;
         QPointF center;             // centro no quadro
-        double scale = 1.0;         // tamanho da própria imagem
-        double rotation_deg = 0.0;  // giro da própria imagem
+        double scale = 1;           // tamanho da própria imagem
+        double rotation_deg = 0;    // giro da própria imagem
     };
 
     static constexpr double kMinItemScale = 0.05;
-    static constexpr double kMaxItemScale = 16.0;
-    static constexpr double kItemRotationStepDeg = 5.0;
+    static constexpr double kMaxItemScale = 16;
+    static constexpr double kItemRotationStepDeg = 5;
 
     [[nodiscard]] bool Empty() const noexcept { return items_.empty(); }
     [[nodiscard]] size_t Count() const noexcept { return items_.size(); }

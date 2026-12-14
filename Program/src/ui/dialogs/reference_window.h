@@ -28,12 +28,12 @@ class reference_window : public QWidget
 
 public:
     static constexpr double kMinZoom = 0.05;
-    static constexpr double kMaxZoom = 16.0;
+    static constexpr double kMaxZoom = 16;
     static constexpr double kZoomStep = 1.25;
-    static constexpr double kRotationStepDeg = 15.0;
+    static constexpr double kRotationStepDeg = 15;
     static constexpr double kFitMargin = 0.92;
-    static constexpr double kImageGap = 24.0;
-    static constexpr double kSelectionPenWidth = 2.0;
+    static constexpr double kImageGap = 24;
+    static constexpr double kSelectionPenWidth = 2;
 
     explicit reference_window(QWidget *parent = nullptr);
     ~reference_window() override;
@@ -104,8 +104,8 @@ private:
 
     Ui::reference_window *ui;
     Draw::ReferenceBoard board_;
-    double zoom_ = 1.0;
-    double rotation_deg_ = 0.0;
+    double zoom_ = 1;
+    double rotation_deg_ = 0;
     QPointF pan_;
     int selected_ = -1;
     bool pick_mode_ = false;

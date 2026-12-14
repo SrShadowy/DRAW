@@ -44,7 +44,7 @@ void reference_window::PaintBoard(QPainter &painter, const QRect &area)
         painter.scale(item.scale, item.scale);
         const double width = static_cast<double>(item.image.width());
         const double height = static_cast<double>(item.image.height());
-        const QRectF rect(-width * 0.5, -height * 0.5, width, height);
+        const QRectF rect(-width / 2, -height / 2, width, height);
         painter.drawImage(rect.topLeft(), item.image);
         if (!pick_mode_ && static_cast<int>(i) == selected_) {
             QPen pen(QColor(90, 170, 255));
@@ -66,14 +66,14 @@ void reference_window::HandleWheel(QWheelEvent *wheel)
         return;
     }
     const QPointF pos = wheel->position();
-    const double step = delta > 0 ? kZoomStep : 1.0 / kZoomStep;
+    const double step = delta > 0 ? kZoomStep : 1 / kZoomStep;
     if (wheel->modifiers() & Qt::ControlModifier) {
         const int hit = board_.HitTest(BoardPointAt(pos));
         if (hit >= 0) {
             SelectImage(hit);
             const auto index = static_cast<size_t>(selected_);
             if (wheel->modifiers() & Qt::ShiftModifier) {
-                const double direction = delta > 0 ? 1.0 : -1.0;
+                const double direction = delta > 0 ? 1 : -1;
                 board_.Rotate(index, board_.At(index).rotation_deg +
                                          direction * ReferenceBoard::kItemRotationStepDeg);
             } else {
