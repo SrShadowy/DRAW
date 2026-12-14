@@ -58,8 +58,6 @@ function showPage(page, { focus }) {
 function setMenu(open) {
   topBar.classList.toggle('open', open);
   menu.setAttribute('aria-expanded', String(open));
-  if (open) showTopBar({ linger: 0 });
-  else if (!topBar.contains(document.activeElement)) scheduleTopHide();
 }
 menu.addEventListener('click', () => setMenu(!topBar.classList.contains('open')));
 topBar.querySelector('nav').addEventListener('click', (e) => {
@@ -69,74 +67,15 @@ document.addEventListener('click', (e) => {
   if (!topBar.contains(e.target)) setMenu(false);
 });
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') setMenu(false);
+  if (e.key === 'Escape') {
+    setMenu(false);
+    closeFormModal();
+  }
 });
 
-// Cabeçalho: a tela fica limpa, mas a navegação não some para sempre. No desktop ele
-// aparece quando o ponteiro chega ao topo, ao subir a página ou ao focar pelo teclado,
-// e se recolhe quando o ponteiro descansa longe dali. No toque, sobe e desce com a
-// rolagem. Movimento reduzido mantém a barra sempre visível.
-const hoverFine = matchMedia('(hover: hover) and (pointer: fine)');
-const TOP_ZONE_PX = 96;    // faixa do topo que traz a barra de volta
-const TOP_IDLE_MS = 2200;  // tempo de ponteiro parado antes de limpar a tela
-const TOP_INTRO_MS = 3200; // primeira visita: dá tempo de ler a navegação
+// Cabeçalho sempre visível para navegação imediata, sem esforço.
+topBar.classList.remove('is-hidden');
 let lastScroll = 0;
-let scrollQueued = false;
-let topTimer = 0;
-let pointerAtTop = false;
-
-function hideTopBar() {
-  if (calm() || topBar.classList.contains('open')) return;
-  topBar.classList.add('is-hidden');
-}
-
-function scheduleTopHide(ms = TOP_IDLE_MS) {
-  clearTimeout(topTimer);
-  if (!hoverFine.matches || calm()) return;
-  topTimer = setTimeout(() => {
-    if (pointerAtTop || topBar.contains(document.activeElement)) return;
-    hideTopBar();
-  }, ms);
-}
-
-function showTopBar({ linger = TOP_IDLE_MS } = {}) {
-  clearTimeout(topTimer);
-  topBar.classList.remove('is-hidden');
-  if (linger > 0) scheduleTopHide(linger);
-}
-
-addEventListener('pointermove', (e) => {
-  if (!hoverFine.matches || e.pointerType !== 'mouse') return;
-  const atTop = e.clientY <= TOP_ZONE_PX;
-  if (atTop && !pointerAtTop) showTopBar();
-  else if (!atTop && pointerAtTop) scheduleTopHide();
-  pointerAtTop = atTop;
-}, { passive: true });
-
-topBar.addEventListener('focusin', () => showTopBar({ linger: 0 }));
-topBar.addEventListener('focusout', () => {
-  if (!topBar.contains(document.activeElement)) scheduleTopHide();
-});
-
-function syncTopBar() {
-  const y = Math.max(0, scroller().scrollTop);
-  const goingDown = y > lastScroll;
-  if (goingDown && y > 80) hideTopBar();
-  else if (!goingDown) showTopBar();
-  lastScroll = y;
-  scrollQueued = false;
-}
-
-// O evento de rolagem de um elemento não sobe até a janela: escuta na captura e fica só com o
-// miolo da página que está à mostra.
-addEventListener('scroll', (e) => {
-  if (e.target !== scroller() || scrollQueued) return;
-  scrollQueued = true;
-  requestAnimationFrame(syncTopBar);
-}, { passive: true, capture: true });
-
-// Primeira visita: a barra aparece, dá tempo de ler e se recolhe.
-if (hoverFine.matches && !calm()) showTopBar({ linger: TOP_INTRO_MS });
 
 addEventListener('hashchange', () => {
   const next = pageFor(location.hash.slice(1));
@@ -414,14 +353,27 @@ document.getElementById('clear').addEventListener('click', () => ctx.clearRect(0
 // O canvas nasce numa página escondida: ajusta quando ela aparece.
 new ResizeObserver(resizePad).observe(pad);
 
-// Contato: o formulário só carrega quando pedem.
+// Contato: o formulário abre em modal sem empurrar a página para scroll.
 const formButton = document.getElementById('open-form');
+const closeFormButton = document.getElementById('close-form');
 const form = document.getElementById('form');
+
+function closeFormModal() {
+  if (!form || form.hidden) return;
+  form.hidden = true;
+  formButton.setAttribute('aria-expanded', 'false');
+  formButton.textContent = 'Responder aqui';
+}
+
 formButton.addEventListener('click', () => {
-  form.hidden = !form.hidden;
-  formButton.setAttribute('aria-expanded', String(!form.hidden));
-  formButton.textContent = form.hidden ? 'Responder aqui' : 'Fechar formulário';
-  if (!form.hidden) form.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
+  const opening = form.hidden;
+  form.hidden = !opening;
+  formButton.setAttribute('aria-expanded', String(opening));
+  formButton.textContent = opening ? 'Fechar formulário' : 'Responder aqui';
+});
+closeFormButton?.addEventListener('click', closeFormModal);
+form?.addEventListener('click', (e) => {
+  if (e.target === form) closeFormModal();
 });
 
 // Animações: segue o sistema até a pessoa escolher no botão.

@@ -165,7 +165,7 @@
         <article class="card tilt"><h3>Camadas</h3><p>15 modos de mesclagem, recorte, máscara, pastas e traços vetoriais com nós editáveis.</p></article>
         <article class="card tilt"><h3>Ferramentas</h3><p>Seleção, transformação, balde que fecha vãos, gradiente e forma automática.</p></article>
         <article class="card tilt"><h3>Vista</h3><p>Zoom, giro, espelho, preto e branco para conferir valores e janela de referência.</p></article>
-        <article class="card tilt"><h3>Arquivos</h3><p>Formato próprio <code>.draw</code> com salvamento automático. Abre e salva <code>.sai2</code>, exporta PNG, JPEG e BMP.</p></article>
+        <article class="card tilt"><h3>Arquivos</h3><p>Formato próprio <code>.draw</code> com salvamento automático. Abre <code>.sai2</code>, <code>.psd</code> e <code>.kra</code>; salva <code>.sai2</code> e exporta PNG, JPEG e BMP.</p></article>
         <article class="card tilt"><h3>Pintar junto</h3><p>Draw Coop: várias pessoas no mesmo desenho, em rede local ou VPN.</p></article>
       </div>
     </div>
@@ -184,15 +184,12 @@
           </h3>
           <ul>
             <li>Editor de pincel: ponta, textura, sensores, cerdas e tinta molhada.</li>
-            <li>Pincéis organizados por tópico, com tags e busca.</li>
-            <li>Importação de pincéis do Photoshop, GIMP e Krita.</li>
-            <li>Draw Coop: pintar junto em rede e retomar depois de uma queda.</li>
-            <li>Camadas vetoriais Linework com nós editáveis.</li>
-            <li>Balde que fecha vãos, forma automática e modo rabisco.</li>
-            <li>Redimensionar o canvas atual, com DPI e desfazer.</li>
-            <li>Ctrl+Alt + arrastar ajusta tamanho e densidade do pincel.</li>
-            <li>Atalhos, temas e perfis de layout personalizáveis.</li>
-            <li>Aviso de atualização direto pelas releases do GitHub.</li>
+            <li>Organização de pincéis por tópico, com tags, busca e importação (<code>.abr</code>, <code>.gbr</code>, <code>.kpp</code>).</li>
+            <li>Draw Coop: pintar junto em rede local/VPN e retomar após quedas.</li>
+            <li>Camadas vetoriais Linework, pastas aninhadas, máscaras e transformação em grupo.</li>
+            <li>Simetria (espelho/radial), guias de perspectiva e forma automática.</li>
+            <li>Abre <code>.draw</code>, <code>.sai</code>, <code>.sai2</code>, <code>.psd</code> e <code>.kra</code>; seletor de cor em vários formatos.</li>
+            <li>Atalhos, temas, perfis de layout e aviso de atualização pelo GitHub.</li>
           </ul>
         </section>
         <section class="roadmap-col now" aria-labelledby="roadmap-agora">
@@ -201,14 +198,13 @@
             Na bancada
           </h3>
           <ul>
-            <li>Editor de pincel: acabamento da importação e do armazenamento das máscaras.</li>
-            <li>Tinta molhada: desfazer também devolve a umidade no Coop.</li>
-            <li>Biblioteca de pincéis: favoritos, prévia e carga leve com centenas de itens.</li>
-            <li>Canvas: prévia e proporção travada ao redimensionar; redimensionar durante o Coop.</li>
-            <li>Windows Ink: toque e palma não viram traço — em teste na mesa.</li>
-            <li>Teclas e botões da caneta configuráveis — em teste na mesa.</li>
+            <li>Máscaras de camada: acabamento, transformação e suporte em sessão Coop.</li>
+            <li>Editor de pincel: acabamento do armazenamento interno das máscaras.</li>
+            <li>Tinta molhada: desfazer também devolver a umidade no Coop.</li>
+            <li>Biblioteca de pincéis: favoritos na barra, arrastar e carga leve.</li>
+            <li>Canvas: prévia e proporção travada ao redimensionar.</li>
           </ul>
-          <p class="roadmap-blurb">Cada uma já começou; nenhuma tem data para fechar.</p>
+          <p class="roadmap-blurb">Cada frente já começou; nenhuma tem data para fechar.</p>
         </section>
         <section class="roadmap-col later" aria-labelledby="roadmap-depois">
           <h3 id="roadmap-depois">
@@ -216,15 +212,11 @@
             Na fila
           </h3>
           <ul>
-            <li>Máscaras de camada e PSD para abrir e salvar.</li>
-            <li>Mover e transformar grupos ou várias camadas de uma vez.</li>
-            <li>Liquify suave, sem borrar a cada passada.</li>
-            <li>Simetria e guias de perspectiva para prender o traço.</li>
+            <li>Salvar documentos em <code>.psd</code> (além de abrir) e camadas de ajuste.</li>
+            <li>Liquify suave em várias camadas, sem borrar a cada passada.</li>
             <li>Biblioteca de texturas, paletas e referências, além dos pincéis.</li>
             <li>Exportar PNG transparente, PDF, SVG e camada por camada.</li>
-            <li>Seletor de cor em roda, quadrado, triângulo e elipse.</li>
-            <li>Abrir documentos <code>.kra</code> do Krita — hoje só os pincéis vêm de lá.</li>
-            <li>Digitar o tamanho do pincel, sem depender do slider.</li>
+            <li>Suporte a <code>.sai2</code> vetorial e refinamentos de mesa digitalizadora.</li>
           </ul>
         </section>
       </div>
@@ -280,18 +272,24 @@
             <svg class="heart" viewBox="0 0 24 22" aria-hidden="true"><path d="M12 20.5C5.5 15 2.5 11.6 2.5 8.1 2.5 5.3 4.7 3.2 7.3 3.2c1.8 0 3.4 1 4.7 2.9 1.3-1.9 2.9-2.9 4.7-2.9 2.6 0 4.8 2.1 4.8 4.9 0 3.5-3 6.9-9.5 12.4z"/></svg>
             Considere doar
           </h3>
-          <p>O DRAW é gratuito de verdade: sem anúncios, sem assinatura e sem uma versão "completa" atrás de um plano. O código é aberto e continua assim para todo mundo.</p>
-          <p>Enquanto a maioria dos programas parecidos cobra licença ou mensalidade, o DRAW é feito por uma pessoa, no tempo livre. Doar não compra um recurso: vira tempo para corrigir bugs, testar e manter tudo leve — e mantém o DRAW livre para quem não pode pagar.</p>
+          <p>O DRAW é 100% gratuito, sem anúncios ou planos, feito por uma pessoa no tempo livre. Doar vira tempo para corrigir bugs, testar e manter o programa leve e livre para todos.</p>
         </div>
         <div class="support-action">
-          <a class="btn primary" href="https://livepix.gg/srshadowy" target="_blank" rel="noopener">Doar pelo LivePix</a>
-          <a class="btn" href="https://buymeacoffee.com/srshadowy" target="_blank" rel="noopener" aria-label="Pagar um café pelo Buy Me a Coffee">Pagar um café</a>
-          <p class="support-note">Pix ou cartão no LivePix, ou um café pelo Buy Me a Coffee. Qualquer valor ajuda.</p>
-          <p class="support-note">Não pode doar? Tudo bem: usar e mostrar seus desenhos já ajuda.</p>
+          <div class="support-buttons">
+            <a class="btn primary" href="https://livepix.gg/srshadowy" target="_blank" rel="noopener">Doar pelo LivePix</a>
+            <a class="btn" href="https://buymeacoffee.com/srshadowy" target="_blank" rel="noopener" aria-label="Pagar um café pelo Buy Me a Coffee">Pagar um café</a>
+          </div>
+          <p class="support-note">Pix, cartão ou café — qualquer valor (ou só usar e compartilhar) já ajuda muito.</p>
         </div>
       </section>
-      <div id="form" class="form" hidden>
-        <iframe loading="lazy" src="https://docs.google.com/forms/d/e/1FAIpQLScZ5wA-1SwYBgMVlQym4XE7Y_whSJ7LyO8_CbuQv5tNEQ07tg/viewform?embedded=true" title="Formulário de opinião sobre o DRAW"></iframe>
+      <div id="form" class="form-modal" hidden role="dialog" aria-modal="true" aria-label="Formulário de opinião sobre o DRAW">
+        <div class="form-dialog">
+          <div class="form-head">
+            <strong>Enviar opinião</strong>
+            <button id="close-form" class="btn small" type="button" aria-label="Fechar formulário">Fechar</button>
+          </div>
+          <iframe loading="lazy" src="https://docs.google.com/forms/d/e/1FAIpQLScZ5wA-1SwYBgMVlQym4XE7Y_whSJ7LyO8_CbuQv5tNEQ07tg/viewform?embedded=true" title="Formulário de opinião sobre o DRAW"></iframe>
+        </div>
       </div>
     </div>
     <a class="next" href="#baixar">Próximo: baixar o DRAW <span aria-hidden="true">↓</span></a>
@@ -305,6 +303,10 @@
       <h2 id="baixar-titulo" tabindex="-1">Baixar o DRAW</h2>
       <p id="release-line" class="release-line" aria-live="polite">A versão mais recente, direto do GitHub. Grátis, sem cadastro.</p>
       <p id="os-note" class="os-note" hidden></p>
+      <div class="os-switch" role="tablist" aria-label="Escolher sistema operacional">
+        <button class="os-tab" type="button" role="tab" data-os-tab="windows" aria-selected="true">Windows</button>
+        <button class="os-tab" type="button" role="tab" data-os-tab="linux" aria-selected="false">Linux</button>
+      </div>
       <div class="cards download-cards">
         <article class="card tilt download" data-os="windows">
           <div class="os-head">
@@ -400,11 +402,6 @@
 <footer>
   <p>Software livre sob a <a href="https://github.com/SrShadowy/DRAW/blob/main/LICENSE">GPL-3.0</a>. Feito por <a href="https://github.com/SrShadowy">SrShadowy</a>.</p>
 </footer>
-
-<script>
-
-</script>
-
 
 </body>
 

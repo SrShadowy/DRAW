@@ -806,15 +806,17 @@ input[type=range] {
 .roadmap-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-  gap: 1.25rem;
+  align-items: stretch;
+  gap: 1.15rem;
   width: 100%;
-  max-width: 1000px;
-  margin: 1.2rem auto 0;
+  max-width: 1060px;
+  margin: 1rem auto 0;
 }
 
 .roadmap-col {
-  padding: 1.2rem 1.35rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.2rem .95rem;
   background: var(--card);
   border: 2px solid var(--ink);
   border-radius: 8px 18px 10px 16px;
@@ -910,13 +912,14 @@ input[type=range] {
 }
 
 .roadmap-blurb {
-  margin-top: .9rem;
+  margin-top: auto;
+  padding-top: .65rem;
   font-size: .82rem;
   color: var(--soft);
 }
 
 .roadmap .roadmap-note {
-  margin: .9rem auto .8rem;
+  margin: .75rem auto .35rem;
 }
 
 @media (max-width: 900px) {
@@ -1201,12 +1204,12 @@ figcaption {
    fica à esquerda e a ação à direita; no celular tudo se empilha e centraliza. */
 .support {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: 1rem 2rem;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: .8rem 1.75rem;
   align-items: center;
-  max-width: 900px;
-  margin: 2.5rem auto auto;
-  padding: 1.5rem 1.75rem;
+  max-width: 960px;
+  margin: 1.5rem auto auto;
+  padding: 1.15rem 1.5rem;
   border: 2px dashed var(--ink);
   border-radius: 14px 20px 12px 18px;
   background: var(--card);
@@ -1237,11 +1240,17 @@ figcaption {
   margin: .55rem 0 0;
 }
 
+.support-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+
 .support-action {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: .65rem;
+  gap: .55rem;
 }
 
 .support-action p {
@@ -1271,23 +1280,145 @@ figcaption {
   }
 }
 
-.form {
-  max-width: 760px;
-  margin: 2.5rem auto 0;
-  scroll-margin-top: calc(var(--bar) + 1rem);
+.form-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(16, 15, 18, .72);
+  backdrop-filter: blur(4px);
 }
 
-.form[hidden] {
+.form-modal[hidden] {
   display: none;
 }
 
-.form iframe {
+.form-dialog {
+  width: min(740px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+  padding: .85rem;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 8px 10px 0 var(--shadow);
+}
+
+.form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-display);
+}
+
+.form-dialog iframe {
   display: block;
   width: 100%;
-  height: max(520px, 75vh);
+  height: min(560px, 72vh);
   border: 2px solid var(--ink);
-  border-radius: 10px;
+  border-radius: 8px;
   background: #fff;
+}
+
+/* seletor de sistema no celular: evita empilhar dois cartões grandes */
+.os-switch {
+  display: none;
+  justify-content: center;
+  gap: .5rem;
+  margin: .75rem auto 0;
+}
+
+.os-tab {
+  padding: .35rem 1rem;
+  font: inherit;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  cursor: pointer;
+}
+
+.os-tab[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 3px 3px 0 var(--edge);
+}
+
+@media (max-width: 920px) {
+  .os-switch {
+    display: flex;
+  }
+
+  .download[data-os]:not(.is-selected) {
+    display: none;
+  }
+
+  .hero .page-body {
+    gap: .75rem;
+    padding-top: calc(var(--bar) + .5rem);
+    padding-bottom: .35rem;
+  }
+
+  .hero .lead {
+    font-size: 1rem;
+    margin-top: .45rem;
+  }
+
+  .hero .shot img {
+    max-height: 22dvh;
+    object-fit: contain;
+    background: var(--card);
+  }
+
+  .hero .shot figcaption {
+    margin-top: .3rem;
+    font-size: .82rem;
+  }
+
+  .hero .actions {
+    margin-top: .55rem;
+  }
+
+  .downloads .page-body {
+    padding-top: calc(var(--bar) + .45rem);
+    padding-bottom: .4rem;
+  }
+
+  .downloads .download {
+    padding: .8rem .95rem;
+    gap: .5rem;
+  }
+
+  .downloads .dl-variants {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .45rem;
+  }
+
+  .downloads .dl-variants .dl {
+    padding: .4rem .6rem;
+    gap: .35rem;
+  }
+
+  .downloads .dl-variants .dl-icon,
+  .downloads .dl-variants .dl-meta {
+    display: none;
+  }
+
+  .downloads .dl-more {
+    margin-top: .1rem;
+    font-size: .82rem;
+  }
+
+  .downloads .release-links {
+    margin-top: .55rem;
+    font-size: .85rem;
+  }
 }
 
 .up {

@@ -41,9 +41,27 @@
     return '';
   }
 
+  const osTabs = [...page.querySelectorAll('.os-tab')];
+  const osCards = [...page.querySelectorAll('.download[data-os]')];
+
+  function selectMobileOs(os) {
+    const target = os === 'linux' ? 'linux' : 'windows';
+    for (const tab of osTabs) {
+      tab.setAttribute('aria-selected', String(tab.dataset.osTab === target));
+    }
+    for (const card of osCards) {
+      card.classList.toggle('is-selected', card.dataset.os === target);
+    }
+  }
+
+  for (const tab of osTabs) {
+    tab.addEventListener('click', () => selectMobileOs(tab.dataset.osTab));
+  }
+
   // O cartão do sistema de quem visita vem primeiro e ganha o selo "Seu sistema".
   function markVisitorOs() {
     const os = detectOs();
+    selectMobileOs(os);
     const card = page.querySelector(`.download[data-os="${os}"]`);
     if (card) {
       card.classList.add('mine');
