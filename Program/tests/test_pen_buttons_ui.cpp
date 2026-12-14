@@ -10,6 +10,7 @@
 #include "../src/ui/tool_panels/tool_panel_widget.hpp"
 #include "canvas_pixel_hash.hpp"
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QMouseEvent>
 #include <QPointingDevice>
@@ -54,6 +55,7 @@ void TestModelAndChunk() {
     custom.modifiers[static_cast<size_t>(ModifierFunction::StraightLine)] = ModifierKey::None;
     custom.modifiers[static_cast<size_t>(ModifierFunction::TempEyedropper)] = ModifierKey::Shift;
     custom.pen_buttons[0] = PenButtonBinding{PenButtonAction::Shortcut, "edit.undo"};
+    custom.use_wintab = true;   // F59
     assert(IsValidInputSettings(custom));
     // O conta-gotas cede à seleção e ao transformar: dividem o Shift sem conflito.
     assert(!FindModifierConflict(custom, ModifierFunction::SelectionAdd, ModifierKey::Shift));
@@ -68,6 +70,19 @@ void TestModelAndChunk() {
     assert(UserSettingsInputIO::ChunkBytes(data, bytes.size()) == bytes.size());
     InputSettings read;
     assert(UserSettingsInputIO::Read(data, bytes.size(), read) && read == custom);
+
+    // Só a opção de WinTab já difere do padrão: precisa gravar e voltar.
+    InputSettings wintab_only;
+    wintab_only.use_wintab = true;
+    std::ostringstream wintab_out;
+    UserSettingsInputIO::Write(wintab_out, wintab_only);
+    assert(!wintab_out.str().empty());
+    const std::string wintab_bytes = wintab_out.str();
+    InputSettings wintab_read;
+    assert(UserSettingsInputIO::Read(reinterpret_cast<const uint8_t*>(wintab_bytes.data()),
+                                     wintab_bytes.size(), wintab_read) &&
+           wintab_read.use_wintab);
+    assert(wintab_read == wintab_only);
 
     std::string corrupt = bytes;
     corrupt[corrupt.size() / 2] ^= 0x5A;
@@ -111,6 +126,16 @@ void TestPreferencesPage() {
     page.SetPenButton(PenButton::Lower, PenButtonBinding{PenButtonAction::Shortcut, "edit.undo"});
     assert(page.PenShortcutCombo(PenButton::Lower)->currentData().toString() == QStringLiteral("edit.undo"));
     assert(IsValidInputSettings(page.Edited()));
+
+    // F59: a caixa edita use_wintab; fora do Windows ela fica escondida.
+    assert(!page.UseWinTab());
+    page.SetUseWinTab(true);
+    assert(page.UseWinTab() && page.WinTabCheck()->isChecked());
+    page.WinTabCheck()->setChecked(false);
+    assert(!page.Edited().use_wintab);
+#if !defined(Q_OS_WIN)
+    assert(page.WinTabCheck()->isHidden());
+#endif
 
     page.SetSettings(InputSettings{});
     assert(page.Edited() == InputSettings{});

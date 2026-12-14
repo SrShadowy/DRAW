@@ -64,6 +64,7 @@ void TestRoundTrip() {
     in.coop_last_address = "192.168.0.10:47777";
     in.updates.check_on_startup = false;
     in.color_picker.wheel_shape = ColorWheelShape::Disc;
+    in.input.use_wintab = true;   // F59: opção de leitura da mesa
     assert(UserSettingsIO::Save(path, in));
 
     UserSettings out;
@@ -77,6 +78,7 @@ void TestRoundTrip() {
     assert(out.coop_last_address == in.coop_last_address);
     assert(out.updates.check_on_startup == in.updates.check_on_startup);
     assert(out.color_picker == in.color_picker);
+    assert(out.input.use_wintab == in.input.use_wintab);
 }
 
 // Teste 2 — arquivo ausente => padroes de fabrica (Load false, sem tocar no out).

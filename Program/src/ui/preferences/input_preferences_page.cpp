@@ -1,5 +1,6 @@
 #include "input_preferences_page.hpp"
 #include "../shortcuts/shortcut_actions.hpp"
+#include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -129,6 +130,20 @@ InputPreferencesPage::InputPreferencesPage(const InputSettings& current, QWidget
     layout->addWidget(pen_box);
     BuildBrushDragBox(layout);
 
+    // F59 — fora do Windows o Qt não oferece escolha de API; a caixa some, mas o valor continua no
+    // settings.bin (o mesmo arquivo em qualquer plataforma).
+    wintab_check_ = new QCheckBox(
+        "Usar WinTab (para mesas sem \"Enable Windows Ink\" no driver)", this);
+    wintab_check_->setToolTip(
+        "Marque se a pressão da caneta não funciona com \"Enable Windows Ink\" desmarcado no "
+        "driver da mesa. O Qt passa a ler a mesa por WinTab em vez de Windows Ink.");
+#if !defined(Q_OS_WIN)
+    wintab_check_->hide();
+#endif
+    layout->addWidget(wintab_check_);
+    connect(wintab_check_, &QCheckBox::toggled, this,
+            [this](bool checked) { edited_.use_wintab = checked; });
+
     auto* footer = new QHBoxLayout();
     auto* reset = new QPushButton("Restaurar teclas e botões padrão", this);
     footer->addWidget(reset);
@@ -170,6 +185,11 @@ void InputPreferencesPage::BuildBrushDragBox(QVBoxLayout* layout) {
 
 void InputPreferencesPage::SetBrushDrag(const BrushDragSettings& brush_drag) {
     edited_.brush_drag = brush_drag;
+    RefreshAll();
+}
+
+void InputPreferencesPage::SetUseWinTab(bool use_wintab) {
+    edited_.use_wintab = use_wintab;
     RefreshAll();
 }
 
@@ -226,6 +246,10 @@ void InputPreferencesPage::RefreshAll() {
     }
     SelectData(brush_drag_size_combo_, edited_.brush_drag.down_grows_size);
     SelectData(brush_drag_density_combo_, edited_.brush_drag.left_raises_density);
+    {
+        const QSignalBlocker blocker(wintab_check_);
+        wintab_check_->setChecked(edited_.use_wintab);
+    }
 }
 
 QComboBox* InputPreferencesPage::ModifierCombo(ModifierFunction function) const {

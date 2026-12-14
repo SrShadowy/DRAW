@@ -1420,6 +1420,33 @@ adiado, e é o candidato a resolver a borda escurecida registrada nas pendência
 
 ---
 
+## F59 — Pressão da caneta sem Windows Ink (WinTab) [EM ANDAMENTO — falta o teste na mesa]
+
+Pedido de usuário em 2026-12-14 (mesa Gaomon MK10 Pro): com "Enable Windows Ink" desmarcado no
+driver (recomendação comum para outros programas), o DRAW recebe a caneta como mouse e a pressão
+fica fixa em 1.0. Peso P. Não muda pixels do traço (GoldenReplay sem regenerar).
+
+**Ponto de partida:** o Qt 6 no Windows lê a mesa por WM_POINTER (Windows Ink) por padrão; WinTab
+(`wintab32.dll`) só é aberto quando o app pede. O DRAW nunca pedia, então o caminho do
+`QTabletEvent` → `StrokePoint` → pincel existia, mas sem fonte de pressão nesse cenário.
+
+**Entrega:** `InputSettings::use_wintab` no anexo de entrada do `settings.bin` (v2, no byte de
+opções que era reservado; o layout e a versão não mudam e leitor antigo segue lendo) e a caixa
+"Usar WinTab" em Preferências → Teclas e caneta, visível só no Windows. `ApplyUserSettings` chama
+`ApplyWinTabPreference`, que usa
+`QNativeInterface::Private::QWindowsApplication::setWinTabEnabled` depois do `QApplication`;
+`draw_ui` liga `Qt6::GuiPrivate` apenas em `WIN32` (fora do Windows a função é vazia, G3 = 0).
+
+**Gate:** padrão (desmarcada) = comportamento de hoje; fora do Windows nada muda e a opção nem
+aparece; marcada no Windows com "Enable Windows Ink" desmarcado, a pressão volta; a escolha
+persiste entre aberturas; GoldenReplay sem regenerar; build Linux e Windows/Wine verdes.
+
+**Falta:** confirmar numa mesa Windows de verdade que a pressão volta com o WinTab e que o traço
+não duplica quando o driver entrega as duas APIs (nesse caso, manter Windows Ink ligado e a opção
+desmarcada).
+
+---
+
 ## Pendências herdadas de fases concluídas
 
 Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md).

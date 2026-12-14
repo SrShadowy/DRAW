@@ -5,6 +5,7 @@
 #include <QWidget>
 #include <array>
 
+class QCheckBox;
 class QComboBox;
 class QVBoxLayout;
 
@@ -12,8 +13,9 @@ namespace Draw {
 
 // F48 — Preferências → Teclas e caneta. Uma tecla (Nenhuma/Shift/Ctrl/Alt/Espaço) por função de
 // modificador e uma ação por botão lateral da caneta; e, da F36c, o sentido de cada eixo do
-// Ctrl+Alt + arrastar do pincel. Edita uma CÓPIA; o diálogo grava ao confirmar.
-// Conflito é recusado como na página de Atalhos: a escolha volta e `assignmentRefused` explica.
+// Ctrl+Alt + arrastar do pincel. Da F59, a leitura da mesa por WinTab (só aparece no Windows).
+// Edita uma CÓPIA; o diálogo grava ao confirmar. Conflito é recusado como na página de Atalhos: a
+// escolha volta e `assignmentRefused` explica.
 class InputPreferencesPage : public QWidget {
     Q_OBJECT
 
@@ -26,12 +28,16 @@ public:
     bool TryAssignModifier(ModifierFunction function, ModifierKey key);
     void SetPenButton(PenButton button, const PenButtonBinding& binding);
     void SetBrushDrag(const BrushDragSettings& brush_drag);   // F36c
+    // F59: ler a mesa por WinTab (Windows; fora dele a caixa fica escondida e a opção só persiste).
+    void SetUseWinTab(bool use_wintab);
+    [[nodiscard]] bool UseWinTab() const noexcept { return edited_.use_wintab; }
 
     [[nodiscard]] QComboBox* ModifierCombo(ModifierFunction function) const;
     [[nodiscard]] QComboBox* PenActionCombo(PenButton button) const;
     [[nodiscard]] QComboBox* PenShortcutCombo(PenButton button) const;
     [[nodiscard]] QComboBox* BrushDragSizeCombo() const noexcept { return brush_drag_size_combo_; }
     [[nodiscard]] QComboBox* BrushDragDensityCombo() const noexcept { return brush_drag_density_combo_; }
+    [[nodiscard]] QCheckBox* WinTabCheck() const noexcept { return wintab_check_; }
 
 signals:
     void assignmentRefused(const QString& message);
@@ -47,6 +53,7 @@ private:
     std::array<QComboBox*, kPenButtonCount> pen_shortcut_combos_{};
     QComboBox* brush_drag_size_combo_ = nullptr;      // dado: down_grows_size
     QComboBox* brush_drag_density_combo_ = nullptr;   // dado: left_raises_density
+    QCheckBox* wintab_check_ = nullptr;               // F59: use_wintab (escondida fora do Windows)
 };
 
 } // namespace Draw

@@ -44,6 +44,11 @@ endif()
 
 find_package(QT NAMES Qt6 REQUIRED COMPONENTS Widgets Network Svg)
 find_package(Qt6 REQUIRED COMPONENTS Widgets Network Svg)
+if (WIN32)
+    # WinTab (F59): QWindowsApplication vem do pacote privado do módulo Gui, que o Qt instala à
+    # parte. O Qt oficial o traz; se faltar, o DRAW compila sem a opção (wintab_support vira no-op).
+    find_package(Qt6 QUIET COMPONENTS GuiPrivate)
+endif()
 find_package(OpenMP)
 if (OpenMP_CXX_FOUND)
     add_compile_options(${OpenMP_CXX_FLAGS})
@@ -342,6 +347,7 @@ set(UI_SOURCES
     src/ui/common/app_appearance.hpp
     src/ui/common/ui_icons.cpp
     src/ui/common/windows_ink_feedback.cpp
+    src/ui/common/wintab_support.cpp
     src/ui/common/ui_icons_glyphs.cpp
     src/ui/common/ui_icons_linework.cpp
     src/ui/dialogs/about_dialog.cpp
@@ -504,6 +510,12 @@ target_include_directories(draw_ui PUBLIC
 )
 
 target_link_libraries(draw_ui PUBLIC draw_engine draw_net Qt6::Widgets Qt6::Svg Qt6::Network)
+
+if (WIN32 AND TARGET Qt6::GuiPrivate)
+    # WinTab (F59): setWinTabEnabled vive no cabeçalho privado QWindowsApplication. Sem esse pacote
+    # (Qt sem os cabeçalhos privados) a opção não é compilada e wintab_support fica no-op.
+    target_link_libraries(draw_ui PRIVATE Qt6::GuiPrivate)
+endif()
 
 # F37: a versão do app vem de um lugar só (project(DRAW VERSION ...)).
 target_compile_definitions(draw_ui PUBLIC DRAW_APP_VERSION="${PROJECT_VERSION}")

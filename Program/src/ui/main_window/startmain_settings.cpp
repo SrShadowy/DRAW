@@ -2,6 +2,7 @@
 // layout (F9b/F9c), atalhos (F12) e limites do histórico.
 
 #include "startmain.h"
+#include "../common/wintab_support.hpp"
 #include "../dialogs/update_checker.hpp"
 #include "../workspace/window_layout_builder.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
@@ -71,6 +72,8 @@ void StartMain::ApplyHistoryLimits(Draw::HistoryManager& history) const {
 
 void StartMain::ApplyUserSettings() {
     const Draw::UserSettings& s = settings_store_.Settings();
+    // F59: escolhe a API da mesa (WinTab x Windows Ink) antes de qualquer traço desta sessão.
+    Draw::ApplyWinTabPreference(s.input.use_wintab);
     // F12: atalhos personalizados valem para o teclado (KeymapManager) e para os menus.
     shortcuts_.ApplyOverrides(s.shortcut_overrides);
     shortcut_binder_.ApplyAll(shortcuts_);

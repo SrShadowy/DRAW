@@ -76,6 +76,10 @@ struct InputSettings {
     std::array<ModifierKey, kModifierFunctionCount> modifiers = DefaultModifiers();
     std::array<PenButtonBinding, kPenButtonCount> pen_buttons = DefaultPenButtons();
     BrushDragSettings brush_drag;   // F36c
+    // Windows: ler a mesa por WinTab em vez de WM_POINTER ("Windows Ink"). É o caminho que continua
+    // entregando pressão com a caixa "Enable Windows Ink" desmarcada no driver. Fora do Windows,
+    // a opção é guardada mas não tem efeito.
+    bool use_wintab = false;
 
     // Padrões = comportamento de antes da F48 (o botão direito da caneta, que pintava, vira Nenhum).
     [[nodiscard]] static constexpr std::array<ModifierKey, kModifierFunctionCount> DefaultModifiers() noexcept {
@@ -114,7 +118,8 @@ struct InputSettings {
 // Anexo no FIM do settings.bin (depois do de atualização, F37). Leitor antigo ignora bytes extras;
 // arquivo sem o anexo lê o padrão.
 inline constexpr char kInputChunkMagic[8] = {'D', 'R', 'A', 'W', 'I', 'N', 'P', '1'};
-// v2 (F36c) = o registro v1 seguido dos sentidos do arraste do pincel. v1 ainda é lido.
+// v2 (F36c) = o registro v1 seguido dos sentidos do arraste do pincel e das opções gerais (WinTab).
+// v1 ainda é lido.
 inline constexpr uint32_t kInputChunkVersion = 2;
 
 class UserSettingsInputIO {

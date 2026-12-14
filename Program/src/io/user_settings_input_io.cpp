@@ -88,10 +88,13 @@ constexpr uint32_t kInputChunkVersionTables = 1;
 constexpr uint8_t kBrushDragDownGrowsSize = 1u << 0;
 constexpr uint8_t kBrushDragLeftRaisesDensity = 1u << 1;
 constexpr uint8_t kBrushDragKnownFlags = kBrushDragDownGrowsSize | kBrushDragLeftRaisesDensity;
+// Opções gerais no byte que era reservado: o layout e a versão não mudam para quem já lê o v2.
+constexpr uint8_t kInputOptionUseWinTab = 1u << 0;
 
 struct InputChunkTailV2 {
     uint8_t brush_drag_flags = 0;
-    uint8_t reserved[3]{};
+    uint8_t options = 0;   // kInputOptionUseWinTab (bits desconhecidos são ignorados)
+    uint8_t reserved[2]{};
     uint32_t crc32 = 0;   // só deste trecho
 };
 
@@ -111,14 +114,15 @@ size_t ChunkBytesOfVersion(uint32_t version) noexcept {
     return 0;
 }
 
-bool ReadBrushDragTail(const uint8_t* data, BrushDragSettings& out) {
+bool ReadInputTail(const uint8_t* data, InputSettings& out) {
     InputChunkTailV2 tail{};
     std::memcpy(&tail, data, sizeof(tail));
     if (tail.crc32 != TailCrc(tail) || (tail.brush_drag_flags & ~kBrushDragKnownFlags) != 0) {
         return false;
     }
-    out.down_grows_size = (tail.brush_drag_flags & kBrushDragDownGrowsSize) != 0;
-    out.left_raises_density = (tail.brush_drag_flags & kBrushDragLeftRaisesDensity) != 0;
+    out.brush_drag.down_grows_size = (tail.brush_drag_flags & kBrushDragDownGrowsSize) != 0;
+    out.brush_drag.left_raises_density = (tail.brush_drag_flags & kBrushDragLeftRaisesDensity) != 0;
+    out.use_wintab = (tail.options & kInputOptionUseWinTab) != 0;
     return true;
 }
 
@@ -192,6 +196,9 @@ void UserSettingsInputIO::Write(std::ostream& out, const InputSettings& settings
     if (settings.brush_drag.left_raises_density) {
         tail.brush_drag_flags |= kBrushDragLeftRaisesDensity;
     }
+    if (settings.use_wintab) {
+        tail.options |= kInputOptionUseWinTab;
+    }
     tail.crc32 = TailCrc(tail);
     out.write(reinterpret_cast<const char*>(&tail), sizeof(tail));
 }
@@ -220,7 +227,7 @@ bool UserSettingsInputIO::Read(const uint8_t* data, size_t size, InputSettings& 
     }
     InputSettings settings;
     if (chunk.version == kInputChunkVersion &&
-        !ReadBrushDragTail(data + sizeof(InputChunkV1), settings.brush_drag)) {
+        !ReadInputTail(data + sizeof(InputChunkV1), settings)) {
         return false;
     }
     for (size_t i = 0; i < kModifierFunctionCount; ++i) {
