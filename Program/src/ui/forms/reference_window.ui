@@ -6,17 +6,17 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>560</width>
-    <height>420</height>
+    <width>860</width>
+    <height>560</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Referência - DRAW</string>
+   <string>Referências - DRAW</string>
   </property>
   <property name="minimumSize">
    <size>
-    <width>360</width>
-    <height>260</height>
+    <width>480</width>
+    <height>320</height>
    </size>
   </property>
   <layout class="QVBoxLayout" name="rootLayout">
@@ -46,7 +46,37 @@
         <string>Abrir</string>
        </property>
        <property name="toolTip">
-        <string>Abrir imagem de referência</string>
+        <string>Abrir uma ou várias imagens de referência</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnPaste">
+       <property name="text">
+        <string>Colar</string>
+       </property>
+       <property name="toolTip">
+        <string>Colar uma imagem ou arquivos da área de transferência</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnFit">
+       <property name="text">
+        <string>Ajustar</string>
+       </property>
+       <property name="toolTip">
+        <string>Ver todas as imagens do quadro</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnActualSize">
+       <property name="text">
+        <string>100%</string>
+       </property>
+       <property name="toolTip">
+        <string>Voltar ao tamanho real (zoom 100%)</string>
        </property>
       </widget>
      </item>
@@ -88,7 +118,7 @@
         <string>Girar -</string>
        </property>
        <property name="toolTip">
-        <string>Girar 15 graus no sentido anti-horário</string>
+        <string>Girar 15 graus no sentido anti-horário (a imagem selecionada, ou o quadro)</string>
        </property>
       </widget>
      </item>
@@ -98,7 +128,7 @@
         <string>Girar +</string>
        </property>
        <property name="toolTip">
-        <string>Girar 15 graus no sentido horário</string>
+        <string>Girar 15 graus no sentido horário (a imagem selecionada, ou o quadro)</string>
        </property>
       </widget>
      </item>
@@ -111,7 +141,20 @@
         <bool>true</bool>
        </property>
        <property name="toolTip">
-        <string>Clicar na imagem para escolher a cor ativa</string>
+        <string>Clicar numa imagem para escolher a cor ativa (ou Alt+clique)</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnRemove">
+       <property name="text">
+        <string>Remover</string>
+       </property>
+       <property name="toolTip">
+        <string>Remover a imagem selecionada do quadro</string>
+       </property>
+       <property name="enabled">
+        <bool>false</bool>
        </property>
       </widget>
      </item>
@@ -121,7 +164,7 @@
         <string>Fechar</string>
        </property>
        <property name="toolTip">
-        <string>Ocultar a janela de referência</string>
+        <string>Ocultar a janela de referências</string>
        </property>
       </widget>
      </item>
@@ -162,7 +205,10 @@
    <item>
     <widget class="QLabel" name="hintLabel">
      <property name="text">
-      <string>Roda: zoom · Conta-gotas: clique na imagem</string>
+      <string>Arraste o fundo para navegar · Roda: zoom no cursor · Arraste uma imagem para mover · Ctrl+roda: tamanho · Ctrl+Shift+roda: girar · Alt+clique: pegar cor</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
      </property>
     </widget>
    </item>

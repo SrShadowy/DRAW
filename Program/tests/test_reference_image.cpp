@@ -1,18 +1,123 @@
-// F29 — janela de referencia: imagem flutuante, zoom/giro e conta-gotas.
+// F29/F60 — janela de referencias: quadro com varias imagens, navegacao, zoom/giro e conta-gotas.
 // Nao ha Canvas envolvido: abrir/fechar a janela nao pode mudar camadas, historico ou exportacao.
 #include "../src/core/types.hpp"
+#include "../src/ui/dialogs/reference_board.hpp"
 #include "../src/ui/dialogs/reference_window.h"
+#include "../src/ui/dialogs/reference_window_io.hpp"
 #include <QApplication>
+#include <QBuffer>
+#include <QByteArray>
 #include <QColor>
+#include <QFile>
 #include <QImage>
+#include <QList>
+#include <QMimeData>
+#include <QMouseEvent>
 #include <QPointF>
+#include <QRectF>
+#include <QTemporaryDir>
+#include <QUrl>
 #include <cassert>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <iostream>
+#include <zlib.h>
 
 using namespace Draw;
 
 namespace {
+
+constexpr double kEpsilon = 1e-9;
+
+bool NearlyEqual(double a, double b) {
+    return std::abs(a - b) < kEpsilon;
+}
+
+bool NearlyEqual(QPointF a, QPointF b) {
+    return NearlyEqual(a.x(), b.x()) && NearlyEqual(a.y(), b.y());
+}
+
+void AppendLe16(QByteArray& out, uint16_t value) {
+    out.append(static_cast<char>(value & 0xFF));
+    out.append(static_cast<char>((value >> 8) & 0xFF));
+}
+
+void AppendLe32(QByteArray& out, uint32_t value) {
+    for (int i = 0; i < 4; ++i) {
+        out.append(static_cast<char>((value >> (8 * i)) & 0xFF));
+    }
+}
+
+// Zip mínimo (método "stored", uma entrada): imita o mergedimage.png de um .kra/.ora.
+bool WriteStoredZip(const QString& path, const QByteArray& name, const QByteArray& data) {
+    const uint32_t crc = static_cast<uint32_t>(crc32(
+        0L, reinterpret_cast<const Bytef*>(data.constData()), static_cast<uInt>(data.size())));
+    QByteArray out;
+    AppendLe32(out, 0x04034b50u);
+    AppendLe16(out, 20);
+    AppendLe16(out, 0);
+    AppendLe16(out, 0);   // comprimido com "stored"
+    AppendLe16(out, 0);
+    AppendLe16(out, 0);
+    AppendLe32(out, crc);
+    AppendLe32(out, static_cast<uint32_t>(data.size()));
+    AppendLe32(out, static_cast<uint32_t>(data.size()));
+    AppendLe16(out, static_cast<uint16_t>(name.size()));
+    AppendLe16(out, 0);
+    out.append(name);
+    out.append(data);
+    const uint32_t cd_offset = static_cast<uint32_t>(out.size());
+
+    AppendLe32(out, 0x02014b50u);
+    AppendLe16(out, 20);
+    AppendLe16(out, 20);
+    AppendLe16(out, 0);
+    AppendLe16(out, 0);
+    AppendLe16(out, 0);
+    AppendLe16(out, 0);
+    AppendLe32(out, crc);
+    AppendLe32(out, static_cast<uint32_t>(data.size()));
+    AppendLe32(out, static_cast<uint32_t>(data.size()));
+    AppendLe16(out, static_cast<uint16_t>(name.size()));
+    AppendLe16(out, 0);
+    AppendLe16(out, 0);
+    AppendLe16(out, 0);
+    AppendLe16(out, 0);
+    AppendLe32(out, 0);
+    AppendLe32(out, 0);
+    out.append(name);
+    const uint32_t cd_size = static_cast<uint32_t>(out.size()) - cd_offset;
+
+    AppendLe32(out, 0x06054b50u);
+    AppendLe16(out, 0);
+    AppendLe16(out, 0);
+    AppendLe16(out, 1);
+    AppendLe16(out, 1);
+    AppendLe32(out, cd_size);
+    AppendLe32(out, cd_offset);
+    AppendLe16(out, 0);
+
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) {
+        return false;
+    }
+    return file.write(out) == out.size();
+}
+
+QImage SolidImage(int w, int h, const QColor &color) {
+    QImage image(w, h, QImage::Format_ARGB32);
+    image.fill(color);
+    return image;
+}
+
+// Imagem pequena com um unico pixel opaco no centro (2,2); o resto transparente.
+QImage CenterPixelImage(const QColor &color) {
+    QImage image(4, 4, QImage::Format_ARGB32);
+    image.fill(Qt::transparent);
+    image.setPixelColor(2, 2, color);
+    return image;
+}
 
 void TestReferenceWindow() {
     std::cout << "[1] imagem sintetica: zoom/giro e conta-gotas na posicao certa..." << std::endl;
@@ -22,11 +127,10 @@ void TestReferenceWindow() {
     QApplication::processEvents();   // o layout do .ui precisa aplicar a geometria
     assert(!window.HasImage());
 
-    QImage image(4, 4, QImage::Format_ARGB32);
-    image.fill(Qt::transparent);
-    image.setPixelColor(2, 2, QColor(12, 200, 90, 255));
+    const QImage image = CenterPixelImage(QColor(12, 200, 90, 255));
     window.SetImage(image);
     assert(window.HasImage());
+    assert(window.ImageCount() == 1);
     assert(window.Zoom() == 1.0);
     assert(window.RotationDegrees() == 0.0);
 
@@ -65,12 +169,246 @@ void TestReferenceWindow() {
     assert(closed);
 }
 
+void TestBoardModel() {
+    std::cout << "[2] modelo do quadro: varias imagens, frente, escala, giro, cor e limites..." << std::endl;
+    ReferenceBoard board;
+    assert(board.Empty());
+    assert(!board.Add(QImage(), QPointF()).has_value());
+
+    const QImage red = CenterPixelImage(QColor(200, 20, 20, 255));
+    const QImage blue = CenterPixelImage(QColor(20, 20, 200, 255));
+    const auto a = board.Add(red, QPointF(0.0, 0.0));
+    const auto b = board.Add(blue, QPointF(0.0, 0.0));
+    assert(a && b);
+    assert(board.Count() == 2);
+
+    // Duas imagens sobrepostas: a ultima adicionada fica na frente.
+    assert(board.HitTest(QPointF(0.0, 0.0)) == 1);
+    assert(board.ColorAt(QPointF(0.0, 0.0)) == QColor(20, 20, 200, 255));
+
+    // Trazer a primeira para a frente muda quem cobre o ponto.
+    assert(board.BringToFront(0) == 1);
+    assert(board.HitTest(QPointF(0.0, 0.0)) == 1);
+    assert(board.ColorAt(QPointF(0.0, 0.0)) == QColor(200, 20, 20, 255));
+
+    // Fora de qualquer imagem: sem acerto e cor invalida.
+    assert(board.HitTest(QPointF(50.0, 50.0)) == -1);
+    assert(!board.ColorAt(QPointF(50.0, 50.0)).isValid());
+
+    // Escala ancorada: o ponto sob a ancora fica na mesma coordenada local da imagem.
+    const QPointF anchor(1.0, 1.0);
+    const QPointF local_before =
+        RotateReferencePoint(-board.At(0).rotation_deg, anchor - board.At(0).center) /
+        board.At(0).scale;
+    board.Scale(0, 2.0, anchor);
+    const QPointF local_after =
+        RotateReferencePoint(-board.At(0).rotation_deg, anchor - board.At(0).center) /
+        board.At(0).scale;
+    assert(NearlyEqual(local_before, local_after));
+    assert(NearlyEqual(board.At(0).center, QPointF(-1.0, -1.0)));
+
+    // Giro por item: uma imagem 8x4 deixa de conter (3,0) e passa a conter (0,3) a 90 graus.
+    const QImage wide = SolidImage(8, 4, QColor(10, 10, 10, 255));
+    board.Remove(1);
+    board.Remove(0);
+    const auto wide_index = board.Add(wide, QPointF(0.0, 0.0));
+    assert(wide_index.has_value() && *wide_index == 0);
+    assert(board.HitTest(QPointF(3.0, 0.0)) == 0);
+    assert(board.HitTest(QPointF(0.0, 3.0)) == -1);
+    board.Rotate(0, 90.0);
+    assert(NearlyEqual(board.At(0).rotation_deg, 90.0));
+    assert(board.HitTest(QPointF(3.0, 0.0)) == -1);
+    assert(board.HitTest(QPointF(0.0, 3.0)) == 0);
+
+    const QRectF bounds = board.Bounds();
+    assert(NearlyEqual(bounds.width(), 4.0));
+    assert(NearlyEqual(bounds.height(), 8.0));
+    assert(NearlyEqual(bounds.center(), QPointF(0.0, 0.0)));
+}
+
+void TestMultipleImagesAndPicking() {
+    std::cout << "[3] janela: adicionar/mover/remover e pegar a cor da imagem de cima..." << std::endl;
+    reference_window window;
+    window.resize(400, 320);
+    window.show();
+    QApplication::processEvents();
+
+    window.SetImage(CenterPixelImage(QColor(12, 200, 90, 255)));
+    assert(window.ImageCount() == 1);
+
+    const QImage top = CenterPixelImage(QColor(200, 20, 20, 255));
+    window.AddImage(top);
+    assert(window.ImageCount() == 2);
+    assert(window.SelectedIndex() == 1);
+
+    // A segunda cai deslocada: centraliza sobre a primeira para sobrepor de proposito.
+    const QPointF delta = window.Board().At(0).center - window.Board().At(1).center;
+    assert(!NearlyEqual(delta, QPointF(0.0, 0.0)));
+    window.MoveImage(1, delta);
+    assert(NearlyEqual(window.Board().At(1).center, window.Board().At(0).center));
+
+    Color32 got;
+    bool picked = false;
+    QObject::connect(&window, &reference_window::colorPicked, &window,
+                     [&picked, &got](Color32 c) { picked = true; got = c; });
+
+    const QPointF probe = window.ViewPointOf(window.Board().At(0).center);
+    window.PickColorAt(probe);
+    assert(picked);
+    assert(got == Color32(200, 20, 20, 255));   // imagem de cima
+
+    window.SelectImage(0);   // traz a primeira para a frente
+    assert(window.SelectedIndex() == 1);   // indice final apos ir para o topo
+    picked = false;
+    window.PickColorAt(probe);
+    assert(picked);
+    assert(got == Color32(12, 200, 90, 255));
+
+    window.RemoveSelectedImage();
+    assert(window.ImageCount() == 1);
+    assert(window.SelectedIndex() < 0);
+
+    // SetImage nulo limpa o quadro.
+    window.SetImage(QImage());
+    assert(!window.HasImage());
+    assert(window.ImageCount() == 0);
+}
+
+void TestNavigation() {
+    std::cout << "[4] janela: zoom no cursor, ajustar, 100%, panorama e lote..." << std::endl;
+    reference_window window;
+    window.resize(480, 360);
+    window.show();
+    QApplication::processEvents();
+
+    window.SetImage(SolidImage(80, 60, QColor(40, 40, 40, 255)));
+    window.SetZoom(1.0);
+    window.SetPan(QPointF(7.0, -5.0));
+    window.SetRotationDegrees(30.0);
+
+    // Zoom no cursor: o ponto do quadro sob o cursor nao se mexe.
+    const QPointF cursor(140.0, 110.0);
+    const QPointF before = window.BoardPointAt(cursor);
+    window.ZoomAt(cursor, 2.0);
+    const QPointF after = window.BoardPointAt(cursor);
+    assert(NearlyEqual(before, after));
+    assert(window.Zoom() > 1.0);
+
+    // BoardPointAt e ViewPointOf sao inversos.
+    const QPointF sample(12.0, -8.0);
+    assert(NearlyEqual(window.BoardPointAt(window.ViewPointOf(sample)), sample));
+
+    // Lote: entra em fila e Ajustar mostra todas as imagens dentro da area.
+    window.SetImage(QImage());
+    QList<QImage> batch;
+    batch << SolidImage(120, 90, QColor(60, 0, 0, 255))
+          << SolidImage(60, 60, QColor(0, 60, 0, 255))
+          << SolidImage(90, 40, QColor(0, 0, 60, 255));
+    window.AddImages(batch);
+    QApplication::processEvents();
+    assert(window.ImageCount() == 3);
+
+    const QRect area = window.ImageArea();
+    const QRectF shown(0.0, 0.0, static_cast<double>(area.width()),
+                       static_cast<double>(area.height()));
+    for (size_t i = 0; i < window.Board().Count(); ++i) {
+        const ReferenceBoard::Item& item = window.Board().At(i);
+        const double half_w = static_cast<double>(item.image.width()) * 0.5 * item.scale;
+        const double half_h = static_cast<double>(item.image.height()) * 0.5 * item.scale;
+        const QPointF corners[4] = {
+            QPointF(-half_w, -half_h), QPointF(half_w, -half_h),
+            QPointF(half_w, half_h),   QPointF(-half_w, half_h)
+        };
+        for (const QPointF& corner : corners) {
+            const QPointF board_corner =
+                item.center + RotateReferencePoint(item.rotation_deg, corner);
+            assert(shown.contains(window.ViewPointOf(board_corner)));
+        }
+    }
+
+    // 100% deixa o zoom em 1 e centraliza o quadro.
+    window.ResetViewToActualSize();
+    assert(window.Zoom() == 1.0);
+
+    // Ajustar com quadro vazio nao quebra.
+    window.SetImage(QImage());
+    window.FitToView();
+    assert(window.Zoom() == 1.0);
+}
+
+void TestArchiveFormats() {
+    std::cout << "[5] .kra/.ora: extrai a imagem achatada e o arrastar aceita..." << std::endl;
+    QTemporaryDir dir;
+    assert(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("reference.kra"));
+
+    QImage source(5, 3, QImage::Format_ARGB32);
+    source.fill(QColor(30, 120, 210, 255));
+    source.setPixelColor(1, 1, QColor(210, 30, 30, 255));
+    QByteArray png;
+    QBuffer buffer(&png);
+    assert(buffer.open(QIODevice::WriteOnly));
+    assert(source.save(&buffer, "PNG"));
+    buffer.close();
+    assert(WriteStoredZip(path, QByteArrayLiteral("mergedimage.png"), png));
+
+    const QImage loaded = ReferenceWindowIo::LoadImageFile(path);
+    assert(!loaded.isNull());
+    assert(loaded.size() == source.size());
+    assert(loaded.pixelColor(1, 1) == QColor(210, 30, 30, 255));
+
+    reference_window window;
+    window.resize(400, 320);
+    window.show();
+    QApplication::processEvents();
+    window.AddImage(loaded);
+    assert(window.ImageCount() == 1);
+
+    QMimeData mime;
+    mime.setUrls({QUrl::fromLocalFile(path)});
+    assert(ReferenceWindowIo::CanAccept(&mime));
+}
+
+void TestDragInsideBoard() {
+    std::cout << "[6] arrastar uma imagem dentro do quadro move a imagem..." << std::endl;
+    reference_window window;
+    window.resize(400, 320);
+    window.show();
+    QApplication::processEvents();
+    window.SetImage(SolidImage(24, 24, QColor(70, 140, 200, 255)));
+    QApplication::processEvents();
+
+    QWidget *view = window.findChild<QWidget *>(QStringLiteral("imageView"));
+    assert(view);
+    const QPointF center = window.ViewPointOf(window.Board().At(0).center);
+    const QPointF before = window.Board().At(0).center;
+
+    const auto send = [view](QEvent::Type type, const QPointF &pos, Qt::MouseButton button,
+                             Qt::MouseButtons buttons) {
+        QMouseEvent event(type, pos, view->mapToGlobal(pos.toPoint()), button, buttons,
+                          Qt::NoModifier);
+        QApplication::sendEvent(view, &event);
+    };
+    send(QEvent::MouseButtonPress, center, Qt::LeftButton, Qt::LeftButton);
+    const QPointF target = center + QPointF(40.0, 25.0);
+    send(QEvent::MouseMove, target, Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseButtonRelease, target, Qt::LeftButton, Qt::NoButton);
+
+    const QPointF moved = window.Board().At(0).center - before;
+    assert(NearlyEqual(moved, QPointF(40.0, 25.0)));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
     TestReferenceWindow();
-    std::cout << "[PASS] ReferenceImage: all 1 checks passed." << std::endl;
+    TestBoardModel();
+    TestMultipleImagesAndPicking();
+    TestNavigation();
+    TestArchiveFormats();
+    TestDragInsideBoard();
+    std::cout << "[PASS] ReferenceImage: all 6 checks passed." << std::endl;
     return 0;
 }

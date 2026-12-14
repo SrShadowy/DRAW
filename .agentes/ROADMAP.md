@@ -1447,6 +1447,45 @@ desmarcada).
 
 ---
 
+## F60 — Quadro de referências estilo PureRef [EM ANDAMENTO — primeira versão entregue; falta conferência visual]
+
+Pedido de usuário em 2026-12-14: a janela de referência da F29 guarda uma imagem só; ele quer algo
+como o PureRef — colar várias imagens, navegar livremente pelo quadro, zoom no cursor, ajustar/100%
+e pegar cor. Peso M. A janela não é documento: nada entra em camada, histórico ou exportação (I7).
+
+**Decisões do usuário (2026-12-14):** quadro livre com imagens soltas, cada uma móvel e
+redimensionável/rotacionável; **sem persistência** por enquanto (a janela começa vazia a cada
+sessão).
+
+**Subfases:**
+- [x] **F60a — Modelo do quadro.** `ui/dialogs/reference_board` (Qt, mas fora do documento): itens
+  com imagem, centro, escala e giro próprios; teste de acerto (hit test), cor no ponto e caixa
+  envolvente. Sem camada, sem histórico, sem `Canvas`.
+- [x] **F60b — Várias imagens.** Abrir vários arquivos, colar da área de transferência (imagem ou
+  arquivos) e arrastar arquivos para a janela. Aceita PNG/JPG/BMP/WebP/GIF e extrai a imagem
+  achatada (`mergedimage.png`/`preview.png`) de **.kra** e **.ora**. A primeira imagem cai no centro
+  da vista; o lote entra em fila e o quadro se ajusta para mostrar tudo.
+- [x] **F60c — Navegação.** Arrastar o fundo move o quadro; arrastar uma imagem move a imagem;
+  roda dá zoom no ponto do cursor; botões **Ajustar** (ver tudo) e **100%**; botões de girar o
+  quadro quando nada está selecionado. Sem atalho de teclado novo (só mouse e botões), conforme a
+  regra da F12.
+- [x] **F60d — Transformar imagem.** Clique seleciona e traz para a frente; **Ctrl+roda** muda o
+  tamanho da imagem sob o cursor (o ponto sob o cursor fica parado); **Ctrl+Shift+roda** gira a
+  imagem; os botões Girar agem na imagem selecionada; **Remover** apaga a selecionada.
+- [x] **F60e — Conta-gotas e acabamento.** O botão **Pegar cor** e **Alt+clique** pegam a cor da
+  imagem mais à frente no ponto, considerando escala e giro; dica na janela; menu Visualização
+  passa a chamar **Referências**.
+
+**Gate:** com uma imagem, o comportamento da F29 continua (zoom/giro/conta-gotas e teste
+`ReferenceImage`); várias imagens podem ser abertas/coladas/arrastadas e movidas; zoom mantém o
+ponto sob o cursor; Ajustar mostra todas; conta-gotas pega a cor da imagem de cima; fechar a janela
+não toca em camadas/histórico; G3 = 0; build Linux e Windows/Wine verdes.
+
+**Falta:** conferência visual/manual numa sessão real (arrastar com mouse de verdade, muitas
+imagens, telas pequenas). Persistência do quadro ficou fora desta versão.
+
+---
+
 ## Pendências herdadas de fases concluídas
 
 Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md).

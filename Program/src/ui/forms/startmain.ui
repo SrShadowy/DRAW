@@ -563,10 +563,10 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>Janela de Referência</string>
+    <string>Referências</string>
    </property>
    <property name="statusTip">
-    <string>Mostrar uma imagem de referencia com zoom, giro e conta-gotas</string>
+    <string>Abrir o quadro de referências: várias imagens, zoom, navegação e conta-gotas</string>
    </property>
   </action>
   <action name="actionCanvasFlutuante">

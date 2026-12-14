@@ -1,21 +1,114 @@
 #include "reference_window.h"
+#include "reference_window_io.hpp"
 #include "ui_reference_window.h"
 
-#include <QCloseEvent>
-#include <QColor>
-#include <QEvent>
+#include "../../io/zip_reader.hpp"
+#include <QClipboard>
 #include <QFileDialog>
-#include <QMouseEvent>
-#include <QPainter>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QImageReader>
+#include <QMimeData>
 #include <QPushButton>
-#include <QSignalBlocker>
-#include <QWheelEvent>
-#include <algorithm>
-#include <cmath>
+#include <QStringList>
+#include <QUrl>
+#include <cstdint>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <utility>
+#include <vector>
+
+using Draw::ReferenceBoard;
 
 namespace {
 
-constexpr double kDegToRad = 3.14159265358979323846 / 180.0;
+constexpr const char* kImageFilter =
+    "Imagens (*.png *.jpg *.jpeg *.bmp *.ppm *.webp *.gif *.kra *.ora);;"
+    "Todos os arquivos (*)";
+
+} // namespace
+
+namespace ReferenceWindowIo {
+namespace {
+
+// .kra/.ora são zip com a imagem achatada em mergedimage.png (ou preview.png no .kra).
+QImage LoadArchiveImage(const QString& path) {
+    std::ifstream file(path.toStdString(), std::ios::binary);
+    if (!file) {
+        return {};
+    }
+    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)),
+                               std::istreambuf_iterator<char>());
+    if (bytes.empty()) {
+        return {};
+    }
+    Draw::ZipArchive archive;
+    std::string error;
+    if (!archive.Load(std::move(bytes), error)) {
+        return {};
+    }
+    static const char* const kCandidates[] = {"mergedimage.png", "preview.png"};
+    for (const char* candidate : kCandidates) {
+        for (const Draw::ZipEntry& entry : archive.Entries()) {
+            if (QString::fromStdString(entry.name)
+                    .compare(QLatin1String(candidate), Qt::CaseInsensitive) != 0) {
+                continue;
+            }
+            std::vector<uint8_t> out;
+            if (!archive.Extract(entry, out, error) || out.empty()) {
+                continue;
+            }
+            QImage image = QImage::fromData(out.data(), static_cast<int>(out.size()), "PNG");
+            if (!image.isNull()) {
+                return image;
+            }
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+QImage LoadImageFile(const QString& path) {
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == QStringLiteral("kra") || suffix == QStringLiteral("ora")) {
+        return LoadArchiveImage(path);
+    }
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    return reader.read();
+}
+
+} // namespace ReferenceWindowIo
+
+namespace {
+
+QList<QImage> ImagesFromMime(const QMimeData* mime) {
+    QList<QImage> images;
+    if (!mime) {
+        return images;
+    }
+    if (mime->hasImage()) {
+        const QImage image = qvariant_cast<QImage>(mime->imageData());
+        if (!image.isNull()) {
+            images.append(image);
+        }
+        return images;
+    }
+    if (mime->hasUrls()) {
+        for (const QUrl& url : mime->urls()) {
+            if (!url.isLocalFile()) {
+                continue;
+            }
+            const QImage image = ReferenceWindowIo::LoadImageFile(url.toLocalFile());
+            if (!image.isNull()) {
+                images.append(image);
+            }
+        }
+    }
+    return images;
+}
 
 } // namespace
 
@@ -25,8 +118,11 @@ reference_window::reference_window(QWidget *parent)
 {
     ui->setupUi(this);
     setWindowFlag(Qt::Window, true);
+    setAcceptDrops(true);
+    ui->imageView->setAcceptDrops(true);
     ui->imageView->installEventFilter(this);
     ConnectButtons();
+    RefreshRemoveButton();
 }
 
 reference_window::~reference_window()
@@ -36,149 +132,165 @@ reference_window::~reference_window()
 
 void reference_window::ConnectButtons()
 {
-    connect(ui->btnOpen, &QPushButton::clicked, this, [this]() {
-        const QString path = QFileDialog::getOpenFileName(
-            this, QStringLiteral("Imagem de referência"), {},
-            QStringLiteral("Imagens (*.png *.jpg *.jpeg *.bmp *.ppm);;Todos os arquivos (*)"));
-        if (path.isEmpty()) {
-            return;
-        }
-        const QImage loaded(path);
-        if (!loaded.isNull()) {
-            SetImage(loaded);
-        }
-    });
-    connect(ui->btnZoomOut, &QPushButton::clicked, this, [this]() { SetZoom(zoom_ / kZoomStep); });
-    connect(ui->btnZoomIn, &QPushButton::clicked, this, [this]() { SetZoom(zoom_ * kZoomStep); });
+    connect(ui->btnOpen, &QPushButton::clicked, this, &reference_window::OpenImages);
+    connect(ui->btnPaste, &QPushButton::clicked, this, &reference_window::PasteFromClipboard);
+    connect(ui->btnZoomOut, &QPushButton::clicked, this,
+            [this]() { ZoomAt(ViewCenter(), 1.0 / kZoomStep); });
+    connect(ui->btnZoomIn, &QPushButton::clicked, this,
+            [this]() { ZoomAt(ViewCenter(), kZoomStep); });
+    connect(ui->btnFit, &QPushButton::clicked, this, &reference_window::FitToView);
+    connect(ui->btnActualSize, &QPushButton::clicked, this, &reference_window::ResetViewToActualSize);
     connect(ui->btnRotateCcw, &QPushButton::clicked, this,
-            [this]() { SetRotationDegrees(rotation_deg_ - kRotationStepDeg); });
+            [this]() { RotateSelectedOrBoard(-kRotationStepDeg); });
     connect(ui->btnRotateCw, &QPushButton::clicked, this,
-            [this]() { SetRotationDegrees(rotation_deg_ + kRotationStepDeg); });
+            [this]() { RotateSelectedOrBoard(kRotationStepDeg); });
     connect(ui->btnPick, &QPushButton::toggled, this, &reference_window::SetPickMode);
+    connect(ui->btnRemove, &QPushButton::clicked, this, &reference_window::RemoveSelectedImage);
     connect(ui->btnClose, &QPushButton::clicked, this, &QWidget::close);
+}
+
+void reference_window::OpenImages()
+{
+    const QStringList paths = QFileDialog::getOpenFileNames(
+        this, QStringLiteral("Imagens de referência"), {}, QString::fromUtf8(kImageFilter));
+    QList<QImage> images;
+    for (const QString& path : paths) {
+        const QImage image = ReferenceWindowIo::LoadImageFile(path);
+        if (!image.isNull()) {
+            images.append(image);
+        }
+    }
+    AddImages(images);
+}
+
+void reference_window::PasteFromClipboard()
+{
+    AddImages(ImagesFromMime(QGuiApplication::clipboard()->mimeData()));
+}
+
+void reference_window::DropMimeData(const QMimeData *mime)
+{
+    AddImages(ImagesFromMime(mime));
 }
 
 void reference_window::SetImage(const QImage &image)
 {
-    image_ = image;
+    board_ = ReferenceBoard{};
+    selected_ = -1;
     zoom_ = 1.0;
     rotation_deg_ = 0.0;
-    ui->imageView->update();
-}
-
-void reference_window::SetZoom(double zoom)
-{
-    zoom_ = std::clamp(zoom, kMinZoom, kMaxZoom);
-    ui->imageView->update();
-}
-
-void reference_window::SetRotationDegrees(double degrees)
-{
-    double norm = std::fmod(degrees, 360.0);
-    if (norm > 180.0) {
-        norm -= 360.0;
-    } else if (norm <= -180.0) {
-        norm += 360.0;
-    }
-    rotation_deg_ = norm;
-    ui->imageView->update();
-}
-
-void reference_window::SetPickMode(bool on) noexcept
-{
-    pick_mode_ = on;
-    if (ui->btnPick->isChecked() != on) {
-        const QSignalBlocker block(ui->btnPick);
-        ui->btnPick->setChecked(on);
-    }
-    ui->imageView->setCursor(on ? Qt::CrossCursor : Qt::ArrowCursor);
-}
-
-QRect reference_window::ImageArea() const noexcept
-{
-    return ui->imageView->rect();
-}
-
-QPointF reference_window::ImagePointAt(const QPointF &view_pos) const noexcept
-{
-    const QPointF center(static_cast<double>(ui->imageView->width()) * 0.5,
-                         static_cast<double>(ui->imageView->height()) * 0.5);
-    const QPointF delta = view_pos - center;
-    const double rad = -rotation_deg_ * kDegToRad;
-    const double cos_a = std::cos(rad);
-    const double sin_a = std::sin(rad);
-    const double x = (delta.x() * cos_a - delta.y() * sin_a) / zoom_;
-    const double y = (delta.x() * sin_a + delta.y() * cos_a) / zoom_;
-    return QPointF(x + static_cast<double>(image_.width()) * 0.5,
-                   y + static_cast<double>(image_.height()) * 0.5);
-}
-
-void reference_window::PickColorAt(const QPointF &view_pos)
-{
-    if (image_.isNull()) {
-        return;
-    }
-    const QPointF p = ImagePointAt(view_pos);
-    if (p.x() < 0 || p.y() < 0 || p.x() >= image_.width() || p.y() >= image_.height()) {
-        return;
-    }
-    const QColor c = image_.pixelColor(static_cast<int>(p.x()), static_cast<int>(p.y()));
-    emit colorPicked(Draw::Color32(static_cast<uint8_t>(c.red()), static_cast<uint8_t>(c.green()),
-                                   static_cast<uint8_t>(c.blue()), static_cast<uint8_t>(c.alpha())));
-}
-
-void reference_window::PaintImage(QPainter &painter, const QRect &area)
-{
-    painter.fillRect(area, QColor(38, 38, 38));
-    if (image_.isNull()) {
-        painter.setPen(QColor(180, 180, 180));
-        painter.drawText(area, Qt::AlignCenter,
-                         QStringLiteral("Abrir uma imagem para usar como referência"));
-        return;
-    }
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    painter.save();
-    const QPointF center = area.center();
-    painter.translate(center);
-    painter.rotate(rotation_deg_);
-    painter.scale(zoom_, zoom_);
-    painter.drawImage(QPointF(-static_cast<double>(image_.width()) * 0.5,
-                              -static_cast<double>(image_.height()) * 0.5), image_);
-    painter.restore();
-}
-
-bool reference_window::eventFilter(QObject *watched, QEvent *event)
-{
-    if (watched != ui->imageView) {
-        return QWidget::eventFilter(watched, event);
-    }
-    if (event->type() == QEvent::Paint) {
-        QPainter painter(ui->imageView);
-        PaintImage(painter, ui->imageView->rect());
-        return true;
-    }
-    if (event->type() == QEvent::Wheel) {
-        auto *wheel = static_cast<QWheelEvent *>(event);
-        const int delta = wheel->angleDelta().y();
-        if (delta != 0) {   // rolagem horizontal (touchpad) não mexe no zoom
-            SetZoom(zoom_ * (delta > 0 ? kZoomStep : 1.0 / kZoomStep));
-        }
-        return true;
-    }
-    if (event->type() == QEvent::MouseButtonPress) {
-        auto *mouse = static_cast<QMouseEvent *>(event);
-        if (pick_mode_ && mouse->button() == Qt::LeftButton) {
-            PickColorAt(mouse->pos());
-            return true;
+    pan_ = QPointF();
+    if (!image.isNull()) {
+        const auto index = board_.Add(image, QPointF());
+        if (index) {
+            selected_ = static_cast<int>(*index);
         }
     }
-    return QWidget::eventFilter(watched, event);
+    RefreshRemoveButton();
+    update();
 }
 
-void reference_window::closeEvent(QCloseEvent *event)
+void reference_window::AddImage(const QImage &image)
 {
-    SetPickMode(false);
-    emit windowClosed();
-    QWidget::closeEvent(event);
+    if (image.isNull()) {
+        return;
+    }
+    const auto index = board_.Add(image, PlacementForNewImage());
+    if (!index) {
+        return;
+    }
+    selected_ = static_cast<int>(*index);
+    RefreshRemoveButton();
+    update();
+}
+
+void reference_window::AddImages(const QList<QImage> &images)
+{
+    QList<QImage> valid;
+    for (const QImage& image : images) {
+        if (!image.isNull()) {
+            valid.append(image);
+        }
+    }
+    if (valid.isEmpty()) {
+        return;
+    }
+    if (valid.size() == 1) {
+        AddImage(valid.first());
+        return;
+    }
+
+    // Lote (abrir vários arquivos): entra em fila, centrado na vista, e o quadro se ajusta no fim.
+    double total = 0.0;
+    for (const QImage& image : valid) {
+        total += static_cast<double>(image.width()) + kImageGap;
+    }
+    const QPointF center = BoardPointAt(ViewCenter());
+    double x = center.x() - total * 0.5;
+    int last = -1;
+    for (const QImage& image : valid) {
+        const double width = static_cast<double>(image.width());
+        const auto index = board_.Add(image, QPointF(x + width * 0.5, center.y()));
+        if (index) {
+            last = static_cast<int>(*index);
+        }
+        x += width + kImageGap;
+    }
+    if (last < 0) {
+        return;
+    }
+    selected_ = last;
+    RefreshRemoveButton();
+    FitToView();
+}
+
+void reference_window::SelectImage(int index)
+{
+    if (index < -1 || index >= static_cast<int>(board_.Count())) {
+        return;
+    }
+    if (index >= 0) {
+        selected_ = static_cast<int>(board_.BringToFront(static_cast<size_t>(index)));
+    } else {
+        selected_ = -1;
+    }
+    RefreshRemoveButton();
+    update();
+}
+
+void reference_window::MoveImage(size_t index, const QPointF &delta_board)
+{
+    board_.Move(index, delta_board);
+    update();
+}
+
+void reference_window::ScaleImage(size_t index, double scale)
+{
+    if (index >= board_.Count()) {
+        return;
+    }
+    board_.Scale(index, scale, board_.At(index).center);
+    update();
+}
+
+void reference_window::RotateImage(size_t index, double degrees)
+{
+    board_.Rotate(index, degrees);
+    update();
+}
+
+void reference_window::RemoveSelectedImage()
+{
+    if (selected_ < 0) {
+        return;
+    }
+    board_.Remove(static_cast<size_t>(selected_));
+    selected_ = -1;
+    RefreshRemoveButton();
+    update();
+}
+
+void reference_window::RefreshRemoveButton()
+{
+    ui->btnRemove->setEnabled(selected_ >= 0);
 }

@@ -1,0 +1,252 @@
+#include "reference_window.h"
+#include "reference_window_io.hpp"
+#include "ui_reference_window.h"
+
+#include <QCloseEvent>
+#include <QColor>
+#include <QCursor>
+#include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QWheelEvent>
+
+using Draw::ReferenceBoard;
+
+void reference_window::PaintBoard(QPainter &painter, const QRect &area)
+{
+    painter.fillRect(area, QColor(38, 38, 38));
+    if (board_.Empty()) {
+        painter.setPen(QColor(180, 180, 180));
+        painter.drawText(area, Qt::AlignCenter | Qt::TextWordWrap,
+                         QStringLiteral("Arraste imagens (PNG/JPG/KRA) para cá ou use Abrir/Colar.\n"
+                                        "Roda: zoom no cursor · Ctrl+roda: tamanho · "
+                                        "Ctrl+Shift+roda: girar · Alt+clique: pegar cor"));
+        return;
+    }
+
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    painter.save();
+    painter.translate(ViewCenter());
+    painter.translate(pan_);
+    painter.rotate(rotation_deg_);
+    painter.scale(zoom_, zoom_);
+    for (size_t i = 0; i < board_.Count(); ++i) {
+        const ReferenceBoard::Item& item = board_.At(i);
+        if (item.image.isNull()) {
+            continue;
+        }
+        painter.save();
+        painter.translate(item.center);
+        painter.rotate(item.rotation_deg);
+        painter.scale(item.scale, item.scale);
+        const double width = static_cast<double>(item.image.width());
+        const double height = static_cast<double>(item.image.height());
+        const QRectF rect(-width * 0.5, -height * 0.5, width, height);
+        painter.drawImage(rect.topLeft(), item.image);
+        if (!pick_mode_ && static_cast<int>(i) == selected_) {
+            QPen pen(QColor(90, 170, 255));
+            pen.setCosmetic(true);
+            pen.setWidthF(kSelectionPenWidth);
+            painter.setPen(pen);
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRect(rect);
+        }
+        painter.restore();
+    }
+    painter.restore();
+}
+
+void reference_window::HandleWheel(QWheelEvent *wheel)
+{
+    const int delta = wheel->angleDelta().y();
+    if (delta == 0) {
+        return;
+    }
+    const QPointF pos = wheel->position();
+    const double step = delta > 0 ? kZoomStep : 1.0 / kZoomStep;
+    if (wheel->modifiers() & Qt::ControlModifier) {
+        const int hit = board_.HitTest(BoardPointAt(pos));
+        if (hit >= 0) {
+            SelectImage(hit);
+            const auto index = static_cast<size_t>(selected_);
+            if (wheel->modifiers() & Qt::ShiftModifier) {
+                const double direction = delta > 0 ? 1.0 : -1.0;
+                board_.Rotate(index, board_.At(index).rotation_deg +
+                                         direction * ReferenceBoard::kItemRotationStepDeg);
+            } else {
+                board_.Scale(index, board_.At(index).scale * step, BoardPointAt(pos));
+            }
+            update();
+            return;
+        }
+    }
+    ZoomAt(pos, step);
+}
+
+void reference_window::HandleMousePress(QMouseEvent *mouse)
+{
+    const QPointF pos = mouse->position();
+    if (mouse->button() == Qt::MiddleButton) {
+        panning_ = true;
+        last_screen_pos_ = pos;
+        ui->imageView->setCursor(Qt::ClosedHandCursor);
+        return;
+    }
+    if (mouse->button() != Qt::LeftButton) {
+        return;
+    }
+    if (pick_mode_ || (mouse->modifiers() & Qt::AltModifier)) {
+        PickColorAt(pos);
+        return;
+    }
+    const int hit = board_.HitTest(BoardPointAt(pos));
+    if (hit >= 0) {
+        SelectImage(hit);
+        dragging_item_ = true;
+        last_board_pos_ = BoardPointAt(pos);
+        ui->imageView->setCursor(Qt::SizeAllCursor);
+    } else {
+        SelectImage(-1);
+        panning_ = true;
+        last_screen_pos_ = pos;
+        ui->imageView->setCursor(Qt::ClosedHandCursor);
+    }
+}
+
+void reference_window::HandleMouseMove(QMouseEvent *mouse)
+{
+    if (dragging_item_ && selected_ >= 0) {
+        const QPointF now = BoardPointAt(mouse->position());
+        board_.Move(static_cast<size_t>(selected_), now - last_board_pos_);
+        last_board_pos_ = now;
+        update();
+        return;
+    }
+    if (panning_) {
+        pan_ += mouse->position() - last_screen_pos_;
+        last_screen_pos_ = mouse->position();
+        update();
+        return;
+    }
+    UpdateHoverCursor();
+}
+
+void reference_window::HandleMouseRelease(QMouseEvent *mouse)
+{
+    if (mouse->button() == Qt::LeftButton) {
+        dragging_item_ = false;
+        panning_ = false;
+    } else if (mouse->button() == Qt::MiddleButton) {
+        panning_ = false;
+    }
+    UpdateHoverCursor();
+}
+
+void reference_window::UpdateHoverCursor()
+{
+    if (pick_mode_) {
+        ui->imageView->setCursor(Qt::CrossCursor);
+        return;
+    }
+    const QPoint pos = ui->imageView->mapFromGlobal(QCursor::pos());
+    const bool over_image = ui->imageView->rect().contains(pos) &&
+                            board_.HitTest(BoardPointAt(pos)) >= 0;
+    ui->imageView->setCursor(over_image ? Qt::SizeAllCursor : Qt::OpenHandCursor);
+}
+
+void reference_window::RotateSelectedOrBoard(double degrees)
+{
+    if (selected_ >= 0) {
+        const auto index = static_cast<size_t>(selected_);
+        board_.Rotate(index, board_.At(index).rotation_deg + degrees);
+        update();
+        return;
+    }
+    SetRotationDegrees(rotation_deg_ + degrees);
+}
+
+bool reference_window::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched != ui->imageView) {
+        return QWidget::eventFilter(watched, event);
+    }
+    switch (event->type()) {
+    case QEvent::Paint: {
+        QPainter painter(ui->imageView);
+        PaintBoard(painter, ui->imageView->rect());
+        return true;
+    }
+    case QEvent::Wheel:
+        HandleWheel(static_cast<QWheelEvent *>(event));
+        return true;
+    case QEvent::MouseButtonPress:
+        HandleMousePress(static_cast<QMouseEvent *>(event));
+        return true;
+    case QEvent::MouseMove:
+        HandleMouseMove(static_cast<QMouseEvent *>(event));
+        return true;
+    case QEvent::MouseButtonRelease:
+        HandleMouseRelease(static_cast<QMouseEvent *>(event));
+        return true;
+    case QEvent::DragEnter: {
+        auto *drag = static_cast<QDragEnterEvent *>(event);
+        if (ReferenceWindowIo::CanAccept(drag->mimeData())) {
+            drag->acceptProposedAction();
+            return true;
+        }
+        break;
+    }
+    case QEvent::DragMove: {
+        auto *move = static_cast<QDragMoveEvent *>(event);
+        if (ReferenceWindowIo::CanAccept(move->mimeData())) {
+            move->acceptProposedAction();
+            return true;
+        }
+        break;
+    }
+    case QEvent::Drop: {
+        auto *drop = static_cast<QDropEvent *>(event);
+        if (ReferenceWindowIo::CanAccept(drop->mimeData())) {
+            DropMimeData(drop->mimeData());
+            drop->acceptProposedAction();
+            return true;
+        }
+        break;
+    }
+    case QEvent::Leave:
+        UpdateHoverCursor();
+        break;
+    default:
+        break;
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void reference_window::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (ReferenceWindowIo::CanAccept(event->mimeData())) {
+        event->acceptProposedAction();
+        return;
+    }
+    QWidget::dragEnterEvent(event);
+}
+
+void reference_window::dropEvent(QDropEvent *event)
+{
+    if (ReferenceWindowIo::CanAccept(event->mimeData())) {
+        DropMimeData(event->mimeData());
+        event->acceptProposedAction();
+        return;
+    }
+    QWidget::dropEvent(event);
+}
+
+void reference_window::closeEvent(QCloseEvent *event)
+{
+    SetPickMode(false);
+    emit windowClosed();
+    QWidget::closeEvent(event);
+}

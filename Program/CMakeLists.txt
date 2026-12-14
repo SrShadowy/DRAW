@@ -376,8 +376,13 @@ set(UI_SOURCES
     src/ui/brush/bundle_brush_import.cpp
     src/ui/brush/brush_preset_icon.cpp
     src/ui/qt_bridge/qt_raster_codec.cpp
+    src/ui/dialogs/reference_board.hpp
+    src/ui/dialogs/reference_board.cpp
     src/ui/dialogs/reference_window.h
     src/ui/dialogs/reference_window.cpp
+    src/ui/dialogs/reference_window_view.cpp
+    src/ui/dialogs/reference_window_input.cpp
+    src/ui/dialogs/reference_window_io.hpp
     src/ui/forms/reference_window.ui
     src/ui/color/color_palette_widget.cpp
     src/ui/canvas/canvas_display_filter.cpp

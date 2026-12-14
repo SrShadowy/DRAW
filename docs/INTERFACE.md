@@ -53,7 +53,9 @@ opacidade, **Travar Alfa**, **Corte** (recorta na camada de baixo), **Referênci
 ## Vista
 
 Zoom, giro e espelho mudam só o que se vê, nunca os pixels do desenho. No menu **Visualização**
-também ficam a vista em preto e branco, a janela de imagem de referência e o canvas flutuante.
+também ficam a vista em preto e branco, a janela de **Referências** (quadro livre no estilo PureRef,
+com várias imagens, zoom no cursor, cada imagem movida/redimensionada/girada e conta-gotas; aceita
+PNG/JPG/BMP/WebP/GIF e extrai a imagem achatada de arquivos **.kra** e **.ora**) e o canvas flutuante.
 
 ## Atalhos úteis
 
