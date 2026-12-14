@@ -1,0 +1,111 @@
+# test_suite_ui: interface (draw_ui). Um bloco por conjunto; no fim, os testes que montam a janela
+# inteira, medem tempo ou precisam começar com o processo limpo (entrada própria no CTest).
+
+# --- ToolsUi ---
+draw_suite_member(test_suite_ui ToolsUi LineworkUi test_linework_ui.cpp)
+# Caneta e borracha de seleção no canvas real e no painel de ferramentas.
+draw_suite_member(test_suite_ui ToolsUi SelectionBrushUi test_selection_brush_ui.cpp)
+draw_suite_member(test_suite_ui ToolsUi ToolsSuite test_tools_suite.cpp)
+# F15 — rolar o painel com o cursor sobre um slider nao pode mexer no pincel (Caneta G "sem riscar").
+draw_suite_member(test_suite_ui ToolsUi ToolPanelWheel test_tool_panel_wheel.cpp)
+# Atalhos B/P/E e botões da faixa voltam ao último item usado na categoria (pincel/preset).
+draw_suite_member(test_suite_ui ToolsUi ToolSelectionMemory test_tool_selection_memory.cpp)
+draw_suite_member(test_suite_ui ToolsUi BucketOptions test_bucket_options.cpp)
+draw_suite_member(test_suite_ui ToolsUi BucketGestures test_bucket_gestures.cpp)
+# F45: toque e cópia da caneta (Windows Ink) não pintam.
+draw_suite_member(test_suite_ui ToolsUi InputFilter test_input_filter.cpp)
+
+# --- LayersUi ---
+# F38/F39 — grupos no canvas real: olho do grupo de cima, mover e Ctrl+T no conteúdo do grupo.
+draw_suite_member(test_suite_ui LayersUi GroupGesturesUi test_group_gestures_ui.cpp)
+draw_suite_member(test_suite_ui LayersUi LayerClipboard test_layer_clipboard.cpp)
+draw_suite_member(test_suite_ui LayersUi LayerThumbnail test_layer_thumbnail.cpp)
+draw_suite_member(test_suite_ui LayersUi LayerSelection test_layer_selection.cpp)
+
+# --- HeadlessUi ---
+draw_suite_member(test_suite_ui HeadlessUi LayerColor test_layer_color.cpp)
+draw_suite_member(test_suite_ui HeadlessUi BucketReference test_bucket_reference.cpp)
+# F21h: tinta molhada entre traços (plano de umidade, pega, desfazer, mover). Fica no grupo de
+# interface porque o mover (tools/move_tool) está no draw_ui.
+draw_suite_member(test_suite_ui HeadlessUi WetPaint test_wet_paint.cpp)
+# F37 — aviso de atualização: comparação de versões e leitura da release (sem rede).
+draw_suite_member(test_suite_ui HeadlessUi UpdateCheck test_update_check.cpp)
+
+# --- DialogsUi ---
+draw_suite_member(test_suite_ui DialogsUi AboutDialog test_about_dialog.cpp)
+draw_suite_member(test_suite_ui DialogsUi BusyOverlay test_busy_overlay.cpp)
+draw_suite_member(test_suite_ui DialogsUi Theme test_theme.cpp)
+draw_suite_member(test_suite_ui DialogsUi IOFormats test_io_formats.cpp)
+draw_suite_member(test_suite_ui DialogsUi CompositorLayers test_compositor_layers.cpp)
+# F29 — janela de referencia (fora do documento).
+draw_suite_member(test_suite_ui DialogsUi ReferenceImage test_reference_image.cpp)
+
+# --- SettingsUi ---
+draw_suite_member(test_suite_ui SettingsUi StatePersistence test_state_persistence.cpp)
+# F9a — preferencias do usuario (settings.bin): round-trip, sanitizacao, corrupcao, migracao.
+draw_suite_member(test_suite_ui SettingsUi UserSettings test_user_settings.cpp)
+# F9b/F9c — perfis de layout (workspaces.bin): Default imutavel, fallback, saveState restaurado.
+# Nivel puro: io/workspaces + Store Qt, sem montar a janela.
+draw_suite_member(test_suite_ui SettingsUi WorkspaceProfiles test_workspace_profiles.cpp)
+# F50 — "Abrir recente": lista no settings.bin e submenu do menu Arquivo.
+draw_suite_member(test_suite_ui SettingsUi RecentFilesUi test_recent_files_ui.cpp)
+
+# --- BrushUi ---
+draw_suite_member(test_suite_ui BrushUi BrushPipeline test_brush_pipeline.cpp)
+# F47 — digitar o valor nos sliders do pincel (tamanho em px e as linhas em %).
+draw_suite_member(test_suite_ui BrushUi BrushValueTyping test_brush_value_typing.cpp)
+# F40 — pincéis organizados por sub-ferramenta (tópico) e tags: JSON, busca/filtro e editor.
+draw_suite_member(test_suite_ui BrushUi BrushOrganization test_brush_organization.cpp)
+
+# --- ColorUi ---
+# F28 — vista em preto e branco: so na apresentacao (I7), sem tocar no documento.
+draw_suite_member(test_suite_ui ColorUi ViewGrayscale test_view_grayscale.cpp)
+# F30 — cores recentes e paleta extraida de imagem (settings.bin + amostras).
+draw_suite_member(test_suite_ui ColorUi ColorPalette test_color_palette.cpp)
+# F43 — formatos do seletor de cor (triângulo, esfera cromática, quadrado) e sliders debaixo da roda.
+draw_suite_member(test_suite_ui ColorUi ColorWheelShapes test_color_wheel_shapes.cpp)
+
+# --- CoopPanelsUi ---
+# F14/C1 — Draw Coop na interface: menu Conexao, aba da sala e cursores remotos.
+draw_suite_member(test_suite_ui CoopPanelsUi CoopUi test_coop_ui.cpp)
+# F14/C2 — ganchos de edicao do Draw Coop na interface (CanvasWidget e painel de Camadas).
+draw_suite_member(test_suite_ui CoopPanelsUi CoopEditUi test_coop_edit_ui.cpp)
+
+# --- Entrada própria no CTest ---
+draw_suite_test(test_suite_ui TileComposite test_tile_composite.cpp)
+draw_suite_test(test_suite_ui PerfMonitor test_perf_monitor.cpp)
+# F11 — Canvas flutuante: atalhos e drop sobrevivem ao reparent; geometria persiste.
+draw_suite_test(test_suite_ui FloatingCanvas test_floating_canvas.cpp)
+draw_suite_test(test_suite_ui UiInteractions test_ui_interactions.cpp)
+# Repintura da tela durante o traço: só a vizinhança do carimbo, igual à repintura completa.
+# Vista girada: emendas entre ladrilhos sem pixel da cor do papel.
+draw_suite_test(test_suite_ui StrokeRepaint test_stroke_repaint.cpp)
+# Anel do cursor durante o traço: com pincel grande e pressão leve, repinta só as faixas do anel.
+draw_suite_test(test_suite_ui CursorRingRegion test_cursor_ring_region.cpp)
+draw_suite_test(test_suite_ui AutosaveAsync test_autosave_async.cpp)
+draw_suite_test(test_suite_ui ImmersiveMode test_immersive_mode.cpp)
+# F9b/F9c nivel UI: StartMain real (saveState byte a byte, TAB, dialogo de Preferencias).
+draw_suite_test(test_suite_ui WorkspaceProfilesUi test_workspace_profiles_ui.cpp)
+# F12 nivel UI: StartMain real (teclado + menus seguem o registry) e a pagina Preferencias -> Atalhos.
+draw_suite_test(test_suite_ui ShortcutsUi test_shortcuts_ui.cpp)
+# F16 — editor de tema (Preferencias -> Interface): pagina gerada do esquema, preview ao vivo.
+draw_suite_test(test_suite_ui ThemeEditor test_theme_editor.cpp)
+# F14/C2 — ponta a ponta pela interface (duas janelas, menu Conexao, pintura com mouse).
+draw_suite_test(test_suite_ui CoopE2EUi test_coop_e2e_ui.cpp)
+# F35 — queda e retomada pela interface (pintar fora do ar; recarga do documento na mesma aba).
+draw_suite_test(test_suite_ui CoopResumeUi test_coop_resume_ui.cpp)
+# F26 — forma automática no CanvasWidget real (tempo dos eventos, histórico de dois passos).
+draw_suite_test(test_suite_ui AutoShapeUi test_auto_shape_ui.cpp)
+draw_suite_test(test_suite_ui PenButtonsUi test_pen_buttons_ui.cpp)
+# F36c: Ctrl+Alt + arrastar muda tamanho e densidade do pincel.
+draw_suite_test(test_suite_ui BrushDragUi test_brush_drag_ui.cpp)
+# F49: curva de pressão da caneta (modelo, settings.bin, página e traço na janela real).
+draw_suite_test(test_suite_ui PressureCurveUi test_pressure_curve_ui.cpp)
+# F41c/F41d: régua reta e guias de perspectiva (modelo, ferramenta Régua e traço encaixado).
+draw_suite_test(test_suite_ui GuideUi test_guide_ui.cpp)
+# F41e: simetria do traço (espelho, quatro cantos, radial) contra os traços feitos um a um.
+draw_suite_test(test_suite_ui SymmetryUi test_symmetry_ui.cpp)
+# F25: máscara de camada na janela real (pintar nela, mover, simetria, aplicar).
+draw_suite_test(test_suite_ui LayerMaskUi test_layer_mask_ui.cpp)
+# F21b/F21c/F21d — editor de pincel (parâmetros do catálogo, teste fiel, ponta e textura desenhadas).
+draw_suite_test(test_suite_ui BrushEditor test_brush_editor.cpp)

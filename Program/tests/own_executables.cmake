@@ -1,0 +1,86 @@
+# Testes que compilam fontes de src/ direto, sem as bibliotecas (provam que não dependem delas), e
+# os medidores que não são testes do CTest.
+set(DRAW_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+
+# Ferramenta de seleção sem a biblioteca de interface. F23f: a varinha usa a detecção do balde
+# (C++ puro, sem Qt), que vem junto.
+set(SELECTION_TOOL_TEST_SOURCES
+    ${DRAW_SRC}/tools/selection_tool.cpp
+    ${DRAW_SRC}/tools/bucket_tool.cpp
+    ${DRAW_SRC}/tools/bucket_detect.cpp
+    ${DRAW_SRC}/tools/bucket_fill_mask.cpp
+    ${DRAW_SRC}/tools/bucket_fill_writer.cpp
+    ${DRAW_SRC}/tools/bucket_source.cpp
+)
+
+# Ferramentas sem Qt e sem a biblioteca de interface (mover e seleção): um executável só, que
+# compila as fontes de tools/ direto, e uma entrada no CTest.
+draw_suite_member(test_suite_tools ToolsNoQt MoveTool test_move_tool.cpp)
+draw_suite_member(test_suite_tools ToolsNoQt SelectionCombine test_selection_combine.cpp)
+draw_finalize_suite(test_suite_tools "")
+target_sources(test_suite_tools PRIVATE
+    ${DRAW_SRC}/tools/move_tool.cpp
+    ${SELECTION_TOOL_TEST_SOURCES}
+)
+
+# Ponte Qt da importação de pincéis (só Qt Gui, sem Widgets nem a biblioteca de interface): PNG das
+# pontas + presets do .abr (a ponta recarregada do PNG é idêntica à máscara) e pontas/presets do
+# GIMP/Krita (SPEC-006). Os dois testes dividem um executável (as fontes de src/ui/brush compilam
+# uma vez só) e uma entrada no CTest.
+draw_suite_group(test_suite_brush_import BrushImport
+    AbrImport test_abr_import.cpp
+    KritaBrushImport test_krita_brush_import.cpp)
+draw_finalize_suite(test_suite_brush_import Qt6::Gui)
+target_sources(test_suite_brush_import PRIVATE
+    ${DRAW_SRC}/ui/brush/abr_brush_import.cpp
+    ${DRAW_SRC}/ui/brush/brush_import.cpp
+    ${DRAW_SRC}/ui/brush/brush_mask_png.cpp
+    ${DRAW_SRC}/ui/brush/kpp_brush_import.cpp
+    ${DRAW_SRC}/ui/brush/kpp_dynamics.cpp
+    ${DRAW_SRC}/ui/brush/brush_texture_qt.cpp
+    ${DRAW_SRC}/ui/brush/bundle_brush_import.cpp
+    ${DRAW_SRC}/ui/qt_bridge/brush_tip_qt_adapter.cpp
+)
+
+draw_add_test(test_golden_replay GoldenReplay Qt6::Gui
+    golden/test_golden_replay.cpp
+    ${DRAW_SRC}/ui/qt_bridge/qt_raster_codec.cpp
+)
+# Caminho ABSOLUTO dos goldens versionados. O relativo antigo ("Program/tests/golden") resolvia
+# dentro de build/ e o teste gerava as proprias referencias (F13/E4, achado de 2026-12-05).
+target_compile_definitions(test_golden_replay PRIVATE
+    DRAW_TEST_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden"
+)
+
+draw_add_test(test_memory_pruning MemoryPruning Qt6::Gui
+    test_memory_pruning.cpp
+    ${SELECTION_TOOL_TEST_SOURCES}
+    ${DRAW_SRC}/ui/qt_bridge/qt_raster_codec.cpp
+)
+
+# F12 — atalhos personalizados. Nivel puro: tabela acao -> 3 combinacoes + apendice do settings.bin.
+draw_add_test(test_shortcut_registry ShortcutRegistry Qt6::Gui
+    test_shortcut_registry.cpp
+    ${DRAW_SRC}/ui/shortcuts/shortcut_actions.cpp
+    ${DRAW_SRC}/ui/shortcuts/shortcut_registry.cpp
+)
+
+# F14/C0 — medidor de determinismo entre plataformas. NAO e teste do CTest: imprime hashes de pixel
+# para comparar Linux x Windows (ver .agentes/ROADMAP.md, F14).
+add_executable(coop_determinism_probe coop/coop_determinism_probe.cpp)
+target_include_directories(coop_determinism_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(coop_determinism_probe PRIVATE draw_engine)
+set_target_properties(coop_determinism_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+target_compile_definitions(coop_determinism_probe PRIVATE
+    DRAW_TEST_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden"
+)
+if (OpenMP_CXX_FOUND)
+    target_link_libraries(coop_determinism_probe PRIVATE OpenMP::OpenMP_CXX)
+endif()
+
+# F14 — sonda de sessao REAL entre maquinas (Linux x Windows na LAN/VPN). NAO e teste do CTest:
+# o visitante compara a previa de cada traco ao soltar com o resultado oficial do anfitriao.
+add_executable(coop_session_probe coop/coop_session_probe.cpp)
+target_include_directories(coop_session_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(coop_session_probe PRIVATE draw_net Qt6::Network)
+set_target_properties(coop_session_probe PROPERTIES AUTOUIC OFF AUTORCC OFF)

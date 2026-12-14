@@ -1,0 +1,41 @@
+# Draw Coop (F14): protocolo, Host, convidado e réplica. Qt Network só aqui e em ui/.
+
+target_sources(draw_net PRIVATE
+    coop_protocol.cpp
+    coop_auth.cpp
+    coop_connection.cpp
+    coop_session.cpp
+    coop_session.hpp
+    coop_host.cpp
+    coop_host.hpp
+    coop_host_edit.cpp
+    coop_host_heartbeat.cpp
+    coop_host_c4.cpp
+    coop_host_layers.cpp
+    coop_host_snapshot.cpp
+    coop_host_resume.cpp
+    coop_authority_layers.cpp
+    coop_authority_linework.cpp
+    coop_client_linework.cpp
+    coop_host_linework.cpp
+    coop_replica_linework.cpp
+    coop_linework_messages.cpp
+    coop_layer_edits.cpp
+    coop_layer_messages.cpp
+    coop_layer_tree.cpp
+    coop_client.cpp
+    coop_client.hpp
+    coop_client_edit.cpp
+    coop_client_c4.cpp
+    coop_client_layers.cpp
+    coop_client_resume.cpp
+    coop_reliable.cpp
+    coop_address.cpp
+    coop_edit_messages.cpp
+    coop_brush_wire.cpp
+    coop_c4_messages.cpp
+    coop_tiles.cpp
+    coop_authority.cpp
+    coop_authority_c4.cpp
+    coop_replica.cpp
+)

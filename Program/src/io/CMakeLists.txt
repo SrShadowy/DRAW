@@ -1,0 +1,49 @@
+# Arquivos: .draw, .sai/.sai2, .psd, .kra, imagens, pincéis e settings.bin.
+# Motor (draw_engine): C++ puro, sem nenhum <Q*> (gate G3).
+
+target_sources(draw_engine PRIVATE
+    sai2_dpcm_codec.cpp
+    sai2_tile_decoder.cpp
+    sai2_reader.cpp
+    sai1_reader.cpp
+    psd_channel_decoder.cpp
+    psd_layer_parser.cpp
+    psd_reader.cpp
+    psd_writer.cpp
+    psd_layer_writer.cpp
+    psd_layer_record_writer.cpp
+    mapped_file.cpp
+    kra_tile_decoder.cpp
+    kra_reader.cpp
+    file_manager.cpp
+    draw_io.cpp
+    draw_io_linework.cpp
+    draw_io_tiles.cpp
+    draw_io_wet.cpp
+    sai2_writer.cpp
+    raster_image_codec.cpp
+    image_exporter.cpp
+    atomic_file.cpp
+    brush_file.cpp
+    brush_pack.cpp
+    brush_manager_disk.cpp
+    brush_store.cpp
+    brush_state_store.cpp
+    brush_state_maintenance.cpp
+    layout_state_io.cpp
+    user_settings_io.cpp
+    user_settings_shortcuts_io.cpp
+    user_settings_bucket_io.cpp
+    user_settings_palette_io.cpp
+    user_settings_shape_io.cpp
+    user_settings_update_io.cpp
+    user_settings_input_io.cpp
+    user_settings_color_io.cpp
+    user_settings_recent_io.cpp
+    user_settings_pressure_io.cpp
+    workspace_profile_io.cpp
+    abr_reader.cpp
+    utf16_text.cpp
+    gbr_reader.cpp
+    zip_reader.cpp
+)

@@ -1,0 +1,42 @@
+# test_suite_net: Draw Coop (draw_net). Um bloco por conjunto.
+
+# --- CoopModel: sem rede ---
+# F14 — previa do convidado nao muda ao soltar com commits atrasados (rebase na replica).
+draw_suite_member(test_suite_net CoopModel CoopReplicaRebase test_coop_replica_rebase.cpp)
+# F14/C3a — estrutura de camadas e pastas sem rede: arvore, diferenca, regras de dono (ficha 16 §6c).
+draw_suite_member(test_suite_net CoopModel CoopLayerTree test_coop_layer_tree.cpp)
+# F14/C3b — codec de Linework no fio, delta do modelo e id alocado pelo Host.
+draw_suite_member(test_suite_net CoopModel CoopLinework test_coop_linework.cpp)
+# F14/C1 — Draw Coop: protocolo de fio (codificacao pura, sem rede).
+draw_suite_member(test_suite_net CoopModel NetProtocol test_net_protocol.cpp)
+# F14/C2 — Draw Coop: mensagens de edicao (tracos, commits, camadas, permissoes).
+draw_suite_member(test_suite_net CoopModel NetEditProtocol test_net_edit_protocol.cpp)
+# F14/C2 — documento do Draw Coop sem rede (Host autoritativo + replicas, todos os modos de sala).
+draw_suite_member(test_suite_net CoopModel CoopDocument test_coop_document.cpp)
+# F21a — catálogo de parâmetros do pincel (integridade; JSON, coop e estado guardam o que ele diz).
+draw_suite_member(test_suite_net CoopModel BrushParamCatalog test_brush_param_catalog.cpp)
+
+# --- CoopLoopback: TCP em 127.0.0.1 ---
+# F14 — broadcast: codifica o quadro uma vez em vez de uma vez por peer.
+draw_suite_member(test_suite_net CoopLoopback CoopBroadcast test_coop_broadcast.cpp)
+# F14/C4 — refazer cooperativo (espelha o UNDO_REQUEST).
+draw_suite_member(test_suite_net CoopLoopback CoopRedo test_coop_redo.cpp)
+# F14/C3b — Linework pela rede: Host + 2 convidados, ids alocados pelo Host, modelo + pixels.
+draw_suite_member(test_suite_net CoopLoopback CoopLineworkSession test_coop_linework_session.cpp)
+# F14/C3a — estrutura de camadas pela rede (loopback): Host + 2 convidados, pastas/mesclar/duplicar.
+draw_suite_member(test_suite_net CoopLoopback CoopLayerSession test_coop_layer_session.cpp)
+# F14/C1 — Draw Coop: sessao real em loopback (Host + clientes, TCP em 127.0.0.1).
+draw_suite_member(test_suite_net CoopLoopback CoopSession test_coop_session.cpp)
+# F14/C2 — edicao do Draw Coop pela rede (loopback): convergencia, permissoes, entrada tardia.
+draw_suite_member(test_suite_net CoopLoopback CoopEditSession test_coop_edit_session.cpp)
+
+# --- Entrada própria no CTest (medem tempo ou derrubam conexões) ---
+# F14 — backlog P1: TCP_NODELAY, FrameDecoder sem lixo, Ping estrito, lote de StrokePoints.
+draw_suite_test(test_suite_net CoopP1Latency test_coop_p1_latency.cpp)
+# F14/P2 — lacunas de robustez: versao obrigatoria, Pong pre-auth, base_seq, redes virtuais.
+draw_suite_test(test_suite_net CoopP2Gaps test_coop_p2_gaps.cpp)
+# F14 — endurecimento da conexao do Draw Coop (backlog P0): presenca, flush, half-open, snapshot grande.
+draw_suite_test(test_suite_net CoopHardening test_coop_hardening.cpp)
+# F35 — retomar depois de queda de conexao: corte no meio de traco, de operacao de camada, do
+# snapshot e com fila; duplicata, historico estourado, prazo vencido e teto da fila.
+draw_suite_test(test_suite_net CoopResume test_coop_resume.cpp)

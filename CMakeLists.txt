@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
+# A versão do DRAW mora só aqui: vira DRAW_APP_VERSION e a versão do DRAW.exe.
 project(DRAW_Suite
     VERSION 0.2.24
     DESCRIPTION "Lightweight digital painting studio"
@@ -27,5 +28,8 @@ endif()
 # Direciona executáveis compilados para a raiz do diretório de build
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-# Adiciona o aplicativo principal DRAW (Qt 6)
+# Módulos do projeto (flags, dependências, Windows, testes) e o toolchain do MinGW.
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
+
+# O DRAW: bibliotecas, aplicativo e testes (mapa em Program/CMakeLists.txt).
 add_subdirectory(Program)

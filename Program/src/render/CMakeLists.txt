@@ -1,0 +1,17 @@
+# Compositor: mesclagem por linha, cache de ladrilhos e renderização.
+# Motor (draw_engine): C++ puro, sem nenhum <Q*> (gate G3).
+
+target_sources(draw_engine PRIVATE
+    tile_pixel_convert.cpp
+    renderer.cpp
+    layer_merge.cpp
+    renderer_partial.cpp
+    renderer_tile.cpp
+    blend_row_normal.cpp
+    blend_row_source.cpp
+    blend_row_separable.cpp
+    blend_row_recolor.cpp
+    tile_compositor_pool.cpp
+    tile_projection_cache.cpp
+    bench_runner.cpp
+)

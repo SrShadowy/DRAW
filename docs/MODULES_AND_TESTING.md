@@ -21,7 +21,7 @@ O mapa das pastas está no [`README.md`](../README.md) e o papel de cada módulo
 
 ## 2. Testes Automatizados (87 entradas no CTest)
 
-Cada teste é uma entrada do CTest e roda no próprio processo. Para não ligar um executável por teste, a maioria vive em três executáveis de grupo; sete têm executável próprio porque compilam fontes de `src/` diretamente. A fonte de verdade é [`Program/tests/CMakeLists.txt`](../Program/tests/CMakeLists.txt); a lista abaixo é a de 2026-12-10 (`ctest -N` mostra a atual).
+Cada teste é uma entrada do CTest e roda no próprio processo. Para não ligar um executável por teste, a maioria vive em três executáveis de grupo; sete têm executável próprio porque compilam fontes de `src/` diretamente. A fonte de verdade são os cadastros em `Program/tests/` (`suite_engine.cmake`, `suite_net.cmake`, `suite_ui.cmake` e `own_executables.cmake`, incluídos por [`Program/tests/CMakeLists.txt`](../Program/tests/CMakeLists.txt)); a lista abaixo é a de 2026-12-10 (`ctest -N` mostra a atual).
 
 | Grupo | Testes | O que cobre |
 |---|---|---|

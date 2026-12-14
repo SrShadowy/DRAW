@@ -1,5 +1,5 @@
 // Recursos so do DRAW.exe (MinGW): icone e informacoes de versao. Gerado pelo CMake a partir de
-// draw_app.rc.in (a versao vem do project() em Program/CMakeLists.txt). Executavel sem editor, nome
+// draw_app.rc.in (a versao vem do project() no CMakeLists.txt da raiz). Executavel sem editor, nome
 // de produto e versao e um dos sinais que antivirus heuristicos desconfiam.
 // So ASCII: o windres le o .rc na pagina de codigo padrao.
 #include <winver.h>

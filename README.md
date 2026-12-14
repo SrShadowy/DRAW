@@ -91,7 +91,8 @@ Todo o código fica em [`Program/`](Program/); o que roda no programa está em [
 DRAW
 ├── Program/
 │   ├── main.cpp           # Ponto de entrada do aplicativo
-│   ├── CMakeLists.txt     # Alvos draw_engine, draw_net, draw_ui e o aplicativo DRAW
+│   ├── CMakeLists.txt     # Mapa: alvos draw_engine, draw_net, draw_ui e o aplicativo DRAW
+│   │                      # (cada pasta de src/ lista as próprias fontes no seu CMakeLists.txt)
 │   ├── src/
 │   │   ├── core/          # Tile 256x256, SparseGrid, Canvas, Histórico transacional, Logger
 │   │   ├── brush/         # Estabilizador temporal, Interpolação sub-pixel, Motor de dabs

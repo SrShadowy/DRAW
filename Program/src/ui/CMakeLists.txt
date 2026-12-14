@@ -1,0 +1,274 @@
+# Interface Qt Widgets (draw_ui), um bloco por pasta. Os .ui ficam em forms/.
+
+# main_window/: Janela principal (StartMain) e menus.
+target_sources(draw_ui PRIVATE
+    main_window/startmain.cpp
+    main_window/startmain_documents.cpp
+    main_window/startmain_settings.cpp
+    main_window/startmain_view_modes.cpp
+    main_window/startmain_wiring.cpp
+    main_window/startmain.h
+    main_window/menu_builder.cpp
+    main_window/recent_files_menu.cpp
+)
+
+# theme/: Temas: núcleo, campos visuais e temas próprios de cada janela.
+target_sources(draw_ui PRIVATE
+    theme/theme_presets.cpp
+    theme/theme.cpp
+    theme/theme_schema_validation.cpp
+    theme/theme_palette_codec.cpp
+    theme/theme_metrics_codec.cpp
+    theme/theme_project_metrics_codec.cpp
+    theme/theme_storage.cpp
+    theme/fields/window_field.cpp
+    theme/fields/menu_field.cpp
+    theme/fields/dock_field.cpp
+    theme/fields/button_field.cpp
+    theme/fields/input_field.cpp
+    theme/fields/slider_field.cpp
+    theme/fields/tab_field.cpp
+    theme/fields/statusbar_field.cpp
+    theme/fields/scrollbar_field.cpp
+    theme/fields/list_field.cpp
+    theme/fields/tooltip_field.cpp
+    theme/project/about_modal_theme.cpp
+    theme/project/filter_modal_theme.cpp
+    theme/project/brush_settings_modal_theme.cpp
+    theme/project/log_viewer_modal_theme.cpp
+    theme/project/new_canvas_modal_theme.cpp
+    theme/project/layer_panel_theme.cpp
+    theme/project/tool_panel_theme.cpp
+    theme/project/workspace_widgets_theme.cpp
+)
+
+# document/
+target_sources(draw_ui PRIVATE
+    document/autosave_manager.cpp
+    document/doc_tab_bar.cpp
+    document/document_controller.cpp
+    document/save_format_warnings.cpp
+    document/document_resize.cpp
+)
+
+# color/
+target_sources(draw_ui PRIVATE
+    color/scratchpad.cpp
+    color/color_wheel_widget.cpp
+    color/color_wheel_geometry.cpp
+    color/color_wheel_paint.cpp
+    color/color_wheel_shapes.cpp
+    color/color_sliders_widget.cpp
+    color/scratchpad_widget.cpp
+    color/color_palette_widget.cpp
+)
+
+# tool_panels/
+target_sources(draw_ui PRIVATE
+    tool_panels/tool_palette.cpp
+    tool_panels/linework_tool_icons.cpp
+    tool_panels/tool_panel_mix.cpp
+    tool_panels/tool_panel_bucket.cpp
+    tool_panels/tool_panel_guide.cpp
+    tool_panels/tool_panel_visibility.cpp
+    tool_panels/tool_panel_sections.cpp
+    tool_panels/slider_value_edit.cpp
+    tool_panels/tool_panel_size_input.cpp
+    tool_panels/tool_panel_state_sync.cpp
+    tool_panels/tool_panel_widget.cpp
+    tool_panels/tool_panel_linework_mode.cpp
+    tool_panels/tool_panel_selection_memory.cpp
+    tool_panels/quick_bar_widget.cpp
+    tool_panels/tool_strip_widget.cpp
+)
+
+# brush/
+target_sources(draw_ui PRIVATE
+    brush/brush_icon_factory.cpp
+    brush/brush_cell_widget.cpp
+    brush/brush_palette_widget.cpp
+    brush/brush_palette_filter.cpp
+    brush/brush_palette_grid.cpp
+    brush/brush_export.cpp
+    brush/brush_palette_names.cpp
+    brush/brush_test_pad_widget.cpp
+    brush/brush_settings_dialog.cpp
+    brush/brush_settings_dialog_extras.cpp
+    brush/brush_editor_dialog.cpp
+    brush/brush_param_form.cpp
+    brush/brush_preview_canvas.cpp
+    brush/brush_stroke_thumbnail.cpp
+    brush/brush_mask_editor.cpp
+    brush/brush_mask_panel.cpp
+    brush/brush_mask_png.cpp
+    brush/brush_selection_source.cpp
+    brush/brush_texture_recipe_form.cpp
+    brush/brush_tip_recipe_form.cpp
+    brush/brush_curve_editor.cpp
+    brush/brush_sensors_form.cpp
+    brush/brush_texture_qt.cpp
+    brush/abr_brush_import.cpp
+    brush/brush_import.cpp
+    brush/kpp_brush_import.cpp
+    brush/kpp_dynamics.cpp
+    brush/bundle_brush_import.cpp
+    brush/brush_preset_icon.cpp
+)
+
+# workspace/
+target_sources(draw_ui PRIVATE
+    workspace/window_layout_builder.cpp
+    workspace/window_layout_persistence.cpp
+    workspace/workspace_layout_store.cpp
+    workspace/user_settings_store.cpp
+    workspace/workspace_profile_store.cpp
+    workspace/workspace_profiles_ui.cpp
+)
+
+# canvas/
+target_sources(draw_ui PRIVATE
+    canvas/floating_canvas_host.cpp
+    canvas/floating_canvas_controller.cpp
+    canvas/canvas_snapshot_view.cpp
+    canvas/canvas_widget.cpp
+    canvas/canvas_widget_commands.cpp
+    canvas/canvas_stroke_handler.cpp
+    canvas/canvas_cursor_region.cpp
+    canvas/canvas_overlay_renderer.cpp
+    canvas/canvas_content_painter.cpp
+    canvas/canvas_viewport_cache.cpp
+    canvas/canvas_perf_monitor.cpp
+    canvas/canvas_render_handler.cpp
+    canvas/canvas_linework_handler.cpp
+    canvas/canvas_linework_overlay.cpp
+    canvas/canvas_key_handler.cpp
+    canvas/canvas_pointer_handler.cpp
+    canvas/canvas_input_filter.cpp
+    canvas/canvas_tool_dispatcher.cpp
+    canvas/canvas_bucket_handler.cpp
+    canvas/canvas_auto_shape_handler.cpp
+    canvas/canvas_brush_drag_handler.cpp
+    canvas/canvas_guide_handler.cpp
+    canvas/canvas_symmetry_handler.cpp
+    canvas/canvas_navigation_handler.cpp
+    canvas/selection_cursor.cpp
+    canvas/canvas_selection_handler.cpp
+    canvas/canvas_selection_targets.cpp
+    canvas/canvas_selection_preview.cpp
+    canvas/canvas_selection_morph.cpp
+    canvas/canvas_selection_history.cpp
+    canvas/canvas_resize_handler.cpp
+    canvas/canvas_drop_handler.cpp
+    canvas/navigator_widget.cpp
+    canvas/selection_launcher_widget.cpp
+    canvas/canvas_busy_overlay.cpp
+    canvas/canvas_display_filter.cpp
+)
+
+# preferences/
+target_sources(draw_ui PRIVATE
+    preferences/preferences_dialog.cpp
+    preferences/shortcuts_preferences_page.cpp
+    preferences/input_preferences_page.cpp
+    preferences/pressure_preferences_page.cpp
+    preferences/pressure_test_pad.cpp
+    preferences/theme_preview_session.cpp
+    preferences/theme_editor_page.cpp
+    preferences/theme_editor_support.cpp
+)
+
+# layers/
+target_sources(draw_ui PRIVATE
+    layers/layer_property_bar.cpp
+    layers/layer_row_builder.cpp
+    layers/layer_row_menu.cpp
+    layers/layer_thumbnail_service.cpp
+    layers/layer_action_handler.cpp
+    layers/layer_reorder_handler.cpp
+    layers/layer_batch_actions.cpp
+    layers/layer_mask_actions.cpp
+    layers/layer_selection_state.cpp
+    layers/layer_clipboard.cpp
+    layers/layer_panel_widget.cpp
+    layers/layer_panel_history.cpp
+    layers/layer_panel_toolbar.cpp
+    layers/layer_panel_coop.cpp
+)
+
+# shortcuts/
+target_sources(draw_ui PRIVATE
+    shortcuts/keymap_manager.cpp
+    shortcuts/shortcut_actions.cpp
+    shortcuts/shortcut_registry.cpp
+)
+
+# dialogs/
+target_sources(draw_ui PRIVATE
+    dialogs/new_canvas_dialog.cpp
+    dialogs/selection_morph_dialog.cpp
+    dialogs/about_dialog.cpp
+    dialogs/update_checker.cpp
+    dialogs/update_checker.hpp
+    dialogs/log_viewer_dialog.cpp
+    dialogs/brightness_contrast_dialog.cpp
+    dialogs/hue_saturation_dialog.cpp
+    dialogs/gaussian_blur_dialog.cpp
+    dialogs/reference_board.hpp
+    dialogs/reference_board.cpp
+    dialogs/reference_window.h
+    dialogs/reference_window.cpp
+    dialogs/reference_window_view.cpp
+    dialogs/reference_window_input.cpp
+    dialogs/reference_window_io.hpp
+)
+
+# common/
+target_sources(draw_ui PRIVATE
+    common/app_appearance.cpp
+    common/app_appearance.hpp
+    common/ui_icons.cpp
+    common/windows_ink_feedback.cpp
+    common/wintab_support.cpp
+    common/ui_icons_glyphs.cpp
+    common/ui_icons_linework.cpp
+)
+
+# qt_bridge/
+target_sources(draw_ui PRIVATE
+    qt_bridge/qt_logger_bridge.cpp
+    qt_bridge/brush_tip_qt_adapter.cpp
+    qt_bridge/qt_raster_codec.cpp
+)
+
+# coop/
+target_sources(draw_ui PRIVATE
+    coop/coop_cursor_overlay.cpp
+    coop/coop_stroke_overlay.cpp
+    coop/coop_dialogs.cpp
+    coop/coop_controller.cpp
+    coop/coop_controller_edit.cpp
+    coop/coop_controller_resume.cpp
+    coop/coop_controller_identity.cpp
+    coop/coop_controller_linework.cpp
+    coop/coop_controller_paste.cpp
+)
+
+# forms/: Formulários do Qt Designer (AUTOUIC procura em ui/forms).
+target_sources(draw_ui PRIVATE
+    forms/startmain.ui
+    forms/brush_editor_dialog.ui
+    forms/brush_mask_panel.ui
+    forms/brush_texture_recipe.ui
+    forms/brush_tip_recipe.ui
+    forms/brush_sensors_form.ui
+    forms/preferences_dialog.ui
+    forms/about_dialog.ui
+    forms/brightness_contrast_dialog.ui
+    forms/hue_saturation_dialog.ui
+    forms/gaussian_blur_dialog.ui
+    forms/new_canvas_dialog.ui
+    forms/log_viewer_dialog.ui
+    forms/coop_host_dialog.ui
+    forms/coop_join_dialog.ui
+    forms/reference_window.ui
+)

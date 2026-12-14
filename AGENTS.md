@@ -31,7 +31,10 @@ Conflito: funcional define *o quê*, arquitetura define *como*, roadmap define *
   vivem em 3 executáveis (`test_suite_ui`, `test_suite_net`, `test_suite_engine`). Rodar um só:
   `./build/Desktop_Debug/test_suite_ui Nome` (vale para qualquer teste, esteja ou não num conjunto).
   `main` sempre `int main(int argc, char** argv)` (o CMake renomeia). Funções em cabeçalho de
-  teste: `inline` ou namespace anônimo (os testes do grupo dividem o executável).
+  teste: `inline` ou namespace anônimo (os testes do grupo dividem o executável). Cadastro: um
+  arquivo por executável em `Program/tests/` (`suite_engine.cmake`, `suite_net.cmake`,
+  `suite_ui.cmake`; os que compilam `src/` direto em `own_executables.cmake`), agrupado por
+  conjunto; as funções estão em `cmake/DrawTestSuites.cmake`.
   - **Teste pequeno** (centésimos de segundo): `draw_suite_member(<grupo> <Conjunto> <Nome> arquivo.cpp)`.
     Os testes de um conjunto dividem UMA entrada do CTest e rodam em sequência no mesmo processo
     (abrir um processo por teste custa mais que o teste; no Wine são ~5 s cada). Conjuntos de hoje:
@@ -55,7 +58,10 @@ Conflito: funcional define *o quê*, arquitetura define *como*, roadmap define *
   `%APPDATA%\<executável de teste>` antes de cada teste, então um teste não herda o que o outro
   deixou.
 - **Alvos CMake**: `draw_engine` (motor, sem Qt) → `draw_net` → `draw_ui` (janela, widgets, temas,
-  ferramentas, `resources/`) → `DRAW` (só `main.cpp` + CLI). Teste com Qt Widgets liga `draw_ui`
+  ferramentas, `resources/`) → `DRAW` (só `main.cpp` + CLI). `Program/CMakeLists.txt` é só o mapa
+  (alvos e ligações); **fonte nova entra no `CMakeLists.txt` da própria pasta** de `src/` (`core/`,
+  `brush/`, `render/`, `io/`, `filters/`, `net/`, `tools/`, `ui/`). Flags, dependências e Windows
+  ficam em `cmake/` na raiz; a versão, só no `project()` da raiz. Teste com Qt Widgets liga `draw_ui`
   em vez de listar fontes de `src/ui`. `src/ui` é dividida por assunto (`canvas/`, `brush/`, `layers/`,
   `tool_panels/`, `color/`, `coop/`, `dialogs/`, `preferences/`, `shortcuts/`, `workspace/`, `document/`,
   `qt_bridge/`, `common/`, `main_window/`, `theme/`); os formulários `.ui` ficam em `src/ui/forms/`.
