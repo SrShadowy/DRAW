@@ -11,14 +11,21 @@ constexpr size_t kBitsPerByte = 8;
 constexpr size_t kBytesPerSample16 = 2;
 constexpr uint8_t kPackBitsNop = 128;
 constexpr int kPackBitsRepeatBase = 257;
-constexpr uint32_t kMaxChannelBufferBytes = 256u * 1024u * 1024u;
+// Maior lado de um PSD (versão 1) pela especificação; o maior canal é esse quadrado em 16 bits.
+constexpr size_t kPsdMaxDimensionPx = 30000;
+constexpr size_t kMaxChannelBufferBytes = kPsdMaxDimensionPx * kPsdMaxDimensionPx * kBytesPerSample16;
+// Quanto cada byte guardado pode render ao descomprimir: o deflate chega a ~1032:1; no PackBits,
+// 2 bytes (cabeçalho + valor) viram no máximo 128. Um canal que pede mais que isso do que há no
+// arquivo é forjado: recusar antes de alocar (o arquivo é entrada não confiável).
+constexpr size_t kZlibMaxRatio = 1032;
+constexpr size_t kPackBitsMaxRatio = 64;
 
 bool InflateZlibBuffer(const uint8_t* src, size_t src_len, std::vector<uint8_t>& out, size_t expected_bytes) {
     if (expected_bytes == 0) {
         out.clear();
         return true;
     }
-    if (expected_bytes > kMaxChannelBufferBytes) {
+    if (expected_bytes > kMaxChannelBufferBytes || expected_bytes > src_len * kZlibMaxRatio) {
         return false;
     }
     out.resize(expected_bytes);
@@ -119,7 +126,15 @@ bool DecodeRleRows(BigEndianCursor& cursor,
                    const std::vector<uint16_t>& row_counts,
                    size_t row_bytes,
                    std::vector<uint8_t>& out_raw) {
-    out_raw.assign(row_counts.size() * row_bytes, 0);
+    size_t comp_total = 0;
+    for (const uint16_t count : row_counts) {
+        comp_total += count;
+    }
+    const size_t raw_total = row_counts.size() * row_bytes;
+    if (comp_total > cursor.Remaining() || raw_total > comp_total * kPackBitsMaxRatio) {
+        return false;
+    }
+    out_raw.assign(raw_total, 0);
     for (size_t r = 0; r < row_counts.size(); ++r) {
         const size_t comp_len = row_counts[r];
         if (comp_len > cursor.Remaining()) {
@@ -193,6 +208,9 @@ bool DecodePsdLayerChannel(BigEndianCursor& cursor,
 
     std::vector<uint8_t> raw;
     if (compression == kPsdCompressionRaw) {
+        if (total_raw_bytes > cursor.Remaining()) {
+            return false;
+        }
         raw.resize(total_raw_bytes);
         if (!cursor.Bytes(raw.data(), total_raw_bytes)) {
             return false;
@@ -208,12 +226,11 @@ bool DecodePsdLayerChannel(BigEndianCursor& cursor,
             return false;
         }
     } else if (compression == kPsdCompressionZip || compression == kPsdCompressionZipPredict) {
+        // Descomprime direto do arquivo (mapeado), sem copiar os bytes comprimidos antes.
         const size_t comp_bytes = cursor.Remaining();
-        std::vector<uint8_t> comp(comp_bytes);
-        if (comp_bytes > 0 && !cursor.Bytes(comp.data(), comp_bytes)) {
-            return false;
-        }
-        if (!InflateZlibBuffer(comp.data(), comp.size(), raw, total_raw_bytes)) {
+        const uint8_t* comp = cursor.Position();
+        cursor.Skip(comp_bytes);
+        if (!InflateZlibBuffer(comp, comp_bytes, raw, total_raw_bytes)) {
             return false;
         }
         if (compression == kPsdCompressionZipPredict) {
@@ -250,6 +267,9 @@ bool DecodePsdMergedChannels(BigEndianCursor& cursor,
 
     out_channels.resize(channels);
     if (compression == kPsdCompressionRaw) {
+        if (plane_bytes * channels > cursor.Remaining()) {
+            return false;
+        }
         std::vector<uint8_t> raw(plane_bytes);
         for (uint16_t c = 0; c < channels; ++c) {
             if (!cursor.Bytes(raw.data(), plane_bytes)) {

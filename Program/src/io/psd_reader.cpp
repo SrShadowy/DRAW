@@ -1,10 +1,10 @@
 #include "psd_reader.hpp"
+#include "mapped_file.hpp"
 #include "psd_channel_decoder.hpp"
 #include "psd_layer_parser.hpp"
 #include "../core/logger.hpp"
 
 #include <cstdlib>
-#include <fstream>
 #include <unordered_map>
 #include <vector>
 
@@ -14,7 +14,8 @@ namespace {
 
 constexpr uint16_t kPsdVersion1 = 1;
 constexpr size_t kPsdHeaderBytes = 26;
-constexpr size_t kPsdMaxFileBytes = 512u * 1024u * 1024u;
+constexpr uint32_t kPsdMinLayerInfoBytes = 2;   // só a contagem de camadas
+constexpr size_t kPsdBlockHeaderBytes = 12;     // assinatura + chave + tamanho
 
 bool IsSupportedModeAndDepth(uint16_t color_mode, uint16_t depth) noexcept {
     if (depth != kPsdDepth1 && depth != kPsdDepth8 && depth != kPsdDepth16) {
@@ -25,32 +26,28 @@ bool IsSupportedModeAndDepth(uint16_t color_mode, uint16_t depth) noexcept {
         || color_mode == kPsdModeCmyk;
 }
 
-void LoadPsdLayers(BigEndianCursor& lm_cur,
-                   uint32_t lm_len,
-                   uint32_t width,
-                   uint32_t height,
-                   uint16_t depth,
-                   uint16_t color_mode,
-                   const std::vector<uint8_t>& palette,
-                   Canvas& out_canvas) {
-    if (lm_len < 6) {
-        return;
-    }
-    uint32_t layer_info_len = 0;
+// Lê a estrutura "layer info" (contagem, registros e dados dos canais). `info` começa na contagem.
+// Falso quando o bloco está truncado ou corrompido: quem chama descarta o que já entrou.
+bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
+                      uint32_t width,
+                      uint32_t height,
+                      uint16_t depth,
+                      uint16_t color_mode,
+                      const std::vector<uint8_t>& palette,
+                      Canvas& out_canvas) {
     uint16_t count_u16 = 0;
-    if (!lm_cur.U32(layer_info_len) || layer_info_len < 2 || layer_info_len > lm_cur.Remaining()
-        || !lm_cur.U16(count_u16)) {
-        return;
+    if (!lm_cur.U16(count_u16)) {
+        return false;
     }
     const int32_t abs_count = std::abs(static_cast<int32_t>(static_cast<int16_t>(count_u16)));
     if (abs_count == 0) {
-        return;
+        return true;
     }
 
     std::vector<PsdLayerRecord> records(static_cast<size_t>(abs_count));
     for (int32_t i = 0; i < abs_count; ++i) {
         if (!ParsePsdLayerRecord(lm_cur, records[static_cast<size_t>(i)])) {
-            return;
+            return false;
         }
     }
 
@@ -59,7 +56,7 @@ void LoadPsdLayers(BigEndianCursor& lm_cur,
         std::unordered_map<int16_t, std::vector<uint8_t>> decoded;
         for (const PsdChannelRef& ch : rec.channels) {
             if (ch.data_length > lm_cur.Remaining()) {
-                return;
+                return false;
             }
             BigEndianCursor ch_win = lm_cur.Window(ch.data_length);
             lm_cur.Skip(ch.data_length);
@@ -104,7 +101,8 @@ void LoadPsdLayers(BigEndianCursor& lm_cur,
         layer->SetClippingGroup(rec.clipping);
         layer->SetLockTransparency(rec.lock_transparency);
         layer->SetParentFolderId(folder_stack.empty() ? 0 : folder_stack.back()->Id());
-        WritePsdLayerPixels(*layer, rec, color_mode, decoded, palette);
+        WritePsdLayerPixels(*layer, rec, color_mode, decoded, palette,
+                            static_cast<int32_t>(width), static_cast<int32_t>(height));
         if (rec.has_mask) {
             auto it_m = decoded.find(kPsdChannelMask);
             const std::vector<uint8_t> empty_mask;
@@ -112,27 +110,67 @@ void LoadPsdLayers(BigEndianCursor& lm_cur,
                               static_cast<int32_t>(width), static_cast<int32_t>(height));
         }
     }
+    return true;
+}
+
+// Seção "layer and mask info". 8 bits: as camadas vêm no bloco normal. 16 bits: o Photoshop deixa o
+// bloco normal vazio e grava as camadas no bloco adicional "Lr16" (depois da máscara global).
+bool LoadPsdLayers(BigEndianCursor lm_cur,
+                   uint32_t width,
+                   uint32_t height,
+                   uint16_t depth,
+                   uint16_t color_mode,
+                   const std::vector<uint8_t>& palette,
+                   Canvas& out_canvas) {
+    uint32_t layer_info_len = 0;
+    if (!lm_cur.U32(layer_info_len)) {
+        return true;   // seção vazia: sem camadas, vale a imagem achatada
+    }
+    if (layer_info_len > lm_cur.Remaining()) {
+        return false;
+    }
+    if (layer_info_len >= kPsdMinLayerInfoBytes) {
+        return LoadPsdLayerInfo(lm_cur.Window(layer_info_len), width, height, depth, color_mode,
+                                palette, out_canvas);
+    }
+    lm_cur.Skip(layer_info_len);
+
+    uint32_t global_mask_len = 0;
+    if (!lm_cur.U32(global_mask_len) || !lm_cur.Skip(global_mask_len)) {
+        return true;
+    }
+    while (lm_cur.Remaining() >= kPsdBlockHeaderBytes) {
+        uint8_t sig[4]{};
+        uint8_t key[4]{};
+        uint32_t len = 0;
+        if (!lm_cur.Bytes(sig, 4) || !lm_cur.Bytes(key, 4) || !lm_cur.U32(len)) {
+            return false;
+        }
+        if ((!PsdTagEquals(sig, "8BIM") && !PsdTagEquals(sig, "8B64")) || len > lm_cur.Remaining()) {
+            return false;
+        }
+        if (PsdTagEquals(key, "Lr16")) {
+            return LoadPsdLayerInfo(lm_cur.Window(len), width, height, depth, color_mode, palette,
+                                    out_canvas);
+        }
+        lm_cur.Skip(len);
+    }
+    return true;
 }
 
 } // namespace
 
 Status PsdReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas) {
-    std::ifstream file(filepath, std::ios::binary | std::ios::ate);
-    if (!file.is_open()) {
+    // Mapeado, não copiado: um PSD de vários GB não ocupa o próprio tamanho em RAM antes de decodificar.
+    MappedFile file;
+    if (!file.Open(filepath)) {
         return Status::IOError;
     }
-    const std::streamsize file_size = file.tellg();
-    if (file_size < static_cast<std::streamsize>(kPsdHeaderBytes)
-        || static_cast<size_t>(file_size) > kPsdMaxFileBytes) {
+    if (file.Size() < kPsdHeaderBytes) {
         return Status::CorruptedData;
     }
-    file.seekg(0, std::ios::beg);
-    std::vector<uint8_t> bytes(static_cast<size_t>(file_size));
-    if (!file.read(reinterpret_cast<char*>(bytes.data()), file_size)) {
-        return Status::IOError;
-    }
 
-    BigEndianCursor cur(bytes.data(), bytes.size());
+    BigEndianCursor cur(file.Data(), file.Size());
     uint8_t sig[4]{};
     uint16_t version = 0;
     uint16_t channels = 0;
@@ -181,7 +219,11 @@ Status PsdReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas) 
 
     out_canvas = Canvas(static_cast<int32_t>(width), static_cast<int32_t>(height), dpi);
     out_canvas.ClearLayers();
-    LoadPsdLayers(lm_cur, lm_len, width, height, depth, color_mode, palette, out_canvas);
+    if (!LoadPsdLayers(lm_cur, width, height, depth, color_mode, palette, out_canvas)) {
+        // Camadas pela metade enganam (o documento parece completo): vale a imagem achatada.
+        LOG_WARN("IO", "PSD: seção de camadas corrompida; abrindo a imagem achatada");
+        out_canvas.ClearLayers();
+    }
 
     if (out_canvas.LayerCount() == 0) {
         std::vector<std::vector<uint8_t>> merged;
@@ -190,22 +232,8 @@ Status PsdReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas) 
             return Status::CorruptedData;
         }
         LayerPtr layer = out_canvas.AddLayer("Camada 1");
-        const auto* ch0 = merged.size() > 0 ? &merged[0] : nullptr;
-        const auto* ch1 = merged.size() > 1 ? &merged[1] : nullptr;
-        const auto* ch2 = merged.size() > 2 ? &merged[2] : nullptr;
-        const auto* ch3 = merged.size() > 3 ? &merged[3] : nullptr;
-        const auto* alpha = (color_mode == kPsdModeRgb && merged.size() >= 4) ? &merged[3]
-                          : ((color_mode == kPsdModeGrayscale && merged.size() >= 2) ? &merged[1] : nullptr);
-        for (uint32_t y = 0; y < height; ++y) {
-            for (uint32_t x = 0; x < width; ++x) {
-                const size_t idx = static_cast<size_t>(y) * width + x;
-                const Color32 px = PsdPixelFromChannels(color_mode, ch0, ch1, ch2, ch3, alpha, palette, idx);
-                if (px.a > 0) {
-                    layer->Grid().SetPixel(static_cast<int32_t>(x), static_cast<int32_t>(y), px);
-                }
-            }
-        }
-        layer->Grid().PruneEmptyTiles();
+        WritePsdMergedPixels(*layer, color_mode, merged, palette,
+                             static_cast<int32_t>(width), static_cast<int32_t>(height));
     }
 
     out_canvas.SetActiveLayerIndex(out_canvas.LayerCount() > 0 ? out_canvas.LayerCount() - 1 : 0);

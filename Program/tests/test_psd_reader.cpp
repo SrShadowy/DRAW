@@ -197,6 +197,161 @@ std::vector<uint8_t> BuildTestPsdWithLayers() {
     return psd;
 }
 
+
+// Documento 4x4 RGB com uma camada de cor sólida, configurável para os casos das correções de
+// 2026-12-14: camada passando da borda, 16 bits no bloco "Lr16", modo de mesclagem e seção de
+// camadas truncada. A imagem achatada é cinza (77) para reconhecer quando ela é que abriu.
+struct SingleLayerPsd {
+    uint16_t depth = 8;
+    bool in_lr16 = false;        // 16 bits: camadas no bloco adicional "Lr16" (bloco normal vazio)
+    int32_t top = 0, left = 0, bottom = 2, right = 2;
+    const char* blend_key = "norm";
+    uint8_t r = 200, g = 100, b = 50;
+    bool truncate_second_record = false;   // anuncia 2 camadas e corta o 2º registro
+};
+
+constexpr uint8_t kMergedGrey = 77;
+
+std::vector<uint8_t> SolidRawChannel(uint16_t depth, int32_t w, int32_t h, uint8_t value) {
+    std::vector<uint8_t> out;
+    PushU16(out, 0);
+    for (int32_t i = 0; i < w * h; ++i) {
+        if (depth == 16) {
+            PushU16(out, static_cast<uint16_t>(value * 257));
+        } else {
+            PushU8(out, value);
+        }
+    }
+    return out;
+}
+
+std::vector<uint8_t> BuildSingleLayerPsd(const SingleLayerPsd& o) {
+    constexpr uint32_t kSide = 4;
+    std::vector<uint8_t> psd;
+    PushTag(psd, "8BPS");
+    PushU16(psd, 1);
+    for (int i = 0; i < 6; ++i) PushU8(psd, 0);
+    PushU16(psd, 3);
+    PushU32(psd, kSide);
+    PushU32(psd, kSide);
+    PushU16(psd, o.depth);
+    PushU16(psd, 3);
+    PushU32(psd, 0);   // color mode data
+    PushU32(psd, 0);   // image resources
+
+    const int32_t w = o.right - o.left;
+    const int32_t h = o.bottom - o.top;
+    const auto ch_a = SolidRawChannel(o.depth, w, h, 255);
+    const auto ch_r = SolidRawChannel(o.depth, w, h, o.r);
+    const auto ch_g = SolidRawChannel(o.depth, w, h, o.g);
+    const auto ch_b = SolidRawChannel(o.depth, w, h, o.b);
+    const auto extra = BuildLayerExtra("Solid", "", 99u, false);
+
+    std::vector<uint8_t> info;
+    PushU16(info, o.truncate_second_record ? 2 : 1);
+    AppendLayerRecord(info, o.top, o.left, o.bottom, o.right,
+                      {{-1, static_cast<uint32_t>(ch_a.size())},
+                       {0, static_cast<uint32_t>(ch_r.size())},
+                       {1, static_cast<uint32_t>(ch_g.size())},
+                       {2, static_cast<uint32_t>(ch_b.size())}},
+                      o.blend_key, 255, 0, 0, extra);
+    if (o.truncate_second_record) {
+        PushU32(info, 0);
+        PushU32(info, 0);   // o registro para no meio do retângulo
+    } else {
+        for (const auto* ch : {&ch_a, &ch_r, &ch_g, &ch_b}) {
+            info.insert(info.end(), ch->begin(), ch->end());
+        }
+    }
+
+    std::vector<uint8_t> lm;
+    if (o.in_lr16) {
+        PushU32(lm, 0);   // layer info vazio
+        PushU32(lm, 0);   // máscara global vazia
+        while (info.size() % 4 != 0) PushU8(info, 0);
+        PushTag(lm, "8BIM");
+        PushTag(lm, "Lr16");
+        PushU32(lm, static_cast<uint32_t>(info.size()));
+        lm.insert(lm.end(), info.begin(), info.end());
+    } else {
+        PushU32(lm, static_cast<uint32_t>(info.size()));
+        lm.insert(lm.end(), info.begin(), info.end());
+    }
+    PushU32(psd, static_cast<uint32_t>(lm.size()));
+    psd.insert(psd.end(), lm.begin(), lm.end());
+
+    PushU16(psd, 0);   // imagem achatada sem compressão, 3 canais cinza
+    const size_t sample_bytes = (o.depth == 16) ? 2u : 1u;
+    psd.insert(psd.end(), 3u * kSide * kSide * sample_bytes, kMergedGrey);
+    return psd;
+}
+
+Canvas LoadPsdBytes(const std::vector<uint8_t>& bytes, const char* file_name) {
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / file_name;
+    WriteBytesFile(path, bytes);
+    Canvas canvas;
+    assert(PsdReader::LoadFromFile(path.string(), canvas) == Status::Success);
+    std::filesystem::remove(path);
+    return canvas;
+}
+
+bool SameRgb(Color32 c, uint8_t r, uint8_t g, uint8_t b) {
+    return c.r == r && c.g == g && c.b == b && c.a == 255;
+}
+
+// A camada passa da borda dos dois lados: dentro do canvas os pixels entram, fora não vira ladrilho.
+void TestLayerOutsideCanvasIsClipped() {
+    SingleLayerPsd o;
+    o.top = -1;
+    o.left = -300;   // começa um ladrilho inteiro à esquerda do canvas
+    o.bottom = 2;
+    o.right = 6;
+    const Canvas canvas = LoadPsdBytes(BuildSingleLayerPsd(o), "draw_test_psd_clip.psd");
+    assert(canvas.LayerCount() == 1);
+    const Layer* layer = canvas.GetLayer(0);
+    assert(SameRgb(layer->Grid().GetPixel(0, 0), 200, 100, 50));
+    assert(SameRgb(layer->Grid().GetPixel(3, 1), 200, 100, 50));
+    assert(layer->Grid().GetPixel(0, 2).a == 0);
+    for (const auto& [key, tile] : layer->Grid().Tiles()) {
+        assert(SparseGrid::KeyToTileX(key) == 0 && SparseGrid::KeyToTileY(key) == 0);
+    }
+}
+
+// 16 bits: o Photoshop grava as camadas no bloco "Lr16"; antes só a imagem achatada abria.
+void TestSixteenBitLayersFromLr16() {
+    SingleLayerPsd o;
+    o.depth = 16;
+    o.in_lr16 = true;
+    o.r = 10;
+    o.g = 220;
+    o.b = 130;
+    const Canvas canvas = LoadPsdBytes(BuildSingleLayerPsd(o), "draw_test_psd_lr16.psd");
+    assert(canvas.LayerCount() == 1);
+    assert(canvas.GetLayer(0)->Name() == "Solid");
+    assert(SameRgb(canvas.GetLayer(0)->Grid().GetPixel(1, 1), 10, 220, 130));
+}
+
+// "lddg" (Subexposição linear) é a Adição do DRAW; "lumi" (Luminosidade) não tem par e abre Normal.
+void TestBlendKeysLinearDodgeAndLuminosity() {
+    SingleLayerPsd add;
+    add.blend_key = "lddg";
+    assert(LoadPsdBytes(BuildSingleLayerPsd(add), "draw_test_psd_lddg.psd").GetLayer(0)->Mode()
+           == BlendMode::Luminosity);
+    SingleLayerPsd lumi;
+    lumi.blend_key = "lumi";
+    assert(LoadPsdBytes(BuildSingleLayerPsd(lumi), "draw_test_psd_lumi.psd").GetLayer(0)->Mode()
+           == BlendMode::Normal);
+}
+
+// Seção de camadas corrompida no meio: em vez de abrir camadas pela metade, abre a imagem achatada.
+void TestCorruptedLayerSectionOpensMergedImage() {
+    SingleLayerPsd o;
+    o.truncate_second_record = true;
+    const Canvas canvas = LoadPsdBytes(BuildSingleLayerPsd(o), "draw_test_psd_cut.psd");
+    assert(canvas.LayerCount() == 1);
+    assert(canvas.GetLayer(0)->Name() == "Camada 1");
+    assert(SameRgb(canvas.GetLayer(0)->Grid().GetPixel(1, 1), kMergedGrey, kMergedGrey, kMergedGrey));
+}
 } // namespace
 
 int main(int, char**) {
@@ -243,5 +398,9 @@ int main(int, char**) {
     assert(PsdReader::LoadFromFile(bad_path.string(), canvas) != Status::Success);
     std::filesystem::remove(bad_path);
 
+    TestLayerOutsideCanvasIsClipped();
+    TestSixteenBitLayersFromLr16();
+    TestBlendKeysLinearDodgeAndLuminosity();
+    TestCorruptedLayerSectionOpensMergedImage();
     return 0;
 }

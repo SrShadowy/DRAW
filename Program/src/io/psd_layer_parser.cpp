@@ -1,6 +1,8 @@
 #include "psd_layer_parser.hpp"
 #include "psd_channel_decoder.hpp"
 #include "utf16_text.hpp"
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -14,6 +16,36 @@ constexpr double kPsdDefaultDpi = 300;
 constexpr size_t kIndexedPaletteEntries = 256;
 constexpr uint8_t kPsdFlagTransparencyProtected = 0x01;
 constexpr uint8_t kPsdFlagHidden = 0x02;
+constexpr Color32 kPsdMaskHidden(0, 0, 0, kPsdMaxAlpha);
+
+// Escreve os pixels [x0, x1) da linha y (coordenadas do canvas, já recortadas ao canvas) ladrilho a
+// ladrilho: um acesso à grade por trecho, não por pixel. `pixel_at(x)` dá a cor de cada x. O
+// ladrilho só é criado quando o trecho tem algum alfa; trecho todo transparente só sobrescreve
+// ladrilho que já existe (o mesmo resultado do SetPixel que ficava aqui).
+template <typename PixelAt>
+void WriteGridRow(SparseGrid& grid, int32_t y, int32_t x0, int32_t x1, PixelAt&& pixel_at) {
+    const int32_t ty = y >> Tile::COORD_SHIFT;
+    const int32_t py = y - ty * Tile::SIZE;
+    std::array<Color32, Tile::SIZE> segment;
+    for (int32_t x = x0; x < x1;) {
+        const int32_t tx = x >> Tile::COORD_SHIFT;
+        const int32_t tile_x0 = tx * Tile::SIZE;
+        const int32_t seg_end = std::min(x1, tile_x0 + Tile::SIZE);
+        const int32_t count = seg_end - x;
+        bool any_alpha = false;
+        for (int32_t i = 0; i < count; ++i) {
+            segment[static_cast<size_t>(i)] = pixel_at(x + i);
+            any_alpha = any_alpha || segment[static_cast<size_t>(i)].a != 0;
+        }
+        Tile* tile = any_alpha ? grid.GetOrCreateTile(tx, ty) : grid.GetTile(tx, ty);
+        if (tile) {
+            Color32* dst = tile->Data() + static_cast<size_t>(py) * Tile::SIZE + (x - tile_x0);
+            std::copy_n(segment.data(), count, dst);
+            tile->MarkDirty();
+        }
+        x = seg_end;
+    }
+}
 
 BlendMode MapPsdBlendMode(const uint8_t key[4]) noexcept {
     if (PsdTagEquals(key, "mul ")) return BlendMode::Multiply;
@@ -27,7 +59,10 @@ BlendMode MapPsdBlendMode(const uint8_t key[4]) noexcept {
     if (PsdTagEquals(key, "sLit")) return BlendMode::SoftLight;
     if (PsdTagEquals(key, "diff")) return BlendMode::Difference;
     if (PsdTagEquals(key, "colr")) return BlendMode::Color;
-    if (PsdTagEquals(key, "lumi") || PsdTagEquals(key, "lddg")) return BlendMode::Luminosity;
+    // O `Luminosity` do DRAW é Adição (d + s): é a Subexposição linear ("lddg") do Photoshop. A
+    // Luminosidade do Photoshop ("lumi") troca só o brilho e não tem par aqui; somar estouraria a
+    // camada, então ela abre como Normal (cai no fim).
+    if (PsdTagEquals(key, "lddg")) return BlendMode::Luminosity;
     if (PsdTagEquals(key, "lbrn")) return BlendMode::Shade;
     return BlendMode::Normal;
 }
@@ -243,7 +278,9 @@ void WritePsdLayerPixels(Layer& layer,
                          const PsdLayerRecord& rec,
                          uint16_t color_mode,
                          const std::unordered_map<int16_t, std::vector<uint8_t>>& decoded,
-                         const std::vector<uint8_t>& palette) {
+                         const std::vector<uint8_t>& palette,
+                         int32_t canvas_w,
+                         int32_t canvas_h) {
     const int32_t w = rec.right - rec.left;
     const int32_t h = rec.bottom - rec.top;
     if (w <= 0 || h <= 0) {
@@ -260,14 +297,17 @@ void WritePsdLayerPixels(Layer& layer,
     const auto* ch3 = find_ch(3);
     const auto* alpha = find_ch(kPsdChannelAlpha);
 
-    for (int32_t y = 0; y < h; ++y) {
-        for (int32_t x = 0; x < w; ++x) {
-            const size_t idx = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
-            const Color32 px = PsdPixelFromChannels(color_mode, ch0, ch1, ch2, ch3, alpha, palette, idx);
-            if (px.a > 0) {
-                layer.Grid().SetPixel(rec.left + x, rec.top + y, px);
-            }
-        }
+    // A camada pode passar da borda (o Photoshop guarda o que ficou fora); o DRAW guarda só o canvas.
+    const int32_t x0 = std::max(rec.left, 0);
+    const int32_t x1 = std::min(rec.right, canvas_w);
+    const int32_t y0 = std::max(rec.top, 0);
+    const int32_t y1 = std::min(rec.bottom, canvas_h);
+    for (int32_t y = y0; y < y1; ++y) {
+        const size_t row = static_cast<size_t>(y - rec.top) * static_cast<size_t>(w);
+        WriteGridRow(layer.Grid(), y, x0, x1, [&](int32_t x) {
+            const size_t idx = row + static_cast<size_t>(x - rec.left);
+            return PsdPixelFromChannels(color_mode, ch0, ch1, ch2, ch3, alpha, palette, idx);
+        });
     }
     layer.Grid().PruneEmptyTiles();
 }
@@ -282,23 +322,51 @@ void WritePsdLayerMask(Layer& layer,
     layer.EnableMask(true);
 
     if (rec.mask_default_color == 0) {
+        // Fora do retângulo da máscara, tudo escondido.
         for (int32_t y = 0; y < canvas_h; ++y) {
-            for (int32_t x = 0; x < canvas_w; ++x) {
-                layer.MaskGrid().SetPixel(x, y, Color32(0, 0, 0, kPsdMaxAlpha));
-            }
+            WriteGridRow(layer.MaskGrid(), y, 0, canvas_w, [](int32_t) { return kPsdMaskHidden; });
         }
     }
     if (mw > 0 && mh > 0 && mask_data.size() == static_cast<size_t>(mw) * static_cast<size_t>(mh)) {
-        for (int32_t y = 0; y < mh; ++y) {
-            for (int32_t x = 0; x < mw; ++x) {
-                const size_t idx = static_cast<size_t>(y) * static_cast<size_t>(mw) + static_cast<size_t>(x);
-                const uint8_t hide_alpha = static_cast<uint8_t>(kPsdMaxAlpha - mask_data[idx]);
-                layer.MaskGrid().SetPixel(rec.mask_left + x, rec.mask_top + y,
-                                          Color32(0, 0, 0, hide_alpha));
-            }
+        const int32_t x0 = std::max(rec.mask_left, 0);
+        const int32_t x1 = std::min(rec.mask_right, canvas_w);
+        const int32_t y0 = std::max(rec.mask_top, 0);
+        const int32_t y1 = std::min(rec.mask_bottom, canvas_h);
+        for (int32_t y = y0; y < y1; ++y) {
+            const size_t row = static_cast<size_t>(y - rec.mask_top) * static_cast<size_t>(mw);
+            WriteGridRow(layer.MaskGrid(), y, x0, x1, [&](int32_t x) {
+                const uint8_t shown = mask_data[row + static_cast<size_t>(x - rec.mask_left)];
+                return Color32(0, 0, 0, static_cast<uint8_t>(kPsdMaxAlpha - shown));
+            });
         }
     }
     layer.MaskGrid().PruneEmptyTiles();
+}
+
+void WritePsdMergedPixels(Layer& layer,
+                          uint16_t color_mode,
+                          const std::vector<std::vector<uint8_t>>& merged,
+                          const std::vector<uint8_t>& palette,
+                          int32_t width,
+                          int32_t height) {
+    const auto* ch0 = merged.size() > 0 ? &merged[0] : nullptr;
+    const auto* ch1 = merged.size() > 1 ? &merged[1] : nullptr;
+    const auto* ch2 = merged.size() > 2 ? &merged[2] : nullptr;
+    const auto* ch3 = merged.size() > 3 ? &merged[3] : nullptr;
+    const std::vector<uint8_t>* alpha = nullptr;
+    if (color_mode == kPsdModeRgb && merged.size() >= 4) {
+        alpha = &merged[3];
+    } else if (color_mode == kPsdModeGrayscale && merged.size() >= 2) {
+        alpha = &merged[1];
+    }
+    for (int32_t y = 0; y < height; ++y) {
+        const size_t row = static_cast<size_t>(y) * static_cast<size_t>(width);
+        WriteGridRow(layer.Grid(), y, 0, width, [&](int32_t x) {
+            return PsdPixelFromChannels(color_mode, ch0, ch1, ch2, ch3, alpha, palette,
+                                        row + static_cast<size_t>(x));
+        });
+    }
+    layer.Grid().PruneEmptyTiles();
 }
 
 } // namespace Draw

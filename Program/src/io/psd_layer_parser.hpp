@@ -56,16 +56,28 @@ struct PsdLayerRecord {
                                            const std::vector<uint8_t>& palette,
                                            size_t idx) noexcept;
 
+// Os escritores recortam no canvas (pixel fora de [0, canvas_w) x [0, canvas_h) não vira ladrilho)
+// e escrevem por trecho de linha dentro de cada ladrilho, sem SetPixel por pixel.
 void WritePsdLayerPixels(Layer& layer,
                          const PsdLayerRecord& rec,
                          uint16_t color_mode,
                          const std::unordered_map<int16_t, std::vector<uint8_t>>& decoded,
-                         const std::vector<uint8_t>& palette);
+                         const std::vector<uint8_t>& palette,
+                         int32_t canvas_w,
+                         int32_t canvas_h);
 
 void WritePsdLayerMask(Layer& layer,
                        const PsdLayerRecord& rec,
                        const std::vector<uint8_t>& mask_data,
                        int32_t canvas_w,
                        int32_t canvas_h);
+
+// Imagem achatada (sem camadas no arquivo) numa camada só.
+void WritePsdMergedPixels(Layer& layer,
+                          uint16_t color_mode,
+                          const std::vector<std::vector<uint8_t>>& merged,
+                          const std::vector<uint8_t>& palette,
+                          int32_t width,
+                          int32_t height);
 
 } // namespace Draw

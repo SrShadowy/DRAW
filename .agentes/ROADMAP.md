@@ -186,8 +186,36 @@ máscara; falta criar, pintar nela, desfazer e coop), F27 M/G, F31 G, F32 G, F34
 **Estado conferido no código em 2026-12-12:**
 - **F27 e F31 entregues** pela F41e e pela F41c (simetria local e guias de perspectiva). Da
   simetria ficam o coop e o replay, na F41f.
-- **F24, F32 e F33 não começaram.** Não há leitor nem gravador de PSD em `io/`; não há camada de
-  ajuste nem timelapse. A F25 teve a primeira versão entregue (acima), ainda em estado inicial.
+- **F24: leitor de PSD entregue (2026-12-14), gravador não.** `io/psd_reader.*`,
+  `psd_layer_parser.*`, `psd_channel_decoder.*`: RGB, cinza, indexado, CMYK e bitmap em 1/8/16
+  bits; RAW, PackBits, ZIP e ZIP com predição; camadas, pastas (`lsct`), nome Unicode (`luni`),
+  opacidade, recorte, visibilidade, trava de transparência, máscara (com cor padrão) e imagem
+  achatada quando não há camadas. Teste `PsdReader` (conjunto `FileReaders`).
+  **Revisão de 2026-12-14** (medida com PSD gerado a partir de ilustração, 2700×4800, 13 registros,
+  104 MB, e sintético 5000×5000 com 10 camadas; pixels dentro do canvas conferidos por hash):
+  - pixels e máscaras escritos por trecho de linha dentro do ladrilho (antes `SetPixel` por pixel;
+    a máscara com cor padrão 0 enchia o canvas inteiro pixel a pixel): 751 → 414 ms e
+    2070 → 901 ms, mesmos hashes;
+  - camada que passa da borda é recortada ao canvas (antes criava ladrilhos fora: 12 e 64);
+  - 16 bits: as camadas vêm do bloco `Lr16` (antes só a imagem achatada abria); o arquivo de
+    16 bits abre com os mesmos hashes do de 8 bits;
+  - seção de camadas corrompida no meio abre a imagem achatada com aviso no log (antes abria as
+    camadas pela metade);
+  - `lumi` (Luminosidade do Photoshop) abre como Normal; o `Luminosity` do DRAW é Adição e
+    continua recebendo `lddg`.
+  - arquivo grande: o PSD é mapeado na memória (`io/mapped_file.*`, mmap / MapViewOfFile) em vez
+    de copiado, e saiu o teto de 512 MB (784 MB: antes `CorruptedData`, agora 11 camadas em
+    608 ms); o teto de 256 MB por canal virou o limite do formato (30000² em 16 bits) com conferência
+    do que o arquivo de fato guarda (ZIP ≤ 1032:1, PackBits ≤ 64:1, cru presente), para arquivo
+    forjado não pedir gigabytes (camada 11600² de 16 bits: antes abria vazia, agora com pixels);
+    o ZIP descomprime direto do mapeamento. Os 4 arquivos de antes: mesmos hashes, 5–20% mais
+    rápidos. Limite: arquivo encurtado por outro programa durante a leitura derruba o processo no
+    Linux (SIGBUS).
+  **Falta:** PSB (versão 2, recusado como versão não suportada); canal que falha ao decodificar
+  deixa a camada vazia sem aviso; 16 bits reduzidos pelo byte alto (sem arredondar); efeitos de camada, opacidade de preenchimento (`iOpa`), camadas de ajuste e o
+  gravador (salvar/exportar, F42e) não existem.
+- **F32 e F33 não começaram.** Não há camada de ajuste nem timelapse. A F25 teve a primeira versão
+  entregue (acima), ainda em estado inicial.
 - **F34 em parte** (pela F40): ver o estado em cada sub-fase abaixo.
 
 ### F34 — Organizar pincéis e favoritos [EM ANDAMENTO — parte entregue pela F40]

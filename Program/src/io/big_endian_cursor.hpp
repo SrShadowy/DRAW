@@ -49,6 +49,9 @@ public:
         return true;
     }
 
+    // Ponteiro para o próximo byte (para entregar um trecho a um descompressor sem copiar).
+    [[nodiscard]] const uint8_t* Position() const noexcept { return data_ + pos_; }
+
     // Janela dos próximos n bytes (n <= Remaining()); o cursor atual não anda.
     [[nodiscard]] BigEndianCursor Window(std::size_t n) const noexcept { return BigEndianCursor(data_ + pos_, n); }
 

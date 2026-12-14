@@ -159,6 +159,7 @@ set(ENGINE_SOURCES
     src/io/psd_channel_decoder.cpp
     src/io/psd_layer_parser.cpp
     src/io/psd_reader.cpp
+    src/io/mapped_file.cpp
     src/io/kra_tile_decoder.cpp
     src/io/kra_reader.cpp
     src/io/file_manager.cpp
