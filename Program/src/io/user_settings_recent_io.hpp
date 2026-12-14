@@ -27,6 +27,9 @@ public:
     static void Write(std::ostream& out, const RecentFilesData& recent);
     // Ausente, de outra versão, truncado ou com CRC errado devolve false sem tocar em `out`.
     static bool Read(const uint8_t* data, size_t size, RecentFilesData& out);
+    // Bytes do apêndice que começa em `data` (0 se não for um apêndice de recentes inteiro): o da
+    // curva de pressão (F49) vem logo depois.
+    [[nodiscard]] static size_t ChunkBytes(const uint8_t* data, size_t size) noexcept;
     // Tira vazios, longos demais e repetidos (fica o primeiro) e corta no teto. Idempotente.
     static void Sanitize(RecentFilesData& recent) noexcept;
     // Põe `path` no topo, sem repetir, e corta no teto. Vazio ou longo demais não entra.

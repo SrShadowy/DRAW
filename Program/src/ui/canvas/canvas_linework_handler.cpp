@@ -22,10 +22,14 @@ bool IsDragging(const CanvasPointerEvent& ev) {
     return (ev.buttons & Qt::LeftButton) || (ev.is_tablet && ev.pressure > 0);
 }
 
-// Mesa digitalizadora: pressão real da caneta. Mouse: pressão cheia (o caminho do mouse só preenche
-// pressão quando o pincel raster está desenhando, então o valor dele não serve aqui).
-float NodePressure(const CanvasPointerEvent& ev) {
-    return ev.is_tablet ? static_cast<float>(ev.pressure) : kLineworkDefaultPressure;
+// Mesa digitalizadora: pressão da caneta passada pela curva da mesa (F49), como no pincel. Mouse:
+// pressão cheia (o caminho do mouse só preenche pressão quando o pincel raster está desenhando,
+// então o valor dele não serve aqui).
+float NodePressure(const CanvasWidget& w, const CanvasPointerEvent& ev) {
+    if (!ev.is_tablet) {
+        return kLineworkDefaultPressure;
+    }
+    return static_cast<float>(ApplyPressureCurve(w.GetInputSettings().pressure_curve, ev.pressure));
 }
 
 }  // namespace
@@ -241,7 +245,7 @@ bool CanvasLineworkHandler::HandlePress(CanvasWidget& w, const CanvasPointerEven
 
     if (tool == ToolId::LineworkPen) {
         st.freehand.clear();
-        st.freehand.push_back({ev.canvas_pos, NodePressure(ev)});
+        st.freehand.push_back({ev.canvas_pos, NodePressure(w, ev)});
     } else if (LineworkOps::IsPendingTool(tool)) {
         LineworkOps::AddPendingNode(w, ev.canvas_pos);
     } else if (LineworkOps::IsNodeTool(tool)) {
@@ -265,7 +269,7 @@ bool CanvasLineworkHandler::HandleMove(CanvasWidget& w, const CanvasPointerEvent
     Layer* layer = LineworkOps::EditableLayer(w);
     if (layer && IsDragging(ev)) {
         if (tool == ToolId::LineworkPen && !st.freehand.empty()) {
-            st.freehand.push_back({ev.canvas_pos, NodePressure(ev)});
+            st.freehand.push_back({ev.canvas_pos, NodePressure(w, ev)});
         } else if (LineworkOps::IsNodeTool(tool)) {
             LineworkOps::UpdateNodeDrag(w, *layer, ev);
         } else if (LineworkOps::IsStrokeBrushTool(tool)) {

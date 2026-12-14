@@ -126,4 +126,17 @@ bool UserSettingsRecentIO::Read(const uint8_t* data, size_t size, RecentFilesDat
     return true;
 }
 
+size_t UserSettingsRecentIO::ChunkBytes(const uint8_t* data, size_t size) noexcept {
+    if (!data || size < sizeof(RecentChunkV1) ||
+        std::memcmp(data, kRecentChunkMagic, sizeof(kRecentChunkMagic)) != 0) {
+        return 0;
+    }
+    RecentChunkV1 chunk{};
+    std::memcpy(&chunk, data, sizeof(chunk));
+    if (chunk.version != kRecentChunkVersion || chunk.payload_bytes > size - sizeof(RecentChunkV1)) {
+        return 0;
+    }
+    return sizeof(RecentChunkV1) + chunk.payload_bytes;
+}
+
 } // namespace Draw

@@ -1333,7 +1333,7 @@ de começar cada uma**; os gates abaixo são o mínimo.
 
 | Fase | Recurso | Peso | O que entrega | Cuidado |
 |---|---|---|---|---|
-| [ ] F49 | **Curva de pressão global da caneta** | P/M | Ajuste da resposta da mesa para quem desenha, valendo para todos os pincéis | Antes do `StrokePoint` (I8); padrão = pixels de hoje |
+| [x] F49 | **Curva de pressão global da caneta** | P/M | Ajuste da resposta da mesa para quem desenha, valendo para todos os pincéis | Antes do `StrokePoint` (I8); padrão = pixels de hoje |
 | [x] F50 | **Abrir recente** | P | Lista dos últimos arquivos no menu Arquivo | Só preferência; arquivo sumido não trava |
 | [ ] F51 | **Girar e espelhar o documento** | M | Girar 90°/180° e espelhar a imagem inteira (não a vista) | Um passo de desfazer (I2/I3); máscara, umidade, Linework e seleção juntos; coop |
 | [x] F52 | **Mesclar visíveis e achatar imagem** | P/M | Juntar as camadas visíveis, ou todas, numa só | Mesmo resultado do compositor (I6); um passo de desfazer; coop |
@@ -1344,7 +1344,30 @@ de começar cada uma**; os gates abaixo são o mínimo.
 | [ ] F57 | **Modo sem costura** (padrão repetido) | G | Pintar numa folha que se repete, para texturas e estampas | Mexe no carimbo do motor: goldens e medição |
 | [ ] F58 | **Reamostrador próprio para o Ctrl+T** | M | Escalar/girar/distorcer sem depender do `QImage` | Muda os pixels do Ctrl+T de hoje (classe 3): antes/depois declarados |
 
-### F49 — Curva de pressão global da caneta
+### F49 — Curva de pressão global da caneta [ENTREGUE em 2026-12-14]
+
+**Entregue (2026-12-14).** Decisões tomadas pelo agente (o usuário escolheu a frente sem pedir outra
+coisa): **uma curva só**, para todas as mesas (o Qt não identifica a mesa do mesmo jeito no Windows
+Ink, no WinTab e no Wine), com **até 8 pontos**, o mesmo modelo e o mesmo editor dos sensores do
+pincel (`EvaluateCurve`, `BrushCurveEditor`), pontas presas em x = 0 e x = 1.
+- Modelo em `brush/pressure_curve.*` (sem Qt): fábrica = reta y = x, que devolve a pressão
+  **sem conta nenhuma** (bit a bit); presets Suave e Firme em porcentagens inteiras (G7 não sobe).
+- Aplicada em `CanvasPointerHandler` só nos eventos de mesa, no valor que vai para
+  `ProcessStrokeInput` (e no nó do Linework); "caneta encostada" segue sendo a pressão crua > 0,
+  então uma curva que leve o começo a zero não corta o traço. Mouse não passa pela curva. O
+  airbrush parado repete o último ponto já ajustado (não aplica duas vezes).
+- Persistência: anexo próprio `DRAWPRS1` no fim do `settings.bin`, depois dos recentes (que
+  ganharam `ChunkBytes`); fábrica não escreve nada; CRC errado ou curva inválida = fábrica, sem
+  mexer no resto. Mora em `InputSettings::pressure_curve` para chegar ao canvas pelo mesmo caminho
+  das teclas; tabela de teclas inválida não apaga a curva.
+- Preferências → Pressão da caneta (`ui/preferences/pressure_preferences_page.*` e
+  `pressure_test_pad.*`): editor, Linear/Suave/Firme e campo de teste com as duas pressões.
+- Gate: GoldenReplay passa sem regenerar; teste `PressureCurveUi` (janela real: com uma curva
+  plana em 30%, apertar a 90% pinta igual a apertar a 30%; mouse igual com e sem curva; ida e
+  volta e corrupção do anexo; página); G3 = 0; G5 sem arquivo novo acima de 400; G7 igual ao
+  HEAD. `WorkspaceProfilesUi` e `ThemeEditor` passaram a contar 7 abas nas Preferências.
+- **Não conferido:** numa mesa de verdade (os testes mandam eventos de caneta sintéticos) e no
+  coop com duas máquinas (o coop recebe o `StrokePoint` pronto, como a régua da F41).
 
 **Ponto de partida** (conferido no código em 2026-12-12):
 - A pressão chega em `CanvasPointerHandler::HandleTabletEvent` (`ev.pressure = event->pressure()`,

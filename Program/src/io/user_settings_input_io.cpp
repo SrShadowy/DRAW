@@ -173,7 +173,10 @@ bool IsValidInputSettings(const InputSettings& settings) noexcept {
 }
 
 void UserSettingsInputIO::Write(std::ostream& out, const InputSettings& settings) {
-    if (settings == InputSettings{} || !IsValidInputSettings(settings)) {
+    InputSettings tables = settings;
+    tables.pressure_curve = DefaultPressureCurve();   // F49: a curva tem anexo próprio
+    const InputSettings defaults;
+    if (tables == defaults || !IsValidInputSettings(settings)) {
         return;
     }
     InputChunkV1 chunk{};
@@ -226,6 +229,7 @@ bool UserSettingsInputIO::Read(const uint8_t* data, size_t size, InputSettings& 
         return false;
     }
     InputSettings settings;
+    settings.pressure_curve = out.pressure_curve;   // F49: vem de outro anexo
     if (chunk.version == kInputChunkVersion &&
         !ReadInputTail(data + sizeof(InputChunkV1), settings)) {
         return false;

@@ -118,6 +118,7 @@ set(ENGINE_SOURCES
     src/brush/brush_tip_generators.cpp
     src/brush/color_jitter.cpp
     src/brush/brush_sensors.cpp
+    src/brush/pressure_curve.cpp
     src/brush/brush_engine_sensors.cpp
     src/brush/brush_manager.cpp
     src/brush/brush_ink_dynamics.cpp
@@ -190,6 +191,7 @@ set(ENGINE_SOURCES
     src/io/user_settings_input_io.cpp
     src/io/user_settings_color_io.cpp
     src/io/user_settings_recent_io.cpp
+    src/io/user_settings_pressure_io.cpp
     src/io/workspace_profile_io.cpp
     src/io/abr_reader.cpp
     src/io/utf16_text.cpp
@@ -327,6 +329,8 @@ set(UI_SOURCES
     src/ui/shortcuts/shortcut_registry.cpp
     src/ui/preferences/shortcuts_preferences_page.cpp
     src/ui/preferences/input_preferences_page.cpp
+    src/ui/preferences/pressure_preferences_page.cpp
+    src/ui/preferences/pressure_test_pad.cpp
     src/ui/preferences/theme_preview_session.cpp
     src/ui/preferences/theme_editor_page.cpp
     src/ui/preferences/theme_editor_support.cpp

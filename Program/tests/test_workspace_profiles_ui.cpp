@@ -144,7 +144,7 @@ void TestPreferencesDialogVisibility() {
     QApplication::processEvents();
 
     bool saw_dialog = false;
-    bool saw_six_tabs = false;
+    bool saw_seven_tabs = false;
     bool menu_hid = false;
     bool mask_persisted = false;
     QTimer::singleShot(30, [&]() {
@@ -154,7 +154,7 @@ void TestPreferencesDialogVisibility() {
         }
         saw_dialog = true;
         auto* tabs = dialog->findChild<QTabWidget*>();
-        saw_six_tabs = tabs && tabs->count() == 6;
+        saw_seven_tabs = tabs && tabs->count() == 7;   // F49 acrescentou "Pressão da caneta"
 
         // Checkbox "Barra de menus" desmarcado esconde o menu e grava a mascara no perfil ativo.
         QCheckBox* menu_check = nullptr;
@@ -177,7 +177,7 @@ void TestPreferencesDialogVisibility() {
 
     PreferencesDialog::Show(window);
     assert(saw_dialog);
-    assert(saw_six_tabs);
+    assert(saw_seven_tabs);
     assert(menu_hid);
     assert(mask_persisted);
 }

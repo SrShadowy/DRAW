@@ -33,3 +33,9 @@ interface está em [`docs/INTERFACE.md`](../docs/INTERFACE.md).
   Os dois botões laterais da caneta (clique direito e do meio no driver) escolhem Nenhum, Mão,
   Conta-gotas, Borracha enquanto segura, Zoom/Girar ao arrastar ou um atalho; botão lateral nunca
   pinta. De fábrica: botão de baixo = Nenhum, de cima = Mão.
+- **Pressão da caneta** (Preferências → Pressão da caneta): uma curva só, para todos os pincéis e
+  qualquer mesa, entre a força feita na caneta e a pressão que o pincel recebe. Até 8 pontos,
+  editados como a curva dos sensores do pincel; atalhos Linear (de fábrica), Suave e Firme; um
+  campo para riscar e ver as duas pressões em porcentagem. Vale para o pincel e o Linework; o
+  mouse pinta sempre com pressão cheia. Os sensores de cada pincel agem por cima da curva. O ponto
+  já sai ajustado, então a gravação do traço e o outro lado do coop recebem o mesmo valor.

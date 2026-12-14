@@ -5,6 +5,7 @@
 #include "../dialogs/update_checker.hpp"
 #include "shortcuts_preferences_page.hpp"
 #include "input_preferences_page.hpp"
+#include "pressure_preferences_page.hpp"
 #include "theme_editor_page.hpp"
 #include "theme_preview_session.hpp"
 #include "../theme/theme_storage.hpp"
@@ -133,6 +134,10 @@ void PreferencesDialog::SetupPages() {
             [this](const QString& message) {
                 QMessageBox::warning(this, QStringLiteral("Tecla não atribuída"), message);
             });
+    // F49 — curva de pressão da mesa, logo depois de Teclas e caneta.
+    pressure_page_ = new PressurePreferencesPage(settings_.input.pressure_curve, ui->tabs);
+    ui->tabs->insertTab(ui->tabs->indexOf(input_page_) + 1, pressure_page_,
+                        QStringLiteral("Pressão da caneta"));
 }
 
 void PreferencesDialog::SetupLayouts() {
@@ -291,6 +296,7 @@ void PreferencesDialog::ResetToDefaults() {
     LoadAutoShape();
     shortcuts_page_->SetRegistry(ShortcutRegistry());
     input_page_->SetSettings(InputSettings{});
+    pressure_page_->SetCurve(DefaultPressureCurve());
     theme_page_->SetSpec(ThemePresets::SoftGraphite());
 }
 
@@ -306,6 +312,7 @@ void PreferencesDialog::CommitChanges() {
     settings_.auto_shape.hold_ms = ui->autoShapeHold->value();
     settings_.shortcut_overrides = shortcuts_page_->Edited().ToOverrides();
     settings_.input = input_page_->Edited();
+    settings_.input.pressure_curve = pressure_page_->Edited();   // F49: página própria
     window_.SettingsStore().SetSettings(settings_);
 
     QString theme_error;

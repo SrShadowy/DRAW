@@ -16,6 +16,14 @@ namespace {
 
 constexpr int kCatchUpIntervalMs = 16;
 
+// F49: a curva da mesa ajusta a pressão que vira traço. Só a da caneta (o mouse pinta com 1) e só
+// aqui: "caneta encostada" continua sendo a pressão crua acima de zero, então uma curva que leve o
+// começo a zero não corta o traço.
+double StrokePressure(const CanvasWidget& w, const CanvasPointerEvent& ev) noexcept {
+    return ev.is_tablet ? ApplyPressureCurve(w.GetInputSettings().pressure_curve, ev.pressure)
+                        : ev.pressure;
+}
+
 CanvasPointerEvent BuildMousePointerEvent(
     CanvasWidget& w,
     QMouseEvent* event,
@@ -151,7 +159,7 @@ void CanvasPointerHandler::ProcessPointerPress(CanvasWidget& w, const CanvasPoin
         w.is_mouse_drawing_ = true;
     }
     w.catch_up_timer_.start(kCatchUpIntervalMs);
-    w.ProcessStrokeInput(ev.screen_pos, ev.pressure, ev.tilt, ev.azimuth, ev.timestamp);
+    w.ProcessStrokeInput(ev.screen_pos, StrokePressure(w, ev), ev.tilt, ev.azimuth, ev.timestamp);
 }
 
 void CanvasPointerHandler::ProcessPointerMove(CanvasWidget& w, const CanvasPointerEvent& ev) {
@@ -178,7 +186,7 @@ void CanvasPointerHandler::ProcessPointerMove(CanvasWidget& w, const CanvasPoint
             if (!w.catch_up_timer_.isActive()) {
                 w.catch_up_timer_.start(kCatchUpIntervalMs);
             }
-            w.ProcessStrokeInput(ev.screen_pos, ev.pressure, ev.tilt, ev.azimuth, ev.timestamp);
+            w.ProcessStrokeInput(ev.screen_pos, StrokePressure(w, ev), ev.tilt, ev.azimuth, ev.timestamp);
             return;
         }
         if (ev.is_tablet) {

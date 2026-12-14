@@ -21,6 +21,7 @@ class PreferencesDialog;
 namespace Draw {
 
 class UpdateChecker;
+class PressurePreferencesPage;
 
 // F9a — diálogo "Preferências..." (menu ajustes / Ctrl+,). Seções: Geral, Interface (editor de
 // tema, F16), Layouts/Workspaces, Atalhos (F12) e Canvas Flutuante (F11/F9c).
@@ -52,6 +53,7 @@ private:
     ThemeEditorPage* theme_page_ = nullptr;
     ShortcutsPreferencesPage* shortcuts_page_ = nullptr;
     InputPreferencesPage* input_page_ = nullptr;   // F48
+    PressurePreferencesPage* pressure_page_ = nullptr;   // F49
     std::unique_ptr<ThemePreviewSession> theme_session_;
     UpdateChecker* update_checker_ = nullptr;
     std::vector<std::pair<ComponentVisibility, QCheckBox*>> visibility_boxes_;

@@ -1,11 +1,13 @@
 #pragma once
 
+#include "../brush/pressure_curve.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <ostream>
 #include <string>
+#include <vector>
 
 namespace Draw {
 
@@ -80,6 +82,9 @@ struct InputSettings {
     // entregando pressão com a caixa "Enable Windows Ink" desmarcada no driver. Fora do Windows,
     // a opção é guardada mas não tem efeito.
     bool use_wintab = false;
+    // F49: curva de pressão da mesa. Mora aqui para chegar ao canvas junto com o resto da entrada,
+    // mas vai num anexo próprio do settings.bin (`user_settings_pressure_io.hpp`), não neste.
+    std::vector<CurvePoint> pressure_curve = DefaultPressureCurve();
 
     // Padrões = comportamento de antes da F48 (o botão direito da caneta, que pintava, vira Nenhum).
     [[nodiscard]] static constexpr std::array<ModifierKey, kModifierFunctionCount> DefaultModifiers() noexcept {
