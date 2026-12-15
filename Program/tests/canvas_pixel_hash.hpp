@@ -4,7 +4,7 @@
 // igual à do laço com GetPixel em cada pixel (ladrilho ausente = pixels zerados), só que pulando o
 // vazio: ladrilho ausente ou zerado na parte visível não entra no hash. Para testes que comparam
 // documentos várias vezes por segundo (o laço por pixel custava 20 ms em 8 camadas de 1920×1080).
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 
 #include <algorithm>
 #include <cstdint>

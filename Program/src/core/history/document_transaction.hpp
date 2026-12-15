@@ -1,7 +1,7 @@
 #pragma once
 
-#include "types.hpp"
-#include "canvas.hpp"
+#include "../base/types.hpp"
+#include "../canvas/canvas.hpp"
 #include "history_manager.hpp"
 #include <map>
 #include <unordered_map>

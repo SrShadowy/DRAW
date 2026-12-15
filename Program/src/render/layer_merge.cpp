@@ -1,6 +1,6 @@
 #include "layer_merge.hpp"
 #include "renderer.hpp"
-#include "../core/layer_tree.hpp"
+#include "../core/layers/layer_tree.hpp"
 #include <algorithm>
 #include <memory>
 #include <set>

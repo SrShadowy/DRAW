@@ -2,7 +2,7 @@
 // resultado onde HÁ o que mudar é o de sempre. Os hashes foram gravados com o motor de antes da
 // mudança (2026-12-15): a otimização só pode evitar trabalho, não mudar pixel.
 #include "../src/brush/brush_engine.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include "canvas_pixel_hash.hpp"
 
 #include <algorithm>

@@ -1,6 +1,6 @@
 // Cor transparente no pincel: o traço apaga com a ponta do próprio pincel, pelo caminho da borracha.
 #include "../src/brush/brush_engine.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include "canvas_pixel_hash.hpp"
 
 #include <cassert>

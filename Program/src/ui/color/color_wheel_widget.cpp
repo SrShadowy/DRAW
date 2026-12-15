@@ -1,6 +1,6 @@
 #include "color_wheel_widget.hpp"
 #include "../theme/project/workspace_widgets_theme.hpp"
-#include "../../core/types.hpp"
+#include "../../core/base/types.hpp"
 #include <cmath>
 #include <algorithm>
 

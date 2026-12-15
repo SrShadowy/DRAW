@@ -1,6 +1,6 @@
 #pragma once
 
-#include "canvas.hpp"
+#include "../canvas/canvas.hpp"
 #include <vector>
 
 namespace Draw {

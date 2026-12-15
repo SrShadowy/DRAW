@@ -14,7 +14,7 @@
 #include <vector>
 #include "../../brush/brush_params.hpp"
 #include "../../brush/brush_param_catalog.hpp"
-#include "../../core/layer.hpp"
+#include "../../core/layers/layer.hpp"
 #include "../brush/brush_palette_widget.hpp"
 #include "../brush/brush_selection_source.hpp"
 #include "tool_strip_widget.hpp"

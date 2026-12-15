@@ -1,6 +1,6 @@
 // F29/F60 — janela de referencias: quadro com varias imagens, navegacao, zoom/giro e conta-gotas.
 // Nao ha Canvas envolvido: abrir/fechar a janela nao pode mudar camadas, historico ou exportacao.
-#include "../src/core/types.hpp"
+#include "../src/core/base/types.hpp"
 #include "../src/ui/dialogs/reference_board.hpp"
 #include "../src/ui/dialogs/reference_window.h"
 #include "../src/ui/dialogs/reference_window_io.hpp"

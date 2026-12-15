@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../core/selection.hpp"
-#include "../core/sparse_grid.hpp"
-#include "../core/types.hpp"
+#include "../core/selection/selection.hpp"
+#include "../core/tiles/sparse_grid.hpp"
+#include "../core/base/types.hpp"
 #include "bucket_fill_mask.hpp"
 #include <cstdint>
 #include <unordered_map>

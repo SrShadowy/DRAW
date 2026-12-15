@@ -1,6 +1,6 @@
 // Contorno de grupo no Draw Coop: a cor e as configurações viajam no estado da árvore e num pedido
 // de edição, como qualquer outra propriedade de camada.
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include "../src/net/coop_layer_tree.hpp"
 
 #include <cassert>

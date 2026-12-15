@@ -69,7 +69,7 @@ o funcional define *o quê*, o estrutural define *como*, o roadmap define *quand
     que prejudiquem a leitura (ver `regras/02-organizacao.md` e `03-modularidade.md`). Fora do estouro
     de teto vale o menor diff de `regras/01-filosofia.md` §2.
 12. **Número com semântica tem nome (zero número mágico).** Declare constantes no cabeçalho do próprio
-    domínio (`brush_params.hpp`, `tile.hpp`, `canvas.hpp`); `core/types.hpp` recebe só primitiva
+    domínio (`brush_params.hpp`, `tile.hpp`, `canvas.hpp`); `core/base/types.hpp` recebe só primitiva
     compartilhada entre camadas. O passivo de literais não cresce (gate G7; ver `02-organizacao.md`).
 
 ---
@@ -113,7 +113,7 @@ grep -rn "GetTile" Program/src/render Program/src/ui/canvas_*.cpp
 # G1c — busca de camada no compositor: nunca dentro de laço de pixel.
 grep -n "FindLayerById" Program/src/render/*.cpp
 # G2 — histórico indexando por posição (deve sair vazio)
-grep -rn "GetLayer(item\.index)" Program/src/core/history_manager.cpp
+grep -rn "GetLayer(item\.index)" Program/src/core/history/history_manager.cpp
 # G3 — Qt no engine. Alvo 0, atingido na F6 (nenhum arquivo novo pode entrar aqui).
 grep -rln "#include <Q" Program/src/core Program/src/brush Program/src/render Program/src/io
 # G3b — direção: core não pode depender de render/brush
@@ -152,8 +152,8 @@ Baseline medido em 2026-11-06 (ponto de partida do roadmap):
 | G1b `GetTile` | 2 pontos (`renderer.cpp:127` em laço; `canvas_widget.cpp:388` no nível do tile) | `renderer.cpp:127` fora do laço; `388` permanece |
 | G1c `FindLayerById` em render | 2 (`renderer.cpp:44,120`) | 0 dentro de laço |
 | G2 histórico por índice | 2 | 0 |
-| G3 Qt no engine | 11 arquivos | 1 (`core/logger.cpp`) |
-| G3b direção de camada | 1 (`core/canvas.cpp:2` → `render/`) | 0 |
+| G3 Qt no engine | 11 arquivos | 1 (`core/base/logger.cpp`) |
+| G3b direção de camada | 1 (`core/canvas/canvas.cpp:2` → `render/`) | 0 |
 | G4 relógio afetando o traço | 4 linhas (`stabilizer.hpp:47`, `stabilizer.cpp:38,46,64`) | 0 |
 | G5 arquivos > 400 linhas | 3 (`sai2_reader` 429, `canvas_widget` 465, `transform_tool` 480) | 0 |
 | G6 compositores | 2 | 1 |

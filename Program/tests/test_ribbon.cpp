@@ -1,7 +1,7 @@
 // Editor de pincel, bloco 7 — Fita: a imagem da ponta dobrada ao longo do traço (renda, galão).
 #include "../src/brush/brush_engine.hpp"
 #include "../src/brush/brush_tip.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 
 #include <cassert>
 #include <cmath>

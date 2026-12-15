@@ -1,4 +1,4 @@
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include "canvas_pixel_hash.hpp"
 #include "../src/tools/bucket_tool.hpp"
 #include "../src/tools/gradient_tool.hpp"

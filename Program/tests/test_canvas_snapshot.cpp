@@ -1,7 +1,7 @@
-#include "../src/core/canvas.hpp"
-#include "../src/core/canvas_snapshot.hpp"
-#include "../src/core/linework_model.hpp"
-#include "../src/core/linework_rasterizer.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/canvas/canvas_snapshot.hpp"
+#include "../src/core/linework/linework_model.hpp"
+#include "../src/core/linework/linework_rasterizer.hpp"
 #include "../src/io/draw_io.hpp"
 #include <cassert>
 #include <cstdio>

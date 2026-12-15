@@ -8,7 +8,7 @@
 #include "stabilizer.hpp"
 #include "interpolator.hpp"
 #include "brush_tile_stamper.hpp"
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 #include <unordered_map>
 #include <chrono>
 

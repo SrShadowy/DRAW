@@ -1,6 +1,6 @@
 #include "blend_row_source.hpp"
-#include "../core/blend_modes.hpp"
-#include "../core/layer.hpp"
+#include "../core/effects/blend_modes.hpp"
+#include "../core/layers/layer.hpp"
 
 #include <algorithm>
 

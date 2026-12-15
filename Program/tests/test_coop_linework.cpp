@@ -2,7 +2,7 @@
 // Criterio: o payload vai e volta bit a bit; entrada malformada e recusada sem crash; dois modelos
 // que aplicam os mesmos deltas com o mesmo id alocado terminam identicos.
 
-#include "core/linework_model.hpp"
+#include "core/linework/linework_model.hpp"
 #include "net/coop_linework_messages.hpp"
 
 #include <cassert>

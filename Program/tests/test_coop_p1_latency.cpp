@@ -8,7 +8,7 @@
 
 #include "brush/brush_engine.hpp"
 #include "event_wait.hpp"
-#include "core/canvas.hpp"
+#include "core/canvas/canvas.hpp"
 #include "io/draw_io.hpp"
 #include "net/coop_auth.hpp"
 #include "net/coop_protocol.hpp"

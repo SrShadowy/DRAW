@@ -1,7 +1,7 @@
 #pragma once
 
-#include "canvas.hpp"
-#include "linework_history.hpp"
+#include "../canvas/canvas.hpp"
+#include "../linework/linework_history.hpp"
 #include <vector>
 #include <memory>
 #include <optional>

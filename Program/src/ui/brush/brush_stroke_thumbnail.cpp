@@ -1,7 +1,7 @@
 #include "brush_stroke_thumbnail.hpp"
 #include "brush_preview_canvas.hpp"
 #include "../../brush/brush_engine.hpp"
-#include "../../core/canvas.hpp"
+#include "../../core/canvas/canvas.hpp"
 
 #include <QPainter>
 #include <algorithm>

@@ -4,12 +4,12 @@
 // seleção, Linework e o snapshot de desfazer/refazer (CaptureCanvasSizeSnapshot +
 // RecordCanvasResize). A UI (diálogo/menu) é verificada em UiInteractions.
 
-#include "../src/core/canvas.hpp"
-#include "../src/core/history_manager.hpp"
-#include "../src/core/history_operations.hpp"
-#include "../src/core/linework_model.hpp"
-#include "../src/core/linework_rasterizer.hpp"
-#include "../src/core/selection.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/history/history_manager.hpp"
+#include "../src/core/history/history_operations.hpp"
+#include "../src/core/linework/linework_model.hpp"
+#include "../src/core/linework/linework_rasterizer.hpp"
+#include "../src/core/selection/selection.hpp"
 #include "canvas_pixel_hash.hpp"
 
 #include <cassert>

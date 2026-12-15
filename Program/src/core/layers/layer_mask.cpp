@@ -1,5 +1,5 @@
 #include "layer_mask.hpp"
-#include "canvas_grid_ops.hpp"
+#include "../canvas/canvas_grid_ops.hpp"
 #include <algorithm>
 #include <unordered_set>
 

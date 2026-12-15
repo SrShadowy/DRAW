@@ -2,7 +2,7 @@
 #include "../main_window/startmain.h"
 #include "../dialogs/new_canvas_dialog.hpp"
 #include "../canvas/floating_canvas_controller.hpp"
-#include "../../core/logger.hpp"
+#include "../../core/base/logger.hpp"
 #include "save_format_warnings.hpp"
 #include "open_warnings.hpp"
 #include <QFileDialog>

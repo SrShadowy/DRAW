@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../core/types.hpp"
-#include "../core/canvas.hpp"
+#include "../core/base/types.hpp"
+#include "../core/canvas/canvas.hpp"
 #include "chunk_tags.hpp"
 #include <string>
 #include <fstream>

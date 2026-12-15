@@ -3,7 +3,7 @@
 #include "psd_reader.hpp"
 #include "psd_writer.hpp"
 #include "raster_image_codec.hpp"
-#include "../core/logger.hpp"
+#include "../core/base/logger.hpp"
 
 #include <cctype>
 #include <chrono>

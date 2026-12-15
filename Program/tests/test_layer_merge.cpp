@@ -1,8 +1,8 @@
 // F52 — Mesclar visíveis e Achatar imagem: a camada resultante tem os mesmos pixels que o
 // compositor mostra (modos de mesclagem, opacidade, recorte e grupos entram), o que está oculto
 // fica (mesclar) ou sai (achatar), e um passo de desfazer devolve a pilha inteira.
-#include "../src/core/canvas.hpp"
-#include "../src/core/history_manager.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/history/history_manager.hpp"
 #include "../src/io/image_exporter.hpp"
 #include "../src/render/layer_merge.hpp"
 

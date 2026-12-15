@@ -19,7 +19,7 @@
 #include "../src/ui/brush/brush_import.hpp"
 #include "../src/io/brush_file.hpp"
 #include "../src/ui/tool_panels/tool_panel_widget.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include <QGroupBox>
 #include <QListWidget>
 #include <QMouseEvent>

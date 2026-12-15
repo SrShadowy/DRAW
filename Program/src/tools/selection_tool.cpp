@@ -1,7 +1,7 @@
 #include "selection_tool.hpp"
 #include "bucket_tool.hpp"
-#include "../core/selection_stroke.hpp"
-#include "../core/tool_category.hpp"
+#include "../core/selection/selection_stroke.hpp"
+#include "../core/base/tool_category.hpp"
 #include <algorithm>
 
 

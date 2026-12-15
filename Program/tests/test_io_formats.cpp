@@ -1,4 +1,4 @@
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include "../src/io/atomic_file.hpp"
 #include "../src/io/draw_io.hpp"
 #include "../src/io/sai2_reader.hpp"

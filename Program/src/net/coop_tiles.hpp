@@ -5,8 +5,8 @@
 #include "coop_edit_messages.hpp"
 
 #include "../brush/brush_tip.hpp"
-#include "../core/layer.hpp"
-#include "../core/tile.hpp"
+#include "../core/layers/layer.hpp"
+#include "../core/tiles/tile.hpp"
 
 namespace Draw::Coop {
 

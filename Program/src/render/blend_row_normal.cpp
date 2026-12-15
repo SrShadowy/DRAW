@@ -1,5 +1,5 @@
 #include "blend_row_normal.hpp"
-#include "../core/blend_modes.hpp"
+#include "../core/effects/blend_modes.hpp"
 
 #if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
 #define DRAW_BLEND_ROW_SSE2 1

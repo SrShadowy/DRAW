@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../core/sparse_grid.hpp"
+#include "../core/tiles/sparse_grid.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <string_view>

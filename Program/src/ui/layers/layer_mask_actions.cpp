@@ -1,6 +1,6 @@
 #include "layer_mask_actions.hpp"
 #include "layer_panel_widget.hpp"
-#include "../../core/layer_mask.hpp"
+#include "../../core/layers/layer_mask.hpp"
 #include <QMenu>
 #include <QPainter>
 #include <QPixmap>

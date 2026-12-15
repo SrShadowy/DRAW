@@ -7,8 +7,8 @@
 #include "coop_layer_tree.hpp"
 #include "coop_linework_messages.hpp"
 
-#include "../core/canvas.hpp"
-#include "../core/tile.hpp"
+#include "../core/canvas/canvas.hpp"
+#include "../core/tiles/tile.hpp"
 
 #include <deque>
 #include <map>

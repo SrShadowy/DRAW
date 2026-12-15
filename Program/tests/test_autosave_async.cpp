@@ -1,6 +1,6 @@
 #include "../src/ui/document/autosave_manager.hpp"
-#include "../src/core/canvas.hpp"
-#include "../src/core/tile.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/tiles/tile.hpp"
 #include "../src/io/draw_io.hpp"
 #include <QApplication>
 #include <QFile>

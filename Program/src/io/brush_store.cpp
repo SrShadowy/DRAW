@@ -3,7 +3,7 @@
 #include "brush_file.hpp"
 #include "../brush/brush_preset_json.hpp"
 #include "../brush/mini_json.hpp"
-#include "../core/logger.hpp"
+#include "../core/base/logger.hpp"
 
 #include <algorithm>
 #include <filesystem>

@@ -10,8 +10,8 @@
 #include <memory>
 #include <utility>
 #include <vector>
-#include "../../core/canvas.hpp"
-#include "../../core/history_manager.hpp"
+#include "../../core/canvas/canvas.hpp"
+#include "../../core/history/history_manager.hpp"
 #include "layer_property_bar.hpp"
 #include "layer_row_builder.hpp"
 #include "layer_selection_state.hpp"

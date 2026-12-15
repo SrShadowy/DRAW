@@ -1,7 +1,7 @@
 // Avisos de depois de abrir um arquivo: o que estava danificado e o que o DRAW não abre. Saem
 // depois de a janela mostrar o documento (evento adiado), um aviso por assunto.
 #include "open_warnings.hpp"
-#include "../../core/tile.hpp"
+#include "../../core/tiles/tile.hpp"
 #include <QMessageBox>
 #include <QPointer>
 #include <QStringList>

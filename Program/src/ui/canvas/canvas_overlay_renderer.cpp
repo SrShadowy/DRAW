@@ -2,7 +2,7 @@
 #include "canvas_display_filter.hpp"
 #include "canvas_selection_preview.hpp"
 #include "../../render/tile_projection_cache.hpp"
-#include "../../core/selection_outline.hpp"
+#include "../../core/selection/selection_outline.hpp"
 #include <QPainterPath>
 #include <cmath>
 #include <optional>

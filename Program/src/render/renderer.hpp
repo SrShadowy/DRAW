@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 #include "tile_pixel_convert.hpp"
 #include "tile_projection_cache.hpp"
 #include "tile_compositor_pool.hpp"

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../core/types.hpp"
-#include "../core/tile.hpp"
+#include "../core/base/types.hpp"
+#include "../core/tiles/tile.hpp"
 #include <unordered_map>
 #include <list>
 #include <vector>

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../../brush/brush_params.hpp"
-#include "../../core/types.hpp"
+#include "../../core/base/types.hpp"
 #include <QImage>
 #include <QTimer>
 #include <QWidget>

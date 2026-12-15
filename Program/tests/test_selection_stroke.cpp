@@ -1,5 +1,5 @@
 // Caneta e borracha de seleção, núcleo: o traço de espessura fixa vira seleção de borda dura.
-#include "../src/core/selection_stroke.hpp"
+#include "../src/core/selection/selection_stroke.hpp"
 
 #include <cassert>
 #include <cmath>

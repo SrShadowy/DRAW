@@ -1,5 +1,5 @@
 // F23a/F23b — balde: bloqueio de transparência e opções (tolerância, borda suave, expandir/contrair).
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include "../src/io/user_settings_io.hpp"
 #include "../src/tools/bucket_tool.hpp"
 #include "../src/ui/tool_panels/tool_panel_widget.hpp"

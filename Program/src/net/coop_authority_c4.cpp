@@ -4,7 +4,7 @@
 #include "coop_authority.hpp"
 #include "coop_tiles.hpp"
 
-#include "../core/sparse_grid.hpp"
+#include "../core/tiles/sparse_grid.hpp"
 
 #include <algorithm>
 #include <unordered_set>

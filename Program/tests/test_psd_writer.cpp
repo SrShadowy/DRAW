@@ -1,6 +1,6 @@
 // Gravador de PSD: ida e volta pelo leitor do DRAW (estrutura, pixels, máscaras), a imagem achatada
 // gravada contra a composição do canvas, o PackBits contra o decodificador e o que o PSD não guarda.
-#include "../src/core/layer_tree.hpp"
+#include "../src/core/layers/layer_tree.hpp"
 #include "../src/io/big_endian_cursor.hpp"
 #include "../src/io/file_manager.hpp"
 #include "../src/io/psd_channel_decoder.hpp"

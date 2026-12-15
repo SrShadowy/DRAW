@@ -1,7 +1,7 @@
 // Editor de pincel, bloco 4 — variação de cor (matiz, saturação, brilho) por carimbo ou por traço.
 #include "../src/brush/brush_engine.hpp"
 #include "../src/brush/color_jitter.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 
 #include <cassert>
 #include <cmath>

@@ -4,7 +4,7 @@
 #include <QMouseEvent>
 #include <QImage>
 #include <QLineEdit>
-#include "../../core/types.hpp"
+#include "../../core/base/types.hpp"
 #include "color_wheel_geometry.hpp"
 
 class QMenu;

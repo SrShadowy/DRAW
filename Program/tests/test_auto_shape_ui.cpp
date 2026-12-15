@@ -2,7 +2,7 @@
 // eventos), um Ctrl+Z devolve o traço livre, outro apaga; soltar rápido, opção desligada ou rabisco
 // não trocam nada.
 #include "../src/brush/brush_engine.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_busy_overlay.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"

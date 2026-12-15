@@ -1,6 +1,6 @@
 #include "group_outline.hpp"
-#include "../core/canvas.hpp"
-#include "../core/layer_tree.hpp"
+#include "../core/canvas/canvas.hpp"
+#include "../core/layers/layer_tree.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>

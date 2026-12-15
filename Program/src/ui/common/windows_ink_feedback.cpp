@@ -6,7 +6,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include "../../core/logger.hpp"
+#include "../../core/base/logger.hpp"
 #include <cstdlib>
 #include <string_view>
 #endif

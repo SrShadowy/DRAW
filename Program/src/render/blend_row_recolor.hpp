@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../core/layer.hpp"
-#include "../core/types.hpp"
+#include "../core/layers/layer.hpp"
+#include "../core/base/types.hpp"
 #include <cstddef>
 
 namespace Draw {

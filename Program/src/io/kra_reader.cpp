@@ -2,7 +2,7 @@
 #include "kra_node_labels.hpp"
 #include "kra_tile_decoder.hpp"
 #include "zip_reader.hpp"
-#include "../core/logger.hpp"
+#include "../core/base/logger.hpp"
 
 #include <cctype>
 #include <charconv>

@@ -4,7 +4,7 @@
 #include "psd_channel_decoder.hpp"
 #include "psd_format.hpp"
 #include "psd_layer_writer.hpp"
-#include "../core/layer_tree.hpp"
+#include "../core/layers/layer_tree.hpp"
 #include "../render/renderer.hpp"
 
 #include <array>

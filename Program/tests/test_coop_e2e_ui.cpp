@@ -4,7 +4,7 @@
 
 #include "../src/ui/main_window/startmain.h"
 #include "event_wait.hpp"
-#include "../src/core/canvas_snapshot.hpp"
+#include "../src/core/canvas/canvas_snapshot.hpp"
 #include "../src/net/coop_linework_messages.hpp"
 #include "../src/net/coop_layer_tree.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"

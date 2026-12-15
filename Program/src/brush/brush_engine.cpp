@@ -2,8 +2,8 @@
 #include "brush_wet_paint.hpp"
 #include "brush_ink_dynamics.hpp"
 #include "brush_tile_stamper.hpp"
-#include "../core/logger.hpp"
-#include "../core/types.hpp"
+#include "../core/base/logger.hpp"
+#include "../core/base/types.hpp"
 #include <algorithm>
 #include <cmath>
 

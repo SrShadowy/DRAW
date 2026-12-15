@@ -1,8 +1,8 @@
 #pragma once
 
 #include "sai2_dpcm_codec.hpp"
-#include "../core/layer.hpp"
-#include "../core/types.hpp"
+#include "../core/layers/layer.hpp"
+#include "../core/base/types.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <string>

@@ -1,7 +1,7 @@
 #include "brush_test_pad_widget.hpp"
 #include "../qt_bridge/brush_tip_qt_adapter.hpp"
 #include "../../brush/brush_tip.hpp"
-#include "../../core/types.hpp"
+#include "../../core/base/types.hpp"
 #include <QPainter>
 #include <QMouseEvent>
 #include <cmath>

@@ -1,6 +1,6 @@
 #include "linework_rasterizer.hpp"
 #include "linework_spline.hpp"
-#include "blend_modes.hpp"
+#include "../effects/blend_modes.hpp"
 #include <algorithm>
 #include <cmath>
 

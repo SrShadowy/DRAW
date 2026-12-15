@@ -1,9 +1,9 @@
 #include "bench_runner.hpp"
 #include "renderer.hpp"
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 #include "../brush/brush_engine.hpp"
 #include "../brush/brush_default_presets.hpp"
-#include "../core/logger.hpp"
+#include "../core/base/logger.hpp"
 #include <iostream>
 #include <vector>
 #include <chrono>

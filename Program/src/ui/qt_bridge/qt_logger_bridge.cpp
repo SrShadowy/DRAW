@@ -1,5 +1,5 @@
 #include "qt_logger_bridge.hpp"
-#include "../../core/logger.hpp"
+#include "../../core/base/logger.hpp"
 
 #include <QDir>
 #include <QStandardPaths>

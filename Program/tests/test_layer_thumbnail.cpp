@@ -8,8 +8,8 @@
 
 #include "ui/layers/layer_thumbnail_service.hpp"
 #include "ui/layers/layer_clipboard.hpp"
-#include "core/canvas.hpp"
-#include "core/layer.hpp"
+#include "core/canvas/canvas.hpp"
+#include "core/layers/layer.hpp"
 
 using namespace Draw;
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 #include <cstdint>
 
 namespace Draw {

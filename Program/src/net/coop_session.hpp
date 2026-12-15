@@ -3,9 +3,9 @@
 #include "coop_edit_messages.hpp"
 #include "coop_protocol.hpp"
 
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 #include "coop_linework_messages.hpp"
-#include "../core/tile.hpp"
+#include "../core/tiles/tile.hpp"
 
 #include <QObject>
 #include <QString>

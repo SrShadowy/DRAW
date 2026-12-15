@@ -1,6 +1,6 @@
 // F23c — camada de referência (desfazer, .draw, coop) e origem da detecção do balde.
-#include "../src/core/canvas.hpp"
-#include "../src/core/history_manager.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/history/history_manager.hpp"
 #include "../src/io/draw_io.hpp"
 #include "../src/net/coop_layer_tree.hpp"
 #include "../src/tools/bucket_tool.hpp"

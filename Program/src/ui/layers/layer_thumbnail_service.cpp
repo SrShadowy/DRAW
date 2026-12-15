@@ -1,6 +1,6 @@
 #include "layer_thumbnail_service.hpp"
-#include "../../core/canvas.hpp"
-#include "../../core/layer.hpp"
+#include "../../core/canvas/canvas.hpp"
+#include "../../core/layers/layer.hpp"
 #include "../../render/blend_modes.hpp"
 #include <QCoreApplication>
 #include <QImage>

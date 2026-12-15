@@ -1,5 +1,5 @@
 #include "linework_history.hpp"
-#include "layer.hpp"
+#include "../layers/layer.hpp"
 #include "linework_rasterizer.hpp"
 
 namespace Draw {

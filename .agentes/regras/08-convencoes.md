@@ -16,7 +16,7 @@ Módulo de [`AGENTS.md`](../AGENTS.md). Leia ao escrever código novo, mensagens
   conversão angular, constantes matemáticas como $\pi$, timeouts, dimensões base) deve ser declarado
   como constante nomeada (`constexpr`, `inline constexpr`, `enum class`).
   - O destino é o cabeçalho **do próprio domínio**: `brush_params.hpp` para pincel, `tile.hpp` para
-    geometria de tile, `canvas.hpp` para viewport. `core/types.hpp` recebe só primitiva compartilhada
+    geometria de tile, `canvas.hpp` para viewport. `core/base/types.hpp` recebe só primitiva compartilhada
     entre camadas — ele é incluído por 29 arquivos e tocar nele recompila 54 alvos.
   - Proibido repetir o mesmo literal em pontos diferentes: se apareceu duas vezes com a mesma
     semântica, é constante.

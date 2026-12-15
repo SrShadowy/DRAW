@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../core/sparse_grid.hpp"
-#include "../core/tile.hpp"
-#include "../core/types.hpp"
+#include "../core/tiles/sparse_grid.hpp"
+#include "../core/tiles/tile.hpp"
+#include "../core/base/types.hpp"
 #include <vector>
 
 namespace Draw {

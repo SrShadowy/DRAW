@@ -1,8 +1,8 @@
 #include "layer_clipboard.hpp"
-#include "../../core/canvas.hpp"
-#include "../../core/layer.hpp"
-#include "../../core/history_manager.hpp"
-#include "../../core/logger.hpp"
+#include "../../core/canvas/canvas.hpp"
+#include "../../core/layers/layer.hpp"
+#include "../../core/history/history_manager.hpp"
+#include "../../core/base/logger.hpp"
 #include <QGuiApplication>
 #include <QClipboard>
 #include <QMimeData>

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../core/types.hpp"
-#include "../core/canvas.hpp"
+#include "../core/base/types.hpp"
+#include "../core/canvas/canvas.hpp"
 #include "raster_image_codec.hpp"
 #include <string>
 

@@ -6,7 +6,7 @@
 //  base_seq    : Cliente nao inicializa last_seq_ com o base_seq do snapshot (integracao)
 //  docker      : interface virtual com IP 100.64/10 e classificada como Tailscale
 
-#include "core/canvas.hpp"
+#include "core/canvas/canvas.hpp"
 #include "event_wait.hpp"
 #include "net/coop_address.hpp"
 #include "net/coop_auth.hpp"

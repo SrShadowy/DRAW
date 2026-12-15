@@ -5,11 +5,11 @@
 
 #include "coop_protocol.hpp"
 
-#include "../core/layer.hpp"
+#include "../core/layers/layer.hpp"
 
 #include "../brush/brush_params.hpp"
 #include "../brush/stroke_point.hpp"
-#include "../core/types.hpp"
+#include "../core/base/types.hpp"
 
 #include <optional>
 #include <string>

@@ -1,6 +1,6 @@
 #include "canvas_selection_preview.hpp"
-#include "../../core/selection_stroke.hpp"
-#include "../../core/tool_category.hpp"
+#include "../../core/selection/selection_stroke.hpp"
+#include "../../core/base/tool_category.hpp"
 #include <QPainter>
 #include <QPainterPathStroker>
 #include <QPolygonF>

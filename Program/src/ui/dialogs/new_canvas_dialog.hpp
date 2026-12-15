@@ -7,7 +7,7 @@
 #include <QLabel>
 #include <QColor>
 #include <memory>
-#include "../../core/canvas.hpp"
+#include "../../core/canvas/canvas.hpp"
 
 namespace Ui {
 class NewCanvasDialog;

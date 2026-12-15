@@ -1,7 +1,7 @@
 // F25 — máscara de camada na StartMain real, por eventos: criar pelo painel, pintar nela com o
 // pincel (esconde) e com a borracha (devolve) sem tocar os pixels, alternar o alvo pelo botão da
 // linha, mover a camada e desfazer levando a máscara junto, simetria na máscara e aplicar.
-#include "../src/core/layer_mask.hpp"
+#include "../src/core/layers/layer_mask.hpp"
 #include "../src/ui/canvas/canvas_key_handler.hpp"
 #include "../src/ui/canvas/canvas_symmetry_handler.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"

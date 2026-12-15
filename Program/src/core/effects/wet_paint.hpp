@@ -1,7 +1,7 @@
 #pragma once
 
-#include "sparse_grid.hpp"
-#include "types.hpp"
+#include "../tiles/sparse_grid.hpp"
+#include "../base/types.hpp"
 #include <algorithm>
 #include <cstdint>
 

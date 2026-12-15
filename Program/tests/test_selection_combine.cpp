@@ -1,6 +1,6 @@
-#include "../src/core/canvas.hpp"
-#include "../src/core/selection.hpp"
-#include "../src/core/selection_outline.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/selection/selection.hpp"
+#include "../src/core/selection/selection_outline.hpp"
 #include "../src/tools/selection_tool.hpp"
 #include <cstdlib>
 #include <iostream>

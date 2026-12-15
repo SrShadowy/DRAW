@@ -3,8 +3,8 @@
 #include <QImage>
 #include <QSize>
 #include <cstdint>
-#include "../../core/types.hpp"
-#include "../../core/view_state.hpp"
+#include "../../core/base/types.hpp"
+#include "../../core/canvas/view_state.hpp"
 
 namespace Draw {
 

@@ -7,7 +7,7 @@
 #include <QCheckBox>
 #include <QToolButton>
 #include <QPushButton>
-#include "../../core/layer.hpp"
+#include "../../core/layers/layer.hpp"
 
 namespace Draw {
 

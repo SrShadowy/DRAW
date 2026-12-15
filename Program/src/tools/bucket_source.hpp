@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 #include "../io/user_settings_bucket_io.hpp"
 #include "../render/renderer.hpp"
 #include <cstdint>

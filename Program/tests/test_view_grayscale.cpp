@@ -1,7 +1,7 @@
 // F28 — ver em preto e branco so na vista: o filtro usa a matematica do "Cor da Camada"
 // (ApplyLayerColor com preto/branco), mas nao escreve no grid, no historico nem na exportacao.
-#include "../src/core/canvas.hpp"
-#include "../src/core/view_state.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/canvas/view_state.hpp"
 #include "../src/render/tile_projection_cache.hpp"
 #include "../src/ui/canvas/canvas_display_filter.hpp"
 #include "../src/ui/canvas/canvas_overlay_renderer.hpp"

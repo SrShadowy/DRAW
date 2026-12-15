@@ -17,7 +17,7 @@
 #include <memory>
 #include <utility>
 #include <vector>
-#include "../../core/canvas.hpp"
+#include "../../core/canvas/canvas.hpp"
 #include "../../brush/brush_engine.hpp"
 #include "../../render/renderer.hpp"
 #include "../../io/file_manager.hpp"

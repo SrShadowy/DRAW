@@ -3,7 +3,7 @@
 #include "theme_metrics_codec.hpp"
 #include "theme_palette_codec.hpp"
 #include "theme_schema_validation.hpp"
-#include "../../core/logger.hpp"
+#include "../../core/base/logger.hpp"
 
 #include <QCoreApplication>
 #include <QDir>

@@ -4,7 +4,7 @@
 #include "coop_controller.hpp"
 #include "../main_window/startmain.h"
 
-#include "../../core/linework_model.hpp"
+#include "../../core/linework/linework_model.hpp"
 #include "../../net/coop_linework_messages.hpp"
 
 namespace Draw {

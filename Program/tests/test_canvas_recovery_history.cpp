@@ -2,9 +2,9 @@
 #include <cassert>
 #include <memory>
 #include <filesystem>
-#include "../src/core/canvas.hpp"
-#include "../src/core/history_manager.hpp"
-#include "../src/core/document_transaction.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/history/history_manager.hpp"
+#include "../src/core/history/document_transaction.hpp"
 #include "../src/io/draw_io.hpp"
 
 using namespace Draw;

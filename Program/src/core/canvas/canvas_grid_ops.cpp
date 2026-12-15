@@ -1,10 +1,9 @@
 #include "canvas_grid_ops.hpp"
-#include "blend_modes.hpp"
+#include "../effects/blend_modes.hpp"
 #include <limits>
 
 namespace Draw {
 
-// A grade recortada: pixels com alfa 0 não são copiados (vale para a umidade: alfa = quantidade).
 SparseGrid CropGridToCanvas(const SparseGrid& grid, int32_t off_x, int32_t off_y, int32_t new_w, int32_t new_h) {
     SparseGrid new_grid;
     constexpr int32_t kUnsetTileCoord = std::numeric_limits<int32_t>::min();

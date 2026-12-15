@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../../core/document_transaction.hpp"
-#include "../../core/linework_editing.hpp"
+#include "../../core/history/document_transaction.hpp"
+#include "../../core/linework/linework_editing.hpp"
 #include <memory>
 #include <vector>
 

@@ -6,8 +6,8 @@
 #include "canvas_navigation_handler.hpp"
 #include "canvas_linework_handler.hpp"
 #include "canvas_input_filter.hpp"
-#include "../../core/logger.hpp"
-#include "../../core/types.hpp"
+#include "../../core/base/logger.hpp"
+#include "../../core/base/types.hpp"
 #include <cmath>
 
 namespace Draw {

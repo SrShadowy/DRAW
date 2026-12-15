@@ -3,8 +3,8 @@
 
 #include "coop_authority.hpp"
 
-#include "../core/linework_history.hpp"
-#include "../core/sparse_grid.hpp"
+#include "../core/linework/linework_history.hpp"
+#include "../core/tiles/sparse_grid.hpp"
 
 #include <cmath>
 #include <set>

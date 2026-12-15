@@ -1,6 +1,6 @@
 #include "canvas_display_filter.hpp"
 
-#include "../../core/layer.hpp"
+#include "../../core/layers/layer.hpp"
 #include <QRgb>
 
 namespace Draw {

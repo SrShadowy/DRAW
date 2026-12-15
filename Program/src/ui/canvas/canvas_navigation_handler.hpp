@@ -2,7 +2,7 @@
 
 #include <QPoint>
 #include <QPointF>
-#include "../../core/types.hpp"
+#include "../../core/base/types.hpp"
 
 namespace Draw {
 

@@ -2,7 +2,7 @@
 #include "tile_pixel_convert.hpp"
 #include "blend_row.hpp"
 #include "renderer_layer_ref.hpp"
-#include "../core/layer_tree.hpp"
+#include "../core/layers/layer_tree.hpp"
 #include <algorithm>
 #include <thread>
 

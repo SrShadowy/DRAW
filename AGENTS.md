@@ -64,7 +64,7 @@ Conflito: funcional define *o quê*, arquitetura define *como*, roadmap define *
   (alvos e ligações); **fonte nova entra no `CMakeLists.txt` da própria pasta** de `src/` (`core/`,
   `brush/`, `render/`, `io/`, `filters/`, `net/`, `tools/`, `ui/`). Flags, dependências e Windows
   ficam em `cmake/` na raiz; a versão, só no `project()` da raiz. Teste com Qt Widgets liga `draw_ui`
-  em vez de listar fontes de `src/ui`. `src/ui` é dividida por assunto (`canvas/`, `brush/`, `layers/`,
+  em vez de listar fontes de `src/ui`. `src/core` é dividida por assunto (`base/` tipos e log, `tiles/`, `canvas/`, `layers/`, `effects/` mesclagem, contorno e tinta molhada, `selection/`, `linework/`, `history/` histórico e transação). `src/ui` é dividida por assunto (`canvas/`, `brush/`, `layers/`,
   `tool_panels/`, `color/`, `coop/`, `dialogs/`, `preferences/`, `shortcuts/`, `workspace/`, `document/`,
   `qt_bridge/`, `common/`, `main_window/`, `theme/`); os formulários `.ui` ficam em `src/ui/forms/`.
 - **Fonte de verdade**: `Program/`. O `src/` da raiz foi removido (commit `4989dc2`) — não ressuscitar.
@@ -77,6 +77,6 @@ Conflito: funcional define *o quê*, arquitetura define *como*, roadmap define *
 4. Nenhum `GetTile`/`GetPixel` dentro de loop de pixel.
 5. Sem número antes/depois, não existe "mais rápido".
 6. Refatorar sempre, condensar nunca: guardas curtas (`if (!sel.HasSelection()) return;`) podem ficar em 1 linha; proibido compactar funções médias/maiores ou condições longas (ver [`.agentes/regras/02-organizacao.md`](.agentes/regras/02-organizacao.md)). Fora do teto, vale o menor diff.
-7. Número mágico proibido (número com semântica tem nome): declare constantes no cabeçalho do próprio domínio (`brush_params.hpp`, `tile.hpp`, `canvas.hpp`); `core/types.hpp` só para primitiva compartilhada entre camadas. O passivo não cresce.
+7. Número mágico proibido (número com semântica tem nome): declare constantes no cabeçalho do próprio domínio (`brush_params.hpp`, `tile.hpp`, `canvas.hpp`); `core/base/types.hpp` só para primitiva compartilhada entre camadas. O passivo não cresce.
 
 Antes de editar: leia [`.agentes/regras/05-sem-regressao.md`](.agentes/regras/05-sem-regressao.md).

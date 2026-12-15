@@ -1,7 +1,7 @@
 #include "../src/ui/layers/layer_clipboard.hpp"
-#include "../src/core/canvas.hpp"
-#include "../src/core/layer.hpp"
-#include "../src/core/history_manager.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/layers/layer.hpp"
+#include "../src/core/history/history_manager.hpp"
 #include "../src/tools/transform_tool.hpp"
 #include <QApplication>
 #include <QClipboard>

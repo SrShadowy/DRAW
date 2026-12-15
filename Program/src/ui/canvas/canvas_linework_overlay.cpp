@@ -2,7 +2,7 @@
 // sob o cursor. Desenhado em coordenadas de canvas; alças e contornos com tamanho fixo em TELA.
 #include "canvas_linework_handler.hpp"
 #include "canvas_widget.hpp"
-#include "../../core/linework_spline.hpp"
+#include "../../core/linework/linework_spline.hpp"
 #include <QPainterPath>
 
 namespace Draw {

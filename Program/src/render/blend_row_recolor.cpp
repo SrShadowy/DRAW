@@ -6,8 +6,8 @@
 
 #include "blend_row_recolor.hpp"
 #include "blend_row_normal.hpp"
-#include "../core/blend_modes.hpp"
-#include "../core/tile.hpp"
+#include "../core/effects/blend_modes.hpp"
+#include "../core/tiles/tile.hpp"
 
 #include <algorithm>
 

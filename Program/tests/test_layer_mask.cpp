@@ -3,9 +3,9 @@
 // pinta na máscara sem tocar os pixels; a transação do traço devolve a máscara no desfazer; mesclar
 // abaixo leva em conta as máscaras das duas camadas.
 #include "../src/brush/brush_engine.hpp"
-#include "../src/core/canvas.hpp"
-#include "../src/core/document_transaction.hpp"
-#include "../src/core/layer_mask.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/history/document_transaction.hpp"
+#include "../src/core/layers/layer_mask.hpp"
 #include "../src/render/renderer.hpp"
 #include "canvas_pixel_hash.hpp"
 #include <cassert>

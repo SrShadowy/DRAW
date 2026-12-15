@@ -1,7 +1,7 @@
 #pragma once
 
-#include "types.hpp"
-#include "sparse_grid.hpp"
+#include "../base/types.hpp"
+#include "../tiles/sparse_grid.hpp"
 #include <vector>
 
 namespace Draw {

@@ -5,9 +5,9 @@
 
 #include "../canvas/canvas_widget.hpp"
 #include "../main_window/startmain.h"
-#include "../../core/canvas.hpp"
-#include "../../core/document_transaction.hpp"
-#include "../../core/layer.hpp"
+#include "../../core/canvas/canvas.hpp"
+#include "../../core/history/document_transaction.hpp"
+#include "../../core/layers/layer.hpp"
 #include "../../net/coop_edit_messages.hpp"
 #include "../../net/coop_session.hpp"
 

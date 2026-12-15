@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../core/types.hpp"
+#include "../../core/base/types.hpp"
 #include "../workspace/user_settings_store.hpp"
 #include <QWidget>
 #include <vector>

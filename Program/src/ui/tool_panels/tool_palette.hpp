@@ -1,8 +1,8 @@
 #pragma once
 
 #include "../../brush/brush_params.hpp"
-#include "../../core/tool_category.hpp"
-#include "../../core/tool_id.hpp"
+#include "../../core/base/tool_category.hpp"
+#include "../../core/base/tool_id.hpp"
 #include <string>
 #include <unordered_map>
 #include <vector>

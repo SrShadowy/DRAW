@@ -1,9 +1,9 @@
 #pragma once
 
-#include "types.hpp"
-#include "border_effect.hpp"
-#include "sparse_grid.hpp"
-#include "linework_model.hpp"
+#include "../base/types.hpp"
+#include "../effects/border_effect.hpp"
+#include "../tiles/sparse_grid.hpp"
+#include "../linework/linework_model.hpp"
 #include <string>
 #include <memory>
 #include <optional>

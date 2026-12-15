@@ -1,8 +1,8 @@
 // F38 — visibilidade e opacidade em grupos aninhados: ocultar o grupo de cima esconde tudo o que
 // está dentro, em qualquer profundidade, no compositor e no conta-gotas. F39a — quais camadas um
 // gesto de mover/transformar alcança (seleção do painel + conteúdo de grupo).
-#include "../src/core/canvas.hpp"
-#include "../src/core/layer_tree.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/layers/layer_tree.hpp"
 #include "../src/io/image_exporter.hpp"
 
 #include <cassert>

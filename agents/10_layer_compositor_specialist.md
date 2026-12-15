@@ -31,7 +31,7 @@
     que está escondido. Cada operação é um passo de desfazer.
   - Ainda não: máscara em sala do Draw Coop, no Ctrl+T, em pasta ou Linework; balde e degradê na
     máscara; desativar a máscara por um instante.
-- **Modos de mesclagem** (`BlendMode` em `core/layer.hpp`): Normal, Multiplicar, Tela, Sobrepor,
+- **Modos de mesclagem** (`BlendMode` em `core/layers/layer.hpp`): Normal, Multiplicar, Tela, Sobrepor,
   Luminosidade (adição), Sombra, Cor, Limiar 1 bit, Escurecer, Clarear, Subexposição de cor,
   Superexposição de cor, Luz direta, Luz suave e Diferença. As fórmulas estão em
-  `core/blend_modes.hpp`.
+  `core/effects/blend_modes.hpp`.

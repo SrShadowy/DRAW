@@ -2,7 +2,7 @@
 // de canvas_selection_handler.cpp (teto G5).
 #include "canvas_selection_handler.hpp"
 #include "canvas_widget.hpp"
-#include "../../core/layer_tree.hpp"
+#include "../../core/layers/layer_tree.hpp"
 #include <utility>
 
 namespace Draw {

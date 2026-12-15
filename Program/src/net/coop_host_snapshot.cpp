@@ -6,7 +6,7 @@
 
 #include "coop_host.hpp"
 
-#include "../core/canvas_snapshot.hpp"
+#include "../core/canvas/canvas_snapshot.hpp"
 #include "../io/draw_io.hpp"
 
 #include <QCoreApplication>

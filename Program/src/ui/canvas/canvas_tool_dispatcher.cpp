@@ -3,7 +3,7 @@
 #include "selection_cursor.hpp"
 #include "canvas_selection_handler.hpp"
 #include "canvas_stroke_handler.hpp"
-#include "../../core/types.hpp"
+#include "../../core/base/types.hpp"
 
 namespace Draw {
 

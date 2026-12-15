@@ -1,6 +1,6 @@
 #pragma once
 
-#include "types.hpp"
+#include "../base/types.hpp"
 #include "tile.hpp"
 #include <unordered_map>
 #include <vector>

@@ -5,9 +5,9 @@
 #include "canvas_linework_handler.hpp"
 #include "canvas_stroke_handler.hpp"
 #include "../qt_bridge/renderer_qt_adapter.hpp"
-#include "../../core/types.hpp"
-#include "../../core/layer_tree.hpp"
-#include "../../core/sparse_grid.hpp"
+#include "../../core/base/types.hpp"
+#include "../../core/layers/layer_tree.hpp"
+#include "../../core/tiles/sparse_grid.hpp"
 #include "../../render/group_outline.hpp"
 #include <QPainter>
 #include <QPaintEvent>

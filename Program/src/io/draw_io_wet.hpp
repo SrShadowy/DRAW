@@ -2,7 +2,7 @@
 
 #include <istream>
 #include <ostream>
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 
 namespace Draw {
 

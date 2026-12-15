@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../core/canvas.hpp"
-#include "../core/tool_id.hpp"
-#include "../core/types.hpp"
+#include "../core/canvas/canvas.hpp"
+#include "../core/base/tool_id.hpp"
+#include "../core/base/types.hpp"
 #include "../io/user_settings_bucket_io.hpp"
 #include <vector>
 #include <unordered_map>

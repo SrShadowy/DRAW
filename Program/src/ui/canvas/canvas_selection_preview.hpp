@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../core/tool_id.hpp"
+#include "../../core/base/tool_id.hpp"
 #include "../../tools/selection_tool.hpp"
 #include <QColor>
 #include <QPainterPath>

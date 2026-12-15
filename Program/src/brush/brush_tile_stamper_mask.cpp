@@ -3,7 +3,7 @@
 // carimbo leva esse alfa em direção ao alvo da cor, na proporção da cobertura do pincel.
 #include "brush_tile_stamper.hpp"
 #include "brush_tile_stamper_math.hpp"
-#include "../core/blend_modes.hpp"
+#include "../core/effects/blend_modes.hpp"
 
 namespace Draw {
 

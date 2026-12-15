@@ -1,8 +1,8 @@
 #include "canvas.hpp"
 #include "canvas_grid_ops.hpp"
-#include "layer_tree.hpp"
-#include "blend_modes.hpp"
-#include "linework_rasterizer.hpp"
+#include "../layers/layer_tree.hpp"
+#include "../effects/blend_modes.hpp"
+#include "../linework/linework_rasterizer.hpp"
 #include <algorithm>
 #include <cmath>
 

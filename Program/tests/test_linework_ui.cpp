@@ -1,5 +1,5 @@
 #include "../src/brush/brush_engine.hpp"
-#include "../src/core/linework_rasterizer.hpp"
+#include "../src/core/linework/linework_rasterizer.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/canvas/canvas_selection_handler.hpp"

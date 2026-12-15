@@ -8,7 +8,7 @@
 #include "src/ui/theme/theme_storage.hpp"
 #include "src/brush/brush_manager.hpp"
 #include "src/brush/brush_tip.hpp"
-#include "src/core/logger.hpp"
+#include "src/core/base/logger.hpp"
 #include "src/net/coop_protocol.hpp"
 #include <QApplication>
 #include <QFile>

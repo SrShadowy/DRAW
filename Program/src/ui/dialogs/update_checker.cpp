@@ -1,5 +1,5 @@
 #include "update_checker.hpp"
-#include "../../core/logger.hpp"
+#include "../../core/base/logger.hpp"
 #include <QDesktopServices>
 #include <QJsonDocument>
 #include <QJsonObject>

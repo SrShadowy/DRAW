@@ -1,5 +1,5 @@
 #include "canvas_input_filter.hpp"
-#include "../../core/logger.hpp"
+#include "../../core/base/logger.hpp"
 #include <QMouseEvent>
 #include <QPointingDevice>
 #include <QTabletEvent>

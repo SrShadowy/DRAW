@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../core/canvas.hpp"
-#include "../core/types.hpp"
+#include "../core/canvas/canvas.hpp"
+#include "../core/base/types.hpp"
 
 namespace Draw {
 

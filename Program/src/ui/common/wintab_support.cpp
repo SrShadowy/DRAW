@@ -1,5 +1,5 @@
 #include "wintab_support.hpp"
-#include "../../core/logger.hpp"
+#include "../../core/base/logger.hpp"
 
 // O seletor de API da mesa vive num cabeçalho privado do Qt. Se o Qt instalado não trouxer o pacote
 // GuiPrivate, o DRAW compila sem o recurso em vez de quebrar o build do Windows.

@@ -3,7 +3,7 @@
 // faz EncodeFrame() (alocacao + copia integral do payload) para cada um. O quadro e identico
 // para todos: basta codificar UMA vez e escrever o mesmo buffer nos N sockets.
 
-#include "core/canvas.hpp"
+#include "core/canvas/canvas.hpp"
 #include "event_wait.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"

@@ -2,7 +2,7 @@
 // cor própria salva no pincel, e nenhuma mudança no traço quando desligada.
 #include "brush/brush_engine.hpp"
 #include "brush/brush_preset_json.hpp"
-#include "core/border_effect.hpp"
+#include "core/effects/border_effect.hpp"
 
 #include <algorithm>
 #include <cassert>

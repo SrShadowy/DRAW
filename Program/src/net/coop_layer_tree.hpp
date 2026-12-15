@@ -6,7 +6,7 @@
 
 #include "coop_edit_messages.hpp"
 
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 
 #include <functional>
 #include <optional>

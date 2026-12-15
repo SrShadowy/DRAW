@@ -1,7 +1,7 @@
 #include "autosave_manager.hpp"
-#include "../../core/canvas_snapshot.hpp"
+#include "../../core/canvas/canvas_snapshot.hpp"
 #include "../../io/draw_io.hpp"
-#include "../../core/logger.hpp"
+#include "../../core/base/logger.hpp"
 #include <QStandardPaths>
 #include <QCoreApplication>
 #include <QDir>

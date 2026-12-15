@@ -20,8 +20,8 @@
 #include <QTimer>
 #include <memory>
 #include <unordered_map>
-#include "../../core/canvas.hpp"
-#include "../../core/linework_history.hpp"
+#include "../../core/canvas/canvas.hpp"
+#include "../../core/linework/linework_history.hpp"
 #include "canvas_bucket_handler.hpp"
 #include "../coop/coop_cursor_overlay.hpp"
 #include "../coop/coop_stroke_overlay.hpp"
@@ -34,9 +34,9 @@
 #include "../../tools/selection_tool.hpp"
 #include "../../tools/transform_tool.hpp"
 #include "../../tools/move_tool.hpp"
-#include "../../core/history_manager.hpp"
-#include "../../core/document_transaction.hpp"
-#include "../../core/view_state.hpp"
+#include "../../core/history/history_manager.hpp"
+#include "../../core/history/document_transaction.hpp"
+#include "../../core/canvas/view_state.hpp"
 #include "../../brush/stroke_session.hpp"
 #include "selection_launcher_widget.hpp"
 #include "canvas_viewport_cache.hpp"

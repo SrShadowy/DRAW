@@ -6,7 +6,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QTimer>
-#include "../../core/logger.hpp"
+#include "../../core/base/logger.hpp"
 #include <memory>
 
 namespace Ui {

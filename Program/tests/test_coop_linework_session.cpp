@@ -1,10 +1,10 @@
 // F14/C3b — Linework pela rede (loopback): Host + 2 convidados, ficha 16 mensagem 52.
 // Criterio: modelo vetorial (ids, nos, ordem) E pixels IDENTICOS nos tres ao fim de cada operacao.
 
-#include "core/canvas.hpp"
+#include "core/canvas/canvas.hpp"
 #include "event_wait.hpp"
-#include "core/linework_history.hpp"
-#include "core/linework_model.hpp"
+#include "core/linework/linework_history.hpp"
+#include "core/linework/linework_model.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
 #include "net/coop_linework_messages.hpp"

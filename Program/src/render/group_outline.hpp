@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../core/border_effect.hpp"
-#include "../core/tile.hpp"
+#include "../core/effects/border_effect.hpp"
+#include "../core/tiles/tile.hpp"
 #include <cstdint>
 
 namespace Draw {

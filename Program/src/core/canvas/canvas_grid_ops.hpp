@@ -1,6 +1,6 @@
 #pragma once
 
-#include "layer.hpp"
+#include "../layers/layer.hpp"
 
 namespace Draw {
 
@@ -12,8 +12,6 @@ namespace Draw {
                                          int32_t off_y,
                                          int32_t new_w,
                                          int32_t new_h);
-
-// Reamostra e recorta os ladrilhos da grade de uma camada para [off_x, off_x + new_w) x [off_y, off_y + new_h).
 void CropSingleLayerGrid(Layer& layer,
                          int32_t off_x,
                          int32_t off_y,
@@ -25,7 +23,6 @@ void BakeMaskTile(Tile& color, const Tile& mask) noexcept;
 // F25: grava a máscara inteira nos pixels da camada e a remove. Sem máscara, não faz nada.
 void BakeLayerMask(Layer& layer);
 
-// Mescla os pixels não transparentes de um ladrilho da camada superior na camada inferior.
 void BlendLayerTileDown(const Layer& src_layer,
                         Layer& dst_layer,
                         int32_t canvas_w,

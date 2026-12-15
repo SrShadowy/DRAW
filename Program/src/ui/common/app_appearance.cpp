@@ -1,5 +1,5 @@
 #include "app_appearance.hpp"
-#include "../../core/logger.hpp"
+#include "../../core/base/logger.hpp"
 #include <QApplication>
 #include <QFontDatabase>
 #include <QString>

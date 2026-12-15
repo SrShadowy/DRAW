@@ -1,9 +1,9 @@
-#include "../../src/core/canvas.hpp"
+#include "../../src/core/canvas/canvas.hpp"
 #include "../../src/brush/brush_engine.hpp"
 #include "../../src/brush/stroke_session.hpp"
 #include "../../src/io/image_exporter.hpp"
 #include "../../src/ui/qt_bridge/qt_raster_codec.hpp"
-#include "../../src/core/logger.hpp"
+#include "../../src/core/base/logger.hpp"
 #include <QGuiApplication>
 #include <QImage>
 #include <iostream>

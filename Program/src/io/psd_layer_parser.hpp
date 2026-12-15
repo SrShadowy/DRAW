@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 #include "big_endian_cursor.hpp"
 #include <cstdint>
 #include <string>

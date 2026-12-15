@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../core/canvas.hpp"
-#include "../core/types.hpp"
-#include "../core/history_manager.hpp"
+#include "../core/canvas/canvas.hpp"
+#include "../core/base/types.hpp"
+#include "../core/history/history_manager.hpp"
 #include <vector>
 #include <utility>
 

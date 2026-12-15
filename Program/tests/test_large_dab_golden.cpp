@@ -3,7 +3,7 @@
 // dentro do carimbo) e da borda esfumada: qualquer otimização ali tem de manter os mesmos bytes.
 // Os valores foram gravados com o motor de antes da otimização do pincel gigante (2026-12-13).
 #include "../src/brush/brush_engine.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include "canvas_pixel_hash.hpp"
 
 #include <cassert>

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../core/linework_history.hpp"
+#include "../../core/linework/linework_history.hpp"
 #include "../../net/coop_edit_messages.hpp"
 #include "../../net/coop_protocol.hpp"
 #include "../../net/coop_session.hpp"

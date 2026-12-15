@@ -1,7 +1,7 @@
-#include "../src/core/canvas.hpp"
-#include "../src/core/sparse_grid.hpp"
-#include "../src/core/history_manager.hpp"
-#include "../src/core/selection.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/tiles/sparse_grid.hpp"
+#include "../src/core/history/history_manager.hpp"
+#include "../src/core/selection/selection.hpp"
 #include "../src/tools/move_tool.hpp"
 #include <cassert>
 #include <iostream>

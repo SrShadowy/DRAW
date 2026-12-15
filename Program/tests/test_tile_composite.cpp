@@ -1,5 +1,5 @@
-#include "../src/core/canvas.hpp"
-#include "../src/core/layer.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/layers/layer.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/qt_bridge/renderer_qt_adapter.hpp"
 #include "../src/brush/brush_default_presets.hpp"

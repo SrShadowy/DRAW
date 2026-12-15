@@ -4,7 +4,7 @@
 
 #include "coop_host.hpp"
 
-#include "../core/linework_model.hpp"
+#include "../core/linework/linework_model.hpp"
 
 namespace Draw::Coop {
 

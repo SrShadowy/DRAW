@@ -2,7 +2,7 @@
 #include "canvas_widget.hpp"
 #include "selection_launcher_widget.hpp"
 #include "../layers/layer_clipboard.hpp"
-#include "../../core/history_operations.hpp"
+#include "../../core/history/history_operations.hpp"
 #include "../../tools/selection_tool.hpp"
 #include "../../tools/move_tool.hpp"
 #include <algorithm>

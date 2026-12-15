@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../../core/tile.hpp"
-#include "../../core/types.hpp"
+#include "../../core/tiles/tile.hpp"
+#include "../../core/base/types.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <map>

@@ -1,5 +1,5 @@
-#include "../src/core/linework_editing.hpp"
-#include "../src/core/linework_spline.hpp"
+#include "../src/core/linework/linework_editing.hpp"
+#include "../src/core/linework/linework_spline.hpp"
 #include <cassert>
 #include <cmath>
 #include <iostream>

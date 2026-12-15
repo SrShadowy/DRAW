@@ -4,10 +4,10 @@
 // molhada por inteiro e a seca só na proporção `dry_pickup`. O plano anda junto no desfazer, no
 // cancelamento da transação, no mover e na cópia da camada.
 #include "brush/brush_engine.hpp"
-#include "core/document_transaction.hpp"
-#include "core/history_manager.hpp"
-#include "core/wet_paint.hpp"
-#include "core/wet_paint_dry.hpp"
+#include "core/history/document_transaction.hpp"
+#include "core/history/history_manager.hpp"
+#include "core/effects/wet_paint.hpp"
+#include "core/effects/wet_paint_dry.hpp"
 #include "io/draw_io.hpp"
 #include "io/draw_format.hpp"
 #include "tools/move_tool.hpp"

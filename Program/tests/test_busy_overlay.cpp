@@ -1,7 +1,7 @@
 #include "../src/ui/canvas/canvas_busy_overlay.hpp"
 #include "../src/filters/filter_runner.hpp"
-#include "../src/core/canvas.hpp"
-#include "../src/core/layer.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/layers/layer.hpp"
 #include <QApplication>
 #include <QWidget>
 #include <QFontMetrics>

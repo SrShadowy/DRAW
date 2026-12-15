@@ -19,7 +19,7 @@
 #include <memory>
 #include "../common/ui_icons.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
-#include "../../core/canvas.hpp"
+#include "../../core/canvas/canvas.hpp"
 
 namespace Draw {
 

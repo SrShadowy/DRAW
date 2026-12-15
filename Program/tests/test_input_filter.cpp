@@ -3,7 +3,7 @@
 // real, que toque e cópia da caneta não pintam, enquanto mouse e caneta continuam pintando.
 // O Wine não reproduz o Windows Ink; o gesto de verdade se confere na máquina Windows.
 #include "../src/brush/brush_engine.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_input_filter.hpp"
 #include "../src/ui/canvas/canvas_snapshot_view.hpp"

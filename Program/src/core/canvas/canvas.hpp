@@ -1,9 +1,9 @@
 #pragma once
 
-#include "types.hpp"
-#include "layer.hpp"
-#include "selection.hpp"
-#include "wet_paint.hpp"
+#include "../base/types.hpp"
+#include "../layers/layer.hpp"
+#include "../selection/selection.hpp"
+#include "../effects/wet_paint.hpp"
 #include <vector>
 #include <memory>
 #include <unordered_map>

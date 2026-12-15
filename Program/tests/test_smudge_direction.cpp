@@ -1,5 +1,5 @@
 #include "../src/brush/brush_engine.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

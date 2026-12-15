@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../../brush/brush_engine.hpp"
-#include "../../core/canvas.hpp"
+#include "../../core/canvas/canvas.hpp"
 #include <QImage>
 #include <QWidget>
 #include <memory>

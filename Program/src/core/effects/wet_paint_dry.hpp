@@ -1,7 +1,7 @@
 #pragma once
 
-#include "canvas.hpp"
-#include "history_manager.hpp"
+#include "../canvas/canvas.hpp"
+#include "../history/history_manager.hpp"
 
 namespace Draw {
 

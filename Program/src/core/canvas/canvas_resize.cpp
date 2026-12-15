@@ -1,6 +1,6 @@
 #include "canvas.hpp"
 #include "canvas_grid_ops.hpp"
-#include "linework_rasterizer.hpp"
+#include "../linework/linework_rasterizer.hpp"
 #include <algorithm>
 
 namespace Draw {

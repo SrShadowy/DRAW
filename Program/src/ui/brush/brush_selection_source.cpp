@@ -1,10 +1,10 @@
 #include "brush_selection_source.hpp"
 #include "brush_texture_qt.hpp"
 #include "../qt_bridge/brush_tip_qt_adapter.hpp"
-#include "../../core/canvas.hpp"
-#include "../../core/layer.hpp"
-#include "../../core/selection.hpp"
-#include "../../core/sparse_grid.hpp"
+#include "../../core/canvas/canvas.hpp"
+#include "../../core/layers/layer.hpp"
+#include "../../core/selection/selection.hpp"
+#include "../../core/tiles/sparse_grid.hpp"
 
 #include <QImage>
 #include <algorithm>

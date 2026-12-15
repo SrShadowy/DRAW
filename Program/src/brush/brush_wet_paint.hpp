@@ -1,7 +1,7 @@
 #pragma once
 
 #include "brush_tile_stamper.hpp"
-#include "../core/wet_paint.hpp"
+#include "../core/effects/wet_paint.hpp"
 #include <unordered_map>
 #include <vector>
 

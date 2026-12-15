@@ -4,7 +4,7 @@
 #include "brush_params.hpp"
 #include "texture_recipe.hpp"
 #include "tip_recipe.hpp"
-#include "../core/tool_category.hpp"
+#include "../core/base/tool_category.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <string>

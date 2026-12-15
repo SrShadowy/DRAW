@@ -1,4 +1,4 @@
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/render/tile_pixel_convert.hpp"
 

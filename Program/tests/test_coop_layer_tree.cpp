@@ -3,7 +3,7 @@
 // manda a diferenca; o "Host" valida pelas regras e aplica. Criterio: Host e convidado terminam
 // com a MESMA estrutura (ordem, pastas, propriedades), ou o pedido e recusado inteiro.
 
-#include "core/canvas.hpp"
+#include "core/canvas/canvas.hpp"
 #include "net/coop_layer_tree.hpp"
 
 #include <cassert>

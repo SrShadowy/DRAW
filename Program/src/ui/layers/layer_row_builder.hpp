@@ -9,7 +9,7 @@
 #include <QString>
 #include <string>
 #include <vector>
-#include "../../core/canvas.hpp"
+#include "../../core/canvas/canvas.hpp"
 
 namespace Draw {
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../core/wet_paint.hpp"
+#include "../core/effects/wet_paint.hpp"
 #include "color_mix.hpp"
 #include "smudge_source.hpp"
 #include <vector>

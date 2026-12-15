@@ -1,5 +1,5 @@
 #include "layer_row_menu.hpp"
-#include "../../core/wet_paint_dry.hpp"
+#include "../../core/effects/wet_paint_dry.hpp"
 #include "layer_panel_widget.hpp"
 #include "layer_batch_actions.hpp"
 #include "layer_clipboard.hpp"

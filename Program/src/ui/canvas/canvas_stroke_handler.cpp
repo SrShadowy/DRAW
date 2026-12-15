@@ -2,7 +2,7 @@
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_cursor_region.hpp"
 #include "canvas_widget.hpp"
-#include "../../core/tool_category.hpp"
+#include "../../core/base/tool_category.hpp"
 #include <cmath>
 #include <algorithm>
 #include <chrono>

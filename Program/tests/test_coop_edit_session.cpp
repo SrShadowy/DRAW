@@ -4,7 +4,7 @@
 #include "brush/brush_engine.hpp"
 #include "event_wait.hpp"
 #include "brush/brush_tip.hpp"
-#include "core/canvas.hpp"
+#include "core/canvas/canvas.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
 

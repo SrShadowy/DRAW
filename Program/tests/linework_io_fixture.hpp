@@ -2,8 +2,8 @@
 
 // Fixture compartilhada pelos testes de I/O de Linework. Cada executavel inclui este header
 // numa unica TU, entao nao ha ODR entre eles; o namespace nomeado evita colisao de nomes.
-#include "../src/core/canvas.hpp"
-#include "../src/core/linework_rasterizer.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/linework/linework_rasterizer.hpp"
 #include "../src/io/draw_format.hpp"
 #include "../src/io/draw_io.hpp"
 #include "../src/io/file_manager.hpp"

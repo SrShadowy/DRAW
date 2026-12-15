@@ -1,7 +1,7 @@
-#include "../src/core/layer.hpp"
-#include "../src/core/linework_model.hpp"
-#include "../src/core/linework_rasterizer.hpp"
-#include "../src/core/linework_spline.hpp"
+#include "../src/core/layers/layer.hpp"
+#include "../src/core/linework/linework_model.hpp"
+#include "../src/core/linework/linework_rasterizer.hpp"
+#include "../src/core/linework/linework_spline.hpp"
 #include <cassert>
 #include <cstring>
 #include <iostream>

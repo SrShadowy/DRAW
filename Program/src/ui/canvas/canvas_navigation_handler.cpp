@@ -2,7 +2,7 @@
 #include "canvas_brush_drag_handler.hpp"
 #include "canvas_widget.hpp"
 #include "selection_cursor.hpp"
-#include "../../core/types.hpp"
+#include "../../core/base/types.hpp"
 #include <cmath>
 #include <limits>
 

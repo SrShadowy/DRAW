@@ -8,7 +8,7 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
-#include "../../core/canvas.hpp"
+#include "../../core/canvas/canvas.hpp"
 #include "../../filters/filter_runner.hpp"
 
 class StartMain;

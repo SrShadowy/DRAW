@@ -3,7 +3,7 @@
 #include "psd_channel_decoder.hpp"
 #include "psd_layer_parser.hpp"
 #include "psd_layer_record_writer.hpp"
-#include "../core/layer_tree.hpp"
+#include "../core/layers/layer_tree.hpp"
 
 #include <algorithm>
 #include <array>

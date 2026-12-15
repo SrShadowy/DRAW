@@ -11,7 +11,7 @@
 
 #include "coop_edit_messages.hpp"
 
-#include "../core/linework_model.hpp"
+#include "../core/linework/linework_model.hpp"
 
 #include <vector>
 

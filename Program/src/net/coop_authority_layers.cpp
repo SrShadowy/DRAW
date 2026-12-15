@@ -3,7 +3,7 @@
 
 #include "coop_authority.hpp"
 
-#include "../core/sparse_grid.hpp"
+#include "../core/tiles/sparse_grid.hpp"
 
 namespace Draw::Coop {
 

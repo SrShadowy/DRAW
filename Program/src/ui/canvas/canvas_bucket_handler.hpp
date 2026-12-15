@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../../core/types.hpp"
-#include "../../core/tile.hpp"
+#include "../../core/base/types.hpp"
+#include "../../core/tiles/tile.hpp"
 #include "../../io/user_settings_bucket_io.hpp"
 #include "../../tools/bucket_fill_mask.hpp"
 #include <cstdint>

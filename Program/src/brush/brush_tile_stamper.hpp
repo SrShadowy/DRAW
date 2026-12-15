@@ -1,9 +1,9 @@
 #pragma once
 
-#include "../core/types.hpp"
-#include "../core/tile.hpp"
-#include "../core/sparse_grid.hpp"
-#include "../core/selection.hpp"
+#include "../core/base/types.hpp"
+#include "../core/tiles/tile.hpp"
+#include "../core/tiles/sparse_grid.hpp"
+#include "../core/selection/selection.hpp"
 #include "brush_params.hpp"
 #include "smudge_source.hpp"
 #include "smudge_mix.hpp"

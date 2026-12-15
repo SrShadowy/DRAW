@@ -1,7 +1,7 @@
 // F14/C1 — sessao Draw Coop em loopback (Host + clientes no mesmo processo, TCP real em 127.0.0.1).
 // Contrato: agents/16_coop_protocol_spec.md §4 (handshake, snapshot, presenca, saida, recusas).
 
-#include "core/canvas.hpp"
+#include "core/canvas/canvas.hpp"
 #include "event_wait.hpp"
 #include "io/draw_io.hpp"
 #include "net/coop_auth.hpp"

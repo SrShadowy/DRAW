@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../core/canvas.hpp"
-#include "../core/types.hpp"
+#include "../core/canvas/canvas.hpp"
+#include "../core/base/types.hpp"
 #include "../io/user_settings_bucket_io.hpp"
 #include "bucket_fill_mask.hpp"
 #include <unordered_map>

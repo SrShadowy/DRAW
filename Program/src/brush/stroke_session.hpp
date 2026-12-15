@@ -2,7 +2,7 @@
 
 #include "stroke_point.hpp"
 #include "brush_params.hpp"
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 #include <vector>
 #include <string>
 #include <cstdint>

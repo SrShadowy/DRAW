@@ -5,7 +5,7 @@
 #include "canvas_selection_handler.hpp"
 #include "canvas_navigation_handler.hpp"
 #include "canvas_render_handler.hpp"
-#include "../../core/types.hpp"
+#include "../../core/base/types.hpp"
 
 namespace Draw {
 

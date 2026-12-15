@@ -1,7 +1,7 @@
 #ifndef REFERENCE_WINDOW_H
 #define REFERENCE_WINDOW_H
 
-#include "../../core/types.hpp"
+#include "../../core/base/types.hpp"
 #include "reference_board.hpp"
 #include <QImage>
 #include <QList>

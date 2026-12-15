@@ -1,8 +1,8 @@
 #include "../src/ui/layers/layer_selection_state.hpp"
 #include "../src/ui/layers/layer_panel_widget.hpp"
 #include "../src/ui/layers/layer_batch_actions.hpp"
-#include "../src/core/canvas.hpp"
-#include "../src/core/history_manager.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/history/history_manager.hpp"
 #include "../src/ui/layers/layer_list_widgets.hpp"
 #include <QApplication>
 #include <QElapsedTimer>

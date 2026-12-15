@@ -1,7 +1,7 @@
 #pragma once
 
-#include "types.hpp"
-#include "layer.hpp"
+#include "../base/types.hpp"
+#include "../layers/layer.hpp"
 #include <algorithm>
 #include <cmath>
 

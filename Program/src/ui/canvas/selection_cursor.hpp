@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QCursor>
-#include "../../core/selection.hpp"
+#include "../../core/selection/selection.hpp"
 
 namespace Draw {
 

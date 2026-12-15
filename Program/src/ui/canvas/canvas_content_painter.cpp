@@ -2,7 +2,7 @@
 // Separado de canvas_overlay_renderer.cpp (teto G5).
 #include "canvas_overlay_renderer.hpp"
 #include "canvas_display_filter.hpp"
-#include "../../core/tile.hpp"
+#include "../../core/tiles/tile.hpp"
 #include <algorithm>
 #include <cmath>
 

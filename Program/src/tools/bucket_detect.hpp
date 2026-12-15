@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../core/canvas.hpp"
-#include "../core/selection.hpp"
+#include "../core/canvas/canvas.hpp"
+#include "../core/selection/selection.hpp"
 #include "../io/user_settings_bucket_io.hpp"
 #include "bucket_fill_mask.hpp"
 #include "bucket_source.hpp"

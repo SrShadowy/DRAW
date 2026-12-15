@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../core/tool_id.hpp"
+#include "../../core/base/tool_id.hpp"
 #include "../../io/user_settings_io.hpp"
 #include <QKeySequence>
 #include <array>

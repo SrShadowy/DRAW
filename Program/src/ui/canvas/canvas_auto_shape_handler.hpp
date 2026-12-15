@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../../brush/stroke_point.hpp"
-#include "../../core/tile.hpp"
+#include "../../core/tiles/tile.hpp"
 #include <QTimer>
 #include <cstdint>
 #include <memory>

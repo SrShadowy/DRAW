@@ -3,7 +3,7 @@
 #include "mapped_file.hpp"
 #include "psd_channel_decoder.hpp"
 #include "psd_layer_parser.hpp"
-#include "../core/logger.hpp"
+#include "../core/base/logger.hpp"
 
 #include <cstdlib>
 #include <unordered_map>

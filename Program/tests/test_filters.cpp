@@ -1,9 +1,9 @@
 #include "../src/filters/filter_math.hpp"
 #include "../src/filters/filter_runner.hpp"
-#include "../src/core/canvas.hpp"
-#include "../src/core/layer.hpp"
-#include "../src/core/document_transaction.hpp"
-#include "../src/core/history_manager.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/layers/layer.hpp"
+#include "../src/core/history/document_transaction.hpp"
+#include "../src/core/history/history_manager.hpp"
 #include <iostream>
 #include <cassert>
 #include <cmath>

@@ -1,5 +1,5 @@
 #include "wet_paint_dry.hpp"
-#include "document_transaction.hpp"
+#include "../history/document_transaction.hpp"
 
 #include <vector>
 

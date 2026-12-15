@@ -1,6 +1,6 @@
 // F23e — gestos do balde: laço (motor) e arrastar/laço no canvas com um único desfazer.
 #include "../src/brush/brush_engine.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/tools/bucket_tool.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"

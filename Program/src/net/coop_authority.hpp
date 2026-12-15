@@ -9,7 +9,7 @@
 #include "coop_linework_messages.hpp"
 
 #include "../brush/brush_engine.hpp"
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 
 #include <deque>
 #include <map>

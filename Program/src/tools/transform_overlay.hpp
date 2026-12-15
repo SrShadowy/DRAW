@@ -7,7 +7,7 @@
 #include <QCursor>
 #include <functional>
 #include <utility>
-#include "../core/types.hpp"
+#include "../core/base/types.hpp"
 
 namespace Draw {
 

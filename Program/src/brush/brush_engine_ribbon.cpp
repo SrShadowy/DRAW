@@ -7,7 +7,7 @@
 #include "brush_engine.hpp"
 #include "brush_dab_variation.hpp"
 #include "brush_tile_stamper_math.hpp"
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 
 #include <algorithm>
 #include <cmath>

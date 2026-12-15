@@ -3,7 +3,7 @@
 // Criterio central: depois de qualquer sequencia, Host e convidados tem pixels IDENTICOS.
 
 #include "brush/brush_engine.hpp"
-#include "core/canvas.hpp"
+#include "core/canvas/canvas.hpp"
 #include "io/draw_io.hpp"
 #include "net/coop_authority.hpp"
 #include "net/coop_replica.hpp"

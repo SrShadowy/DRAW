@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../core/view_state.hpp"
+#include "../../core/canvas/view_state.hpp"
 #include <QPixmap>
 #include <QIcon>
 #include <QWidget>

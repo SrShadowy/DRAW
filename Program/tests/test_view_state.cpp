@@ -1,7 +1,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
-#include "core/view_state.hpp"
+#include "core/canvas/view_state.hpp"
 
 using namespace Draw;
 

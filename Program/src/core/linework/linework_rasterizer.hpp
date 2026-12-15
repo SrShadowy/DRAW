@@ -1,7 +1,7 @@
 #pragma once
 
 #include "linework_model.hpp"
-#include "sparse_grid.hpp"
+#include "../tiles/sparse_grid.hpp"
 #include <utility>
 #include <vector>
 

@@ -4,7 +4,7 @@
 #include <QToolButton>
 #include <vector>
 #include "tool_palette.hpp"
-#include "../../core/types.hpp"
+#include "../../core/base/types.hpp"
 
 namespace Draw {
 

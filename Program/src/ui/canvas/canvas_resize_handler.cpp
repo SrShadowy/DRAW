@@ -4,7 +4,7 @@
 
 #include "canvas_selection_handler.hpp"
 #include "canvas_widget.hpp"
-#include "../../core/history_operations.hpp"
+#include "../../core/history/history_operations.hpp"
 #include <algorithm>
 
 namespace Draw {

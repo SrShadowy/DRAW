@@ -4,7 +4,7 @@
 #include "../src/brush/brush_preset_json.hpp"
 #include "../src/brush/brush_texture_generators.hpp"
 #include "../src/brush/brush_tile_stamper_math.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 
 #include <cassert>
 #include <cmath>

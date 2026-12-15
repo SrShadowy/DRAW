@@ -3,9 +3,9 @@
 #include <QPainter>
 #include <QImage>
 #include <QPixmap>
-#include "../../core/types.hpp"
-#include "../../core/canvas.hpp"
-#include "../../core/view_state.hpp"
+#include "../../core/base/types.hpp"
+#include "../../core/canvas/canvas.hpp"
+#include "../../core/canvas/view_state.hpp"
 #include "../../tools/crop_tool.hpp"
 #include "../../tools/selection_tool.hpp"
 

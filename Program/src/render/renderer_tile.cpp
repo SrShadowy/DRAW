@@ -1,5 +1,5 @@
 #include "renderer.hpp"
-#include "../core/blend_modes.hpp"
+#include "../core/effects/blend_modes.hpp"
 #include "blend_row.hpp"
 #include "tile_pixel_convert.hpp"
 #include <algorithm>

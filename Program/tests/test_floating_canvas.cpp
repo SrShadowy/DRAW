@@ -8,11 +8,11 @@
 #include "../src/ui/canvas/floating_canvas_host.hpp"
 #include "../src/ui/canvas/canvas_snapshot_view.hpp"
 #include "../src/ui/document/document_controller.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include "../src/ui/tool_panels/tool_panel_widget.hpp"
 #include "../src/io/layout_state_io.hpp"
 #include "../src/io/state_crc32.hpp"
-#include "../src/core/types.hpp"
+#include "../src/core/base/types.hpp"
 #include "../src/ui/workspace/window_layout_builder.hpp"
 
 #include <QApplication>

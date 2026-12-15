@@ -1,6 +1,6 @@
 #include "draw_io_linework.hpp"
 #include "draw_format.hpp"
-#include "../core/linework_rasterizer.hpp"
+#include "../core/linework/linework_rasterizer.hpp"
 #include <cstring>
 #include <vector>
 

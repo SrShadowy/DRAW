@@ -2,7 +2,7 @@
 
 #include <QString>
 #include "../../brush/brush_preset.hpp"
-#include "../../core/tool_category.hpp"
+#include "../../core/base/tool_category.hpp"
 
 namespace Draw {
 

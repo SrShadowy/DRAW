@@ -9,7 +9,7 @@
 #include "canvas_render_handler.hpp"
 #include "canvas_busy_overlay.hpp"
 #include "canvas_linework_handler.hpp"
-#include "../../core/types.hpp"
+#include "../../core/base/types.hpp"
 #include <cmath>
 
 namespace Draw {

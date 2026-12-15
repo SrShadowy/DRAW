@@ -1,5 +1,5 @@
 #include "../src/ui/canvas/canvas_perf_monitor.hpp"
-#include "../src/core/canvas.hpp"
+#include "../src/core/canvas/canvas.hpp"
 #include <QApplication>
 #include <QImage>
 #include <QPainter>

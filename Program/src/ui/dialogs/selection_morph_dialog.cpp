@@ -1,5 +1,5 @@
 #include "selection_morph_dialog.hpp"
-#include "../../core/selection.hpp"
+#include "../../core/selection/selection.hpp"
 #include "../theme/project/filter_modal_theme.hpp"
 #include <QCheckBox>
 #include <QDialogButtonBox>

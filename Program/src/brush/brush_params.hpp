@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../core/types.hpp"
-#include "../core/border_effect.hpp"
+#include "../core/base/types.hpp"
+#include "../core/effects/border_effect.hpp"
 #include "brush_sensors.hpp"
 #include "stabilizer.hpp"
 #include <string>

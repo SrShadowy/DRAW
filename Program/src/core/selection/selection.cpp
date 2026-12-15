@@ -1,5 +1,5 @@
 #include "selection.hpp"
-#include "canvas.hpp"
+#include "../canvas/canvas.hpp"
 #include <algorithm>
 #include <cmath>
 #include <atomic>

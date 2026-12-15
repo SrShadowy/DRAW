@@ -1,7 +1,7 @@
 // Contorno de grupo: efeito vivo sobre a silhueta combinada da pasta, sem mudar pixels,
 // com desfazer, ida e volta no .draw e no estado da árvore do coop.
-#include "../src/core/canvas.hpp"
-#include "../src/core/history_manager.hpp"
+#include "../src/core/canvas/canvas.hpp"
+#include "../src/core/history/history_manager.hpp"
 #include "../src/io/draw_io.hpp"
 #include "../src/render/renderer.hpp"
 

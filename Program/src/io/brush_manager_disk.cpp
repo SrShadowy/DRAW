@@ -2,7 +2,7 @@
 // brush/ não inclui io/.
 #include "../brush/brush_manager.hpp"
 #include "../brush/brush_preset_json.hpp"
-#include "../core/logger.hpp"
+#include "../core/base/logger.hpp"
 #include "brush_store.hpp"
 
 #include <filesystem>

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "big_endian_writer.hpp"
-#include "../core/canvas.hpp"
+#include "../core/canvas/canvas.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <vector>

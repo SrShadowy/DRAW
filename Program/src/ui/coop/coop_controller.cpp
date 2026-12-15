@@ -3,7 +3,7 @@
 #include "coop_dialogs.hpp"
 #include "../document/document_controller.hpp"
 #include "../main_window/startmain.h"
-#include "../../core/logger.hpp"
+#include "../../core/base/logger.hpp"
 #include "../../net/coop_address.hpp"
 #include "../../net/coop_client.hpp"
 #include "../../net/coop_host.hpp"
