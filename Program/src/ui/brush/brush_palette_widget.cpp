@@ -67,12 +67,27 @@ void BrushPaletteWidget::SetupUI() {
         panel_m.brush_grid_margin_px,
         panel_m.brush_grid_margin_px);
     grid_layout_->setSpacing(panel_m.brush_grid_spacing_px);
+    // Lista mais alta que as linhas (painel esticado): as linhas ficam no topo, sem espaçar.
+    grid_layout_->setAlignment(Qt::AlignTop);
 
     SetupFilterBar(main_layout);
     scroll_area_->setWidget(grid_container_);
     main_layout->addWidget(scroll_area_);
 
     BuildToolGrid();
+}
+
+void BrushPaletteWidget::SetGridStretch(bool stretch) {
+    const int theme_height = Theme::Active().metrics.panel.brush_grid_height_px;
+    if (stretch) {
+        scroll_area_->setMinimumHeight(theme_height);
+        scroll_area_->setMaximumHeight(QWIDGETSIZE_MAX);
+        scroll_area_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+        return;
+    }
+    scroll_area_->setFixedHeight(theme_height);
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
 }
 
 void BrushPaletteWidget::UpdateHeaderTitle() {

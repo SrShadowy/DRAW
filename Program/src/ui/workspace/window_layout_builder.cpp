@@ -19,6 +19,8 @@
 #include <QAction>
 #include <QKeySequence>
 #include <algorithm>
+#include <array>
+#include <utility>
 
 namespace Draw {
 
@@ -64,6 +66,7 @@ void WindowLayoutBuilder::SetupDocks(StartMain& window) {
     window.tool_panel_widget_ = ui->toolPanel;
     window.tool_panel_widget_->setMinimumWidth(kToolPanelMinWidth);
     window.dock_tool_ = ui->DockTool;
+    SetupBrushPartDocks(window);
 
     window.scratchpad_widget_ = ui->scratchpad;
     window.dock_scratchpad_ = ui->DockScratchpad;
@@ -85,6 +88,67 @@ void WindowLayoutBuilder::SetupDocks(StartMain& window) {
     });
     window.dock_layer_ = ui->DockLayer;
     window.dock_layer_->setWidget(window.layer_panel_widget_);
+    // Arranjo de fábrica (os painéis como o startmain.ui os empilha): "Arrumar painéis" volta a ele.
+    // No 1º show ele é fotografado de novo, já com as alturas de ApplyFactoryDockHeights.
+    window.factory_dock_state_ = window.saveState();
+}
+
+void WindowLayoutBuilder::ApplyFactoryDockHeights(StartMain& window) {
+    // O Qt reparte a coluna por igual, sem olhar o que cada painel pede. Aqui Ferramentas,
+    // Estabilizador e Básico recebem a altura do próprio conteúdo, nessa ordem, e o Mais fica com o
+    // resto (rola por dentro). O Rascunho mantém a altura dele.
+    QList<QDockWidget*> docks{window.dock_tool_};
+    docks.append(QList<QDockWidget*>(window.dock_brush_parts_.begin(), window.dock_brush_parts_.end()));
+    int available = 0;
+    for (QDockWidget* dock : docks) {
+        if (window.dockWidgetArea(dock) != Qt::LeftDockWidgetArea || dock->isFloating() || !dock->isVisible()) {
+            return;   // arranjo diferente do de fábrica: não mexe
+        }
+        available += dock->height();
+    }
+    QList<int> heights;
+    for (qsizetype i = 0; i < docks.size(); ++i) {
+        const bool last = (i + 1 == docks.size());
+        int reserved_after = 0;
+        for (qsizetype j = i + 1; j < docks.size(); ++j) {
+            reserved_after += docks[j]->minimumSizeHint().height();
+        }
+        const int height = last ? available
+                                : std::max(docks[i]->minimumSizeHint().height(),
+                                           std::min(docks[i]->sizeHint().height(), available - reserved_after));
+        heights << height;
+        available -= height;
+    }
+    window.resizeDocks(docks, heights, Qt::Vertical);
+    window.factory_dock_state_ = window.saveState();
+}
+
+void WindowLayoutBuilder::SetupBrushPartDocks(StartMain& window) {
+    // Painéis empilhados, lado a lado ou em abas, como o usuário quiser (o Qt só aceita lado a lado
+    // dentro da mesma área com AllowNestedDocks).
+    window.setDockOptions(QMainWindow::AnimatedDocks | QMainWindow::AllowNestedDocks |
+                          QMainWindow::AllowTabbedDocks);
+    // Abas de painéis agrupados em cima, como nas abas de documento (o padrão do Qt é embaixo).
+    window.setTabPosition(Qt::AllDockWidgetAreas, QTabWidget::North);
+    Ui::StartMain* ui = window.ui;
+    // Ícones das ferramentas numa barra vertical da altura da janela (como era dentro do painel),
+    // fora da coluna de painéis: assim eles não disputam altura com as partes do pincel.
+    window.tool_bar_ = new QToolBar("Ícones das ferramentas", &window);
+    window.tool_bar_->setObjectName(QStringLiteral("ToolBarTools"));
+    window.tool_bar_->setAllowedAreas(Qt::LeftToolBarArea | Qt::RightToolBarArea);
+    window.tool_bar_->setOrientation(Qt::Vertical);
+    window.tool_bar_->addWidget(window.tool_panel_widget_->DetachToolStrip());
+    window.addToolBar(Qt::LeftToolBarArea, window.tool_bar_);
+
+    const std::array<std::pair<ToolPanelPart, QDockWidget*>, kToolPanelPartCount> parts{{
+        {ToolPanelPart::Stabilizer, ui->DockBrushStabilizer},
+        {ToolPanelPart::Basic, ui->DockBrushBasic},
+        {ToolPanelPart::More, ui->DockBrushMore},
+    }};
+    for (const auto& [part, dock] : parts) {
+        dock->setWidget(window.tool_panel_widget_->DetachPart(part));
+        window.dock_brush_parts_[static_cast<size_t>(part)] = dock;
+    }
 }
 
 void WindowLayoutBuilder::SetupStatusBar(StartMain& window) {

@@ -2,6 +2,7 @@
 
 #include <QMainWindow>
 #include <QDockWidget>
+#include <QToolBar>
 #include <QTabWidget>
 #include <QLabel>
 #include <QTabBar>
@@ -12,6 +13,7 @@
 #include <QMoveEvent>
 #include <QResizeEvent>
 #include <QByteArray>
+#include <array>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -114,6 +116,15 @@ public:
     [[nodiscard]] QByteArray DockStateOutsideImmersive() const;
     // F9b: true enquanto ApplySnapshot reaplica um layout (nenhuma gravacao de perfil deve sair).
     [[nodiscard]] bool IsRestoringLayout() const noexcept { return is_restoring_layout_; }
+    // Todos os painéis da janela (Ferramentas, as partes do pincel, Rascunho, Cor, Camadas).
+    [[nodiscard]] std::vector<QDockWidget*> AllDocks() const;
+    // Painel de uma parte do pincel (Estabilizador, Básico, Mais).
+    [[nodiscard]] QDockWidget* BrushPartDock(Draw::ToolPanelPart part) const noexcept {
+        return dock_brush_parts_[static_cast<size_t>(part)];
+    }
+    [[nodiscard]] QToolBar* ToolIconsBar() const noexcept { return tool_bar_; }
+    // Painéis de volta ao arranjo de fábrica (o de quando a janela foi montada).
+    void ArrangeDocksAsFactory();
     // F11/F11b: destaca o documento ATIVO numa janela propria. Nao cria segundo canvas.
     bool FloatCanvas();
     // Devolve o documento ativo ao layout central (idempotente).
@@ -161,6 +172,7 @@ protected:
     void closeEvent(QCloseEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    void showEvent(QShowEvent* event) override;
     void moveEvent(QMoveEvent* event) override;
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
@@ -233,6 +245,10 @@ private:
     QDockWidget* dock_scratchpad_ = nullptr;
     QDockWidget* dock_color_ = nullptr;
     QDockWidget* dock_layer_ = nullptr;
+    std::array<QDockWidget*, Draw::kToolPanelPartCount> dock_brush_parts_{};
+    QToolBar* tool_bar_ = nullptr;   // coluna de ícones das ferramentas (borda esquerda)
+    QByteArray factory_dock_state_;   // arranjo de fábrica dos painéis (com as alturas do 1º show)
+    bool pending_factory_dock_heights_ = true;   // sem layout salvo: alturas de fábrica no 1º show
     QTabWidget* color_tabs_ = nullptr;
     bool is_restoring_layout_ = false;
 

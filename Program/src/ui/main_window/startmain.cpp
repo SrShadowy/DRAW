@@ -12,6 +12,7 @@
 #include "../canvas/canvas_drop_handler.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
 #include <cmath>
+#include <algorithm>
 
 StartMain::StartMain(QWidget *parent)
     : QMainWindow(parent), ui(new Ui::StartMain) {
@@ -60,8 +61,8 @@ void StartMain::closeEvent(QCloseEvent* event) {
 bool StartMain::eventFilter(QObject* watched, QEvent* event) {
     if (!is_restoring_layout_ && event &&
         (event->type() == QEvent::Resize || event->type() == QEvent::Move)) {
-        if (watched == dock_tool_ || watched == dock_scratchpad_ ||
-            watched == dock_color_ || watched == dock_layer_) {
+        const auto docks = AllDocks();
+        if (std::find(docks.begin(), docks.end(), watched) != docks.end()) {
             layout_store_.ScheduleSave();
         }
     }

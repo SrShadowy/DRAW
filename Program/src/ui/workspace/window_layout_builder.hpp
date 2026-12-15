@@ -28,6 +28,11 @@ public:
 
     static void SetupCentralLayout(StartMain& window);
     static void SetupDocks(StartMain& window);
+    // Estabilizador, Básico e Mais: partes do painel de ferramentas em painéis próprios.
+    static void SetupBrushPartDocks(StartMain& window);
+    // Alturas de fábrica da coluna da esquerda (cada painel com a do seu conteúdo); 1º show, sem
+    // layout salvo.
+    static void ApplyFactoryDockHeights(StartMain& window);
     static void SetupStatusBar(StartMain& window);
     static void UpdateMemoryStatus(StartMain& window);
     static void ConnectLayoutPersistence(StartMain& window);

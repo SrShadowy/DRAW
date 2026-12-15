@@ -218,6 +218,30 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
    </attribute>
    <widget class="Draw::ToolPanelWidget" name="toolPanel"/>
   </widget>
+  <widget class="QDockWidget" name="DockBrushStabilizer">
+   <property name="windowTitle">
+    <string>Estabilizador</string>
+   </property>
+   <attribute name="dockWidgetArea">
+    <number>1</number>
+   </attribute>
+  </widget>
+  <widget class="QDockWidget" name="DockBrushBasic">
+   <property name="windowTitle">
+    <string>Básico</string>
+   </property>
+   <attribute name="dockWidgetArea">
+    <number>1</number>
+   </attribute>
+  </widget>
+  <widget class="QDockWidget" name="DockBrushMore">
+   <property name="windowTitle">
+    <string>Mais</string>
+   </property>
+   <attribute name="dockWidgetArea">
+    <number>1</number>
+   </attribute>
+  </widget>
   <widget class="QDockWidget" name="DockScratchpad">
    <property name="windowTitle">
     <string>Rascunho</string>

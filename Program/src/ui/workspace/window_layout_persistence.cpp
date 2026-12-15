@@ -119,10 +119,9 @@ void WindowLayoutBuilder::ConnectLayoutPersistence(StartMain& window) {
         QObject::connect(dock, &QDockWidget::visibilityChanged, &window, schedule_save);
     };
 
-    hook_dock(window.dock_tool_);
-    hook_dock(window.dock_scratchpad_);
-    hook_dock(window.dock_color_);
-    hook_dock(window.dock_layer_);
+    for (QDockWidget* dock : window.AllDocks()) {
+        hook_dock(dock);
+    }
 
     if (window.color_tabs_) {
         QObject::connect(window.color_tabs_, &QTabWidget::currentChanged, &window, [&window](int) {
@@ -157,10 +156,9 @@ void WindowLayoutBuilder::DisconnectLayoutPersistence(StartMain& window) {
         QObject::disconnect(dock, nullptr, &window, nullptr);
     };
 
-    unhook_dock(window.dock_tool_);
-    unhook_dock(window.dock_scratchpad_);
-    unhook_dock(window.dock_color_);
-    unhook_dock(window.dock_layer_);
+    for (QDockWidget* dock : window.AllDocks()) {
+        unhook_dock(dock);
+    }
 
     if (window.color_tabs_) {
         QObject::disconnect(window.color_tabs_, nullptr, &window, nullptr);
@@ -228,6 +226,9 @@ LayoutSnapshot WindowLayoutBuilder::CaptureSnapshot(const StartMain& window) {
 void WindowLayoutBuilder::ApplySnapshot(StartMain& window, const LayoutSnapshot& s) {
     const bool previous_guard = window.is_restoring_layout_;
     window.is_restoring_layout_ = true;
+    if (!s.qt_window_state.empty()) {
+        window.pending_factory_dock_heights_ = false;   // o arranjo do usuário manda
+    }
 
     if (!s.qt_geometry.empty()) {
         window.restoreGeometry(QByteArray(

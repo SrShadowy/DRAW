@@ -1,4 +1,5 @@
 #include "tool_panel_widget.hpp"
+#include "tool_panel_page.hpp"
 #include "tool_panel_state_sync.hpp"
 
 #include <algorithm>
@@ -34,9 +35,6 @@ std::vector<BrushParamId> ToolPanelWidget::HiddenRowsOfFixedTool(ToolId id) cons
 void ToolPanelWidget::UpdateContainerVisibility(ToolId id, bool is_preset) {
     const bool is_move = (!is_preset && GetToolCategory(id) == ToolCategory::Move);
     const bool is_brush = is_preset || ToolPanelStateSync::IsBrushLikeTool(id);
-    if (brush_controls_container_) {
-        brush_controls_container_->setVisible(is_brush);
-    }
     if (move_controls_container_) {
         move_controls_container_->setVisible(is_move);
     }
@@ -50,6 +48,26 @@ void ToolPanelWidget::UpdateContainerVisibility(ToolId id, bool is_preset) {
     ShowBucketSectionFor(id, is_preset);
     if (guide_controls_.container) {
         guide_controls_.container->setVisible(!is_preset && id == ToolId::Ruler);
+    }
+    // Estabilizador e Mais são só do pincel. O Básico mostra o pincel ou as opções da ferramenta;
+    // sem nenhum dos dois (mão, zoom, conta-gotas...), mostra o aviso.
+    if (brush_basic_box_) {
+        brush_basic_box_->setVisible(is_brush);
+    }
+    const QWidget* option_boxes[] = {move_controls_container_, selection_controls_container_,
+                                     linework_controls_container_, bucket_controls_.container,
+                                     guide_controls_.container};
+    bool has_tool_options = false;
+    for (const QWidget* box : option_boxes) {
+        has_tool_options = has_tool_options || (box && !box->isHidden());
+    }
+    for (ToolPanelPart part : {ToolPanelPart::Stabilizer, ToolPanelPart::More}) {
+        if (ToolPanelPage* page = Page(part)) {
+            page->SetActive(is_brush);
+        }
+    }
+    if (ToolPanelPage* basic = Page(ToolPanelPart::Basic)) {
+        basic->SetActive(is_brush || has_tool_options);
     }
 }
 

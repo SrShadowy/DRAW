@@ -27,6 +27,13 @@ A interface deve sumir durante o trabalho: quem desenha pensa no desenho, não n
 
 Cores e medidas vêm do tema ([`docs/THEME_SYSTEM.md`](../docs/THEME_SYSTEM.md)). A descrição da
 interface está em [`docs/INTERFACE.md`](../docs/INTERFACE.md).
+- **Painéis do pincel** (F60): o painel Ferramentas é dividido em Ferramentas (lista de pincéis),
+  Estabilizador, Básico e Mais, cada um um painel que se arrasta pela barra de título para empilhar,
+  pôr lado a lado, em abas (soltar um em cima do outro) ou solto; a linha entre painéis muda a
+  altura. Os ícones das ferramentas ficam numa barra vertical na borda da janela. Básico mostra o
+  pincel ou as opções da ferramenta ativa (balde, seleção, mover, régua, Linework); sem opções, o
+  painel avisa em vez de sumir. Visualização → Painéis reabre o que foi fechado e "Arrumar painéis
+  como de fábrica" desfaz tudo. O arranjo vai junto do layout e dos perfis.
 - **Teclas e caneta** (Preferências → Teclas e caneta): cada função de modificador (reta, conta-gotas
   temporário, mão, zoom/girar ao arrastar, proporção/distorcer no transformar, somar/subtrair
   seleção) escolhe Shift, Ctrl, Alt, Espaço (só a mão) ou Nenhuma; conflito é recusado com aviso.

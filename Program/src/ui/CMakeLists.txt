@@ -73,6 +73,8 @@ target_sources(draw_ui PRIVATE
     tool_panels/tool_panel_guide.cpp
     tool_panels/tool_panel_visibility.cpp
     tool_panels/tool_panel_sections.cpp
+    tool_panels/tool_panel_page.cpp
+    tool_panels/tool_panel_parts.cpp
     tool_panels/slider_value_edit.cpp
     tool_panels/tool_panel_size_input.cpp
     tool_panels/tool_panel_state_sync.cpp

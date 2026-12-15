@@ -52,6 +52,9 @@ public:
     }
     // F21d: "Da seleção" no editor de pincel.
     void SetSelectionSource(BrushSelectionSource source) { selection_source_ = std::move(source); }
+    // Com a lista num painel próprio, a grade de pincéis estica com o painel (a altura do tema
+    // vira o mínimo); sem isso, fica na altura fixa do tema.
+    void SetGridStretch(bool stretch);
 
 signals:
     void toolSelected(ToolId id);

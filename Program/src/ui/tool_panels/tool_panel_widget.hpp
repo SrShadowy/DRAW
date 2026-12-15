@@ -7,6 +7,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <array>
+#include <cstdint>
 #include <cstddef>
 #include <string>
 #include <unordered_set>
@@ -19,9 +20,17 @@
 #include "tool_strip_widget.hpp"
 #include <utility>
 
+class QSpacerItem;
+class QVBoxLayout;
+
 namespace Draw {
 
 class BrushStateStore;
+class ToolPanelPage;
+
+// Partes do pincel que podem virar painéis próprios da janela (tool_panel_parts.cpp).
+enum class ToolPanelPart : uint8_t { Stabilizer, Basic, More };
+inline constexpr std::size_t kToolPanelPartCount = 3;
 
 class ToolPanelWidget : public QWidget {
     Q_OBJECT
@@ -44,6 +53,14 @@ public:
     }
     [[nodiscard]] ToolStripWidget* GetToolStrip() const noexcept {
         return tool_strip_;
+    }
+    // Tira a parte do painel e devolve a área (com rolagem) que vai num QDockWidget. A lista de
+    // pincéis passa a ocupar o espaço que sobra no painel (tool_panel_parts.cpp).
+    [[nodiscard]] QWidget* DetachPart(ToolPanelPart part);
+    // Tira a coluna de ícones do painel (vai para uma barra de ferramentas da janela).
+    [[nodiscard]] ToolStripWidget* DetachToolStrip();
+    [[nodiscard]] ToolPanelPage* Page(ToolPanelPart part) const noexcept {
+        return pages_[static_cast<std::size_t>(part)];
     }
 
     void SetBrushStateStore(BrushStateStore* store);
@@ -136,7 +153,10 @@ private:
 
     ToolStripWidget* tool_strip_ = nullptr;
     BrushPaletteWidget* brush_palette_ = nullptr;
-    QWidget* brush_controls_container_ = nullptr;
+    std::array<ToolPanelPage*, kToolPanelPartCount> pages_{};
+    QWidget* brush_basic_box_ = nullptr;   // controles do pincel dentro do Básico (junto das opções)
+    QVBoxLayout* content_layout_ = nullptr;
+    QSpacerItem* trailing_stretch_ = nullptr;   // some quando a lista de pincéis passa a esticar
     QWidget* move_controls_container_ = nullptr;
     QWidget* selection_controls_container_ = nullptr;
     ToolPanelSections::BucketControls bucket_controls_;
@@ -183,7 +203,7 @@ private:
 
     void SetupUI();
     void SetupBrushControls(QVBoxLayout* main_layout);
-    void SetupBrushSliders(QVBoxLayout* brush_layout);
+    void SetupBrushSliders(QVBoxLayout* basic_layout, QVBoxLayout* more_layout);
     void ApplyScaledParam(double BrushParams::* field, QLineEdit* label, int value, double scale);
     void SyncAllSlidersToParams();
     void UpdateContainerVisibility(ToolId id, bool is_preset);

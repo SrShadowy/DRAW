@@ -80,6 +80,7 @@ draw_suite_test(test_suite_ui UiInteractions test_ui_interactions.cpp)
 # Repintura da tela durante o traço: só a vizinhança do carimbo, igual à repintura completa.
 # Vista girada: emendas entre ladrilhos sem pixel da cor do papel.
 draw_suite_test(test_suite_ui StrokeRepaint test_stroke_repaint.cpp)
+draw_suite_test(test_suite_ui GroupOutlineRepaint test_group_outline_repaint.cpp)
 # Anel do cursor durante o traço: com pincel grande e pressão leve, repinta só as faixas do anel.
 draw_suite_test(test_suite_ui CursorRingRegion test_cursor_ring_region.cpp)
 draw_suite_test(test_suite_ui AutosaveAsync test_autosave_async.cpp)
@@ -99,6 +100,9 @@ draw_suite_test(test_suite_ui AutoShapeUi test_auto_shape_ui.cpp)
 draw_suite_test(test_suite_ui PenButtonsUi test_pen_buttons_ui.cpp)
 # F36c: Ctrl+Alt + arrastar muda tamanho e densidade do pincel.
 draw_suite_test(test_suite_ui BrushDragUi test_brush_drag_ui.cpp)
+# Partes do pincel (Estabilizador, Básico, Mais) em painéis próprios: fábrica, abas, menu, TAB e
+# reabrir o programa.
+draw_suite_test(test_suite_ui ToolPanelDocksUi test_tool_panel_docks_ui.cpp)
 # F49: curva de pressão da caneta (modelo, settings.bin, página e traço na janela real).
 draw_suite_test(test_suite_ui PressureCurveUi test_pressure_curve_ui.cpp)
 # F41c/F41d: régua reta e guias de perspectiva (modelo, ferramenta Régua e traço encaixado).

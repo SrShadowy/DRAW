@@ -1367,6 +1367,7 @@ de começar cada uma**; os gates abaixo são o mínimo.
 | [ ] F55 | **Presets de degradê** | P/M | Guardar e escolher degradês; mais de duas cores | Formato versionado; padrão = degradê de hoje |
 | [ ] F56 | **Texto** | G | Escrever no canvas com as fontes do sistema | Fonte é do sistema: o mesmo texto pode sair diferente em outra máquina e no Wine |
 | [ ] F57 | **Modo sem costura** (padrão repetido) | G | Pintar numa folha que se repete, para texturas e estampas | Mexe no carimbo do motor: goldens e medição |
+| [x] F60 | **Painéis do pincel separados** | M | Estabilizador, Básico e Mais em painéis próprios; ícones numa barra | Entregue em 2026-12-15 |
 | [ ] F58 | **Reamostrador próprio para o Ctrl+T** | M | Escalar/girar/distorcer sem depender do `QImage` | Muda os pixels do Ctrl+T de hoje (classe 3): antes/depois declarados |
 
 ### F49 — Curva de pressão global da caneta [ENTREGUE em 2026-12-14]
@@ -2044,3 +2045,52 @@ o próprio último commit). São trabalho linear ou escopo futuro que **não** b
 >
 > Goldens de pincel só se regeneram com auditoria: causa (commit) + medição antes/depois registradas
 > (ver F13/E4 em [`done.md`](done.md)).
+
+## F60 — Painéis do pincel separados [ENTREGUE em 2026-12-15]
+
+Pedido do usuário em 2026-12-15 (imagem com linhas verdes): separar o painel Ferramentas em grupos
+que dá para esconder, mover, pôr em abas, soltar e redimensionar, "como janelinhas".
+
+**Entregue:**
+- O painel Ferramentas virou quatro painéis (`QDockWidget`) e uma barra: **Ferramentas** (lista de
+  pincéis, que estica com o painel), **Estabilizador** (com os tamanhos rápidos), **Básico** (tamanho,
+  tam. mínimo, densidade, dens. mínima, dureza; nas outras ferramentas, as opções delas) e **Mais**
+  (espaçamento, ângulo, mistura, diluição, persistência e o modo de mistura). Os ícones das
+  ferramentas foram para a barra vertical "Ícones das ferramentas" (`ToolBarTools`), da altura da
+  janela, que vai para a esquerda ou a direita, solta ou fecha.
+- Ferramenta sem opções num painel: o painel fica no lugar com "Sem opções de pincel para esta
+  ferramenta." (dentro do painel Ferramentas, como nos testes que montam só o `ToolPanelWidget`, a
+  parte some como antes).
+- Visualização → Painéis: liga/desliga cada painel e a barra, e "Arrumar painéis como de fábrica".
+- Abrir sem layout salvo: Ferramentas, Estabilizador e Básico com a altura do conteúdo, o Mais com
+  o resto. Layout salvo antes desta versão abre com os painéis novos no lugar de fábrica.
+- O arranjo é o `saveState()` de sempre: vai no `draw_layout.bin` e nos perfis; o TAB esconde e
+  devolve os painéis novos como os outros.
+- Código: `tool_panels/tool_panel_page.*` (a parte e a área com rolagem que pede a altura do
+  conteúdo), `tool_panels/tool_panel_parts.cpp` (montagem e `DetachPart`), docks no `startmain.ui`
+  e em `WindowLayoutBuilder::SetupBrushPartDocks`/`ApplyFactoryDockHeights`.
+
+**Gate:** `ToolPanelDocksUi` (fábrica, aviso, controles ligados ao pincel, abas, menu, arranjo de
+fábrica, TAB, reabrir o programa e layout antigo); `UiInteractions` (janela cabe em 600 px de
+altura mínima) sem afrouxar; 50/50; G3 = 0, G5 sem arquivo novo acima de 400, G7 igual ao HEAD
+(ui 1065). **Não verificado:** no Windows/Wine e com tema diferente do padrão.
+
+### Contorno de pasta: borda redonda e certa ao riscar (2026-12-15)
+
+Relato do usuário (prints): o contorno de grupo saía serrilhado, com fresta clara entre o traço e
+a borda, e ao riscar ficava "reto", cortado; só ao aplicar o efeito ficava suave.
+
+**Causas e conserto:**
+- Distância chamfer 3×3 (octógono) e silhueta em `alpha >= 8` → `render/group_outline.cpp` usa a
+  distância euclidiana exata (Felzenszwalb, separável), silhueta em meia cobertura, a borda passa por
+  baixo da franja semitransparente do traço e a saída tem 1 px de antisserrilhado. `AlphaAt` (a conta
+  da borda do pincel) não mudou.
+- Ao riscar, só o trecho carimbado era recomposto: a borda até largura + 2 px em volta ficava velha.
+  `PendingDirtyTiles::Grow` cresce o trecho sujo por `CanvasOutlineReachPx` (maior alcance entre as
+  pastas visíveis com contorno; 0 sem nenhuma, então nada muda para quem não usa o efeito) e marca
+  os ladrilhos vizinhos; recompor tudo inclui os ladrilhos vizinhos sem conteúdo próprio.
+
+**Gate:** `GroupOutlineRepaint` (falha sem o conserto: a tela após o traço difere de recompor tudo);
+`GroupBorder` e `StrokeRepaint` sem mudança; 51/51. **Custo não medido:** a transformada exata por
+ladrilho com contorno durante o traço (só com contorno ligado).
+

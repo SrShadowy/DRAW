@@ -124,6 +124,21 @@ void ConnectViewMenu(StartMain& window, Ui::StartMain* ui) {
     ConnectTriggered(ui->actionCanvasFlutuante, &window, &StartMain::ToggleFloatingCanvas);
     QObject::connect(&window, &StartMain::floatingCanvasChanged, ui->actionCanvasFlutuante,
                      [act = ui->actionCanvasFlutuante](bool on) { act->setChecked(on); });
+
+    // Painéis: reabrir o que foi fechado e voltar ao arranjo de fábrica.
+    ui->menuVisualizacao->addSeparator();
+    QMenu* panels = ui->menuVisualizacao->addMenu("&Painéis");
+    panels->setObjectName(QStringLiteral("menuPaineis"));
+    if (QToolBar* icons = window.ToolIconsBar()) {
+        panels->addAction(icons->toggleViewAction());
+    }
+    for (QDockWidget* dock : window.AllDocks()) {
+        panels->addAction(dock->toggleViewAction());
+    }
+    panels->addSeparator();
+    QAction* arrange = panels->addAction("Arrumar painéis como de fábrica");
+    arrange->setObjectName(QStringLiteral("actionArrumarPaineis"));
+    QObject::connect(arrange, &QAction::triggered, &window, &StartMain::ArrangeDocksAsFactory);
 }
 
 void ConnectLayerMenu(StartMain& window, Ui::StartMain* ui) {

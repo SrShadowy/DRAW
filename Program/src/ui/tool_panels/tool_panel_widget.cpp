@@ -1,4 +1,5 @@
 #include "tool_panel_widget.hpp"
+#include "tool_panel_page.hpp"
 #include "tool_panel_sections.hpp"
 #include "tool_panel_state_sync.hpp"
 #include "../theme/theme.hpp"
@@ -27,12 +28,13 @@ void ToolPanelWidget::SetupUI() {
     tool_strip_ = new ToolStripWidget(this);
     root_layout->addWidget(tool_strip_);
 
-    auto* scroll_area = new QScrollArea(this);
+    auto* scroll_area = new ContentSizedScrollArea(this);
     scroll_area->setWidgetResizable(true);
     scroll_area->setFrameShape(QFrame::NoFrame);
 
     auto* content_widget = new QWidget(scroll_area);
     auto* main_layout = new QVBoxLayout(content_widget);
+    content_layout_ = main_layout;
     main_layout->setContentsMargins(
         panel_m.panel_margin_px,
         panel_m.panel_margin_px,
@@ -51,114 +53,38 @@ void ToolPanelWidget::SetupUI() {
     connect(tool_strip_, &ToolStripWidget::toolSelected, this, &ToolPanelWidget::SelectTool);
 
     SetupBrushControls(main_layout);
+    // As opções das outras ferramentas moram no Básico: num painel próprio, ele mostra os controles
+    // do pincel ou as opções da ferramenta ativa.
+    QVBoxLayout* options_layout = Page(ToolPanelPart::Basic)->ContentLayout();
 
     move_controls_container_ = ToolPanelSections::BuildMoveOptions(
-        this, main_layout, [this](int dx, int dy) {
+        this, options_layout, [this](int dx, int dy) {
             emit moveNudgeRequested(dx, dy);
         });
 
     linework_controls_container_ = ToolPanelSections::BuildLineworkOptions(
-        this, main_layout, kLineworkDefaultWeightSliderPx, [this](int weight_px) {
+        this, options_layout, kLineworkDefaultWeightSliderPx, [this](int weight_px) {
             emit lineworkWeightChanged(weight_px);
         });
 
     selection_controls_container_ = ToolPanelSections::BuildSelectionOptions(
-        this, main_layout, /*initial_filled=*/false,
+        this, options_layout, /*initial_filled=*/false,
         [this](bool filled) { emit selectionFillChanged(filled); },
         [this](bool expand) { emit selectionMorphRequested(expand); });
 
-    bucket_controls_ = ToolPanelSections::BuildBucketOptions(this, main_layout, [this]() {
+    bucket_controls_ = ToolPanelSections::BuildBucketOptions(this, options_layout, [this]() {
         OnBucketControlsChanged();
     });
     guide_controls_ = ToolPanelSections::BuildGuideOptions(
-        this, main_layout, [this](GuideKind kind) { emit guideKindChanged(kind); },
+        this, options_layout, [this](GuideKind kind) { emit guideKindChanged(kind); },
         [this](const SymmetrySettings& settings) { emit symmetryChanged(settings); });
 
-    main_layout->addStretch();
+    trailing_stretch_ = new QSpacerItem(0, 0, QSizePolicy::Minimum, QSizePolicy::Expanding);
+    main_layout->addItem(trailing_stretch_);
     scroll_area->setWidget(content_widget);
     root_layout->addWidget(scroll_area, 1);
-}
-
-void ToolPanelWidget::SetupBrushControls(QVBoxLayout* main_layout) {
-    const auto& panel_m = Theme::Active().metrics.panel;
-    brush_controls_container_ = new QWidget(this);
-    auto* brush_l = new QVBoxLayout(brush_controls_container_);
-    brush_l->setContentsMargins(0, 0, 0, 0);
-    brush_l->setSpacing(panel_m.panel_spacing_px + 1);
-
-    combo_stabilizer_ = ToolPanelSections::BuildStabilizerRow(
-        this,
-        brush_l,
-        5,
-        [this](int index) {
-            OnStabilizerChanged(index);
-        });
-
-    ToolPanelSections::BuildSizePresets(this, brush_l, [this](double size) {
-        OnSizePresetClicked(size);
-    });
-
-    SetupBrushSliders(brush_l);
-    mix_controls_ = ToolPanelSections::BuildMixOptions(
-        this, brush_l,
-        [this](ColorMixMode mode) {
-            params_.mix_mode = mode;
-            PersistActiveParams();
-            emit paramsChanged(params_);
-        },
-        [this](int value) { ApplyScaledParam(&BrushParams::smudge_paint, mix_controls_.paint_value, value, 0.01); });
-    SyncAllSlidersToParams();
-    main_layout->addWidget(brush_controls_container_);
-}
-
-void ToolPanelWidget::SetupBrushSliders(QVBoxLayout* brush_layout) {
-    QWidget* size_row = nullptr;
-    slider_size_ = ToolPanelSections::BuildSliderRow(
-        this, brush_layout, "Tamanho (px):", 0, 1000, BrushSizeToSlider(params_.size),
-        label_size_val_, [this](int v) { OnSizeChanged(v); }, &size_row,
-        [this](const QString& text) { return OnSizeTyped(text); });
-    tool_panel_rows_.push_back({BrushParamId::Size, size_row});
-
-    struct SliderSpec {
-        const char* title;
-        int min_v;
-        int max_v;
-        double BrushParams::* field;
-        double scale;
-        QSlider** slider_out;
-        QLineEdit** label_out;
-        BrushParamId pid;
-    };
-
-    const SliderSpec specs[] = {
-        {"Tam. Mínimo (%):", 0, 100, &BrushParams::min_size_ratio, 0.01, &slider_min_size_, &label_min_size_val_, BrushParamId::MinSize},
-        {"Densidade (%):", 0, 100, &BrushParams::density, 0.01, &slider_density_, &label_density_val_, BrushParamId::Density},
-        {"Dens. Mínima (%):", 0, 100, &BrushParams::min_density_ratio, 0.01, &slider_min_density_, &label_min_density_val_, BrushParamId::MinDensity},
-        {"Dureza da Borda (%):", 0, 100, &BrushParams::hardness, 0.01, &slider_hardness_, &label_hardness_val_, BrushParamId::Hardness},
-        {"Espaçamento (%):", 1, 200, &BrushParams::spacing, 0.01, &slider_spacing_, &label_spacing_val_, BrushParamId::Spacing},
-        {"Ângulo da Ponta (°):", 0, 360, &BrushParams::tip_angle_deg, 1.0, &slider_angle_, &label_angle_val_, BrushParamId::TipAngle},
-        {"Mistura de Cor (%):", 0, 100, &BrushParams::color_blending, 0.01, &slider_blend_, &label_blend_val_, BrushParamId::Blend},
-        {"Diluição em Água (%):", 0, 100, &BrushParams::dilution, 0.01, &slider_dilution_, &label_dilution_val_, BrushParamId::Dilution},
-        {"Persistência (%):", 0, 100, &BrushParams::persistence, 0.01, &slider_persistence_, &label_persistence_val_, BrushParamId::Persistence}
-    };
-
-    for (const auto& s : specs) {
-        const int initial_v = static_cast<int>(std::round((params_.*(s.field)) / s.scale));
-        QWidget* row = nullptr;
-        *(s.slider_out) = ToolPanelSections::BuildSliderRow(
-            this,
-            brush_layout,
-            s.title,
-            s.min_v,
-            s.max_v,
-            initial_v,
-            *(s.label_out),
-            [this, field = s.field, label_ptr = s.label_out, scale = s.scale](int v) {
-                ApplyScaledParam(field, *label_ptr, v, scale);
-            },
-            &row);
-        tool_panel_rows_.push_back({s.pid, row});
-    }
+    // Só as opções da ferramenta inicial aparecem (antes da primeira troca, todas apareciam).
+    UpdateContainerVisibility(palette_.ActiveToolId(), false);
 }
 
 void ToolPanelWidget::SetSelectionSource(BrushSelectionSource source) {

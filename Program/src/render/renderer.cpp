@@ -143,7 +143,7 @@ void Renderer::AddOutlinedFolderRef(const Canvas& canvas, int32_t tx, int32_t ty
     const int32_t tile_top = ty * Tile::SIZE;
     // A margem cobre a largura da borda: a transformada de distância precisa ver a silhueta de
     // fora do ladrilho para a borda não parar na fronteira dele.
-    const int32_t margin = static_cast<int32_t>(std::ceil(folder.Border().WidthPx())) + 2;
+    const int32_t margin = GroupOutlineReachPx(folder.Border());
     const int32_t rx0 = std::max<int32_t>(0, tile_left - margin);
     const int32_t ry0 = std::max<int32_t>(0, tile_top - margin);
     const int32_t rx1 = std::min<int32_t>(canvas.Width(), tile_left + Tile::SIZE + margin);

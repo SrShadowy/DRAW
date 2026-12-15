@@ -8,6 +8,7 @@
 #include "../../core/types.hpp"
 #include "../../core/layer_tree.hpp"
 #include "../../core/sparse_grid.hpp"
+#include "../../render/group_outline.hpp"
 #include <QPainter>
 #include <QPaintEvent>
 #include <algorithm>
@@ -23,6 +24,12 @@ void CanvasRenderHandler::FlushPendingDirtyTiles(CanvasWidget& w) {
     if (!w.canvas_) {
         w.pending_dirty_tiles_.Clear();
         return;
+    }
+    // Contorno de pasta: a borda em volta do que mudou também muda (senão fica velha, cortada reta).
+    const RectI grown = w.pending_dirty_tiles_.Grow(CanvasOutlineReachPx(*w.canvas_), w.canvas_->Width(),
+                                                    w.canvas_->Height());
+    if (!grown.IsEmpty()) {
+        w.update(w.MapCanvasRectToScreen(grown));
     }
 
     int32_t tx_min = 0;
@@ -147,7 +154,8 @@ std::set<std::pair<int32_t, int32_t>> CollectVisibleActiveTiles(const Canvas& ca
             active_tiles.emplace(tx, ty);
         });
     }
-    return active_tiles;
+    // O contorno de pasta pinta em ladrilhos vizinhos sem conteúdo próprio.
+    return WithNeighbourTiles(active_tiles, CanvasOutlineReachPx(canvas), canvas.Width(), canvas.Height());
 }
 
 bool IsTileVisible(int32_t tx, int32_t ty, int32_t tx_min, int32_t tx_max,

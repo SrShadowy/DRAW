@@ -5,9 +5,11 @@
 #include "../dialogs/reference_window.h"
 #include "../canvas/floating_canvas_controller.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
+#include "../workspace/window_layout_builder.hpp"
 #include <QMenuBar>
 #include <QScrollArea>
 #include <QStatusBar>
+#include <algorithm>
 
 bool StartMain::IsCanvasFloating() const noexcept {
     return IsDocumentFloating(doc_tabs_ ? doc_tabs_->currentIndex() : -1);
@@ -106,6 +108,38 @@ bool StartMain::IsShownOutsideImmersive(const QWidget* widget) const {
     return widget->isVisible();
 }
 
+std::vector<QDockWidget*> StartMain::AllDocks() const {
+    std::vector<QDockWidget*> docks{dock_tool_};
+    docks.insert(docks.end(), dock_brush_parts_.begin(), dock_brush_parts_.end());
+    docks.insert(docks.end(), {dock_scratchpad_, dock_color_, dock_layer_});
+    docks.erase(std::remove(docks.begin(), docks.end(), nullptr), docks.end());
+    return docks;
+}
+
+void StartMain::showEvent(QShowEvent* event) {
+    QMainWindow::showEvent(event);
+    if (pending_factory_dock_heights_) {
+        pending_factory_dock_heights_ = false;
+        Draw::WindowLayoutBuilder::ApplyFactoryDockHeights(*this);
+    }
+}
+
+void StartMain::ArrangeDocksAsFactory() {
+    if (factory_dock_state_.isEmpty()) {
+        return;
+    }
+    restoreState(factory_dock_state_);
+    for (QDockWidget* dock : AllDocks()) {
+        dock->show();
+    }
+    if (tool_bar_) {
+        tool_bar_->show();
+    }
+    // Quem abriu com layout salvo nunca passou pelas alturas de fábrica: aplica aqui.
+    Draw::WindowLayoutBuilder::ApplyFactoryDockHeights(*this);
+    layout_store_.ScheduleSave();
+}
+
 QByteArray StartMain::DockStateOutsideImmersive() const {
     return immersive_mode_ ? immersive_saved_state_ : saveState();
 }
@@ -142,10 +176,10 @@ void StartMain::ToggleImmersiveMode() {
         remember(statusBar());
         remember(doc_tabs_);
         remember(findChild<QScrollArea*>("QuickBarScrollArea"));
-        remember(dock_tool_);
-        remember(dock_scratchpad_);
-        remember(dock_color_);
-        remember(dock_layer_);
+        for (QDockWidget* dock : AllDocks()) {
+            remember(dock);
+        }
+        remember(tool_bar_);
 
         for (const auto& [widget, was_visible] : immersive_visibility_) {
             (void)was_visible;
