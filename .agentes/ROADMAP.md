@@ -1173,7 +1173,7 @@ azimute da caneta como hoje.
 
 ---
 
-## F46 — Abrir documentos `.kra` do Krita [PLANEJADA]
+## F46 — Abrir documentos `.kra` do Krita [ENTREGUE em parte — falta o aviso do que não abre]
 
 Pedido do usuário em 2026-12-12: "conseguir abrir o .kra do krita". Peso G. Diferente da importação
 de pincéis do Krita (`.bundle`/`.kpp`, já entregue): aqui é o **documento** — camadas, pastas,
@@ -1198,15 +1198,29 @@ nomes, visibilidade, opacidade e modos de mesclagem. Somente leitura; salvar `.k
   `SetOpacity` e `BlendMode` (`core/layer.hpp`, `core/blend_modes.hpp`).
 
 **Sub-fases (nesta ordem):**
-- [ ] **F46a — Estrutura e camadas raster.** Validar zip e mimetype, ler `maindoc.xml`, criar o
+- [x] **F46a — Estrutura e camadas raster.** Validar zip e mimetype, ler `maindoc.xml`, criar o
   `Canvas` com largura/altura/DPI e uma camada por PNG, com nome, visibilidade e opacidade. Pastas
   aninhadas por `ParentFolderId` (ou `AddFolder`).
-- [ ] **F46b — Modos de mesclagem.** Mapear os nomes do Krita para o `BlendMode` do DRAW (tabela
+- [x] **F46b — Modos de mesclagem.** Mapear os nomes do Krita para o `BlendMode` do DRAW (tabela
   explícita; desconhecido = Normal, com aviso no relatório de carga). Conferir com um arquivo que
   use Multiply, Screen, Overlay etc.
-- [ ] **F46c — Limites declarados.** Máscaras de camada (F25), camadas vetoriais, filtros, camadas
+- [ ] **F46c — Limites declarados.** *(em parte)* Máscaras de camada (F25), camadas vetoriais, filtros, camadas
   de ajuste, animação e assistentes ficam de fora da primeira versão, com um aviso único ao abrir.
   Decidir se, quando houver algo não suportado, a primeira versão importa só a imagem mesclada.
+
+**O que já existe** (conferido no código em 2026-12-14):
+- `io/kra_reader.cpp` + `io/kra_tile_decoder.cpp`, ligados ao `FileManager::OpenDocument` e ao
+  filtro do diálogo Abrir. Ao contrário do que o ponto de partida supunha, as camadas do Krita não
+  são PNG: são ladrilhos 64×64 em LZF ou crus (RGBA/RGBA16/GRAYA/GRAYA16); o XML é lido em `io/`,
+  sem Qt.
+- Abre dimensões, DPI, camadas de pintura, pastas aninhadas (recolhidas ou não), nome,
+  visibilidade, opacidade, travar transparência, modos de mesclagem por tabela e máscara de
+  transparência como máscara de camada (F25).
+- Teste `KraReader` (conjunto `FileReaders`): `.kra` sintético com pasta, máscara, Multiply e
+  ladrilhos NONE e LZF; e um zip corrompido falhando sem travar.
+- **Falta (F46c):** camadas que não são de pintura (vetor, filtro, ajuste, clone) são puladas
+  em silêncio, sem o aviso único ao abrir; o gate de `../`, arquivo gigante e abrir → pintar →
+  salvar `.draw` com coop ainda não tem teste próprio.
 
 **Gate de saída:**
 - Um `.kra` com camadas e grupos abre com os mesmos pixels de cada PNG embutido (hash por camada),

@@ -4,7 +4,7 @@
 // So ASCII: o windres le o .rc na pagina de codigo padrao.
 #include <winver.h>
 
-IDI_ICON1 ICON "@DRAW_RC_DIR@/draw.ico"
+IDI_ICON1 ICON "@DRAW_WINDOWS_RESOURCES@/draw.ico"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION     @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0

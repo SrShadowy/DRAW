@@ -218,7 +218,8 @@ public:
     [[nodiscard]] CoopCursorOverlay& CoopCursors() noexcept { return coop_cursors_; }
     // Draw Coop (F14/C2b): preview ao vivo de tracos remotos.
     [[nodiscard]] CoopStrokeOverlay& CoopStrokes() noexcept { return coop_strokes_; }
-
+    // F48 (fora de slots: o moc não devolve referência e geraria aviso de nodiscard).
+    [[nodiscard]] const InputSettings& GetInputSettings() const noexcept { return input_settings_; }
 public slots:
     void SetActiveTool(ToolId id) noexcept;
     void SetSecondaryColor(Color32 color) noexcept {
@@ -236,7 +237,6 @@ public slots:
     void SetAutoShapeSettings(const AutoShapeSettings& settings) noexcept { auto_shape_ = settings; }   // F26
     // F48: teclas modificadoras e botões da caneta vindos das Preferências.
     void SetInputSettings(const InputSettings& settings) noexcept { input_settings_ = settings; }
-    [[nodiscard]] const InputSettings& GetInputSettings() const noexcept { return input_settings_; }
     // A tecla que a tabela dá a `function` está segurada (teclas acompanhadas pelo canvas ou os
     // modificadores do evento em `event_mods`).
     [[nodiscard]] bool ModifierHeld(ModifierFunction function,
