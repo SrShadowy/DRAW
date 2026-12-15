@@ -204,8 +204,8 @@ void LayerBatchActions::ApplyBorder(LayerPanelWidget& panel, Canvas& canvas, His
     }
     bool changed = false;
     for (Layer* layer : ResolveTargetLayers(panel, canvas, active)) {
-        // O efeito é de grupo: pastas com conteúdo. Nas demais camadas ele não tem silhueta.
-        if (layer->Type() != LayerType::Folder || layer->Border() == border) {
+        // Vale para pasta (contorna o conjunto) e para camada (contorna o que ela desenha).
+        if (layer->Border() == border) {
             continue;
         }
         const BorderEffect old = layer->Border();

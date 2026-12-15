@@ -133,7 +133,7 @@ int32_t CanvasOutlineReachPx(const Canvas& canvas) noexcept {
     int32_t reach = 0;
     for (size_t i = 0; i < canvas.LayerCount(); ++i) {
         const Layer* layer = canvas.GetLayer(i);
-        if (layer && layer->Type() == LayerType::Folder && layer->HasBorder() &&
+        if (layer && layer->HasBorder() &&
             IsLayerEffectivelyVisible(canvas, *layer)) {
             reach = std::max(reach, GroupOutlineReachPx(layer->Border()));
         }

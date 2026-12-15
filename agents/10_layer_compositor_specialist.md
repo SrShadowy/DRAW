@@ -9,6 +9,13 @@
   camada de dentro não muda: mostrar o grupo devolve tudo como estava. A opacidade vale em cadeia:
   a da camada multiplicada pela de cada grupo acima dela.
 - Com a transparência travada, a pintura muda a cor, mas não o alfa.
+- **Contorno** (barra de propriedades da camada): efeito vivo, os pixels não mudam. Numa camada,
+  contorna o que ela desenha (com máscara e corte já aplicados); numa pasta, contorna o conjunto,
+  então traços que se cruzam viram uma forma só com uma borda por fora. Largura, cor, dureza e
+  opacidade. A borda fica por baixo da camada; o modo e a opacidade da camada valem para as duas
+  juntas. Camada contornada dentro de pasta contornada: a pasta contorna o resultado. Vai no `.draw`,
+  no coop e no desfazer. O "contorno do traço" do pincel é outra coisa: grava a borda nos pixels de
+  cada traço.
 - **Mesclar visíveis** e **Achatar imagem** (menu Camadas): juntam o que aparece numa camada
   raster nova, no topo, com a mesma imagem de antes (modos de mesclagem, opacidade, recorte,
   máscaras e grupos entram; Linework vira pixels). Mesclar visíveis deixa as camadas ocultas onde

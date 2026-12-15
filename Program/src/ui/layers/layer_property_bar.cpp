@@ -135,7 +135,7 @@ void LayerPropertyBar::SetupUI() {
     auto* border_row = new QHBoxLayout();
     border_row->setSpacing(panel_m.panel_spacing_px);
     check_border_ = new QCheckBox("Contorno", this);
-    check_border_->setToolTip("Contorno ao redor de todo o conteúdo da pasta (efeito vivo)");
+    check_border_->setToolTip("Contorno ao redor do que a camada desenha; numa pasta, do conjunto (efeito vivo)");
     connect(check_border_, &QCheckBox::toggled, this, &LayerPropertyBar::OnBorderToggled);
     border_row->addWidget(check_border_);
 
@@ -215,27 +215,27 @@ void LayerPropertyBar::SyncActiveLayer(const Layer* active) {
     cur_sub_color_ = active->SubColor();
     UpdateColorSwatches();
 
-    // O efeito é de grupo: só pastas podem tê-lo. Valores lidos do efeito (ou do padrão).
-    const bool is_folder = active && active->Type() == LayerType::Folder;
-    const BorderEffect& border = (active && is_folder) ? active->Border() : BorderEffect{};
+    // Camada ou pasta. Valores lidos do efeito (ou do padrão).
+    const bool can_outline = active != nullptr;   // qualquer camada aceita o contorno
+    const BorderEffect& border = active ? active->Border() : BorderEffect{};
     cur_border_color_ = border.Color();
     if (check_border_) {
         const QSignalBlocker block(check_border_);
-        check_border_->setEnabled(is_folder);
+        check_border_->setEnabled(can_outline);
         check_border_->setChecked(border.Enabled());
     }
     if (slider_border_width_) {
         const QSignalBlocker block(slider_border_width_);
-        slider_border_width_->setEnabled(is_folder);
+        slider_border_width_->setEnabled(can_outline);
         slider_border_width_->setValue(static_cast<int>(std::lround(border.WidthPx())));
     }
     if (slider_border_hardness_) {
         const QSignalBlocker block(slider_border_hardness_);
-        slider_border_hardness_->setEnabled(is_folder);
+        slider_border_hardness_->setEnabled(can_outline);
         slider_border_hardness_->setValue(static_cast<int>(std::lround(border.Hardness() * 100)));
     }
     if (swatch_border_color_) {
-        swatch_border_color_->setEnabled(is_folder);
+        swatch_border_color_->setEnabled(can_outline);
         swatch_border_color_->setStyleSheet(
             QString("background-color: rgb(%1,%2,%3);")
                 .arg(cur_border_color_.r).arg(cur_border_color_.g).arg(cur_border_color_.b));

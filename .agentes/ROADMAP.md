@@ -2094,3 +2094,11 @@ a borda, e ao riscar ficava "reto", cortado; só ao aplicar o efeito ficava suav
 `GroupBorder` e `StrokeRepaint` sem mudança; 51/51. **Custo não medido:** a transformada exata por
 ladrilho com contorno durante o traço (só com contorno ligado).
 
+**Contorno em camada comum (2026-12-15, pedido do usuário):** o efeito deixou de ser só de pasta.
+`Renderer::AddOutlinedRef` (era `AddOutlinedFolderRef`) contorna uma camada usando ela mesma como
+conteúdo (sem modo e opacidade; esses vão na referência sintética, por cima da borda); camada
+contornada dentro de pasta contornada é contornada primeiro. A barra de propriedades e
+`LayerBatchActions::ApplyBorder` aceitam qualquer camada; `.draw`, coop e histórico já eram por
+camada. **Gate:** `GroupBorder` testes 5 e 6 (camada na raiz igual a dentro de pasta sem efeito,
+opacidade por cima, pasta por fora da camada).
+

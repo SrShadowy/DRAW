@@ -18,7 +18,7 @@ namespace Draw {
 // mudar um pixel muda a borda até essa distância dele.
 [[nodiscard]] int32_t GroupOutlineReachPx(const BorderEffect& border) noexcept;
 
-// O maior alcance entre as pastas visíveis com contorno (0 sem nenhuma). Quem recompõe só o trecho
+// O maior alcance entre as camadas e pastas visíveis com contorno (0 sem nenhuma). Quem recompõe só o trecho
 // que mudou tem que crescer esse trecho por ele, ou a borda fica velha (cortada reta) em volta.
 [[nodiscard]] int32_t CanvasOutlineReachPx(const Canvas& canvas) noexcept;
 

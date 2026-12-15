@@ -121,6 +121,56 @@ void TestFile() {
     assert(!plain_back.GetLayer(0)->HasBorder());
 }
 
+BorderEffect RedBorder(double width_px) {
+    BorderEffect border;
+    border.SetEnabled(true);
+    border.SetColor(kRed);
+    border.SetWidthPx(width_px);
+    border.SetHardness(1);
+    return border;
+}
+
+void TestPlainLayer() {
+    std::cout << "[Teste 5] Camada comum: contorno no que ela desenha, com modo e opacidade por cima\n";
+    Canvas canvas = MakeCanvas();
+    Layer* folder = canvas.GetLayer(0);
+    Layer* child = canvas.GetLayer(1);
+    child->SetBorder(RedBorder(4));
+    const std::vector<Color32> grouped = Composite(canvas);
+    assert(grouped[32 * Tile::SIZE + 32] == kWhite);
+    const Color32 edge = grouped[32 * Tile::SIZE + 44];
+    assert(edge.a > 0 && edge.r > edge.g && edge.r > edge.b);
+    assert(grouped[32 * Tile::SIZE + 50].a == 0);
+    assert(child->Grid().GetPixel(32, 45).a == 0);
+
+    // Igual à mesma camada contornada fora de pasta: a pasta sem efeito não muda nada.
+    child->SetParentFolderId(0);
+    canvas.RemoveLayer(static_cast<size_t>(canvas.FindLayerIndexById(folder->Id())));
+    assert(canvas.LayerCount() == 1);
+    assert(Composite(canvas) == grouped);
+
+    // Opacidade da camada vale para o miolo e a borda juntos (a borda não aparece pelo miolo).
+    canvas.GetLayer(0)->SetOpacity(0.5f);
+    const std::vector<Color32> half = Composite(canvas);
+    assert(half[32 * Tile::SIZE + 32].a < 200 && half[32 * Tile::SIZE + 32].a > 100);
+    assert(half[32 * Tile::SIZE + 32].r > 200);                          // miolo segue branco
+    assert(half[32 * Tile::SIZE + 44].a < edge.a);
+}
+
+void TestLayerInsideOutlinedFolder() {
+    std::cout << "[Teste 6] Camada contornada dentro de pasta contornada: a pasta contorna o conjunto\n";
+    Canvas canvas = MakeCanvas();
+    canvas.GetLayer(1)->SetBorder(RedBorder(4));
+    BorderEffect outer = RedBorder(4);
+    outer.SetColor(Color32(20, 20, 220, 255));
+    canvas.GetLayer(0)->SetBorder(outer);
+    const std::vector<Color32> both = Composite(canvas);
+    const Color32 inner_edge = both[32 * Tile::SIZE + 43];
+    const Color32 outer_edge = both[32 * Tile::SIZE + 47];
+    assert(inner_edge.r > inner_edge.b);                                // vermelho da camada
+    assert(outer_edge.a > 0 && outer_edge.b > outer_edge.r);            // azul da pasta, por fora
+}
+
 } // namespace
 
 int main(int, char**) {
@@ -128,6 +178,8 @@ int main(int, char**) {
     TestSoft();
     TestUndo();
     TestFile();
+    TestPlainLayer();
+    TestLayerInsideOutlinedFolder();
     std::cout << "GroupBorder: todos os testes passaram.\n";
     return 0;
 }
