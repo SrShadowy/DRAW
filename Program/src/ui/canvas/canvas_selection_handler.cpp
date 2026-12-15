@@ -205,16 +205,21 @@ void CanvasSelectionHandler::ConfirmTransform(CanvasWidget& widget) {
                 if (!target.orig_tiles.empty()) {
                     tx.CaptureOldTiles(target.layer_id, target.orig_tiles);
                 }
+                tx.AdoptOldMaskTiles(target.layer_id, target.planes.orig_mask_tiles);
+                tx.AdoptOldWetTiles(target.layer_id, target.planes.orig_wet_tiles);
             }
             tx.Commit();
             widget.transform_tool_.ResetGroupState();
             emit widget.historyChanged();
         } else {
-            Layer* cur = widget.canvas_ ? widget.canvas_->ActiveLayer() : nullptr;
-            int layer_id = cur ? cur->Id() : 0;
-            if (layer_id != 0 && !widget.transform_tool_.OldTiles().empty()) {
+            // A camada do gesto, não a ativa de agora: trocar de camada no meio não muda o alvo.
+            const int layer_id = widget.transform_tool_.TargetLayerId();
+            Layer* cur = widget.canvas_ ? widget.canvas_->FindLayerById(layer_id) : nullptr;
+            if (cur != nullptr && !widget.transform_tool_.OldTiles().empty()) {
                 auto tx = widget.BeginTransaction("Transformação Livre");
                 tx.CaptureOldTiles(layer_id, widget.transform_tool_.OldTiles());
+                tx.AdoptOldMaskTiles(layer_id, widget.transform_tool_.OldPlanes().orig_mask_tiles);
+                tx.AdoptOldWetTiles(layer_id, widget.transform_tool_.OldPlanes().orig_wet_tiles);
                 tx.Commit();
                 widget.CoopSubmitTransaction(tx);
                 if (cur) {

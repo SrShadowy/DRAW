@@ -118,6 +118,9 @@ bool BrushTileStamper::CanStampOrdered(const BrushParams& params) noexcept {
 }
 
 bool BrushTileStamper::StampTileByMode(const DabContext& local_ctx, TileWorkItem& work) {
+    if (PaintsMaskValue(local_ctx)) {
+        return BrushTileStamper::StampTile_MaskValue(local_ctx, work);
+    }
     // Normal segue nos carimbos originais (golden byte a byte). Os carimbos de mistura não passam
     // aqui: o StampBatch os desvia antes para o StampMixBatch.
     switch (local_ctx.params->mode) {
@@ -269,10 +272,12 @@ std::vector<std::pair<int32_t, int32_t>> BrushTileStamper::StampBatch(
 
     // Carimbos de mistura dividem o lote em faixas de linhas (StampMixBatch), não em tiles. O patch
     // de tinta (dedo ou F21f) tem prioridade: ele já carrega as cores e ignora a cor fixa por carimbo.
-    if (local_ctx.smudge_mix != nullptr) {
+    // Na máscara (F25) só o valor da cor conta: não há mistura de tinta.
+    const bool mixes_ink = !PaintsMaskValue(local_ctx);
+    if (mixes_ink && local_ctx.smudge_mix != nullptr) {
         return BrushTileStamper::StampMixBatch(local_ctx, work_list, false);
     }
-    if (UsesInkMixStamp(*local_ctx.params)) {
+    if (mixes_ink && UsesInkMixStamp(*local_ctx.params)) {
         return BrushTileStamper::StampMixBatch(local_ctx, work_list, true);
     }
 

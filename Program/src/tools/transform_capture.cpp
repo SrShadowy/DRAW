@@ -33,6 +33,13 @@ void SnapshotTileRegion(const Layer* layer,
                         const RectI& rect,
                         std::unordered_map<uint64_t, TilePtr>& orig_tiles,
                         bool only_missing) {
+    SnapshotGridRegion(layer ? &layer->Grid() : nullptr, rect, orig_tiles, only_missing);
+}
+
+void SnapshotGridRegion(const SparseGrid* grid,
+                        const RectI& rect,
+                        std::unordered_map<uint64_t, TilePtr>& orig_tiles,
+                        bool only_missing) {
     const int32_t tx0 = FloorTileCoord(rect.x0);
     const int32_t ty0 = FloorTileCoord(rect.y0);
     const int32_t tx1 = FloorTileCoord(rect.x1);
@@ -44,7 +51,7 @@ void SnapshotTileRegion(const Layer* layer,
             if (only_missing && orig_tiles.find(k) != orig_tiles.end()) {
                 continue;
             }
-            const Tile* t = layer ? layer->Grid().GetTile(tx, ty) : nullptr;
+            const Tile* t = grid ? grid->GetTile(tx, ty) : nullptr;
             orig_tiles[k] = t ? std::make_shared<Tile>(*t) : nullptr;
         }
     }
@@ -53,6 +60,12 @@ void SnapshotTileRegion(const Layer* layer,
 QImage CaptureAndClearLayerRegion(Layer& layer,
                                   const RectI& src_rect,
                                   const Selection* selection) {
+    return CaptureAndClearGridRegion(layer.Grid(), src_rect, selection);
+}
+
+QImage CaptureAndClearGridRegion(SparseGrid& grid,
+                                 const RectI& src_rect,
+                                 const Selection* selection) {
     const int sw = std::max(1, src_rect.Width());
     const int sh = std::max(1, src_rect.Height());
     const int32_t rx0 = src_rect.x0;
@@ -75,7 +88,7 @@ QImage CaptureAndClearLayerRegion(Layer& layer,
         const int32_t cy1 = std::min(ry1, tile_top + Tile::SIZE);
 
         for (int32_t tx = tx0; tx <= tx1; ++tx) {
-            Tile* tile = layer.Grid().GetTile(tx, ty);
+            Tile* tile = grid.GetTile(tx, ty);
             if (!tile) {
                 continue;
             }
@@ -108,20 +121,57 @@ QImage CaptureAndClearLayerRegion(Layer& layer,
         }
     }
 
-    layer.Grid().PruneEmptyTiles();
+    grid.PruneEmptyTiles();
     return captured;
 }
 
 void RestoreTileSnapshot(Layer& layer, const std::unordered_map<uint64_t, TilePtr>& orig_tiles) {
+    RestoreGridSnapshot(layer.Grid(), orig_tiles);
+}
+
+void RestoreGridSnapshot(SparseGrid& grid, const std::unordered_map<uint64_t, TilePtr>& orig_tiles) {
     for (const auto& [key, tile] : orig_tiles) {
         const int32_t tx = SparseGrid::KeyToTileX(key);
         const int32_t ty = SparseGrid::KeyToTileY(key);
         if (tile) {
-            *layer.Grid().GetOrCreateTile(tx, ty) = *tile;
+            *grid.GetOrCreateTile(tx, ty) = *tile;
         } else {
-            layer.Grid().RemoveTile(tx, ty);
+            grid.RemoveTile(tx, ty);
         }
     }
+}
+
+QImage CaptureLayerPlanes(Layer& layer, const RectI& src_rect, const Selection* selection,
+                          TransformPlanes& planes) {
+    planes.orig_mask_tiles.clear();
+    planes.orig_wet_tiles.clear();
+
+    // A tinta molhada do trecho seca: o plano de umidade guarda relógio, não cor, e não tem como
+    // ser reamostrado. Deixá-lo no lugar faria o próximo traço "pegar" tinta que já saiu dali.
+    if (layer.WetGrid().ActiveTileCount() > 0) {
+        SnapshotGridRegion(&layer.WetGrid(), src_rect, planes.orig_wet_tiles, /*only_missing=*/false);
+        (void)CaptureAndClearGridRegion(layer.WetGrid(), src_rect, selection);
+    }
+    if (!layer.HasMask()) {
+        return QImage();
+    }
+    SnapshotGridRegion(&layer.MaskGrid(), src_rect, planes.orig_mask_tiles, /*only_missing=*/false);
+    return CaptureAndClearGridRegion(layer.MaskGrid(), src_rect, selection);
+}
+
+void PlaceLayerMask(Layer& layer, const QImage& reshaped_mask, const RectI& destination,
+                    TransformPlanes& planes) {
+    if (reshaped_mask.isNull() || !layer.HasMask()) {
+        return;
+    }
+    SnapshotGridRegion(&layer.MaskGrid(), destination, planes.orig_mask_tiles, /*only_missing=*/true);
+    BlitImageToGrid(layer.MaskGrid(), reshaped_mask, destination.x0, destination.y0);
+    layer.MaskGrid().PruneEmptyTiles();
+}
+
+void RestoreLayerPlanes(Layer& layer, const TransformPlanes& planes) {
+    RestoreGridSnapshot(layer.MaskGrid(), planes.orig_mask_tiles);
+    RestoreGridSnapshot(layer.WetGrid(), planes.orig_wet_tiles);
 }
 
 RectI ResolveGroupSourceRect(const Canvas& canvas, const std::vector<Layer*>& layers) {
@@ -198,6 +248,10 @@ QImage ComposeLayersPreview(const Canvas& canvas,
 }
 
 void BlitImageToLayer(Layer& layer, const QImage& img, int32_t dst_x0, int32_t dst_y0) {
+    BlitImageToGrid(layer.Grid(), img, dst_x0, dst_y0);
+}
+
+void BlitImageToGrid(SparseGrid& grid, const QImage& img, int32_t dst_x0, int32_t dst_y0) {
     if (img.isNull() || img.width() <= 0 || img.height() <= 0) {
         return;
     }
@@ -233,7 +287,7 @@ void BlitImageToLayer(Layer& layer, const QImage& img, int32_t dst_x0, int32_t d
                         continue;
                     }
                     if (!tile) {
-                        tile = layer.Grid().GetOrCreateTile(tx, ty);
+                        tile = grid.GetOrCreateTile(tx, ty);
                         row = tile->Data() + static_cast<size_t>(cy - tile_top) * Tile::SIZE;
                     }
                     row[cx - tile_left] = Color32(qRed(val), qGreen(val), qBlue(val), a);

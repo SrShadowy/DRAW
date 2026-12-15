@@ -1,4 +1,5 @@
 #include "kra_reader.hpp"
+#include "kra_node_labels.hpp"
 #include "kra_tile_decoder.hpp"
 #include "zip_reader.hpp"
 #include "../core/logger.hpp"
@@ -8,6 +9,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -226,12 +228,35 @@ void ApplyTransparencyMask(const KraNode& node,
     }
 }
 
+void NoteUnsupported(const KraNode& node, const std::string& nodetype, std::vector<std::string>* unsupported) {
+    if (unsupported != nullptr) {
+        unsupported->push_back(AttrStr(node, "name", "sem nome") + " (" + KraNodeKindLabel(nodetype) + ")");
+    }
+}
+
+// A primeira máscara de transparência vira a máscara da camada (F25); as outras ficam de fora.
+void ImportKraMasks(const KraNode& masks, const ZipArchive& zip, const std::string& doc_name,
+                    Layer& layer, std::vector<std::string>* unsupported) {
+    bool has_mask = false;
+    for (const KraNode& m : masks.children) {
+        if (m.tag != "mask") continue;
+        const std::string nodetype = AttrStr(m, "nodetype");
+        if (nodetype == "transparencymask" && !has_mask) {
+            ApplyTransparencyMask(m, zip, doc_name, layer);
+            has_mask = true;
+        } else {
+            NoteUnsupported(m, nodetype, unsupported);
+        }
+    }
+}
+
 void ImportKraLayersBottomToTop(const KraNode& layers_node,
                                 const ZipArchive& zip,
                                 const std::string& doc_name,
                                 KraColorSpace doc_cs,
                                 int parent_folder_id,
-                                Canvas& canvas) {
+                                Canvas& canvas,
+                                std::vector<std::string>* unsupported) {
     for (auto it = layers_node.children.rbegin(); it != layers_node.children.rend(); ++it) {
         const KraNode& node = *it;
         if (node.tag != "layer") continue;
@@ -240,7 +265,7 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
         if (nodetype == "grouplayer") {
             const int folder_id = canvas.NextLayerId();
             if (const KraNode* child_layers = FindChildByTag(node, "layers")) {
-                ImportKraLayersBottomToTop(*child_layers, zip, doc_name, doc_cs, folder_id, canvas);
+                ImportKraLayersBottomToTop(*child_layers, zip, doc_name, doc_cs, folder_id, canvas, unsupported);
             }
             auto folder = std::make_shared<Layer>(AttrStr(node, "name", "Pasta"), LayerType::Folder);
             folder->SetId(folder_id);
@@ -255,6 +280,7 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
         }
 
         if (nodetype != "paintlayer") {
+            NoteUnsupported(node, nodetype, unsupported);
             continue;
         }
 
@@ -280,19 +306,15 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
         }
 
         if (const KraNode* masks = FindChildByTag(node, "masks")) {
-            for (const KraNode& m : masks->children) {
-                if (m.tag == "mask" && AttrStr(m, "nodetype") == "transparencymask") {
-                    ApplyTransparencyMask(m, zip, doc_name, *layer);
-                    break;
-                }
-            }
+            ImportKraMasks(*masks, zip, doc_name, *layer, unsupported);
         }
     }
 }
 
 } // namespace
 
-Status KraReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas) {
+Status KraReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas,
+                               std::vector<std::string>* unsupported) {
     std::ifstream file(filepath, std::ios::binary | std::ios::ate);
     if (!file.is_open()) {
         return Status::IOError;
@@ -350,7 +372,7 @@ Status KraReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas) 
     out_canvas.ClearLayers();
 
     if (const KraNode* layers_node = FindChildByTag(*image_node, "layers")) {
-        ImportKraLayersBottomToTop(*layers_node, zip, doc_name, doc_cs, 0, out_canvas);
+        ImportKraLayersBottomToTop(*layers_node, zip, doc_name, doc_cs, 0, out_canvas, unsupported);
     }
     if (out_canvas.LayerCount() == 0) {
         out_canvas.AddLayer("Camada 1");

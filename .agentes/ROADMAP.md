@@ -148,7 +148,13 @@ máscara; falta criar, pintar nela, desfazer e coop), F27 M/G, F31 G, F32 G, F34
    contrato aprovada (classe 4): muda o significado do alfa da máscara no compositor e no `.draw`.
    Nenhum arquivo gravado pelo programa trazia máscara (não havia como criar uma pela tela), então
    não há migração; o layout do `.draw` não mudou (`DRAW_VERSION` segue 1).
-2. **O pincel esconde e a borracha devolve**, como no Photoshop e no Krita.
+2. ~~O pincel esconde e a borracha devolve.~~ **Revisto pelo usuário em 2026-12-15: vale o valor da
+   cor, como no Photoshop.** Preto esconde, branco revela e cinza deixa meio à mostra (alvo =
+   255 − luminância da cor do pincel). O carimbo leva o alfa da máscara em direção a esse alvo,
+   então repetir o traço com a mesma cor não passa do valor dela. A borracha e a cor transparente
+   continuam revelando; dedo e desfoque agem sobre o que já está na máscara.
+   `brush/brush_tile_stamper_mask.cpp` (`StampTile_MaskValue`, `MaskHideForColor`); teste 4 do
+   `LayerMaskUi`. Fita (ribbon) na máscara segue acumulando como preto.
 
 **Entregue:**
 - Compositor: `HideRowAlpha` (SSE2 e referência) em `render/blend_row_source.cpp`. Medido antes e
@@ -175,7 +181,10 @@ máscara; falta criar, pintar nela, desfazer e coop), F27 M/G, F31 G, F32 G, F34
 **Limites declarados:**
 - **Em sala do Draw Coop a máscara não vale**: criar, excluir, aplicar e pintar nela avisam e não
   executam (a máscara não trafega). Falta mensagem própria.
-- **O Ctrl+T não transforma a máscara** (segue na pendência "Ctrl+T e Mover" e na F58).
+- ~~O Ctrl+T não transforma a máscara~~ — **corrigido em 2026-12-15** (ver "Ctrl+T e Mover" nas
+  pendências). Durante o gesto a prévia mostra os pixels sem a máscara; só ao confirmar ela volta.
+- Ainda não há como **ver a máscara em cinza**, nem miniatura dela, nem a paleta virar tons de
+  cinza ao pintar nela: a pessoa escolhe preto, branco ou cinza na roda de cores normal.
 - Balde, degradê, preencher e limpar seleção sempre agem nos pixels, mesmo com o alvo na máscara.
 - Sem desativar a máscara por um instante, sem miniatura dela (o botão é um ícone) e sem máscara
   em pasta ou em Linework.
@@ -1204,9 +1213,12 @@ nomes, visibilidade, opacidade e modos de mesclagem. Somente leitura; salvar `.k
 - [x] **F46b — Modos de mesclagem.** Mapear os nomes do Krita para o `BlendMode` do DRAW (tabela
   explícita; desconhecido = Normal, com aviso no relatório de carga). Conferir com um arquivo que
   use Multiply, Screen, Overlay etc.
-- [ ] **F46c — Limites declarados.** *(em parte)* Máscaras de camada (F25), camadas vetoriais, filtros, camadas
-  de ajuste, animação e assistentes ficam de fora da primeira versão, com um aviso único ao abrir.
-  Decidir se, quando houver algo não suportado, a primeira versão importa só a imagem mesclada.
+- [x] **F46c — Limites declarados.** Camadas vetoriais, de filtro, de preenchimento, clone e de
+  arquivo, e máscaras que não são a de transparência, ficam de fora com **um aviso único ao abrir**
+  (entregue em 2026-12-15): `KraReader::LoadFromFile` devolve uma linha por item em
+  `DrawLoadReport::unsupported_items` e `ui/document/open_warnings.cpp` mostra a lista (até 12
+  nomes) depois de o documento aparecer. Teste `KraReader`. O resto do documento abre; não se
+  troca pela imagem mesclada. Animação e assistentes não são nós de camada e seguem sem aviso.
 
 **O que já existe** (conferido no código em 2026-12-14):
 - `io/kra_reader.cpp` + `io/kra_tile_decoder.cpp`, ligados ao `FileManager::OpenDocument` e ao
@@ -1218,8 +1230,7 @@ nomes, visibilidade, opacidade e modos de mesclagem. Somente leitura; salvar `.k
   transparência como máscara de camada (F25).
 - Teste `KraReader` (conjunto `FileReaders`): `.kra` sintético com pasta, máscara, Multiply e
   ladrilhos NONE e LZF; e um zip corrompido falhando sem travar.
-- **Falta (F46c):** camadas que não são de pintura (vetor, filtro, ajuste, clone) são puladas
-  em silêncio, sem o aviso único ao abrir; o gate de `../`, arquivo gigante e abrir → pintar →
+- **Falta:** o gate de `../`, arquivo gigante e abrir → pintar →
   salvar `.draw` com coop ainda não tem teste próprio.
 
 **Gate de saída:**
@@ -1592,6 +1603,80 @@ imagens, telas pequenas). Persistência do quadro ficou fora desta versão.
 
 ---
 
+## F61 — Plugins e SDK [PLANEJADA — decisões em aberto]
+
+Pedido do usuário em 2026-12-15: "a opção de usuário pôr plugin; criar um SDK, criar plugins".
+Peso G, em etapas. É viável: o motor já é uma biblioteca sem Qt (`draw_engine`, G3), os filtros
+já são funções sobre `Canvas` + `Layer` (`filters/filter_runner.hpp`) e pincéis, temas e paletas
+já são arquivos que a pessoa instala. O que não existe é uma fronteira **estável e pública**:
+hoje tudo é C++ interno, que muda a cada fase.
+
+**O que "plugin" pode significar aqui, do mais barato ao mais caro:**
+
+| Tipo | Exemplo | O que exige |
+|---|---|---|
+| Pacote de dados | pincéis, texturas, temas, paletas, atalhos num arquivo só | Quase nada novo: os formatos existem (`.drawbrushes`, temas). Falta o pacote único, a tela de instalar/remover e a pasta do usuário |
+| Filtro | desfoque, ruído, ajuste de cor feito por terceiros | Uma interface estável: recebe ladrilhos e parâmetros, devolve ladrilhos. Entra como UM passo de desfazer (I2/I3) |
+| Formato de arquivo | abrir/exportar um formato novo | Interface de leitor/gravador sobre a estrutura de camadas; relatório do que não abriu, como PSD/KRA |
+| Ferramenta ou painel | ferramenta nova na barra, painel acoplável | Expor eventos do canvas e a interface: é onde a API mais cresce e mais quebra |
+| Pincel programável | carimbo calculado por código do plugin | Mexe no motor de pincel: determinismo (I8), goldens e coop |
+
+**Como o plugin roda (decisão principal, em aberto):**
+- **Script embutido (Lua ou similar)**: roda igual em Linux e Windows, não precisa de compilador,
+  dá para limitar o que ele alcança (sem disco, sem rede) e para o tempo dele. Mais lento por
+  pixel; filtros pesados pedem funções prontas do motor (percorrer ladrilhos em C++, a conta em
+  script). Dependência nova, no build Windows também.
+- **Biblioteca nativa (.so/.dll) com interface em C**: velocidade total. Custo: o autor compila por
+  sistema; um plugin que quebra derruba o DRAW e o trabalho não salvo; roda com todos os poderes
+  do usuário. Interface em C, versionada, nunca classes C++ (o layout delas muda de compilador
+  para compilador e de versão para versão).
+- **Processo separado**: plugin que quebra não derruba o programa. Custo alto de copiar ladrilhos
+  de um lado para o outro; só compensa para trabalho demorado.
+
+Recomendação de partida: pacote de dados primeiro (valor imediato, risco quase nulo), depois
+filtros por script. Biblioteca nativa só se o script provar que não dá conta.
+
+**Riscos que valem para qualquer caminho:**
+- **Interface pública é promessa.** Depois de publicada, mudar quebra o plugin dos outros. Começar
+  pequena, com número de versão, e só crescer.
+- **Coop e replay (I8).** Um plugin que altera pixels precisa dar o mesmo resultado em todas as
+  máquinas da sala, e todos precisam tê-lo instalado na mesma versão. Primeira versão: efeito de
+  plugin vai pela rede como pixels prontos (ladrilhos), não como comando; ou plugins ficam
+  desligados dentro de uma sala.
+- **Segurança.** Código de terceiros rodando na máquina de quem desenha. Script com acesso
+  limitado reduz muito; biblioteca nativa não tem como limitar. Aviso claro ao instalar.
+- **Desfazer e memória.** O plugin não escreve no documento direto: trabalha numa transação
+  (`DocumentTransaction`), que vira um passo de desfazer e pode ser cancelada.
+- **Regra 4 e desempenho.** A interface entrega ladrilhos inteiros, não pixel por pixel.
+- **Travar o programa.** Plugin demorado roda fora da thread da interface, com progresso e cancelar.
+
+**Etapas (nesta ordem):**
+- [ ] **F61a — Pacote de recursos.** Um arquivo que junta pincéis, texturas, temas, paletas e
+  atalhos; tela Preferências → Extensões para instalar, ligar/desligar e remover; pasta do
+  usuário por sistema. Sem código de terceiros.
+- [ ] **F61b — Decidir como o código roda.** Protótipo de um filtro simples por script e o mesmo
+  por biblioteca nativa; medir tempo num documento 8000² e o trabalho de manter cada um nos dois
+  sistemas. Sai daqui a decisão, registrada num ADR.
+- [ ] **F61c — Filtros por plugin.** Interface versão 1: descrição dos parâmetros (o DRAW monta o
+  diálogo), prévia, aplicar numa transação. Menu Filtros lista os instalados.
+- [ ] **F61d — SDK.** Documentação da interface, dois exemplos completos, modelo de projeto e um
+  comando que valida o plugin antes de distribuir.
+- [ ] **F61e — Formatos de arquivo por plugin.** Leitor/gravador sobre a estrutura de camadas.
+- [ ] **F61f — Ferramentas e painéis.** Só depois de a interface de filtros ter passado por uso
+  real; é a parte que mais amarra a evolução do programa.
+
+**Fora da primeira versão:** pincel programável, loja/galeria de plugins, atualização automática
+de plugin, plugin que muda o formato `.draw`.
+
+**Decisões em aberto (do usuário):**
+- Script, nativo ou os dois?
+- Plugin dentro de sala coop: desligado, ou efeito enviado como pixels?
+- Licença do SDK e se plugin pago é permitido.
+
+**Gate de saída (por etapa):** plugin com defeito não derruba o programa nem corrompe o documento;
+aplicar e desfazer devolvem os mesmos bytes; a suíte e os goldens não mudam com nenhum plugin
+instalado; funciona no Linux e no Windows.
+
 ## Pendências herdadas de fases concluídas
 
 Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md).
@@ -1612,17 +1697,29 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   estabilizador (o seletor de estabilizador aparece no painel, mas não age nessas ferramentas);
   a seleção só se atualiza ao soltar (durante o arrasto aparece a faixa do traço).
 - [ ] **F12**: atalhos fixos do canvas fora do registry; dicas de tecla da faixa de ferramentas fixas.
-- [ ] **F20**: Dedo e Desfoque sobre área vazia alocam ladrilhos e fazem o carimbo inteiro sem mudar
-  nenhum pixel (`CollectDabTileWorkItems`, `brush/brush_ink_dynamics.cpp:186-196`, só pula a
-  borracha). Candidato: pular a alocação e o carimbo quando não há pixel sob a ponta; gate com hash
-  idêntico, contagem de ladrilhos e tempo do traço medidos.
+- [x] **F20**: Dedo e Desfoque sobre área vazia alocavam ladrilhos e faziam o carimbo inteiro sem
+  mudar nenhum pixel — **corrigido em 2026-12-15** (`StampCannotChangeEmptyTile` em
+  `brush/brush_ink_dynamics.cpp`). O desfoque pula o ladrilho vazio quando os quatro vizinhos também
+  estão vazios (um vizinho com conteúdo lê esse ladrilho na borda, então ali ele continua sendo
+  criado); o dedo pula quando o patch não carrega tinta nenhuma (`SmudgeAccumulator::HasInk`), que
+  é o traço que começou no vazio. Teste `EmptyAreaStamp` (conjunto `BrushStrokeEngine`): hashes
+  gravados com o motor de antes continuam iguais; no cenário de teste o traço só no vazio deixava
+  8 ladrilhos alocados e agora deixa os 4 do conteúdo. **Tempo do traço não medido.** Fora: dedo
+  com mistura perceptual/pigmento ou tinta própria, e dedo que já carregou tinta e entrou no
+  vazio (o patch dilui mas nunca zera).
 - [ ] **F23**: teste de sala (coop) de ponta a ponta para o balde.
 - [ ] **Ctrl+T e Mover** (achados na análise da F39 em 2026-12-12, **por leitura do código; nenhum
   foi reproduzido em teste**):
-  - o confirmar do Ctrl+T resolve a camada por `canvas.ActiveLayer()` na hora
-    (`tools/transform_tool.cpp:125`), não pelo id guardado no começo, e o painel de camadas não
-    consulta a transformação: trocar de camada no meio pode gravar na camada errada;
-  - o Ctrl+T não transforma a máscara nem a umidade da camada;
+  - ~~o confirmar do Ctrl+T resolvia a camada por `canvas.ActiveLayer()` na hora~~ — **corrigido
+    em 2026-12-15**: o gesto guarda o id da camada (`TransformTool::TargetLayerId`) e confirmar,
+    cancelar e o desfazer valem para ela. Reproduzido antes de corrigir: com o código antigo o
+    teste 6 do `LayerMaskUi` mostra a transformação caindo na outra camada;
+  - ~~o Ctrl+T não transformava a máscara nem a umidade~~ — **corrigido em 2026-12-15**: a máscara
+    vai junto com a mesma matriz (`CaptureLayerPlanes`/`PlaceLayerMask` em
+    `tools/transform_capture.*`), numa camada ou em várias, e entra no mesmo passo de desfazer
+    (teste 5 do `LayerMaskUi`). A tinta molhada do trecho **seca** (o plano de umidade guarda
+    relógio, não cor, e não tem como ser reamostrado), também com desfazer; não há teste próprio
+    para a umidade;
   - ~~o desfazer do Mover não devolvia a máscara~~ — **corrigido na F25** (o item leva os
     ladrilhos da máscara; teste `LayerMaskUi`). A **umidade** continua fora do item do Mover;
   - a borda provavelmente escurece ao escalar ou girar, porque a reamostragem do Qt mistura cor não

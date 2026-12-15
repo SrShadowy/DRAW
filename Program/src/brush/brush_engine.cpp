@@ -360,6 +360,7 @@ bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVa
     ApplyDabInk(ctx, variation, dab_color, ink_override != nullptr);
     ctx.dab_index = static_cast<uint32_t>(stroke_dab_count_);
     ctx.lock_alpha = layer->IsLockTransparency() && !paints_mask_;
+    ctx.mask_hide_target = paints_mask_ ? MaskHideForColor(dab_color) : kNotPaintingMask;
     ctx.selection = &canvas.GetSelection();
     ctx.params = &params_;
     ctx.grid = &grid;
@@ -371,7 +372,10 @@ bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVa
         ctx.dab_alpha = 1.0 - std::pow(1.0 - dab_alpha, smudge_fraction);
     }
 
-    CollectDabTileWorkItems(params_, grid, pos, r_outer2, r_inner2, bounds, stroke_old_tiles_, work);
+    // Dedo com o patch todo transparente (traço que começou no vazio): não deposita nada.
+    const bool deposits_nothing = ctx.smudge_accum != nullptr && !smudge_accum_.HasInk();
+    CollectDabTileWorkItems(params_, grid, pos, r_outer2, r_inner2, bounds, stroke_old_tiles_, work,
+                            deposits_nothing);
     return true;
 }
 

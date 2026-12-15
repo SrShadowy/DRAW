@@ -29,6 +29,9 @@ struct TileWorkItem {
     bool was_empty = false;
 };
 
+inline constexpr double kNotPaintingMask = -1;
+inline constexpr double kMaskHideNothing = 0;
+
 struct DabContext {
     Vec2 pos;
     double radius = 0.0;
@@ -53,6 +56,9 @@ struct DabContext {
     double ink_b = 0.0;
     uint32_t dab_index = 0;
     bool lock_alpha = false;
+    // F25: pintando na máscara, quanto a cor do pincel esconde (0 = branco, 255 = preto); o carimbo
+    // leva o alfa da máscara em direção a esse valor. kNotPaintingMask = traço normal.
+    double mask_hide_target = kNotPaintingMask;
     const Selection* selection = nullptr;
     const BrushParams* params = nullptr;
     SparseGrid* grid = nullptr;
@@ -78,6 +84,10 @@ inline constexpr int kMixStampRowChunk = 8;
 
 using DabFalloffLut = std::array<float, DabContext::kLutSize + 1>;
 // Monta a tabela de queda radial quando compensa (ponta redonda grande) e a aponta em ctx.
+// F25: quanto uma cor esconde quando pintada na máscara (255 − luminância: preto esconde tudo,
+// branco nada) e se este carimbo pinta a máscara por esse valor (borracha, dedo e desfoque não).
+[[nodiscard]] double MaskHideForColor(Color32 color) noexcept;
+[[nodiscard]] bool PaintsMaskValue(const DabContext& ctx) noexcept;
 [[nodiscard]] bool WantsDabFalloffLut(const DabContext& ctx) noexcept;
 void PrepareDabFalloffLut(DabContext& ctx, DabFalloffLut& lut) noexcept;
 // Miolo do carimbo do modo Cor num ladrilho inteiro que já tem conteúdo (brush_tile_stamper_interior.cpp).
@@ -107,6 +117,8 @@ public:
     static bool StampTile_BinaryPen(const DabContext& ctx, TileWorkItem& work);
     static bool StampTile_Eraser(const DabContext& ctx, TileWorkItem& work);
     static bool StampTile_Marker(const DabContext& ctx, TileWorkItem& work);
+    // F25: pintar na máscara pelo valor da cor (brush_tile_stamper_mask.cpp).
+    static bool StampTile_MaskValue(const DabContext& ctx, TileWorkItem& work);
     static bool StampTile_Blur(const DabContext& ctx, TileWorkItem& work);
     static bool StampTile_Smudge(const DabContext& ctx, TileWorkItem& work);
     // Os dois carimbos de mistura pintam a faixa de linhas de `work` e NÃO marcam o tile: quem marca é

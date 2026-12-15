@@ -25,6 +25,8 @@ draw_suite_member(test_suite_engine LayersEngine LayerMerge test_layer_merge.cpp
 draw_suite_member(test_suite_engine BrushStrokeEngine SelectionStroke test_selection_stroke.cpp)
 # Carimbo grande do modo Cor fixado por hash (miolo de ladrilhos inteiros e borda esfumada).
 draw_suite_member(test_suite_engine BrushStrokeEngine LargeDabGolden test_large_dab_golden.cpp)
+# Dedo e Desfoque sobre área vazia: sem ladrilho novo nem trabalho à toa; resto fixado por hash.
+draw_suite_member(test_suite_engine BrushStrokeEngine EmptyAreaStamp test_empty_area_stamp.cpp)
 draw_suite_member(test_suite_engine BrushStrokeEngine SmudgeDirection test_smudge_direction.cpp)
 draw_suite_member(test_suite_engine BrushStrokeEngine Bristles test_bristles.cpp)
 # F17 — variacao de carimbo: sorteio reproduzivel (I8), espalhamento/spray/tamanho/opacidade/rotacao,

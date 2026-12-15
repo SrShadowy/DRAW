@@ -44,4 +44,29 @@ QImage ComposeLayersPreview(const Canvas& canvas,
 // Grava pixels com alfa > 0 da imagem na camada alvo a partir de (dst_x0, dst_y0).
 void BlitImageToLayer(Layer& layer, const QImage& img, int32_t dst_x0, int32_t dst_y0);
 
+// As mesmas operações sobre uma grade qualquer da camada (pixels, máscara ou umidade).
+void SnapshotGridRegion(const SparseGrid* grid,
+                        const RectI& rect,
+                        std::unordered_map<uint64_t, TilePtr>& orig_tiles,
+                        bool only_missing);
+QImage CaptureAndClearGridRegion(SparseGrid& grid, const RectI& src_rect, const Selection* selection);
+void RestoreGridSnapshot(SparseGrid& grid, const std::unordered_map<uint64_t, TilePtr>& orig_tiles);
+void BlitImageToGrid(SparseGrid& grid, const QImage& img, int32_t dst_x0, int32_t dst_y0);
+
+// O que acompanha os pixels numa transformação: a máscara da camada vai junto (mesma matriz) e a
+// tinta molhada do trecho seca. Os ladrilhos de antes ficam aqui para cancelar e para o desfazer.
+struct TransformPlanes {
+    std::unordered_map<uint64_t, TilePtr> orig_mask_tiles;
+    std::unordered_map<uint64_t, TilePtr> orig_wet_tiles;
+};
+// No começo do gesto: guarda e limpa máscara e umidade de `src_rect` (só na seleção, se houver).
+// Devolve a imagem da máscara capturada (nula se a camada não tem máscara).
+QImage CaptureLayerPlanes(Layer& layer, const RectI& src_rect, const Selection* selection,
+                          TransformPlanes& planes);
+// Ao confirmar: grava a máscara já transformada em `destination` (canto em x0, y0).
+void PlaceLayerMask(Layer& layer, const QImage& reshaped_mask, const RectI& destination,
+                    TransformPlanes& planes);
+// Ao cancelar: máscara e umidade voltam ao que eram.
+void RestoreLayerPlanes(Layer& layer, const TransformPlanes& planes);
+
 } // namespace Draw

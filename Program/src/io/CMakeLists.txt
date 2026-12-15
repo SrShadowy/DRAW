@@ -15,6 +15,7 @@ target_sources(draw_engine PRIVATE
     mapped_file.cpp
     kra_tile_decoder.cpp
     kra_reader.cpp
+    kra_node_labels.cpp
     file_manager.cpp
     draw_io.cpp
     draw_io_linework.cpp

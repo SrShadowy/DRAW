@@ -203,6 +203,34 @@ void ResolveDeferredTileMemory(std::vector<DeferredTileMemory>& deferred, Sparse
 
 } // namespace
 
+namespace {
+
+[[nodiscard]] bool IsEmptyTile(const SparseGrid& grid, int32_t tx, int32_t ty) {
+    const Tile* tile = grid.GetTile(tx, ty);
+    return tile == nullptr || tile->IsCompletelyTransparent();
+}
+
+// O carimbo deste modo não tem como mudar um ladrilho vazio em (tx, ty)?
+[[nodiscard]] bool StampCannotChangeEmptyTile(const BrushParams& params, const SparseGrid& grid,
+                                              int32_t tx, int32_t ty, bool deposits_nothing) {
+    switch (params.mode) {
+        case BrushPaintMode::Eraser:
+            return true;
+        case BrushPaintMode::Smudge:
+            return deposits_nothing;
+        case BrushPaintMode::Blur:
+            // O desfoque pula pixel transparente, mas o vizinho com conteúdo lê este ladrilho na
+            // borda: existindo (vazio) ele vale transparente; faltando, o vizinho repete a própria
+            // cor. Só sai de cena quando não há vizinho com conteúdo para lê-lo.
+            return IsEmptyTile(grid, tx - 1, ty) && IsEmptyTile(grid, tx + 1, ty) &&
+                   IsEmptyTile(grid, tx, ty - 1) && IsEmptyTile(grid, tx, ty + 1);
+        default:
+            return false;
+    }
+}
+
+} // namespace
+
 void CollectDabTileWorkItems(const BrushParams& params,
                              SparseGrid& grid,
                              Vec2 dab_pos,
@@ -210,7 +238,8 @@ void CollectDabTileWorkItems(const BrushParams& params,
                              double r_inner2,
                              const RectI& pixel_bounds,
                              std::unordered_map<uint64_t, TilePtr>& stroke_old_tiles,
-                             std::vector<TileWorkItem>& out_work_list) {
+                             std::vector<TileWorkItem>& out_work_list,
+                             bool deposits_nothing) {
     const int32_t min_tx = pixel_bounds.x0 / Tile::SIZE;
     const int32_t max_tx = pixel_bounds.x1 / Tile::SIZE;
     const int32_t min_ty = pixel_bounds.y0 / Tile::SIZE;
@@ -241,7 +270,7 @@ void CollectDabTileWorkItems(const BrushParams& params,
             const Tile* orig = grid.GetTile(tx, ty);
             // Uma consulta por ladrilho: num ladrilho alocado e vazio ela lê os 256 KB.
             const bool was_empty = (orig == nullptr) || orig->IsCompletelyTransparent();
-            if (was_empty && params.mode == BrushPaintMode::Eraser) {
+            if (was_empty && StampCannotChangeEmptyTile(params, grid, tx, ty, deposits_nothing)) {
                 continue;
             }
             const bool needs_snapshot = stroke_old_tiles.find(k) == stroke_old_tiles.end();

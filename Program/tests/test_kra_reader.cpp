@@ -147,11 +147,13 @@ int main(int, char**) {
         "  <layers>\n"
         "   <layer name=\"Topo\" nodetype=\"paintlayer\" filename=\"layer2\" opacity=\"128\" visible=\"1\" "
         "alphalock=\"1\" compositeop=\"multiply\" x=\"2\" y=\"3\"/>\n"
+        "   <layer name=\"Contorno\" nodetype=\"shapelayer\" filename=\"layer3\" opacity=\"255\" visible=\"1\"/>\n"
         "   <layer name=\"Pasta\" nodetype=\"grouplayer\" opacity=\"255\" visible=\"1\" collapsed=\"1\">\n"
         "    <layers>\n"
         "     <layer name=\"Base &amp; Cor\" nodetype=\"paintlayer\" filename=\"layer1\" opacity=\"255\" visible=\"1\" x=\"0\" y=\"0\">\n"
         "      <masks>\n"
         "       <mask name=\"Mascara\" nodetype=\"transparencymask\" filename=\"mask1\" x=\"0\" y=\"0\"/>\n"
+        "       <mask name=\"Nitidez\" nodetype=\"filtermask\" filename=\"mask2\" x=\"0\" y=\"0\"/>\n"
         "      </masks>\n"
         "     </layer>\n"
         "    </layers>\n"
@@ -173,7 +175,12 @@ int main(int, char**) {
 
     Canvas canvas;
     FileManager fm;
-    assert(fm.OpenDocument(kra_path.string(), canvas) == Status::Success);
+    DrawLoadReport report;
+    assert(fm.OpenDocument(kra_path.string(), canvas, &report) == Status::Success);
+    // F46c: o que ficou de fora é contado, com nome e tipo; o resto abre como antes.
+    assert(report.unsupported_items.size() == 2);
+    assert(report.unsupported_items[0] == "Nitidez (máscara de filtro)");
+    assert(report.unsupported_items[1] == "Contorno (camada vetorial)");
     assert(canvas.Width() == 64);
     assert(canvas.Height() == 64);
     assert(canvas.DPI() == 200.0);

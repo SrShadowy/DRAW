@@ -271,6 +271,13 @@ void SmudgeAccumulator::Update(const SparseGrid& grid, Vec2 center, int32_t exte
     ready_ = true;
 }
 
+bool SmudgeAccumulator::HasInk() const noexcept {
+    if (!ready_) {
+        return false;
+    }
+    return std::any_of(cells_.begin(), cells_.end(), [](const SmudgeInk& cell) { return cell.a > 0; });
+}
+
 void SmudgeAccumulator::Release() noexcept {
     ready_ = false;
     cells_.clear();

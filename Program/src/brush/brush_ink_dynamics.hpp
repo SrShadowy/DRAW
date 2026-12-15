@@ -38,6 +38,10 @@ void UpdateDabInkDynamics(const Canvas& canvas,
                           const WetPickup& wet = {});
 
 // Prepara a lista de TileWorkItem dentro da área delimitada pelo dab e captura snapshots de undo.
+// Ladrilho vazio em que o carimbo não pode mudar nada fica de fora (sem alocar nem guardar para o
+// desfazer): sempre na borracha; no desfoque, quando os quatro vizinhos também estão vazios (ele
+// não escreve em pixel transparente, mas um vizinho com conteúdo lê este ladrilho na borda); e no
+// dedo, quando `deposits_nothing` diz que o patch dele não carrega tinta nenhuma.
 void CollectDabTileWorkItems(const BrushParams& params,
                              SparseGrid& grid,
                              Vec2 dab_pos,
@@ -45,7 +49,8 @@ void CollectDabTileWorkItems(const BrushParams& params,
                              double r_inner2,
                              const RectI& pixel_bounds,
                              std::unordered_map<uint64_t, TilePtr>& stroke_old_tiles,
-                             std::vector<TileWorkItem>& out_work_list);
+                             std::vector<TileWorkItem>& out_work_list,
+                             bool deposits_nothing = false);
 
 // Soma os ladrilhos alterados por um carimbo (e o trecho de cada um) ao sujo do passo.
 void AccumulateDirtyTiles(const std::vector<std::pair<int32_t, int32_t>>& modified_tiles,

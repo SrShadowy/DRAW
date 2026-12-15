@@ -48,6 +48,7 @@ target_sources(draw_ui PRIVATE
     document/doc_tab_bar.cpp
     document/document_controller.cpp
     document/save_format_warnings.cpp
+    document/open_warnings.cpp
     document/document_resize.cpp
 )
 

@@ -111,6 +111,9 @@ public:
     [[nodiscard]] int32_t Step() const noexcept { return grid_.step; }
     [[nodiscard]] size_t CellCount() const noexcept { return cells_.size(); }
     [[nodiscard]] bool IsReady() const noexcept { return ready_; }
+    // Alguma célula do patch carrega tinta (alfa > 0)? Com o patch todo transparente, depositá-lo
+    // sobre um ladrilho vazio não muda nenhum pixel. Para na primeira célula com tinta.
+    [[nodiscard]] bool HasInk() const noexcept;
     // Linha de células = linha de pixels; nullptr com Step() > 1 (usar Sample).
     [[nodiscard]] const SmudgeInk* RowData(int32_t y) const noexcept {
         const int32_t j = y - y0_;

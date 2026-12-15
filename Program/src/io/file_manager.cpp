@@ -79,7 +79,8 @@ Status FileManager::OpenDocument(const std::string& filepath, Canvas& out_canvas
                    && static_cast<uint8_t>(magic[2]) == 0x03 && static_cast<uint8_t>(magic[3]) == 0x04
                    && EndsWithCaseInsensitive(filepath, ".kra")) {
             LOG_DEBUG("IO", "Formato identificado: Krita (.kra)");
-            status = KraReader::LoadFromFile(filepath, out_canvas);
+            status = KraReader::LoadFromFile(filepath, out_canvas,
+                                             report ? &report->unsupported_items : nullptr);
         }
     }
 

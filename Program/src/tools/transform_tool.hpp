@@ -2,6 +2,7 @@
 
 #include "../core/types.hpp"
 #include "../core/canvas.hpp"
+#include "transform_capture.hpp"
 #include <QPainter>
 #include <QImage>
 #include <QRectF>
@@ -65,6 +66,16 @@ public:
         return orig_tiles_;
     }
 
+    // A camada em que o gesto começou. O confirmar, o cancelar e o desfazer valem para ELA, mesmo
+    // que a camada ativa tenha mudado no meio (0 = nenhuma, ou transformação de várias camadas).
+    [[nodiscard]] int TargetLayerId() const noexcept {
+        return target_layer_id_;
+    }
+    // Máscara e tinta molhada de antes do gesto, para o desfazer.
+    [[nodiscard]] const TransformPlanes& OldPlanes() const noexcept {
+        return planes_;
+    }
+
     [[nodiscard]] bool IsPastedLayer() const noexcept {
         return is_pasted_layer_;
     }
@@ -81,6 +92,7 @@ public:
     struct GroupTarget {
         int layer_id = 0;
         std::unordered_map<uint64_t, TilePtr> orig_tiles;
+        TransformPlanes planes;
     };
     [[nodiscard]] bool IsGroup() const noexcept {
         return !group_targets_.empty();
@@ -145,6 +157,9 @@ private:
     bool is_distorted_ = false;
 
     QImage captured_image_;
+    QImage captured_mask_;   // máscara do trecho, capturada junto (nula se a camada não tem)
+    int target_layer_id_ = 0;
+    TransformPlanes planes_;
     std::unordered_map<uint64_t, TilePtr> orig_tiles_;
     std::vector<GroupTarget> group_targets_;   // F39c: vazio = transformação de uma camada só
     Vec2 drag_start_pos_{0, 0};

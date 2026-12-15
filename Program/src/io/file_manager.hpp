@@ -17,7 +17,8 @@ public:
     FileManager() = default;
     ~FileManager() = default;
 
-    // Detecta formato e carrega no Canvas. `report` (opcional) so e preenchido para .draw.
+    // Detecta formato e carrega no Canvas. `report` (opcional): ladrilhos danificados do .draw e
+    // o que o .kra tinha e o DRAW não abre.
     Status OpenDocument(const std::string& filepath, Canvas& out_canvas,
                         DrawLoadReport* report = nullptr);
 

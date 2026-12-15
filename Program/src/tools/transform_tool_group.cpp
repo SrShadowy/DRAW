@@ -34,6 +34,9 @@ void TransformTool::BeginGroup(Canvas& canvas, const std::vector<int>& layer_ids
 
     is_pasted_layer_ = false;
     pasted_layer_id_ = 0;
+    target_layer_id_ = 0;
+    captured_mask_ = QImage();
+    planes_ = TransformPlanes();
     orig_tiles_.clear();
     src_rect_ = source;
 
@@ -49,6 +52,7 @@ void TransformTool::BeginGroup(Canvas& canvas, const std::vector<int>& layer_ids
         target.layer_id = layer->Id();
         SnapshotTileRegion(layer, src_rect_, target.orig_tiles, /*only_missing=*/false);
         (void)CaptureAndClearLayerRegion(*layer, src_rect_, selection);
+        (void)CaptureLayerPlanes(*layer, src_rect_, selection, target.planes);
         layer->BumpRevision();
         group_targets_.push_back(std::move(target));
     }
@@ -74,6 +78,13 @@ RectI TransformTool::ConfirmGroup(Canvas& canvas) {
         const QImage captured = CaptureAndClearLayerRegion(*layer, src_rect_, selection);
         BlitImageToLayer(*layer, Reshape(captured, place), dx0, dy0);
         layer->Grid().PruneEmptyTiles();
+        if (layer->HasMask()) {
+            // A máscara refaz o mesmo caminho: volta ao estado do começo, é capturada e gravada
+            // transformada. A umidade fica como o começo do gesto a deixou (trecho seco).
+            RestoreGridSnapshot(layer->MaskGrid(), target.planes.orig_mask_tiles);
+            const QImage mask = CaptureAndClearGridRegion(layer->MaskGrid(), src_rect_, selection);
+            PlaceLayerMask(*layer, Reshape(mask, place), destination, target.planes);
+        }
         layer->BumpRevision();
     }
     return FinishConfirm(canvas, place);
@@ -84,6 +95,7 @@ RectI TransformTool::CancelGroup(Canvas& canvas) {
         if (Layer* layer = canvas.FindLayerById(target.layer_id)) {
             RestoreTileSnapshot(*layer, target.orig_tiles);
             layer->Grid().PruneEmptyTiles();
+            RestoreLayerPlanes(*layer, target.planes);
             layer->BumpRevision();
         }
     }

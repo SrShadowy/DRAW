@@ -35,6 +35,7 @@ target_sources(draw_engine PRIVATE
     smudge_mix_stamp.cpp
     brush_wet_paint.cpp
     brush_tile_stamper_modes.cpp
+    brush_tile_stamper_mask.cpp
     brush_tile_stamper_fx.cpp
     brush_tile_stamper_mix.cpp
     smudge_source.cpp

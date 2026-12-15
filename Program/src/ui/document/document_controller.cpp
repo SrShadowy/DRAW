@@ -4,6 +4,7 @@
 #include "../canvas/floating_canvas_controller.hpp"
 #include "../../core/logger.hpp"
 #include "save_format_warnings.hpp"
+#include "open_warnings.hpp"
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QPushButton>
@@ -52,30 +53,6 @@ void DocumentController::OpenFile(StartMain& window) {
     OpenFilePath(window, path);
 }
 
-namespace {
-
-// Agendado para DEPOIS de a aba aparecer: o usuario ve o desenho atras do aviso.
-void WarnAboutDamagedTiles(StartMain& window, const QString& path, uint32_t dropped_tiles) {
-    if (dropped_tiles == 0) {
-        return;
-    }
-    QPointer<StartMain> guard(&window);
-    const QString message = QString(
-        "O arquivo estava danificado: %1 bloco(s) de %2×%2 px não puderam ser lidos e "
-        "ficaram em branco. O restante foi aberto normalmente.\n\n"
-        "Para não sobrescrever o original, use \"Salvar como\" com outro nome.\n\n%3")
-        .arg(dropped_tiles)
-        .arg(Tile::SIZE)
-        .arg(path);
-    QTimer::singleShot(0, &window, [guard, message]() {
-        if (guard) {
-            QMessageBox::warning(guard, "Arquivo danificado", message);
-        }
-    });
-}
-
-} // namespace
-
 void DocumentController::OpenCanvasAsDocument(StartMain& window, std::shared_ptr<Canvas> canvas,
                                               const QString& title, const QString& path) {
     canvas->SetModified(false);
@@ -106,7 +83,7 @@ bool DocumentController::OpenFilePath(StartMain& window, const QString& path) {
     auto new_can = std::make_shared<Canvas>(1920, 1080, 300.0);
     DrawLoadReport load_report;
     if (IsOk(window.file_manager_.OpenDocument(path.toStdString(), *new_can, &load_report))) {
-        WarnAboutDamagedTiles(window, path, load_report.dropped_tiles);
+        WarnAboutOpenedFile(window, path, load_report);
         OpenCanvasAsDocument(window, new_can, QFileInfo(path).fileName(), path);
         window.settings_store_.AddRecentFile(path);   // F50
         return true;

@@ -62,6 +62,8 @@ void TransformTool::Begin(Canvas& canvas) {
 
     const Selection* sel_ptr = canvas.GetSelection().HasSelection() ? &canvas.GetSelection() : nullptr;
     captured_image_ = CaptureAndClearLayerRegion(*layer, src_rect_, sel_ptr);
+    target_layer_id_ = layer->Id();
+    captured_mask_ = CaptureLayerPlanes(*layer, src_rect_, sel_ptr, planes_);
 
     ResetFrameToSource();
 }
@@ -91,6 +93,9 @@ void TransformTool::BeginPastedLayer(Canvas& canvas, int layer_id) {
     src_rect_ = ResolveTransformSourceRect(canvas, *layer, /*respect_selection=*/false);
     orig_tiles_.clear();
     captured_image_ = CaptureAndClearLayerRegion(*layer, src_rect_, /*selection=*/nullptr);
+    target_layer_id_ = layer_id;
+    captured_mask_ = QImage();
+    planes_ = TransformPlanes();
 
     dst_rect_ = ComputePastedInitialRect(canvas.Width(),
                                          canvas.Height(),
@@ -171,7 +176,8 @@ RectI TransformTool::Confirm(Canvas& canvas) {
     if (IsGroup()) {
         return ConfirmGroup(canvas);
     }
-    Layer* layer = is_pasted_layer_ ? canvas.FindLayerById(pasted_layer_id_) : canvas.ActiveLayer();
+    // Pelo id guardado no começo: a camada ativa pode ter mudado durante o gesto.
+    Layer* layer = canvas.FindLayerById(target_layer_id_);
 
     const Placement place = ComputePlacement();
     const int dx0 = place.bounds.left();
@@ -184,8 +190,13 @@ RectI TransformTool::Confirm(Canvas& canvas) {
     if (layer) {
         BlitImageToLayer(*layer, scaled, dx0, dy0);
         layer->Grid().PruneEmptyTiles();
+        if (!captured_mask_.isNull()) {
+            PlaceLayerMask(*layer, Reshape(captured_mask_, place),
+                           RectI(dx0, dy0, place.bounds.right(), place.bounds.bottom()), planes_);
+        }
         layer->BumpRevision();
     }
+    captured_mask_ = QImage();
     return FinishConfirm(canvas, place);
 }
 
@@ -205,13 +216,17 @@ RectI TransformTool::Cancel(Canvas& canvas) {
         is_pasted_layer_ = false;
         pasted_layer_id_ = 0;
     } else {
-        Layer* layer = canvas.ActiveLayer();
+        Layer* layer = canvas.FindLayerById(target_layer_id_);
         if (layer) {
             // Devolve os ladrilhos guardados no Begin, byte a byte. Recolar `captured_image_`
             // (QImage pré-multiplicada) arredondava a borda semitransparente do desenho.
             RestoreTileSnapshot(*layer, orig_tiles_);
+            RestoreLayerPlanes(*layer, planes_);
+            layer->BumpRevision();
         }
     }
+    captured_mask_ = QImage();
+    planes_ = TransformPlanes();
 
     const RectI result = src_rect_;
     is_active_ = false;
