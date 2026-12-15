@@ -21,6 +21,7 @@ target_sources(draw_engine PRIVATE
     draw_io_linework.cpp
     draw_io_tiles.cpp
     draw_io_wet.cpp
+    draw_io_border.cpp
     sai2_writer.cpp
     raster_image_codec.cpp
     image_exporter.cpp

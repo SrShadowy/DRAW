@@ -568,3 +568,26 @@ Decisões que valem a pena lembrar:
   assinar o executável é o que resolve de vez.
 - **Organização**: formulários em `src/ui/forms/`, janela principal em `src/ui/main_window/`, e
   `src/ui` dividida por assunto. `Program/devtools/` é local, fora do git.
+
+---
+
+## F53 — Contorno de traço e de grupo
+
+Pedido em 2026-12-15: o "efeito borda" do Clip Studio/Photoshop, em duas formas independentes.
+
+- **Base comum**: `core/border_effect.hpp` — `BorderEffect` (ligado, cor própria, largura em px,
+  dureza, opacidade). A mesma conta (`AlphaAt`) governa a queda da borda no pincel e no compositor.
+  Tudo desligado por padrão: sem escolha, traço e composição são bit a bit o de antes.
+- **Pincel**: opção no editor (`brush_param_catalog`, grupo "Contorno do Traço"), salva no preset
+  e enviada no coop (protocolo 7). O motor estampa a borda ANTES da tinta e a recorta pela cobertura
+  do próprio traço (`brush_engine_border.cpp`), então o contorno envolve a união dos carimbos em vez
+  de aparecer dentro dela. Cerdas e pintura na máscara ficam de fora nesta primeira versão.
+- **Grupo**: `Layer::Border()` é um efeito vivo; o compositor isola a pasta (`AddOutlinedFolderRef`),
+  compõe o conteúdo com margem, aplica a transformada de distância de `render/group_outline.cpp` e
+  cola o resultado na pilha. Nenhum pixel da camada é mudado; a assinatura de revisão inclui as
+  filhas, para pintar dentro do grupo invalidar o cache de projeção.
+- **Persistência e edição**: apêndice `DRAW_BORDER_1` no `.draw` (apêndices vazios de Linework e
+  umidade quando o documento não tem nenhum), um passo de desfazer por pasta, e estado/edits do
+  coop (`kEditBorder`) com a cor e todas as configurações.
+- Testes: `BorderStroke`, `GroupBorder` e `CoopBorder` nos conjuntos `BrushStrokeEngine`,
+  `LayersEngine` e `CoopModel`. CTest 49/49; G3 = 0.

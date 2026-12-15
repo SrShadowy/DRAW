@@ -100,6 +100,10 @@ void ApplyLayerPropertyTransition(Layer& layer,
             layer.SetSubColor(revert ? change.old_sub_color : change.new_sub_color);
             break;
         }
+        case LayerPropertyType::Border: {
+            layer.SetBorder(revert ? change.old_border : change.new_border);
+            break;
+        }
     }
 }
 

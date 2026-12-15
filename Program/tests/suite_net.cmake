@@ -15,6 +15,8 @@ draw_suite_member(test_suite_net CoopModel NetEditProtocol test_net_edit_protoco
 draw_suite_member(test_suite_net CoopModel CoopDocument test_coop_document.cpp)
 # F21a — catálogo de parâmetros do pincel (integridade; JSON, coop e estado guardam o que ele diz).
 draw_suite_member(test_suite_net CoopModel BrushParamCatalog test_brush_param_catalog.cpp)
+# Contorno de grupo: cor/configurações no estado da árvore e no pedido de edição.
+draw_suite_member(test_suite_net CoopModel CoopBorder test_coop_border.cpp)
 
 # --- CoopLoopback: TCP em 127.0.0.1 ---
 # F14 — broadcast: codifica o quadro uma vez em vez de uma vez por peer.

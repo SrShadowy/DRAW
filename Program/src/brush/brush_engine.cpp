@@ -63,6 +63,7 @@ void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
     stroke_dab_count_ = 0;
     stroke_old_tiles_.clear();
     stroke_old_wet_tiles_.clear();
+    stroke_border_coverage_.Clear();
     last_dirty_tiles_.clear();
     last_dirty_tile_rects_.clear();
     stabilizer_.Reset();
@@ -175,6 +176,9 @@ void BrushEngine::EndStroke(Canvas& canvas) {
     Layer* active = ResolveTargetLayer(canvas);
     if (active && stroke_dab_count_ > 0) {
         TargetGrid(*active).PruneEmptyTiles();
+        if (stroke_border_coverage_.ActiveTileCount() > 0) {
+            stroke_border_coverage_.PruneEmptyTiles();
+        }
         active->BumpRevision();
         // F21h: um traço = um passo de secagem. Aqui, e não na confirmação da tela, para o Host
         // (traços dele e dos convidados) e a réplica contarem igual; o commit do coop leva o valor.
@@ -260,10 +264,24 @@ void BrushEngine::StampOne(Canvas& canvas, const StrokePoint& dab, const DabVari
     if (!PrepareDab(canvas, dab, variation, ink_override, ctx, bounds, dab_work_list_)) {
         return;
     }
-    const std::vector<std::pair<int32_t, int32_t>> modified_tiles =
+    std::vector<std::pair<int32_t, int32_t>> modified_tiles;
+    RectI border_bounds;
+    // A borda é estampada ANTES da tinta e só uma vez por passo (as cerdas chamam StampOne com
+    // override próprio; nesse caso o contorno fica desligado na primeira versão).
+    if (!paints_mask_ && ink_override == nullptr) {
+        StampBorder(canvas, ctx, dab_work_list_, modified_tiles, border_bounds);
+    }
+    const std::vector<std::pair<int32_t, int32_t>> paint_tiles =
         BrushTileStamper::StampBatch(ctx, dab_work_list_);
+    modified_tiles.insert(modified_tiles.end(), paint_tiles.begin(), paint_tiles.end());
     DepositWet(canvas, ctx, dab_work_list_);
-    AccumulateDirtyTiles(modified_tiles, bounds, last_dirty_tiles_, last_dirty_tile_rects_, last_dirty_rect_);
+    RectI dirty_bounds = bounds;
+    if (!border_bounds.IsEmpty()) {
+        dirty_bounds.ExpandToInclude(border_bounds.x0, border_bounds.y0);
+        dirty_bounds.ExpandToInclude(border_bounds.x1 - 1, border_bounds.y1 - 1);
+    }
+    AccumulateDirtyTiles(modified_tiles, dirty_bounds, last_dirty_tiles_,
+                         last_dirty_tile_rects_, last_dirty_rect_);
 }
 
 bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation,

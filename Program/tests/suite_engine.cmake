@@ -17,6 +17,8 @@ draw_suite_member(test_suite_engine CanvasEngine CanvasSnapshot test_canvas_snap
 draw_suite_member(test_suite_engine LayersEngine LayerMask test_layer_mask.cpp)
 # F38/F39a — grupos aninhados (visibilidade e opacidade pela cadeia) e alvos de mover/transformar.
 draw_suite_member(test_suite_engine LayersEngine LayerTree test_layer_tree.cpp)
+# Contorno de grupo: efeito vivo no compositor, desfazer, .draw e coop.
+draw_suite_member(test_suite_engine LayersEngine GroupBorder test_group_border.cpp)
 # F52 — Mesclar visíveis e Achatar imagem (mesma imagem do compositor, um passo de desfazer).
 draw_suite_member(test_suite_engine LayersEngine LayerMerge test_layer_merge.cpp)
 
@@ -29,6 +31,8 @@ draw_suite_member(test_suite_engine BrushStrokeEngine LargeDabGolden test_large_
 draw_suite_member(test_suite_engine BrushStrokeEngine EmptyAreaStamp test_empty_area_stamp.cpp)
 draw_suite_member(test_suite_engine BrushStrokeEngine SmudgeDirection test_smudge_direction.cpp)
 draw_suite_member(test_suite_engine BrushStrokeEngine Bristles test_bristles.cpp)
+# Contorno do traço: cor própria, borda dura/suave, desligado = traço idêntico e preset round-trip.
+draw_suite_member(test_suite_engine BrushStrokeEngine BorderStroke test_border_stroke.cpp)
 # F17 — variacao de carimbo: sorteio reproduzivel (I8), espalhamento/spray/tamanho/opacidade/rotacao,
 # ponta animada, desligado = traco identico, e o round-trip no draw_brushes.json.
 draw_suite_member(test_suite_engine BrushStrokeEngine DabVariation test_dab_variation.cpp)

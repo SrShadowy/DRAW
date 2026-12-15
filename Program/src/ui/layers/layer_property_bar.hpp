@@ -29,6 +29,10 @@ signals:
     void referenceToggled(bool checked);   // F23c
     void layerColorToggled(bool checked);
     void layerColorChanged(Color32 main_col, Color32 sub_col);
+    void borderToggled(bool checked);
+    void borderColorChanged(Color32 color);
+    void borderWidthChanged(int width_px);
+    void borderHardnessChanged(int percent);
 
 private slots:
     void OnBlendIndexChanged(int index);
@@ -39,6 +43,10 @@ private slots:
     void OnLayerColorToggled(bool checked);
     void OnPickMainColor();
     void OnPickSubColor();
+    void OnBorderToggled(bool checked);
+    void OnPickBorderColor();
+    void OnBorderWidthChanged(int value);
+    void OnBorderHardnessChanged(int value);
 
 private:
     QComboBox* combo_blend_ = nullptr;
@@ -50,9 +58,14 @@ private:
     QToolButton* btn_layer_color_ = nullptr;
     QPushButton* swatch_main_color_ = nullptr;
     QPushButton* swatch_sub_color_ = nullptr;
+    QCheckBox* check_border_ = nullptr;
+    QPushButton* swatch_border_color_ = nullptr;
+    QSlider* slider_border_width_ = nullptr;
+    QSlider* slider_border_hardness_ = nullptr;
 
     Color32 cur_main_color_{43, 130, 232, 255};
     Color32 cur_sub_color_{255, 255, 255, 255};
+    Color32 cur_border_color_{0, 0, 0, 255};
 
     void SetupUI();
     void UpdateColorSwatches();

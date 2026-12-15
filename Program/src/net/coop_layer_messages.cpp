@@ -20,6 +20,7 @@ constexpr uint8_t kFlagLockAlpha = 1u << 2;
 constexpr uint8_t kFlagLocked = 1u << 3;
 constexpr uint8_t kFlagColorEnabled = 1u << 4;
 constexpr uint8_t kFlagReference = 1u << 5;
+constexpr uint8_t kFlagBorder = 1u << 6;
 
 void WriteColor(Writer& w, Color32 c) {
     w.U8(c.r);
@@ -51,10 +52,15 @@ void WriteNode(Writer& w, const LayerNode& n) {
     flags |= n.locked ? kFlagLocked : 0;
     flags |= n.color_enabled ? kFlagColorEnabled : 0;
     flags |= n.reference ? kFlagReference : 0;
+    flags |= n.border.Enabled() ? kFlagBorder : 0;
     w.U8(flags);
     WriteColor(w, n.color);
     WriteColor(w, n.sub_color);
     w.U32(n.color_tag);
+    WriteColor(w, n.border.Color());
+    w.F64(n.border.WidthPx());
+    w.F64(n.border.Hardness());
+    w.F64(n.border.Opacity());
 }
 
 bool ReadNode(Reader& r, LayerNode& n) {
@@ -68,6 +74,15 @@ bool ReadNode(Reader& r, LayerNode& n) {
     n.color = ReadColor(r);
     n.sub_color = ReadColor(r);
     n.color_tag = r.U32();
+    const Color32 border_color = ReadColor(r);
+    const double border_width = r.F64();
+    const double border_hardness = r.F64();
+    const double border_opacity = r.F64();
+    n.border.SetColor(border_color);
+    n.border.SetWidthPx(border_width);
+    n.border.SetHardness(border_hardness);
+    n.border.SetOpacity(border_opacity);
+    n.border.SetEnabled((flags & kFlagBorder) != 0);
     n.type = static_cast<LayerType>(type);
     n.opacity = static_cast<float>(opacity);
     n.blend = static_cast<BlendMode>(blend);
@@ -78,7 +93,10 @@ bool ReadNode(Reader& r, LayerNode& n) {
     n.color_enabled = (flags & kFlagColorEnabled) != 0;
     n.reference = (flags & kFlagReference) != 0;
     return type <= kMaxLayerType && blend <= kMaxBlendMode && std::isfinite(opacity) &&
-           opacity >= 0.0 && opacity <= 1.0;
+           opacity >= 0.0 && opacity <= 1.0 &&
+           n.border.WidthPx() >= kMinBorderWidthPx && n.border.WidthPx() <= kMaxBorderWidthPx &&
+           n.border.Hardness() >= 0 && n.border.Hardness() <= 1 &&
+           n.border.Opacity() >= 0 && n.border.Opacity() <= 1;
 }
 
 template <typename T>

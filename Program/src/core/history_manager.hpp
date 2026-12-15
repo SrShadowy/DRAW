@@ -33,7 +33,8 @@ enum class LayerPropertyType {
     Name,
     LayerColorEnabled,
     LayerColorChange,
-    Reference          // F23c: camada de referência do balde
+    Reference,         // F23c: camada de referência do balde
+    Border             // contorno de grupo (todas as configurações num passo)
 };
 
 struct LayerPropertyChangeData {
@@ -48,6 +49,8 @@ struct LayerPropertyChangeData {
     Color32 new_color;
     Color32 old_sub_color;
     Color32 new_sub_color;
+    BorderEffect old_border;
+    BorderEffect new_border;
     std::string old_name;
     std::string new_name;
 };
@@ -165,6 +168,7 @@ public:
     void RecordRenameLayer(int layer_id, std::string old_name, std::string new_name);
     void RecordLayerColorEnabled(int layer_id, bool old_val, bool new_val);
     void RecordLayerColor(int layer_id, Color32 old_c, Color32 new_c, Color32 old_sub, Color32 new_sub);
+    void RecordBorder(int layer_id, const BorderEffect& old_border, const BorderEffect& new_border);
     void RecordCrop(std::shared_ptr<CropCanvasData> crop_data);
     void RecordCanvasResize(std::shared_ptr<CropCanvasData> resize_data);
     // Seleção pura: um passo próprio. Sem mudança de estado, não empilha nada e devolve false.

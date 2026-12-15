@@ -5,6 +5,7 @@
 #include <QColorDialog>
 #include <QPainter>
 #include <QPixmap>
+#include <cmath>
 
 namespace Draw {
 
@@ -129,6 +130,35 @@ void LayerPropertyBar::SetupUI() {
 
     UpdateColorSwatches();
     main_layout->addLayout(lock_row);
+
+    // Linha 3: efeito de contorno da pasta. Aplica ao grupo inteiro, sem tocar nos pixels.
+    auto* border_row = new QHBoxLayout();
+    border_row->setSpacing(panel_m.panel_spacing_px);
+    check_border_ = new QCheckBox("Contorno", this);
+    check_border_->setToolTip("Contorno ao redor de todo o conteúdo da pasta (efeito vivo)");
+    connect(check_border_, &QCheckBox::toggled, this, &LayerPropertyBar::OnBorderToggled);
+    border_row->addWidget(check_border_);
+
+    swatch_border_color_ = new QPushButton(this);
+    swatch_border_color_->setFixedSize(18, 18);
+    swatch_border_color_->setToolTip("Cor da borda");
+    swatch_border_color_->setCursor(Qt::PointingHandCursor);
+    connect(swatch_border_color_, &QPushButton::clicked, this, &LayerPropertyBar::OnPickBorderColor);
+    border_row->addWidget(swatch_border_color_);
+
+    slider_border_width_ = new QSlider(Qt::Horizontal, this);
+    slider_border_width_->setRange(static_cast<int>(std::ceil(kMinBorderWidthPx)),
+                                   static_cast<int>(std::ceil(kMaxBorderWidthPx)));
+    slider_border_width_->setToolTip("Largura da borda (px)");
+    connect(slider_border_width_, &QSlider::valueChanged, this, &LayerPropertyBar::OnBorderWidthChanged);
+    border_row->addWidget(slider_border_width_, 1);
+
+    slider_border_hardness_ = new QSlider(Qt::Horizontal, this);
+    slider_border_hardness_->setRange(0, 100);
+    slider_border_hardness_->setToolTip("Dureza: 100 = contorno duro; 0 = borda suave");
+    connect(slider_border_hardness_, &QSlider::valueChanged, this, &LayerPropertyBar::OnBorderHardnessChanged);
+    border_row->addWidget(slider_border_hardness_, 1);
+    main_layout->addLayout(border_row);
 }
 
 void LayerPropertyBar::UpdateColorSwatches() {
@@ -184,6 +214,32 @@ void LayerPropertyBar::SyncActiveLayer(const Layer* active) {
     cur_main_color_ = active->LayerColor();
     cur_sub_color_ = active->SubColor();
     UpdateColorSwatches();
+
+    // O efeito é de grupo: só pastas podem tê-lo. Valores lidos do efeito (ou do padrão).
+    const bool is_folder = active && active->Type() == LayerType::Folder;
+    const BorderEffect& border = (active && is_folder) ? active->Border() : BorderEffect{};
+    cur_border_color_ = border.Color();
+    if (check_border_) {
+        const QSignalBlocker block(check_border_);
+        check_border_->setEnabled(is_folder);
+        check_border_->setChecked(border.Enabled());
+    }
+    if (slider_border_width_) {
+        const QSignalBlocker block(slider_border_width_);
+        slider_border_width_->setEnabled(is_folder);
+        slider_border_width_->setValue(static_cast<int>(std::lround(border.WidthPx())));
+    }
+    if (slider_border_hardness_) {
+        const QSignalBlocker block(slider_border_hardness_);
+        slider_border_hardness_->setEnabled(is_folder);
+        slider_border_hardness_->setValue(static_cast<int>(std::lround(border.Hardness() * 100)));
+    }
+    if (swatch_border_color_) {
+        swatch_border_color_->setEnabled(is_folder);
+        swatch_border_color_->setStyleSheet(
+            QString("background-color: rgb(%1,%2,%3);")
+                .arg(cur_border_color_.r).arg(cur_border_color_.g).arg(cur_border_color_.b));
+    }
 }
 
 void LayerPropertyBar::OnBlendIndexChanged(int index) {
@@ -230,6 +286,35 @@ void LayerPropertyBar::OnPickSubColor() {
         UpdateColorSwatches();
         emit layerColorChanged(cur_main_color_, cur_sub_color_);
     }
+}
+
+void LayerPropertyBar::OnBorderToggled(bool checked) {
+    emit borderToggled(checked);
+}
+
+void LayerPropertyBar::OnPickBorderColor() {
+    const QColor cur(cur_border_color_.r, cur_border_color_.g, cur_border_color_.b, cur_border_color_.a);
+    const QColor chosen = QColorDialog::getColor(cur, this, "Cor do Contorno do Grupo",
+                                                 QColorDialog::ShowAlphaChannel);
+    if (!chosen.isValid()) {
+        return;
+    }
+    cur_border_color_ = Color32(static_cast<uint8_t>(chosen.red()),
+                                static_cast<uint8_t>(chosen.green()),
+                                static_cast<uint8_t>(chosen.blue()),
+                                static_cast<uint8_t>(chosen.alpha()));
+    swatch_border_color_->setStyleSheet(
+        QString("background-color: rgb(%1,%2,%3);")
+            .arg(cur_border_color_.r).arg(cur_border_color_.g).arg(cur_border_color_.b));
+    emit borderColorChanged(cur_border_color_);
+}
+
+void LayerPropertyBar::OnBorderWidthChanged(int value) {
+    emit borderWidthChanged(value);
+}
+
+void LayerPropertyBar::OnBorderHardnessChanged(int value) {
+    emit borderHardnessChanged(value);
 }
 
 } // namespace Draw

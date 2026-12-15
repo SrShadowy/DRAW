@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../core/types.hpp"
+#include "../core/border_effect.hpp"
 #include "brush_sensors.hpp"
 #include "stabilizer.hpp"
 #include <string>
@@ -221,6 +222,10 @@ struct BrushParams {
     bool wet_paint = false;
     int wet_strokes = kDefaultWetStrokes;      // traços até secar [kMinWetStrokes, kMaxWetStrokes]
     double dry_pickup = kDefaultDryPickup;     // quanto se pega da tinta seca [0, 1]
+
+    // Contorno do traço (configuração em core/border_effect.hpp). Desligado = traço idêntico ao de
+    // antes; a cor é escolhida no pincel e vai no preset e no coop junto com os outros parâmetros.
+    BorderEffect border;
 };
 
 // A fita vale nos modos que pintam ou apagam com a cor ativa (dedo e desfoque continuam carimbo).
@@ -274,6 +279,17 @@ inline constexpr double kMaxHueJitterDeg = 180;
 
 [[nodiscard]] inline bool HasColorJitter(const BrushParams& params) noexcept {
     return params.color_hue_jitter_deg > 0 || params.color_saturation_jitter > 0 || params.color_value_jitter > 0;
+}
+
+// A borda só envolve tinta: borracha, desfoque e dedo não têm silhueta própria para contornar.
+[[nodiscard]] inline bool SupportsBorder(BrushPaintMode mode) noexcept {
+    return mode == BrushPaintMode::Color || mode == BrushPaintMode::Brush ||
+           mode == BrushPaintMode::WaterColor || mode == BrushPaintMode::Marker ||
+           mode == BrushPaintMode::BinaryPen;
+}
+
+[[nodiscard]] inline bool UsesBorder(const BrushParams& params, BrushPaintMode effective_mode) noexcept {
+    return params.border.Enabled() && params.border.Opacity() > 0 && SupportsBorder(effective_mode);
 }
 
 } // namespace Draw

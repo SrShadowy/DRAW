@@ -1,5 +1,6 @@
 #include "coop_brush_wire.hpp"
 #include "coop_edit_messages.hpp"
+#include <bit>
 
 namespace Draw::Coop {
 
@@ -68,6 +69,17 @@ bool ReadVariation(Reader& r, BrushParams& p) {
     p.dry_pickup = r.F64();
     p.wet_paint = (wet_paint != 0);
     p.wet_strokes = static_cast<int>(wet_strokes);
+    // Contorno do traço (protocolo 7): a cor é um valor próprio, enviado junto com o pincel.
+    const uint8_t border_enabled = r.U8();
+    const uint32_t border_color = r.U32();
+    const double border_width = r.F64();
+    const double border_hardness = r.F64();
+    const double border_opacity = r.F64();
+    p.border.SetEnabled(border_enabled == 1);
+    p.border.SetColor(std::bit_cast<Color32>(border_color));
+    p.border.SetWidthPx(border_width);
+    p.border.SetHardness(border_hardness);
+    p.border.SetOpacity(border_opacity);
     p.mix_mode = static_cast<ColorMixMode>(mix_mode);
     p.tip_frame_order = static_cast<TipFrameOrder>(frame_order);
     p.texture_mode = static_cast<BrushTextureMode>(texture_mode);
@@ -84,7 +96,11 @@ bool ReadVariation(Reader& r, BrushParams& p) {
                             p.bristle_width <= kMaxBristleWidth && InUnit(p.bristle_tilt);
     const bool wet_ok = wet_paint <= 1 && wet_strokes >= kMinWetStrokes && wet_strokes <= kMaxWetStrokes &&
                         InUnit(p.dry_pickup);
-    return r.Ok() && offsets_ok && color_ok && carry_ok && bristle_ok && wet_ok && mix_mode <= kMaxMixMode &&
+    const bool border_ok = border_enabled <= 1 &&
+                           p.border.WidthPx() >= kMinBorderWidthPx && p.border.WidthPx() <= kMaxBorderWidthPx &&
+                           InUnit(p.border.Hardness()) && InUnit(p.border.Opacity());
+    return r.Ok() && offsets_ok && color_ok && carry_ok && bristle_ok && wet_ok && border_ok &&
+           mix_mode <= kMaxMixMode &&
            InUnit(p.smudge_paint) && InUnit(p.smudge_tip_mix) &&
            frame_order <= static_cast<uint8_t>(TipFrameOrder::Sequence) && ribbon <= 1 &&
            std::isfinite(p.ribbon_scale) && p.ribbon_scale >= kMinRibbonScale && p.ribbon_scale <= kMaxRibbonScale &&
@@ -190,6 +206,12 @@ void WriteParams(Writer& w, const BrushParams& p) {
     w.U8(p.wet_paint ? 1 : 0);
     w.I32(p.wet_strokes);
     w.F64(p.dry_pickup);
+    // Contorno do traço (protocolo 7).
+    w.U8(p.border.Enabled() ? 1 : 0);
+    w.U32(std::bit_cast<uint32_t>(p.border.Color()));
+    w.F64(p.border.WidthPx());
+    w.F64(p.border.Hardness());
+    w.F64(p.border.Opacity());
     WriteSensors(w, p.sensors);
 }
 

@@ -101,6 +101,9 @@ void WriteParamValue(std::ostringstream& oss, const BrushParamDesc& desc, const 
         case BrushParamKind::Choice:
             oss << static_cast<int>(value);
             break;
+        case BrushParamKind::Color:
+            oss << static_cast<uint32_t>(value);
+            break;
     }
 }
 
@@ -138,6 +141,9 @@ void ReadParam(const JsonObject& pm, const BrushParamDesc& desc, BrushParams& pa
             }
             break;
         }
+        case BrushParamKind::Color:
+            desc.set(params, ReadDouble(pm, key.c_str(), current));
+            break;
     }
 }
 

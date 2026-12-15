@@ -6,6 +6,16 @@
 
 namespace Draw {
 
+Status WriteEmptyLineworkChunk(std::ostream& file) {
+    DrawLineworkChunkHeader hdr{};
+    std::memcpy(hdr.magic, DRAW_LINEWORK_MAGIC, sizeof(hdr.magic));
+    hdr.version = DRAW_LINEWORK_VERSION;
+    hdr.layer_count = 0;
+    hdr.total_bytes = static_cast<uint32_t>(sizeof(DrawLineworkChunkHeader));
+    file.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
+    return file.good() ? Status::Success : Status::IOError;
+}
+
 namespace {
 
 size_t ChunkPayloadBytes(const LineworkModel& model) {

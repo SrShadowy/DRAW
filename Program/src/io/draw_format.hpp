@@ -33,6 +33,14 @@ constexpr char DRAW_WET_MAGIC[16] = "DRAW_WET_1";   // 10 chars + zeros
 constexpr uint32_t DRAW_WET_VERSION = 1;
 constexpr uint32_t DRAW_WET_MAX_TILES_PER_LAYER = 1u << 20;
 
+// Apêndice opcional do efeito de contorno de grupo. Vem DEPOIS do apêndice de umidade (com um
+// apêndice vazio de Linework/umidade quando o documento não tem nenhum dos dois): um build antigo
+// abre o arquivo sem o efeito, mas com os pixels idênticos. Nenhum bit de flags de camada foi
+// gasto: as configurações do efeito são todas deste chunk.
+constexpr char DRAW_BORDER_MAGIC[16] = "DRAW_BORDER_1";
+constexpr uint32_t DRAW_BORDER_VERSION = 1;
+constexpr uint32_t DRAW_BORDER_MAX_LAYERS = 100000;
+
 #pragma pack(push, 1)
 
 // Cabeçalho principal do arquivo de projeto .draw
@@ -121,6 +129,26 @@ struct DrawLineworkNode {
     uint8_t g;
     uint8_t b;
     uint8_t a;
+};
+
+struct DrawBorderChunkHeader {
+    char magic[16];           // DRAW_BORDER_MAGIC
+    uint32_t version;
+    uint32_t layer_count;     // camadas com efeito de contorno
+    uint32_t reserved;
+};
+
+struct DrawBorderLayerHeader {
+    int32_t layer_id;         // identidade da camada (I1), não índice
+    uint8_t enabled;
+    uint8_t reserved[3];
+    uint8_t color_r;
+    uint8_t color_g;
+    uint8_t color_b;
+    uint8_t color_a;
+    double width_px;
+    double hardness;
+    double opacity;
 };
 
 #pragma pack(pop)

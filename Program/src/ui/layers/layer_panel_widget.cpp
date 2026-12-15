@@ -70,6 +70,10 @@ void LayerPanelWidget::SetupHeaderAndList(QVBoxLayout* main_layout) {
     connect(property_bar_, &LayerPropertyBar::referenceToggled, this, &LayerPanelWidget::OnReferenceToggled);
     connect(property_bar_, &LayerPropertyBar::layerColorToggled, this, &LayerPanelWidget::OnLayerColorToggled);
     connect(property_bar_, &LayerPropertyBar::layerColorChanged, this, &LayerPanelWidget::OnLayerColorChanged);
+    connect(property_bar_, &LayerPropertyBar::borderToggled, this, &LayerPanelWidget::OnBorderToggled);
+    connect(property_bar_, &LayerPropertyBar::borderColorChanged, this, &LayerPanelWidget::OnBorderColorChanged);
+    connect(property_bar_, &LayerPropertyBar::borderWidthChanged, this, &LayerPanelWidget::OnBorderWidthChanged);
+    connect(property_bar_, &LayerPropertyBar::borderHardnessChanged, this, &LayerPanelWidget::OnBorderHardnessChanged);
     main_layout->addWidget(property_bar_);
 
     auto* l_list = new LayerListWidget(this);
@@ -322,6 +326,45 @@ void LayerPanelWidget::OnLayerColorChanged(Color32 main_col, Color32 sub_col) {
     if (canvas_) {
         LayerBatchActions::ApplyLayerColor(*this, *canvas_, history_, main_col, sub_col);
     }
+}
+
+void LayerPanelWidget::OnBorderToggled(bool checked) {
+    if (!canvas_ || !canvas_->ActiveLayer()) {
+        return;
+    }
+    BorderEffect border = canvas_->ActiveLayer()->Border();
+    border.SetEnabled(checked);
+    LayerBatchActions::ApplyBorder(*this, *canvas_, history_, border);
+}
+
+void LayerPanelWidget::OnBorderColorChanged(Color32 color) {
+    if (!canvas_ || !canvas_->ActiveLayer()) {
+        return;
+    }
+    BorderEffect border = canvas_->ActiveLayer()->Border();
+    border.SetColor(color);
+    border.SetEnabled(true);
+    LayerBatchActions::ApplyBorder(*this, *canvas_, history_, border);
+}
+
+void LayerPanelWidget::OnBorderWidthChanged(int width_px) {
+    if (!canvas_ || !canvas_->ActiveLayer()) {
+        return;
+    }
+    BorderEffect border = canvas_->ActiveLayer()->Border();
+    border.SetWidthPx(width_px);
+    border.SetEnabled(true);
+    LayerBatchActions::ApplyBorder(*this, *canvas_, history_, border);
+}
+
+void LayerPanelWidget::OnBorderHardnessChanged(int percent) {
+    if (!canvas_ || !canvas_->ActiveLayer()) {
+        return;
+    }
+    BorderEffect border = canvas_->ActiveLayer()->Border();
+    border.SetHardness(percent / 100.0);
+    border.SetEnabled(true);
+    LayerBatchActions::ApplyBorder(*this, *canvas_, history_, border);
 }
 
 void LayerPanelWidget::OnNewLayerClicked() {

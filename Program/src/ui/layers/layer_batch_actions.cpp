@@ -196,6 +196,32 @@ void LayerBatchActions::ApplyLayerColor(LayerPanelWidget& panel, Canvas& canvas,
     }
 }
 
+void LayerBatchActions::ApplyBorder(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history,
+                                    const BorderEffect& border) {
+    Layer* active = canvas.ActiveLayer();
+    if (!active) {
+        return;
+    }
+    bool changed = false;
+    for (Layer* layer : ResolveTargetLayers(panel, canvas, active)) {
+        // O efeito é de grupo: pastas com conteúdo. Nas demais camadas ele não tem silhueta.
+        if (layer->Type() != LayerType::Folder || layer->Border() == border) {
+            continue;
+        }
+        const BorderEffect old = layer->Border();
+        if (history) {
+            history->RecordBorder(layer->Id(), old, border);
+        }
+        layer->SetBorder(border);
+        changed = true;
+    }
+    if (changed) {
+        panel.RefreshList();
+        emit panel.layerAppearanceChanged();
+        emit panel.layerMetadataChanged();
+    }
+}
+
 void LayerBatchActions::ApplyColorTag(LayerPanelWidget& panel, Canvas& canvas, Layer* clicked_layer, uint32_t color_tag) {
     auto targets = ResolveTargetLayers(panel, canvas, clicked_layer);
     if (targets.empty()) {

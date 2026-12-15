@@ -26,6 +26,9 @@ struct TileRef {
     size_t canvas_layer_idx = 0;
     uint32_t layer_revision = 0;
     uint32_t tile_revision = 0;
+    // Efeito de grupo: o ladrilho é composto num buffer próprio (com a borda aplicada) e vive
+    // enquanto a referência viver. Fora disso, pixels aponta direto para o ladrilho da camada.
+    std::shared_ptr<std::vector<Color32>> owned_pixels;
 };
 
 // Camadas aceitas numa composição parcial (F23c). Vale além das regras de sempre (visível, opacidade).
@@ -84,6 +87,12 @@ public:
     // `accept` (opcional) restringe às camadas aceitas; o recorte continua usando a base pela ordem.
     static void ResolveTileLayers(const Canvas& canvas, int32_t tx, int32_t ty, std::vector<TileRef>& out_refs,
                                   const LayerFilter* accept = nullptr);
+
+    // Pasta com efeito de contorno: compõe os filhos numa região maior que o ladrilho (para a
+    // borda atravessar a fronteira sem costura), aplica a borda e devolve uma referência sintética.
+    static void AddOutlinedFolderRef(const Canvas& canvas, int32_t tx, int32_t ty,
+                                     const Layer& folder, const LayerFilter* accept,
+                                     std::vector<TileRef>& out_refs);
 
     // F23c — composição do ladrilho (tx, ty) em RGBA reto, sem papel, só com as camadas de `accept`, pela
     // mesma mistura do canvas (BlendLayerRow, I6). `out` = Tile::PIXEL_COUNT pixels. Sem cache de

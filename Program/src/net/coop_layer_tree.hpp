@@ -35,6 +35,7 @@ struct LayerNode {
     Color32 color;
     Color32 sub_color;
     uint32_t color_tag = 0;
+    BorderEffect border;   // contorno de grupo (vem com o estado da camada no LAYER_TREE)
 
     bool operator==(const LayerNode&) const = default;
 };
@@ -62,8 +63,9 @@ enum LayerEditField : uint16_t {
     kEditRemove = 1u << 11,
     kEditNewFolder = 1u << 12,     // id < 0 e provisorio; o Host aloca o definitivo
     kEditReference = 1u << 13,     // F23c
+    kEditBorder = 1u << 14,        // contorno de grupo (cor, largura, dureza e opacidade)
 };
-inline constexpr uint16_t kEditAllFields = (1u << 14) - 1;
+inline constexpr uint16_t kEditAllFields = (1u << 15) - 1;
 inline constexpr uint16_t kEditStructure = kEditPlace | kEditParent;
 
 struct LayerEdit {

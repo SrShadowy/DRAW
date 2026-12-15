@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <cmath>
 
 namespace Draw {
 
@@ -41,6 +43,41 @@ void SetChoice(BrushParams& p, double v) noexcept {
     p.*Field = static_cast<Enum>(static_cast<int>(v));
 }
 
+// A borda mora num objeto (core/border_effect.hpp), então cada parâmetro tem o seu acessor.
+double GetBorderEnabled(const BrushParams& p) noexcept {
+    return p.border.Enabled() ? 1 : 0;
+}
+void SetBorderEnabled(BrushParams& p, double v) noexcept {
+    p.border.SetEnabled(v != 0);
+}
+double GetBorderColor(const BrushParams& p) noexcept {
+    return static_cast<double>(std::bit_cast<uint32_t>(p.border.Color()));
+}
+void SetBorderColor(BrushParams& p, double v) noexcept {
+    const uint32_t packed = (std::isfinite(v) && v >= 0 && v <= 0xFFFFFFFFu)
+                                ? static_cast<uint32_t>(std::llround(v))
+                                : std::bit_cast<uint32_t>(Color32::Black());
+    p.border.SetColor(std::bit_cast<Color32>(packed));
+}
+double GetBorderWidth(const BrushParams& p) noexcept {
+    return p.border.WidthPx();
+}
+void SetBorderWidth(BrushParams& p, double v) noexcept {
+    p.border.SetWidthPx(v);
+}
+double GetBorderHardness(const BrushParams& p) noexcept {
+    return p.border.Hardness();
+}
+void SetBorderHardness(BrushParams& p, double v) noexcept {
+    p.border.SetHardness(v);
+}
+double GetBorderOpacity(const BrushParams& p) noexcept {
+    return p.border.Opacity();
+}
+void SetBorderOpacity(BrushParams& p, double v) noexcept {
+    p.border.SetOpacity(v);
+}
+
 constexpr BrushParamStores kStoreAll = kStorePresetJson | kStoreCoop | kStoreToolState;
 constexpr BrushParamStores kStoreShared = kStorePresetJson | kStoreCoop;   // fora do registro compacto
 
@@ -69,6 +106,13 @@ constexpr BrushModeMask kColorJitterModes = static_cast<BrushModeMask>(
 // Fita: modos que pintam ou apagam com a cor ativa (ver UsesRibbon).
 constexpr BrushModeMask kRibbonModes = static_cast<BrushModeMask>(
     kAllBrushModes & ~(BrushModeBit(BrushPaintMode::Smudge) | BrushModeBit(BrushPaintMode::Blur)));
+// Contorno envolve só tinta: borracha, desfoque e dedo ficam de fora.
+constexpr BrushModeMask kBorderModes = BrushModeBit(BrushPaintMode::Color) |
+                                       BrushModeBit(BrushPaintMode::Brush) |
+                                       BrushModeBit(BrushPaintMode::WaterColor) |
+                                       BrushModeBit(BrushPaintMode::Marker) |
+                                       BrushModeBit(BrushPaintMode::BinaryPen);
+constexpr double kMaxPackedColor = static_cast<double>(0xFFFFFFFFu);
 
 constexpr double kUnitMin = 0;
 constexpr double kUnitMax = 1;
@@ -240,6 +284,17 @@ constexpr std::array<Entry, kBrushParamCount> kEntries = {{
      kInkCarryModes, kStoreShared, &GetInt<&BP::wet_strokes>, &SetInt<&BP::wet_strokes>},
     {P::DryPickup, "dry_pickup", "Pega da Tinta Seca", G::Mixing, K::Real, kUnitMin, kUnitMax, kInkCarryModes,
      kStoreShared, &GetReal<&BP::dry_pickup>, &SetReal<&BP::dry_pickup>},
+    // Contorno do traço: cor própria, largura e dureza (a mesma classe do efeito de grupo).
+    {P::BorderEnabled, "border_enabled", "Contorno do Traço", G::Border, K::Toggle, 0, 1, kBorderModes,
+     kStoreShared, &GetBorderEnabled, &SetBorderEnabled},
+    {P::BorderColor, "border_color", "Cor do Contorno", G::Border, K::Color, 0, kMaxPackedColor, kBorderModes,
+     kStoreShared, &GetBorderColor, &SetBorderColor},
+    {P::BorderWidth, "border_width", "Largura do Contorno", G::Border, K::Real, kMinBorderWidthPx,
+     kMaxBorderWidthPx, kBorderModes, kStoreShared, &GetBorderWidth, &SetBorderWidth},
+    {P::BorderHardness, "border_hardness", "Dureza do Contorno", G::Border, K::Real, kUnitMin, kUnitMax,
+     kBorderModes, kStoreShared, &GetBorderHardness, &SetBorderHardness},
+    {P::BorderOpacity, "border_opacity", "Opacidade do Contorno", G::Border, K::Real, kUnitMin, kUnitMax,
+     kBorderModes, kStoreShared, &GetBorderOpacity, &SetBorderOpacity},
 }};
 
 constexpr bool EntriesInIdOrder() noexcept {
@@ -279,6 +334,7 @@ std::string_view BrushParamGroupLabel(BrushParamGroup group) noexcept {
         case BrushParamGroup::Ribbon: return "Fita";
         case BrushParamGroup::Color: return "Variação de Cor";
         case BrushParamGroup::Bristles: return "Cerdas";
+        case BrushParamGroup::Border: return "Contorno do Traço";
     }
     return {};
 }

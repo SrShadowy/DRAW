@@ -86,6 +86,9 @@ bool UpdateLayer(Layer& layer, const LayerNode& n) {
     if (current.color_tag != n.color_tag) {
         layer.SetColorTag(n.color_tag);
     }
+    if (current.border != n.border) {
+        layer.SetBorder(n.border);
+    }
     return true;
 }
 
@@ -144,6 +147,7 @@ uint16_t ChangedFields(const LayerNode& a, const LayerNode& b) {
                                a.sub_color != b.sub_color;
     f |= color_changed ? kEditColor : 0;
     f |= (a.color_tag != b.color_tag) ? kEditColorTag : 0;
+    f |= (a.border != b.border) ? kEditBorder : 0;
     return f;
 }
 
@@ -166,6 +170,7 @@ LayerNode CaptureNode(const Layer& layer) {
     n.color = layer.LayerColor();
     n.sub_color = layer.SubColor();
     n.color_tag = layer.ColorTag();
+    n.border = layer.Border();
     return n;
 }
 

@@ -22,6 +22,9 @@ public:
     static void ApplyLayerColorEnabled(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, bool checked);
     static void ApplyLayerColor(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history,
                                 Color32 main_col, Color32 sub_col);
+    // Contorno de grupo: um passo de desfazer por pasta, sem tocar nos pixels.
+    static void ApplyBorder(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history,
+                            const BorderEffect& border);
     static void ApplyColorTag(LayerPanelWidget& panel, Canvas& canvas, Layer* clicked_layer, uint32_t color_tag);
     static void DuplicateLayers(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, Layer* clicked_layer);
 };

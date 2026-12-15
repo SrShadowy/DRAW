@@ -1,6 +1,7 @@
 #pragma once
 
 #include "types.hpp"
+#include "border_effect.hpp"
 #include "sparse_grid.hpp"
 #include "linework_model.hpp"
 #include <string>
@@ -137,6 +138,19 @@ public:
         BumpRevision();
     }
 
+    // Efeito de contorno de grupo: envolve a silhueta combinada de tudo que está dentro da pasta
+    // (lido pelo compositor; não altera pixels). Vivo, como o efeito de cor da camada.
+    [[nodiscard]] bool HasBorder() const noexcept { return border_.Enabled(); }
+    [[nodiscard]] const BorderEffect& Border() const noexcept { return border_; }
+    [[nodiscard]] BorderEffect& Border() noexcept { return border_; }
+    void SetBorder(const BorderEffect& border) noexcept {
+        border_ = border;
+        BumpRevision();
+    }
+    void ClearBorder() noexcept {
+        border_ = BorderEffect{};
+        BumpRevision();
+    }
 
     // Grid de pixels da camada
     [[nodiscard]] SparseGrid& Grid() noexcept { return grid_; }
@@ -188,6 +202,7 @@ private:
         clone->has_layer_color_ = has_layer_color_;
         clone->layer_color_ = layer_color_;
         clone->sub_color_ = sub_color_;
+        clone->border_ = border_;
         clone->linework_ = linework_;
 
         if (share_tiles) {
@@ -240,6 +255,7 @@ private:
     uint32_t revision_ = 0;
 
     uint32_t color_tag_ = 0;
+    BorderEffect border_;
 
     SparseGrid grid_;
     SparseGrid mask_grid_;

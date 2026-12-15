@@ -282,6 +282,16 @@ void HistoryManager::RecordLayerColor(int layer_id,
     Push(std::move(item));
 }
 
+void HistoryManager::RecordBorder(int layer_id,
+                                  const BorderEffect& old_border,
+                                  const BorderEffect& new_border) {
+    HistoryItem item = MakePropertyHistoryItem(
+        layer_id, "Contorno do Grupo", LayerPropertyType::Border);
+    item.property_change.old_border = old_border;
+    item.property_change.new_border = new_border;
+    Push(std::move(item));
+}
+
 void HistoryManager::RecordCrop(std::shared_ptr<CropCanvasData> crop_data) {
     HistoryItem item;
     item.type = HistoryType::CropCanvas;

@@ -14,7 +14,7 @@ namespace {
 
 constexpr uint16_t kEditProperties = kEditName | kEditOpacity | kEditBlend | kEditVisible |
                                      kEditClipping | kEditLockAlpha | kEditLocked | kEditColor |
-                                     kEditColorTag | kEditReference;
+                                     kEditColorTag | kEditReference | kEditBorder;
 
 // Ordem final (ids, de baixo para cima) depois de remover, criar e reposicionar. Ids provisorios
 // (< 0) das pastas novas entram como estao. nullopt = `below_id` desconhecido.
@@ -224,6 +224,9 @@ std::vector<int32_t> ApplyLayerEdits(Canvas& canvas, const LayerEditRequestMsg& 
             w.sub_color = v.sub_color;
         }
         w.color_tag = (e.fields & kEditColorTag) ? v.color_tag : w.color_tag;
+        if (e.fields & kEditBorder) {
+            w.border = v.border;
+        }
     }
     ApplyTree(canvas, desired);
     const int restored = canvas.FindLayerIndexById(active_id);

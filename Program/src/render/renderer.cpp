@@ -1,5 +1,7 @@
 #include "renderer.hpp"
 #include "tile_pixel_convert.hpp"
+#include "blend_row.hpp"
+#include "group_outline.hpp"
 #include "../core/layer_tree.hpp"
 #include <algorithm>
 #include <thread>
@@ -41,7 +43,187 @@ const Layer* FindClippingBaseLayer(const Canvas& canvas, size_t layer_idx) noexc
     return nullptr;
 }
 
+// Mistura de revisões para a assinatura do conteúdo de uma pasta contornada (FNV + golden ratio).
+constexpr uint32_t kRevisionMixPrime = 16777619u;
+constexpr uint32_t kRevisionGolden = 2654435761u;
+
+// Uma pasta com contorno aparece na pilha como UMA referência com o conteúdo já composto e
+// contornado; as camadas de dentro não entram duas vezes.
+[[nodiscard]] bool HasOutlinedFolderAncestor(const Canvas& canvas, const Layer& layer) noexcept {
+    int parent_id = layer.ParentFolderId();
+    for (int depth = 0; depth < kMaxFolderDepth && parent_id != 0; ++depth) {
+        const Layer* parent = canvas.FindLayerById(parent_id);
+        if (!parent) {
+            break;
+        }
+        if (parent->HasBorder()) {
+            return true;
+        }
+        parent_id = parent->ParentFolderId();
+    }
+    return false;
+}
+
+[[nodiscard]] bool FolderHasAcceptedContent(const Canvas& canvas, const Layer& folder,
+                                            const LayerFilter* accept) noexcept {
+    if (!accept) {
+        return true;
+    }
+    for (size_t i = 0; i < canvas.LayerCount(); ++i) {
+        const Layer* layer = canvas.GetLayer(i);
+        if (layer && layer->Type() != LayerType::Folder &&
+            IsInsideFolder(canvas, *layer, folder.Id()) && (*accept)(*layer)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Referência de uma camada de pixels. Usada tanto pela pilha normal quanto pela composição do
+// conteúdo de uma pasta com contorno — nesse caso o chamador não aplica o "pulo" de pasta contornada.
+[[nodiscard]] bool MakeLeafLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t layer_idx,
+                                    const Layer& layer, const LayerFilter* accept, TileRef& out) noexcept {
+    if (!layer.IsVisible()) {
+        return false;
+    }
+    if (accept && !(*accept)(layer)) {
+        return false;
+    }
+    // F38: visibilidade e opacidade valem pela cadeia inteira de pastas, resolvida uma vez por
+    // camada, antes do laço de pixel. Camada na raiz não percorre nada.
+    const EffectiveLayerState effective = ResolveEffectiveLayerState(canvas, layer);
+    if (!effective.visible || effective.opacity <= 0.0f) {
+        return false;
+    }
+
+    // Resolução antecipada do ladrilho da camada UMA VEZ por ladrilho.
+    const Tile* tile = layer.Grid().GetTile(tx, ty);
+    if (!tile || tile->IsCompletelyTransparent()) {
+        return false;
+    }
+
+    out.pixels = tile->Data();
+    out.mode = layer.Mode();
+    out.opacity = effective.opacity;
+    out.has_layer_color = layer.HasLayerColor();
+    out.layer_color = layer.LayerColor();
+    out.sub_color = layer.SubColor();
+    out.layer_id = layer.Id();
+    out.canvas_layer_idx = layer_idx;
+    out.layer_revision = layer.Revision();
+    out.tile_revision = tile->Revision();
+
+    if (layer.HasMask()) {
+        const Tile* mask_tile = layer.MaskGrid().GetTile(tx, ty);
+        if (mask_tile) {
+            out.mask_pixels = mask_tile->Data();
+        }
+    }
+    if (layer.IsClippingGroup()) {
+        const Layer* base = FindClippingBaseLayer(canvas, layer_idx);
+        const Tile* base_tile = base ? base->Grid().GetTile(tx, ty) : nullptr;
+        if (!base_tile) {
+            return false;
+        }
+        out.clip_pixels = base_tile->Data();
+    }
+    return true;
+}
+
 } // namespace
+
+void Renderer::AddOutlinedFolderRef(const Canvas& canvas, int32_t tx, int32_t ty,
+                                    const Layer& folder, const LayerFilter* accept,
+                                    std::vector<TileRef>& out_refs) {
+    if (!ResolveEffectiveLayerState(canvas, folder).visible ||
+        !FolderHasAcceptedContent(canvas, folder, accept)) {
+        return;
+    }
+    const int32_t tile_left = tx * Tile::SIZE;
+    const int32_t tile_top = ty * Tile::SIZE;
+    // A margem cobre a largura da borda: a transformada de distância precisa ver a silhueta de
+    // fora do ladrilho para a borda não parar na fronteira dele.
+    const int32_t margin = static_cast<int32_t>(std::ceil(folder.Border().WidthPx())) + 2;
+    const int32_t rx0 = std::max<int32_t>(0, tile_left - margin);
+    const int32_t ry0 = std::max<int32_t>(0, tile_top - margin);
+    const int32_t rx1 = std::min<int32_t>(canvas.Width(), tile_left + Tile::SIZE + margin);
+    const int32_t ry1 = std::min<int32_t>(canvas.Height(), tile_top + Tile::SIZE + margin);
+    if (rx0 >= rx1 || ry0 >= ry1) {
+        return;
+    }
+    const int32_t region_w = rx1 - rx0;
+    const int32_t region_h = ry1 - ry0;
+    std::vector<Color32> region(static_cast<size_t>(region_w) * static_cast<size_t>(region_h),
+                                Color32::Transparent());
+    std::vector<Color32> tile_buf(Tile::PIXEL_COUNT, Color32::Transparent());
+    uint32_t content_revision = folder.Revision();
+
+    // Os filhos entram direto: o pulo de "camada dentro de pasta contornada" vale só para a pilha
+    // de fora, não para a composição do próprio conteúdo da pasta.
+    const LayerFilter inner = [&canvas, &folder, accept](const Layer& layer) {
+        return IsInsideFolder(canvas, layer, folder.Id()) && (!accept || (*accept)(layer));
+    };
+    for (int32_t ty2 = ry0 / Tile::SIZE; ty2 <= (ry1 - 1) / Tile::SIZE; ++ty2) {
+        for (int32_t tx2 = rx0 / Tile::SIZE; tx2 <= (rx1 - 1) / Tile::SIZE; ++tx2) {
+            std::fill(tile_buf.begin(), tile_buf.end(), Color32::Transparent());
+            std::vector<TileRef> content_refs;
+            for (size_t i = 0; i < canvas.LayerCount(); ++i) {
+                const Layer* child = canvas.GetLayer(i);
+                if (!child || !inner(*child)) {
+                    continue;
+                }
+                if (child->Type() == LayerType::Folder) {
+                    if (child->HasBorder()) {
+                        AddOutlinedFolderRef(canvas, tx2, ty2, *child, &inner, content_refs);
+                    }
+                    continue;
+                }
+                TileRef child_ref{};
+                if (MakeLeafLayerRef(canvas, tx2, ty2, i, *child, &inner, child_ref)) {
+                    content_refs.push_back(child_ref);
+                }
+            }
+            if (content_refs.empty()) {
+                continue;
+            }
+            for (const TileRef& child_ref : content_refs) {
+                // A revisão do efeito depende do conteúdo: pintar uma filha INVALIDA a projeção.
+                content_revision = content_revision * kRevisionMixPrime ^ child_ref.layer_revision ^
+                                   (child_ref.tile_revision * kRevisionGolden);
+                for (int32_t row = 0; row < Tile::SIZE; ++row) {
+                    BlendLayerRow(child_ref, tile_buf.data(), static_cast<size_t>(row) * Tile::SIZE);
+                }
+            }
+            const int32_t cx0 = std::max(rx0, tx2 * Tile::SIZE);
+            const int32_t cy0 = std::max(ry0, ty2 * Tile::SIZE);
+            const int32_t cx1 = std::min(rx1, tx2 * Tile::SIZE + Tile::SIZE);
+            const int32_t cy1 = std::min(ry1, ty2 * Tile::SIZE + Tile::SIZE);
+            for (int32_t y = cy0; y < cy1; ++y) {
+                std::copy_n(tile_buf.data() + static_cast<size_t>(y - ty2 * Tile::SIZE) * Tile::SIZE +
+                                static_cast<size_t>(cx0 - tx2 * Tile::SIZE),
+                            static_cast<size_t>(cx1 - cx0),
+                            region.data() + static_cast<size_t>(y - ry0) * static_cast<size_t>(region_w) +
+                                static_cast<size_t>(cx0 - rx0));
+            }
+        }
+    }
+
+    auto owned = std::make_shared<std::vector<Color32>>(Tile::PIXEL_COUNT);
+    ApplyGroupOutline(region.data(), region_w, region_h, tile_left - rx0, tile_top - ry0,
+                      folder.Border(), owned->data());
+
+    TileRef ref;
+    ref.pixels = owned->data();
+    ref.owned_pixels = std::move(owned);
+    // A opacidade e os modos dos filhos JÁ foram aplicados ao compor a pasta. A referência
+    // sintética só cola o resultado (com a borda) na pilha: nada é aplicado duas vezes.
+    ref.opacity = 1.0f;
+    ref.mode = BlendMode::Normal;
+    ref.layer_id = folder.Id();
+    ref.canvas_layer_idx = static_cast<size_t>(canvas.FindLayerIndexById(folder.Id()));
+    ref.layer_revision = content_revision;
+    out_refs.push_back(std::move(ref));
+}
 
 void Renderer::ResolveTileLayers(const Canvas& canvas, int32_t tx, int32_t ty, std::vector<TileRef>& out_refs,
                                  const LayerFilter* accept) {
@@ -50,60 +232,28 @@ void Renderer::ResolveTileLayers(const Canvas& canvas, int32_t tx, int32_t ty, s
 
     for (size_t l = 0; l < layer_count; ++l) {
         const Layer* layer = canvas.GetLayer(l);
-        if (!layer || !layer->IsVisible() || layer->Type() == LayerType::Folder) {
+        if (!layer || !layer->IsVisible()) {
+            continue;
+        }
+        if (layer->Type() == LayerType::Folder) {
+            // Com um filtro, a pasta só entra se o próprio chamador a aceitar: ao compor os
+            // filhos de uma pasta, o filtro exclui a pasta de fora e não há recursão infinita.
+            if (layer->HasBorder() && (!accept || (*accept)(*layer))) {
+                AddOutlinedFolderRef(canvas, tx, ty, *layer, accept, out_refs);
+            }
+            continue;
+        }
+        // As camadas dentro de uma pasta com contorno já entram na referência sintética dela.
+        if (HasOutlinedFolderAncestor(canvas, *layer)) {
             continue;
         }
         if (accept && !(*accept)(*layer)) {
             continue;
         }
 
-        // F38: visibilidade e opacidade valem pela cadeia inteira de pastas, resolvida uma vez por
-        // camada, antes do laço de pixel. Camada na raiz não percorre nada.
-        const EffectiveLayerState effective = ResolveEffectiveLayerState(canvas, *layer);
-        if (!effective.visible) {
-            continue;
+        if (TileRef ref{}; MakeLeafLayerRef(canvas, tx, ty, l, *layer, accept, ref)) {
+            out_refs.push_back(ref);
         }
-
-        const float total_opacity = effective.opacity;
-        if (total_opacity <= 0.0f) {
-            continue;
-        }
-
-        // Resolução antecipada do ladrilho da camada UMA VEZ por ladrilho
-        const Tile* tile = layer->Grid().GetTile(tx, ty);
-        if (!tile || tile->IsCompletelyTransparent()) {
-            continue;
-        }
-
-        TileRef ref;
-        ref.pixels = tile->Data();
-        ref.mode = layer->Mode();
-        ref.opacity = total_opacity;
-        ref.has_layer_color = layer->HasLayerColor();
-        ref.layer_color = layer->LayerColor();
-        ref.sub_color = layer->SubColor();
-        ref.layer_id = layer->Id();
-        ref.canvas_layer_idx = l;
-        ref.layer_revision = layer->Revision();
-        ref.tile_revision = tile->Revision();
-
-        if (layer->HasMask()) {
-            const Tile* mask_tile = layer->MaskGrid().GetTile(tx, ty);
-            if (mask_tile) {
-                ref.mask_pixels = mask_tile->Data();
-            }
-        }
-
-        if (layer->IsClippingGroup()) {
-            const Layer* base = FindClippingBaseLayer(canvas, l);
-            const Tile* base_tile = base ? base->Grid().GetTile(tx, ty) : nullptr;
-            if (!base_tile) {
-                continue;
-            }
-            ref.clip_pixels = base_tile->Data();
-        }
-
-        out_refs.push_back(ref);
     }
 }
 

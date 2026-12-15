@@ -75,6 +75,10 @@ public slots:
     void OnDeleteLayerClicked();
     void OnLayerColorToggled(bool checked);
     void OnLayerColorChanged(Color32 main_col, Color32 sub_col);
+    void OnBorderToggled(bool checked);
+    void OnBorderColorChanged(Color32 color);
+    void OnBorderWidthChanged(int width_px);
+    void OnBorderHardnessChanged(int percent);
     void UpdateThumbnails();
     // historyChanged do canvas (traço, balde, filtro, desfazer/refazer). Só reconstrói as linhas se
     // algo que elas mostram mudou; reconstruir a cada traço custava 0,6 ms por camada na interface.

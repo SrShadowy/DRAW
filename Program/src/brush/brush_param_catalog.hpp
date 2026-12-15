@@ -67,6 +67,11 @@ enum class BrushParamId : uint8_t {
     WetPaint,
     WetStrokes,
     DryPickup,
+    BorderEnabled,
+    BorderColor,
+    BorderWidth,
+    BorderHardness,
+    BorderOpacity,
     Count
 };
 
@@ -77,7 +82,8 @@ enum class BrushParamKind : uint8_t {
     Real,      // double
     Integer,   // int
     Toggle,    // bool (0 ou 1)
-    Choice     // enum: inteiro em [min, max]
+    Choice,    // enum: inteiro em [min, max]
+    Color      // Color32 empacotado num uint32 (armazenado como double nos formatos)
 };
 
 // Seções do editor (F21c).
@@ -92,7 +98,8 @@ enum class BrushParamGroup : uint8_t {
     Airbrush,    // carimbar com o tempo (F19)
     Ribbon,      // fita: imagem dobrada ao longo do traço (editor, bloco 7)
     Color,       // variação de cor por carimbo ou traço (editor, bloco 4)
-    Bristles     // cerdas: sub-carimbos com cor e carga próprias (F21g)
+    Bristles,    // cerdas: sub-carimbos com cor e carga próprias (F21g)
+    Border       // contorno do traço: cor própria, largura e dureza
 };
 
 // Formatos que guardam o parâmetro (bits).

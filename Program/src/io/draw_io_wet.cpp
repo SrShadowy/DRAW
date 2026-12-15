@@ -1,4 +1,5 @@
 #include "draw_io_wet.hpp"
+#include "draw_io_linework.hpp"
 #include "draw_format.hpp"
 #include "draw_io_tiles.hpp"
 #include <algorithm>
@@ -44,16 +45,37 @@ bool HasLineworkLayer(const Canvas& canvas) {
     return false;
 }
 
-void WriteEmptyLineworkChunk(std::ostream& file) {
-    DrawLineworkChunkHeader hdr{};
-    std::memcpy(hdr.magic, DRAW_LINEWORK_MAGIC, sizeof(hdr.magic));
-    hdr.version = DRAW_LINEWORK_VERSION;
-    hdr.layer_count = 0;
-    hdr.total_bytes = static_cast<uint32_t>(sizeof(DrawLineworkChunkHeader));
-    file.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
+} // namespace
+
+bool HasWetContent(const Canvas& canvas) noexcept {
+    for (size_t i = 0; i < canvas.LayerCount(); ++i) {
+        const Layer* layer = canvas.GetLayer(i);
+        if (!layer) {
+            continue;
+        }
+        const uint32_t now = canvas.WetClock();
+        bool found = false;
+        layer->WetGrid().ForEachTileConst([&](int32_t, int32_t, const Tile& tile) {
+            if (TileHasWetCell(tile, now)) {
+                found = true;
+            }
+        });
+        if (found) {
+            return true;
+        }
+    }
+    return false;
 }
 
-} // namespace
+Status WriteEmptyWetChunk(std::ostream& file, const Canvas& canvas) {
+    DrawWetChunkHeader hdr{};
+    std::memcpy(hdr.magic, DRAW_WET_MAGIC, sizeof(hdr.magic));
+    hdr.version = DRAW_WET_VERSION;
+    hdr.wet_clock = canvas.WetClock();
+    hdr.layer_count = 0;
+    file.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
+    return file.good() ? Status::Success : Status::IOError;
+}
 
 Status WriteWetChunk(std::ostream& file, const Canvas& canvas) {
     const uint32_t now = canvas.WetClock();
@@ -72,7 +94,9 @@ Status WriteWetChunk(std::ostream& file, const Canvas& canvas) {
         return Status::Success;
     }
     if (!HasLineworkLayer(canvas)) {
-        WriteEmptyLineworkChunk(file);
+        if (!IsOk(WriteEmptyLineworkChunk(file))) {
+            return Status::IOError;
+        }
     }
 
     DrawWetChunkHeader hdr{};

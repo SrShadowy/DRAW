@@ -194,6 +194,14 @@ private:
     };
     void StampOne(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation,
                   const DabInkOverride* ink_override = nullptr);
+    // Contorno do traço: marca a cobertura do carimbo atual e estampa a borda FORA dela, antes da
+    // tinta. `paint_work`/`paint_bounds` vêm do PrepareDab; devolve os ladrilhos/retilho tocados.
+    void StampBorder(Canvas& canvas, const DabContext& ctx,
+                     const std::vector<TileWorkItem>& paint_work,
+                     std::vector<std::pair<int32_t, int32_t>>& out_tiles, RectI& out_bounds);
+    // Cobertura do traço até aqui (alfa por pixel): a borda nunca pisa a tinta já dada.
+    SparseGrid stroke_border_coverage_;
+    std::vector<TileWorkItem> border_work_list_;
     // A parte do StampOne que não pinta: estado do traço, contexto e ladrilhos do carimbo (com a
     // captura para o desfazer). false = nada a pintar (camada travada, fora da tela).
     bool PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation,

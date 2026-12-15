@@ -1,14 +1,17 @@
 #include "brush_param_form.hpp"
 
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QLabel>
+#include <QPushButton>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QVBoxLayout>
+#include <bit>
 #include <cmath>
 
 namespace Draw {
@@ -99,6 +102,28 @@ void BrushParamForm::BuildRow(Row& row, QGridLayout* grid, int line) {
             row.control = combo;
             break;
         }
+        case BrushParamKind::Color: {
+            // A cor é um valor do pincel (salvo no preset e enviada no coop), não a cor ativa.
+            auto* button = new QPushButton(row.group);
+            button->setToolTip("Escolha a cor do contorno do traço");
+            connect(button, &QPushButton::clicked, this, [this, &row, button]() {
+                const Color32 current = std::bit_cast<Color32>(
+                    static_cast<uint32_t>(row.desc->get(params_)));
+                const QColor chosen = QColorDialog::getColor(
+                    QColor(current.r, current.g, current.b, current.a), this,
+                    QString::fromUtf8(row.desc->label.data(), static_cast<int>(row.desc->label.size())),
+                    QColorDialog::ShowAlphaChannel);
+                if (chosen.isValid()) {
+                    const Color32 picked(static_cast<uint8_t>(chosen.red()),
+                                         static_cast<uint8_t>(chosen.green()),
+                                         static_cast<uint8_t>(chosen.blue()),
+                                         static_cast<uint8_t>(chosen.alpha()));
+                    Write(row, static_cast<double>(std::bit_cast<uint32_t>(picked)));
+                }
+            });
+            row.control = button;
+            break;
+        }
         case BrushParamKind::Real:
         case BrushParamKind::Integer: {
             row.scale = IsUnitRange(d) ? kPercentScale : 1;
@@ -147,6 +172,12 @@ void BrushParamForm::ShowValue(const Row& row) {
         const QSignalBlocker block_slider(row.slider);
         spin->setValue(value * row.scale);
         static_cast<QSlider*>(row.slider)->setValue(SliderSteps(value * row.scale, row.decimals));
+    } else if (auto* button = qobject_cast<QPushButton*>(row.control)) {
+        const Color32 c = std::bit_cast<Color32>(static_cast<uint32_t>(value));
+        button->setText(QString("#%1%2%3").arg(c.r, 2, 16, QLatin1Char('0'))
+                            .arg(c.g, 2, 16, QLatin1Char('0'))
+                            .arg(c.b, 2, 16, QLatin1Char('0')));
+        button->setStyleSheet(QString("background-color: rgb(%1,%2,%3);").arg(c.r).arg(c.g).arg(c.b));
     }
 }
 
