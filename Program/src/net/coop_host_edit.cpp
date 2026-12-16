@@ -266,6 +266,8 @@ void CoopHost::HandleLayerOpRequest(Peer& peer, const Frame& frame) {
         ExecuteMergeDown(peer.info.peer_id, request->client_ref, request->above_layer_id, rejection);
     } else if (request->op == LayerOpKind::Duplicate) {
         ExecuteDuplicate(peer.info.peer_id, request->client_ref, request->above_layer_id, rejection);
+    } else if (request->op == LayerOpKind::MergeVisible || request->op == LayerOpKind::Flatten) {
+        ExecuteMergeShown(peer.info.peer_id, request->client_ref, request->op == LayerOpKind::Flatten, rejection);
     } else if (const auto op = authority_->AddLayer(peer.info.peer_id, *request, rejection)) {
         BroadcastEdit(MsgType::LayerOp, Encode(*op));
         PublishLayerTree();

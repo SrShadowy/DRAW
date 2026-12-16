@@ -3,6 +3,7 @@
 // Lado REPLICA do documento do Draw Coop (convidado) — ficha 16 §5/§6/§6b. C++ puro, sem Qt.
 // Aplica o que o Host decidiu: commits de tiles (atomicos), camadas novas, donos e modo.
 
+#include "coop_undo_units.hpp"
 #include "coop_edit_messages.hpp"
 #include "coop_layer_tree.hpp"
 #include "coop_linework_messages.hpp"
@@ -44,10 +45,14 @@ public:
     void SetTileVersion(int32_t layer_id, int32_t tx, int32_t ty, uint32_t version) {
         tile_versions_[{layer_id, tx, ty}] = version;
     }
-    [[nodiscard]] uint64_t LastOwnUndoSeq() const noexcept;
-    void PopOwnUndoSeq(uint64_t seq);
-    [[nodiscard]] uint64_t LastOwnRedoSeq() const noexcept;
-    void PopOwnRedoSeq(uint64_t seq);
+    // C4/F39d: meus commits desfazíveis e refazíveis, agrupados por gesto (CoopUndoUnits).
+    [[nodiscard]] bool HasOwnUndo() const noexcept { return !own_undo_.Empty(); }
+    [[nodiscard]] std::vector<uint64_t> PopOwnUndoUnit() { return own_undo_.PopLast(); }
+    [[nodiscard]] bool HasOwnRedo() const noexcept { return !own_redo_.Empty(); }
+    [[nodiscard]] std::vector<uint64_t> PopOwnRedoUnit() { return own_redo_.PopLast(); }
+    // Antes de enviar: o commit de `client_ref` entra no gesto do pedido anterior (join_previous).
+    void TagUndoRef(uint32_t client_ref, bool join_previous) { own_undo_.Tag(client_ref, join_previous); }
+    void TagRedoRef(uint32_t client_ref, bool join_previous) { own_redo_.Tag(client_ref, join_previous); }
 
     // --- Commits ----------------------------------------------------------------------
     // false = mensagem incoerente (protocolo violado): a sessao deve encerrar.
@@ -113,8 +118,8 @@ private:
     std::optional<PendingCommit> pending_commit_;
     uint64_t last_seq_ = 0;
     std::map<uint32_t, PendingStroke> pending_strokes_;
-    std::deque<uint64_t> own_undo_seqs_;
-    std::deque<uint64_t> own_redo_seqs_;
+    CoopUndoUnits own_undo_;
+    CoopUndoUnits own_redo_;
 };
 
 } // namespace Draw::Coop

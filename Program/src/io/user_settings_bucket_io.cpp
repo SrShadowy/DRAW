@@ -10,7 +10,9 @@ namespace {
 
 // v1 congelado. O CRC cobre os campos depois do magic/versão. `source` (F23c), `gap_close` (F23d) e
 // `gesture` (F23e) ocupam bytes que antes iam zerados: arquivo sem eles lê como "camada atual", "sem
-// fechar vãos" e "clique".
+// fechar vãos" e "clique". "Fechar formas abertas" do laço vai no bit alto do byte do gesto (os gestos
+// cabem nos bits de baixo): um build anterior lê o gesto com esse bit como fora da faixa e volta ao
+// clique, sem ler nada errado nos outros campos.
 struct BucketChunkV1 {
     char magic[8]{};
     uint32_t version = kBucketChunkVersion;
@@ -24,6 +26,8 @@ struct BucketChunkV1 {
 };
 
 static_assert(std::is_trivially_copyable_v<BucketChunkV1>);
+
+constexpr uint8_t kLassoCloseGapsBit = 0x80;
 
 constexpr size_t kBucketCrcOffset = offsetof(BucketChunkV1, tolerance);
 constexpr size_t kBucketCrcBytes = offsetof(BucketChunkV1, crc32) - kBucketCrcOffset;
@@ -59,7 +63,8 @@ void UserSettingsBucketIO::Write(std::ostream& out, const BucketSettings& settin
     chunk.antialias = settings.antialias ? 1 : 0;
     chunk.source = static_cast<uint8_t>(settings.source);
     chunk.gap_close = static_cast<uint8_t>(settings.gap_close_px);
-    chunk.gesture = static_cast<uint8_t>(settings.gesture);
+    chunk.gesture = static_cast<uint8_t>(static_cast<uint8_t>(settings.gesture) |
+                                         (settings.lasso_close_gaps ? kLassoCloseGapsBit : 0));
     chunk.crc32 = ChunkCrc(chunk);
     out.write(reinterpret_cast<const char*>(&chunk), sizeof(chunk));
 }
@@ -89,7 +94,8 @@ bool UserSettingsBucketIO::Read(const uint8_t* data, size_t size, BucketSettings
     settings.antialias = (chunk.antialias != 0);
     settings.source = static_cast<BucketSource>(chunk.source);
     settings.gap_close_px = chunk.gap_close;
-    settings.gesture = static_cast<BucketGesture>(chunk.gesture);
+    settings.gesture = static_cast<BucketGesture>(chunk.gesture & ~kLassoCloseGapsBit);
+    settings.lasso_close_gaps = (chunk.gesture & kLassoCloseGapsBit) != 0;
     Sanitize(settings);
     out = settings;
     return true;

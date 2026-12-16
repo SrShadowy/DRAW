@@ -116,7 +116,11 @@ RectI BucketTool::FillLasso(Canvas& canvas, const std::vector<Vec2>& lasso, Colo
     }
     BucketSettings opts = options;
     UserSettingsBucketIO::Sanitize(opts);
-    opts.gap_close_px = 0;
+    // Fechar vãos só vale no laço com "Fechar formas abertas" ligado (as áreas vedadas de uma vez só).
+    const bool closes_gaps = opts.lasso_close_gaps && opts.gap_close_px > 0;
+    if (!closes_gaps) {
+        opts.gap_close_px = 0;
+    }
 
     Selection shape;
     shape.SelectPolygon(lasso, canvas.Width(), canvas.Height());
@@ -127,7 +131,7 @@ RectI BucketTool::FillLasso(Canvas& canvas, const std::vector<Vec2>& lasso, Colo
     // fora dentro desta caixa, então detectar só nela basta para saber se a área cabe no laço.
     const Selection& sel = canvas.GetSelection();
     const FillBounds limits = ComputeFillBounds(canvas, sel);
-    const int32_t margin = 1 + std::max(0, opts.expand_px);
+    const int32_t margin = 1 + std::max(0, opts.expand_px) + (closes_gaps ? opts.gap_close_px : 0);
     FillBounds bounds;
     bounds.min_x = std::max(limits.min_x, shape.Bounds().x0 - margin);
     bounds.max_x = std::min(limits.max_x, shape.Bounds().x1 - 1 + margin);
@@ -153,8 +157,20 @@ RectI BucketTool::FillLasso(Canvas& canvas, const std::vector<Vec2>& lasso, Colo
         const int32_t ref_y = static_cast<int32_t>(lasso.front().y);
         const bool ref_inside = (ref_x >= 0 && ref_y >= 0 && ref_x < canvas.Width() && ref_y < canvas.Height());
         const Color32 space_color = ref_inside ? source.Pixel(ref_x, ref_y) : Color32::Transparent();
+        if (closes_gaps) {
+            // A área vedada decide se cabe no laço; a devolvida até a linha só pinta o que está dentro
+            // dele (a parte que entra pela abertura vedada, perto da borda do laço, fica de fora).
+            ForEachSealedRegion(source, sel, bounds, opts, space_color, seeds,
+                                [&](const FillMask& sealed_region, const FillMask& region) {
+                                    if (sealed_region.ContainedIn(inside)) {
+                                        FillMask clipped = region;
+                                        clipped.IntersectWith(inside);
+                                        paint.UnionWith(clipped);
+                                    }
+                                });
+        }
         const RectI& box = seeds.SetBounds();
-        for (int32_t y = box.y0; y < box.y1; ++y) {
+        for (int32_t y = box.y0; !closes_gaps && y < box.y1; ++y) {
             int32_t run_x0 = 0;
             int32_t run_x1 = 0;
             for (int32_t x = box.x0; seeds.NextRun(y, x, box.x1, run_x0, run_x1); x = run_x1 + 1) {

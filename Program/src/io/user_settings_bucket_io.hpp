@@ -42,6 +42,9 @@ enum class BucketGesture : uint8_t {
 };
 inline constexpr uint8_t kMaxBucketGesture = static_cast<uint8_t>(BucketGesture::Shape);
 
+// Ligado: o "Fechar vãos" sugerido ao marcar "Fechar formas abertas" com o slider em 0.
+inline constexpr int32_t kDefaultLassoGapPx = 8;
+
 // Laço e Forma juntam o caminho do gesto e só pintam ao soltar.
 [[nodiscard]] inline constexpr bool CollectsLasso(BucketGesture gesture) noexcept {
     return gesture == BucketGesture::Lasso || gesture == BucketGesture::Shape;
@@ -54,6 +57,8 @@ struct BucketSettings {
     BucketSource source = BucketSource::CurrentLayer;
     int32_t gap_close_px = 0;   // F23d
     BucketGesture gesture = BucketGesture::Click;   // F23e (só o balde; a varinha ignora)
+    // Laço: "Fechar formas abertas" — usa gap_close_px para tratar forma quase fechada como fechada.
+    bool lasso_close_gaps = false;
 
     bool operator==(const BucketSettings&) const = default;
 };

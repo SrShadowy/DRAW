@@ -20,7 +20,8 @@
   raster nova, no topo, com a mesma imagem de antes (modos de mesclagem, opacidade, recorte,
   máscaras e grupos entram; Linework vira pixels). Mesclar visíveis deixa as camadas ocultas onde
   estavam; Achatar as descarta e sobra uma camada só. Um passo de desfazer devolve tudo. Numa sala
-  do Draw Coop os dois avisam e não executam.
+  do Draw Coop o anfitrião faz a operação para todos, se quem pediu pode editar todas as camadas
+  que sairiam (a camada nova é dela); fora isso, recusa. Na sala não entra no desfazer.
 - **Máscara de camada** (só camada raster): esconde partes da camada sem apagar os pixels. A
   máscara guarda quanto esconde; camada sem nada pintado na máscara aparece inteira.
   - Pelo menu de contexto da camada: Criar Máscara (tudo à mostra), Criar Máscara da Seleção

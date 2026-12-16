@@ -420,7 +420,7 @@ das outras frentes. Só interface: não muda o motor de pincel (I8) nem o format
 
 ---
 
-## F39 — Mover e transformar grupo / várias camadas selecionadas [EM ANDAMENTO — F39a, F39b e F39c entregues em 2026-12-13; falta a F39d (coop)]
+## F39 — Mover e transformar grupo / várias camadas selecionadas [ENTREGUE — F39a, F39b e F39c em 2026-12-13; F39d (coop) em 2026-12-16]
 
 Pedido do usuário em 2026-12-11: poder **mover, redimensionar e transformar (Ctrl+T) o conteúdo
 de um grupo** — e também o das **camadas selecionadas**, já que hoje o Ctrl+T atua só na primeira
@@ -452,9 +452,16 @@ pronta.
   todas, e o gizmo desenha os limites combinados. Confirma num passo com Enter e cancela com Esc,
   gravando cada imagem na sua camada. Sem segundo compositor (I6), sem achatar camadas e uma
   reamostragem por confirmação.
-- [ ] **F39d — Coop e persistência.** Mensagem com os ids e os parâmetros da transformação;
-  versão nova no protocolo se o formato mudar. `.draw`/`.sai2` não ganham campo novo: a
-  transformação altera pixels das camadas, não a árvore.
+- [x] **F39d — Coop e persistência (2026-12-16).** Sem mensagem nova: cada camada do gesto vai como
+  um DELTA_SUBMIT (CAS), como o gesto de uma camada já ia. O gesto só começa se quem o faz pode
+  editar **todas** as camadas e nenhuma tem máscara (a máscara não trafega). O Ctrl+Z da sala
+  desfaz o gesto **inteiro**: `CoopUndoUnits` (`net/coop_undo_units.hpp`) agrupa os seqs dos commits
+  do mesmo gesto no lado de quem o fez (convidado na `CoopReplica`, anfitrião no `CoopHost`), e o
+  desfazer manda um UNDO_REQUEST por seq. Os desfazeres viram um gesto só de refazer. O protocolo não
+  muda (cada pedido continua apontando um seq). Limite: se outra pessoa mexer numa das camadas, o
+  desfazer dela é recusado (CAS) e o das outras vale. `.draw`/`.sai2` sem campo novo. Testes
+  `CoopGroupGesture` (convidado, anfitrião, dois gestos = dois passos) e `CoopEditUi` [6] (mover em
+  grupo manda um delta por camada marcado como o mesmo gesto; com camada alheia, nada se move).
 
 **Gate de saída:**
 - N camadas selecionadas e grupo com subgrupo: mover N px e transformar com o mesmo gesto gera os
@@ -506,7 +513,7 @@ pronta.
 - Ordem de aplicação de baixo para cima; camada sem conteúdo na área do gesto não muda.
 
 **Limites declarados:**
-- **Coop (F39d) não feito**: numa sala vale só a camada ativa, como antes.
+- **Coop (F39d)**: entregue em 2026-12-16 (ver o item F39d acima).
 - **Máscara e umidade não acompanham o Ctrl+T** (já era assim com uma camada); no Mover acompanham.
 - `Bytes()` do passo composto soma as partes, mas o pico de memória de um gesto grande não foi
   medido. Windows/Wine não rodado.
@@ -1257,7 +1264,7 @@ de começar cada uma**; os gates abaixo são o mínimo.
 F49 e F50 estão entregues e detalhadas em [`done.md`](done.md). A **F63** é a antiga F53 desta
 lista: o número F53 ficou com o contorno de traço e de grupo, já entregue.
 
-### F51 — Girar e espelhar o documento [ENTREGUE em 2026-12-15 — falta o coop]
+### F51 — Girar e espelhar o documento [ENTREGUE em 2026-12-15; coop em 2026-12-16]
 
 **Entregue:** `Canvas::Reorient(CanvasOrientation)` em `core/canvas/canvas_reorient.cpp`
 (`ReorientGrid`/`ReorientRect` em `canvas_grid_ops.hpp`; `LineworkModel::MapPositions` gira os
@@ -1269,8 +1276,11 @@ itens no menu Imagem (`actionGirarCanvasHorario`, `...AntiHorario`, `...180`,
 sozinha já espelha pelo Ctrl+T); no coop fica bloqueado com aviso, como o redimensionar (F44d);
 guias de perspectiva, régua e simetria ficam onde estão. **Gate:** `CanvasReorient` (destino de
 cada pixel, idas e voltas bit a bit por hash com máscara, umidade e Linework, seleção, um item de
-desfazer) e `CanvasReorientUi` (menu gira a folha, desfazer volta, espelho). **Falta:** coop
-(mensagem com a operação para a sala) e conferir no Wine.
+desfazer) e `CanvasReorientUi` (menu gira a folha, desfazer volta, espelho). **Coop
+(2026-12-16):** decisão do usuário: na sala, girar/espelhar é **local** e não vai para os outros.
+Para a folha não divergir da do anfitrião, o comando vira giro/espelho da **vista** de quem aplicou
+(espelhar na vertical = espelhar na horizontal + girar 180°), com aviso na barra de status; a folha
+e o histórico não mudam (`CanvasReorientUi` [2]). **Falta:** conferir no Wine.
 
 
 **Ponto de partida:** "Espelhar horizontal" e "Girar 90°" do menu são da **vista**
@@ -1286,7 +1296,7 @@ largura e altura trocam no giro de 90°; nos dois lados do coop o canvas termina
 fica bloqueada em sala e isso é declarado. **Decidir antes:** também para a camada ativa sozinha?
 (o Ctrl+T já espelha uma camada).
 
-### F52 — Mesclar visíveis e achatar imagem [ENTREGUE em 2026-12-13 — falta o coop]
+### F52 — Mesclar visíveis e achatar imagem [ENTREGUE em 2026-12-13; coop em 2026-12-16]
 
 **Entregue:** `MergeLayers` (`render/layer_merge.*`) e os itens "Mesclar Visíveis" e "Achatar
 Imagem" no menu Camadas (atalhos editáveis `layer.merge_visible` e `layer.flatten`, sem tecla de
@@ -1296,7 +1306,13 @@ esvaziou saem. Um passo de desfazer (`HistoryManager::BeginBatch/EndBatch`) devo
 **Decidido:** em Mesclar visíveis as camadas ocultas ficam onde estavam; em Achatar elas são
 descartadas e sobra uma camada só. Linework vira pixels. A camada nova é sempre uma camada nova
 (não a ativa), sem tinta molhada. O papel não entra: a camada continua com transparência.
-**Limite declarado:** numa sala do Draw Coop os dois itens avisam e não executam.
+**Coop (2026-12-16, protocolo 8):** na sala os dois itens viram pedido ao Host (`LayerOpKind`
+`MergeVisible`/`Flatten`). O Host roda o mesmo `MergeLayers` no documento oficial e difunde árvore,
+dono e pixels, como a duplicata; a camada nova é de quem pediu. Só aceita se quem pede pode editar
+**todas** as camadas que sairiam (`MergeConsumedLayerIds`: as de origem e as pastas que ficariam
+vazias; ao achatar, todas); senão, recusa. Como "Mesclar abaixo" na sala, não entra no desfazer
+cooperativo. Teste `CoopMergeSession` (convidado mescla, anfitrião achata: todos terminam com o
+mesmo documento da operação local; sem permissão, recusa e nada muda).
 Testes `LayerMerge` (mesma imagem antes e depois, com Multiplicar, recorte e grupo com opacidade)
 e `GroupGesturesUi` [7] (itens de menu na janela real).
 
@@ -1308,6 +1324,17 @@ camada resultante tem os mesmos pixels que o `Renderer` mostra para aquele conju
 composição; sem segundo compositor, I6); modos de mesclagem, opacidade, clipping e grupos entram
 no resultado; um passo de desfazer devolve todas as camadas; coop. **Decidir antes:** o que fazer
 com camadas ocultas (descartar ou manter) e com Linework (vira raster).
+
+### Laço do balde: fechar formas abertas [ENTREGUE em 2026-12-16]
+
+Pedido do usuário: no modo Laço, uma forma quase fechada (abertura pequena na linha) ficava de fora,
+porque a F23e desligava "Fechar vãos" no laço. Agora há a caixa **"Fechar formas abertas"**, que só
+aparece no modo Laço (`BucketSettings::lasso_close_gaps`). Ela é gravada no bit alto do byte do gesto;
+um build anterior lê esse byte como fora da faixa e volta ao Clique. Com a caixa ligada,
+`ForEachSealedRegion` (`tools/bucket_detect.cpp`) veda o pintável **uma vez** para o laço inteiro. A
+área vedada decide se a forma cabe no laço; a devolvida até a linha só pinta o que está dentro do laço.
+Desligada, o laço é o mesmo de antes. Testes 5 e 6 de `BucketGestures`. Não medido num laço grande:
+a vedação é um `SealGaps` sobre a caixa do laço, o mesmo custo de um clique com fechar vãos.
 
 ### F63 — Preenchimento por laço (era F53; o número ficou com o contorno, já entregue) [ENTREGUE em 2026-12-16]
 

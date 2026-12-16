@@ -5,6 +5,7 @@
 #include "../src/brush/brush_engine.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
+#include "../src/ui/canvas/canvas_selection_handler.hpp"
 #include "../src/ui/layers/layer_panel_widget.hpp"
 
 #include <QApplication>
@@ -51,6 +52,8 @@ struct StrokeLog {
     int undos = 0;
     int redos = 0;
     int deltas = 0;
+    int joined_deltas = 0;            // F39d: deltas marcados como "mesmo gesto do anterior"
+    std::vector<int> delta_layers;
     QString last_blocked;
 };
 
@@ -58,10 +61,12 @@ CanvasWidget::CoopEditHooks RecordingHooks(StrokeLog& log, bool allow, bool bloc
     CanvasWidget::CoopEditHooks hooks;
     hooks.allow_stroke = [allow](int) { return allow; };
     hooks.in_session = [block_edits]() { return block_edits; };
-    hooks.submit_delta = [&log](int, const std::vector<std::pair<int32_t, int32_t>>& tiles,
-                                const std::unordered_map<uint64_t, TilePtr>&) {
+    hooks.submit_delta = [&log](int layer, const std::vector<std::pair<int32_t, int32_t>>& tiles,
+                                const std::unordered_map<uint64_t, TilePtr>&, bool join_previous) {
         if (!tiles.empty()) {
             ++log.deltas;
+            log.delta_layers.push_back(layer);
+            log.joined_deltas += join_previous ? 1 : 0;
         }
     };
     hooks.request_undo = [&log]() { ++log.undos; };
@@ -305,6 +310,47 @@ static void TestCatchUpSyncsWithRemoteEngine() {
     assert(local_hash == remote_hash);
 }
 
+// F39d: mover em várias camadas na sala manda um delta por camada, marcados como o mesmo gesto; com
+// uma camada que não posso editar, o gesto nem acontece.
+static void TestGroupMoveInRoom() {
+    std::cout << "[Teste 6] Mover em grupo na sala: um delta por camada, num gesto so..." << std::endl;
+    auto canvas = std::make_shared<Canvas>(256, 256, 300.0);
+    canvas->AddLayer("B", LayerType::Raster);
+    const int a = canvas->GetLayer(0)->Id();
+    const int b = canvas->GetLayer(1)->Id();
+    canvas->FindLayerById(a)->Grid().SetPixel(40, 40, Color32(200, 0, 0, 255));
+    canvas->FindLayerById(b)->Grid().SetPixel(80, 80, Color32(0, 0, 200, 255));
+    BrushEngine engine;
+    Renderer renderer(1);
+    CanvasWidget widget(canvas, engine, renderer);
+    widget.resize(400, 400);
+    widget.show();
+    QApplication::processEvents();
+    CanvasSelectionHandler::SetLayerSelectionProvider(widget, [a, b]() { return std::vector<int>{a, b}; });
+
+    StrokeLog log;
+    CanvasWidget::CoopEditHooks hooks = RecordingHooks(log, true, false);
+    hooks.in_session = []() { return true; };
+    widget.SetCoopEditHooks(hooks);
+    widget.MoveActiveLayer(5, 0);
+    QApplication::processEvents();
+    std::cout << "  deltas=" << log.deltas << " juntos=" << log.joined_deltas << std::endl;
+    assert(log.deltas == 2 && log.joined_deltas == 1);
+    assert(canvas->FindLayerById(a)->Grid().GetPixel(45, 40).a == 255);
+    assert(canvas->FindLayerById(b)->Grid().GetPixel(85, 80).a == 255);
+
+    // Uma das camadas é de outro participante: nada se move.
+    StrokeLog veto;
+    CanvasWidget::CoopEditHooks deny = RecordingHooks(veto, true, false);
+    deny.in_session = []() { return true; };
+    deny.allow_stroke = [b](int id) { return id != b; };
+    widget.SetCoopEditHooks(deny);
+    widget.MoveActiveLayer(5, 0);
+    QApplication::processEvents();
+    assert(veto.deltas == 0);
+    assert(canvas->FindLayerById(a)->Grid().GetPixel(45, 40).a == 255);
+}
+
 int main(int argc, char* argv[]) {
     QTemporaryDir temp_home;
     assert(temp_home.isValid());
@@ -316,6 +362,7 @@ int main(int argc, char* argv[]) {
     TestUnsyncedEditsAreBlocked();
     TestLayerPanelHooks();
     TestCatchUpSyncsWithRemoteEngine();
+    TestGroupMoveInRoom();
     std::cout << "CoopEditUi: todos os testes passaram." << std::endl;
     return 0;
 }

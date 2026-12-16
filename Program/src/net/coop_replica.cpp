@@ -199,20 +199,13 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
         canvas_.SetModified(true);
     }
     if (commit.header.author == my_id_ && !commit.coords.empty()) {
-        constexpr size_t kMaxOwnUndoSeqs = 64;
         const CommitKind kind = commit.header.kind;
         // Um REDO tambem vira desfazivel; o UNDO do meu proprio commit vira refazivel.
         if (kind == CommitKind::Stroke || kind == CommitKind::Delta || kind == CommitKind::Redo) {
-            if (own_undo_seqs_.size() >= kMaxOwnUndoSeqs) {
-                own_undo_seqs_.pop_front();
-            }
-            own_undo_seqs_.push_back(commit.header.seq);
+            own_undo_.Add(commit.header.client_ref, commit.header.seq);
         }
         if (kind == CommitKind::Undo) {
-            if (own_redo_seqs_.size() >= kMaxOwnUndoSeqs) {
-                own_redo_seqs_.pop_front();
-            }
-            own_redo_seqs_.push_back(commit.header.seq);
+            own_redo_.Add(commit.header.client_ref, commit.header.seq);
         }
     }
     if (confirmed) {
@@ -311,26 +304,6 @@ std::vector<std::pair<int32_t, int32_t>> CoopReplica::RollbackPending(uint32_t c
 uint32_t CoopReplica::TileVersion(int32_t layer_id, int32_t tx, int32_t ty) const {
     const auto it = tile_versions_.find({layer_id, tx, ty});
     return (it == tile_versions_.end()) ? 0 : it->second;
-}
-
-uint64_t CoopReplica::LastOwnUndoSeq() const noexcept {
-    return own_undo_seqs_.empty() ? 0 : own_undo_seqs_.back();
-}
-
-void CoopReplica::PopOwnUndoSeq(uint64_t seq) {
-    if (!own_undo_seqs_.empty() && own_undo_seqs_.back() == seq) {
-        own_undo_seqs_.pop_back();
-    }
-}
-
-uint64_t CoopReplica::LastOwnRedoSeq() const noexcept {
-    return own_redo_seqs_.empty() ? 0 : own_redo_seqs_.back();
-}
-
-void CoopReplica::PopOwnRedoSeq(uint64_t seq) {
-    if (!own_redo_seqs_.empty() && own_redo_seqs_.back() == seq) {
-        own_redo_seqs_.pop_back();
-    }
 }
 
 } // namespace Draw::Coop

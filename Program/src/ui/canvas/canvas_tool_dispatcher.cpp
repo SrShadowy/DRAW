@@ -93,11 +93,12 @@ bool CanvasToolDispatcher::DispatchMoveAndSelectionPress(CanvasWidget& w, Vec2 c
         if (!w.canvas_ || !w.CoopCanMoveActive()) {
             return true;
         }
-        if (const Layer* active = w.canvas_->ActiveLayer(); active && w.CoopInSession()) {
-            w.coop_move_before_ = active->Grid();
-            w.coop_move_layer_ = active->Id();
+        const std::vector<int> targets = CanvasSelectionHandler::GestureTargets(w);
+        if (!targets.empty() && !CanvasSelectionHandler::CoopAllowsTargets(w, targets)) {
+            return true;
         }
-        if (w.move_tool_.MousePress(*w.canvas_, c_pos, CanvasSelectionHandler::GestureTargets(w))) {
+        w.coop_move_before_ = CanvasSelectionHandler::CoopGridsBefore(w, targets);
+        if (w.move_tool_.MousePress(*w.canvas_, c_pos, targets)) {
             w.setCursor(Qt::SizeAllCursor);
         }
         return true;
@@ -290,10 +291,8 @@ bool CanvasToolDispatcher::DispatchToolRelease(CanvasWidget& w, Vec2 c_pos) {
     if (w.active_tool_id_ == ToolId::Move) {
         std::vector<std::pair<int32_t, int32_t>> dirty;
         if (w.move_tool_.MouseRelease(*w.canvas_, w.History(), dirty)) {
-            if (w.CoopInSession()) {
-                w.CoopSubmitMove(w.coop_move_layer_, w.coop_move_before_);
-                w.coop_move_before_ = SparseGrid();
-            }
+            w.CoopSubmitMoves(w.coop_move_before_);
+            w.coop_move_before_.clear();
             w.UpdateCompositeTiles(dirty);
             w.update();
             emit w.historyChanged();

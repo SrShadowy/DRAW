@@ -59,6 +59,37 @@ void TestMenuRotatesTheSheet() {
     }
 }
 
+void TestRoomRotatesOnlyTheView() {
+    std::cout << "[2] Na sala do coop: girar/espelhar vale só na vista local, a folha não muda" << std::endl;
+    StartMain window;
+    window.resize(kWindowWidth, kWindowHeight);
+    window.show();
+    QApplication::processEvents();
+    auto canvas = window.ActiveCanvas();
+    CanvasWidget* widget = window.GetCanvasWidget();
+    CanvasWidget::CoopEditHooks hooks;
+    hooks.in_session = []() { return true; };
+    widget->SetCoopEditHooks(hooks);
+    const int32_t w = canvas->Width();
+    const int32_t h = canvas->Height();
+    canvas->ActiveLayer()->Grid().SetPixel(3, 5, kRed);
+    const size_t undo_before = widget->History().UndoSteps();
+    const double rotation_before = widget->ViewportRotation();
+    const bool flipped_before = widget->IsHorizontalFlipped();
+
+    Action(window, "actionGirarCanvasHorario")->trigger();
+    QApplication::processEvents();
+    assert(canvas->Width() == w && canvas->Height() == h);
+    assert(canvas->ActiveLayer()->Grid().GetPixel(3, 5) == kRed);
+    assert(widget->History().UndoSteps() == undo_before);
+    assert(widget->ViewportRotation() != rotation_before);
+
+    Action(window, "actionEspelharCanvasHorizontal")->trigger();
+    QApplication::processEvents();
+    assert(widget->IsHorizontalFlipped() != flipped_before);
+    assert(canvas->ActiveLayer()->Grid().GetPixel(3, 5) == kRed);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -69,6 +100,7 @@ int main(int argc, char** argv) {
     qputenv("XDG_CONFIG_HOME", temp_home.path().toUtf8());
     QApplication app(argc, argv);
     TestMenuRotatesTheSheet();
+    TestRoomRotatesOnlyTheView();
     std::cout << "CanvasReorientUi: todos os testes passaram." << std::endl;
     return 0;
 }

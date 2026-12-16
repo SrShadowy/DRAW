@@ -178,8 +178,7 @@ public:
         // C4: deltas por versao (CAS) e desfazer cooperativo.
         std::function<bool()> in_session;
         std::function<void(int layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
-                           const std::unordered_map<uint64_t, TilePtr>& old_tiles)>
-            submit_delta;
+                           const std::unordered_map<uint64_t, TilePtr>& old_tiles, bool join_previous)> submit_delta;
         std::function<void()> request_undo;
         std::function<void()> request_redo;
         // Colar/soltar imagem na sala: pede a camada ao Host e envia os pixels.
@@ -204,10 +203,12 @@ public:
     [[nodiscard]] bool CoopCanEditActive() const;
     void CoopSubmitTransaction(const DocumentTransaction& tx) const;
     // Envia tiles alterados (antes -> agora). O que saiu do canvas e descartado nos dois lados,
-    // porque o Host recusaria o delta inteiro.
-    void CoopSubmitTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& old_tiles) const;
-    // Mover: compara a camada com a copia de antes do deslocamento.
-    void CoopSubmitMove(int layer_id, const SparseGrid& before) const;
+    // porque o Host recusaria o delta inteiro. join_previous (F39d): mesmo gesto do envio anterior.
+    bool CoopSubmitTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& old_tiles,
+                         bool join_previous = false) const;
+    // Mover: compara a camada com a copia de antes (Moves: várias camadas num gesto só, F39d).
+    bool CoopSubmitMove(int layer_id, const SparseGrid& before, bool join_previous = false) const;
+    void CoopSubmitMoves(const std::vector<std::pair<int, SparseGrid>>& before) const;
     [[nodiscard]] bool CoopCanMoveActive() const;
     void CoopPasteLayer(const std::shared_ptr<Layer>& content) const {
         if (coop_hooks_.paste_layer) {
@@ -412,8 +413,7 @@ private:
     bool is_shift_held_ = false;
     bool is_alt_held_ = false;   // F48: Alt pode ser a tecla de qualquer função da tabela
     bool is_space_held_ = false;
-    SparseGrid coop_move_before_;   // camada antes do arrasto do mover (so na sala)
-    int coop_move_layer_ = 0;
+    std::vector<std::pair<int, SparseGrid>> coop_move_before_;   // camadas antes do arrasto (so na sala)
     bool selection_filled_ = false;
     BucketSettings bucket_options_;   // F23b: opções do balde (painel da ferramenta)
     BucketSettings wand_options_ = DefaultWandSettings();     // F23f: opções da varinha

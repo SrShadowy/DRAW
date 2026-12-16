@@ -170,6 +170,9 @@ void CanvasSelectionHandler::StartTransform(CanvasWidget& widget) {
         return;
     }
     const std::vector<int> targets = GestureTargets(widget);
+    if (!targets.empty() && !CoopAllowsTargets(widget, targets)) {
+        return;
+    }
     if (targets.empty()) {
         widget.transform_tool_.Begin(*widget.canvas_);
     } else {
@@ -209,6 +212,7 @@ void CanvasSelectionHandler::ConfirmTransform(CanvasWidget& widget) {
                 tx.AdoptOldWetTiles(target.layer_id, target.planes.orig_wet_tiles);
             }
             tx.Commit();
+            widget.CoopSubmitTransaction(tx);   // F39d: todas as camadas, um gesto na sala
             widget.transform_tool_.ResetGroupState();
             emit widget.historyChanged();
         } else {
@@ -266,12 +270,13 @@ void CanvasSelectionHandler::MoveActiveLayer(CanvasWidget& widget, int32_t dx, i
         return;
     }
     std::vector<std::pair<int32_t, int32_t>> dirty;
-    const Layer* active = widget.canvas_->ActiveLayer();
-    const SparseGrid before = (active && widget.CoopInSession()) ? active->Grid() : SparseGrid();
-    if (MoveTool::Nudge(*widget.canvas_, widget.History(), dx, dy, dirty, GestureTargets(widget))) {
-        if (widget.CoopInSession()) {
-            widget.CoopSubmitMove(active->Id(), before);
-        }
+    const std::vector<int> targets = GestureTargets(widget);
+    if (!targets.empty() && !CoopAllowsTargets(widget, targets)) {
+        return;
+    }
+    const auto before = CoopGridsBefore(widget, targets);
+    if (MoveTool::Nudge(*widget.canvas_, widget.History(), dx, dy, dirty, targets)) {
+        widget.CoopSubmitMoves(before);
         widget.UpdateCompositeTiles(dirty);
         widget.update();
         emit widget.historyChanged();

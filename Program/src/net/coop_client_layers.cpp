@@ -89,4 +89,12 @@ void CoopClient::RequestDuplicate(int32_t layer_id) {
     }
 }
 
+void CoopClient::RequestMergeShown(bool flatten) {
+    if (SessionAlive()) {
+        MarkAction();
+        const LayerOpKind kind = flatten ? LayerOpKind::Flatten : LayerOpKind::MergeVisible;
+        SendReliable(MsgType::LayerOpRequest, Encode(LayerOpRequestMsg{++next_ref_, kind, {}, -1}));
+    }
+}
+
 } // namespace Draw::Coop

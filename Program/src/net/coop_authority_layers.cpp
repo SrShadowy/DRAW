@@ -4,6 +4,7 @@
 #include "coop_authority.hpp"
 
 #include "../core/tiles/sparse_grid.hpp"
+#include "../render/layer_merge.hpp"
 
 namespace Draw::Coop {
 
@@ -83,6 +84,40 @@ std::optional<int32_t> CoopAuthority::Duplicate(uint16_t peer, int32_t layer_id,
     }
     owners_[copy->Id()] = peer;   // a copia e de quem duplicou (§6c)
     return copy->Id();
+}
+
+std::optional<int32_t> CoopAuthority::MergeShown(uint16_t peer, bool flatten,
+                                                 std::optional<RejectedReason>& rejection) {
+    rejection.reset();
+    const MergeScope scope = flatten ? MergeScope::Flatten : MergeScope::Visible;
+    if (!CanCreate(peer)) {
+        rejection = RejectedReason::NotAllowed;
+        return std::nullopt;
+    }
+    const std::vector<int> consumed = MergeConsumedLayerIds(canvas_, scope);
+    for (const int id : consumed) {
+        if (!CanEdit(peer, id)) {
+            rejection = RejectedReason::NotAllowed;   // camada de outro participante sairia
+            return std::nullopt;
+        }
+    }
+    const Layer* active = canvas_.ActiveLayer();
+    const int active_id = active ? active->Id() : -1;
+    if (!MergeLayers(canvas_, nullptr, scope)) {
+        rejection = RejectedReason::Invalid;   // nada para juntar
+        return std::nullopt;
+    }
+    const int32_t merged_id = canvas_.ActiveLayer()->Id();
+    // A camada ativa do anfitrião só muda se foi ele quem pediu (ou se a dele saiu).
+    const int restored = canvas_.FindLayerIndexById(active_id);
+    if (peer != kHostId && restored >= 0) {
+        canvas_.SetActiveLayerIndex(static_cast<size_t>(restored));
+    }
+    for (const int id : consumed) {
+        owners_.erase(id);
+    }
+    owners_[merged_id] = peer;
+    return merged_id;
 }
 
 CommitResult CoopAuthority::ContentCommit(uint16_t author, uint32_t client_ref, CommitKind kind, int32_t layer_id) {

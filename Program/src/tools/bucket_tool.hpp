@@ -26,7 +26,9 @@ public:
     // F23e — laço: pinta, numa escrita só, cada área (detectada como no clique) que cabe INTEIRA dentro
     // do polígono `lasso` (pontos do canvas) e cuja cor é parecida (tolerância) com a do primeiro ponto
     // do laço — começando no fundo, pinta os espaços e pula as linhas. Áreas que saem do laço ficam de
-    // fora. Fechar vãos não vale aqui; expandir, borda suave, origem, seleção e bloqueios valem.
+    // fora. Expandir, borda suave, origem, seleção e bloqueios valem. Fechar vãos só com
+    // `lasso_close_gaps` ("Fechar formas abertas"): uma forma com abertura menor que o vão conta como
+    // fechada e entra no laço.
     static RectI FillLasso(Canvas& canvas, const std::vector<Vec2>& lasso, Color32 fill_color,
                            const BucketSettings& options,
                            std::unordered_map<uint64_t, TilePtr>* out_old_tiles = nullptr);

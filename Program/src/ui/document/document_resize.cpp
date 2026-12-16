@@ -6,6 +6,7 @@
 #include "../dialogs/new_canvas_dialog.hpp"
 #include "../canvas/canvas_selection_handler.hpp"
 #include <QMessageBox>
+#include <QStatusBar>
 
 namespace Draw {
 
@@ -63,6 +64,34 @@ const char* OrientationName(CanvasOrientation op) {
     return "Girar Canvas";
 }
 
+// Quanto tempo o aviso "só na sua tela" fica na barra de status.
+constexpr int kLocalViewNoticeMs = 6000;
+
+// Na sala do coop a folha é a do anfitrião: girar/espelhar vale só para quem aplicou, como a vista
+// (Visualização → Girar/Espelhar). Espelhar na vertical = espelhar na horizontal e girar 180°.
+void ApplyAsLocalView(CanvasWidget& widget, CanvasOrientation op) {
+    switch (op) {
+    case CanvasOrientation::RotateCw:
+        widget.RotateCW();
+        return;
+    case CanvasOrientation::RotateCcw:
+        widget.RotateCCW();
+        return;
+    case CanvasOrientation::Rotate180:
+        widget.RotateCW();
+        widget.RotateCW();
+        return;
+    case CanvasOrientation::FlipHorizontal:
+        widget.ToggleFlip();
+        return;
+    case CanvasOrientation::FlipVertical:
+        widget.ToggleFlip();
+        widget.RotateCW();
+        widget.RotateCW();
+        return;
+    }
+}
+
 } // namespace
 
 void DocumentController::ReorientCanvas(StartMain& window, CanvasOrientation op) {
@@ -70,11 +99,11 @@ void DocumentController::ReorientCanvas(StartMain& window, CanvasOrientation op)
     if (!window.ActiveCanvas() || !canvas_widget) {
         return;
     }
-    // Como o redimensionar (F44): a sala do coop não tem mensagem para mudar a folha inteira.
+    // Na sala do coop: só na tela de quem aplicou (a vista), sem mudar a folha nem avisar a sala.
     if (canvas_widget->CoopInSession()) {
-        QMessageBox::information(&window, OrientationName(op),
-                                 "Girar ou espelhar o canvas não está disponível durante uma sessão "
-                                 "do Draw Coop.");
+        ApplyAsLocalView(*canvas_widget, op);
+        window.statusBar()->showMessage(QString(OrientationName(op)) + " — na sala, só na sua tela.",
+                                        kLocalViewNoticeMs);
         return;
     }
     CanvasSelectionHandler::ReorientCanvas(*canvas_widget, op, OrientationName(op));

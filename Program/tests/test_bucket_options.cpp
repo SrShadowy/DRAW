@@ -244,7 +244,12 @@ void TestPanel() {
     panel.SetBucketOptions(saved);
     assert(emitted == 0);
 
-    QCheckBox* antialias = panel.findChild<QCheckBox*>();
+    QCheckBox* antialias = nullptr;
+    for (QCheckBox* box : panel.findChildren<QCheckBox*>()) {
+        if (box->text() == "Borda suave") {
+            antialias = box;
+        }
+    }
     assert(antialias && antialias->isChecked());
     antialias->setChecked(false);
     assert(emitted == 1 && last.tolerance == 42 && last.expand_px == -2 && !last.antialias);

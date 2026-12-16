@@ -230,4 +230,34 @@ std::optional<FillMask> DetectConnected(BucketDetectionSource& source, const Sel
     return mask;
 }
 
+void ForEachSealedRegion(BucketDetectionSource& source, const Selection& sel, const FillBounds& bounds,
+                         const BucketSettings& opts, Color32 target, const FillMask& seeds,
+                         const SealedRegionFn& on_region) {
+    const int32_t height = bounds.max_y - bounds.min_y + 1;
+    FillMask scratch(bounds.min_x, bounds.min_y, bounds.width, height);
+    BucketFillCursor probe(source, sel, scratch, target, opts.tolerance);
+    const FillMask fillable = BuildFillableMask(bounds, probe);
+    const int32_t radius = (opts.gap_close_px + 1) / 2;
+    const FillMask sealed = SealGaps(fillable, radius);
+    FillMask visited(bounds.min_x, bounds.min_y, bounds.width, height);
+    const RectI& box = seeds.SetBounds();
+    for (int32_t y = box.y0; y < box.y1; ++y) {
+        int32_t run_x0 = 0;
+        int32_t run_x1 = 0;
+        for (int32_t x = box.x0; seeds.NextRun(y, x, box.x1, run_x0, run_x1); x = run_x1 + 1) {
+            for (int32_t sx = run_x0; sx <= run_x1; ++sx) {
+                if (!sealed.Get(sx, y) || visited.Get(sx, y)) {
+                    continue;
+                }
+                FillMask region(bounds.min_x, bounds.min_y, bounds.width, height);
+                BucketFillCursor cursor(source, sel, region, target, opts.tolerance);
+                cursor.RestrictTo(&sealed);
+                Flood(bounds, cursor, sx, y);
+                visited.UnionWith(region);
+                on_region(region, GrowWithin(region, fillable, radius));
+            }
+        }
+    }
+}
+
 } // namespace Draw

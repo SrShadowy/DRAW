@@ -46,6 +46,14 @@ ToolPanelSections::BucketControls ToolPanelSections::BuildBucketOptions(
     QObject::connect(controls.gesture, QOverload<int>::of(&QComboBox::currentIndexChanged), owner,
                      [on_changed](int) { on_changed(); });
 
+    // Laço: forma quase fechada conta como fechada (usa o "Fechar vãos" de baixo).
+    controls.lasso_close_gaps = new QCheckBox("Fechar formas abertas", controls.container);
+    controls.lasso_close_gaps->setToolTip(
+        "Só no modo Laço. Uma forma com uma abertura menor que \"Fechar vãos\" conta como fechada\n"
+        "e é pintada junto. Ligar com \"Fechar vãos\" em 0 sugere um valor.");
+    controls.lasso_close_gaps->setChecked(defaults.lasso_close_gaps);
+    layout->addWidget(controls.lasso_close_gaps);
+
     // Opções de detecção: a forma à mão (F63) não detecta nada, então elas somem nesse modo.
     controls.detect_box = new QWidget(controls.container);
     QWidget* const detect = controls.detect_box;
@@ -77,6 +85,14 @@ ToolPanelSections::BucketControls ToolPanelSections::BuildBucketOptions(
         detect, detect_layout, "Fechar vãos (px):", 0, kMaxBucketGapPx, defaults.gap_close_px,
         controls.gap_value, [on_changed](int) { on_changed(); });
     controls.gap->setToolTip("Aberturas na linha até este tamanho não deixam a tinta vazar (0 = desligado)");
+    QSlider* const gap_slider = controls.gap;
+    QObject::connect(controls.lasso_close_gaps, &QCheckBox::toggled, owner, [gap_slider, on_changed](bool on) {
+        if (on && gap_slider->value() == 0) {
+            gap_slider->setValue(kDefaultLassoGapPx);   // já avisa pelo próprio slider
+            return;
+        }
+        on_changed();
+    });
     controls.antialias = new QCheckBox("Borda suave", detect);
     controls.antialias->setChecked(defaults.antialias);
     detect_layout->addWidget(controls.antialias);
@@ -98,6 +114,8 @@ void ToolPanelSections::BucketControls::Sync(const BucketSettings& settings) con
     const QSignalBlocker block_source(source);
     const QSignalBlocker block_gap(gap);
     const QSignalBlocker block_gesture(gesture);
+    const QSignalBlocker block_lasso_gaps(lasso_close_gaps);
+    lasso_close_gaps->setChecked(settings.lasso_close_gaps);
     gesture->setCurrentIndex(gesture->findData(static_cast<int>(settings.gesture)));
     gap->setValue(settings.gap_close_px);
     gap_value->setText(QString::number(settings.gap_close_px));
@@ -112,8 +130,9 @@ void ToolPanelSections::BucketControls::Sync(const BucketSettings& settings) con
 
 void ToolPanelSections::BucketControls::ShowDetectOptions(BucketGesture mode) const {
     // A varinha esconde a linha do modo e sempre detecta.
-    const bool shape = gesture_row->isVisibleTo(container) && mode == BucketGesture::Shape;
-    detect_box->setVisible(!shape);
+    const bool bucket = gesture_row->isVisibleTo(container);
+    detect_box->setVisible(!(bucket && mode == BucketGesture::Shape));
+    lasso_close_gaps->setVisible(bucket && mode == BucketGesture::Lasso);
 }
 
 BucketSettings ToolPanelSections::BucketControls::Read() const {
@@ -124,6 +143,7 @@ BucketSettings ToolPanelSections::BucketControls::Read() const {
     settings.source = static_cast<BucketSource>(source->currentData().toInt());
     settings.gap_close_px = gap->value();
     settings.gesture = static_cast<BucketGesture>(gesture->currentData().toInt());
+    settings.lasso_close_gaps = lasso_close_gaps->isChecked();
     return settings;
 }
 

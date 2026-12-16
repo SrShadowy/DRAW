@@ -35,6 +35,12 @@ public:
     // F39: camadas que mover e transformar alcançam (seleção do painel + conteúdo de grupo). Vazio
     // = só a camada ativa, pelo caminho de sempre.
     [[nodiscard]] static std::vector<int> GestureTargets(const CanvasWidget& widget);
+    // F39d — numa sala do Draw Coop: o gesto em grupo só vale se todas as camadas podem ser editadas
+    // por mim e nenhuma tem máscara (a máscara não trafega). false = já avisou; não fazer o gesto.
+    [[nodiscard]] static bool CoopAllowsTargets(const CanvasWidget& widget, const std::vector<int>& targets);
+    // Grade de antes de cada camada do gesto (a ativa, se `targets` vazio), para mandar à sala depois.
+    [[nodiscard]] static std::vector<std::pair<int, SparseGrid>> CoopGridsBefore(
+        const CanvasWidget& widget, const std::vector<int>& targets);
     static void StartTransform(CanvasWidget& widget);
     static void ConfirmTransform(CanvasWidget& widget);
     static void CancelTransform(CanvasWidget& widget);

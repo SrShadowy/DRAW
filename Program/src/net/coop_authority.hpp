@@ -84,6 +84,10 @@ public:
     // DEPOIS da arvore (a camada precisa existir antes dos tiles).
     std::optional<int32_t> Duplicate(uint16_t peer, int32_t layer_id, std::optional<RejectedReason>& rejection);
     CommitResult ContentCommit(uint16_t author, uint32_t client_ref, CommitKind kind, int32_t layer_id);
+    // F52: mescla as camadas à mostra (ou achata) numa camada nova, dona = `peer`. Só se `peer` pode
+    // editar TODAS as camadas que saem. Devolve o id da nova; os pixels vão por ContentCommit DEPOIS
+    // da árvore (como na duplicata).
+    std::optional<int32_t> MergeShown(uint16_t peer, bool flatten, std::optional<RejectedReason>& rejection);
 
     // Linework (C3b): aplica uma operacao vetorial no modelo OFICIAL, aloca o id definitivo e
     // re-rasteriza a area suja. `dirty` volta para o Host difundir os tiles (COMMIT).

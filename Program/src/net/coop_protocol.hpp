@@ -22,7 +22,8 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 // 6 (F21h): StrokeBegin leva a tinta molhada (`wet_paint`, `wet_strokes`, `dry_pickup`); Commit
 //           leva o relógio de secagem e CommitTile, o plano de umidade.
 // 7: StrokeBegin leva o contorno do traço (cor própria, largura, dureza e opacidade).
-inline constexpr uint16_t kProtocolVersion = 7;
+// 8 (F52): LayerOpRequest aceita MergeVisible e Flatten (mesclar visíveis e achatar na sala).
+inline constexpr uint16_t kProtocolVersion = 8;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
 // valer tambem em sondas, testes e usos programaticos.

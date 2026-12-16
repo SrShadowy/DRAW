@@ -23,6 +23,10 @@ draw_suite_member(test_suite_net CoopModel CoopBorder test_coop_border.cpp)
 draw_suite_member(test_suite_net CoopLoopback CoopBroadcast test_coop_broadcast.cpp)
 # F14/C4 — refazer cooperativo (espelha o UNDO_REQUEST).
 draw_suite_member(test_suite_net CoopLoopback CoopRedo test_coop_redo.cpp)
+# F39d — mover/Ctrl+T em várias camadas na sala: um desfazer para o gesto inteiro.
+draw_suite_member(test_suite_net CoopLoopback CoopGroupGesture test_coop_group_gesture.cpp)
+# F52 — mesclar visíveis e achatar na sala: o Host faz, todos terminam iguais; sem permissão, recusa.
+draw_suite_member(test_suite_net CoopLoopback CoopMergeSession test_coop_merge_session.cpp)
 # F14/C3b — Linework pela rede: Host + 2 convidados, ids alocados pelo Host, modelo + pixels.
 draw_suite_member(test_suite_net CoopLoopback CoopLineworkSession test_coop_linework_session.cpp)
 # F14/C3a — estrutura de camadas pela rede (loopback): Host + 2 convidados, pastas/mesclar/duplicar.

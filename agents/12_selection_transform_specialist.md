@@ -21,8 +21,14 @@
   espelhar na horizontal e na vertical. Muda a FOLHA, não a vista (os de Visualização giram só a
   vista): todas as camadas, máscaras, tinta molhada, Linework e a seleção juntos; no giro de 90°
   largura e altura trocam. Cada pixel vai para um lugar exato (quatro giros devolvem o mesmo
-  desenho). Um passo de desfazer com o nome da operação. Durante uma sessão do Draw Coop fica
-  bloqueado, com aviso. Guias de perspectiva, régua e simetria não giram junto.
+  desenho). Um passo de desfazer com o nome da operação. Numa sala do Draw Coop vale só na tela de
+  quem aplicou: gira/espelha a vista, não a folha, e não vai para os outros. Guias de perspectiva,
+  régua e simetria não giram junto.
+- **Laço do Balde** (F23e): pinta, num gesto só, o miolo das formas fechadas que cabem inteiras no
+  laço, começando pelo fundo; uma forma que vaza para fora do laço fica de fora. A caixa **Fechar
+  formas abertas** (só no modo Laço) faz uma forma com abertura menor que "Fechar vãos" contar como
+  fechada: ela é pintada até a linha e o fundo de fora continua intocado. Ligar a caixa com
+  "Fechar vãos" em 0 sugere 8 px.
 - **Forma à mão** (modo do Balde, F63): desenha-se o contorno e, ao soltar, ele sai preenchido com a
   cor ativa — borda **suave** (cobertura exata do contorno em cada pixel). Não detecta nada: as
   opções de detecção do balde somem nesse modo. A cor transparente apaga (a borda apaga em
@@ -37,7 +43,8 @@
   camadas continuam separadas (não achata) e recebem a mesma transformação; o gesto inteiro é um
   passo de desfazer. Sem seleção de pixels, o quadro do Ctrl+T cobre a união do conteúdo.
   Camada oculta dentro do alvo viaja junto; bloqueada (ou dentro de grupo bloqueado) e Linework
-  ficam de fora. Numa sala do Draw Coop vale só a camada ativa.
+  ficam de fora. Numa sala do Draw Coop vale igual, se todas as camadas do gesto são suas e
+  nenhuma tem máscara; um Ctrl+Z na sala desfaz o gesto inteiro.
 - `Shift` ao escalar mantém a proporção: no canto a escala acompanha a diagonal; na alça lateral
   a outra dimensão vem junto, centrada. No giro, `Shift` prende em passos de 15°.
 - **Ajuste fino pelas setas** (como Photoshop/Clip Studio): 1 px, `Shift` = 10 px. Com a

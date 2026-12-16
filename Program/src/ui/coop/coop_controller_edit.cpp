@@ -90,9 +90,10 @@ void CoopController::InstallEditHooks() {
         OnLocalLineworkEdit(layer_id, log);
     };
     hooks.in_session = [this]() { return session_ && joined_ && ShowingSessionCanvas(); };
-    hooks.submit_delta = [this](int layer_id, const Coop::TileList& tiles, const Coop::OldTiles& old_tiles) {
+    hooks.submit_delta = [this](int layer_id, const Coop::TileList& tiles, const Coop::OldTiles& old_tiles,
+                                bool join_previous) {
         if (session_ && joined_ && ShowingSessionCanvas()) {
-            session_->SubmitDelta(layer_id, tiles, old_tiles);
+            session_->SubmitDelta(layer_id, tiles, old_tiles, join_previous);
         }
     };
     hooks.request_undo = [this]() {
@@ -121,57 +122,7 @@ void CoopController::InstallEditHooks() {
     window_.GetCanvasWidget()->SetCoopEditHooks(std::move(hooks));
     window_.GetBrushEngine().SetWetStateFromHost(session_ && !session_->IsHost());
 
-    LayerPanelWidget::CoopLayerHooks layer_hooks;
-    layer_hooks.in_session = [this]() { return session_ && joined_ && ShowingSessionCanvas(); };
-    layer_hooks.add_layer = [this](const std::string& name, int above_layer_id) {
-        if (session_) {
-            session_->RequestAddLayer(name, above_layer_id);
-        }
-    };
-    layer_hooks.merge_down = [this](int layer_id) {
-        if (session_) {
-            session_->RequestMergeDown(layer_id);
-        }
-    };
-    layer_hooks.duplicate = [this](int layer_id) {
-        if (session_) {
-            session_->RequestDuplicate(layer_id);
-        }
-    };
-    layer_hooks.add_linework_layer = [this](const std::string& name, int above_layer_id) {
-        if (session_) {
-            session_->RequestAddLayer(name, above_layer_id, LayerType::VectorLinework);
-        }
-    };
-    layer_hooks.notify_blocked = [this](const QString& what) {
-        NotifyThrottled(QString("\"%1\" ainda não sincroniza na sala.").arg(what));
-    };
-    layer_hooks.owner_of = [this](int layer_id, QColor& color, QString& nick) {
-        if (!session_) {
-            return false;
-        }
-        const uint16_t owner = session_->OwnerOf(layer_id);
-        color = CoopPeerQColor(Coop::PeerColorFor(owner));
-        nick = NickOf(owner);
-        return true;
-    };
-    if (session_ && session_->IsHost()) {
-        layer_hooks.transfer_targets = [this]() {
-            std::vector<std::pair<uint16_t, QString>> targets;
-            for (const auto& [id, peer] : peers_) {
-                if (id != Coop::CoopHost::kHostPeerId) {
-                    targets.emplace_back(id, QString::fromStdString(peer.nick));
-                }
-            }
-            return targets;
-        };
-        layer_hooks.transfer = [this](int layer_id, uint16_t peer_id) {
-            if (auto* host = qobject_cast<Coop::CoopHost*>(session_.data())) {
-                host->TransferLayer(layer_id, peer_id);
-                window_.statusBar()->showMessage("Camada passada para " + NickOf(peer_id) + ".", kNoticeMs);
-            }
-        };
-    }
+    LayerPanelWidget::CoopLayerHooks layer_hooks = BuildLayerPanelHooks();
     LayerPanelWidget* panel = window_.GetLayerPanelWidget();
     panel->SetCoopHooks(std::move(layer_hooks));
     // Toda operacao do painel termina num destes sinais; a diferenca decide se algo mudou.

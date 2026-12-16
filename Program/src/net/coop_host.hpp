@@ -1,5 +1,6 @@
 #pragma once
 
+#include "coop_undo_units.hpp"
 #include "coop_authority.hpp"
 #include "coop_connection.hpp"
 #include "coop_reliable.hpp"
@@ -91,8 +92,9 @@ public:
     void PublishLocalLineworkEdits(int32_t layer_id, const std::vector<LineworkDelta>& deltas) override;
     void RequestMergeDown(int32_t layer_id) override;
     void RequestDuplicate(int32_t layer_id) override;
+    void RequestMergeShown(bool flatten) override;
     void SubmitDelta(int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
-                     const OldTiles& old_tiles) override;
+                     const OldTiles& old_tiles, bool join_previous = false) override;
     void RequestUndo() override;
     [[nodiscard]] bool CanUndoInSession() const override;
     void RequestRedo() override;
@@ -208,6 +210,8 @@ private:
                           std::optional<RejectedReason>& rejection);
     void ExecuteDuplicate(uint16_t peer, uint32_t client_ref, int32_t layer_id,
                           std::optional<RejectedReason>& rejection);
+    void ExecuteMergeShown(uint16_t peer, uint32_t client_ref, bool flatten,
+                           std::optional<RejectedReason>& rejection);
     void BroadcastCommit(const CommitResult& commit);
     void BroadcastLayerOwner(int32_t layer_id);
     void OnPeerLeftDocument(uint16_t peer_id);
@@ -271,8 +275,9 @@ private:
     std::deque<uint64_t> tip_cache_order_;
     QTimer checksum_timer_;
     size_t next_checksum_layer_ = 0;
-    std::deque<uint64_t> host_undo_seqs_;
-    std::deque<uint64_t> host_redo_seqs_;
+    CoopUndoUnits host_undo_;   // F39d: por gesto
+    CoopUndoUnits host_redo_;
+    bool host_join_next_ = false;   // o próximo commit do anfitrião entra no gesto do anterior
     QElapsedTimer uptime_;
     std::unordered_map<QString, int> auth_failures_;
     std::unordered_map<QString, qint64> auth_bans_;

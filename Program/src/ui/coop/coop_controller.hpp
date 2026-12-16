@@ -4,6 +4,7 @@
 #include "../../net/coop_edit_messages.hpp"
 #include "../../net/coop_protocol.hpp"
 #include "../../net/coop_session.hpp"
+#include "../layers/layer_panel_widget.hpp"
 
 #include <QElapsedTimer>
 #include <QObject>
@@ -60,6 +61,7 @@ private:
     void AttachEditSession(Coop::CoopSession* session);
     void AttachParticipantToggle(QAction* act, uint16_t peer_id, bool next_spectator);
     void InstallEditHooks();
+    [[nodiscard]] LayerPanelWidget::CoopLayerHooks BuildLayerPanelHooks();
     void RemoveEditHooks();
     void OnTilesChanged(int layer_id, const Coop::TileList& tiles);
     void OnLayersChanged(int select_layer_id);

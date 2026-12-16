@@ -11,8 +11,6 @@ namespace Draw::Coop {
 
 namespace {
 
-constexpr size_t kMaxHostUndoSeqs = 64;
-constexpr size_t kMaxHostRedoSeqs = 64;
 
 } // namespace
 
@@ -70,70 +68,86 @@ void CoopHost::RecordHostUndo(const CommitResult& commit) {
         commit.tiles.empty()) {
         return;
     }
-    if (host_undo_seqs_.size() >= kMaxHostUndoSeqs) {
-        host_undo_seqs_.pop_front();
-    }
-    host_undo_seqs_.push_back(commit.header.seq);
+    host_undo_.AddDirect(commit.header.seq, host_join_next_);
 }
 
 void CoopHost::RecordHostRedo(const CommitResult& commit) {
     if (commit.header.kind != CommitKind::Undo || commit.tiles.empty()) {
         return;
     }
-    if (host_redo_seqs_.size() >= kMaxHostRedoSeqs) {
-        host_redo_seqs_.pop_front();
-    }
-    host_redo_seqs_.push_back(commit.header.seq);
+    host_redo_.AddDirect(commit.header.seq, host_join_next_);
 }
 
 bool CoopHost::CanUndoInSession() const {
-    return authority_ && !host_undo_seqs_.empty();
+    return authority_ && !host_undo_.Empty();
 }
 
 bool CoopHost::CanRedoInSession() const {
-    return authority_ && !host_redo_seqs_.empty();
+    return authority_ && !host_redo_.Empty();
 }
 
+// F39d: desfaz o último gesto inteiro do anfitrião; os desfazeres viram um gesto só de refazer.
 void CoopHost::RequestUndo() {
-    if (!authority_ || host_undo_seqs_.empty()) {
+    if (!authority_ || host_undo_.Empty()) {
         return;
     }
-    const uint64_t seq = host_undo_seqs_.back();
-    host_undo_seqs_.pop_back();
-    std::optional<RejectedReason> rejection;
-    const auto commit =
-        authority_->ApplyUndoRequest(kHostPeerId, UndoRequestMsg{++next_local_ref_, seq}, rejection);
-    if (commit) {
+    const std::vector<uint64_t> seqs = host_undo_.PopLast();
+    bool any_applied = false;
+    std::optional<RejectedReason> last_rejection;
+    for (const uint64_t seq : seqs) {
+        std::optional<RejectedReason> rejection;
+        const auto commit =
+            authority_->ApplyUndoRequest(kHostPeerId, UndoRequestMsg{++next_local_ref_, seq}, rejection);
+        if (!commit) {
+            last_rejection = rejection.value_or(RejectedReason::Conflict);
+            continue;
+        }
+        host_join_next_ = any_applied;
         BroadcastCommit(*commit);
-        return;
+        host_join_next_ = false;
+        any_applied = true;
     }
-    emit editRejected(DescribeRejected(rejection.value_or(RejectedReason::Conflict)));
+    if (last_rejection) {
+        emit editRejected(DescribeRejected(*last_rejection));
+    }
 }
 
 void CoopHost::RequestRedo() {
-    if (!authority_ || host_redo_seqs_.empty()) {
+    if (!authority_ || host_redo_.Empty()) {
         return;
     }
-    const uint64_t seq = host_redo_seqs_.back();
-    host_redo_seqs_.pop_back();
-    std::optional<RejectedReason> rejection;
-    const auto commit =
-        authority_->ApplyRedoRequest(kHostPeerId, RedoRequestMsg{++next_local_ref_, seq}, rejection);
-    if (commit) {
+    const std::vector<uint64_t> seqs = host_redo_.PopLast();
+    bool any_applied = false;
+    std::optional<RejectedReason> last_rejection;
+    for (const uint64_t seq : seqs) {
+        std::optional<RejectedReason> rejection;
+        const auto commit =
+            authority_->ApplyRedoRequest(kHostPeerId, RedoRequestMsg{++next_local_ref_, seq}, rejection);
+        if (!commit) {
+            last_rejection = rejection.value_or(RejectedReason::Conflict);
+            continue;
+        }
+        host_join_next_ = any_applied;
         BroadcastCommit(*commit);
-        return;
+        host_join_next_ = false;
+        any_applied = true;
     }
-    emit editRejected(DescribeRejected(rejection.value_or(RejectedReason::Conflict)));
+    if (last_rejection) {
+        emit editRejected(DescribeRejected(*last_rejection));
+    }
 }
 
-void CoopHost::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldTiles& old_tiles) {
+void CoopHost::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldTiles& old_tiles,
+                           bool join_previous) {
     if (!authority_ || !config_.document || !config_.document->FindLayerById(layer_id) ||
         tiles.empty()) {
         return;
     }
     const CommitResult commit =
         authority_->CommitLocal(layer_id, tiles, &old_tiles, CommitKind::Delta);
+    host_join_next_ = join_previous;
     RecordHostUndo(commit);
+    host_join_next_ = false;
     BroadcastCommit(commit);
 }
 

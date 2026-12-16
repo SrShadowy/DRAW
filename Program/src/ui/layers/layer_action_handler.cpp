@@ -73,8 +73,10 @@ void LayerActionHandler::MergeDown(LayerPanelWidget& panel, Canvas& canvas, Hist
 }
 
 void LayerActionHandler::MergeShown(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, bool flatten) {
-    // Numa sala do Draw Coop a operação ainda não trafega: avisa e não executa.
-    if (panel.CoopBlocks(flatten ? "Achatar imagem" : "Mesclar visíveis")) {
+    // Numa sala do Draw Coop vira pedido ao Host: a camada nova chega com a resposta (F52).
+    const auto& hooks = panel.CoopHooks();
+    if (hooks.in_session && hooks.in_session() && hooks.merge_shown) {
+        hooks.merge_shown(flatten);
         return;
     }
     if (!MergeLayers(canvas, history, flatten ? MergeScope::Flatten : MergeScope::Visible)) {

@@ -12,36 +12,43 @@ bool CoopClient::IsSpectator() const {
 }
 
 bool CoopClient::CanUndoInSession() const {
-    return SessionAlive() && !replica_->IsSpectator() && replica_->LastOwnUndoSeq() != 0;
+    return SessionAlive() && !replica_->IsSpectator() && replica_->HasOwnUndo();
 }
 
+// F39d: o último gesto meu inteiro (todas as camadas dele), um UNDO_REQUEST por commit. Os
+// desfazeres voltam como um gesto só de refazer.
 void CoopClient::RequestUndo() {
     if (!CanUndoInSession()) {
         return;
     }
-    const uint64_t seq = replica_->LastOwnUndoSeq();
-    replica_->PopOwnUndoSeq(seq);
-    const uint32_t ref = ++next_ref_;
     MarkAction();
-    SendReliable(MsgType::UndoRequest, Encode(UndoRequestMsg{ref, seq}));
+    const std::vector<uint64_t> seqs = replica_->PopOwnUndoUnit();
+    for (size_t i = 0; i < seqs.size(); ++i) {
+        const uint32_t ref = ++next_ref_;
+        replica_->TagRedoRef(ref, i > 0);
+        SendReliable(MsgType::UndoRequest, Encode(UndoRequestMsg{ref, seqs[i]}));
+    }
 }
 
 bool CoopClient::CanRedoInSession() const {
-    return SessionAlive() && !replica_->IsSpectator() && replica_->LastOwnRedoSeq() != 0;
+    return SessionAlive() && !replica_->IsSpectator() && replica_->HasOwnRedo();
 }
 
 void CoopClient::RequestRedo() {
     if (!CanRedoInSession()) {
         return;
     }
-    const uint64_t seq = replica_->LastOwnRedoSeq();
-    replica_->PopOwnRedoSeq(seq);
-    const uint32_t ref = ++next_ref_;
     MarkAction();
-    SendReliable(MsgType::RedoRequest, Encode(RedoRequestMsg{ref, seq}));
+    const std::vector<uint64_t> seqs = replica_->PopOwnRedoUnit();
+    for (size_t i = 0; i < seqs.size(); ++i) {
+        const uint32_t ref = ++next_ref_;
+        replica_->TagUndoRef(ref, i > 0);
+        SendReliable(MsgType::RedoRequest, Encode(RedoRequestMsg{ref, seqs[i]}));
+    }
 }
 
-void CoopClient::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldTiles& old_tiles) {
+void CoopClient::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldTiles& old_tiles,
+                             bool join_previous) {
     const auto doc = Document();
     if (!SessionAlive() || !doc || tiles.empty()) {
         return;
@@ -52,6 +59,7 @@ void CoopClient::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldT
     }
     DeltaSubmitMsg msg;
     msg.client_ref = ++next_ref_;
+    replica_->TagUndoRef(msg.client_ref, join_previous);
     MarkAction();
     msg.layer_id = layer_id;
     size_t bytes = kDeltaHeaderBytes;

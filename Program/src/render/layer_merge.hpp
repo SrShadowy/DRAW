@@ -2,6 +2,7 @@
 
 #include "../core/canvas/canvas.hpp"
 #include "../core/history/history_manager.hpp"
+#include <vector>
 
 namespace Draw {
 
@@ -20,5 +21,9 @@ inline constexpr char kFlattenedLayerName[] = "Achatado";
 // Com `history`, a operação inteira é UM passo de desfazer. Devolve false se não há o que juntar
 // (menos de duas camadas à mostra e, em Flatten, nada para descartar).
 bool MergeLayers(Canvas& canvas, HistoryManager* history, MergeScope scope);
+
+// F52/coop — as camadas que MergeLayers tiraria do documento (as de origem e as pastas que ficariam
+// vazias; ao achatar, todas), sem mudar nada. A sala só aceita se quem pede pode editar todas elas.
+[[nodiscard]] std::vector<int> MergeConsumedLayerIds(const Canvas& canvas, MergeScope scope);
 
 } // namespace Draw

@@ -53,6 +53,8 @@ public:
         // Mexem em pixels: na sala viram pedido ao Host (C3a).
         std::function<void(int layer_id)> merge_down;
         std::function<void(int layer_id)> duplicate;
+        // F52: "Mesclar visíveis" (false) ou "Achatar imagem" (true) viram pedido ao Host.
+        std::function<void(bool flatten)> merge_shown;
         // "Nova camada Linework" (C3b): pedido ao Host, que aloca o id e o tipo da camada.
         std::function<void(const std::string& name, int above_layer_id)> add_linework_layer;
     };

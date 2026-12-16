@@ -12,7 +12,7 @@ constexpr uint8_t kMaxRoomMode = static_cast<uint8_t>(RoomMode::HostOnly);
 constexpr uint8_t kMaxCommitKind = static_cast<uint8_t>(CommitKind::Redo);
 constexpr uint8_t kMaxEncoding = static_cast<uint8_t>(TileEncoding::Zlib);
 constexpr uint8_t kMaxRejected = static_cast<uint8_t>(RejectedReason::Conflict);
-constexpr uint8_t kMaxLayerOp = static_cast<uint8_t>(LayerOpKind::Duplicate);
+constexpr uint8_t kMaxLayerOp = static_cast<uint8_t>(LayerOpKind::Flatten);
 
 void WriteColor(Writer& w, Color32 c) {
     w.U8(c.r);

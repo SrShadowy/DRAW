@@ -165,4 +165,42 @@ bool MergeLayers(Canvas& canvas, HistoryManager* history, MergeScope scope) {
     return true;
 }
 
+std::vector<int> MergeConsumedLayerIds(const Canvas& canvas, MergeScope scope) {
+    std::vector<int> consumed;
+    if (scope == MergeScope::Flatten) {
+        for (size_t index = 0; index < canvas.LayerCount(); ++index) {
+            consumed.push_back(canvas.GetLayer(index)->Id());
+        }
+        return consumed;
+    }
+    consumed = ShownLayerIds(canvas);
+    const auto is_consumed = [&consumed](int id) {
+        return std::find(consumed.begin(), consumed.end(), id) != consumed.end();
+    };
+    // Pasta que tinha algo dentro e ficaria vazia sai também (como em RemoveEmptiedFolders).
+    const std::vector<int> folders = FoldersWithChildren(canvas);
+    bool added = true;
+    while (added) {
+        added = false;
+        for (const int folder : folders) {
+            if (is_consumed(folder)) {
+                continue;
+            }
+            bool all_children_leave = true;
+            for (size_t index = 0; index < canvas.LayerCount(); ++index) {
+                const Layer* layer = canvas.GetLayer(index);
+                if (layer->ParentFolderId() == folder && !is_consumed(layer->Id())) {
+                    all_children_leave = false;
+                    break;
+                }
+            }
+            if (all_children_leave) {
+                consumed.push_back(folder);
+                added = true;
+            }
+        }
+    }
+    return consumed;
+}
+
 } // namespace Draw

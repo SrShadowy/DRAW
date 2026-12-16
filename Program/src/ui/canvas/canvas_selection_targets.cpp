@@ -13,8 +13,7 @@ void CanvasSelectionHandler::SetLayerSelectionProvider(CanvasWidget& widget,
 }
 
 std::vector<int> CanvasSelectionHandler::GestureTargets(const CanvasWidget& widget) {
-    // Numa sala do Draw Coop o gesto conjunto ainda não trafega: vale só a camada ativa.
-    if (!widget.canvas_ || widget.CoopInSession()) {
+    if (!widget.canvas_) {
         return {};
     }
     const std::vector<int> selected = widget.selected_layer_ids_ ? widget.selected_layer_ids_() : std::vector<int>{};
@@ -26,6 +25,45 @@ std::vector<int> CanvasSelectionHandler::GestureTargets(const CanvasWidget& widg
         return {};   // o caminho de uma camada só, com as guardas de sempre
     }
     return targets;
+}
+
+bool CanvasSelectionHandler::CoopAllowsTargets(const CanvasWidget& widget, const std::vector<int>& targets) {
+    if (!widget.canvas_ || !widget.CoopInSession()) {
+        return true;
+    }
+    for (const int id : targets) {
+        const Layer* layer = widget.canvas_->FindLayerById(id);
+        if (!layer) {
+            continue;
+        }
+        if (layer->HasMask()) {
+            return !widget.CoopBlocksEdit("Mover camada com máscara");
+        }
+        if (widget.coop_hooks_.allow_stroke && !widget.coop_hooks_.allow_stroke(id)) {
+            return false;   // allow_stroke já avisou de quem é a camada
+        }
+    }
+    return true;
+}
+
+std::vector<std::pair<int, SparseGrid>> CanvasSelectionHandler::CoopGridsBefore(const CanvasWidget& widget,
+                                                                              const std::vector<int>& targets) {
+    std::vector<std::pair<int, SparseGrid>> grids;
+    if (!widget.canvas_ || !widget.CoopInSession()) {
+        return grids;
+    }
+    if (targets.empty()) {
+        if (const Layer* active = widget.canvas_->ActiveLayer()) {
+            grids.emplace_back(active->Id(), active->Grid());
+        }
+        return grids;
+    }
+    for (const int id : targets) {
+        if (const Layer* layer = widget.canvas_->FindLayerById(id)) {
+            grids.emplace_back(id, layer->Grid());
+        }
+    }
+    return grids;
 }
 
 } // namespace Draw

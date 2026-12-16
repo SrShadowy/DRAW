@@ -1,0 +1,86 @@
+#pragma once
+
+// F39d — desfazer cooperativo por GESTO. Um gesto em várias camadas (mover ou Ctrl+T em grupo) chega
+// ao Host como um delta por camada, e cada delta vira um commit com seu seq. Esta fila junta os seqs
+// do mesmo gesto num passo só: o Ctrl+Z pede o desfazer de todos eles de uma vez. Só o lado de quem
+// fez o gesto agrupa; o protocolo não muda (cada UNDO_REQUEST continua apontando um seq).
+
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <unordered_map>
+#include <vector>
+
+namespace Draw::Coop {
+
+class CoopUndoUnits {
+public:
+    // Antes de enviar o pedido `client_ref`: `join_previous` = faz parte do mesmo gesto do pedido
+    // marcado antes (a segunda camada em diante).
+    void Tag(uint32_t client_ref, bool join_previous) {
+        if (ref_groups_.size() >= kMaxTaggedRefs) {
+            ref_groups_.clear();   // pedidos recusados nunca voltam; não deixa a tabela crescer
+        }
+        const uint64_t group = (join_previous && last_tag_group_ != 0) ? last_tag_group_ : ++next_group_;
+        last_tag_group_ = group;
+        ref_groups_[client_ref] = group;
+    }
+
+    // Commit confirmado do pedido `client_ref` (não marcado = um gesto só dele).
+    void Add(uint32_t client_ref, uint64_t seq) {
+        uint64_t group = 0;
+        const auto it = ref_groups_.find(client_ref);
+        if (it != ref_groups_.end()) {
+            group = it->second;
+            ref_groups_.erase(it);
+        } else {
+            group = ++next_group_;
+        }
+        Push(group, seq);
+    }
+
+    // Quem aplica na hora (o Host): `join_previous` = mesmo gesto do commit anterior.
+    void AddDirect(uint64_t seq, bool join_previous) {
+        const uint64_t group = (join_previous && !units_.empty()) ? units_.back().group : ++next_group_;
+        Push(group, seq);
+    }
+
+    [[nodiscard]] bool Empty() const noexcept { return units_.empty(); }
+
+    // Tira o último gesto: os seqs do mais novo ao mais antigo (a ordem de desfazer).
+    std::vector<uint64_t> PopLast() {
+        if (units_.empty()) {
+            return {};
+        }
+        std::vector<uint64_t> seqs(units_.back().seqs.rbegin(), units_.back().seqs.rend());
+        units_.pop_back();
+        return seqs;
+    }
+
+private:
+    static constexpr size_t kMaxUnits = 64;          // gestos desfazíveis guardados
+    static constexpr size_t kMaxTaggedRefs = 1024;   // pedidos à espera do commit
+
+    struct Unit {
+        uint64_t group = 0;
+        std::vector<uint64_t> seqs;
+    };
+
+    void Push(uint64_t group, uint64_t seq) {
+        if (!units_.empty() && units_.back().group == group) {
+            units_.back().seqs.push_back(seq);
+            return;
+        }
+        if (units_.size() >= kMaxUnits) {
+            units_.pop_front();
+        }
+        units_.push_back(Unit{group, {seq}});
+    }
+
+    std::deque<Unit> units_;
+    std::unordered_map<uint32_t, uint64_t> ref_groups_;
+    uint64_t next_group_ = 0;
+    uint64_t last_tag_group_ = 0;
+};
+
+} // namespace Draw::Coop

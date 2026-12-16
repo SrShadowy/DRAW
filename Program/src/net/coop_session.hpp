@@ -81,14 +81,18 @@ public:
     // Mexem em pixels: pedido ao Host, que responde com arvore + tiles.
     virtual void RequestMergeDown(int32_t layer_id) = 0;
     virtual void RequestDuplicate(int32_t layer_id) = 0;
+    // F52: "Mesclar visíveis" (flatten = false) ou "Achatar imagem" (true); o Host faz e difunde.
+    virtual void RequestMergeShown(bool /*flatten*/) {}
     // Linework (C3b): a UI ja mutou o modelo vetorial; calcula o delta e publica.
     virtual void PublishLocalLineworkEdits(int32_t layer_id,
                                             const std::vector<LineworkDelta>& deltas) = 0;
 
     // --- C4: Ferramentas nao-traco (CAS), Undo cooperativo e papel Espectador --------
+    // F39d: `join_previous` = este delta é do mesmo gesto do anterior (mover/Ctrl+T em várias
+    // camadas): o Ctrl+Z da sala desfaz o gesto inteiro.
     virtual void SubmitDelta(int32_t /*layer_id*/,
                              const std::vector<std::pair<int32_t, int32_t>>& /*tiles*/,
-                             const OldTiles& /*old_tiles*/) {}
+                             const OldTiles& /*old_tiles*/, bool /*join_previous*/ = false) {}
     virtual void RequestUndo() {}
     [[nodiscard]] virtual bool CanUndoInSession() const { return false; }
     // C4: refazer um desfazer cooperativo (stub ate a implementacao).

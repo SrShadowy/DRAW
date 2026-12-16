@@ -135,6 +135,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_snapshot_view.cpp
     canvas/canvas_widget.cpp
     canvas/canvas_widget_commands.cpp
+    canvas/canvas_widget_coop.cpp
     canvas/canvas_stroke_handler.cpp
     canvas/canvas_cursor_region.cpp
     canvas/canvas_overlay_renderer.cpp
@@ -250,6 +251,7 @@ target_sources(draw_ui PRIVATE
     coop/coop_dialogs.cpp
     coop/coop_controller.cpp
     coop/coop_controller_edit.cpp
+    coop/coop_controller_layer_hooks.cpp
     coop/coop_controller_resume.cpp
     coop/coop_controller_identity.cpp
     coop/coop_controller_linework.cpp

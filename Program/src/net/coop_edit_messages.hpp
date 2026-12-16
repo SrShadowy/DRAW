@@ -46,7 +46,9 @@ enum class RejectedReason : uint8_t {
 // Add: camada nova acima de `above_layer_id`. MergeDown: mescla `above_layer_id` na de baixo.
 // Duplicate: copia `above_layer_id` (a copia fica acima dela). Os dois ultimos mexem em pixels:
 // o Host responde com LAYER_TREE + COMMIT (C3a).
-enum class LayerOpKind : uint8_t { Add = 1, MergeDown = 2, Duplicate = 3 };
+// MergeVisible/Flatten (F52, protocolo 8): o Host mescla as camadas à mostra (ou achata tudo) numa
+// camada nova dele; vai como árvore + dono + pixels, como a duplicata.
+enum class LayerOpKind : uint8_t { Add = 1, MergeDown = 2, Duplicate = 3, MergeVisible = 4, Flatten = 5 };
 
 struct RoomSettingsMsg { RoomMode mode = RoomMode::PerLayer; };
 

@@ -72,6 +72,29 @@ void CoopHost::ExecuteDuplicate(uint16_t peer, uint32_t client_ref, int32_t laye
     emit ownersChanged();
 }
 
+void CoopHost::ExecuteMergeShown(uint16_t peer, uint32_t client_ref, bool flatten,
+                                 std::optional<RejectedReason>& rejection) {
+    const auto merged = authority_->MergeShown(peer, flatten, rejection);
+    if (!merged) {
+        return;
+    }
+    PublishLayerTree();   // a camada nova passa a existir e as de origem saem em todos...
+    BroadcastLayerOwner(*merged);
+    BroadcastCommit(authority_->ContentCommit(peer, client_ref, CommitKind::LayerMerge, *merged));   // ...e os pixels
+    emit layersChanged(peer == kHostPeerId ? *merged : -1);
+    emit ownersChanged();
+}
+
+void CoopHost::RequestMergeShown(bool flatten) {
+    std::optional<RejectedReason> rejection;
+    if (authority_) {
+        ExecuteMergeShown(kHostPeerId, ++next_local_ref_, flatten, rejection);
+    }
+    if (rejection) {
+        emit editRejected(DescribeRejected(*rejection));
+    }
+}
+
 void CoopHost::RequestMergeDown(int32_t layer_id) {
     std::optional<RejectedReason> rejection;
     if (authority_) {
