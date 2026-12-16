@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../layers/layer.hpp"
+#include "canvas.hpp"
 
 namespace Draw {
 
@@ -12,6 +13,14 @@ namespace Draw {
                                          int32_t off_y,
                                          int32_t new_w,
                                          int32_t new_h);
+// F51: a grade girada/espelhada dentro de uma folha `width`×`height` (as dimensões de ANTES; no giro
+// de 90° a folha nova tem largura e altura trocadas). Pixel fora da folha ou transparente não vem.
+[[nodiscard]] SparseGrid ReorientGrid(const SparseGrid& grid, CanvasOrientation op,
+                                      int32_t width, int32_t height);
+
+// F51: onde o retângulo de pixels `rect` vai parar (mesma folha `width`×`height` de antes).
+[[nodiscard]] RectI ReorientRect(const RectI& rect, CanvasOrientation op, int32_t width, int32_t height) noexcept;
+
 void CropSingleLayerGrid(Layer& layer,
                          int32_t off_x,
                          int32_t off_y,

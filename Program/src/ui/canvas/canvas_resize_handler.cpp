@@ -106,6 +106,31 @@ void CanvasSelectionHandler::ResizeCanvas(CanvasWidget& widget,
     widget.update();
 }
 
+void CanvasSelectionHandler::ReorientCanvas(CanvasWidget& widget, CanvasOrientation op,
+                                            const std::string& description) {
+    if (!widget.canvas_) {
+        return;
+    }
+    const Selection selection_before = widget.canvas_->GetSelection().SharedSnapshot();
+    auto data = std::make_shared<CropCanvasData>();
+    CaptureCanvasSizeSnapshot(*widget.canvas_, *data, /*previous=*/true);
+    if (widget.canvas_->Reorient(op) != Status::Success) {
+        return;
+    }
+    CaptureCanvasSizeSnapshot(*widget.canvas_, *data, /*previous=*/false);
+
+    widget.History().RecordCanvasResize(std::move(data), description);
+    widget.History().AttachSelectionToLast(
+        selection_before, widget.canvas_->GetSelection().SharedSnapshot());
+    widget.RecompositeAll();
+    emit widget.canvasCropped();
+    emit widget.strokeUpdated();
+    emit widget.strokeFinished();
+    emit widget.historyChanged();
+    UpdateLauncher(widget);
+    widget.update();
+}
+
 void CanvasWidget::ResizeCanvas(int32_t new_width, int32_t new_height, CanvasAnchor anchor,
                                 double dpi) {
     CanvasSelectionHandler::ResizeCanvas(*this, new_width, new_height, anchor, dpi);

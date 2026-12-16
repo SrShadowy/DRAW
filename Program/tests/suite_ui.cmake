@@ -81,6 +81,7 @@ draw_suite_test(test_suite_ui UiInteractions test_ui_interactions.cpp)
 # Vista girada: emendas entre ladrilhos sem pixel da cor do papel.
 draw_suite_test(test_suite_ui StrokeRepaint test_stroke_repaint.cpp)
 draw_suite_test(test_suite_ui GroupOutlineRepaint test_group_outline_repaint.cpp)
+draw_suite_test(test_suite_ui CanvasReorientUi test_canvas_reorient_ui.cpp)
 # Anel do cursor durante o traço: com pincel grande e pressão leve, repinta só as faixas do anel.
 draw_suite_test(test_suite_ui CursorRingRegion test_cursor_ring_region.cpp)
 draw_suite_test(test_suite_ui AutosaveAsync test_autosave_async.cpp)

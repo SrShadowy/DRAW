@@ -8,6 +8,7 @@ draw_suite_member(test_suite_engine CanvasEngine CanvasRecoveryHistory test_canv
 # F44 — tamanho do canvas: crescer/diminuir com âncora, DPI, máscara, umidade, seleção, Linework
 # e o snapshot de um passo de desfazer.
 draw_suite_member(test_suite_engine CanvasEngine CanvasResize test_canvas_resize.cpp)
+draw_suite_member(test_suite_engine CanvasEngine CanvasReorient test_canvas_reorient.cpp)
 draw_suite_member(test_suite_engine CanvasEngine Filters test_filters.cpp)
 draw_suite_member(test_suite_engine CanvasEngine WandCropUndo test_wand_crop_undo.cpp)
 draw_suite_member(test_suite_engine CanvasEngine CanvasSnapshot test_canvas_snapshot.cpp)

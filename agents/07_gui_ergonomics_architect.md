@@ -27,7 +27,7 @@ A interface deve sumir durante o trabalho: quem desenha pensa no desenho, não n
 
 Cores e medidas vêm do tema ([`docs/THEME_SYSTEM.md`](../docs/THEME_SYSTEM.md)). A descrição da
 interface está em [`docs/INTERFACE.md`](../docs/INTERFACE.md).
-- **Painéis do pincel** (F60): o painel Ferramentas é dividido em Ferramentas (lista de pincéis),
+- **Painéis do pincel** (F62): o painel Ferramentas é dividido em Ferramentas (lista de pincéis),
   Estabilizador, Básico e Mais, cada um um painel que se arrasta pela barra de título para empilhar,
   pôr lado a lado, em abas (soltar um em cima do outro) ou solto; a linha entre painéis muda a
   altura. Os ícones das ferramentas ficam numa barra vertical na borda da janela. Básico mostra o

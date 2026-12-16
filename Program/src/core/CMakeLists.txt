@@ -8,6 +8,7 @@ target_sources(draw_engine PRIVATE
     canvas/canvas_snapshot.cpp
     canvas/canvas.cpp
     canvas/canvas_resize.cpp
+    canvas/canvas_reorient.cpp
     selection/selection.cpp
     selection/selection_history.cpp
     selection/selection_combine.cpp

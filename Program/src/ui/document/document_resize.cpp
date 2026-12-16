@@ -4,6 +4,7 @@
 #include "document_controller.hpp"
 #include "../main_window/startmain.h"
 #include "../dialogs/new_canvas_dialog.hpp"
+#include "../canvas/canvas_selection_handler.hpp"
 #include <QMessageBox>
 
 namespace Draw {
@@ -42,6 +43,41 @@ void DocumentController::ResizeCanvas(StartMain& window) {
     }
 
     canvas_widget->ResizeCanvas(new_width, new_height, dlg.SelectedAnchor(), dlg.CanvasDpi());
+}
+
+namespace {
+
+const char* OrientationName(CanvasOrientation op) {
+    switch (op) {
+    case CanvasOrientation::RotateCw:
+        return "Girar Canvas 90° Horário";
+    case CanvasOrientation::RotateCcw:
+        return "Girar Canvas 90° Anti-horário";
+    case CanvasOrientation::Rotate180:
+        return "Girar Canvas 180°";
+    case CanvasOrientation::FlipHorizontal:
+        return "Espelhar Canvas na Horizontal";
+    case CanvasOrientation::FlipVertical:
+        return "Espelhar Canvas na Vertical";
+    }
+    return "Girar Canvas";
+}
+
+} // namespace
+
+void DocumentController::ReorientCanvas(StartMain& window, CanvasOrientation op) {
+    auto* canvas_widget = window.GetCanvasWidget();
+    if (!window.ActiveCanvas() || !canvas_widget) {
+        return;
+    }
+    // Como o redimensionar (F44): a sala do coop não tem mensagem para mudar a folha inteira.
+    if (canvas_widget->CoopInSession()) {
+        QMessageBox::information(&window, OrientationName(op),
+                                 "Girar ou espelhar o canvas não está disponível durante uma sessão "
+                                 "do Draw Coop.");
+        return;
+    }
+    CanvasSelectionHandler::ReorientCanvas(*canvas_widget, op, OrientationName(op));
 }
 
 } // namespace Draw

@@ -300,10 +300,10 @@ void HistoryManager::RecordCrop(std::shared_ptr<CropCanvasData> crop_data) {
     Push(std::move(item));
 }
 
-void HistoryManager::RecordCanvasResize(std::shared_ptr<CropCanvasData> resize_data) {
+void HistoryManager::RecordCanvasResize(std::shared_ptr<CropCanvasData> resize_data, std::string description) {
     HistoryItem item;
     item.type = HistoryType::ResizeCanvas;
-    item.description = "Redimensionar Canvas";
+    item.description = std::move(description);
     item.crop_data = std::move(resize_data);
     Push(std::move(item));
 }

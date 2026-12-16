@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../base/types.hpp"
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -83,6 +84,9 @@ public:
 
     // Traduz todos os nós (Crop/Resize) e recalcula os bounds. Coordenadas continuam finitas.
     void Translate(double dx, double dy);
+
+    // Leva cada nó para `map(posição)` (giro/espelho do documento, F51) e recalcula os bounds.
+    void MapPositions(const std::function<Vec2(Vec2)>& map);
 
     // Memória REAL ocupada, incluindo capacity() dos vetores (nao so size()): usado pelo
     // orcamento do historico e pelo CropCanvasData::Bytes().

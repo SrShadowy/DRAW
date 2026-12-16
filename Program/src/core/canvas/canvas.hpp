@@ -17,6 +17,31 @@ enum class CanvasAnchor : uint8_t {
     Center
 };
 
+// Giro ou espelho do documento inteiro (F51). Não é a vista: os pixels mudam de lugar.
+enum class CanvasOrientation : uint8_t {
+    RotateCw = 0,    // 90° horário (largura e altura trocam)
+    RotateCcw,       // 90° anti-horário (largura e altura trocam)
+    Rotate180,
+    FlipHorizontal,  // espelha da esquerda para a direita
+    FlipVertical     // espelha de cima para baixo
+};
+
+// O giro de 90° (para qualquer lado) troca largura e altura.
+[[nodiscard]] constexpr bool SwapsDimensions(CanvasOrientation op) noexcept {
+    return op == CanvasOrientation::RotateCw || op == CanvasOrientation::RotateCcw;
+}
+
+// A operação que desfaz `op` (giro horário ↔ anti-horário; os outros desfazem a si mesmos).
+[[nodiscard]] constexpr CanvasOrientation InverseOrientation(CanvasOrientation op) noexcept {
+    if (op == CanvasOrientation::RotateCw) {
+        return CanvasOrientation::RotateCcw;
+    }
+    if (op == CanvasOrientation::RotateCcw) {
+        return CanvasOrientation::RotateCw;
+    }
+    return op;
+}
+
 inline constexpr int32_t kMinCanvasDimensionPx = 1;
 inline constexpr int32_t kMaxCanvasDimensionPx = 100000;
 inline constexpr int32_t kMinCanvasDpi = 1;
@@ -65,6 +90,9 @@ public:
     // nova; diminuir descarta o que fica fora. Reamostra grid, máscara, umidade e Linework.
     Status ResizeCanvas(int32_t new_width, int32_t new_height, CanvasAnchor anchor) noexcept;
     Status Crop(const RectI& crop_rect) noexcept;
+    // F51: gira ou espelha a folha inteira: grid, máscara, umidade, Linework e seleção juntos, sem
+    // reamostrar (cada pixel vai para um lugar exato). Pixel fora da folha é descartado.
+    Status Reorient(CanvasOrientation op) noexcept;
 
     // Gerenciamento da Pilha de Camadas (Layer Stack)
     LayerPtr AddLayer(const std::string& name = "", LayerType type = LayerType::Raster);

@@ -170,7 +170,9 @@ public:
     void RecordLayerColor(int layer_id, Color32 old_c, Color32 new_c, Color32 old_sub, Color32 new_sub);
     void RecordBorder(int layer_id, const BorderEffect& old_border, const BorderEffect& new_border);
     void RecordCrop(std::shared_ptr<CropCanvasData> crop_data);
-    void RecordCanvasResize(std::shared_ptr<CropCanvasData> resize_data);
+    // Também serve ao giro/espelho do documento (F51): o mesmo retrato antes/depois, outro nome.
+    void RecordCanvasResize(std::shared_ptr<CropCanvasData> resize_data,
+                            std::string description = "Redimensionar Canvas");
     // Seleção pura: um passo próprio. Sem mudança de estado, não empilha nada e devolve false.
     bool RecordSelection(Selection before, Selection after, std::string description);
     // Anexa a seleção ao último item (mover/transformar/recortar/redimensionar): o undo daquele

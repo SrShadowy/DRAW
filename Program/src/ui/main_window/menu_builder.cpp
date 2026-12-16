@@ -9,6 +9,8 @@
 #include "../dialogs/brightness_contrast_dialog.hpp"
 #include "../dialogs/hue_saturation_dialog.hpp"
 #include "../dialogs/gaussian_blur_dialog.hpp"
+#include "../document/document_controller.hpp"
+#include "../../core/canvas/canvas.hpp"
 #include <QMenuBar>
 #include <QMenu>
 #include <QAction>
@@ -55,6 +57,29 @@ void ConnectFileMenu(StartMain& window, Ui::StartMain* ui) {
 
 void ConnectImageMenu(StartMain& window, Ui::StartMain* ui) {
     ConnectTriggered(ui->actionTamanhoDoCanvas, &window, &StartMain::OnResizeCanvas);
+
+    // F51: girar e espelhar a folha inteira (os de Visualização giram só a vista).
+    struct OrientationItem {
+        const char* object_name;
+        const char* text;
+        CanvasOrientation op;
+    };
+    const OrientationItem items[] = {
+        {"actionGirarCanvasHorario", "Girar 90° &Horário", CanvasOrientation::RotateCw},
+        {"actionGirarCanvasAntiHorario", "Girar 90° &Anti-horário", CanvasOrientation::RotateCcw},
+        {"actionGirarCanvas180", "Girar &180°", CanvasOrientation::Rotate180},
+        {"actionEspelharCanvasHorizontal", "Espelhar na Hori&zontal", CanvasOrientation::FlipHorizontal},
+        {"actionEspelharCanvasVertical", "Espelhar na &Vertical", CanvasOrientation::FlipVertical},
+    };
+    ui->menuImagem->addSeparator();
+    for (const OrientationItem& item : items) {
+        QAction* action = ui->menuImagem->addAction(QString::fromUtf8(item.text));
+        action->setObjectName(QString::fromLatin1(item.object_name));
+        const CanvasOrientation op = item.op;
+        QObject::connect(action, &QAction::triggered, &window, [&window, op]() {
+            DocumentController::ReorientCanvas(window, op);
+        });
+    }
 }
 
 void ConnectEditMenu(StartMain& window, Ui::StartMain* ui) {

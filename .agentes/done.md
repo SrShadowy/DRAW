@@ -591,3 +591,466 @@ Pedido em 2026-12-15: o "efeito borda" do Clip Studio/Photoshop, em duas formas 
   coop (`kEditBorder`) com a cor e todas as configurações.
 - Testes: `BorderStroke`, `GroupBorder` e `CoopBorder` nos conjuntos `BrushStrokeEngine`,
   `LayersEngine` e `CoopModel`. CTest 49/49; G3 = 0.
+
+### Contorno de pasta: borda redonda e certa ao riscar (2026-12-15)
+
+Relato do usuário (prints): o contorno de grupo saía serrilhado, com fresta clara entre o traço e
+a borda, e ao riscar ficava "reto", cortado; só ao aplicar o efeito ficava suave.
+
+**Causas e conserto:**
+- Distância chamfer 3×3 (octógono) e silhueta em `alpha >= 8` → `render/group_outline.cpp` usa a
+  distância euclidiana exata (Felzenszwalb, separável), silhueta em meia cobertura, a borda passa por
+  baixo da franja semitransparente do traço e a saída tem 1 px de antisserrilhado. `AlphaAt` (a conta
+  da borda do pincel) não mudou.
+- Ao riscar, só o trecho carimbado era recomposto: a borda até largura + 2 px em volta ficava velha.
+  `PendingDirtyTiles::Grow` cresce o trecho sujo por `CanvasOutlineReachPx` (maior alcance entre as
+  pastas visíveis com contorno; 0 sem nenhuma, então nada muda para quem não usa o efeito) e marca
+  os ladrilhos vizinhos; recompor tudo inclui os ladrilhos vizinhos sem conteúdo próprio.
+
+**Gate:** `GroupOutlineRepaint` (falha sem o conserto: a tela após o traço difere de recompor tudo);
+`GroupBorder` e `StrokeRepaint` sem mudança; 51/51. **Custo não medido:** a transformada exata por
+ladrilho com contorno durante o traço (só com contorno ligado).
+
+**Contorno em camada comum (2026-12-15, pedido do usuário):** o efeito deixou de ser só de pasta.
+`Renderer::AddOutlinedRef` (era `AddOutlinedFolderRef`) contorna uma camada usando ela mesma como
+conteúdo (sem modo e opacidade; esses vão na referência sintética, por cima da borda); camada
+contornada dentro de pasta contornada é contornada primeiro. A barra de propriedades e
+`LayerBatchActions::ApplyBorder` aceitam qualquer camada; `.draw`, coop e histórico já eram por
+camada. **Gate:** `GroupBorder` testes 5 e 6 (camada na raiz igual a dentro de pasta sem efeito,
+opacidade por cima, pasta por fora da camada).
+
+---
+
+## F38 — Visibilidade em grupos aninhados
+
+Bug relatado em 2026-12-11: ocultar o grupo de cima não ocultava os grupos e camadas dentro dele.
+Entregue em 2026-12-13.
+
+- `core/layer_tree.*`: `ResolveEffectiveLayerState` sobe por `ParentFolderId()` até a raiz, com teto
+  de `kMaxFolderDepth` e sem repetir pasta (um ciclo não trava e cada pasta conta uma vez).
+- Usado em `Renderer::ResolveTileLayers` (uma vez por camada, fora do laço de pixel), em
+  `CollectVisibleActiveTiles` e em `Canvas::SampleCompositedPixel` (o conta-gotas ignorava grupos
+  por inteiro).
+- **Decisão: a opacidade é o produto da cadeia inteira.** Antes só a pasta-mãe direta contava. Com
+  um nível só o resultado é o mesmo, bit a bit; com grupo dentro de grupo e opacidade abaixo de
+  100% no de cima, a imagem mudou (fica como a árvore diz).
+- Nenhum campo novo no `.draw`, no `.sai2` nem no coop: a visibilidade efetiva é derivada da árvore.
+- Testes: `LayerTree` (compositor, conta-gotas, ciclo) e `GroupGesturesUi` [1] (tela). Passam também
+  no Windows/Wine (suíte inteira em 2026-12-14).
+- Em aberto, nas pendências do roadmap: sessão de coop com grupo aninhado; pintar em camada de
+  grupo oculto segue permitido.
+
+---
+
+## F47 — Digitar o tamanho do pincel [ENTREGUE em 2026-12-13]
+
+Pedido do usuário em 2026-12-12: "ao invez de apenas sliders verificar a possibilidade de escrever o
+tamanho do pincel manualmente". Peso P. Só interface e preferência: não muda pixels (I8) nem o undo.
+
+Objetivo: digitar o tamanho em px no painel de ferramentas (e onde o mesmo controle aparecer),
+mantendo slider, presets e atalhos sincronizados.
+
+**Ponto de partida** (conferido no código em 2026-12-12):
+- O tamanho no painel é uma linha de `BuildSliderRow` com título, um `QLabel` de valor (largura fixa
+  46) e um `QSlider` de 0 a 1000 (`ui/tool_panels/tool_panel_sections.cpp:69-110`,
+  `tool_panel_widget.cpp:111-117`). O valor é logarítmico: 0,5 a 5000 px (`SliderToBrushSize`/
+  `BrushSizeToSlider`, `tool_panel_widget.cpp:203-213`).
+- O `QLabel` só mostra o número; não aceita digitação. Presets (`OnSizePresetClicked`), slider
+  (`OnSizeChanged`) e teclado (`CanvasKeyHandler::StepBrushSize`) já convergem para `params_.size` e
+  `PersistActiveParams()` — o campo novo deve entrar no mesmo caminho.
+- No editor de pincel o mesmo parâmetro já tem slider **e** `QDoubleSpinBox`
+  (`ui/brush/brush_param_form.cpp:111-128`); o padrão pode ser reusado no painel.
+- O `BrushMaskPanel` também tem `QSpinBox` de tamanho (`ui/forms/brush_mask_panel.ui:65`), mas é a
+  máscara do pincel, não o tamanho do traço.
+
+**Sub-fases:**
+- [x] **F47a — Campo no painel.** Trocar o `QLabel` do tamanho por um `QDoubleSpinBox` (ou
+  acrescentar um ao lado) com faixa 0,5–5000, uma casa decimal abaixo de 10 e inteiro acima; Enter
+  e perda de foco aplicam; valor inválido volta ao atual; fora da faixa, limita.
+- [x] **F47b — Sincronizar tudo.** Slider (mapeamento log), presets, `[`/`]`, roda/gestos e troca de
+  preset atualizam o campo; digitar atualiza slider, rótulo e `params_.size` uma vez só (sem eco).
+- [x] **F47c — Onde mais aparecer.** Conferir o painel compacto, o modo imersivo e o editor de
+  pincel; nenhum caminho duplica a fonte de verdade.
+
+**Entregue em 2026-12-13 (F47a e F47b), a pedido do usuário** ("deixa os sliders igual aos de
+RGB, dá para escrever o número; a caixa um pouco maior, principalmente pelo tamanho"):
+- `SliderValueEdit` (`ui/tool_panels/slider_value_edit.*`): caixa de 58 px no lugar do rótulo de
+  46 px. Enter ou sair da caixa aplica; Esc, vazio ou inválido volta ao valor de antes; letras não
+  entram; depois de aplicar o foco sai da caixa, para os atalhos do teclado voltarem a valer.
+- Vale em **todas** as linhas de `ToolPanelSections::BuildSliderRow`, não só no tamanho: sliders
+  do pincel, tinta própria do dedo, balde/varinha e espessura do Linework. Nelas o número digitado
+  é o valor do slider, arredondado e limitado à faixa.
+- O tamanho é digitado em px (`ToolPanelWidget::OnSizeTyped`, `tool_panel_size_input.cpp`), com
+  vírgula ou ponto, limitado a `kMinBrushSizePx`–`kMaxBrushSizePx` e na mesma grade do slider (uma
+  casa decimal abaixo de 10, inteiro a partir daí). Entra pelo caminho dos botões de tamanho: um
+  `paramsChanged`, sem eco do slider.
+- Teste `BrushValueTyping` (teclado, duas larguras de painel). CTest 102/102; G7 da `ui` sem
+  crescimento (1142 antes e depois).
+- **F47c conferida em 2026-12-13, sem mudança de código:** o tamanho do pincel só aparece no
+  painel de ferramentas (caixa nova) e no editor de pincel, onde todo parâmetro numérico já tem
+  slider e `QDoubleSpinBox` (`ui/brush/brush_param_form.cpp`). A faixa de ferramentas só tem os
+  botões das ferramentas e o modo imersivo só esconde painéis: nenhum dos dois mostra o tamanho.
+- **Não conferido:** também não
+  testado com o app aberto nem no Windows/Wine.
+
+**Gate de saída:**
+- Digitar `20` + Enter e `2,5` + Enter resulta exatamente nesses tamanhos; slider e traço acompanham.
+- Texto inválido, vazio ou fora da faixa não deixa o estado inconsistente; trocar de pincel
+  recarrega o valor certo.
+- Teste de UI por eventos de teclado/mouse, em duas larguras do painel; GoldenReplay sem regenerar.
+
+---
+
+## F49 — Curva de pressão global da caneta [ENTREGUE em 2026-12-14]
+
+**Entregue (2026-12-14).** Decisões tomadas pelo agente (o usuário escolheu a frente sem pedir outra
+coisa): **uma curva só**, para todas as mesas (o Qt não identifica a mesa do mesmo jeito no Windows
+Ink, no WinTab e no Wine), com **até 8 pontos**, o mesmo modelo e o mesmo editor dos sensores do
+pincel (`EvaluateCurve`, `BrushCurveEditor`), pontas presas em x = 0 e x = 1.
+- Modelo em `brush/pressure_curve.*` (sem Qt): fábrica = reta y = x, que devolve a pressão
+  **sem conta nenhuma** (bit a bit); presets Suave e Firme em porcentagens inteiras (G7 não sobe).
+- Aplicada em `CanvasPointerHandler` só nos eventos de mesa, no valor que vai para
+  `ProcessStrokeInput` (e no nó do Linework); "caneta encostada" segue sendo a pressão crua > 0,
+  então uma curva que leve o começo a zero não corta o traço. Mouse não passa pela curva. O
+  airbrush parado repete o último ponto já ajustado (não aplica duas vezes).
+- Persistência: anexo próprio `DRAWPRS1` no fim do `settings.bin`, depois dos recentes (que
+  ganharam `ChunkBytes`); fábrica não escreve nada; CRC errado ou curva inválida = fábrica, sem
+  mexer no resto. Mora em `InputSettings::pressure_curve` para chegar ao canvas pelo mesmo caminho
+  das teclas; tabela de teclas inválida não apaga a curva.
+- Preferências → Pressão da caneta (`ui/preferences/pressure_preferences_page.*` e
+  `pressure_test_pad.*`): editor, Linear/Suave/Firme e campo de teste com as duas pressões.
+- Gate: GoldenReplay passa sem regenerar; teste `PressureCurveUi` (janela real: com uma curva
+  plana em 30%, apertar a 90% pinta igual a apertar a 30%; mouse igual com e sem curva; ida e
+  volta e corrupção do anexo; página); G3 = 0; G5 sem arquivo novo acima de 400; G7 igual ao
+  HEAD. `WorkspaceProfilesUi` e `ThemeEditor` passaram a contar 7 abas nas Preferências.
+- **Não conferido:** numa mesa de verdade (os testes mandam eventos de caneta sintéticos) e no
+  coop com duas máquinas (o coop recebe o `StrokePoint` pronto, como a régua da F41).
+
+**Ponto de partida** (conferido no código em 2026-12-12):
+- A pressão chega em `CanvasPointerHandler::HandleTabletEvent` (`ev.pressure = event->pressure()`,
+  `ui/canvas/canvas_pointer_handler.cpp:313`) e vira `StrokePoint` em
+  `CanvasStrokeHandler::ProcessStrokeInput` (`ui/canvas/canvas_stroke_handler.cpp:210`), o mesmo
+  ponto único onde a régua (F41) encaixa o traço.
+- Só existe curva **por pincel** (sensores do editor, F21); não há ajuste geral da mesa. Busca por
+  `pressure_curve`/`PressureCurve`/"calibra" em `src/`: nada.
+- A página Preferências → Teclas e caneta (`ui/preferences/input_preferences_page.*`) e o anexo
+  de entrada do `settings.bin` (`io/user_settings_input_io.*`, v2) são o lugar natural.
+
+**Entrega:** uma curva (poucos pontos, ou "suave ↔ dura" num controle só) aplicada à pressão antes
+do `StrokePoint`, com um campo de teste na própria página. **Gate:** curva de fábrica = mesmos
+pixels de hoje (GoldenReplay sem regenerar); curva alterada muda o traço igual no replay e nos dois
+lados do coop (o ponto já sai ajustado); persiste entre aberturas; G3 = 0. **Decidir antes:** curva
+por mesa/dispositivo ou uma só; quantos pontos.
+
+---
+
+## F50 — Abrir recente [ENTREGUE em 2026-12-13]
+
+**Entregue:** submenu "Abrir recente" no menu Arquivo, logo depois de Abrir
+(`ui/main_window/recent_files_menu.*`), com os últimos **10** caminhos e "Limpar lista". A lista
+fica no apêndice `DRAWREC1` do `settings.bin` (`io/user_settings_recent_io.*`), o mais recente em
+cima e sem repetição. Abrir (menu, arrastar ou o próprio submenu), Salvar como e Importar imagem
+alimentam a lista. Arquivo que não está mais no lugar sai da lista com um aviso, sem tentar abrir.
+"Restaurar padrões" não apaga a lista (é histórico do usuário, como as cores recentes).
+**Decidido:** 10 itens; documento recebido de sala do coop não entra (não tem arquivo).
+**Não coberto por teste:** o Salvar como (abre diálogo do sistema); usa a mesma chamada dos outros.
+Teste `RecentFilesUi`.
+
+**Ponto de partida:** o menu Arquivo tem Novo, Abrir, Importar imagem, Salvar, Salvar como,
+Exportar, Fechar aba e Sair (`ui/forms/*.ui`); não há lista de recentes nem nada com esse nome em
+`src/`. Abrir passa por `StartMain::OnOpenFile` e pelo `DocumentController`.
+
+**Entrega:** submenu "Abrir recente" com os últimos N caminhos e "Limpar lista". **Gate:** abrir,
+salvar como e importar atualizam a lista; arquivo apagado ou movido some da lista com aviso, sem
+travar; a lista persiste (anexo próprio no `settings.bin`, no padrão dos anexos F23b/F26/F37);
+teste de UI. **Decidir antes:** quantos itens; se documentos de sala do coop entram.
+
+---
+
+## F62 — Painéis do pincel separados [ENTREGUE em 2026-12-15]
+
+Pedido do usuário em 2026-12-15 (imagem com linhas verdes): separar o painel Ferramentas em grupos
+que dá para esconder, mover, pôr em abas, soltar e redimensionar, "como janelinhas".
+
+**Entregue:**
+- O painel Ferramentas virou quatro painéis (`QDockWidget`) e uma barra: **Ferramentas** (lista de
+  pincéis, que estica com o painel), **Estabilizador** (com os tamanhos rápidos), **Básico** (tamanho,
+  tam. mínimo, densidade, dens. mínima, dureza; nas outras ferramentas, as opções delas) e **Mais**
+  (espaçamento, ângulo, mistura, diluição, persistência e o modo de mistura). Os ícones das
+  ferramentas foram para a barra vertical "Ícones das ferramentas" (`ToolBarTools`), da altura da
+  janela, que vai para a esquerda ou a direita, solta ou fecha.
+- Ferramenta sem opções num painel: o painel fica no lugar com "Sem opções de pincel para esta
+  ferramenta." (dentro do painel Ferramentas, como nos testes que montam só o `ToolPanelWidget`, a
+  parte some como antes).
+- Visualização → Painéis: liga/desliga cada painel e a barra, e "Arrumar painéis como de fábrica".
+- Abrir sem layout salvo: Ferramentas, Estabilizador e Básico com a altura do conteúdo, o Mais com
+  o resto. Layout salvo antes desta versão abre com os painéis novos no lugar de fábrica.
+- O arranjo é o `saveState()` de sempre: vai no `draw_layout.bin` e nos perfis; o TAB esconde e
+  devolve os painéis novos como os outros.
+- Código: `tool_panels/tool_panel_page.*` (a parte e a área com rolagem que pede a altura do
+  conteúdo), `tool_panels/tool_panel_parts.cpp` (montagem e `DetachPart`), docks no `startmain.ui`
+  e em `WindowLayoutBuilder::SetupBrushPartDocks`/`ApplyFactoryDockHeights`.
+
+**Gate:** `ToolPanelDocksUi` (fábrica, aviso, controles ligados ao pincel, abas, menu, arranjo de
+fábrica, TAB, reabrir o programa e layout antigo); `UiInteractions` (janela cabe em 600 px de
+altura mínima) sem afrouxar; 50/50; G3 = 0, G5 sem arquivo novo acima de 400, G7 igual ao HEAD
+(ui 1065). **Não verificado:** no Windows/Wine e com tema diferente do padrão.
+
+---
+
+## Desempenho e testes (dezembro de 2026)
+
+O que ficou em aberto destas rodadas está nas pendências do [`ROADMAP.md`](ROADMAP.md).
+
+### Linha de base de desempenho (medida em 2026-12-13)
+
+Para comparar antes de qualquer otimização. **Build:** `build/Desktop_Debug` (`-g -O3
+-march=x86-64-v2`, o mesmo das medições anteriores). **Máquina:** Ryzen 9 7900 (24 threads), com
+outros programas abertos (carga média 5,3). **Método:** `DRAW --bench <cenário>`, um por vez,
+mediana de 5 rodadas (3 nos cenários de 8000²); a coluna "faixa" é o menor e o maior p50 entre as
+rodadas. Tempos em ms **por evento da caneta**.
+
+| Cenário | Fase | p50 | p95 | p99 | faixa do p50 |
+|---|---|---|---|---|---|
+| `small` (1920×1080, 4 camadas, 60 px) | carimbo | 0,24 | 0,37 | 0,43 | 0,22–0,27 |
+| | composição | 0,12 | 0,25 | 0,65 | 0,09–0,14 |
+| `large` (8000², 12 camadas, 60 px) | carimbo | 0,93 | 1,28 | 1,38 | 0,92–1,02 |
+| | composição | 0,18 | 1,60 | 1,76 | 0,16–0,21 |
+| `huge` (8000², 12 camadas, pincel 5000 px) | carimbo | 37,6 | 45,6 | 45,6 | 37,3–38,0 |
+| | composição | 12,6 | 19,0 | 19,0 | 12,4–12,8 |
+| `smudge` (dedo 5000 px, 1 carimbo) | carimbo | 27,8 (o carimbo) | | | |
+| `smudge_pigment` (dedo 5000 px, pigmento) | carimbo | 55,1 (o carimbo) | | | |
+| `oil_real` (óleo 48 px, 20 px por evento) | carimbo | 0,94 | 1,68 | 1,84 | 0,90–0,96 |
+| `oil_real_large` (óleo 400 px) | carimbo | 3,66 | 4,46 | 4,47 | 3,43–3,82 |
+| `opacity` (recompor tudo, 12 camadas) | composição | 2,31 | 3,19 | 3,19 | 2,12–2,52 |
+| `carry_ink` 64 / 200 / 600 px, desligado | carimbo | 0,11 / 0,75 / 2,56 | | | |
+| `carry_ink` 64 / 200 / 600 px, ligado | carimbo | 0,20 / 0,53 / 2,53 | | | |
+| `bristles` 64 / 200 / 600 px, desligado | carimbo | 0,11 / 0,80 / 2,69 | | | |
+| `bristles` 64 / 200 / 600 px, ligado | carimbo | 0,10 / 0,56 / 2,38 | | | |
+
+Outros tempos da mesma data: a suíte (108 testes, `ctest -j2`) leva 24,9 s, com os mais longos
+entre 2,2 e 2,6 s (`SymmetryUi`, `CoopE2EUi`, `GuideUi`, `CoopResume`); abrir a janela principal
+com os pincéis de fábrica leva 65 ms na primeira vez e ~21 ms nas seguintes, mais ~11 ms para
+mostrar e pintar.
+
+**Leitura:** fora do orçamento de um evento de caneta (5 a 8 ms) só ficam os pincéis de 5000 px
+(`huge`, `smudge`, `smudge_pigment`). Contra os números de `bristles` e `carry_ink` anotados no
+`done.md`, nada piorou além do ruído. **Não medido:** perfil por função (o `perf` precisa de
+`kernel.perf_event_paranoid` ≤ 1 nesta máquina) e o antes/depois da F38 no compositor.
+
+### Pincel gigante: primeira rodada de otimização (2026-12-13)
+
+Alvo: `--bench huge` (8000², 12 camadas, pincel de 5000 px). Sem `perf` (bloqueado nesta
+máquina), a divisão do tempo saiu de cronômetros temporários no motor, já retirados: do tempo do
+carimbo, **82% era o laço de mistura por pixel** (metade no miolo, metade na borda esfumada) e
+**17% era memória numa thread só** (alocar 507 ladrilhos novos a 82 µs e copiar 173 para o desfazer
+a 106 µs).
+
+Feito, sem mudar nenhum byte do resultado:
+- **Miolo do carimbo** (`brush/brush_tile_stamper_interior.cpp`): a mistura foi separada no que
+  depende só do alfa de destino (tabela de 255 entradas por ladrilho), no que depende da cor de
+  destino (tabela de 256 cores recentes, por hash) e no dither (por pixel). O tempo de CPU do miolo
+  caiu de 2557 para ~1100 ms no cenário.
+- **Memória do carimbo grande** (`brush/brush_ink_dynamics.cpp`, `SparseGrid::InsertTile`): a
+  partir de 64 ladrilhos, as cópias para o desfazer e as alocações ficam para depois do laço e
+  são feitas em paralelo; abaixo disso, tudo segue na hora como antes.
+- **`alfa / 255` tabelado** em `BlendColorPixel` (a mesma divisão, fora do laço).
+
+| Cenário | Antes (p50) | Depois (p50) | Variação |
+|---|---|---|---|
+| `huge`, carimbo | 37,6 ms | 32,1 ms | −15% |
+| `huge`, composição | 12,6 ms | 12,2 ms | ruído |
+| `smudge_pigment` (um carimbo) | 55,1 ms | 39,5 ms | −28% |
+| `smudge` (um carimbo) | 27,8 ms | 25,7 ms | −8% |
+| `large`, carimbo | 0,93 ms | 0,84 ms | −10% |
+| `small`, carimbo | 0,24 ms | 0,21 ms | −12% |
+
+Mesma máquina e método da linha de base acima (carga média 6,3 na rodada de depois). Os demais
+cenários ficaram dentro de ±5%, que é o ruído desta máquina. **Pixels iguais:** `LargeDabGolden`
+(seis casos de carimbo grande fixados por hash, gravados com o motor de antes), `GoldenReplay` e
+os hashes de `Bristles`/`BrushEditorEngine` sem regenerar; CTest 109/109.
+
+### Pincel gigante: segunda rodada, a borda esfumada (2026-12-13)
+
+Feito, de novo sem mudar nenhum byte:
+- **Mistura por pixel em SSE2** (`brush/brush_tile_stamper_color_blend.hpp`): `BlendColorPixel`
+  calcula e quantiza os quatro canais de uma vez (dois `double` por registrador), sem o desvio por
+  canal do "valor já é inteiro". A conta antiga ficou como `BlendColorPixelReference`; o teste
+  `ColorBlendPixel` (conjunto `BrushEditorEngine`) compara as duas em 3 milhões de casos sorteados
+  mais uma varredura de alfas e tintas inteiras. Vale para todo o modo Cor (borda, ponta
+  customizada, textura, seleção), em qualquer tamanho de pincel.
+- **Cobertura total fora do miolo**: os pixels da borda que ainda têm o alfa cheio do carimbo usam a
+  mesma tabela de cores do miolo (`ConstantAlphaBlender`, em `brush_tile_stamper_blend_cache.hpp`).
+  Só a partir de 16384 pixels no trecho do ladrilho (`kConstantAlphaMinPixels`): montar a tabela
+  custa 255 divisões e, sem esse limite, cerdas a 64 px ficaram **31% mais lentas** (medido e
+  corrigido antes de fechar).
+
+Medição intercalada contra o commit anterior (as duas versões alternadas na mesma carga, total do
+carimbo em ms por cenário, mediana de 5 a 7 rodadas; carga média da máquina entre 6 e 17):
+
+| Cenário | Antes | Depois | Variação |
+|---|---|---|---|
+| `huge`, carimbo (p50 por evento) | 30,8 ms | 24,5 ms | −20% |
+| `large`, carimbo | 85,9 | 67,7 | −21% |
+| `small`, carimbo | 13,8 | 11,5 | −16% |
+| `bristles` 600 px, sem / com cerdas | 109,7 / 100,0 | 79,8 / 65,8 | −27% / −34% |
+| `bristles` 200 px, sem / com cerdas | 30,5 / 21,7 | 22,2 / 19,1 | −27% / −12% |
+| `bristles` 64 px, sem / com cerdas | 4,0 / 3,8 | 3,4 / 3,3 | −16% / −12% |
+| `carry_ink` 600 / 200 / 64 px, desligado | 104,4 / 30,8 / 4,2 | 80,7 / 21,1 / 3,3 | −23% / −32% / −21% |
+| `carry_ink` ligado, `smudge`, `smudge_pigment`, `oil_real` | | | dentro do ruído (outros modos de carimbo) |
+
+Composição não mudou (não foi tocada). **Pixels iguais:** `LargeDabGolden`, `GoldenReplay` e os
+hashes de cerdas sem regenerar; CTest 109/109 duas vezes.
+
+**O que sobrou** (o `huge` ficou em ~24 ms de carimbo + 12 ms de composição por evento, ainda longe
+dos 5 a 8 ms): a composição foi para a terceira rodada, abaixo; o resto da borda esfumada e a
+alocação de ladrilho estão nas pendências do roadmap.
+
+### Pincel gigante: terceira rodada, a composição (2026-12-13)
+
+Medido antes de mexer (cronômetros temporários, já retirados; `huge`, 10 eventos, 2193 ladrilhos):
+o tempo de CPU se dividia em três partes parecidas, **converter para a tela** (~230 ms), **misturar
+a camada ativa** (~230 ms) e **montar a base** das camadas de baixo (~290 ms, quase tudo nos 170
+ladrilhos montados pela primeira vez). A cópia da projeção em cache, candidata da rodada anterior,
+custava 8 ms: descartada. O achado maior foi outro: com a partição fixa por dono, **o trabalhador
+mais carregado levava quase o dobro da média** (soma 124 ms de CPU, ideal 10 ms por trabalhador,
+real 17 a 20 ms), e é ele que define o tempo da chamada.
+
+Feito, sem mudar nenhum byte:
+- **Cache de projeção do ladrilho, não do trabalhador** (`LockedProjectionCache`,
+  `Renderer::CacheOf`): o ladrilho escolhe o cache pela posição e o acessa com trava; a base é
+  composta fora dela. Antes o cache era de quem compunha, o que obrigava a partição fixa e fazia o
+  `CompositeRect` (distribuição dinâmica) gravar a projeção num cache onde o traço seguinte não a
+  procurava.
+- **Roubo de trabalho no pool** (`TileCompositorPool::RunAffine`): o dono começa pelos próprios
+  ladrilhos e quem termina ajuda nos dos outros. O `worker_index` da tarefa passou a ser o de quem
+  executa (escolhe buffers), não o do dono.
+- **Conversão para ARGB32 pré-multiplicado em SSE2** (`render/tile_pixel_convert.cpp`), 4 pixels
+  por vez; a conta é inteira e a referência ficou ao lado.
+
+Medição intercalada contra a versão anterior (total da composição em ms por cenário, mediana de 3
+a 7 rodadas, carga média da máquina entre 10 e 17):
+
+| Cenário | Antes | Depois | Variação |
+|---|---|---|---|
+| `huge` (p50 por evento) | 12,8 ms | 9,8 ms | −27% no total |
+| `opacity` (mudar a opacidade de 1 camada em 12) | 44,8 | 14,2 | −68% |
+| `bristles` 600 px, sem / com cerdas | 11,9 / 13,9 | 7,9 / 8,6 | −33% / −38% |
+| `bristles` 64 px, sem / com cerdas | 4,8 / 5,1 | 4,1 / 4,0 | −15% / −21% |
+| `small` | 7,6 | 6,3 | −17% |
+| `large` | 36,0 | 32,3 | −10% |
+
+O `opacity` ganhou mais porque era o caso do `CompositeRect` errando o cache. No `huge`, só o
+balanceamento deu −24%; a conversão SSE2 somou pouco ali (o cenário passa ~1 MB de memória por
+ladrilho e parece limitado pela banda de memória, não pela conta) e mais nos cenários de poucos
+ladrilhos. O carimbo não foi tocado.
+
+**Conferido:** `CompositorLayers` ganhou a comparação da conversão SSE2 com a referência (todo par
+canal × alfa, vários comprimentos de linha); `TileComposite` ganhou o teste de roubo de trabalho
+(partição de um dono só dividida por mais de um trabalhador) e continua conferindo a saída
+bit-exata entre 1 e N trabalhadores; um arnês temporário com ThreadSanitizer compôs pelos três
+caminhos (`CompositeRect`, `CompositeTiles`, 8 trabalhadores) com zero avisos e saída igual à de 1
+trabalhador; CTest 109/109 duas vezes.
+
+**Windows/Wine** (`build_windows_cross.sh --tests`, 2026-12-13): compila em Release e Debug, o
+`--bench small` roda e a suíte dá **108/109**. Passam todos os testes das três rodadas
+(`TileComposite`, `CompositorLayers`, `BrushEditorEngine`, `LargeDabGolden`, `GoldenReplay`,
+`Bristles`). A única falha era o `CoopResume`, e **já existia**: o mesmo teste compilado do commit
+`4f059a3` (anterior às três rodadas; `src/net` e o teste eram idênticos) falhava igual no Wine,
+4 de 4.
+- [x] **`CoopResume` no Wine** (teste 3, `test_coop_resume.cpp`): esperava que a Bia visse "Ana
+  caiu" e depois "Ana voltou"; no Wine chegava só "Ana voltou". O teste cortava só o lado da
+  Ana, e no Windows/Wine a reconexão dela (30 ms) chega ao Host antes do aviso de queda do socket
+  antigo; o Host então retoma pelo ramo `!from_suspended` de `coop_host_resume.cpp`, que só
+  anuncia a volta. O produto se comporta bem nos dois casos; o teste é que dependia da ordem do
+  Linux. Agora ele corta as duas pontas (`DebugDropPeer` + `DebugDropConnection`), como o teste 2
+  já fazia: a queda do Host entra na fila de eventos antes de a reconexão começar. Linux 8 de 8,
+  Wine 6 de 6; os 18 testes de coop passam no Wine.
+
+**O que sobrou na composição** (`huge` em ~10 ms por evento): banda de memória e primeira montagem
+da base, nas pendências do roadmap.
+
+### Revisão de otimização (2026-12-12, medida)
+
+Três ganhos fora das frentes, todos com antes/depois na mesma máquina e saída conferida. A suíte
+ficou verde em cada passo.
+
+- [x] **Expandir/encolher seleção com canto redondo** (`core/selection_morph.cpp`). O disco
+  procurava fonte nas 2r+1 linhas vizinhas para todo pixel. Agora o resultado do quadrado de mesmo
+  raio (O(área)) decide os pixels longe da borda (o disco cabe no quadrado), e só a faixa da borda
+  faz a busca. Seleção irregular 2000×2000, `-O2`: +64 px 331 → 71 ms; −64 px 352 → 65 ms;
+  +16 px 86 → 18 ms; sem arredondar, igual. Saída bit a bit idêntica (hash da máscara), também com
+  a seleção encostada na borda do canvas.
+- [x] **Redimensionar e recortar canvas sem copiar as camadas** (`core/history_operations.cpp`,
+  `ui/canvas/canvas_resize_handler.cpp`). O snapshot do histórico e o desfazer/refazer usam
+  `SparseGrid::ShareTiles` (cópia na escrita) em vez de cópia profunda. 6 camadas cheias de
+  4000×4000: gravar 227 → 0,1 ms; desfazer 131 → 0,1 ms; refazer 28 → ~0 ms. Pintar depois do
+  refazer não altera o estado guardado (conferido).
+- [x] **Histórico conta ladrilho dividido uma vez** (`CropCanvasData::Bytes`, em
+  `core/history_manager.cpp`). Os lados antes/depois que dividem o mesmo ladrilho contam uma vez
+  por item; a divisão com a camada viva segue contada (conservador). Mesmo cenário acima, crescendo
+  sem deslocar: 768 → 384 MB contados; antes o passo passava do teto de 512 MB e apagava o passo
+  anterior, agora os dois ficam. Teste `TestSnapshotBytesCountsSharedTilesOnce` em
+  `test_canvas_resize.cpp`.
+
+---
+
+### Suíte de testes: conjuntos por família (2026-12-14)
+
+Pedido do usuário: juntar testes e diminuir a quantidade de entradas. Medido antes: 111 entradas
+no CTest, 28,4 s em série no Linux (19 s com `-j2`) e **614,8 s no Wine**, onde abrir um processo
+custa uns 5 s por teste, mais que quase todo teste.
+
+Feito:
+- **`draw_suite_member(<grupo> <Conjunto> <Nome> arquivo.cpp)`**: os testes pequenos da mesma
+  família dividem uma entrada do CTest e um processo. 17 conjuntos nos três grupos (lista no
+  `AGENTS.md`), mais o `BrushEditorEngine` que já existia. Cada teste continua rodando sozinho
+  (`<grupo> <Nome>`), e o conjunto imprime o nome de cada um antes de rodá-lo.
+- **Dois mini-grupos no lugar de quatro executáveis próprios**: `test_suite_tools` (mover e
+  seleção, sem Qt) e `test_suite_brush_import` (importação de pincéis, só Qt Gui). As oito fontes
+  de `src/ui/brush` compilavam duas vezes; agora uma.
+- Ficaram com entrada e processo próprios os 26 testes que montam a janela inteira, medem tempo
+  ou passam de meio segundo, e os três executáveis que precisam ser só seus.
+
+| | Antes | Depois |
+|---|---|---|
+| Entradas no CTest | 111 | 48 (os mesmos 120 testes) |
+| Executáveis de teste | 10 | 8 |
+| Linux, em série | 28,4 s | 28,1 s |
+| Linux, `ctest -j2` | ~19 s | ~19 s |
+| Wine, suíte inteira | 614,8 s | 296 s |
+
+No Linux o tempo não muda (abrir processo é barato; o teto é o `RESOURCE_LOCK` por executável,
+que deixa o grupo de interface em série). O ganho é no Wine, pela metade.
+
+**Achado no Wine, corrigido:** a primeira rodada agrupada falhou em `FloatingCanvas` e
+`ImmersiveMode`, que nem foram agrupados. Causa antiga, que a ordem nova só expôs: no Linux cada
+teste de interface aponta `HOME`/`XDG` para uma pasta temporária, mas no Windows o Qt acha a pasta
+de dados pelo sistema, então todos os testes do executável dividiam `%APPDATA%\test_suite_ui`. O
+layout salvo por um teste mudava o seguinte, e um diário de sessão deixado para trás travava o
+próximo no diálogo de recuperação (teto de 300 s). O despachante (`suite_main.cpp.in`) agora apaga
+as pastas de dados do executável de teste antes de cada teste, só no Windows. Conferido: suíte
+inteira no Wine 48/48 duas vezes seguidas (296 s cada), a primeira partindo do estado que travava
+e a segunda por cima do que a primeira deixou.
+
+**Testes lentos, medidos e deixados como estão:** os que mais demoram no Linux ou esperam relógio
+de propósito (`PerfMonitor` 1,4 s dormindo — resolvido, ver abaixo —, `AutoShapeUi` 0,8 s de pausa parada, os de coop com
+prazos de reconexão) ou são de robustez por força bruta (`DrawIOBuffer`: 5047 truncagens e 400
+corrupções em 1,1 s). Encurtar daria 1 a 2 s numa suíte de 19 s, com risco de teste instável.
+- [x] `PerfMonitor` dormia 650 ms "para testar o decaimento" e não conferia nada depois.
+  **Resolvido em 2026-12-14:** `CanvasPerfMonitor` ganhou relógio injetável (`SetClockForTest`) e
+  `UpdateFps` ficou público; o teste anda o tempo num relógio falso e confere o decaimento (cai
+  aos 300 ms de repouso, zera aos 650 ms). As outras esperas do teste (20×30 ms e 10×16 ms) também
+  saíram. `PerfMonitor`: ~1,4 s → 0,06 s.
+- [x] Os `WaitUntil` dos testes de coop giravam a 100% de CPU (`processEvents` não bloqueia).
+  **Resolvido em 2026-12-14:** `tests/event_wait.hpp` (`DrawTest::PumpEventsFor`) dorme até o
+  próximo evento (um timer limita a espera à fatia) e depois drena as rodadas seguintes como o
+  `processEvents(flags, ms)` antigo. As 14 cópias de `WaitUntil` e os 3 `Pump` trocaram só a linha
+  do `processEvents`. Testes de coop (`-R Coop -j1`): relógio igual (~9,5 s), CPU 10,3 → 4,5 s.
+  **Achado no caminho:** vários testes esperavam só o `joined` do convidado, que vale antes de o
+  Host processar o `Ready`; o giro antigo escondia a janela. `CoopBroadcast` e `CoopResume` agora
+  esperam o RTT inicial (o Pong do Host só chega depois do `Ready`) e o `host.Peers()` do teste 8
+  virou `WaitUntil`. Os outros arquivos com o mesmo padrão (`test_coop_session`,
+  `test_coop_edit_session`, `test_coop_hardening`, `test_coop_layer_session`,
+  `test_coop_linework_session`, `test_coop_p1_latency`, `test_coop_redo`, `test_coop_p2_gaps`)
+  passam 5×5 com a drenagem, mas continuam dependendo dela.

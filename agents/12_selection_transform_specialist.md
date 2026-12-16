@@ -17,6 +17,12 @@
 - Selecionar, inverter, desmarcar e expandir/encolher são passos do histórico (`Ctrl+Z`/`Ctrl+Y`).
   Mover, transformar, recortar e redimensionar devolvem a seleção junto com os pixels no mesmo passo.
 - A pintura respeita a seleção: fora dela nada muda.
+- **Girar e espelhar o documento** (menu Imagem): girar 90° horário, 90° anti-horário, 180°,
+  espelhar na horizontal e na vertical. Muda a FOLHA, não a vista (os de Visualização giram só a
+  vista): todas as camadas, máscaras, tinta molhada, Linework e a seleção juntos; no giro de 90°
+  largura e altura trocam. Cada pixel vai para um lugar exato (quatro giros devolvem o mesmo
+  desenho). Um passo de desfazer com o nome da operação. Durante uma sessão do Draw Coop fica
+  bloqueado, com aviso. Guias de perspectiva, régua e simetria não giram junto.
 - **Transformação livre** (`Ctrl+T`): mover, escalar, girar, inclinar, distorcer e espelhar, com
   confirmação ou cancelamento. Os pixels originais ficam guardados até o fim, para o borrão de
   reamostragem não se acumular.

@@ -160,6 +160,17 @@ void LineworkModel::Translate(double dx, double dy) {
     }
 }
 
+void LineworkModel::MapPositions(const std::function<Vec2(Vec2)>& map) {
+    for (LineworkStroke& stroke : strokes_) {
+        for (ControlNode& node : stroke.nodes) {
+            const Vec2 moved = map(node.position);
+            node.position.x = std::clamp(moved.x, -kLineworkMaxAbsCoordinatePx, kLineworkMaxAbsCoordinatePx);
+            node.position.y = std::clamp(moved.y, -kLineworkMaxAbsCoordinatePx, kLineworkMaxAbsCoordinatePx);
+        }
+        stroke.bounds = ComputeStrokeBounds(stroke);
+    }
+}
+
 size_t LineworkModel::Bytes() const noexcept {
     size_t bytes = sizeof(LineworkModel) + strokes_.capacity() * sizeof(LineworkStroke);
     for (const LineworkStroke& stroke : strokes_) {

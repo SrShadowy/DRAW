@@ -2,6 +2,7 @@
 
 #include <QString>
 #include <QPoint>
+#include "../../core/canvas/canvas.hpp"
 #include <memory>
 
 class StartMain;
@@ -22,6 +23,8 @@ public:
     static void ImportImage(StartMain& window);
     // F44: muda o tamanho do canvas atual (sem abrir documento novo).
     static void ResizeCanvas(StartMain& window);
+    // F51: gira ou espelha o documento atual (Imagem → Girar/Espelhar).
+    static void ReorientCanvas(StartMain& window, CanvasOrientation op);
     static bool ImportImageAsLayer(StartMain& window, const QString& path, const QPoint* drop_canvas_pos = nullptr);
     static bool SaveFile(StartMain& window, int doc_index = -1);
     static bool SaveFileAs(StartMain& window, int doc_index = -1);

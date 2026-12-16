@@ -3,6 +3,7 @@
 #include "../../core/base/types.hpp"
 #include "../../core/canvas/canvas.hpp"
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace Draw {
@@ -17,6 +18,8 @@ public:
     static void ExecuteCrop(CanvasWidget& widget);
     static void CropCanvas(CanvasWidget& widget, const RectI& target);
     // F44: muda o tamanho do canvas atual (um passo de desfazer), preservando o conteúdo.
+    // F51: gira ou espelha o documento inteiro num passo de desfazer chamado `description`.
+    static void ReorientCanvas(CanvasWidget& widget, CanvasOrientation op, const std::string& description);
     static void ResizeCanvas(CanvasWidget& widget,
                              int32_t new_width,
                              int32_t new_height,
