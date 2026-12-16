@@ -41,9 +41,7 @@ void TestV2PresetsAndPngRoundTrip() {
     unnamed.tip = MakeTip(9, 30, 2, Encoding::Raw8);
     unnamed.tip.spacing = 1500;   // acima do teto: limitado a 1000% (F19, = kMaxSpacing do coop)
     const QString abr = WriteFile(tmp, "Meus Pincéis.abr", BuildV12(2, {computed, named, unnamed}));
-    const QString tips_dir = tmp.filePath("brushes/tips");
-
-    const BrushImportReport report = BuildAbrPresets(abr, tips_dir);
+    const BrushImportReport report = BuildAbrPresets(abr);
     assert(report.ok && report.error.isEmpty());
     assert(report.skipped_computed == 1 && report.skipped_invalid == 0);
     assert(report.presets.size() == 2);
@@ -62,18 +60,13 @@ void TestV2PresetsAndPngRoundTrip() {
     const std::vector<const TipSpec*> want = {&named.tip, &unnamed.tip};
     for (std::size_t i = 0; i < report.presets.size(); ++i) {
         const BrushPreset& p = report.presets[i];
-        const QFileInfo png(QString::fromStdString(p.tip_image_path));
-        assert(png.exists() && png.absolutePath() == QDir(tips_dir).absolutePath());
-        // Nome de arquivo só com caracteres seguros, mesmo com espaço/acento no .abr.
-        assert(!png.fileName().contains(' ') && png.fileName().startsWith("Meus_Pinc_is_"));
-        assert(p.params.custom_tip != nullptr);
+        // F21i: a ponta fica só no preset (o .drawbrush a guarda); nenhum PNG é gravado.
+        assert(p.tip_image_path.empty() && p.params.custom_tip != nullptr);
         assert(p.params.custom_tip->Width() == want[i]->width);
         assert(p.params.custom_tip->Height() == want[i]->height);
         assert(p.params.custom_tip->Mask() == want[i]->mask);
-        // O caminho de recarga (o mesmo do draw_brushes.json) devolve a mesma ponta.
-        const auto reloaded = BrushTipFromImageFile(p.tip_image_path);
-        assert(reloaded && reloaded->Mask() == want[i]->mask);
     }
+    assert(QDir(tmp.path()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).size() == 1);   // só o .abr
 }
 
 void TestV6NamesAndLargeTip() {
@@ -83,7 +76,7 @@ void TestV6NamesAndLargeTip() {
     const TipSpec large = MakeTip(600, 12, 3, Encoding::Raw8);
     const TipSpec small = MakeTip(5, 5, 4, Encoding::PackBits8);
     const QString abr = WriteFile(tmp, "set.abr", BuildV6(6, 2, {large, small}));
-    const BrushImportReport report = BuildAbrPresets(abr, tmp.filePath("tips"));
+    const BrushImportReport report = BuildAbrPresets(abr);
     assert(report.ok && report.presets.size() == 2);
     assert(report.presets[0].name == "set 001" && report.presets[1].name == "set 002");
     for (const BrushPreset& p : report.presets) {
@@ -99,16 +92,15 @@ void TestV6NamesAndLargeTip() {
 }
 
 void TestRefusedFileWritesNothing() {
-    std::cout << "[3] arquivo recusado não cria pasta nem PNG..." << std::endl;
+    std::cout << "[3] arquivo recusado não grava nada..." << std::endl;
     QTemporaryDir tmp;
     assert(tmp.isValid());
     const QString abr = WriteFile(tmp, "lixo.abr", {0, 9, 0, 1, 2, 3});
-    const QString tips_dir = tmp.filePath("tips");
-    const BrushImportReport report = BuildAbrPresets(abr, tips_dir);
+    const BrushImportReport report = BuildAbrPresets(abr);
     assert(!report.ok && report.presets.empty() && !report.error.isEmpty());
-    assert(!QDir(tips_dir).exists());
+    assert(QDir(tmp.path()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).size() == 1);
 
-    const BrushImportReport missing = BuildAbrPresets(tmp.filePath("nao_existe.abr"), tips_dir);
+    const BrushImportReport missing = BuildAbrPresets(tmp.filePath("nao_existe.abr"));
     assert(!missing.ok && !missing.error.isEmpty());
 }
 

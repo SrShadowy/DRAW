@@ -221,15 +221,13 @@ void BrushPaletteWidget::OnCreateBrushClicked() {
     }
 }
 
-// SPEC-005/006: pontas de .abr, .gbr, .gih, .kpp e .bundle viram presets "Custom" com a ponta em PNG.
+// SPEC-005/006: pontas de .abr, .gbr, .gih, .kpp e .bundle viram presets "Custom" (a ponta fica no pincel).
 void BrushPaletteWidget::OnImportBrushesClicked() {
     const QString path = QFileDialog::getOpenFileName(
         this, "Importar Pincéis", "", BrushImportFileFilter());
     if (path.isEmpty()) return;
 
-    const QString tips_dir =
-        QDir(QString::fromStdString(BrushManager::ConfigDirectory())).filePath(QStringLiteral("tips"));
-    const BrushImportReport report = ImportBrushFile(path, tips_dir);
+    const BrushImportReport report = ImportBrushFile(path);
     if (!report.ok) {
         QMessageBox::warning(this, "Importar Pincéis", "Nenhum pincel importado.\n" + report.error);
         return;

@@ -1,7 +1,6 @@
 #include "brush_editor_dialog.hpp"
 #include "ui_brush_editor_dialog.h"
 #include "brush_mask_panel.hpp"
-#include "brush_mask_png.hpp"
 #include "brush_param_form.hpp"
 #include "brush_preview_canvas.hpp"
 #include "brush_sensors_form.hpp"
@@ -15,13 +14,10 @@
 
 #include <QColorDialog>
 #include <QDateTime>
-#include <QDir>
 #include <QImage>
 #include <QCheckBox>
 #include <QLabel>
-#include <QMessageBox>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -33,12 +29,6 @@ namespace {
 constexpr int kParamsPaneWidth = 420;
 constexpr int kTestPaneWidth = 700;
 constexpr int kSimPercent = 100;
-
-QString UniqueName(const BrushPreset& preset, const char* what) {
-    QString id = QString::fromStdString(preset.id);
-    id.replace(QRegularExpression("[^A-Za-z0-9_-]"), "_");
-    return QString("%1_%2_%3.png").arg(id.isEmpty() ? "pincel" : id, what).arg(QDateTime::currentMSecsSinceEpoch());
-}
 
 } // namespace
 
@@ -304,43 +294,23 @@ void BrushEditorDialog::SyncPanelChecks() {
     }
 }
 
-bool BrushEditorDialog::SaveDrawnMasks(const QString& config_dir) {
-    const QDir dir(config_dir);
-    if (ui_->tipPanel->IsEdited() && preset_.params.custom_tip) {
-        const QString path = dir.filePath("tips/" + UniqueName(preset_, "ponta"));
-        if (!WriteMaskPng(*preset_.params.custom_tip, path)) {
-            return false;
-        }
-        preset_.tip_image_path = path.toStdString();
-        // Ponta animada: um PNG por quadro (o 1º é o mesmo da ponta), como o .gih importado.
+void BrushEditorDialog::ForgetMaskFiles() {
+    // F21i: a ponta e a textura desenhadas ficam só no preset (o .drawbrush as guarda). Um caminho
+    // antigo apontaria para a imagem de antes da edição.
+    if (ui_->tipPanel->IsEdited()) {
+        preset_.tip_image_path.clear();
         preset_.tip_frame_paths.clear();
-        for (size_t i = 0; i < preset_.params.tip_frames.size(); ++i) {
-            const QString frame_path = i == 0 ? path
-                : dir.filePath("tips/" + UniqueName(preset_, ("quadro" + std::to_string(i + 1)).c_str()));
-            if (i > 0 && !WriteMaskPng(*preset_.params.tip_frames[i], frame_path)) {
-                return false;
-            }
-            preset_.tip_frame_paths.push_back(frame_path.toStdString());
-        }
     }
-    if (ui_->texturePanel->IsEdited() && preset_.params.texture) {
-        const QString path = dir.filePath("textures/" + UniqueName(preset_, "textura"));
-        if (!WriteMaskPng(*preset_.params.texture, path)) {
-            return false;
-        }
-        preset_.texture_path = path.toStdString();
+    if (ui_->texturePanel->IsEdited()) {
+        preset_.texture_path.clear();
     }
-    return true;
 }
 
 void BrushEditorDialog::accept() {
     // F40: garante que o que está nos campos de organização vale mesmo sem sinal de edição.
     preset_.tool_category = static_cast<ToolCategory>(ui_->comboToolCategory->currentData().toInt());
     preset_.tags = ParseBrushTags(ui_->editTags->text().toStdString());
-    if (!SaveDrawnMasks(QString::fromStdString(BrushManager::ConfigDirectory()))) {
-        QMessageBox::warning(this, tr("Salvar Pincel"), tr("Não foi possível gravar a ponta ou a textura desenhada."));
-        return;
-    }
+    ForgetMaskFiles();
     QDialog::accept();
 }
 

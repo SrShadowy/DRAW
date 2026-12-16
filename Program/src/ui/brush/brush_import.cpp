@@ -4,12 +4,10 @@
 #include "../../io/brush_pack.hpp"
 #include "abr_brush_import.hpp"
 #include "../qt_bridge/brush_tip_qt_adapter.hpp"
-#include "brush_mask_png.hpp"
 #include "brush_texture_qt.hpp"
 #include "bundle_brush_import.hpp"
 #include "kpp_brush_import.hpp"
 #include <QDateTime>
-#include <QDir>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <algorithm>
@@ -96,53 +94,33 @@ void ApplySketchAndPressure(const ImportedTip& tip, BrushParams& params) {
     }
 }
 
-// F19: a textura vira "<base>_texture.png" (mesmo formato cinza das pontas) e a máscara carregada.
-bool SaveTexture(const ImportedTexture& texture, const QString& base_path, BrushPreset& preset) {
+// F19: a textura vira máscara (mesmo formato cinza das pontas). F21i: só em memória; o pincel a guarda
+// no próprio .drawbrush (nada de PNG em textures/).
+void AdoptTexture(const ImportedTexture& texture, const std::string& name, BrushPreset& preset) {
     if (texture.image.isNull()) {
-        return true;
+        return;
     }
-    const QString png_path = base_path + "_texture.png";
-    if (!texture.image.save(png_path, "PNG")) {
-        return false;
-    }
-    preset.texture_path = png_path.toStdString();
-    preset.params.texture = TextureFromFile(png_path);
+    preset.params.texture = BrushTipFromQImage(texture.image, name, kMaxTextureDimension);
     preset.params.texture_mode = texture.mode;
     preset.params.texture_strength = std::clamp(texture.strength, kNoVariation, kFullVariation);
     preset.params.texture_min_strength_ratio = std::clamp(texture.min_strength_ratio, kNoVariation, kFullVariation);
-    return true;
 }
 
-// Um PNG por quadro: "<base>.png" e, num .gih, "<base>_f2.png"...; o preset recebe os caminhos e as
-// pontas já carregadas (mesmo caminho do draw_brushes.json ao reabrir).
-bool SaveTipImages(const ImportedTip& tip, const QString& base_path, BrushPreset& preset) {
-    std::vector<const QImage*> images = {&tip.image};
+// A ponta e, num .gih, os quadros, direto da imagem (F21i: sem PNG em tips/).
+void AdoptTipImages(const ImportedTip& tip, const std::string& name, BrushPreset& preset) {
+    preset.params.custom_tip = BrushTipFromQImage(tip.image, name);
+    if (tip.extra_frames.empty()) {
+        return;
+    }
+    preset.params.tip_frames.push_back(preset.params.custom_tip);
     for (const QImage& frame : tip.extra_frames) {
-        images.push_back(&frame);
-    }
-    for (std::size_t i = 0; i < images.size(); ++i) {
-        const QString suffix = i == 0 ? QString() : QStringLiteral("_f%1").arg(i + 1);
-        const QString png_path = base_path + suffix + ".png";
-        if (!images[i]->save(png_path, "PNG")) {
-            return false;
+        if (BrushTipPtr adopted = BrushTipFromQImage(frame, name)) {
+            preset.params.tip_frames.push_back(std::move(adopted));
         }
-        preset.tip_frame_paths.push_back(png_path.toStdString());
     }
-    preset.tip_image_path = preset.tip_frame_paths.front();
-    preset.params.custom_tip = BrushTipFromImageFile(preset.tip_image_path);
-    if (preset.tip_frame_paths.size() > 1) {
-        for (const std::string& path : preset.tip_frame_paths) {
-            if (BrushTipPtr frame = BrushTipFromImageFile(path)) {
-                preset.params.tip_frames.push_back(std::move(frame));
-            }
-        }
-    } else {
-        preset.tip_frame_paths.clear();   // ponta única: só tip_path, como antes
-    }
-    return true;
 }
 
-BrushImportReport BuildGimpBrushPresets(const QString& path, const QString& tips_dir, bool is_pipe) {
+BrushImportReport BuildGimpBrushPresets(const QString& path, bool is_pipe) {
     BrushImportReport report;
     std::vector<uint8_t> bytes;
     std::string error;
@@ -157,59 +135,24 @@ BrushImportReport BuildGimpBrushPresets(const QString& path, const QString& tips
         return report;
     }
     report.error = decode_error;   // aviso de .gih incompleto, se houver
-    AppendTipPresets({tip}, path, tips_dir, report);
+    AppendTipPresets({tip}, path, report);
     return report;
 }
 
-// F21c: um pincel lido de .drawbrush/.drawbrushes vira preset novo; as máscaras voltam a PNG (tips/ e
-// textures/) como no restante da importação. false = PNG não gravado (motivo em report.error).
-bool AdoptDrawBrushPreset(BrushPreset preset, const QString& base, const QString& tips_dir,
-                          BrushImportReport& report) {
+// F21c: um pincel lido de .drawbrush/.drawbrushes vira preset novo. As máscaras já vêm no arquivo e
+// ficam só no preset (F21i: o armazenamento as guarda; nada de PNG em tips/ ou textures/).
+void AdoptDrawBrushPreset(BrushPreset preset, const QString& base, BrushImportReport& report) {
     // Importar cria um pincel novo: id próprio (o do arquivo pode colidir com um embutido ou já
     // existir, ex.: ao reimportar o .drawbrush de um pincel embutido).
     preset.id = ("import_" + base).toStdString();
-    const QDir tips(tips_dir);
-    const QDir config = QFileInfo(tips_dir).absoluteDir();
-    const QDir textures(config.filePath(QStringLiteral("textures")));
-
-    if (preset.params.custom_tip) {
-        const QString tip_path = tips.filePath(base + QStringLiteral("_tip.png"));
-        if (!WriteMaskPng(*preset.params.custom_tip, tip_path)) {
-            report.error = QStringLiteral("Não foi possível gravar a ponta importada.");
-            return false;
-        }
-        preset.tip_image_path = tip_path.toStdString();
-        preset.tip_frame_paths.clear();
-        if (preset.params.tip_frames.size() > 1) {
-            for (std::size_t i = 0; i < preset.params.tip_frames.size(); ++i) {
-                QString frame_path = tip_path;
-                if (i > 0) {
-                    frame_path = tips.filePath(base + QStringLiteral("_f%1.png").arg(i + 1));
-                    if (!WriteMaskPng(*preset.params.tip_frames[i], frame_path)) {
-                        report.error = QStringLiteral("Não foi possível gravar os quadros importados.");
-                        return false;
-                    }
-                }
-                preset.tip_frame_paths.push_back(frame_path.toStdString());
-            }
-        }
-    }
-
-    if (preset.params.texture) {
-        const QString texture_path = textures.filePath(base + QStringLiteral("_texture.png"));
-        if (!WriteMaskPng(*preset.params.texture, texture_path)) {
-            report.error = QStringLiteral("Não foi possível gravar a textura importada.");
-            return false;
-        }
-        preset.texture_path = texture_path.toStdString();
-    }
-
+    preset.tip_image_path.clear();
+    preset.tip_frame_paths.clear();
+    preset.texture_path.clear();
     preset.is_builtin = false;
     report.presets.push_back(std::move(preset));
-    return true;
 }
 
-BrushImportReport BuildDrawBrushPreset(const QString& path, const QString& tips_dir) {
+BrushImportReport BuildDrawBrushPreset(const QString& path) {
     BrushImportReport report;
     BrushPreset preset;
     if (!LoadBrushFile(path.toStdString(), preset)) {
@@ -220,12 +163,13 @@ BrushImportReport BuildDrawBrushPreset(const QString& path, const QString& tips_
         preset.name = FileSafeStem(path).toStdString();
     }
     const QString base = QString("%1_%2").arg(FileSafeStem(path)).arg(QDateTime::currentMSecsSinceEpoch());
-    report.ok = AdoptDrawBrushPreset(std::move(preset), base, tips_dir, report);
+    AdoptDrawBrushPreset(std::move(preset), base, report);
+    report.ok = true;
     return report;
 }
 
-// F21i: pacote .drawbrushes, cada entrada como um .drawbrush (id novo, máscaras em PNG).
-BrushImportReport BuildDrawBrushPackPresets(const QString& path, const QString& tips_dir) {
+// F21i: pacote .drawbrushes, cada entrada como um .drawbrush (id novo, máscaras no preset).
+BrushImportReport BuildDrawBrushPackPresets(const QString& path) {
     BrushImportReport report;
     BrushPackReadResult pack = LoadBrushPack(path.toStdString());
     if (!pack.ok) {
@@ -240,10 +184,7 @@ BrushImportReport BuildDrawBrushPackPresets(const QString& path, const QString& 
             preset.name = QString("%1 %2").arg(FileSafeStem(path)).arg(i + 1).toStdString();
         }
         const QString base = QString("%1_%2_%3").arg(FileSafeStem(path), stamp).arg(i + 1);
-        if (!AdoptDrawBrushPreset(std::move(preset), base, tips_dir, report)) {
-            report.presets.clear();
-            return report;
-        }
+        AdoptDrawBrushPreset(std::move(preset), base, report);
     }
     report.ok = !report.presets.empty();
     return report;
@@ -258,25 +199,25 @@ QString BrushImportFileFilter() {
         "Photoshop (*.abr);;GIMP / Krita (*.gbr *.gih);;Krita (*.kpp *.bundle);;Todos os Arquivos (*.*)");
 }
 
-BrushImportReport ImportBrushFile(const QString& path, const QString& tips_dir) {
+BrushImportReport ImportBrushFile(const QString& path) {
     const QString suffix = QFileInfo(path).suffix().toLower();
     if (suffix == "drawbrush") {
-        return BuildDrawBrushPreset(path, tips_dir);
+        return BuildDrawBrushPreset(path);
     }
     if (suffix == "drawbrushes") {
-        return BuildDrawBrushPackPresets(path, tips_dir);
+        return BuildDrawBrushPackPresets(path);
     }
     if (suffix == "abr") {
-        return BuildAbrPresets(path, tips_dir);
+        return BuildAbrPresets(path);
     }
     if (suffix == "gbr" || suffix == "gih") {
-        return BuildGimpBrushPresets(path, tips_dir, suffix == "gih");
+        return BuildGimpBrushPresets(path, suffix == "gih");
     }
     if (suffix == "kpp") {
-        return BuildKppPresets(path, tips_dir);
+        return BuildKppPresets(path);
     }
     if (suffix == "bundle") {
-        return BuildBundlePresets(path, tips_dir);
+        return BuildBundlePresets(path);
     }
     BrushImportReport report;
     report.error = QStringLiteral("Formato não suportado: .%1 (aceitos: .drawbrush, .drawbrushes, .abr, .gbr, .gih, .kpp, .bundle).").arg(suffix);
@@ -316,15 +257,7 @@ QImage CoverageToGrayImage(int width, int height, const uint8_t* coverage) {
     return image;
 }
 
-void AppendTipPresets(const std::vector<ImportedTip>& tips, const QString& source_path,
-                      const QString& tips_dir, BrushImportReport& report) {
-    const bool needs_dir = std::any_of(tips.begin(), tips.end(),
-                                       [](const ImportedTip& tip) { return !tip.image.isNull(); });
-    if (needs_dir && !QDir().mkpath(tips_dir)) {
-        report.error = QStringLiteral("Não foi possível criar a pasta de pontas: %1").arg(tips_dir);
-        report.ok = !report.presets.empty();
-        return;
-    }
+void AppendTipPresets(const std::vector<ImportedTip>& tips, const QString& source_path, BrushImportReport& report) {
     const QString display_stem = QFileInfo(source_path).completeBaseName();
     const QString stamp = QString::number(QDateTime::currentMSecsSinceEpoch());
     const QString file_prefix = FileSafeStem(source_path) + "_" + stamp + "_";
@@ -342,20 +275,11 @@ void AppendTipPresets(const std::vector<ImportedTip>& tips, const QString& sourc
         preset.params.spacing = SpacingFraction(tip.spacing);
         ApplyVariation(tip.variation, preset.params);
         ApplySketchAndPressure(tip, preset.params);
-        const QString base_path = QDir(tips_dir).filePath(file_prefix + IndexText(index));
-        const bool needs_files = !tip.image.isNull() || !tip.texture.image.isNull();
-        if (needs_files && !QDir().mkpath(tips_dir)) {
-            report.error = QStringLiteral("Não foi possível criar a pasta de pontas: %1").arg(tips_dir);
-            ++report.skipped_invalid;
-            continue;
+        const std::string mask_name = (file_prefix + IndexText(index)).toStdString();
+        if (!tip.image.isNull()) {
+            AdoptTipImages(tip, mask_name, preset);
         }
-        const bool tip_saved = tip.image.isNull() || SaveTipImages(tip, base_path, preset);
-        if (!tip_saved || !SaveTexture(tip.texture, base_path, preset)) {
-            report.error = QStringLiteral("Falha ao gravar a ponta de \"%1\".")
-                               .arg(QString::fromStdString(preset.name));
-            ++report.skipped_invalid;
-            continue;
-        }
+        AdoptTexture(tip.texture, mask_name, preset);
         report.presets.push_back(std::move(preset));
     }
     report.ok = !report.presets.empty();

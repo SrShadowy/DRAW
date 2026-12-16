@@ -185,16 +185,17 @@ void TestMasks() {
     assert(tex_editor->Mask()[55 * tw + (tw - 3)] > 0);
     assert(dlg.GetPreset().params.texture && dlg.GetPreset().params.texture_strength > 0);
 
-    // Salvar: PNG gravado e relido dá a mesma máscara.
-    QTemporaryDir dir;
-    assert(dlg.SaveDrawnMasks(dir.path()));
+    // Salvar (F21i): nada de PNG; o caminho antigo some e o .drawbrush guarda as máscaras.
+    dlg.ForgetMaskFiles();
     const BrushPreset saved = dlg.GetPreset();
-    assert(QFileInfo::exists(QString::fromStdString(saved.tip_image_path)));
-    assert(QFileInfo::exists(QString::fromStdString(saved.texture_path)));
-    const auto tip_back = BrushTipFromImageFile(saved.tip_image_path);
-    const auto tex_back = TextureFromFile(QString::fromStdString(saved.texture_path));
-    assert(tip_back && tip_back->Mask() == tip_editor->Mask());
-    assert(tex_back && tex_back->Mask() == tex_editor->Mask());
+    assert(saved.tip_image_path.empty() && saved.texture_path.empty());
+    QTemporaryDir dir;
+    const std::string file = dir.filePath("salvo.drawbrush").toStdString();
+    BrushPreset back;
+    assert(SaveBrushFile(file, saved) && LoadBrushFile(file, back));
+    assert(back.params.custom_tip && back.params.custom_tip->Mask() == tip_editor->Mask());
+    assert(back.params.texture && back.params.texture->Mask() == tex_editor->Mask());
+    assert(QDir(dir.path()).entryList({"*.png"}, QDir::Files).isEmpty());
 
     // "Ponta redonda": volta a ponta padrão.
     tip->findChild<QPushButton*>("btnRemove")->click();
@@ -223,13 +224,17 @@ void TestFrames() {
     tip->findChild<QPushButton*>("btnFrameRemove")->click();      // tira o selecionado (o 4º)
     assert(tip->FrameCount() == 3);
 
-    QTemporaryDir dir;
-    assert(dlg.SaveDrawnMasks(dir.path()));
+    // Salvar (F21i): os quadros ficam no preset e voltam do .drawbrush, sem PNG.
+    dlg.ForgetMaskFiles();
     const BrushPreset saved = dlg.GetPreset();
-    assert(saved.tip_frame_paths.size() == 3 && saved.tip_frame_paths[0] == saved.tip_image_path);
-    for (size_t i = 0; i < saved.tip_frame_paths.size(); ++i) {
-        const auto back = BrushTipFromImageFile(saved.tip_frame_paths[i]);
-        assert(back && back->Mask() == saved.params.tip_frames[i]->Mask());
+    assert(saved.tip_frame_paths.empty() && saved.tip_image_path.empty());
+    QTemporaryDir dir;
+    const std::string file = dir.filePath("quadros.drawbrush").toStdString();
+    BrushPreset back;
+    assert(SaveBrushFile(file, saved) && LoadBrushFile(file, back));
+    assert(back.params.tip_frames.size() == 3);
+    for (size_t i = 0; i < back.params.tip_frames.size(); ++i) {
+        assert(back.params.tip_frames[i]->Mask() == saved.params.tip_frames[i]->Mask());
     }
     // Ordem em sequência e a fita vêm do catálogo (sem código de interface à parte).
     assert(dlg.Form()->ControlFor(BrushParamId::TipFrameOrder) != nullptr);
@@ -514,7 +519,7 @@ void TestSelectionSource() {
 }
 
 void TestDrawBrushImport() {
-    std::cout << "[15] importar .drawbrush: id novo e mascara gravada em tips (F21c/F21i)\n";
+    std::cout << "[15] importar .drawbrush: id novo e mascara no preset, sem PNG (F21c/F21i)\n";
     BrushPreset preset;
     preset.id = "builtin_oil_pigment";   // id de embutido: não pode ser reutilizado
     preset.name = "Pincel importado";
@@ -524,14 +529,13 @@ void TestDrawBrushImport() {
     const QString path = dir.filePath("teste.drawbrush");
     assert(SaveBrushFile(path.toStdString(), preset));
 
-    const BrushImportReport report = ImportBrushFile(path, dir.filePath("tips"));
+    const BrushImportReport report = ImportBrushFile(path);
     assert(report.ok && report.presets.size() == 1 && report.error.isEmpty());
     const BrushPreset& imported = report.presets[0];
     assert(imported.id != preset.id && imported.id.rfind("import_", 0) == 0);
-    assert(imported.name == preset.name && !imported.tip_image_path.empty());
-    assert(QFileInfo::exists(QString::fromStdString(imported.tip_image_path)));
-    const auto back = BrushTipFromImageFile(imported.tip_image_path);
-    assert(back && back->Mask() == preset.params.custom_tip->Mask());
+    assert(imported.name == preset.name && imported.tip_image_path.empty());
+    assert(imported.params.custom_tip && imported.params.custom_tip->Mask() == preset.params.custom_tip->Mask());
+    assert(QDir(dir.path()).entryList(QDir::Files) == QStringList({"teste.drawbrush"}));   // nada gravado ao lado
 }
 
 } // namespace

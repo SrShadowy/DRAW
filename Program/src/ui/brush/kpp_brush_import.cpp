@@ -214,7 +214,7 @@ bool ParseKppPreset(const QByteArray& file_bytes, const KppTipLookup& lookup, Im
     return true;
 }
 
-BrushImportReport BuildKppPresets(const QString& kpp_path, const QString& tips_dir) {
+BrushImportReport BuildKppPresets(const QString& kpp_path) {
     BrushImportReport report;
     QFile file(kpp_path);
     if (file.size() > kKppMaxFileBytes || !file.open(QIODevice::ReadOnly)) {
@@ -228,7 +228,7 @@ BrushImportReport BuildKppPresets(const QString& kpp_path, const QString& tips_d
         report.skipped_invalid = 1;
         return report;
     }
-    AppendTipPresets({tip}, kpp_path, tips_dir, report);
+    AppendTipPresets({tip}, kpp_path, report);
     return report;
 }
 

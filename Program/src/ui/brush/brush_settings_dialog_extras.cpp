@@ -1,9 +1,8 @@
 #include "brush_settings_dialog.hpp"
 #include "brush_settings_percent.hpp"
 #include "brush_texture_qt.hpp"
-#include "../../brush/brush_manager.hpp"
-#include <QDateTime>
-#include <QDir>
+#include "../qt_bridge/brush_tip_qt_adapter.hpp"
+#include <QFileInfo>
 #include <QFileDialog>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -128,19 +127,13 @@ void BrushSettingsDialog::OnImportTextureClicked() {
                                                       "Imagens (*.png *.jpg *.jpeg *.bmp);;Todos os Arquivos (*.*)");
     if (path.isEmpty()) return;
     const QImage mask = PatternToTextureImage(QImage(path), PatternAdjust{});
-    const QString dir = QDir(QString::fromStdString(BrushManager::ConfigDirectory())).filePath("textures");
-    const QString target =
-        QDir(dir).filePath(QString("texture_%1.png").arg(QDateTime::currentMSecsSinceEpoch()));
     if (mask.isNull()) {
         QMessageBox::warning(this, "Importar Textura", "Não foi possível ler a imagem:\n" + path);
         return;
     }
-    if (!QDir().mkpath(dir) || !mask.save(target, "PNG")) {
-        QMessageBox::warning(this, "Importar Textura", "Não foi possível gravar a textura em:\n" + dir);
-        return;
-    }
-    preset_.params.texture = TextureFromFile(target);
-    preset_.texture_path = target.toStdString();
+    // F21i: a textura fica só no pincel (o .drawbrush a guarda); nada de PNG em textures/.
+    preset_.params.texture = BrushTipFromQImage(mask, QFileInfo(path).baseName().toStdString(), kMaxTextureDimension);
+    preset_.texture_path.clear();
     if (preset_.params.texture_strength <= 0) {
         slider_texture_strength_->setValue(kPercentScale);   // textura recém-importada começa visível
     }

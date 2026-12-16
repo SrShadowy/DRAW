@@ -104,7 +104,6 @@ target_sources(draw_ui PRIVATE
     brush/brush_stroke_thumbnail.cpp
     brush/brush_mask_editor.cpp
     brush/brush_mask_panel.cpp
-    brush/brush_mask_png.cpp
     brush/brush_selection_source.cpp
     brush/brush_texture_recipe_form.cpp
     brush/brush_tip_recipe_form.cpp

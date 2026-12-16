@@ -127,7 +127,7 @@ bool IsKritaBundle(const ZipArchive& zip) {
 
 } // namespace
 
-BrushImportReport BuildBundlePresets(const QString& bundle_path, const QString& tips_dir) {
+BrushImportReport BuildBundlePresets(const QString& bundle_path) {
     BrushImportReport report;
     std::vector<uint8_t> bytes;
     std::string error;
@@ -149,7 +149,7 @@ BrushImportReport BuildBundlePresets(const QString& bundle_path, const QString& 
     if (tips.empty() && report.error.isEmpty()) {
         report.error = QStringLiteral("O .bundle não tem presets nem pontas de pincel.");
     }
-    AppendTipPresets(tips, bundle_path, tips_dir, report);
+    AppendTipPresets(tips, bundle_path, report);
     return report;
 }
 

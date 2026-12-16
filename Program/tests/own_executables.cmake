@@ -35,7 +35,6 @@ draw_finalize_suite(test_suite_brush_import Qt6::Gui)
 target_sources(test_suite_brush_import PRIVATE
     ${DRAW_SRC}/ui/brush/abr_brush_import.cpp
     ${DRAW_SRC}/ui/brush/brush_import.cpp
-    ${DRAW_SRC}/ui/brush/brush_mask_png.cpp
     ${DRAW_SRC}/ui/brush/kpp_brush_import.cpp
     ${DRAW_SRC}/ui/brush/kpp_dynamics.cpp
     ${DRAW_SRC}/ui/brush/brush_texture_qt.cpp

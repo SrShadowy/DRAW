@@ -21,7 +21,7 @@
 
 ---
 
-## F21 — Editor de Pincel completo [EM ANDAMENTO]
+## F21 — Editor de Pincel completo [ENTREGUE — última parte (F21i) em 2026-12-16]
 
 Pedido em 2026-12-09. Objetivo: um editor onde a pessoa **desenha o próprio pincel** (ponta e textura),
 mexe em todas as opções do motor, cria efeitos e dinâmicas no nível dos pincéis do Krita e, no fim,
@@ -43,9 +43,16 @@ traços (F21h). Falta parar de gravar PNG no editor/importação.
 - [x] **F21h — Tinta molhada entre traços.** Feita em 2026-12-11 ([ADR 002](adr/002-tinta-molhada.md),
   medições e limitações em `done.md`). Pendência declarada: no coop, desfazer não devolve a umidade.
 
-- [ ] **F21i (resto).** Feito em 2026-12-11: pacote `.drawbrushes` no "Importar" e em "Exportar
-  Pincéis Personalizados" (ver F21i em `done.md`). Falta: editor e importação deixarem de gravar PNG
-  em `tips/`/`textures/` (o armazenamento por pincel já guarda as máscaras).
+- [x] **F21i (resto) (2026-12-16).** Feito em 2026-12-11: pacote `.drawbrushes` no "Importar" e em
+  "Exportar Pincéis Personalizados" (ver F21i em `done.md`). Em 2026-12-16: nada mais grava PNG em
+  `tips/`/`textures/`. O editor (`ForgetMaskFiles` no lugar de `SaveDrawnMasks`), a importação de
+  `.drawbrush`/`.drawbrushes`, a de `.abr`/`.gbr`/`.gih`/`.kpp`/`.bundle` (máscara direto da imagem
+  por `BrushTipFromQImage`, sem a ida e volta pelo PNG) e o "Importar Textura" do diálogo antigo
+  deixam a máscara só no preset; o `.drawbrush` de cada pincel a guarda. `brush_mask_png.*` saiu (sem
+  uso) e `ImportBrushFile` e os `Build*Presets` perderam o parâmetro `tips_dir`. Pincel antigo que
+  aponta para um PNG continua abrindo: a migração do `draw_brushes.json` e o JSON ainda leem o
+  caminho. Os testes `BrushEditor`, `AbrImport` e `KritaBrushImport` agora conferem que a máscara
+  está no preset (igual à de antes) e que nenhum arquivo foi gravado ao lado.
 
 ### Gate de saída (por sub-fase)
 

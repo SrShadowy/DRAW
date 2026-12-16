@@ -11,7 +11,8 @@
 namespace Draw {
 
 // Importar pincéis de outros programas (SPEC-005 .abr, SPEC-006 .gbr/.gih/.kpp): cada ponta vira um
-// PNG em `tips_dir` e um preset "Custom". Nada aqui toca no BrushManager: quem chama decide.
+// preset "Custom" com a máscara em memória (F21i: o armazenamento a guarda no .drawbrush; nada é
+// gravado em tips/). Nada aqui toca no BrushManager nem no disco: quem chama decide.
 
 inline constexpr int kImportMaxBrushSizePx = 5000;   // mesmo teto do redimensionar pelo teclado
 inline constexpr int kImportMinSpacingPercent = 1;
@@ -74,15 +75,14 @@ struct ImportedTip {
 // Formatos aceitos, para o diálogo de arquivo.
 [[nodiscard]] QString BrushImportFileFilter();
 // Despacha pela extensão (.abr, .gbr, .gih, .kpp, .bundle).
-[[nodiscard]] BrushImportReport ImportBrushFile(const QString& path, const QString& tips_dir);
+[[nodiscard]] BrushImportReport ImportBrushFile(const QString& path);
 
 // Cinza = 255 − cobertura, opaco: o BrushTipFromImageFile devolve exatamente a cobertura.
 [[nodiscard]] QImage CoverageToGrayImage(int width, int height, const uint8_t* coverage);
 // .gbr ou .gih em memória (também usado para a ponta embutida num .kpp). .gih: todos os quadros
 // (até kMaxImportedTipFrames), sorteados por carimbo.
 bool DecodeGimpBrush(const uint8_t* data, std::size_t size, bool is_pipe, ImportedTip& out, QString& error);
-// Grava as pontas e acrescenta os presets ao relatório (ok = há presets).
-void AppendTipPresets(const std::vector<ImportedTip>& tips, const QString& source_path,
-                      const QString& tips_dir, BrushImportReport& report);
+// Converte as pontas e acrescenta os presets ao relatório (ok = há presets).
+void AppendTipPresets(const std::vector<ImportedTip>& tips, const QString& source_path, BrushImportReport& report);
 
 } // namespace Draw

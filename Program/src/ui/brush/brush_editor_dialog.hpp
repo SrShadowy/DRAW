@@ -39,9 +39,9 @@ public:
     // F21c: controles escolhidos para NÃO aparecer no painel da ferramenta neste pincel.
     [[nodiscard]] std::vector<BrushParamId> ToolPanelHidden() const { return preset_.tool_panel_hidden; }
 
-    // Grava as máscaras desenhadas (PNG em `dir`/tips e `dir`/textures) e atualiza os caminhos do
-    // preset. Chamado no Salvar; público para os testes. false = não conseguiu gravar.
-    bool SaveDrawnMasks(const QString& config_dir);
+    // F21i: a ponta e a textura desenhadas ficam só no preset (nada de PNG); esquece os caminhos
+    // antigos das que foram editadas. Chamado no Salvar; público para os testes.
+    void ForgetMaskFiles();
 
 protected:
     void accept() override;

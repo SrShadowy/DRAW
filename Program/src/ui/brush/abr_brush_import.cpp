@@ -3,7 +3,7 @@
 
 namespace Draw {
 
-BrushImportReport BuildAbrPresets(const QString& abr_path, const QString& tips_dir) {
+BrushImportReport BuildAbrPresets(const QString& abr_path) {
     BrushImportReport report;
     const AbrReadResult read = ReadAbrFile(abr_path.toStdString());
     report.error = QString::fromStdString(read.error);
@@ -22,7 +22,7 @@ BrushImportReport BuildAbrPresets(const QString& abr_path, const QString& tips_d
         }
         tips.push_back(std::move(tip));
     }
-    AppendTipPresets(tips, abr_path, tips_dir, report);
+    AppendTipPresets(tips, abr_path, report);
     return report;
 }
 
