@@ -3,12 +3,36 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <vector>
 
 namespace Draw {
 
 namespace {
 
 constexpr int kRgbaChannels = 4;
+constexpr int kAlphaChannel = 3;
+constexpr uint32_t kOpaque = 255;
+constexpr uint32_t kHalfOpaque = kOpaque / 2;
+
+// Cada pixel (alfa reto) por cima do papel: "source over" com o papel embaixo.
+void PutPaperUnder(std::vector<uint8_t>& rgba, Color32 paper) {
+    const uint8_t paper_rgb[] = {paper.r, paper.g, paper.b};
+    const uint32_t paper_a = paper.a;
+    for (size_t idx = 0; idx < rgba.size(); idx += kRgbaChannels) {
+        const uint32_t a = rgba[idx + kAlphaChannel];
+        if (a == kOpaque) {
+            continue;
+        }
+        // Peso do papel = alfa do papel × o que a imagem deixa passar.
+        const uint32_t under = (paper_a * (kOpaque - a) + kHalfOpaque) / kOpaque;
+        const uint32_t out_a = a + under;
+        for (int c = 0; c < kAlphaChannel; ++c) {
+            const uint32_t sum = rgba[idx + c] * a + paper_rgb[c] * under;
+            rgba[idx + c] = static_cast<uint8_t>(out_a == 0 ? 0 : (sum + out_a / 2) / out_a);
+        }
+        rgba[idx + kAlphaChannel] = static_cast<uint8_t>(out_a);
+    }
+}
 
 } // namespace
 
@@ -22,17 +46,6 @@ RasterImageBuffer ImageExporter::RenderToRgba(const Canvas& canvas, bool flatten
     out.height = h;
     out.rgba8888.assign(pixel_count * kRgbaChannels, 0);
 
-    if (flatten_paper) {
-        const Color32 paper = canvas.PaperColor();
-        for (size_t i = 0; i < pixel_count; ++i) {
-            const size_t idx = i * kRgbaChannels;
-            out.rgba8888[idx + 0] = paper.r;
-            out.rgba8888[idx + 1] = paper.g;
-            out.rgba8888[idx + 2] = paper.b;
-            out.rgba8888[idx + 3] = paper.a;
-        }
-    }
-
     TileSurface surface;
     surface.data = out.rgba8888.data();
     surface.bytes_per_line = w * kRgbaChannels;
@@ -42,6 +55,11 @@ RasterImageBuffer ImageExporter::RenderToRgba(const Canvas& canvas, bool flatten
 
     Renderer renderer;
     renderer.CompositeRect(canvas, surface, RectI(0, 0, w, h));
+    // O compositor grava a imagem por cima de tudo (não mistura com o que já estava na superfície):
+    // o papel entra depois, por baixo da imagem composta.
+    if (flatten_paper) {
+        PutPaperUnder(out.rgba8888, canvas.PaperColor());
+    }
     return out;
 }
 

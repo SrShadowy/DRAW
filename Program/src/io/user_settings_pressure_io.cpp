@@ -48,6 +48,14 @@ void UserSettingsPressureIO::Write(std::ostream& out, const std::vector<CurvePoi
     out.write(reinterpret_cast<const char*>(&chunk), sizeof(chunk));
 }
 
+size_t UserSettingsPressureIO::ChunkBytes(const uint8_t* data, size_t size) noexcept {
+    if (!data || size < sizeof(PressureChunk) ||
+        std::memcmp(data, kPressureChunkMagic, sizeof(kPressureChunkMagic)) != 0) {
+        return 0;
+    }
+    return sizeof(PressureChunk);
+}
+
 bool UserSettingsPressureIO::Read(const uint8_t* data, size_t size, std::vector<CurvePoint>& out) {
     if (!data || size < sizeof(PressureChunk)) {
         return false;

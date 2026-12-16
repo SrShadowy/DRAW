@@ -22,6 +22,8 @@ public:
     // Ausente, de outra versão, truncado, com CRC errado ou curva inválida devolve false sem tocar
     // em `out`.
     static bool Read(const uint8_t* data, size_t size, std::vector<CurvePoint>& out);
+    // Bytes do apêndice que começa em `data` (0 se não houver), para achar o seguinte (F42).
+    [[nodiscard]] static size_t ChunkBytes(const uint8_t* data, size_t size) noexcept;
 };
 
 } // namespace Draw

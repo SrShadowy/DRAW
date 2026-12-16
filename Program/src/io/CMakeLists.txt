@@ -25,6 +25,7 @@ target_sources(draw_engine PRIVATE
     sai2_writer.cpp
     raster_image_codec.cpp
     image_exporter.cpp
+    layer_export.cpp
     atomic_file.cpp
     brush_file.cpp
     brush_pack.cpp
@@ -38,6 +39,7 @@ target_sources(draw_engine PRIVATE
     user_settings_bucket_io.cpp
     user_settings_palette_io.cpp
     user_settings_shape_io.cpp
+    user_settings_export_io.cpp
     user_settings_update_io.cpp
     user_settings_input_io.cpp
     user_settings_color_io.cpp

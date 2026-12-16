@@ -237,25 +237,6 @@ bool DocumentController::SaveFileAs(StartMain& window, int doc_index) {
     return false;
 }
 
-void DocumentController::ExportImage(StartMain& window) {
-    int cur_idx = window.doc_tabs_ ? window.doc_tabs_->currentIndex() : 0;
-    QString def_name = (cur_idx >= 0 && cur_idx < static_cast<int>(window.docs_.size()))
-        ? QFileInfo(window.docs_[cur_idx].title.section(' ', 0, 0)).baseName() + ".png"
-        : "imagem.png";
-
-    QString filter = "Imagem PNG (*.png);;Imagem JPEG (*.jpg *.jpeg);;Bitmap (*.bmp);;Todos (*.*)";
-    QString path = QFileDialog::getSaveFileName(&window, "Exportar Imagem", def_name, filter);
-    if (path.isEmpty()) {
-        return;
-    }
-
-    if (IsOk(window.file_manager_.ExportImage(path.toStdString(), *window.canvas_, true))) {
-        QMessageBox::information(&window, "Exportação Concluída", "Imagem exportada com sucesso:\n" + path);
-    } else {
-        QMessageBox::critical(&window, "Erro na Exportação", "Falha ao renderizar e exportar a imagem.");
-    }
-}
-
 void DocumentController::CloseActiveTab(StartMain& window) {
     if (window.doc_tabs_) {
         window.OnTabCloseRequested(window.doc_tabs_->currentIndex());

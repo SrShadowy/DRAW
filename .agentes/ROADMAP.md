@@ -832,7 +832,7 @@ apresentação (I7). Simetria e encaixe mudam pixels e precisam ser determiníst
 
 ---
 
-## F42 — Exportação sem drama [PLANEJADA]
+## F42 — Exportação sem drama [EM ANDAMENTO — F42a e F42b entregues em 2026-12-16]
 
 Pedido do usuário em 2026-12-11: "Exportação sem drama. PSD, PNG com transparência, PDF, SVG, e
 'exportar camada por camada' que funcione." Peso G. Não muda o documento, o undo nem o coop: é só
@@ -852,14 +852,27 @@ faltam.
   ideia para não pegar um estado pela metade.
 
 **Sub-fases** (nesta ordem):
-- [ ] **F42a — PNG com transparência de verdade.** Checkbox "fundo transparente" (desliga o papel),
-  prévia com xadrez e memória da última escolha; escala/DPI. Gate: alfa do PNG comparado pixel a
-  pixel com o compositor sem papel; papel ligado = pixels de hoje.
-- [ ] **F42b — Exportar camada por camada.** Um arquivo por camada (nome, pasta, numeração estável
-  por `Layer::Id()`), com opacidade e máscara; escolher visíveis, todas ou selecionadas. Declarar o
-  que se perde (modos de mesclagem fora do app, grupos, clipping) e como pastas viram prefixo. Gate:
-  a soma das camadas exportadas recompõe o PNG achatado (hash por ladrilho,
-  `tests/canvas_pixel_hash.hpp`); nenhum pixel do documento muda.
+- [x] **F42a — PNG com transparência de verdade (2026-12-16).** Diálogo "Exportar Imagem"
+  (`ui/dialogs/export_dialog`, fluxo em `ui/document/document_export.cpp`) com formato (PNG/JPEG/BMP)
+  e "Fundo transparente" (só PNG), lembrando a última escolha (`settings.bin`, apêndice `DRAWEXP1`
+  depois do da curva de pressão, `io/user_settings_export_io`). **Correção achada no caminho:** o
+  "papel" nunca entrava na exportação: o compositor grava a imagem por cima da superfície
+  (memcpy em `WriteTileSurfaceRegion`) e apagava o papel pintado antes, então o PNG saía sempre
+  transparente onde não havia tinta, mesmo com papel branco. Agora o papel entra **depois**, por
+  baixo (`PutPaperUnder` em `io/image_exporter.cpp`). Por isso o gate "papel ligado = pixels de
+  hoje" não vale: hoje era o papel ausente. GoldenReplay e o golden do Linework **não foram
+  regenerados**: foram gravados sem papel e agora pedem "sem papel" explicitamente (mesmos bytes).
+  Ficou para a F42f: prévia com xadrez e escala/DPI.
+- [x] **F42b — Exportar camada por camada (2026-12-16).** Decisões do usuário: escolher no diálogo
+  (visíveis por padrão, todas ou selecionadas no painel; pasta selecionada leva o que tem dentro),
+  pasta vira **prefixo** no nome ("Pasta - Camada"), cada arquivo **como aparece** (opacidade da
+  camada × pastas acima e máscara aplicadas, em Normal), e liberado na sala do coop. Motor em
+  `io/layer_export` (sem Qt): `PlanLayerExport` (nomes limpos para o sistema de arquivos; repetido
+  ganha `_<id>`), `RenderLayerToRgba` (a camada num canvas à parte, dividindo ladrilhos) e
+  `ExportLayersToFolder` (erro por arquivo sem parar os outros). Modo de mesclagem e recorte não
+  saem (declarado no tooltip e na ficha 05). Gate: a pilha dos arquivos recompõe a imagem sem papel
+  com diferença ≤ 2 por canal (a opacidade aplicada antes, no arquivo, arredonda diferente de
+  aplicá-la na mistura; por isso não é hash exato) e o documento não muda (hash). Teste `ExportUi`.
 - [ ] **F42c — PDF.** PDF raster (uma página por documento, ou uma por camada/página escolhida), com
   tamanho de página, margem e compressão Flate; escritor em C++ puro em `io/` (sem Qt, G3 = 0), com
   o documento lido por snapshot. Gate: abre em dois leitores, página e pixels conferidos; sem
@@ -883,7 +896,8 @@ faltam.
   cancelada libera o buffer.
 - G3 = 0, G4 vazio, G5 vazio, G6 = 1, G7 sem crescimento; Windows/Wine com o mesmo resultado.
 
-**Decisões em aberto (responder antes da F42a):**
+**Decisões** (1 e 4 respondidas em 2026-12-16: escolher no diálogo, prefixo, como aparece; coop
+liberado):
 1. Camada por camada: visíveis (proposta), todas, ou selecionadas? Grupos: pasta real ou prefixo?
 2. PDF raster (proposta) ou vetorial para Linework?
 3. SVG: camadas raster embutidas (proposta) ou só Linework vetorial?

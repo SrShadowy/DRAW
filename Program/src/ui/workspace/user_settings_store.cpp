@@ -80,6 +80,14 @@ void UserSettingsStore::UpdateColorWheelShape(ColorWheelShape shape) {
     bucket_save_timer_.start();
 }
 
+void UserSettingsStore::UpdateExportOptions(const ExportSettings& options) {
+    if (options == settings_.export_options) {
+        return;
+    }
+    settings_.export_options = options;
+    bucket_save_timer_.start();
+}
+
 void UserSettingsStore::AddRecentFile(const QString& path) {
     RecentFilesData updated = settings_.recent_files;
     UserSettingsRecentIO::Add(updated, path.toStdString());

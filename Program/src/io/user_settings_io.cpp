@@ -135,6 +135,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsColorIO::Write(writer.Stream(), sane.color_picker);            // F43
     UserSettingsRecentIO::Write(writer.Stream(), sane.recent_files);           // F50
     UserSettingsPressureIO::Write(writer.Stream(), sane.input.pressure_curve); // F49
+    UserSettingsExportIO::Write(writer.Stream(), sane.export_options);         // F42
     return writer.Commit() == Status::Success;
 }
 
@@ -232,6 +233,10 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
                                                                             bytes.size() - recent_at);
     UserSettingsPressureIO::Read(bytes.data() + pressure_at, bytes.size() - pressure_at,
                                  s.input.pressure_curve);
+    // F42: depois da curva de pressão. Ausente/corrompido = exportação de fábrica.
+    const size_t export_at = pressure_at + UserSettingsPressureIO::ChunkBytes(bytes.data() + pressure_at,
+                                                                              bytes.size() - pressure_at);
+    UserSettingsExportIO::Read(bytes.data() + export_at, bytes.size() - export_at, s.export_options);
     Sanitize(s);
     out = std::move(s);
     return true;

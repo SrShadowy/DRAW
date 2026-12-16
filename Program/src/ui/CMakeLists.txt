@@ -50,6 +50,7 @@ target_sources(draw_ui PRIVATE
     document/save_format_warnings.cpp
     document/open_warnings.cpp
     document/document_resize.cpp
+    document/document_export.cpp
 )
 
 # color/
@@ -210,6 +211,7 @@ target_sources(draw_ui PRIVATE
 target_sources(draw_ui PRIVATE
     dialogs/new_canvas_dialog.cpp
     dialogs/selection_morph_dialog.cpp
+    dialogs/export_dialog.cpp
     dialogs/about_dialog.cpp
     dialogs/update_checker.cpp
     dialogs/update_checker.hpp

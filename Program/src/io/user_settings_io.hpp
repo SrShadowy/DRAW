@@ -3,6 +3,7 @@
 #include "user_settings_bucket_io.hpp"
 #include "user_settings_palette_io.hpp"
 #include "user_settings_shape_io.hpp"
+#include "user_settings_export_io.hpp"
 #include "user_settings_update_io.hpp"
 #include "user_settings_input_io.hpp"
 #include "user_settings_color_io.hpp"
@@ -86,6 +87,8 @@ struct UserSettings {
     ColorPickerSettings color_picker;
     // F50: arquivos abertos por último (anexo próprio, ver user_settings_recent_io.hpp).
     RecentFilesData recent_files;
+    // F42: última escolha do diálogo de exportação (anexo próprio, ver user_settings_export_io.hpp).
+    ExportSettings export_options;
 };
 
 class UserSettingsIO {

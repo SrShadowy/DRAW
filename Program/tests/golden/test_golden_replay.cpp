@@ -15,6 +15,10 @@
 #include <cstdlib>
 
 namespace fs = std::filesystem;
+
+// Os goldens foram gravados quando o papel nunca entrava na exportação (o compositor o apagava; a
+// F42a corrigiu). Pedir "sem papel" reproduz os mesmos bytes: o golden confere o pincel, não o papel.
+constexpr bool kGoldenWithoutPaper = false;
 using namespace Draw;
 
 // Gera um traço curvo canônico com variação senoidal suave de pressão e timestamps
@@ -184,7 +188,7 @@ int main(int argc, char* argv[]) {
             Canvas canvas(test_session.canvas_width, test_session.canvas_height);
             BrushEngine engine;
             ReplayStrokeSession(test_session, canvas, engine);
-            ImageExporter::Export(run_ref_path, canvas, true);
+            ImageExporter::Export(run_ref_path, canvas, kGoldenWithoutPaper);
         }
         auto ref_bytes = ReadBinaryFile(run_ref_path);
         if (ref_bytes.empty()) {
@@ -198,7 +202,7 @@ int main(int argc, char* argv[]) {
             Canvas canvas(test_session.canvas_width, test_session.canvas_height);
             BrushEngine engine;
             ReplayStrokeSession(test_session, canvas, engine);
-            ImageExporter::Export(run_path, canvas, true);
+            ImageExporter::Export(run_path, canvas, kGoldenWithoutPaper);
 
             auto cur_bytes = ReadBinaryFile(run_path);
             if (cur_bytes.size() != ref_bytes.size() || 
@@ -230,7 +234,7 @@ int main(int argc, char* argv[]) {
             Canvas canvas(test_session.canvas_width, test_session.canvas_height);
             BrushEngine engine;
             ReplayStrokeSession(test_session, canvas, engine);
-            ImageExporter::Export(run1_path, canvas, true);
+            ImageExporter::Export(run1_path, canvas, kGoldenWithoutPaper);
         }
         // Execução 100 (100 repetições sequenciais)
         {
@@ -242,7 +246,7 @@ int main(int argc, char* argv[]) {
                 }
                 ReplayStrokeSession(test_session, canvas, engine);
             }
-            ImageExporter::Export(run100_path, canvas, true);
+            ImageExporter::Export(run100_path, canvas, kGoldenWithoutPaper);
         }
 
         auto bytes1 = ReadBinaryFile(run1_path);
@@ -287,7 +291,7 @@ int main(int argc, char* argv[]) {
         Canvas canvas(loaded_session.canvas_width, loaded_session.canvas_height);
         BrushEngine engine;
         ReplayStrokeSession(loaded_session, canvas, engine);
-        ImageExporter::Export(out_png, canvas, true);
+        ImageExporter::Export(out_png, canvas, kGoldenWithoutPaper);
 
         if (SamePixels(out_png, ref_png_path)) {
             std::cout << " -> Modo [" << name << "]: PASSED (100% pixel match)" << std::endl;

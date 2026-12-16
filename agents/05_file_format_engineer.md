@@ -7,9 +7,18 @@
 | `.psd` (Photoshop, versão 1) | sim | sim, com perdas possíveis |
 | `.kra` (Krita) | sim | não |
 | `.sai` (versão 1) | sim | não |
-| PNG, JPG, BMP, PPM | sim (vira uma camada) | sim (imagem achatada) |
+| PNG, JPG, BMP, PPM | sim (vira uma camada) | sim (imagem achatada, ou uma por camada) |
 
 - O formato é reconhecido pelo conteúdo do arquivo, não só pela extensão.
+- **Exportar Imagem** (F42a/F42b) abre um diálogo que lembra a última escolha: formato (PNG, JPEG,
+  BMP), **fundo transparente** (só PNG: o papel fica de fora e o que não foi pintado sai
+  transparente) e **imagem inteira** ou **camada por camada**. Sem a transparência, a imagem sai sobre a
+  cor do papel do documento. Camada por camada grava um arquivo por camada numa pasta, com o nome
+  `documento_Camada` (camada em pasta: `documento_Pasta - Camada`; nome repetido ganha o id da
+  camada), escolhendo entre as visíveis, todas ou as selecionadas no painel (pasta selecionada leva o
+  que está dentro). Cada arquivo é a camada sozinha como aparece: opacidade dela e das pastas acima
+  e máscara aplicadas. Modo de mesclagem e recorte não saem. Pergunta antes de sobrescrever; arquivo
+  que falha não para os outros. Vale também numa sala do Draw Coop (exporta a sua cópia).
 - No `.draw`, o alfa da máscara de camada é **quanto esconde** (0 = nada, 255 = tudo; sem ladrilho
   = tudo à mostra).
 - Ao salvar em `.sai2`, o Linework é achatado, máscaras de camada não vão junto e modos de

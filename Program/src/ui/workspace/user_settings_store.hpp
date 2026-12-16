@@ -47,6 +47,8 @@ public:
     void AddRecentFile(const QString& path);
     void RemoveRecentFile(const QString& path);
     void ClearRecentFiles();
+    // F42: última escolha do diálogo de exportação. Vale na hora, grava depois, sem settingsChanged.
+    void UpdateExportOptions(const ExportSettings& options);
     // Volta aos padroes de fabrica (o dialogo "Restaurar padrões").
     void ResetToDefaults();
 

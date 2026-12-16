@@ -201,7 +201,8 @@ static void TestVersionedGoldenImage() {
     const auto reference = ReadFile(kPathGolden);
     assert(!reference.empty());
     Canvas canvas = BuildGoldenCanvas();
-    assert(IsOk(ImageExporter::Export(kPathGoldenTmp, canvas, true)));
+    // Sem papel: o golden foi gravado quando o papel nunca entrava na exportação (F42a corrigiu).
+    assert(IsOk(ImageExporter::Export(kPathGoldenTmp, canvas, /*flatten_paper=*/false)));
     const auto produced = ReadFile(kPathGoldenTmp);
     assert(produced == reference);
     std::remove(kPathGoldenTmp.c_str());
@@ -210,7 +211,7 @@ static void TestVersionedGoldenImage() {
 int main(int argc, char* argv[]) {
     if (argc > 1 && std::string(argv[1]) == "--generate-golden") {
         Canvas canvas = BuildGoldenCanvas();
-        const bool ok = IsOk(ImageExporter::Export(kPathGolden, canvas, true));
+        const bool ok = IsOk(ImageExporter::Export(kPathGolden, canvas, /*flatten_paper=*/false));
         std::cout << (ok ? "golden gerada: " : "FALHA ao gerar golden: ") << kPathGolden << std::endl;
         return ok ? 0 : 1;
     }

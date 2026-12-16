@@ -40,6 +40,8 @@ draw_suite_member(test_suite_ui DialogsUi IOFormats test_io_formats.cpp)
 draw_suite_member(test_suite_ui DialogsUi CompositorLayers test_compositor_layers.cpp)
 # F29 — janela de referencia (fora do documento).
 draw_suite_member(test_suite_ui DialogsUi ReferenceImage test_reference_image.cpp)
+# F42a/F42b — exportar sem o papel e camada por camada (arquivos, nomes, memória e diálogo).
+draw_suite_member(test_suite_ui DialogsUi ExportUi test_export_ui.cpp)
 
 # --- SettingsUi ---
 draw_suite_member(test_suite_ui SettingsUi StatePersistence test_state_persistence.cpp)
