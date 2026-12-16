@@ -32,13 +32,20 @@ enum class BucketSource : uint8_t {
 inline constexpr uint8_t kMaxBucketSource = static_cast<uint8_t>(BucketSource::ReferenceLayers);
 
 // F23e — gesto do balde. Clique = o de sempre (um preenchimento por clique); Arrastar = cada área
-// tocada no arraste é preenchida; Laço = preenche as áreas fechadas dentro do laço. Valor gravado.
+// tocada no arraste é preenchida; Laço = preenche as áreas fechadas dentro do laço; Forma (F63) = o laço
+// desenhado já sai preenchido, com borda suave. Valor gravado (um build sem a F63 lê 3 como Clique).
 enum class BucketGesture : uint8_t {
     Click = 0,
     Drag = 1,
     Lasso = 2,
+    Shape = 3,
 };
-inline constexpr uint8_t kMaxBucketGesture = static_cast<uint8_t>(BucketGesture::Lasso);
+inline constexpr uint8_t kMaxBucketGesture = static_cast<uint8_t>(BucketGesture::Shape);
+
+// Laço e Forma juntam o caminho do gesto e só pintam ao soltar.
+[[nodiscard]] inline constexpr bool CollectsLasso(BucketGesture gesture) noexcept {
+    return gesture == BucketGesture::Lasso || gesture == BucketGesture::Shape;
+}
 
 struct BucketSettings {
     int32_t tolerance = kDefaultBucketTolerance;

@@ -1247,7 +1247,7 @@ de começar cada uma**; os gates abaixo são o mínimo.
 | [x] F50 | **Abrir recente** | P | Lista dos últimos arquivos no menu Arquivo | Só preferência; arquivo sumido não trava |
 | [x] F51 | **Girar e espelhar o documento** | M | Girar 90°/180° e espelhar a imagem inteira (não a vista) | Um passo de desfazer (I2/I3); máscara, umidade, Linework e seleção juntos; coop |
 | [x] F52 | **Mesclar visíveis e achatar imagem** | P/M | Juntar as camadas visíveis, ou todas, numa só | Mesmo resultado do compositor (I6); um passo de desfazer; coop |
-| [ ] F63 | **Preenchimento por laço** | M | Desenhar uma forma à mão que já sai preenchida | Um passo de desfazer; borda com ou sem antisserrilhado declarada |
+| [x] F63 | **Preenchimento por laço** | M | Desenhar uma forma à mão que já sai preenchida | Um passo de desfazer; borda com ou sem antisserrilhado declarada |
 | [ ] F54 | **Formas** (retângulo, elipse, linha) | M | Arrastar para desenhar a forma com o pincel ativo | Passa pelo motor de pincel (I8), sem segundo rasterizador |
 | [ ] F55 | **Presets de degradê** | P/M | Guardar e escolher degradês; mais de duas cores | Formato versionado; padrão = degradê de hoje |
 | [ ] F56 | **Texto** | G | Escrever no canvas com as fontes do sistema | Fonte é do sistema: o mesmo texto pode sair diferente em outra máquina e no Wine |
@@ -1309,7 +1309,21 @@ composição; sem segundo compositor, I6); modos de mesclagem, opacidade, clippi
 no resultado; um passo de desfazer devolve todas as camadas; coop. **Decidir antes:** o que fazer
 com camadas ocultas (descartar ou manter) e com Linework (vira raster).
 
-### F63 — Preenchimento por laço (era F53; o número ficou com o contorno, já entregue)
+### F63 — Preenchimento por laço (era F53; o número ficou com o contorno, já entregue) [ENTREGUE em 2026-12-16]
+
+**Entregue (2026-12-16):** quarto modo do Balde, **"Forma à mão (preenche o laço)"**
+(`BucketGesture::Shape = 3`; um build anterior lê o 3 como Clique). Decisão: **borda suave**,
+pedida pelo usuário. A cobertura vem de `tools/polygon_coverage.cpp`: regra par-ímpar (a do
+`SelectPolygon`), exata na horizontal e com 16 subamostras na vertical, as arestas indexadas por linha.
+A escrita é `WriteBucketCoverage`, ao lado da do balde: a cor transparente apaga em proporção, e
+seleção, bloqueio e transparência bloqueada valem. `BucketTool::FillShape(..., antialias)`: sem
+antisserrilhado, os mesmos pixels de laço de seleção + Preencher Seleção (hash no teste). A
+interface sempre usa a borda suave; a borda dura continua sendo o caminho da seleção. Um gesto = um
+passo "Preencher Forma"; o coop usa o delta de ladrilhos do balde (`CoopSubmitTransaction` no
+`Finish`). Medição da cobertura: forma de ~3800 px com 6000 pontos num canvas 4000×4000, `-O2`, 192 ms
+antes do índice por linha e 37 ms depois (mesma soma de cobertura). Teste `BucketShape` (conjunto
+`ToolsUi`, 7 casos). Não conferido no Wine.
+
 
 **Ponto de partida:** há o laço de **seleção** + `SelectionTool::FillSelection` (dois gestos) e o
 laço do **balde** (F23e), que preenche áreas fechadas já desenhadas. Não há ferramenta em que a

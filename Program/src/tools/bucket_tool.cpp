@@ -3,6 +3,7 @@
 #include "bucket_fill_mask.hpp"
 #include "bucket_fill_writer.hpp"
 #include "bucket_source.hpp"
+#include "polygon_coverage.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <optional>
@@ -175,6 +176,33 @@ RectI BucketTool::FillLasso(Canvas& canvas, const std::vector<Vec2>& lasso, Colo
     const FillMask region = MorphFillMask(paint, opts.expand_px);
     return WriteBucketRegion(layer->Grid(), sel, region, fill_color, opts.antialias,
                              layer->IsLockTransparency(), opts.expand_px > 0, out_old_tiles);
+}
+
+RectI BucketTool::FillShape(Canvas& canvas, const std::vector<Vec2>& outline, Color32 fill_color,
+                            bool antialias, std::unordered_map<uint64_t, TilePtr>* out_old_tiles) {
+    Layer* layer = PaintableLayer(canvas);
+    if (!layer || outline.size() < kMinLassoPoints) {
+        return RectI();
+    }
+    const Selection& sel = canvas.GetSelection();
+    const bool lock_alpha = layer->IsLockTransparency();
+    if (antialias) {
+        const PolygonCoverage coverage(outline, RectI(0, 0, canvas.Width(), canvas.Height()));
+        const auto row = [&coverage](int32_t y, std::vector<uint8_t>& out) { coverage.Row(y, out); };
+        return WriteBucketCoverage(layer->Grid(), sel, coverage.Bounds(), row, fill_color, lock_alpha,
+                                   out_old_tiles);
+    }
+    Selection shape;
+    shape.SelectPolygon(outline, canvas.Width(), canvas.Height());
+    if (!shape.HasSelection()) {
+        return RectI();
+    }
+    FillMask region = MaskFromSelection(shape, shape.Bounds());
+    if (sel.HasSelection()) {
+        region.IntersectWith(MaskFromSelection(sel, shape.Bounds()));
+    }
+    return WriteBucketRegion(layer->Grid(), sel, region, fill_color, /*antialias=*/false, lock_alpha,
+                             /*grew=*/false, out_old_tiles);
 }
 
 FillMask BucketTool::DetectRegion(const Canvas& canvas, int32_t start_x, int32_t start_y,

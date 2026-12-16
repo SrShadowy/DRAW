@@ -12,6 +12,7 @@ draw_suite_member(test_suite_ui ToolsUi ToolPanelWheel test_tool_panel_wheel.cpp
 draw_suite_member(test_suite_ui ToolsUi ToolSelectionMemory test_tool_selection_memory.cpp)
 draw_suite_member(test_suite_ui ToolsUi BucketOptions test_bucket_options.cpp)
 draw_suite_member(test_suite_ui ToolsUi BucketGestures test_bucket_gestures.cpp)
+draw_suite_member(test_suite_ui ToolsUi BucketShape test_bucket_shape.cpp)
 # F45: toque e cópia da caneta (Windows Ink) não pintam.
 draw_suite_member(test_suite_ui ToolsUi InputFilter test_input_filter.cpp)
 

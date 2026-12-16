@@ -23,6 +23,12 @@
   largura e altura trocam. Cada pixel vai para um lugar exato (quatro giros devolvem o mesmo
   desenho). Um passo de desfazer com o nome da operação. Durante uma sessão do Draw Coop fica
   bloqueado, com aviso. Guias de perspectiva, régua e simetria não giram junto.
+- **Forma à mão** (modo do Balde, F63): desenha-se o contorno e, ao soltar, ele sai preenchido com a
+  cor ativa — borda **suave** (cobertura exata do contorno em cada pixel). Não detecta nada: as
+  opções de detecção do balde somem nesse modo. A cor transparente apaga (a borda apaga em
+  proporção). Respeita seleção, camada bloqueada e transparência bloqueada. Um passo de desfazer,
+  "Preencher Forma"; no coop vai pelo mesmo caminho do balde. Borda dura = laço de seleção +
+  Preencher Seleção (mesmos pixels).
 - **Transformação livre** (`Ctrl+T`): mover, escalar, girar, inclinar, distorcer e espelhar, com
   confirmação ou cancelamento. Os pixels originais ficam guardados até o fim, para o borrão de
   reamostragem não se acumular.

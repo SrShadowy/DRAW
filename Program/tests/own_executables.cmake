@@ -10,6 +10,7 @@ set(SELECTION_TOOL_TEST_SOURCES
     ${DRAW_SRC}/tools/bucket_detect.cpp
     ${DRAW_SRC}/tools/bucket_fill_mask.cpp
     ${DRAW_SRC}/tools/bucket_fill_writer.cpp
+    ${DRAW_SRC}/tools/polygon_coverage.cpp
     ${DRAW_SRC}/tools/bucket_source.cpp
 )
 

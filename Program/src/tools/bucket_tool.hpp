@@ -31,6 +31,13 @@ public:
                            const BucketSettings& options,
                            std::unordered_map<uint64_t, TilePtr>* out_old_tiles = nullptr);
 
+    // F63 — forma à mão: preenche o polígono `outline` (pontos do canvas) inteiro com a cor, sem detectar
+    // nada. Com `antialias`, a borda tem a cobertura exata do contorno (PolygonCoverage); sem, pinta os
+    // mesmos pixels de "laço de seleção + Preencher Seleção". Respeita seleção, camada bloqueada e
+    // transparência bloqueada; a cor transparente apaga.
+    static RectI FillShape(Canvas& canvas, const std::vector<Vec2>& outline, Color32 fill_color, bool antialias,
+                           std::unordered_map<uint64_t, TilePtr>* out_old_tiles = nullptr);
+
     // F23f — só a detecção (a varinha): a região a partir de (x, y) com origem, tolerância, fechar vãos
     // e expandir/contrair; ignora a seleção atual e a borda suave, e aceita camada bloqueada ou
     // Linework (selecionar não escreve). Vazia = nada (fora do canvas ou camada atual oculta).

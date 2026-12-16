@@ -90,9 +90,12 @@ public:
         QComboBox* source = nullptr;   // F23c: onde detectar a região
         QComboBox* gesture = nullptr;  // F23e: clique, arrastar ou laço (só o balde)
         QWidget* gesture_row = nullptr;
+        QWidget* detect_box = nullptr; // origem, tolerância, expandir, vãos e borda suave
         QSlider* gap = nullptr;        // F23d: fechar vãos (px)
         QLineEdit* gap_value = nullptr;
         void Sync(const BucketSettings& settings) const;
+        // F63: a forma à mão não detecta, então esconde as opções de detecção.
+        void ShowDetectOptions(BucketGesture mode) const;
         [[nodiscard]] BucketSettings Read() const;
     };
     static BucketControls BuildBucketOptions(

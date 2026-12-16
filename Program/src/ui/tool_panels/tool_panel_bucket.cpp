@@ -37,45 +37,55 @@ ToolPanelSections::BucketControls ToolPanelSections::BuildBucketOptions(
     controls.gesture->addItem("Clique", static_cast<int>(BucketGesture::Click));
     controls.gesture->addItem("Arrastar (várias áreas)", static_cast<int>(BucketGesture::Drag));
     controls.gesture->addItem("Laço (áreas fechadas dentro)", static_cast<int>(BucketGesture::Lasso));
+    controls.gesture->addItem("Forma à mão (preenche o laço)", static_cast<int>(BucketGesture::Shape));
     controls.gesture->setToolTip("Arrastar: cada área tocada é preenchida. Laço: preenche as áreas que\n"
-                                 "cabem inteiras no laço. Um Ctrl+Z desfaz o gesto todo.");
+                                 "cabem inteiras no laço. Forma à mão: o contorno desenhado sai preenchido,\n"
+                                 "com borda suave. Um Ctrl+Z desfaz o gesto todo.");
     gesture_layout->addWidget(controls.gesture, 1);
     layout->addWidget(controls.gesture_row);
     QObject::connect(controls.gesture, QOverload<int>::of(&QComboBox::currentIndexChanged), owner,
                      [on_changed](int) { on_changed(); });
 
+    // Opções de detecção: a forma à mão (F63) não detecta nada, então elas somem nesse modo.
+    controls.detect_box = new QWidget(controls.container);
+    QWidget* const detect = controls.detect_box;
+    auto* detect_layout = new QVBoxLayout(detect);
+    detect_layout->setContentsMargins(0, 0, 0, 0);
+    detect_layout->setSpacing(layout->spacing());
+    layout->addWidget(detect);
+
     auto* source_row = new QHBoxLayout();
-    source_row->addWidget(new QLabel("Detectar em:", controls.container));
-    controls.source = new QComboBox(controls.container);
+    source_row->addWidget(new QLabel("Detectar em:", detect));
+    controls.source = new QComboBox(detect);
     controls.source->addItem("Camada atual", static_cast<int>(BucketSource::CurrentLayer));
     controls.source->addItem("Todas as visíveis", static_cast<int>(BucketSource::AllVisible));
     controls.source->addItem("Camadas de referência", static_cast<int>(BucketSource::ReferenceLayers));
     controls.source->setToolTip("De onde o balde lê a área a pintar. Ele sempre pinta só na camada atual.\n"
                                 "Referência: marque a camada da linha em \"Referência\" no painel de camadas.");
     source_row->addWidget(controls.source, 1);
-    layout->addLayout(source_row);
+    detect_layout->addLayout(source_row);
     QObject::connect(controls.source, QOverload<int>::of(&QComboBox::currentIndexChanged), owner,
                      [on_changed](int) { on_changed(); });
 
     controls.tolerance = BuildSliderRow(
-        controls.container, layout, "Tolerância:", 0, kMaxBucketTolerance, defaults.tolerance,
+        detect, detect_layout, "Tolerância:", 0, kMaxBucketTolerance, defaults.tolerance,
         controls.tolerance_value, [on_changed](int) { on_changed(); });
     controls.expand = BuildSliderRow(
-        controls.container, layout, "Expandir / contrair (px):", -kMaxBucketExpandPx, kMaxBucketExpandPx,
+        detect, detect_layout, "Expandir / contrair (px):", -kMaxBucketExpandPx, kMaxBucketExpandPx,
         defaults.expand_px, controls.expand_value, [on_changed](int) { on_changed(); });
     controls.gap = BuildSliderRow(
-        controls.container, layout, "Fechar vãos (px):", 0, kMaxBucketGapPx, defaults.gap_close_px,
+        detect, detect_layout, "Fechar vãos (px):", 0, kMaxBucketGapPx, defaults.gap_close_px,
         controls.gap_value, [on_changed](int) { on_changed(); });
     controls.gap->setToolTip("Aberturas na linha até este tamanho não deixam a tinta vazar (0 = desligado)");
-    controls.antialias = new QCheckBox("Borda suave", controls.container);
+    controls.antialias = new QCheckBox("Borda suave", detect);
     controls.antialias->setChecked(defaults.antialias);
-    layout->addWidget(controls.antialias);
+    detect_layout->addWidget(controls.antialias);
     QObject::connect(controls.antialias, &QCheckBox::toggled, owner, [on_changed](bool) { on_changed(); });
 
-    auto* lbl_hint = new QLabel("Expandir passa por baixo da linha; contrair afasta dela.", controls.container);
+    auto* lbl_hint = new QLabel("Expandir passa por baixo da linha; contrair afasta dela.", detect);
     lbl_hint->setWordWrap(true);
     lbl_hint->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
-    layout->addWidget(lbl_hint);
+    detect_layout->addWidget(lbl_hint);
 
     parent_layout->addWidget(controls.container);
     return controls;
@@ -97,6 +107,13 @@ void ToolPanelSections::BucketControls::Sync(const BucketSettings& settings) con
     expand->setValue(settings.expand_px);
     expand_value->setText(QString::number(settings.expand_px));
     antialias->setChecked(settings.antialias);
+    ShowDetectOptions(settings.gesture);
+}
+
+void ToolPanelSections::BucketControls::ShowDetectOptions(BucketGesture mode) const {
+    // A varinha esconde a linha do modo e sempre detecta.
+    const bool shape = gesture_row->isVisibleTo(container) && mode == BucketGesture::Shape;
+    detect_box->setVisible(!shape);
 }
 
 BucketSettings ToolPanelSections::BucketControls::Read() const {
@@ -153,6 +170,7 @@ void ToolPanelWidget::OnBucketControlsChanged() {
     bucket_controls_.tolerance_value->setText(QString::number(options.tolerance));
     bucket_controls_.expand_value->setText(QString::number(options.expand_px));
     bucket_controls_.gap_value->setText(QString::number(options.gap_close_px));
+    bucket_controls_.ShowDetectOptions(options.gesture);
     if (bucket_section_for_wand_) {
         wand_options_ = options;
         emit wandOptionsChanged(options);

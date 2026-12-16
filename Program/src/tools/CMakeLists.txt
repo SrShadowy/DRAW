@@ -6,6 +6,7 @@ target_sources(draw_ui PRIVATE
     bucket_fill_mask.cpp
     bucket_source.cpp
     bucket_fill_writer.cpp
+    polygon_coverage.cpp
     gradient_tool.cpp
     crop_tool.cpp
     selection_tool.cpp

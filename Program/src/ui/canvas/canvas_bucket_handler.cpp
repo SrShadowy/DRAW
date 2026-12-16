@@ -13,6 +13,7 @@ constexpr double kDragSampleStepPx = 2;
 // Laço: distância mínima entre pontos guardados.
 constexpr double kLassoMinStepPx = 2;
 constexpr char kBucketHistoryName[] = "Balde de Tinta";
+constexpr char kShapeHistoryName[] = "Preencher Forma";
 
 double Distance(Vec2 a, Vec2 b) noexcept {
     return std::hypot(b.x - a.x, b.y - a.y);
@@ -35,7 +36,7 @@ bool CanvasBucketHandler::Press(CanvasWidget& w, Vec2 c_pos) {
     g.mode = w.bucket_options_.gesture;
     g.layer_id = layer->Id();
     g.last_pos = c_pos;
-    if (g.mode == BucketGesture::Lasso) {
+    if (CollectsLasso(g.mode)) {
         g.lasso.push_back(c_pos);
         w.update();
         return true;
@@ -50,7 +51,7 @@ bool CanvasBucketHandler::Move(CanvasWidget& w, Vec2 c_pos) {
     if (!g.active) {
         return false;
     }
-    if (g.mode == BucketGesture::Lasso) {
+    if (CollectsLasso(g.mode)) {
         if (Distance(g.lasso.back(), c_pos) >= kLassoMinStepPx) {
             g.lasso.push_back(c_pos);
             w.update();
@@ -76,6 +77,14 @@ bool CanvasBucketHandler::Release(CanvasWidget& w, Vec2 c_pos) {
         g.lasso.push_back(c_pos);
         const RectI dirty = BucketTool::FillLasso(*w.canvas_, g.lasso, w.brush_engine_.ActiveColor(),
                                                   w.bucket_options_, &g.old_tiles);
+        if (!dirty.IsEmpty()) {
+            w.UpdateCompositeRect(dirty);
+        }
+    } else if (g.mode == BucketGesture::Shape) {
+        // F63: a forma sai sempre com borda suave (borda dura = laço de seleção + Preencher Seleção).
+        g.lasso.push_back(c_pos);
+        const RectI dirty = BucketTool::FillShape(*w.canvas_, g.lasso, w.brush_engine_.ActiveColor(),
+                                                  /*antialias=*/true, &g.old_tiles);
         if (!dirty.IsEmpty()) {
             w.UpdateCompositeRect(dirty);
         }
@@ -109,7 +118,7 @@ void CanvasBucketHandler::Finish(CanvasWidget& w) {
     BucketGestureState& g = w.bucket_gesture_;
     const bool changed = !g.old_tiles.empty() && w.canvas_->FindLayerById(g.layer_id) != nullptr;
     if (changed) {
-        auto tx = w.BeginTransaction(kBucketHistoryName);
+        auto tx = w.BeginTransaction(g.mode == BucketGesture::Shape ? kShapeHistoryName : kBucketHistoryName);
         tx.CaptureOldTiles(g.layer_id, g.old_tiles);
         tx.Commit();
         w.CoopSubmitTransaction(tx);
@@ -125,7 +134,7 @@ void CanvasBucketHandler::Finish(CanvasWidget& w) {
 
 void CanvasBucketHandler::DrawOverlay(QPainter& painter, const CanvasWidget& w) {
     const BucketGestureState& g = w.bucket_gesture_;
-    if (g.active && g.mode == BucketGesture::Lasso) {
+    if (g.active && CollectsLasso(g.mode)) {
         CanvasOverlayRenderer::DrawLassoPreview(painter, g.lasso);
     }
 }

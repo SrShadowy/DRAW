@@ -47,6 +47,18 @@ bool ComposeFill(Color32& dst, Color32 fill, uint32_t coverage, bool lock_alpha)
     return true;
 }
 
+// F63: a cor transparente apaga — tira `coverage` do alfa, sem mexer na cor. Devolve false se não muda.
+bool EraseCoverage(Color32& dst, uint32_t coverage) noexcept {
+    if (dst.a == 0) {
+        return false;
+    }
+    dst.a = static_cast<uint8_t>(Div255(dst.a * (kChannelMax - coverage)));
+    if (dst.a == 0) {
+        dst = Color32::Transparent();
+    }
+    return true;
+}
+
 // Escrita da região. Guarda o tile original antes da primeira escrita nele (desfazer) e só cria tile
 // quando há o que escrever.
 class FillWriter {
@@ -65,6 +77,20 @@ public:
         const Color32 before = Read(x, y);
         Color32 after = before;
         if (!ComposeFill(after, fill_, coverage, lock_alpha_) || after == before) {
+            return false;
+        }
+        Store(x, y, after);
+        return true;
+    }
+
+    // F63: como Write, mas a cor transparente com cobertura parcial apaga em proporção.
+    bool WriteCoverage(int32_t x, int32_t y, uint32_t coverage) {
+        if (fill_.a != 0 || lock_alpha_ || coverage == kFullCoverage) {
+            return Write(x, y, coverage);
+        }
+        const Color32 before = Read(x, y);
+        Color32 after = before;
+        if (!EraseCoverage(after, coverage) || after == before) {
             return false;
         }
         Store(x, y, after);
@@ -171,5 +197,43 @@ RectI WriteBucketRegion(SparseGrid& grid, const Selection& sel, const FillMask& 
     return dirty;
 }
 
+RectI WriteBucketCoverage(SparseGrid& grid, const Selection& sel, const RectI& area,
+                          const CoverageRowFn& coverage_row, Color32 fill, bool lock_alpha,
+                          std::unordered_map<uint64_t, TilePtr>* out_old_tiles) {
+    RectI dirty;
+    if (area.IsEmpty()) {
+        return dirty;
+    }
+    FillWriter writer(grid, fill, lock_alpha, out_old_tiles);
+    // Trechos inteiros sem seleção nem bloqueio vão direto na linha do tile, como o balde.
+    const bool spans = !lock_alpha && !sel.HasSelection();
+    std::vector<uint8_t> row;
+    for (int32_t y = area.y0; y < area.y1; ++y) {
+        coverage_row(y, row);
+        const int32_t width = static_cast<int32_t>(row.size());
+        for (int32_t i = 0; i < width; ++i) {
+            const uint32_t coverage = row[static_cast<size_t>(i)];
+            const int32_t x = area.x0 + i;
+            if (spans && coverage == kFullCoverage) {
+                int32_t end = i;
+                while (end + 1 < width && row[static_cast<size_t>(end) + 1] == kFullCoverage) {
+                    ++end;
+                }
+                writer.FillSpan(x, area.x0 + end, y);
+                dirty.ExpandToInclude(x, y);
+                dirty.ExpandToInclude(area.x0 + end, y);
+                i = end;
+                continue;
+            }
+            if (coverage == 0 || (sel.HasSelection() && !sel.IsSelected(x, y))) {
+                continue;
+            }
+            if (writer.WriteCoverage(x, y, coverage)) {
+                dirty.ExpandToInclude(x, y);
+            }
+        }
+    }
+    return dirty;
+}
 
 } // namespace Draw
