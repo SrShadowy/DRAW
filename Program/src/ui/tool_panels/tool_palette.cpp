@@ -1,4 +1,5 @@
 #include "tool_palette.hpp"
+#include "../../core/liquify/liquify_brush.hpp"
 
 namespace Draw {
 
@@ -13,6 +14,13 @@ BrushParams SelectionBrushParams(const char* name) {
     params.name = name;
     params.mode = BrushPaintMode::BinaryPen;
     params.size = kDefaultSelectionBrushSizePx;
+    return params;
+}
+
+// Liquify (F22): do pincel só o tamanho; o resto das opções fica na seção própria do painel.
+BrushParams LiquifyBrushParams() {
+    BrushParams params = SelectionBrushParams("Liquify");
+    params.size = kLiquifyDefaultSizePx;
     return params;
 }
 
@@ -51,7 +59,8 @@ ToolPalette::ToolPalette() {
         { ToolId::LineworkEraser,   "Borracha (Linework)", BrushParams{} },
         { ToolId::Ruler,            "Régua / Perspectiva", BrushParams{} },
         { ToolId::SelectPen,    "Caneta de Seleção",   SelectionBrushParams("Caneta de Seleção") },
-        { ToolId::SelectEraser, "Borracha de Seleção", SelectionBrushParams("Borracha de Seleção") }
+        { ToolId::SelectEraser, "Borracha de Seleção", SelectionBrushParams("Borracha de Seleção") },
+        { ToolId::Liquify,      "Liquify",             LiquifyBrushParams() }
     };
 
     for (const auto& item : tools_) {

@@ -78,6 +78,9 @@ void ToolPanelWidget::SetupUI() {
     guide_controls_ = ToolPanelSections::BuildGuideOptions(
         this, options_layout, [this](GuideKind kind) { emit guideKindChanged(kind); },
         [this](const SymmetrySettings& settings) { emit symmetryChanged(settings); });
+    liquify_controls_ = ToolPanelSections::BuildLiquifyOptions(
+        this, options_layout, [this]() { emit liquifyBrushChanged(liquify_controls_.Read()); },
+        [this](LiquifyCommand command) { emit liquifyCommandRequested(command); });
 
     trailing_stretch_ = new QSpacerItem(0, 0, QSizePolicy::Minimum, QSizePolicy::Expanding);
     main_layout->addItem(trailing_stretch_);

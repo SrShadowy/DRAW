@@ -54,6 +54,7 @@ void ToolStripWidget::SetupUI() {
     add_item(ToolCategory::Fill, ToolId::Bucket, "Balde / Preenchimento [G]");
     add_item(ToolCategory::Linework, ToolId::LineworkPen, "Linework (vetorial)");
     add_item(ToolCategory::Guide, ToolId::Ruler, "Régua / Guias de perspectiva");
+    add_item(ToolCategory::Deform, ToolId::Liquify, "Liquify (deformar com o pincel)");
 
     layout->addStretch();
     UpdateButtonStyles();

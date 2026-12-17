@@ -57,6 +57,7 @@ void CanvasWidget::SetCanvas(
         transform_tool_.Cancel(*canvas_);
     }
     CanvasLineworkHandler::Cancel(*this);   // transação aberta aponta para o canvas antigo
+    CanvasLiquifyHandler::Apply(*this);     // F22: a sessão aberta vira o passo dela no documento antigo
     canvas_ = canvas;
     selection_tool_.Clear();
     crop_tool_.Clear();
@@ -119,6 +120,9 @@ void CanvasWidget::SetActiveTool(ToolId id) noexcept {
         CanvasSelectionHandler::ConfirmTransform(*this);
     }
     CanvasLineworkHandler::Cancel(*this);
+    if (id != ToolId::Liquify) {
+        CanvasLiquifyHandler::Apply(*this);   // F22: sair da ferramenta aplica a sessão
+    }
     active_tool_id_ = id;
     crop_tool_.Clear();
     selection_tool_.Clear();
@@ -145,6 +149,7 @@ void CanvasWidget::focusOutEvent(QFocusEvent* ev) {
     // Foco perdido no meio do traço (outra janela ativada, mouse sem fio reconectando): o evento
     // de soltar pode não voltar para este widget. Encerra pelo caminho normal de fim de traço.
     CanvasPointerHandler::EndStrokeNow(*this);
+    CanvasLiquifyHandler::EndGesture(*this);
     is_space_held_ = false;
     is_shift_held_ = false;
     is_ctrl_held_ = false;

@@ -70,7 +70,7 @@ sem escorrer**, e ADR 002 aprovado, em 2026-12-11.)
 
 ---
 
-## F22 — Liquify suave em várias camadas [PLANEJADA]
+## F22 — Liquify suave em várias camadas [EM ANDAMENTO — F22a, F22b e F22c entregues em 2026-12-17; falta o coop]
 
 Escopo novo pedido pelo usuário em 2026-12-09 ("Smooth multi-layer liquify"). Objetivo: deformar o
 desenho com um pincel, sem serrilhar nem borrar a cada passada, movendo **várias camadas juntas** para
@@ -78,12 +78,12 @@ linha, cor e sombra continuarem alinhadas.
 
 Independe da F21.
 
-### Ponto de partida (conferido no código em 2026-12-09)
+### Ponto de partida (conferido no código em 2026-12-16)
 
-- Não há ferramenta de liquify nem de deformação livre em `tools/`.
-- Pastas de camada existem (`LayerType::Folder`, `ParentFolderId`); o painel não tem seleção
-  múltipla de camadas.
-- `HistoryItem` de pixels guarda **uma** camada: falta o item que desfaz várias de uma vez.
+- O que a F22 de 2026-12-09 dava como faltando já existe: o painel de camadas tem seleção múltipla
+  e `CollectGestureTargets` (F39a) devolve a ativa, as marcadas e o conteúdo das pastas; o
+  histórico junta várias camadas num passo (`HistoryManager::PushCompound`, F39).
+- `SparseGrid::ShareTiles` (cópia na escrita) guarda o original de uma camada sem copiar pixel.
 
 ### Contrato de qualidade ("suave")
 
@@ -94,29 +94,99 @@ Independe da F21.
 
 ### Sub-fases (nesta ordem)
 
-- [ ] **F22a — Motor** (puro C++, sem Qt): campo de deslocamento esparso por ladrilho e reamostragem.
-  Modos: empurrar, girar (horário e anti-horário), encolher, inflar, restaurar e suavizar o campo.
-  Controles: tamanho, força, dureza e pressão.
-- [ ] **F22b — Ferramenta numa camada.** Prévia ao vivo, aplicar e cancelar, respeitando seleção,
-  camada bloqueada e transparência bloqueada. Desfazer volta a sessão aplicada inteira.
-- [ ] **F22c — Várias camadas.** Aplicar numa pasta ou nas camadas escolhidas no painel (seleção
-  múltipla nova, por `Layer::Id()`), com **um** passo de desfazer para todas (I1, I2, I3).
+- [x] **F22a — Motor** (2026-12-17; `Program/src/core/liquify/`, sem Qt).
+  - `liquify_field`: campo esparso em malha de nós a cada 4 px, em blocos do tamanho de um ladrilho
+    (32 KB por bloco); bloco todo zero não existe; a cópia do campo divide os blocos.
+  - `liquify_brush`: empurrar, girar (horário e anti-horário), encolher, inflar, restaurar e
+    suavizar; tamanho (8 a 2000 px), força, dureza e pressão. Cada carimbo **compõe** com o campo
+    que já havia (o desenho empurrado segue o pincel). Só soma, produto, divisão e raiz: o giro usa
+    a tangente de meio ângulo, sem seno/cosseno da biblioteca.
+  - `liquify_warp` + `liquify_sampling`: reamostragem em inteiros (posição com 8 bits de fração,
+    cor pesada pelo alfa), com ladrilhos de origem, seleção e campo resolvidos fora do laço de
+    pixel; nó parado copia o pixel do original sem conta. Um lote por evento reparte os ladrilhos
+    de todas as camadas entre até 12 threads (OpenMP).
+  - `liquify_session`: abre em N camadas (raster desbloqueadas), guarda o original por
+    `ShareTiles`, redesenha a área de cada carimbo a partir do original, desfaz gesto a gesto (até
+    32), restaura tudo, cancela e aplica como UM passo (`PushCompound`, só ladrilhos que mudaram).
+    A **máscara** da camada deforma junto (mesmo campo, mesma interpolação). A **umidade** (F21h)
+    também, pelo pixel mais próximo: a célula guarda um relógio, que não se interpola.
+  - `HistoryManager::SetBeforeChangeHook` (aditivo): dispara uma vez antes do próximo `Push`,
+    `Undo` ou `Redo`. A prévia do liquify fica nas próprias camadas; se outro caminho mexer no
+    documento com a sessão aberta, ela grava o passo dela **antes** (`ApplyDetached` redesenha o
+    "depois" a partir do original) e a pilha continua na ordem do que aconteceu.
+- [x] **F22b — Ferramenta numa camada** (2026-12-17). `ToolId::Liquify` e `ToolCategory::Deform`
+  (no fim dos enums), botão na faixa, atalho `tool.liquify` (sem tecla de fábrica), seção
+  Propriedades [Liquify] (modo, força, dureza, pressão, Aplicar, Cancelar, Restaurar tudo). O
+  tamanho é o do pincel do painel (mesmo slider, anel do cursor, `[` e `]`), como na caneta de
+  seleção (`UsesBrushSizeOnly`). `ui/canvas/canvas_liquify_handler.*`: a sessão abre no primeiro
+  gesto e fica aberta entre gestos; Enter, trocar de ferramenta ou de documento aplica (um gesto em
+  outra camada aplica a sessão anterior e abre outra); Esc cancela; Ctrl+Z volta um gesto; com o ponteiro parado, todos os modos menos Empurrar seguem
+  agindo (timer de 33 ms). Respeita seleção, camada bloqueada (não abre) e transparência bloqueada
+  (o alfa fica, a cor se move). Em camada Linework ou oculta a ferramenta não age.
+- [x] **F22c — Várias camadas** (2026-12-17). Os alvos são os de mover e transformar
+  (`CanvasSelectionHandler::GestureTargets`, F39a): a camada ativa, as marcadas no painel e, onde
+  uma delas é pasta, tudo o que está dentro (subpastas incluídas). Todas recebem o mesmo campo e a
+  sessão aplicada é um passo de desfazer só. Camada bloqueada (ou dentro de pasta bloqueada) e
+  Linework ficam de fora; camada oculta dentro do alvo deforma junto, para voltar alinhada. Um
+  gesto com outro conjunto de camadas aplica a sessão anterior e abre outra. Sem seleção múltipla
+  nova: o painel já tinha (F39).
 - [ ] **F22d — Coop.** Mensagem própria com o gesto, para os dois lados chegarem aos mesmos pixels
-  (I8). Até lá, a ferramenta fica desabilitada em sessão coop.
+  (I8). Até lá a ferramenta fica travada na sala (`CoopBlocksEdit("Liquify")`); sessão aberta ao
+  entrar na sala é aplicada antes.
+
+### Medições (2026-12-17, build Release, `./build/Desktop_Release/liquify_bench_probe`)
+
+Só o núcleo (carimbar o campo e redesenhar as camadas; compor a tela não entra). Canvas 4000×3000,
+cada camada com 2048×2048 px pintados, gesto Empurrar de 60 eventos de 12 px, força 100%. Tempo
+médio por evento (pior entre parênteses), antes e depois de repartir os ladrilhos entre threads:
+
+| Camadas | Pincel | Uma thread | Até 12 threads | Aplicar | Passo de desfazer | Pico de RAM |
+|---|---|---|---|---|---|---|
+| 1 | 100 px | 0,25 ms (0,42) | 0,26 ms (0,63) | 0,8 ms | 4 MB | 25 MB |
+| 1 | 500 px | 4,56 ms (5,15) | 1,86 ms (2,70) | 1,8 ms | 9,5 MB | 33 MB |
+| 4 | 100 px | 0,95 ms (1,58) | 0,32 ms (0,90) | 2,6 ms | 16 MB | 86 MB |
+| 4 | 500 px | 17,84 ms (20,22) | 2,99 ms (3,94) | 6,7 ms | 38 MB | 115 MB |
+| 12 | 100 px | 2,67 ms (4,69) | 0,52 ms (2,65) | 8,8 ms | 48 MB | 246 MB |
+| 12 | 500 px | 51,91 ms (56,59) | 6,57 ms (9,94) | 19,3 ms | 114 MB | 328 MB |
+
+O campo da sessão ficou entre 0,25 e 0,59 MB. O pico de RAM inclui o documento (16 MB por camada).
+**Meta de fluidez proposta** (a confirmar): até 8 ms por evento no núcleo em 12 camadas com pincel
+de 500 px. Falta medir o evento inteiro na janela (compor e pintar a tela).
 
 ### Gate de saída
 
-- Campo zero = camada idêntica bit a bit; restaurar tudo devolve o original.
-- Mesmo gesto = mesmos pixels, no Linux e no Wine.
-- Uma sessão em N camadas = um item de desfazer, contado em `Bytes()`.
-- Medir o tempo por evento (pincéis de 100 e 500 px; 1, 4 e 12 camadas) e o pico de RAM, respeitando
-  o teto de memória do topo deste arquivo. A meta de fluidez é fixada depois da primeira medição.
-- G3 = 0, G4 vazio, G5 vazio, G7 sem crescimento.
+- [x] Campo zero = camada idêntica bit a bit; restaurar tudo devolve o original (`Liquify` [2], [4]).
+- [ ] Mesmo gesto = mesmos pixels, no Linux e no Wine. No Linux, fixado por hash (`Liquify` [13]);
+  **no Wine ainda não rodou** (a suíte do Wine fica para a build de release).
+- [x] Uma sessão em N camadas = um item de desfazer, contado em `Bytes()` (`Liquify` [3], [10]; na
+  janela, `LiquifyUi` [2] com uma camada e [7] com pasta e camadas marcadas, cada camada igual a
+  ela deformada sozinha no núcleo).
+- [x] Tempo por evento e pico de RAM medidos (tabela acima). Meta proposta, a confirmar.
+- [x] G3 = 0, G4 vazio. G5: nenhum arquivo novo passa de 400 linhas e `canvas_widget.hpp` caiu de
+  440 para 429 (segue acima do teto, como antes). G7: `core` 157 → 162, as cinco constantes
+  nomeadas de `liquify_brush.hpp` (força padrão, espaçamento, giro, escala e encaixe do restaurar);
+  as outras pastas não mudaram.
+
+### Limites declarados (F22a–F22c)
+
+- A lista de camadas da sessão é lida no começo de cada gesto: mudar a pasta ativa ou as camadas
+  marcadas com a sessão aberta só vale no gesto seguinte, que aplica a anterior.
+
+- Qualquer outro passo no histórico com a sessão aberta a aplica antes, inclusive ligar ou desligar
+  o olho de uma camada. O gesto seguinte abre sessão nova (reamostra do resultado aplicado).
+- Salvar ou exportar com a sessão aberta grava a prévia (é o que está nas camadas).
+- Refazer um gesto desfeito dentro da sessão não existe; Ctrl+Y com a sessão aberta a aplica.
+- As opções do liquify (modo, força, dureza, pressão) não são gravadas: voltam ao padrão ao abrir o
+  programa. O tamanho é gravado, como o dos pincéis.
+- A malha do campo tem 4 px: pincel menor que 8 px não existe, e o anel do cursor mostra o tamanho
+  do slider mesmo abaixo disso.
+- Guia, régua e simetria do traço não valem para o liquify.
 
 ### Decisões em aberto
 
-1. Camadas Linework: ficam de fora da primeira versão (proposta) ou os nós também deformam?
-2. As camadas são escolhidas por pasta, por seleção múltipla, ou as duas (proposta)?
+Nenhuma. Respondidas pelo usuário em 2026-12-17: camadas Linework **ficam de fora** (como em Mover e
+Ctrl+T em grupo) e as camadas são escolhidas **por pasta e por seleção múltipla, as duas**.
+A meta de fluidez proposta acima segue a confirmar.
 
 ---
 

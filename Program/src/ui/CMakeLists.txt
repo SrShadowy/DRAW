@@ -72,6 +72,7 @@ target_sources(draw_ui PRIVATE
     tool_panels/tool_panel_mix.cpp
     tool_panels/tool_panel_bucket.cpp
     tool_panels/tool_panel_guide.cpp
+    tool_panels/tool_panel_liquify.cpp
     tool_panels/tool_panel_visibility.cpp
     tool_panels/tool_panel_sections.cpp
     tool_panels/tool_panel_page.cpp
@@ -153,6 +154,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_auto_shape_handler.cpp
     canvas/canvas_brush_drag_handler.cpp
     canvas/canvas_guide_handler.cpp
+    canvas/canvas_liquify_handler.cpp
     canvas/canvas_symmetry_handler.cpp
     canvas/canvas_navigation_handler.cpp
     canvas/selection_cursor.cpp

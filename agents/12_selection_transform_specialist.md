@@ -45,6 +45,20 @@
   Camada oculta dentro do alvo viaja junto; bloqueada (ou dentro de grupo bloqueado) e Linework
   ficam de fora. Numa sala do Draw Coop vale igual, se todas as camadas do gesto são suas e
   nenhuma tem máscara; um Ctrl+Z na sala desfaz o gesto inteiro.
+- **Liquify** (ferramenta própria na faixa, F22): deforma a camada ativa com um pincel; com uma
+  pasta ativa ou várias camadas marcadas no painel, deforma todas juntas, com a mesma deformação
+  (linha, cor e sombra continuam alinhadas) e um passo de desfazer só. Vale a mesma regra de Mover
+  e Ctrl+T em grupo: bloqueada e Linework ficam de fora, oculta dentro do alvo vai junto. Modos:
+  empurrar, girar (horário e anti-horário), encolher, inflar, restaurar e suavizar; tamanho pelo
+  slider Tamanho (8 a 2000 px, com o anel do cursor), força, dureza e pressão da caneta na seção
+  Propriedades [Liquify]. O primeiro gesto abre uma **sessão**: a deformação aparece na hora e o
+  desenho é sempre recalculado do original (passar várias vezes não borra; cor interpolada com o
+  alfa, sem halo). `Enter`, trocar de ferramenta ou de documento **aplica** (um passo de desfazer
+  para a sessão inteira; um gesto em outra camada aplica a anterior e abre outra); `Esc` cancela; `Ctrl+Z` volta o último gesto; "Restaurar tudo"
+  zera sem sair. Com o ponteiro parado, todos os modos menos Empurrar seguem agindo. Respeita a
+  seleção, a camada bloqueada (não age) e a transparência bloqueada (o alfa fica, a cor se move). A
+  máscara e a tinta molhada da camada deformam junto. Qualquer outra edição com a sessão aberta a
+  aplica antes. Numa sala do Draw Coop fica travado.
 - `Shift` ao escalar mantém a proporção: no canto a escala acompanha a diagonal; na alça lateral
   a outra dimensão vem junto, centrada. No giro, `Shift` prende em passos de 15°.
 - **Ajuste fino pelas setas** (como Photoshop/Clip Studio): 1 px, `Shift` = 10 px. Com a

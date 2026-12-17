@@ -23,7 +23,8 @@ enum class ToolCategory : uint8_t {
     Fill,
     All,
     Linework,  // depois de All: o valor é persistido no layout (active_category)
-    Guide      // F41c/F41d: régua e guias de perspectiva (sempre no fim, pelo mesmo motivo)
+    Guide,     // F41c/F41d: régua e guias de perspectiva (sempre no fim, pelo mesmo motivo)
+    Deform     // F22: liquify (também no fim)
 };
 
 inline ToolCategory GetToolCategory(ToolId id) {
@@ -72,6 +73,8 @@ inline ToolCategory GetToolCategory(ToolId id) {
         return ToolCategory::Linework;
     case ToolId::Ruler:
         return ToolCategory::Guide;
+    case ToolId::Liquify:
+        return ToolCategory::Deform;
     default:
         return ToolCategory::Brush;
     }
@@ -80,6 +83,12 @@ inline ToolCategory GetToolCategory(ToolId id) {
 // Ferramentas de seleção que se usam como pincel: têm tamanho e o traço vira área selecionada.
 inline constexpr bool IsSelectionBrushTool(ToolId id) noexcept {
     return id == ToolId::SelectPen || id == ToolId::SelectEraser;
+}
+
+// Ferramentas fixas que do pincel do painel só usam o TAMANHO (com o anel do cursor): a caneta e a
+// borracha de seleção e o liquify.
+inline constexpr bool UsesBrushSizeOnly(ToolId id) noexcept {
+    return IsSelectionBrushTool(id) || id == ToolId::Liquify;
 }
 
 // Sub-ferramentas que hospedam presets de pincel (as demais só têm ferramentas fixas).
@@ -120,6 +129,8 @@ inline constexpr const char* ToolCategoryStorageId(ToolCategory cat) noexcept {
         return "linework";
     case ToolCategory::Guide:
         return "guide";
+    case ToolCategory::Deform:
+        return "deform";
     }
     return "brush";
 }
@@ -139,6 +150,7 @@ inline ToolCategory ParseToolCategoryStorageId(std::string_view id) noexcept {
     if (id == "all") return ToolCategory::All;
     if (id == "linework") return ToolCategory::Linework;
     if (id == "guide") return ToolCategory::Guide;
+    if (id == "deform") return ToolCategory::Deform;
     return ToolCategory::Brush;
 }
 

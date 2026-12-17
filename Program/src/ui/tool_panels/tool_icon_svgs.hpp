@@ -97,6 +97,12 @@ inline constexpr const char* kRuler = R"svg(
 </g>
 )svg";
 
+// F22: liquify, uma gota com a onda da deformação.
+inline constexpr const char* kLiquify = R"svg(
+<circle cx="12" cy="12" r="9" fill="#1B1F2A"/>
+<path d="M6 13c2-5 4 3 6 0s4-5 6 0" stroke="#38BDF8"/>
+)svg";
+
 // ---- Pintura -------------------------------------------------------------------------------
 
 inline constexpr const char* kPenNib = R"svg(

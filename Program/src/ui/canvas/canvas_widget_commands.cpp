@@ -103,11 +103,31 @@ void CanvasWidget::ApplyHistoryStep(bool is_undo) {
     emit strokeFinished();
 }
 
+void CanvasWidget::ZoomIn() {
+    const QPoint cursor_pt = mapFromGlobal(QCursor::pos());
+    if (rect().contains(cursor_pt)) {
+        SetZoomAt(static_cast<float>(view_state_.zoom * 1.25), cursor_pt);
+    } else {
+        SetZoom(static_cast<float>(view_state_.zoom * 1.25));
+    }
+}
+
+void CanvasWidget::ZoomOut() {
+    const QPoint cursor_pt = mapFromGlobal(QCursor::pos());
+    if (rect().contains(cursor_pt)) {
+        SetZoomAt(static_cast<float>(view_state_.zoom * 0.8), cursor_pt);
+    } else {
+        SetZoom(static_cast<float>(view_state_.zoom * 0.8));
+    }
+}
+
 void CanvasWidget::Undo() {
     if (transform_tool_.IsActive()) {
         CanvasSelectionHandler::CancelTransform(*this);
         return;
     }
+    // F22: com a sessão de liquify aberta, o desfazer volta um gesto dela.
+    if (CanvasLiquifyHandler::UndoGesture(*this)) return;
     // Antes do coop e do histórico: os nós pendentes são só desta tela, não do documento.
     if (CanvasLineworkHandler::UndoPendingNode(*this)) return;
     if (CoopInSession()) {

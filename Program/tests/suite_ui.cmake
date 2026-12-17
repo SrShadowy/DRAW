@@ -111,6 +111,8 @@ draw_suite_test(test_suite_ui ToolPanelDocksUi test_tool_panel_docks_ui.cpp)
 draw_suite_test(test_suite_ui PressureCurveUi test_pressure_curve_ui.cpp)
 # F41c/F41d: régua reta e guias de perspectiva (modelo, ferramenta Régua e traço encaixado).
 draw_suite_test(test_suite_ui GuideUi test_guide_ui.cpp)
+# F22b: ferramenta Liquify na janela real (sessão, aplicar/cancelar, desfazer, travas e painel).
+draw_suite_test(test_suite_ui LiquifyUi test_liquify_ui.cpp)
 # F41e: simetria do traço (espelho, quatro cantos, radial) contra os traços feitos um a um.
 draw_suite_test(test_suite_ui SymmetryUi test_symmetry_ui.cpp)
 # F25: máscara de camada na janela real (pintar nela, mover, simetria, aplicar).

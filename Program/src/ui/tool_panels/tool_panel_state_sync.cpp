@@ -5,10 +5,11 @@ namespace Draw {
 
 bool ToolPanelStateSync::IsBrushLikeTool(ToolId id) noexcept {
     const ToolCategory cat = GetToolCategory(id);
-    // A caneta e a borracha de seleção também têm tamanho no painel, guardado como o dos pincéis.
+    // A caneta e a borracha de seleção e o liquify também têm tamanho no painel, guardado como o
+    // dos pincéis.
     return cat == ToolCategory::Pen || cat == ToolCategory::Pencil ||
            cat == ToolCategory::Brush || cat == ToolCategory::Airbrush ||
-           cat == ToolCategory::Blend || cat == ToolCategory::Eraser || IsSelectionBrushTool(id);
+           cat == ToolCategory::Blend || cat == ToolCategory::Eraser || UsesBrushSizeOnly(id);
 }
 
 std::string ToolPanelStateSync::ResolvePresetKeyId(const BrushPreset& preset) {

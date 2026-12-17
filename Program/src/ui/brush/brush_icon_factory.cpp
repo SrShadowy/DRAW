@@ -51,6 +51,8 @@ const char* SvgForTool(ToolId id) {
         return ToolSvg::kRotate;
     case ToolId::Ruler:
         return ToolSvg::kRuler;
+    case ToolId::Liquify:
+        return ToolSvg::kLiquify;
     case ToolId::BinaryPen:
     default:
         return ToolSvg::kPencil;
@@ -81,6 +83,8 @@ const char* SvgForCategory(ToolCategory cat) {
         return ToolSvg::kBucket;
     case ToolCategory::Guide:
         return ToolSvg::kRuler;
+    case ToolCategory::Deform:
+        return ToolSvg::kLiquify;
     case ToolCategory::Brush:
     case ToolCategory::All:
     default:

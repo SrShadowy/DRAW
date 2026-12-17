@@ -66,6 +66,9 @@ Todas passam por transação desde a F1; mantenha assim:
 - redimensionar o canvas (sem chamador na UI quando a F1 foi feita)
 - selecionar, inverter, selecionar tudo, desmarcar e expandir/encolher a borda (`SelectionChange`), e
   a seleção anexada ao mesmo passo de mover/transformar/recortar/redimensionar
+- liquify (F22): a sessão aplicada é um passo só. Enquanto ela está aberta a prévia fica nas
+  próprias camadas; `HistoryManager::SetBeforeChangeHook` faz o passo dela entrar na pilha antes de
+  qualquer outro `Push`, `Undo` ou `Redo` (sem ler o canvas: o "depois" é redesenhado do original)
 
 ---
 

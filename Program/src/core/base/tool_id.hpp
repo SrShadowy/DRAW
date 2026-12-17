@@ -41,7 +41,9 @@ enum class ToolId : uint8_t {
     // Caneta e borracha de seleção: o traço soma ou tira área da seleção (borda dura). Também no
     // fim, pelo mesmo motivo das de Linework.
     SelectPen,
-    SelectEraser
+    SelectEraser,
+    // F22: liquify. Deforma os pixels com um pincel (campo de deslocamento); também no fim.
+    Liquify
 };
 
 } // namespace Draw

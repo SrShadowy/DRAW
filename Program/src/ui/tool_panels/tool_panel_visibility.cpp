@@ -20,7 +20,7 @@ void ToolPanelWidget::ApplyToolPanelVisibility(const std::vector<BrushParamId>& 
 
 std::vector<BrushParamId> ToolPanelWidget::HiddenRowsOfFixedTool(ToolId id) const {
     std::vector<BrushParamId> hidden;
-    if (!IsSelectionBrushTool(id)) {
+    if (!UsesBrushSizeOnly(id)) {
         return hidden;
     }
     for (const auto& [pid, row] : tool_panel_rows_) {
@@ -49,6 +49,9 @@ void ToolPanelWidget::UpdateContainerVisibility(ToolId id, bool is_preset) {
     if (guide_controls_.container) {
         guide_controls_.container->setVisible(!is_preset && id == ToolId::Ruler);
     }
+    if (liquify_controls_.container) {
+        liquify_controls_.container->setVisible(!is_preset && id == ToolId::Liquify);
+    }
     // Estabilizador e Mais são só do pincel. O Básico mostra o pincel ou as opções da ferramenta;
     // sem nenhum dos dois (mão, zoom, conta-gotas...), mostra o aviso.
     if (brush_basic_box_) {
@@ -56,7 +59,7 @@ void ToolPanelWidget::UpdateContainerVisibility(ToolId id, bool is_preset) {
     }
     const QWidget* option_boxes[] = {move_controls_container_, selection_controls_container_,
                                      linework_controls_container_, bucket_controls_.container,
-                                     guide_controls_.container};
+                                     guide_controls_.container, liquify_controls_.container};
     bool has_tool_options = false;
     for (const QWidget* box : option_boxes) {
         has_tool_options = has_tool_options || (box && !box->isHidden());

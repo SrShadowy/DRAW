@@ -178,6 +178,9 @@ bool CanvasKeyHandler::HandleConfirmOrCancelKey(CanvasWidget& w, int key) {
     if (CanvasLineworkHandler::HandleKey(w, key)) {
         return true;
     }
+    if (CanvasLiquifyHandler::HandleKey(w, key)) {
+        return true;   // F22: Enter aplica e Esc cancela a sessão de liquify
+    }
     if (key == Qt::Key_Return || key == Qt::Key_Enter) {
         if (w.transform_tool_.IsActive()) {
             w.ConfirmTransform();

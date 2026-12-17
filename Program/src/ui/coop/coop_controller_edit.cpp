@@ -119,6 +119,8 @@ void CoopController::InstallEditHooks() {
         window_.GetLayerPanelWidget()->RefreshList();
         OnLocalLayerEdit();
     };
+    // F22: o liquify fica travado na sala; a sessão que estiver aberta vira o passo dela antes.
+    CanvasLiquifyHandler::Apply(*window_.GetCanvasWidget());
     window_.GetCanvasWidget()->SetCoopEditHooks(std::move(hooks));
     window_.GetBrushEngine().SetWetStateFromHost(session_ && !session_->IsHost());
 

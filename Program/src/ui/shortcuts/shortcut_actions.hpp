@@ -59,6 +59,7 @@ enum class ShortcutAction : uint16_t {
     ToolSelectPen,
     ToolSelectEraser,
     ToolRuler,
+    ToolLiquify,   // F22
     // Pintura (KeymapManager)
     ToggleEraser,
     SwapColors,

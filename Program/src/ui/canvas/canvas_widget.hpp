@@ -5,6 +5,7 @@
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_brush_drag_handler.hpp"
 #include "canvas_guide_handler.hpp"
+#include "canvas_liquify_handler.hpp"
 #include <QWidget>
 #include <functional>
 #include <QTabletEvent>
@@ -71,6 +72,7 @@ class CanvasWidget : public QWidget {
     friend class CanvasBrushDragHandler;
     friend class CanvasGuideHandler;
     friend class CanvasSymmetryHandler;
+    friend class CanvasLiquifyHandler;
     friend class LineworkOps;
 
 public:
@@ -272,22 +274,8 @@ public slots:
     void SetPan(float cx, float cy);
     void RotateCCW();
     void RotateCW();
-    void ZoomIn() {
-        QPoint cursor_pt = mapFromGlobal(QCursor::pos());
-        if (rect().contains(cursor_pt)) {
-            SetZoomAt(static_cast<float>(view_state_.zoom * 1.25), cursor_pt);
-        } else {
-            SetZoom(static_cast<float>(view_state_.zoom * 1.25));
-        }
-    }
-    void ZoomOut() {
-        QPoint cursor_pt = mapFromGlobal(QCursor::pos());
-        if (rect().contains(cursor_pt)) {
-            SetZoomAt(static_cast<float>(view_state_.zoom * 0.8), cursor_pt);
-        } else {
-            SetZoom(static_cast<float>(view_state_.zoom * 0.8));
-        }
-    }
+    void ZoomIn();
+    void ZoomOut();
     void ZoomReset() {
         view_state_.SetPan(Vec2(0.0, 0.0));
         SetZoom(1.0f);
@@ -400,6 +388,7 @@ private:
     Color32 nav_picked_color_{};   // última cor do conta-gotas com Alt (vira o colorPicked ao soltar)
     BrushDragState brush_drag_;    // F36c: Ctrl+Alt + arrastar (NavMode::BrushAdjust)
     CanvasGuideState guide_state_; // F41c/F41d: régua e perspectiva (da vista, I7)
+    CanvasLiquifyState liquify_;   // F22: sessão de liquify e opções do pincel
     bool is_ctrl_held_ = false;
 
     InputSettings input_settings_;   // F48

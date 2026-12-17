@@ -22,6 +22,9 @@ draw_suite_member(test_suite_engine LayersEngine LayerTree test_layer_tree.cpp)
 draw_suite_member(test_suite_engine LayersEngine GroupBorder test_group_border.cpp)
 # F52 — Mesclar visíveis e Achatar imagem (mesma imagem do compositor, um passo de desfazer).
 draw_suite_member(test_suite_engine LayersEngine LayerMerge test_layer_merge.cpp)
+# F22a — liquify (núcleo): campo de deslocamento, pincel, reamostragem e a sessão em uma ou mais
+# camadas (aplicar, cancelar, um passo de desfazer, máscara e umidade juntas).
+draw_suite_member(test_suite_engine LayersEngine Liquify test_liquify.cpp)
 
 # --- BrushStrokeEngine ---
 # Caneta e borracha de seleção: o traço de borda dura vira seleção (núcleo).

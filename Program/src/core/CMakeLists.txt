@@ -27,5 +27,10 @@ target_sources(draw_engine PRIVATE
     layers/layer_mask.cpp
     layers/layer_tree.cpp
     effects/wet_paint_dry.cpp
+    liquify/liquify_field.cpp
+    liquify/liquify_brush.cpp
+    liquify/liquify_warp.cpp
+    liquify/liquify_session.cpp
+    liquify/liquify_session_history.cpp
     base/logger.cpp
 )

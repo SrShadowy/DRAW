@@ -65,6 +65,12 @@ draw_add_test(test_shortcut_registry ShortcutRegistry Qt6::Gui
     ${DRAW_SRC}/ui/shortcuts/shortcut_registry.cpp
 )
 
+# F22 — medidor do liquify (tempo por evento, aplicar e pico de memória). NAO e teste do CTest.
+add_executable(liquify_bench_probe liquify_bench_probe.cpp)
+target_include_directories(liquify_bench_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(liquify_bench_probe PRIVATE draw_engine)
+set_target_properties(liquify_bench_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+
 # F14/C0 — medidor de determinismo entre plataformas. NAO e teste do CTest: imprime hashes de pixel
 # para comparar Linux x Windows (ver .agentes/ROADMAP.md, F14).
 add_executable(coop_determinism_probe coop/coop_determinism_probe.cpp)

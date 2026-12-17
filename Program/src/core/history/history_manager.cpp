@@ -130,11 +130,22 @@ void HistoryManager::EndBatch(std::string description) {
     PushCompound(std::move(description), std::move(parts));
 }
 
+void HistoryManager::NotifyBeforeChange() {
+    if (!before_change_) {
+        return;
+    }
+    // Sai da variável antes de rodar: o aviso costuma empilhar o próprio passo (Push de novo).
+    const std::function<void()> hook = std::move(before_change_);
+    before_change_ = nullptr;
+    hook();
+}
+
 void HistoryManager::Push(HistoryItem item) {
     if (batch_depth_ > 0) {
         batch_.push_back(std::move(item));
         return;
     }
+    NotifyBeforeChange();
     const size_t item_bytes = item.Bytes();
     current_bytes_ += item_bytes;
     undo_stack_.push_back(std::move(item));
@@ -339,6 +350,7 @@ void HistoryManager::AttachSelectionToLast(Selection before, Selection after) {
 }
 
 bool HistoryManager::Undo(Canvas& canvas) {
+    NotifyBeforeChange();
     if (undo_stack_.empty()) {
         return false;
     }
@@ -351,6 +363,7 @@ bool HistoryManager::Undo(Canvas& canvas) {
 }
 
 bool HistoryManager::Redo(Canvas& canvas) {
+    NotifyBeforeChange();
     if (redo_stack_.empty()) {
         return false;
     }

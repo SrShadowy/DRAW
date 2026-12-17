@@ -86,6 +86,10 @@ public:
     [[nodiscard]] QSpinBox* RadialCountSpin() const noexcept { return guide_controls_.radial_count; }
     [[nodiscard]] QSpinBox* FreeLineCountSpin() const noexcept { return guide_controls_.line_count; }
     [[nodiscard]] QDoubleSpinBox* AxisAngleSpin() const noexcept { return guide_controls_.axis_angle; }
+    // F22: a seção do liquify (testes e fiação).
+    [[nodiscard]] const ToolPanelSections::LiquifyControls& LiquifyOptions() const noexcept {
+        return liquify_controls_;
+    }
     [[nodiscard]] bool IsVectorMode() const noexcept { return vector_mode_; }
     // F21c: esconde no painel os controles listados no pincel ativo (lista vazia = todos aparecem).
     void ApplyToolPanelVisibility(const std::vector<BrushParamId>& hidden);
@@ -115,6 +119,8 @@ signals:
     void wandOptionsChanged(const BucketSettings& options);     // F23f
     void guideKindChanged(GuideKind kind);                      // F41c/F41d
     void symmetryChanged(const SymmetrySettings& settings);     // F41e
+    void liquifyBrushChanged(const LiquifyBrush& brush);        // F22
+    void liquifyCommandRequested(LiquifyCommand command);       // F22
 
 private slots:
     void OnToolSelected(ToolId id);
@@ -135,7 +141,7 @@ private:
         bool valid = false;
     };
     static constexpr std::size_t kCategoryMemorySlots =
-        static_cast<std::size_t>(ToolCategory::Guide) + 1;
+        static_cast<std::size_t>(ToolCategory::Deform) + 1;
     void SelectToolExact(ToolId id);   // tool_panel_selection_memory.cpp
     // F40: `category` All = a categoria da ferramenta; preset usa a categoria do próprio tópico.
     void RememberCategorySelection(ToolId id, int preset_idx, ToolCategory category = ToolCategory::All);
@@ -167,6 +173,7 @@ private:
     void ShowBucketSectionFor(ToolId id, bool is_preset);   // tool_panel_bucket.cpp
     QWidget* linework_controls_container_ = nullptr;
     ToolPanelSections::GuideControls guide_controls_;       // F41c/F41d
+    ToolPanelSections::LiquifyControls liquify_controls_;   // F22
 
     bool vector_mode_ = false;
     ToolId last_linework_tool_ = ToolId::LineworkPen;

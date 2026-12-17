@@ -62,6 +62,23 @@ void StartMain::ConnectCanvasAndBrushSignals() {
             });
     connect(canvas_widget_, &Draw::CanvasWidget::symmetryChanged, tool_panel_widget_,
             &Draw::ToolPanelWidget::SetSymmetry);
+    // F22: opções e botões da sessão de liquify.
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::liquifyBrushChanged, canvas_widget_,
+            [this](const Draw::LiquifyBrush& brush) { Draw::CanvasLiquifyHandler::SetBrush(*canvas_widget_, brush); });
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::liquifyCommandRequested, canvas_widget_,
+            [this](Draw::LiquifyCommand command) {
+                switch (command) {
+                    case Draw::LiquifyCommand::Apply:
+                        Draw::CanvasLiquifyHandler::Apply(*canvas_widget_);
+                        break;
+                    case Draw::LiquifyCommand::Cancel:
+                        Draw::CanvasLiquifyHandler::Cancel(*canvas_widget_);
+                        break;
+                    case Draw::LiquifyCommand::RestoreAll:
+                        Draw::CanvasLiquifyHandler::RestoreAll(*canvas_widget_);
+                        break;
+                }
+            });
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::bucketOptionsChanged, this,
             [this](const Draw::BucketSettings& options) {
                 canvas_widget_->SetBucketOptions(options);

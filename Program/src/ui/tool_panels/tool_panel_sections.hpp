@@ -4,11 +4,13 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include "../../brush/brush_params.hpp"
+#include "../../core/liquify/liquify_brush.hpp"
 #include "../../io/user_settings_bucket_io.hpp"
 #include "../../tools/stroke_guide.hpp"
 #include "../../tools/stroke_symmetry.hpp"
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QSlider>
 #include <QDoubleSpinBox>
 #include <QSpinBox>
@@ -21,6 +23,9 @@ namespace Draw {
 inline constexpr int kLineworkWeightSliderMin = 1;
 inline constexpr int kLineworkWeightSliderMax = 100;
 inline constexpr int kLineworkDefaultWeightSliderPx = 4;
+
+// F22: botões da sessão de liquify.
+enum class LiquifyCommand { Apply, Cancel, RestoreAll };
 
 class ToolPanelSections {
 public:
@@ -127,6 +132,28 @@ public:
         QVBoxLayout* parent_layout,
         const std::function<void(GuideKind)>& on_changed,
         const std::function<void(const SymmetrySettings&)>& on_symmetry_changed);
+
+    // F22 — opções do liquify (tool_panel_liquify.cpp). O dado de cada modo é o LiquifyMode; os
+    // sliders são em %. O tamanho não está aqui: é o do pincel.
+    struct LiquifyControls {
+        QWidget* container = nullptr;
+        QComboBox* mode = nullptr;
+        QSlider* strength = nullptr;
+        QLineEdit* strength_value = nullptr;
+        QSlider* hardness = nullptr;
+        QLineEdit* hardness_value = nullptr;
+        QCheckBox* pressure = nullptr;
+        QPushButton* apply = nullptr;
+        QPushButton* cancel = nullptr;
+        QPushButton* restore = nullptr;
+        // O que está na tela (sem o tamanho).
+        [[nodiscard]] LiquifyBrush Read() const;
+    };
+    static LiquifyControls BuildLiquifyOptions(
+        QWidget* owner,
+        QVBoxLayout* parent_layout,
+        const std::function<void()>& on_changed,
+        const std::function<void(LiquifyCommand)>& on_command);
 
     // Exibição da seleção: transparente (só contorno, estilo SAI) ou colorida (contorno + preenchimento)
     static QWidget* BuildSelectionOptions(

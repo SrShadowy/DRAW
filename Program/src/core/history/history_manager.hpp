@@ -3,6 +3,7 @@
 #include "../canvas/canvas.hpp"
 #include "../linework/linework_history.hpp"
 #include <vector>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -145,6 +146,13 @@ public:
     bool Redo(Canvas& canvas);
     void Clear() noexcept;
 
+    // F22: aviso de quem mantém uma sessão aberta sobre o documento (o liquify mostra a prévia nas
+    // próprias camadas). Dispara UMA vez, antes de o próximo passo entrar na pilha e antes de
+    // qualquer desfazer ou refazer, para a sessão gravar o passo dela primeiro e a pilha continuar
+    // na ordem do que aconteceu. Quem ainda precisar se registra de novo. Vazio = sem aviso.
+    void SetBeforeChangeHook(std::function<void()> hook) { before_change_ = std::move(hook); }
+    [[nodiscard]] bool HasBeforeChangeHook() const noexcept { return static_cast<bool>(before_change_); }
+
     [[nodiscard]] size_t CurrentMemoryBytes() const noexcept { return current_bytes_; }
     [[nodiscard]] size_t MaxMemoryBytes() const noexcept { return max_bytes_; }
     [[nodiscard]] size_t MaxSteps() const noexcept { return max_steps_; }
@@ -181,6 +189,8 @@ public:
 
 private:
     void PruneIfNeeded();
+    void NotifyBeforeChange();
+    std::function<void()> before_change_;
 
     size_t max_bytes_ = 512 * 1024 * 1024;
     size_t max_steps_ = 100;
