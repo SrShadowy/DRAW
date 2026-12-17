@@ -65,6 +65,10 @@ void StartMain::ConnectCanvasAndBrushSignals() {
     // F22: opções e botões da sessão de liquify.
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::liquifyBrushChanged, canvas_widget_,
             [this](const Draw::LiquifyBrush& brush) { Draw::CanvasLiquifyHandler::SetBrush(*canvas_widget_, brush); });
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::liquifyTargetsChanged, canvas_widget_,
+            [this](Draw::LiquifyTargets targets) {
+                Draw::CanvasLiquifyHandler::SetTargets(*canvas_widget_, targets);
+            });
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::liquifyCommandRequested, canvas_widget_,
             [this](Draw::LiquifyCommand command) {
                 switch (command) {

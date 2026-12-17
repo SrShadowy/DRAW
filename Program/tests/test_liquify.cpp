@@ -3,6 +3,7 @@
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/core/effects/wet_paint.hpp"
 #include "../src/core/history/history_manager.hpp"
+#include "../src/core/layers/layer_tree.hpp"
 #include "../src/core/liquify/liquify_session.hpp"
 #include "canvas_pixel_hash.hpp"
 
@@ -567,6 +568,50 @@ void TestWithoutWet() {
     assert(doc.Hash() != color && HashGrid(doc.layer->WetGrid()) == wet);
 }
 
+void TestVisibleTargets() {
+    std::cout << "[16] alvos \"todas as visíveis\": só raster à mostra e desbloqueada, em qualquer pasta\n";
+    Canvas canvas(kWidth, kHeight, 72);
+    Layer* loose = canvas.GetLayer(0);   // a camada com que todo canvas nasce
+    Layer* group = canvas.AddFolder("Grupo").get();
+    Layer* inside = canvas.AddLayer("Dentro").get();
+    Layer* hidden = canvas.AddLayer("Oculta").get();
+    Layer* hidden_group = canvas.AddFolder("Grupo oculto").get();
+    Layer* under_hidden = canvas.AddLayer("Em grupo oculto").get();
+    Layer* locked = canvas.AddLayer("Bloqueada").get();
+    Layer* locked_group = canvas.AddFolder("Grupo bloqueado").get();
+    Layer* under_locked = canvas.AddLayer("Em grupo bloqueado").get();
+    Layer* vector = canvas.AddLayer("Linha", LayerType::VectorLinework).get();
+    inside->SetParentFolderId(group->Id());
+    hidden->SetParentFolderId(group->Id());
+    hidden->SetVisible(false);
+    under_hidden->SetParentFolderId(hidden_group->Id());
+    hidden_group->SetVisible(false);
+    locked->SetLocked(true);
+    under_locked->SetParentFolderId(locked_group->Id());
+    locked_group->SetLocked(true);
+    (void)vector;
+
+    // A camada ativa não entra na conta.
+    canvas.SetActiveLayerIndex(static_cast<size_t>(canvas.FindLayerIndexById(under_hidden->Id())));
+    const std::vector<int> visible = CollectVisibleRasterTargets(canvas);
+    assert((visible == std::vector<int>{loose->Id(), inside->Id()}));
+
+    // É o que a sessão recebe: todas com o mesmo campo.
+    PaintBlock(*loose, 0);
+    PaintBlock(*inside, 50);
+    PaintBlock(*hidden, 100);
+    const uint64_t hidden_pixels = HashGrid(hidden->Grid());
+    LiquifySession session;
+    assert(session.Begin(canvas, visible) && session.LayerIds() == visible);
+    Gesture(session, canvas, BrushOf(LiquifyMode::Push), kGestureFrom, kGestureTo);
+    assert(HashGrid(hidden->Grid()) == hidden_pixels);
+    for (int y = 0; y < kHeight; ++y) {
+        for (int x = 0; x < kWidth; ++x) {
+            assert(loose->Grid().GetPixel(x, y).a == inside->Grid().GetPixel(x, y).a);
+        }
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -587,6 +632,7 @@ int main(int argc, char** argv) {
     TestGolden();
     TestRebase();
     TestWithoutWet();
+    TestVisibleTargets();
     std::cout << "Liquify OK\n";
     return 0;
 }

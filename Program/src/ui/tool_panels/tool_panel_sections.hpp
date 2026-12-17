@@ -5,6 +5,7 @@
 #include <QComboBox>
 #include "../../brush/brush_params.hpp"
 #include "../../core/liquify/liquify_brush.hpp"
+#include "../../core/liquify/liquify_targets.hpp"
 #include "../../io/user_settings_bucket_io.hpp"
 #include "../../tools/stroke_guide.hpp"
 #include "../../tools/stroke_symmetry.hpp"
@@ -138,6 +139,7 @@ public:
     struct LiquifyControls {
         QWidget* container = nullptr;
         QComboBox* mode = nullptr;
+        QComboBox* targets = nullptr;   // dado = LiquifyTargets
         QSlider* strength = nullptr;
         QLineEdit* strength_value = nullptr;
         QSlider* hardness = nullptr;
@@ -153,6 +155,7 @@ public:
         QWidget* owner,
         QVBoxLayout* parent_layout,
         const std::function<void()>& on_changed,
+        const std::function<void(LiquifyTargets)>& on_targets,
         const std::function<void(LiquifyCommand)>& on_command);
 
     // Exibição da seleção: transparente (só contorno, estilo SAI) ou colorida (contorno + preenchimento)

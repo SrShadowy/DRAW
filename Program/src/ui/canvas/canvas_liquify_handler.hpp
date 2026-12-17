@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../core/liquify/liquify_session.hpp"
+#include "../../core/liquify/liquify_targets.hpp"
 #include <memory>
 #include <utility>
 #include <vector>
@@ -26,6 +27,7 @@ struct CanvasLiquifyState {
     LiquifySession session;
     // Modo, força, dureza e pressão vêm da seção do painel; o tamanho é o do pincel do painel.
     LiquifyBrush brush;
+    LiquifyTargets targets = LiquifyTargets::Selected;   // quais camadas o gesto alcança
     double pressure = 1;                    // a do último evento do gesto
     bool in_room = false;                   // a sessão abriu numa sala do Draw Coop
     QTimer* dwell_timer = nullptr;          // filho do canvas
@@ -40,6 +42,10 @@ struct CanvasLiquifyState {
 class CanvasLiquifyHandler {
 public:
     static void SetBrush(CanvasWidget& w, const LiquifyBrush& brush);
+    // Quais camadas o gesto alcança. Vale a partir do próximo gesto (que aplica a sessão aberta,
+    // se as camadas mudarem).
+    static void SetTargets(CanvasWidget& w, LiquifyTargets targets);
+    [[nodiscard]] static LiquifyTargets Targets(const CanvasWidget& w);
     [[nodiscard]] static const LiquifyBrush& Brush(const CanvasWidget& w);
     [[nodiscard]] static bool IsSessionOpen(const CanvasWidget& w);
     [[nodiscard]] static const LiquifySession& Session(const CanvasWidget& w);

@@ -95,4 +95,22 @@ std::vector<int> CollectGestureTargets(const Canvas& canvas, const std::vector<i
     return targets;
 }
 
+std::vector<int> CollectVisibleRasterTargets(const Canvas& canvas) {
+    std::vector<int> targets;
+    for (size_t index = 0; index < canvas.LayerCount(); ++index) {
+        const Layer* layer = canvas.GetLayer(index);
+        if (!layer || layer->Type() != LayerType::Raster || layer->IsLocked() || !layer->IsVisible()) {
+            continue;
+        }
+        bool reachable = true;
+        for (const Layer* folder : FolderChain(canvas, *layer)) {
+            reachable = reachable && folder->IsVisible() && !folder->IsLocked();
+        }
+        if (reachable) {
+            targets.push_back(layer->Id());
+        }
+    }
+    return targets;
+}
+
 } // namespace Draw

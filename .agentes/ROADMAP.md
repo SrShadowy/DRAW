@@ -130,6 +130,12 @@ Independe da F21.
   Linework ficam de fora; camada oculta dentro do alvo deforma junto, para voltar alinhada. Um
   gesto com outro conjunto de camadas aplica a sessão anterior e abre outra. Sem seleção múltipla
   nova: o painel já tinha (F39).
+  - **Escolha "Camadas" no painel da ferramenta** (pedido do usuário, 2026-12-17): "Selecionada /
+    grupo" (o de cima, padrão) ou "Todas as visíveis" (`CollectVisibleRasterTargets` em
+    `core/layers/layer_tree`: toda raster à mostra e desbloqueada, em qualquer pasta, seja qual
+    for a ativa; oculta, bloqueada e Linework de fora). `LiquifyTargets` em
+    `core/liquify/liquify_targets.hpp`; a escolha não é gravada entre execuções. Na sala do Draw
+    Coop, "Todas as visíveis" só passa se todas forem editáveis por quem deforma.
 - [x] **F22d — Coop** (2026-12-17). Sem mensagem nova e **sem mudar o protocolo**: o liquify usa o
   envio de ladrilhos com versão que a sala já tem para balde e mover (`DELTA_SUBMIT`, C4). Os dois
   lados chegam aos mesmos pixels porque os ladrilhos vão prontos, sem depender de recalcular igual

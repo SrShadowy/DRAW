@@ -28,6 +28,7 @@ ToolPanelSections::LiquifyControls ToolPanelSections::BuildLiquifyOptions(
     QWidget* owner,
     QVBoxLayout* parent_layout,
     const std::function<void()>& on_changed,
+    const std::function<void(LiquifyTargets)>& on_targets,
     const std::function<void(LiquifyCommand)>& on_command) {
     const auto& panel_m = Theme::Active().metrics.panel;
     LiquifyControls controls;
@@ -61,6 +62,23 @@ ToolPanelSections::LiquifyControls ToolPanelSections::BuildLiquifyOptions(
     QObject::connect(controls.mode, QOverload<int>::of(&QComboBox::currentIndexChanged), owner,
                      [on_changed](int) { on_changed(); });
 
+    auto* targets_row = new QHBoxLayout();
+    targets_row->addWidget(new QLabel("Camadas:", controls.container));
+    controls.targets = new QComboBox(controls.container);
+    controls.targets->addItem("Selecionada / grupo", static_cast<int>(LiquifyTargets::Selected));
+    controls.targets->addItem("Todas as visíveis", static_cast<int>(LiquifyTargets::Visible));
+    controls.targets->setToolTip("Selecionada / grupo: a camada ativa, as marcadas no painel de camadas e o que\n"
+                                 "está dentro de uma pasta ativa. Todas as visíveis: tudo o que aparece no\n"
+                                 "canvas deforma junto, seja qual for a camada ativa.\n"
+                                 "Camada bloqueada e Linework ficam sempre de fora.");
+    targets_row->addWidget(controls.targets, 1);
+    layout->addLayout(targets_row);
+    QComboBox* const targets_combo = controls.targets;
+    QObject::connect(targets_combo, QOverload<int>::of(&QComboBox::currentIndexChanged), owner,
+                     [targets_combo, on_targets](int) {
+                         on_targets(static_cast<LiquifyTargets>(targets_combo->currentData().toInt()));
+                     });
+
     const LiquifyBrush defaults;
     controls.strength = BuildSliderRow(
         controls.container, layout, "Força:", kMinStrengthPercent, kPercentMax, ToPercent(defaults.strength),
@@ -91,10 +109,11 @@ ToolPanelSections::LiquifyControls ToolPanelSections::BuildLiquifyOptions(
     layout->addLayout(buttons);
 
     auto* description = new QLabel(
-        "Arraste no canvas para deformar a camada. Com uma pasta ativa ou várias camadas marcadas no "
-        "painel, todas deformam juntas. O desenho é sempre recalculado do original, então passar "
-        "várias vezes não borra. Enter (ou trocar de ferramenta) aplica, Esc cancela e Ctrl+Z volta o "
-        "último gesto. Respeita a seleção e a transparência bloqueada.\n"
+        "Arraste no canvas para deformar. Em \"Camadas\" escolha entre a camada ativa (com uma pasta "
+        "ativa ou várias marcadas, todas juntas) e tudo o que está visível. O desenho é sempre "
+        "recalculado do original, então passar várias vezes não borra. Enter (ou trocar de "
+        "ferramenta) aplica, Esc cancela e Ctrl+Z volta o último gesto. Respeita a seleção e a "
+        "transparência bloqueada.\n"
         "Em sala do Draw Coop cada gesto é aplicado ao soltar.",
         controls.container);
     description->setWordWrap(true);

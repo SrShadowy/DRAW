@@ -31,4 +31,9 @@ struct EffectiveLayerState {
 // alinhada quando for mostrada.
 [[nodiscard]] std::vector<int> CollectGestureTargets(const Canvas& canvas, const std::vector<int>& selected_ids);
 
+// F22 — todas as camadas raster que aparecem no canvas (ela e as pastas acima visíveis), de baixo
+// para cima, seja qual for a camada ativa. Bloqueada (ou dentro de pasta bloqueada) e Linework
+// ficam de fora, como em CollectGestureTargets; aqui a oculta também fica.
+[[nodiscard]] std::vector<int> CollectVisibleRasterTargets(const Canvas& canvas);
+
 } // namespace Draw

@@ -48,7 +48,10 @@
 - **Liquify** (ferramenta própria na faixa, F22): deforma a camada ativa com um pincel; com uma
   pasta ativa ou várias camadas marcadas no painel, deforma todas juntas, com a mesma deformação
   (linha, cor e sombra continuam alinhadas) e um passo de desfazer só. Vale a mesma regra de Mover
-  e Ctrl+T em grupo: bloqueada e Linework ficam de fora, oculta dentro do alvo vai junto. Modos:
+  e Ctrl+T em grupo: bloqueada e Linework ficam de fora, oculta dentro do alvo vai junto. Em
+  **Camadas**, na seção da ferramenta, dá para trocar "Selecionada / grupo" por "Todas as
+  visíveis": aí tudo o que aparece no canvas deforma junto, seja qual for a camada ativa (oculta,
+  bloqueada e Linework de fora). Modos:
   empurrar, girar (horário e anti-horário), encolher, inflar, restaurar e suavizar; tamanho pelo
   slider Tamanho (8 a 2000 px, com o anel do cursor), força, dureza e pressão da caneta na seção
   Propriedades [Liquify]. O primeiro gesto abre uma **sessão**: a deformação aparece na hora e o

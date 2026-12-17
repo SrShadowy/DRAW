@@ -121,6 +121,7 @@ signals:
     void symmetryChanged(const SymmetrySettings& settings);     // F41e
     void liquifyBrushChanged(const LiquifyBrush& brush);        // F22
     void liquifyCommandRequested(LiquifyCommand command);       // F22
+    void liquifyTargetsChanged(LiquifyTargets targets);         // F22
 
 private slots:
     void OnToolSelected(ToolId id);

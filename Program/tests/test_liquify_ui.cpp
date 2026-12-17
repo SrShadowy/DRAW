@@ -373,7 +373,7 @@ void TestPanelButtons() {
 }
 
 void TestManyLayers() {
-    std::cout << "[7] pasta ativa e camadas marcadas: todas juntas, um passo de desfazer..." << std::endl;
+    std::cout << "[7] pasta ativa, camadas marcadas e \"todas as visíveis\": juntas, um passo de desfazer..." << std::endl;
     Window w;
     Canvas& doc = *w.canvas.GetCanvas();
     // Pasta G { A, B, oculta H, bloqueada K, Linework V }; a camada da janela fica de fora.
@@ -442,6 +442,28 @@ void TestManyLayers() {
     w.Key(Qt::Key_Escape);
     w.canvas.Undo();
     assert(w.Hash() == original);
+
+    // "Todas as visíveis" no painel: tudo o que aparece deforma junto, seja qual for a ativa. A
+    // oculta, a bloqueada e a Linework ficam de fora.
+    QComboBox* targets = w.panel.LiquifyOptions().targets;
+    targets->setCurrentIndex(targets->findData(static_cast<int>(LiquifyTargets::Visible)));
+    QApplication::processEvents();
+    assert(CanvasLiquifyHandler::Targets(w.canvas) == LiquifyTargets::Visible);
+    const SparseGrid hidden_before = hidden->Grid();
+    w.Activate(b);
+    w.Drag({From(w), Middle(w), To(w)});
+    assert((CanvasLiquifyHandler::Session(w.canvas).LayerIds() ==
+            std::vector<int>{w.layer->Id(), a->Id(), b->Id()}));
+    assert(SameGrid(w, w.layer->Grid(), expected_outside) && SameGrid(w, a->Grid(), expected_a) &&
+           SameGrid(w, b->Grid(), expected_b));
+    assert(SameGrid(w, hidden->Grid(), hidden_before) && SameGrid(w, locked->Grid(), locked_before));
+    w.Key(Qt::Key_Return);
+    assert(!w.SessionOpen() && w.UndoSteps() == steps + 1);   // um passo para as três
+    w.canvas.Undo();
+    assert(w.Hash() == original && w.UndoSteps() == steps);
+    targets->setCurrentIndex(targets->findData(static_cast<int>(LiquifyTargets::Selected)));
+    QApplication::processEvents();
+    assert(CanvasLiquifyHandler::Targets(w.canvas) == LiquifyTargets::Selected);
 
     // Linework ativa: a ferramenta não age.
     w.Activate(vector);

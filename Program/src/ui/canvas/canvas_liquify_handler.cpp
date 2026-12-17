@@ -17,11 +17,16 @@ constexpr char kCoopMaskEditName[] = "Liquify em camada com máscara";
     return ev.is_tablet ? ApplyPressureCurve(w.GetInputSettings().pressure_curve, ev.pressure) : 1;
 }
 
-// As camadas do gesto. F22c: as mesmas de mover e transformar (F39a): a ativa, as marcadas no
+// As camadas do gesto, pela escolha do painel.
+// Visíveis: todas as raster à mostra e desbloqueadas, seja qual for a ativa.
+// Selecionada/grupo (F22c): as mesmas de mover e transformar (F39a): a ativa, as marcadas no
 // painel e, onde uma delas é pasta, tudo o que está dentro. Só raster desbloqueada; Linework fica
 // de fora e camada oculta dentro do grupo deforma junto, para voltar alinhada. Sem pasta nem
 // seleção múltipla, é a camada ativa, se aceita liquify e está à mostra.
-[[nodiscard]] std::vector<int> TargetLayerIds(const CanvasWidget& w, const Canvas& canvas) {
+[[nodiscard]] std::vector<int> TargetLayerIds(const CanvasWidget& w, const Canvas& canvas, LiquifyTargets scope) {
+    if (scope == LiquifyTargets::Visible) {
+        return CollectVisibleRasterTargets(canvas);
+    }
     std::vector<int> group = CanvasSelectionHandler::GestureTargets(w);
     if (!group.empty()) {
         return group;
@@ -48,6 +53,14 @@ CanvasLiquifyState::~CanvasLiquifyState() {
 
 void CanvasLiquifyHandler::SetBrush(CanvasWidget& w, const LiquifyBrush& brush) {
     w.liquify_.brush = brush;
+}
+
+void CanvasLiquifyHandler::SetTargets(CanvasWidget& w, LiquifyTargets targets) {
+    w.liquify_.targets = targets;
+}
+
+LiquifyTargets CanvasLiquifyHandler::Targets(const CanvasWidget& w) {
+    return w.liquify_.targets;
 }
 
 const LiquifyBrush& CanvasLiquifyHandler::Brush(const CanvasWidget& w) {
@@ -92,7 +105,7 @@ void CanvasLiquifyHandler::SubmitToRoom(const CanvasWidget& w, const std::vector
 
 bool CanvasLiquifyHandler::OpenSession(CanvasWidget& w) {
     CanvasLiquifyState& state = w.liquify_;
-    const std::vector<int> targets = TargetLayerIds(w, *w.canvas_);
+    const std::vector<int> targets = TargetLayerIds(w, *w.canvas_, state.targets);
     if (state.session.IsActive() && state.session.LayerIds() != targets) {
         Apply(w);   // as camadas mudaram: a sessão anterior vira o passo dela
     }
