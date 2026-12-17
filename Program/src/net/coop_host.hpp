@@ -237,7 +237,7 @@ private:
     void Broadcast(MsgType type, const Bytes& payload, uint16_t except_peer_id,
                    bool include_joining = false);
     // Escreve o MESMO quadro ja codificado em todos os peers (sem EncodeFrame por peer).
-    void BroadcastFrame(const Bytes& frame, uint16_t except_peer_id,
+    void BroadcastFrame(const SharedFrame& frame, uint16_t except_peer_id,
                         bool include_joining = false);
     void OnHeartbeat();
     [[nodiscard]] size_t ReadyOrJoiningCount() const;

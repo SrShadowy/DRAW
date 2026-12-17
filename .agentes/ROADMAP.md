@@ -1766,6 +1766,33 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
     documento de alguém tem uma prévia de ferramenta naquele ladrilho (transformar, liquify no
     meio do gesto) quando chega o traço de outra pessoa; não medido: tempo de aplicar e conferir no
     convidado, velocidade real pelo relay, Wine.
+- [x] **F14 (coop), cursor e ping presos atrás dos ladrilhos** — **corrigido em 2026-12-17**, a
+  pedido do usuário (o HUD mostrou "Rede: 28539 ms" numa sala pelo relay do Tailscale). Tudo ia
+  por uma fila só, em ordem. Agora a conexão tem duas pistas (regras em
+  `agents/16_coop_protocol_spec.md`): cursor, ping/pong e a prévia do traço dos outros passam à
+  frente; quadro grande viaja em pedaços de 16 KiB (mensagem `FRAGMENT`, dentro do protocolo 9); o
+  buffer de envio do sistema fica limitado.
+  - *Medição* (`coop_slow_link_probe`, anfitrião e convidado no mesmo processo por um fio
+    simulado de 1000 kbit/s e 30 ms por sentido, edição de 12 ladrilhos de ruído = 3 371 412 B,
+    cursor do anfitrião a cada 100 ms durante o envio): atraso mediano do cursor **18 166 ms →
+    1 496 ms**; pior **36 083 ms → 2 064 ms**; maior ping mostrado 36 155 ms → 1 790 ms; a edição
+    leva o mesmo tempo (36,2 s → 36,6 s). Ligação direta, 48 ladrilhos (13 485 406 B): 128 ms →
+    130 ms. Só a prioridade, com quadro inteiro e buffer limitado: mediana 3 212 ms, pior 5 138 ms.
+  - *Achado no caminho, corrigido:* um gesto em várias camadas chega commit a commit, e o
+    `Ctrl+Z` era aceito com só o primeiro confirmado (desfazia meio gesto). Já existia; a fila em
+    pedaços alargou a janela e `CoopLiquify` passou a falhar sob carga (11 de 12 rodadas). Agora o
+    convidado só oferece desfazer com o gesto inteiro confirmado (`CoopUndoUnits::LastComplete`);
+    depois disso, 10 de 10 rodadas sob carga e a suíte três vezes seguidas, sem falha.
+  - *Verificado:* `CoopConnectionLanes` (conjunto `CoopLoopback`): ordem e integridade de quadros
+    pequenos e grandes, urgente chega antes do grande enviado antes dele, sem política tudo em
+    ordem, fechar entrega o que esperava, cinco formas de pedaço inválido derrubam a conexão.
+    CTest 53/53 (142 testes).
+  - *Limites:* o buffer limitado reduz a vazão em conexão de ida e volta longa (perto de 1 a
+    2 MB/s com 60 ms), também para o documento de quem entra — aplicar o limite só depois da
+    entrada deixou passar mais de 1 MB à frente do cursor na sonda, por isso ficou desde a conexão;
+    o fio da sonda é simulado (repasse local), não é o relay de verdade; os pontos do traço do
+    convidado continuam na pista comum (são do fluxo confiável); sobra cerca de 1,5 s de atraso do
+    cursor a 1 Mbit/s, que é o que cabe no buffer do sistema.
 - [ ] **F8**: editar 1 nó com área suja ampla custa 104,8 ms; cachear as amostras por traço.
 - [ ] **F8**: Eraser por segmento, mover/transformar Linework.
 - [x] **F8**: SelPen/SelErs — **entregue em 2026-12-13** como Caneta de Seleção e Borracha de

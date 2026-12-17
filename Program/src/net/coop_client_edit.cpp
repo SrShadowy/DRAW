@@ -278,6 +278,7 @@ void CoopClient::HandleRejected(const Frame& frame) {
         return;
     }
     stroke_end_times_.erase(rejected->client_ref);
+    replica_->ForgetRequest(rejected->client_ref);
     if (rejected->reason == RejectedReason::Invalid) {
         // O host tira pontas do cache (64, as mais antigas primeiro): o traço recusado pode ter
         // apontado para uma que ele já descartou. Esquecer o que foi enviado faz o próximo traço

@@ -22,6 +22,15 @@ bool IsReliableFromGuest(MsgType type) noexcept {
     }
 }
 
+bool IsUrgentFromGuest(MsgType type) noexcept {
+    return type == MsgType::Cursor || type == MsgType::Ping || type == MsgType::Pong;
+}
+
+bool IsUrgentFromHost(MsgType type) noexcept {
+    return IsUrgentFromGuest(type) || type == MsgType::StrokeBegin || type == MsgType::StrokePoints ||
+           type == MsgType::StrokeEnd;
+}
+
 bool IsReliableFromHost(MsgType type) noexcept {
     switch (type) {
         case MsgType::RoomSettings:

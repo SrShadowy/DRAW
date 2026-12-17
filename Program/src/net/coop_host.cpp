@@ -121,8 +121,8 @@ void CoopHost::Leave() {
     ack_timer_.stop();
     server_.close();
     suspended_.clear();
-    const Bytes closing_frame =
-        EncodeFrame(MsgType::Reject, Encode(RejectMsg{RejectReason::HostClosed, {}}));
+    const SharedFrame closing_frame = std::make_shared<const Bytes>(
+        EncodeFrame(MsgType::Reject, Encode(RejectMsg{RejectReason::HostClosed, {}})));
     for (auto& [key, peer] : peers_) {
         peer.conn->SendFrame(closing_frame);
         peer.conn->Close(config_.timeouts.close_grace_ms);
@@ -166,6 +166,7 @@ void CoopHost::OnNewConnection() {
             socket,
             [this, key](const Frame& frame) { OnFrame(key, frame); },
             [this, key]() { Drop(key); });
+        peer.conn->SetUrgentPolicy(&IsUrgentFromHost);
         auto [it, inserted] = peers_.emplace(key, std::move(peer));
         // A contagem ja inclui este recem-chegado.
         if (ReadyOrJoiningCount() > config_.max_peers) {
@@ -356,10 +357,10 @@ void CoopHost::Broadcast(MsgType type, const Bytes& payload, uint16_t except_pee
                          bool include_joining) {
     // Codifica UMA vez. Antes cada Send() refazia EncodeFrame (alocacao + copia do payload),
     // multiplicando o trabalho pelo numero de peers (medido ~8x com kMaxPeers).
-    BroadcastFrame(EncodeFrame(type, payload), except_peer_id, include_joining);
+    BroadcastFrame(std::make_shared<const Bytes>(EncodeFrame(type, payload)), except_peer_id, include_joining);
 }
 
-void CoopHost::BroadcastFrame(const Bytes& frame, uint16_t except_peer_id,
+void CoopHost::BroadcastFrame(const SharedFrame& frame, uint16_t except_peer_id,
                               bool include_joining) {
     for (auto& [key, peer] : peers_) {
         const bool target = peer.stage == Stage::Ready ||

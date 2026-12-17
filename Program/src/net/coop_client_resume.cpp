@@ -50,6 +50,7 @@ void CoopClient::OpenConnection() {
             const bool had_session = (stage_ == Stage::Ready || resuming_);
             OnLinkLost(had_session ? "A conexão com a sala caiu." : "Não foi possível conectar à sala.");
         });
+    conn_->SetUrgentPolicy(&IsUrgentFromGuest);
     connect(socket, &QTcpSocket::connected, this, &CoopClient::OnConnected);
     socket->connectToHost(config_.host, config_.port);
 }
@@ -155,7 +156,7 @@ void CoopClient::SendReliable(MsgType type, const Bytes& payload) {
         return;
     }
     if (online) {
-        conn_->SendFrame(*frame);
+        conn_->SendFrame(frame);
     }
 }
 
@@ -168,7 +169,7 @@ void CoopClient::ResendPending() {
         return;
     }
     outbox_.ForEachAfter(outbox_.AckedCount(), [this](const SharedFrame& frame) {
-        conn_->SendFrame(*frame);
+        conn_->SendFrame(frame);
     });
 }
 

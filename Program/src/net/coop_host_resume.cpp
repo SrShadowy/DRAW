@@ -157,7 +157,7 @@ void CoopHost::SendReliable(Peer& peer, const SharedFrame& frame) {
     // Estourar o teto só tira deste participante a chance de retomar daqui: a conexão viva segue.
     (void)peer.link.outbox.Push(frame);
     if (peer.conn && !peer.conn->IsClosing()) {
-        peer.conn->SendFrame(*frame);
+        peer.conn->SendFrame(frame);
     }
 }
 
@@ -311,7 +311,7 @@ bool CoopHost::ResumeSession(uint64_t key, Peer& peer) {
     (void)peer.link.outbox.Acknowledge(received_by_guest);
     peer.conn->Send(MsgType::Resumed, Encode(resumed));
     peer.link.outbox.ForEachAfter(received_by_guest, [&peer](const SharedFrame& frame) {
-        peer.conn->SendFrame(*frame);
+        peer.conn->SendFrame(frame);
     });
     SendOfflinePeersTo(peer);
     Broadcast(MsgType::PeerLink, Encode(PeerLinkMsg{peer_id, true}), peer_id, /*include_joining=*/true);

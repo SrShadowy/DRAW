@@ -47,6 +47,23 @@ public:
 
     [[nodiscard]] bool Empty() const noexcept { return units_.empty(); }
 
+    // Há um último gesto e todos os commits dele já foram confirmados? Um gesto em várias camadas
+    // chega commit a commit: desfazer com só parte deles confirmada tiraria meio gesto.
+    [[nodiscard]] bool LastComplete() const noexcept {
+        if (units_.empty()) {
+            return false;
+        }
+        for (const auto& [client_ref, group] : ref_groups_) {
+            if (group == units_.back().group) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // O pedido `client_ref` foi recusado: o commit dele não vem, e o gesto não espera por ele.
+    void Forget(uint32_t client_ref) { ref_groups_.erase(client_ref); }
+
     // Tira o último gesto: os seqs do mais novo ao mais antigo (a ordem de desfazer).
     std::vector<uint64_t> PopLast() {
         if (units_.empty()) {

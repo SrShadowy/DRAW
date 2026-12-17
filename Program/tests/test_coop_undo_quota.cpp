@@ -2,7 +2,9 @@
 // (1) cada participante tem a própria cota — muitos traços de um não tiram da fila o traço de
 // outro; (2) o teto de ladrilhos guardados tira primeiro os registros de quem mais guarda, nunca o
 // que acabou de entrar; (3) do lado do convidado, uma edição de Linework não entra na fila de
-// desfazer dele (o anfitrião não guarda como desfazê-la), e um traço comum entra.
+// desfazer dele (o anfitrião não guarda como desfazê-la), e um traço comum entra; (4) um gesto em
+// várias camadas só fica desfazível quando todos os commits dele chegaram, e um pedido recusado
+// não deixa o gesto esperando para sempre.
 
 #include "net/coop_authority.hpp"
 #include "net/coop_replica.hpp"
@@ -153,6 +155,27 @@ void TestLineworkStaysOutOfGuestQueue() {
     assert(!replica.HasOwnUndo());
 }
 
+void TestGestureWaitsForAllItsCommits() {
+    std::cout << "[4] gesto em várias camadas: desfazer só com todos os commits confirmados..." << std::endl;
+    CoopUndoUnits units;
+    assert(!units.LastComplete());
+    units.Tag(1, false);   // primeira camada do gesto
+    units.Tag(2, true);    // segunda camada, mesmo gesto
+    units.Add(1, 10);
+    assert(!units.Empty() && !units.LastComplete());   // falta o commit da segunda camada
+    units.Add(2, 11);
+    assert(units.LastComplete());
+    assert(units.PopLast() == (std::vector<uint64_t>{11, 10}));
+
+    units.Tag(3, false);
+    units.Tag(4, true);
+    units.Add(3, 12);
+    assert(!units.LastComplete());
+    units.Forget(4);       // o anfitrião recusou a segunda camada
+    assert(units.LastComplete());
+    assert(units.PopLast() == std::vector<uint64_t>{12});
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -161,6 +184,7 @@ int main(int argc, char** argv) {
     TestQuotaPerAuthor();
     TestTileBudget();
     TestLineworkStaysOutOfGuestQueue();
+    TestGestureWaitsForAllItsCommits();
     std::cout << "CoopUndoQuota OK\n";
     return 0;
 }

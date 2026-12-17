@@ -54,6 +54,16 @@ bool IsValidNick(const std::string& nick) noexcept {
     return true;
 }
 
+MsgType FrameTypeOf(const Bytes& frame) noexcept {
+    if (frame.size() < kFrameHeaderBytes) {
+        return MsgType{};
+    }
+    Reader r(frame.data(), kFrameHeaderBytes);
+    (void)r.U32();   // magic
+    (void)r.U16();   // versão
+    return static_cast<MsgType>(r.U16());
+}
+
 Bytes EncodeFrame(MsgType type, const Bytes& payload) {
     Writer w;
     w.U32(kFrameMagic);

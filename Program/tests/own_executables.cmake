@@ -90,6 +90,13 @@ target_include_directories(coop_commit_size_probe PRIVATE ${DRAW_SRC})
 target_link_libraries(coop_commit_size_probe PRIVATE draw_net)
 set_target_properties(coop_commit_size_probe PROPERTIES AUTOUIC OFF AUTORCC OFF)
 
+# Draw Coop — sala por um fio lento simulado (banda e atraso): atraso do cursor durante um envio
+# pesado. NAO e teste do CTest.
+add_executable(coop_slow_link_probe coop/coop_slow_link_probe.cpp)
+target_include_directories(coop_slow_link_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(coop_slow_link_probe PRIVATE draw_net Qt6::Network)
+set_target_properties(coop_slow_link_probe PROPERTIES AUTOUIC OFF AUTORCC OFF)
+
 # F14 — sonda de sessao REAL entre maquinas (Linux x Windows na LAN/VPN). NAO e teste do CTest:
 # o visitante compara a previa de cada traco ao soltar com o resultado oficial do anfitriao.
 add_executable(coop_session_probe coop/coop_session_probe.cpp)

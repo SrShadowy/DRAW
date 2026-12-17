@@ -26,6 +26,7 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 // 9 (F41f): StrokeBegin leva as cópias da simetria (centro e a transformação de cada cópia).
 //           CommitTile pode levar só a diferença para o ladrilho anterior (`ZlibXor`) e leva o
 //           CRC-32 do conteúdo, que quem recebe confere depois de aplicar a diferença.
+//           Quadro grande viaja em pedaços (`Fragment`), para cursor e ping passarem entre eles.
 inline constexpr uint16_t kProtocolVersion = 9;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
@@ -148,6 +149,9 @@ enum class MsgType : uint16_t {
     Resume = 68,         // C→H, no lugar do Hello: volta com o token de sessão
     Resumed = 69,        // H→C: a sessão foi retomada (com ou sem documento inteiro a seguir)
     PeerLink = 70,       // H→*: um participante caiu e está reconectando, ou voltou
+    // Transporte (protocolo 9): pedaço de um quadro grande. `u8 last` + bytes do quadro original
+    // (cabeçalho incluído). Quem monta e desmonta é a CoopConnection; nunca chega aos handlers.
+    Fragment = 71,
 };
 
 enum class PeerRole : uint8_t { Painter = 0, Spectator = 1 };
@@ -226,6 +230,8 @@ struct CursorMsg {
 // --- Quadro ---------------------------------------------------------------------------------
 
 [[nodiscard]] Bytes EncodeFrame(MsgType type, const Bytes& payload);
+// Tipo de um quadro já codificado (lê o cabeçalho; quadro curto demais devolve um tipo inexistente).
+[[nodiscard]] MsgType FrameTypeOf(const Bytes& frame) noexcept;
 
 // Acumula bytes de um fluxo TCP e extrai quadros completos. Erro e definitivo: quem recebe
 // derruba a conexao (ficha 16 §2: nada aplicado pela metade).

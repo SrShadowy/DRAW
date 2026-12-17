@@ -147,6 +147,18 @@ como **uma** atualização atômica.
   cópia, a mesma ordem de quem pintou (`brush/stroke_copy.hpp` nos dois lados). O gesto inteiro é
   um `COMMIT` só, com os retratos de antes do gesto: um desfazer na sala tira o original e as
   cópias. A prévia de quem assiste desenha a linha do original e a de cada cópia.
+- **Envio em duas pistas (protocolo 9)**: cada conexão (`CoopConnection`) manda os quadros comuns
+  em ordem, entregando ao socket só um pouco de cada vez (32 KiB); o resto espera na conexão.
+  Cursor, ping e pong — e, do Host, a prévia do traço dos outros (`STROKE_BEGIN/POINTS/END`) — são
+  escritos na hora e passam à frente do que espera (`IsUrgentFromHost` / `IsUrgentFromGuest`). O
+  checksum de camada fica na pista comum: só vale depois dos commits enviados antes dele. Quadro
+  comum maior que 16 KiB viaja em pedaços, mensagem **71 `FRAGMENT`** (`u8 last` + bytes do quadro
+  original, cabeçalho incluído); um urgente pode passar entre dois pedaços e a outra ponta remonta
+  antes de entregar (pedaço inválido derruba a conexão). A numeração do fluxo confiável conta
+  quadros inteiros, não pedaços. O buffer de envio do sistema fica limitado a 64 KiB pedidos (o
+  Linux reserva o dobro): o que está à frente de um quadro urgente cabe nesse buffer mais 32 KiB.
+- **Desfazer de gesto em várias camadas**: os commits de um gesto chegam um a um; o convidado só
+  oferece o desfazer (ou o refazer) quando todos os commits do último gesto foram confirmados.
 - **Commit de traço só com a diferença (protocolo 9)**: `COMMIT_TILE` leva o CRC-32 do conteúdo
   (`u32`, depois da versão) e os pixels podem vir como `ZlibXor` (2): zlib da diferença (XOR) para o
   conteúdo que o ladrilho tinha antes do commit. O Host só usa isso em **traço** (de convidado ou

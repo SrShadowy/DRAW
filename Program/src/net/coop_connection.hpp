@@ -1,12 +1,14 @@
 #pragma once
 
 #include "coop_protocol.hpp"
+#include "coop_reliable.hpp"
 
 #include <QElapsedTimer>
 #include <QPointer>
 #include <QString>
 #include <QTcpSocket>
 #include <QTimer>
+#include <deque>
 #include <functional>
 #include <memory>
 
@@ -18,11 +20,18 @@ namespace Draw::Coop {
 // leitura ainda esta na pilha). Quem quer descartar chama Close() e apaga depois, adiado; ou
 // entrega a conexao a RetireConnection(), que espera a fila de saida esvaziar. Depois de Close(),
 // nenhum quadro e entregue.
+//
+// Envio em duas pistas. Os quadros comuns saem em ordem, mas só um pouco de cada vez vai para o
+// socket: o resto espera aqui. Os quadros urgentes (ver SetUrgentPolicy) são escritos na hora e
+// passam à frente do que ainda espera — o cursor e o ping não ficam atrás de megabytes de
+// ladrilhos numa conexão lenta. Quadro comum grande sai em pedaços (MsgType::Fragment), e um
+// urgente pode passar entre dois pedaços; a outra ponta remonta antes de entregar.
 class CoopConnection {
 public:
     using FrameHandler = std::function<void(const Frame&)>;
     using ClosedHandler = std::function<void()>;
     using WrittenHandler = std::function<void()>;
+    using UrgentPolicy = bool (*)(MsgType) noexcept;
 
     // Assume a posse do socket.
     CoopConnection(QTcpSocket* socket, FrameHandler on_frame, ClosedHandler on_closed);
@@ -33,7 +42,10 @@ public:
 
     void Send(MsgType type, const Bytes& payload = {});
     // Escreve um quadro JA codificado (broadcast: o mesmo buffer para todos os peers).
-    void SendFrame(const Bytes& frame);
+    void SendFrame(const SharedFrame& frame);
+    // Quais tipos de quadro passam à frente da fila (IsUrgentFromHost / IsUrgentFromGuest). Sem
+    // política, tudo sai em ordem.
+    void SetUrgentPolicy(UrgentPolicy policy) noexcept { urgent_ = policy; }
     // Diagnostico e testes: quantos quadros esta conexao codificou (EncodeFrame).
     [[nodiscard]] size_t FramesEncoded() const noexcept { return frames_encoded_; }
     // Envia o que ja esta na fila e encerra. Se a fila nao esvaziar em `grace_ms` (a outra ponta
@@ -45,6 +57,7 @@ public:
 
     // Chamado quando bytes saem da fila (contrapressao do envio do snapshot).
     void SetWrittenHandler(WrittenHandler on_written) { on_written_ = std::move(on_written); }
+    // O que ainda não saiu: o que espera aqui mais o que já está no socket.
     [[nodiscard]] qint64 BytesToWrite() const;
 
     [[nodiscard]] bool IsClosing() const noexcept { return closing_; }
@@ -59,6 +72,13 @@ private:
     friend void RetireConnection(std::unique_ptr<CoopConnection> connection, int grace_ms);
 
     void OnReadyRead();
+    void Enqueue(SharedFrame frame);
+    void WriteNow(const Bytes& frame);
+    // Passa ao socket os quadros em espera, enquanto ele tiver pouco na fila (`all`: todos, ao fechar).
+    void FeedSocket(bool all = false);
+    // Pedaço recebido de um quadro grande. false = fluxo inválido (a conexão cai).
+    [[nodiscard]] bool AcceptFragment(const Frame& fragment);
+    void DropCorrupted();
     void NotifyClosed();
     void OnGraceExpired();
 
@@ -74,6 +94,11 @@ private:
     bool closing_ = false;
     bool closed_notified_ = false;
     size_t frames_encoded_ = 0;
+    UrgentPolicy urgent_ = nullptr;
+    std::deque<SharedFrame> waiting_;   // quadros comuns, em ordem, à espera de o socket esvaziar
+    qint64 waiting_bytes_ = 0;
+    size_t front_sent_ = 0;             // bytes de waiting_.front() que já saíram em pedaços
+    Bytes incoming_;                    // quadro grande sendo remontado
 };
 
 // Assume a conexao, fecha com elegancia (a fila de saida — REJECT, BYE — termina de sair) e a

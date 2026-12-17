@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QHostAddress>
+#include <algorithm>
 #include <unordered_set>
 
 namespace Draw::Coop {
@@ -11,6 +12,16 @@ namespace {
 constexpr qint64 kReadChunkBytes = 64 * 1024;
 // Nagle + Delayed ACK seguram mensagens pequenas (Cursor, StrokePoints, Ping) por dezenas de ms.
 constexpr int kTcpNoDelayEnabled = 1;
+// Quanto pode ficar na fila do socket antes de os quadros comuns esperarem aqui. Um quadro urgente
+// espera no máximo isto, mais o que o sistema já aceitou (kSendBufferBytes) e um quadro inteiro.
+constexpr qint64 kSocketFeedBytes = 32 * 1024;
+// Teto do buffer de envio do sistema (o Linux reserva o dobro do pedido). Sem ele o sistema aceita
+// megabytes numa conexão lenta e nada passa à frente deles. O preço: a vazão não passa de
+// (este buffer / ida e volta da conexão) — com 60 ms de ida e volta, perto de 1 a 2 MB/s, o que
+// também vale para o documento enviado a quem entra na sala.
+constexpr int kSendBufferBytes = 64 * 1024;
+// Quadro comum maior que isto sai em pedaços deste tamanho.
+constexpr size_t kFragmentBytes = 16 * 1024;
 // Conexoes aposentadas ainda vivas (so na thread da UI). Se o processo terminar antes de o prazo
 // vencer, a rotina de encerramento do QCoreApplication as destroi (nada fica para tras).
 std::unordered_set<CoopConnection*> g_retiring;
@@ -44,6 +55,9 @@ CoopConnection::CoopConnection(QTcpSocket* socket, FrameHandler on_frame, Closed
     // agora e de novo no connected, para cobrir os dois (a opção só vale com o descriptor ativo).
     auto enable_no_delay = [socket]() {
         socket->setSocketOption(QAbstractSocket::LowDelayOption, kTcpNoDelayEnabled);
+        // Desde a conexão: aplicado só depois (quando o participante fica pronto), o sistema ainda
+        // deixou passar de uma vez mais de 1 MB à frente do cursor (medido com coop_slow_link_probe).
+        socket->setSocketOption(QAbstractSocket::SendBufferSizeSocketOption, kSendBufferBytes);
     };
     enable_no_delay();
     QObject::connect(socket, &QTcpSocket::connected, socket, enable_no_delay);
@@ -53,6 +67,9 @@ CoopConnection::CoopConnection(QTcpSocket* socket, FrameHandler on_frame, Closed
                      [this](QAbstractSocket::SocketError) { NotifyClosed(); });
     QObject::connect(socket, &QTcpSocket::bytesWritten, socket, [this](qint64) {
         last_activity_.restart();
+        if (!closed_notified_) {
+            FeedSocket();   // também fechando: o que espera precisa sair antes do fim
+        }
         if (on_written_ && !closing_) {
             on_written_();
         }
@@ -79,20 +96,92 @@ void CoopConnection::Send(MsgType type, const Bytes& payload) {
     if (closing_ || !socket_ || socket_->state() != QAbstractSocket::ConnectedState) {
         return;
     }
-    const Bytes frame = EncodeFrame(type, payload);
     ++frames_encoded_;
+    if (urgent_ && urgent_(type)) {
+        WriteNow(EncodeFrame(type, payload));
+        return;
+    }
+    Enqueue(std::make_shared<const Bytes>(EncodeFrame(type, payload)));
+}
+
+void CoopConnection::SendFrame(const SharedFrame& frame) {
+    if (closing_ || !frame || !socket_ || socket_->state() != QAbstractSocket::ConnectedState) {
+        return;
+    }
+    if (urgent_ && urgent_(FrameTypeOf(*frame))) {
+        WriteNow(*frame);
+        return;
+    }
+    Enqueue(frame);
+}
+
+void CoopConnection::WriteNow(const Bytes& frame) {
     socket_->write(reinterpret_cast<const char*>(frame.data()), static_cast<qint64>(frame.size()));
 }
 
-void CoopConnection::SendFrame(const Bytes& frame) {
-    if (closing_ || !socket_ || socket_->state() != QAbstractSocket::ConnectedState) {
-        return;
+void CoopConnection::Enqueue(SharedFrame frame) {
+    waiting_bytes_ += static_cast<qint64>(frame->size());
+    waiting_.push_back(std::move(frame));
+    FeedSocket();   // socket com folga: sai na hora, como sempre saiu
+}
+
+void CoopConnection::FeedSocket(bool all) {
+    while (socket_ && !waiting_.empty() && (all || socket_->bytesToWrite() < kSocketFeedBytes)) {
+        const Bytes& frame = *waiting_.front();
+        const size_t length = std::min(kFragmentBytes, frame.size() - front_sent_);
+        const bool last = front_sent_ + length == frame.size();
+        if (front_sent_ == 0 && last) {
+            WriteNow(frame);   // quadro pequeno: vai inteiro
+        } else {
+            Bytes part;
+            part.reserve(length + 1);
+            part.push_back(last ? 1 : 0);
+            const auto begin = frame.begin() + static_cast<std::ptrdiff_t>(front_sent_);
+            part.insert(part.end(), begin, begin + static_cast<std::ptrdiff_t>(length));
+            WriteNow(EncodeFrame(MsgType::Fragment, part));
+        }
+        waiting_bytes_ -= static_cast<qint64>(length);
+        front_sent_ += length;
+        if (last) {
+            waiting_.pop_front();
+            front_sent_ = 0;
+        }
     }
-    socket_->write(reinterpret_cast<const char*>(frame.data()), static_cast<qint64>(frame.size()));
+}
+
+bool CoopConnection::AcceptFragment(const Frame& fragment) {
+    constexpr uint8_t kLastFlag = 1;
+    const Bytes& payload = fragment.payload;
+    if (payload.size() < 2 || payload.front() > kLastFlag ||
+        incoming_.size() + payload.size() - 1 > kFrameHeaderBytes + kMaxFramePayload) {
+        return false;
+    }
+    incoming_.insert(incoming_.end(), payload.begin() + 1, payload.end());
+    if (payload.front() != kLastFlag) {
+        return true;
+    }
+    // O quadro original, remontado: exatamente um, sem sobra e sem ser outro pedaço.
+    FrameDecoder whole;
+    whole.Feed(incoming_.data(), incoming_.size());
+    incoming_.clear();
+    Frame frame;
+    if (whole.Next(frame) != FrameDecoder::Result::FrameReady || whole.BufferSize() != 0 ||
+        frame.type == MsgType::Fragment) {
+        return false;
+    }
+    on_frame_(frame);
+    return true;
+}
+
+void CoopConnection::DropCorrupted() {
+    // Fluxo corrompido: derruba sem entregar mais nada (ficha 16 §2).
+    closing_ = true;
+    socket_->abort();
+    NotifyClosed();
 }
 
 qint64 CoopConnection::BytesToWrite() const {
-    return socket_ ? socket_->bytesToWrite() : 0;
+    return (socket_ ? socket_->bytesToWrite() : 0) + waiting_bytes_;
 }
 
 void CoopConnection::Close(int grace_ms) {
@@ -109,6 +198,7 @@ void CoopConnection::Close(int grace_ms) {
     grace_timer_->setSingleShot(true);
     QObject::connect(grace_timer_, &QTimer::timeout, socket_, [this]() { OnGraceExpired(); });
     grace_timer_->start(grace_ms);
+    FeedSocket(/*all=*/true);        // o que esperava aqui também sai antes de fechar
     socket_->disconnectFromHost();   // envia a fila pendente antes de fechar
 }
 
@@ -143,13 +233,15 @@ void CoopConnection::OnReadyRead() {
         while (!closing_ && (result = decoder_.Next(frame)) == FrameDecoder::Result::FrameReady) {
             last_frame_.restart();
             last_activity_.restart();
-            on_frame_(frame);
+            if (frame.type != MsgType::Fragment) {
+                on_frame_(frame);
+            } else if (!AcceptFragment(frame)) {
+                DropCorrupted();
+                return;
+            }
         }
         if (decoder_.HasError()) {
-            // Fluxo corrompido: derruba sem entregar mais nada (ficha 16 §2).
-            closing_ = true;
-            socket_->abort();
-            NotifyClosed();
+            DropCorrupted();
             return;
         }
     }
@@ -161,6 +253,9 @@ void CoopConnection::NotifyClosed() {
     }
     closed_notified_ = true;
     closing_ = true;
+    waiting_.clear();
+    waiting_bytes_ = 0;
+    front_sent_ = 0;
     if (grace_timer_) {
         grace_timer_->stop();
     }

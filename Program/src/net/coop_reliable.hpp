@@ -18,6 +18,13 @@ namespace Draw::Coop {
 [[nodiscard]] bool IsReliableFromGuest(MsgType type) noexcept;
 [[nodiscard]] bool IsReliableFromHost(MsgType type) noexcept;
 
+// Quadros que passam à frente da fila de envio da conexão (CoopConnection): pequenos, efêmeros e
+// sem ordem com o documento. Do Host: cursor, ping/pong e a prévia do traço dos outros. Do
+// convidado: cursor e ping/pong — os pontos do traço dele são do fluxo confiável e ficam em ordem.
+// O checksum de camada NÃO entra: ele só vale depois dos commits enviados antes dele.
+[[nodiscard]] bool IsUrgentFromHost(MsgType type) noexcept;
+[[nodiscard]] bool IsUrgentFromGuest(MsgType type) noexcept;
+
 // Quadro já codificado, dividido entre a fila de reenvio e os sockets (um buffer para todos).
 using SharedFrame = std::shared_ptr<const Bytes>;
 

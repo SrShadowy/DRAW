@@ -49,9 +49,15 @@ public:
         tile_versions_[{layer_id, tx, ty}] = version;
     }
     // C4/F39d: meus commits desfazíveis e refazíveis, agrupados por gesto (CoopUndoUnits).
-    [[nodiscard]] bool HasOwnUndo() const noexcept { return !own_undo_.Empty(); }
+    // Só com o último gesto inteiro confirmado (todas as camadas dele).
+    [[nodiscard]] bool HasOwnUndo() const noexcept { return own_undo_.LastComplete(); }
     [[nodiscard]] std::vector<uint64_t> PopOwnUndoUnit() { return own_undo_.PopLast(); }
-    [[nodiscard]] bool HasOwnRedo() const noexcept { return !own_redo_.Empty(); }
+    [[nodiscard]] bool HasOwnRedo() const noexcept { return own_redo_.LastComplete(); }
+    // O Host recusou o pedido `client_ref`: nenhum gesto fica à espera do commit dele.
+    void ForgetRequest(uint32_t client_ref) {
+        own_undo_.Forget(client_ref);
+        own_redo_.Forget(client_ref);
+    }
     [[nodiscard]] std::vector<uint64_t> PopOwnRedoUnit() { return own_redo_.PopLast(); }
     // Antes de enviar: o commit de `client_ref` entra no gesto do pedido anterior (join_previous).
     void TagUndoRef(uint32_t client_ref, bool join_previous) { own_undo_.Tag(client_ref, join_previous); }
