@@ -155,10 +155,12 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
     if (w.coop_hooks_.allow_stroke && !w.coop_hooks_.allow_stroke(layer_id)) {
         return;
     }
-    if (!PrepareStrokeTarget(w)) {
-        return;
+    if (!PrepareStrokeTarget(w) || w.stroke_tx_) {
+        return;   // com um traço aberto, a reta não começa por cima dele
     }
-    auto tx = w.BeginTransaction("Linha Reta");
+    // A transação fica em stroke_tx_ enquanto a reta é pintada: é onde as cópias da simetria
+    // (F41e) entregam os retratos delas, para a reta e as cópias serem um passo de desfazer só.
+    w.stroke_tx_ = std::make_unique<DocumentTransaction>(*w.canvas_, w.History(), "Linha Reta");
     int prev_stab = w.brush_engine_.StabilizerLevel();
     w.brush_engine_.SetStabilizerLevel(0);
 
@@ -166,6 +168,7 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
     int steps = std::max(2, static_cast<int>(dist / 2.0));
     const StrokePoint first(p0, 1.0, 0.0, 0.0);
     w.brush_engine_.BeginStroke(*w.canvas_, first);
+    CanvasSymmetryHandler::BeginStroke(w, first);   // as cópias saem com o estabilizador da reta (0)
     if (w.coop_hooks_.stroke_begin) {
         w.coop_hooks_.stroke_begin(layer_id, EffectiveParams(w.brush_engine_), w.brush_engine_.ActiveColor(), first);
     }
@@ -173,21 +176,24 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
         double t = static_cast<double>(i) / steps;
         const StrokePoint pt(Vec2(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t), 1.0, 0.0, 0.0);
         w.brush_engine_.UpdateStroke(*w.canvas_, pt);
+        CanvasSymmetryHandler::UpdateStroke(w, pt);
         if (w.coop_hooks_.stroke_point) {
             w.coop_hooks_.stroke_point(pt);
         }
     }
     w.brush_engine_.EndStroke(*w.canvas_);
+    CanvasSymmetryHandler::EndStroke(w);
     w.brush_engine_.SetStabilizerLevel(prev_stab);
     if (w.coop_hooks_.stroke_end) {
         w.coop_hooks_.stroke_end(layer_id, w.brush_engine_.StrokeOldTiles());
     }
 
     if (cur) {
-        AdoptStrokeOldTiles(tx, w.brush_engine_, cur->Id());
-        tx.Commit();
+        AdoptStrokeOldTiles(*w.stroke_tx_, w.brush_engine_, cur->Id());
+        w.stroke_tx_->Commit();
         emit w.historyChanged();
     }
+    w.stroke_tx_.reset();   // sem camada ativa, desfaz o que tiver sido pintado
     std::vector<std::pair<int32_t, int32_t>> all_modified_tiles;
     const auto& old_tiles = w.brush_engine_.StrokeOldTiles();
     all_modified_tiles.reserve(old_tiles.size() + w.brush_engine_.LastDirtyTiles().size());
@@ -201,6 +207,7 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
     all_modified_tiles.erase(std::unique(all_modified_tiles.begin(), all_modified_tiles.end()), all_modified_tiles.end());
 
     w.UpdateCompositeTiles(all_modified_tiles);
+    w.FlushPendingDirtyTiles();   // os ladrilhos das cópias
     w.brush_engine_.ClearStrokeOldTiles();
     w.brush_engine_.ClearStrokeOldWetTiles();
     w.viewport_cache_.Invalidate();

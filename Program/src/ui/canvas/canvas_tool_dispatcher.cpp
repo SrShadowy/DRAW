@@ -134,6 +134,7 @@ bool CanvasToolDispatcher::DispatchTransformPress(CanvasWidget& w, Vec2 c_pos) {
     if (!w.transform_tool_.IsActive()) {
         return false;
     }
+    w.transform_tool_.SetViewZoom(w.ViewportZoom());
     if (w.transform_tool_.MousePress(c_pos)) {
         w.update();
         return true;
@@ -149,6 +150,7 @@ bool CanvasToolDispatcher::DispatchTransformMove(
     if (!w.transform_tool_.IsActive()) {
         return false;
     }
+    w.transform_tool_.SetViewZoom(w.ViewportZoom());
     w.setCursor(w.transform_tool_.GetCursor(c_pos));
     if (w.transform_tool_.MouseMove(c_pos, keep_aspect, ctrl_held)) {
         w.update();

@@ -13,6 +13,8 @@ draw_suite_member(test_suite_ui ToolsUi ToolSelectionMemory test_tool_selection_
 draw_suite_member(test_suite_ui ToolsUi BucketOptions test_bucket_options.cpp)
 draw_suite_member(test_suite_ui ToolsUi BucketGestures test_bucket_gestures.cpp)
 draw_suite_member(test_suite_ui ToolsUi BucketShape test_bucket_shape.cpp)
+# Quadro do Ctrl+T com o canvas visto de longe: linha, alças e clique com tamanho fixo na tela.
+draw_suite_member(test_suite_ui ToolsUi TransformFrameZoom test_transform_frame_zoom.cpp)
 # F45: toque e cópia da caneta (Windows Ink) não pintam.
 draw_suite_member(test_suite_ui ToolsUi InputFilter test_input_filter.cpp)
 

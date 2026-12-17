@@ -61,6 +61,11 @@ public:
     [[nodiscard]] TransformMode Mode() const noexcept {
         return mode_;
     }
+    // Zoom da vista (px de tela por px de canvas): o quadro, as alças e a folga do clique ficam
+    // com o mesmo tamanho na tela em qualquer zoom. O canvas avisa antes de testar o clique.
+    void SetViewZoom(double zoom) noexcept {
+        view_zoom_ = zoom;
+    }
 
     [[nodiscard]] const std::unordered_map<uint64_t, TilePtr>& OldTiles() const noexcept {
         return orig_tiles_;
@@ -145,6 +150,7 @@ private:
     TransformHandle HitTest(Vec2 canvas_pos) const;
     QRectF GetHandleRect(TransformHandle handle) const;
 
+    double view_zoom_ = 1;   // px de tela por px de canvas (alças e clique com tamanho fixo na tela)
     bool is_active_ = false;
     bool is_pasted_layer_ = false;
     int pasted_layer_id_ = 0;

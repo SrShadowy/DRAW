@@ -23,6 +23,18 @@ void SnapTranslationToWholePixels(QPainter& painter) {
     painter.setWorldTransform(QTransform::fromTranslate(std::round(world.dx()), std::round(world.dy())));
 }
 
+// Espessura, em px de tela, das linhas de apoio desenhadas sobre o canvas.
+constexpr double kCropFramePenPx = 2;
+constexpr double kGradientLinePenPx = 2;
+
+// Caneta cosmética: espessura e tracejado em px de tela, iguais em qualquer zoom (em px de canvas
+// a linha sumia num canvas grande visto de longe).
+QPen ScreenPen(const QColor& color, double width_px, Qt::PenStyle style) {
+    QPen pen(color, width_px, style);
+    pen.setCosmetic(true);
+    return pen;
+}
+
 } // namespace
 
 void CanvasOverlayRenderer::DrawTiledCanvas(QPainter& painter, const std::unordered_map<uint64_t, QImage>& tile_cache,
@@ -198,7 +210,7 @@ void CanvasOverlayRenderer::DrawCrop(QPainter& painter, const Canvas& canvas, co
     painter.fillRect(QRect(0, cr.y1, canvas.Width(), canvas.Height() - cr.y1), QColor(0, 0, 0, 120));
     painter.fillRect(QRect(0, cr.y0, cr.x0, cr.Height()), QColor(0, 0, 0, 120));
     painter.fillRect(QRect(cr.x1, cr.y0, canvas.Width() - cr.x1, cr.Height()), QColor(0, 0, 0, 120));
-    painter.setPen(QPen(QColor(74, 144, 226), 2, Qt::DashLine));
+    painter.setPen(ScreenPen(QColor(74, 144, 226), kCropFramePenPx, Qt::DashLine));
     painter.drawRect(QRect(cr.x0, cr.y0, cr.Width(), cr.Height()));
 }
 
@@ -323,7 +335,7 @@ void CanvasOverlayRenderer::DrawLassoPreview(QPainter& painter, const std::vecto
 }
 
 void CanvasOverlayRenderer::DrawGradientLine(QPainter& painter, Vec2 start, Vec2 end) {
-    painter.setPen(QPen(QColor(255, 200, 0), 2, Qt::SolidLine));
+    painter.setPen(ScreenPen(QColor(255, 200, 0), kGradientLinePenPx, Qt::SolidLine));
     painter.drawLine(QPointF(start.x, start.y), QPointF(end.x, end.y));
     painter.setBrush(QColor(255, 200, 0));
     painter.drawEllipse(QPointF(start.x, start.y), 3, 3);
@@ -331,7 +343,7 @@ void CanvasOverlayRenderer::DrawGradientLine(QPainter& painter, Vec2 start, Vec2
 }
 
 void CanvasOverlayRenderer::DrawStraightLineGuide(QPainter& painter, Vec2 p0, Vec2 p1) {
-    painter.setPen(QPen(QColor(74, 144, 226, 220), kDashedGuideStrokeWidth, Qt::DashLine));
+    painter.setPen(ScreenPen(QColor(74, 144, 226, 220), kDashedGuideStrokeWidth, Qt::DashLine));
     painter.drawLine(QPointF(p0.x, p0.y), QPointF(p1.x, p1.y));
 }
 

@@ -37,13 +37,23 @@ std::pair<int, int> TransformOverlay::GetEdgeIndices(TransformHandle handle) {
     }
 }
 
-QRectF TransformOverlay::GetHandleRect(TransformHandle handle, const QPointF corners[4]) {
-    constexpr double kSize = 8.0;
+namespace {
+
+// Quantos px de canvas valem 1 px de tela.
+[[nodiscard]] double CanvasPerScreenPx(double view_zoom) noexcept {
+    return 1 / std::max(view_zoom, kTransformMinViewZoom);
+}
+
+} // namespace
+
+QRectF TransformOverlay::GetHandleRect(TransformHandle handle, const QPointF corners[4], double view_zoom) {
+    const double unit = CanvasPerScreenPx(view_zoom);
+    const double kSize = kTransformHandleSizePx * unit;
     if (handle == TransformHandle::Rotate) {
         QPointF dir = (corners[0] + corners[1]) * 0.5 - (corners[3] + corners[2]) * 0.5;
         double len = std::hypot(dir.x(), dir.y());
         dir = (len > 0.001) ? (dir / len) : QPointF(0, -1);
-        QPointF p = (corners[0] + corners[1]) * 0.5 + dir * 26.0;
+        QPointF p = (corners[0] + corners[1]) * 0.5 + dir * (kTransformRotateStemPx * unit);
         return QRectF(p.x() - kSize * 0.5, p.y() - kSize * 0.5, kSize, kSize);
     }
 
@@ -61,7 +71,12 @@ QRectF TransformOverlay::GetHandleRect(TransformHandle handle, const QPointF cor
     return QRectF();
 }
 
-TransformHandle TransformOverlay::HitTest(Vec2 pos, const QPointF corners[4]) {
+TransformHandle TransformOverlay::HitTest(Vec2 pos, const QPointF corners[4], double view_zoom) {
+    const double unit = CanvasPerScreenPx(view_zoom);
+    const double rotate_margin = kTransformRotateHitMarginPx * unit;
+    const double corner_radius = kTransformCornerHitRadiusPx * unit;
+    const double ring_radius = kTransformRotateRingRadiusPx * unit;
+    const double edge_margin = kTransformEdgeHitMarginPx * unit;
     QPointF pt(pos.x, pos.y);
     const TransformHandle kCorners[] = {
         TransformHandle::TopLeft, TransformHandle::TopRight,
@@ -72,26 +87,28 @@ TransformHandle TransformOverlay::HitTest(Vec2 pos, const QPointF corners[4]) {
         TransformHandle::Left, TransformHandle::Right
     };
 
-    if (GetHandleRect(TransformHandle::Rotate, corners).adjusted(-8, -8, 8, 8).contains(pt)) {
+    const QRectF rotate_rect = GetHandleRect(TransformHandle::Rotate, corners, view_zoom);
+    if (rotate_rect.adjusted(-rotate_margin, -rotate_margin, rotate_margin, rotate_margin).contains(pt)) {
         return TransformHandle::Rotate;
     }
 
     for (int i = 0; i < 4; ++i) {
         double d = std::hypot(pt.x() - corners[i].x(), pt.y() - corners[i].y());
-        if (d <= 14.0) {
+        if (d <= corner_radius) {
             return kCorners[i];
         }
     }
 
     for (auto h : kEdges) {
-        if (GetHandleRect(h, corners).adjusted(-6, -6, 6, 6).contains(pt)) {
+        const QRectF edge_rect = GetHandleRect(h, corners, view_zoom);
+        if (edge_rect.adjusted(-edge_margin, -edge_margin, edge_margin, edge_margin).contains(pt)) {
             return h;
         }
     }
 
     for (int i = 0; i < 4; ++i) {
         double d = std::hypot(pt.x() - corners[i].x(), pt.y() - corners[i].y());
-        if (d > 14.0 && d <= 32.0) {
+        if (d > corner_radius && d <= ring_radius) {
             return TransformHandle::Rotate;
         }
     }
@@ -160,21 +177,28 @@ void TransformOverlay::Draw(QPainter& painter,
         painter.drawImage(dst_rect, captured_image);
     }
 
+    // Canetas cosméticas: a espessura e o tracejado são em px de tela, iguais em qualquer zoom.
+    const auto screen_pen = [](const QColor& color, Qt::PenStyle style) {
+        QPen pen(color, kTransformFramePenPx, style);
+        pen.setCosmetic(true);
+        return pen;
+    };
+
     // Contorno do polígono / retângulo
-    painter.setPen(QPen(QColor(0, 160, 255), 1.5, Qt::DashLine));
+    painter.setPen(screen_pen(QColor(0, 160, 255), Qt::DashLine));
     painter.setBrush(Qt::NoBrush);
     painter.drawPolygon(dst_quad);
 
     // Haste e botão circular de rotação superior (Clip Studio Paint & SAI 2)
     QPointF top_mid = (corners[0] + corners[1]) * 0.5;
     QRectF rot_rect = get_handle_rect_fn(TransformHandle::Rotate);
-    painter.setPen(QPen(QColor(56, 189, 248), 1.5, Qt::SolidLine));
+    painter.setPen(screen_pen(QColor(56, 189, 248), Qt::SolidLine));
     painter.drawLine(top_mid, rot_rect.center());
     painter.setBrush(QColor(56, 189, 248));
     painter.drawEllipse(rot_rect);
 
     // Alças de controle nos vértices e arestas
-    painter.setPen(QPen(QColor(0, 120, 215), 1.5));
+    painter.setPen(screen_pen(QColor(0, 120, 215), Qt::SolidLine));
     painter.setBrush(Qt::white);
 
     const TransformHandle kHandles[] = {

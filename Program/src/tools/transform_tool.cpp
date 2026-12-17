@@ -4,6 +4,7 @@
 #include "transform_overlay.hpp"
 #include "../core/base/types.hpp"
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace Draw {
@@ -236,11 +237,11 @@ RectI TransformTool::Cancel(Canvas& canvas) {
 }
 
 QRectF TransformTool::GetHandleRect(TransformHandle handle) const {
-    return TransformOverlay::GetHandleRect(handle, corners_);
+    return TransformOverlay::GetHandleRect(handle, corners_, view_zoom_);
 }
 
 TransformHandle TransformTool::HitTest(Vec2 pos) const {
-    return TransformOverlay::HitTest(pos, corners_);
+    return TransformOverlay::HitTest(pos, corners_, view_zoom_);
 }
 
 bool TransformTool::Nudge(double dx, double dy) {
@@ -293,6 +294,9 @@ void TransformTool::MouseRelease() {
 }
 
 void TransformTool::DrawOverlay(QPainter& painter, const Canvas&) {
+    // O pintor chega em coordenadas de canvas: a escala dele é o zoom da vista (giro e espelho não
+    // mudam o tamanho). Guardada para o próximo clique achar as alças onde foram desenhadas.
+    SetViewZoom(std::sqrt(std::abs(painter.worldTransform().determinant())));
     auto handle_fn = [this](TransformHandle h) {
         return GetHandleRect(h);
     };

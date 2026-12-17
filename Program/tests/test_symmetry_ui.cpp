@@ -2,8 +2,8 @@
 // modo, coeficientes exatos nos eixos e quartos de volta, ângulo da ponta) e, na StartMain real por
 // eventos de mouse, que um traço com simetria deixa os mesmos pixels dos traços feitos um a um à
 // mão nos pontos transformados, que o gesto inteiro é um passo de desfazer, que a alça do centro e
-// o atalho funcionam, que a simetria se combina com a régua e que o espelho livre aceita qualquer
-// ângulo e várias linhas.
+// o atalho funcionam, que a simetria se combina com a régua, que o espelho livre aceita qualquer
+// ângulo e várias linhas, e que a reta com Shift também sai nas cópias.
 #include "../src/tools/stroke_symmetry.hpp"
 #include "../src/ui/canvas/canvas_guide_handler.hpp"
 #include "../src/ui/canvas/canvas_symmetry_handler.hpp"
@@ -462,6 +462,61 @@ void TestFreeMirror() {
     assert(w.Hash() == blank);
 }
 
+// Teste 6 — reta com Shift (do último ponto até o clique): sai em todas as cópias, com os mesmos
+// pixels das retas feitas uma a uma à mão, e a reta com as cópias é um passo de desfazer.
+void TestShiftLineIsMirrored() {
+    std::cout << "[6] reta com Shift sai nas copias; um passo de desfazer..." << std::endl;
+    Window w;
+    const uint64_t blank = w.Hash();
+    const Vec2 from = w.center + Vec2(-110, -90);
+    const Vec2 to = w.center + Vec2(-45, -30);
+    // Um toque deixa o ponto de onde a reta sai; Shift + clique traça a reta até ali.
+    const auto dot_and_line = [&w](Vec2 start, Vec2 end) {
+        w.Drag({start});
+        w.Shift(true);
+        w.Drag({end});
+        w.Shift(false);
+    };
+
+    dot_and_line(from, to);
+    const uint64_t single = w.Hash();
+    assert(single != blank);
+    w.canvas.Undo();
+    w.canvas.Undo();
+    assert(w.Hash() == blank);
+
+    for (const SymmetryMode mode : {SymmetryMode::LeftRight, SymmetryMode::Quadrants}) {
+        const SymmetrySettings settings{mode, kDefaultRadialCount, w.center};
+        // À mão, sem simetria: o ponto e a reta do original e depois os de cada cópia.
+        size_t by_hand_steps = 2;
+        dot_and_line(from, to);
+        for (const SymmetryCopy& copy : SymmetryCopies(settings)) {
+            dot_and_line(copy.Apply(from, settings.center), copy.Apply(to, settings.center));
+            by_hand_steps += 2;
+        }
+        const uint64_t by_hand = w.Hash();
+        assert(by_hand != single);
+        for (size_t i = 0; i < by_hand_steps; ++i) {
+            w.canvas.Undo();
+        }
+        assert(w.Hash() == blank);
+
+        CanvasSymmetryHandler::SetMode(w.canvas, mode, kDefaultRadialCount);
+        const size_t steps = w.UndoSteps();
+        dot_and_line(from, to);
+        assert(w.Hash() == by_hand);
+        assert(w.UndoSteps() == steps + 2);   // o toque e a reta, cada um com as suas cópias
+        w.canvas.Undo();                      // a reta e as cópias dela saem juntas
+        assert(w.Hash() != by_hand && w.Hash() != blank);
+        w.canvas.Redo();
+        assert(w.Hash() == by_hand);
+        w.canvas.Undo();
+        w.canvas.Undo();
+        assert(w.Hash() == blank);
+        CanvasSymmetryHandler::SetMode(w.canvas, SymmetryMode::Off, kDefaultRadialCount);
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -474,7 +529,8 @@ int main(int argc, char** argv) {
     TestPanelCenterAndToggle();
     TestSymmetryWithRuler();
     TestFreeMirror();
+    TestShiftLineIsMirrored();
 
-    std::cout << "[PASS] SymmetryUi: all 5 checks passed." << std::endl;
+    std::cout << "[PASS] SymmetryUi: all 6 checks passed." << std::endl;
     return 0;
 }

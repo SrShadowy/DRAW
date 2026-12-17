@@ -37,7 +37,9 @@
   Preencher Seleção (mesmos pixels).
 - **Transformação livre** (`Ctrl+T`): mover, escalar, girar, inclinar, distorcer e espelhar, com
   confirmação ou cancelamento. Os pixels originais ficam guardados até o fim, para o borrão de
-  reamostragem não se acumular.
+  reamostragem não se acumular. O quadro, as alças e a folga do clique têm tamanho fixo **na tela**
+  em qualquer zoom (num canvas grande visto de longe continuam visíveis e fáceis de pegar); o
+  mesmo vale para a moldura do recorte, a linha do gradiente e a reta-guia do `Shift`.
 - **Grupo e várias camadas**: com um grupo ativo, **Mover** e **Ctrl+T** agem em tudo o que está
   dentro dele (subgrupos incluídos); com várias camadas marcadas no painel, agem em todas elas. As
   camadas continuam separadas (não achata) e recebem a mesma transformação; o gesto inteiro é um
