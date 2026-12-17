@@ -2,6 +2,8 @@
 
 #include "../../core/liquify/liquify_session.hpp"
 #include <memory>
+#include <utility>
+#include <vector>
 
 class QTimer;
 
@@ -13,6 +15,9 @@ struct CanvasPointerEvent;
 // F22 — a ferramenta Liquify no canvas. A sessão abre no primeiro gesto e fica aberta entre
 // gestos (o desenho é sempre reamostrado do original): Enter ou trocar de ferramenta aplica, Esc
 // cancela, Ctrl+Z desfaz o último gesto. Aplicada, a sessão inteira é um passo de desfazer.
+// F22d — na sala do Draw Coop cada gesto é aplicado ao soltar e vai para a sala como um gesto só
+// (o mesmo caminho do balde e do mover): a prévia fica no documento, que na sala é conferido entre
+// os participantes, então não pode ficar aberta entre gestos.
 
 // Intervalo dos carimbos com o ponteiro parado e o botão apertado, em ms.
 inline constexpr int kLiquifyDwellIntervalMs = 33;
@@ -22,6 +27,7 @@ struct CanvasLiquifyState {
     // Modo, força, dureza e pressão vêm da seção do painel; o tamanho é o do pincel do painel.
     LiquifyBrush brush;
     double pressure = 1;                    // a do último evento do gesto
+    bool in_room = false;                   // a sessão abriu numa sala do Draw Coop
     QTimer* dwell_timer = nullptr;          // filho do canvas
     std::shared_ptr<HistoryManager> hooked; // histórico com o aviso desta sessão instalado
 
@@ -54,11 +60,19 @@ public:
     static bool UndoGesture(CanvasWidget& w);
     // Zera a deformação sem fechar a sessão.
     static void RestoreAll(CanvasWidget& w);
+    // F22d: a sala escreveu em ladrilhos de uma camada (`layer_id` negativo = não se sabe qual) no
+    // meio de um gesto. No convidado a prévia é refeita por cima do que chegou. No anfitrião
+    // (`authority`) o documento é o da sala e a edição do outro já foi feita sobre a prévia: o
+    // gesto é aplicado ali mesmo.
+    static void RoomChangedTiles(CanvasWidget& w, int layer_id,
+                                 const std::vector<std::pair<int32_t, int32_t>>& tiles, bool authority);
 
 private:
     static bool Press(CanvasWidget& w, const CanvasPointerEvent& ev);
     static bool Move(CanvasWidget& w, const CanvasPointerEvent& ev);
     static bool OpenSession(CanvasWidget& w);
+    [[nodiscard]] static bool RoomAllows(CanvasWidget& w, const std::vector<int>& targets);
+    static void SubmitToRoom(const CanvasWidget& w, const std::vector<LiquifyLayerChange>& changes);
     static void CloseHook(CanvasWidget& w);
     static void StartDwell(CanvasWidget& w);
     static void StopDwell(CanvasWidget& w);

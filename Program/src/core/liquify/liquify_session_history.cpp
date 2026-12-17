@@ -91,6 +91,27 @@ HistoryItem LiquifySession::BuildPart(const Target& target, Layer* live,
     return item;
 }
 
+// Fecha a sessão e empilha as partes como um passo. A sessão fecha ANTES de empilhar: se o aviso
+// do histórico voltar aqui, já não há o que gravar.
+bool LiquifySession::PushParts(HistoryManager& history, std::vector<HistoryItem> parts,
+                               std::vector<LiquifyLayerChange>* changes) {
+    if (changes) {
+        for (const HistoryItem& part : parts) {
+            if (part.old_tiles.empty()) {
+                continue;
+            }
+            LiquifyLayerChange change;
+            change.layer_id = part.layer_id;
+            change.old_tiles.insert(part.old_tiles.begin(), part.old_tiles.end());
+            changes->push_back(std::move(change));
+        }
+    }
+    const bool changed = !parts.empty();
+    Close();
+    history.PushCompound(kLiquifyHistoryName, std::move(parts));
+    return changed;
+}
+
 std::vector<HistoryItem> LiquifySession::BuildParts(Canvas* live) {
     // Ordem fixa: o item sai igual para o mesmo gesto, seja qual for a ordem interna do conjunto.
     std::vector<uint64_t> keys(touched_.begin(), touched_.end());

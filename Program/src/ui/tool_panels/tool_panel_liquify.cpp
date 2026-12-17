@@ -95,7 +95,7 @@ ToolPanelSections::LiquifyControls ToolPanelSections::BuildLiquifyOptions(
         "painel, todas deformam juntas. O desenho é sempre recalculado do original, então passar "
         "várias vezes não borra. Enter (ou trocar de ferramenta) aplica, Esc cancela e Ctrl+Z volta o "
         "último gesto. Respeita a seleção e a transparência bloqueada.\n"
-        "Em sala do Draw Coop o liquify fica travado.",
+        "Em sala do Draw Coop cada gesto é aplicado ao soltar.",
         controls.container);
     description->setWordWrap(true);
     description->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());

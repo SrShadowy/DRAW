@@ -140,6 +140,10 @@ como **uma** atualização atômica.
 - **Camadas (C3)**: só o Host aloca `Layer::Id()` (I1). `CropCanvas` → novo snapshot para todos.
 - **Ferramentas não-traço (C4)**: `DELTA_SUBMIT` com `base_version`; Host aceita só se todas as
   versões batem (compare-and-swap), senão `REJECTED(conflito)` + reenvio dos tiles atuais.
+- **Liquify (F22d)**: vai por `DELTA_SUBMIT`, sem mensagem própria. Cada gesto é aplicado ao soltar
+  (um delta por camada, no mesmo gesto). A prévia fica no documento de quem deforma só durante o
+  gesto; se a sala escreve nesses tiles no meio dele, o convidado refaz a prévia por cima do que
+  chegou e o anfitrião aplica o gesto na hora. Camada com máscara não entra; a umidade não deforma.
 - `DELTA_SUBMIT` acima de 1 MiB vai em partes (`more = 1`, mesmo `client_ref`), aplicadas de uma vez na última. `RESYNC_REQUEST` devolve todas as posições de tile do canvas, inclusive vazias.
 - **Desfazer (C4)**: só o próprio commit, só se nenhum tile dele mudou de versão depois.
 - **Histórico local**: em sessão, `HistoryManager::Undo/Redo` fica **desativado** (I7); vale só o

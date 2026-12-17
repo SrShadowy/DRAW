@@ -25,6 +25,8 @@ draw_suite_member(test_suite_net CoopLoopback CoopBroadcast test_coop_broadcast.
 draw_suite_member(test_suite_net CoopLoopback CoopRedo test_coop_redo.cpp)
 # F39d — mover/Ctrl+T em várias camadas na sala: um desfazer para o gesto inteiro.
 draw_suite_member(test_suite_net CoopLoopback CoopGroupGesture test_coop_group_gesture.cpp)
+# F22d — liquify na sala: deltas do mesmo gesto, desfazer inteiro, escrita da sala no meio do gesto.
+draw_suite_member(test_suite_net CoopLoopback CoopLiquify test_coop_liquify.cpp)
 # F52 — mesclar visíveis e achatar na sala: o Host faz, todos terminam iguais; sem permissão, recusa.
 draw_suite_member(test_suite_net CoopLoopback CoopMergeSession test_coop_merge_session.cpp)
 # F14/C3b — Linework pela rede: Host + 2 convidados, ids alocados pelo Host, modelo + pixels.

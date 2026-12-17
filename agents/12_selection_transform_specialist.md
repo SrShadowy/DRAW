@@ -58,7 +58,10 @@
   zera sem sair. Com o ponteiro parado, todos os modos menos Empurrar seguem agindo. Respeita a
   seleção, a camada bloqueada (não age) e a transparência bloqueada (o alfa fica, a cor se move). A
   máscara e a tinta molhada da camada deformam junto. Qualquer outra edição com a sessão aberta a
-  aplica antes. Numa sala do Draw Coop fica travado.
+  aplica antes. **Numa sala do Draw Coop** não há sessão: cada gesto é aplicado ao soltar e os
+  outros o veem nessa hora (sem prévia ao vivo); um `Ctrl+Z` na sala desfaz o gesto inteiro, em
+  todas as camadas. Vale se todas as camadas do gesto são suas e nenhuma tem máscara; a tinta
+  molhada não deforma lá. Em troca, gestos seguidos na sala reamostram o resultado do anterior.
 - `Shift` ao escalar mantém a proporção: no canto a escala acompanha a diagonal; na alça lateral
   a outra dimensão vem junto, centrada. No giro, `Shift` prende em passos de 15°.
 - **Ajuste fino pelas setas** (como Photoshop/Clip Studio): 1 px, `Shift` = 10 px. Com a

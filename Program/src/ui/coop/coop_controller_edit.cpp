@@ -119,7 +119,7 @@ void CoopController::InstallEditHooks() {
         window_.GetLayerPanelWidget()->RefreshList();
         OnLocalLayerEdit();
     };
-    // F22: o liquify fica travado na sala; a sessão que estiver aberta vira o passo dela antes.
+    // F22: a sessão de liquify aberta antes da sala vira o passo dela aqui, fora da sala.
     CanvasLiquifyHandler::Apply(*window_.GetCanvasWidget());
     window_.GetCanvasWidget()->SetCoopEditHooks(std::move(hooks));
     window_.GetBrushEngine().SetWetStateFromHost(session_ && !session_->IsHost());
@@ -218,11 +218,13 @@ QString CoopController::NickOf(uint16_t peer_id) const {
     return (it != peers_.end()) ? QString::fromStdString(it->second.nick) : QString("anfitrião");
 }
 
-void CoopController::OnTilesChanged(int, const Coop::TileList& tiles) {
+void CoopController::OnTilesChanged(int layer_id, const Coop::TileList& tiles) {
     if (!ShowingSessionCanvas() || tiles.empty()) {
         return;
     }
     CanvasWidget* canvas = window_.GetCanvasWidget();
+    // F22d: gesto de liquify em andamento nessa camada (ver CanvasLiquifyHandler::RoomChangedTiles).
+    CanvasLiquifyHandler::RoomChangedTiles(*canvas, layer_id, tiles, session_ && session_->IsHost());
     canvas->UpdateCompositeTiles(tiles);
     canvas->update();
     window_.GetLayerPanelWidget()->UpdateThumbnails();

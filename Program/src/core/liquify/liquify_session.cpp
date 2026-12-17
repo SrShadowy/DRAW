@@ -1,4 +1,5 @@
 #include "liquify_session.hpp"
+#include <cstring>
 #include <utility>
 
 namespace Draw {
@@ -32,7 +33,7 @@ bool LiquifySession::Accepts(const Layer* layer) noexcept {
     return layer && layer->Type() == LayerType::Raster && !layer->IsLocked();
 }
 
-bool LiquifySession::Begin(const Canvas& canvas, const std::vector<int>& layer_ids) {
+bool LiquifySession::Begin(const Canvas& canvas, const std::vector<int>& layer_ids, bool with_wet) {
     Close();
     for (const int id : layer_ids) {
         const Layer* layer = canvas.FindLayerById(id);
@@ -47,7 +48,9 @@ bool LiquifySession::Begin(const Canvas& canvas, const std::vector<int>& layer_i
         if (target.has_mask) {
             target.mask = layer->MaskGrid().ShareTiles();
         }
-        target.wet = layer->WetGrid().ShareTiles();
+        if (with_wet) {
+            target.wet = layer->WetGrid().ShareTiles();
+        }
         targets_.push_back(std::move(target));
     }
     if (targets_.empty()) {
@@ -231,26 +234,52 @@ RectI LiquifySession::RestoreAll(Canvas& canvas) {
     return RedrawTiles(canvas, touched_);
 }
 
-bool LiquifySession::Apply(Canvas& canvas, HistoryManager& history) {
-    if (!IsActive()) {
+// O ladrilho da camada ainda mostra a prévia da sessão? Se não, alguém escreveu nele: o que está
+// lá vira o original. true = o original mudou.
+bool LiquifySession::RebaseTile(Target& target, const Layer& layer, int32_t tx, int32_t ty) const {
+    const Tile* current = layer.Grid().GetTile(tx, ty);
+    Tile expected;
+    const bool has_pixels =
+        WarpLiquifyTile(target.color, field_, tx, ty, OptionsFor(target, Plane::Color), expected);
+    const bool still_preview = current
+        ? std::memcmp(current->Data(), expected.Data(), Tile::BYTE_SIZE) == 0
+        : !has_pixels;
+    if (still_preview) {
         return false;
     }
-    std::vector<HistoryItem> parts = BuildParts(&canvas);
-    const bool changed = !parts.empty();
-    Close();
-    history.PushCompound(kLiquifyHistoryName, std::move(parts));
-    return changed;
+    if (!current) {
+        target.color.RemoveTile(tx, ty);
+    } else if (Tile* base = target.color.GetOrCreateTile(tx, ty)) {
+        *base = *current;
+    }
+    return true;
 }
 
-bool LiquifySession::ApplyDetached(HistoryManager& history) {
-    if (!IsActive()) {
-        return false;
+RectI LiquifySession::Rebase(Canvas& canvas, int layer_id,
+                             const std::vector<std::pair<int32_t, int32_t>>& tiles) {
+    bool rebased = false;
+    for (Target& target : targets_) {
+        if (layer_id >= 0 && target.layer_id != layer_id) {
+            continue;
+        }
+        const Layer* layer = canvas.FindLayerById(target.layer_id);
+        if (!layer) {
+            continue;
+        }
+        for (const auto& [tx, ty] : tiles) {
+            rebased = RebaseTile(target, *layer, tx, ty) || rebased;
+        }
     }
-    std::vector<HistoryItem> parts = BuildParts(nullptr);
-    const bool changed = !parts.empty();
-    Close();
-    history.PushCompound(kLiquifyHistoryName, std::move(parts));
-    return changed;
+    // Pixels deslocados podem vir dos ladrilhos trocados: toda a prévia é refeita.
+    return rebased ? RedrawTiles(canvas, touched_) : RectI();
+}
+
+bool LiquifySession::Apply(Canvas& canvas, HistoryManager& history, std::vector<LiquifyLayerChange>* changes) {
+    return IsActive() && PushParts(history, BuildParts(&canvas), changes);
+}
+
+bool LiquifySession::ApplyDetached(HistoryManager& history, std::vector<LiquifyLayerChange>* changes) {
+    return IsActive() && PushParts(history, BuildParts(nullptr), changes);
 }
 
 RectI LiquifySession::Cancel(Canvas& canvas) {

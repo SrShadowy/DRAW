@@ -6,7 +6,9 @@
 #include "../canvas/canvas.hpp"
 #include "../history/history_manager.hpp"
 #include <cstddef>
+#include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace Draw {
@@ -14,6 +16,13 @@ namespace Draw {
 inline constexpr char kLiquifyHistoryName[] = "Liquify";
 // Quantos gestos a sessão consegue desfazer um a um (guarda o campo de antes de cada um).
 inline constexpr size_t kLiquifyGestureUndoLimit = 32;
+
+// O que uma sessão aplicada mudou na cor de uma camada: os ladrilhos de antes (nulo = não havia
+// ladrilho). É o que a sala do Draw Coop precisa para mandar a mudança (F22d).
+struct LiquifyLayerChange {
+    int layer_id = 0;
+    std::unordered_map<uint64_t, TilePtr> old_tiles;
+};
 
 // F22 — uma sessão de liquify. Abre sobre uma ou mais camadas, guarda o original de cada uma
 // (dividindo os ladrilhos, sem copiar pixel) e um campo de deslocamento só, que vale para todas.
@@ -31,7 +40,9 @@ public:
 
     // Abre a sessão nas camadas de `layer_ids` que aceitam liquify, com a seleção do momento.
     // Fecha sem gravar a sessão anterior, se houver. false = nenhuma camada serviu.
-    bool Begin(const Canvas& canvas, const std::vector<int>& layer_ids);
+    // `with_wet` = a umidade (F21h) deforma junto; na sala do Draw Coop ela é do anfitrião e fica
+    // como está.
+    bool Begin(const Canvas& canvas, const std::vector<int>& layer_ids, bool with_wet = true);
     [[nodiscard]] bool IsActive() const noexcept { return !targets_.empty(); }
     [[nodiscard]] bool InGesture() const noexcept { return in_gesture_; }
     [[nodiscard]] std::vector<int> LayerIds() const;
@@ -51,11 +62,19 @@ public:
     // Zera o campo: as camadas voltam ao original e a sessão segue aberta.
     RectI RestoreAll(Canvas& canvas);
 
+    // Outro caminho pode ter escrito nestes ladrilhos de uma camada da sessão (na sala do Draw
+    // Coop: a edição de outro participante, ou a confirmação de um gesto meu anterior). Onde a
+    // camada não mostra mais a prévia, o que está lá passa a ser o original, e a prévia é refeita
+    // por cima: nada do que chegou se perde. `layer_id` negativo = qualquer camada da sessão.
+    // Devolve a área redesenhada (vazia = ninguém tinha escrito).
+    RectI Rebase(Canvas& canvas, int layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles);
+
     // Grava a sessão como um passo de desfazer e a fecha. false = nada mudou (nada é empilhado).
-    bool Apply(Canvas& canvas, HistoryManager& history);
+    // `changes`, se dado, recebe por camada os ladrilhos de cor que mudaram.
+    bool Apply(Canvas& canvas, HistoryManager& history, std::vector<LiquifyLayerChange>* changes = nullptr);
     // O mesmo, sem ler as camadas: o "depois" é redesenhado do original. Para quando outro caminho
     // já mexeu no documento com a sessão aberta (o aviso do histórico).
-    bool ApplyDetached(HistoryManager& history);
+    bool ApplyDetached(HistoryManager& history, std::vector<LiquifyLayerChange>* changes = nullptr);
     // Devolve o original às camadas e fecha a sessão. Devolve a área redesenhada.
     RectI Cancel(Canvas& canvas);
 
@@ -91,7 +110,11 @@ private:
     void MarkTiles(const RectI& area);
     void Close() noexcept;
 
+    bool RebaseTile(Target& target, const Layer& layer, int32_t tx, int32_t ty) const;
+
     // liquify_session_history.cpp
+    bool PushParts(HistoryManager& history, std::vector<HistoryItem> parts,
+                   std::vector<LiquifyLayerChange>* changes);
     [[nodiscard]] std::vector<HistoryItem> BuildParts(Canvas* live);
     [[nodiscard]] HistoryItem BuildPart(const Target& target, Layer* live,
                                         const std::vector<uint64_t>& keys) const;

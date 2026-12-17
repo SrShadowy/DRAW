@@ -45,6 +45,8 @@ void CoopController::OnDocumentAboutToReload() {
         // O traço em andamento termina pelo caminho normal, ainda sobre o conteúdo antigo: o fim
         // dele entra na fila da sessão e o Host fecha o traço.
         CanvasPointerHandler::EndStrokeNow(*window_.GetCanvasWidget());
+        // F22d: a prévia do liquify é só desta tela e o documento vai ser trocado: sai sem enviar.
+        CanvasLiquifyHandler::Cancel(*window_.GetCanvasWidget());
     }
 }
 

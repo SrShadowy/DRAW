@@ -70,7 +70,7 @@ sem escorrer**, e ADR 002 aprovado, em 2026-12-11.)
 
 ---
 
-## F22 — Liquify suave em várias camadas [EM ANDAMENTO — F22a, F22b e F22c entregues em 2026-12-17; falta o coop]
+## F22 — Liquify suave em várias camadas [F22a–F22d entregues em 2026-12-17; faltam o Wine e a F22e]
 
 Escopo novo pedido pelo usuário em 2026-12-09 ("Smooth multi-layer liquify"). Objetivo: deformar o
 desenho com um pincel, sem serrilhar nem borrar a cada passada, movendo **várias camadas juntas** para
@@ -130,9 +130,29 @@ Independe da F21.
   Linework ficam de fora; camada oculta dentro do alvo deforma junto, para voltar alinhada. Um
   gesto com outro conjunto de camadas aplica a sessão anterior e abre outra. Sem seleção múltipla
   nova: o painel já tinha (F39).
-- [ ] **F22d — Coop.** Mensagem própria com o gesto, para os dois lados chegarem aos mesmos pixels
-  (I8). Até lá a ferramenta fica travada na sala (`CoopBlocksEdit("Liquify")`); sessão aberta ao
-  entrar na sala é aplicada antes.
+- [x] **F22d — Coop** (2026-12-17). Sem mensagem nova e **sem mudar o protocolo**: o liquify usa o
+  envio de ladrilhos com versão que a sala já tem para balde e mover (`DELTA_SUBMIT`, C4). Os dois
+  lados chegam aos mesmos pixels porque os ladrilhos vão prontos, sem depender de recalcular igual
+  em outra máquina.
+  - **Na sala cada gesto é aplicado ao soltar**, e vai como um delta por camada no mesmo gesto (um
+    Ctrl+Z na sala desfaz o gesto inteiro, em todas as camadas). Motivo: a prévia fica no próprio
+    documento, e na sala ele é conferido entre os participantes (`LAYER_CHECKSUM`) e, no
+    anfitrião, é o documento oficial; sessão aberta entre gestos vazaria a prévia ou pediria
+    ressincronização a cada conferência.
+  - Regras: todas as camadas do gesto têm de ser editáveis por mim (`allow_stroke`); camada com
+    máscara não entra ("Liquify em camada com máscara", a máscara não trafega); a umidade não
+    deforma na sala (é do anfitrião e vem com os ladrilhos dele).
+  - A sala escreve na camada no meio do gesto (`CanvasLiquifyHandler::RoomChangedTiles`). No
+    convidado, `LiquifySession::Rebase` confere ladrilho a ladrilho se a camada ainda mostra a
+    prévia; onde não mostra, o que chegou vira o original e a prévia é refeita por cima (cobre a
+    confirmação do meu gesto anterior e a tinta de outro participante). No anfitrião a edição do
+    outro já foi feita sobre a prévia no documento oficial: o gesto é aplicado ali mesmo.
+  - Sessão aberta fora da sala é aplicada antes de a sala começar; recarga do documento da sala
+    cancela o gesto em andamento.
+- [ ] **F22e — Sessão longa na sala (se fizer falta).** Para o liquify da sala voltar a reamostrar
+  sempre do original entre gestos: pausar a conferência de `LAYER_CHECKSUM` das camadas da sessão
+  nas duas pontas e, no anfitrião, não deixar a prévia entrar em snapshot nem em commit de outro
+  participante. Mexe em `draw_net`; não foi pedido.
 
 ### Medições (2026-12-17, build Release, `./build/Desktop_Release/liquify_bench_probe`)
 
@@ -161,17 +181,26 @@ de 500 px. Falta medir o evento inteiro na janela (compor e pintar a tela).
 - [x] Uma sessão em N camadas = um item de desfazer, contado em `Bytes()` (`Liquify` [3], [10]; na
   janela, `LiquifyUi` [2] com uma camada e [7] com pasta e camadas marcadas, cada camada igual a
   ela deformada sozinha no núcleo).
+- [x] Sala: anfitrião e convidado de verdade chegam aos mesmos pixels, um desfazer volta o gesto
+  inteiro, e a escrita da sala no meio do gesto não se perde (`CoopLiquify`, 4 cenários em TCP
+  local; `LiquifyUi` [8] com os ganchos da sala; `Liquify` [14] e [15] no núcleo).
 - [x] Tempo por evento e pico de RAM medidos (tabela acima). Meta proposta, a confirmar.
 - [x] G3 = 0, G4 vazio. G5: nenhum arquivo novo passa de 400 linhas e `canvas_widget.hpp` caiu de
   440 para 429 (segue acima do teto, como antes). G7: `core` 157 → 162, as cinco constantes
   nomeadas de `liquify_brush.hpp` (força padrão, espaçamento, giro, escala e encaixe do restaurar);
   as outras pastas não mudaram.
 
-### Limites declarados (F22a–F22c)
+### Limites declarados (F22a–F22d)
 
+- **Na sala do Draw Coop** cada gesto é reamostrado do resultado do gesto anterior (não há sessão
+  entre gestos): muitos gestos seguidos acumulam a suavização que fora da sala não existe. Enter,
+  Esc, "Restaurar tudo" e o desfazer gesto a gesto da sessão não têm o que fazer lá; o Ctrl+Z é o
+  da sala. Os outros participantes só veem o gesto quando ele é solto (sem prévia ao vivo).
+- Na sala, apagar ou preencher a seleção com o gesto de liquify ainda em andamento manda os dois
+  para a sala e o segundo pode voltar recusado por conflito (os pixels terminam certos).
+- No anfitrião, se outro participante edita a camada no meio do gesto, o gesto é aplicado na hora.
 - A lista de camadas da sessão é lida no começo de cada gesto: mudar a pasta ativa ou as camadas
   marcadas com a sessão aberta só vale no gesto seguinte, que aplica a anterior.
-
 - Qualquer outro passo no histórico com a sessão aberta a aplica antes, inclusive ligar ou desligar
   o olho de uma camada. O gesto seguinte abre sessão nova (reamostra do resultado aplicado).
 - Salvar ou exportar com a sessão aberta grava a prévia (é o que está nas camadas).

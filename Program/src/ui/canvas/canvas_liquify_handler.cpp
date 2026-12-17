@@ -4,12 +4,13 @@
 #include "canvas_widget.hpp"
 #include "../../core/layers/layer_tree.hpp"
 #include <QTimer>
+#include <algorithm>
 
 namespace Draw {
 
 namespace {
 
-constexpr char kCoopEditName[] = "Liquify";
+constexpr char kCoopMaskEditName[] = "Liquify em camada com máscara";
 
 // A pressão que vira força: a da caneta passa pela curva das Preferências; o mouse vale 1.
 [[nodiscard]] double GesturePressure(const CanvasWidget& w, const CanvasPointerEvent& ev) noexcept {
@@ -61,6 +62,34 @@ const LiquifySession& CanvasLiquifyHandler::Session(const CanvasWidget& w) {
     return w.liquify_.session;
 }
 
+// Na sala do Draw Coop: todas as camadas do gesto têm de poder ser editadas por mim, e nenhuma
+// pode ter máscara (a máscara não trafega; deformar só a tinta deixaria os participantes
+// diferentes). false = já avisou; o gesto não começa.
+bool CanvasLiquifyHandler::RoomAllows(CanvasWidget& w, const std::vector<int>& targets) {
+    if (!w.CoopInSession()) {
+        return true;
+    }
+    for (const int id : targets) {
+        const Layer* layer = w.canvas_->FindLayerById(id);
+        if (layer && layer->HasMask()) {
+            return !w.CoopBlocksEdit(kCoopMaskEditName);
+        }
+        if (w.coop_hooks_.allow_stroke && !w.coop_hooks_.allow_stroke(id)) {
+            return false;   // allow_stroke já avisou de quem é a camada
+        }
+    }
+    return true;
+}
+
+// Manda para a sala o que a sessão aplicada mudou: um delta por camada, todos no mesmo gesto (um
+// Ctrl+Z na sala desfaz a sessão inteira).
+void CanvasLiquifyHandler::SubmitToRoom(const CanvasWidget& w, const std::vector<LiquifyLayerChange>& changes) {
+    bool sent = false;
+    for (const LiquifyLayerChange& change : changes) {
+        sent = w.CoopSubmitTiles(change.layer_id, change.old_tiles, sent) || sent;
+    }
+}
+
 bool CanvasLiquifyHandler::OpenSession(CanvasWidget& w) {
     CanvasLiquifyState& state = w.liquify_;
     const std::vector<int> targets = TargetLayerIds(w, *w.canvas_);
@@ -70,7 +99,12 @@ bool CanvasLiquifyHandler::OpenSession(CanvasWidget& w) {
     if (state.session.IsActive()) {
         return true;
     }
-    if (targets.empty() || !state.session.Begin(*w.canvas_, targets)) {
+    if (targets.empty() || !RoomAllows(w, targets)) {
+        return false;
+    }
+    // Na sala a umidade é do anfitrião (vem com os ladrilhos dele): não deforma aqui.
+    state.in_room = w.CoopInSession();
+    if (!state.session.Begin(*w.canvas_, targets, /*with_wet=*/!state.in_room)) {
         return false;
     }
     // Outro caminho que mexa no documento com a sessão aberta faz o histórico avisar antes: a
@@ -81,7 +115,9 @@ bool CanvasLiquifyHandler::OpenSession(CanvasWidget& w) {
     history->SetBeforeChangeHook([widget, history]() {
         StopDwell(*widget);
         widget->liquify_.hooked.reset();
-        widget->liquify_.session.ApplyDetached(*history);
+        std::vector<LiquifyLayerChange> changes;
+        widget->liquify_.session.ApplyDetached(*history, &changes);
+        SubmitToRoom(*widget, changes);
     });
     return true;
 }
@@ -137,10 +173,6 @@ bool CanvasLiquifyHandler::Press(CanvasWidget& w, const CanvasPointerEvent& ev) 
     if (!w.canvas_) {
         return true;
     }
-    // F22d: sem mensagem própria na sala, a ferramenta fica travada lá.
-    if (w.CoopBlocksEdit(kCoopEditName)) {
-        return true;
-    }
     if (!OpenSession(w)) {
         return true;
     }
@@ -168,6 +200,10 @@ void CanvasLiquifyHandler::EndGesture(CanvasWidget& w) {
         return;
     }
     w.liquify_.session.Release();
+    if (w.liquify_.in_room) {
+        Apply(w);   // F22d: na sala o gesto vale ao soltar (Apply já avisa o fim do traço)
+        return;
+    }
     emit w.strokeFinished();
 }
 
@@ -205,12 +241,17 @@ bool CanvasLiquifyHandler::Apply(CanvasWidget& w) {
     if (!state.session.IsActive() || !w.canvas_) {
         return false;
     }
+    if (state.in_room && !w.CoopInSession()) {
+        return Cancel(w);   // a sala saiu do alcance: sem enviar, a prévia não pode ficar no documento
+    }
     StopDwell(w);
     std::shared_ptr<HistoryManager> history = state.hooked ? state.hooked : w.HistoryShared();
     CloseHook(w);
-    if (state.session.Apply(*w.canvas_, *history)) {
+    std::vector<LiquifyLayerChange> changes;
+    if (state.session.Apply(*w.canvas_, *history, &changes)) {
         emit w.historyChanged();
     }
+    SubmitToRoom(w, changes);
     w.update();
     emit w.strokeFinished();
     return true;
@@ -244,6 +285,23 @@ bool CanvasLiquifyHandler::UndoGesture(CanvasWidget& w) {
     Refresh(w, dirty);
     emit w.strokeFinished();
     return true;
+}
+
+void CanvasLiquifyHandler::RoomChangedTiles(CanvasWidget& w, int layer_id,
+                                            const std::vector<std::pair<int32_t, int32_t>>& tiles,
+                                            bool authority) {
+    CanvasLiquifyState& state = w.liquify_;
+    if (!state.session.IsActive() || !w.canvas_) {
+        return;
+    }
+    if (!authority) {
+        Refresh(w, state.session.Rebase(*w.canvas_, layer_id, tiles));
+        return;
+    }
+    const std::vector<int> ids = state.session.LayerIds();
+    if (std::find(ids.begin(), ids.end(), layer_id) != ids.end()) {
+        Apply(w);
+    }
 }
 
 void CanvasLiquifyHandler::RestoreAll(CanvasWidget& w) {

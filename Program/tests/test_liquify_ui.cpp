@@ -5,6 +5,7 @@
 // (modo, força, botões) comanda o canvas. Os pixels da janela são os do núcleo para o mesmo gesto.
 // F22c — com uma pasta ativa ou várias camadas marcadas no painel, todas deformam juntas com o
 // mesmo campo e um passo de desfazer; bloqueada e Linework ficam de fora, oculta no grupo vai junto.
+// F22d — numa sala do Draw Coop cada gesto é aplicado ao soltar e vai para a sala como um gesto só.
 #include "../src/core/liquify/liquify_session.hpp"
 #include "../src/ui/canvas/canvas_liquify_handler.hpp"
 #include "../src/ui/canvas/canvas_selection_handler.hpp"
@@ -25,6 +26,8 @@
 #include <cmath>
 #include <initializer_list>
 #include <iostream>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 using namespace Draw;
@@ -308,10 +311,9 @@ void TestLeavingAppliesAndOrder() {
 }
 
 void TestSelectionAndLocks() {
-    std::cout << "[5] seleção, camada bloqueada, transparência bloqueada e sala do coop..." << std::endl;
+    std::cout << "[5] seleção, camada bloqueada e transparência bloqueada..." << std::endl;
     Window w;
     const uint64_t original = w.Hash();
-    const size_t steps = w.UndoSteps();
     const SparseGrid before = w.layer->Grid();
     const int width = w.canvas.GetCanvas()->Width();
     const int height = w.canvas.GetCanvas()->Height();
@@ -345,18 +347,6 @@ void TestSelectionAndLocks() {
     w.Drag({From(w), Middle(w), To(w)});
     assert(!w.SessionOpen() && w.Hash() == original);
     w.layer->SetLocked(false);
-
-    // Sala do Draw Coop: travado (sem mensagem própria ainda).
-    int asked = 0;
-    CanvasWidget::CoopEditHooks hooks;
-    hooks.blocks_edit = [&asked](const QString&) {
-        ++asked;
-        return true;
-    };
-    w.canvas.SetCoopEditHooks(hooks);
-    w.Drag({From(w), Middle(w), To(w)});
-    assert(asked == 1 && !w.SessionOpen() && w.Hash() == original && w.UndoSteps() == steps);
-    w.canvas.SetCoopEditHooks({});
 }
 
 void TestPanelButtons() {
@@ -460,6 +450,108 @@ void TestManyLayers() {
     w.Activate(w.layer);
 }
 
+// Sala de mentira: os ganchos que o CoopController instala, anotando o que o canvas manda.
+struct FakeRoom {
+    struct Sent {
+        int layer_id = 0;
+        size_t tiles = 0;
+        bool join_previous = false;
+    };
+    std::vector<Sent> sent;
+    std::vector<QString> blocked;
+    int forbidden_layer = -1;
+    int undo_requests = 0;
+
+    void Install(CanvasWidget& canvas) {
+        CanvasWidget::CoopEditHooks hooks;
+        hooks.in_session = []() { return true; };
+        hooks.allow_stroke = [this](int layer_id) { return layer_id != forbidden_layer; };
+        hooks.blocks_edit = [this](const QString& what) {
+            blocked.push_back(what);
+            return true;
+        };
+        hooks.submit_delta = [this](int layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
+                                    const std::unordered_map<uint64_t, TilePtr>&, bool join_previous) {
+            sent.push_back(Sent{layer_id, tiles.size(), join_previous});
+        };
+        hooks.request_undo = [this]() { ++undo_requests; };
+        canvas.SetCoopEditHooks(hooks);
+    }
+};
+
+void TestRoom() {
+    std::cout << "[8] sala do Draw Coop: o gesto vale ao soltar e vai como um gesto só..." << std::endl;
+    Window w;
+    Canvas& doc = *w.canvas.GetCanvas();
+    Layer* other = doc.AddLayer("A").get();
+    w.PaintBlockOn(*other, 60);
+    w.Activate(w.layer);
+    w.MarkInPanel({});
+    FakeRoom room;
+    room.Install(w.canvas);
+    const uint64_t original = w.Hash();
+
+    // Uma camada: ao soltar a sessão fecha e os ladrilhos mudados vão para a sala.
+    w.Drag({From(w), Middle(w), To(w)});
+    assert(!w.SessionOpen() && w.Hash() != original);
+    assert(room.sent.size() == 1 && room.sent[0].layer_id == w.layer->Id() && room.sent[0].tiles > 0 &&
+           !room.sent[0].join_previous);
+    w.canvas.Undo();   // sem sessão aberta, o desfazer é o da sala
+    assert(room.undo_requests == 1);
+
+    // Duas camadas: um delta por camada, o segundo no mesmo gesto do primeiro.
+    w.MarkInPanel({other->Id()});
+    w.Drag({To(w), From(w)});
+    assert(room.sent.size() == 3 && !room.sent[1].join_previous && room.sent[2].join_previous);
+    assert(room.sent[1].layer_id != room.sent[2].layer_id);
+
+    // Camada com máscara (a máscara não trafega) e camada de outro participante: o gesto não começa.
+    const uint64_t settled = w.Hash();
+    other->EnableMask(true);
+    w.Drag({From(w), Middle(w), To(w)});
+    assert(room.blocked.size() == 1 && room.blocked[0].contains("máscara"));
+    other->EnableMask(false);
+    room.forbidden_layer = other->Id();
+    w.Drag({From(w), Middle(w), To(w)});
+    assert(room.sent.size() == 3 && !w.SessionOpen() && w.Hash() == settled);
+    room.forbidden_layer = -1;
+    w.MarkInPanel({});
+
+    std::vector<std::pair<int32_t, int32_t>> all_tiles;
+    for (int ty = 0; ty * Tile::SIZE < doc.Height(); ++ty) {
+        for (int tx = 0; tx * Tile::SIZE < doc.Width(); ++tx) {
+            all_tiles.emplace_back(tx, ty);
+        }
+    }
+
+    // Convidado: a sala regrava o oficial no meio do gesto (confirmação do gesto anterior) e a
+    // prévia é refeita.
+    const SparseGrid official = w.layer->Grid();
+    w.Mouse(QEvent::MouseButtonPress, From(w));
+    w.Mouse(QEvent::MouseMove, Middle(w));
+    const uint64_t preview = w.Hash();
+    assert(w.SessionOpen() && preview != settled);
+    w.layer->Grid() = official;
+    assert(w.Hash() == settled);
+    CanvasLiquifyHandler::RoomChangedTiles(w.canvas, w.layer->Id(), all_tiles, /*authority=*/false);
+    assert(w.SessionOpen() && w.Hash() == preview);
+    w.Mouse(QEvent::MouseMove, To(w));
+    w.Mouse(QEvent::MouseButtonRelease, To(w));
+    assert(!w.SessionOpen() && room.sent.size() == 4);
+
+    // Anfitrião: edição de outro participante em outra camada não mexe no gesto; na camada do
+    // gesto, ele é aplicado ali mesmo.
+    w.Mouse(QEvent::MouseButtonPress, To(w));
+    w.Mouse(QEvent::MouseMove, Middle(w));
+    CanvasLiquifyHandler::RoomChangedTiles(w.canvas, other->Id(), all_tiles, /*authority=*/true);
+    assert(w.SessionOpen() && room.sent.size() == 4);
+    CanvasLiquifyHandler::RoomChangedTiles(w.canvas, w.layer->Id(), all_tiles, /*authority=*/true);
+    assert(!w.SessionOpen() && room.sent.size() == 5);
+    w.Mouse(QEvent::MouseButtonRelease, Middle(w));
+    assert(room.sent.size() == 5);
+    w.canvas.SetCoopEditHooks({});
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -474,7 +566,8 @@ int main(int argc, char** argv) {
     TestSelectionAndLocks();
     TestPanelButtons();
     TestManyLayers();
+    TestRoom();
 
-    std::cout << "[PASS] LiquifyUi: all 7 checks passed." << std::endl;
+    std::cout << "[PASS] LiquifyUi: all 8 checks passed." << std::endl;
     return 0;
 }

@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <utility>
 #include <vector>
 
 using namespace Draw;
@@ -481,6 +482,91 @@ void TestGolden() {
     assert(doc.Hash() == kExpected);
 }
 
+// O que a réplica do Draw Coop faz ao receber um commit: grava o ladrilho oficial por cima.
+void OverwriteTile(Layer& layer, const SparseGrid& official, int tx, int ty) {
+    const Tile* tile = official.GetTile(tx, ty);
+    if (!tile) {
+        layer.Grid().RemoveTile(tx, ty);
+        return;
+    }
+    *layer.Grid().GetOrCreateTile(tx, ty) = *tile;
+}
+
+void TestRebase() {
+    std::cout << "[14] a sala escreve no meio do gesto: a prévia é refeita por cima do que chegou\n";
+    // Tinta de outro participante em dois ladrilhos (um debaixo do pincel, outro longe).
+    const auto paint = [](SparseGrid& grid) {
+        for (int y = 0; y < 40; ++y) {
+            for (int x = 0; x < 40; ++x) {
+                grid.SetPixel(210 + x, 190 + y, Color32(250, 250, 20, 255));
+                grid.SetPixel(520 + x, 300 + y, Color32(20, 250, 250, 255));
+            }
+        }
+    };
+    const std::vector<std::pair<int32_t, int32_t>> tiles = {{0, 0}, {1, 0}, {2, 0}, {0, 1}, {1, 1}, {2, 1}};
+    const LiquifyBrush brush = BrushOf(LiquifyMode::Push);
+    const Vec2 middle = (kGestureFrom + kGestureTo) / 2;
+
+    // Referência: a tinta já estava lá antes do gesto.
+    Doc reference;
+    paint(reference.layer->Grid());
+    LiquifySession plain;
+    assert(plain.Begin(reference.canvas, reference.Ids()));
+    Gesture(plain, reference.canvas, brush, kGestureFrom, kGestureTo);
+
+    Doc doc;
+    const SparseGrid official = doc.layer->Grid();
+    SparseGrid official_painted = official;
+    paint(official_painted);
+    LiquifySession session;
+    assert(session.Begin(doc.canvas, doc.Ids()));
+    session.Press(doc.canvas, brush, kGestureFrom, 1);
+    session.Move(doc.canvas, brush, middle, 1);
+    const uint64_t preview = doc.Hash();
+
+    // Ninguém escreveu (a camada ainda mostra a prévia): nada muda.
+    assert(session.Rebase(doc.canvas, doc.layer->Id(), tiles).IsEmpty() && doc.Hash() == preview);
+
+    // Confirmação de um gesto anterior: o oficial, igual ao original da sessão, apaga a prévia.
+    for (const auto& [tx, ty] : tiles) {
+        OverwriteTile(*doc.layer, official, tx, ty);
+    }
+    assert(doc.Hash() != preview);
+    assert(!session.Rebase(doc.canvas, doc.layer->Id(), tiles).IsEmpty() && doc.Hash() == preview);
+
+    // Outro participante pintou: chega o oficial com a tinta dele (sem dizer de que camada).
+    for (const auto& [tx, ty] : tiles) {
+        OverwriteTile(*doc.layer, official_painted, tx, ty);
+    }
+    assert(!session.Rebase(doc.canvas, -1, tiles).IsEmpty());
+    session.Move(doc.canvas, brush, kGestureTo, 1);
+    session.Release();
+    assert(doc.Hash() == reference.Hash());
+
+    // O passo de desfazer volta ao oficial com a tinta do outro, e as mudanças saem por camada.
+    std::vector<LiquifyLayerChange> changes;
+    assert(session.Apply(doc.canvas, doc.history, &changes));
+    assert(changes.size() == 1 && changes.front().layer_id == doc.layer->Id() && !changes.front().old_tiles.empty());
+    assert(doc.history.Undo(doc.canvas) && HashGrid(doc.layer->Grid()) == HashGrid(official_painted));
+}
+
+// Na sala a umidade é do anfitrião: a sessão aberta sem ela não a deforma.
+void TestWithoutWet() {
+    std::cout << "[15] sessão sem a umidade: a tinta deforma, a umidade fica\n";
+    Doc doc;
+    for (int y = kBlockY0; y < kBlockY1; ++y) {
+        for (int x = kBlockX0; x < kBlockX0 + 60; ++x) {
+            doc.layer->WetGrid().SetPixel(x, y, MakeWetCell(200, 77));
+        }
+    }
+    const uint64_t color = doc.Hash();
+    const uint64_t wet = HashGrid(doc.layer->WetGrid());
+    LiquifySession session;
+    assert(session.Begin(doc.canvas, doc.Ids(), /*with_wet=*/false));
+    Gesture(session, doc.canvas, BrushOf(LiquifyMode::Push, 300), Vec2(150, 200), Vec2(260, 230));
+    assert(doc.Hash() != color && HashGrid(doc.layer->WetGrid()) == wet);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -499,6 +585,8 @@ int main(int argc, char** argv) {
     TestBeforeChangeHook();
     TestDirections();
     TestGolden();
+    TestRebase();
+    TestWithoutWet();
     std::cout << "Liquify OK\n";
     return 0;
 }
