@@ -48,8 +48,10 @@ public:
     void SendLocalCursor(const CursorMsg& cursor) override;
     void Leave() override;
 
-    // Diagnostico e testes: quantas vezes um commit por diferença não fechou e a camada foi pedida.
+    // Diagnostico e testes: quantas vezes um commit não fechou com o CRC e os ladrilhos foram pedidos
+    // de novo, e quantas vezes a conferência periódica pediu a camada inteira.
     [[nodiscard]] size_t DiffResyncRequests() const noexcept { return diff_resync_requests_; }
+    [[nodiscard]] size_t ChecksumResyncRequests() const noexcept { return checksum_resync_requests_; }
     [[nodiscard]] std::shared_ptr<Canvas> Document() const override { return document_; }
     [[nodiscard]] RoomMode Mode() const noexcept override;
     [[nodiscard]] bool CanEditLayer(int32_t layer_id) const override;
@@ -73,6 +75,7 @@ public:
     void RequestUndo() override;
     [[nodiscard]] bool CanUndoInSession() const override;
     [[nodiscard]] bool CanRedoInSession() const override;
+    [[nodiscard]] SessionHistory OwnHistory() const override;
     void RequestRedo() override;
     [[nodiscard]] bool IsSpectator() const override;
 
@@ -184,7 +187,8 @@ private:
     int last_snapshot_percent_ = -1;
     int last_rtt_ms_ = -1;
     int last_sync_ms_ = -1;
-    size_t diff_resync_requests_ = 0;   // diagnostico: diferenças que não fecharam com o CRC
+    size_t diff_resync_requests_ = 0;   // diagnostico: commits que não fecharam com o CRC
+    size_t checksum_resync_requests_ = 0;   // diagnostico: camadas pedidas pela conferência periódica
     std::unordered_map<uint32_t, std::chrono::steady_clock::time_point> stroke_end_times_;
     std::shared_ptr<Canvas> document_;
     std::unique_ptr<CoopReplica> replica_;

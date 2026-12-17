@@ -149,6 +149,24 @@ void CoopConnection::FeedSocket(bool all) {
     }
 }
 
+void CoopConnection::RewriteWaiting(const std::function<SharedFrame(const SharedFrame&)>& fn) {
+    std::deque<SharedFrame> kept;
+    for (size_t i = 0; i < waiting_.size(); ++i) {
+        SharedFrame& frame = waiting_[i];
+        if (i == 0 && front_sent_ > 0) {
+            kept.push_back(std::move(frame));   // já saiu um pedaço dele: tem de terminar
+            continue;
+        }
+        SharedFrame next = fn(frame);
+        waiting_bytes_ -= static_cast<qint64>(frame->size());
+        if (next) {
+            waiting_bytes_ += static_cast<qint64>(next->size());
+            kept.push_back(std::move(next));
+        }
+    }
+    waiting_ = std::move(kept);
+}
+
 bool CoopConnection::AcceptFragment(const Frame& fragment) {
     constexpr uint8_t kLastFlag = 1;
     const Bytes& payload = fragment.payload;

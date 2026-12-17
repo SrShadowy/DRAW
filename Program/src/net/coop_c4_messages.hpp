@@ -59,8 +59,10 @@ struct LayerChecksumMsg {
     uint32_t crc32 = 0;
 };
 
+// Vazio em `tiles` = a camada inteira; senão só esses ladrilhos (protocolo 10).
 struct ResyncRequestMsg {
     int32_t layer_id = -1;
+    std::vector<std::pair<int32_t, int32_t>> tiles;   // até kMaxDeltaTilesPerMsg
 };
 
 [[nodiscard]] Bytes Encode(const DeltaSubmitMsg& m);

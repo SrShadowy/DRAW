@@ -2,6 +2,7 @@
 
 #include "coop_edit_messages.hpp"
 #include "coop_protocol.hpp"
+#include "coop_undo_units.hpp"
 
 #include "../core/canvas/canvas.hpp"
 #include "coop_linework_messages.hpp"
@@ -29,6 +30,13 @@ enum class NetworkNoticeKind : uint8_t {
     Unstable,
     Disconnected,
     Reconnecting,   // a conexão caiu e a sessão está tentando voltar (F35)
+};
+
+// Meus passos na sala, para o painel de histórico. `done`: do mais antigo ao mais novo. `undone`: o
+// último é o próximo a refazer.
+struct SessionHistory {
+    std::vector<CoopUndoUnits::Step> done;
+    std::vector<CoopUndoUnits::Step> undone;
 };
 
 // O que a UI enxerga de uma sala, seja ela Host ou Cliente (F14/C1-C2).
@@ -99,6 +107,10 @@ public:
     // C4: refazer um desfazer cooperativo (stub ate a implementacao).
     virtual void RequestRedo() {}
     [[nodiscard]] virtual bool CanRedoInSession() const { return false; }
+    [[nodiscard]] virtual SessionHistory OwnHistory() const { return {}; }
+    // Nome do passo que a UI vai mandar em seguida (EndLocalStroke ou SubmitDelta), para o
+    // histórico. Só local.
+    void NameNextEdit(std::string name) { next_edit_name_ = std::move(name); }
     [[nodiscard]] virtual bool IsSpectator() const { return false; }
     virtual void SetPeerSpectator(uint16_t /*peer_id*/, bool /*spectator*/) {}
 
@@ -137,6 +149,18 @@ signals:
                             const std::vector<Draw::StrokePoint>& points);
     void remoteStrokeEnded(quint16 author, quint32 client_ref);
     void remoteStrokeCommitted(quint16 author, quint32 client_ref);
+
+protected:
+    static constexpr char kStrokeStepName[] = "Traço";
+    static constexpr char kEditStepName[] = "Edição";
+    [[nodiscard]] std::string TakeEditName(const char* fallback) {
+        std::string name = next_edit_name_.empty() ? std::string(fallback) : std::move(next_edit_name_);
+        next_edit_name_.clear();
+        return name;
+    }
+
+private:
+    std::string next_edit_name_;
 };
 
 // Cor do participante por id (paleta fixa e distinguivel).

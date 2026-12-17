@@ -87,6 +87,11 @@ Bytes Encode(const LayerChecksumMsg& m) {
 Bytes Encode(const ResyncRequestMsg& m) {
     Writer w;
     w.I32(m.layer_id);
+    w.U16(static_cast<uint16_t>(m.tiles.size()));
+    for (const auto& [tx, ty] : m.tiles) {
+        w.I32(tx);
+        w.I32(ty);
+    }
     return w.Take();
 }
 
@@ -171,7 +176,15 @@ std::optional<ResyncRequestMsg> DecodeResyncRequest(const Bytes& p) {
     Reader r(p);
     ResyncRequestMsg m;
     m.layer_id = r.I32();
-    if (!r.Done() || m.layer_id < 0) {
+    const uint16_t count = r.U16();
+    if (!r.Ok() || m.layer_id < 0 || count > kMaxDeltaTilesPerMsg) {
+        return std::nullopt;
+    }
+    for (uint16_t i = 0; r.Ok() && i < count; ++i) {
+        const int32_t tx = r.I32();
+        m.tiles.emplace_back(tx, r.I32());
+    }
+    if (!r.Done()) {
         return std::nullopt;
     }
     return m;

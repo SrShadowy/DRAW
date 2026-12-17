@@ -46,6 +46,11 @@ public:
     // Quais tipos de quadro passam à frente da fila (IsUrgentFromHost / IsUrgentFromGuest). Sem
     // política, tudo sai em ordem.
     void SetUrgentPolicy(UrgentPolicy policy) noexcept { urgent_ = policy; }
+    // Os quadros comuns de que nenhum byte saiu ainda, do mais antigo ao mais novo. `fn` devolve o
+    // quadro que fica no lugar (o próprio = não mexe; nulo = tira da fila, só para quadro efêmero:
+    // os do fluxo confiável são contados pelas duas pontas e só podem ser trocados).
+    void RewriteWaiting(const std::function<SharedFrame(const SharedFrame&)>& fn);
+    [[nodiscard]] bool HasWaiting() const noexcept { return !waiting_.empty(); }
     // Diagnostico e testes: quantos quadros esta conexao codificou (EncodeFrame).
     [[nodiscard]] size_t FramesEncoded() const noexcept { return frames_encoded_; }
     // Envia o que ja esta na fila e encerra. Se a fila nao esvaziar em `grace_ms` (a outra ponta

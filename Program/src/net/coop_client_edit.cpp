@@ -118,6 +118,7 @@ void CoopClient::EndLocalStroke(uint32_t client_ref, int32_t layer_id, const Old
         emit tilesChanged(layer_id, replica_->RollbackPending(client_ref));
         return;
     }
+    replica_->TagUndoRef(client_ref, /*join_previous=*/false, {TakeEditName(kStrokeStepName), layer_id});
     FlushStrokeBatch();   // TODOS os pontos saem antes do STROKE_END (o Host fecha o traco nele)
     stroke_end_times_[client_ref] = std::chrono::steady_clock::now();
     SendReliable(MsgType::StrokeEnd, Encode(StrokeEndMsg{client_ref}));
@@ -232,9 +233,13 @@ void CoopClient::OnCommitApplied(const AppliedCommit& applied) {
     }
     emit tilesChanged(applied.header.layer_id, applied.tiles);
     // Pedido efêmero, como o do checksum: sem conexão, a conferência periódica da camada repete.
-    if (applied.needs_resync && conn_ && stage_ == Stage::Ready) {
+    if (!applied.missing.empty() && conn_ && stage_ == Stage::Ready) {
         ++diff_resync_requests_;
-        conn_->Send(MsgType::ResyncRequest, Encode(ResyncRequestMsg{applied.header.layer_id}));
+        ResyncRequestMsg request{applied.header.layer_id, {}};
+        if (applied.missing.size() <= kMaxDeltaTilesPerMsg) {
+            request.tiles = applied.missing;
+        }
+        conn_->Send(MsgType::ResyncRequest, Encode(request));
     }
 }
 

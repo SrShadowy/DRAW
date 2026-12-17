@@ -195,6 +195,7 @@ std::optional<CommitResult> CoopAuthority::ApplyDeltaSubmit(
     }
 
     CommitResult result = MakeCommit(peer, msg.client_ref, CommitKind::Delta, msg.layer_id, coords);
+    result.author_has.assign(coords.size(), 1);   // são os bytes que ele acabou de mandar
     RecordUndo(result, old_tiles);
     return result;
 }
@@ -242,8 +243,15 @@ std::optional<CommitResult> CoopAuthority::ApplyUndoRequest(
     }
     const UndoRecord undone = std::move(*it);
     undo_history_.erase(it);
+    // O desfazer pesa o mesmo que o traço desfeito: vai só a diferença para o que todos têm.
+    std::unordered_map<uint64_t, TilePtr> before;
+    for (const RedoTile& t : redo.tiles) {
+        before.emplace(SparseGrid::MakeKey(t.tx, t.ty), t.tile);
+    }
+    std::vector<TilePtr> previous = SharedPrevious(undone.layer_id, coords, before, BaseNow());
     CommitResult result =
         MakeCommit(peer, request.client_ref, CommitKind::Undo, undone.layer_id, coords);
+    result.previous = std::move(previous);
     RestampPreviousUndo(undone, result);
     // Os redos empilhados antes deste tambem passam a valer para a versao nova.
     RestampPendingRedos(undone.layer_id, coords, result.versions, nullptr);
@@ -285,12 +293,16 @@ std::optional<CommitResult> CoopAuthority::ApplyRedoRequest(
     Layer* layer = canvas_.FindLayerById(it->layer_id);
     std::vector<std::pair<int32_t, int32_t>> coords;
     coords.reserve(it->tiles.size());
+    std::unordered_map<uint64_t, TilePtr> before;
     for (const RedoTile& t : it->tiles) {
+        before.emplace(SparseGrid::MakeKey(t.tx, t.ty), CloneTileOrNull(layer->Grid(), t.tx, t.ty));
         WriteTile(layer->Grid(), t.tx, t.ty, t.tile);
         coords.emplace_back(t.tx, t.ty);
     }
+    std::vector<TilePtr> previous = SharedPrevious(it->layer_id, coords, before, BaseNow());
     CommitResult result =
         MakeCommit(peer, request.client_ref, CommitKind::Redo, it->layer_id, coords);
+    result.previous = std::move(previous);
     RestampPendingRedos(it->layer_id, coords, result.versions, &*it);
 
     // Registros de undo mais antigos apontavam para a versao deixada pelo UNDO; agora apontam

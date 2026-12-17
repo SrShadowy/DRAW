@@ -22,10 +22,11 @@ void CoopClient::RequestUndo() {
         return;
     }
     MarkAction();
+    const CoopUndoUnits::Step step = replica_->OwnUndo().LastStep();
     const std::vector<uint64_t> seqs = replica_->PopOwnUndoUnit();
     for (size_t i = 0; i < seqs.size(); ++i) {
         const uint32_t ref = ++next_ref_;
-        replica_->TagRedoRef(ref, i > 0);
+        replica_->TagRedoRef(ref, i > 0, step);
         SendReliable(MsgType::UndoRequest, Encode(UndoRequestMsg{ref, seqs[i]}));
     }
 }
@@ -39,12 +40,20 @@ void CoopClient::RequestRedo() {
         return;
     }
     MarkAction();
+    const CoopUndoUnits::Step step = replica_->OwnRedo().LastStep();
     const std::vector<uint64_t> seqs = replica_->PopOwnRedoUnit();
     for (size_t i = 0; i < seqs.size(); ++i) {
         const uint32_t ref = ++next_ref_;
-        replica_->TagUndoRef(ref, i > 0);
+        replica_->TagUndoRef(ref, i > 0, step);
         SendReliable(MsgType::RedoRequest, Encode(RedoRequestMsg{ref, seqs[i]}));
     }
+}
+
+SessionHistory CoopClient::OwnHistory() const {
+    if (!replica_) {
+        return {};
+    }
+    return {replica_->OwnUndo().Steps(), replica_->OwnRedo().Steps()};
 }
 
 void CoopClient::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldTiles& old_tiles,
@@ -59,7 +68,7 @@ void CoopClient::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldT
     }
     DeltaSubmitMsg msg;
     msg.client_ref = ++next_ref_;
-    replica_->TagUndoRef(msg.client_ref, join_previous);
+    replica_->TagUndoRef(msg.client_ref, join_previous, {TakeEditName(kEditStepName), layer_id});
     MarkAction();
     msg.layer_id = layer_id;
     size_t bytes = kDeltaHeaderBytes;
@@ -96,8 +105,12 @@ void CoopClient::HandleLayerChecksum(const Frame& frame) {
     if (!layer || layer->Type() != LayerType::Raster || layer->IsLinework()) {
         return;
     }
+    if (replica_->HasPendingOn(msg->layer_id)) {
+        return;   // a camada daqui tem tinta que o Host ainda não contou: não dá para comparar
+    }
     if (ComputeLayerCrc32(*layer) != msg->crc32) {
-        conn_->Send(MsgType::ResyncRequest, Encode(ResyncRequestMsg{msg->layer_id}));
+        ++checksum_resync_requests_;
+        conn_->Send(MsgType::ResyncRequest, Encode(ResyncRequestMsg{msg->layer_id, {}}));
     }
 }
 

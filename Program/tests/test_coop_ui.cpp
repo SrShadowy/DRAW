@@ -87,7 +87,7 @@ static void TestRoomDocumentOpensAsTab(StartMain& window) {
     DocumentController::OpenCanvasAsDocument(window, room_canvas, "Sala: Teste");
     QApplication::processEvents();
     assert(window.ActiveCanvas() == room_canvas);
-    auto* tabs = window.findChild<QTabBar*>();
+    auto* tabs = window.findChild<QTabBar*>("DocTabBar");
     assert(tabs && tabs->tabText(tabs->currentIndex()).contains("Sala: Teste"));
     assert(!room_canvas->IsModified());
 }

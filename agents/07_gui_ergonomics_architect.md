@@ -34,6 +34,14 @@ interface está em [`docs/INTERFACE.md`](../docs/INTERFACE.md).
   pincel ou as opções da ferramenta ativa (balde, seleção, mover, régua, Linework); sem opções, o
   painel avisa em vez de sumir. Visualização → Painéis reabre o que foi fechado e "Arrumar painéis
   como de fábrica" desfaz tudo. O arranjo vai junto do layout e dos perfis.
+- **Histórico** (2026-12-17): painel com os passos do documento aberto, do mais antigo ao mais novo;
+  o atual fica marcado e os desfeitos vão no fim, apagados e em itálico. Clicar num passo leva o
+  documento até ele de uma vez; "Início" desfaz tudo. Cada linha diz a ferramenta ou ação e a camada
+  ("Caneta — Camada 1"). Passos iguais seguidos viram uma linha só ("× 12"), que abre para escolher
+  um no meio. Embaixo, Desfazer, Refazer e quantos passos e MB estão em uso; se passos antigos já
+  saíram pelo limite, a primeira linha avisa. Numa sala do Draw Coop mostra só os passos de quem usa
+  o programa, que são os que ele pode desfazer. Nasce fechado (a barra de abas passaria do limite de
+  altura em tela de 768): Visualização → Painéis → Histórico abre em aba com Camadas, na frente.
 - **Teclas e caneta** (Preferências → Teclas e caneta): cada função de modificador (reta, conta-gotas
   temporário, mão, zoom/girar ao arrastar, proporção/distorcer no transformar, somar/subtrair
   seleção) escolhe Shift, Ctrl, Alt, Espaço (só a mão) ou Nenhuma; conflito é recusado com aviso.

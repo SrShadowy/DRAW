@@ -48,6 +48,7 @@ class FloatingCanvasController;
 class CanvasSnapshotView;
 class WorkspaceProfilesUi;
 class ColorPaletteWidget;
+class HistoryPanelWidget;
 }
 
 QT_BEGIN_NAMESPACE
@@ -90,6 +91,9 @@ public:
     [[nodiscard]] Draw::LayerPanelWidget* GetLayerPanelWidget() const noexcept {
         return layer_panel_widget_;
     }
+    [[nodiscard]] Draw::HistoryPanelWidget* GetHistoryPanelWidget() const noexcept {
+        return history_panel_widget_;
+    }
     [[nodiscard]] Draw::AutosaveManager* GetAutosaveManager() noexcept {
         return &autosave_manager_;
     }
@@ -116,7 +120,7 @@ public:
     [[nodiscard]] QByteArray DockStateOutsideImmersive() const;
     // F9b: true enquanto ApplySnapshot reaplica um layout (nenhuma gravacao de perfil deve sair).
     [[nodiscard]] bool IsRestoringLayout() const noexcept { return is_restoring_layout_; }
-    // Todos os painéis da janela (Ferramentas, as partes do pincel, Rascunho, Cor, Camadas).
+    // Todos os painéis da janela (Ferramentas, as partes do pincel, Rascunho, Cor, Camadas, Histórico).
     [[nodiscard]] std::vector<QDockWidget*> AllDocks() const;
     // Painel de uma parte do pincel (Estabilizador, Básico, Mais).
     [[nodiscard]] QDockWidget* BrushPartDock(Draw::ToolPanelPart part) const noexcept {
@@ -231,6 +235,7 @@ private:
     Draw::ColorPaletteWidget* color_palette_widget_ = nullptr;
     Draw::ToolPanelWidget* tool_panel_widget_ = nullptr;
     Draw::LayerPanelWidget* layer_panel_widget_ = nullptr;
+    Draw::HistoryPanelWidget* history_panel_widget_ = nullptr;
     Draw::KeymapManager* keymap_manager_ = nullptr;
     reference_window* reference_window_ = nullptr;
     QWidget* canvas_slot_ = nullptr;      // onde o canvas mora quando encaixado
@@ -245,6 +250,7 @@ private:
     QDockWidget* dock_scratchpad_ = nullptr;
     QDockWidget* dock_color_ = nullptr;
     QDockWidget* dock_layer_ = nullptr;
+    QDockWidget* dock_history_ = nullptr;
     std::array<QDockWidget*, Draw::kToolPanelPartCount> dock_brush_parts_{};
     QToolBar* tool_bar_ = nullptr;   // coluna de ícones das ferramentas (borda esquerda)
     QByteArray factory_dock_state_;   // arranjo de fábrica dos painéis (com as alturas do 1º show)

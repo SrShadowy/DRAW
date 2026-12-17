@@ -9,19 +9,17 @@
 //   (padrão: 1000 kbit/s, 30 ms, 12 ladrilhos; 0 kbit/s = sem o fio, direto no anfitrião)
 
 #include "../event_wait.hpp"
+#include "slow_link.hpp"
 #include "core/canvas/canvas.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
-#include <QTcpServer>
-#include <QTcpSocket>
 #include <QTimer>
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <deque>
 #include <functional>
 #include <vector>
 
@@ -35,82 +33,12 @@ constexpr int kCanvasSize = 2048;
 constexpr int kDefaultKbit = 1000;
 constexpr int kDefaultDelayMs = 30;
 constexpr int kDefaultTiles = 12;
-constexpr int kTickMs = 5;
-constexpr int kBitsPerByte = 8;
-constexpr qint64 kLinkBufferBytes = 16 * 1024;   // o fio não guarda mais que isto por sentido
 constexpr int kCursorEveryMs = 100;
 constexpr int kJoinTimeoutMs = 120000;
 constexpr int kTransferTimeoutMs = 600000;
 constexpr uint32_t kNoiseMul = 2654435761u;
 constexpr int kNoiseShift = 13;
 constexpr size_t kTimelineParts = 10;
-
-// Um sentido do fio: lê da origem só o que a banda permite e entrega ao destino depois do atraso.
-struct Pipe {
-    QTcpSocket* from = nullptr;
-    QTcpSocket* to = nullptr;
-    double budget = 0;
-    std::deque<std::pair<qint64, QByteArray>> in_flight;   // (quando entrega, bytes)
-
-    void Tick(qint64 now_ms, double bytes_per_tick, int delay_ms) {
-        if (!from || !to) {
-            return;
-        }
-        budget = std::min(budget + bytes_per_tick, bytes_per_tick * 2);
-        const qint64 take = std::min<qint64>(static_cast<qint64>(budget), from->bytesAvailable());
-        if (take > 0) {
-            in_flight.emplace_back(now_ms + delay_ms, from->read(take));
-            budget -= static_cast<double>(take);
-        }
-        while (!in_flight.empty() && in_flight.front().first <= now_ms) {
-            to->write(in_flight.front().second);
-            in_flight.pop_front();
-        }
-    }
-};
-
-// Repasse TCP local com banda e atraso. O convidado conecta aqui; daqui sai a conexão ao anfitrião.
-class SlowLink : public QObject {
-public:
-    SlowLink(uint16_t host_port, int kbit, int delay_ms)
-        : bytes_per_tick_(kbit * 1000.0 / kBitsPerByte * kTickMs / 1000.0), delay_ms_(delay_ms) {
-        server_.listen(QHostAddress::LocalHost, 0);
-        connect(&server_, &QTcpServer::newConnection, this, [this, host_port]() {
-            QTcpSocket* guest_side = server_.nextPendingConnection();
-            auto* host_side = new QTcpSocket(this);
-            Shrink(guest_side);
-            connect(host_side, &QTcpSocket::connected, this, [this, host_side]() { Shrink(host_side); });
-            host_side->connectToHost(QHostAddress::LocalHost, host_port);
-            to_host_ = Pipe{guest_side, host_side};
-            to_guest_ = Pipe{host_side, guest_side};
-        });
-        clock_.start();
-        connect(&timer_, &QTimer::timeout, this, [this]() {
-            const qint64 now = clock_.elapsed();
-            to_host_.Tick(now, bytes_per_tick_, delay_ms_);
-            to_guest_.Tick(now, bytes_per_tick_, delay_ms_);
-        });
-        timer_.setTimerType(Qt::PreciseTimer);
-        timer_.start(kTickMs);
-    }
-    [[nodiscard]] uint16_t Port() const { return server_.serverPort(); }
-
-private:
-    // Fio de verdade não tem megabytes de espera: nem o Qt nem o sistema guardam além do pouco.
-    static void Shrink(QTcpSocket* socket) {
-        socket->setReadBufferSize(kLinkBufferBytes);
-        socket->setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, static_cast<int>(kLinkBufferBytes));
-        socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
-    }
-
-    QTcpServer server_;
-    QTimer timer_;
-    QElapsedTimer clock_;
-    Pipe to_host_;
-    Pipe to_guest_;
-    double bytes_per_tick_;
-    int delay_ms_;
-};
 
 bool WaitUntil(const std::function<bool()>& condition, int timeout_ms) {
     QElapsedTimer t;
@@ -174,7 +102,7 @@ int main(int argc, char** argv) {
         std::printf("anfitriao nao abriu: %s\n", error.toUtf8().constData());
         return 1;
     }
-    SlowLink link(host.ServerPort(), kbit, delay_ms);
+    DrawTest::SlowLink link(host.ServerPort(), kbit, delay_ms);
 
     CoopClient guest;
     bool joined = false;

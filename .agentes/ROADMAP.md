@@ -1760,12 +1760,37 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
     esse traço inteiro; ladrilho adulterado num convidado → a diferença não fecha, um pedido de
     camada, e ele termina igual. O resto da suíte de sala roda com a diferença ligada. CTest 53/53
     (141 testes).
-  - *Segue aberto:* delta (balde, mover, filtros, liquify, colar), desfazer e refazer ainda vão
-    com o ladrilho inteiro, e tudo ainda volta para o autor; zlib 6 não foi adotado. *Limites:*
-    quando a diferença não fecha, vem a camada inteira de novo (não só o ladrilho) — acontece se o
-    documento de alguém tem uma prévia de ferramenta naquele ladrilho (transformar, liquify no
-    meio do gesto) quando chega o traço de outra pessoa; não medido: tempo de aplicar e conferir no
-    convidado, velocidade real pelo relay, Wine.
+  - *Entregue depois (2026-12-17, protocolo 10), a pedido do usuário:* o autor recebe só uma
+    confirmação com CRC; ladrilho ultrapassado sai da fila; desfazer e refazer vão como diferença;
+    quem não fecha o CRC pede só os ladrilhos dele. Regras em `agents/16_coop_protocol_spec.md`;
+    código em `net/coop_host_commit.cpp`, `CoopAuthority::Undisturbed`, `CoopReplica::ResolveTile`.
+  - *Medição* (`coop_queue_probe`, 1000 kbit/s e 30 ms por sentido simulados, folha de 4 ladrilhos
+    de ruído; bytes do anfitrião para o convidado e tempo até a fila esvaziar):
+    8 traços do convidado 1 208 430 B / 13,3 s → **1 272 B / 0,2 s**; convidado cola a folha
+    2 250 290 B / 36,2 s → **399 B / 12,0 s** (o que sobra é a subida dele); 1 desfazer 524 850 B /
+    6,0 s → **23 632 B / 0,3 s**; 7 desfazeres seguidos 4 353 633 B / 46,6 s → **170 600 B / 2,1 s**;
+    8 traços do anfitrião iguais (214 KB). Folha refeita 6 vezes: 6 742 622 B de ladrilhos sem a
+    limpeza → 1 407 605 B no fio. Cursor durante envio pesado e ligação direta: iguais a antes.
+  - *Achado no caminho, corrigido:* a conferência periódica comparava a camada com edição ainda a
+    caminho (ou com um traço aberto no anfitrião), não batia e pedia a camada inteira. Parte grande
+    do "antes" acima era isso.
+  - *Verificado:* `CoopQueue` (conjunto `CoopLoopback`, anfitrião e dois convidados): confirmação só
+    para o autor; prévia adulterada pede um ladrilho; 12 edições seguidas com fila cheia e para quem
+    caiu e voltou; desfazer como diferença; conferência constante sem pedido à toa e ainda achando
+    divergência de verdade. Tirando cada proteção da conferência, o teste falha. `CoopLiquify`: a
+    confirmação não toca mais na prévia do gesto seguinte.
+  - *Segue aberto:* delta (balde, mover, filtros, liquify, colar) vai inteiro para quem assiste;
+    zlib 6 não foi adotado; a fila do convidado para o anfitrião não é limpa. Não medido: sala real
+    pelo relay, Wine, tempo do CRC no convidado.
+- [x] **Painel de histórico** — **entregue em 2026-12-17**, a pedido do usuário
+  (`ui/document/history_panel_widget.*`; comportamento em `agents/07_gui_ergonomics_architect.md`).
+  Lê as pilhas do `HistoryManager` (`UndoItems`/`RedoItems`, só leitura) ou, numa sala, os passos do
+  participante (`CoopSession::OwnHistory`; `CoopUndoUnits` guarda nome e camada). Ir a um passo
+  aplica todos de uma vez e recompõe uma vez (`CanvasWidget::GoToHistoryStep`). O passo do traço
+  passou de "Traço" para o nome da ferramenta. Teste `HistoryPanelUi` (janela real e sala entre duas
+  janelas). CTest 54/54 (144 testes). *Limites:* na sala os passos são pedidos um a um ao anfitrião;
+  fechar e reabrir o painel pelo menu o põe de novo em aba com Camadas, se estiver na mesma coluna;
+  sem miniaturas.
 - [x] **F14 (coop), cursor e ping presos atrás dos ladrilhos** — **corrigido em 2026-12-17**, a
   pedido do usuário (o HUD mostrou "Rede: 28539 ms" numa sala pelo relay do Tailscale). Tudo ia
   por uma fila só, em ordem. Agora a conexão tem duas pistas (regras em

@@ -164,6 +164,7 @@ void HistoryManager::PruneIfNeeded() {
         const size_t b = undo_stack_.front().Bytes();
         current_bytes_ = (current_bytes_ > b) ? (current_bytes_ - b) : 0;
         undo_stack_.erase(undo_stack_.begin());
+        dropped_old_steps_ = true;
     }
 }
 
@@ -171,6 +172,7 @@ void HistoryManager::Clear() noexcept {
     undo_stack_.clear();
     redo_stack_.clear();
     current_bytes_ = 0;
+    dropped_old_steps_ = false;
 }
 
 void HistoryManager::RecordAddLayer(size_t index, LayerPtr layer) {

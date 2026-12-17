@@ -37,7 +37,7 @@ Cabeçalho fixo de **12 bytes**, seguido de `payload_len` bytes:
 | Campo | Tipo | Valor |
 |---|---|---|
 | `magic` | `u32` | `0x504F4344` (`"DCOP"`) |
-| `version` | `u16` | `9` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`; 9 desde a F41f) |
+| `version` | `u16` | `10` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
 | `type` | `u16` | tabela §5 |
 | `payload_len` | `u32` | `≤ kMaxFramePayload` |
 
@@ -161,20 +161,37 @@ como **uma** atualização atômica.
   oferece o desfazer (ou o refazer) quando todos os commits do último gesto foram confirmados.
 - **Commit de traço só com a diferença (protocolo 9)**: `COMMIT_TILE` leva o CRC-32 do conteúdo
   (`u32`, depois da versão) e os pixels podem vir como `ZlibXor` (2): zlib da diferença (XOR) para o
-  conteúdo que o ladrilho tinha antes do commit. O Host só usa isso em **traço** (de convidado ou
-  dele), e só no ladrilho em que todos os participantes têm o conteúdo de antes: nenhum commit
+  conteúdo que o ladrilho tinha antes do commit. O Host só usa isso em **traço, desfazer e refazer**
+  e só no ladrilho em que todos os participantes têm o conteúdo de antes: nenhum commit
   nesse ladrilho desde que o traço começou, nenhum outro traço aberto por cima dele, nenhum
   documento ou ladrilho avulso enviado a alguém desde então, e menos da metade do ladrilho mudou.
-  Fora disso, e em delta, desfazer, refazer, mesclar e reenvio, o ladrilho vai inteiro (`Zlib`).
+  Fora disso, e em delta, mesclar e reenvio, o ladrilho vai inteiro (`Zlib`).
   Quem recebe aplica a diferença sobre o conteúdo oficial que tem (o próprio ladrilho, ou a base
   do traço dele ainda não confirmado que cobre o ladrilho) e confere o CRC. Se não bate, o ladrilho
-  e a versão dele ficam como estavam e ele manda `RESYNC_REQUEST` da camada. A umidade nunca vai
-  como diferença.
+  e a versão dele ficam como estavam e ele pede de novo **só os ladrilhos que não fecharam**
+  (`RESYNC_REQUEST` com a lista; lista vazia = a camada inteira). A umidade nunca vai como
+  diferença.
+- **Confirmação ao autor (protocolo 10)**: o convidado que fez um traço ou um delta já tem os
+  pixels. No lugar deles recebe `Same` (3): o endereço, a versão e o CRC, menos de 64 bytes por
+  ladrilho. Ele confere contra o conteúdo que mandou, guardado até a confirmação (dividido com a
+  camada, sem cópia), e não mexe no ladrilho: um traço novo ou a prévia de uma ferramenta por cima
+  ficam. Se não fecha, pede o ladrilho. O Host não confirma, e manda os pixels, quando outro commit
+  ou outro traço mexeu no ladrilho no meio, ou quando ainda há pixels dele na fila do autor.
+- **Ladrilho ultrapassado na fila (protocolo 10)**: quando um commit novo traz um ladrilho inteiro,
+  os quadros mais velhos desse ladrilho que ainda esperam na fila do participante perdem os pixels e
+  viram `Superseded` (4), que quem recebe pula. O quadro continua no lugar para a contagem do fluxo
+  confiável não mudar. Uma diferença também vira ladrilho inteiro quando isso pesa menos que tudo
+  que espera por ela. Vale igual para quem caiu e vai voltar. Enquanto o commit novo não chega, o
+  participante vê o ladrilho velho ao lado dos novos. A fila do convidado para o Host não é limpa:
+  cada delta depende da versão do anterior.
+- **Conferência periódica** (`LAYER_CHECKSUM`): o Host pula a camada com um traço em andamento, o
+  convidado ignora a conferência de uma camada em que tem edição a caminho, e a limpeza da fila
+  tira as conferências que esperavam. Sem isso a soma não bate e a camada inteira vem à toa.
 - **Liquify (F22d)**: vai por `DELTA_SUBMIT`, sem mensagem própria. Cada gesto é aplicado ao soltar
   (um delta por camada, no mesmo gesto). A prévia fica no documento de quem deforma só durante o
   gesto; se a sala escreve nesses tiles no meio dele, o convidado refaz a prévia por cima do que
   chegou e o anfitrião aplica o gesto na hora. Camada com máscara não entra; a umidade não deforma.
-- `DELTA_SUBMIT` acima de 1 MiB vai em partes (`more = 1`, mesmo `client_ref`), aplicadas de uma vez na última. `RESYNC_REQUEST` devolve todas as posições de tile do canvas, inclusive vazias.
+- `DELTA_SUBMIT` acima de 1 MiB vai em partes (`more = 1`, mesmo `client_ref`), aplicadas de uma vez na última. `RESYNC_REQUEST` sem lista de ladrilhos devolve todas as posições de tile do canvas, inclusive vazias.
 - **Desfazer (C4)**: só o próprio commit, só se nenhum tile dele mudou de versão depois.
   O Host guarda como desfazer os últimos 64 commits **de cada participante** (antes de 2026-12-17
   eram 64 da sala inteira, e o traço de um tirava da fila o de outro). O total de ladrilhos

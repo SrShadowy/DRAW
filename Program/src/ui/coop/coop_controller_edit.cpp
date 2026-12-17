@@ -85,6 +85,8 @@ void CoopController::InstallEditHooks() {
     };
     hooks.stroke_end = [this](int layer_id, const Coop::OldTiles& old_tiles) {
         if (session_ && local_stroke_ref_ != 0) {
+            const ToolId tool = window_.GetCanvasWidget()->ActiveToolId();
+            session_->NameNextEdit(ToolCategoryShortName(GetToolCategory(tool)));
             session_->EndLocalStroke(local_stroke_ref_, layer_id, old_tiles);
         }
         local_stroke_ref_ = 0;
@@ -97,6 +99,9 @@ void CoopController::InstallEditHooks() {
     hooks.submit_delta = [this](int layer_id, const Coop::TileList& tiles, const Coop::OldTiles& old_tiles,
                                 bool join_previous) {
         if (session_ && joined_ && ShowingSessionCanvas()) {
+            // O passo local já foi gravado (Commit antes do envio): o nome dele vale na sala.
+            const auto& steps = window_.GetCanvasWidget()->History().UndoItems();
+            session_->NameNextEdit(steps.empty() ? std::string() : steps.back().description);
             session_->SubmitDelta(layer_id, tiles, old_tiles, join_previous);
         }
     };
@@ -126,6 +131,7 @@ void CoopController::InstallEditHooks() {
     // F22: a sessão de liquify aberta antes da sala vira o passo dela aqui, fora da sala.
     CanvasLiquifyHandler::Apply(*window_.GetCanvasWidget());
     window_.GetCanvasWidget()->SetCoopEditHooks(std::move(hooks));
+    window_.GetHistoryPanelWidget()->SetRoomSource([this]() { return RoomSteps(); });
     window_.GetBrushEngine().SetWetStateFromHost(session_ && !session_->IsHost());
 
     LayerPanelWidget::CoopLayerHooks layer_hooks = BuildLayerPanelHooks();
@@ -145,6 +151,7 @@ void CoopController::InstallEditHooks() {
 void CoopController::RemoveEditHooks() {
     window_.GetCanvasWidget()->CoopStrokes().Clear();
     window_.GetCanvasWidget()->SetCoopEditHooks({});
+    window_.GetHistoryPanelWidget()->SetRoomSource({});
     window_.GetBrushEngine().SetWetStateFromHost(false);
     pending_pastes_.clear();
     window_.GetLayerPanelWidget()->SetCoopHooks({});
@@ -232,6 +239,7 @@ void CoopController::OnTilesChanged(int layer_id, const Coop::TileList& tiles) {
     canvas->UpdateCompositeTiles(tiles);
     canvas->update();
     window_.GetLayerPanelWidget()->UpdateThumbnails();
+    window_.GetHistoryPanelWidget()->ScheduleRefresh();
 }
 
 void CoopController::OnLayersChanged(int select_layer_id) {

@@ -212,11 +212,7 @@ public:
     bool CoopSubmitMove(int layer_id, const SparseGrid& before, bool join_previous = false) const;
     void CoopSubmitMoves(const std::vector<std::pair<int, SparseGrid>>& before) const;
     [[nodiscard]] bool CoopCanMoveActive() const;
-    void CoopPasteLayer(const std::shared_ptr<Layer>& content) const {
-        if (coop_hooks_.paste_layer) {
-            coop_hooks_.paste_layer(content);
-        }
-    }
+    void CoopPasteLayer(const std::shared_ptr<Layer>& content) const;
     // Draw Coop (F14/C1): cursores dos outros participantes.
     [[nodiscard]] CoopCursorOverlay& CoopCursors() noexcept { return coop_cursors_; }
     // Draw Coop (F14/C2b): preview ao vivo de tracos remotos.
@@ -257,6 +253,9 @@ public slots:
     void CancelTransform();
     void Undo();
     void Redo();
+    // Painel de histórico: deixa `done_steps` passos feitos, de uma vez. `shown_steps` = quantos o
+    // painel mostrava como feitos (na sala, os passos são pedidos um a um ao anfitrião).
+    void GoToHistoryStep(int done_steps, int shown_steps);
     void Copy();
     void Cut();
     void Paste();
@@ -331,7 +330,7 @@ private:
     void OnCatchUpTimer();
     void InjectAirbrushInput();
     void UpdateSelectionLauncher();
-    void ApplyHistoryStep(bool is_undo);
+    void ApplyHistorySteps(int steps);   // negativo = desfazer
     void RecordSelectionHistory(const Selection& before, const std::string& description);  // no-op se igual
 
     // --- Cache de viewport -------------------------------------------------

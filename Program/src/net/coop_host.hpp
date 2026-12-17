@@ -17,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace Draw::Coop {
 
@@ -60,11 +61,14 @@ public:
     }
     void ResetStrokeCounters() noexcept { stroke_point_frames_ = 0; stroke_points_ = 0; }
     // Diagnostico e testes: ladrilhos de commit difundidos (inteiros, só a diferença) e os bytes
-    // de pixels deles, por participante, desde a abertura da sala.
+    // de pixels deles, por participante, desde a abertura da sala. Somados por participante: os que
+    // o autor recebeu só como confirmação e os que saíram da fila porque um mais novo os substituiu.
     struct CommitTileCounters {
         size_t full_tiles = 0;
         size_t diff_tiles = 0;
         size_t pixel_bytes = 0;
+        size_t confirmed_tiles = 0;
+        size_t superseded_tiles = 0;
     };
     [[nodiscard]] CommitTileCounters CommitCounters() const noexcept { return commit_counters_; }
     // F35: participantes que caíram e ainda podem voltar (continuam na sala, sem conexão).
@@ -108,6 +112,7 @@ public:
     [[nodiscard]] bool CanUndoInSession() const override;
     void RequestRedo() override;
     [[nodiscard]] bool CanRedoInSession() const override;
+    [[nodiscard]] SessionHistory OwnHistory() const override;
     void SetPeerSpectator(uint16_t peer_id, bool spectator) override;
 
     // So o anfitriao (§6b): muda o modo para todos / passa uma camada a outro participante.
@@ -221,7 +226,16 @@ private:
                           std::optional<RejectedReason>& rejection);
     void ExecuteMergeShown(uint16_t peer, uint32_t client_ref, bool flatten,
                            std::optional<RejectedReason>& rejection);
+    // Difusão de um commit (coop_host_commit.cpp). Cada participante recebe, por ladrilho, a forma
+    // mais leve que serve para ele: confirmação (o autor), diferença ou inteiro.
+    struct CommitTileFrames;
     void BroadcastCommit(const CommitResult& commit);
+    [[nodiscard]] std::vector<SharedFrame> ChooseCommitFrames(std::vector<CommitTileFrames>& tiles, bool is_author,
+                                                              LinkState& link, CoopConnection* conn);
+    // Tira os pixels de `tiles` (chaves de ladrilho da camada) dos quadros que ainda esperam: o
+    // commit que vai entrar na fila traz esses ladrilhos inteiros.
+    void DropSupersededTiles(int32_t layer_id, const std::unordered_set<uint64_t>& tiles, LinkState& link,
+                             CoopConnection* conn);
     void BroadcastLayerOwner(int32_t layer_id);
     void OnPeerLeftDocument(uint16_t peer_id);
     void SendRejected(Peer& peer, uint32_t client_ref, RejectedReason reason);
@@ -289,6 +303,7 @@ private:
     CoopUndoUnits host_undo_;   // F39d: por gesto
     CoopUndoUnits host_redo_;
     bool host_join_next_ = false;   // o próximo commit do anfitrião entra no gesto do anterior
+    CoopUndoUnits::Step host_step_;   // nome e camada do próximo passo do anfitrião (histórico)
     QElapsedTimer uptime_;
     std::unordered_map<QString, int> auth_failures_;
     std::unordered_map<QString, qint64> auth_bans_;

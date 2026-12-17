@@ -221,7 +221,7 @@ void TestNextGestureBeforeConfirmation() {
                          redrawn += session.Rebase(doc, layer_id, tiles).IsEmpty() ? 0 : 1;
                      });
     assert(WaitUntil([&]() { return commits >= 2; }));   // as duas camadas do primeiro gesto
-    assert(redrawn >= 1);            // a confirmação apagou a prévia e ela foi refeita
+    assert(redrawn == 0);            // a confirmação não traz pixels: a prévia nem é tocada
     assert(Hash(doc) == preview);
 
     session.Move(doc, Brush(), kSecondTo, 1);

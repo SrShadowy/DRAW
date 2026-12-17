@@ -2,6 +2,7 @@
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_cursor_region.hpp"
 #include "canvas_widget.hpp"
+#include "../tool_panels/tool_palette.hpp"
 #include "../../core/base/tool_category.hpp"
 #include <cmath>
 #include <algorithm>
@@ -31,7 +32,9 @@ constexpr int kGuideRepaintSlackPx = 2;
 
 void CanvasStrokeHandler::BeginStrokeTransaction(CanvasWidget& w) {
     if (w.canvas_) {
-        w.stroke_tx_ = std::make_unique<DocumentTransaction>(*w.canvas_, w.History(), "Traço");
+        // O nome da ferramenta, para o painel de histórico dizer "Caneta", "Borracha"...
+        w.stroke_tx_ = std::make_unique<DocumentTransaction>(
+            *w.canvas_, w.History(), ToolCategoryShortName(GetToolCategory(w.active_tool_id_)));
     }
 }
 

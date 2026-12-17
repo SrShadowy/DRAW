@@ -8,7 +8,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace Draw::Coop {
@@ -16,33 +18,34 @@ namespace Draw::Coop {
 class CoopUndoUnits {
 public:
     // Antes de enviar o pedido `client_ref`: `join_previous` = faz parte do mesmo gesto do pedido
-    // marcado antes (a segunda camada em diante).
-    void Tag(uint32_t client_ref, bool join_previous) {
+    // marcado antes (a segunda camada em diante). `name` e `layer_id` são para o painel de histórico;
+    // valem os do primeiro pedido do gesto.
+    void Tag(uint32_t client_ref, bool join_previous, std::string name = {}, int32_t layer_id = -1) {
         if (ref_groups_.size() >= kMaxTaggedRefs) {
             ref_groups_.clear();   // pedidos recusados nunca voltam; não deixa a tabela crescer
         }
         const uint64_t group = (join_previous && last_tag_group_ != 0) ? last_tag_group_ : ++next_group_;
         last_tag_group_ = group;
-        ref_groups_[client_ref] = group;
+        ref_groups_[client_ref] = Request{group, std::move(name), layer_id};
     }
 
     // Commit confirmado do pedido `client_ref` (não marcado = um gesto só dele).
     void Add(uint32_t client_ref, uint64_t seq) {
-        uint64_t group = 0;
+        Request request;
         const auto it = ref_groups_.find(client_ref);
         if (it != ref_groups_.end()) {
-            group = it->second;
+            request = std::move(it->second);
             ref_groups_.erase(it);
         } else {
-            group = ++next_group_;
+            request.group = ++next_group_;
         }
-        Push(group, seq);
+        Push(std::move(request), seq);
     }
 
     // Quem aplica na hora (o Host): `join_previous` = mesmo gesto do commit anterior.
-    void AddDirect(uint64_t seq, bool join_previous) {
+    void AddDirect(uint64_t seq, bool join_previous, std::string name = {}, int32_t layer_id = -1) {
         const uint64_t group = (join_previous && !units_.empty()) ? units_.back().group : ++next_group_;
-        Push(group, seq);
+        Push(Request{group, std::move(name), layer_id}, seq);
     }
 
     [[nodiscard]] bool Empty() const noexcept { return units_.empty(); }
@@ -53,8 +56,8 @@ public:
         if (units_.empty()) {
             return false;
         }
-        for (const auto& [client_ref, group] : ref_groups_) {
-            if (group == units_.back().group) {
+        for (const auto& [client_ref, request] : ref_groups_) {
+            if (request.group == units_.back().group) {
                 return false;
             }
         }
@@ -63,6 +66,22 @@ public:
 
     // O pedido `client_ref` foi recusado: o commit dele não vem, e o gesto não espera por ele.
     void Forget(uint32_t client_ref) { ref_groups_.erase(client_ref); }
+
+    // Um gesto da fila, como o painel de histórico o mostra.
+    struct Step {
+        std::string name;
+        int32_t layer_id = -1;   // -1 = não se sabe
+    };
+    // Do mais antigo ao mais novo.
+    [[nodiscard]] std::vector<Step> Steps() const {
+        std::vector<Step> steps;
+        steps.reserve(units_.size());
+        for (const Unit& unit : units_) {
+            steps.push_back(unit.step);
+        }
+        return steps;
+    }
+    [[nodiscard]] Step LastStep() const { return units_.empty() ? Step{} : units_.back().step; }
 
     // Tira o último gesto: os seqs do mais novo ao mais antigo (a ordem de desfazer).
     std::vector<uint64_t> PopLast() {
@@ -78,12 +97,19 @@ private:
     static constexpr size_t kMaxUnits = 64;          // gestos desfazíveis guardados
     static constexpr size_t kMaxTaggedRefs = 1024;   // pedidos à espera do commit
 
+    struct Request {
+        uint64_t group = 0;
+        std::string name;
+        int32_t layer_id = -1;
+    };
     struct Unit {
         uint64_t group = 0;
         std::vector<uint64_t> seqs;
+        Step step;
     };
 
-    void Push(uint64_t group, uint64_t seq) {
+    void Push(Request request, uint64_t seq) {
+        const uint64_t group = request.group;
         if (!units_.empty() && units_.back().group == group) {
             units_.back().seqs.push_back(seq);
             return;
@@ -91,11 +117,11 @@ private:
         if (units_.size() >= kMaxUnits) {
             units_.pop_front();
         }
-        units_.push_back(Unit{group, {seq}});
+        units_.push_back(Unit{group, {seq}, Step{std::move(request.name), request.layer_id}});
     }
 
     std::deque<Unit> units_;
-    std::unordered_map<uint32_t, uint64_t> ref_groups_;
+    std::unordered_map<uint32_t, Request> ref_groups_;
     uint64_t next_group_ = 0;
     uint64_t last_tag_group_ = 0;
 };

@@ -10,6 +10,7 @@
 
 #include <deque>
 #include <memory>
+#include <utility>
 
 namespace Draw::Coop {
 
@@ -51,6 +52,17 @@ public:
         }
         for (size_t i = static_cast<size_t>(count - base_); i < frames_.size(); ++i) {
             fn(frames_[i]);
+        }
+    }
+    // Troca quadros guardados: `fn(const SharedFrame&)` devolve o quadro a guardar no lugar (o
+    // próprio = fica). A contagem não muda: um quadro troca por um quadro.
+    template <typename Fn>
+    void Rewrite(Fn&& fn) {
+        for (SharedFrame& frame : frames_) {
+            SharedFrame next = fn(std::as_const(frame));
+            bytes_ += next->size();
+            bytes_ -= frame->size();
+            frame = std::move(next);
         }
     }
     // Fluxo novo, do zero (o documento inteiro foi reenviado).

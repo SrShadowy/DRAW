@@ -109,6 +109,8 @@ draw_suite_test(test_suite_ui BrushDragUi test_brush_drag_ui.cpp)
 # Partes do pincel (Estabilizador, Básico, Mais) em painéis próprios: fábrica, abas, menu, TAB e
 # reabrir o programa.
 draw_suite_test(test_suite_ui ToolPanelDocksUi test_tool_panel_docks_ui.cpp)
+# Painel de histórico: passos, grupos, ir até um passo, documentos, sala entre duas janelas.
+draw_suite_test(test_suite_ui HistoryPanelUi test_history_panel_ui.cpp)
 # F49: curva de pressão da caneta (modelo, settings.bin, página e traço na janela real).
 draw_suite_test(test_suite_ui PressureCurveUi test_pressure_curve_ui.cpp)
 # F41c/F41d: régua reta e guias de perspectiva (modelo, ferramenta Régua e traço encaixado).

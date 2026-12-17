@@ -9,6 +9,7 @@ target_sources(draw_net PRIVATE
     coop_host.cpp
     coop_host.hpp
     coop_host_edit.cpp
+    coop_host_commit.cpp
     coop_host_heartbeat.cpp
     coop_host_c4.cpp
     coop_host_layers.cpp

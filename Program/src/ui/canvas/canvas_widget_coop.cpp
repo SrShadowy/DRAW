@@ -25,6 +25,12 @@ bool CanvasWidget::CoopCanEditActive() const {
     return !coop_hooks_.allow_stroke || coop_hooks_.allow_stroke(active->Id());
 }
 
+void CanvasWidget::CoopPasteLayer(const std::shared_ptr<Layer>& content) const {
+    if (coop_hooks_.paste_layer) {
+        coop_hooks_.paste_layer(content);
+    }
+}
+
 void CanvasWidget::CoopSubmitTransaction(const DocumentTransaction& tx) const {
     // F39d: várias camadas na mesma transação = um gesto só (um Ctrl+Z na sala).
     bool sent = false;

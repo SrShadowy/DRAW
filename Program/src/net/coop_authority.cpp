@@ -185,8 +185,14 @@ std::optional<CommitResult> CoopAuthority::EndRemoteStroke(uint16_t peer, uint32
     }
     const std::vector<std::pair<int32_t, int32_t>> tiles(stroke.touched.begin(), stroke.touched.end());
     std::vector<TilePtr> previous = SharedPrevious(stroke.layer_id, tiles, old_tiles, stroke.base);
+    std::vector<uint8_t> author_has;
+    author_has.reserve(tiles.size());
+    for (const auto& tile : tiles) {
+        author_has.push_back(Undisturbed(stroke.layer_id, tile, stroke.base.seq) ? 1 : 0);
+    }
     CommitResult result = MakeCommit(peer, client_ref, CommitKind::Stroke, stroke.layer_id, tiles);
     result.previous = std::move(previous);
+    result.author_has = std::move(author_has);
     RecordUndo(result, old_tiles);
     return result;
 }
@@ -229,18 +235,31 @@ std::vector<TilePtr> CoopAuthority::SharedPrevious(
         if (old == old_tiles.end() || !old->second) {
             continue;
         }
-        const auto last = last_commit_seq_.find({layer_id, tx, ty});
-        const bool committed_since = last != last_commit_seq_.end() && last->second > base.seq;
-        const bool under_other_stroke = std::any_of(strokes_.begin(), strokes_.end(), [&](const auto& open) {
-            return open.second.layer_id == layer_id && open.second.touched.count(tiles[i]) != 0;
-        });
-        const bool under_host_stroke =
-            host_live_tiles_ && host_live_layer_ == layer_id && host_live_tiles_->count(key) != 0;
-        if (!committed_since && !under_other_stroke && !under_host_stroke) {
+        if (Undisturbed(layer_id, tiles[i], base.seq)) {
             previous[i] = old->second;
         }
     }
     return previous;
+}
+
+bool CoopAuthority::Undisturbed(int32_t layer_id, std::pair<int32_t, int32_t> tile, uint64_t base_seq) const {
+    const auto last = last_commit_seq_.find({layer_id, tile.first, tile.second});
+    if (last != last_commit_seq_.end() && last->second > base_seq) {
+        return false;
+    }
+    const bool under_other_stroke = std::any_of(strokes_.begin(), strokes_.end(), [&](const auto& open) {
+        return open.second.layer_id == layer_id && open.second.touched.count(tile) != 0;
+    });
+    const bool under_host_stroke = host_live_tiles_ && host_live_layer_ == layer_id &&
+                                   host_live_tiles_->count(SparseGrid::MakeKey(tile.first, tile.second)) != 0;
+    return !under_other_stroke && !under_host_stroke;
+}
+
+bool CoopAuthority::HasOpenStroke(int32_t layer_id) const {
+    const bool host_painting = host_live_tiles_ && host_live_layer_ == layer_id && !host_live_tiles_->empty();
+    return host_painting || std::any_of(strokes_.begin(), strokes_.end(), [layer_id](const auto& open) {
+               return open.second.layer_id == layer_id;
+           });
 }
 
 std::optional<LayerOpMsg> CoopAuthority::AddLayer(uint16_t peer, const LayerOpRequestMsg& request,

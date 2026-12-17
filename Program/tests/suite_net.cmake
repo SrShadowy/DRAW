@@ -35,6 +35,8 @@ draw_suite_member(test_suite_net CoopLoopback CoopSymmetry test_coop_symmetry.cp
 draw_suite_member(test_suite_net CoopLoopback CoopCommitDiff test_coop_commit_diff.cpp)
 # Protocolo 9 — duas pistas de envio: urgente passa à frente, quadro grande viaja em pedaços.
 draw_suite_member(test_suite_net CoopLoopback CoopConnectionLanes test_coop_connection_lanes.cpp)
+# Protocolo 10 — confirmação ao autor, ladrilho ultrapassado fora da fila, desfazer por diferença.
+draw_suite_member(test_suite_net CoopLoopback CoopQueue test_coop_queue.cpp)
 # F52 — mesclar visíveis e achatar na sala: o Host faz, todos terminam iguais; sem permissão, recusa.
 draw_suite_member(test_suite_net CoopLoopback CoopMergeSession test_coop_merge_session.cpp)
 # F14/C3b — Linework pela rede: Host + 2 convidados, ids alocados pelo Host, modelo + pixels.

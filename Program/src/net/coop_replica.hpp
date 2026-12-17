@@ -23,9 +23,9 @@ namespace Draw::Coop {
 struct AppliedCommit {
     CommitMsg header;
     std::vector<std::pair<int32_t, int32_t>> tiles;   // para repintar
-    // Algum ladrilho veio como diferença e o resultado não bateu com o CRC do Host (a base daqui
-    // não era a dele): esse ladrilho ficou como estava e a camada precisa ser pedida de novo.
-    bool needs_resync = false;
+    // Ladrilhos que vieram como diferença ou confirmação e não bateram com o CRC do Host (a base
+    // daqui não era a dele): ficaram como estavam e precisam ser pedidos de novo.
+    std::vector<std::pair<int32_t, int32_t>> missing;
 };
 
 class CoopReplica {
@@ -60,8 +60,14 @@ public:
     }
     [[nodiscard]] std::vector<uint64_t> PopOwnRedoUnit() { return own_redo_.PopLast(); }
     // Antes de enviar: o commit de `client_ref` entra no gesto do pedido anterior (join_previous).
-    void TagUndoRef(uint32_t client_ref, bool join_previous) { own_undo_.Tag(client_ref, join_previous); }
-    void TagRedoRef(uint32_t client_ref, bool join_previous) { own_redo_.Tag(client_ref, join_previous); }
+    void TagUndoRef(uint32_t client_ref, bool join_previous, const CoopUndoUnits::Step& step) {
+        own_undo_.Tag(client_ref, join_previous, step.name, step.layer_id);
+    }
+    void TagRedoRef(uint32_t client_ref, bool join_previous, const CoopUndoUnits::Step& step) {
+        own_redo_.Tag(client_ref, join_previous, step.name, step.layer_id);
+    }
+    [[nodiscard]] const CoopUndoUnits& OwnUndo() const noexcept { return own_undo_; }
+    [[nodiscard]] const CoopUndoUnits& OwnRedo() const noexcept { return own_redo_; }
 
     // --- Commits ----------------------------------------------------------------------
     // false = mensagem incoerente (protocolo violado): a sessao deve encerrar.
@@ -86,6 +92,8 @@ public:
     void RememberPending(uint32_t client_ref, int32_t layer_id,
                          const std::unordered_map<uint64_t, TilePtr>& old_tiles);
     void ForgetPending(uint32_t client_ref);
+    // Tenho tinta nesta camada que o Host ainda não confirmou?
+    [[nodiscard]] bool HasPendingOn(int32_t layer_id) const;
     // Restaura os tiles de antes; devolve os tiles para repintar.
     std::vector<std::pair<int32_t, int32_t>> RollbackPending(uint32_t client_ref);
 
@@ -98,7 +106,7 @@ private:
         std::vector<uint32_t> versions;
         // Protocolo 9: `tiles[i]` é só a diferença para o conteúdo oficial anterior (ZlibXor), e o
         // CRC que o conteúdo novo precisa ter.
-        std::vector<uint8_t> is_diff;
+        std::vector<TileEncoding> encodings;
         std::vector<uint32_t> content_crcs;
     };
     // Meu traco ainda nao confirmado pelo Host. `old_tiles` e a BASE OFICIAL de cada tile que a
@@ -108,10 +116,16 @@ private:
         int32_t layer_id = -1;
         std::unordered_map<uint64_t, TilePtr> old_tiles;
         const std::unordered_map<uint64_t, TilePtr>* live_old_tiles = nullptr;   // em andamento
+        // O conteúdo que saiu daqui (a prévia pronta, ou os ladrilhos do delta), dividido com a
+        // camada: quando o Host só confirma (`Same`), é este o conteúdo oficial.
+        std::unordered_map<uint64_t, TilePtr> submitted;
         [[nodiscard]] bool Touches(uint64_t key) const;
     };
 
     AppliedCommit Apply(PendingCommit& commit);
+    // Resolve o ladrilho `i` do commit para o conteúdo oficial. false = não fechou com o CRC.
+    [[nodiscard]] bool ResolveTile(PendingCommit& commit, size_t i, const PendingStroke* confirmed,
+                                   const Layer& layer) const;
     // Um traco meu ainda pendente pintou este tile? Entao o commit vira a nova base dele e o tile
     // local (oficial anterior + minha previa) fica: sobrescrever apagaria a previa sob a caneta.
     [[nodiscard]] bool RebaseIfPreviewed(int32_t layer_id, uint64_t key, const TilePtr& official);

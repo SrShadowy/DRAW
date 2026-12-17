@@ -103,8 +103,9 @@ bool CoopReplica::AddCommitTile(const CommitTileMsg& tile, std::optional<Applied
     TilePtr decoded;
     TilePtr wet;
     // A diferença é descomprimida como um ladrilho comum; vira conteúdo em Apply, com a base.
-    const bool is_diff = tile.encoding == TileEncoding::ZlibXor;
-    if (!DecodeCommitPayload(is_diff ? TileEncoding::Zlib : tile.encoding, tile.data, decoded) ||
+    // Confirmação e ladrilho ultrapassado não trazem pixels.
+    const bool has_pixels = tile.encoding == TileEncoding::Zlib || tile.encoding == TileEncoding::ZlibXor;
+    if (!DecodeCommitPayload(has_pixels ? TileEncoding::Zlib : TileEncoding::Empty, tile.data, decoded) ||
         !DecodeCommitPayload(tile.wet_encoding, tile.wet_data, wet)) {
         return false;   // decodificado num tile temporario: nada foi aplicado
     }
@@ -112,7 +113,7 @@ bool CoopReplica::AddCommitTile(const CommitTileMsg& tile, std::optional<Applied
     pending_commit_->tiles.push_back(std::move(decoded));
     pending_commit_->wet_tiles.push_back(std::move(wet));
     pending_commit_->versions.push_back(tile.version);
-    pending_commit_->is_diff.push_back(is_diff ? 1 : 0);
+    pending_commit_->encodings.push_back(tile.encoding);
     pending_commit_->content_crcs.push_back(tile.content_crc);
     if (pending_commit_->tiles.size() == pending_commit_->header.tile_count) {
         applied = Apply(*pending_commit_);
@@ -199,6 +200,27 @@ void CoopReplica::UndoLeftovers(const PendingStroke& confirmed, const PendingCom
     layer->BumpRevision();
 }
 
+bool CoopReplica::ResolveTile(PendingCommit& commit, size_t i, const PendingStroke* confirmed,
+                              const Layer& layer) const {
+    const uint64_t key = SparseGrid::MakeKey(commit.coords[i].first, commit.coords[i].second);
+    if (commit.encodings[i] == TileEncoding::ZlibXor) {
+        ApplyTileDiff(*commit.tiles[i], OfficialBase(confirmed, layer, key));
+        return TileCrc32(*commit.tiles[i]) == commit.content_crcs[i];
+    }
+    if (commit.encodings[i] != TileEncoding::Same) {
+        return true;
+    }
+    if (!confirmed) {
+        return false;
+    }
+    const auto sent = confirmed->submitted.find(key);
+    if (sent == confirmed->submitted.end() || !sent->second) {
+        return false;
+    }
+    commit.tiles[i] = sent->second;
+    return TileCrc32(*sent->second) == commit.content_crcs[i];
+}
+
 AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
     AppliedCommit result;
     result.header = commit.header;
@@ -220,19 +242,22 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
         for (size_t i = 0; i < commit.coords.size(); ++i) {
             const auto [tx, ty] = commit.coords[i];
             const uint64_t key = SparseGrid::MakeKey(tx, ty);
-            if (i < commit.is_diff.size() && commit.is_diff[i] != 0) {
-                ApplyTileDiff(*commit.tiles[i], OfficialBase(confirmed ? &*confirmed : nullptr, *layer, key));
-                if (TileCrc32(*commit.tiles[i]) != commit.content_crcs[i]) {
-                    // A base daqui não era a do Host. O ladrilho e a versão ficam como estavam (um
-                    // delta meu em cima dele é recusado por versão) até a camada chegar de novo.
-                    result.needs_resync = true;
-                    continue;
-                }
+            if (commit.encodings[i] == TileEncoding::Superseded) {
+                continue;   // um commit que já vem vindo traz este ladrilho inteiro
+            }
+            if (!ResolveTile(commit, i, confirmed ? &*confirmed : nullptr, *layer)) {
+                // A base daqui não era a do Host. O ladrilho e a versão ficam como estavam (um delta
+                // meu em cima dele é recusado por versão) até ele chegar de novo.
+                result.missing.emplace_back(tx, ty);
+                continue;
             }
             if (i < commit.versions.size()) {
                 tile_versions_[{commit.header.layer_id, tx, ty}] = commit.versions[i];
             }
-            if (!RebaseIfPreviewed(commit.header.layer_id, key, commit.tiles[i])) {
+            // Confirmação: o conteúdo oficial saiu daqui. O que houver a mais no ladrilho é trabalho
+            // novo por cima dele (outro traço, a prévia de uma ferramenta) e fica.
+            const bool already_here = commit.encodings[i] == TileEncoding::Same;
+            if (!RebaseIfPreviewed(commit.header.layer_id, key, commit.tiles[i]) && !already_here) {
                 WriteTile(grid, tx, ty, commit.tiles[i]);
             }
             // A umidade não tem prévia: a do Host vale sempre (só muda a pega dos próximos traços).
@@ -317,6 +342,21 @@ void CoopReplica::RememberPending(uint32_t client_ref, int32_t layer_id,
         pending.old_tiles[key] = std::move(tile);
     }
     pending.live_old_tiles = nullptr;
+    pending.submitted.clear();
+    if (const Layer* layer = canvas_.FindLayerById(layer_id)) {
+        const auto& tiles = std::as_const(*layer).Grid().Tiles();
+        for (const auto& [key, old_tile] : old_tiles) {
+            const auto it = tiles.find(key);
+            if (it != tiles.end()) {
+                pending.submitted.emplace(key, it->second);   // divide; quem pintar por cima copia antes
+            }
+        }
+    }
+}
+
+bool CoopReplica::HasPendingOn(int32_t layer_id) const {
+    return std::any_of(pending_strokes_.begin(), pending_strokes_.end(),
+                       [layer_id](const auto& entry) { return entry.second.layer_id == layer_id; });
 }
 
 void CoopReplica::ForgetPending(uint32_t client_ref) {

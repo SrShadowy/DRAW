@@ -157,6 +157,12 @@ public:
     [[nodiscard]] size_t MaxMemoryBytes() const noexcept { return max_bytes_; }
     [[nodiscard]] size_t MaxSteps() const noexcept { return max_steps_; }
     [[nodiscard]] size_t UndoSteps() const noexcept { return undo_stack_.size(); }
+    // Para o painel de histórico, só leitura. UndoItems: do passo mais antigo ao mais novo.
+    // RedoItems: o último é o próximo a refazer.
+    [[nodiscard]] const std::vector<HistoryItem>& UndoItems() const noexcept { return undo_stack_; }
+    [[nodiscard]] const std::vector<HistoryItem>& RedoItems() const noexcept { return redo_stack_; }
+    // Passos antigos já saíram pelo limite (passos ou memória): desfazer tudo não volta ao começo.
+    [[nodiscard]] bool DroppedOldSteps() const noexcept { return dropped_old_steps_; }
     void SetMaxMemoryBytes(size_t bytes) noexcept { max_bytes_ = bytes; }
     void SetMaxSteps(size_t steps) noexcept { max_steps_ = steps; }
 
@@ -195,6 +201,7 @@ private:
     size_t max_bytes_ = 512 * 1024 * 1024;
     size_t max_steps_ = 100;
     size_t current_bytes_ = 0;
+    bool dropped_old_steps_ = false;
     std::vector<HistoryItem> undo_stack_;
     std::vector<HistoryItem> redo_stack_;
     // F39: itens juntados entre BeginBatch e EndBatch, e quantos BeginBatch estão abertos.

@@ -11,7 +11,7 @@ namespace {
 constexpr uint8_t kMaxRoomMode = static_cast<uint8_t>(RoomMode::HostOnly);
 constexpr uint8_t kMaxCommitKind = static_cast<uint8_t>(CommitKind::Redo);
 constexpr uint8_t kMaxEncoding = static_cast<uint8_t>(TileEncoding::Zlib);
-constexpr uint8_t kMaxPixelEncoding = static_cast<uint8_t>(TileEncoding::ZlibXor);   // só CommitTile
+constexpr uint8_t kMaxPixelEncoding = static_cast<uint8_t>(TileEncoding::Superseded);   // só CommitTile
 constexpr uint8_t kMaxRejected = static_cast<uint8_t>(RejectedReason::Conflict);
 constexpr uint8_t kMaxLayerOp = static_cast<uint8_t>(LayerOpKind::Flatten);
 
@@ -114,6 +114,7 @@ Bytes Encode(const CommitMsg& m) {
 Bytes Encode(const CommitTileMsg& m) {
     Writer w;
     w.U64(m.seq);
+    w.I32(m.layer_id);
     w.I32(m.tx);
     w.I32(m.ty);
     w.U32(m.version);
@@ -267,6 +268,7 @@ std::optional<CommitTileMsg> DecodeCommitTile(const Bytes& p) {
     Reader r(p);
     CommitTileMsg m;
     m.seq = r.U64();
+    m.layer_id = r.I32();
     m.tx = r.I32();
     m.ty = r.I32();
     m.version = r.U32();
@@ -285,10 +287,27 @@ std::optional<CommitTileMsg> DecodeCommitTile(const Bytes& p) {
     m.data.assign(data_begin, data_begin + static_cast<std::ptrdiff_t>(len));
     m.wet_data.assign(data_begin + static_cast<std::ptrdiff_t>(len), p.end());
     const auto consistent_pair = [](TileEncoding e, const Bytes& d) {
-        return (e == TileEncoding::Empty) ? d.empty() : !d.empty();
+        const bool has_pixels = e == TileEncoding::Zlib || e == TileEncoding::ZlibXor;
+        return has_pixels != d.empty();
     };
     const bool consistent = consistent_pair(m.encoding, m.data) && consistent_pair(m.wet_encoding, m.wet_data);
     return consistent ? std::optional<CommitTileMsg>(std::move(m)) : std::nullopt;
+}
+
+std::optional<CommitTileAddress> PeekCommitTile(const Bytes& frame) {
+    if (FrameTypeOf(frame) != MsgType::CommitTile) {
+        return std::nullopt;
+    }
+    Reader r(frame.data() + kFrameHeaderBytes, frame.size() - kFrameHeaderBytes);
+    CommitTileAddress a;
+    a.seq = r.U64();
+    a.layer_id = r.I32();
+    a.tx = r.I32();
+    a.ty = r.I32();
+    a.version = r.U32();
+    (void)r.U32();   // CRC do conteúdo
+    a.encoding = static_cast<TileEncoding>(r.U8());
+    return r.Ok() ? std::optional<CommitTileAddress>(a) : std::nullopt;
 }
 
 std::optional<RejectedMsg> DecodeRejected(const Bytes& p) {

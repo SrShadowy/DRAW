@@ -46,6 +46,7 @@ target_sources(draw_ui PRIVATE
 target_sources(draw_ui PRIVATE
     document/autosave_manager.cpp
     document/doc_tab_bar.cpp
+    document/history_panel_widget.cpp
     document/document_controller.cpp
     document/save_format_warnings.cpp
     document/open_warnings.cpp
@@ -254,6 +255,7 @@ target_sources(draw_ui PRIVATE
     coop/coop_dialogs.cpp
     coop/coop_controller.cpp
     coop/coop_controller_edit.cpp
+    coop/coop_controller_history.cpp
     coop/coop_controller_layer_hooks.cpp
     coop/coop_controller_resume.cpp
     coop/coop_controller_identity.cpp

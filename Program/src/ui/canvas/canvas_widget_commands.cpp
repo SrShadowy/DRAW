@@ -85,15 +85,21 @@ void CanvasWidget::Paste() {
     CanvasSelectionHandler::Paste(*this);
 }
 
-void CanvasWidget::ApplyHistoryStep(bool is_undo) {
-    const int old_w = canvas_ ? canvas_->Width() : 0;
-    const int old_h = canvas_ ? canvas_->Height() : 0;
-    const bool applied = is_undo ? History().Undo(*canvas_) : History().Redo(*canvas_);
-    if (!applied) {
+void CanvasWidget::ApplyHistorySteps(int steps) {
+    if (!canvas_) {
+        return;
+    }
+    const int old_w = canvas_->Width();
+    const int old_h = canvas_->Height();
+    int applied = 0;
+    while (applied < std::abs(steps) && (steps < 0 ? History().Undo(*canvas_) : History().Redo(*canvas_))) {
+        ++applied;
+    }
+    if (applied == 0) {
         return;
     }
 
-    if (canvas_ && (canvas_->Width() != old_w || canvas_->Height() != old_h)) {
+    if (canvas_->Width() != old_w || canvas_->Height() != old_h) {
         emit canvasCropped();
     }
     RecompositeAll();
@@ -136,7 +142,7 @@ void CanvasWidget::Undo() {
         }
         return;
     }
-    ApplyHistoryStep(true);
+    ApplyHistorySteps(-1);
 }
 
 void CanvasWidget::Redo() {
@@ -146,7 +152,26 @@ void CanvasWidget::Redo() {
         }
         return;
     }
-    ApplyHistoryStep(false);
+    ApplyHistorySteps(1);
+}
+
+void CanvasWidget::GoToHistoryStep(int done_steps, int shown_steps) {
+    if (!canvas_ || brush_engine_.IsInStroke()) {
+        return;
+    }
+    if (transform_tool_.IsActive()) {
+        CanvasSelectionHandler::CancelTransform(*this);
+    }
+    CanvasLineworkHandler::Cancel(*this);
+    CanvasLiquifyHandler::Apply(*this);   // a sessão aberta vira o passo dela antes de contar
+    if (!CoopInSession()) {
+        ApplyHistorySteps(done_steps - static_cast<int>(History().UndoSteps()));
+        return;
+    }
+    const std::function<void()>& request = done_steps < shown_steps ? coop_hooks_.request_undo : coop_hooks_.request_redo;
+    for (int i = std::abs(done_steps - shown_steps); request && i > 0; --i) {
+        request();
+    }
 }
 
 void CanvasWidget::UpdateSelectionLauncher() {

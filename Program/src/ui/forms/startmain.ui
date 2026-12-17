@@ -302,6 +302,14 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <number>2</number>
    </attribute>
   </widget>
+  <widget class="QDockWidget" name="DockHistory">
+   <property name="windowTitle">
+    <string>Histórico</string>
+   </property>
+   <attribute name="dockWidgetArea">
+    <number>2</number>
+   </attribute>
+  </widget>
   <action name="actionNovo">
    <property name="text">
     <string>&amp;Novo Canvas...</string>

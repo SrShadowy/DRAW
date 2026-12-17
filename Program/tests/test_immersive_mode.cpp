@@ -76,7 +76,7 @@ static void TestToggleRestoresStateExactly() {
 
     auto* menu = window.menuBar();
     auto* status = window.statusBar();
-    auto* tabs = window.findChild<QTabBar*>();
+    auto* tabs = window.findChild<QTabBar*>("DocTabBar");
     auto* quick = window.findChild<QScrollArea*>("QuickBarScrollArea");
     auto* dock_layer = window.findChild<QDockWidget*>("DockLayer");
     assert(menu && status && tabs && quick && dock_layer);

@@ -211,7 +211,7 @@ int main(int argc, char* argv[]) {
     join->trigger();
     // Documentos novos e vazios ja tem o MESMO hash: esperar pela aba da sala de fato aberta e
     // pelas travas da sessao ativas, nao so por "documento diferente com mesmo hash".
-    auto* guest_tabs = guest_window.findChild<QTabBar*>();
+    auto* guest_tabs = guest_window.findChild<QTabBar*>("DocTabBar");
     assert(WaitUntil([&]() {
         const auto doc = guest_window.ActiveCanvas();
         const auto& hooks = guest_window.GetLayerPanelWidget()->CoopHooks();

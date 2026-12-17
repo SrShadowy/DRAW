@@ -414,7 +414,7 @@ static void TestQuickBarButtonAndTabTearOff() {
     QApplication::processEvents();
     assert(!window.IsCanvasFloating());
 
-    auto* tabs = window.findChild<QTabBar*>();
+    auto* tabs = window.findChild<QTabBar*>("DocTabBar");
     assert(tabs && tabs->count() >= 1);
     const QPointF start = tabs->tabRect(0).center();
     const QPointF outside(start.x(), start.y() + tabs->height() + FloatingCanvasHost::kTabTearOffMarginPx + 10);
@@ -433,7 +433,7 @@ static void TestDetachOneTabKeepsOthersDocked() {
     auto window_ptr = MakeWindow();
     StartMain& window = *window_ptr;
     OpenTwoDocuments(window);
-    auto* tabs = window.findChild<QTabBar*>();
+    auto* tabs = window.findChild<QTabBar*>("DocTabBar");
     auto* canvas = window.GetCanvasWidget();
     assert(tabs && tabs->count() == 2);
     tabs->setCurrentIndex(0);
@@ -480,7 +480,7 @@ static void TestPerWindowViewAndDockPreservesDocument() {
     auto window_ptr = MakeWindow();
     StartMain& window = *window_ptr;
     OpenTwoDocuments(window);
-    auto* tabs = window.findChild<QTabBar*>();
+    auto* tabs = window.findChild<QTabBar*>("DocTabBar");
     auto* canvas = window.GetCanvasWidget();
     tabs->setCurrentIndex(0);
     QApplication::processEvents();
@@ -529,7 +529,7 @@ static void TestCloseTabsWithFloatingWindows() {
     auto window_ptr = MakeWindow();
     StartMain& window = *window_ptr;
     OpenTwoDocuments(window);
-    auto* tabs = window.findChild<QTabBar*>();
+    auto* tabs = window.findChild<QTabBar*>("DocTabBar");
     auto* canvas = window.GetCanvasWidget();
     tabs->setCurrentIndex(0);
     QApplication::processEvents();
@@ -566,7 +566,7 @@ static void TestImmersiveDocksAllTabs() {
     auto window_ptr = MakeWindow();
     StartMain& window = *window_ptr;
     OpenTwoDocuments(window);
-    auto* tabs = window.findChild<QTabBar*>();
+    auto* tabs = window.findChild<QTabBar*>("DocTabBar");
     auto* canvas = window.GetCanvasWidget();
     assert(window.FloatDocument(0));
     assert(window.FloatDocument(1));

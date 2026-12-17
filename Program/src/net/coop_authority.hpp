@@ -37,6 +37,9 @@ struct CommitResult {
     // participantes têm exatamente esse conteúdo — aí o ladrilho pode ir só como diferença.
     // nullptr = não se sabe, ou o ladrilho não existia: vai inteiro.
     std::vector<TilePtr> previous;
+    // Mesma ordem (ou vazio): 1 = o conteúdo novo é exatamente o que o convidado que fez a edição
+    // já tem (a prévia dele, ou os bytes que ele mandou). Para ele basta uma confirmação com o CRC.
+    std::vector<uint8_t> author_has;
 };
 
 // Marca do começo de um traço. Um commit no ladrilho ou um documento enviado depois dela muda o
@@ -79,6 +82,9 @@ public:
     // O Host mandou o documento (ou ladrilhos avulsos) a alguém com o que estava pintado na hora,
     // inclusive traços ainda abertos: esses traços não podem mais ir como diferença.
     void NoteDocumentSent() noexcept { ++document_epoch_; }
+    // Há um traço em andamento nesta camada (de convidado ou do anfitrião)? O documento daqui tem
+    // então tinta que os outros ainda não receberam.
+    [[nodiscard]] bool HasOpenStroke(int32_t layer_id) const;
     // Ladrilhos que o traço do próprio anfitrião já pintou (nullptr = não há traço em andamento).
     void SetHostLiveStroke(int32_t layer_id, const std::unordered_map<uint64_t, TilePtr>* tiles) noexcept {
         host_live_layer_ = layer_id;
@@ -204,6 +210,8 @@ private:
                              const std::vector<std::pair<int32_t, int32_t>>& coords,
                              const std::vector<uint32_t>& new_versions,
                              const RedoRecord* skip);
+    // Nenhum commit neste ladrilho desde `base_seq` e nenhum outro traço aberto por cima dele?
+    [[nodiscard]] bool Undisturbed(int32_t layer_id, std::pair<int32_t, int32_t> tile, uint64_t base_seq) const;
     // Para cada ladrilho de `tiles`: o retrato de `old_tiles`, se é o que todos os participantes
     // têm (nenhum commit nele desde `base`, nenhum outro traço aberto por cima, nenhum documento
     // enviado desde então); senão nullptr. Chamar ANTES do MakeCommit do próprio traço.

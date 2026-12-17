@@ -64,6 +64,7 @@ void CoopHost::EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTi
     }
     const CommitResult commit =
         authority_->CommitLocal(layer_id, tiles, &old_tiles, CommitKind::Stroke, &local_stroke_base_);
+    host_step_ = {TakeEditName(kStrokeStepName), layer_id};
     RecordHostUndo(commit);
     BroadcastCommit(commit);
 }
@@ -289,45 +290,6 @@ void CoopHost::HandleLayerOpRequest(Peer& peer, const Frame& frame) {
     if (rejection) {
         SendRejected(peer, request->client_ref, *rejection);
     }
-}
-
-void CoopHost::BroadcastCommit(const CommitResult& commit) {
-    // Codifica cada tile UMA vez e envia a todos (inclusive ao autor: o resultado oficial vence).
-    std::vector<Bytes> frames;
-    frames.reserve(commit.tiles.size());
-    const Layer* layer = config_.document->FindLayerById(commit.header.layer_id);
-    for (size_t i = 0; i < commit.tiles.size(); ++i) {
-        CommitTileMsg msg;
-        msg.seq = commit.header.seq;
-        msg.tx = commit.tiles[i].first;
-        msg.ty = commit.tiles[i].second;
-        msg.version = commit.versions[i];
-        // Só a diferença, quando o commit traz o conteúdo de antes que todos têm (protocolo 9).
-        const Tile* previous = i < commit.previous.size() ? commit.previous[i].get() : nullptr;
-        EncodeCommitPixels(layer ? layer->Grid().GetTile(msg.tx, msg.ty) : nullptr, previous, msg);
-        EncodeTilePayload(layer ? layer->WetGrid().GetTile(msg.tx, msg.ty) : nullptr, msg.wet_encoding,
-                          msg.wet_data);
-        commit_counters_.pixel_bytes += msg.data.size();
-        ++(msg.encoding == TileEncoding::ZlibXor ? commit_counters_.diff_tiles : commit_counters_.full_tiles);
-        frames.push_back(Encode(msg));
-    }
-    BroadcastEdit(MsgType::Commit, Encode(commit.header));
-    for (const Bytes& f : frames) {
-        BroadcastEdit(MsgType::CommitTile, f);
-    }
-    if (commit.header.kind == CommitKind::Stroke && commit.header.author != kHostPeerId) {
-        emit remoteStrokeCommitted(commit.header.author, commit.header.client_ref);
-    }
-    // Filas de undo/redo do ANFITRIAO: so os commits dele entram (os de convidados ficam
-    // na CoopReplica de cada um). BroadcastCommit e o ponto unico por onde todos passam.
-    if (commit.header.author == kHostPeerId) {
-        if (commit.header.kind == CommitKind::Undo) {
-            RecordHostRedo(commit);
-        } else if (commit.header.kind == CommitKind::Redo) {
-            RecordHostUndo(commit);
-        }
-    }
-    emit tilesChanged(commit.header.layer_id, commit.tiles);
 }
 
 void CoopHost::BroadcastLayerOwner(int32_t layer_id) {

@@ -5,6 +5,7 @@
 #include "../canvas/canvas_snapshot_view.hpp"
 #include "../color/color_palette_widget.hpp"
 #include "../document/doc_tab_bar.hpp"
+#include "../document/history_panel_widget.hpp"
 #include "../main_window/startmain.h"
 #include "ui_startmain.h"
 #include <QDockWidget>
@@ -88,6 +89,26 @@ void WindowLayoutBuilder::SetupDocks(StartMain& window) {
     });
     window.dock_layer_ = ui->DockLayer;
     window.dock_layer_->setWidget(window.layer_panel_widget_);
+    // Histórico: nasce fechado (a barra de abas tiraria altura da coluna em tela de 768) e abre
+    // pelo menu Painéis em aba com Camadas, já na frente. O grupo de abas só existe depois de
+    // aberto: com uma aba escondida nele, o Qt muda as colunas em 1 px a cada TAB (modo imersivo).
+    window.history_panel_widget_ = new HistoryPanelWidget(*window.canvas_widget_, &window);
+    window.dock_history_ = ui->DockHistory;
+    window.dock_history_->setWidget(window.history_panel_widget_);
+    window.dock_history_->hide();
+    QObject::connect(window.dock_history_->toggleViewAction(), &QAction::triggered, &window,
+                     [&window](bool shown) {
+                         QDockWidget* history = window.dock_history_;
+                         if (!shown) {
+                             return;
+                         }
+                         const bool beside_layers = !history->isFloating() && !window.dock_layer_->isFloating() &&
+                             window.dockWidgetArea(history) == window.dockWidgetArea(window.dock_layer_);
+                         if (beside_layers && window.tabifiedDockWidgets(history).isEmpty()) {
+                             window.tabifyDockWidget(window.dock_layer_, history);
+                         }
+                         history->raise();
+                     });
     // Arranjo de fábrica (os painéis como o startmain.ui os empilha): "Arrumar painéis" volta a ele.
     // No 1º show ele é fotografado de novo, já com as alturas de ApplyFactoryDockHeights.
     window.factory_dock_state_ = window.saveState();

@@ -4,6 +4,7 @@
 #include "../../net/coop_edit_messages.hpp"
 #include "../../net/coop_protocol.hpp"
 #include "../../net/coop_session.hpp"
+#include "../document/history_panel_widget.hpp"
 #include "../layers/layer_panel_widget.hpp"
 
 #include <QElapsedTimer>
@@ -14,6 +15,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <optional>
 #include <vector>
 
 class StartMain;
@@ -67,6 +69,8 @@ private:
     void OnLayersChanged(int select_layer_id);
     void OnOwnersChanged();
     void OnRoomModeChanged(int mode);
+    // Meus passos na sala, para o painel de histórico (nullopt = outro documento à mostra).
+    [[nodiscard]] std::optional<HistoryPanelWidget::Steps> RoomSteps() const;
     void OnEditRejected(const QString& reason);
     void OnLocalLineworkEdit(int layer_id, const LineworkChangeLog& log);
     void OnLineworkChanged(int layer_id);

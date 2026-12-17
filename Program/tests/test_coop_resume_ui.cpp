@@ -147,7 +147,7 @@ int main(int argc, char* argv[]) {
     assert(WaitUntil([&]() { return !create->isEnabled(); }));
     AutoRespondModals(port, "Bia");
     FindAction(guest_window.menuBar(), "&Conexão", "&Entrar em sala...")->trigger();
-    auto* guest_tabs = guest_window.findChild<QTabBar*>();
+    auto* guest_tabs = guest_window.findChild<QTabBar*>("DocTabBar");
     assert(WaitUntil([&]() {
         const auto doc = guest_window.ActiveCanvas();
         const auto& hooks = guest_window.GetLayerPanelWidget()->CoopHooks();

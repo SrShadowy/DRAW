@@ -38,7 +38,10 @@ void CoopHost::PublishLayerChecksums() {
     for (size_t attempt = 0; attempt < count; ++attempt) {
         const size_t idx = (next_checksum_layer_ + attempt) % count;
         const Layer* layer = config_.document->GetLayer(idx);
-        if (layer && layer->Type() == LayerType::Raster && !layer->IsLinework()) {
+        // Com um traço aberto na camada, o documento daqui tem tinta que ninguém recebeu ainda: o
+        // checksum não bateria em ninguém e todos pediriam a camada inteira.
+        if (layer && layer->Type() == LayerType::Raster && !layer->IsLinework() &&
+            !authority_->HasOpenStroke(layer->Id())) {
             next_checksum_layer_ = (idx + 1) % count;
             const uint32_t crc = ComputeLayerCrc32(*layer);
             Broadcast(MsgType::LayerChecksum, Encode(LayerChecksumMsg{layer->Id(), crc}), kHostPeerId);
@@ -68,14 +71,18 @@ void CoopHost::RecordHostUndo(const CommitResult& commit) {
         commit.tiles.empty()) {
         return;
     }
-    host_undo_.AddDirect(commit.header.seq, host_join_next_);
+    host_undo_.AddDirect(commit.header.seq, host_join_next_, host_step_.name, host_step_.layer_id);
 }
 
 void CoopHost::RecordHostRedo(const CommitResult& commit) {
     if (commit.header.kind != CommitKind::Undo || commit.tiles.empty()) {
         return;
     }
-    host_redo_.AddDirect(commit.header.seq, host_join_next_);
+    host_redo_.AddDirect(commit.header.seq, host_join_next_, host_step_.name, host_step_.layer_id);
+}
+
+SessionHistory CoopHost::OwnHistory() const {
+    return {host_undo_.Steps(), host_redo_.Steps()};
 }
 
 bool CoopHost::CanUndoInSession() const {
@@ -91,6 +98,7 @@ void CoopHost::RequestUndo() {
     if (!authority_ || host_undo_.Empty()) {
         return;
     }
+    host_step_ = host_undo_.LastStep();
     const std::vector<uint64_t> seqs = host_undo_.PopLast();
     bool any_applied = false;
     std::optional<RejectedReason> last_rejection;
@@ -116,6 +124,7 @@ void CoopHost::RequestRedo() {
     if (!authority_ || host_redo_.Empty()) {
         return;
     }
+    host_step_ = host_redo_.LastStep();
     const std::vector<uint64_t> seqs = host_redo_.PopLast();
     bool any_applied = false;
     std::optional<RejectedReason> last_rejection;
@@ -146,6 +155,7 @@ void CoopHost::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldTil
     const CommitResult commit =
         authority_->CommitLocal(layer_id, tiles, &old_tiles, CommitKind::Delta);
     host_join_next_ = join_previous;
+    host_step_ = {TakeEditName(kEditStepName), layer_id};
     RecordHostUndo(commit);
     host_join_next_ = false;
     BroadcastCommit(commit);
@@ -173,6 +183,7 @@ void CoopHost::SendTileSubsetToPeer(Peer& peer, int32_t layer_id, const TileList
     for (const auto& [tx, ty] : tiles) {
         CommitTileMsg msg;
         msg.seq = seq;
+        msg.layer_id = layer_id;
         msg.tx = tx;
         msg.ty = ty;
         msg.version = authority_->TileVersion(layer_id, tx, ty);
@@ -271,6 +282,14 @@ void CoopHost::HandleResyncRequest(Peer& peer, const Frame& frame) {
     const auto msg = DecodeResyncRequest(frame.payload);
     if (!msg || !config_.document) {
         Reject(peer, RejectReason::ProtocolError, "pedido de resync invalido");
+        return;
+    }
+    if (!msg->tiles.empty()) {
+        // Só os ladrilhos que não fecharam: pedido pequeno, sem o intervalo mínimo da camada inteira.
+        const Layer* asked = config_.document->FindLayerById(msg->layer_id);
+        if (asked && asked->Type() == LayerType::Raster) {
+            SendTileSubsetToPeer(peer, msg->layer_id, msg->tiles);
+        }
         return;
     }
     if (peer.last_resync.isValid() && peer.last_resync.elapsed() < kMinResyncIntervalMs) {

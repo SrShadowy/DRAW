@@ -8,6 +8,7 @@
 #include "../canvas/floating_canvas_host.hpp"
 #include "../layers/layer_thumbnail_service.hpp"
 #include "../workspace/window_layout_builder.hpp"
+#include "../document/history_panel_widget.hpp"
 
 void StartMain::OnTabChanged(int index) {
     if (index < 0 || index >= static_cast<int>(docs_.size())) {
@@ -25,6 +26,7 @@ void StartMain::OnTabChanged(int index) {
     ApplyHistoryLimits(*docs_[index].history);
     layer_panel_widget_->SetCanvas(canvas_);
     layer_panel_widget_->SetHistoryManager(&canvas_widget_->History());
+    history_panel_widget_->ScheduleRefresh();
     navigator_widget_->SetCanvas(canvas_);
     canvas_widget_->RecompositeAll();
     layer_panel_widget_->RefreshList();
@@ -112,6 +114,7 @@ void StartMain::MarkDocumentModified(int index) {
 void StartMain::OnDocumentModified() {
     MarkDocumentModified();
     Draw::WindowLayoutBuilder::UpdateMemoryStatus(*this);
+    history_panel_widget_->ScheduleRefresh();
 }
 
 void StartMain::RunAutosave() {

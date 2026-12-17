@@ -37,7 +37,10 @@ enum class CommitKind : uint8_t { Stroke = 0, LayerAdd = 1, LayerMerge = 2, Laye
 
 // ZlibXor (protocolo 9, só nos pixels de CommitTile): zlib da diferença (XOR) para o conteúdo que
 // o ladrilho tinha antes do commit. O Host só usa quando todos os participantes têm esse conteúdo.
-enum class TileEncoding : uint8_t { Empty = 0, Zlib = 1, ZlibXor = 2 };
+// Same (protocolo 10): o conteúdo é o que o AUTOR do commit já mandou; vai só o CRC, e ele confere.
+// Superseded (protocolo 10): um commit mais novo, que vem atrás na mesma fila, já traz este ladrilho
+// inteiro; quem recebe pula. O quadro fica no lugar para a contagem do fluxo confiável não mudar.
+enum class TileEncoding : uint8_t { Empty = 0, Zlib = 1, ZlibXor = 2, Same = 3, Superseded = 4 };
 
 enum class RejectedReason : uint8_t {
     NotAllowed = 1,    // camada de outro dono / modo da sala nao permite
@@ -102,11 +105,14 @@ struct CommitMsg {
 
 struct CommitTileMsg {
     uint64_t seq = 0;
+    // A mesma do cabeçalho do commit (que é a que a réplica usa): deixa a fila do Host reconhecer o
+    // ladrilho sem abrir o commit inteiro.
+    int32_t layer_id = -1;
     int32_t tx = 0;
     int32_t ty = 0;
     uint32_t version = 0;
-    // CRC-32 do conteúdo do ladrilho depois do commit. Com `ZlibXor`, quem recebe confere: se a
-    // base dele não era a do Host, o resultado não bate e ele pede a camada de novo.
+    // CRC-32 do conteúdo do ladrilho depois do commit (só com `ZlibXor` e `Same`). Quem recebe
+    // confere: se a base dele não era a do Host, o resultado não bate e ele pede o ladrilho de novo.
     uint32_t content_crc = 0;
     TileEncoding encoding = TileEncoding::Empty;
     Bytes data;
@@ -163,6 +169,17 @@ struct LayerOwnersMsg { std::vector<LayerOwnerMsg> owners; };
 [[nodiscard]] std::optional<StrokeEndMsg> DecodeStrokeEnd(const Bytes& p);
 [[nodiscard]] std::optional<CommitMsg> DecodeCommit(const Bytes& p);
 [[nodiscard]] std::optional<CommitTileMsg> DecodeCommitTile(const Bytes& p);
+// Lê só o endereço de um quadro COMMIT_TILE já codificado (cabeçalho do quadro incluído), sem tocar
+// nos pixels. nullopt = o quadro é de outro tipo.
+struct CommitTileAddress {
+    uint64_t seq = 0;
+    int32_t layer_id = -1;
+    int32_t tx = 0;
+    int32_t ty = 0;
+    uint32_t version = 0;
+    TileEncoding encoding = TileEncoding::Empty;
+};
+[[nodiscard]] std::optional<CommitTileAddress> PeekCommitTile(const Bytes& frame);
 [[nodiscard]] std::optional<RejectedMsg> DecodeRejected(const Bytes& p);
 [[nodiscard]] std::optional<LayerOpRequestMsg> DecodeLayerOpRequest(const Bytes& p);
 [[nodiscard]] std::optional<LayerOpMsg> DecodeLayerOp(const Bytes& p);

@@ -27,7 +27,10 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 //           CommitTile pode levar só a diferença para o ladrilho anterior (`ZlibXor`) e leva o
 //           CRC-32 do conteúdo, que quem recebe confere depois de aplicar a diferença.
 //           Quadro grande viaja em pedaços (`Fragment`), para cursor e ping passarem entre eles.
-inline constexpr uint16_t kProtocolVersion = 9;
+// 10: CommitTile leva a camada e pode ser só uma confirmação para o autor (`Same`) ou um ladrilho
+//     que um mais novo já substituiu na fila (`Superseded`); ResyncRequest pode pedir só alguns
+//     ladrilhos.
+inline constexpr uint16_t kProtocolVersion = 10;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
 // valer tambem em sondas, testes e usos programaticos.
