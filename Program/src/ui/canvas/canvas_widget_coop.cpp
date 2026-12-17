@@ -5,6 +5,15 @@
 
 namespace Draw {
 
+const std::unordered_map<uint64_t, TilePtr>& CanvasWidget::LiveStrokeOldTiles() const noexcept {
+    const auto* mirrored = CanvasSymmetryHandler::RoomOldTiles(*this);
+    return mirrored ? *mirrored : brush_engine_.StrokeOldTiles();
+}
+
+StrokeCopies CanvasWidget::LiveStrokeCopies() const {
+    return CanvasSymmetryHandler::RoomCopies(*this);
+}
+
 bool CanvasWidget::CoopCanEditActive() const {
     if (!CoopInSession()) {
         return true;

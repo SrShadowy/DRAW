@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../brush/stroke_copy.hpp"
 #include "../core/base/types.hpp"
 #include <cstdint>
 #include <vector>
@@ -41,23 +42,12 @@ struct SymmetrySettings {
     [[nodiscard]] double LineAngle(int index) const noexcept;
 };
 
-// Uma cópia do traço: transformação linear em torno do centro (giro ou espelho).
-struct SymmetryCopy {
-    double m00 = 1;
-    double m01 = 0;
-    double m10 = 0;
-    double m11 = 1;
-    bool reflects = false;
-    double angle_rad = 0;   // giro da cópia; no espelho, o ângulo do eixo
-
-    [[nodiscard]] Vec2 Apply(Vec2 point, Vec2 center) const noexcept;
-    // Direção da caneta (StrokePoint::azimuth) vista pela cópia.
-    [[nodiscard]] double ApplyAzimuth(double azimuth_rad) const noexcept;
-    // Ângulo da ponta do pincel na cópia. Com "seguir a direção" o motor já soma a direção do
-    // movimento, que chega transformada; aqui entra só a parte fixa. A ponta não é espelhada como
-    // imagem: ponta assimétrica sai girada, não refletida.
-    [[nodiscard]] double ApplyTipAngleDeg(double tip_angle_deg, bool follows_direction) const noexcept;
-};
+// Uma cópia do traço: transformação linear em torno do centro (giro ou espelho). O tipo é do motor
+// (`brush/stroke_copy.hpp`), porque o anfitrião do Draw Coop refaz as cópias com ele (F41f).
+using SymmetryCopy = StrokeCopy;
+static_assert(kMaxRadialCount - 1 <= static_cast<int>(kMaxStrokeCopies) &&
+              2 * kMaxFreeLineCount - 1 <= static_cast<int>(kMaxStrokeCopies),
+              "o modo com mais copias precisa caber no teto do traco");
 
 // As cópias além do traço original (vazio = sem simetria). Eixos alinhados e quartos de volta usam
 // coeficientes exatos (0 e ±1), sem erro de seno e cosseno.

@@ -102,7 +102,9 @@ bool CoopReplica::AddCommitTile(const CommitTileMsg& tile, std::optional<Applied
     }
     TilePtr decoded;
     TilePtr wet;
-    if (!DecodeCommitPayload(tile.encoding, tile.data, decoded) ||
+    // A diferença é descomprimida como um ladrilho comum; vira conteúdo em Apply, com a base.
+    const bool is_diff = tile.encoding == TileEncoding::ZlibXor;
+    if (!DecodeCommitPayload(is_diff ? TileEncoding::Zlib : tile.encoding, tile.data, decoded) ||
         !DecodeCommitPayload(tile.wet_encoding, tile.wet_data, wet)) {
         return false;   // decodificado num tile temporario: nada foi aplicado
     }
@@ -110,6 +112,8 @@ bool CoopReplica::AddCommitTile(const CommitTileMsg& tile, std::optional<Applied
     pending_commit_->tiles.push_back(std::move(decoded));
     pending_commit_->wet_tiles.push_back(std::move(wet));
     pending_commit_->versions.push_back(tile.version);
+    pending_commit_->is_diff.push_back(is_diff ? 1 : 0);
+    pending_commit_->content_crcs.push_back(tile.content_crc);
     if (pending_commit_->tiles.size() == pending_commit_->header.tile_count) {
         applied = Apply(*pending_commit_);
         pending_commit_.reset();
@@ -119,6 +123,37 @@ bool CoopReplica::AddCommitTile(const CommitTileMsg& tile, std::optional<Applied
 
 bool CoopReplica::PendingStroke::Touches(uint64_t key) const {
     return old_tiles.count(key) != 0 || (live_old_tiles && live_old_tiles->count(key) != 0);
+}
+
+const Tile* CoopReplica::OfficialBase(const PendingStroke* confirmed, const Layer& layer,
+                                      uint64_t key) const {
+    // A base de um traço pendente: a que um commit anterior deixou (rebase), senão o retrato de
+    // antes do traço. nullptr = este traço não cobre o ladrilho.
+    const auto base_of = [&](const PendingStroke& stroke) -> const TilePtr* {
+        if (stroke.layer_id != layer.Id()) {
+            return nullptr;
+        }
+        const auto kept = stroke.old_tiles.find(key);
+        if (kept != stroke.old_tiles.end()) {
+            return &kept->second;
+        }
+        if (stroke.live_old_tiles) {
+            const auto live = stroke.live_old_tiles->find(key);
+            return live != stroke.live_old_tiles->end() ? &live->second : nullptr;
+        }
+        return nullptr;
+    };
+    if (confirmed) {
+        if (const TilePtr* base = base_of(*confirmed)) {
+            return base->get();
+        }
+    }
+    for (const auto& [ref, stroke] : pending_strokes_) {   // do mais antigo ao mais novo
+        if (const TilePtr* base = base_of(stroke)) {
+            return base->get();
+        }
+    }
+    return layer.Grid().GetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
 }
 
 bool CoopReplica::RebaseIfPreviewed(int32_t layer_id, uint64_t key, const TilePtr& official) {
@@ -184,10 +219,20 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
         SparseGrid& grid = layer->Grid();
         for (size_t i = 0; i < commit.coords.size(); ++i) {
             const auto [tx, ty] = commit.coords[i];
+            const uint64_t key = SparseGrid::MakeKey(tx, ty);
+            if (i < commit.is_diff.size() && commit.is_diff[i] != 0) {
+                ApplyTileDiff(*commit.tiles[i], OfficialBase(confirmed ? &*confirmed : nullptr, *layer, key));
+                if (TileCrc32(*commit.tiles[i]) != commit.content_crcs[i]) {
+                    // A base daqui não era a do Host. O ladrilho e a versão ficam como estavam (um
+                    // delta meu em cima dele é recusado por versão) até a camada chegar de novo.
+                    result.needs_resync = true;
+                    continue;
+                }
+            }
             if (i < commit.versions.size()) {
                 tile_versions_[{commit.header.layer_id, tx, ty}] = commit.versions[i];
             }
-            if (!RebaseIfPreviewed(commit.header.layer_id, SparseGrid::MakeKey(tx, ty), commit.tiles[i])) {
+            if (!RebaseIfPreviewed(commit.header.layer_id, key, commit.tiles[i])) {
                 WriteTile(grid, tx, ty, commit.tiles[i]);
             }
             // A umidade não tem prévia: a do Host vale sempre (só muda a pega dos próximos traços).
@@ -201,7 +246,11 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
     if (commit.header.author == my_id_ && !commit.coords.empty()) {
         const CommitKind kind = commit.header.kind;
         // Um REDO tambem vira desfazivel; o UNDO do meu proprio commit vira refazivel.
-        if (kind == CommitKind::Stroke || kind == CommitKind::Delta || kind == CommitKind::Redo) {
+        // Edição de Linework chega como commit de traço, mas o Host não guarda como desfazê-la:
+        // fica fora da fila, senão o próximo Ctrl+Z seria gasto num pedido que ele recusa.
+        const bool host_can_undo = !(layer && layer->IsLinework());
+        if (host_can_undo &&
+            (kind == CommitKind::Stroke || kind == CommitKind::Delta || kind == CommitKind::Redo)) {
             own_undo_.Add(commit.header.client_ref, commit.header.seq);
         }
         if (kind == CommitKind::Undo) {

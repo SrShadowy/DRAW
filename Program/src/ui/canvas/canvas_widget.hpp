@@ -189,9 +189,9 @@ public:
     };
     void SetCoopEditHooks(CoopEditHooks hooks) { coop_hooks_ = std::move(hooks); }
     // Tiles que o traco em andamento ja pintou (vivo durante o traco; ver CoopSession::TrackLocalStroke).
-    [[nodiscard]] const std::unordered_map<uint64_t, TilePtr>& LiveStrokeOldTiles() const noexcept {
-        return brush_engine_.StrokeOldTiles();
-    }
+    // Com simetria são os retratos do gesto inteiro (original e cópias, F41f).
+    [[nodiscard]] const std::unordered_map<uint64_t, TilePtr>& LiveStrokeOldTiles() const noexcept;
+    [[nodiscard]] StrokeCopies LiveStrokeCopies() const;   // cópias da simetria do traço em andamento
     // O estabilizador ainda está alcançando a caneta (o timer de catch-up segue pintando)?
     [[nodiscard]] bool StrokeCatchingUp() const noexcept {
         return brush_engine_.IsInStroke() && brush_engine_.HasPendingCatchUp();

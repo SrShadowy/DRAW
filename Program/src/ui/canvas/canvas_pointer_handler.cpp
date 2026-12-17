@@ -80,8 +80,9 @@ void CanvasPointerHandler::DispatchStrokeEnd(CanvasWidget& w, Vec2 c_pos, double
     w.brush_engine_.EndStroke(*w.canvas_);
     const bool mirrored = CanvasSymmetryHandler::EndStroke(w);   // F41e
     if (w.coop_stroke_layer_id_ >= 0 && w.coop_hooks_.stroke_end) {
-        w.coop_hooks_.stroke_end(w.coop_stroke_layer_id_, w.brush_engine_.StrokeOldTiles());
+        w.coop_hooks_.stroke_end(w.coop_stroke_layer_id_, w.LiveStrokeOldTiles());
     }
+    CanvasSymmetryHandler::ReleaseRoomTiles(w);
     w.coop_stroke_layer_id_ = -1;
 
     if (!w.record_file_path_.empty()) {

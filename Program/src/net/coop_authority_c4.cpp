@@ -7,13 +7,13 @@
 #include "../core/tiles/sparse_grid.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <unordered_set>
 
 namespace Draw::Coop {
 
 namespace {
 
-constexpr size_t kMaxUndoRecords = 64;
 constexpr size_t kMaxRedoRecords = 64;
 
 TilePtr CloneTileData(const Tile& src) {
@@ -85,10 +85,45 @@ void CoopAuthority::RecordUndo(const CommitResult& result,
         TilePtr prev = (it != old_tiles.end() && it->second) ? CloneTileData(*it->second) : nullptr;
         rec.tiles.push_back({tx, ty, std::move(prev), result.versions[i], result.versions[i] - 1});
     }
-    if (undo_history_.size() >= kMaxUndoRecords) {
-        undo_history_.pop_front();
+    PushUndoRecord(std::move(rec));
+}
+
+void CoopAuthority::PushUndoRecord(UndoRecord record) {
+    const auto held_tiles = [](const UndoRecord& r) {
+        return static_cast<size_t>(std::count_if(r.tiles.begin(), r.tiles.end(),
+                                                 [](const UndoTile& t) { return t.old_tile != nullptr; }));
+    };
+    const auto oldest_of = [this](uint16_t author) {
+        return std::find_if(undo_history_.begin(), undo_history_.end(),
+                            [author](const UndoRecord& r) { return r.author == author; });
+    };
+    const uint16_t author = record.author;
+    undo_history_.push_back(std::move(record));
+    const auto same_author = std::count_if(undo_history_.begin(), undo_history_.end(),
+                                           [author](const UndoRecord& r) { return r.author == author; });
+    if (static_cast<size_t>(same_author) > kMaxUndoRecordsPerAuthor) {
+        undo_history_.erase(oldest_of(author));
     }
-    undo_history_.push_back(std::move(rec));
+    // Teto de memória: sai o registro mais antigo de quem mais guarda, nunca o que acabou de entrar.
+    while (undo_history_.size() > 1) {
+        std::map<uint16_t, size_t> held;
+        size_t total = 0;
+        for (const UndoRecord& r : undo_history_) {
+            const size_t tiles = held_tiles(r);
+            held[r.author] += tiles;
+            total += tiles;
+        }
+        if (total <= undo_tile_budget_) {
+            return;
+        }
+        const auto heaviest = std::max_element(
+            held.begin(), held.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+        const auto victim = oldest_of(heaviest->first);
+        if (victim == std::prev(undo_history_.end())) {
+            return;
+        }
+        undo_history_.erase(victim);
+    }
 }
 
 std::optional<CommitResult> CoopAuthority::ApplyDeltaSubmit(
@@ -281,11 +316,8 @@ std::optional<CommitResult> CoopAuthority::ApplyRedoRequest(
         restored.tiles[i].previous_version = it->tiles[i].undone_version;
         restored.tiles[i].committed_version = result.versions[i];
     }
-    if (undo_history_.size() >= kMaxUndoRecords) {
-        undo_history_.pop_front();
-    }
-    undo_history_.push_back(std::move(restored));
-    redo_history_.erase(it);
+    redo_history_.erase(it);   // antes de guardar: `it` aponta para a fila de refazer
+    PushUndoRecord(std::move(restored));
     return result;
 }
 

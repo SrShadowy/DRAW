@@ -185,8 +185,9 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
     CanvasSymmetryHandler::EndStroke(w);
     w.brush_engine_.SetStabilizerLevel(prev_stab);
     if (w.coop_hooks_.stroke_end) {
-        w.coop_hooks_.stroke_end(layer_id, w.brush_engine_.StrokeOldTiles());
+        w.coop_hooks_.stroke_end(layer_id, w.LiveStrokeOldTiles());
     }
+    CanvasSymmetryHandler::ReleaseRoomTiles(w);
 
     if (cur) {
         AdoptStrokeOldTiles(*w.stroke_tx_, w.brush_engine_, cur->Id());

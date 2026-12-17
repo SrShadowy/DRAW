@@ -17,6 +17,14 @@ void EncodeTilePayload(const Tile* tile, TileEncoding& encoding, Bytes& data);
 // falha `out` pode ficar parcialmente escrito: decodifique num tile TEMPORARIO e so entao aplique.
 [[nodiscard]] bool DecodeTilePayload(TileEncoding encoding, const Bytes& data, Tile& out);
 
+// Pixels de um ladrilho num commit (protocolo 9). Com `previous` (o conteúdo de antes, que todos os
+// participantes têm) vai só a diferença, quando ela compensa; sem ele, ou se mudou mais da metade
+// do ladrilho, vai o ladrilho inteiro. Preenche `encoding`, `data` e `content_crc`.
+void EncodeCommitPixels(const Tile* tile, const Tile* previous, CommitTileMsg& msg);
+// `diff` (já descomprimido) vira o conteúdo novo: XOR com `base` (nullptr = ladrilho vazio).
+void ApplyTileDiff(Tile& diff, const Tile* base) noexcept;
+[[nodiscard]] uint32_t TileCrc32(const Tile& tile) noexcept;
+
 // Ponta customizada (C2b): hash deterministico e compressao zlib da mascara 8-bit.
 [[nodiscard]] uint64_t HashBrushTip(const BrushTip& tip) noexcept;
 [[nodiscard]] bool EncodeBrushTip(const BrushTip& tip, CustomTipDataMsg& out);

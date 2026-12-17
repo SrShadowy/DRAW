@@ -84,6 +84,12 @@ if (OpenMP_CXX_FOUND)
     target_link_libraries(coop_determinism_probe PRIVATE OpenMP::OpenMP_CXX)
 endif()
 
+# Draw Coop — peso de um commit na rede (hoje e formatos candidatos). NAO e teste do CTest.
+add_executable(coop_commit_size_probe coop/coop_commit_size_probe.cpp)
+target_include_directories(coop_commit_size_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(coop_commit_size_probe PRIVATE draw_net)
+set_target_properties(coop_commit_size_probe PROPERTIES AUTOUIC OFF AUTORCC OFF)
+
 # F14 — sonda de sessao REAL entre maquinas (Linux x Windows na LAN/VPN). NAO e teste do CTest:
 # o visitante compara a previa de cada traco ao soltar com o resultado oficial do anfitriao.
 add_executable(coop_session_probe coop/coop_session_probe.cpp)

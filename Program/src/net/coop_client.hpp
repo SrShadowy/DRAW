@@ -48,12 +48,14 @@ public:
     void SendLocalCursor(const CursorMsg& cursor) override;
     void Leave() override;
 
+    // Diagnostico e testes: quantas vezes um commit por diferença não fechou e a camada foi pedida.
+    [[nodiscard]] size_t DiffResyncRequests() const noexcept { return diff_resync_requests_; }
     [[nodiscard]] std::shared_ptr<Canvas> Document() const override { return document_; }
     [[nodiscard]] RoomMode Mode() const noexcept override;
     [[nodiscard]] bool CanEditLayer(int32_t layer_id) const override;
     [[nodiscard]] uint16_t OwnerOf(int32_t layer_id) const override;
     uint32_t BeginLocalStroke(int32_t layer_id, const BrushParams& params, Color32 color,
-                              const StrokePoint& first) override;
+                              const StrokePoint& first, const StrokeCopies& copies = {}) override;
     void AddLocalPoint(uint32_t client_ref, const StrokePoint& point) override;
     void TrackLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles* live_old_tiles) override;
     void EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles& old_tiles) override;
@@ -123,6 +125,9 @@ private:
     [[nodiscard]] LayerEditRequestMsg PendingLayerEdits() const;
     [[nodiscard]] CanEditFn MyPermissions() const;
     void RecordCommitLatency(const AppliedCommit& applied);
+    // Um commit acabou de ser aplicado na réplica: latência, prévia remota, repintura e, se uma
+    // diferença não fechou com o CRC, o pedido da camada inteira.
+    void OnCommitApplied(const AppliedCommit& applied);
     void SendPingProbe();
     // Lote de StrokePoints: a ordem (inclusive os tiques do catch-up) e FIFO e o fim do traco
     // sempre descarrega antes de enviar STROKE_END.
@@ -179,6 +184,7 @@ private:
     int last_snapshot_percent_ = -1;
     int last_rtt_ms_ = -1;
     int last_sync_ms_ = -1;
+    size_t diff_resync_requests_ = 0;   // diagnostico: diferenças que não fecharam com o CRC
     std::unordered_map<uint32_t, std::chrono::steady_clock::time_point> stroke_end_times_;
     std::shared_ptr<Canvas> document_;
     std::unique_ptr<CoopReplica> replica_;

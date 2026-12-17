@@ -22,12 +22,28 @@
 namespace Draw::Coop {
 
 inline constexpr uint16_t kHostId = 0;
+// Desfazer da sala: cada participante tem a própria cota de commits desfazíveis (o traço de um não
+// tira da fila o de outro), e o total de ladrilhos guardados para desfazer tem teto (256 KiB por
+// ladrilho; 1024 = 256 MiB). Quem estoura o teto é quem mais guarda.
+inline constexpr size_t kMaxUndoRecordsPerAuthor = 64;
+inline constexpr size_t kDefaultUndoTileBudget = 1024;
 
 // Resultado de um commit: o que mudou e as versoes novas dos tiles (para COMMIT/COMMIT_TILE).
 struct CommitResult {
     CommitMsg header;
     std::vector<std::pair<int32_t, int32_t>> tiles;   // (tx, ty) da camada header.layer_id
     std::vector<uint32_t> versions;                    // mesma ordem de `tiles`
+    // Mesma ordem de `tiles` (ou vazio): o conteúdo de antes do commit, quando TODOS os
+    // participantes têm exatamente esse conteúdo — aí o ladrilho pode ir só como diferença.
+    // nullptr = não se sabe, ou o ladrilho não existia: vai inteiro.
+    std::vector<TilePtr> previous;
+};
+
+// Marca do começo de um traço. Um commit no ladrilho ou um documento enviado depois dela muda o
+// que os participantes têm, e o retrato que o traço guardou deixa de servir de base da diferença.
+struct StrokeBase {
+    uint64_t seq = 0;
+    uint64_t document_epoch = 0;
 };
 
 class CoopAuthority {
@@ -54,9 +70,20 @@ public:
     [[nodiscard]] int32_t RemoteStrokeLayer(uint16_t peer) const;
 
     // --- Traco do proprio anfitriao (pintado pela UI no Canvas oficial) -----------------
+    // `base` (só traço): a marca tirada quando o traço começou, para o commit poder ir como
+    // diferença; sem ela os ladrilhos vão inteiros.
     CommitResult CommitLocal(int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
                              const std::unordered_map<uint64_t, TilePtr>* old_tiles = nullptr,
-                             CommitKind kind = CommitKind::Stroke);
+                             CommitKind kind = CommitKind::Stroke, const StrokeBase* base = nullptr);
+    [[nodiscard]] StrokeBase BaseNow() const noexcept { return {next_seq_ - 1, document_epoch_}; }
+    // O Host mandou o documento (ou ladrilhos avulsos) a alguém com o que estava pintado na hora,
+    // inclusive traços ainda abertos: esses traços não podem mais ir como diferença.
+    void NoteDocumentSent() noexcept { ++document_epoch_; }
+    // Ladrilhos que o traço do próprio anfitrião já pintou (nullptr = não há traço em andamento).
+    void SetHostLiveStroke(int32_t layer_id, const std::unordered_map<uint64_t, TilePtr>* tiles) noexcept {
+        host_live_layer_ = layer_id;
+        host_live_tiles_ = tiles;
+    }
 
     // --- C4: Deltas com CAS, Undo cooperativo e papel Espectador ---------------------
     void SetSpectator(uint16_t peer, bool spectator);
@@ -112,6 +139,9 @@ public:
     };
     PeerLeftResult PeerLeft(uint16_t peer);
 
+    // Teto de ladrilhos guardados para desfazer (os testes usam um teto pequeno).
+    void SetUndoTileBudget(size_t tiles) noexcept { undo_tile_budget_ = tiles; }
+
     [[nodiscard]] uint32_t TileVersion(int32_t layer_id, int32_t tx, int32_t ty) const;
     [[nodiscard]] std::vector<TileVersionEntry> VersionsTable() const;
 
@@ -121,6 +151,13 @@ private:
         uint32_t client_ref = 0;
         int32_t layer_id = -1;
         std::set<std::pair<int32_t, int32_t>> touched;
+        StrokeBase base;   // tirada no BEGIN
+        // F41f: cópias da simetria, um motor por cópia (o motor guarda o estado de um traço só).
+        StrokeCopies copies;
+        std::vector<std::unique_ptr<BrushEngine>> copy_engines;
+        // Com cópias: o retrato de cada ladrilho ANTES do gesto inteiro. Fica o primeiro que
+        // aparece, colhido na ordem em que os motores pintam (o original e depois cada cópia).
+        std::unordered_map<uint64_t, TilePtr> gesture_old_tiles;
     };
 
     struct UndoTile {
@@ -167,9 +204,19 @@ private:
                              const std::vector<std::pair<int32_t, int32_t>>& coords,
                              const std::vector<uint32_t>& new_versions,
                              const RedoRecord* skip);
+    // Para cada ladrilho de `tiles`: o retrato de `old_tiles`, se é o que todos os participantes
+    // têm (nenhum commit nele desde `base`, nenhum outro traço aberto por cima, nenhum documento
+    // enviado desde então); senão nullptr. Chamar ANTES do MakeCommit do próprio traço.
+    [[nodiscard]] std::vector<TilePtr> SharedPrevious(
+        int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
+        const std::unordered_map<uint64_t, TilePtr>& old_tiles, const StrokeBase& base) const;
     void RecordUndo(const CommitResult& result, const std::unordered_map<uint64_t, TilePtr>& old_tiles);
+    // Guarda o registro e tira os que passam da cota do autor ou do teto de ladrilhos.
+    void PushUndoRecord(UndoRecord record);
     [[nodiscard]] bool LayerEditable(int32_t layer_id) const;
-    void CollectDirty(RemoteStroke& stroke, std::vector<std::pair<int32_t, int32_t>>& out);
+    // O que o último passo de `engine` (o original ou uma cópia de `stroke`) pintou.
+    void CollectDirty(RemoteStroke& stroke, const BrushEngine& engine,
+                      std::vector<std::pair<int32_t, int32_t>>& out);
 
     Canvas& canvas_;
     RoomMode mode_;
@@ -177,8 +224,13 @@ private:
     std::map<int32_t, uint16_t> owners_;                        // layer_id -> dono
     std::set<uint16_t> spectators_;                             // peers somente-leitura (C4)
     std::map<std::tuple<int32_t, int32_t, int32_t>, uint32_t> versions_;   // (layer, tx, ty)
+    std::map<std::tuple<int32_t, int32_t, int32_t>, uint64_t> last_commit_seq_;   // seq do último commit
+    uint64_t document_epoch_ = 0;
+    int32_t host_live_layer_ = -1;
+    const std::unordered_map<uint64_t, TilePtr>* host_live_tiles_ = nullptr;
     std::map<uint16_t, RemoteStroke> strokes_;                  // traco em andamento por peer
     std::deque<UndoRecord> undo_history_;                       // ultimos commits desfaziveis (C4)
+    size_t undo_tile_budget_ = kDefaultUndoTileBudget;
     std::deque<RedoRecord> redo_history_;                       // desfazeres ainda refaziveis (C4)
 };
 

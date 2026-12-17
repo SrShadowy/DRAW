@@ -45,4 +45,5 @@ target_sources(draw_engine PRIVATE
     color_mix.cpp
     brush_builtin_tips.cpp
     stroke_session.cpp
+    stroke_copy.cpp
 )

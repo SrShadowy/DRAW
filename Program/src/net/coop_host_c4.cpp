@@ -159,6 +159,7 @@ void CoopHost::SendTileSubsetToPeer(Peer& peer, int32_t layer_id, const TileList
     if (!layer) {
         return;
     }
+    authority_->NoteDocumentSent();   // ladrilhos avulsos também vão com os traços abertos
     const uint64_t seq = authority_->NextSeq();
     CommitMsg header;
     header.seq = seq;

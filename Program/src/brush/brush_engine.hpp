@@ -68,6 +68,7 @@ public:
     // F21h, convidado do coop: umidade e relógio vêm só do Host (Commit/CommitTile). O traço lê a
     // umidade para pegar tinta, mas não grava o plano nem anda o relógio (a prévia não os desfaz).
     void SetWetStateFromHost(bool on) noexcept { wet_from_host_ = on; }
+    [[nodiscard]] bool WetStateFromHost() const noexcept { return wet_from_host_; }
     // F25: o traço escreve na máscara da camada alvo (Layer::MaskGrid) em vez dos pixels. Pintar
     // soma alfa (esconde), a borracha tira (devolve). Sem tinta molhada nem trava de transparência.
     // Desligado (o padrão), nada muda no motor.

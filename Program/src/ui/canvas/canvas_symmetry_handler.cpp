@@ -17,7 +17,6 @@ constexpr double kCenterHandleRadiusPx = 4.0;
 constexpr double kCenterEditHandleRadiusPx = 6.0;   // com a ferramenta Régua ativa
 // Raio de acerto da alça do centro, em px de tela.
 constexpr double kCenterHitRadiusPx = 9.0;
-constexpr double kFullTurnDeg = 360.0;
 // Passo do ângulo do espelho livre com Shift, em graus.
 constexpr double kAxisAngleStepDeg = 15.0;
 
@@ -25,16 +24,6 @@ QPen AxisPen() {
     QPen pen(QColor(kAxisRed, kAxisGreen, kAxisBlue, kAxisAlpha));
     pen.setCosmetic(true);
     return pen;
-}
-
-// Ângulo em [-pi, pi], a faixa de StrokePoint::azimuth.
-[[nodiscard]] double WrapAngle(double angle_rad) noexcept {
-    return std::atan2(std::sin(angle_rad), std::cos(angle_rad));
-}
-
-[[nodiscard]] double WrapDegrees(double angle_deg) noexcept {
-    const double wrapped = std::fmod(angle_deg, kFullTurnDeg);
-    return wrapped < 0 ? wrapped + kFullTurnDeg : wrapped;
 }
 
 } // namespace
@@ -99,14 +88,20 @@ bool CanvasSymmetryHandler::StrokeHasCopies(const CanvasWidget& w) {
     return !w.guide_state_.symmetry.stroke_copies.empty();
 }
 
-StrokePoint CanvasSymmetryHandler::Mapped(const CanvasWidget& w, const SymmetryCopy& copy,
-                                          const StrokePoint& point) {
-    StrokePoint mapped = point;
-    mapped.pos = copy.Apply(point.pos, w.guide_state_.symmetry.settings.center);
-    if (point.tilt != 0) {   // caneta em pé não tem direção: o azimute fica como veio
-        mapped.azimuth = WrapAngle(copy.ApplyAzimuth(point.azimuth));
-    }
-    return mapped;
+StrokeCopies CanvasSymmetryHandler::RoomCopies(const CanvasWidget& w) {
+    const CanvasSymmetryState& state = w.guide_state_.symmetry;
+    return StrokeCopies{state.settings.center, state.stroke_copies};
+}
+
+const std::unordered_map<uint64_t, TilePtr>* CanvasSymmetryHandler::RoomOldTiles(const CanvasWidget& w) {
+    const CanvasSymmetryState& state = w.guide_state_.symmetry;
+    return state.room_stroke ? &state.room_old_tiles : nullptr;
+}
+
+void CanvasSymmetryHandler::ReleaseRoomTiles(CanvasWidget& w) {
+    CanvasSymmetryState& state = w.guide_state_.symmetry;
+    state.room_stroke = false;
+    state.room_old_tiles.clear();
 }
 
 // O desfazer fica com o PRIMEIRO retrato de cada ladrilho (AdoptOld* não sobrescreve). Como o
@@ -116,7 +111,13 @@ void CanvasSymmetryHandler::AdoptOldTiles(CanvasWidget& w, const BrushEngine& en
     if (!w.stroke_tx_) {
         return;
     }
-    CanvasStrokeHandler::AdoptStrokeOldTiles(*w.stroke_tx_, engine, w.guide_state_.symmetry.stroke_layer_id);
+    CanvasSymmetryState& state = w.guide_state_.symmetry;
+    CanvasStrokeHandler::AdoptStrokeOldTiles(*w.stroke_tx_, engine, state.stroke_layer_id);
+    if (state.room_stroke) {   // a sala fica com os mesmos retratos, na mesma ordem
+        for (const auto& [key, old_tile] : engine.StrokeOldTiles()) {
+            state.room_old_tiles.emplace(key, old_tile);
+        }
+    }
 }
 
 void CanvasSymmetryHandler::Collect(CanvasWidget& w, const BrushEngine& engine) {
@@ -131,15 +132,14 @@ void CanvasSymmetryHandler::Collect(CanvasWidget& w, const BrushEngine& engine) 
 void CanvasSymmetryHandler::BeginStroke(CanvasWidget& w, const StrokePoint& first) {
     CanvasSymmetryState& state = w.guide_state_.symmetry;
     state.stroke_copies.clear();
+    ReleaseRoomTiles(w);
     Layer* layer = w.canvas_ ? w.canvas_->ActiveLayer() : nullptr;
     if (state.settings.mode == SymmetryMode::Off || !layer || !w.stroke_tx_) {
         return;
     }
-    if (w.CoopBlocksEdit("Simetria")) {
-        return;   // na sala só o traço original vale; o aviso já saiu
-    }
     EnsureCenter(w);
     state.stroke_copies = SymmetryCopies(state.settings);
+    state.room_stroke = !state.stroke_copies.empty() && w.CoopInSession();
     while (state.engines.size() < state.stroke_copies.size()) {
         state.engines.push_back(std::make_unique<BrushEngine>());
     }
@@ -150,14 +150,13 @@ void CanvasSymmetryHandler::BeginStroke(CanvasWidget& w, const StrokePoint& firs
     for (size_t i = 0; i < state.stroke_copies.size(); ++i) {
         const SymmetryCopy& copy = state.stroke_copies[i];
         BrushEngine& engine = *state.engines[i];
-        BrushParams params = main.Params();
-        params.tip_angle_deg = WrapDegrees(copy.ApplyTipAngleDeg(params.tip_angle_deg, params.follow_direction));
-        engine.SetParams(params);
+        engine.SetParams(copy.MapParams(main.Params()));
         engine.SetActiveColor(main.ActiveColor());
         engine.SetStabilizerLevel(main.StabilizerLevel());
         engine.SetTargetLayerId(layer->Id());
         engine.SetPaintsMask(main.PaintsMask());   // F25: as cópias pintam onde o original pinta
-        engine.BeginStroke(*w.canvas_, Mapped(w, copy, first));
+        engine.SetWetStateFromHost(main.WetStateFromHost());   // na sala a umidade é do anfitrião
+        engine.BeginStroke(*w.canvas_, copy.MapPoint(first, state.settings.center));
         Collect(w, engine);
     }
 }
@@ -170,7 +169,7 @@ void CanvasSymmetryHandler::UpdateStroke(CanvasWidget& w, const StrokePoint& poi
     AdoptOldTiles(w, w.brush_engine_);
     for (size_t i = 0; i < state.stroke_copies.size(); ++i) {
         BrushEngine& engine = *state.engines[i];
-        engine.UpdateStroke(*w.canvas_, Mapped(w, state.stroke_copies[i], point));
+        engine.UpdateStroke(*w.canvas_, state.stroke_copies[i].MapPoint(point, state.settings.center));
         Collect(w, engine);
     }
 }

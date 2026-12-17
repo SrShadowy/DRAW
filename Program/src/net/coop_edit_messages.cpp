@@ -11,6 +11,7 @@ namespace {
 constexpr uint8_t kMaxRoomMode = static_cast<uint8_t>(RoomMode::HostOnly);
 constexpr uint8_t kMaxCommitKind = static_cast<uint8_t>(CommitKind::Redo);
 constexpr uint8_t kMaxEncoding = static_cast<uint8_t>(TileEncoding::Zlib);
+constexpr uint8_t kMaxPixelEncoding = static_cast<uint8_t>(TileEncoding::ZlibXor);   // só CommitTile
 constexpr uint8_t kMaxRejected = static_cast<uint8_t>(RejectedReason::Conflict);
 constexpr uint8_t kMaxLayerOp = static_cast<uint8_t>(LayerOpKind::Flatten);
 
@@ -59,6 +60,7 @@ Bytes Encode(const StrokeBeginMsg& m) {
         w.U64(hash);
     }
     w.U64(m.texture_hash);
+    WriteStrokeCopies(w, m.copies);
     return w.Take();
 }
 
@@ -115,6 +117,7 @@ Bytes Encode(const CommitTileMsg& m) {
     w.I32(m.tx);
     w.I32(m.ty);
     w.U32(m.version);
+    w.U32(m.content_crc);
     w.U8(static_cast<uint8_t>(m.encoding));
     w.U32(static_cast<uint32_t>(m.data.size()));
     w.U8(static_cast<uint8_t>(m.wet_encoding));
@@ -194,7 +197,8 @@ std::optional<StrokeBeginMsg> DecodeStrokeBegin(const Bytes& p) {
         m.frame_hashes.push_back(r.U64());
     }
     m.texture_hash = r.U64();
-    return Finish(r, m, params_ok && frames_ok);
+    const bool copies_ok = ReadStrokeCopies(r, m.copies, kMaxCanvasCoord);
+    return Finish(r, m, params_ok && frames_ok && copies_ok);
 }
 
 std::optional<StrokePointsMsg> DecodeStrokePoints(const Bytes& p) {
@@ -266,11 +270,12 @@ std::optional<CommitTileMsg> DecodeCommitTile(const Bytes& p) {
     m.tx = r.I32();
     m.ty = r.I32();
     m.version = r.U32();
+    m.content_crc = r.U32();
     const uint8_t enc = r.U8();
     const uint32_t len = r.U32();
     const uint8_t wet_enc = r.U8();
     const uint32_t wet_len = r.U32();
-    if (!r.Ok() || enc > kMaxEncoding || wet_enc > kMaxEncoding ||
+    if (!r.Ok() || enc > kMaxPixelEncoding || wet_enc > kMaxEncoding ||
         uint64_t{len} + wet_len != p.size() - r.Position()) {
         return std::nullopt;
     }

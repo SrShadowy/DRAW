@@ -197,9 +197,10 @@ static void TestLittleEndianLayout() {
     std::cout << "[Teste 2] Layout little-endian fixo do cabecalho..." << std::endl;
     const Bytes frame = EncodeFrame(MsgType::Ping, Encode(PingMsg{1}));
     assert(frame.size() == kFrameHeaderBytes + sizeof(uint64_t));
-    // Versão 8: mesclar visíveis e achatar na sala (F52); a 7 foi o contorno do traço, a 6 a F21h
-    // (umidade), a 5 a F21g (cerdas), a 4 a F21f (carry_ink) e a 3 a F35 (retomada).
-    const Bytes expected_header = {'D', 'C', 'O', 'P', 8, 0, 7, 0, 8, 0, 0, 0};
+    // Versão 9: cópias da simetria no começo do traço (F41f); a 8 foi mesclar visíveis e achatar na
+    // sala (F52), a 7 o contorno do traço, a 6 a F21h (umidade), a 5 a F21g (cerdas), a 4 a F21f
+    // (carry_ink) e a 3 a F35 (retomada).
+    const Bytes expected_header = {'D', 'C', 'O', 'P', 9, 0, 7, 0, 8, 0, 0, 0};
     assert(Bytes(frame.begin(), frame.begin() + kFrameHeaderBytes) == expected_header);
 }
 

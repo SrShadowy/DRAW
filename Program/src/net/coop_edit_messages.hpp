@@ -8,6 +8,7 @@
 #include "../core/layers/layer.hpp"
 
 #include "../brush/brush_params.hpp"
+#include "../brush/stroke_copy.hpp"
 #include "../brush/stroke_point.hpp"
 #include "../core/base/types.hpp"
 
@@ -34,7 +35,9 @@ enum class RoomMode : uint8_t { PerLayer = 0, Free = 1, HostOnly = 2 };
 enum class CommitKind : uint8_t { Stroke = 0, LayerAdd = 1, LayerMerge = 2, LayerCopy = 3,
                                  Delta = 4, Undo = 5, Redo = 6 };
 
-enum class TileEncoding : uint8_t { Empty = 0, Zlib = 1 };
+// ZlibXor (protocolo 9, só nos pixels de CommitTile): zlib da diferença (XOR) para o conteúdo que
+// o ladrilho tinha antes do commit. O Host só usa quando todos os participantes têm esse conteúdo.
+enum class TileEncoding : uint8_t { Empty = 0, Zlib = 1, ZlibXor = 2 };
 
 enum class RejectedReason : uint8_t {
     NotAllowed = 1,    // camada de outro dono / modo da sala nao permite
@@ -62,6 +65,9 @@ struct StrokeBeginMsg {
     // F17: quadros da ponta animada, cada um enviado antes por CustomTipData (como a custom_tip).
     std::vector<uint64_t> frame_hashes;
     uint64_t texture_hash = 0;   // F19: textura de padrão, também por CustomTipData
+    // F41f (protocolo 9): cópias da simetria. O Host refaz o original e cada cópia, ponto a ponto,
+    // na mesma ordem de quem pintou; o gesto inteiro é um commit só (um desfazer na sala).
+    StrokeCopies copies;
 };
 
 struct StrokePointsMsg {
@@ -99,6 +105,9 @@ struct CommitTileMsg {
     int32_t tx = 0;
     int32_t ty = 0;
     uint32_t version = 0;
+    // CRC-32 do conteúdo do ladrilho depois do commit. Com `ZlibXor`, quem recebe confere: se a
+    // base dele não era a do Host, o resultado não bate e ele pede a camada de novo.
+    uint32_t content_crc = 0;
     TileEncoding encoding = TileEncoding::Empty;
     Bytes data;
     // F21h (protocolo 6): o ladrilho de umidade do Host na mesma posição (Empty = seco).

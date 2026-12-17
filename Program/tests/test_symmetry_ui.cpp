@@ -3,7 +3,9 @@
 // eventos de mouse, que um traço com simetria deixa os mesmos pixels dos traços feitos um a um à
 // mão nos pontos transformados, que o gesto inteiro é um passo de desfazer, que a alça do centro e
 // o atalho funcionam, que a simetria se combina com a régua, que o espelho livre aceita qualquer
-// ângulo e várias linhas, e que a reta com Shift também sai nas cópias.
+// ângulo e várias linhas, que a reta com Shift também sai nas cópias, e que numa sala do Draw Coop
+// o anfitrião, refazendo o traço com as cópias, chega aos mesmos pixels da tela (F41f).
+#include "../src/net/coop_authority.hpp"
 #include "../src/tools/stroke_symmetry.hpp"
 #include "../src/ui/canvas/canvas_guide_handler.hpp"
 #include "../src/ui/canvas/canvas_symmetry_handler.hpp"
@@ -14,6 +16,7 @@
 #include "canvas_pixel_hash.hpp"
 #include <QApplication>
 #include <QComboBox>
+#include <QElapsedTimer>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QSpinBox>
@@ -32,6 +35,9 @@ constexpr int kTestWindowHeight = 700;
 constexpr double kEps = 1e-9;
 constexpr double kFullTurnDeg = 360.0;
 constexpr double kTestBrushSize = 10.0;
+constexpr uint16_t kRoomGuestId = 1;
+constexpr int kRoomRadialCount = 6;
+constexpr int kCatchUpWaitMs = 120;   // vários tiques do timer de catch-up (16 ms)
 
 bool SamePoint(Vec2 a, Vec2 b) {
     return std::abs(a.x - b.x) < kEps && std::abs(a.y - b.y) < kEps;
@@ -517,6 +523,96 @@ void TestShiftLineIsMirrored() {
     }
 }
 
+// Teste 7 — sala do Draw Coop (F41f). Os ganchos da sala entregam o traço a um CoopAuthority de
+// verdade sobre um documento gêmeo, como o anfitrião faz com o que chega de um convidado: o começo
+// do traço leva as cópias da simetria, e os dois documentos terminam com os mesmos pixels — com
+// estabilizador (os tiques de catch-up também vão), na reta com Shift e com a simetria desligada.
+// O fim do traço entrega os retratos de todos os ladrilhos que o anfitrião pintou.
+void TestRoomReplaysCopies() {
+    std::cout << "[7] na sala: o anfitriao refaz as copias e chega aos mesmos pixels da tela..." << std::endl;
+    Window w;
+    Canvas& doc = *w.canvas.GetCanvas();
+    const int layer_id = doc.ActiveLayer()->Id();
+    Canvas twin(doc.Width(), doc.Height(), 300.0);
+    twin.GetLayer(0)->SetId(layer_id);
+    const auto same_pixels = [&]() {
+        return TestHash::HashCanvasPixels(twin) == TestHash::HashCanvasPixels(doc);
+    };
+    assert(doc.LayerCount() == 1 && same_pixels());
+
+    Coop::CoopAuthority authority(twin, Coop::RoomMode::Free);
+    uint32_t ref = 0;
+    size_t copies_sent = 0;
+    size_t tiles_committed = 0;
+    const std::unordered_map<uint64_t, TilePtr>* tracked = nullptr;
+    CanvasWidget::CoopEditHooks hooks;
+    hooks.allow_stroke = [](int) { return true; };
+    hooks.in_session = []() { return true; };
+    hooks.stroke_begin = [&](int layer, const BrushParams& params, Color32 color, const StrokePoint& first) {
+        Coop::StrokeBeginMsg begin{++ref, layer, params, color};
+        begin.copies = w.canvas.LiveStrokeCopies();
+        copies_sent = begin.copies.copies.size();
+        tracked = &w.canvas.LiveStrokeOldTiles();   // o que a sala acompanha durante o traço
+        const auto refused = authority.BeginRemoteStroke(kRoomGuestId, begin);
+        assert(!refused);
+        authority.AddRemotePoints(kRoomGuestId, Coop::StrokePointsMsg{ref, {first}});
+    };
+    hooks.stroke_point = [&](const StrokePoint& point) {
+        authority.AddRemotePoints(kRoomGuestId, Coop::StrokePointsMsg{ref, {point}});
+    };
+    hooks.stroke_end = [&](int, const std::unordered_map<uint64_t, TilePtr>& old_tiles) {
+        assert(&old_tiles == tracked);
+        const auto commit = authority.EndRemoteStroke(kRoomGuestId, ref);
+        assert(commit);
+        tiles_committed = commit->tiles.size();
+        for (const auto& [tx, ty] : commit->tiles) {
+            assert(old_tiles.count(SparseGrid::MakeKey(tx, ty)) == 1);
+        }
+    };
+    w.canvas.SetCoopEditHooks(std::move(hooks));
+
+    // Radial de 6 (seno e cosseno comuns) com estabilizador forte, passando perto do centro: as
+    // cópias se cruzam. A pausa antes de soltar deixa o catch-up pintar por conta própria.
+    CanvasSymmetryHandler::SetMode(w.canvas, SymmetryMode::Radial, kRoomRadialCount);
+    w.engine.SetStabilizerLevel(static_cast<int>(StabilizerLevel::S5));
+    const std::vector<Vec2> path = {w.center + Vec2(-120, -30), w.center + Vec2(-80, 10), w.center + Vec2(-40, -15),
+                                    w.center + Vec2(-8, 6)};
+    for (size_t i = 0; i < path.size(); ++i) {
+        w.Mouse(i == 0 ? QEvent::MouseButtonPress : QEvent::MouseMove, path[i]);
+    }
+    QElapsedTimer wait;
+    wait.start();
+    while (wait.elapsed() < kCatchUpWaitMs) {
+        QApplication::processEvents(QEventLoop::AllEvents, 5);
+    }
+    w.Mouse(QEvent::MouseButtonRelease, path.back());
+    QApplication::processEvents();
+    assert(copies_sent == kRoomRadialCount - 1);
+    assert(tiles_committed > 0 && w.PaintedPixels() > 0);
+    assert(same_pixels());
+    const size_t one_gesture = w.PaintedPixels();
+
+    // Reta com Shift, espelhada: também vai com as cópias.
+    w.engine.SetStabilizerLevel(0);
+    CanvasSymmetryHandler::SetMode(w.canvas, SymmetryMode::LeftRight, kDefaultRadialCount);
+    w.Drag({w.center + Vec2(-150, 90)});
+    w.Shift(true);
+    w.Drag({w.center + Vec2(-60, 130)});
+    w.Shift(false);
+    assert(copies_sent == 1);
+    assert(w.PaintedPixels() > one_gesture && same_pixels());
+
+    // Simetria desligada: o traço comum de sempre, sem cópias na mensagem.
+    CanvasSymmetryHandler::SetMode(w.canvas, SymmetryMode::Off, kDefaultRadialCount);
+    w.Drag(CornerStroke(w.center));
+    assert(copies_sent == 0 && same_pixels());
+
+    w.canvas.SetCoopEditHooks({});
+    while (w.UndoSteps() > 0) {
+        w.canvas.Undo();
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -530,7 +626,8 @@ int main(int argc, char** argv) {
     TestSymmetryWithRuler();
     TestFreeMirror();
     TestShiftLineIsMirrored();
+    TestRoomReplaysCopies();
 
-    std::cout << "[PASS] SymmetryUi: all 6 checks passed." << std::endl;
+    std::cout << "[PASS] SymmetryUi: all 7 checks passed." << std::endl;
     return 0;
 }

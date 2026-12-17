@@ -55,7 +55,7 @@ uint64_t CoopClient::SendTipOnce(const BrushTip& tip) {
 }
 
 uint32_t CoopClient::BeginLocalStroke(int32_t layer_id, const BrushParams& params, Color32 color,
-                                      const StrokePoint& first) {
+                                      const StrokePoint& first, const StrokeCopies& copies) {
     if (!SessionAlive()) {
         DiscardStrokeBatch();
         return 0;
@@ -72,6 +72,7 @@ uint32_t CoopClient::BeginLocalStroke(int32_t layer_id, const BrushParams& param
         }
     }
     begin.texture_hash = params.texture ? SendTipOnce(*params.texture) : 0;
+    begin.copies = copies;
     SendReliable(MsgType::StrokeBegin, Encode(begin));
     SendReliable(MsgType::StrokePoints, Encode(StrokePointsMsg{ref, {first}, my_id_}));
     return ref;
@@ -224,6 +225,19 @@ void CoopClient::RecordCommitLatency(const AppliedCommit& applied) {
     emit networkLatencyUpdated(last_rtt_ms_, last_sync_ms_);
 }
 
+void CoopClient::OnCommitApplied(const AppliedCommit& applied) {
+    RecordCommitLatency(applied);
+    if (applied.header.kind == CommitKind::Stroke) {
+        emit remoteStrokeCommitted(applied.header.author, applied.header.client_ref);
+    }
+    emit tilesChanged(applied.header.layer_id, applied.tiles);
+    // Pedido efêmero, como o do checksum: sem conexão, a conferência periódica da camada repete.
+    if (applied.needs_resync && conn_ && stage_ == Stage::Ready) {
+        ++diff_resync_requests_;
+        conn_->Send(MsgType::ResyncRequest, Encode(ResyncRequestMsg{applied.header.layer_id}));
+    }
+}
+
 void CoopClient::HandleCommit(const Frame& frame) {
     const auto commit = DecodeCommit(frame.payload);
     std::optional<AppliedCommit> applied;
@@ -232,11 +246,7 @@ void CoopClient::HandleCommit(const Frame& frame) {
         return;
     }
     if (applied) {
-        RecordCommitLatency(*applied);
-        if (applied->header.kind == CommitKind::Stroke) {
-            emit remoteStrokeCommitted(applied->header.author, applied->header.client_ref);
-        }
-        emit tilesChanged(applied->header.layer_id, applied->tiles);
+        OnCommitApplied(*applied);
     }
 }
 
@@ -248,11 +258,7 @@ void CoopClient::HandleCommitTile(const Frame& frame) {
         return;
     }
     if (applied) {
-        RecordCommitLatency(*applied);
-        if (applied->header.kind == CommitKind::Stroke) {
-            emit remoteStrokeCommitted(applied->header.author, applied->header.client_ref);
-        }
-        emit tilesChanged(applied->header.layer_id, applied->tiles);
+        OnCommitApplied(*applied);
     }
 }
 
@@ -298,7 +304,7 @@ void CoopClient::HandleRemoteStrokeBegin(const Frame& frame) {
                          (static_cast<quint32>(c.b) << 8) | static_cast<quint32>(c.a);
     const bool is_eraser = (StrokePaintMode(msg->params.mode, c) == BrushPaintMode::Eraser);
     emit remoteStrokeBegan(msg->author, msg->client_ref, msg->layer_id, msg->params.size, rgba,
-                           is_eraser);
+                           is_eraser, msg->copies);
 }
 
 void CoopClient::HandleRemoteStrokePoints(const Frame& frame) {

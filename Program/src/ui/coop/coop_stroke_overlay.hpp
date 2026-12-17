@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../brush/stroke_copy.hpp"
 #include "../../brush/stroke_point.hpp"
 
 #include <QElapsedTimer>
@@ -22,8 +23,9 @@ public:
     static constexpr int kStaleStrokeMs = 15000;
 
     void Bind(const Canvas* canvas) noexcept { bound_ = canvas; }
+    // `copies` (F41f): as cópias da simetria do traço; a prévia desenha o original e cada uma.
     void Begin(uint16_t author, uint32_t client_ref, double size_px,
-               uint32_t color_rgba, bool is_eraser);
+               uint32_t color_rgba, bool is_eraser, const StrokeCopies& copies = {});
     void AddPoints(uint16_t author, uint32_t client_ref, const std::vector<StrokePoint>& points);
     void End(uint16_t author, uint32_t client_ref);
     void ClearCommitted(uint16_t author, uint32_t client_ref);
@@ -45,6 +47,7 @@ private:
         bool ended = false;
         QElapsedTimer last_update;
         std::vector<QPointF> points;
+        StrokeCopies copies;
     };
 
     static uint64_t MakeKey(uint16_t author, uint32_t client_ref) noexcept;

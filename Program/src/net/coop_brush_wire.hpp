@@ -5,6 +5,7 @@
 // variação de carimbo.
 
 #include "../brush/brush_params.hpp"
+#include "../brush/stroke_copy.hpp"
 #include "coop_wire.hpp"
 
 #include <cmath>
@@ -19,5 +20,10 @@ inline bool FiniteWithin(double v, double limit) noexcept { return std::isfinite
 void WriteParams(Writer& w, const BrushParams& p);
 // Leitura completa e validada (faixas de cada campo); custom_tip e tip_frames voltam vazios.
 [[nodiscard]] bool ReadParams(Reader& r, BrushParams& p);
+
+// F41f: as cópias da simetria de um traço. Na leitura: no máximo kMaxStrokeCopies, centro dentro
+// de `max_center` e coeficientes de giro ou espelho (nenhum passa de 1).
+void WriteStrokeCopies(Writer& w, const StrokeCopies& copies);
+[[nodiscard]] bool ReadStrokeCopies(Reader& r, StrokeCopies& copies, double max_center);
 
 } // namespace Draw::Coop

@@ -3,6 +3,7 @@
 #include "../../brush/brush_engine.hpp"
 #include "../../tools/stroke_symmetry.hpp"
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 class QPainter;
@@ -15,8 +16,8 @@ class CanvasWidget;
 // F41e — simetria do traço no canvas. Cada cópia é pintada por um motor de pincel próprio (o motor
 // guarda o estado de um traço só), alimentado com os pontos do original transformados, sempre na
 // mesma ordem: o original e depois cada cópia. O gesto inteiro é um passo de desfazer.
-// Em sala do Draw Coop a simetria não vale (o anfitrião refaz só o traço original): avisa e pinta
-// só o original.
+// Em sala do Draw Coop (F41f) as cópias vão junto com o traço: o anfitrião refaz o original e cada
+// cópia na mesma ordem, e o gesto inteiro é um commit só (um desfazer na sala).
 
 // Espelho livre: a alça do ângulo fica a esta distância do centro (px de tela), sobre a 1ª linha.
 inline constexpr double kSymmetryAngleHandleDistancePx = 70.0;
@@ -32,6 +33,10 @@ struct CanvasSymmetryState {
     std::vector<std::unique_ptr<BrushEngine>> engines;   // um por cópia; reaproveitados entre traços
     std::vector<SymmetryCopy> stroke_copies;             // cópias do traço em andamento (vazio = nenhuma)
     int stroke_layer_id = 0;                             // camada do traço em andamento
+    // Draw Coop: o traço com cópias em andamento é de uma sala, e os retratos dos ladrilhos de
+    // antes do gesto inteiro (original e cópias), que a sala acompanha e recebe no fim do traço.
+    bool room_stroke = false;
+    std::unordered_map<uint64_t, TilePtr> room_old_tiles;
 };
 
 class CanvasSymmetryHandler {
@@ -51,6 +56,12 @@ public:
     // true = o traço tinha cópias.
     static bool EndStroke(CanvasWidget& w);
     [[nodiscard]] static bool StrokeHasCopies(const CanvasWidget& w);
+    // Draw Coop: as cópias do traço em andamento, como vão para a sala (vazio = traço comum).
+    [[nodiscard]] static StrokeCopies RoomCopies(const CanvasWidget& w);
+    // Draw Coop: os retratos do gesto inteiro; nullptr = não é um traço com cópias numa sala.
+    [[nodiscard]] static const std::unordered_map<uint64_t, TilePtr>* RoomOldTiles(const CanvasWidget& w);
+    // Draw Coop: depois de a sala receber o fim do traço, os retratos não ficam presos aqui.
+    static void ReleaseRoomTiles(CanvasWidget& w);
 
     // Ferramenta Régua: a alça do centro e, no espelho livre, a do ângulo. true = o evento era delas.
     static bool HandlePress(CanvasWidget& w, Vec2 canvas_pos);
@@ -69,7 +80,6 @@ private:
     static void AdoptOldTiles(CanvasWidget& w, const BrushEngine& engine);
     // Leva para a tela e para o desfazer o que o último passo da cópia `engine` pintou.
     static void Collect(CanvasWidget& w, const BrushEngine& engine);
-    [[nodiscard]] static StrokePoint Mapped(const CanvasWidget& w, const SymmetryCopy& copy, const StrokePoint& point);
 };
 
 } // namespace Draw

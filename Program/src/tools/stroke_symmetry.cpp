@@ -51,23 +51,6 @@ SymmetryCopy Rotation(int step, int count) noexcept {
 
 } // namespace
 
-Vec2 SymmetryCopy::Apply(Vec2 point, Vec2 center) const noexcept {
-    const Vec2 d = point - center;
-    return Vec2(center.x + m00 * d.x + m01 * d.y, center.y + m10 * d.x + m11 * d.y);
-}
-
-double SymmetryCopy::ApplyAzimuth(double azimuth_rad) const noexcept {
-    return reflects ? 2 * angle_rad - azimuth_rad : azimuth_rad + angle_rad;
-}
-
-double SymmetryCopy::ApplyTipAngleDeg(double tip_angle_deg, bool follows_direction) const noexcept {
-    if (follows_direction) {
-        return reflects ? -tip_angle_deg : tip_angle_deg;
-    }
-    const double angle_deg = RadToDeg(angle_rad);
-    return reflects ? 2 * angle_deg - tip_angle_deg : tip_angle_deg + angle_deg;
-}
-
 int ClampRadialCount(int count) noexcept {
     return std::clamp(count, kMinRadialCount, kMaxRadialCount);
 }

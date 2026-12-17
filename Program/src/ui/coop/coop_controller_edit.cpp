@@ -41,8 +41,9 @@ void CoopController::AttachParticipantToggle(QAction* act, uint16_t peer_id, boo
 
 void CoopController::AttachEditSession(Coop::CoopSession* session) {
     connect(session, &Coop::CoopSession::remoteStrokeBegan, this,
-            [this](quint16 author, quint32 ref, int, double size_px, quint32 rgba, bool is_eraser) {
-                window_.GetCanvasWidget()->CoopStrokes().Begin(author, ref, size_px, rgba, is_eraser);
+            [this](quint16 author, quint32 ref, int, double size_px, quint32 rgba, bool is_eraser,
+                   const StrokeCopies& copies) {
+                window_.GetCanvasWidget()->CoopStrokes().Begin(author, ref, size_px, rgba, is_eraser, copies);
                 RepaintIfShowingSession();
             });
     connect(session, &Coop::CoopSession::remoteStrokePoints, this,
@@ -69,9 +70,12 @@ void CoopController::InstallEditHooks() {
     hooks.stroke_begin = [this](int layer_id, const BrushParams& params, Color32 color,
                                 const StrokePoint& first) {
         if (session_ && joined_ && ShowingSessionCanvas()) {
-            local_stroke_ref_ = session_->BeginLocalStroke(layer_id, params, color, first);
-            session_->TrackLocalStroke(local_stroke_ref_, layer_id,
-                                       &window_.GetCanvasWidget()->LiveStrokeOldTiles());
+            // F41f: com simetria, as cópias vão no começo do traço e a sala acompanha os
+            // retratos do gesto inteiro.
+            const CanvasWidget* canvas = window_.GetCanvasWidget();
+            local_stroke_ref_ =
+                session_->BeginLocalStroke(layer_id, params, color, first, canvas->LiveStrokeCopies());
+            session_->TrackLocalStroke(local_stroke_ref_, layer_id, &canvas->LiveStrokeOldTiles());
         }
     };
     hooks.stroke_point = [this](const StrokePoint& point) {

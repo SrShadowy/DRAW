@@ -250,4 +250,43 @@ bool ReadParams(Reader& r, BrushParams& p) {
            FiniteWithin(p.tip_angle_deg, kMaxAbsAngle);
 }
 
+void WriteStrokeCopies(Writer& w, const StrokeCopies& copies) {
+    w.F64(copies.center.x);
+    w.F64(copies.center.y);
+    w.U8(static_cast<uint8_t>(copies.copies.size()));
+    for (const StrokeCopy& copy : copies.copies) {
+        w.F64(copy.m00);
+        w.F64(copy.m01);
+        w.F64(copy.m10);
+        w.F64(copy.m11);
+        w.U8(copy.reflects ? 1 : 0);
+        w.F64(copy.angle_rad);
+    }
+}
+
+bool ReadStrokeCopies(Reader& r, StrokeCopies& copies, double max_center) {
+    copies.center.x = r.F64();
+    copies.center.y = r.F64();
+    const uint8_t count = r.U8();
+    bool valid = r.Ok() && count <= kMaxStrokeCopies && FiniteWithin(copies.center.x, max_center) &&
+                 FiniteWithin(copies.center.y, max_center);
+    for (uint8_t i = 0; valid && i < count; ++i) {
+        StrokeCopy copy;
+        copy.m00 = r.F64();
+        copy.m01 = r.F64();
+        copy.m10 = r.F64();
+        copy.m11 = r.F64();
+        const uint8_t reflects = r.U8();
+        copy.angle_rad = r.F64();
+        copy.reflects = (reflects != 0);
+        valid = r.Ok() && reflects <= 1 && FiniteWithin(copy.angle_rad, kMaxAbsAngle) &&
+                FiniteWithin(copy.m00, kMaxStrokeCopyCoefficient) &&
+                FiniteWithin(copy.m01, kMaxStrokeCopyCoefficient) &&
+                FiniteWithin(copy.m10, kMaxStrokeCopyCoefficient) &&
+                FiniteWithin(copy.m11, kMaxStrokeCopyCoefficient);
+        copies.copies.push_back(copy);
+    }
+    return valid;
+}
+
 } // namespace Draw::Coop

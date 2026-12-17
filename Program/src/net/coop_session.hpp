@@ -56,9 +56,10 @@ public:
     [[nodiscard]] virtual uint16_t OwnerOf(int32_t layer_id) const = 0;
 
     // --- Traco do usuario local (a UI ja pintou a previa no Document()) ----------------
-    // Devolve o client_ref do traco. `first` e o primeiro ponto (BeginStroke).
+    // Devolve o client_ref do traco. `first` e o primeiro ponto (BeginStroke). `copies` (F41f):
+    // as cópias da simetria, que a UI também já pintou; sem cópias = traço comum.
     virtual uint32_t BeginLocalStroke(int32_t layer_id, const BrushParams& params, Color32 color,
-                                      const StrokePoint& first) = 0;
+                                      const StrokePoint& first, const StrokeCopies& copies = {}) = 0;
     virtual void AddLocalPoint(uint32_t client_ref, const StrokePoint& point) = 0;
     // Tiles que o traco EM ANDAMENTO ja pintou (BrushEngine::StrokeOldTiles do motor da previa,
     // vivo ate EndLocalStroke). Com isso, um commit atrasado de traco anterior nao apaga a previa
@@ -131,7 +132,7 @@ signals:
     void lineworkChanged(int layer_id);
     // Previa ao vivo do traco de outro participante (C2b: overlay por peer, nunca toca o Canvas).
     void remoteStrokeBegan(quint16 author, quint32 client_ref, int layer_id, double size_px,
-                           quint32 color_rgba, bool is_eraser);
+                           quint32 color_rgba, bool is_eraser, const Draw::StrokeCopies& copies);
     void remoteStrokePoints(quint16 author, quint32 client_ref,
                             const std::vector<Draw::StrokePoint>& points);
     void remoteStrokeEnded(quint16 author, quint32 client_ref);

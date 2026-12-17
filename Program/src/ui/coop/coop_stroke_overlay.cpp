@@ -33,6 +33,28 @@ QColor ToPreviewColor(uint32_t rgba, bool is_eraser) {
     return QColor(r, g, b, alpha);
 }
 
+// A linha do traço na tela; com `copy`, a linha como essa cópia da simetria a pinta.
+void DrawPolyline(QPainter& painter, const QTransform& canvas_to_screen, const std::vector<QPointF>& points,
+                  const StrokeCopy* copy, Vec2 center) {
+    const auto on_screen = [&](const QPointF& point) {
+        if (!copy) {
+            return canvas_to_screen.map(point);
+        }
+        const Vec2 mapped = copy->Apply(Vec2(point.x(), point.y()), center);
+        return canvas_to_screen.map(QPointF(mapped.x, mapped.y));
+    };
+    if (points.size() == 1) {
+        painter.drawPoint(on_screen(points.front()));
+        return;
+    }
+    QPainterPath path;
+    path.moveTo(on_screen(points.front()));
+    for (std::size_t i = 1; i < points.size(); ++i) {
+        path.lineTo(on_screen(points[i]));
+    }
+    painter.drawPath(path);
+}
+
 } // namespace
 
 uint64_t CoopStrokeOverlay::MakeKey(uint16_t author, uint32_t client_ref) noexcept {
@@ -40,7 +62,7 @@ uint64_t CoopStrokeOverlay::MakeKey(uint16_t author, uint32_t client_ref) noexce
 }
 
 void CoopStrokeOverlay::Begin(uint16_t author, uint32_t client_ref, double size_px,
-                              uint32_t color_rgba, bool is_eraser) {
+                              uint32_t color_rgba, bool is_eraser, const StrokeCopies& copies) {
     if (author == 0 || client_ref == 0) {
         return;
     }
@@ -52,6 +74,7 @@ void CoopStrokeOverlay::Begin(uint16_t author, uint32_t client_ref, double size_
     entry.is_eraser = is_eraser;
     entry.ended = false;
     entry.points.clear();
+    entry.copies = copies;
     entry.last_update.start();
 }
 
@@ -122,16 +145,12 @@ void CoopStrokeOverlay::Draw(QPainter& painter, const QTransform& canvas_to_scre
                  Qt::RoundCap, Qt::RoundJoin);
         painter.setPen(pen);
         painter.setBrush(Qt::NoBrush);
-        if (entry.points.size() == 1) {
-            painter.drawPoint(canvas_to_screen.map(entry.points.front()));
-            continue;
+        // Os pontos guardados estão no centro do pixel; o centro das cópias acompanha.
+        const Vec2 center = entry.copies.center + Vec2(kPixelCenter, kPixelCenter);
+        DrawPolyline(painter, canvas_to_screen, entry.points, nullptr, center);
+        for (const StrokeCopy& copy : entry.copies.copies) {
+            DrawPolyline(painter, canvas_to_screen, entry.points, &copy, center);
         }
-        QPainterPath path;
-        path.moveTo(canvas_to_screen.map(entry.points.front()));
-        for (std::size_t i = 1; i < entry.points.size(); ++i) {
-            path.lineTo(canvas_to_screen.map(entry.points[i]));
-        }
-        painter.drawPath(path);
     }
     painter.restore();
 }

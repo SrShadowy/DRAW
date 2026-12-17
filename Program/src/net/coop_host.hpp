@@ -59,6 +59,14 @@ public:
         return {stroke_point_frames_, stroke_points_};
     }
     void ResetStrokeCounters() noexcept { stroke_point_frames_ = 0; stroke_points_ = 0; }
+    // Diagnostico e testes: ladrilhos de commit difundidos (inteiros, só a diferença) e os bytes
+    // de pixels deles, por participante, desde a abertura da sala.
+    struct CommitTileCounters {
+        size_t full_tiles = 0;
+        size_t diff_tiles = 0;
+        size_t pixel_bytes = 0;
+    };
+    [[nodiscard]] CommitTileCounters CommitCounters() const noexcept { return commit_counters_; }
     // F35: participantes que caíram e ainda podem voltar (continuam na sala, sem conexão).
     [[nodiscard]] size_t SuspendedCount() const noexcept { return suspended_.size(); }
     // Diagnóstico e testes: quadros confiáveis enviados a um participante e ainda não confirmados.
@@ -81,8 +89,9 @@ public:
     [[nodiscard]] bool CanEditLayer(int32_t layer_id) const override;
     [[nodiscard]] uint16_t OwnerOf(int32_t layer_id) const override;
     uint32_t BeginLocalStroke(int32_t layer_id, const BrushParams& params, Color32 color,
-                              const StrokePoint& first) override;
+                              const StrokePoint& first, const StrokeCopies& copies = {}) override;
     void AddLocalPoint(uint32_t client_ref, const StrokePoint& point) override;
+    void TrackLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles* live_old_tiles) override;
     void EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles& old_tiles) override;
     void RequestAddLayer(const std::string& name, int32_t above_layer_id,
                          LayerType type = LayerType::Raster) override;
@@ -270,6 +279,8 @@ private:
     uint32_t next_local_ref_ = 0;
     size_t stroke_point_frames_ = 0;   // diagnostico: um quadro por lote de pontos
     size_t stroke_points_ = 0;
+    CommitTileCounters commit_counters_;
+    StrokeBase local_stroke_base_;   // marca do começo do traço do próprio anfitrião
     LayerTree last_tree_;   // ultima LAYER_TREE difundida (ou a do documento ao abrir a sala)
     std::unordered_map<uint64_t, BrushTipPtr> tip_cache_;
     std::deque<uint64_t> tip_cache_order_;

@@ -23,6 +23,9 @@ namespace Draw::Coop {
 struct AppliedCommit {
     CommitMsg header;
     std::vector<std::pair<int32_t, int32_t>> tiles;   // para repintar
+    // Algum ladrilho veio como diferença e o resultado não bateu com o CRC do Host (a base daqui
+    // não era a dele): esse ladrilho ficou como estava e a camada precisa ser pedida de novo.
+    bool needs_resync = false;
 };
 
 class CoopReplica {
@@ -87,6 +90,10 @@ private:
         std::vector<TilePtr> tiles;   // nullptr = tile removido (Empty)
         std::vector<TilePtr> wet_tiles;   // F21h: umidade oficial de cada tile (nullptr = seco)
         std::vector<uint32_t> versions;
+        // Protocolo 9: `tiles[i]` é só a diferença para o conteúdo oficial anterior (ZlibXor), e o
+        // CRC que o conteúdo novo precisa ter.
+        std::vector<uint8_t> is_diff;
+        std::vector<uint32_t> content_crcs;
     };
     // Meu traco ainda nao confirmado pelo Host. `old_tiles` e a BASE OFICIAL de cada tile que a
     // previa tocou: comeca com os tiles de antes do traco e e atualizada quando um commit anterior
@@ -102,6 +109,11 @@ private:
     // Um traco meu ainda pendente pintou este tile? Entao o commit vira a nova base dele e o tile
     // local (oficial anterior + minha previa) fica: sobrescrever apagaria a previa sob a caneta.
     [[nodiscard]] bool RebaseIfPreviewed(int32_t layer_id, uint64_t key, const TilePtr& official);
+    // O conteúdo OFICIAL do ladrilho antes do commit que está sendo aplicado: a base do meu traço
+    // mais antigo que ainda o cobre com prévia (`confirmed` é o que o commit acabou de confirmar),
+    // ou o próprio ladrilho quando não há prévia minha nele. nullptr = ladrilho vazio.
+    [[nodiscard]] const Tile* OfficialBase(const PendingStroke* confirmed, const Layer& layer,
+                                           uint64_t key) const;
     void WriteTile(SparseGrid& grid, int32_t tx, int32_t ty, const TilePtr& tile);
     [[nodiscard]] static bool DecodeCommitPayload(TileEncoding encoding, const Bytes& data, TilePtr& out);
     void UndoLeftovers(const PendingStroke& confirmed, const PendingCommit& commit,

@@ -30,6 +30,7 @@ uint32_t SnapshotCrc32(const Bytes& bytes) {
 void CoopHost::StartSnapshot(uint64_t key, Peer& peer) {
     peer.snapshot = std::make_unique<SnapshotSend>();
     if (authority_) {
+        authority_->NoteDocumentSent();   // o documento vai com os traços abertos como estão agora
         // Estado da sala no MESMO instante da copia: o que mudar depois vai pela fila de edicoes.
         peer.snapshot->has_room_state = true;
         peer.snapshot->base_seq = authority_->LastSeq();

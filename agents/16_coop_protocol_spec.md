@@ -37,7 +37,7 @@ Cabeçalho fixo de **12 bytes**, seguido de `payload_len` bytes:
 | Campo | Tipo | Valor |
 |---|---|---|
 | `magic` | `u32` | `0x504F4344` (`"DCOP"`) |
-| `version` | `u16` | `3` (`kProtocolVersion`; 2 desde a F17, 3 desde a F35) |
+| `version` | `u16` | `9` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`; 9 desde a F41f) |
 | `type` | `u16` | tabela §5 |
 | `payload_len` | `u32` | `≤ kMaxFramePayload` |
 
@@ -140,12 +140,38 @@ como **uma** atualização atômica.
 - **Camadas (C3)**: só o Host aloca `Layer::Id()` (I1). `CropCanvas` → novo snapshot para todos.
 - **Ferramentas não-traço (C4)**: `DELTA_SUBMIT` com `base_version`; Host aceita só se todas as
   versões batem (compare-and-swap), senão `REJECTED(conflito)` + reenvio dos tiles atuais.
+- **Simetria do traço (F41f, protocolo 9)**: `STROKE_BEGIN` leva, no fim, as cópias da simetria:
+  o centro (`f64 x, y`), a quantidade (`u8`, no máximo 15) e, por cópia, os quatro coeficientes da
+  transformação (`f64`, nenhum passa de 1), se é espelho (`u8`) e o ângulo (`f64`). Sem simetria a
+  quantidade é 0. O Host tem um motor por cópia e entrega cada ponto ao original e depois a cada
+  cópia, a mesma ordem de quem pintou (`brush/stroke_copy.hpp` nos dois lados). O gesto inteiro é
+  um `COMMIT` só, com os retratos de antes do gesto: um desfazer na sala tira o original e as
+  cópias. A prévia de quem assiste desenha a linha do original e a de cada cópia.
+- **Commit de traço só com a diferença (protocolo 9)**: `COMMIT_TILE` leva o CRC-32 do conteúdo
+  (`u32`, depois da versão) e os pixels podem vir como `ZlibXor` (2): zlib da diferença (XOR) para o
+  conteúdo que o ladrilho tinha antes do commit. O Host só usa isso em **traço** (de convidado ou
+  dele), e só no ladrilho em que todos os participantes têm o conteúdo de antes: nenhum commit
+  nesse ladrilho desde que o traço começou, nenhum outro traço aberto por cima dele, nenhum
+  documento ou ladrilho avulso enviado a alguém desde então, e menos da metade do ladrilho mudou.
+  Fora disso, e em delta, desfazer, refazer, mesclar e reenvio, o ladrilho vai inteiro (`Zlib`).
+  Quem recebe aplica a diferença sobre o conteúdo oficial que tem (o próprio ladrilho, ou a base
+  do traço dele ainda não confirmado que cobre o ladrilho) e confere o CRC. Se não bate, o ladrilho
+  e a versão dele ficam como estavam e ele manda `RESYNC_REQUEST` da camada. A umidade nunca vai
+  como diferença.
 - **Liquify (F22d)**: vai por `DELTA_SUBMIT`, sem mensagem própria. Cada gesto é aplicado ao soltar
   (um delta por camada, no mesmo gesto). A prévia fica no documento de quem deforma só durante o
   gesto; se a sala escreve nesses tiles no meio dele, o convidado refaz a prévia por cima do que
   chegou e o anfitrião aplica o gesto na hora. Camada com máscara não entra; a umidade não deforma.
 - `DELTA_SUBMIT` acima de 1 MiB vai em partes (`more = 1`, mesmo `client_ref`), aplicadas de uma vez na última. `RESYNC_REQUEST` devolve todas as posições de tile do canvas, inclusive vazias.
 - **Desfazer (C4)**: só o próprio commit, só se nenhum tile dele mudou de versão depois.
+  O Host guarda como desfazer os últimos 64 commits **de cada participante** (antes de 2026-12-17
+  eram 64 da sala inteira, e o traço de um tirava da fila o de outro). O total de ladrilhos
+  guardados tem teto (1024, 256 MiB): passando dele sai o registro mais antigo de quem mais
+  guarda, nunca o que acabou de entrar.
+- **O que o desfazer da sala não cobre**: estrutura de camadas (criar, apagar, mover, mesclar,
+  duplicar, propriedades) e edição de Linework. O `Ctrl+Z` passa por cima delas e desfaz a última
+  mudança de pixels de quem pediu. A edição de Linework chega como commit de traço, mas não entra
+  na fila de desfazer do convidado (o Host não guarda como desfazê-la).
 - **Histórico local**: em sessão, `HistoryManager::Undo/Redo` fica **desativado** (I7); vale só o
   par `UNDO_REQUEST`/`REDO_REQUEST` acima. Ambos exigem que o `seq` alvo seja do próprio autor e
   que as versões dos tiles ainda batam (CAS). O UNDO guarda o tile retirado para o REDO poder

@@ -11,6 +11,34 @@ constexpr int kTileZlibLevel = 1;
 constexpr uint64_t kFnvOffsetBasis = 14695981039346656037ULL;
 constexpr uint64_t kFnvPrime = 1099511628211ULL;
 constexpr int kBitsPerByte = 8;
+// A diferença só vai quando mudou no máximo 1/2 dos bytes do ladrilho: acima disso ela não fica
+// menor que o ladrilho inteiro de forma confiável.
+constexpr size_t kDiffMaxChangedDivisor = 2;
+
+const uint8_t* PixelBytes(const Tile& tile) noexcept {
+    return reinterpret_cast<const uint8_t*>(tile.Data());
+}
+
+// XOR dos dois ladrilhos em `delta`; devolve quantos bytes mudaram.
+size_t XorTiles(const Tile& tile, const Tile& previous, Bytes& delta) {
+    delta.resize(Tile::BYTE_SIZE);
+    const uint8_t* now = PixelBytes(tile);
+    const uint8_t* was = PixelBytes(previous);
+    size_t changed = 0;
+    for (size_t i = 0; i < Tile::BYTE_SIZE; ++i) {
+        delta[i] = now[i] ^ was[i];
+        changed += delta[i] != 0 ? 1 : 0;
+    }
+    return changed;
+}
+
+bool Deflate(const uint8_t* raw, Bytes& data) {
+    uLongf len = compressBound(static_cast<uLong>(Tile::BYTE_SIZE));
+    data.resize(len);
+    const int z = compress2(data.data(), &len, raw, static_cast<uLong>(Tile::BYTE_SIZE), kTileZlibLevel);
+    data.resize(z == Z_OK ? len : 0);
+    return z == Z_OK;
+}
 
 void MixU32(uint64_t& h, uint32_t v) noexcept {
     for (size_t i = 0; i < sizeof(v); ++i) {
@@ -37,6 +65,37 @@ void EncodeTilePayload(const Tile* tile, TileEncoding& encoding, Bytes& data) {
     }
     data.resize(len);
     encoding = TileEncoding::Zlib;
+}
+
+void EncodeCommitPixels(const Tile* tile, const Tile* previous, CommitTileMsg& msg) {
+    msg.content_crc = 0;
+    if (!tile || tile->IsCompletelyTransparent() || !previous) {
+        EncodeTilePayload(tile, msg.encoding, msg.data);
+        return;
+    }
+    Bytes delta;
+    const size_t changed = XorTiles(*tile, *previous, delta);
+    if (changed * kDiffMaxChangedDivisor > Tile::BYTE_SIZE || !Deflate(delta.data(), msg.data)) {
+        EncodeTilePayload(tile, msg.encoding, msg.data);
+        return;
+    }
+    msg.encoding = TileEncoding::ZlibXor;
+    msg.content_crc = TileCrc32(*tile);
+}
+
+void ApplyTileDiff(Tile& diff, const Tile* base) noexcept {
+    if (!base) {
+        return;   // base vazia: a diferença já é o conteúdo
+    }
+    auto* out = reinterpret_cast<uint8_t*>(diff.Data());
+    const uint8_t* was = PixelBytes(*base);
+    for (size_t i = 0; i < Tile::BYTE_SIZE; ++i) {
+        out[i] ^= was[i];
+    }
+}
+
+uint32_t TileCrc32(const Tile& tile) noexcept {
+    return static_cast<uint32_t>(crc32(0L, PixelBytes(tile), static_cast<uInt>(Tile::BYTE_SIZE)));
 }
 
 bool DecodeTilePayload(TileEncoding encoding, const Bytes& data, Tile& out) {

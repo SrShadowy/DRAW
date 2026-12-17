@@ -22,12 +22,14 @@ uint16_t CoopHost::OwnerOf(int32_t layer_id) const {
 }
 
 uint32_t CoopHost::BeginLocalStroke(int32_t layer_id, const BrushParams& params, Color32 color,
-                                    const StrokePoint& first) {
+                                    const StrokePoint& first, const StrokeCopies& copies) {
     // O anfitriao pinta direto no documento oficial; repassa a previa aos convidados prontos (C2b).
     const uint32_t ref = ++next_local_ref_;
     if (authority_) {
-        Broadcast(MsgType::StrokeBegin,
-                  Encode(StrokeBeginMsg{ref, layer_id, params, color, 0, kHostPeerId}), kHostPeerId);
+        local_stroke_base_ = authority_->BaseNow();
+        StrokeBeginMsg begin{ref, layer_id, params, color, 0, kHostPeerId};
+        begin.copies = copies;
+        Broadcast(MsgType::StrokeBegin, Encode(begin), kHostPeerId);
         Broadcast(MsgType::StrokePoints, Encode(StrokePointsMsg{ref, {first}, kHostPeerId}),
                   kHostPeerId);
     }
@@ -41,7 +43,16 @@ void CoopHost::AddLocalPoint(uint32_t client_ref, const StrokePoint& point) {
     }
 }
 
+void CoopHost::TrackLocalStroke(uint32_t /*client_ref*/, int32_t layer_id, const OldTiles* live_old_tiles) {
+    if (authority_) {
+        authority_->SetHostLiveStroke(layer_id, live_old_tiles);
+    }
+}
+
 void CoopHost::EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles& old_tiles) {
+    if (authority_) {
+        authority_->SetHostLiveStroke(-1, nullptr);
+    }
     if (!authority_ || !config_.document->FindLayerById(layer_id)) {
         return;
     }
@@ -52,7 +63,7 @@ void CoopHost::EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTi
         tiles.emplace_back(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
     }
     const CommitResult commit =
-        authority_->CommitLocal(layer_id, tiles, &old_tiles, CommitKind::Stroke);
+        authority_->CommitLocal(layer_id, tiles, &old_tiles, CommitKind::Stroke, &local_stroke_base_);
     RecordHostUndo(commit);
     BroadcastCommit(commit);
 }
@@ -211,7 +222,8 @@ void CoopHost::HandleStrokeBegin(Peer& peer, const Frame& frame) {
     const quint32 rgba = (static_cast<quint32>(c.r) << 24) | (static_cast<quint32>(c.g) << 16) |
                          (static_cast<quint32>(c.b) << 8) | static_cast<quint32>(c.a);
     emit remoteStrokeBegan(begin->author, begin->client_ref, begin->layer_id, begin->params.size,
-                           rgba, StrokePaintMode(begin->params.mode, c) == BrushPaintMode::Eraser);
+                           rgba, StrokePaintMode(begin->params.mode, c) == BrushPaintMode::Eraser,
+                           begin->copies);
 }
 
 void CoopHost::HandleStrokePoints(Peer& peer, const Frame& frame) {
@@ -290,9 +302,13 @@ void CoopHost::BroadcastCommit(const CommitResult& commit) {
         msg.tx = commit.tiles[i].first;
         msg.ty = commit.tiles[i].second;
         msg.version = commit.versions[i];
-        EncodeTilePayload(layer ? layer->Grid().GetTile(msg.tx, msg.ty) : nullptr, msg.encoding, msg.data);
+        // Só a diferença, quando o commit traz o conteúdo de antes que todos têm (protocolo 9).
+        const Tile* previous = i < commit.previous.size() ? commit.previous[i].get() : nullptr;
+        EncodeCommitPixels(layer ? layer->Grid().GetTile(msg.tx, msg.ty) : nullptr, previous, msg);
         EncodeTilePayload(layer ? layer->WetGrid().GetTile(msg.tx, msg.ty) : nullptr, msg.wet_encoding,
                           msg.wet_data);
+        commit_counters_.pixel_bytes += msg.data.size();
+        ++(msg.encoding == TileEncoding::ZlibXor ? commit_counters_.diff_tiles : commit_counters_.full_tiles);
         frames.push_back(Encode(msg));
     }
     BroadcastEdit(MsgType::Commit, Encode(commit.header));

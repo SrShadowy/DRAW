@@ -904,8 +904,8 @@ apresentação (I7). Simetria e encaixe mudam pixels e precisam ser determiníst
     carimbos, melhor de 5):* 1 traço 2,07 ms · 2 traços 2,81 ms · 8 traços 7,68 ms · 16 traços
     13,64 ms. Cresce quase em linha reta, perto de 0,75 ms por cópia neste traço. Pincel grande
     não foi medido.
-  - *Limites declarados:* (1) **em sala do Draw Coop a simetria não vale** (o anfitrião refaz só o
-    traço original): avisa e pinta só o original — fica para a F41f; (2) **a gravação de replay
+  - *Limites declarados:* (1) ~~em sala do Draw Coop a simetria não vale~~ — resolvido em
+    2026-12-17, ver F41f; (2) **a gravação de replay
     guarda só o traço original** — o replay precisa saber que o traço era simétrico, também F41f;
     por isso a caixa segue aberta; (3) com cópias não há forma automática (F26) nem a reta com
     Shift é copiada; (4) a ponta do pincel é girada, não espelhada como imagem: ponta assimétrica
@@ -915,6 +915,34 @@ apresentação (I7). Simetria e encaixe mudam pixels e precisam ser determiníst
 - [ ] **F41f — Coop e persistência.** Simetria e encaixe viajam como parâmetros do traço (versão
   nova do fio se o formato mudar); guias/board são locais (não entram no `.draw`). Nos dois lados o
   traço termina com os mesmos pixels.
+  - *Entregue (2026-12-17), a pedido do usuário: simetria na sala do Draw Coop.* O encaixe na guia
+    já ia para a sala (o ponto é encaixado antes do `StrokePoint`). A caixa segue aberta pela
+    persistência: a gravação de replay ainda guarda só o traço original.
+  - *Como foi feito:* a cópia do traço virou tipo do motor (`brush/stroke_copy.*`: a transformação,
+    o ponto e os parâmetros do pincel vistos pela cópia); `tools/stroke_symmetry.*` continua dono
+    dos modos e usa esse tipo. `STROKE_BEGIN` leva o centro e as cópias (**protocolo 9**; todos na
+    sala precisam da mesma versão do programa). O anfitrião (`CoopAuthority`) tem um motor por
+    cópia e entrega cada ponto ao original e depois a cada cópia, a mesma ordem da tela; guarda o
+    primeiro retrato de cada ladrilho, colhido nessa ordem, e fecha o gesto num commit só. Na tela,
+    com cópias numa sala, o que a sala acompanha durante o traço e recebe no fim são os retratos do
+    gesto inteiro (`CanvasSymmetryHandler::RoomOldTiles`), não só os do motor do original. A prévia
+    de quem assiste (`CoopStrokeOverlay`) desenha a linha do original e a de cada cópia.
+  - *Verificado:* `CoopSymmetry` (conjunto `CoopLoopback`, anfitrião e convidado de verdade):
+    radial de 6 com as cópias se cruzando sobre tinta que já estava lá — os dois lados iguais ao
+    gesto feito sem rede; um desfazer na sala devolve o documento de antes e refazer volta; gesto do
+    anfitrião chega ao convidado; segundo gesto antes da confirmação do primeiro; com o Dedo (que
+    muda com a ordem das cópias) a sala dá o resultado da ordem de quem pintou; mensagem com mais
+    de 15 cópias, coeficiente maior que 1 ou centro inválido é recusada. `SymmetryUi` caso 7: na
+    janela real, os ganchos da sala alimentam um `CoopAuthority` sobre um documento gêmeo, e os
+    dois terminam com os mesmos pixels com estabilizador S-5 (tiques de catch-up), na reta com
+    Shift e com a simetria desligada. CTest 53/53 (139 testes).
+  - *Limites declarados:* (1) custo: o anfitrião passa a pintar todas as cópias do traço de um
+    convidado (até 16 traços por gesto); o tempo no anfitrião não foi medido, vale a medição por
+    cópia da F41e; (2) o seno e o cosseno do azimute da caneta inclinada são calculados nos dois
+    lados: entre Linux e Windows podem diferir no último bit, e aí o resultado oficial do
+    anfitrião substitui a prévia ao soltar (não testado no Wine); (3) duas janelas de verdade numa
+    sala e caneta de verdade não foram testadas; (4) pintar na máscara segue fora da sala, com ou
+    sem simetria.
 
 - [ ] **F41g — Várias réguas e linhas de simetria independentes** (registrada em 2026-12-12).
   Hoje há uma régua por vez (`StrokeGuide` guarda um par de pontos) e as linhas do espelho livre
@@ -1694,6 +1722,50 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
 - [ ] **Importar brush** (`.sut`, Clip Studio) — peso G. O `.sut` é um arquivo SQLite (tabelas de
   parâmetros + ponta PNG embutida): exige ler SQLite (dependência nova, também no build Windows) e
   mapear parâmetros sem documentação aberta.
+- [x] **F14 (coop), desfazer na sala** — **corrigido em 2026-12-17**, a partir do relato do
+  usuário ("às vezes não funciona, depende da ação"). Dois defeitos: (1) o anfitrião guardava os
+  últimos 64 commits da sala inteira, então com mais gente pintando o traço de um saía da fila
+  pelo trabalho dos outros e o `Ctrl+Z` voltava como conflito — agora são 64 **por participante**
+  (`kMaxUndoRecordsPerAuthor`), com teto de 1024 ladrilhos guardados (256 MiB; passa do teto, sai
+  o registro mais antigo de quem mais guarda); (2) edição de Linework de um convidado entrava na
+  fila de desfazer dele sem o anfitrião saber desfazê-la, e o `Ctrl+Z` seguinte era gasto num
+  pedido recusado — agora fica fora da fila (`CoopReplica::Apply`). Teste `CoopUndoQuota`
+  (conjunto `CoopModel`). **Segue sem desfazer na sala:** estrutura de camadas e Linework (o
+  `Ctrl+Z` passa por cima). Não medido: memória do anfitrião com a fila cheia numa sala real.
+- [ ] **F14 (coop), peso do commit na rede** — medido em 2026-12-17 com
+  `coop_commit_size_probe` (Debug, por participante, ladrilho de 256 px): caneta de 12 px em
+  camada vazia 28,0 KB (6 ladrilhos); **a mesma caneta sobre pintura 1 219 KB**; pincel de 180 px
+  sobre pintura 3 072 KB (15 ladrilhos); imagem colada do tamanho da folha 13 193 KB (64
+  ladrilhos). Hoje cada ladrilho tocado vai inteiro (zlib 1) para todos, inclusive de volta ao
+  autor. Candidatos medidos: mandar só a diferença para a versão anterior (XOR + zlib 1) — caneta
+  sobre pintura **48,8 KB** (25 vezes menos), pincel grande 931 KB (3,3 vezes menos), imagem
+  colada sem ganho; zlib 6 — 23 % a 27 % menos em tudo que é pintura, com mais tempo de
+  compactação (não medido). Candidato não medido: não devolver os ladrilhos ao autor (só a
+  versão e um hash). Qualquer um deles muda o formato do `COMMIT_TILE` (versão nova do protocolo).
+  - *Entregue (2026-12-17), a pedido do usuário: commit de traço só com a diferença*, dentro do
+    protocolo 9 (que ainda não tinha saído). Regras em `agents/16_coop_protocol_spec.md`. O
+    anfitrião decide por ladrilho (`CoopAuthority::SharedPrevious`): o retrato de antes do traço
+    só serve de base se todos têm esse conteúdo. O convidado aplica sobre a base oficial
+    (`CoopReplica::OfficialBase`) e confere o CRC; se não fecha, pede a camada de novo.
+  - *Medição depois (mesma sonda, agora chamando `EncodeCommitPixels`, Debug, por participante):*
+    caneta de 12 px sobre pintura 1 219 088 B → **48 762 B** (compactar no anfitrião: 6,53 ms →
+    0,99 ms); pincel de 180 px sobre pintura 3 071 958 B → **930 734 B** (15,66 ms → 5,16 ms);
+    caneta em camada vazia e pintura nova na folha toda: iguais a antes (vão inteiros). Na sala de
+    verdade do teste `CoopCommitDiff` (camada de ruído, caneta de 12 px, 3 ladrilhos): 27 530 B
+    contra 815 322 B inteiros.
+  - *Verificado:* `CoopCommitDiff` (conjunto `CoopLoopback`, anfitrião e dois convidados): traço
+    de convidado e de anfitrião iguais ao traço sem rede, todos os ladrilhos como diferença, sem
+    pedido de camada; dois traços seguidos sem esperar a sala; dois convidados no mesmo ladrilho ao
+    mesmo tempo (vai inteiro, sem pedido de camada); quem entra com um traço pela metade recebe
+    esse traço inteiro; ladrilho adulterado num convidado → a diferença não fecha, um pedido de
+    camada, e ele termina igual. O resto da suíte de sala roda com a diferença ligada. CTest 53/53
+    (141 testes).
+  - *Segue aberto:* delta (balde, mover, filtros, liquify, colar), desfazer e refazer ainda vão
+    com o ladrilho inteiro, e tudo ainda volta para o autor; zlib 6 não foi adotado. *Limites:*
+    quando a diferença não fecha, vem a camada inteira de novo (não só o ladrilho) — acontece se o
+    documento de alguém tem uma prévia de ferramenta naquele ladrilho (transformar, liquify no
+    meio do gesto) quando chega o traço de outra pessoa; não medido: tempo de aplicar e conferir no
+    convidado, velocidade real pelo relay, Wine.
 - [ ] **F8**: editar 1 nó com área suja ampla custa 104,8 ms; cachear as amostras por traço.
 - [ ] **F8**: Eraser por segmento, mover/transformar Linework.
 - [x] **F8**: SelPen/SelErs — **entregue em 2026-12-13** como Caneta de Seleção e Borracha de

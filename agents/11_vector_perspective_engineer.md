@@ -45,7 +45,10 @@ gesto inteiro é um passo de desfazer.
 - Combina com a régua e a perspectiva: o traço é encaixado e depois copiado.
 - "Ligar/desligar simetria do traço" é atalho editável (sem tecla de fábrica) e devolve o último
   modo.
-- Em sala do Draw Coop a simetria não vale: o programa avisa e pinta só o traço original.
+- Em sala do Draw Coop a simetria vale (F41f, 2026-12-17): o traço vai para a sala com as cópias, o
+  anfitrião refaz o original e cada cópia na mesma ordem, e os dois lados terminam com os mesmos
+  pixels. O `Ctrl+Z` da sala tira o gesto inteiro. Quem assiste vê, durante o traço, a linha do
+  original e a de cada cópia. Todos na sala precisam da mesma versão do programa (protocolo 9).
 - Com simetria ligada não há forma automática.
 - A reta com `Shift` (do último ponto até o clique) também sai em todas as cópias; a reta e as
   cópias dela são um passo de desfazer, "Linha Reta" (pedido de 2026-12-17; antes só a original

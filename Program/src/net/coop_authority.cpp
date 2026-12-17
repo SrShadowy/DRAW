@@ -8,6 +8,25 @@ namespace Draw::Coop {
 
 namespace {
 
+// Motor de um traço remoto (o original ou uma cópia da simetria), pronto para o primeiro ponto.
+std::unique_ptr<BrushEngine> MakeStrokeEngine(const BrushParams& params, Color32 color, int32_t layer_id) {
+    auto engine = std::make_unique<BrushEngine>();
+    engine->SetParams(params);
+    engine->SetActiveColor(color);
+    engine->SetStabilizerLevel(static_cast<int>(params.stabilizer));
+    engine->SetTargetLayerId(layer_id);
+    return engine;
+}
+
+// Mesma sequencia do replay deterministico: BeginStroke(p0), UpdateStroke(p1..), EndStroke.
+void StepStroke(BrushEngine& engine, Canvas& canvas, const StrokePoint& point) {
+    if (!engine.IsInStroke()) {
+        engine.BeginStroke(canvas, point);
+    } else {
+        engine.UpdateStroke(canvas, point);
+    }
+}
+
 // Insere sem roubar a camada ativa de quem esta usando este Canvas (InsertLayer a troca).
 void InsertKeepingActive(Canvas& canvas, size_t index, LayerPtr layer) {
     const Layer* active = canvas.ActiveLayer();
@@ -90,21 +109,29 @@ std::optional<RejectedReason> CoopAuthority::BeginRemoteStroke(uint16_t peer, co
         return RejectedReason::NotAllowed;
     }
     RemoteStroke stroke;
-    stroke.engine = std::make_unique<BrushEngine>();
-    stroke.engine->SetParams(begin.params);
-    stroke.engine->SetActiveColor(begin.color);
-    stroke.engine->SetStabilizerLevel(static_cast<int>(begin.params.stabilizer));
-    stroke.engine->SetTargetLayerId(begin.layer_id);
+    stroke.engine = MakeStrokeEngine(begin.params, begin.color, begin.layer_id);
     stroke.client_ref = begin.client_ref;
     stroke.layer_id = begin.layer_id;
+    stroke.base = BaseNow();
+    stroke.copies = begin.copies;
+    for (const StrokeCopy& copy : stroke.copies.copies) {
+        stroke.copy_engines.push_back(MakeStrokeEngine(copy.MapParams(begin.params), begin.color, begin.layer_id));
+    }
     strokes_.emplace(peer, std::move(stroke));
     return std::nullopt;
 }
 
-void CoopAuthority::CollectDirty(RemoteStroke& stroke, std::vector<std::pair<int32_t, int32_t>>& out) {
-    for (const auto& tile : stroke.engine->LastDirtyTiles()) {
+void CoopAuthority::CollectDirty(RemoteStroke& stroke, const BrushEngine& engine,
+                                 std::vector<std::pair<int32_t, int32_t>>& out) {
+    for (const auto& tile : engine.LastDirtyTiles()) {
         stroke.touched.insert(tile);
         out.push_back(tile);   // repintar mesmo se ja tocado: o tile mudou neste lote
+    }
+    if (stroke.copy_engines.empty()) {
+        return;   // traço comum: os retratos do motor único já são os de antes do traço
+    }
+    for (const auto& [key, old_tile] : engine.StrokeOldTiles()) {
+        stroke.gesture_old_tiles.emplace(key, old_tile);   // não troca o que já está guardado
     }
 }
 
@@ -119,14 +146,15 @@ std::vector<std::pair<int32_t, int32_t>> CoopAuthority::AddRemotePoints(uint16_t
     if (!canvas_.FindLayerById(stroke.layer_id)) {
         return dirty;   // camada sumiu no meio do traco: o END fecha sem tiles
     }
-    // Mesma sequencia do replay deterministico: BeginStroke(p0), UpdateStroke(p1..), EndStroke.
+    // Cada ponto vai ao original e depois a cada cópia, a ordem de quem pintou (F41f).
     for (const StrokePoint& pt : points.points) {
-        if (!stroke.engine->IsInStroke()) {
-            stroke.engine->BeginStroke(canvas_, pt);
-        } else {
-            stroke.engine->UpdateStroke(canvas_, pt);
+        StepStroke(*stroke.engine, canvas_, pt);
+        CollectDirty(stroke, *stroke.engine, dirty);
+        for (size_t i = 0; i < stroke.copy_engines.size(); ++i) {
+            BrushEngine& copy_engine = *stroke.copy_engines[i];
+            StepStroke(copy_engine, canvas_, stroke.copies.copies[i].MapPoint(pt, stroke.copies.center));
+            CollectDirty(stroke, copy_engine, dirty);
         }
-        CollectDirty(stroke, dirty);
     }
     return dirty;
 }
@@ -138,15 +166,28 @@ std::optional<CommitResult> CoopAuthority::EndRemoteStroke(uint16_t peer, uint32
     }
     RemoteStroke stroke = std::move(it->second);
     strokes_.erase(it);
-    if (stroke.engine->IsInStroke() && canvas_.FindLayerById(stroke.layer_id)) {
+    const bool layer_alive = canvas_.FindLayerById(stroke.layer_id) != nullptr;
+    std::vector<std::pair<int32_t, int32_t>> last_dirty;   // o commit leva `touched`, não isto
+    if (stroke.engine->IsInStroke() && layer_alive) {
         stroke.engine->EndStroke(canvas_);
     }
-    for (const auto& [key, old_tile] : stroke.engine->StrokeOldTiles()) {
+    CollectDirty(stroke, *stroke.engine, last_dirty);
+    for (const auto& copy_engine : stroke.copy_engines) {
+        if (copy_engine->IsInStroke() && layer_alive) {
+            copy_engine->EndStroke(canvas_);
+        }
+        CollectDirty(stroke, *copy_engine, last_dirty);
+    }
+    const auto& old_tiles =
+        stroke.copy_engines.empty() ? stroke.engine->StrokeOldTiles() : stroke.gesture_old_tiles;
+    for (const auto& [key, old_tile] : old_tiles) {
         stroke.touched.insert({SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key)});
     }
     const std::vector<std::pair<int32_t, int32_t>> tiles(stroke.touched.begin(), stroke.touched.end());
+    std::vector<TilePtr> previous = SharedPrevious(stroke.layer_id, tiles, old_tiles, stroke.base);
     CommitResult result = MakeCommit(peer, client_ref, CommitKind::Stroke, stroke.layer_id, tiles);
-    RecordUndo(result, stroke.engine->StrokeOldTiles());
+    result.previous = std::move(previous);
+    RecordUndo(result, old_tiles);
     return result;
 }
 
@@ -161,12 +202,45 @@ int32_t CoopAuthority::RemoteStrokeLayer(uint16_t peer) const {
 
 CommitResult CoopAuthority::CommitLocal(int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
                                           const std::unordered_map<uint64_t, TilePtr>* old_tiles,
-                                          CommitKind kind) {
+                                          CommitKind kind, const StrokeBase* base) {
+    std::vector<TilePtr> previous;
+    if (old_tiles && base && kind == CommitKind::Stroke) {
+        previous = SharedPrevious(layer_id, tiles, *old_tiles, *base);
+    }
     CommitResult result = MakeCommit(kHostId, 0, kind, layer_id, tiles);
+    result.previous = std::move(previous);
     if (old_tiles) {
         RecordUndo(result, *old_tiles);
     }
     return result;
+}
+
+std::vector<TilePtr> CoopAuthority::SharedPrevious(
+    int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
+    const std::unordered_map<uint64_t, TilePtr>& old_tiles, const StrokeBase& base) const {
+    std::vector<TilePtr> previous(tiles.size());
+    if (base.document_epoch != document_epoch_) {
+        return previous;   // alguém recebeu o documento com este traço pela metade
+    }
+    for (size_t i = 0; i < tiles.size(); ++i) {
+        const auto [tx, ty] = tiles[i];
+        const uint64_t key = SparseGrid::MakeKey(tx, ty);
+        const auto old = old_tiles.find(key);
+        if (old == old_tiles.end() || !old->second) {
+            continue;
+        }
+        const auto last = last_commit_seq_.find({layer_id, tx, ty});
+        const bool committed_since = last != last_commit_seq_.end() && last->second > base.seq;
+        const bool under_other_stroke = std::any_of(strokes_.begin(), strokes_.end(), [&](const auto& open) {
+            return open.second.layer_id == layer_id && open.second.touched.count(tiles[i]) != 0;
+        });
+        const bool under_host_stroke =
+            host_live_tiles_ && host_live_layer_ == layer_id && host_live_tiles_->count(key) != 0;
+        if (!committed_since && !under_other_stroke && !under_host_stroke) {
+            previous[i] = old->second;
+        }
+    }
+    return previous;
 }
 
 std::optional<LayerOpMsg> CoopAuthority::AddLayer(uint16_t peer, const LayerOpRequestMsg& request,
@@ -248,6 +322,7 @@ CommitResult CoopAuthority::MakeCommit(uint16_t author, uint32_t client_ref, Com
     result.tiles = tiles;
     for (const auto& [tx, ty] : tiles) {
         result.versions.push_back(++versions_[{layer_id, tx, ty}]);
+        last_commit_seq_[{layer_id, tx, ty}] = result.header.seq;
         AuthorRun& run = author_runs_[{layer_id, tx, ty}];
         if (run.author != author || run.first_version == 0) {
             run = {author, result.versions.back()};
