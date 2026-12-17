@@ -49,6 +49,7 @@ class CanvasSnapshotView;
 class WorkspaceProfilesUi;
 class ColorPaletteWidget;
 class HistoryPanelWidget;
+class RecentColorTracker;
 }
 
 QT_BEGIN_NAMESPACE
@@ -120,7 +121,8 @@ public:
     [[nodiscard]] QByteArray DockStateOutsideImmersive() const;
     // F9b: true enquanto ApplySnapshot reaplica um layout (nenhuma gravacao de perfil deve sair).
     [[nodiscard]] bool IsRestoringLayout() const noexcept { return is_restoring_layout_; }
-    // Todos os painéis da janela (Ferramentas, as partes do pincel, Rascunho, Cor, Camadas, Histórico).
+    // Todos os painéis da janela (Ferramentas, as partes do pincel, Rascunho, Cor, Cores recentes, Camadas,
+    // Histórico).
     [[nodiscard]] std::vector<QDockWidget*> AllDocks() const;
     // Painel de uma parte do pincel (Estabilizador, Básico, Mais).
     [[nodiscard]] QDockWidget* BrushPartDock(Draw::ToolPanelPart part) const noexcept {
@@ -185,6 +187,8 @@ private slots:
     void OnTabChanged(int index);
     void OnTabCloseRequested(int index);
     void OnColorChanged(Draw::Color32 color);
+    // Cor acertada num seletor (roda, sliders, rascunho): também vai para as recentes, pelo tracker.
+    void OnColorAdjusted(Draw::Color32 color);
     // F30: escolha do usuario (conta-gotas, janela de referencia, amostra) tambem entra nas recentes.
     void OnUserColorPicked(Draw::Color32 color);
     void OnBrushParamsChanged(const Draw::BrushParams& params);
@@ -233,6 +237,7 @@ private:
     Draw::ColorSlidersWidget* color_sliders_widget_ = nullptr;
     Draw::ScratchpadWidget* scratchpad_widget_ = nullptr;
     Draw::ColorPaletteWidget* color_palette_widget_ = nullptr;
+    Draw::RecentColorTracker* recent_color_tracker_ = nullptr;
     Draw::ToolPanelWidget* tool_panel_widget_ = nullptr;
     Draw::LayerPanelWidget* layer_panel_widget_ = nullptr;
     Draw::HistoryPanelWidget* history_panel_widget_ = nullptr;
@@ -249,6 +254,7 @@ private:
     QDockWidget* dock_tool_ = nullptr;
     QDockWidget* dock_scratchpad_ = nullptr;
     QDockWidget* dock_color_ = nullptr;
+    QDockWidget* dock_recent_colors_ = nullptr;
     QDockWidget* dock_layer_ = nullptr;
     QDockWidget* dock_history_ = nullptr;
     std::array<QDockWidget*, Draw::kToolPanelPartCount> dock_brush_parts_{};

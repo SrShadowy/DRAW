@@ -5,6 +5,7 @@
 //   startmain_settings.cpp    estado inicial, preferências, perfis de layout, atalhos, histórico
 //   startmain_view_modes.cpp  canvas flutuante, preto e branco, referência, modo imersivo
 #include "startmain.h"
+#include "../color/recent_color_tracker.hpp"
 #include "ui_startmain.h"
 #include "../theme/theme.hpp"
 #include "../workspace/window_layout_builder.hpp"
@@ -115,9 +116,14 @@ void StartMain::OnColorChanged(Draw::Color32 color) {
     }
 }
 
+void StartMain::OnColorAdjusted(Draw::Color32 color) {
+    OnColorChanged(color);
+    recent_color_tracker_->Adjust(color);
+}
+
 void StartMain::OnUserColorPicked(Draw::Color32 color) {
     OnColorChanged(color);
-    settings_store_.AddRecentColor(color);
+    recent_color_tracker_->Pick(color);
 }
 
 void StartMain::OnBrushParamsChanged(const Draw::BrushParams& params) {

@@ -4,6 +4,8 @@
 #include "../canvas/canvas_selection_handler.hpp"
 #include "../canvas/canvas_snapshot_view.hpp"
 #include "../color/color_palette_widget.hpp"
+#include "../color/recent_color_tracker.hpp"
+#include "../common/ui_icons.hpp"
 #include "../document/doc_tab_bar.hpp"
 #include "../document/history_panel_widget.hpp"
 #include "../main_window/startmain.h"
@@ -78,8 +80,9 @@ void WindowLayoutBuilder::SetupDocks(StartMain& window) {
     window.navigator_widget_ = ui->navigator;
     // F30: amostras de cores recentes e da paleta extraida, nao fazem parte do documento.
     window.color_palette_widget_ = new ColorPaletteWidget(window.settings_store_, window.color_tabs_);
-    window.color_tabs_->addTab(window.color_palette_widget_, "Recentes");
+    window.recent_color_tracker_ = new RecentColorTracker(window.settings_store_, &window);
     window.dock_color_ = ui->DockColor;
+    SetupRecentColorsDock(window);
 
     window.layer_panel_widget_ = new LayerPanelWidget(window.canvas_, &window);
     window.layer_panel_widget_->SetHistoryManager(&window.canvas_widget_->History());
@@ -112,6 +115,58 @@ void WindowLayoutBuilder::SetupDocks(StartMain& window) {
     // Arranjo de fábrica (os painéis como o startmain.ui os empilha): "Arrumar painéis" volta a ele.
     // No 1º show ele é fotografado de novo, já com as alturas de ApplyFactoryDockHeights.
     window.factory_dock_state_ = window.saveState();
+}
+
+void WindowLayoutBuilder::SetupRecentColorsDock(StartMain& window) {
+    window.dock_recent_colors_ = window.ui->DockRecentColors;
+    window.dock_recent_colors_->hide();
+    PlaceRecentColors(window);
+    // O painel mostra ou esconde por vários caminhos (menu, ×, botão da aba, layout salvo, TAB): a
+    // ação dele acompanha todos. Pelo menu ela muda ANTES de o painel mudar (o Qt só o mostra ou fecha
+    // no `triggered`), por isso os dois avisos.
+    QAction* action = window.dock_recent_colors_->toggleViewAction();
+    QObject::connect(action, &QAction::toggled, &window, [&window](bool) { PlaceRecentColors(window); });
+    QObject::connect(action, &QAction::triggered, &window, [&window](bool) {
+        PlaceRecentColors(window);
+        GiveRecentColorsRoom(window);
+    });
+}
+
+void WindowLayoutBuilder::GiveRecentColorsRoom(StartMain& window) {
+    QDockWidget* dock = window.dock_recent_colors_;
+    // Aberto agora e encaixado: o Qt dá a altura mínima, que mal mostra uma linha de amostras.
+    if (!dock->isHidden() && !dock->isFloating() && dock->height() < kRecentColorsDockHeight) {
+        window.resizeDocks({dock}, {kRecentColorsDockHeight}, Qt::Vertical);
+    }
+}
+
+void WindowLayoutBuilder::PlaceRecentColors(StartMain& window) {
+    QDockWidget* dock = window.dock_recent_colors_;
+    QTabWidget* tabs = window.color_tabs_;
+    ColorPaletteWidget* palette = window.color_palette_widget_;
+    const int tab = tabs->indexOf(palette);
+    if (!dock->isHidden()) {
+        if (tab >= 0) {
+            tabs->removeTab(tab);
+        }
+        dock->setWidget(palette);
+        palette->show();
+        return;
+    }
+    if (tab >= 0) {
+        return;
+    }
+    dock->setWidget(nullptr);
+    const int index = tabs->addTab(palette, "Recentes");
+    QToolButton* detach = FloatingCanvasHost::MakeTitleButton(
+        UiIcons::Detach(kTabIconSize), "Tirar daqui: vira um painel que se move", tabs->tabBar());
+    detach->setObjectName(QStringLiteral("RecentColorsDetachButton"));
+    QObject::connect(detach, &QToolButton::clicked, dock, [&window, dock]() {
+        dock->show();
+        window.color_tabs_->setCurrentIndex(0);   // a roda, que se usa junto das recentes
+        GiveRecentColorsRoom(window);
+    });
+    tabs->tabBar()->setTabButton(index, QTabBar::RightSide, detach);
 }
 
 void WindowLayoutBuilder::ApplyFactoryDockHeights(StartMain& window) {

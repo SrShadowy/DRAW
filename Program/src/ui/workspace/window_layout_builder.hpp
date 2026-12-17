@@ -18,6 +18,8 @@ public:
     static constexpr int kZoomSliderMaxPercent = 800;
     static constexpr int kZoomSliderDefaultPercent = 100;
     static constexpr int kZoomSliderWidth = 80;
+    static constexpr int kTabIconSize = 12;   // botão de destacar na aba "Recentes"
+    static constexpr int kRecentColorsDockHeight = 170;   // três linhas de amostras e a paleta
     static constexpr int kFitButtonWidth = 22;
     static constexpr int kFitButtonHeight = 18;
     static constexpr float kPercentScale = 100.0f;
@@ -30,6 +32,11 @@ public:
     static void SetupDocks(StartMain& window);
     // Estabilizador, Básico e Mais: partes do painel de ferramentas em painéis próprios.
     static void SetupBrushPartDocks(StartMain& window);
+    static void SetupRecentColorsDock(StartMain& window);
+    // As cores recentes moram no painel próprio enquanto ele está aberto; fechado, voltam a ser uma
+    // aba do painel de cor (com o botão de tirar dali).
+    static void PlaceRecentColors(StartMain& window);
+    static void GiveRecentColorsRoom(StartMain& window);
     // Alturas de fábrica da coluna da esquerda (cada painel com a do seu conteúdo); 1º show, sem
     // layout salvo.
     static void ApplyFactoryDockHeights(StartMain& window);

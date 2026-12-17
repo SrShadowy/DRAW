@@ -64,6 +64,7 @@ target_sources(draw_ui PRIVATE
     color/color_sliders_widget.cpp
     color/scratchpad_widget.cpp
     color/color_palette_widget.cpp
+    color/recent_color_tracker.cpp
 )
 
 # tool_panels/

@@ -2,21 +2,24 @@
 
 #include "../../io/user_settings_palette_io.hpp"
 #include <QColor>
+#include <QEvent>
 #include <QFileDialog>
 #include <QGridLayout>
 #include <QImage>
 #include <QLabel>
 #include <QLayoutItem>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <algorithm>
 
 namespace Draw {
 
 namespace {
 
 constexpr int kSwatchSize = 20;
-constexpr int kSwatchColumns = 8;
+constexpr int kSwatchSpacing = 2;
 constexpr int kPanelMargin = 6;
 
 QString SwatchStyle(Color32 c) {
@@ -45,7 +48,17 @@ ColorPaletteWidget::ColorPaletteWidget(UserSettingsStore& store, QWidget* parent
 }
 
 void ColorPaletteWidget::BuildUi() {
-    auto* layout = new QVBoxLayout(this);
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    scroll_ = new QScrollArea(this);
+    scroll_->setFrameShape(QFrame::NoFrame);
+    scroll_->setWidgetResizable(true);
+    scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll_->viewport()->installEventFilter(this);   // largura nova = outra conta de colunas
+    outer->addWidget(scroll_);
+    auto* content = new QWidget(scroll_);
+    scroll_->setWidget(content);
+    auto* layout = new QVBoxLayout(content);
     layout->setContentsMargins(kPanelMargin, kPanelMargin, kPanelMargin, kPanelMargin);
     layout->setSpacing(kPanelMargin);
 
@@ -69,13 +82,14 @@ void ColorPaletteWidget::BuildUi() {
         store_.SetImagePalette(palette);
     });
 
-    layout->addWidget(new QLabel(QStringLiteral("Cores recentes"), this));
     recent_grid_ = new QGridLayout();
-    recent_grid_->setSpacing(2);
+    recent_grid_->setSpacing(kSwatchSpacing);
+    recent_grid_->setAlignment(Qt::AlignLeft);
     layout->addLayout(recent_grid_);
     layout->addWidget(new QLabel(QStringLiteral("Paleta da imagem"), this));
     palette_grid_ = new QGridLayout();
-    palette_grid_->setSpacing(2);
+    palette_grid_->setSpacing(kSwatchSpacing);
+    palette_grid_->setAlignment(Qt::AlignLeft);
     layout->addLayout(palette_grid_);
     layout->addWidget(extract);
     layout->addStretch(1);
@@ -90,12 +104,24 @@ void ColorPaletteWidget::FillGrid(QGridLayout* grid, const std::vector<Color32>&
         swatch->setStyleSheet(SwatchStyle(c));
         swatch->setToolTip(QStringLiteral("R%1 G%2 B%3").arg(c.r).arg(c.g).arg(c.b));
         connect(swatch, &QToolButton::clicked, this, [this, c]() { emit colorPicked(c); });
-        grid->addWidget(swatch, static_cast<int>(i / kSwatchColumns),
-                        static_cast<int>(i % kSwatchColumns));
+        grid->addWidget(swatch, static_cast<int>(i) / columns_, static_cast<int>(i) % columns_);
     }
 }
 
+int ColorPaletteWidget::ColumnsThatFit() const {
+    const int width = scroll_->viewport()->width() - 2 * kPanelMargin + kSwatchSpacing;
+    return std::max(1, width / (kSwatchSize + kSwatchSpacing));
+}
+
+bool ColorPaletteWidget::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::Resize && watched == scroll_->viewport() && ColumnsThatFit() != columns_) {
+        Refresh();
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
 void ColorPaletteWidget::Refresh() {
+    columns_ = ColumnsThatFit();
     FillGrid(recent_grid_, store_.Settings().palette.recent_colors);
     FillGrid(palette_grid_, store_.Settings().palette.image_palette);
 }

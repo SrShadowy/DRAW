@@ -111,7 +111,7 @@ bool StartMain::IsShownOutsideImmersive(const QWidget* widget) const {
 std::vector<QDockWidget*> StartMain::AllDocks() const {
     std::vector<QDockWidget*> docks{dock_tool_};
     docks.insert(docks.end(), dock_brush_parts_.begin(), dock_brush_parts_.end());
-    docks.insert(docks.end(), {dock_scratchpad_, dock_color_, dock_layer_, dock_history_});
+    docks.insert(docks.end(), {dock_scratchpad_, dock_color_, dock_recent_colors_, dock_layer_, dock_history_});
     docks.erase(std::remove(docks.begin(), docks.end(), nullptr), docks.end());
     return docks;
 }
@@ -130,7 +130,8 @@ void StartMain::ArrangeDocksAsFactory() {
     }
     restoreState(factory_dock_state_);
     for (QDockWidget* dock : AllDocks()) {
-        dock->setVisible(dock != dock_history_);   // de fábrica, só o Histórico fica fechado
+        // De fábrica, o Histórico fica fechado e as cores recentes são uma aba do painel de cor.
+        dock->setVisible(dock != dock_history_ && dock != dock_recent_colors_);
     }
     if (tool_bar_) {
         tool_bar_->show();

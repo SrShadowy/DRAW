@@ -42,7 +42,7 @@ Também há gradiente, recorte, zoom, rotação, mão, desfoque, borrão (dedo) 
 
 O painel **Cor & Navegador** tem as abas **Roda** (com os sliders RGB e HSV embaixo), **Navegador**
 (miniatura para se deslocar pela tela) e **Recentes** (cores usadas e paleta extraída de uma
-imagem). O painel **Rascunho** é um cantinho para misturar tinta.
+imagem). O botão na aba **Recentes** a transforma num painel próprio, que você põe onde quiser. O painel **Rascunho** é um cantinho para misturar tinta.
 
 ## Camadas
 

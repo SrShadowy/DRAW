@@ -259,6 +259,32 @@ void TestCoopIdentityMerge() {
     }
 }
 
+// Teste 8 — duas janelas abertas: a gravação atrasada (cor recente, balde) de uma não desfaz o que a
+// outra gravou depois que a primeira leu o arquivo.
+void TestDelayedSaveKeepsOtherWindow() {
+    std::cout << "[8] gravar uma cor não apaga o que outra janela gravou..." << std::endl;
+    TempDirGuard tmp("settings_two_windows");
+    const QString dir = QString::fromStdString(tmp.dir.string());
+    {
+        UserSettingsStore first;
+        first.Initialize(dir);
+        first.SetSettings(first.Settings());   // o arquivo passa a existir
+        UserSettingsStore second;
+        second.Initialize(dir);
+
+        second.UpdateCoopIdentity("Bia", std::string("10.0.0.7:47777"));
+        UserSettings changed = second.Settings();
+        changed.history_max_megabytes = 640;
+        second.SetSettings(changed);
+        first.AddRecentColor(Color32(10, 20, 30, 255));   // grava com atraso; aqui, ao destruir
+    }
+    UserSettingsStore reopened;
+    assert(reopened.Initialize(dir));
+    assert(reopened.Settings().coop_nick == "Bia" && reopened.Settings().coop_last_address == "10.0.0.7:47777");
+    assert(reopened.Settings().history_max_megabytes == 640);
+    assert(reopened.Settings().palette.recent_colors.size() == 1);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -273,7 +299,8 @@ int main(int argc, char** argv) {
     TestStoreBehaviour();
     TestLegacyMigration();
     TestCoopIdentityMerge();
+    TestDelayedSaveKeepsOtherWindow();
 
-    std::cout << "[PASS] UserSettings: all 7 checks passed." << std::endl;
+    std::cout << "[PASS] UserSettings: all 8 checks passed." << std::endl;
     return 0;
 }

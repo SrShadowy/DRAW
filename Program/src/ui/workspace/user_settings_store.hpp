@@ -39,6 +39,10 @@ public:
     void UpdateWandOptions(const BucketSettings& options);   // F23f, mesma regra
     // F30: cores recentes e paleta extraida de imagem. Mesma regra de debounce das opcoes de ferramenta.
     void AddRecentColor(Draw::Color32 color);
+    // Troca `old_color` por `color` no mesmo lugar da lista (RecentColorTracker: quem ainda está
+    // acertando a cor). Se `old_color` não está lá, `color` entra na frente.
+    void ReplaceRecentColor(Draw::Color32 old_color, Draw::Color32 color);
+    void RemoveRecentColor(Draw::Color32 color);
     void SetImagePalette(const std::vector<Draw::Color32>& palette);
     // F43: formato do seletor de cor. Mesma regra: vale na hora, grava depois, sem settingsChanged.
     void UpdateColorWheelShape(ColorWheelShape shape);
@@ -62,6 +66,9 @@ signals:
 
 private:
     void MigrateLegacySettings();
+    // Os campos que mudam no uso e são gravados com atraso (bucket_save_timer_).
+    static void CopyDelayedFields(const UserSettings& from, UserSettings& to);
+    void SaveDelayedFields();
 
     QString path_;
     UserSettings settings_;

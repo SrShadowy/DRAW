@@ -13,6 +13,16 @@
 - **Cor pelo teclado**: seis ações de atalho (matiz, saturação e brilho, para cima e para baixo)
   andam a cor ativa em passos de 5° ou 5%. Não têm tecla de fábrica: escolhe-se em Preferências →
   Atalhos. A roda não recebe foco de teclado, para não tirar os atalhos do canvas.
+- **Cores recentes** (até 24; a mais nova na frente): entram as cores escolhidas na roda, nos sliders,
+  no hexadecimal, pelo teclado e no rascunho, além das do conta-gotas, da janela de referência e das
+  amostras. Arrastar anota só a cor em que a mão parou. Quem acerta a cor aos poucos não enche a
+  lista: a escolha seguinte substitui a anterior, até pintar com ela ou ficar 2 s nela
+  (`ui/color/recent_color_tracker.*`). Pintar com uma cor que não está na lista também a anota.
+  Transparente não entra, e escolher num seletor uma cor que já está lá não a muda de lugar; clicar
+  na amostra ou usar o conta-gotas a põe na frente.
+- As recentes são uma **aba do painel de cor** que se destaca: o botão na aba (ou Visualização →
+  Painéis → Cores recentes) a transforma num painel próprio, que se arrasta, encaixa, empilha em
+  abas ou fica solto. Fechar o painel a devolve como aba. As amostras ocupam a largura que houver.
 - Há **cor principal, secundária e transparente**; `X` troca as duas cores.
 - Com a **cor transparente**, o pincel apaga com a própria ponta, tamanho, densidade e textura
   (modos Cor, Pincel, Aquarela e Marcador seguem o caminho da borracha; a caneta binária apaga sem

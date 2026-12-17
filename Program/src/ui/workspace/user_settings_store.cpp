@@ -24,14 +24,38 @@ UserSettingsStore::UserSettingsStore(QObject* parent)
     : QObject(parent) {
     bucket_save_timer_.setSingleShot(true);
     bucket_save_timer_.setInterval(kBucketSaveDelayMs);
-    connect(&bucket_save_timer_, &QTimer::timeout, this, &UserSettingsStore::SaveNow);
+    connect(&bucket_save_timer_, &QTimer::timeout, this, &UserSettingsStore::SaveDelayedFields);
 }
 
 UserSettingsStore::~UserSettingsStore() {
     if (bucket_save_timer_.isActive()) {
         bucket_save_timer_.stop();
-        SaveNow();
+        SaveDelayedFields();
     }
+}
+
+void UserSettingsStore::CopyDelayedFields(const UserSettings& from, UserSettings& to) {
+    to.bucket = from.bucket;
+    to.wand = from.wand;
+    to.palette = from.palette;
+    to.color_picker = from.color_picker;
+    to.recent_files = from.recent_files;
+    to.export_options = from.export_options;
+}
+
+void UserSettingsStore::SaveDelayedFields() {
+    if (path_.isEmpty()) {
+        return;
+    }
+    // Uma cor ou uma opção do balde não pode levar junto o resto da memória desta janela: outra
+    // janela aberta pode ter gravado preferências ou o endereço da sala depois que esta leu.
+    UserSettings on_disk;
+    if (!UserSettingsIO::Load(path_.toStdString(), on_disk)) {
+        SaveNow();
+        return;
+    }
+    CopyDelayedFields(settings_, on_disk);
+    UserSettingsIO::Save(path_.toStdString(), on_disk);
 }
 
 void UserSettingsStore::UpdateBucketOptions(const BucketSettings& options) {
@@ -66,6 +90,26 @@ void UserSettingsStore::AddRecentColor(Color32 color) {
     recent.insert(recent.begin(), color);
     UserSettingsPaletteIO::Sanitize(settings_.palette);
     bucket_save_timer_.start();   // mesmo debounce das demais opcoes de ferramenta
+    emit paletteChanged();
+}
+
+void UserSettingsStore::ReplaceRecentColor(Color32 old_color, Color32 color) {
+    auto& recent = settings_.palette.recent_colors;
+    const auto it = std::find(recent.begin(), recent.end(), old_color);
+    if (it == recent.end()) {
+        AddRecentColor(color);
+        return;
+    }
+    *it = color;
+    bucket_save_timer_.start();
+    emit paletteChanged();
+}
+
+void UserSettingsStore::RemoveRecentColor(Color32 color) {
+    if (std::erase(settings_.palette.recent_colors, color) == 0) {
+        return;
+    }
+    bucket_save_timer_.start();
     emit paletteChanged();
 }
 
@@ -196,11 +240,9 @@ void UserSettingsStore::UpdateCoopIdentity(const std::string& nick,
     if (last_address.has_value()) {
         on_disk.coop_last_address = *last_address;
     }
-    // O que esta janela guarda com atraso (balde, varinha, paleta) pode ainda não estar no disco:
-    // a memória vale para esses campos, senão a última mudança se perde.
-    on_disk.bucket = settings_.bucket;
-    on_disk.wand = settings_.wand;
-    on_disk.palette = settings_.palette;
+    // O que esta janela guarda com atraso (balde, cores, arquivos recentes...) pode ainda não estar no
+    // disco: a memória vale para esses campos, senão a última mudança se perde.
+    CopyDelayedFields(settings_, on_disk);
     UserSettingsIO::Sanitize(on_disk);
     settings_ = on_disk;
     SaveNow();

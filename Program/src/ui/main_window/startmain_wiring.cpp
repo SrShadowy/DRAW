@@ -8,6 +8,7 @@
 #include "../preferences/preferences_dialog.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
 #include "../color/color_palette_widget.hpp"
+#include "../color/recent_color_tracker.hpp"
 #include "../brush/brush_selection_source.hpp"
 #include "../canvas/canvas_selection_handler.hpp"
 #include "../dialogs/selection_morph_dialog.hpp"
@@ -21,12 +22,12 @@ void StartMain::ConnectUiActions() {
 }
 
 void StartMain::ConnectCanvasAndBrushSignals() {
-    connect(color_wheel_widget_, &Draw::ColorWheelWidget::colorChanged, this, &StartMain::OnColorChanged);
-    connect(color_sliders_widget_, &Draw::ColorSlidersWidget::colorChanged, this, &StartMain::OnColorChanged);
+    connect(color_wheel_widget_, &Draw::ColorWheelWidget::colorChanged, this, &StartMain::OnColorAdjusted);
+    connect(color_sliders_widget_, &Draw::ColorSlidersWidget::colorChanged, this, &StartMain::OnColorAdjusted);
     // F43: o formato escolhido na roda vai para o settings.bin.
     connect(color_wheel_widget_, &Draw::ColorWheelWidget::shapeChanged, &settings_store_,
             &Draw::UserSettingsStore::UpdateColorWheelShape);
-    connect(scratchpad_widget_, &Draw::ScratchpadWidget::colorSampled, this, &StartMain::OnColorChanged);
+    connect(scratchpad_widget_, &Draw::ScratchpadWidget::colorSampled, this, &StartMain::OnColorAdjusted);
 
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::toolChanged, canvas_widget_, &Draw::CanvasWidget::SetActiveTool);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::moveNudgeRequested, canvas_widget_, &Draw::CanvasWidget::MoveActiveLayer);
@@ -113,6 +114,9 @@ void StartMain::ConnectCanvasAndBrushSignals() {
 
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerChanged, canvas_widget_, &Draw::CanvasWidget::RecompositeAll);
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerAppearanceChanged, canvas_widget_, &Draw::CanvasWidget::RecompositeAppearance);
+    // Pintou: a cor que estava sendo acertada fica nas recentes.
+    connect(canvas_widget_, &Draw::CanvasWidget::strokeFinished, recent_color_tracker_,
+            [this]() { recent_color_tracker_->Used(brush_engine_.ActiveColor()); });
     connect(canvas_widget_, &Draw::CanvasWidget::colorPicked, this, &StartMain::OnUserColorPicked);
     connect(canvas_widget_, &Draw::CanvasWidget::colorPreviewed, this, &StartMain::OnColorChanged);
     if (color_palette_widget_) {

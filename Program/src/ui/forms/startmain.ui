@@ -294,6 +294,14 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     </widget>
    </widget>
   </widget>
+  <widget class="QDockWidget" name="DockRecentColors">
+   <property name="windowTitle">
+    <string>Cores recentes</string>
+   </property>
+   <attribute name="dockWidgetArea">
+    <number>2</number>
+   </attribute>
+  </widget>
   <widget class="QDockWidget" name="DockLayer">
    <property name="windowTitle">
     <string>Camadas</string>

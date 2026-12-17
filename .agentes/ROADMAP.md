@@ -1782,6 +1782,14 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   - *Segue aberto:* delta (balde, mover, filtros, liquify, colar) vai inteiro para quem assiste;
     zlib 6 não foi adotado; a fila do convidado para o anfitrião não é limpa. Não medido: sala real
     pelo relay, Wine, tempo do CRC no convidado.
+- [x] **F30, cores recentes** — **melhoradas em 2026-12-17**, a pedido do usuário ("melhorar o que já
+  temos"): antes só o conta-gotas, a referência e as amostras anotavam a cor. Regras em
+  `agents/09_color_system_specialist.md`. A aba agora vira painel próprio (`DockRecentColors`,
+  `WindowLayoutBuilder::PlaceRecentColors`). *Achado no caminho, corrigido:* a gravação atrasada das
+  preferências (balde, cores, arquivos recentes) regravava o arquivo inteiro com a memória da
+  janela e apagava o que outra janela aberta tinha gravado (`UserSettingsStore::SaveDelayedFields`
+  agora lê o disco e troca só os campos dela). Testes `RecentColorsUi` e caso 8 de `UserSettings`.
+  CTest 55/55 (145 testes). *Limite:* com duas janelas, a lista de recentes é a da última que gravou.
 - [x] **Painel de histórico** — **entregue em 2026-12-17**, a pedido do usuário
   (`ui/document/history_panel_widget.*`; comportamento em `agents/07_gui_ergonomics_architect.md`).
   Lê as pilhas do `HistoryManager` (`UndoItems`/`RedoItems`, só leitura) ou, numa sala, os passos do
