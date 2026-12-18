@@ -1,6 +1,7 @@
 #include "canvas_stroke_handler.hpp"
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_cursor_region.hpp"
+#include "canvas_stroke_present.hpp"
 #include "canvas_widget.hpp"
 #include "../tool_panels/tool_palette.hpp"
 #include "../../core/base/tool_category.hpp"
@@ -170,6 +171,7 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
     double dist = std::hypot(p1.x - p0.x, p1.y - p0.y);
     int steps = std::max(2, static_cast<int>(dist / 2.0));
     const StrokePoint first(p0, 1.0, 0.0, 0.0);
+    const StrokePresentScope present(w, w.brush_engine_);   // a reta inteira é um passo só
     w.brush_engine_.BeginStroke(*w.canvas_, first);
     CanvasSymmetryHandler::BeginStroke(w, first);   // as cópias saem com o estabilizador da reta (0)
     if (w.coop_hooks_.stroke_begin) {
@@ -243,7 +245,9 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
     w.last_stroke_input_ = {screen_pos, pressure, tilt, azimuth, timestamp};   // F19: airbrush parado
     w.last_stroke_input_clock_.start();
 
+    (void)w.perf_monitor_.TakeStrokePresentMs();   // repintura de outro passo não entra neste
     const auto t0 = std::chrono::high_resolution_clock::now();
+    const StrokePresentScope present(w, w.brush_engine_);   // traço pesado: a tela acompanha
     if (!w.brush_engine_.IsInStroke()) {
         const int layer_id = w.canvas_->ActiveLayer() ? w.canvas_->ActiveLayer()->Id() : -1;
         if (w.coop_hooks_.allow_stroke && !w.coop_hooks_.allow_stroke(layer_id)) {
@@ -287,7 +291,9 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
         }
     }
     const auto t1 = std::chrono::high_resolution_clock::now();
-    w.perf_monitor_.RecordDabTime(std::chrono::duration<double, std::milli>(t1 - t0).count());
+    // O tempo do carimbo no HUD é o do motor: a repintura feita no meio do passo sai da conta.
+    const double step_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+    w.perf_monitor_.RecordDabTime(step_ms - w.perf_monitor_.TakeStrokePresentMs());
 
     // Só o trecho carimbado de cada ladrilho é recomposto na tela.
     w.pending_dirty_tiles_.MarkRects(w.brush_engine_.LastDirtyTiles(), w.brush_engine_.LastDirtyTileRects());

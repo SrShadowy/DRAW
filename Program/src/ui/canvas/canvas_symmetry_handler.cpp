@@ -1,5 +1,6 @@
 #include "canvas_symmetry_handler.hpp"
 #include "canvas_stroke_handler.hpp"
+#include "canvas_stroke_present.hpp"
 #include "canvas_widget.hpp"
 #include <QPainter>
 #include <cmath>
@@ -156,6 +157,7 @@ void CanvasSymmetryHandler::BeginStroke(CanvasWidget& w, const StrokePoint& firs
         engine.SetTargetLayerId(layer->Id());
         engine.SetPaintsMask(main.PaintsMask());   // F25: as cópias pintam onde o original pinta
         engine.SetWetStateFromHost(main.WetStateFromHost());   // na sala a umidade é do anfitrião
+        const StrokePresentScope present(w, engine);   // traço pesado: a tela acompanha as cópias
         engine.BeginStroke(*w.canvas_, copy.MapPoint(first, state.settings.center));
         Collect(w, engine);
     }
@@ -169,6 +171,7 @@ void CanvasSymmetryHandler::UpdateStroke(CanvasWidget& w, const StrokePoint& poi
     AdoptOldTiles(w, w.brush_engine_);
     for (size_t i = 0; i < state.stroke_copies.size(); ++i) {
         BrushEngine& engine = *state.engines[i];
+        const StrokePresentScope present(w, engine);
         engine.UpdateStroke(*w.canvas_, state.stroke_copies[i].MapPoint(point, state.settings.center));
         Collect(w, engine);
     }
@@ -182,6 +185,7 @@ void CanvasSymmetryHandler::StepCatchUp(CanvasWidget& w) {
     AdoptOldTiles(w, w.brush_engine_);
     for (size_t i = 0; i < state.stroke_copies.size(); ++i) {
         BrushEngine& engine = *state.engines[i];
+        const StrokePresentScope present(w, engine);
         if (engine.StepCatchUp(*w.canvas_)) {
             Collect(w, engine);
         }
@@ -196,6 +200,7 @@ bool CanvasSymmetryHandler::EndStroke(CanvasWidget& w) {
     AdoptOldTiles(w, w.brush_engine_);
     for (size_t i = 0; i < state.stroke_copies.size(); ++i) {
         BrushEngine& engine = *state.engines[i];
+        const StrokePresentScope present(w, engine);
         engine.EndStroke(*w.canvas_);
         Collect(w, engine);
         engine.ClearStrokeOldTiles();

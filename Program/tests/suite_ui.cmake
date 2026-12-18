@@ -86,6 +86,9 @@ draw_suite_test(test_suite_ui UiInteractions test_ui_interactions.cpp)
 # Vista girada: emendas entre ladrilhos sem pixel da cor do papel.
 draw_suite_test(test_suite_ui StrokeRepaint test_stroke_repaint.cpp)
 draw_suite_test(test_suite_ui GroupOutlineRepaint test_group_outline_repaint.cpp)
+# Traço pesado (pincel gigante, ou eventos da caneta acumulados): a tela repinta durante o traço,
+# com o documento, o desfazer e os ganchos da sala iguais. Mede tempo: processo próprio.
+draw_suite_test(test_suite_ui HeavyStrokePresent test_heavy_stroke_present.cpp)
 draw_suite_test(test_suite_ui CanvasReorientUi test_canvas_reorient_ui.cpp)
 # Anel do cursor durante o traço: com pincel grande e pressão leve, repinta só as faixas do anel.
 draw_suite_test(test_suite_ui CursorRingRegion test_cursor_ring_region.cpp)

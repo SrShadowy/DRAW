@@ -1,6 +1,7 @@
 #include "canvas_pointer_handler.hpp"
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_brush_drag_handler.hpp"
+#include "canvas_stroke_handler.hpp"
 #include "canvas_tool_dispatcher.hpp"
 #include "canvas_widget.hpp"
 #include "canvas_navigation_handler.hpp"
@@ -77,7 +78,7 @@ void CanvasPointerHandler::DispatchStrokeEnd(CanvasWidget& w, Vec2 c_pos, double
 
     w.is_mouse_drawing_ = false;
     w.catch_up_timer_.stop();
-    w.brush_engine_.EndStroke(*w.canvas_);
+    CanvasStrokeHandler::EndEngineStroke(w);
     const bool mirrored = CanvasSymmetryHandler::EndStroke(w);   // F41e
     if (w.coop_stroke_layer_id_ >= 0 && w.coop_hooks_.stroke_end) {
         w.coop_hooks_.stroke_end(w.coop_stroke_layer_id_, w.LiveStrokeOldTiles());

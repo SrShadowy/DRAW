@@ -11,6 +11,7 @@
 #include "../core/canvas/canvas.hpp"
 #include <unordered_map>
 #include <chrono>
+#include <functional>
 
 namespace Draw {
 
@@ -74,7 +75,13 @@ public:
     // Desligado (o padrão), nada muda no motor.
     void SetPaintsMask(bool on) noexcept { paints_mask_ = on; }
     [[nodiscard]] bool PaintsMask() const noexcept { return paints_mask_; }
+    // Carimbo pronto: chamado depois de cada carimbo pintado dentro de um passo do traço, com
+    // LastDirtyTiles() e LastDirtyTileRects() já contando com ele. Existe para a tela mostrar o que
+    // um passo demorado já pintou. Quem observa só lê: não chama o motor de volta nem altera o
+    // documento. Vazio (o padrão), nada muda.
+    void SetStampObserver(std::function<void()> observer) { stamp_observer_ = std::move(observer); }
 private:
+    std::function<void()> stamp_observer_;
     [[nodiscard]] Layer* ResolveTargetLayer(Canvas& canvas) const noexcept;
     // A grade em que o traço escreve: os pixels da camada, ou a máscara dela (F25).
     [[nodiscard]] SparseGrid& TargetGrid(Layer& layer) const noexcept {

@@ -34,6 +34,14 @@ public:
     static QRect CalculateCursorScreenRect(const CanvasWidget& widget, QPoint screen_pt);
     static QRect MapCanvasRectToScreen(const CanvasWidget& widget, const RectI& canvas_rect);
     static void UpdateCursorAt(CanvasWidget& widget, QPoint screen_pt);
+
+    // Traço pesado (canvas_stroke_present.cpp). Fim do traço no motor principal, com a tela
+    // acompanhando os carimbos que o fim ainda solta.
+    static void EndEngineStroke(CanvasWidget& widget);
+    // Se o que `engine` já pintou espera há mais de kStrokePresentIntervalMs, repinta agora.
+    static void PresentStampedIfOverdue(CanvasWidget& widget, const BrushEngine& engine);
+    // Onde o anel do cursor é desenhado agora, em pixels de tela.
+    [[nodiscard]] static QRect CursorRingScreenRectNow(const CanvasWidget& widget);
 };
 
 } // namespace Draw

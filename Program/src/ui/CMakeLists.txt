@@ -140,6 +140,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_widget_commands.cpp
     canvas/canvas_widget_coop.cpp
     canvas/canvas_stroke_handler.cpp
+    canvas/canvas_stroke_present.cpp
     canvas/canvas_cursor_region.cpp
     canvas/canvas_overlay_renderer.cpp
     canvas/canvas_content_painter.cpp
@@ -237,6 +238,7 @@ target_sources(draw_ui PRIVATE
     common/app_appearance.hpp
     common/ui_icons.cpp
     common/windows_ink_feedback.cpp
+    common/window_system_flush.cpp
     common/wintab_support.cpp
     common/ui_icons_glyphs.cpp
     common/ui_icons_linework.cpp

@@ -1000,6 +1000,60 @@ patch cai dentro da folha. `sweep_oil` 88 → 69 ms. Bytes iguais: `GiantSmudgeG
 dedo, óleo e pincel de tinta gigantes sobre folha menor que o patch, hashes gravados com o motor de
 antes) e os goldens que já existiam. O que ficou por fazer está no ROADMAP, "Dedo gigante lento".
 
+### Traço pesado: a tela acompanha (2026-12-18)
+
+Queixa: com o Óleo Real no tamanho máximo, riscar a folha rápido deixava a janela parada até o
+traço acabar. Com um pincel de 600–743 px em 3840×2160 (registro de uso do dia) acontecia o mesmo
+em escala menor: centenas de carimbos por traço e a tela só mostrava o resultado no fim.
+
+Causa: cada evento da caneta só volta quando todos os carimbos dele terminam, e a repintura é um
+pedido atendido pelo laço de eventos. Com o motor mais lento que a caneta, os eventos se acumulam
+e o laço atende a fila inteira antes de repintar. Medido (`HeavyStrokePresent`, janela 1280×720,
+eventos entregues em fila, Debug `-O3`, Ryzen 9 7900): zero repinturas durante o traço.
+
+Feito, sem mudar a ordem de nada:
+- **Motor** (`BrushEngine::SetStampObserver`, `brush/brush_engine_progress.cpp`): depois de cada
+  carimbo pintado, com os ladrilhos dele já em `LastDirtyTiles()`, o motor avisa quem observa. Todo
+  carimbo passa por `NoteDirty` (comum, cerdas, fita). Sem observador nada muda; o motor segue sem Qt.
+- **Canvas** (`ui/canvas/canvas_stroke_present.{hpp,cpp}`, `StrokePresentScope`): cada chamada do
+  canvas ao motor (ponto da caneta, alcance do estabilizador, fim do traço, reta do Shift, cópias
+  da simetria) fica envolvida. A cada carimbo confere-se há quanto tempo a tela não mostra o que o
+  traço já pintou (`CanvasPerfMonitor::UnshownWorkMs`, zerado a cada quadro); passou de 33 ms
+  (`kStrokePresentIntervalMs`), a área pintada e o anel do cursor são repintados ali mesmo com
+  `QWidget::repaint`. A contagem atravessa eventos, então vale para um carimbo demorado e para
+  muitos eventos acumulados. Nenhum evento é atendido no meio: os pontos chegam ao motor na ordem
+  de sempre e o fim do traço, o desfazer e a sala não sabem da diferença.
+- **Wayland** (`ui/common/window_system_flush.{hpp,cpp}`): lá o Qt só envia os quadros ao voltar
+  para o laço de eventos ou quando faltam buffers. Sonda num KWin 6.8 sem tela, Qt 6.12: de 10
+  repinturas seguidas a cada 100 ms, o compositor recebeu as 4 primeiras juntas, 400 ms depois da
+  primeira. Com `wl_display_flush` depois de cada repintura, recebeu cada uma em menos de 0,1 ms.
+  A função é achada pelo nome na biblioteca que o plugin do Qt já carregou (nada novo para
+  compilar); em X11, Windows e offscreen não faz nada.
+
+Antes → depois (3 rodadas de cada, a mudança desligada e religada no mesmo binário de teste):
+
+| Cenário | Maior intervalo sem repintura | Repinturas no traço | Traço inteiro |
+|---|---|---|---|
+| Óleo Real 5000 px, 3840×2160, 8 eventos | 1814–1917 ms → 74–87 ms | 0 → 38 | 1814–1917 → 2160–2254 ms |
+| Óleo Real 600 px, 80 eventos acumulados | 1512–1663 ms → 37–39 ms | 0 → 43–45 | 1512–1663 → 1569–1624 ms |
+
+O traço gigante ficou ~18% mais demorado no total: são 38 repinturas de janela inteira (~10 ms
+cada) que antes não existiam. No pincel médio a diferença some no ruído. O motor sozinho não
+piorou (`--bench sweep_oil_real`: 1843–1853 ms antes, com a máquina mais ocupada, 1683–1738 ms
+depois). O tempo de carimbo do HUD desconta a repintura feita no meio do passo
+(`CanvasPerfMonitor::TakeStrokePresentMs`), então continua medindo só o motor. No KWin sem tela,
+com a plataforma Wayland de verdade, o mesmo teste passou e o compositor recebeu os quadros
+espaçados em 42 ms na média (maior 87 ms; medido com o cenário médio ainda em 240 eventos).
+
+Bytes iguais: o teste compara o documento com o mesmo traço feito direto no motor, sem janela
+(`tests/canvas_pixel_hash.hpp`), confere desfazer e refazer, um passo só no histórico e a ordem dos
+ganchos da sala (começo, 8 pontos, fim com os retratos). Um traço leve continua repintando só
+pelo laço de eventos (teste 3). Sem a mudança o teste falha em "0 repinturas no meio".
+
+O alvo de 50 ms não foi atingido no pincel de 5000 px (74–87 ms: um carimbo de folha inteira mais
+a repintura); a janela também segue sem atender eventos durante o traço. O que cada saída exige
+está no ROADMAP, "Dedo gigante lento".
+
 ### Revisão de otimização (2026-12-12, medida)
 
 Três ganhos fora das frentes, todos com antes/depois na mesma máquina e saída conferida. A suíte

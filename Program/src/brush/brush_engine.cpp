@@ -280,8 +280,7 @@ void BrushEngine::StampOne(Canvas& canvas, const StrokePoint& dab, const DabVari
         dirty_bounds.ExpandToInclude(border_bounds.x0, border_bounds.y0);
         dirty_bounds.ExpandToInclude(border_bounds.x1 - 1, border_bounds.y1 - 1);
     }
-    AccumulateDirtyTiles(modified_tiles, dirty_bounds, last_dirty_tiles_,
-                         last_dirty_tile_rects_, last_dirty_rect_);
+    NoteDirty(modified_tiles, dirty_bounds);
 }
 
 bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation,
@@ -409,10 +408,6 @@ void BrushEngine::DepositWet(Canvas& canvas, const DabContext& ctx, const std::v
     const uint32_t now = stroke_wet_clock_;
     const uint32_t dry_at = now + static_cast<uint32_t>(std::clamp(params_.wet_strokes, kMinWetStrokes, kMaxWetStrokes));
     DepositWetDab(ctx, work, layer->WetGrid(), now, dry_at, stroke_old_wet_tiles_);
-}
-
-void BrushEngine::NoteDirty(const std::vector<std::pair<int32_t, int32_t>>& tiles, const RectI& bounds) {
-    AccumulateDirtyTiles(tiles, bounds, last_dirty_tiles_, last_dirty_tile_rects_, last_dirty_rect_);
 }
 
 } // namespace Draw

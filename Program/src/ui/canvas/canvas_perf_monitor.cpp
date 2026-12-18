@@ -129,7 +129,23 @@ void CanvasPerfMonitor::RecordFrameEnd() noexcept {
     }
     last_frame_time_ = now;
     has_last_frame_time_ = true;
+    has_unshown_work_ = false;
     UpdateFps();
+}
+
+void CanvasPerfMonitor::MarkUnshownWork() noexcept {
+    if (has_unshown_work_) {
+        return;
+    }
+    unshown_work_since_ = now_();
+    has_unshown_work_ = true;
+}
+
+double CanvasPerfMonitor::UnshownWorkMs() const noexcept {
+    if (!has_unshown_work_) {
+        return 0.0;
+    }
+    return std::chrono::duration<double, std::milli>(now_() - unshown_work_since_).count();
 }
 
 void CanvasPerfMonitor::UpdateFps() noexcept {

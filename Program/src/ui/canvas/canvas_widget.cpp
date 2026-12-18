@@ -8,6 +8,7 @@
 #include "canvas_navigation_handler.hpp"
 #include "canvas_render_handler.hpp"
 #include "canvas_busy_overlay.hpp"
+#include "canvas_stroke_present.hpp"
 #include "canvas_linework_handler.hpp"
 #include "../../core/base/types.hpp"
 #include <cmath>
@@ -80,6 +81,7 @@ void CanvasWidget::OnCatchUpTimer() {
         return;
     }
     InjectAirbrushInput();
+    const StrokePresentScope present(*this, brush_engine_);
     const bool stepped = brush_engine_.StepCatchUp(*canvas_);
     CanvasSymmetryHandler::StepCatchUp(*this);   // F41e: as cópias alcançam junto
     // Draw Coop: TODO tique vai para a sala, mesmo sem passo — o tique avanca o relogio do

@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <deque>
+#include <utility>
 #include <QRect>
 #include <QTimer>
 
@@ -44,6 +45,18 @@ public:
     void UpdateFps() noexcept;
     // Relógio dos quadros: o teste troca por um relógio falso e anda o tempo sem dormir.
     void SetClockForTest(NowFn now) noexcept { now_ = now; }
+
+    // Traço pintado que a tela ainda não mostrou. MarkUnshownWork guarda o instante do primeiro
+    // (não remarca enquanto houver um esperando), RecordFrameEnd zera a espera e UnshownWorkMs diz
+    // há quanto tempo ele espera (0 sem nada esperando).
+    void MarkUnshownWork() noexcept;
+    void ClearUnshownWork() noexcept { has_unshown_work_ = false; }
+    [[nodiscard]] bool HasUnshownWork() const noexcept { return has_unshown_work_; }
+    [[nodiscard]] double UnshownWorkMs() const noexcept;
+    // Tempo gasto repintando no meio de um passo do traço: quem mede o passo desconta, para o
+    // tempo de carimbo do HUD continuar sendo só o do motor. Take devolve e zera.
+    void AddStrokePresentMs(double ms) noexcept { stroke_present_ms_ += ms; }
+    [[nodiscard]] double TakeStrokePresentMs() noexcept { return std::exchange(stroke_present_ms_, 0.0); }
 
     [[nodiscard]] double CurrentFps() const noexcept { return smoothed_fps_; }
     [[nodiscard]] double LastDabMs() const noexcept { return last_dab_ms_; }
@@ -87,6 +100,9 @@ private:
     Clock::time_point last_frame_time_;
     bool has_last_frame_time_ = false;
     double smoothed_fps_ = 60.0;
+    Clock::time_point unshown_work_since_;
+    bool has_unshown_work_ = false;
+    double stroke_present_ms_ = 0.0;
 
     bool coop_active_ = false;
     int coop_peer_count_ = 0;

@@ -1894,10 +1894,39 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   12: 1724 ms contra 1742 ms, nada; (2) `DecodeMix` em linha no laço (sem a chamada por pixel):
   1782 ms contra 1742 ms, nada; (3) `EncodeMemo` maior: 4096 entradas 1707 ms, 16384 entradas
   1587 ms (−9%), mas o Óleo Real de 400 px piora de 31–32 para 35–38 ms e o dedo pigmento de
-  39–42 para 45–51 ms (`oil_real`, `smudge_pigment`). Caminhos que sobram: fazer a volta para cor
-  em 4 pixels por vez em SSE2 com a mesma ordem de contas (laço delicado, ganho estimado e não
-  medido de até ~14% do traço), ou pintar o traço pesado sem prender a janela (não deixa mais
-  rápido, só não congela).
+  39–42 para 45–51 ms (`oil_real`, `smudge_pigment`). Caminho que sobra para a velocidade: fazer a
+  volta para cor em 4 pixels por vez em SSE2 com a mesma ordem de contas (laço delicado, ganho
+  estimado e não medido de até ~14% do traço).
+  **2026-12-18, segunda parte feita: a tela acompanha o traço pesado** (ver `done.md`, "Traço
+  pesado: a tela acompanha"). O traço não ficou mais rápido; a janela deixou de ficar parada até o
+  fim dele. Teste `HeavyStrokePresent`, janela 1280×720, eventos entregues em fila: Óleo Real de
+  5000 px em 3840×2160, maior intervalo sem repintura de 1814–1917 ms (o traço inteiro) para
+  74–87 ms; Óleo Real de 600 px com 80 eventos acumulados, de 1512–1663 ms para 37–39 ms. Mesmos
+  bytes, mesma ordem dos pontos, do desfazer e dos ganchos da sala.
+  **O que ainda falta e depende de decisão** (muda a ordem dos efeitos; nada disto foi feito):
+  - *O alvo de 50 ms não foi atingido no pincel de 5000 px*: o intervalo agora é um carimbo de
+    folha inteira (43–75 ms) mais a repintura (~10 ms). Só cai mostrando o carimbo pela metade
+    (repintar entre lotes de ladrilhos de um mesmo carimbo) ou acelerando o carimbo.
+  - *A janela continua sem atender eventos durante o traço pesado*: painéis e menus só respondem
+    quando a fila da caneta esvazia, e o anel do cursor anda no ritmo dos carimbos. Opções:
+    - **A. Fila de pontos com orçamento por quadro** (mesma thread): o evento da caneta só guarda o
+      ponto; um consumidor pinta pontos por ~12 ms e devolve a vez à janela. Exige: soltar a caneta
+      vira um item da fila (commit do traço, forma automática e `strokeFinished` só quando ela
+      esvazia); tudo que lê ou altera documento, motor ou histórico esvazia a fila antes (desfazer,
+      troca de ferramenta, pincel, cor ou camada, Ctrl+T, salvar e autosave, exportar, trocar ou
+      fechar documento, redimensionar, perda de foco); os tiques do estabilizador e do airbrush
+      parado entram na fila na ordem; na sala, o ponto vai para a rede quando é consumido e o que
+      chega da rede e altera o documento esvazia a fila antes. Regra proposta para não esquecer
+      ninguém: lista branca (com fila pendente só passam repintura, movimento da caneta no canvas e
+      o temporizador do consumidor; qualquer outro evento esvazia a fila primeiro). Simetria não
+      muda (as cópias andam junto de cada ponto). Não baixa o intervalo do pincel gigante: a
+      menor fatia continua sendo um carimbo.
+    - **B. Motor em thread própria**: a janela pinta a 60 quadros com qualquer carimbo. Exige o
+      documento legível enquanto é escrito (retratos de ladrilho para o compositor), e fim do
+      traço, desfazer, sala, simetria, troca de camada e fechamento do documento passando por essa
+      thread. É mudança de contrato do motor inteiro (classe 4).
+  - *No anfitrião de uma sala*, o traço pesado de um convidado é refeito sem esta repintura
+    (`net/coop_authority.cpp` chama o motor fora do canvas): a janela do anfitrião ainda para.
 
 ### Desempenho e testes: o que sobra das rodadas de dezembro
 
