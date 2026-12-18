@@ -1,4 +1,5 @@
 #include "canvas_brush_drag_handler.hpp"
+#include "canvas_stroke_queue.hpp"
 #include "canvas_key_handler.hpp"
 #include "canvas_pointer_handler.hpp"
 #include "canvas_widget.hpp"
@@ -77,10 +78,14 @@ void CanvasBrushDragHandler::Drag(CanvasWidget& w, QPoint screen_pt) {
 }
 
 Vec2 CanvasBrushDragHandler::RingCenter(const CanvasWidget& w) {
-    if (w.active_nav_mode_ != CanvasWidget::NavMode::BrushAdjust) {
-        return w.cursor_canvas_pos_;
+    if (w.active_nav_mode_ == CanvasWidget::NavMode::BrushAdjust) {
+        return w.MapScreenToCanvas(w.nav_start_pos_);
     }
-    return w.MapScreenToCanvas(w.nav_start_pos_);
+    // Traço pesado com movimentos guardados: o anel fica na caneta, não no ponto já pintado.
+    if (const std::optional<QPointF> live = CanvasStrokeQueue::LiveCursor(w)) {
+        return w.MapScreenToCanvas(*live);
+    }
+    return w.cursor_canvas_pos_;
 }
 
 void CanvasBrushDragHandler::DrawReadout(QPainter& painter, const CanvasWidget& w) {

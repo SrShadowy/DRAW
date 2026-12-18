@@ -9,6 +9,7 @@
 #include "canvas_render_handler.hpp"
 #include "canvas_busy_overlay.hpp"
 #include "canvas_stroke_present.hpp"
+#include "canvas_stroke_queue.hpp"
 #include "canvas_linework_handler.hpp"
 #include "../../core/base/types.hpp"
 #include <cmath>
@@ -54,6 +55,7 @@ CanvasWidget::CanvasWidget(
 void CanvasWidget::SetCanvas(
     std::shared_ptr<Canvas> canvas,
     std::shared_ptr<HistoryManager> history) {
+    CanvasStrokeQueue::Flush(*this);   // o traço guardado termina no documento em que começou
     if (transform_tool_.IsActive() && canvas_) {
         transform_tool_.Cancel(*canvas_);
     }
@@ -76,6 +78,7 @@ void CanvasWidget::SetCanvas(
 }
 
 void CanvasWidget::OnCatchUpTimer() {
+    if (CanvasStrokeQueue::SwallowTick(*this)) return;   // a caneta já andou: vale o movimento guardado
     if (!brush_engine_.IsInStroke()) {
         catch_up_timer_.stop();
         return;
@@ -118,6 +121,7 @@ void CanvasWidget::InjectAirbrushInput() {
 }
 
 void CanvasWidget::SetActiveTool(ToolId id) noexcept {
+    CanvasStrokeQueue::Flush(*this);
     if (transform_tool_.IsActive()) {
         CanvasSelectionHandler::ConfirmTransform(*this);
     }
@@ -266,6 +270,7 @@ void CanvasWidget::paintEvent(QPaintEvent* event) {
 }
 
 void CanvasWidget::tabletEvent(QTabletEvent* event) {
+    if (CanvasStrokeQueue::Defer(*this, event, brush_engine_.IsInStroke())) return;
     tablet_seen_ = true;
     CanvasPointerHandler::HandleTabletEvent(*this, event);
 }
@@ -275,10 +280,12 @@ void CanvasWidget::mousePressEvent(QMouseEvent* event) {
 }
 
 void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
+    if (CanvasStrokeQueue::Defer(*this, event, brush_engine_.IsInStroke())) return;
     CanvasPointerHandler::HandleMouseMove(*this, event);
 }
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
+    if (CanvasStrokeQueue::Defer(*this, event, brush_engine_.IsInStroke())) return;
     CanvasPointerHandler::HandleMouseRelease(*this, event);
 }
 

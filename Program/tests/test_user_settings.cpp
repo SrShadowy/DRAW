@@ -65,6 +65,7 @@ void TestRoundTrip() {
     in.updates.check_on_startup = false;
     in.color_picker.wheel_shape = ColorWheelShape::Disc;
     in.input.use_wintab = true;   // F59: opção de leitura da mesa
+    in.input.stroke_queue = false;   // fila do traço pesado desligada (o padrão é ligada)
     assert(UserSettingsIO::Save(path, in));
 
     UserSettings out;
@@ -79,6 +80,7 @@ void TestRoundTrip() {
     assert(out.updates.check_on_startup == in.updates.check_on_startup);
     assert(out.color_picker == in.color_picker);
     assert(out.input.use_wintab == in.input.use_wintab);
+    assert(out.input.stroke_queue == in.input.stroke_queue);
 }
 
 // Teste 2 — arquivo ausente => padroes de fabrica (Load false, sem tocar no out).

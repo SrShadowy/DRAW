@@ -31,6 +31,8 @@ public:
     // F59: ler a mesa por WinTab (Windows; fora dele a caixa fica escondida e a opção só persiste).
     void SetUseWinTab(bool use_wintab);
     [[nodiscard]] bool UseWinTab() const noexcept { return edited_.use_wintab; }
+    // Traço pesado: guardar os movimentos da caneta e pintá-los em fatias (InputSettings::stroke_queue).
+    void SetStrokeQueue(bool stroke_queue);
 
     [[nodiscard]] QComboBox* ModifierCombo(ModifierFunction function) const;
     [[nodiscard]] QComboBox* PenActionCombo(PenButton button) const;
@@ -38,6 +40,7 @@ public:
     [[nodiscard]] QComboBox* BrushDragSizeCombo() const noexcept { return brush_drag_size_combo_; }
     [[nodiscard]] QComboBox* BrushDragDensityCombo() const noexcept { return brush_drag_density_combo_; }
     [[nodiscard]] QCheckBox* WinTabCheck() const noexcept { return wintab_check_; }
+    [[nodiscard]] QCheckBox* StrokeQueueCheck() const noexcept { return stroke_queue_check_; }
 
 signals:
     void assignmentRefused(const QString& message);
@@ -46,6 +49,7 @@ private:
     void RefreshAll();
     void CommitPenButton(PenButton button);
     void BuildBrushDragBox(QVBoxLayout* layout);
+    void BuildStrokeQueueCheck(QVBoxLayout* layout);
 
     InputSettings edited_;
     std::array<QComboBox*, kModifierFunctionCount> modifier_combos_{};
@@ -54,6 +58,7 @@ private:
     QComboBox* brush_drag_size_combo_ = nullptr;      // dado: down_grows_size
     QComboBox* brush_drag_density_combo_ = nullptr;   // dado: left_raises_density
     QCheckBox* wintab_check_ = nullptr;               // F59: use_wintab (escondida fora do Windows)
+    QCheckBox* stroke_queue_check_ = nullptr;         // stroke_queue
 };
 
 } // namespace Draw

@@ -1,5 +1,6 @@
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_busy_overlay.hpp"
+#include "canvas_stroke_present.hpp"
 #include "canvas_widget.hpp"
 #include "../../brush/stroke_auto_shape.hpp"
 
@@ -80,17 +81,34 @@ CanvasAutoShapeHandler::OldTiles RestoreFreehand(SparseGrid& grid,
     return current;
 }
 
-// A forma com o mesmo pincel, sem estabilizador (o caminho já é limpo), pressão constante.
-void DrawShapeStroke(BrushEngine& engine, Canvas& canvas, const AutoShape& shape, double pressure, double start_ms) {
+// Os ladrilhos de `tiles`, como coordenadas.
+std::vector<std::pair<int32_t, int32_t>> TileCoords(const CanvasAutoShapeHandler::OldTiles& tiles) {
+    std::vector<std::pair<int32_t, int32_t>> coords;
+    coords.reserve(tiles.size());
+    for (const auto& [key, _] : tiles) {
+        coords.emplace_back(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
+    }
+    return coords;
+}
+
+// A forma com o mesmo pincel, sem estabilizador (o caminho já é limpo), pressão constante. É um
+// traço inteiro pintado de uma vez: com pincel pesado a tela acompanha (StrokePresentScope), e
+// cada passo deixa marcado o que pintou para a repintura do meio mostrar tudo.
+void DrawShapeStroke(CanvasWidget& w, BrushEngine& engine, Canvas& canvas, const AutoShape& shape, double pressure,
+                     double start_ms) {
     const int prev_stabilizer = engine.StabilizerLevel();
     engine.SetStabilizerLevel(0);
+    const StrokePresentScope present(w, engine);
     double t = start_ms;
     engine.BeginStroke(canvas, StrokePoint(shape.path.front(), pressure, 0, 0, t));
+    w.MarkTilesDirty(engine.LastDirtyTiles());
     for (size_t i = 1; i < shape.path.size(); ++i) {
         t += kShapePointIntervalMs;
         engine.UpdateStroke(canvas, StrokePoint(shape.path[i], pressure, 0, 0, t));
+        w.MarkTilesDirty(engine.LastDirtyTiles());
     }
     engine.EndStroke(canvas);
+    w.MarkTilesDirty(engine.LastDirtyTiles());
     engine.SetStabilizerLevel(prev_stabilizer);
 }
 
@@ -190,7 +208,9 @@ bool CanvasAutoShapeHandler::TryApply(CanvasWidget& w, double release_ms, const 
     }
 
     OldTiles shape_old = RestoreFreehand(layer->Grid(), freehand_old);
-    DrawShapeStroke(w.brush_engine_, *w.canvas_, shape, MedianPressure(points, tail.begin + 1),
+    w.MarkTilesDirty(TileCoords(freehand_old));   // o traço à mão some já na primeira repintura
+    w.update();
+    DrawShapeStroke(w, w.brush_engine_, *w.canvas_, shape, MedianPressure(points, tail.begin + 1),
                     points.front().timestamp);
     // Tiles que só a forma tocou: o "antes" deles é o de antes do traço (o motor guardou).
     for (const auto& [key, tile] : w.brush_engine_.StrokeOldTiles()) {
@@ -203,12 +223,7 @@ bool CanvasAutoShapeHandler::TryApply(CanvasWidget& w, double release_ms, const 
     tx.Commit();
     w.CoopSubmitTransaction(tx);
 
-    std::vector<std::pair<int32_t, int32_t>> dirty;
-    dirty.reserve(shape_old.size());
-    for (const auto& [key, _] : shape_old) {
-        dirty.emplace_back(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
-    }
-    w.UpdateCompositeTiles(dirty);
+    w.UpdateCompositeTiles(TileCoords(shape_old));
     w.viewport_cache_.Invalidate();
     emit w.historyChanged();
     if (CanvasBusyOverlay* overlay = FreeOverlay(w)) {

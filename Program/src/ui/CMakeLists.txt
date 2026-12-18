@@ -141,6 +141,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_widget_coop.cpp
     canvas/canvas_stroke_handler.cpp
     canvas/canvas_stroke_present.cpp
+    canvas/canvas_stroke_queue.cpp
     canvas/canvas_cursor_region.cpp
     canvas/canvas_overlay_renderer.cpp
     canvas/canvas_content_painter.cpp

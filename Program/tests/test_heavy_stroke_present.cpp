@@ -8,6 +8,7 @@
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "canvas_pixel_hash.hpp"
+#include "heavy_stroke_scene.hpp"
 #include "event_wait.hpp"
 
 #include <QApplication>
@@ -23,17 +24,10 @@
 #include <vector>
 
 using namespace Draw;
+using namespace DrawTest::HeavyStroke;
 
 namespace {
 
-using Clock = std::chrono::steady_clock;
-
-constexpr int kSheetW = 3840;
-constexpr int kSheetH = 2160;
-constexpr int kWidgetW = 1280;
-constexpr int kWidgetH = 720;
-constexpr float kFitZoom = 0.3f;   // a folha inteira cabe na janela
-constexpr const char* kOilRealId = "builtin_oil_pigment";
 // A tela não pode ficar parada por mais que esta parte do traço (antes: o traço inteiro, 1,0).
 constexpr double kMaxFrozenShare = 0.4;
 constexpr int kMinPaintsDuringStroke = 4;
@@ -54,43 +48,6 @@ bool WaitUntilExposed(QWidget& widget) {
     return true;
 }
 
-double MsBetween(Clock::time_point from, Clock::time_point to) {
-    return std::chrono::duration<double, std::milli>(to - from).count();
-}
-
-BrushParams PresetParams(const std::string& id) {
-    std::vector<BrushPreset> presets;
-    AppendDefaultBrushPresets(presets);
-    for (const BrushPreset& preset : presets) {
-        if (preset.id == id) {
-            return preset.params;
-        }
-    }
-    assert(false && "preset padrão não encontrado");
-    return BrushParams{};
-}
-
-// Folha pintada por inteiro, como um quadro em andamento (a mesma do `--bench sweep_oil_real`).
-std::shared_ptr<Canvas> MakePaintedSheet() {
-    constexpr int kRedBase = 40;
-    constexpr int kRedStep = 9;
-    constexpr int kGreenBase = 90;
-    constexpr int kGreenStep = 7;
-    constexpr uint8_t kBlue = 170;
-    auto canvas = std::make_shared<Canvas>(kSheetW, kSheetH, 300.0);
-    Layer* layer = canvas->ActiveLayer();
-    for (int ty = 0; ty * Tile::SIZE < kSheetH; ++ty) {
-        for (int tx = 0; tx * Tile::SIZE < kSheetW; ++tx) {
-            Tile* tile = layer->Grid().GetOrCreateTile(tx, ty);
-            std::fill_n(tile->Data(), Tile::PIXEL_COUNT,
-                        Color32(static_cast<uint8_t>(kRedBase + tx * kRedStep),
-                                static_cast<uint8_t>(kGreenBase + ty * kGreenStep), kBlue, 255));
-        }
-    }
-    layer->BumpRevision();
-    return canvas;
-}
-
 // O canvas de verdade, anotando quando cada repintura termina.
 class TimedCanvas : public CanvasWidget {
 public:
@@ -109,13 +66,16 @@ struct StrokeView {
     Renderer renderer;
     TimedCanvas widget;
 
-    StrokeView(const std::shared_ptr<Canvas>& canvas, const BrushParams& params)
+    // `visible` falso: a janela nunca aparece e, por isso, nunca repinta (o caminho de antes).
+    StrokeView(const std::shared_ptr<Canvas>& canvas, const BrushParams& params, bool visible = true)
         : widget(canvas, engine, renderer) {
         widget.resize(kWidgetW, kWidgetH);
-        widget.show();
-        const bool exposed = WaitUntilExposed(widget);
-        assert(exposed);
-        (void)exposed;
+        if (visible) {
+            widget.show();
+            const bool exposed = WaitUntilExposed(widget);
+            assert(exposed);
+            (void)exposed;
+        }
         widget.SetActiveTool(ToolId::Pen);
         engine.SetParams(params);
         engine.SetStabilizerLevel(0);
@@ -126,22 +86,10 @@ struct StrokeView {
     }
 };
 
-void SendMouse(QWidget& target, QEvent::Type type, QPointF pos, Qt::MouseButtons buttons) {
+void SendMouse(QWidget& target, QEvent::Type type, QPointF pos, Qt::MouseButtons buttons, quint64 timestamp = 0) {
     QMouseEvent ev(type, pos, pos, Qt::LeftButton, buttons, Qt::NoModifier);
+    ev.setTimestamp(timestamp);
     QApplication::sendEvent(&target, &ev);
-}
-
-// Ponto `t` (0..1) de um risco em ziguezague que atravessa a folha `sweeps` vezes, em pixels de tela.
-QPointF SweepPoint(double t, int sweeps) {
-    const double sheet_w = kSheetW * static_cast<double>(kFitZoom);
-    const double sheet_h = kSheetH * static_cast<double>(kFitZoom);
-    const double left = (kWidgetW - sheet_w) * 0.5;
-    const double top = (kWidgetH - sheet_h) * 0.5;
-    const double along = t * sweeps;
-    const int lap = std::min(sweeps - 1, static_cast<int>(along));
-    const double in_lap = along - lap;
-    const double x = (lap % 2 == 0) ? in_lap : 1.0 - in_lap;
-    return QPointF(left + sheet_w * x, top + sheet_h * t);
 }
 
 struct StrokeTiming {
@@ -289,6 +237,88 @@ void TestLightStrokeUntouched() {
     std::cout << "Teste 3: traço leve repinta só pelo laço de eventos, como antes. OK" << std::endl;
 }
 
+// Teste 4: forma automática com o pincel gigante. Segurar a caneta no fim de um risco reto desfaz
+// o traço à mão e o redesenha como reta: é um traço inteiro pintado dentro do soltar, e a tela tem
+// de acompanhá-lo. O documento é o mesmo de uma janela que nunca repinta.
+void TestAutoShapeRedrawPresents() {
+    constexpr int kEvents = 8;
+    constexpr double kReach = 0.3;
+    constexpr quint64 kStepMs = 8;
+    constexpr quint64 kHoldStepMs = 300;   // três paradas: mais que o tempo de segurar (600 ms)
+    constexpr int kHoldEvents = 3;
+    BrushParams params = PresetParams(kOilRealId);
+    params.size = kMaxBrushSizePx;
+    // Risca, segura e solta; devolve quantas repinturas aconteceram durante o soltar.
+    const auto draw_held_line = [](StrokeView& view) {
+        quint64 clock = 0;
+        QPointF pos;
+        for (int i = 0; i <= kEvents; ++i) {
+            pos = SweepPoint(kReach * i / kEvents, 1);
+            SendMouse(view.widget, i == 0 ? QEvent::MouseButtonPress : QEvent::MouseMove, pos, Qt::LeftButton,
+                      clock += kStepMs);
+        }
+        for (int i = 0; i < kHoldEvents; ++i) {
+            SendMouse(view.widget, QEvent::MouseMove, pos, Qt::LeftButton, clock += kHoldStepMs);
+        }
+        const size_t paints_before = view.widget.paints.size();
+        SendMouse(view.widget, QEvent::MouseButtonRelease, pos, Qt::NoButton, clock += kStepMs);
+        return static_cast<int>(view.widget.paints.size() - paints_before);
+    };
+
+    const std::shared_ptr<Canvas> shown_canvas = MakePaintedSheet();
+    const uint64_t before = TestHash::HashCanvasPixels(*shown_canvas);
+    StrokeView shown(shown_canvas, params);
+    const int paints_in_release = draw_held_line(shown);
+    std::cout << "  forma automática, Óleo Real 5000 px: " << paints_in_release << " repinturas durante o redesenho"
+              << std::endl;
+    assert(paints_in_release >= kMinPaintsDuringStroke);
+
+    const std::shared_ptr<Canvas> hidden_canvas = MakePaintedSheet();
+    StrokeView hidden(hidden_canvas, params, false);
+    const int hidden_paints = draw_held_line(hidden);
+    assert(hidden_paints == 0);
+    (void)hidden_paints;
+    assert(TestHash::HashCanvasPixels(*shown_canvas) != before);
+    assert(TestHash::HashCanvasPixels(*shown_canvas) == TestHash::HashCanvasPixels(*hidden_canvas));
+    std::cout << "Teste 4: o redesenho da forma automática repinta no meio; documento igual. OK" << std::endl;
+}
+
+// Teste 5: reta do Shift com o pincel gigante. O clique com Shift pinta a reta inteira, do fim do
+// último traço até o clique, dentro do próprio aperto; a tela tem de acompanhar.
+void TestShiftLinePresents() {
+    constexpr double kFirstReach = 0.05;   // um toque curto só para a reta ter de onde sair
+    BrushParams params = PresetParams(kOilRealId);
+    params.size = kMaxBrushSizePx;
+    // Toca a folha, solta e clica longe com Shift; devolve as repinturas durante o clique.
+    const auto draw_shift_line = [](StrokeView& view) {
+        SendMouse(view.widget, QEvent::MouseButtonPress, SweepPoint(0.0, 1), Qt::LeftButton);
+        SendMouse(view.widget, QEvent::MouseMove, SweepPoint(kFirstReach, 1), Qt::LeftButton);
+        SendMouse(view.widget, QEvent::MouseButtonRelease, SweepPoint(kFirstReach, 1), Qt::NoButton);
+        const QPointF far = SweepPoint(1.0, 1);
+        const size_t paints_before = view.widget.paints.size();
+        QMouseEvent click(QEvent::MouseButtonPress, far, far, Qt::LeftButton, Qt::LeftButton, Qt::ShiftModifier);
+        QApplication::sendEvent(&view.widget, &click);
+        const int paints = static_cast<int>(view.widget.paints.size() - paints_before);
+        QMouseEvent release(QEvent::MouseButtonRelease, far, far, Qt::LeftButton, Qt::NoButton, Qt::ShiftModifier);
+        QApplication::sendEvent(&view.widget, &release);
+        return paints;
+    };
+
+    const std::shared_ptr<Canvas> shown_canvas = MakePaintedSheet();
+    StrokeView shown(shown_canvas, params);
+    const size_t steps_before = shown.widget.History().UndoSteps();
+    const int paints_in_click = draw_shift_line(shown);
+    std::cout << "  reta do Shift, Óleo Real 5000 px: " << paints_in_click << " repinturas durante a reta" << std::endl;
+    assert(paints_in_click >= kMinPaintsDuringStroke);
+    assert(shown.widget.History().UndoSteps() == steps_before + 2);   // o toque e a reta
+
+    const std::shared_ptr<Canvas> hidden_canvas = MakePaintedSheet();
+    StrokeView hidden(hidden_canvas, params, false);
+    draw_shift_line(hidden);
+    assert(TestHash::HashCanvasPixels(*shown_canvas) == TestHash::HashCanvasPixels(*hidden_canvas));
+    std::cout << "Teste 5: a reta do Shift repinta no meio; documento igual. OK" << std::endl;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -296,6 +326,8 @@ int main(int argc, char** argv) {
     TestGiantBrushSweep();
     TestMediumBrushBacklog();
     TestLightStrokeUntouched();
+    TestAutoShapeRedrawPresents();
+    TestShiftLinePresents();
     std::cout << "HeavyStrokePresent: todos os testes passaram." << std::endl;
     return 0;
 }

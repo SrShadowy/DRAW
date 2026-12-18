@@ -84,6 +84,22 @@ void TestModelAndChunk() {
            wintab_read.use_wintab);
     assert(wintab_read == wintab_only);
 
+    // A fila do traço pesado é ligada de fábrica; desligada, difere do padrão e tem de ir e voltar.
+    // Arquivo que não traz a opção (o padrão, que não grava nada) fica com ela ligada.
+    assert(InputSettings{}.stroke_queue);
+    InputSettings no_queue;
+    no_queue.stroke_queue = false;
+    std::ostringstream no_queue_out;
+    UserSettingsInputIO::Write(no_queue_out, no_queue);
+    const std::string no_queue_bytes = no_queue_out.str();
+    assert(!no_queue_bytes.empty());
+    InputSettings no_queue_read;
+    assert(UserSettingsInputIO::Read(reinterpret_cast<const uint8_t*>(no_queue_bytes.data()),
+                                     no_queue_bytes.size(), no_queue_read) &&
+           !no_queue_read.stroke_queue);
+    assert(no_queue_read == no_queue);
+    assert(wintab_read.stroke_queue);   // gravado sem mexer na fila: volta ligada
+
     std::string corrupt = bytes;
     corrupt[corrupt.size() / 2] ^= 0x5A;
     InputSettings untouched;
@@ -136,6 +152,15 @@ void TestPreferencesPage() {
 #if !defined(Q_OS_WIN)
     assert(page.WinTabCheck()->isHidden());
 #endif
+
+    // A caixa do traço pesado edita stroke_queue; vem marcada e "restaurar" a marca de novo.
+    assert(page.Edited().stroke_queue && page.StrokeQueueCheck()->isChecked());
+    page.StrokeQueueCheck()->setChecked(false);
+    assert(!page.Edited().stroke_queue);
+    page.SetStrokeQueue(true);
+    assert(page.StrokeQueueCheck()->isChecked());
+    page.SetStrokeQueue(false);
+    assert(!page.StrokeQueueCheck()->isChecked() && !page.Edited().stroke_queue);
 
     page.SetSettings(InputSettings{});
     assert(page.Edited() == InputSettings{});

@@ -1051,8 +1051,116 @@ ganchos da sala (começo, 8 pontos, fim com os retratos). Um traço leve continu
 pelo laço de eventos (teste 3). Sem a mudança o teste falha em "0 repinturas no meio".
 
 O alvo de 50 ms não foi atingido no pincel de 5000 px (74–87 ms: um carimbo de folha inteira mais
-a repintura); a janela também segue sem atender eventos durante o traço. O que cada saída exige
-está no ROADMAP, "Dedo gigante lento".
+a repintura). O que falta está no ROADMAP, "Dedo gigante lento".
+
+### Traço pesado: a fila (2026-12-18)
+
+Com a tela acompanhando, a janela ainda não atendia nada enquanto os eventos acumulados da caneta
+não acabavam. Pedido do usuário: fila de pontos com orçamento por quadro. Muda QUANDO cada evento
+é pintado; a ordem do que acontece no documento é a mesma.
+
+`ui/canvas/canvas_stroke_queue.{hpp,cpp}` (`CanvasStrokeQueue`, um objeto filho do canvas):
+- **Quando guarda**: movimento ou soltar (caneta ou mouse) vindo do sistema, com um traço em
+  andamento que já deixou pintura esperando por mais de 12 ms (`kStrokeQueueBudgetMs`) ou cujo
+  último passo custou mais que isso; e todo movimento seguinte enquanto houver fila. O evento é
+  copiado (`QEvent::clone`) e, na vez dele, reentregue por `CanvasWidget::event`: passa pelo mesmo
+  código de sempre. O aperto nunca entra na fila.
+- **Consumidor**: um temporizador de 0 ms pinta itens por 12 ms e devolve a vez; a repintura
+  normal acontece entre as fatias (a da parte anterior segue valendo dentro de um item demorado).
+- **Estabilizador**: com movimentos guardados, o tique do temporizador não roda (ver "O tique do
+  estabilizador marcava o traço", logo abaixo).
+- **Ninguém age sobre um traço pela metade**: enquanto há fila, um filtro na aplicação esvazia a
+  fila antes de entregar tecla, atalho, aperto, roda, gesto, menu de contexto, arrastar e soltar,
+  fechar, soltar ou arrastar com botão em outro widget, e foco, tamanho ou ocultação do próprio
+  canvas. `SetCanvas`, `SetActiveTool`, `Undo`, `Redo` e `GoToHistoryStep` também esvaziam.
+  Repintura, temporizadores e arrumação da interface passam sem esvaziar. Medido com a janela
+  principal inteira: a primeira versão esvaziava no `Resize` de um rótulo do rodapé (as
+  coordenadas do cursor), 42 itens de uma vez; por isso foco, tamanho e ocultação só contam no
+  canvas. Depois disso, nenhum esvaziamento fora do previsto, em offscreen e no Wayland.
+- **Só eventos do sistema** (`QEvent::spontaneous`): quem chama `sendEvent` (testes, código da
+  casa) continua vendo o efeito na volta da chamada. Em sala do Draw Coop a fila não se forma.
+  Liga e desliga em Preferências → Teclas e caneta; `DRAW_STROKE_QUEUE=0` desliga por cima (diagnóstico).
+
+Antes → depois (3 rodadas na mesma carga; "antes" é a parte anterior, sem fila):
+
+| Cenário | Janela presa pelos eventos | Traço pronto em | Repinturas | Maior intervalo sem repintura |
+|---|---|---|---|---|
+| Óleo Real 5000 px, 8 eventos | 2370–2425 ms → 43–48 ms | 2370–2425 → 2338–2551 ms | 38 → 47 | 77–84 → 75–83 ms |
+| Óleo Real 600 px, 80 eventos | 1649–1880 ms → 14–31 ms | 1649–1880 → 1736–1795 ms | 45–51 → 76–80 | 38–41 → 37–38 ms |
+
+No traço gigante de 8 eventos o laço de eventos foi atendido 9 vezes no meio (antes, nenhuma): a
+menor fatia é um evento da caneta, e cada um ali solta ~5 carimbos de folha inteira. Com a caneta
+de verdade os eventos são muitos e pequenos.
+
+`StrokeQueueUi` (eventos de mouse entregues como os do sistema, por `qt_handleMouseEvent`):
+documento igual ao do motor sozinho, um passo de desfazer, ordem dos ganchos da sala; tecla no
+meio da fila só é atendida depois de todos os pontos; desfazer com fila pendente espera o traço
+terminar; segundo traço começa depois do primeiro; traço leve não forma fila; com estabilizador o
+traço guardado sai igual ao do motor sozinho. Com `DRAW_STROKE_QUEUE=0` o teste falha em
+"queued > 0". No KWin sem tela
+(Wayland de verdade) o teste passou e o compositor recebeu 285 quadros.
+
+Não coberto por teste: `QTabletEvent` (o teste injeta mouse), sala, e o relógio do airbrush
+parado com fila. Auditados e deixados como estavam: o autosave (grava o traço no ponto em que
+estiver, como já fazia entre dois eventos) e o aviso da forma automática (pode atrasar).
+
+**Forma automática e reta do Shift (mesmo dia, depois de um registro de uso).** Numa folha
+9999×9999 com pincel de 5000 px o usuário ainda viu a janela parar: o registro mostrava um segundo
+traço começando no mesmo ponto do primeiro, 124 ms depois dele, com 153 carimbos em 8,5 s. É a
+forma automática: ao segurar a caneta no fim, `DrawShapeStroke` desfaz o traço à mão e pinta a
+forma inteira chamando o motor direto, fora da repintura e da fila. Reproduzido (janela 1280×720,
+Óleo Real de 5000 px, 40 eventos e a caneta segurada): o redesenho levava 10,8 s **sem nenhuma
+repintura**. Agora ele roda dentro de um `StrokePresentScope`, cada passo marca o que pintou e os
+ladrilhos do traço à mão desfeito são marcados antes: **71 repinturas em 11,7 s, maior intervalo
+296 ms**. A reta do Shift (`DrawStraightLine`) já repintava no meio, mas só o último carimbo;
+passou a marcar cada passo. Testes 4 e 5 do `HeavyStrokePresent`: a forma automática ia de 1 para
+13 repinturas durante o soltar (o teste falha sem a correção) e a reta tem 36; nos dois o
+documento é igual ao de uma janela que nunca repinta.
+**O anel do cursor fica na caneta (mesmo dia, depois da queixa "o cursor ficou mais lento e
+trava no meio").** Com a fila, o anel só andava quando o movimento guardado era pintado: ficava
+para trás da caneta e avançava aos trancos (pincel de 600 px em 3840×2160, o registro de uso). O
+cursor do sistema é invisível nas ferramentas de pincel, então o anel é o único cursor. Agora cada
+movimento guardado leva o anel na hora para a posição dele (`CanvasStrokeQueue::LiveCursor`, lido
+por `CanvasBrushDragHandler::RingCenter`); o traço atrasa, o cursor não. Quando a fila esvazia o
+anel volta a ser o do último ponto pintado, que é o mesmo lugar. Teste 4 do `StrokeQueueUi`: com
+79 movimentos ainda na fila o anel já está onde a caneta parou (antes estava no primeiro ponto, e o
+teste falha sem a correção), e no fim a tela das repinturas parciais é igual à de uma repintura
+inteira (nenhum resto de anel). Limite que sobra: o anel só é repintado entre dois itens da fila,
+então com carimbos de 100 ms ou mais ele anda no ritmo dos carimbos.
+
+**O tique do estabilizador marcava o traço (mesmo dia; o usuário mostrou a pintura com as
+marcas).** Regressão da primeira versão da fila: ela punha o tique do temporizador do estabilizador
+na fila, entre os movimentos guardados. Cada tique é um passo a mais do estabilizador, com 8,33 ms
+fixos em vez do relógio dos eventos, e ainda adianta o relógio interno dele (os eventos seguintes
+caem no mesmo passo fixo). Com a janela ocupada o temporizador quase não rodava; com a fila a
+janela fica livre e ele roda a cada volta do laço. Sonda em tempo real (Óleo Real de 600 px,
+estabilizador 3, risco de 450 ms, 125 e 1000 eventos por segundo): **19 e 17 tiques no meio do
+traço com a fila, contra 3 e 0 sem ela.** O teste da primeira versão não pegava: entregava todos os
+eventos de uma vez (os tiques caíam depois do soltar) e, com estabilizador, só conferia que o traço
+terminava. Corrigido: com movimento guardado o tique é descartado (`CanvasStrokeQueue::SwallowTick`),
+porque a caneta já andou depois dele e é o movimento guardado que leva o estabilizador; sem fila
+o tique roda como sempre. A sonda passou a dar 2 e 0 tiques com a fila (6 e 0 sem ela). Teste 6 do
+`StrokeQueueUi`, refeito: estabilizador ligado, a caneta chega em duas levas com o laço rodando
+entre elas (o temporizador dispara com fila pendente) e o documento é igual, byte a byte, ao do
+motor sozinho sem nenhum tique; com os tiques rodando no meio, a suíte falha já no teste 1.
+Lição: "os mesmos pontos na mesma ordem" inclui os tiques; todo teste de equivalência do traço
+precisa de um caso com estabilizador e com o laço de eventos rodando no meio.
+
+**Opção nas Preferências (mesmo dia, a pedido do usuário).** A fila liga e desliga em
+Preferências → Teclas e caneta: "Em traço pesado, não prender o cursor nem a
+janela" (`InputSettings::stroke_queue`, de fábrica ligada). Vai no mesmo trecho do `settings.bin`
+que a opção de WinTab, num bit que significa "desligada": arquivo antigo, sem o bit, fica com o
+padrão. O canvas a recebe por `SetInputSettings`, como o resto da entrada; uma fila já formada é
+pintada até o fim, só não começa outra. `DRAW_STROKE_QUEUE=0` continua desligando por cima da
+opção. Testes: ida e volta no arquivo (`UserSettings`, `PenButtonsUi`), a caixa da página
+(`PenButtonsUi`) e o comportamento (teste 7 do `StrokeQueueUi`: desligada, o traço gigante é
+pintado dentro dos eventos e termina no soltar, com o mesmo documento; religada, a fila volta).
+As peças do teste da fila foram para `tests/stroke_queue_fixture.hpp`.
+
+O que esse cenário tem de lento e não mudou: cada carimbo de 5000 px nessa folha custa 100–150 ms,
+então a tela anda a 6–8 quadros por segundo durante o traço, e a forma automática pinta o traço
+uma segunda vez (os 11 s do traço viram 22 s). Durante o redesenho a janela mostra o progresso,
+mas não atende entrada: ele é um item só.
 
 ### Revisão de otimização (2026-12-12, medida)
 

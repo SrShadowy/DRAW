@@ -1,4 +1,5 @@
 #include "canvas_widget.hpp"
+#include "canvas_stroke_queue.hpp"
 #include "canvas_linework_handler.hpp"
 #include "canvas_overlay_renderer.hpp"
 #include "canvas_stroke_handler.hpp"
@@ -128,6 +129,7 @@ void CanvasWidget::ZoomOut() {
 }
 
 void CanvasWidget::Undo() {
+    CanvasStrokeQueue::Flush(*this);
     if (transform_tool_.IsActive()) {
         CanvasSelectionHandler::CancelTransform(*this);
         return;
@@ -146,6 +148,7 @@ void CanvasWidget::Undo() {
 }
 
 void CanvasWidget::Redo() {
+    CanvasStrokeQueue::Flush(*this);
     if (CoopInSession()) {
         if (coop_hooks_.request_redo) {
             coop_hooks_.request_redo();
@@ -156,6 +159,7 @@ void CanvasWidget::Redo() {
 }
 
 void CanvasWidget::GoToHistoryStep(int done_steps, int shown_steps) {
+    CanvasStrokeQueue::Flush(*this);
     if (!canvas_ || brush_engine_.IsInStroke()) {
         return;
     }

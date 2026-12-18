@@ -90,10 +90,12 @@ constexpr uint8_t kBrushDragLeftRaisesDensity = 1u << 1;
 constexpr uint8_t kBrushDragKnownFlags = kBrushDragDownGrowsSize | kBrushDragLeftRaisesDensity;
 // Opções gerais no byte que era reservado: o layout e a versão não mudam para quem já lê o v2.
 constexpr uint8_t kInputOptionUseWinTab = 1u << 0;
+// Bit ligado = fila DESLIGADA: arquivo antigo (bit zerado) fica com o padrão, que é ligada.
+constexpr uint8_t kInputOptionNoStrokeQueue = 1u << 1;
 
 struct InputChunkTailV2 {
     uint8_t brush_drag_flags = 0;
-    uint8_t options = 0;   // kInputOptionUseWinTab (bits desconhecidos são ignorados)
+    uint8_t options = 0;   // kInputOption* (bits desconhecidos são ignorados)
     uint8_t reserved[2]{};
     uint32_t crc32 = 0;   // só deste trecho
 };
@@ -123,6 +125,7 @@ bool ReadInputTail(const uint8_t* data, InputSettings& out) {
     out.brush_drag.down_grows_size = (tail.brush_drag_flags & kBrushDragDownGrowsSize) != 0;
     out.brush_drag.left_raises_density = (tail.brush_drag_flags & kBrushDragLeftRaisesDensity) != 0;
     out.use_wintab = (tail.options & kInputOptionUseWinTab) != 0;
+    out.stroke_queue = (tail.options & kInputOptionNoStrokeQueue) == 0;
     return true;
 }
 
@@ -201,6 +204,9 @@ void UserSettingsInputIO::Write(std::ostream& out, const InputSettings& settings
     }
     if (settings.use_wintab) {
         tail.options |= kInputOptionUseWinTab;
+    }
+    if (!settings.stroke_queue) {
+        tail.options |= kInputOptionNoStrokeQueue;
     }
     tail.crc32 = TailCrc(tail);
     out.write(reinterpret_cast<const char*>(&tail), sizeof(tail));

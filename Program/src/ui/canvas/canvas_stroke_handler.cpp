@@ -181,6 +181,9 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
         double t = static_cast<double>(i) / steps;
         const StrokePoint pt(Vec2(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t), 1.0, 0.0, 0.0);
         w.brush_engine_.UpdateStroke(*w.canvas_, pt);
+        // A reta inteira é pintada aqui dentro: cada passo deixa marcado o que pintou, para a
+        // repintura do meio (traço pesado) mostrar tudo e não só o último carimbo.
+        w.pending_dirty_tiles_.MarkRects(w.brush_engine_.LastDirtyTiles(), w.brush_engine_.LastDirtyTileRects());
         CanvasSymmetryHandler::UpdateStroke(w, pt);
         if (w.coop_hooks_.stroke_point) {
             w.coop_hooks_.stroke_point(pt);

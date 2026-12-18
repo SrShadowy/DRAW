@@ -129,6 +129,7 @@ InputPreferencesPage::InputPreferencesPage(const InputSettings& current, QWidget
     }
     layout->addWidget(pen_box);
     BuildBrushDragBox(layout);
+    BuildStrokeQueueCheck(layout);
 
     // F59 — fora do Windows o Qt não oferece escolha de API; a caixa some, mas o valor continua no
     // settings.bin (o mesmo arquivo em qualquer plataforma).
@@ -153,6 +154,18 @@ InputPreferencesPage::InputPreferencesPage(const InputSettings& current, QWidget
     connect(reset, &QPushButton::clicked, this, [this]() { SetSettings(InputSettings{}); });
 
     RefreshAll();
+}
+
+void InputPreferencesPage::BuildStrokeQueueCheck(QVBoxLayout* layout) {
+    stroke_queue_check_ = new QCheckBox("Em traço pesado, não prender o cursor nem a janela", this);
+    stroke_queue_check_->setToolTip(
+        "Com um pincel mais lento que a caneta, os movimentos ficam guardados e são pintados em "
+        "seguida: o cursor acompanha a caneta e a janela continua respondendo, com o traço "
+        "aparecendo um pouco atrasado. Desmarque para pintar cada movimento na hora: o cursor e a "
+        "janela esperam o traço. O resultado do traço é o mesmo nos dois casos.");
+    layout->addWidget(stroke_queue_check_);
+    connect(stroke_queue_check_, &QCheckBox::toggled, this,
+            [this](bool checked) { edited_.stroke_queue = checked; });
 }
 
 void InputPreferencesPage::BuildBrushDragBox(QVBoxLayout* layout) {
@@ -190,6 +203,11 @@ void InputPreferencesPage::SetBrushDrag(const BrushDragSettings& brush_drag) {
 
 void InputPreferencesPage::SetUseWinTab(bool use_wintab) {
     edited_.use_wintab = use_wintab;
+    RefreshAll();
+}
+
+void InputPreferencesPage::SetStrokeQueue(bool stroke_queue) {
+    edited_.stroke_queue = stroke_queue;
     RefreshAll();
 }
 
@@ -249,6 +267,10 @@ void InputPreferencesPage::RefreshAll() {
     {
         const QSignalBlocker blocker(wintab_check_);
         wintab_check_->setChecked(edited_.use_wintab);
+    }
+    {
+        const QSignalBlocker blocker(stroke_queue_check_);
+        stroke_queue_check_->setChecked(edited_.stroke_queue);
     }
 }
 
