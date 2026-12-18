@@ -94,6 +94,26 @@ BilinearTap BilinearTap::At(int32_t px, int32_t py, int32_t step, int32_t cells)
     return ColAt(px, RowAt(py, step, cells), step, cells);
 }
 
+SmudgeOutsideCells SmudgeOutsideCells::Columns(int32_t patch_x0, int32_t step, int32_t cells,
+                                               int32_t canvas_w) noexcept {
+    SmudgeOutsideCells out;
+    // A célula ci cobre os pixels [patch_x0 + ci·step, patch_x0 + (ci + 1)·step).
+    out.left_end = (patch_x0 < 0) ? std::min(cells, -patch_x0 / step) : 0;
+    const int32_t to_right_edge = std::max(0, canvas_w - patch_x0);
+    out.right_begin = std::min(cells, (to_right_edge + step - 1) / step);
+    return out;
+}
+
+int SmudgeOutsideCells::RowEdge(int32_t patch_y0, int32_t step, int32_t cell_row, int32_t canvas_h) noexcept {
+    constexpr int kAbove = 1;
+    constexpr int kBelow = 2;
+    const int32_t first = patch_y0 + cell_row * step;
+    if (first + step - 1 <= 0) {
+        return kAbove;
+    }
+    return (first >= canvas_h - 1) ? kBelow : 0;
+}
+
 int32_t FloorDivTile(int32_t v) noexcept {
     return (v >= 0) ? (v / Tile::SIZE) : -((-v + Tile::SIZE - 1) / Tile::SIZE);
 }
@@ -290,21 +310,30 @@ void SmudgeAccumulator::UpdateCoarse(const SmudgeTileView& view, int32_t canvas_
     const int32_t step = grid_.step;
     const int32_t n = grid_.cells;
     const float area = static_cast<float>(step * step);
+    const SmudgeOutsideCells outside = SmudgeOutsideCells::Columns(x0_, step, n, canvas_w);
 #if defined(_OPENMP)
     #pragma omp parallel num_threads(UpdateThreadCount())
 #endif
     {
     std::vector<Color32> pixels(static_cast<size_t>(size_));
     std::vector<SmudgeInk> sums(static_cast<size_t>(n));
+    int summed_edge = 0;   // `sums` guarda a linha de células acima (1) ou abaixo (2) da folha
+    // Dinâmico: as linhas de dentro da folha, que são as caras, ficam juntas no meio do patch; em
+    // fatias fixas elas cairiam todas nas mesmas poucas threads.
 #if defined(_OPENMP)
-    #pragma omp for schedule(static)
+    #pragma omp for schedule(dynamic, kSmudgeCoarseRowChunk)
 #endif
     for (int32_t cj = 0; cj < n; ++cj) {
-        std::fill(sums.begin(), sums.end(), SmudgeInk{});
-        for (int32_t r = 0; r < step; ++r) {
+        const int edge = SmudgeOutsideCells::RowEdge(y0_, step, cj, canvas_h);
+        const bool same_as_previous = (edge != 0 && edge == summed_edge);
+        summed_edge = edge;
+        for (int32_t r = 0; r < step && !same_as_previous; ++r) {
+            if (r == 0) {
+                std::fill(sums.begin(), sums.end(), SmudgeInk{});
+            }
             const int32_t py = std::clamp(y0_ + cj * step + r, 0, canvas_h - 1);
             view.CopyClampedRow(py, x0_, size_, canvas_w, pixels.data());
-            for (int32_t ci = 0; ci < n; ++ci) {
+            for (int32_t ci = 0; ci < n; ci = outside.Next(ci, n)) {
                 SmudgeInk& sum = sums[static_cast<size_t>(ci)];
                 const Color32* block = pixels.data() + static_cast<size_t>(ci) * step;
                 for (int32_t c = 0; c < step; ++c) {
@@ -315,6 +344,9 @@ void SmudgeAccumulator::UpdateCoarse(const SmudgeTileView& view, int32_t canvas_
                     sum.a += under.a;
                 }
             }
+        }
+        if (!same_as_previous) {
+            outside.Spread(sums.data(), n);
         }
         SmudgeInk* row = cells_.data() + static_cast<size_t>(cj) * n;
         for (int32_t ci = 0; ci < n; ++ci) {

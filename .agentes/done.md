@@ -970,6 +970,36 @@ trabalhador; CTest 109/109 duas vezes.
 **O que sobrou na composição** (`huge` em ~10 ms por evento): banda de memória e primeira montagem
 da base, nas pendências do roadmap.
 
+### Óleo gigante: a leitura fora da folha (2026-12-18)
+
+Queixa: riscar a folha de ponta a ponta, bem rápido, com um pincel de óleo no tamanho máximo travava.
+Cenário novo para medir isso: `--bench sweep_oil` e `sweep_oil_real` (folha 3840×2160 pintada por
+inteiro, pincel de fábrica em 5000 px, 8 eventos da caneta de um canto ao outro), e as versões
+`_big` em 8000×8000 (`render/bench_sweep.cpp`; `bench_runner.cpp` ficou só com os cenários antigos
+e as peças comuns foram para `bench_parts.hpp`).
+
+Medido antes (Debug `-O3`, Ryzen 9 7900): o Pincel Óleo fazia o traço em 88 ms (11 carimbos); o
+**Óleo Real levava 3225 ms** (41 carimbos, p50 de 466 ms por evento da caneta). Cronômetros
+temporários, já retirados: 2162 ms na absorção do patch de tinta e 1467 ms no carimbo. A causa da
+primeira parte: com a ponta de cerdas o patch tem 7073 px de lado, e a cada carimbo o motor relia
+os 50 milhões de pixels dessa área, quando a folha tem 8,3 milhões. O que sobra é a borda repetida.
+
+Feito, sem mudar nenhum byte (`SmudgeOutsideCells` em `brush/smudge_source.{hpp,cpp}`, usado por
+`SmudgeAccumulator::UpdateCoarse` e `SmudgeMixPatch::UpdateCoarse`):
+- **Colunas fora da folha**: as células inteiras à esquerda (ou à direita) da folha leem todas o
+  mesmo pixel da borda. Calcula-se uma de cada lado e copia-se para as outras. A cópia faria as
+  mesmas somas, na mesma ordem, com os mesmos valores.
+- **Linhas fora da folha**: uma linha de células inteira acima (ou abaixo) da folha lê os mesmos
+  pixels que a vizinha; a soma da anterior é reaproveitada.
+- **Divisão dinâmica entre as threads** (`kSmudgeCoarseRowChunk`): as linhas de dentro da folha,
+  que são as caras, ficam juntas no meio do patch; em fatias fixas caíam nas mesmas poucas threads.
+
+Depois: `sweep_oil_real` **3225 → 1751 ms** (mediana de 3; absorção 2162 → 584 ms), p50 por evento
+466 → 224 ms. `sweep_oil_real_big` (8000×8000, 104 carimbos) 12750 → 10095 ms: lá quase todo o
+patch cai dentro da folha. `sweep_oil` 88 → 69 ms. Bytes iguais: `GiantSmudgeGolden` (6 casos de
+dedo, óleo e pincel de tinta gigantes sobre folha menor que o patch, hashes gravados com o motor de
+antes) e os goldens que já existiam. O que ficou por fazer está no ROADMAP, "Dedo gigante lento".
+
 ### Revisão de otimização (2026-12-12, medida)
 
 Três ganhos fora das frentes, todos com antes/depois na mesma máquina e saída conferida. A suíte

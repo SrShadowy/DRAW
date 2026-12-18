@@ -31,6 +31,8 @@ draw_suite_member(test_suite_engine LayersEngine Liquify test_liquify.cpp)
 draw_suite_member(test_suite_engine BrushStrokeEngine SelectionStroke test_selection_stroke.cpp)
 # Carimbo grande do modo Cor fixado por hash (miolo de ladrilhos inteiros e borda esfumada).
 draw_suite_member(test_suite_engine BrushStrokeEngine LargeDabGolden test_large_dab_golden.cpp)
+# Dedo, óleo e pincel de tinta gigantes sobre folha menor que o patch da ponta, fixados por hash.
+draw_suite_member(test_suite_engine BrushStrokeEngine GiantSmudgeGolden test_giant_smudge_golden.cpp)
 # Dedo e Desfoque sobre área vazia: sem ladrilho novo nem trabalho à toa; resto fixado por hash.
 draw_suite_member(test_suite_engine BrushStrokeEngine EmptyAreaStamp test_empty_area_stamp.cpp)
 draw_suite_member(test_suite_engine BrushStrokeEngine SmudgeDirection test_smudge_direction.cpp)

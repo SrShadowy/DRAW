@@ -1873,7 +1873,31 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   (SIMD), bit a bit. **Tentativa recusada em 2026-12-09**: memo exato de `DecodeMix` teve ~28% de
   acerto, e o custo de montar a chave comeu o ganho.
 - [ ] **Dedo gigante lento**: a memória foi resolvida, mas um traço curto de 5000 px levava 7–40 s na
-  última medição.
+  última medição. **2026-12-18, primeira parte feita** (ver `done.md`, "Óleo gigante: a leitura fora
+  da folha"): riscar de ponta a ponta uma folha 3840×2160 com o Óleo Real de 5000 px caiu de 3225 ms
+  para 1751 ms (`--bench sweep_oil_real`), com os mesmos bytes. **Ainda trava**: sobram 41 carimbos
+  de folha inteira, ~43 ms cada, e o tempo agora é a conta de pigmento por pixel (voltar da mistura
+  para cor é ~43% do traço). O que foi medido e não resolve: mais threads (12 → 16 ou 23: −12%),
+  cache de cores maior (256 → 4096 entradas: −6%; 65536: −16%). **Tentativa recusada em
+  2026-12-18: espaçar mais os carimbos do dedo no tamanho gigante.** Com
+  `kSmudgeMaxStepDiameterRatio` 0,025 → 0,05 o traço cai para 957 ms (25 carimbos) e → 0,1 para
+  699 ms (17 carimbos), mas a pintura piora à vista: o mesmo traço pintado com os três valores e
+  comparado lado a lado mostra cópias-fantasma das formas de borda dura (no dedo comum de 5000 px,
+  degraus nítidos já em 0,05; no Óleo Real, o fantasma de um retângulo em 0,05 e de todas as formas
+  em 0,1; diferença média de 7 a 20 níveis por canal contra o resultado de hoje). O passo de hoje
+  já mostra faixas leves no dedo comum de 5000 px: não há folga para alargar. Não foi aplicado.
+  **Conta de pigmento por pixel, medida em 2026-12-18 e sem ganho barato**: contador de ciclos
+  temporário no laço de `StampTile_SmudgeMix` (com o custo do próprio contador, ~15 ciclos por
+  trecho): voltar da mistura para cor 28%, forma da ponta e textura 20%, cache de codificação 14%,
+  amostra do patch 12%, arredondar 11%, misturar 8%, dither 8%. Não há um desperdício só. Três
+  tentativas com os mesmos bytes, todas desfeitas: (1) 16 threads no trabalho gigante em vez de
+  12: 1724 ms contra 1742 ms, nada; (2) `DecodeMix` em linha no laço (sem a chamada por pixel):
+  1782 ms contra 1742 ms, nada; (3) `EncodeMemo` maior: 4096 entradas 1707 ms, 16384 entradas
+  1587 ms (−9%), mas o Óleo Real de 400 px piora de 31–32 para 35–38 ms e o dedo pigmento de
+  39–42 para 45–51 ms (`oil_real`, `smudge_pigment`). Caminhos que sobram: fazer a volta para cor
+  em 4 pixels por vez em SSE2 com a mesma ordem de contas (laço delicado, ganho estimado e não
+  medido de até ~14% do traço), ou pintar o traço pesado sem prender a janela (não deixa mais
+  rápido, só não congela).
 
 ### Desempenho e testes: o que sobra das rodadas de dezembro
 

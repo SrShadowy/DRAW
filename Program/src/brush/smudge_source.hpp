@@ -59,6 +59,43 @@ struct BilinearTap {
     return top + (bottom - top) * tap.ty;
 }
 
+// Linhas de células por fatia de trabalho na absorção do patch em blocos.
+inline constexpr int kSmudgeCoarseRowChunk = 8;
+
+// Patch em blocos (step > 1) maior que a folha: fora dela vale a borda repetida, então células
+// inteiras leem sempre o mesmo pixel. Em vez de refazer a mesma conta, quem absorve calcula uma
+// célula de cada lado e copia. O resultado é idêntico: as cópias fariam as mesmas somas, na mesma
+// ordem, com os mesmos valores.
+struct SmudgeOutsideCells {
+    int32_t left_end = 0;       // células [0, left_end) estão inteiras à esquerda da folha
+    int32_t right_begin = 0;    // células [right_begin, cells) estão inteiras à direita
+
+    [[nodiscard]] static SmudgeOutsideCells Columns(int32_t patch_x0, int32_t step, int32_t cells,
+                                                    int32_t canvas_w) noexcept;
+    // Todas as linhas de pixel da linha de células `cell_row` caem na mesma linha da folha (a de cima
+    // ou a de baixo)? Devolve 0 = não, 1 = acima, 2 = abaixo. Linhas de células vizinhas com o mesmo
+    // valor diferente de zero leem exatamente os mesmos pixels.
+    [[nodiscard]] static int RowEdge(int32_t patch_y0, int32_t step, int32_t cell_row, int32_t canvas_h) noexcept;
+
+    // Copia a célula calculada de cada lado para as outras do mesmo lado.
+    template <typename Cell>
+    void Spread(Cell* sums, int32_t cells) const noexcept {
+        for (int32_t ci = 1; ci < left_end; ++ci) {
+            sums[ci] = sums[0];
+        }
+        for (int32_t ci = right_begin + 1; ci < cells; ++ci) {
+            sums[ci] = sums[right_begin];
+        }
+    }
+    // A próxima célula a calcular depois de `ci`: pula as cópias.
+    [[nodiscard]] int32_t Next(int32_t ci, int32_t cells) const noexcept {
+        if (ci + 1 < left_end) {
+            return left_end;
+        }
+        return (ci >= right_begin) ? cells : ci + 1;
+    }
+};
+
 // Ponteiros dos tiles de uma regiao, resolvidos UMA vez fora de qualquer laco de pixel
 // (inviolavel 4). At() faz apenas aritmetica e indexacao, sem hash lookup.
 struct SmudgeTileView {

@@ -204,6 +204,7 @@ void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, const SmudgeTileVi
     const int32_t n = grid_.cells;
     const float area = static_cast<float>(step * step);
     const float fresh = 1 - k;
+    const SmudgeOutsideCells outside = SmudgeOutsideCells::Columns(x0_, step, n, canvas_w);
 #if defined(_OPENMP)
     #pragma omp parallel num_threads(MixThreadCount(int64_t{size_} * size_))
 #endif
@@ -221,18 +222,26 @@ void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, const SmudgeTileVi
     if (sums.size() < static_cast<size_t>(n)) {
         sums.resize(static_cast<size_t>(n));
     }
+    int summed_edge = 0;   // `sums` guarda a linha de células acima (1) ou abaixo (2) da folha
+    // Dinâmico: as linhas de dentro da folha, que são as caras, ficam juntas no meio do patch; em
+    // fatias fixas elas cairiam todas nas mesmas poucas threads.
 #if defined(_OPENMP)
-    #pragma omp for schedule(static)
+    #pragma omp for schedule(dynamic, kSmudgeCoarseRowChunk)
 #endif
     for (int32_t cj = 0; cj < n; ++cj) {
-        std::fill_n(sums.data(), static_cast<size_t>(n), MixInk{});
-        for (int32_t r = 0; r < step; ++r) {
+        const int edge = SmudgeOutsideCells::RowEdge(y0_, step, cj, canvas_h);
+        const bool same_as_previous = (edge != 0 && edge == summed_edge);
+        summed_edge = edge;
+        for (int32_t r = 0; r < step && !same_as_previous; ++r) {
+            if (r == 0) {
+                std::fill_n(sums.data(), static_cast<size_t>(n), MixInk{});
+            }
             const int32_t py = std::clamp(y0_ + cj * step + r, 0, canvas_h - 1);
             view.CopyClampedRow(py, x0_, size_, canvas_w, pixels.data());
             if (wet_view) {
                 wet_view->CopyClampedRow(py, x0_, size_, canvas_w, wet_pixels.data());
             }
-            for (int32_t ci = 0; ci < n; ++ci) {
+            for (int32_t ci = 0; ci < n; ci = outside.Next(ci, n)) {
                 MixInk& sum = sums[static_cast<size_t>(ci)];
                 const Color32* block = pixels.data() + static_cast<size_t>(ci) * step;
                 for (int32_t c = 0; c < step; ++c) {
@@ -252,6 +261,9 @@ void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, const SmudgeTileVi
                     }
                 }
             }
+        }
+        if (!same_as_previous) {
+            outside.Spread(sums.data(), n);
         }
         MixInk* row = cells_.data() + static_cast<size_t>(cj) * n;
         for (int32_t ci = 0; ci < n; ++ci) {

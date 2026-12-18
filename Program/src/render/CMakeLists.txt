@@ -16,4 +16,5 @@ target_sources(draw_engine PRIVATE
     tile_compositor_pool.cpp
     tile_projection_cache.cpp
     bench_runner.cpp
+    bench_sweep.cpp
 )

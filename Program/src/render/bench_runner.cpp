@@ -1,8 +1,10 @@
 #include "bench_runner.hpp"
+#include "bench_parts.hpp"
 #include "renderer.hpp"
 #include "../core/canvas/canvas.hpp"
 #include "../brush/brush_engine.hpp"
 #include "../brush/brush_default_presets.hpp"
+#include "../brush/brush_param_catalog.hpp"
 #include "../core/base/logger.hpp"
 #include <iostream>
 #include <vector>
@@ -17,72 +19,7 @@ namespace Draw {
 
 namespace {
 
-struct Stats {
-    double min_ms = 0.0;
-    double max_ms = 0.0;
-    double mean_ms = 0.0;
-    double p50_ms = 0.0;
-    double p95_ms = 0.0;
-    double p99_ms = 0.0;
-    double total_ms = 0.0;
-    size_t count = 0;
-};
-
-Stats ComputeStats(std::vector<double>& samples) {
-    Stats s;
-    if (samples.empty()) {
-        return s;
-    }
-    s.count = samples.size();
-    std::sort(samples.begin(), samples.end());
-    s.min_ms = samples.front();
-    s.max_ms = samples.back();
-    s.total_ms = std::accumulate(samples.begin(), samples.end(), 0.0);
-    s.mean_ms = s.total_ms / s.count;
-    s.p50_ms = samples[static_cast<size_t>(s.count * 0.50)];
-    s.p95_ms = samples[static_cast<size_t>(s.count * 0.95)];
-    s.p99_ms = samples[static_cast<size_t>(std::min(s.count - 1, static_cast<size_t>(s.count * 0.99)))];
-    return s;
-}
-
-void PrintTable(const std::string& title, const Stats& dab_stats, const Stats& comp_stats) {
-    std::cout << "\n========================================================================\n";
-    std::cout << " BENCHMARK: " << title << "\n";
-    std::cout << "========================================================================\n";
-    std::cout << std::left << std::setw(14) << "Fase"
-              << std::right << std::setw(10) << "Amostras"
-              << std::setw(10) << "Total(ms)"
-              << std::setw(9) << "Méd(ms)"
-              << std::setw(9) << "p50(ms)"
-              << std::setw(9) << "p95(ms)"
-              << std::setw(9) << "p99(ms)"
-              << "\n------------------------------------------------------------------------\n";
-
-    if (dab_stats.count > 0) {
-        std::cout << std::left << std::setw(14) << "Dab (Brush)"
-                  << std::right << std::setw(10) << dab_stats.count
-                  << std::fixed << std::setprecision(2)
-                  << std::setw(10) << dab_stats.total_ms
-                  << std::setw(9) << dab_stats.mean_ms
-                  << std::setw(9) << dab_stats.p50_ms
-                  << std::setw(9) << dab_stats.p95_ms
-                  << std::setw(9) << dab_stats.p99_ms
-                  << "\n";
-    }
-
-    if (comp_stats.count > 0) {
-        std::cout << std::left << std::setw(14) << "Composite"
-                  << std::right << std::setw(10) << comp_stats.count
-                  << std::fixed << std::setprecision(2)
-                  << std::setw(10) << comp_stats.total_ms
-                  << std::setw(9) << comp_stats.mean_ms
-                  << std::setw(9) << comp_stats.p50_ms
-                  << std::setw(9) << comp_stats.p95_ms
-                  << std::setw(9) << comp_stats.p99_ms
-                  << "\n";
-    }
-    std::cout << "========================================================================\n" << std::endl;
-}
+using namespace BenchParts;
 
 int RunStrokeBench(int width, int height, int num_layers, int stroke_points, const std::string& name,
                    double brush_size = 60.0, BrushPaintMode mode = BrushPaintMode::Color,
@@ -292,15 +229,7 @@ int BenchRunner::Run(const std::string& scenario) {
         return RunBristleBench();
     } else if (scenario == "oil_real" || scenario == "oil_real_large") {
         const bool large = (scenario == "oil_real_large");
-        std::vector<BrushPreset> presets;
-        AppendDefaultBrushPresets(presets);
-        BrushParams oil_params;
-        for (const auto& p : presets) {
-            if (p.id == "builtin_oil_pigment") {
-                oil_params = p.params;
-                break;
-            }
-        }
+        BrushParams oil_params = PresetParams("builtin_oil_pigment");
         Canvas canvas(4000, 4000);
         for (int ty = 0; ty < (4000 / Tile::SIZE); ty += 2) {
             for (int tx = 0; tx < (4000 / Tile::SIZE); tx += 2) {
@@ -333,12 +262,21 @@ int BenchRunner::Run(const std::string& scenario) {
                          : "Cenário ÓLEO REAL (4000x4000, 48px, 30 eventos x 20px)",
                    dab_stats, comp_dummy);
         return 0;
+    } else if (scenario == "sweep_oil") {
+        return RunSweepBench("builtin_oil", 3840, 2160, "Traço rápido, Pincel Óleo 5000 px (3840x2160, 8 eventos)");
+    } else if (scenario == "sweep_oil_real") {
+        return RunSweepBench("builtin_oil_pigment", 3840, 2160, "Traço rápido, Óleo Real 5000 px (3840x2160, 8 eventos)");
+    } else if (scenario == "sweep_oil_big") {
+        return RunSweepBench("builtin_oil", 8000, 8000, "Traço rápido, Pincel Óleo 5000 px (8000x8000, 8 eventos)");
+    } else if (scenario == "sweep_oil_real_big") {
+        return RunSweepBench("builtin_oil_pigment", 8000, 8000, "Traço rápido, Óleo Real 5000 px (8000x8000, 8 eventos)");
     } else if (scenario == "opacity") {
         return RunOpacityBench();
     } else {
         std::cerr << "Cenário desconhecido: " << scenario
                   << " (opções: small, large, huge, smudge, smudge_pigment, carry_ink, bristles,"
-                     " oil_real, oil_real_large, opacity)" << std::endl;
+                     " oil_real, oil_real_large, sweep_oil, sweep_oil_real, sweep_oil_big,"
+                     " sweep_oil_real_big, opacity)" << std::endl;
         return 1;
     }
 }
