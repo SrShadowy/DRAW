@@ -15,6 +15,10 @@ public:
     static constexpr int32_t COORD_MASK = SIZE - 1;
     static constexpr size_t PIXEL_COUNT = SIZE * SIZE;
     static constexpr size_t BYTE_SIZE = PIXEL_COUNT * sizeof(Color32);
+    static constexpr size_t ALIGNMENT_BYTES = 64;
+    static constexpr size_t MAX_POOLED_BUFFERS = 64;   // até 16 MB reutilizados entre ladrilhos
+
+    static void ReleasePooledBuffers() noexcept;
 
     Tile() noexcept;
     ~Tile() noexcept;

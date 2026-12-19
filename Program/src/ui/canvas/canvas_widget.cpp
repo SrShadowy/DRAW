@@ -8,6 +8,7 @@
 #include "canvas_navigation_handler.hpp"
 #include "canvas_render_handler.hpp"
 #include "canvas_busy_overlay.hpp"
+#include "canvas_stroke_handler.hpp"
 #include "canvas_stroke_present.hpp"
 #include "canvas_stroke_queue.hpp"
 #include "canvas_linework_handler.hpp"
@@ -55,7 +56,8 @@ CanvasWidget::CanvasWidget(
 void CanvasWidget::SetCanvas(
     std::shared_ptr<Canvas> canvas,
     std::shared_ptr<HistoryManager> history) {
-    CanvasStrokeQueue::Flush(*this);   // o traço guardado termina no documento em que começou
+    // O traço aberto fecha aqui; a pincelada em segundo plano segue no documento em que começou.
+    CanvasStrokeHandler::ReleaseOpenStroke(*this);
     if (transform_tool_.IsActive() && canvas_) {
         transform_tool_.Cancel(*canvas_);
     }
@@ -79,6 +81,7 @@ void CanvasWidget::SetCanvas(
 
 void CanvasWidget::OnCatchUpTimer() {
     if (CanvasStrokeQueue::SwallowTick(*this)) return;   // a caneta já andou: vale o movimento guardado
+    if (CanvasStrokeHandler::TickWorkerStroke(*this)) return;   // pincelada em segundo plano
     if (!brush_engine_.IsInStroke()) {
         catch_up_timer_.stop();
         return;
@@ -121,7 +124,7 @@ void CanvasWidget::InjectAirbrushInput() {
 }
 
 void CanvasWidget::SetActiveTool(ToolId id) noexcept {
-    CanvasStrokeQueue::Flush(*this);
+    CanvasStrokeHandler::ReleaseOpenStroke(*this);
     if (transform_tool_.IsActive()) {
         CanvasSelectionHandler::ConfirmTransform(*this);
     }

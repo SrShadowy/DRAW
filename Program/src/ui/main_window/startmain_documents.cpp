@@ -2,13 +2,22 @@
 // autosave e os atalhos de arquivo (que repassam ao DocumentController).
 
 #include "startmain.h"
+#include <QTimer>
 #include "../canvas/canvas_busy_overlay.hpp"
+#include "../canvas/canvas_stroke_handler.hpp"
 #include "../document/document_controller.hpp"
 #include "../canvas/floating_canvas_controller.hpp"
 #include "../canvas/floating_canvas_host.hpp"
 #include "../layers/layer_thumbnail_service.hpp"
 #include "../workspace/window_layout_builder.hpp"
 #include "../document/history_panel_widget.hpp"
+
+namespace {
+
+// Salvamento automático adiado por um traço em andamento: nova tentativa depois deste tempo.
+constexpr int kAutosaveRetryMs = 2000;
+
+} // namespace
 
 void StartMain::OnTabChanged(int index) {
     if (index < 0 || index >= static_cast<int>(docs_.size())) {
@@ -40,6 +49,9 @@ void StartMain::OnTabChanged(int index) {
 }
 
 void StartMain::OnTabCloseRequested(int index) {
+    if (canvas_widget_) {
+        Draw::CanvasStrokeHandler::SettleAllStrokes(*canvas_widget_);   // fechar leva o traço inteiro
+    }
     if (index < 0 || index >= static_cast<int>(docs_.size())) {
         return;
     }
@@ -118,6 +130,12 @@ void StartMain::OnDocumentModified() {
 }
 
 void StartMain::RunAutosave() {
+    // Só com o canvas parado: no meio de um traço (ou de uma pincelada ainda sendo calculada) o
+    // documento está pela metade. Tenta de novo logo depois.
+    if (canvas_widget_ && Draw::CanvasStrokeHandler::StrokeBusy(*canvas_widget_)) {
+        QTimer::singleShot(kAutosaveRetryMs, this, &StartMain::RunAutosave);
+        return;
+    }
     std::vector<int> dirty_docs;
     for (int i = 0; i < static_cast<int>(docs_.size()); ++i) {
         const auto& doc = docs_[i];

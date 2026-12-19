@@ -32,11 +32,16 @@ public:
         // O byte alto marca a entrada como preenchida (0 = vazia).
         const uint32_t key = 0x01000000u | (static_cast<uint32_t>(c.r) << 16) |
                              (static_cast<uint32_t>(c.g) << 8) | c.b;
+        if (key == last_key_) {
+            return last_value_;
+        }
         Entry& entry = entries_[(key * 0x9e3779b1u) >> (32 - kSlotBits)];
         if (entry.key != key) {
             entry.key = key;
             entry.value = EncodeMix(mode, c);
         }
+        last_key_ = key;
+        last_value_ = entry.value;
         return entry.value;
     }
 
@@ -48,6 +53,8 @@ private:
         uint32_t key = 0;
         MixVector value{};
     };
+    uint32_t last_key_ = 0;
+    MixVector last_value_{};
     std::array<Entry, 1 << kSlotBits> entries_{};
 };
 

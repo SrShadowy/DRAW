@@ -100,6 +100,18 @@ void TestModelAndChunk() {
     assert(no_queue_read == no_queue);
     assert(wintab_read.stroke_queue);   // gravado sem mexer na fila: volta ligada
 
+    // A pincelada em segundo plano é experimental e vem desligada; ligada, vai e volta sozinha.
+    assert(!InputSettings{}.stroke_worker && !no_queue_read.stroke_worker);
+    InputSettings worker_on;
+    worker_on.stroke_worker = true;
+    std::ostringstream worker_out;
+    UserSettingsInputIO::Write(worker_out, worker_on);
+    const std::string worker_bytes = worker_out.str();
+    InputSettings worker_read;
+    assert(UserSettingsInputIO::Read(reinterpret_cast<const uint8_t*>(worker_bytes.data()),
+                                     worker_bytes.size(), worker_read) &&
+           worker_read == worker_on);
+
     std::string corrupt = bytes;
     corrupt[corrupt.size() / 2] ^= 0x5A;
     InputSettings untouched;
@@ -161,6 +173,13 @@ void TestPreferencesPage() {
     assert(page.StrokeQueueCheck()->isChecked());
     page.SetStrokeQueue(false);
     assert(!page.StrokeQueueCheck()->isChecked() && !page.Edited().stroke_queue);
+
+    // A caixa experimental da pincelada em segundo plano vem desmarcada e edita stroke_worker.
+    assert(!page.Edited().stroke_worker && !page.StrokeWorkerCheck()->isChecked());
+    page.StrokeWorkerCheck()->setChecked(true);
+    assert(page.Edited().stroke_worker);
+    page.SetStrokeWorker(false);
+    assert(!page.StrokeWorkerCheck()->isChecked());
 
     page.SetSettings(InputSettings{});
     assert(page.Edited() == InputSettings{});

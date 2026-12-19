@@ -24,6 +24,8 @@ target_sources(draw_engine PRIVATE
     history/history_manager.cpp
     history/document_transaction.cpp
     history/document_transaction_mask.cpp
+    history/document_transaction_tile_snapshots.cpp
+    history/document_transaction_hook.cpp
     layers/layer_mask.cpp
     layers/layer_tree.cpp
     effects/wet_paint_dry.cpp

@@ -169,7 +169,8 @@ void CanvasStrokeQueue::Run(Item& item) {
     --running_;
 }
 
-bool CanvasStrokeQueue::MustFlushBefore(const QObject* target, const QEvent& event) const {
+bool CanvasStrokeQueue::IsOtherInput(const CanvasWidget& widget, const QObject* target,
+                                     const QEvent& event) {
     switch (event.type()) {
         case QEvent::MouseMove:
         case QEvent::TabletMove:
@@ -177,7 +178,7 @@ bool CanvasStrokeQueue::MustFlushBefore(const QObject* target, const QEvent& eve
         case QEvent::TabletRelease: {
             // No canvas, entram na fila. Em outro widget: soltar ou arrastar com botão é uma ação
             // (soltar um controle, arrastar um slider); passar por cima sem botão não é.
-            if (!target->isWidgetType() || target == &widget_) {
+            if (!target->isWidgetType() || target == &widget) {
                 return false;
             }
             const bool is_release =
@@ -207,9 +208,9 @@ bool CanvasStrokeQueue::MustFlushBefore(const QObject* target, const QEvent& eve
         // coordenadas): só contam os do próprio canvas, que mudam a vista ou encerram o traço.
         case QEvent::FocusOut:
         case QEvent::Resize:
-            return target == &widget_;
+            return target == &widget;
         case QEvent::Hide:
-            return target == &widget_ || target == widget_.window();
+            return target == &widget || target == widget.window();
         default:
             return false;   // repintura, temporizadores, arrumação da interface: a fila continua
     }
@@ -224,7 +225,7 @@ bool CanvasStrokeQueue::eventFilter(QObject* target, QEvent* event) {
     if (running_ > 0 && !event->spontaneous()) {
         return false;
     }
-    if (MustFlushBefore(target, *event)) {
+    if (IsOtherInput(widget_, target, *event)) {
         Process(kNoBudget);
     }
     return false;

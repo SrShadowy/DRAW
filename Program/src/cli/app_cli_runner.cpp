@@ -73,6 +73,8 @@ CliOptions ParseCliOptions(int argc, char* argv[]) {
             opts.replay_path = argv[++i];
         } else if (arg == "--bench" && i + 1 < argc) {
             opts.bench_scenario = argv[++i];
+        } else if (arg == "--dump-canvas" && i + 1 < argc) {
+            opts.dump_canvas_path = argv[++i];
         } else if (arg == "--profile") {
             opts.run_profile = true;
         } else if (arg == "--out" && i + 1 < argc) {
@@ -92,7 +94,7 @@ bool TryRunHeadlessCli(const CliOptions& opts, int& out_exit_code) {
         return true;
     }
     if (!opts.bench_scenario.empty()) {
-        out_exit_code = BenchRunner::Run(opts.bench_scenario);
+        out_exit_code = BenchRunner::Run(opts.bench_scenario, opts.dump_canvas_path);
         return true;
     }
     if (!opts.replay_path.empty()) {

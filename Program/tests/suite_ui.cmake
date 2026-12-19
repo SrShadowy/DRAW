@@ -92,6 +92,9 @@ draw_suite_test(test_suite_ui HeavyStrokePresent test_heavy_stroke_present.cpp)
 # Fila do traço pesado: eventos vindos do sistema ficam guardados e são pintados em fatias, com a
 # janela atendendo o laço de eventos; qualquer outra entrada esvazia a fila antes.
 draw_suite_test(test_suite_ui StrokeQueueUi test_stroke_queue_ui.cpp)
+# Pincelada em segundo plano (prova de conceito, DRAW_STROKE_WORKER=1): o traço de pigmento é
+# pintado por um trabalhador numa geração privada e publicado ao fim do traço; bytes iguais aos de sempre.
+draw_suite_test(test_suite_ui StrokeWorkerUi test_stroke_worker_ui.cpp)
 draw_suite_test(test_suite_ui CanvasReorientUi test_canvas_reorient_ui.cpp)
 # Anel do cursor durante o traço: com pincel grande e pressão leve, repinta só as faixas do anel.
 draw_suite_test(test_suite_ui CursorRingRegion test_cursor_ring_region.cpp)

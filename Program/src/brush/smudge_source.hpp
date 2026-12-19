@@ -61,6 +61,10 @@ struct BilinearTap {
 
 // Linhas de células por fatia de trabalho na absorção do patch em blocos.
 inline constexpr int kSmudgeCoarseRowChunk = 8;
+// O mesmo no patch de passo 1 com mistura (pincel até ~2000 px): as linhas do meio, onde a tinta
+// acabou de mudar, pedem recodificação; as das pontas saem do cache. Em fatias fixas umas threads
+// acabavam cedo e esperavam as outras (thread mais lenta 1,43 ms por carimbo, média 0,83).
+inline constexpr int kSmudgeFineRowChunk = 2;
 
 // Patch em blocos (step > 1) maior que a folha: fora dela vale a borda repetida, então células
 // inteiras leem sempre o mesmo pixel. Em vez de refazer a mesma conta, quem absorve calcula uma

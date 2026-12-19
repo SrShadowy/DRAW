@@ -1869,6 +1869,38 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   Primeiro passo: um teste que reproduza cada um; só então corrigir.
 - [ ] **F29**: arrastar um arquivo para dentro da janela de referência (hoje só "Abrir..."); entra
   na F41a.
+- [ ] **Óleo Real médio: a absorção é o gargalo** (medido em 2026-12-18, `--bench
+  sweep_oil_real_mid`: 600 px, 3840×2160, 60 eventos, 329 carimbos de 2,4 ms). 60% do traço é
+  `SmudgeMixPatch::Update` (absorver a tinta sob a ponta) e 39% é pintar; no pincel de 5000 px a
+  proporção se inverte (29% e 70%). A absorção rende 4,5× com 12 núcleos (a pintura, 9,6×): por
+  carimbo ela mexe em ~64 MB (patch de 28 bytes por célula mais o cache por posição) e as threads
+  disputam memória. **Feito:** divisão dinâmica das linhas entre as threads (ver `done.md`), −9 a
+  −12% no traço. **Sem ganho, medido:** não atualizar os cantos do patch que a ponta nunca
+  amostra (−4%), threads em espera ativa. **O que sobra** exige mexer em menos dados por carimbo
+  e muda pixels (absorver em resolução menor acima de certo tamanho de ponta): só com comparação
+  visual e goldens regenerados com auditoria. O laço do dedo comum (`smudge_source.cpp`) ainda
+  usa fatias fixas e não foi medido.
+  **Medido em 2026-12-19 (o fundo do cenário e o cache por posição):** o cenário rápido enchia cada
+  ladrilho com uma cor chapada, e isso fazia o cache de codificação por posição acertar quase 100%.
+  Dois fundos texturizados determinísticos (`sweep_oil_real_mid_tex`, paleta local pequena, e
+  `..._mid_tex_hf`, cor quase única por pixel) custam **+3 a +5%** (mediana 602 → 618 e 619 ms): o
+  número antigo era otimista em só ~20 ms. **E o cache por posição se paga:** desligá-lo
+  (`kMaxEncodedCacheCells = 0`, byte-idêntico por construção, medido e revertido) dá **681 ms** no
+  chapado (+13%), **893 ms** no liso (+44%) e **905 ms** no granulado (+46%) — sem ele o custo do
+  traço passa a depender da paleta da arte. Logo, encolher o estado do patch não pode vir de jogar
+  fora os 28 B por célula: sobra quantizar as bandas (24 → 12 B, `int16`), o que muda pixels e pede
+  auditoria de golden.
+  **Quantização `int16` das bandas: medida e recusada (2026-12-19).** Feita atrás de macro
+  (`DRAW_SMUDGE_BAND_INT16`, build próprio, medido e revertido): 48 → 32 B por célula e o patch de
+  600 px de 34,9 → 23,3 MB, com erro de ±1 no canal. **Custo:** +12% no chapado (mediana 685 contra
+  613 ms em 5 rodadas intercaladas) e +14% no granulado (719 contra 630); `perf stat` mostra +17% de
+  instruções (96,8 contra 82,4 G), quase tudo nas conversões `uint16`→`float` por célula. A
+  hipótese do L3 também não fechava: `cells_` sozinho já tem 20 MB, então o patch nunca cabia nos
+  32 MB do CCD de qualquer jeito, e o ganho de bytes não paga a aritmética. **Auditoria de pixel**
+  (dumps `--dump-canvas` + `Program/scripts/compare_canvas.py`): 0,19% dos canais e 0,75–0,78% dos
+  pixels mudam, sempre ±1, alfa intacto. Descartada: o traço fica mais lento *e* deixa de ser
+  byte a byte. O que resta para o estado do patch é layout (separar chaves de valores), não
+  precisão.
 - [ ] **Mistura de cor**: o dedo pigmento ainda custa ~1,8× o Normal. Próximo: `DecodeMix` em lote
   (SIMD), bit a bit. **Tentativa recusada em 2026-12-09**: memo exato de `DecodeMix` teve ~28% de
   acerto, e o custo de montar a chave comeu o ganho.
@@ -1933,8 +1965,124 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   - *Em sala do Draw Coop a fila não se forma* (a ordem com a rede não foi estudada), e no
     anfitrião o traço pesado de um convidado é refeito fora do canvas (`net/coop_authority.cpp`),
     sem repintura no meio: a janela do anfitrião ainda para.
-  - *Motor em thread própria* (a janela a 60 quadros com qualquer carimbo) continua fora: exige o
-    documento legível enquanto é escrito e é mudança de contrato do motor inteiro (classe 4).
+  - *Pincelada em segundo plano*: **prova de conceito feita** (2026-12-18, ver `done.md`),
+    desligada de fábrica (caixa experimental em Preferências → Teclas e caneta, ou
+    `DRAW_STROKE_WORKER=1`). Silhueta só quando o cálculo demora (traço curto não a mostra),
+    tinta exata entrando aos poucos, traços encadeados, zoom e vista livres, autosave só com o
+    canvas parado; mesmos bytes. O resultado e
+    o histórico dividem os ladrilhos finais com a grade viva (cópia na escrita), sem cópia a mais
+    por ladrilho tocado. Falta para
+    sair de prova: conferir com a mesa de verdade (a última regra de espera só passou por teste
+    automático); proteger as operações de camada que não usam transação; teto de memória com
+    volta para o caminho de sempre;
+    cancelar; forma automática, simetria, máscara, régua e sala; recortar a silhueta na folha;
+    passar um verificador de corrida de threads.
+- [ ] **Óleo Real médio: a absorção é o gargalo** (medido em 2026-12-18, `--bench
+  sweep_oil_real_mid`: 600 px, 3840×2160, 60 eventos, 329 carimbos de 2,4 ms). 60% do traço é
+  `SmudgeMixPatch::Update` (absorver a tinta sob a ponta) e 39% é pintar; no pincel de 5000 px a
+  proporção se inverte (29% e 70%). A absorção rende 4,5× com 12 núcleos (a pintura, 9,6×): por
+  carimbo ela mexe em ~64 MB (patch de 28 bytes por célula mais o cache por posição) e as threads
+  disputam memória. **Feito:** divisão dinâmica das linhas entre as threads (ver `done.md`), −9 a
+  −12% no traço. **Sem ganho, medido:** não atualizar os cantos do patch que a ponta nunca
+  amostra (−4%), threads em espera ativa. **O que sobra** exige mexer em menos dados por carimbo
+  e muda pixels (absorver em resolução menor acima de certo tamanho de ponta): só com comparação
+  visual e goldens regenerados com auditoria. O laço do dedo comum (`smudge_source.cpp`) ainda
+  usa fatias fixas e não foi medido.
+  **Medido em 2026-12-19 (o fundo do cenário e o cache por posição):** o cenário rápido enchia cada
+  ladrilho com uma cor chapada, e isso fazia o cache de codificação por posição acertar quase 100%.
+  Dois fundos texturizados determinísticos (`sweep_oil_real_mid_tex`, paleta local pequena, e
+  `..._mid_tex_hf`, cor quase única por pixel) custam **+3 a +5%** (mediana 602 → 618 e 619 ms): o
+  número antigo era otimista em só ~20 ms. **E o cache por posição se paga:** desligá-lo
+  (`kMaxEncodedCacheCells = 0`, byte-idêntico por construção, medido e revertido) dá **681 ms** no
+  chapado (+13%), **893 ms** no liso (+44%) e **905 ms** no granulado (+46%) — sem ele o custo do
+  traço passa a depender da paleta da arte. Logo, encolher o estado do patch não pode vir de jogar
+  fora os 28 B por célula: sobra quantizar as bandas (24 → 12 B, `int16`), o que muda pixels e pede
+  auditoria de golden.
+  **Quantização `int16` das bandas: medida e recusada (2026-12-19).** Feita atrás de macro
+  (`DRAW_SMUDGE_BAND_INT16`, build próprio, medido e revertido): 48 → 32 B por célula e o patch de
+  600 px de 34,9 → 23,3 MB, com erro de ±1 no canal. **Custo:** +12% no chapado (mediana 685 contra
+  613 ms em 5 rodadas intercaladas) e +14% no granulado (719 contra 630); `perf stat` mostra +17% de
+  instruções (96,8 contra 82,4 G), quase tudo nas conversões `uint16`→`float` por célula. A
+  hipótese do L3 também não fechava: `cells_` sozinho já tem 20 MB, então o patch nunca cabia nos
+  32 MB do CCD de qualquer jeito, e o ganho de bytes não paga a aritmética. **Auditoria de pixel**
+  (dumps `--dump-canvas` + `Program/scripts/compare_canvas.py`): 0,19% dos canais e 0,75–0,78% dos
+  pixels mudam, sempre ±1, alfa intacto. Descartada: o traço fica mais lento *e* deixa de ser
+  byte a byte. O que resta para o estado do patch é layout (separar chaves de valores), não
+  precisão.
+- [ ] **Mistura de cor**: o dedo pigmento ainda custa ~1,8× o Normal. Próximo: `DecodeMix` em lote
+  (SIMD), bit a bit. **Tentativa recusada em 2026-12-09**: memo exato de `DecodeMix` teve ~28% de
+  acerto, e o custo de montar a chave comeu o ganho.
+- [ ] **Dedo gigante lento**: a memória foi resolvida, mas um traço curto de 5000 px levava 7–40 s na
+  última medição. **2026-12-18, primeira parte feita** (ver `done.md`, "Óleo gigante: a leitura fora
+  da folha"): riscar de ponta a ponta uma folha 3840×2160 com o Óleo Real de 5000 px caiu de 3225 ms
+  para 1751 ms (`--bench sweep_oil_real`), com os mesmos bytes. **Ainda trava**: sobram 41 carimbos
+  de folha inteira, ~43 ms cada, e o tempo agora é a conta de pigmento por pixel (voltar da mistura
+  para cor é ~43% do traço). O que foi medido e não resolve: mais threads (12 → 16 ou 23: −12%),
+  cache de cores maior (256 → 4096 entradas: −6%; 65536: −16%). **Tentativa recusada em
+  2026-12-18: espaçar mais os carimbos do dedo no tamanho gigante.** Com
+  `kSmudgeMaxStepDiameterRatio` 0,025 → 0,05 o traço cai para 957 ms (25 carimbos) e → 0,1 para
+  699 ms (17 carimbos), mas a pintura piora à vista: o mesmo traço pintado com os três valores e
+  comparado lado a lado mostra cópias-fantasma das formas de borda dura (no dedo comum de 5000 px,
+  degraus nítidos já em 0,05; no Óleo Real, o fantasma de um retângulo em 0,05 e de todas as formas
+  em 0,1; diferença média de 7 a 20 níveis por canal contra o resultado de hoje). O passo de hoje
+  já mostra faixas leves no dedo comum de 5000 px: não há folga para alargar. Não foi aplicado.
+  **Conta de pigmento por pixel, medida em 2026-12-18 e sem ganho barato**: contador de ciclos
+  temporário no laço de `StampTile_SmudgeMix` (com o custo do próprio contador, ~15 ciclos por
+  trecho): voltar da mistura para cor 28%, forma da ponta e textura 20%, cache de codificação 14%,
+  amostra do patch 12%, arredondar 11%, misturar 8%, dither 8%. Não há um desperdício só. Três
+  tentativas com os mesmos bytes, todas desfeitas: (1) 16 threads no trabalho gigante em vez de
+  12: 1724 ms contra 1742 ms, nada; (2) `DecodeMix` em linha no laço (sem a chamada por pixel):
+  1782 ms contra 1742 ms, nada; (3) `EncodeMemo` maior: 4096 entradas 1707 ms, 16384 entradas
+  1587 ms (−9%), mas o Óleo Real de 400 px piora de 31–32 para 35–38 ms e o dedo pigmento de
+  39–42 para 45–51 ms (`oil_real`, `smudge_pigment`). Caminho que sobra para a velocidade: fazer a
+  volta para cor em 4 pixels por vez em SSE2 com a mesma ordem de contas (laço delicado, ganho
+  estimado e não medido de até ~14% do traço).
+  **2026-12-18, segunda parte feita: a tela acompanha o traço pesado** (ver `done.md`, "Traço
+  pesado: a tela acompanha"). O traço não ficou mais rápido; a janela deixou de ficar parada até o
+  fim dele. Teste `HeavyStrokePresent`, janela 1280×720, eventos entregues em fila: Óleo Real de
+  5000 px em 3840×2160, maior intervalo sem repintura de 1814–1917 ms (o traço inteiro) para
+  74–87 ms; Óleo Real de 600 px com 80 eventos acumulados, de 1512–1663 ms para 37–39 ms. Mesmos
+  bytes, mesma ordem dos pontos, do desfazer e dos ganchos da sala.
+  **2026-12-18, terceira parte feita: fila de eventos da caneta** (pedido do usuário; ver `done.md`,
+  "Traço pesado: a fila"). Com o motor atrasado, os movimentos e o soltar que chegam do sistema
+  ficam guardados e são pintados em fatias de 12 ms; a janela atende o laço de eventos entre as
+  fatias, e qualquer outra entrada esvazia a fila antes de ser atendida. Teste `StrokeQueueUi`: no
+  Óleo Real de 5000 px os 10 eventos voltam em 43–48 ms (antes prendiam a janela por 2370–2425 ms)
+  e o traço fica pronto em 2338–2551 ms; no de 600 px com 80 eventos, voltam em 14–31 ms (antes
+  1649–1880 ms). Mesmos bytes, mesma ordem.
+  **O que ainda falta:**
+  - *O alvo de 50 ms não foi atingido no pincel de 5000 px*: o intervalo entre repinturas é um
+    carimbo de folha inteira (43–75 ms) mais a repintura (~10 ms). Só cai mostrando o carimbo pela
+    metade (repintar entre lotes de ladrilhos de um mesmo carimbo) ou acelerando o carimbo.
+  - *A menor fatia da fila é um evento da caneta*: um evento que sozinho solta vários carimbos
+    gigantes (mouse lento, 8 eventos para a folha inteira) ainda segura o laço de eventos por
+    ~270 ms; a tela segue repintando no meio dele. Para fatiar dentro do evento o motor teria de
+    guardar os carimbos pendentes e continuar depois (estabilizador, airbrush e subpassos do dedo
+    dependem do estado do carimbo anterior).
+  - *Caminho da mesa digitalizadora sem teste automático*: a fila trata `QTabletEvent` igual ao
+    mouse (guarda uma cópia e reentrega), mas o teste só injeta eventos de mouse do sistema.
+    Conferir com a mesa de verdade.
+  - *Forma automática com pincel pesado pinta o traço duas vezes*: o redesenho da forma agora
+    aparece na tela enquanto é pintado (antes eram 10,8 s parados numa folha 9999×9999), mas
+    dobra a espera e a janela não atende entrada enquanto ele dura. Decidir: fatiar o redesenho
+    pela fila, ou não oferecer a forma quando o traço à mão já custou segundos.
+  - *O anel do cursor* já fica na caneta enquanto há fila, mas só é repintado entre dois itens:
+    com carimbos de 100 ms ou mais ele anda no ritmo dos carimbos. Saída barata a decidir: mostrar
+    o cursor do sistema (uma cruz, movida pelo compositor) enquanto a fila estiver atrasada.
+  - *O aviso da forma automática* ("solte para aplicar") pode aparecer atrasado enquanto há fila.
+  - *Em sala do Draw Coop a fila não se forma* (a ordem com a rede não foi estudada), e no
+    anfitrião o traço pesado de um convidado é refeito fora do canvas (`net/coop_authority.cpp`),
+    sem repintura no meio: a janela do anfitrião ainda para.
+  - *Pincelada em segundo plano*: **prova de conceito feita** (2026-12-18, ver `done.md`),
+    desligada de fábrica (caixa experimental em Preferências → Teclas e caneta, ou
+    `DRAW_STROKE_WORKER=1`). Silhueta só quando o cálculo demora (traço curto não a mostra),
+    tinta exata entrando aos poucos, traços encadeados, zoom e vista livres, autosave só com o
+    canvas parado; mesmos bytes. O resultado e
+    o histórico dividem os ladrilhos finais com a grade viva (cópia na escrita). Falta para sair
+    de prova: conferir com a mesa de verdade e
+    decidir se a silhueta serve para pintar; teto de memória com volta para o caminho de sempre;
+    cancelar; forma automática, simetria, máscara, régua e sala; recortar a silhueta na folha;
+    passar um verificador de corrida de threads.
 
 ### Desempenho e testes: o que sobra das rodadas de dezembro
 

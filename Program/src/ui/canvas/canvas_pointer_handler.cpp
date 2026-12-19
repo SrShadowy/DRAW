@@ -60,7 +60,7 @@ void CanvasPointerHandler::UpdatePointerCursorAndEmit(
 }
 
 void CanvasPointerHandler::EndStrokeNow(CanvasWidget& w) {
-    if (w.canvas_ && w.brush_engine_.IsInStroke()) {
+    if (w.canvas_ && CanvasStrokeHandler::StrokeOpen(w)) {
         // O tempo do último ponto: sem espera no fim do traço, a forma automática não entra.
         DispatchStrokeEnd(w, w.cursor_canvas_pos_, w.last_stroke_input_.timestamp);
         return;
@@ -72,9 +72,8 @@ void CanvasPointerHandler::EndStrokeNow(CanvasWidget& w) {
 }
 
 void CanvasPointerHandler::DispatchStrokeEnd(CanvasWidget& w, Vec2 c_pos, double release_ms) {
-    if (!w.brush_engine_.IsInStroke()) {
-        return;
-    }
+    if (CanvasStrokeHandler::EndWorkerStroke(w, c_pos)) return;   // pincelada em segundo plano
+    if (!w.brush_engine_.IsInStroke()) return;
 
     w.is_mouse_drawing_ = false;
     w.catch_up_timer_.stop();
@@ -145,7 +144,7 @@ void CanvasPointerHandler::ProcessPointerPress(CanvasWidget& w, const CanvasPoin
     if (!ev.is_tablet && ev.button != Qt::LeftButton) {
         return;
     }
-
+    if (!CanvasStrokeHandler::ChainsWorkerStroke(w, ev.modifiers)) CanvasStrokeHandler::SettlePendingStroke(w);
     if (CanvasToolDispatcher::DispatchTransformPress(w, ev.canvas_pos)) {
         return;
     }
@@ -185,7 +184,7 @@ void CanvasPointerHandler::ProcessPointerMove(CanvasWidget& w, const CanvasPoint
         return;
     }
 
-    if (w.brush_engine_.IsInStroke()) {
+    if (CanvasStrokeHandler::StrokeOpen(w)) {
         if (is_active_drag) {
             if (!w.catch_up_timer_.isActive()) {
                 w.catch_up_timer_.start(kCatchUpIntervalMs);

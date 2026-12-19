@@ -147,7 +147,8 @@ private:
         const TileSurface& surface,
         bool is_tile_local,
         WorkerScratch& scratch,
-        LockedProjectionCache& cache
+        LockedProjectionCache& cache,
+        bool resolve_layers = true
     );
 
     // O cache de projeção do ladrilho (tx, ty): sempre o mesmo, seja quem for que o componha.

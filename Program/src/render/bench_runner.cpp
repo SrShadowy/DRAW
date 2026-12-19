@@ -210,7 +210,7 @@ int RunBristleBench() {
 
 } // namespace
 
-int BenchRunner::Run(const std::string& scenario) {
+int BenchRunner::Run(const std::string& scenario, const std::string& dump_canvas_path) {
     if (scenario == "small") {
         return RunStrokeBench(1920, 1080, 4, 60, "Cenário SMALL (1920x1080, 4 camadas, 60 dabs)");
     } else if (scenario == "large") {
@@ -263,20 +263,41 @@ int BenchRunner::Run(const std::string& scenario) {
                    dab_stats, comp_dummy);
         return 0;
     } else if (scenario == "sweep_oil") {
-        return RunSweepBench("builtin_oil", 3840, 2160, "Traço rápido, Pincel Óleo 5000 px (3840x2160, 8 eventos)");
+        return RunSweepBench("builtin_oil", 3840, 2160, "Traço rápido, Pincel Óleo 5000 px (3840x2160, 8 eventos)",
+                             kMaxBrushSizePx, kSweepEvents, kUnderFlatNoise, dump_canvas_path);
     } else if (scenario == "sweep_oil_real") {
-        return RunSweepBench("builtin_oil_pigment", 3840, 2160, "Traço rápido, Óleo Real 5000 px (3840x2160, 8 eventos)");
+        return RunSweepBench("builtin_oil_pigment", 3840, 2160, "Traço rápido, Óleo Real 5000 px (3840x2160, 8 eventos)",
+                             kMaxBrushSizePx, kSweepEvents, kUnderFlatNoise, dump_canvas_path);
+    } else if (scenario == "sweep_oil_real_mid") {
+        return RunSweepBench("builtin_oil_pigment", 3840, 2160,
+                             "Traço rápido, Óleo Real 600 px (3840x2160, 60 eventos)", kSweepMidBrushPx,
+                             kSweepMidEvents, kUnderFlatNoise, dump_canvas_path);
+    } else if (scenario == "sweep_oil_real_mid_tex") {
+        return RunSweepBench("builtin_oil_pigment", 3840, 2160,
+                             "Traço rápido, Óleo Real 600 px, fundo texturizado (3840x2160, 60 eventos)",
+                             kSweepMidBrushPx, kSweepMidEvents, kUnderSmoothNoise, dump_canvas_path);
+    } else if (scenario == "sweep_oil_real_mid_tex_hf") {
+        return RunSweepBench("builtin_oil_pigment", 3840, 2160,
+                             "Traço rápido, Óleo Real 600 px, fundo granulado (3840x2160, 60 eventos)",
+                             kSweepMidBrushPx, kSweepMidEvents, kUnderGranularNoise, dump_canvas_path);
+    } else if (scenario == "sweep_oil_real_tex") {
+        return RunSweepBench("builtin_oil_pigment", 3840, 2160,
+                             "Traço rápido, Óleo Real 5000 px, fundo texturizado (3840x2160, 8 eventos)",
+                             kMaxBrushSizePx, kSweepEvents, kUnderSmoothNoise, dump_canvas_path);
     } else if (scenario == "sweep_oil_big") {
-        return RunSweepBench("builtin_oil", 8000, 8000, "Traço rápido, Pincel Óleo 5000 px (8000x8000, 8 eventos)");
+        return RunSweepBench("builtin_oil", 8000, 8000, "Traço rápido, Pincel Óleo 5000 px (8000x8000, 8 eventos)",
+                             kMaxBrushSizePx, kSweepEvents, kUnderFlatNoise, dump_canvas_path);
     } else if (scenario == "sweep_oil_real_big") {
-        return RunSweepBench("builtin_oil_pigment", 8000, 8000, "Traço rápido, Óleo Real 5000 px (8000x8000, 8 eventos)");
+        return RunSweepBench("builtin_oil_pigment", 8000, 8000, "Traço rápido, Óleo Real 5000 px (8000x8000, 8 eventos)",
+                             kMaxBrushSizePx, kSweepEvents, kUnderFlatNoise, dump_canvas_path);
     } else if (scenario == "opacity") {
         return RunOpacityBench();
     } else {
         std::cerr << "Cenário desconhecido: " << scenario
                   << " (opções: small, large, huge, smudge, smudge_pigment, carry_ink, bristles,"
-                     " oil_real, oil_real_large, sweep_oil, sweep_oil_real, sweep_oil_big,"
-                     " sweep_oil_real_big, opacity)" << std::endl;
+                     " oil_real, oil_real_large, sweep_oil, sweep_oil_real, sweep_oil_real_mid,"
+                     " sweep_oil_real_mid_tex, sweep_oil_real_mid_tex_hf, sweep_oil_real_tex,"
+                     " sweep_oil_big, sweep_oil_real_big, opacity)" << std::endl;
         return 1;
     }
 }

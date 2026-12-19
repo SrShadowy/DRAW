@@ -6,7 +6,9 @@ namespace Draw {
 
 class BenchRunner {
 public:
-    static int Run(const std::string& scenario);
+    // `dump_canvas_path` (opcional): grava a camada ativa depois do traço em RGBA cru, para comparar
+    // os pixels de duas variantes do motor fora do processo. Vazio = não grava.
+    static int Run(const std::string& scenario, const std::string& dump_canvas_path = {});
 };
 
 } // namespace Draw

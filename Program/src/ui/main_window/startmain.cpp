@@ -5,6 +5,7 @@
 //   startmain_settings.cpp    estado inicial, preferências, perfis de layout, atalhos, histórico
 //   startmain_view_modes.cpp  canvas flutuante, preto e branco, referência, modo imersivo
 #include "startmain.h"
+#include "../canvas/canvas_stroke_handler.hpp"
 #include "../color/recent_color_tracker.hpp"
 #include "ui_startmain.h"
 #include "../theme/theme.hpp"
@@ -49,6 +50,9 @@ StartMain::~StartMain() {
 }
 
 void StartMain::closeEvent(QCloseEvent* event) {
+    if (canvas_widget_) {
+        Draw::CanvasStrokeHandler::SettleAllStrokes(*canvas_widget_);
+    }
     if (!Draw::DocumentController::PromptSaveAllModified(*this)) {
         event->ignore();
         return;

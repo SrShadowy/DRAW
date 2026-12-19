@@ -14,6 +14,8 @@
   entre repinturas é o tempo de um carimbo. Em sala do Draw Coop não há fila. A fila liga e
   desliga em Preferências ("Em traço pesado, não prender o cursor nem a janela"; de fábrica,
   ligada): desligada, cada movimento é pintado na hora e o cursor e a janela esperam o traço.
+- **Salvamento automático** só roda com o canvas parado: no meio de um traço (ou de uma pincelada
+  ainda sendo calculada) ele espera e tenta de novo em seguida.
 - A posição da caneta é convertida da tela para o canvas em ponto flutuante.
 - O ladrilho é buscado uma vez por bloco; nunca `GetTile`/`GetPixel` dentro do laço de pixels.
 - O **Navegador** mostra uma miniatura de até 192 px e permite deslocar a vista por ela.

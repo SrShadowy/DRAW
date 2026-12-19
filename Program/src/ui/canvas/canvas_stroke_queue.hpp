@@ -54,6 +54,13 @@ public:
     // cursor é desenhado ali, e não no último ponto já pintado: o traço pode atrasar, o cursor
     // não. Vazio sem fila.
     [[nodiscard]] static std::optional<QPointF> LiveCursor(const CanvasWidget& widget);
+    // `event` (entregue a `target`) é outra entrada que não o traço em andamento neste canvas:
+    // tecla, atalho, aperto, roda, gesto, arrastar e soltar, fechar, soltar ou arrastar com botão
+    // em outro widget, e foco, tamanho ou ocultação do próprio canvas. É o que tem de esperar um
+    // traço pendente (esta fila, ou a pincelada em segundo plano). Repintura, temporizadores e
+    // arrumação da interface não são.
+    [[nodiscard]] static bool IsOtherInput(const CanvasWidget& widget, const QObject* target,
+                                           const QEvent& event);
 
 protected:
     bool eventFilter(QObject* target, QEvent* event) override;
@@ -71,7 +78,6 @@ private:
     void FollowCursor(const QEvent& event);
     // A fila esvaziou: o anel volta a ser o do último ponto pintado (o mesmo lugar).
     void ReleaseCursor();
-    [[nodiscard]] bool MustFlushBefore(const QObject* target, const QEvent& event) const;
 
     CanvasWidget& widget_;
     std::deque<Item> items_;

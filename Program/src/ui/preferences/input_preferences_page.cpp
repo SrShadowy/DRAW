@@ -166,6 +166,19 @@ void InputPreferencesPage::BuildStrokeQueueCheck(QVBoxLayout* layout) {
     layout->addWidget(stroke_queue_check_);
     connect(stroke_queue_check_, &QCheckBox::toggled, this,
             [this](bool checked) { edited_.stroke_queue = checked; });
+
+    stroke_worker_check_ = new QCheckBox(
+        "Experimental: pincel de pigmento em segundo plano (silhueta na hora, tinta aos poucos)", this);
+    stroke_worker_check_->setToolTip(
+        "Com o Óleo Real e os outros pincéis de pigmento, o traço é calculado em segundo plano: uma "
+        "faixa cinza mostra o gesto na hora e a tinta de verdade vai entrando aos poucos. O cursor e "
+        "a janela não esperam o pincel; dar zoom, mover a vista e riscar outro traço não travam. "
+        "Teclas, cliques fora da folha e outras ferramentas esperam a pincelada terminar. É uma "
+        "experiência: não vale em sala, com simetria, máscara, régua ou perspectiva. O resultado do "
+        "traço é o mesmo.");
+    layout->addWidget(stroke_worker_check_);
+    connect(stroke_worker_check_, &QCheckBox::toggled, this,
+            [this](bool checked) { edited_.stroke_worker = checked; });
 }
 
 void InputPreferencesPage::BuildBrushDragBox(QVBoxLayout* layout) {
@@ -208,6 +221,11 @@ void InputPreferencesPage::SetUseWinTab(bool use_wintab) {
 
 void InputPreferencesPage::SetStrokeQueue(bool stroke_queue) {
     edited_.stroke_queue = stroke_queue;
+    RefreshAll();
+}
+
+void InputPreferencesPage::SetStrokeWorker(bool stroke_worker) {
+    edited_.stroke_worker = stroke_worker;
     RefreshAll();
 }
 
@@ -271,6 +289,10 @@ void InputPreferencesPage::RefreshAll() {
     {
         const QSignalBlocker blocker(stroke_queue_check_);
         stroke_queue_check_->setChecked(edited_.stroke_queue);
+    }
+    {
+        const QSignalBlocker blocker(stroke_worker_check_);
+        stroke_worker_check_->setChecked(edited_.stroke_worker);
     }
 }
 

@@ -1,4 +1,5 @@
 #include "document_controller.hpp"
+#include "../canvas/canvas_stroke_handler.hpp"
 #include "../main_window/startmain.h"
 #include "../dialogs/new_canvas_dialog.hpp"
 #include "../canvas/floating_canvas_controller.hpp"
@@ -169,6 +170,7 @@ bool DocumentController::ImportImageAsLayer(StartMain& window, const QString& pa
 }
 
 bool DocumentController::SaveFile(StartMain& window, int doc_index) {
+    CanvasStrokeHandler::SettleAllStrokes(*window.GetCanvasWidget());   // o arquivo leva o traço inteiro
     int idx = (doc_index >= 0) ? doc_index : (window.doc_tabs_ ? window.doc_tabs_->currentIndex() : 0);
     if (idx < 0 || idx >= static_cast<int>(window.docs_.size())) {
         return false;
@@ -201,6 +203,7 @@ bool DocumentController::SaveFile(StartMain& window, int doc_index) {
 }
 
 bool DocumentController::SaveFileAs(StartMain& window, int doc_index) {
+    CanvasStrokeHandler::SettleAllStrokes(*window.GetCanvasWidget());   // o arquivo leva o traço inteiro
     int idx = (doc_index >= 0) ? doc_index : (window.doc_tabs_ ? window.doc_tabs_->currentIndex() : 0);
     if (idx < 0 || idx >= static_cast<int>(window.docs_.size())) {
         return false;

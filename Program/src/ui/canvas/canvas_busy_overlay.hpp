@@ -7,7 +7,7 @@
 namespace Draw {
 
 enum class BusyTone { Info, Warning, Error };
-enum class BusySource { General, Coop, AutoShape };
+enum class BusySource { General, Coop, AutoShape, Stroke };
 
 // Overlay leve de status e notificação visual no canto superior direito do Canvas
 // Exibe spinner animado, anel de progresso com porcentagem ou alerta colorido de rede.

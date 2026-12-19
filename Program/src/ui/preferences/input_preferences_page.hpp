@@ -33,6 +33,8 @@ public:
     [[nodiscard]] bool UseWinTab() const noexcept { return edited_.use_wintab; }
     // Traço pesado: guardar os movimentos da caneta e pintá-los em fatias (InputSettings::stroke_queue).
     void SetStrokeQueue(bool stroke_queue);
+    // Experimental: pincelada de pigmento em segundo plano (InputSettings::stroke_worker).
+    void SetStrokeWorker(bool stroke_worker);
 
     [[nodiscard]] QComboBox* ModifierCombo(ModifierFunction function) const;
     [[nodiscard]] QComboBox* PenActionCombo(PenButton button) const;
@@ -41,6 +43,7 @@ public:
     [[nodiscard]] QComboBox* BrushDragDensityCombo() const noexcept { return brush_drag_density_combo_; }
     [[nodiscard]] QCheckBox* WinTabCheck() const noexcept { return wintab_check_; }
     [[nodiscard]] QCheckBox* StrokeQueueCheck() const noexcept { return stroke_queue_check_; }
+    [[nodiscard]] QCheckBox* StrokeWorkerCheck() const noexcept { return stroke_worker_check_; }
 
 signals:
     void assignmentRefused(const QString& message);
@@ -59,6 +62,7 @@ private:
     QComboBox* brush_drag_density_combo_ = nullptr;   // dado: left_raises_density
     QCheckBox* wintab_check_ = nullptr;               // F59: use_wintab (escondida fora do Windows)
     QCheckBox* stroke_queue_check_ = nullptr;         // stroke_queue
+    QCheckBox* stroke_worker_check_ = nullptr;        // stroke_worker (experimental)
 };
 
 } // namespace Draw

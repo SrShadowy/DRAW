@@ -159,6 +159,7 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
     if (w.coop_hooks_.allow_stroke && !w.coop_hooks_.allow_stroke(layer_id)) {
         return;
     }
+    SettlePendingStroke(w);   // a reta é pintada direto no documento: nada pode estar pendente
     if (!PrepareStrokeTarget(w) || w.stroke_tx_) {
         return;   // com um traço aberto, a reta não começa por cima dele
     }
@@ -247,6 +248,10 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
     StrokePoint pt(canvas_pos, pressure, tilt, azimuth, timestamp);
     w.last_stroke_input_ = {screen_pos, pressure, tilt, azimuth, timestamp};   // F19: airbrush parado
     w.last_stroke_input_clock_.start();
+    const QPoint cursor_pt(static_cast<int>(std::round(screen_pos.x)), static_cast<int>(std::round(screen_pos.y)));
+    if (AddWorkerPoint(w, pt, cursor_pt)) {
+        return;   // pincelada em segundo plano (prova de conceito): o ponto foi para o trabalhador
+    }
 
     (void)w.perf_monitor_.TakeStrokePresentMs();   // repintura de outro passo não entra neste
     const auto t0 = std::chrono::high_resolution_clock::now();
@@ -258,6 +263,9 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
         }
         if (!PrepareStrokeTarget(w)) {
             return;   // F25: pintar na máscara ainda não sincroniza na sala
+        }
+        if (TryBeginWorkerStroke(w, pt, cursor_pt)) {
+            return;
         }
         BeginStrokeTransaction(w);
         if (!w.record_file_path_.empty()) {
@@ -301,7 +309,6 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
     // Só o trecho carimbado de cada ladrilho é recomposto na tela.
     w.pending_dirty_tiles_.MarkRects(w.brush_engine_.LastDirtyTiles(), w.brush_engine_.LastDirtyTileRects());
 
-    QPoint cursor_pt(static_cast<int>(std::round(screen_pos.x)), static_cast<int>(std::round(screen_pos.y)));
     const QRect cursor_rect = CalculateCursorScreenRect(w, cursor_pt);
     const QRect dirty_screen = MapCanvasRectToScreen(w, w.brush_engine_.LastDirtyRect());
     // Em 100% ou menos repintar o retângulo inteiro é quase uma cópia e sai mais barato que o

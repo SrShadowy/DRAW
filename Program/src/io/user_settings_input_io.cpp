@@ -92,6 +92,7 @@ constexpr uint8_t kBrushDragKnownFlags = kBrushDragDownGrowsSize | kBrushDragLef
 constexpr uint8_t kInputOptionUseWinTab = 1u << 0;
 // Bit ligado = fila DESLIGADA: arquivo antigo (bit zerado) fica com o padrão, que é ligada.
 constexpr uint8_t kInputOptionNoStrokeQueue = 1u << 1;
+constexpr uint8_t kInputOptionStrokeWorker = 1u << 2;
 
 struct InputChunkTailV2 {
     uint8_t brush_drag_flags = 0;
@@ -126,6 +127,7 @@ bool ReadInputTail(const uint8_t* data, InputSettings& out) {
     out.brush_drag.left_raises_density = (tail.brush_drag_flags & kBrushDragLeftRaisesDensity) != 0;
     out.use_wintab = (tail.options & kInputOptionUseWinTab) != 0;
     out.stroke_queue = (tail.options & kInputOptionNoStrokeQueue) == 0;
+    out.stroke_worker = (tail.options & kInputOptionStrokeWorker) != 0;
     return true;
 }
 
@@ -207,6 +209,9 @@ void UserSettingsInputIO::Write(std::ostream& out, const InputSettings& settings
     }
     if (!settings.stroke_queue) {
         tail.options |= kInputOptionNoStrokeQueue;
+    }
+    if (settings.stroke_worker) {
+        tail.options |= kInputOptionStrokeWorker;
     }
     tail.crc32 = TailCrc(tail);
     out.write(reinterpret_cast<const char*>(&tail), sizeof(tail));

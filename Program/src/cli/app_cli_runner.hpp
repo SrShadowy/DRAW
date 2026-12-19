@@ -9,6 +9,7 @@ struct CliOptions {
     std::string record_path;
     std::string replay_path;
     std::string bench_scenario;
+    std::string dump_canvas_path;
     std::string out_path;
     std::string open_doc_path;
     int repeat_count = 1;

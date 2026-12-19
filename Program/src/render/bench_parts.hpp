@@ -1,6 +1,7 @@
 #pragma once
 
 // Peças comuns dos cenários do --bench: a tabela de tempos e os cenários que moram em arquivo próprio.
+#include "../brush/brush_param_catalog.hpp"
 #include "../brush/brush_params.hpp"
 #include <algorithm>
 #include <iomanip>
@@ -81,7 +82,24 @@ inline void PrintTable(const std::string& title, const Stats& dab_stats, const S
 // Parâmetros de um pincel de fábrica pelo id (padrão do motor se não existir).
 [[nodiscard]] BrushParams PresetParams(const std::string& id);
 
-// Traço rápido de ponta a ponta com o pincel de fábrica `preset_id` no tamanho máximo.
-int RunSweepBench(const std::string& preset_id, int width, int height, const std::string& name);
+// Eventos da caneta do traço rápido de ponta a ponta: poucos, cada um com muitos carimbos.
+inline constexpr int kSweepEvents = 8;
+// O caso médio do uso real (registros de 2026-12-18): pincel de 600 px, eventos de uma caneta
+// em movimento contínuo, centenas de carimbos por traço.
+inline constexpr double kSweepMidBrushPx = 600.0;
+inline constexpr int kSweepMidEvents = 60;
+// Fundo do cenário rápido. Hoje ele era chapado (uma cor por ladrilho), o que fazia o cache de
+// codificação do dedo acertar quase 100% e sumir do número o custo de recodificar. Dois níveis de
+// textura medem o outro lado: pintura lisa (paleta local pequena) e foto granulada (cor quase única
+// por pixel). 0 = chapado, como era antes.
+inline constexpr double kUnderFlatNoise = 0.0;
+inline constexpr double kUnderSmoothNoise = 3.0;
+inline constexpr double kUnderGranularNoise = 90.0;
+
+// Traço rápido de ponta a ponta com o pincel de fábrica `preset_id` em `size_px` (de fábrica, o
+// tamanho máximo), entregue em `events` eventos da caneta.
+int RunSweepBench(const std::string& preset_id, int width, int height, const std::string& name,
+                  double size_px = kMaxBrushSizePx, int events = kSweepEvents,
+                  double texture_noise = kUnderFlatNoise, const std::string& dump_canvas_path = {});
 
 } // namespace Draw::BenchParts

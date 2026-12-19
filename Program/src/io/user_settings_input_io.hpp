@@ -86,6 +86,10 @@ struct InputSettings {
     // fatias, para o cursor seguir a caneta e a janela continuar respondendo (o traço aparece um
     // pouco atrasado). Desligada, cada movimento é pintado na hora e a janela espera o traço.
     bool stroke_queue = true;
+    // Experimental (prova de conceito): pincelada de pigmento pintada em segundo plano. Uma
+    // silhueta mostra o gesto na hora e a tinta exata entra aos poucos; o cursor e a janela não
+    // esperam o pincel. De fábrica desligada.
+    bool stroke_worker = false;
     // F49: curva de pressão da mesa. Mora aqui para chegar ao canvas junto com o resto da entrada,
     // mas vai num anexo próprio do settings.bin (`user_settings_pressure_io.hpp`), não neste.
     std::vector<CurvePoint> pressure_curve = DefaultPressureCurve();

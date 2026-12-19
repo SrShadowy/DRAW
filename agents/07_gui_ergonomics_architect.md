@@ -50,6 +50,11 @@ interface está em [`docs/INTERFACE.md`](../docs/INTERFACE.md).
   pinta. De fábrica: botão de baixo = Nenhum, de cima = Mão. Na mesma aba, a caixa "Em traço
   pesado, não prender o cursor nem a janela" (de fábrica marcada) liga a fila do traço pesado
   (ver `08_viewport_render_optimizer.md`); "Restaurar teclas e botões padrão" a marca de novo.
+  Logo abaixo, "Experimental: pincel de pigmento em segundo plano" (de fábrica desmarcada): com
+  ela, o Óleo Real e os outros pincéis de pigmento mostram na hora uma faixa cinza do gesto e a
+  tinta vai entrando aos poucos; dar zoom, mover a vista, trocar de aba, clicar nos painéis e
+  riscar outro traço não esperam o cálculo. Editar, salvar ou fechar esse documento espera, e o
+  salvamento automático só acontece depois que ele termina.
 - **Pressão da caneta** (Preferências → Pressão da caneta): uma curva só, para todos os pincéis e
   qualquer mesa, entre a força feita na caneta e a pressão que o pincel recebe. Até 8 pontos,
   editados como a curva dos sensores do pincel; atalhos Linear (de fábrica), Suave e Firme; um

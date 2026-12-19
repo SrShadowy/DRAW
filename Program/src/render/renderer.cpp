@@ -229,7 +229,7 @@ bool Renderer::CompositeTile(const Canvas& canvas, int32_t tx, int32_t ty, TileS
     const int32_t tile_y1 = std::min(canvas.Height(), tile_y0 + Tile::SIZE);
 
     CompositeSingleTile(canvas, tx, ty, tile_x0, tile_x1, tile_y0, tile_y1,
-                        surface, /*is_tile_local=*/true, scratch, cache);
+                        surface, /*is_tile_local=*/true, scratch, cache, /*resolve_layers=*/false);
     ClearTileOutOfBounds(canvas, surface, tile_x0, tile_y0);
     return true;
 }
@@ -282,7 +282,7 @@ std::vector<uint8_t> Renderer::CompositeTilesInto(
         }
 
         CompositeSingleTile(canvas, tx, ty, region.x0, region.x1, region.y0, region.y1,
-                            surfaces[index], /*is_tile_local=*/true, scratch, cache);
+                            surfaces[index], /*is_tile_local=*/true, scratch, cache, /*resolve_layers=*/false);
         ClearTileOutOfBounds(canvas, surfaces[index], tile_x0, tile_y0);
     });
 

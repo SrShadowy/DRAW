@@ -1162,6 +1162,125 @@ então a tela anda a 6–8 quadros por segundo durante o traço, e a forma autom
 uma segunda vez (os 11 s do traço viram 22 s). Durante o redesenho a janela mostra o progresso,
 mas não atende entrada: ele é um item só.
 
+### Pincelada em segundo plano: prova de conceito (2026-12-18)
+
+A variante "publicar o gesto primeiro e finalizar a pigmentação em segundo plano" do
+`brainstorm_otimization.md` (ideia 5). **Desligada de fábrica**; liga em Preferências → Teclas e
+caneta ("Experimental: pincel de pigmento em segundo plano", `InputSettings::stroke_worker`, um bit
+a mais no trecho de entrada do `settings.bin`) ou com `DRAW_STROKE_WORKER=1` no ambiente.
+
+O desenho final saiu de quatro voltas com o usuário no mesmo dia: (1) silhueta e troca no fim —
+travava no traço seguinte, que esperava o cálculo do anterior (2492 ms no pincel de 5000 px, 686 ms
+no de 600 px); (2) tinta em lotes sem silhueta — o usuário pediu a silhueta de volta e que clique e
+zoom não travassem; (3) o que ficou — com uma quarta volta, a silhueta deixou de piscar em traço
+curto: agora só entra depois de o motor gastar 120 ms no traço em curso (o que entra atrás de outro
+já nasce com ela):
+
+- **Motor** (`brush/stroke_worker.{hpp,cpp}`, sem Qt): uma thread própria recebe, de cada traço,
+  começo, pontos, tiques do estabilizador e fim, e os aplica na mesma ordem a um `BrushEngine` só
+  dela, sobre uma cópia do documento que divide os ladrilhos com o original
+  (`ShareCanvasSnapshot`, a do autosave). **Traços encadeados**: um traço novo entra na mesma fila
+  e é pintado em cima do anterior. Volta para a janela: o progresso (a cada 50 ms e quando
+  alcança a caneta) em cópias de ladrilhos; no fim de cada traço, o antes em retratos privados do
+  motor e o depois como os próprios ladrilhos da geração privada. O documento e o histórico
+  passam a dividi-los; a primeira escrita em qualquer um copia antes (cópia na escrita), como
+  manda o `ShareTiles`.
+- **Canvas** (`ui/canvas/canvas_stroke_worker.{hpp,cpp}`): o evento da caneta só entrega o ponto.
+  A **silhueta** do gesto só entra quando o motor já gastou 120 ms no traço em curso (o overlay de
+  traços remotos da sala, em cinza translúcido; um ponto a cada 10% do tamanho do pincel,
+  guardados até a hora de desenhar o gesto inteiro): um traço curto não a pisca, e um traço que
+  entra atrás de outro já nasce com ela. A **tinta exata entra aos poucos**: os
+  ladrilhos do progresso vão para o documento e são recompostos na tela 24 por vez a cada 33 ms.
+  No fim de cada traço os ladrilhos finais entram, UM passo de desfazer é registrado e a silhueta
+  dele some; se a espera passa de 150 ms depois de soltar, aparece "Aplicando pincelada…".
+- **A pincelada pertence ao documento em que começou** (quarta volta: o usuário trocou de aba e
+  apertou Espaço e a janela esperou). Trocar de aba não a interrompe; o resultado entra nesse
+  documento e no histórico dele mesmo fora da tela.
+- **O que espera a pincelada** (ela é encerrada, calculada e publicada antes): tudo o que vai
+  alterar o documento dela — toda `DocumentTransaction` avisa antes de mexer
+  (`SetBeforeMutationHook`, `core/history/document_transaction_hook.cpp`), mais desfazer e
+  refazer, clique na folha que vá para outra ferramenta e a reta do Shift —; salvar, exportar e
+  fechar; clique em menu ou no painel de camadas; tecla que não seja só de segurar (Shift, Ctrl,
+  Alt, Espaço); botão lateral da caneta. **O que não espera**: roda e zoom, mover a vista, trocar
+  de aba, clicar nos outros painéis, outro traço de pigmento na mesma camada. A versão anterior
+  decidia pelo widget sob o cursor em coordenadas globais, que no Wayland não são confiáveis:
+  todo clique na folha acabava esperando.
+- **Salvamento automático**: só roda com o canvas parado (`CanvasStrokeHandler::StrokeBusy`: sem
+  traço aberto, pincelada pendente nem fila); senão tenta de novo em 2 s. Vale também para o traço
+  pintado na hora.
+- **Só o que a prova cobre**: pincel de pigmento (modo dedo com mistura de pigmento, sem airbrush),
+  camada raster, fora de sala, sem simetria, máscara, régua, perspectiva nem gravação de sessão.
+
+Medido na janela principal inteira (documento 3840×2160 pintado, três traços seguidos em tempo
+real, 250 pontos a cada 2 ms, sem esperar entre eles; a mão leva 1500 ms):
+
+| Pincel | Riscar os três levou | Pior aperto de traço | Tudo pronto em | Maior pausa da janela |
+|---|---|---|---|---|
+| Óleo Real 600 px | 1553–1583 ms | 0,17–0,19 ms | 1856–1857 ms | 50–74 ms |
+| Óleo Real 5000 px | 1630 ms | 0,17–0,22 ms | 4625 ms | 111 ms |
+
+Antes de rarear os pontos da silhueta, o pincel de 5000 px tinha pausas de 270–357 ms: cada
+repintura redesenhava um caminho de 1250 px de largura com centenas de pontos (30–105 ms).
+
+`StrokeWorkerUi` (9 casos): a silhueta só entra depois de o cálculo passar de 120 ms de motor (o
+traço curto começa sem ela, e o que entra atrás de outro já nasce com ela); tinta chegando antes de
+o traço acabar, sem passo de desfazer ainda; resultado byte a byte igual ao do motor sozinho; a roda
+dá zoom sem esperar;
+tecla espera e, com a caneta na mesa, encerra o traço; Shift não encerra; segundo traço riscado
+com o primeiro pendente, publicados na ordem com um desfazer por traço (o retrato do segundo é o
+fim do primeiro); desfazer, reta do Shift e troca de documento esperam; com estabilizador o
+resultado é o mesmo; pincel comum, ganchos da sala e chave desligada seguem o caminho de sempre.
+Os três seguintes, da revisão de segurança e memória: depois de um encerramento à força o traço
+seguinte volta a mostrar a tinta (o lote de progresso não deixa o aviso preso); publicar nunca
+recua o relógio de secagem; o retrato do histórico dividido com a grade viva sobrevive a um traço
+posterior (cada lado copia antes de escrever). O nono fecha o caso do aviso: um traço curto depois
+de um pesado não pisca a silhueta (o tempo que conta é o do traço em curso).
+
+Na revisão de 2026-12-18, sem mexer nos pixels nem no desfazer por traço: o resultado e o
+histórico deixaram de copiar ladrilhos (`ShareTilesOf` + `AdoptNewTiles`/`AdoptNewWetTiles`; a
+cópia na escrita protege os dois lados), o que tira ~512 KB por ladrilho tocado (a cópia do
+resultado mais a do retrato do histórico; ~69 MB num traço de 5000 px que toca 135) e a cópia de
+~2–3 ms por resultado mais ~2–10 ms por
+commit do histórico; a entrega do progresso se cala enquanto a janela não recolheu o lote
+anterior (`progress_announced_`); um encerramento à força descarta o lote pendente
+(`DiscardProgress`) em vez de prender o aviso; o relógio de secagem publicado é o maior entre o
+documento e o resultado; e `StrokeWorker::Stop()` (no destrutor do job) para e junta a thread
+antes de os membros sumirem. O tempo de ponta a ponta continua mandado pelo motor (~1720–1794 ms
+no traço de 5000 px, dentro do ruído de 1731–1748 ms de antes).
+
+Não feito nesta prova (está no ROADMAP): operações de camada que não passem por uma transação
+não esperam a pincelada; teto de memória com volta para o caminho de sempre; cancelar a pincelada; forma automática; a silhueta não é recortada na folha; sem
+verificador de corrida de threads (só os testes repetidos).
+
+### Óleo Real médio: divisão dinâmica das linhas na absorção (2026-12-18)
+
+Onde vai o tempo no caso de uso real (Óleo Real de 600 px em 3840×2160, 329 carimbos de 2,4 ms,
+cronômetros temporários já retirados): 60% é `SmudgeMixPatch::Update`, que absorve a tinta sob a
+ponta antes de cada carimbo, e 39% é pintar. Cenário novo para repetir a medida:
+`--bench sweep_oil_real_mid` (`RunSweepBench` ganhou tamanho e número de eventos).
+
+No patch de passo 1 as linhas eram divididas em fatias fixas (`schedule(static)`). As linhas do
+meio, onde a tinta acabou de mudar, pedem recodificação para pigmento; as das pontas saem do
+cache. Com fatias fixas, a thread mais lenta levava 1,43 ms por carimbo e a média 0,83: umas
+esperavam as outras. Trocado por `schedule(dynamic, kSmudgeFineRowChunk)` (2 linhas por fatia), o
+mesmo que o caminho em blocos do pincel gigante já usava. Cada linha é independente: mesmos bytes
+(goldens `BrushStrokeEngine`, `BrushEditorEngine` e `GoldenReplay` passam).
+
+Antes → depois, motor total do traço, 3 rodadas de cada (`taskset -c` para limitar os núcleos):
+
+| Cenário | 12 núcleos | 4 núcleos | 2 núcleos |
+|---|---|---|---|
+| Óleo Real 600 px, 60 eventos (`sweep_oil_real_mid`) | 787–821 → 717–800 ms | 1741–1819 → 1565–1708 ms | 3128–3254 → 2713–2815 ms |
+| Óleo Real 400 px (`oil_real_large`) | 86–124 → 75–81 ms | | 317–350 → 283–353 ms |
+| Óleo Real 48 px (`oil_real`) | 35–45 → 33–40 ms | | 89–102 → 78–92 ms |
+
+Pela mediana: −9% com 12 núcleos, −10% com 4 e −12% com 2 no pincel de 600 px; nenhum caso piorou.
+Rendimento do traço inteiro por núcleos, medido no mesmo dia (antes da troca): pincel comum de
+5000 px 364 → 207 → 125 → 76 → 80 ms com 1, 2, 4, 8 e 12 núcleos (para de ganhar em 8); Óleo
+Real de 5000 px 15 500 → 8 077 → 4 335 → 2 364 → 1 818 ms. Com 24 threads nenhum dos dois melhora.
+Tentado e sem ganho: não atualizar os cantos do patch que a ponta nunca amostra (−4% com 12
+núcleos; os cantos já são baratos) e manter as threads em espera ativa entre carimbos.
+
 ### Revisão de otimização (2026-12-12, medida)
 
 Três ganhos fora das frentes, todos com antes/depois na mesma máquina e saída conferida. A suíte

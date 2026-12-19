@@ -128,7 +128,8 @@ void Renderer::CompositeSingleTile(
     const TileSurface& surface,
     bool is_tile_local,
     WorkerScratch& scratch,
-    LockedProjectionCache& cache
+    LockedProjectionCache& cache,
+    bool resolve_layers
 ) {
     // Só o trecho pedido é composto e gravado: o resto do ladrilho não entra na superfície.
     const int32_t tile_left = tx * Tile::SIZE;
@@ -142,8 +143,21 @@ void Renderer::CompositeSingleTile(
         return;
     }
 
-    ResolveTileLayers(canvas, tx, ty, scratch.refs);
+    if (resolve_layers) {
+        ResolveTileLayers(canvas, tx, ty, scratch.refs);
+    }
     const size_t num_layers = scratch.refs.size();
+
+    if (num_layers == 1 && surface.premultiplied) {
+        const TileRef& only = scratch.refs[0];
+        if (only.mode == BlendMode::Normal && only.opacity >= 1.0f &&
+            !only.has_layer_color && !only.mask_pixels && !only.clip_pixels) {
+            WriteTileSurfaceRegion(tx, ty, tile_left + span.x0, tile_left + span.x1,
+                                   tile_top + span.y0, tile_top + span.y1,
+                                   only.pixels, surface, is_tile_local);
+            return;
+        }
+    }
 
     Color32* accum = scratch.composite.data();
 

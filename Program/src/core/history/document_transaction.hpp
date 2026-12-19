@@ -13,6 +13,12 @@ namespace Draw {
 
 class DocumentTransaction {
 public:
+    // Chamado no começo de toda transação (a de fora, não as filhas), ANTES de qualquer alteração
+    // em `canvas`. Serve a quem tem trabalho pendente sobre esse documento e precisa terminá-lo
+    // antes de outra coisa mexer nele (a pincelada em segundo plano). Um só; nullptr = nenhum.
+    using BeforeMutationHook = void (*)(Canvas& canvas);
+    static void SetBeforeMutationHook(BeforeMutationHook hook) noexcept;
+
     DocumentTransaction(Canvas& canvas, HistoryManager& history, std::string description, DocumentTransaction* parent = nullptr);
     ~DocumentTransaction();
 
@@ -33,10 +39,16 @@ public:
     // Contrato: os tiles já são snapshots privados que ninguém mais vai escrever (ex.: os que o
     // BrushEngine copia no primeiro toque do traço). Nunca passe tiles vivos do SparseGrid.
     void AdoptOldTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& snapshots);
-    // F21h: o mesmo para o plano de umidade (Layer::WetGrid). Touch copia o ladrilho atual; Adopt
-    // segue o contrato do AdoptOldTiles (snapshots privados do BrushEngine).
+    // O "depois" já pronto (ex.: os ladrilhos da geração privada da pincelada em segundo plano)
+    // para o Commit não copiar a grade viva. O histórico e a grade passam a dividir o ladrilho; a
+    // próxima escrita em qualquer uma copia antes (SparseGrid::ShareTiles). Só vale para a
+    // transação em que a grade já tem esse conteúdo; chave sem "depois" cai na cópia da grade.
+    void AdoptNewTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& snapshots);
+    // F21h: o mesmo para o plano de umidade (Layer::WetGrid).
     void TouchWetTile(int layer_id, uint64_t key);
     void AdoptOldWetTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& snapshots);
+    // O "depois" da umidade, como AdoptNewTiles.
+    void AdoptNewWetTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& snapshots);
     // F25: o mesmo para a máscara da camada (Layer::MaskGrid), quando o traço pinta nela. Segue o
     // contrato do AdoptOldTiles. Corpo em document_transaction_mask.cpp.
     void AdoptOldMaskTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& snapshots);
@@ -71,6 +83,7 @@ public:
     }
 
 private:
+    static void NotifyBeforeMutation(Canvas& canvas);   // document_transaction_hook.cpp
     [[nodiscard]] Layer* LineworkLayer(int layer_id) noexcept;
     void CommitLineworkLogs();
     void RollbackLineworkLogs();
@@ -92,6 +105,9 @@ private:
     std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> captured_wet_tiles_;
     // F25: layer_id -> (tile_key -> ladrilho de máscara antigo).
     std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> captured_mask_tiles_;
+    // layer_id -> (tile_key -> ladrilho "depois" já pronto), para o Commit não copiar a grade.
+    std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> adopted_new_tiles_;
+    std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> adopted_new_wet_tiles_;
 
     // layer_id -> mudanças vetoriais. Ordenado: commit/rollback em ordem determinística.
     // Diferente dos tiles, a filha NÃO repassa ao pai na hora: só no Commit (Append), para que um

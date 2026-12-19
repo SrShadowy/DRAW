@@ -209,11 +209,12 @@ size_t SparseGrid::PruneEmptyTiles() noexcept {
             ++it;
         }
     }
-#if defined(__GLIBC__)
     if (removed > 0) {
+        Tile::ReleasePooledBuffers();
+#if defined(__GLIBC__)
         malloc_trim(0);
-    }
 #endif
+    }
     return removed;
 }
 

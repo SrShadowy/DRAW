@@ -119,6 +119,9 @@ bool BrushTileStamper::StampTile_SmudgeMix(const DabContext& ctx, TileWorkItem& 
                 continue;
             }
             Color32& dst = tile_data[row_offset + (x - work.tile_left)];
+            if (ctx.lock_alpha && dst.a == 0) {
+                continue;
+            }
             const MixInk ink = coarse ? patch->SampleWithRow(x, brow) : patch->At(x, y);
             const double dither_u = DabDitherUnitWithRowSeed(x, row_seed);
             if (ApplyMixPixel(ctx, static_cast<float>(rate), ink, cached, memo, dither_u, dst)) {

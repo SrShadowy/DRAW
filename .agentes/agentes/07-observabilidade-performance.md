@@ -58,6 +58,10 @@ Com isso a pergunta "o gargalo é dab ou composite?" tem resposta em segundos.
    imprime tabela.
 4. **`--profile`** — atalho documentado para `perf record` com símbolos.
 5. **Script de comparação** — roda bench antes/depois, imprime diff percentual com ruído declarado.
+6. **Auditoria de pixel** — `--dump-canvas <arquivo>` grava a camada ativa do bench em RGBA cru e
+   `Program/scripts/compare_canvas.py a.raw b.raw` mede quantos canais/pixels mudam, o delta máximo
+   por canal e a caixa dos pixels. É o que separa "mudou" de "mudou 0,2% em ±1"; obrigatória antes
+   de adotar qualquer mudança que não seja byte-exata.
 
 Cenários mínimos:
 - `small`: 1920×1080, 4 camadas, traço curto.

@@ -1,5 +1,7 @@
 #include "tile.hpp"
 #include <cstdlib>
+#include <mutex>
+#include <vector>
 
 #if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
 #define DRAW_TILE_SCAN_SSE2 1
@@ -56,15 +58,85 @@ size_t FindAlphaPixel(const Color32* pixels) noexcept {
 
 #endif
 
+Color32* AllocRawTileBuffer() noexcept {
+#if defined(_WIN32)
+    return static_cast<Color32*>(_aligned_malloc(Tile::BYTE_SIZE, Tile::ALIGNMENT_BYTES));
+#else
+    return static_cast<Color32*>(std::aligned_alloc(Tile::ALIGNMENT_BYTES, Tile::BYTE_SIZE));
+#endif
+}
+
+void FreeRawTileBuffer(Color32* ptr) noexcept {
+    if (!ptr) {
+        return;
+    }
+#if defined(_WIN32)
+    _aligned_free(ptr);
+#else
+    std::free(ptr);
+#endif
+}
+
+struct TileBufferPool {
+    std::mutex mutex;
+    std::vector<Color32*> buffers;
+
+    ~TileBufferPool() {
+        for (Color32* ptr : buffers) {
+            FreeRawTileBuffer(ptr);
+        }
+    }
+};
+
+TileBufferPool& GlobalTileBufferPool() noexcept {
+    static TileBufferPool pool;
+    return pool;
+}
+
+Color32* AcquireTileBuffer() noexcept {
+    TileBufferPool& pool = GlobalTileBufferPool();
+    {
+        std::lock_guard<std::mutex> lock(pool.mutex);
+        if (!pool.buffers.empty()) {
+            Color32* ptr = pool.buffers.back();
+            pool.buffers.pop_back();
+            return ptr;
+        }
+    }
+    return AllocRawTileBuffer();
+}
+
+void ReleaseTileBuffer(Color32* ptr) noexcept {
+    if (!ptr) {
+        return;
+    }
+    TileBufferPool& pool = GlobalTileBufferPool();
+    {
+        std::lock_guard<std::mutex> lock(pool.mutex);
+        if (pool.buffers.size() < Tile::MAX_POOLED_BUFFERS) {
+            pool.buffers.push_back(ptr);
+            return;
+        }
+    }
+    FreeRawTileBuffer(ptr);
+}
+
 } // namespace
 
+void Tile::ReleasePooledBuffers() noexcept {
+    TileBufferPool& pool = GlobalTileBufferPool();
+    std::vector<Color32*> to_free;
+    {
+        std::lock_guard<std::mutex> lock(pool.mutex);
+        to_free.swap(pool.buffers);
+    }
+    for (Color32* ptr : to_free) {
+        FreeRawTileBuffer(ptr);
+    }
+}
+
 Tile::Tile() noexcept {
-    // Alocação alinhada em 64 bytes para instruções SIMD AVX2/AVX-512
-#if defined(_WIN32)
-    pixels_ = static_cast<Color32*>(_aligned_malloc(BYTE_SIZE, 64));
-#else
-    pixels_ = static_cast<Color32*>(std::aligned_alloc(64, BYTE_SIZE));
-#endif
+    pixels_ = AcquireTileBuffer();
     if (pixels_) {
         std::memset(static_cast<void*>(pixels_), 0, BYTE_SIZE);
     }
@@ -72,11 +144,7 @@ Tile::Tile() noexcept {
 
 Tile::~Tile() noexcept {
     if (pixels_) {
-#if defined(_WIN32)
-        _aligned_free(pixels_);
-#else
-        std::free(pixels_);
-#endif
+        ReleaseTileBuffer(pixels_);
         pixels_ = nullptr;
     }
 }
@@ -91,11 +159,7 @@ Tile::Tile(Tile&& other) noexcept
 Tile& Tile::operator=(Tile&& other) noexcept {
     if (this != &other) {
         if (pixels_) {
-#if defined(_WIN32)
-            _aligned_free(pixels_);
-#else
-            std::free(pixels_);
-#endif
+            ReleaseTileBuffer(pixels_);
         }
         pixels_ = other.pixels_;
         is_dirty_ = other.is_dirty_;
@@ -108,11 +172,7 @@ Tile& Tile::operator=(Tile&& other) noexcept {
 }
 
 Tile::Tile(const Tile& other) {
-#if defined(_WIN32)
-    pixels_ = static_cast<Color32*>(_aligned_malloc(BYTE_SIZE, 64));
-#else
-    pixels_ = static_cast<Color32*>(std::aligned_alloc(64, BYTE_SIZE));
-#endif
+    pixels_ = AcquireTileBuffer();
     if (pixels_ && other.pixels_) {
         std::memcpy(static_cast<void*>(pixels_), other.pixels_, BYTE_SIZE);
     }
@@ -124,11 +184,7 @@ Tile::Tile(const Tile& other) {
 Tile& Tile::operator=(const Tile& other) {
     if (this != &other) {
         if (!pixels_) {
-#if defined(_WIN32)
-            pixels_ = static_cast<Color32*>(_aligned_malloc(BYTE_SIZE, 64));
-#else
-            pixels_ = static_cast<Color32*>(std::aligned_alloc(64, BYTE_SIZE));
-#endif
+            pixels_ = AcquireTileBuffer();
         }
         if (pixels_ && other.pixels_) {
             std::memcpy(static_cast<void*>(pixels_), other.pixels_, BYTE_SIZE);

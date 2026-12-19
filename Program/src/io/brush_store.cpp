@@ -2,14 +2,18 @@
 #include "atomic_file.hpp"
 #include "brush_file.hpp"
 #include "../brush/brush_preset_json.hpp"
+#include "../brush/brush_tip.hpp"
 #include "../brush/mini_json.hpp"
 #include "../core/base/logger.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <mutex>
 #include <set>
+#include <unordered_map>
 
 namespace Draw {
 
@@ -110,20 +114,131 @@ std::vector<std::string> ReadOrderFile(const fs::path& store) {
     return names;
 }
 
+constexpr uint64_t kFnvOffsetBasis = 14695981039346656037ULL;
+constexpr uint64_t kFnvPrime = 1099511628211ULL;
+constexpr std::size_t kMaxCachedBrushStamps = 2048;
+
+void HashBytes(uint64_t& h, const void* data, std::size_t len) noexcept {
+    const auto* p = static_cast<const uint8_t*>(data);
+    std::size_t i = 0;
+    for (; i + sizeof(uint64_t) <= len; i += sizeof(uint64_t)) {
+        uint64_t word = 0;
+        std::memcpy(&word, p + i, sizeof(uint64_t));
+        h ^= word;
+        h *= kFnvPrime;
+    }
+    for (; i < len; ++i) {
+        h ^= p[i];
+        h *= kFnvPrime;
+    }
+}
+
+void HashTip(uint64_t& h, const std::shared_ptr<BrushTip>& tip) noexcept {
+    if (!tip) {
+        const uint8_t absent = 0;
+        HashBytes(h, &absent, 1);
+        return;
+    }
+    const int dims[2] = {tip->Width(), tip->Height()};
+    HashBytes(h, dims, sizeof(dims));
+    const auto& mask = tip->Mask();
+    if (!mask.empty()) {
+        HashBytes(h, mask.data(), mask.size());
+    }
+}
+
+uint64_t ComputePresetContentHash(const BrushPreset& preset) {
+    BrushPreset copy = preset;
+    copy.is_builtin = false;
+    copy.tip_image_path.clear();
+    copy.tip_frame_paths.clear();
+    copy.texture_path.clear();
+
+    const std::string meta = BrushPresetsJson({copy});
+    uint64_t h = kFnvOffsetBasis;
+    HashBytes(h, meta.data(), meta.size());
+    HashTip(h, copy.params.custom_tip);
+    const std::size_t frame_count = std::min<std::size_t>(copy.params.tip_frames.size(), kBrushFileMaxFrames);
+    HashBytes(h, &frame_count, sizeof(frame_count));
+    for (std::size_t i = 0; i < frame_count; ++i) {
+        HashTip(h, copy.params.tip_frames[i]);
+    }
+    HashTip(h, copy.params.texture);
+    return h;
+}
+
+struct CachedBrushStamp {
+    uint64_t content_hash = 0;
+    std::uintmax_t file_size = 0;
+    fs::file_time_type mtime{};
+};
+
+struct BrushStampCache {
+    std::mutex mutex;
+    std::unordered_map<std::string, CachedBrushStamp> entries;
+};
+
+BrushStampCache& GlobalBrushStampCache() {
+    static BrushStampCache cache;
+    return cache;
+}
+
+bool MatchesCachedBrushStamp(const fs::path& path, uint64_t content_hash) {
+    std::error_code ec;
+    const std::uintmax_t size = fs::file_size(path, ec);
+    if (ec) {
+        return false;
+    }
+    const fs::file_time_type mtime = fs::last_write_time(path, ec);
+    if (ec) {
+        return false;
+    }
+    BrushStampCache& cache = GlobalBrushStampCache();
+    std::lock_guard<std::mutex> lock(cache.mutex);
+    const auto it = cache.entries.find(path.string());
+    return it != cache.entries.end() && it->second.content_hash == content_hash &&
+           it->second.file_size == size && it->second.mtime == mtime;
+}
+
+void UpdateCachedBrushStamp(const fs::path& path, uint64_t content_hash) {
+    std::error_code ec;
+    const std::uintmax_t size = fs::file_size(path, ec);
+    if (ec) {
+        return;
+    }
+    const fs::file_time_type mtime = fs::last_write_time(path, ec);
+    if (ec) {
+        return;
+    }
+    BrushStampCache& cache = GlobalBrushStampCache();
+    std::lock_guard<std::mutex> lock(cache.mutex);
+    if (cache.entries.size() >= kMaxCachedBrushStamps) {
+        cache.entries.clear();
+    }
+    cache.entries[path.string()] = CachedBrushStamp{content_hash, size, mtime};
+}
+
 // Grava o pincel se os bytes mudaram. Devolve false se falhou.
 bool SaveOneBrush(const fs::path& path, const BrushPreset& preset, BrushStoreReport& report) {
+    const uint64_t content_hash = ComputePresetContentHash(preset);
+    if (MatchesCachedBrushStamp(path, content_hash)) {
+        ++report.unchanged;
+        return true;
+    }
     std::vector<uint8_t> bytes;
     if (!BrushFileBytes(preset, bytes)) {
         return false;
     }
     std::vector<uint8_t> current;
     if (ReadWholeFile(path, current) && current == bytes) {
+        UpdateCachedBrushStamp(path, content_hash);
         ++report.unchanged;
         return true;
     }
     if (!WriteBrushFileBytes(path.string(), bytes)) {
         return false;
     }
+    UpdateCachedBrushStamp(path, content_hash);
     ++report.written;
     return true;
 }

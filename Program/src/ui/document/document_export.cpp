@@ -2,6 +2,7 @@
 // arquivo por camada. Só lê o documento; vale também numa sala do Draw Coop (cada um exporta a sua
 // cópia). Separado de document_controller.cpp (teto G5).
 #include "document_controller.hpp"
+#include "../canvas/canvas_stroke_handler.hpp"
 #include "../dialogs/export_dialog.hpp"
 #include "../layers/layer_panel_widget.hpp"
 #include "../main_window/startmain.h"
@@ -93,6 +94,7 @@ void ExportPerLayer(QWidget* window, const Canvas& canvas, const ExportSettings&
 } // namespace
 
 void DocumentController::ExportImage(StartMain& window) {
+    CanvasStrokeHandler::SettleAllStrokes(*window.GetCanvasWidget());   // a imagem leva o traço inteiro
     if (!window.canvas_) {
         return;
     }

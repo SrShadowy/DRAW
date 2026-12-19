@@ -2,6 +2,11 @@
 #include <algorithm>
 #include <cmath>
 
+#if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
+#define DRAW_COLOR_MIX_SSE2 1
+#include <emmintrin.h>
+#endif
+
 namespace Draw {
 
 namespace {
@@ -51,38 +56,76 @@ float ToLinear(uint8_t value) noexcept {
 }
 
 // Função tabelada em [lo, hi] com interpolação linear: pow/log/exp por pixel custavam a maior parte
-// do traço. 16384 passos deixam o erro muito abaixo de 1/100 de nível de 8 bits.
+// do traço. 2048 passos deixam o erro muito abaixo de 1/100 de nível de 8 bits.
 class Table {
 public:
+    struct Entry {
+        float val;
+        float delta;
+    };
+
     template <typename Fn>
     Table(float lo, float hi, Fn fn) : lo_(lo), scale_(kSteps / (hi - lo)) {
+        std::array<float, kSteps + 2> raw{};
         for (int i = 0; i <= kSteps; ++i) {
-            values_[i] = fn(lo + static_cast<float>(i) / scale_);
+            raw[i] = fn(lo + static_cast<float>(i) / scale_);
         }
-        values_[kSteps + 1] = values_[kSteps];
+        raw[kSteps + 1] = raw[kSteps];
+        for (int i = 0; i <= kSteps; ++i) {
+            entries_[i] = Entry{raw[i], raw[i + 1] - raw[i]};
+        }
+        entries_[kSteps + 1] = Entry{raw[kSteps + 1], 0.0f};
     }
 
     [[nodiscard]] float operator()(float x) const noexcept {
         const float pos = std::clamp((x - lo_) * scale_, 0.0f, static_cast<float>(kSteps));
         const int i = static_cast<int>(pos);
-        return values_[i] + (values_[i + 1] - values_[i]) * (pos - static_cast<float>(i));
+        const Entry& e = entries_[i];
+        return e.val + e.delta * (pos - static_cast<float>(i));
     }
+
+#if defined(DRAW_COLOR_MIX_SSE2)
+    [[nodiscard]] __m128 Lookup4(__m128 x) const noexcept {
+        const __m128 lo = _mm_set1_ps(lo_);
+        const __m128 scale = _mm_set1_ps(scale_);
+        const __m128 zero = _mm_setzero_ps();
+        const __m128 max_step = _mm_set1_ps(static_cast<float>(kSteps));
+        const __m128 pos = _mm_min_ps(_mm_max_ps(_mm_mul_ps(_mm_sub_ps(x, lo), scale), zero), max_step);
+        const __m128i idx = _mm_cvttps_epi32(pos);
+        const __m128 frac = _mm_sub_ps(pos, _mm_cvtepi32_ps(idx));
+        alignas(16) int i[4];
+        _mm_store_si128(reinterpret_cast<__m128i*>(i), idx);
+        const Entry& e0 = entries_[i[0]];
+        const Entry& e1 = entries_[i[1]];
+        const Entry& e2 = entries_[i[2]];
+        const Entry& e3 = entries_[i[3]];
+        const __m128 vals = _mm_set_ps(e3.val, e2.val, e1.val, e0.val);
+        const __m128 deltas = _mm_set_ps(e3.delta, e2.delta, e1.delta, e0.delta);
+        return _mm_add_ps(vals, _mm_mul_ps(deltas, frac));
+    }
+#endif
 
 private:
     static constexpr int kSteps = 2048;
-    std::array<float, kSteps + 2> values_{};
+    std::array<Entry, kSteps + 2> entries_{};
     float lo_;
     float scale_;
 };
 
-double ToSrgbByte(float linear) noexcept {
+const Table& SrgbByteTable() noexcept {
     static const Table table(0.0f, 1.0f, [](float c) {
         return kByteMax * ((c <= kLinearKnee)
             ? c * kSrgbSlope
             : (1.0f + kSrgbOffset) * std::pow(c, 1.0f / kSrgbGamma) - kSrgbOffset);
     });
-    return static_cast<double>(table(linear));
+    return table;
 }
+
+#if !defined(DRAW_COLOR_MIX_SSE2)
+double ToSrgbByte(float linear) noexcept {
+    return static_cast<double>(SrgbByteTable()(linear));
+}
+#endif
 
 const Table& LogReflectance() noexcept {
     static const Table table(kReflectanceFloor, 1.0f, [](float r) { return std::log(r); });
@@ -184,16 +227,39 @@ void DecodeMix(ColorMixMode mode, const MixVector& value, std::array<double, 3>&
     } else {
         const BandsToRgb& inverse = PseudoInverse();
         const Table& exp_table = ExpReflectance();
+#if defined(DRAW_COLOR_MIX_SSE2)
+        const __m128 v0 = _mm_loadu_ps(value.data());
+        const __m128 v1 = _mm_set_ps(0.0f, 0.0f, value[5], value[4]);
+        alignas(16) float refl[8];
+        _mm_store_ps(refl, exp_table.Lookup4(v0));
+        _mm_store_ps(refl + 4, exp_table.Lookup4(v1));
+        for (int band = 0; band < kMixBands; ++band) {
+            const float reflectance = refl[band];
+            for (size_t c = 0; c < 3; ++c) {
+                linear[c] += inverse[c][band] * reflectance;
+            }
+        }
+#else
         for (int band = 0; band < kMixBands; ++band) {
             const float reflectance = exp_table(value[band]);
             for (size_t c = 0; c < 3; ++c) {
                 linear[c] += inverse[c][band] * reflectance;
             }
         }
+#endif
     }
+#if defined(DRAW_COLOR_MIX_SSE2)
+    const __m128 lin_v = _mm_set_ps(0.0f, linear[2], linear[1], linear[0]);
+    alignas(16) float srgb[4];
+    _mm_store_ps(srgb, SrgbByteTable().Lookup4(lin_v));
+    out[0] = static_cast<double>(srgb[0]);
+    out[1] = static_cast<double>(srgb[1]);
+    out[2] = static_cast<double>(srgb[2]);
+#else
     for (size_t i = 0; i < 3; ++i) {
         out[i] = ToSrgbByte(linear[i]);
     }
+#endif
 }
 
 Color32 MixColors(ColorMixMode mode, Color32 a, Color32 b, double t) noexcept {
