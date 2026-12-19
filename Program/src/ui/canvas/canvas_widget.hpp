@@ -11,6 +11,7 @@
 #include <QTabletEvent>
 #include <QMouseEvent>
 #include <QWheelEvent>
+#include <QContextMenuEvent>
 #include <QKeyEvent>
 #include <QPaintEvent>
 #include <QDragEnterEvent>
@@ -303,6 +304,8 @@ signals:
     // F41c/F41d: o tipo da guia mudou pelo canvas (ferramenta Régua ou atalho de ligar/desligar).
     void guideKindChanged(GuideKind kind);
     void symmetryChanged(const SymmetrySettings& settings);   // F41e
+    // Clique com o botão direito (sem arrastar) no canvas: a janela abre o menu de contexto.
+    void canvasContextMenuRequested(const QPoint& global_pos);
 
 protected:
     bool event(QEvent* event) override;
@@ -316,6 +319,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
     void enterEvent(QEnterEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
@@ -378,6 +382,11 @@ private:
     bool is_mouse_drawing_ = false;
     bool is_panning_ = false;
     QPoint last_pan_pos_;
+    // Clique com o direito: o menu abre no soltar, e um arrasto cancela. O evento de contexto da
+    // plataforma é engolido em `contextMenuEvent` para não abrir dois menus. Começa cancelado:
+    // só uma pressão (fora de traço) abre a porta para o menu.
+    QPoint context_click_pos_;
+    bool context_click_cancelled_ = true;
 
     enum class NavMode { None, Pan, Zoom, Rotate, Eyedropper, BrushAdjust };
     NavMode active_nav_mode_ = NavMode::None;

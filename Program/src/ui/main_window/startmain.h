@@ -154,6 +154,9 @@ public:
     void ToggleReferenceWindow();
     [[nodiscard]] bool IsReferenceWindowVisible() const noexcept;
 
+    // F51 no clique direito: espelhar/girar a folha (o mesmo caminho do menu Imagem, com desfazer).
+    void ShowCanvasContextMenu(const QPoint& global_pos);
+
     void OnNewFile();
     void OnOpenFile();
     void OnResizeCanvas();

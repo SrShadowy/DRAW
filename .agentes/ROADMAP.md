@@ -1435,6 +1435,26 @@ desfazer) e `CanvasReorientUi` (menu gira a folha, desfazer volta, espelho). **C
 Para a folha não divergir da do anfitrião, o comando vira giro/espelho da **vista** de quem aplicou
 (espelhar na vertical = espelhar na horizontal + girar 180°), com aviso na barra de status; a folha
 e o histórico não mudam (`CanvasReorientUi` [2]). **Falta:** conferir no Wine.
+**Clique direito no canvas (F51b, 2026-12-19):** o mesmo grupo ao alcance do desenho — `CanvasWidget`
+emite `canvasContextMenuRequested` no soltar do botão direito sem arrasto (o arrasto de 4 px de
+tolerância cancela; com traço aberto não abre, porque o direito também é o botão inferior da caneta)
+e `StartMain::ShowCanvasContextMenu` monta o menu com `DocumentController::ReorientCanvas`, sem
+duplicar caminho. O rastreio fica nos eventos do próprio `CanvasWidget` (o `canvas_pointer_handler.cpp`
+já estava em 399 linhas, no teto): pressão guarda o ponto e recusa clique nascido em traço ou de
+cópia de caneta; o soltar emite. O `contextMenuEvent` da plataforma é engolido para não abrir um
+segundo menu. Espelhar/girar continuam valendo para a folha (na sala, só a vista). Gate:
+`CanvasContextMenu` (no conjunto `ToolsUi`): clique direito abre, espelha e desfaz; arrasto com o
+direito e clique esquerdo não abrem.
+**Espelho ao cruzar a alça no Ctrl+T (F51c, 2026-12-19):** puxar uma alça de escala **através da
+borda oposta** (ou um canto através do canto oposto, que dá 180°) agora vira a imagem de verdade. O
+quadro já cruzava (as alças trocavam de lado), mas o conteúdo seguia pelo caminho rápido `image.scaled`,
+que não espelha: saía esticado na caixa, sem inversão. Agora `DragCornerScale`/`DragEdgeScale`
+(`transform_geometry.cpp`) avisam quando a escala fica ≤ 0 e o quadro passa a ser desenhado pela matriz
+(`quadToQuad`, a mesma do girar/distorcer): a prévia e o confirmar espelham juntos, máscara incluída e
+nas várias camadas (o `ComputePlacement` é um só). Matriz singular (alça solta exatamente em cima da
+âncora) cai no caminho de 1 px em vez de apagar o conteúdo. Gate: `TransformMirror` (conjunto
+`ToolsUi`) — escala comum não espelha; prévia e camada confirmada espelham ao cruzar; canto oposto dá
+180°; quadro degenerado não perde o conteúdo.
 
 
 **Ponto de partida:** "Espelhar horizontal" e "Girar 90°" do menu são da **vista**

@@ -22,6 +22,10 @@ namespace {
 // Tempo parado a partir do qual o airbrush recebe um ponto repetido (= intervalo do catch-up).
 constexpr qint64 kAirbrushIdleMs = 16;
 
+// Clique com o direito: até esta distância (pixels de tela) conta como clique e abre o menu do
+// canvas no soltar; acima disso o gesto é arrasto e o menu não abre.
+constexpr int kContextClickSlopPx = 4;
+
 } // namespace
 
 CanvasWidget::CanvasWidget(
@@ -279,17 +283,43 @@ void CanvasWidget::tabletEvent(QTabletEvent* event) {
 }
 
 void CanvasWidget::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::RightButton) {
+        context_click_pos_ = event->position().toPoint();
+        // Clique nascido dentro de um traço ou vindo de cópia de caneta não vira menu no soltar.
+        context_click_cancelled_ =
+            brush_engine_.IsInStroke() || ShouldIgnoreMouse(*event, tablet_seen_);
+    }
     CanvasPointerHandler::HandleMousePress(*this, event);
+}
+
+void CanvasWidget::contextMenuEvent(QContextMenuEvent* event) {
+    // O menu do canvas abre no soltar do botão direito (mouseReleaseEvent), que sabe distinguir
+    // clique de arrasto e de caneta. Aqui só se engole o evento da plataforma: sem isto ele subiria
+    // para a janela e, em algumas plataformas, abriria um segundo menu.
+    event->accept();
 }
 
 void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     if (CanvasStrokeQueue::Defer(*this, event, brush_engine_.IsInStroke())) return;
+    if ((event->buttons() & Qt::RightButton) &&
+        (event->position().toPoint() - context_click_pos_).manhattanLength() > kContextClickSlopPx) {
+        context_click_cancelled_ = true;   // arrastar com o direito não é clique
+    }
     CanvasPointerHandler::HandleMouseMove(*this, event);
 }
 
 void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     if (CanvasStrokeQueue::Defer(*this, event, brush_engine_.IsInStroke())) return;
+    // Botão direito solto sem arrastar = menu de contexto do canvas (a folha, não a vista). Com um
+    // traço aberto o clique não abre menu: o botão direito também é o botão inferior da caneta.
+    const bool open_context_menu = event->button() == Qt::RightButton && !context_click_cancelled_ &&
+                                   !brush_engine_.IsInStroke() &&
+                                   !ShouldIgnoreMouse(*event, tablet_seen_);
+    context_click_cancelled_ = false;
     CanvasPointerHandler::HandleMouseRelease(*this, event);
+    if (open_context_menu) {
+        emit canvasContextMenuRequested(event->globalPosition().toPoint());
+    }
 }
 
 void CanvasWidget::wheelEvent(QWheelEvent* event) {

@@ -10,6 +10,7 @@ target_sources(draw_ui PRIVATE
     main_window/startmain.h
     main_window/menu_builder.cpp
     main_window/recent_files_menu.cpp
+    main_window/canvas_context_menu.cpp
 )
 
 # theme/: Temas: núcleo, campos visuais e temas próprios de cada janela.

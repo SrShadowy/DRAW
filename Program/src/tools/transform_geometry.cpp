@@ -61,7 +61,8 @@ bool DragCornerScale(int corner_idx,
                      double dy,
                      bool keep_aspect,
                      QRectF& dst_rect,
-                     QPointF corners[4]) {
+                     QPointF corners[4],
+                     bool& is_distorted) {
     const int a_idx = (corner_idx + 2) % 4;
     const int adj1 = (corner_idx + 3) % 4;
     const int adj2 = (corner_idx + 1) % 4;
@@ -104,6 +105,9 @@ bool DragCornerScale(int corner_idx,
     corners[adj2] = anchor + v2 * r2;
     corners[corner_idx] = anchor + v1 * c1 + v2 * c2;
     dst_rect = QRectF(corners[0], corners[2]).normalized();
+    // Passou pela âncora: a escala ficou negativa e o quadro virou do avesso. O conteúdo tem de
+    // seguir a matriz do quadro (o caminho rápido de `scaled` não espelha).
+    is_distorted = is_distorted || r1 <= 0 || r2 <= 0;
     return true;
 }
 
@@ -121,7 +125,8 @@ bool DragEdgeScale(TransformHandle handle,
                    double dy,
                    bool keep_aspect,
                    QRectF& dst_rect,
-                   QPointF corners[4]) {
+                   QPointF corners[4],
+                   bool& is_distorted) {
     auto [m1, m2] = TransformOverlay::GetEdgeIndices(handle);
     if (m1 < 0) {
         return false;
@@ -145,15 +150,19 @@ bool DragEdgeScale(TransformHandle handle,
 
     const QPointF u = dir / len;
     const double proj = dx * u.x() + dy * u.y();
+    // Quanto a borda andou, em relação ao tamanho dela: negativo = cruzou a borda oposta.
+    const double factor = (len + proj) / len;
     if (keep_aspect) {
         const QPointF moved_mid = (drag_start_corners[m1] + drag_start_corners[m2]) * 0.5;
         const QPointF pivot = moved_mid - dir;   // meio da borda oposta
-        ScaleQuadAboutPoint(drag_start_corners, corners, pivot, (len + proj) / len);
+        ScaleQuadAboutPoint(drag_start_corners, corners, pivot, factor);
     } else {
         corners[m1] = drag_start_corners[m1] + u * proj;
         corners[m2] = drag_start_corners[m2] + u * proj;
     }
     dst_rect = QRectF(corners[0], corners[2]).normalized();
+    // Borda cruzada: o quadro virou (espelho, ou 180° com Shift) e o conteúdo segue a matriz.
+    is_distorted = is_distorted || factor <= 0;
     return true;
 }
 
@@ -228,11 +237,11 @@ bool ApplyTransformDrag(TransformMode mode,
     }
 
     const int corner_idx = TransformOverlay::GetCornerIndex(handle);
-    if (corner_idx >= 0 && DragCornerScale(corner_idx, drag_start_corners, dx, dy, keep_aspect, dst_rect, corners)) {
+    if (corner_idx >= 0 && DragCornerScale(corner_idx, drag_start_corners, dx, dy, keep_aspect, dst_rect, corners, is_distorted)) {
         return true;
     }
 
-    if (DragEdgeScale(handle, drag_start_corners, dx, dy, keep_aspect, dst_rect, corners)) {
+    if (DragEdgeScale(handle, drag_start_corners, dx, dy, keep_aspect, dst_rect, corners, is_distorted)) {
         return true;
     }
 

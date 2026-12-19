@@ -125,6 +125,8 @@ void StartMain::ConnectCanvasAndBrushSignals() {
     }
     connect(canvas_widget_, &Draw::CanvasWidget::viewportChanged, this, &StartMain::OnViewportChanged);
     connect(canvas_widget_, &Draw::CanvasWidget::cursorMoved, this, &StartMain::OnCursorMoved);
+    connect(canvas_widget_, &Draw::CanvasWidget::canvasContextMenuRequested,
+            this, &StartMain::ShowCanvasContextMenu);
     connect(canvas_widget_, &Draw::CanvasWidget::compositeUpdated, navigator_widget_, &Draw::NavigatorWidget::UpdateThumbnail);
 
     auto update_nav = [this]() {

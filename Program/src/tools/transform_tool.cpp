@@ -149,9 +149,15 @@ TransformTool::Placement TransformTool::ComputePlacement() const {
 QImage TransformTool::Reshape(const QImage& image, const Placement& place) {
     const int dw = std::max(1, place.bounds.width());
     const int dh = std::max(1, place.bounds.height());
-    return place.has_quad
-        ? image.transformed(place.xf, Qt::SmoothTransformation)
-        : image.scaled(dw, dh, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    if (place.has_quad) {
+        const QImage quad = image.transformed(place.xf, Qt::SmoothTransformation);
+        if (!quad.isNull()) {
+            return quad;
+        }
+        // Quadro exatamente degenerado (a alça parou em cima da âncora): a matriz é singular e o
+        // Qt devolve imagem nula. Cai no `scaled`, que mantém o resto de conteúdo como 1 px.
+    }
+    return image.scaled(dw, dh, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 }
 
 RectI TransformTool::FinishConfirm(Canvas& canvas, const Placement& place) {

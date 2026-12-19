@@ -15,8 +15,12 @@ draw_suite_member(test_suite_ui ToolsUi BucketGestures test_bucket_gestures.cpp)
 draw_suite_member(test_suite_ui ToolsUi BucketShape test_bucket_shape.cpp)
 # Quadro do Ctrl+T com o canvas visto de longe: linha, alças e clique com tamanho fixo na tela.
 draw_suite_member(test_suite_ui ToolsUi TransformFrameZoom test_transform_frame_zoom.cpp)
+# F51c: alça cruzando a borda oposta no Ctrl+T espelha (prévia e pixels confirmados).
+draw_suite_member(test_suite_ui ToolsUi TransformMirror test_transform_mirror.cpp)
 # F45: toque e cópia da caneta (Windows Ink) não pintam.
 draw_suite_member(test_suite_ui ToolsUi InputFilter test_input_filter.cpp)
+# F51b: clique direito no canvas abre o menu da folha (espelhar/girar com desfazer).
+draw_suite_member(test_suite_ui ToolsUi CanvasContextMenu test_canvas_context_menu_ui.cpp)
 
 # --- LayersUi ---
 # F38/F39 — grupos no canvas real: olho do grupo de cima, mover e Ctrl+T no conteúdo do grupo.
