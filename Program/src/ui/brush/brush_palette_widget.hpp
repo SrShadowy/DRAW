@@ -41,6 +41,8 @@ public:
     bool SelectPresetById(const std::string& preset_id);
     void SetCategoryFilter(ToolCategory cat);
     void RefreshPresets();
+    // F34a: soltar um preset sobre um botão da faixa muda a sub-ferramenta dele.
+    void MovePresetToCategory(const QString& preset_id, ToolCategory cat);
     // F40: a grade atual mostra este preset (sub-ferramenta + busca/tag)? Usado pelos testes.
     [[nodiscard]] bool IsPresetVisible(int preset_idx) const noexcept {
         for (const auto* cell : cells_) {
@@ -66,6 +68,7 @@ private slots:
     void OnCreateBrushClicked();
     void OnImportBrushesClicked();
     void OnCellContextMenu(const QPoint& pos, ToolId id, int preset_idx);
+    void OnPresetDropped(const QString& preset_id, int target_idx, bool insert_before);
 
 private:
     ToolPalette palette_;

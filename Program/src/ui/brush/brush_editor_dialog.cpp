@@ -1,4 +1,5 @@
 #include "brush_editor_dialog.hpp"
+#include "brush_icon_options.hpp"
 #include "ui_brush_editor_dialog.h"
 #include "brush_mask_panel.hpp"
 #include "brush_param_form.hpp"
@@ -54,6 +55,15 @@ BrushEditorDialog::BrushEditorDialog(const BrushPreset& preset, QWidget* parent)
     });
     connect(ui_->editTags, &QLineEdit::textEdited, this,
             [this](const QString& text) { preset_.tags = ParseBrushTags(text.toStdString()); });
+
+    // F34b: ícone de identificação opcional, só na paleta (não muda o traço).
+    ui_->comboIcon->addItem(tr("Sem ícone (amostra do traço)"), QString());
+    for (const auto& option : kBrushIconOptions) {
+        ui_->comboIcon->addItem(QString::fromUtf8(option.label), QString::fromLatin1(option.key));
+    }
+    connect(ui_->comboIcon, &QComboBox::currentIndexChanged, this, [this](int) {
+        preset_.icon_key = ui_->comboIcon->currentData().toString().toStdString();
+    });
 
     connect(form_, &BrushParamForm::paramsChanged, this, &BrushEditorDialog::OnParamsChanged);
     connect(ui_->editSearch, &QLineEdit::textChanged, form_, &BrushParamForm::SetFilter);
@@ -122,6 +132,11 @@ void BrushEditorDialog::LoadPreset(const BrushPreset& preset) {
         ui_->comboToolCategory->setCurrentIndex(topic_idx >= 0 ? topic_idx : 0);
     }
     ui_->editTags->setText(QString::fromStdString(JoinBrushTags(preset.tags)));
+    {
+        const QSignalBlocker block(ui_->comboIcon);
+        const int icon_idx = ui_->comboIcon->findData(QString::fromStdString(preset.icon_key));
+        ui_->comboIcon->setCurrentIndex(icon_idx >= 0 ? icon_idx : 0);
+    }
     form_->SetParams(preset.params);
     ui_->tipPanel->Load(preset.params.custom_tip, preset.params.tip_frames);
     ui_->tipRecipe->SetRecipe(preset.tip_recipe);
@@ -310,6 +325,7 @@ void BrushEditorDialog::accept() {
     // F40: garante que o que está nos campos de organização vale mesmo sem sinal de edição.
     preset_.tool_category = static_cast<ToolCategory>(ui_->comboToolCategory->currentData().toInt());
     preset_.tags = ParseBrushTags(ui_->editTags->text().toStdString());
+    preset_.icon_key = ui_->comboIcon->currentData().toString().toStdString();
     ForgetMaskFiles();
     QDialog::accept();
 }

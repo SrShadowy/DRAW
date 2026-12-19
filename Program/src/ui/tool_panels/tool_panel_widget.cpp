@@ -51,6 +51,9 @@ void ToolPanelWidget::SetupUI() {
     connect(tool_strip_, &ToolStripWidget::categorySelected, brush_palette_, &BrushPaletteWidget::SetCategoryFilter);
     // Pelo SelectTool: o botão da faixa volta ao último item da categoria (memória de seleção).
     connect(tool_strip_, &ToolStripWidget::toolSelected, this, &ToolPanelWidget::SelectTool);
+    // F34a: soltar um pincel na faixa muda a sub-ferramenta dele na paleta.
+    connect(tool_strip_, &ToolStripWidget::presetDroppedOnCategory,
+            brush_palette_, &BrushPaletteWidget::MovePresetToCategory);
 
     SetupBrushControls(main_layout);
     // As opções das outras ferramentas moram no Básico: num painel próprio, ele mostra os controles

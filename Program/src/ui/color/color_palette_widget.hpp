@@ -36,6 +36,7 @@ private:
     UserSettingsStore& store_;
     QScrollArea* scroll_ = nullptr;
     int columns_ = 1;
+    bool refresh_queued_ = false;   // no máximo um Refresh por turno durante redimensionamento
     QGridLayout* recent_grid_ = nullptr;
     QGridLayout* palette_grid_ = nullptr;
 };

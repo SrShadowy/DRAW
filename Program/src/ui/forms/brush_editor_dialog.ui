@@ -39,7 +39,7 @@
     </layout>
    </item>
    <item>
-    <layout class="QHBoxLayout" name="organizationLayout" stretch="0,1,0,2">
+    <layout class="QHBoxLayout" name="organizationLayout" stretch="0,1,0,2,0,1">
      <item>
       <widget class="QLabel" name="labelToolCategory">
        <property name="text">
@@ -61,6 +61,20 @@
       <widget class="QLineEdit" name="editTags">
        <property name="placeholderText">
         <string>separadas por vírgula</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="labelIcon">
+       <property name="text">
+        <string>Ícone:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="comboIcon">
+       <property name="toolTip">
+        <string>Identificação na paleta; vazio usa a amostra do traço</string>
        </property>
       </widget>
      </item>

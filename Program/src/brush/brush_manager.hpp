@@ -28,6 +28,9 @@ public:
     size_t DuplicatePreset(size_t index);
     bool RemovePreset(size_t index);
     bool UpdatePreset(size_t index, const BrushPreset& preset);
+    // F34a: reordena um preset. `to` é o índice da célula de destino na ordem atual; `before`
+    // escolhe o lado. Índices são posições de exibição, não identidade (I1 continua no `id`).
+    bool MovePreset(size_t from, size_t to, bool before);
 
     // Sem caminho: o armazenamento por pincel (F21i, <config>/brushes, com migração do JSON antigo).
     // Com caminho: um JSON com todos os customizados (o formato de antes; testes e exportação).

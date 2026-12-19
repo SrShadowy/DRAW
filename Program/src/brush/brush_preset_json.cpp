@@ -171,12 +171,13 @@ std::string BrushPresetsJson(const std::vector<BrushPreset>& presets) {
         }
         first = false;
 
-        std::string id_q, name_q, cat_q, topic_q, tip_q;
+        std::string id_q, name_q, cat_q, topic_q, tip_q, icon_q;
         AppendEscapedJsonString(id_q, p.id);
         AppendEscapedJsonString(name_q, p.name);
         AppendEscapedJsonString(cat_q, p.category);
         AppendEscapedJsonString(topic_q, ToolCategoryStorageId(p.tool_category));
         AppendEscapedJsonString(tip_q, p.tip_image_path);
+        AppendEscapedJsonString(icon_q, p.icon_key);
         std::string texture_q;
         AppendEscapedJsonString(texture_q, p.texture_path);
 
@@ -190,6 +191,9 @@ std::string BrushPresetsJson(const std::vector<BrushPreset>& presets) {
         }
         if (!p.tags.empty()) {
             oss << "    \"tags\": " << StringArrayJson(p.tags) << ",\n";
+        }
+        if (!p.icon_key.empty()) {
+            oss << "    \"icon_key\": " << icon_q << ",\n";
         }
         oss << "    \"tip_path\": " << tip_q << ",\n"
             << "    \"tip_frames\": " << StringArrayJson(p.tip_frame_paths) << ",\n"
@@ -240,6 +244,10 @@ bool ParseBrushPresetsJson(const std::string& content, std::vector<BrushPreset>&
             p.tool_category = ToolCategory::Brush;   // valor estranho no arquivo = comportamento antigo
         }
         ReadTags(*obj, p);
+        p.icon_key = ReadString(*obj, "icon_key");   // F34b: ausente = amostra do traço
+        if (p.icon_key.size() > kBrushIconKeyMaxChars) {
+            p.icon_key.clear();   // chave muito longa num arquivo não confiável
+        }
         p.tip_image_path = ReadString(*obj, "tip_path");
         p.tip_frame_paths = ReadStringArray(*obj, "tip_frames");
         p.texture_path = ReadString(*obj, "texture_path");

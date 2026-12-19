@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <mutex>
+#include <utility>
 
 namespace Draw {
 
@@ -123,6 +124,20 @@ bool BrushManager::UpdatePreset(size_t index, const BrushPreset& preset) {
         return false;
     }
     presets_[index] = preset;
+    SaveToDisk();
+    return true;
+}
+
+bool BrushManager::MovePreset(size_t from, size_t to, bool before) {
+    if (from >= presets_.size() || to >= presets_.size() || from == to) {
+        return false;
+    }
+    // Depois de remover `from`, o alvo à direita desce uma posição; o de baixo fica onde está.
+    const size_t insert_at = before ? (from < to ? to - 1 : to)
+                                    : (from < to ? to : to + 1);
+    BrushPreset moved = std::move(presets_[from]);
+    presets_.erase(presets_.begin() + static_cast<std::ptrdiff_t>(from));
+    presets_.insert(presets_.begin() + static_cast<std::ptrdiff_t>(insert_at), std::move(moved));
     SaveToDisk();
     return true;
 }

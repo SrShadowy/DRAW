@@ -2,6 +2,8 @@
 
 #include <QWidget>
 #include <QToolButton>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <vector>
 #include "tool_palette.hpp"
 #include "../../core/base/types.hpp"
@@ -32,6 +34,12 @@ public:
 signals:
     void categorySelected(ToolCategory cat);
     void toolSelected(ToolId id);
+    // F34a: um preset solto sobre um botão da faixa muda de sub-ferramenta.
+    void presetDroppedOnCategory(const QString& preset_id, ToolCategory cat);
+
+protected:
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
 
 private:
     struct StripButtonInfo {
@@ -46,6 +54,8 @@ private:
 
     void SetupUI();
     void UpdateButtonStyles();
+    // `All` = ponto sem botão de preset (fenda ou ferramenta que não hospeda pincéis).
+    [[nodiscard]] ToolCategory CategoryAt(const QPoint& pos) const noexcept;
 };
 
 } // namespace Draw

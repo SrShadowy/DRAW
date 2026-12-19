@@ -1,4 +1,5 @@
 #include "brush_icon_factory.hpp"
+#include "brush_icon_options.hpp"
 #include "../qt_bridge/brush_tip_qt_adapter.hpp"
 #include "../../brush/brush_preset.hpp"
 
@@ -14,6 +15,7 @@ namespace {
 
 constexpr int kPresetIconWidth = 36;
 constexpr int kPresetIconHeight = 20;
+constexpr int kPresetIconSizePx = 14;   // mesmo tamanho da amostra desenhada na célula
 constexpr int kPresetTipThumbSize = 18;
 constexpr int kPresetTipLeftX = 1;
 constexpr int kPresetTipRightX = 17;
@@ -78,6 +80,11 @@ QImage CachedTipThumb(const std::shared_ptr<BrushTip>& tip) {
 } // namespace
 
 QIcon BrushIconFactory::GetPresetIcon(const BrushPreset& preset) {
+    // F34b: um ícone de identificação substitui a amostra do traço; vazio segue o caminho de antes.
+    if (const auto icon_tool = PresetIconTool(preset.icon_key)) {
+        return BrushIconFactory::GetIcon(*icon_tool, kPresetIconSizePx);
+    }
+
     QPixmap pix(kPresetIconWidth, kPresetIconHeight);
     pix.fill(Qt::transparent);
 

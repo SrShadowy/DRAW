@@ -4,6 +4,9 @@
 #include <QIcon>
 #include <QString>
 #include <QMouseEvent>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QPoint>
 #include <QContextMenuEvent>
 #include <QFontMetrics>
 #include <QStringList>
@@ -29,7 +32,8 @@ public:
                     const QIcon& icon,
                     bool is_selection_tool,
                     bool is_selected,
-                    QWidget* parent = nullptr);
+                    QWidget* parent = nullptr,
+                    const QString& preset_id = QString());
 
     void SetSelected(bool sel);
     [[nodiscard]] bool IsSelected() const noexcept { return is_selected_; }
@@ -39,10 +43,15 @@ public:
 signals:
     void cellClicked(ToolId id, int preset_idx);
     void cellContextMenu(const QPoint& global_pos, ToolId id, int preset_idx);
+    // F34a: soltar outro pincel sobre esta célula reordena a paleta.
+    void presetDropped(const QString& preset_id, int target_idx, bool insert_before);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
     void contextMenuEvent(QContextMenuEvent* event) override;
 
 private:
@@ -50,6 +59,8 @@ private:
     int preset_idx_ = -1;
     QString display_name_;
     QIcon icon_;
+    QString preset_id_;
+    QPoint drag_start_;
     bool is_selection_tool_ = false;
     bool is_selected_ = false;
 };

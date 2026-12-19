@@ -389,26 +389,37 @@ escala; a F34 continua sendo o primeiro passo barato.
 - A barra da esquerda (`ToolStripWidget`) só tem as ferramentas fixas.
 
 **Sub-fases** (nesta ordem):
-- [ ] **F34a — Mover para outra sub-ferramenta.**
-  - *Estado (2026-12-12):* o campo existe (`BrushPreset::tool_category`) e o editor de pincel tem
-    a lista "Sub-ferramenta" (`comboToolCategory`). **Falta arrastar**: soltar a célula sobre um
-    ícone da barra e reordenar dentro da sub-ferramenta (não há arraste em `ui/brush/` nem em
-    `ui/tool_panels/`).
-  - Na paleta: arrastar a célula de um pincel e soltar sobre um ícone da barra da esquerda (Pincel,
-    Borracha, Aquarela...). O pincel passa a aparecer naquela sub-ferramenta (ex.: "Borracha" e
-    "Borrão" na Borracha, "Corrente" e "Renda" juntas).
-  - Também arrastar para reordenar dentro da mesma sub-ferramenta.
-  - No editor de pincel: campo "Sub-ferramenta" (lista) no cabeçalho, junto de Nome e Categoria.
-  - Guardar no preset (campo novo, ex.: `tool_category`; sem o campo = Pincel, como hoje).
-  - O modo de pintura não muda: um pincel de modo Cor colocado na Borracha continua pintando cor.
-    É só organização.
-- [ ] **F34b — Ícone de identificação.** Opcional por pincel; não é a ponta e não pinta.
-  - Escolher entre ícones do tema (pincel, lápis, aerógrafo, corrente, renda, folha, estrela...),
-    importar uma imagem pequena, ou desenhar num mini-canvas (o `BrushMaskEditor` serve).
-  - Aparece na célula da paleta, ao lado da amostra do traço ou no lugar dela (preferência). Também
-    aparece no favorito (F34c).
-  - Guardar junto do pincel: no `.drawbrush` da F21i, como chunk `ICON`; até lá, PNG em `icons/`
-    como as pontas. Sem ícone = amostra do traço, como hoje.
+- [x] **F34a — Mover para outra sub-ferramenta** (2026-12-19). O campo `tool_category` e o combo
+  "Sub-ferramenta" do editor já vinham da F40; faltava o arraste.
+  - *Entregue:* a célula de um preset inicia um `QDrag` com o **id estável** num MIME próprio
+    (`application/x-draw-brush-preset-id`, em `ui/brush/brush_preset_drag.hpp`); a faixa aceita o
+    drop (`setAcceptDrops(true)`) e `BrushPaletteWidget::MovePresetToCategory` muda só o tópico,
+    mostra a sub-ferramenta nova e seleciona o pincel — os parâmetros do traço ficam como estavam.
+    Soltar sobre outra célula da **mesma** sub-ferramenta reordena por
+    `BrushManager::MovePreset(from, to, before)` (metade esquerda/direita da célula escolhe antes/
+    depois), e a ordem vai em `palette_order.json`. O índice é só posição; a identidade é o id (I1).
+    A grade é reconstruída no turno seguinte ao evento, para não apagar o widget de origem durante
+    o drop.
+  - *Gate:* `BrushOrganization` [9]/[10] com eventos de drop sintéticos — o tópico e a ordem mudam,
+    tópicos diferentes não se misturam, botão que não hospeda preset recusa e os dois sobrevivem a
+    `LoadFromDisk()`; GoldenReplay sem regenerar; CTest 58/58; G1/G1c/G2/G3/G3b/G4 vazios, G5 sem
+    arquivo novo acima de 400, G6 = 1, G7 igual ao HEAD.
+  - *Limitações:* o gesto real do `QDrag` não é automatizado (`exec()` abre um loop modal): o teste
+    cobre o MIME e o drop. Presets **embutidos** não são gravados em disco — o editor já tinha essa
+    limitação —, então trocar o tópico de um embutido vale só na sessão; em pincéis personalizados
+    a mudança persiste.
+- [ ] **F34b — Ícone de identificação** [primeira versão entregue em 2026-12-19; falta o que está
+  em "Limitações"]. Opcional por pincel; não é a ponta e não pinta.
+  - *Entregue:* campo `icon_key` no preset (chave estável, teto de 32 caracteres), gravado no META
+    do `.drawbrush`; ausente = amostra do traço, como hoje. Combo "Ícone" no editor com os ícones do
+    tema já existentes (pincel, caneta, lápis, aerógrafo, borrão, borracha, aquarela, balde,
+    varinha e liquify — tabela em `ui/brush/brush_icon_options.hpp`). `BrushIconFactory::GetPresetIcon`
+    devolve o ícone escolhido no lugar da amostra; chave desconhecida cai na amostra. O `.drawbrush`
+    antigo abre igual, e a troca de ícone regrava o arquivo (a chave entra no hash de conteúdo).
+    Gate: `BrushOrganization` [2]/[3]/[11] (JSON, arquivo e editor + ícone renderizado) e 58/58.
+  - *Falta da especificação original:* importar uma imagem pequena, desenhar no mini-canvas, o
+    chunk `ICON` com PNG e a preferência "ao lado / no lugar" da amostra. O favorito (F34c) ainda
+    não usa o ícone.
 - [ ] **F34c — Favorito na barra de ferramentas.**
   - Arrastar um pincel da paleta para a área livre da barra da esquerda cria um atalho com o ícone
     dele (F34b; sem ícone, uma miniatura do traço).
@@ -1810,6 +1821,11 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   janela e apagava o que outra janela aberta tinha gravado (`UserSettingsStore::SaveDelayedFields`
   agora lê o disco e troca só os campos dela). Testes `RecentColorsUi` e caso 8 de `UserSettings`.
   CTest 55/55 (145 testes). *Limite:* com duas janelas, a lista de recentes é a da última que gravou.
+  *Corrigido em 2026-12-19* (relato: o painel "flicava" ao encolher até aparecer a barra vertical):
+  `ColumnsThatFit` contava a largura do **viewport**, que estreita com a barra → menos colunas →
+  mais altura → barra de novo; agora usa a largura do `QScrollArea` com a barra sempre descontada,
+  e os `Refresh` disparados por `Resize` são coalescidos num por turno do event loop. Teste [4] de
+  `ColorPalette`: falha com o código antigo (amostras ocultas/barra oscilando), passa com o novo.
 - [x] **Painel de histórico** — **entregue em 2026-12-17**, a pedido do usuário
   (`ui/document/history_panel_widget.*`; comportamento em `agents/07_gui_ergonomics_architect.md`).
   Lê as pilhas do `HistoryManager` (`UndoItems`/`RedoItems`, só leitura) ou, numa sala, os passos do

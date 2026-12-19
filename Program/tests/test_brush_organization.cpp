@@ -6,17 +6,26 @@
 #include "../src/io/brush_file.hpp"
 #include "../src/ui/brush/brush_cell_widget.hpp"
 #include "../src/ui/brush/brush_editor_dialog.hpp"
+#include "../src/ui/brush/brush_icon_factory.hpp"
+#include "../src/ui/brush/brush_icon_options.hpp"
 #include "../src/ui/brush/brush_palette_filter.hpp"
 #include "../src/ui/brush/brush_palette_widget.hpp"
 #include "../src/ui/theme/theme.hpp"
+#include "../src/ui/brush/brush_preset_drag.hpp"
 #include "../src/ui/tool_panels/tool_panel_widget.hpp"
+#include "../src/ui/tool_panels/tool_strip_widget.hpp"
 
 #include <QApplication>
 #include <QComboBox>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QToolButton>
 #include <QFont>
 #include <QFontMetrics>
 #include <QDialogButtonBox>
 #include <QLineEdit>
+#include <QImage>
+#include <QMimeData>
 #include <QTemporaryDir>
 #include <cassert>
 #include <iostream>
@@ -72,6 +81,7 @@ void TestJsonRoundTripAndLegacy() {
     preset.is_builtin = false;
     preset.tool_category = ToolCategory::Pen;
     preset.tags = {"traço", "fina"};
+    preset.icon_key = "eraser";
 
     const std::string json = BrushPresetsJson({preset});
     std::vector<BrushPreset> parsed;
@@ -79,6 +89,7 @@ void TestJsonRoundTripAndLegacy() {
     assert(parsed.size() == 1);
     assert(parsed[0].tool_category == ToolCategory::Pen);
     assert(parsed[0].tags == preset.tags);
+    assert(parsed[0].icon_key == "eraser");
 
     // Formato de antes da F40: sem tool_category nem tags.
     std::vector<BrushPreset> legacy;
@@ -87,6 +98,14 @@ void TestJsonRoundTripAndLegacy() {
     assert(legacy.size() == 1);
     assert(legacy[0].tool_category == ToolCategory::Brush);
     assert(legacy[0].tags.empty());
+    assert(legacy[0].icon_key.empty());   // F34b: sem ícone = amostra do traço
+
+    // Chave absurda num arquivo não confiável volta ao padrão (não aloca texto sem limite).
+    const std::string huge = R"([{"id":"x","icon_key":")" +
+                             std::string(kBrushIconKeyMaxChars + 1, 'z') + R"("}])";
+    std::vector<BrushPreset> capped;
+    assert(ParseBrushPresetsJson(huge, capped));
+    assert(capped.size() == 1 && capped[0].icon_key.empty());
 
     // Id de armazenamento desconhecido também cai em Brush.
     assert(ParseToolCategoryStorageId("nao-existe") == ToolCategory::Brush);
@@ -102,6 +121,7 @@ void TestDrawBrushFileRoundTrip() {
     preset.is_builtin = false;
     preset.tool_category = ToolCategory::Eraser;
     preset.tags = {"macia", "fina"};
+    preset.icon_key = "water";
 
     std::vector<uint8_t> bytes;
     assert(BrushFileBytes(preset, bytes));
@@ -109,6 +129,7 @@ void TestDrawBrushFileRoundTrip() {
     assert(ParseBrushFileBytes(bytes.data(), bytes.size(), loaded));
     assert(loaded.tool_category == ToolCategory::Eraser);
     assert(loaded.tags == preset.tags);
+    assert(loaded.icon_key == "water");
 }
 
 void TestFilter() {
@@ -275,6 +296,163 @@ void TestCellLabelLines() {
     assert(!split.at(0).isEmpty() && word.startsWith(split.at(0)));
 }
 
+void TestPresetIconChoice() {
+    std::cout << "[11] F34b: ícone de identificação no editor e na paleta\n";
+    BrushPreset preset;
+    preset.id = "user_icon_test";
+    preset.name = "Pincel com Ícone";
+    preset.tool_category = ToolCategory::Brush;
+
+    TestableEditor dlg(preset);
+    auto* combo = dlg.findChild<QComboBox*>(QStringLiteral("comboIcon"));
+    assert(combo);
+    assert(combo->currentData().toString().isEmpty());   // vazio = amostra do traço
+    const int eraser_idx = combo->findData(QStringLiteral("eraser"));
+    assert(eraser_idx >= 0);
+    combo->setCurrentIndex(eraser_idx);
+    dlg.accept();
+    assert(dlg.GetPreset().icon_key == "eraser");
+
+    const QImage chosen = BrushIconFactory::GetPresetIcon(dlg.GetPreset()).pixmap(14, 14).toImage();
+    const QImage eraser = BrushIconFactory::GetIcon(ToolId::Eraser, 14).pixmap(14, 14).toImage();
+    assert(!chosen.isNull() && chosen == eraser);
+
+    // Sem chave ou com chave desconhecida, a célula volta à amostra do traço.
+    assert(!PresetIconTool("").has_value());
+    assert(!PresetIconTool("nao-existe").has_value());
+    BrushPreset plain = dlg.GetPreset();
+    plain.icon_key.clear();
+    const QImage sample = BrushIconFactory::GetPresetIcon(plain).pixmap(14, 14).toImage();
+    assert(!sample.isNull() && sample != eraser);
+}
+
+// F34a: o drop é enviado como evento sintético (QDrag::exec() abre um loop modal). O MIME leva o
+// id estável, e a reconstrução da grade é diferida pelo widget para fora do evento.
+void SendPresetDrop(QWidget* target, const QPoint& at, const QString& preset_id) {
+    QMimeData mime;
+    mime.setData(QString::fromLatin1(kBrushPresetIdMime), preset_id.toUtf8());
+    QDragEnterEvent enter(QPointF(at), Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(target, &enter);
+    assert(enter.isAccepted());
+    QDropEvent drop(QPointF(at), Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(target, &drop);
+    assert(drop.isAccepted());
+    QApplication::processEvents();
+}
+
+void TestDropOnToolStrip() {
+    std::cout << "[9] F34a: soltar um preset na faixa muda a sub-ferramenta dele\n";
+    auto& manager = BrushManager::Instance();
+    // Preset customizado: os embutidos não são gravados em disco (limitação que o editor já tem).
+    const int moved = PresetIndex("user_tagged_test");
+    assert(manager.GetPreset(moved)->tool_category == ToolCategory::Brush);
+
+    ToolPanelWidget panel;
+    panel.resize(600, 800);
+    panel.show();
+    QApplication::processEvents();
+    auto* strip = panel.findChild<ToolStripWidget*>();
+    assert(strip);
+    QToolButton* eraser = nullptr;
+    for (QToolButton* button : strip->findChildren<QToolButton*>()) {
+        if (button->toolTip().contains(QStringLiteral("Borracha"))) {
+            eraser = button;
+            break;
+        }
+    }
+    assert(eraser && eraser->isVisible());
+
+    SendPresetDrop(strip, eraser->geometry().center(),
+                   QString::fromStdString(manager.Presets()[moved].id));
+    assert(manager.GetPreset(moved)->tool_category == ToolCategory::Eraser);
+    auto* palette = panel.findChild<BrushPaletteWidget*>();
+    assert(palette && palette->CurrentCategory() == ToolCategory::Eraser);
+    assert(palette->IsPresetVisible(moved));
+
+    // Sobrevive a reabrir o programa: o tópico vai no META do .drawbrush.
+    manager.LoadFromDisk();
+    assert(manager.GetPreset(PresetIndex("user_tagged_test"))->tool_category == ToolCategory::Eraser);
+
+    // Um botão que não hospeda presets (Navegação) recusa o drop.
+    QToolButton* navigation = nullptr;
+    for (QToolButton* button : strip->findChildren<QToolButton*>()) {
+        if (button->toolTip().contains(QStringLiteral("Navegação"))) {
+            navigation = button;
+            break;
+        }
+    }
+    assert(navigation && navigation->isVisible());
+    QMimeData rejected;
+    rejected.setData(QString::fromLatin1(kBrushPresetIdMime),
+                     QString::fromStdString(manager.Presets()[PresetIndex("user_tagged_test")].id).toUtf8());
+    QDragEnterEvent refuse(QPointF(navigation->geometry().center()), Qt::MoveAction,
+                           &rejected, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(strip, &refuse);
+    assert(!refuse.isAccepted());
+    assert(manager.GetPreset(PresetIndex("user_tagged_test"))->tool_category == ToolCategory::Eraser);
+
+    BrushPreset restored = *manager.GetPreset(PresetIndex("user_tagged_test"));
+    restored.tool_category = ToolCategory::Brush;
+    assert(manager.UpdatePreset(PresetIndex("user_tagged_test"), restored));
+    panel.hide();
+}
+
+void TestReorderInSubTool() {
+    std::cout << "[10] F34a: soltar sobre outra célula reordena dentro do tópico\n";
+    BrushPreset a;
+    a.id = "user_reorder_a";
+    a.name = "Reorder A";
+    a.is_builtin = false;
+    a.tool_category = ToolCategory::Brush;
+    BrushPreset b = a;
+    b.id = "user_reorder_b";
+    b.name = "Reorder B";
+    auto& manager = BrushManager::Instance();
+    manager.AddPreset(a);
+    manager.AddPreset(b);
+    const int idx_a = PresetIndex("user_reorder_a");
+    const int idx_b = PresetIndex("user_reorder_b");
+    assert(idx_a < idx_b);
+
+    BrushPaletteWidget palette;
+    palette.SetCategoryFilter(ToolCategory::Brush);
+    palette.resize(240, 400);
+    palette.show();
+    QApplication::processEvents();
+    BrushCellWidget* cell_b = nullptr;
+    for (BrushCellWidget* cell : palette.findChildren<BrushCellWidget*>()) {
+        if (cell->GetPresetIdx() == idx_b) {
+            cell_b = cell;
+            break;
+        }
+    }
+    assert(cell_b);
+
+    // Metade direita da célula: colar depois de B.
+    const QPoint at(cell_b->width() * 3 / 4, cell_b->height() / 2);
+    SendPresetDrop(cell_b, at, QStringLiteral("user_reorder_a"));
+    assert(PresetIndex("user_reorder_b") < PresetIndex("user_reorder_a"));
+    assert(palette.IsPresetVisible(PresetIndex("user_reorder_a")));
+    // A ordem vai em palette_order.json: sobrevive a reabrir o programa.
+    manager.LoadFromDisk();
+    assert(PresetIndex("user_reorder_b") < PresetIndex("user_reorder_a"));
+
+    // Reordenação não cruza tópicos: um preset de Brush não vai para a frente de um de Caneta.
+    const int pen_idx = PresetIndex("builtin_pen");
+    const int a_after = PresetIndex("user_reorder_a");
+    palette.SetCategoryFilter(ToolCategory::All);
+    QApplication::processEvents();
+    for (BrushCellWidget* cell : palette.findChildren<BrushCellWidget*>()) {
+        if (cell->GetPresetIdx() == pen_idx) {
+            SendPresetDrop(cell, QPoint(cell->width() / 4, cell->height() / 2),
+                           QStringLiteral("user_reorder_a"));
+            break;
+        }
+    }
+    assert(PresetIndex("user_reorder_a") == a_after);
+    palette.hide();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -296,7 +474,10 @@ int main(int argc, char** argv) {
     TestPanelUsesPresetTopic();
     TestEraserPresetDoesNotReplaceDrawingBrush();
     TestEditorOrganizationFields();
+    TestPresetIconChoice();
     TestCellLabelLines();
+    TestDropOnToolStrip();
+    TestReorderInSubTool();
 
     std::cout << "Organização de pincéis (tópico + tags): todos os testes passaram." << std::endl;
     return 0;

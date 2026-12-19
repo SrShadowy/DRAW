@@ -3,6 +3,7 @@
 #include "brush_palette_widget.hpp"
 #include "brush_palette_filter.hpp"
 #include "brush_icon_factory.hpp"
+#include "brush_preset_drag.hpp"
 #include "../theme/theme.hpp"
 #include "../../brush/brush_manager.hpp"
 
@@ -150,10 +151,11 @@ void BrushPaletteWidget::RebuildGridCells() {
             const QString full_name = QString::fromStdString(preset->name);
 
             auto* cell = new BrushCellWidget(ToolId::Brush, preset_idx, full_name, icon, false, is_active,
-                                             grid_container_);
+                                             grid_container_, BrushPresetKey(*preset));
             cell->setToolTip(PresetTooltip(*preset));
             connect(cell, &BrushCellWidget::cellClicked, this, &BrushPaletteWidget::OnCellClicked);
             connect(cell, &BrushCellWidget::cellContextMenu, this, &BrushPaletteWidget::OnCellContextMenu);
+            connect(cell, &BrushCellWidget::presetDropped, this, &BrushPaletteWidget::OnPresetDropped);
 
             cells_.push_back(cell);
             grid_layout_->addWidget(cell, row, col);

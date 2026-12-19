@@ -1,5 +1,8 @@
 #include "brush_cell_widget.hpp"
+#include "brush_preset_drag.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
+#include <QApplication>
+#include <QDrag>
 #include <QPainter>
 #include <QFont>
 #include <algorithm>
@@ -67,12 +70,14 @@ BrushCellWidget::BrushCellWidget(ToolId tool_id,
                                  const QIcon& icon,
                                  bool is_selection_tool,
                                  bool is_selected,
-                                 QWidget* parent)
+                                 QWidget* parent,
+                                 const QString& preset_id)
     : QWidget(parent),
       tool_id_(tool_id),
       preset_idx_(preset_idx),
       display_name_(display_name),
       icon_(icon),
+      preset_id_(preset_id),
       is_selection_tool_(is_selection_tool),
       is_selected_(is_selected) {
     setFixedHeight(Theme::Active().metrics.panel.brush_cell_height_px);
@@ -80,6 +85,7 @@ BrushCellWidget::BrushCellWidget(ToolId tool_id,
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setAttribute(Qt::WA_Hover, true);
     setCursor(Qt::PointingHandCursor);
+    setAcceptDrops(true);   // F34a: alvo do arraste de outro preset para reordenar
 }
 
 void BrushCellWidget::SetSelected(bool sel) {
@@ -134,9 +140,50 @@ void BrushCellWidget::paintEvent(QPaintEvent* event) {
 
 void BrushCellWidget::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) {
+        drag_start_ = event->position().toPoint();
         emit cellClicked(tool_id_, preset_idx_);
     }
     QWidget::mousePressEvent(event);
+}
+
+void BrushCellWidget::mouseMoveEvent(QMouseEvent* event) {
+    if (preset_idx_ < 0 || preset_id_.isEmpty() || drag_start_.isNull() ||
+        !(event->buttons() & Qt::LeftButton)) {
+        QWidget::mouseMoveEvent(event);
+        return;
+    }
+    const QPoint delta = event->position().toPoint() - drag_start_;
+    if (delta.manhattanLength() < QApplication::startDragDistance()) {
+        return;
+    }
+
+    QDrag drag(this);
+    drag.setMimeData(MakeBrushPresetIdMime(preset_id_));
+    if (!icon_.isNull()) {
+        drag.setPixmap(icon_.pixmap(kIconSizePx, kIconSizePx));
+    }
+    drag.exec(Qt::MoveAction);
+    drag_start_ = QPoint();
+}
+
+void BrushCellWidget::dragEnterEvent(QDragEnterEvent* event) {
+    const QString id = BrushPresetIdFromMime(event->mimeData());
+    if (preset_idx_ < 0 || id.isEmpty() || id == preset_id_) {
+        event->ignore();
+        return;
+    }
+    event->acceptProposedAction();
+}
+
+void BrushCellWidget::dropEvent(QDropEvent* event) {
+    const QString id = BrushPresetIdFromMime(event->mimeData());
+    if (preset_idx_ < 0 || id.isEmpty() || id == preset_id_) {
+        event->ignore();
+        return;
+    }
+    const bool insert_before = event->position().toPoint().x() < width() / 2;
+    emit presetDropped(id, preset_idx_, insert_before);
+    event->acceptProposedAction();
 }
 
 void BrushCellWidget::contextMenuEvent(QContextMenuEvent* event) {

@@ -97,6 +97,7 @@ target_sources(draw_ui PRIVATE
     brush/brush_palette_widget.cpp
     brush/brush_palette_filter.cpp
     brush/brush_palette_grid.cpp
+    brush/brush_palette_drag.cpp
     brush/brush_export.cpp
     brush/brush_palette_names.cpp
     brush/brush_test_pad_widget.cpp

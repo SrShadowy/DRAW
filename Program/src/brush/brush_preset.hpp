@@ -17,6 +17,8 @@ namespace Draw {
 // F40: teto de organização por pincel (entrada não confiável também é limitada na leitura).
 inline constexpr std::size_t kBrushPresetMaxTags = 16;
 inline constexpr std::size_t kBrushTagMaxChars = 32;
+// F34b: chave estável do ícone de identificação do tema (entrada não confiável também é limitada).
+inline constexpr std::size_t kBrushIconKeyMaxChars = 32;
 
 // "a, b ,,c" -> {"a", "b", "c"}; espaços nas pontas saem, vazias e repetidas são descartadas.
 inline std::vector<std::string> ParseBrushTags(const std::string& text) {
@@ -70,6 +72,9 @@ struct BrushPreset {
     ToolCategory tool_category = ToolCategory::Brush;
     // F40: tags livres para busca/agrupamento; não mudam o traço nem a pintura.
     std::vector<std::string> tags;
+    // F34b: ícone de identificação opcional (id estável de um ícone do tema). Vazio = a amostra
+    // do traço de sempre. Não pinta e não muda o traço.
+    std::string icon_key;
     BrushParams params;
     std::string tip_image_path; // Caminho de arquivo caso importado do disco
     // Ponta animada (.gih importado): um PNG por quadro, o 1º igual a tip_image_path.

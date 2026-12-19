@@ -8,8 +8,12 @@
 #include "../src/ui/color/color_palette_widget.hpp"
 #include <QApplication>
 #include <QMouseEvent>
+#include <QPoint>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QToolButton>
 #include <QTemporaryDir>
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <iostream>
@@ -152,6 +156,94 @@ void TestAltEyedropperDrag() {
     assert(picked.size() == 1 && picked.front() == blue);      // só a cor final
 }
 
+// A largura do viewport muda quando a barra vertical aparece. Se as colunas forem contadas por ela,
+// encolher o painel oscila: menos colunas -> mais linhas -> barra -> menos colunas. A contagem tem de
+// depender só da largura do scroll, com a barra sempre descontada.
+std::vector<QPoint> SwatchPositions(const ColorPaletteWidget& widget) {
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    std::vector<QPoint> out;
+    for (const QToolButton* swatch : widget.findChildren<QToolButton*>()) {
+        if (swatch->isVisible()) {
+            out.emplace_back(swatch->x(), swatch->y());
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const QPoint& a, const QPoint& b) {
+        return a.y() != b.y() ? a.y() < b.y() : a.x() < b.x();
+    });
+    return out;
+}
+
+void Settle() {
+    for (int i = 0; i < 3; ++i) {
+        QApplication::processEvents();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    }
+}
+
+int ColumnsInFirstRow(const ColorPaletteWidget& widget) {
+    const auto positions = SwatchPositions(widget);
+    if (positions.empty()) {
+        return 0;
+    }
+    const int first_row = positions.front().y();
+    int columns = 0;
+    for (const QPoint& at : positions) {
+        if (at.y() != first_row) {
+            break;
+        }
+        ++columns;
+    }
+    return columns;
+}
+
+void TestResizeNoOscillation() {
+    std::cout << "[4] encolher o painel não oscila ao aparecer a barra vertical..." << std::endl;
+    QTemporaryDir dir;
+    assert(dir.isValid());
+    UserSettingsStore store;
+    store.Initialize(dir.path());
+    UserSettings settings;
+    for (int i = 0; i < 24; ++i) {
+        settings.palette.recent_colors.emplace_back(static_cast<uint8_t>(i * 7), 90, 40, 255);
+    }
+    store.SetSettings(settings);
+
+    ColorPaletteWidget widget(store);
+    widget.resize(300, 140);   // altura pequena de propósito: 24 amostras pedem rolagem
+    widget.show();
+    Settle();
+    auto* area = widget.findChild<QScrollArea*>();
+    assert(area && area->verticalScrollBar());
+
+    for (int w = 300; w >= 140; w -= 2) {
+        widget.resize(w, 140);
+        Settle();
+        const auto before = SwatchPositions(widget);
+        assert(!before.empty());
+        for (int i = 0; i < 3; ++i) {
+            Settle();   // nenhum evento posterior muda a grade sozinho
+        }
+        assert(SwatchPositions(widget) == before);
+        for (const QPoint& at : before) {
+            assert(at.x() + 20 <= area->viewport()->width() + 1);
+        }
+    }
+
+    // Mesma largura, só muda a altura (e com ela a barra vertical): a grade não pode perder uma
+    // coluna só porque o viewport ficou 15 px mais estreito. Era aqui que o painel pulsava.
+    widget.resize(320, 140);
+    Settle();
+    assert(!area->verticalScrollBar()->isVisible());
+    const int columns_without_bar = ColumnsInFirstRow(widget);
+    assert(columns_without_bar > 1);
+
+    widget.resize(320, 80);
+    Settle();
+    assert(area->verticalScrollBar()->isVisible());
+    assert(ColumnsInFirstRow(widget) == columns_without_bar);
+    widget.hide();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -160,6 +252,7 @@ int main(int argc, char** argv) {
     TestExtractionAndStorage();
     TestSwatchWidget();
     TestAltEyedropperDrag();
-    std::cout << "[PASS] ColorPalette: all 3 checks passed." << std::endl;
+    TestResizeNoOscillation();
+    std::cout << "[PASS] ColorPalette: all 4 checks passed." << std::endl;
     return 0;
 }

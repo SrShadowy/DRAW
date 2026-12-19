@@ -1,6 +1,7 @@
 #include "color_palette_widget.hpp"
 
 #include "../../io/user_settings_palette_io.hpp"
+#include <QMetaObject>
 #include <QColor>
 #include <QEvent>
 #include <QFileDialog>
@@ -10,6 +11,7 @@
 #include <QLayoutItem>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -109,13 +111,26 @@ void ColorPaletteWidget::FillGrid(QGridLayout* grid, const std::vector<Color32>&
 }
 
 int ColorPaletteWidget::ColumnsThatFit() const {
-    const int width = scroll_->viewport()->width() - 2 * kPanelMargin + kSwatchSpacing;
+    // Usar a largura do viewport fecha um loop ao encolher o painel: a barra vertical aparece,
+    // o viewport estreita, cai uma coluna, o conteúdo fica mais alto e a barra volta a mudar.
+    // A largura do scroll não muda com a barra; descontar a barra sempre dá a mesma conta com ela
+    // visível ou não (e o horizontal continua desligado).
+    const int bar_width =
+        scroll_->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, scroll_);
+    const int width = scroll_->width() - bar_width - 2 * kPanelMargin + kSwatchSpacing;
     return std::max(1, width / (kSwatchSize + kSwatchSpacing));
 }
 
 bool ColorPaletteWidget::eventFilter(QObject* watched, QEvent* event) {
-    if (event->type() == QEvent::Resize && watched == scroll_->viewport() && ColumnsThatFit() != columns_) {
-        Refresh();
+    // Vários eventos de Resize numa só passada do layout (janela, aba, scrollbar) não podem
+    // reconstruir a grade cada um: coalesce num Refresh por turno do event loop.
+    if (event->type() == QEvent::Resize && watched == scroll_->viewport() &&
+        ColumnsThatFit() != columns_ && !refresh_queued_) {
+        refresh_queued_ = true;
+        QMetaObject::invokeMethod(this, [this]() {
+            refresh_queued_ = false;
+            Refresh();
+        }, Qt::QueuedConnection);
     }
     return QWidget::eventFilter(watched, event);
 }
