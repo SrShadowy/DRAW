@@ -39,6 +39,8 @@ public:
     void SelectTool(ToolId id);
     void SelectPreset(int preset_idx);
     bool SelectPresetById(const std::string& preset_id);
+    // F34f: abre o editor deste preset (menu do atalho da barra e menu da paleta).
+    bool EditPresetById(const std::string& preset_id);
     void SetCategoryFilter(ToolCategory cat);
     void RefreshPresets();
     // F34a: soltar um preset sobre um botão da faixa muda a sub-ferramenta dele.
@@ -62,6 +64,8 @@ signals:
     void toolSelected(ToolId id);
     void brushPresetSelected(const BrushPreset& preset);
     void brushPresetModified(const BrushPreset& preset);
+    // F34c: pincel criado, importado, duplicado ou apagado (os atalhos favoritos se atualizam).
+    void presetsChanged();
 
 private slots:
     void OnCellClicked(ToolId id, int preset_idx);
@@ -71,6 +75,8 @@ private slots:
     void OnPresetDropped(const QString& preset_id, int target_idx, bool insert_before);
 
 private:
+    // F34f: editor de um preset existente (menu da paleta e do atalho da barra).
+    void OpenPresetEditor(int preset_idx);
     ToolPalette palette_;
     ToolId active_tool_id_ = ToolId::Pen;
     ToolCategory current_category_ = ToolCategory::Pen;

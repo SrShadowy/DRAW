@@ -65,4 +65,14 @@ bool UserSettingsExportIO::Read(const uint8_t* data, size_t size, ExportSettings
     return true;
 }
 
+size_t UserSettingsExportIO::ChunkBytes(const uint8_t* data, size_t size) noexcept {
+    if (!data || size < sizeof(ExportChunkV1) ||
+        std::memcmp(data, kExportChunkMagic, sizeof(kExportChunkMagic)) != 0) {
+        return 0;
+    }
+    ExportChunkV1 chunk{};
+    std::memcpy(&chunk, data, sizeof(chunk));
+    return chunk.version == kExportChunkVersion ? sizeof(ExportChunkV1) : 0;
+}
+
 } // namespace Draw

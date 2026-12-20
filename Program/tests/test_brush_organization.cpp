@@ -16,6 +16,7 @@
 #include "../src/ui/tool_panels/tool_strip_widget.hpp"
 
 #include <QApplication>
+#include <QBuffer>
 #include <QComboBox>
 #include <QDragEnterEvent>
 #include <QDropEvent>
@@ -324,6 +325,48 @@ void TestPresetIconChoice() {
     plain.icon_key.clear();
     const QImage sample = BrushIconFactory::GetPresetIcon(plain).pixmap(14, 14).toImage();
     assert(!sample.isNull() && sample != eraser);
+
+    // F34b: imagem própria importada. Os bytes vão no chunk ICON do `.drawbrush` (não no META) e
+    // a paleta desenha a imagem no lugar da amostra do traço.
+    QImage art(8, 8, QImage::Format_ARGB32);
+    art.fill(QColor(210, 80, 40));
+    QByteArray png;
+    QBuffer buffer(&png);
+    assert(buffer.open(QIODevice::WriteOnly));
+    assert(art.save(&buffer, "PNG"));
+    const std::vector<uint8_t> icon_bytes(png.begin(), png.end());
+    assert(BrushIconFactory::IsPresetImageValid(icon_bytes));
+    assert(!BrushIconFactory::IsPresetImageValid(std::vector<uint8_t>{1, 2, 3}));
+
+    BrushPreset custom;
+    custom.id = "user_custom_icon";
+    custom.name = "Pincel com Imagem";
+    custom.icon_image = icon_bytes;
+    std::vector<uint8_t> custom_file;
+    assert(BrushFileBytes(custom, custom_file));
+    BrushPreset reloaded;
+    assert(ParseBrushFileBytes(custom_file.data(), custom_file.size(), reloaded));
+    assert(reloaded.icon_image == icon_bytes);
+    assert(reloaded.icon_key.empty());
+    const QImage custom_icon = BrushIconFactory::GetPresetIcon(reloaded).pixmap(14, 14).toImage();
+    assert(!custom_icon.isNull() && custom_icon != sample);
+
+    // A chave do tema tem prioridade se as duas vierem preenchidas no arquivo.
+    reloaded.icon_key = "eraser";
+    assert(BrushIconFactory::GetPresetIcon(reloaded).pixmap(14, 14).toImage() == eraser);
+
+    // O editor abre já em "Imagem importada" e salvar mantém os bytes.
+    TestableEditor image_dlg(custom);
+    auto* image_combo = image_dlg.findChild<QComboBox*>(QStringLiteral("comboIcon"));
+    assert(image_combo);
+    assert(image_combo->currentData().toString() == QStringLiteral("@image"));
+    image_dlg.accept();
+    assert(image_dlg.GetPreset().icon_image == icon_bytes);
+    assert(image_dlg.GetPreset().icon_key.empty());
+
+    // Acima do teto o arquivo é recusado, em vez de guardar a imagem truncada em silêncio.
+    custom.icon_image.assign(kBrushPresetMaxIconBytes + 1, 0);
+    assert(!BrushFileBytes(custom, custom_file));
 }
 
 // F34a: o drop é enviado como evento sintético (QDrag::exec() abre um loop modal). O MIME leva o

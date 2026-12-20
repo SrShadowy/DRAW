@@ -7,6 +7,7 @@
 #include "../core/base/tool_category.hpp"
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <memory>
 #include <utility>
@@ -19,6 +20,10 @@ inline constexpr std::size_t kBrushPresetMaxTags = 16;
 inline constexpr std::size_t kBrushTagMaxChars = 32;
 // F34b: chave estável do ícone de identificação do tema (entrada não confiável também é limitada).
 inline constexpr std::size_t kBrushIconKeyMaxChars = 32;
+// F34b: imagem própria do ícone (PNG/JPG/SVG crus), com o mesmo teto na importação e na leitura.
+inline constexpr std::size_t kBrushPresetMaxIconBytes = 256u * 1024u;
+// F34f: atalho de teclado do pincel (texto PortableText); entrada não confiável também é limitada.
+inline constexpr std::size_t kBrushShortcutMaxChars = 64;
 
 // "a, b ,,c" -> {"a", "b", "c"}; espaços nas pontas saem, vazias e repetidas são descartadas.
 inline std::vector<std::string> ParseBrushTags(const std::string& text) {
@@ -75,6 +80,12 @@ struct BrushPreset {
     // F34b: ícone de identificação opcional (id estável de um ícone do tema). Vazio = a amostra
     // do traço de sempre. Não pinta e não muda o traço.
     std::string icon_key;
+    // F34b: imagem própria do ícone (bytes crus de PNG/JPG/SVG). Vai no chunk ICON do
+    // `.drawbrush`; a chave do tema tem prioridade se as duas vierem preenchidas.
+    std::vector<uint8_t> icon_image;
+    // F34f: atalho de teclado do pincel (PortableText do QKeySequence, ex.: "Ctrl+Alt+9"). Vazio =
+    // sem atalho. Vai no META do `.drawbrush`; não muda o traço (I8).
+    std::string toolbar_shortcut;
     BrushParams params;
     std::string tip_image_path; // Caminho de arquivo caso importado do disco
     // Ponta animada (.gih importado): um PNG por quadro, o 1º igual a tip_image_path.

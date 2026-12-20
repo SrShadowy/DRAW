@@ -1,4 +1,5 @@
 #include "brush_editor_dialog.hpp"
+#include "brush_icon_factory.hpp"
 #include "brush_icon_options.hpp"
 #include "ui_brush_editor_dialog.h"
 #include "brush_mask_panel.hpp"
@@ -17,6 +18,7 @@
 #include <QDateTime>
 #include <QImage>
 #include <QCheckBox>
+#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -30,6 +32,8 @@ namespace {
 constexpr int kParamsPaneWidth = 420;
 constexpr int kTestPaneWidth = 700;
 constexpr int kSimPercent = 100;
+// F34b: ícone do próprio tema visível no combo (as entradas especiais ficam em brush_icon_options.hpp).
+constexpr int kIconComboPx = 16;
 
 } // namespace
 
@@ -56,14 +60,17 @@ BrushEditorDialog::BrushEditorDialog(const BrushPreset& preset, QWidget* parent)
     connect(ui_->editTags, &QLineEdit::textEdited, this,
             [this](const QString& text) { preset_.tags = ParseBrushTags(text.toStdString()); });
 
-    // F34b: ícone de identificação opcional, só na paleta (não muda o traço).
+    // F34b: ícone de identificação opcional, só na paleta (não muda o traço). O combo mostra a
+    // arte do tema e oferece uma imagem própria; o texto continua sendo o nome do ícone.
+    ui_->comboIcon->setIconSize(QSize(kIconComboPx, kIconComboPx));
     ui_->comboIcon->addItem(tr("Sem ícone (amostra do traço)"), QString());
     for (const auto& option : kBrushIconOptions) {
-        ui_->comboIcon->addItem(QString::fromUtf8(option.label), QString::fromLatin1(option.key));
+        ui_->comboIcon->addItem(BrushIconFactory::GetIcon(option.tool, kIconComboPx),
+                                QString::fromUtf8(option.label), QString::fromLatin1(option.key));
     }
-    connect(ui_->comboIcon, &QComboBox::currentIndexChanged, this, [this](int) {
-        preset_.icon_key = ui_->comboIcon->currentData().toString().toStdString();
-    });
+    ui_->comboIcon->addItem(tr("Importar imagem..."), QString::fromLatin1(kBrushIconPickData));
+    connect(ui_->comboIcon, &QComboBox::currentIndexChanged, this,
+            [this](int) { OnIconChanged(); });
 
     connect(form_, &BrushParamForm::paramsChanged, this, &BrushEditorDialog::OnParamsChanged);
     connect(ui_->editSearch, &QLineEdit::textChanged, form_, &BrushParamForm::SetFilter);
@@ -132,11 +139,9 @@ void BrushEditorDialog::LoadPreset(const BrushPreset& preset) {
         ui_->comboToolCategory->setCurrentIndex(topic_idx >= 0 ? topic_idx : 0);
     }
     ui_->editTags->setText(QString::fromStdString(JoinBrushTags(preset.tags)));
-    {
-        const QSignalBlocker block(ui_->comboIcon);
-        const int icon_idx = ui_->comboIcon->findData(QString::fromStdString(preset.icon_key));
-        ui_->comboIcon->setCurrentIndex(icon_idx >= 0 ? icon_idx : 0);
-    }
+    SyncIconCombo();
+    ui_->editShortcut->setKeySequence(QKeySequence::fromString(
+        QString::fromStdString(preset.toolbar_shortcut), QKeySequence::PortableText));
     form_->SetParams(preset.params);
     ui_->tipPanel->Load(preset.params.custom_tip, preset.params.tip_frames);
     ui_->tipRecipe->SetRecipe(preset.tip_recipe);
@@ -250,6 +255,9 @@ void BrushEditorDialog::OnDuplicate() {
     preset_.id = base + "_copia_" + std::to_string(QDateTime::currentMSecsSinceEpoch());
     preset_.name += " (Cópia)";
     preset_.is_builtin = false;
+    // F34f: a cópia não herda o atalho (dois pincéis com a mesma combinação ficariam ambíguos).
+    preset_.toolbar_shortcut.clear();
+    ui_->editShortcut->clear();
     ui_->editName->setText(QString::fromStdString(preset_.name));
     setWindowTitle(tr("Editor de Pincel - %1").arg(QString::fromStdString(preset_.name)));
     ui_->btnDuplicate->setText(tr("Duplicando..."));
@@ -325,7 +333,17 @@ void BrushEditorDialog::accept() {
     // F40: garante que o que está nos campos de organização vale mesmo sem sinal de edição.
     preset_.tool_category = static_cast<ToolCategory>(ui_->comboToolCategory->currentData().toInt());
     preset_.tags = ParseBrushTags(ui_->editTags->text().toStdString());
-    preset_.icon_key = ui_->comboIcon->currentData().toString().toStdString();
+    // F34b: "@image" mantém a imagem já importada; "@pick" sem escolha não vira chave.
+    const QString icon_data = ui_->comboIcon->currentData().toString();
+    if (icon_data == QString::fromLatin1(kBrushIconImageData)) {
+        preset_.icon_key.clear();
+    } else if (icon_data != QString::fromLatin1(kBrushIconPickData)) {
+        preset_.icon_key = icon_data.toStdString();
+        preset_.icon_image.clear();
+    }
+    if (!ApplyToolbarShortcut()) {
+        return;   // atalho em conflito: o editor fica aberto para corrigir
+    }
     ForgetMaskFiles();
     QDialog::accept();
 }

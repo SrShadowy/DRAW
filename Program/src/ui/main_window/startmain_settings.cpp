@@ -4,6 +4,7 @@
 #include "startmain.h"
 #include "../common/wintab_support.hpp"
 #include "../dialogs/update_checker.hpp"
+#include "../tool_panels/tool_strip_order.hpp"
 #include "../workspace/window_layout_builder.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
 #include <QTimer>
@@ -29,6 +30,7 @@ void StartMain::InitializeDefaultStateAndPersistence() {
 
     // F9a: idempotente — as preferencias ja foram carregadas no construtor (antes do Coop).
     settings_store_.Initialize();
+    SetupToolStrip();
 
     Draw::LayoutSnapshot saved_layout;
     if (layout_store_.LoadWithLegacyFallback(saved_layout)) {
@@ -61,6 +63,65 @@ void StartMain::InitializeDefaultStateAndPersistence() {
             auto* checker = new Draw::UpdateChecker(this);
             checker->CheckAndNotify(this, QString::fromLatin1(DRAW_APP_VERSION));
         });
+    }
+}
+
+void StartMain::SetupToolStrip() {
+    Draw::ToolStripWidget* strip = tool_panel_widget_ ? tool_panel_widget_->GetToolStrip() : nullptr;
+    if (!strip) {
+        return;
+    }
+    // A conexão vem antes de SetOrder/SetFavorites: a poda de atalhos de pincéis apagados precisa
+    // voltar para o disco já na abertura.
+    connect(strip, &Draw::ToolStripWidget::favoritesChanged, this,
+            [this](const std::vector<QString>& ids) {
+                Draw::FavoritePresetsData favorites;
+                favorites.preset_ids.reserve(ids.size());
+                for (const QString& id : ids) {
+                    favorites.preset_ids.push_back(id.toStdString());
+                }
+                settings_store_.SetFavoritePresets(favorites);
+            });
+    // F34e: a ordem única é a verdade da barra; o chunk DRAWFAV1 continua só com os atalhos.
+    connect(strip, &Draw::ToolStripWidget::orderChanged, this,
+            [this](const std::vector<Draw::ToolStripEntry>& entries) {
+                Draw::ToolStripOrderData order;
+                order.entries.reserve(entries.size());
+                for (const Draw::ToolStripEntry& entry : entries) {
+                    Draw::StripEntryData data;
+                    data.is_favorite = entry.is_favorite;
+                    data.key = entry.is_favorite
+                        ? entry.preset_id.toStdString()
+                        : std::string(Draw::ToolCategoryStorageId(entry.category));
+                    order.entries.push_back(std::move(data));
+                }
+                settings_store_.SetStripOrder(order);
+            });
+
+    std::vector<Draw::ToolStripEntry> entries;
+    for (const Draw::StripEntryData& data : settings_store_.Settings().strip_order.entries) {
+        Draw::ToolStripEntry entry;
+        entry.is_favorite = data.is_favorite;
+        if (data.is_favorite) {
+            entry.preset_id = QString::fromStdString(data.key);
+        } else {
+            const Draw::ToolCategory cat = Draw::ParseToolCategoryStorageId(data.key);
+            if (std::string(Draw::ToolCategoryStorageId(cat)) != data.key) {
+                continue;
+            }
+            entry.category = cat;
+        }
+        entries.push_back(std::move(entry));
+    }
+    if (entries.empty()) {
+        // Upgrade da F34c (sem ordem unificada): os atalhos entram depois das ferramentas fixas.
+        std::vector<QString> favorites;
+        for (const std::string& preset_id : settings_store_.Settings().favorites.preset_ids) {
+            favorites.push_back(QString::fromStdString(preset_id));
+        }
+        strip->SetFavorites(favorites);
+    } else {
+        strip->SetOrder(entries);
     }
 }
 

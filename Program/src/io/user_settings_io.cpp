@@ -77,6 +77,8 @@ void UserSettingsIO::Sanitize(UserSettings& s) noexcept {
     }
     UserSettingsColorIO::Sanitize(s.color_picker);
     UserSettingsRecentIO::Sanitize(s.recent_files);
+    UserSettingsFavoritesIO::Sanitize(s.favorites);      // F34c
+    UserSettingsStripIO::Sanitize(s.strip_order);        // F34e
 }
 
 bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings) {
@@ -136,6 +138,8 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsRecentIO::Write(writer.Stream(), sane.recent_files);           // F50
     UserSettingsPressureIO::Write(writer.Stream(), sane.input.pressure_curve); // F49
     UserSettingsExportIO::Write(writer.Stream(), sane.export_options);         // F42
+    UserSettingsFavoritesIO::Write(writer.Stream(), sane.favorites);          // F34c
+    UserSettingsStripIO::Write(writer.Stream(), sane.strip_order);           // F34e
     return writer.Commit() == Status::Success;
 }
 
@@ -237,6 +241,15 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     const size_t export_at = pressure_at + UserSettingsPressureIO::ChunkBytes(bytes.data() + pressure_at,
                                                                               bytes.size() - pressure_at);
     UserSettingsExportIO::Read(bytes.data() + export_at, bytes.size() - export_at, s.export_options);
+    // F34c: depois da exportação. Ausente/corrompido = nenhum favorito.
+    const size_t favorites_at = export_at + UserSettingsExportIO::ChunkBytes(bytes.data() + export_at,
+                                                                             bytes.size() - export_at);
+    UserSettingsFavoritesIO::Read(bytes.data() + favorites_at, bytes.size() - favorites_at, s.favorites);
+    // F34e: depois dos favoritos. Ausente/corrompido = ordem de fábrica com os favoritos no fim.
+    const size_t strip_at = favorites_at + UserSettingsFavoritesIO::ChunkBytes(
+                                                bytes.data() + favorites_at,
+                                                bytes.size() - favorites_at);
+    UserSettingsStripIO::Read(bytes.data() + strip_at, bytes.size() - strip_at, s.strip_order);
     Sanitize(s);
     out = std::move(s);
     return true;

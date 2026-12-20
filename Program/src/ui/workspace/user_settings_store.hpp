@@ -53,6 +53,10 @@ public:
     void ClearRecentFiles();
     // F42: última escolha do diálogo de exportação. Vale na hora, grava depois, sem settingsChanged.
     void UpdateExportOptions(const ExportSettings& options);
+    // F34c: atalhos de pincel da barra da esquerda. Mesma regra de debounce.
+    void SetFavoritePresets(const FavoritePresetsData& favorites);
+    // F34e: ordem única da barra (fixas e atalhos). Mesma regra de debounce.
+    void SetStripOrder(const ToolStripOrderData& order);
     // Volta aos padroes de fabrica (o dialogo "Restaurar padrões").
     void ResetToDefaults();
 

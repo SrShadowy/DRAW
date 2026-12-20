@@ -127,6 +127,8 @@ private slots:
     void OnToolSelected(ToolId id);
     void OnPresetSelected(const BrushPreset& preset);
     void OnPresetModified(const BrushPreset& preset);
+    // F34c: um atalho favorito escolhe a sub-ferramenta e o pincel de uma vez.
+    void OnFavoriteSelected(const QString& preset_id);
     void OnSizePresetClicked(double size);
     void OnSizeChanged(int value);
     // F47: tamanho digitado na caixa, em px. false = o texto não é um número.

@@ -186,6 +186,21 @@ bool BrushPaletteWidget::SelectPresetById(const std::string& preset_id) {
     return false;
 }
 
+bool BrushPaletteWidget::EditPresetById(const std::string& preset_id) {
+    if (preset_id.empty()) {
+        return false;
+    }
+    const auto& presets = BrushManager::Instance().Presets();
+    for (size_t i = 0; i < presets.size(); ++i) {
+        const std::string key = presets[i].id.empty() ? presets[i].name : presets[i].id;
+        if (key == preset_id) {
+            OpenPresetEditor(static_cast<int>(i));
+            return true;
+        }
+    }
+    return false;
+}
+
 void BrushPaletteWidget::RefreshPresets() {
     BuildToolGrid();
 }
@@ -218,6 +233,7 @@ void BrushPaletteWidget::OnCreateBrushClicked() {
         }
         BrushManager::Instance().AddPreset(created);
         SelectPreset(static_cast<int>(BrushManager::Instance().PresetCount() - 1));
+        emit presetsChanged();
     }
 }
 
@@ -237,6 +253,7 @@ void BrushPaletteWidget::OnImportBrushesClicked() {
     const size_t first_new = manager.PresetCount();
     manager.AddPresets(report.presets);
     SelectPreset(static_cast<int>(first_new));   // importados ficam em Brush, como antes
+    emit presetsChanged();
 
     QString summary = QString("%1 pincel(is) importado(s).").arg(report.presets.size());
     if (report.skipped_computed > 0) {
@@ -250,6 +267,34 @@ void BrushPaletteWidget::OnImportBrushesClicked() {
         summary += "\n" + report.error;
     }
     QMessageBox::information(this, "Importar Pincéis", summary);
+}
+
+// F34f: um só caminho para editar um preset existente (menu da paleta e menu do atalho da barra).
+void BrushPaletteWidget::OpenPresetEditor(int preset_idx) {
+    const auto* preset = BrushManager::Instance().GetPreset(static_cast<size_t>(preset_idx));
+    if (!preset) {
+        return;
+    }
+    const ToolCategory old_topic = preset->tool_category;
+    BrushEditorDialog dlg(*preset, this);
+    dlg.SetSelectionSource(selection_source_);
+    if (dlg.exec() != QDialog::Accepted) {
+        return;
+    }
+    BrushPreset edited = dlg.GetPreset();
+    if (dlg.Duplicated()) {
+        // F21c: "Duplicar" no editor cria um pincel novo em vez de sobrescrever.
+        BrushManager::Instance().AddPreset(edited);
+        SelectPreset(static_cast<int>(BrushManager::Instance().PresetCount() - 1));
+        return;
+    }
+    BrushManager::Instance().UpdatePreset(static_cast<size_t>(preset_idx), edited);
+    if (active_preset_idx_ == preset_idx && edited.tool_category != old_topic) {
+        SelectPreset(preset_idx);   // mudou de sub-ferramenta: segue o novo tópico
+    } else {
+        BuildToolGrid();
+        emit brushPresetModified(edited);
+    }
 }
 
 void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int preset_idx) {
@@ -266,33 +311,15 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
     if (preset_idx >= 0) {
         const auto* preset = BrushManager::Instance().GetPreset(preset_idx);
         if (preset) {
-            const ToolCategory old_topic = preset->tool_category;
             menu.addSeparator();
-            menu.addAction("Configurações do Pincel...", this, [this, preset, preset_idx, old_topic]() {
-                BrushEditorDialog dlg(*preset, this);
-                dlg.SetSelectionSource(selection_source_);
-                if (dlg.exec() == QDialog::Accepted) {
-                    BrushPreset edited = dlg.GetPreset();
-                    if (dlg.Duplicated()) {
-                        // F21c: "Duplicar" no editor cria um pincel novo em vez de sobrescrever.
-                        BrushManager::Instance().AddPreset(edited);
-                        SelectPreset(static_cast<int>(BrushManager::Instance().PresetCount() - 1));
-                    } else {
-                        BrushManager::Instance().UpdatePreset(preset_idx, edited);
-                        if (active_preset_idx_ == preset_idx && edited.tool_category != old_topic) {
-                            SelectPreset(preset_idx);   // mudou de sub-ferramenta: segue o novo tópico
-                        } else {
-                            BuildToolGrid();
-                            emit brushPresetModified(edited);
-                        }
-                    }
-                }
-            });
+            menu.addAction("Configurações do Pincel...", this,
+                           [this, preset_idx]() { OpenPresetEditor(preset_idx); });
 
             menu.addAction("Duplicar Pincel", this, [this, preset_idx]() {
                 const size_t new_idx =
                     BrushManager::Instance().DuplicatePreset(static_cast<size_t>(preset_idx));
                 SelectPreset(static_cast<int>(new_idx));
+                emit presetsChanged();
             });
 
             menu.addAction("Exportar Pincel (.drawbrush)...", this,
@@ -312,6 +339,7 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
                     }
                     BuildToolGrid();
                 }
+                emit presetsChanged();   // F34c: o atalho do pincel apagado some
             });
         }
     }

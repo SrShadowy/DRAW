@@ -53,6 +53,11 @@ private:
     void OnTextureChanged();
     void OnRecipeChanged(const TextureRecipe& recipe);
     void OnTipRecipeChanged(const TipRecipe& recipe);
+    void OnIconChanged();
+    void SyncIconCombo();
+    void PickIconImage();
+    // F34f: valida o atalho do pincel (único e não reservado) e grava no preset.
+    [[nodiscard]] bool ApplyToolbarShortcut();
     void PickInkColor();
     void OnDuplicate();
     void OnCompareToggled(bool on);

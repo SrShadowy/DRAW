@@ -54,6 +54,23 @@ void ToolPanelWidget::SetupUI() {
     // F34a: soltar um pincel na faixa muda a sub-ferramenta dele na paleta.
     connect(tool_strip_, &ToolStripWidget::presetDroppedOnCategory,
             brush_palette_, &BrushPaletteWidget::MovePresetToCategory);
+    // F34c: clicar um atalho escolhe a sub-ferramenta + pincel; a lista acompanha o que foi
+    // criado/importado/duplicado/apagado e as mudanças de nome/ícone.
+    connect(tool_strip_, &ToolStripWidget::favoriteSelected,
+            this, &ToolPanelWidget::OnFavoriteSelected);
+    // F34f: "Configurações do Pincel..." no menu do atalho abre o editor (mesmo caminho da paleta).
+    connect(tool_strip_, &ToolStripWidget::editFavoriteRequested, this,
+            [this](const QString& preset_id) {
+                if (!brush_palette_ || !brush_palette_->EditPresetById(preset_id.toStdString())) {
+                    if (tool_strip_) {
+                        tool_strip_->RefreshFavorites();   // pincel apagado desde o atalho
+                    }
+                }
+            });
+    connect(brush_palette_, &BrushPaletteWidget::presetsChanged,
+            tool_strip_, &ToolStripWidget::RefreshFavorites);
+    connect(brush_palette_, &BrushPaletteWidget::brushPresetModified, tool_strip_,
+            [this](const BrushPreset&) { tool_strip_->RefreshFavorites(); });
 
     SetupBrushControls(main_layout);
     // As opções das outras ferramentas moram no Básico: num painel próprio, ele mostra os controles
@@ -218,6 +235,7 @@ void ToolPanelWidget::OnToolSelected(ToolId id) {
     }
     if (tool_strip_) {
         tool_strip_->SetActiveTool(id);
+        tool_strip_->SetActivePresetId(QString());
     }
     if (IsLineworkTool(id)) {
         last_linework_tool_ = id;
@@ -247,6 +265,7 @@ void ToolPanelWidget::OnPresetSelected(const BrushPreset& preset) {
     RememberCategorySelection(topic_tool, brush_palette_ ? brush_palette_->ActivePresetIdx() : -1, topic);
     if (tool_strip_) {
         tool_strip_->SetActiveCategory(topic);
+        tool_strip_->SetActivePresetId(QString::fromStdString(active_preset_id_));
     }
     ToolPanelStateSync::HydratePreset(preset, palette_, state_store_, loaded_keys_);
     if (const auto* working = palette_.FindPresetParams(active_preset_id_)) {
@@ -261,6 +280,16 @@ void ToolPanelWidget::OnPresetSelected(const BrushPreset& preset) {
 
     emit toolChanged(topic_tool);
     emit paramsChanged(params_);
+}
+
+void ToolPanelWidget::OnFavoriteSelected(const QString& preset_id) {
+    if (brush_palette_ && brush_palette_->SelectPresetById(preset_id.toStdString())) {
+        return;   // SelectPreset emite brushPresetSelected -> OnPresetSelected (tópico + painel)
+    }
+    // Pincel apagado desde que o atalho foi criado: a faixa poda e avisa as preferências.
+    if (tool_strip_) {
+        tool_strip_->RefreshFavorites();
+    }
 }
 
 void ToolPanelWidget::OnPresetModified(const BrushPreset& preset) {

@@ -41,6 +41,8 @@ void UserSettingsStore::CopyDelayedFields(const UserSettings& from, UserSettings
     to.color_picker = from.color_picker;
     to.recent_files = from.recent_files;
     to.export_options = from.export_options;
+    to.favorites = from.favorites;   // F34c
+    to.strip_order = from.strip_order;   // F34e
 }
 
 void UserSettingsStore::SaveDelayedFields() {
@@ -129,6 +131,26 @@ void UserSettingsStore::UpdateExportOptions(const ExportSettings& options) {
         return;
     }
     settings_.export_options = options;
+    bucket_save_timer_.start();
+}
+
+void UserSettingsStore::SetFavoritePresets(const FavoritePresetsData& favorites) {
+    FavoritePresetsData sane = favorites;
+    UserSettingsFavoritesIO::Sanitize(sane);
+    if (sane == settings_.favorites) {
+        return;
+    }
+    settings_.favorites = std::move(sane);
+    bucket_save_timer_.start();
+}
+
+void UserSettingsStore::SetStripOrder(const ToolStripOrderData& order) {
+    ToolStripOrderData sane = order;
+    UserSettingsStripIO::Sanitize(sane);
+    if (sane == settings_.strip_order) {
+        return;
+    }
+    settings_.strip_order = std::move(sane);
     bucket_save_timer_.start();
 }
 
@@ -256,6 +278,8 @@ void UserSettingsStore::ResetToDefaults() {
     const BucketSettings wand = settings_.wand;
     PaletteData palette = std::move(settings_.palette);
     RecentFilesData recent_files = std::move(settings_.recent_files);
+    FavoritePresetsData favorites = std::move(settings_.favorites);
+    ToolStripOrderData strip_order = std::move(settings_.strip_order);
     settings_ = UserSettings{};
     // Opcoes de ferramenta (balde, varinha) ficam como o usuario deixou no painel, e as cores
     // (recentes, paleta da imagem) são dados do usuário, não preferência de fábrica.
@@ -263,6 +287,8 @@ void UserSettingsStore::ResetToDefaults() {
     settings_.wand = wand;
     settings_.palette = std::move(palette);
     settings_.recent_files = std::move(recent_files);   // F50: histórico do usuário, como as cores
+    settings_.favorites = std::move(favorites);         // F34c: atalhos do usuário
+    settings_.strip_order = std::move(strip_order);     // F34e: a barra como o usuário deixou
     // Identidade do Coop nao e "preferencia de fabrica": preserva o que o usuario digitou.
     settings_.coop_nick = nick;
     settings_.coop_last_address = address;

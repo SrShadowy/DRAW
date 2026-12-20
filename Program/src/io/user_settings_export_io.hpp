@@ -26,6 +26,9 @@ public:
     static void Write(std::ostream& out, const ExportSettings& settings);
     // false = ausente, de outra versão, CRC errado ou valor fora da faixa (`out` fica como estava).
     static bool Read(const uint8_t* data, size_t size, ExportSettings& out);
+    // Bytes do apêndice que começa em `data` (0 se não for um de exportação inteiro): os favoritos
+    // da F34c vêm logo depois.
+    [[nodiscard]] static size_t ChunkBytes(const uint8_t* data, size_t size) noexcept;
 };
 
 } // namespace Draw

@@ -8,6 +8,8 @@
 #include "user_settings_input_io.hpp"
 #include "user_settings_color_io.hpp"
 #include "user_settings_recent_io.hpp"
+#include "user_settings_favorites_io.hpp"
+#include "user_settings_strip_io.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -89,6 +91,10 @@ struct UserSettings {
     RecentFilesData recent_files;
     // F42: última escolha do diálogo de exportação (anexo próprio, ver user_settings_export_io.hpp).
     ExportSettings export_options;
+    // F34c: atalhos de pincel na barra da esquerda (anexo próprio, ver user_settings_favorites_io.hpp).
+    FavoritePresetsData favorites;
+    // F34e: ordem única da barra, fixas e atalhos (anexo próprio, ver user_settings_strip_io.hpp).
+    ToolStripOrderData strip_order;
 };
 
 class UserSettingsIO {

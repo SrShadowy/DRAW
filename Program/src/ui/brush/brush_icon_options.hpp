@@ -28,6 +28,10 @@ inline constexpr BrushIconOption kBrushIconOptions[] = {
     {"liquify", "Liquify", ToolId::Liquify},
 };
 
+// F34b: entradas especiais do combo "Ícone" (não são chaves do META; nunca vão para o preset).
+inline constexpr char kBrushIconPickData[] = "@pick";     // "Importar imagem..."
+inline constexpr char kBrushIconImageData[] = "@image";   // a imagem já importada
+
 inline std::optional<ToolId> PresetIconTool(const std::string& key) {
     if (key.empty()) {
         return std::nullopt;

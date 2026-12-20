@@ -195,6 +195,11 @@ std::string BrushPresetsJson(const std::vector<BrushPreset>& presets) {
         if (!p.icon_key.empty()) {
             oss << "    \"icon_key\": " << icon_q << ",\n";
         }
+        if (!p.toolbar_shortcut.empty()) {
+            std::string shortcut_q;
+            AppendEscapedJsonString(shortcut_q, p.toolbar_shortcut);
+            oss << "    \"toolbar_shortcut\": " << shortcut_q << ",\n";   // F34f
+        }
         oss << "    \"tip_path\": " << tip_q << ",\n"
             << "    \"tip_frames\": " << StringArrayJson(p.tip_frame_paths) << ",\n"
             << "    \"texture_path\": " << texture_q << ",\n";
@@ -247,6 +252,10 @@ bool ParseBrushPresetsJson(const std::string& content, std::vector<BrushPreset>&
         p.icon_key = ReadString(*obj, "icon_key");   // F34b: ausente = amostra do traço
         if (p.icon_key.size() > kBrushIconKeyMaxChars) {
             p.icon_key.clear();   // chave muito longa num arquivo não confiável
+        }
+        p.toolbar_shortcut = ReadString(*obj, "toolbar_shortcut");   // F34f: ausente = sem atalho
+        if (p.toolbar_shortcut.size() > kBrushShortcutMaxChars) {
+            p.toolbar_shortcut.clear();
         }
         p.tip_image_path = ReadString(*obj, "tip_path");
         p.tip_frame_paths = ReadStringArray(*obj, "tip_frames");

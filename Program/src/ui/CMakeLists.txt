@@ -88,6 +88,8 @@ target_sources(draw_ui PRIVATE
     tool_panels/tool_panel_selection_memory.cpp
     tool_panels/quick_bar_widget.cpp
     tool_panels/tool_strip_widget.cpp
+    tool_panels/tool_strip_favorites.cpp
+    tool_panels/tool_strip_order.cpp
 )
 
 # brush/
@@ -104,6 +106,7 @@ target_sources(draw_ui PRIVATE
     brush/brush_settings_dialog.cpp
     brush/brush_settings_dialog_extras.cpp
     brush/brush_editor_dialog.cpp
+    brush/brush_editor_icon.cpp
     brush/brush_param_form.cpp
     brush/brush_preview_canvas.cpp
     brush/brush_stroke_thumbnail.cpp

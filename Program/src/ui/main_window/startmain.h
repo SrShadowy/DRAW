@@ -282,6 +282,8 @@ private:
     void SetupDockWidgets();
     void SetupStatusBar();
     void InitializeDefaultStateAndPersistence();
+    // F34c: atalhos favoritos da barra da esquerda <-> settings.bin.
+    void SetupToolStrip();
     void ConnectUiActions();
     void ConnectCanvasAndBrushSignals();
     void ConnectViewportAndMenuSignals();

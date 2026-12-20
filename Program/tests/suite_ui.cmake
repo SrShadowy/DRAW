@@ -65,6 +65,8 @@ draw_suite_member(test_suite_ui BrushUi BrushPipeline test_brush_pipeline.cpp)
 draw_suite_member(test_suite_ui BrushUi BrushValueTyping test_brush_value_typing.cpp)
 # F40 — pincéis organizados por sub-ferramenta (tópico) e tags: JSON, busca/filtro e editor.
 draw_suite_member(test_suite_ui BrushUi BrushOrganization test_brush_organization.cpp)
+# F34c — favoritos na barra da esquerda: settings.bin, drop/clique/reordenar/remover e menu "mais".
+draw_suite_member(test_suite_ui BrushUi BrushFavorites test_brush_favorites.cpp)
 
 # --- ColorUi ---
 # F28 — vista em preto e branco: so na apresentacao (I7), sem tocar no documento.

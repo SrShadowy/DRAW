@@ -241,7 +241,7 @@ máscara; falta criar, pintar nela, desfazer e coop), F27 M/G, F31 G, F32 G, F34
 | [x] F27 | **Simetria** (ver F41e) | Espelho vertical, horizontal e radial ao desenhar | Um passo de desfazer por traço; mesmo resultado no replay e no coop (I8) |
 | [x] F31 | **Réguas de perspectiva** (ver F41c) | Guias de 1, 2 e 3 pontos que prendem o traço | O ajuste acontece antes do motor de pincel (I8) |
 | [ ] F32 | **Camadas de ajuste** | Matiz/saturação, brilho e curvas sem alterar os pixels | Mexe no compositor: medir antes e depois; `.draw` versionado (I10) |
-| [ ] F34 | **Organizar pincéis e favoritos** (primeiro passo da F40) | Arrastar pincel para outra sub-ferramenta; ícone de identificação; favorito na barra de ferramentas; nome inteiro na paleta | Só UI e preferências: não muda pixels (I8) nem o coop. Ver seção abaixo |
+| [x] F34 | **Organizar pincéis e favoritos** (F34a–F34f, pela F40) | Arrastar pincel para outra sub-ferramenta; ícone de identificação; favorito na barra de ferramentas; nome inteiro na paleta | Só UI e preferências: não muda pixels (I8) nem o coop. Ver seção abaixo |
 | [ ] F33 | **Timelapse** — *opcional, menor prioridade* | Gravar o processo do desenho | A pessoa já pode gravar a tela. Não descartado; só depois de todas as outras |
 
 ### F25 — Máscara de camada [EM ANDAMENTO — primeira versão entregue em 2026-12-12, em estado inicial]
@@ -371,9 +371,9 @@ máscara; falta criar, pintar nela, desfazer e coop), F27 M/G, F31 G, F32 G, F34
   existem; o gravador não grava 16 bits, efeitos nem a cor do papel.
 - **F32 e F33 não começaram.** Não há camada de ajuste nem timelapse. A F25 teve a primeira versão
   entregue (acima), ainda em estado inicial.
-- **F34 em parte** (pela F40): ver o estado em cada sub-fase abaixo.
+- **F34 entregue** (F34a–F34f): ver o estado em cada sub-fase abaixo; resta o extra opcional de desenhar o ícone no mini-canvas do editor.
 
-### F34 — Organizar pincéis e favoritos [EM ANDAMENTO — parte entregue pela F40]
+### F34 — Organizar pincéis e favoritos [ENTREGUE — F34a–F34f; resta um extra opcional]
 
 Pedido do usuário em 2026-12-09, com um print da paleta mostrando setas dos pincéis para os ícones
 da barra de ferramentas da esquerda. Peso: M. Só interface e preferências: não muda pixels (I8),
@@ -408,8 +408,8 @@ escala; a F34 continua sendo o primeiro passo barato.
     cobre o MIME e o drop. Presets **embutidos** não são gravados em disco — o editor já tinha essa
     limitação —, então trocar o tópico de um embutido vale só na sessão; em pincéis personalizados
     a mudança persiste.
-- [ ] **F34b — Ícone de identificação** [primeira versão entregue em 2026-12-19; falta o que está
-  em "Limitações"]. Opcional por pincel; não é a ponta e não pinta.
+- [x] **F34b — Ícone de identificação** (2026-12-20). Opcional por pincel; não é a ponta e não
+  pinta.
   - *Entregue:* campo `icon_key` no preset (chave estável, teto de 32 caracteres), gravado no META
     do `.drawbrush`; ausente = amostra do traço, como hoje. Combo "Ícone" no editor com os ícones do
     tema já existentes (pincel, caneta, lápis, aerógrafo, borrão, borracha, aquarela, balde,
@@ -417,10 +417,18 @@ escala; a F34 continua sendo o primeiro passo barato.
     devolve o ícone escolhido no lugar da amostra; chave desconhecida cai na amostra. O `.drawbrush`
     antigo abre igual, e a troca de ícone regrava o arquivo (a chave entra no hash de conteúdo).
     Gate: `BrushOrganization` [2]/[3]/[11] (JSON, arquivo e editor + ícone renderizado) e 58/58.
-  - *Falta da especificação original:* importar uma imagem pequena, desenhar no mini-canvas, o
-    chunk `ICON` com PNG e a preferência "ao lado / no lugar" da amostra. O favorito (F34c) ainda
-    não usa o ícone.
-- [ ] **F34c — Favorito na barra de ferramentas.**
+  - *Entregue (imagem própria):* o combo mostra a arte de verdade (não só o nome) e o fim da lista
+    tem "Importar imagem...". A imagem escolhida (PNG/JPG/BMP/GIF/SVG, teto de 256 KB em
+    `kBrushPresetMaxIconBytes`) vai **crua** no chunk `ICON` do `.drawbrush` (`BrushPreset::icon_image`),
+    não no META; o hash de conteúdo a inclui, então trocar a imagem regrava o arquivo. Chave do tema
+    e imagem são exclusivas: escolher uma limpa a outra, e numa leitura em que as duas vierem, a
+    chave ganha. `GetPresetIcon` desenha raster (reduzido com suavização) ou SVG (`QSvgRenderer`)
+    num cache por conteúdo (32 px, 64 entradas). A paleta e os favoritos herdam o ícone.
+    Gate: `BrushOrganization` [11] estendido (bytes ida e volta no `.drawbrush`, imagem inválida
+    recusada, chave com prioridade, editor abrindo em "Imagem importada" e teto recusando o arquivo).
+  - *Falta da especificação original:* desenhar no mini-canvas do editor e a preferência
+    "ao lado / no lugar" da amostra.
+- [x] **F34c — Favorito na barra de ferramentas** (2026-12-20).
   - Arrastar um pincel da paleta para a área livre da barra da esquerda cria um atalho com o ícone
     dele (F34b; sem ícone, uma miniatura do traço).
   - Clicar escolhe a sub-ferramenta e o pincel de uma vez.
@@ -428,6 +436,27 @@ escala; a F34 continua sendo o primeiro passo barato.
   - Atalho de teclado opcional pelo registry da F12 ("Favorito 1..N").
   - Guardar nas preferências do usuário (lista de ids de pincel). Pincel apagado: o atalho some.
   - Altura limitada: o que não couber vai para um menu "mais".
+  - *Entregue:* arrastar um pincel da paleta para a área livre cria (ou move para o fim) o atalho;
+    soltar sobre um botão fixo de categoria mantém a F34a, e botão fixo que não hospeda pincel
+    (navegação) recusa. O atalho usa `BrushIconFactory::GetPresetIcon` (F34b) e o clique chama
+    `BrushPaletteWidget::SelectPresetById` — tópico + pincel + painel num caminho só. Arrastar um
+    atalho sobre outro reordena (metade de cima/baixo = antes/depois); botão direito remove na
+    hora; arrastar para fora (`QDrag::exec` devolve `Qt::IgnoreAction`) remove. Pincel apagado ou
+    renomeado: `BrushPaletteWidget::presetsChanged` (criar, importar, duplicar, excluir) e
+    `brushPresetModified` avisam a faixa, que poda ou relê nome/ícone. A lista é de **ids estáveis**
+    (I1) num apêndice novo no FIM do `settings.bin` (`DRAWFAV1`, teto de 32 ids × 128 bytes,
+    saneado: vazio/repetido/longo cai fora); `UserSettingsStore::SetFavoritePresets` grava com o
+    mesmo debounce dos recentes e um build anterior ignora os bytes extras. Altura curta: o que não
+    cabe fica num botão "…" com menu, e o container (`minimumSizeHint` zero) encolhe sem ditar a
+    altura mínima da faixa.
+  - *Gate:* `BrushFavorites` (7 verificações: ida e volta no `settings.bin` + arquivo antigo sem o
+    apêndice + saneamento, `UserSettingsStore`, drop na área livre e clique escolhendo categoria e
+    pincel, reordenar, remover por botão direito e pela API, poda de pincel apagado, menu "mais" em
+    duas alturas); `BrushUi` e `ToolsUi` verdes; CTest 58/58 em Debug e Release; GoldenReplay sem
+    regenerar; G5 sem arquivo acima de 400; G7 sem crescer.
+  - *Limitações:* o gesto real do `QDrag` não é automatizado (`exec()` abre um loop modal): o teste
+    cobre o MIME, o drop e os caminhos de clique/remover. Os atalhos opcionais de teclado
+    "Favorito 1..N" (F12) ficaram para depois — o registry da F12 não tem ação por posição.
 - [x] **F34d — Nome do pincel inteiro na paleta** (pedido do usuário em 2026-12-09; peso P).
   **Entregue em 2026-12-14.** `BrushCellLabelLines` (`ui/brush/brush_cell_widget.*`) monta o nome
   em 1 ou 2 linhas: inteiro numa linha quando cabe; senão quebra na palavra (ou no caractere, se a
@@ -452,7 +481,53 @@ escala; a F34 continua sendo o primeiro passo barato.
     - recalcular ao redimensionar o painel.
   - Gate: um nome longo aparece inteiro quando cabe, com "…" quando não cabe, e inteiro na dica;
     testado em duas larguras do painel.
-
+- [x] **F34e — Uma lista só na barra, reordenável** (pedido do usuário em 2026-12-20, com print da
+  barra da esquerda; peso M).
+  - Arrastar qualquer botão da faixa para cima/baixo reordena; ferramentas fixas e atalhos de
+    pincel ficam na **mesma lista**, então um atalho pode ficar entre duas fixas.
+  - A ordem sobrevive a reiniciar o app; a barra nunca perde uma ferramenta fixa.
+  - *Entregue:* modelo único `ToolStripEntry` (`ui/tool_panels/tool_strip_order.*`): fixa = categoria
+    (id estável `ToolCategoryStorageId`, nunca índice), atalho = id do preset. A tabela
+    `kStripFixedTools` é a ordem de fábrica. `ToolStripWidget::SetOrder` normaliza (repetidas e
+    categorias desconhecidas caem, fixas ausentes entram no fim) e `Order()` devolve a lista
+    exibida. O arraste usa um MIME próprio (`application/x-draw-tool-strip-entry`); um atalho leva
+    também o id do preset, então soltar na paleta continua valendo. O drop escolhe a posição pela
+    metade de cima/baixo do botão sob o cursor. Soltar um pincel **da paleta** sobre uma categoria
+    mantém a F34a (muda a sub-ferramenta); sobre a área livre ou um atalho, cria/reordena. A ordem
+    é gravada num apêndice novo no FIM do `settings.bin` (`DRAWSTR1`, teto de 64 entradas × 128
+    bytes, CRC, saneado; `UserSettingsStore::SetStripOrder` com o mesmo debounce), **depois** do
+    `DRAWFAV1` da F34c — que continua guardando só a lista de atalhos. Um `settings.bin` só com a
+    F34c (sem `DRAWSTR1`) abre com os atalhos depois das fixas. Altura curta: só os atalhos entram
+    no menu "…" (os últimos na ordem dos atalhos); as fixas ficam sempre, e `minimumSizeHint()`
+    conta só as fixas visíveis para a faixa poder encolher.
+  - *Gate:* `BrushFavorites` (12 verificações: as 7 da F34c + ordem ida e volta/saneamento no
+    `settings.bin`, `UserSettingsStore`, atalho intercalado + arrastar fixa e atalho, upgrade da
+    F34c, normalização do clone); `BrushUi` e `ToolsUi` verdes; CTest 58/58 em Debug e Release;
+    GoldenReplay sem regenerar; G5 sem arquivo acima de 400; G7 sem crescer.
+  - *Limitações:* o gesto real do `QDrag` não é automatizado (`exec()` abre um loop modal): o teste
+    manda o MIME e o drop sintéticos. Arrastar uma fixa para fora da janela não faz nada (só
+    atalho some).
+- [x] **F34f — Menu do atalho e aba "Barra de ferramentas"** (pedido do usuário em 2026-12-20;
+  peso P). O botão direito de um atalho abre um menu (em vez de remover na hora) e o editor de
+  pincel ganha uma aba para o ícone e o atalho de teclado.
+  - *Entregue:* `ToolStripWidget::CreateFavoriteMenu` monta "Configurações do Pincel..." (abre o
+    editor pelo mesmo caminho da paleta: `BrushPaletteWidget::EditPresetById` ->
+    `OpenPresetEditor`) e "Remover pincel da barra de ferramentas". O menu abre com `popup`
+    (sem loop modal próprio) e o arrastar para fora continua removendo. No editor, a aba "Barra de
+    ferramentas" reúne o combo de ícone (antes no cabeçalho) e um `QKeySequenceEdit`; o campo
+    `toolbar_shortcut` (PortableText, teto de 64 caracteres) vai no META do `.drawbrush`, então um
+    arquivo antigo abre sem atalho. O atalho é recusado se for Tab/Espaço, se já for uma ação do
+    app (padrões de fábrica do `ShortcutRegistry`) ou se já pertencer a outro pincel; "Duplicar"
+    limpa o atalho da cópia. A faixa cria um `QShortcut` (contexto de janela) por favorito com
+    atalho, recriado a cada mudança, e ele dispara `favoriteSelected` (mesmo caminho do clique) —
+    vale enquanto o pincel estiver na barra.
+  - *Gate:* `BrushFavorites` [5] (o botão direito abre o menu e não remove; as duas ações fazem o
+    que prometem) e [13] (atalho no JSON + teto, campo na aba, disparo pelo `QShortcut`);
+    `BrushUi`/`ToolsUi`/`BrushEditor` verdes; CTest 58/58 em Debug e Release; GoldenReplay sem
+    regenerar; G5 sem arquivo acima de 400; G7 sem crescer.
+  - *Limitações:* conflito com um atalho do app que o usuário tenha remapeado nas Preferências
+    (F12) não é detectado no editor (só os padrões de fábrica): a combinação pode ficar ambígua.
+    Atalhos só valem para pincéis presentes na barra; não há "Favorito 1..N".
 **Gate de saída:**
 - Arrastar e soltar testado por eventos de mouse, como nos testes de UI de hoje.
 - A sub-ferramenta, o ícone e os favoritos sobrevivem a reiniciar o app.

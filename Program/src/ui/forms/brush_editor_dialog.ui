@@ -39,7 +39,7 @@
     </layout>
    </item>
    <item>
-    <layout class="QHBoxLayout" name="organizationLayout" stretch="0,1,0,2,0,1">
+    <layout class="QHBoxLayout" name="organizationLayout" stretch="0,1,0,2">
      <item>
       <widget class="QLabel" name="labelToolCategory">
        <property name="text">
@@ -61,20 +61,6 @@
       <widget class="QLineEdit" name="editTags">
        <property name="placeholderText">
         <string>separadas por vírgula</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QLabel" name="labelIcon">
-       <property name="text">
-        <string>Ícone:</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QComboBox" name="comboIcon">
-       <property name="toolTip">
-        <string>Identificação na paleta; vazio usa a amostra do traço</string>
        </property>
       </widget>
      </item>
@@ -401,6 +387,63 @@
         </property>
         <item>
          <widget class="Draw::BrushSensorsForm" name="sensorsForm"/>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tabToolbar">
+       <attribute name="title">
+        <string>Barra de ferramentas</string>
+       </attribute>
+       <layout class="QFormLayout" name="toolbarTabLayout">
+        <property name="leftMargin">
+         <number>6</number>
+        </property>
+        <property name="topMargin">
+         <number>6</number>
+        </property>
+        <property name="rightMargin">
+         <number>6</number>
+        </property>
+        <property name="bottomMargin">
+         <number>6</number>
+        </property>
+        <item row="0" column="0">
+         <widget class="QLabel" name="labelIcon">
+          <property name="text">
+           <string>Ícone:</string>
+          </property>
+         </widget>
+        </item>
+        <item row="0" column="1">
+         <widget class="QComboBox" name="comboIcon">
+          <property name="toolTip">
+           <string>Identificação na paleta; vazio usa a amostra do traço</string>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="0">
+         <widget class="QLabel" name="labelShortcut">
+          <property name="text">
+           <string>Atalho:</string>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="1">
+         <widget class="QKeySequenceEdit" name="editShortcut">
+          <property name="toolTip">
+           <string>Atalho de teclado que escolhe este pincel; vazio = sem atalho</string>
+          </property>
+         </widget>
+        </item>
+        <item row="2" column="0" colspan="2">
+         <widget class="QLabel" name="labelToolbarHint">
+          <property name="text">
+           <string>O ícone aparece na paleta e nos atalhos. O atalho funciona enquanto o pincel estiver na barra da esquerda.</string>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
         </item>
        </layout>
       </widget>

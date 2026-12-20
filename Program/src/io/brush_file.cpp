@@ -18,6 +18,8 @@ constexpr uint32_t kTipChunk = MakeFourCC('T', 'I', 'P', '0');
 constexpr uint32_t kFrameChunk = MakeFourCC('F', 'R', 'A', 'M');
 constexpr uint32_t kTextureChunk = MakeFourCC('T', 'E', 'X', '0');
 constexpr uint32_t kMetaChunk = MakeFourCC('M', 'E', 'T', 'A');
+// F34b: imagem própria do ícone (bytes crus), depois do META.
+constexpr uint32_t kIconChunk = MakeFourCC('I', 'C', 'O', 'N');
 
 constexpr uint32_t kChunkHeaderBytes = 8;
 constexpr uint32_t kMaskHeaderBytes = 8;   // largura + altura
@@ -110,6 +112,12 @@ bool BrushFileBytes(const BrushPreset& preset, std::vector<uint8_t>& out_bytes, 
     std::vector<uint8_t> bytes(kBrushFileMagic, kBrushFileMagic + sizeof(kBrushFileMagic));
     AppendU32(bytes, kBrushFileVersion);
     AppendChunk(bytes, kMetaChunk, meta_payload);
+    if (!copy.icon_image.empty()) {
+        if (copy.icon_image.size() > kBrushPresetMaxIconBytes) {
+            return false;   // imagem acima do teto não vira arquivo de pincel
+        }
+        AppendChunk(bytes, kIconChunk, copy.icon_image);
+    }
     bool ok = true;
     if (copy.params.custom_tip) {
         ok = AppendMaskChunk(bytes, kTipChunk, *copy.params.custom_tip, mask_zlib_level);
@@ -176,6 +184,7 @@ bool ParseBrushFileBytes(const uint8_t* data, std::size_t size, BrushPreset& out
 
     bool has_meta = false;
     std::string meta;
+    std::vector<uint8_t> icon_image;
     std::shared_ptr<BrushTip> tip;
     std::shared_ptr<BrushTip> texture;
     std::vector<std::shared_ptr<BrushTip>> frames;
@@ -197,6 +206,10 @@ bool ParseBrushFileBytes(const uint8_t* data, std::size_t size, BrushPreset& out
         if (tag == kMetaChunk) {
             meta.assign(payload.begin(), payload.end());
             has_meta = true;
+        } else if (tag == kIconChunk) {
+            if (payload.size() <= kBrushPresetMaxIconBytes) {
+                icon_image = payload;   // acima do teto num arquivo não confiável: ignorada
+            }
         } else if (tag == kTipChunk || tag == kFrameChunk || tag == kTextureChunk) {
             std::shared_ptr<BrushTip> mask = ReadMaskChunk(payload);
             if (!mask) {
@@ -226,6 +239,7 @@ bool ParseBrushFileBytes(const uint8_t* data, std::size_t size, BrushPreset& out
     preset.tip_image_path.clear();
     preset.tip_frame_paths.clear();
     preset.texture_path.clear();
+    preset.icon_image = std::move(icon_image);
     preset.params.custom_tip = std::move(tip);
     preset.params.tip_frames = std::move(frames);
     if (!preset.params.custom_tip && !preset.params.tip_frames.empty()) {

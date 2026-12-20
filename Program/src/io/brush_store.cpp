@@ -157,6 +157,8 @@ uint64_t ComputePresetContentHash(const BrushPreset& preset) {
     const std::string meta = BrushPresetsJson({copy});
     uint64_t h = kFnvOffsetBasis;
     HashBytes(h, meta.data(), meta.size());
+    // F34b: a imagem do ícone não vai no META, mas mudá-la precisa regravar o `.drawbrush`.
+    HashBytes(h, copy.icon_image.data(), copy.icon_image.size());
     HashTip(h, copy.params.custom_tip);
     const std::size_t frame_count = std::min<std::size_t>(copy.params.tip_frames.size(), kBrushFileMaxFrames);
     HashBytes(h, &frame_count, sizeof(frame_count));
