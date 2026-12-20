@@ -63,7 +63,7 @@ bool PresetExists(const std::string& key) {
 void SendPresetDrop(QWidget* target, const QPoint& at, const QString& preset_id) {
     QMimeData mime;
     mime.setData(QString::fromLatin1(kBrushPresetIdMime), preset_id.toUtf8());
-    QDragEnterEvent enter(QPointF(at), Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QDragEnterEvent enter(at, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(target, &enter);
     assert(enter.isAccepted());
     QDropEvent drop(QPointF(at), Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
@@ -74,7 +74,7 @@ void SendPresetDrop(QWidget* target, const QPoint& at, const QString& preset_id)
 // F34e: arraste de um item da própria barra (fixo ou atalho), sem abrir o loop modal do QDrag.
 void SendEntryDrop(QWidget* target, const QPoint& at, const ToolStripEntry& entry) {
     const std::unique_ptr<QMimeData> mime(MakeToolStripEntryMime(entry));
-    QDragEnterEvent enter(QPointF(at), Qt::MoveAction, mime.get(), Qt::LeftButton, Qt::NoModifier);
+    QDragEnterEvent enter(at, Qt::MoveAction, mime.get(), Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(target, &enter);
     assert(enter.isAccepted());
     QDropEvent drop(QPointF(at), Qt::MoveAction, mime.get(), Qt::LeftButton, Qt::NoModifier);

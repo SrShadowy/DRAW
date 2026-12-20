@@ -374,7 +374,7 @@ void TestPresetIconChoice() {
 void SendPresetDrop(QWidget* target, const QPoint& at, const QString& preset_id) {
     QMimeData mime;
     mime.setData(QString::fromLatin1(kBrushPresetIdMime), preset_id.toUtf8());
-    QDragEnterEvent enter(QPointF(at), Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
+    QDragEnterEvent enter(at, Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(target, &enter);
     assert(enter.isAccepted());
     QDropEvent drop(QPointF(at), Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
@@ -428,7 +428,7 @@ void TestDropOnToolStrip() {
     QMimeData rejected;
     rejected.setData(QString::fromLatin1(kBrushPresetIdMime),
                      QString::fromStdString(manager.Presets()[PresetIndex("user_tagged_test")].id).toUtf8());
-    QDragEnterEvent refuse(QPointF(navigation->geometry().center()), Qt::MoveAction,
+    QDragEnterEvent refuse(navigation->geometry().center(), Qt::MoveAction,
                            &rejected, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(strip, &refuse);
     assert(!refuse.isAccepted());
