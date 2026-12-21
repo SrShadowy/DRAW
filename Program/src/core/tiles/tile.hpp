@@ -19,6 +19,12 @@ public:
     static constexpr size_t MAX_POOLED_BUFFERS = 64;   // até 16 MB reutilizados entre ladrilhos
 
     static void ReleasePooledBuffers() noexcept;
+    // Quantos buffers livres a reserva guarda. Um gesto que refaz grades inteiras a cada passo (o
+    // arraste do Mover) sobe o teto enquanto dura, para os ladrilhos soltos num passo servirem ao
+    // seguinte em vez de voltarem ao sistema (256 KB cada, com falta de página na volta). Quem
+    // sobe devolve a MAX_POOLED_BUFFERS e chama ReleasePooledBuffers ao terminar.
+    static constexpr size_t MAX_GESTURE_POOLED_BUFFERS = 2048;   // até 512 MB durante o gesto
+    static void SetPooledBufferLimit(size_t limit) noexcept;
 
     Tile() noexcept;
     ~Tile() noexcept;

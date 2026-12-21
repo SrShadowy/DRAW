@@ -1,4 +1,5 @@
 #include "tile.hpp"
+#include <algorithm>
 #include <cstdlib>
 #include <mutex>
 #include <vector>
@@ -80,6 +81,7 @@ void FreeRawTileBuffer(Color32* ptr) noexcept {
 struct TileBufferPool {
     std::mutex mutex;
     std::vector<Color32*> buffers;
+    size_t limit = Tile::MAX_POOLED_BUFFERS;
 
     ~TileBufferPool() {
         for (Color32* ptr : buffers) {
@@ -113,7 +115,7 @@ void ReleaseTileBuffer(Color32* ptr) noexcept {
     TileBufferPool& pool = GlobalTileBufferPool();
     {
         std::lock_guard<std::mutex> lock(pool.mutex);
-        if (pool.buffers.size() < Tile::MAX_POOLED_BUFFERS) {
+        if (pool.buffers.size() < pool.limit) {
             pool.buffers.push_back(ptr);
             return;
         }
@@ -133,6 +135,12 @@ void Tile::ReleasePooledBuffers() noexcept {
     for (Color32* ptr : to_free) {
         FreeRawTileBuffer(ptr);
     }
+}
+
+void Tile::SetPooledBufferLimit(size_t limit) noexcept {
+    TileBufferPool& pool = GlobalTileBufferPool();
+    std::lock_guard<std::mutex> lock(pool.mutex);
+    pool.limit = std::min(limit, MAX_GESTURE_POOLED_BUFFERS);
 }
 
 Tile::Tile() noexcept {

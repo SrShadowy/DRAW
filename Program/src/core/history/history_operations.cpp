@@ -111,13 +111,12 @@ void ApplyGridSnapshotSet(SparseGrid& grid, const std::vector<std::pair<uint64_t
     for (const auto& [key, tile] : tiles) {
         const int32_t tx = SparseGrid::KeyToTileX(key);
         const int32_t ty = SparseGrid::KeyToTileY(key);
-        if (!tile) {
-            grid.RemoveTile(tx, ty);
-        } else {
-            Tile* dst = grid.GetOrCreateTile(tx, ty);
-            if (dst) {
-                *dst = *tile;
-            }
+        // O ladrilho do passo entra na grade DIVIDIDO com o histórico, sem copiar 256 KB (ver
+        // SparseGrid::ShareTiles): quem escrever nele depois copia antes, então o passo guardado
+        // não muda.
+        grid.RemoveTile(tx, ty);
+        if (tile) {
+            grid.InsertTile(tx, ty, tile);
         }
     }
     grid.PruneEmptyTiles();

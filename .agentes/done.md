@@ -1,16 +1,16 @@
 # Marcos do DRAW (fases concluídas)
 
-> O que já foi entregue, com as decisões e armadilhas que ainda importam para quem mantém o código.
-> O que falta fazer está no [`ROADMAP.md`](ROADMAP.md).
+> O que já foi entregue, com as decisões, medições finais e limites que ainda importam para quem
+> mantém o código. O que falta fazer está no [`ROADMAP.md`](ROADMAP.md).
 >
-> Este é um resumo: diários, logs e medições intermediárias ficaram no repositório antigo (privado).
-> Caminhos como `ui/<arquivo>` são os da época; hoje a interface fica em `ui/<assunto>/<arquivo>`.
+> Este é um resumo: diários, logs e medições intermediárias ficaram no repositório antigo (privado)
+> e no `git log`. Caminhos como `ui/<arquivo>` ou `core/<arquivo>` são os da época; hoje as pastas
+> são divididas por assunto (`ui/<assunto>/`, `core/<assunto>/`).
 
-**Índice:** [fundações (F0–F7)](#fundações) · [Linework e seleção (F8)](#linework-e-seleção) ·
-[interface (F9–F16)](#interface-e-organização) · [dedo (F13)](#f13--smudge--dedo) ·
-[Coop (F14, F35)](#draw-coop-f14-e-f35) · [pincéis (F17–F21, F26)](#pincéis) ·
-[balde (F23)](#f23--balde-inteligente) · [conforto (F28–F30)](#f28f30--conforto) ·
-[desempenho](#desempenho) · [testes, Windows e organização](#testes-windows-e-organização)
+**Ordem do arquivo:** fundações (F0–F7) · Linework e seleção (F8) · interface (F9–F16, F37) ·
+dedo (F13, com a auditoria de goldens E4) · Draw Coop (F14, F35) · pincéis (F17–F21, F26, F34) ·
+desempenho e testes até a F20 · frentes por número (F22 a F63) · "Desempenho e testes (dezembro de
+2026)", que termina com a lista **"Tentado e recusado"**.
 
 ---
 
@@ -61,8 +61,6 @@ replay e medição antes de otimizar. Regra de projeto: não se otimiza o que n�
 - `-march=native` fica atrás de `DRAW_ENABLE_NATIVE_ARCH` (desligado). Alvo `baseline` = SSE2 puro,
   conferido no pacote Windows para rodar em CPU antiga.
 
----
-
 ## Linework e seleção
 
 ### F8 (F8a–F8d) — Camadas vetoriais (Linework)
@@ -101,7 +99,14 @@ como fora da seleção. Na UI, os botões em Propriedades [Seleção] abrem `Sel
 (pixels + "Arredondar Canto."); `CanvasSelectionHandler::MorphSelection` registra um passo
 `SelectionChange`. Testes: `WandCropUndo` (formas, borda do canvas e undo/redo).
 
----
+### Caneta e Borracha de Seleção (2026-12-13; era a pendência SelPen/SelErs da F8)
+`ToolId::SelectPen`/`SelectEraser` (no fim do enum: o valor é persistido). `core/selection_stroke.*`
+transforma o caminho em máscara de borda dura, por ladrilho e limitada ao canvas;
+`tools/selection_tool.*` reaproveita o fluxo do laço (um passo de histórico por traço,
+`Selection::Combine` ao soltar); prévia em `ui/canvas/canvas_selection_preview.*`. O tamanho vem do
+slider do painel, guardado por ferramenta. Testes `SelectionStroke` e `SelectionBrushUi`.
+Limites: borda dura (a seleção não tem meio-termo); sem pressão nem estabilizador (o seletor
+aparece no painel, mas não age); a seleção só se atualiza ao soltar.
 
 ## Interface e organização
 
@@ -155,49 +160,32 @@ como fora da seleção. Na UI, os botões em Propriedades [Seleção] abrem `Sel
   categoria para o `SetCategoryFilter` não resetar a escolha.
 - Teste: `test_tool_selection_memory`.
 
-### F40 (primeira entrega) — Pincéis por tópico e tags (2026-12-12)
-- `BrushPreset` ganhou `tool_category` (sub-ferramenta em que o pincel aparece) e `tags` (até 16,
-  32 caracteres cada), gravados no `META` do `.drawbrush`. Arquivo sem os campos lê como **Brush**
-  sem tags; ids de armazenamento são estáveis (`pen`, `brush`, `eraser`...), com desconhecido caindo
-  em Brush (`core/tool_category.hpp`).
-- Builtins separados: Caneta Tinta → Caneta, Aerógrafo → Aerógrafo, Marcador → Lápis, Borrões e
-  Desfoque → Borrão, Borracha → Borracha, o resto → Pincel.
-- Paleta: busca por nome/tag sem acentos (`brush_palette_filter.cpp`) e filtro por tag
-  (`brush_palette_grid.cpp`); a grade mostra só os presets do tópico aberto. Criar nasce no tópico
-  visível, importar continua em Pincel, duplicar/excluir acompanham o preset ativo.
-- Editor: **Sub-ferramenta** (combo) e **Tags** (vírgula), lidos no `accept()`.
-- Selecionar preset muda a paleta/faixa para o tópico dele; a memória B/P/E guarda o preset na
-  categoria do tópico. Preset de borracha não vira o "último traço" do E.
-- Só UI/preferências: pixels, undo e coop iguais; G3 = 0, G4 vazio, G5 vazio, G6 = 1, G7 sem
-  crescimento. Teste: `test_brush_organization`.
+### Dicas de tecla da faixa de ferramentas (F12, 2026-12-20)
+As teclas eram texto fixo em `kStripFixedTools` e mentiam depois de um remapeio. `FixedToolTooltip`
+lê as sequências ativas do `ShortcutRegistry` e `StartMain::ApplyUserSettings` reatualiza as dicas.
+Espaço (pan) segue descrito entre parênteses: é modificadora reservada. Teste `ShortcutsUi` [8].
 
 ### F37 — Aviso de atualização pelas releases do GitHub (2026-12-11)
-- Preferência "Verificar atualizações ao abrir" em Preferências → Geral (padrão ligada), guardada num
-  apêndice `DRAWUPD1` no fim do `settings.bin`: arquivo sem o apêndice lê o padrão e o leitor antigo
-  ignora os bytes extras.
-- `UpdateChecker` faz GET assíncrono a `api.github.com/.../releases/latest` 1,2 s depois de a janela
-  abrir, com timeout de 10 s; nada bloqueia a UI. O limite anônimo do GitHub (60 req/h por IP) pode
-  devolver 403, então há fallback: lê o `Location` do 302 de `github.com/.../releases/latest` (sem
-  baixar o HTML) e extrai a tag.
-- Comparação numérica por ponto (`0.2.10 > 0.2.9`), ignorando o prefixo `v` e sufixos `-beta`/`+build`.
-  Só avisa se a release for maior, num `QMessageBox` não modal com "Baixar" (abre a página da release
-  no navegador) e "Depois". Nada é baixado ou executado.
-- Preferências → Geral também tem **"Verificar agora"**, que funciona com a opção ao abrir desligada.
-  O resultado aparece ao lado do botão ("já está na última versão", "nova versão disponível" ou
-  "não foi possível verificar"), e o aviso com "Baixar" continua sendo o mesmo.
-- Versão local numa fonte só: `DRAW_APP_VERSION`, gerada de `project(DRAW VERSION ...)` e usada no
-  log/`applicationVersion` (`main.cpp`), no "Sobre" e na checagem. `main.cpp` deixou de gravar
-  `0.2.18` fixo e de usar `kCoopAppVersion` como versão do app.
-- Funções puras (`NormalizeVersion`, `CompareVersions`, `ParseLatestReleaseJson`,
-  `ParseTagFromReleaseUrl`) testadas em `UpdateCheck`, sem rede.
-- Verificado: 90/90; smoke real com a API em 403 caiu no fallback e leu `v0.2.18` sem avisar (local
-  0.2.19). Nenhum pixel, undo ou coop muda; G3 continua 0.
-- Limitações: sem cache/ETag nem limite diário — cada consulta (ao abrir ou manual) gasta uma
-  requisição, e o fallback gasta outra na página; sem fallback para a lista de `tags` quando não há
-  release; não repete a checagem automaticamente durante a sessão. Rodar o build Windows/Wine antes
-  de publicar.
+- Preferência "Verificar atualizações ao abrir" (Preferências → Geral, padrão ligada), no apêndice
+  `DRAWUPD1` do `settings.bin`; botão **"Verificar agora"** na mesma página.
+- `UpdateChecker`: GET assíncrono a `api.github.com/.../releases/latest` 1,2 s depois de a janela
+  abrir, timeout de 10 s. Com 403 (limite anônimo de 60 req/h por IP), lê o `Location` do 302 de
+  `github.com/.../releases/latest` e extrai a tag. Comparação numérica por ponto, sem o prefixo `v`
+  nem sufixos. Só avisa se a release for maior, em aviso não modal com "Baixar" (abre a página) e
+  "Depois". Nada é baixado nem executado.
+- Versão local numa fonte só: `DRAW_APP_VERSION`, gerada de `project(DRAW VERSION ...)`.
+- Funções puras testadas em `UpdateCheck`, sem rede. Smoke real: API em 403 caiu no fallback.
+- Limites: sem cache/ETag nem limite diário (cada consulta gasta uma requisição, o fallback outra);
+  sem fallback para a lista de `tags` quando não há release; não repete a checagem na sessão.
 
----
+### Painel de histórico (2026-12-17)
+`ui/document/history_panel_widget.*` (comportamento em `agents/07_gui_ergonomics_architect.md`). Lê
+as pilhas do `HistoryManager` (`UndoItems`/`RedoItems`, só leitura) ou, numa sala, os passos do
+participante (`CoopSession::OwnHistory`; `CoopUndoUnits` guarda nome e camada). Ir a um passo aplica
+todos de uma vez e recompõe uma vez (`CanvasWidget::GoToHistoryStep`). O passo do traço leva o nome
+da ferramenta. Teste `HistoryPanelUi` (janela real e sala entre duas janelas). Limites: na sala os
+passos são pedidos um a um ao anfitrião; reabrir o painel pelo menu o põe em aba com Camadas, se
+estiver na mesma coluna; sem miniaturas.
 
 ## F13 — Smudge / Dedo
 
@@ -213,8 +201,6 @@ O dedo antigo fazia média simétrica e não arrastava tinta. Contrato em
     faltavam. Hoje usa `DRAW_TEST_GOLDEN_DIR` e falha se faltar referência.
   - **Regra: golden de pincel só se regenera com causa e medição registradas.**
 - **E5**: gates e fechamento.
-
----
 
 ## Draw Coop (F14 e F35)
 
@@ -261,7 +247,41 @@ Validado em sessão real com Windows e VPN (latências não registradas). Sondas
 - **F35e**: fora do ar a pessoa **continua pintando**, e as ações vão para a fila.
 - Limites: fechar o programa ou o anfitrião cair encerra; não testado em rede real nem no Wine.
 
----
+### Sala: desfazer, peso do commit e pistas de envio (2026-12-17)
+
+Regras de fio em `agents/16_coop_protocol_spec.md`. O que segue aberto está no ROADMAP.
+
+- **Desfazer por participante.** O anfitrião guardava os últimos 64 commits da sala inteira; agora
+  são 64 **por participante** (`kMaxUndoRecordsPerAuthor`), com teto de 1024 ladrilhos (256 MiB).
+  Edição de Linework de convidado fica fora da fila de desfazer dele. Teste `CoopUndoQuota`.
+- **Commit de traço só com a diferença (protocolo 9).** XOR + zlib 1 contra o retrato de antes,
+  decidido por ladrilho (`CoopAuthority::SharedPrevious`); o convidado aplica sobre a base oficial
+  e confere o CRC. Teste `CoopCommitDiff`.
+- **Fila limpa (protocolo 10).** O autor recebe só uma confirmação com CRC; ladrilho ultrapassado
+  sai da fila; desfazer e refazer vão como diferença; quem não fecha o CRC pede só os ladrilhos
+  dele (`net/coop_host_commit.cpp`). Corrigido no caminho: a conferência periódica comparava
+  camada com edição ainda a caminho e pedia a camada inteira. Teste `CoopQueue`.
+- **Duas pistas de envio (protocolo 9).** Cursor, ping/pong e prévia passam à frente; quadro
+  grande viaja em pedaços de 16 KiB (`FRAGMENT`); buffer de envio limitado. Corrigido no caminho:
+  o `Ctrl+Z` só é oferecido com o gesto inteiro confirmado (`CoopUndoUnits::LastComplete`). Teste
+  `CoopConnectionLanes`.
+
+| Medição (2026-12-17, Debug) | Antes | Depois |
+|---|---|---|
+| Caneta 12 px sobre pintura, bytes por participante (`coop_commit_size_probe`) | 1 219 088 B | 48 762 B (compactar: 6,53 → 0,99 ms) |
+| Pincel 180 px sobre pintura | 3 071 958 B | 930 734 B (15,66 → 5,16 ms) |
+| Caneta em camada vazia (28,0 KB) e imagem colada na folha (13 193 KB) | | iguais: vão inteiros |
+| 8 traços do convidado (`coop_queue_probe`, 1000 kbit/s, 30 ms por sentido) | 1 208 430 B / 13,3 s | 1 272 B / 0,2 s |
+| Convidado cola a folha | 2 250 290 B / 36,2 s | 399 B / 12,0 s (o que sobra é a subida) |
+| 1 desfazer / 7 desfazeres seguidos | 524 850 B / 6,0 s · 4 353 633 B / 46,6 s | 23 632 B / 0,3 s · 170 600 B / 2,1 s |
+| Folha refeita 6 vezes, ladrilhos no fio | 6 742 622 B | 1 407 605 B |
+| Atraso do cursor durante envio de 3 371 412 B (`coop_slow_link_probe`), mediana / pior | 18 166 / 36 083 ms | 1 496 / 2 064 ms |
+
+A edição em si leva o mesmo tempo (36,2 → 36,6 s); ligação direta com 48 ladrilhos, 128 → 130 ms;
+maior ping mostrado 36 155 → 1 790 ms; 8 traços do anfitrião iguais a antes (214 KB).
+Só a prioridade, sem os pedaços: mediana 3 212 ms, pior 5 138 ms. Limite: o buffer limitado reduz
+a vazão em conexão de ida e volta longa (perto de 1 a 2 MB/s com 60 ms), também para o documento
+de quem entra; o fio das sondas é simulado, não o relay de verdade.
 
 ## Pincéis
 
@@ -299,155 +319,73 @@ Textura presa ao canvas; airbrush carimba pelo `timestamp` do evento, nunca pelo
   disso há pequena diferença visual). Pico do Óleo 5000 px: 1,4 GB → 151 MB.
 - `smudge_tip_mix` mistura a cor dentro da largura da ponta; preset "Borrão de Óleo".
 
+**F20, Dedo e Desfoque sobre área vazia (2026-12-15):** alocavam ladrilhos e faziam o carimbo
+inteiro sem mudar pixel. `StampCannotChangeEmptyTile` (`brush/brush_ink_dynamics.cpp`): o desfoque
+pula o ladrilho vazio com os quatro vizinhos vazios; o dedo pula quando o patch não carrega tinta
+(`SmudgeAccumulator::HasInk`). Teste `EmptyAreaStamp`: hashes do motor de antes iguais; o traço só
+no vazio deixava 8 ladrilhos alocados e agora deixa os 4 do conteúdo.
+
 ### F21a — Catálogo de parâmetros
 `brush/brush_param_catalog`: uma declaração por parâmetro (id estável, grupo, faixa, padrão, modos,
 formatos). JSON, estado da ferramenta e editor leem dali; o coop continua binário, coberto por teste.
 Parâmetro novo no valor padrão = traço idêntico.
 
 ### F21b, F21c, F21d — Editor de pincel
-- Janela nova com parâmetros gerados do catálogo, busca e restaurar.
-- Área de teste usando o `BrushEngine` real; ponta e textura desenháveis (com emenda sem costura).
-- **F21b — Prévia fiel**: pressão e inclinação simuladas por sliders para quem usa mouse; a caneta
-  usa as reais (`BrushEditor` [11]).
-- **F21c — Janela do editor**: duplicar, comparar com o salvo, escolher por pincel quais controles
-  aparecem no painel da ferramenta (`tool_panel_hidden`, no JSON) e exportar/importar um pincel num
-  arquivo só (`.drawbrush`: mágico + versão, `META` em JSON, `TIP`/`FRAM`/`TEXT` em zlib, gravação
-  atômica; leitor em `io/brush_file`, sem Qt). Testes `BrushEditor` [12]/[13] e
-  `BrushEditorEngine/BrushFile`. Decisão: visibilidade é **por pincel**, não global.
-- **F21d — Da seleção**: copia a cobertura da camada para a ponta ou a cor dentro da seleção para a
-  textura (`BrushEditor` [14]).
-- O resto do formato `.drawbrush` (um arquivo por pincel, migração do `draw_brushes.json`) é a F21i.
+Janela com parâmetros gerados do catálogo, busca e restaurar; área de teste com o `BrushEngine`
+real; ponta e textura desenháveis (com emenda sem costura). **F21b**: pressão e inclinação
+simuladas por sliders para quem usa mouse. **F21c**: duplicar, comparar com o salvo, escolher **por
+pincel** quais controles aparecem no painel (`tool_panel_hidden`) e exportar/importar um pincel num
+arquivo (`.drawbrush`: mágico + versão, `META` em JSON, `TIP`/`FRAM`/`TEXT` em zlib, gravação
+atômica; leitor em `io/brush_file`, sem Qt). **F21d**: ponta ou textura a partir da seleção. Testes
+`BrushEditor` [11]–[14] e `BrushEditorEngine/BrushFile`.
 
 ### F21f — Pincel que carrega tinta
-A ponta guarda um patch de tinta (o mesmo do dedo) e pinta com ele: pega a cor do canvas sob a ponta,
-gasta a carga e recarrega com a cor ativa. `carry_ink` liga, `ink_charge` é a recarga por comprimento
-de referência e `persistence` é a retenção — o primeiro carimbo já sai com a cor ativa. Vale para
-Color/Pincel/Aquarela; o caminho de antes fica byte a byte quando `carry_ink` está desligado. Nos
-espaços Normal/Perceptual/Pigmento usa `SmudgeMixPatch` + `StampMixBatch`; a mistura na ponta
-(`smudge_tip_mix`) também vale. Preset novo "Pincel de Tinta".
-
-- Coop: `StrokeBegin` v4 leva `carry_ink`/`ink_charge`, com validação de faixa.
-- Custo por carimbo medido com `--bench carry_ink` (40 eventos, dabs contados pelo motor; mediana de
-  4 rodadas, ms/dab): 64 px 0,038 → 0,067; 200 px 0,252 → 0,219; 600 px 1,069 → 1,083. O caminho com
-  patch paga ~29 µs/dab no pincel pequeno e empata nos grandes (o lote em faixas compensa).
-- Limitação: `persistence` não aparece no painel do modo Color (a visibilidade do catálogo é só por
-  modo); o preset embutido e o JSON ainda a guardam. Cerdas e tinta molhada ficam para F21g/F21h.
+A ponta guarda um patch de tinta (o do dedo) e pinta com ele: pega a cor sob a ponta, gasta a carga
+e recarrega com a cor ativa (`carry_ink`, `ink_charge`, `persistence`). Vale para
+Color/Pincel/Aquarela; desligado, o caminho de antes fica byte a byte. Preset "Pincel de Tinta".
+Coop: `StrokeBegin` v4.
+- Custo (`--bench carry_ink`, 40 eventos, mediana de 4, ms/dab, desligado → ligado): 64 px
+  0,038 → 0,067; 200 px 0,252 → 0,219; 600 px 1,069 → 1,083. Por evento, a 64 px: 0,105 →
+  0,19–0,205 ms; a otimização de 2026-12-11 **não melhorou** isso (o tempo está no laço por pixel
+  da mistura e na atualização do patch).
+- Limite: `persistence` não aparece no painel do modo Color (visibilidade do catálogo é por modo).
 
 ### F21g — Cerdas
-A ponta deixa de ser um carimbo único: cada passo vira `bristle_count` sub-carimbos em espiral de
-Vogel (determinística), com diâmetro `bristle_width` do pincel. O leque abre com a pressão
-(`bristle_spread`) e o conjunto desloca na direção do azimute conforme a inclinação (`bristle_tilt`,
-normalizada por um quarto de volta). Cada cerda mantém cor (r,g,b) e carga no traço; a cada passo ela
-amostra a tela no **próprio** ponto antes de qualquer escrita do passo (a ordem dos sub-carimbos não
-muda o resultado), deposita a carga anterior, retém `persistence` e repõe `ink_charge` da cor ativa.
-A amostragem reaproveita `UpdateDabInkDynamics(..., allow_dry=true)`, que também cobre Color quando
-`carry_ink` está ligado; o carimbo da cerda dispensa o patch da F21f para não misturar duas vezes.
-Vale para Color/Pincel/Aquarela/Marker/Borracha/BinaryPen; dedo e desfoque mantêm o caminho próprio.
-Sem cerdas (contagem 0), o traço é bit a bit o de antes (GoldenReplay sem regenerar).
-
-- Parâmetros novos: `bristle_count` (0–32), `bristle_spread`, `bristle_width` e `bristle_tilt`
-  (grupo "Cerdas" do catálogo; JSON e editor automáticos). Preset novo "Cerdas".
-- Coop: `StrokeBegin` v5 leva os quatro campos, com validação de faixa e contagem inteira.
-- Custo medido com `--bench bristles` (40 eventos, 12 cerdas; mediana de 4 rodadas). Por passo do
-  traço (o que o usuário sente): 64 px 0,113 → 0,118 ms; 200 px 0,819 → 0,705 ms; 600 px
-  2,976 → 4,610 ms. Por sub-carimbo contado pelo motor: 64 px 0,036 → 0,003 ms; 200 px 0,264 →
-  0,019 ms; 600 px 1,123 → 0,145 ms. O pincel grande paga ~1,5× por evento (12 sub-carimbos mais o
-  sorteio/amostragem por cerda); pequeno e médio ficam na faixa do carimbo único.
-- G7: brush 441 → 469 (+28). O crescimento é dado do preset novo (11 valores) e de constantes
-  nomeadas de cerda (`kMin/Max/DefaultBristle*`, ângulo áureo, quarto de volta, limites [0,1] e
-  metade do diâmetro); não há número anônimo novo no caminho quente. Demais gates:
-  G1/G1c/G2/G3/G3b/G4 = 0, G5 vazio, G6 = 1; core/render/io/tools/ui sem crescimento (render +4 =
-  preset do bench).
-- Limitação: a mistura por cerda em modo molhado ainda usa a dinâmica de uma cor só por sub-carimbo
-  (não há patch por cerda); a carga não varia a cor, só a opacidade depositada. A variação de
-  carimbo da F17 (scatter/dab_count/jitter) não é multiplicada por cerda, e Fita/Sketch têm
+Cada passo vira `bristle_count` (0–32) sub-carimbos em espiral de Vogel, com `bristle_spread`
+(abre com a pressão), `bristle_width` e `bristle_tilt`. Cada cerda mantém cor e carga no traço e
+amostra a tela no próprio ponto **antes** de qualquer escrita do passo. Vale para
+Color/Pincel/Aquarela/Marker/Borracha/BinaryPen. Contagem 0 = traço de antes, bit a bit. Preset
+"Cerdas". Coop: `StrokeBegin` v5. G7: brush 441 → 469 (preset e constantes nomeadas de cerda).
+- **Lote ordenado (2026-12-11):** as 12 cerdas rodavam quase em série (cada uma toca 1–4
+  ladrilhos; a região paralela pede 4+). `StampOne` virou `PrepareDab` + carimbo, e as cerdas
+  pintam numa região só (`BrushTileStamper::StampOrderedBatch`): a unidade é o ladrilho e, dentro
+  dele, as cerdas seguem a ordem. Bit a bit: `Bristles` [8], 9 hashes do caminho antigo.
+- Medição (`--bench bristles`, Debug, 12 cerdas, ms por evento, antes → depois do lote; mediana de
+  8, antes = mediana de 4): 64 px 0,110 → 0,100; 200 px 0,605 → 0,525; 600 px 4,415 → 2,605 (o
+  carimbo único: 2,745). Na entrega da F21g, sem → com cerdas: 64 px 0,113 → 0,118; 200 px
+  0,819 → 0,705; 600 px 2,976 → 4,610.
+- Limites: em modo molhado a cerda usa a dinâmica de uma cor só (não há patch por cerda); a carga
+  varia a opacidade, não a cor; a variação da F17 não é multiplicada por cerda; Fita/Sketch têm
   precedência sobre as cerdas.
 
-### F21g/F21f — Otimização das cerdas e da carga de tinta (2026-12-11)
-- **Causa (perf)**: o ladrilho tem 256 px e a área de um carimbo só vira região paralela com 4+
-  ladrilhos; uma cerda de 132 px (600 px × largura 0,22) toca 1–4, então os 12 sub-carimbos do passo
-  rodavam quase em série, a ~3× o custo por pixel do carimbo único.
-- **Correção**: `StampOne` virou `PrepareDab` (estado, contexto, ladrilhos e captura do desfazer) +
-  carimbo. As cerdas preparam todos os sub-carimbos e pintam numa região só
-  (`BrushTileStamper::StampOrderedBatch`, `brush_tile_stamper_ordered.cpp`): a unidade é o ladrilho
-  e, dentro dele, as cerdas seguem a ordem, então cada pixel vê a mesma sequência. "Estava vazio"
-  é recalculado quando uma cerda anterior já tocou o ladrilho inteiro (atalho do ladrilho cheio) e a
-  borracha pula ladrilho que ficou vazio, como no carimbo a carimbo. Tabelas de queda só para quem
-  usa (sem zerar 12 × 32 KB por passo). Desfoque, dedo e mistura perceptual/pigmento seguem no
-  carimbo a carimbo. `AccumulateDirtyTiles` foi para `brush_ink_dynamics.cpp` (teto G5).
-- **Bit a bit**: teste `Bristles` [8] com 9 hashes (Color, Aquarela, Marker, Borracha, BinaryPen,
-  cerda que cobre ladrilho inteiro em tela vazia, textura, alfa travado, borracha larga), tirados do
-  caminho carimbo a carimbo e conferidos iguais no lote ordenado.
-- **Medição** (`--bench bristles`, Debug, mediana de 8 rodadas, ms por evento; antes = mediana de 4):
-  64 px 0,110 → 0,100; 200 px 0,605 → 0,525; 600 px 4,415 → 2,605 (o carimbo único é 2,745).
-- **Carga de tinta a 64 px** (0,105 → 0,19–0,205 ms/evento com `carry_ink`): **não melhorou**. O tempo
-  está no laço por pixel da mistura (`StampTile_SmudgeMix`/`ApplyMixPixel`) e na atualização do patch.
-  Tentativa medida e desfeita: subir os limiares de thread da mistura só no Regular piorou (0,205 →
-  0,250). Fica como está: ~0,1 ms a mais por evento.
-
-### F21i — Um `.drawbrush` por pincel
-Os pincéis customizados saem do `draw_brushes.json` e ficam em `<config>/brushes/<id>.drawbrush` (o
-codec da F21c: META em JSON, máscaras em zlib), mais `palette_order.json` com a ordem da paleta. Ponta,
-quadros e textura vão **dentro** do arquivo: o pincel não depende mais de PNG por caminho absoluto.
-`io/brush_store` (sem Qt) e `io/brush_manager_disk.cpp` (o disco do `BrushManager` fica em io/, porque
-brush/ não inclui io/).
-
-- Gravação: cada pincel é montado em memória e só regravado se os bytes mudaram, de forma atômica
-  (`AtomicFileWriter`, com `.bak`); depois a ordem; por último os removidos (arquivo e `.bak`). Falha
-  parcial não apaga nada; queda em qualquer passo deixa o armazenamento legível.
-- Leitura: na ordem; arquivo fora da ordem entra no fim, por nome; entrada da ordem com pasta ou `..`
-  é ignorada. Arquivo ilegível é lido do `.bak`; sem cura vira `.corrupt` (fica guardado, fora da
-  paleta, e não é apagado na gravação seguinte).
-- Migração na 1ª abertura: lê o JSON antigo (com os PNGs), grava o armazenamento e renomeia o JSON
-  para `draw_brushes.json.bak`. JSON ilegível = nada é renomeado e ele continua valendo.
-- `SaveToDisk/LoadFromDisk` com caminho explícito continuam no JSON de antes (testes e exportação).
-- Teste `BrushEditorEngine/BrushStore` (ida e volta bit a bit, regravação só do que mudou, remoção,
-  truncado, `.bak`, queda simulada, ordem maliciosa, migração com PNG e JSON ilegível). Conferido
-  numa **cópia** do `draw_brushes.json` real (12 pincéis, 7 pontas, 2 texturas, 7 quadros): todos
-  os valores e máscaras iguais; a 2ª abertura não regrava nenhum arquivo.
-- Limitação: editor e importação ainda gravam PNG em `tips/`/`textures/` (os testes do editor contam
-  com isso); esses PNGs não são mais lidos depois da migração. O "pincel procedural guarda só a
-  receita" (opcional no plano) não foi feito.
-- **Pacote `.drawbrushes`** (2026-12-11, `io/brush_pack`): cabeçalho (mágico, versão, pincéis, bytes
-  descomprimidos) e **um** fluxo zlib nível 9; dentro, cada pincel é um `.drawbrush` inteiro com as
-  máscaras sem compressão (o fluxo de fora comprime metas e máscaras juntas). Tetos: 1024 pincéis,
-  256 MB descomprimidos (bomba zip), 128 MB de arquivo. Entrada ruim é pulada e as outras abrem.
-  Importar aceita `.drawbrushes` (cada pincel com id novo, como o `.drawbrush`); o menu da paleta
-  ganhou "Exportar Pincéis Personalizados" (`ui/brush/brush_export`, que também levou o exportar de
-  um pincel para fora da paleta, teto G5). `ParseBrushFileBytes` lê o `.drawbrush` da memória.
-  **Medição** (tamanho): os 12 pincéis reais do usuário (cópia só lida) 17 797 B em `.drawbrush` →
-  1 156 B no pacote; 10 pincéis com ponta macia de 128 px 132 KB → 95 KB, de 512 px 1,35 MB →
-  1,24 MB; ponta granulada quase não comprime (1,95 → 1,95 MB). A alternativa (máscaras já
-  comprimidas dentro) foi medida e perde com pontas grandes (128 px: 116 KB). Gravar 0,3 ms e ler
-  0,1 ms para os 12. Teste `BrushEditorEngine/BrushPack`.
-  Limitação: a janela do zlib é 32 KB, então a mesma ponta grande repetida em vários pincéis não é
-  deduplicada; exportar é "todos os personalizados" (sem escolher quais).
-
 ### F21h — Tinta molhada entre traços (2026-12-11)
-Desenho no [ADR 002](adr/002-tinta-molhada.md) (§6 traz o que mudou em relação ao proposto). A tinta
-de um traço continua molhada nos traços seguintes e seca por contagem de traços ou pela ação "Secar".
+Desenho no [ADR 002](adr/002-tinta-molhada.md). A tinta continua molhada nos traços seguintes e
+seca por contagem de traços ou pela ação "Secar". Decisão do usuário: **molhada entre traços, sem
+escorrer**.
 
-- **Plano de umidade** por camada (`Layer::WetGrid`, ladrilhos `Color32`): `a` = quantidade, `rgb` =
-  `dry_at` em 24 bits (`core/wet_paint.hpp`). Relógio do documento `Canvas::WetClock`, +1 por traço
-  (`BrushEngine::EndStroke`), nunca recua. Nos últimos 4 traços a umidade cai linearmente.
-- **Pincel**: `wet_paint`, `wet_strokes` (1–64, padrão 8) e `dry_pickup` (0–1, padrão 1) no catálogo
-  (JSON, editor, coop), nos modos que pegam tinta (Color, Brush, Aquarela). Depósito em
-  `brush/brush_wet_paint.cpp`; a pega pesa pela umidade na dinâmica de uma cor, no começo do traço e
-  no patch da F21f (fino e grosso). Desligado = traço de antes (goldens sem regenerar).
-- **Desfazer**: `DocumentTransaction` captura o plano no primeiro toque; `HistoryItem` leva
-  `old/new_wet_tiles` (contados em `Bytes()`); `Rollback`, recorte, mover e `Clone` levam o plano.
-- **Arquivo**: apêndice `DRAW_WET_1` depois de um apêndice Linework (vazio, se preciso), só quando há
-  tinta molhada; ladrilhos já secos não vão. O codificador de ladrilho saiu para `draw_io_tiles.cpp`.
-  **Leitor antigo**: o `draw_io.cpp` do HEAD anterior, compilado à parte, abriu os arquivos novos
-  (com e sem Linework) com status OK, cor certa e seco.
+- **Plano de umidade** por camada (`Layer::WetGrid`): `a` = quantidade, `rgb` = `dry_at` em 24 bits
+  (`core/wet_paint.hpp`). Relógio `Canvas::WetClock`, +1 por traço, nunca recua; nos últimos 4
+  traços a umidade cai linearmente.
+- **Pincel**: `wet_paint`, `wet_strokes` (1–64, padrão 8) e `dry_pickup` (0–1, padrão 1), nos modos
+  que pegam tinta (`brush/brush_wet_paint.cpp`). Desligado = traço de antes.
+- **Desfazer**: a transação captura o plano; `HistoryItem` leva `old/new_wet_tiles` (em `Bytes()`).
+- **Arquivo**: apêndice `DRAW_WET_1` depois do de Linework, só quando há tinta molhada. O leitor
+  antigo (compilado à parte) abriu os arquivos novos com status OK, cor certa e seco.
 - **Coop v6**: parâmetros no `StrokeBegin`, relógio no `Commit`, ladrilho de umidade em todo
-  `CommitTile`; a réplica aplica e adota o relógio. O convidado não grava umidade nem anda o relógio
-  (`SetWetStateFromHost`). Teste `CoopDocument` [1b]: cor, umidade e relógio iguais em todos.
-- **Secar Tinta da Camada / de Todas** no menu de contexto da camada (`core/wet_paint_dry`), um passo
-  do desfazer; fora de sala.
-- **Teste** `WetPaint` (9 casos: célula, desligado, desfazer/refazer, cancelar, pega molhada × seca,
-  `dry_pickup` 1 = desligado, mover/copiar, `.draw` ida e volta e cauda estranha, secar).
-- **Medição** (programa à parte ligado ao `draw_engine`, traço de 120 pontos sobre tinta molhada,
+  `CommitTile`; o convidado não grava umidade nem anda o relógio (`SetWetStateFromHost`).
+- "Secar Tinta da Camada / de Todas" no menu de contexto (`core/wet_paint_dry`), fora de sala.
+  Testes `WetPaint` (9 casos) e `CoopDocument` [1b].
+- **Medição** (programa ligado ao `draw_engine`, traço de 120 pontos sobre tinta molhada,
   `dry_pickup` 0,5, ms por carimbo, melhor de 3, duas rodadas):
 
   | Tamanho | Pincel desligado → ligado | Patch desligado → ligado |
@@ -456,22 +394,38 @@ de um traço continua molhada nos traços seguintes e seca por contagem de traç
   | 200 px | 0,38–0,40 → 0,44 | 0,18 → 0,26–0,27 |
   | 600 px | 1,13–1,18 → 1,31–1,43 | 1,19–1,21 → 1,48–1,61 |
 
-  Antes dos ajustes o ligado custava até 2× (600 px: 2,20 pincel, 2,17 patch). Três ajustes
-  medidos: depósito em paralelo por ladrilho a partir de 8 ladrilhos (com o limite 4 do carimbo de
-  cor, 200 px piorava: 0,34 contra 0,27 em série); célula que já tem o máximo do carimbo é pulada;
-  com `dry_pickup` 1 o plano nem é lido. **Caminho desligado sem regressão**: `--bench bristles` e
-  `--bench carry_ink` iguais aos de antes dentro do ruído (carry 64 px: 0,105 contra 0,100–0,105).
-- **Memória**: um ladrilho de umidade por ladrilho tocado. Traço de 200 px atravessando 2048 px: 16 +
-  16 ladrilhos; desfazer 4,0 → 8,0 MB.
-- **Faixas em 8 bits** (50 passadas de um pincel que só arrasta, densidade 0,3, sobre degradê):
-  com `dry_pickup` 1 é igual ao desligado (pincel 244 níveis, maior salto 3; patch 380 níveis, salto
-  5). Com 0,2 os níveis caem (157 e 13) porque o degradê de baixo está seco e o pincel pega pouco
-  dele: deposita a própria cor lisa. É o comportamento pedido, não quantização (o maior salto do
-  pincel foi 2). O dither não foi necessário.
-- Limitações: no coop, desfazer não devolve a umidade (todos concordam; ver ADR §6). A fita tem
-  caminho próprio e não grava umidade (carimbo, cerdas e ligações gravam); o dedo não usa a tinta
-  molhada (modo fora da F21f). O relógio também anda em traço com a tinta desligada (é a contagem de
-  traços do documento) e no traço refeito pelo autoforma (F26), que seca um passo a mais.
+  Três ajustes medidos chegaram a isso (antes, o ligado custava até 2×): depósito em paralelo a
+  partir de 8 ladrilhos (com o limite 4, 200 px piorava: 0,34 contra 0,27 em série); célula que já
+  tem o máximo do carimbo é pulada; com `dry_pickup` 1 o plano nem é lido.
+- **Memória**: um ladrilho de umidade por ladrilho tocado (traço de 200 px por 2048 px: desfazer
+  4,0 → 8,0 MB). **Faixas em 8 bits**: com `dry_pickup` 1 é igual ao desligado; o dither não foi
+  necessário.
+- Limites: no coop, desfazer não devolve a umidade (ADR §6). A fita não grava umidade; o dedo não
+  usa a tinta molhada. O relógio anda também em traço com a tinta desligada e no traço refeito
+  pela forma automática (F26), que seca um passo a mais.
+
+### F21i — Um `.drawbrush` por pincel (2026-12-11; fechada em 2026-12-16)
+Os pincéis customizados ficam em `<config>/brushes/<id>.drawbrush`, mais `palette_order.json`.
+Ponta, quadros e textura vão **dentro** do arquivo. `io/brush_store` (sem Qt) e
+`io/brush_manager_disk.cpp`.
+- Gravação atômica só do pincel que mudou (com `.bak`); depois a ordem; por último os removidos.
+  Ilegível é lido do `.bak`; sem cura vira `.corrupt`. Entrada da ordem com pasta ou `..` é
+  ignorada. Migração do `draw_brushes.json` na 1ª abertura (o JSON vira `.bak`).
+- **Pacote `.drawbrushes`** (`io/brush_pack`): cabeçalho e **um** fluxo zlib nível 9 com os
+  `.drawbrush` inteiros. Tetos: 1024 pincéis, 256 MB descomprimidos, 128 MB de arquivo; entrada
+  ruim é pulada. "Importar" aceita o pacote; a paleta tem "Exportar Pincéis Personalizados".
+  Tamanho medido: os 12 pincéis reais do usuário 17 797 B → 1 156 B; 10 pincéis com ponta macia de
+  128 px 132 → 95 KB, de 512 px 1,35 → 1,24 MB; ponta granulada não comprime (1,95 MB). A
+  alternativa (máscaras já comprimidas dentro) perde com pontas grandes (128 px: 116 KB). Gravar
+  0,3 ms e ler 0,1 ms para os 12.
+- **Nada mais grava PNG (2026-12-16):** editor (`ForgetMaskFiles`), importação de
+  `.drawbrush`/`.drawbrushes`, de `.abr`/`.gbr`/`.gih`/`.kpp`/`.bundle` (`BrushTipFromQImage`) e
+  "Importar Textura" deixam a máscara só no preset. `brush_mask_png.*` saiu; `ImportBrushFile` e os
+  `Build*Presets` perderam o `tips_dir`. Pincel antigo que aponta para um PNG continua abrindo.
+- Testes `BrushEditorEngine/BrushStore` e `BrushPack`; `BrushEditor`, `AbrImport` e
+  `KritaBrushImport` conferem a máscara no preset e nenhum arquivo ao lado.
+- Limites: a janela do zlib é 32 KB (ponta grande repetida entre pincéis não é deduplicada);
+  exportar é "todos os personalizados"; "pincel procedural guarda só a receita" não foi feito.
 
 ### Editor de pincel, blocos 1–7 (o bloco 5 é a F21e)
 1. Ponta animada com quadros aleatórios ou em sequência (base das correntes).
@@ -492,40 +446,36 @@ Segurar parado no fim do traço vira reta, elipse, círculo, retângulo, quadrad
 quadrilátero em perspectiva. A decisão sai do `timestamp` dos eventos (I8); o timer só mostra o aviso.
 O 1º Ctrl+Z devolve o traço livre. Sem prévia da forma e com pressão constante.
 
----
+**F21 fechada em 2026-12-16** (editor de pincel completo, pedido de 2026-12-09): F21a–F21i e os
+blocos 1–7. Gate de toda sub-fase: parâmetro novo no padrão = traço bit a bit (GoldenReplay sem
+regenerar); pincel antigo abre igual; prévia e canvas geram os mesmos pixels.
 
-## F23 — Balde inteligente
+### F34 — Organizar pincéis e favoritos (F34a–F34f, 2026-12-14 a 2026-12-20)
+Pedido do usuário em 2026-12-09. Só interface e preferências: não muda pixels nem o coop.
+- **F34a** (2026-12-19): arrastar a célula do preset (`application/x-draw-brush-preset-id`) para
+  um botão da faixa muda a sub-ferramenta (`BrushPaletteWidget::MovePresetToCategory`); sobre outra
+  célula do mesmo tópico, reordena (`BrushManager::MovePreset`, `palette_order.json`).
+- **F34b — Ícone** (2026-12-20): `icon_key` no META do `.drawbrush` (ícones do tema,
+  `ui/brush/brush_icon_options.hpp`) ou imagem importada crua no chunk `ICON` (teto de 256 KB).
+  São exclusivos; se vierem os dois, a chave ganha. Sem ícone = amostra do traço.
+- **F34c — Favorito na barra** (2026-12-20): arrastar um pincel para a área livre da barra cria o
+  atalho; arrastar para fora remove; pincel apagado some. Ids estáveis no apêndice `DRAWFAV1` do
+  `settings.bin` (32 ids). O que não cabe na altura vai para o menu "…".
+- **F34d — Nome inteiro na paleta** (2026-12-14): `BrushCellLabelLines`, 1 ou 2 linhas pela
+  métrica da fonte, com "…" só no que sobrar.
+- **F34e — Uma lista só, reordenável** (2026-12-20): `ToolStripEntry`
+  (`ui/tool_panels/tool_strip_order.*`); ordem no apêndice `DRAWSTR1` (64 entradas, CRC). A barra
+  nunca perde uma ferramenta fixa.
+- **F34f — Menu do atalho e aba "Barra de ferramentas"** (2026-12-20): botão direito abre o menu;
+  atalho de teclado por pincel (`toolbar_shortcut` no META), recusado se for Tab/Espaço, de uma
+  ação de fábrica do app ou de outro pincel. Vale enquanto o pincel estiver na barra.
+- Testes: `BrushOrganization` [2]/[3]/[9]/[10]/[11] e `TestCellLabelLines`; `BrushFavorites` (13
+  verificações). GoldenReplay sem regenerar.
+- Limites: o gesto real do `QDrag` não é automatizado (o teste manda o MIME e o drop); presets
+  **embutidos** não são gravados em disco, então trocar o tópico de um embutido vale só na sessão;
+  arrastar uma fixa para fora não faz nada. Extras que não entraram: no ROADMAP.
 
-Detecta olhando outras camadas e escreve só na ativa. Código em `tools/bucket_*`.
-Com as opções no padrão, os pixels são os mesmos de antes.
-
-- **F23a**: respeita o bloqueio de transparência.
-- **F23b**: tolerância, borda suave e expandir/contrair, guardadas entre sessões.
-- **F23c**: origem camada atual, visíveis ou **referência** (compositor único; marca desfazível, num bit
-  livre do `.draw` e no coop).
-- **F23d**: fechar vãos de até 32 px.
-- **F23e**: gestos arrastar e laço, com um desfazer por gesto.
-- **F23f**: varinha mágica com a mesma detecção e opções próprias. A varinha detecta por padrão em
-  **todas as visíveis** (o caso comum: linha numa camada, cor noutra); **camada atual** e
-  **camadas de referência** continuam escolhíveis no painel.
-
-Limites: referência oculta não conta; a varinha não tem borda suave; no laço não vale fechar vãos.
-
----
-
-## F28–F30 — Conforto
-
-- **F28 — Ver em preto e branco** (`Ctrl+Shift+K`): filtro só na apresentação (I7); não muda pixels,
-  arquivo nem conta-gotas.
-- **F29 — Janela de referência**: imagem com zoom, giro e conta-gotas, sem tocar no documento.
-- **F30 — Cores recentes e paleta de imagem** (`DRAWPLT1`). Arrastar com Alt só registra a cor final.
-
-Junto vieram vários diálogos e a janela principal em Qt Designer (`.ui`), e o `startmain.cpp` dividido
-por assunto. Em `.ui`, o QSS do tema usa o nome `cancelBtn`, atribuído no código.
-
----
-
-## Desempenho
+## Desempenho e testes até a F20
 
 Medido em Release, Ryzen 9 7900 limitado a 1–2 threads quando indicado. Tudo com **mesmos pixels** de
 antes. Não verificado em máquina fraca de verdade nem no Windows.
@@ -553,13 +503,8 @@ Decisões que valem a pena lembrar:
   barato, e girado o Qt não pinta o recorte igual ao todo (até 3/255).
 - Vista girada: `DrawTileSeams` cobre as emendas entre ladrilhos. Em zoom 100% o deslocamento é
   arredondado uma vez, senão sobra 1 px de papel.
-- Medido e não aplicado: patch reduzido no Óleo Real (ficou mais lento), LTO (sem ganho), remover
-  ladrilho vazio no meio do traço (há leitores a auditar).
 
----
-
-## Testes, Windows e organização
-
+Testes, Windows e organização:
 - **Testes em grupos**: 3 executáveis (`test_suite_ui`, `net`, `engine`), cada teste ainda uma entrada
   do CTest em processo próprio; pequenos se juntam com `draw_suite_group`. Build Debug: 9,6 → 1,8 GB.
 - **Testes mais rápidos**: esperar pela condição, não por tempo fixo; comparar documentos com
@@ -569,246 +514,378 @@ Decisões que valem a pena lembrar:
 - **Organização**: formulários em `src/ui/forms/`, janela principal em `src/ui/main_window/`, e
   `src/ui` dividida por assunto. `Program/devtools/` é local, fora do git.
 
----
+## F22 — Liquify suave em várias camadas (F22a–F22d, 2026-12-17)
 
-## F53 — Contorno de traço e de grupo
+Contrato, limites declarados e o que falta (Wine, F22e, meta de fluidez) estão no ROADMAP.
 
-Pedido em 2026-12-15: o "efeito borda" do Clip Studio/Photoshop, em duas formas independentes.
+- **F22a — Motor** (`core/liquify/`, sem Qt): `liquify_field` (campo esparso, nós a cada 4 px, em
+  blocos de 32 KB), `liquify_brush` (empurrar, girar, encolher, inflar, restaurar e suavizar, 8 a
+  2000 px; cada carimbo **compõe** com o campo; sem seno/cosseno da biblioteca), `liquify_warp` +
+  `liquify_sampling` (reamostragem em inteiros, até 12 threads) e `liquify_session` (N camadas,
+  original por `ShareTiles`, desfaz gesto a gesto até 32, aplica como UM passo com `PushCompound`).
+  A máscara deforma junto; a umidade, pelo pixel mais próximo. Se outro caminho mexe no documento
+  com a sessão aberta, ela é aplicada antes (`HistoryManager::SetBeforeChangeHook`).
+- **F22b — Ferramenta** (`ToolId::Liquify`, `ToolCategory::Deform`, `tool.liquify` sem tecla de
+  fábrica; `ui/canvas/canvas_liquify_handler.*`): Enter, trocar de ferramenta ou de documento
+  aplica; Esc cancela; Ctrl+Z volta um gesto. Respeita seleção e bloqueios.
+- **F22c — Várias camadas**: os alvos de mover e transformar (F39a), ou "Todas as visíveis"
+  (`CollectVisibleRasterTargets`; pedido do usuário). Bloqueada e Linework ficam de fora (decisão
+  do usuário); oculta dentro do alvo deforma junto.
+- **F22d — Coop**, sem mudar o protocolo: ladrilhos prontos por `DELTA_SUBMIT`, um delta por
+  camada, aplicado ao soltar. `LiquifySession::Rebase` refaz a prévia sobre o que a sala escreveu.
+- Testes: `Liquify` (núcleo, hash fixo em [13]), `LiquifyUi`, `CoopLiquify` (4 cenários em TCP
+  local). G7: `core` 157 → 162 (cinco constantes nomeadas de `liquify_brush.hpp`).
 
-- **Base comum**: `core/border_effect.hpp` — `BorderEffect` (ligado, cor própria, largura em px,
-  dureza, opacidade). A mesma conta (`AlphaAt`) governa a queda da borda no pincel e no compositor.
-  Tudo desligado por padrão: sem escolha, traço e composição são bit a bit o de antes.
-- **Pincel**: opção no editor (`brush_param_catalog`, grupo "Contorno do Traço"), salva no preset
-  e enviada no coop (protocolo 7). O motor estampa a borda ANTES da tinta e a recorta pela cobertura
-  do próprio traço (`brush_engine_border.cpp`), então o contorno envolve a união dos carimbos em vez
-  de aparecer dentro dela. Cerdas e pintura na máscara ficam de fora nesta primeira versão.
-- **Grupo**: `Layer::Border()` é um efeito vivo; o compositor isola a pasta (`AddOutlinedFolderRef`),
-  compõe o conteúdo com margem, aplica a transformada de distância de `render/group_outline.cpp` e
-  cola o resultado na pilha. Nenhum pixel da camada é mudado; a assinatura de revisão inclui as
-  filhas, para pintar dentro do grupo invalidar o cache de projeção.
-- **Persistência e edição**: apêndice `DRAW_BORDER_1` no `.draw` (apêndices vazios de Linework e
-  umidade quando o documento não tem nenhum), um passo de desfazer por pasta, e estado/edits do
-  coop (`kEditBorder`) com a cor e todas as configurações.
-- Testes: `BorderStroke`, `GroupBorder` e `CoopBorder` nos conjuntos `BrushStrokeEngine`,
-  `LayersEngine` e `CoopModel`. CTest 49/49; G3 = 0.
+Medição (2026-12-17, Release, `liquify_bench_probe`; só o núcleo; canvas 4000×3000, cada camada com
+2048×2048 px pintados, gesto Empurrar de 60 eventos de 12 px; média por evento, pior entre
+parênteses). Campo da sessão: 0,25 a 0,59 MB.
 
-### Contorno de pasta: borda redonda e certa ao riscar (2026-12-15)
+| Camadas | Pincel | Uma thread | Até 12 threads | Aplicar | Passo de desfazer | Pico de RAM |
+|---|---|---|---|---|---|---|
+| 1 | 100 px | 0,25 ms (0,42) | 0,26 ms (0,63) | 0,8 ms | 4 MB | 25 MB |
+| 1 | 500 px | 4,56 ms (5,15) | 1,86 ms (2,70) | 1,8 ms | 9,5 MB | 33 MB |
+| 4 | 100 px | 0,95 ms (1,58) | 0,32 ms (0,90) | 2,6 ms | 16 MB | 86 MB |
+| 4 | 500 px | 17,84 ms (20,22) | 2,99 ms (3,94) | 6,7 ms | 38 MB | 115 MB |
+| 12 | 100 px | 2,67 ms (4,69) | 0,52 ms (2,65) | 8,8 ms | 48 MB | 246 MB |
+| 12 | 500 px | 51,91 ms (56,59) | 6,57 ms (9,94) | 19,3 ms | 114 MB | 328 MB |
 
-Relato do usuário (prints): o contorno de grupo saía serrilhado, com fresta clara entre o traço e
-a borda, e ao riscar ficava "reto", cortado; só ao aplicar o efeito ficava suave.
+## F23 — Balde inteligente
 
-**Causas e conserto:**
-- Distância chamfer 3×3 (octógono) e silhueta em `alpha >= 8` → `render/group_outline.cpp` usa a
-  distância euclidiana exata (Felzenszwalb, separável), silhueta em meia cobertura, a borda passa por
-  baixo da franja semitransparente do traço e a saída tem 1 px de antisserrilhado. `AlphaAt` (a conta
-  da borda do pincel) não mudou.
-- Ao riscar, só o trecho carimbado era recomposto: a borda até largura + 2 px em volta ficava velha.
-  `PendingDirtyTiles::Grow` cresce o trecho sujo por `CanvasOutlineReachPx` (maior alcance entre as
-  pastas visíveis com contorno; 0 sem nenhuma, então nada muda para quem não usa o efeito) e marca
-  os ladrilhos vizinhos; recompor tudo inclui os ladrilhos vizinhos sem conteúdo próprio.
+Detecta olhando outras camadas e escreve só na ativa. Código em `tools/bucket_*`.
+Com as opções no padrão, os pixels são os mesmos de antes.
 
-**Gate:** `GroupOutlineRepaint` (falha sem o conserto: a tela após o traço difere de recompor tudo);
-`GroupBorder` e `StrokeRepaint` sem mudança; 51/51. **Custo não medido:** a transformada exata por
-ladrilho com contorno durante o traço (só com contorno ligado).
+- **F23a**: respeita o bloqueio de transparência.
+- **F23b**: tolerância, borda suave e expandir/contrair, guardadas entre sessões.
+- **F23c**: origem camada atual, visíveis ou **referência** (compositor único; marca desfazível, num bit
+  livre do `.draw` e no coop).
+- **F23d**: fechar vãos de até 32 px.
+- **F23e**: gestos arrastar e laço, com um desfazer por gesto.
+- **F23f**: varinha mágica com a mesma detecção e opções próprias. A varinha detecta por padrão em
+  **todas as visíveis** (o caso comum: linha numa camada, cor noutra); **camada atual** e
+  **camadas de referência** continuam escolhíveis no painel.
 
-**Contorno em camada comum (2026-12-15, pedido do usuário):** o efeito deixou de ser só de pasta.
-`Renderer::AddOutlinedRef` (era `AddOutlinedFolderRef`) contorna uma camada usando ela mesma como
-conteúdo (sem modo e opacidade; esses vão na referência sintética, por cima da borda); camada
-contornada dentro de pasta contornada é contornada primeiro. A barra de propriedades e
-`LayerBatchActions::ApplyBorder` aceitam qualquer camada; `.draw`, coop e histórico já eram por
-camada. **Gate:** `GroupBorder` testes 5 e 6 (camada na raiz igual a dentro de pasta sem efeito,
-opacidade por cima, pasta por fora da camada).
+Limites: referência oculta não conta; a varinha não tem borda suave; no laço, fechar vãos só com a caixa
+descrita abaixo.
 
----
+- **Laço: fechar formas abertas (2026-12-16).** Caixa "Fechar formas abertas", só no modo Laço
+  (`BucketSettings::lasso_close_gaps`, no bit alto do byte do gesto; build anterior volta ao
+  Clique). `ForEachSealedRegion` (`tools/bucket_detect.cpp`) veda o pintável uma vez para o laço
+  inteiro. Desligada, o laço é o de antes. Testes 5 e 6 de `BucketGestures`. Não medido num laço
+  grande (é um `SealGaps` sobre a caixa do laço).
 
-## F38 — Visibilidade em grupos aninhados
+## F24 — PSD: abrir e salvar (2026-12-14)
 
-Bug relatado em 2026-12-11: ocultar o grupo de cima não ocultava os grupos e camadas dentro dele.
-Entregue em 2026-12-13.
+- **Leitor** (`io/psd_reader.*`, `psd_layer_parser.*`, `psd_channel_decoder.*`): RGB, cinza,
+  indexado, CMYK e bitmap em 1/8/16 bits; RAW, PackBits, ZIP e ZIP com predição; camadas, pastas
+  (`lsct`), nome Unicode, opacidade, recorte, visibilidade, trava de transparência, máscara e
+  imagem achatada. 16 bits pelo bloco `Lr16`. Camada que passa da borda é recortada ao canvas;
+  seção de camadas corrompida abre a imagem achatada com aviso no log.
+- **Arquivo grande**: o PSD é mapeado na memória (`io/mapped_file.*`), sem teto de 512 MB (784 MB:
+  11 camadas em 608 ms); o limite por canal é o do formato (30000² em 16 bits), conferido contra o
+  que o arquivo guarda (ZIP ≤ 1032:1, PackBits ≤ 64:1); os arquivos de antes abrem 5–20% mais
+  rápidos. Limite: arquivo encurtado por outro
+  programa durante a leitura derruba o processo no Linux (SIGBUS).
+- **PSD do SAI**: opacidade pelo `iOpa` (produto com a do registro); modo novo
+  `BlendMode::LinearLight` (`lLit`, o Shade/Shine do SAI); Adição, Sombra, Subexposição e Luz
+  linear com a opacidade antes do corte (`BlendMath::CompositeFadeThenClamp`); a Sombra virou
+  Queimar linear (`lbrn`). Modo novo `BlendMode::Hue` (`blend_row_recolor.cpp`, SSE2 igual à
+  referência). `lumi` abre como Normal. **Muda** o resultado das camadas Sombra/Adição/Subexposição
+  translúcidas dos `.draw` já salvos.
+- **Gravador** (`io/psd_writer.*`, `psd_layer_writer.*`, `psd_layer_record_writer.*`,
+  `psd_format.hpp`): RGB 8 bits, pastas, modos de luz com a opacidade no `iOpa`, máscara invertida,
+  imagem achatada com alfa e sem papel, montada faixa a faixa. Aviso antes de salvar
+  (`ui/document/save_format_warnings.*`): Linework, Binário, Cor da Camada, papel não branco; lado
+  > 30000 px recusado. "Salvar" de documento aberto de `.kra`/`.sai`/`.webp` vai para "Salvar
+  como".
+- Testes `PsdReader` e `PsdWriter` (conjunto `FileReaders`).
 
-- `core/layer_tree.*`: `ResolveEffectiveLayerState` sobe por `ParentFolderId()` até a raiz, com teto
-  de `kMaxFolderDepth` e sem repetir pasta (um ciclo não trava e cada pasta conta uma vez).
-- Usado em `Renderer::ResolveTileLayers` (uma vez por camada, fora do laço de pixel), em
-  `CollectVisibleActiveTiles` e em `Canvas::SampleCompositedPixel` (o conta-gotas ignorava grupos
-  por inteiro).
-- **Decisão: a opacidade é o produto da cadeia inteira.** Antes só a pasta-mãe direta contava. Com
-  um nível só o resultado é o mesmo, bit a bit; com grupo dentro de grupo e opacidade abaixo de
-  100% no de cima, a imagem mudou (fica como a árvore diz).
-- Nenhum campo novo no `.draw`, no `.sai2` nem no coop: a visibilidade efetiva é derivada da árvore.
-- Testes: `LayerTree` (compositor, conta-gotas, ciclo) e `GroupGesturesUi` [1] (tela). Passam também
-  no Windows/Wine (suíte inteira em 2026-12-14).
-- Em aberto, nas pendências do roadmap: sessão de coop com grupo aninhado; pintar em camada de
-  grupo oculto segue permitido.
+| Medição (2026-12-14) | Resultado |
+|---|---|
+| Escrita por trecho de linha (PSD 2700×4800 de 104 MB; sintético 5000² com 10 camadas) | 751 → 414 ms; 2070 → 901 ms, mesmos hashes |
+| Erro médio por canal contra a imagem achatada, 11 PSDs de ilustradora | Lainuura 50,4 → 0,37; Simon Archer 8,4 → 0,25; Arillyth 10,6 → 0,21; Britte 3,7 → 0,38; Lilim 32,35 → 0,12; 9 de 11 abaixo de 0,4 |
+| Mistura 256², opacidade 0,6 | Adição 0,109 → 0,106 ms; Sombra 0,133 → 0,116; Subexposição 0,168 → 0,144 |
+| Abrir → salvar → reabrir os 11 PSDs | 0 camadas diferentes; achatada = composição (erro 0); 0,6–1,5 s por arquivo (Lainuura 3670×4500, 11 camadas: 540 ms, 76 MB contra 78 MB do original) |
 
----
+Conferido fora do DRAW: ImageMagick, PIL e Krita leem os arquivos (a camada Binária vai como
+Normal, com aviso). O que falta (PSB, 16 bits na gravação etc.) está no ROADMAP.
 
-## F47 — Digitar o tamanho do pincel [ENTREGUE em 2026-12-13]
+## F25 — Máscara de camada: primeira versão (2026-12-12; em estado inicial)
 
-Pedido do usuário em 2026-12-12: "ao invez de apenas sliders verificar a possibilidade de escrever o
-tamanho do pincel manualmente". Peso P. Só interface e preferência: não muda pixels (I8) nem o undo.
+O usuário avaliou em 2026-12-13 que ainda precisa de muita edição: a frente segue aberta no
+ROADMAP, com as decisões e os limites.
 
-Objetivo: digitar o tamanho em px no painel de ferramentas (e onde o mesmo controle aparecer),
-mantendo slider, presets e atalhos sincronizados.
+- **Por que "quanto esconde":** mover, redimensionar e recortar tratam área vazia como zero; com o
+  alfa lido como "quanto aparece", deslocar esconderia faixas. Nenhum arquivo gravado trazia
+  máscara, então não houve migração.
+- Compositor: `HideRowAlpha` (SSE2 e referência) em `render/blend_row_source.cpp`. Medido (camada
+  2048², um trabalhador, melhor de 9): com máscara 8,05–8,93 → 8,22–8,43 ms; sem máscara
+  1,47–1,87 → 1,48–1,63 ms. Sem diferença mensurável.
+- Núcleo (`core/layer_mask.*`): criar, criar pela seleção, excluir e aplicar, um item de desfazer
+  cada. Histórico: `old_mask_tiles`/`new_mask_tiles`/`mask_toggle`.
+- Motor: `BrushEngine::SetPaintsMask`; o carimbo leva o alfa da máscara em direção a 255 −
+  luminância da cor (`brush/brush_tile_stamper_mask.cpp`, `StampTile_MaskValue`). Desligado, o
+  caminho é o de antes.
+- Painel de camadas: botão da máscara na linha e itens no menu de contexto.
+- Correções que vieram junto: o desfazer do Mover devolve a máscara; mesclar abaixo leva as
+  máscaras em conta; o conta-gotas não lê o que a máscara esconde.
+- **Ctrl+T (2026-12-15):** o gesto guarda o id da camada (`TransformTool::TargetLayerId`; antes
+  resolvia `ActiveLayer()` na hora, reproduzido no teste 6 do `LayerMaskUi`); a máscara vai junto
+  com a mesma matriz (`CaptureLayerPlanes`/`PlaceLayerMask`, teste 5); a tinta molhada do trecho
+  seca.
+- Testes `LayerMask` e `LayerMaskUi`.
 
-**Ponto de partida** (conferido no código em 2026-12-12):
-- O tamanho no painel é uma linha de `BuildSliderRow` com título, um `QLabel` de valor (largura fixa
-  46) e um `QSlider` de 0 a 1000 (`ui/tool_panels/tool_panel_sections.cpp:69-110`,
-  `tool_panel_widget.cpp:111-117`). O valor é logarítmico: 0,5 a 5000 px (`SliderToBrushSize`/
-  `BrushSizeToSlider`, `tool_panel_widget.cpp:203-213`).
-- O `QLabel` só mostra o número; não aceita digitação. Presets (`OnSizePresetClicked`), slider
-  (`OnSizeChanged`) e teclado (`CanvasKeyHandler::StepBrushSize`) já convergem para `params_.size` e
-  `PersistActiveParams()` — o campo novo deve entrar no mesmo caminho.
-- No editor de pincel o mesmo parâmetro já tem slider **e** `QDoubleSpinBox`
-  (`ui/brush/brush_param_form.cpp:111-128`); o padrão pode ser reusado no painel.
-- O `BrushMaskPanel` também tem `QSpinBox` de tamanho (`ui/forms/brush_mask_panel.ui:65`), mas é a
-  máscara do pincel, não o tamanho do traço.
+## F28–F30 — Conforto
 
-**Sub-fases:**
-- [x] **F47a — Campo no painel.** Trocar o `QLabel` do tamanho por um `QDoubleSpinBox` (ou
-  acrescentar um ao lado) com faixa 0,5–5000, uma casa decimal abaixo de 10 e inteiro acima; Enter
-  e perda de foco aplicam; valor inválido volta ao atual; fora da faixa, limita.
-- [x] **F47b — Sincronizar tudo.** Slider (mapeamento log), presets, `[`/`]`, roda/gestos e troca de
-  preset atualizam o campo; digitar atualiza slider, rótulo e `params_.size` uma vez só (sem eco).
-- [x] **F47c — Onde mais aparecer.** Conferir o painel compacto, o modo imersivo e o editor de
-  pincel; nenhum caminho duplica a fonte de verdade.
+- **F28 — Ver em preto e branco** (`Ctrl+Shift+K`): filtro só na apresentação (I7); não muda pixels,
+  arquivo nem conta-gotas.
+- **F29 — Janela de referência**: imagem com zoom, giro e conta-gotas, sem tocar no documento.
+- **F30 — Cores recentes e paleta de imagem** (`DRAWPLT1`). Arrastar com Alt só registra a cor final.
 
-**Entregue em 2026-12-13 (F47a e F47b), a pedido do usuário** ("deixa os sliders igual aos de
-RGB, dá para escrever o número; a caixa um pouco maior, principalmente pelo tamanho"):
-- `SliderValueEdit` (`ui/tool_panels/slider_value_edit.*`): caixa de 58 px no lugar do rótulo de
-  46 px. Enter ou sair da caixa aplica; Esc, vazio ou inválido volta ao valor de antes; letras não
-  entram; depois de aplicar o foco sai da caixa, para os atalhos do teclado voltarem a valer.
-- Vale em **todas** as linhas de `ToolPanelSections::BuildSliderRow`, não só no tamanho: sliders
-  do pincel, tinta própria do dedo, balde/varinha e espessura do Linework. Nelas o número digitado
-  é o valor do slider, arredondado e limitado à faixa.
-- O tamanho é digitado em px (`ToolPanelWidget::OnSizeTyped`, `tool_panel_size_input.cpp`), com
-  vírgula ou ponto, limitado a `kMinBrushSizePx`–`kMaxBrushSizePx` e na mesma grade do slider (uma
-  casa decimal abaixo de 10, inteiro a partir daí). Entra pelo caminho dos botões de tamanho: um
-  `paramsChanged`, sem eco do slider.
-- Teste `BrushValueTyping` (teclado, duas larguras de painel). CTest 102/102; G7 da `ui` sem
-  crescimento (1142 antes e depois).
-- **F47c conferida em 2026-12-13, sem mudança de código:** o tamanho do pincel só aparece no
-  painel de ferramentas (caixa nova) e no editor de pincel, onde todo parâmetro numérico já tem
-  slider e `QDoubleSpinBox` (`ui/brush/brush_param_form.cpp`). A faixa de ferramentas só tem os
-  botões das ferramentas e o modo imersivo só esconde painéis: nenhum dos dois mostra o tamanho.
-- **Não conferido:** também não
-  testado com o app aberto nem no Windows/Wine.
+Junto vieram vários diálogos e a janela principal em Qt Designer (`.ui`), e o `startmain.cpp` dividido
+por assunto. Em `.ui`, o QSS do tema usa o nome `cancelBtn`, atribuído no código.
 
-**Gate de saída:**
-- Digitar `20` + Enter e `2,5` + Enter resulta exatamente nesses tamanhos; slider e traço acompanham.
-- Texto inválido, vazio ou fora da faixa não deixa o estado inconsistente; trocar de pincel
-  recarrega o valor certo.
-- Teste de UI por eventos de teclado/mouse, em duas larguras do painel; GoldenReplay sem regenerar.
+**Cores recentes (2026-12-17 e 2026-12-19):** regras em `agents/09_color_system_specialist.md`; a
+aba virou painel próprio (`DockRecentColors`). Corrigido: a gravação atrasada das preferências
+regravava o arquivo inteiro e apagava o que outra janela tinha gravado
+(`UserSettingsStore::SaveDelayedFields` troca só os campos dela). Corrigido em 2026-12-19: o painel
+piscava ao encolher (`ColumnsThatFit` usa a largura do `QScrollArea` com a barra sempre
+descontada). Testes `RecentColorsUi`, `UserSettings` [8], `ColorPalette` [4]. Limite: com duas
+janelas, a lista é a da última que gravou.
 
----
+## F36 — Atalhos de conforto (2026-12-12)
 
-## F49 — Curva de pressão global da caneta [ENTREGUE em 2026-12-14]
+- **F36a — Setas movem**: ações `Nudge*` no registry (1 px; Shift = 10 px, `kNudgeStepPx`/
+  `kNudgeLargeStepPx`), `CanvasKeyHandler::Nudge` e `TransformTool::Nudge`. No Ctrl+T os toques
+  entram no mesmo passo de desfazer. Testes `ShortcutsUi` [6], `ShortcutRegistry` [10],
+  `ToolsSuite` [5].
+- `TransformTool::Cancel` devolve os ladrilhos guardados no `Begin`, byte a byte (antes recolava
+  imagem pré-multiplicada e `ShortcutsUi` falhava 3 em 10 execuções; depois, 20 seguidas passaram).
+- **F36b**: `BrushSizeDown`/`BrushSizeUp` no registry com `[`/`]` (passo multiplicativo
+  0,85/1,18); vieram junto dureza (`Shift+[`/`Shift+]`) e densidade (`1`…`0`). A nota da
+  F12 que lista `[`/`]` entre os atalhos fixos é anterior a isto.
+- **F36c — Ctrl+Alt + arrastar**: `CanvasBrushDragHandler`, `NavMode::BrushAdjust`. Vertical =
+  tamanho (20 px de tela = um passo de `]`), horizontal = **densidade** (0,5% por px), folga de
+  4 px por eixo. Sentido de cada eixo em Preferências → Teclas e caneta (anexo de entrada do
+  `settings.bin`, v2). Teste `BrushDragUi`.
 
-**Entregue (2026-12-14).** Decisões tomadas pelo agente (o usuário escolheu a frente sem pedir outra
-coisa): **uma curva só**, para todas as mesas (o Qt não identifica a mesa do mesmo jeito no Windows
-Ink, no WinTab e no Wine), com **até 8 pontos**, o mesmo modelo e o mesmo editor dos sensores do
-pincel (`EvaluateCurve`, `BrushCurveEditor`), pontas presas em x = 0 e x = 1.
-- Modelo em `brush/pressure_curve.*` (sem Qt): fábrica = reta y = x, que devolve a pressão
-  **sem conta nenhuma** (bit a bit); presets Suave e Firme em porcentagens inteiras (G7 não sobe).
-- Aplicada em `CanvasPointerHandler` só nos eventos de mesa, no valor que vai para
-  `ProcessStrokeInput` (e no nó do Linework); "caneta encostada" segue sendo a pressão crua > 0,
-  então uma curva que leve o começo a zero não corta o traço. Mouse não passa pela curva. O
-  airbrush parado repete o último ponto já ajustado (não aplica duas vezes).
-- Persistência: anexo próprio `DRAWPRS1` no fim do `settings.bin`, depois dos recentes (que
-  ganharam `ChunkBytes`); fábrica não escreve nada; CRC errado ou curva inválida = fábrica, sem
-  mexer no resto. Mora em `InputSettings::pressure_curve` para chegar ao canvas pelo mesmo caminho
-  das teclas; tabela de teclas inválida não apaga a curva.
-- Preferências → Pressão da caneta (`ui/preferences/pressure_preferences_page.*` e
-  `pressure_test_pad.*`): editor, Linear/Suave/Firme e campo de teste com as duas pressões.
-- Gate: GoldenReplay passa sem regenerar; teste `PressureCurveUi` (janela real: com uma curva
-  plana em 30%, apertar a 90% pinta igual a apertar a 30%; mouse igual com e sem curva; ida e
-  volta e corrupção do anexo; página); G3 = 0; G5 sem arquivo novo acima de 400; G7 igual ao
-  HEAD. `WorkspaceProfilesUi` e `ThemeEditor` passaram a contar 7 abas nas Preferências.
-- **Não conferido:** numa mesa de verdade (os testes mandam eventos de caneta sintéticos) e no
-  coop com duas máquinas (o coop recebe o `StrokePoint` pronto, como a régua da F41).
+## F38 — Visibilidade em grupos aninhados (2026-12-13)
 
-**Ponto de partida** (conferido no código em 2026-12-12):
-- A pressão chega em `CanvasPointerHandler::HandleTabletEvent` (`ev.pressure = event->pressure()`,
-  `ui/canvas/canvas_pointer_handler.cpp:313`) e vira `StrokePoint` em
-  `CanvasStrokeHandler::ProcessStrokeInput` (`ui/canvas/canvas_stroke_handler.cpp:210`), o mesmo
-  ponto único onde a régua (F41) encaixa o traço.
-- Só existe curva **por pincel** (sensores do editor, F21); não há ajuste geral da mesa. Busca por
-  `pressure_curve`/`PressureCurve`/"calibra" em `src/`: nada.
-- A página Preferências → Teclas e caneta (`ui/preferences/input_preferences_page.*`) e o anexo
-  de entrada do `settings.bin` (`io/user_settings_input_io.*`, v2) são o lugar natural.
+Ocultar o grupo de cima não ocultava o que estava dentro. `ResolveEffectiveLayerState`
+(`core/layer_tree.*`) sobe por `ParentFolderId()` até a raiz, com teto `kMaxFolderDepth` e sem
+repetir pasta. Usado em `Renderer::ResolveTileLayers`, `CollectVisibleActiveTiles` e
+`Canvas::SampleCompositedPixel`. **Decisão: a opacidade é o produto da cadeia inteira** (com grupo
+dentro de grupo e opacidade abaixo de 100% no de cima, a imagem mudou). Nenhum campo novo em
+arquivo nem no coop. Testes `LayerTree` e `GroupGesturesUi` [1]; passam no Wine (2026-12-14).
 
-**Entrega:** uma curva (poucos pontos, ou "suave ↔ dura" num controle só) aplicada à pressão antes
-do `StrokePoint`, com um campo de teste na própria página. **Gate:** curva de fábrica = mesmos
-pixels de hoje (GoldenReplay sem regenerar); curva alterada muda o traço igual no replay e nos dois
-lados do coop (o ponto já sai ajustado); persiste entre aberturas; G3 = 0. **Decidir antes:** curva
-por mesa/dispositivo ou uma só; quantos pontos.
+## F39 — Mover e transformar grupo / várias camadas (F39a–c em 2026-12-13; F39d em 2026-12-16)
 
----
+- **Alvos** (`CollectGestureTargets`, `core/layer_tree.*`): a camada ativa e as marcadas no painel;
+  onde uma é grupo, entra tudo o que está dentro, subgrupos incluídos
+  (`CanvasSelectionHandler::SetLayerSelectionProvider`).
+- **Um passo de desfazer por gesto**: `HistoryType::Compound` e `BeginBatch/EndBatch`;
+  `DocumentTransaction::Commit` empilha um passo mesmo tocando várias camadas.
+- **Mover** (`tools/move_tool.*`): o mesmo deslocamento em todos os alvos, com máscara e umidade.
+- **Ctrl+T** (`tools/transform_tool_group.cpp`): a prévia é a composição dos alvos
+  (`Renderer::ComposeTileStraight`); no Confirm cada camada é transformada com a MESMA matriz. As
+  camadas continuam separadas (caminho A).
+- **Coop (F39d)**, sem mensagem nova: um `DELTA_SUBMIT` por camada. O gesto só começa se quem o
+  faz pode editar todas as camadas e nenhuma tem máscara. O Ctrl+Z da sala desfaz o gesto inteiro
+  (`CoopUndoUnits`, `net/coop_undo_units.hpp`).
+- Decisões: camada **oculta** dentro do alvo viaja junto; **bloqueada** fica; **Linework** fica de
+  fora; ordem de baixo para cima. A opção C (nó não destrutivo) ficou adiada, no ROADMAP.
+- Testes `GroupGesturesUi` (mesmos bytes da transformação camada a camada), `CoopGroupGesture`,
+  `CoopEditUi` [6].
+- Limites: no Ctrl+T a umidade não acompanha (seca); na sala, se outra pessoa mexer numa das
+  camadas, o desfazer dela é recusado e o das outras vale.
 
-## F50 — Abrir recente [ENTREGUE em 2026-12-13]
+## F40 — Pincéis por tópico e tags: primeira entrega (2026-12-12)
 
-**Entregue:** submenu "Abrir recente" no menu Arquivo, logo depois de Abrir
-(`ui/main_window/recent_files_menu.*`), com os últimos **10** caminhos e "Limpar lista". A lista
-fica no apêndice `DRAWREC1` do `settings.bin` (`io/user_settings_recent_io.*`), o mais recente em
-cima e sem repetição. Abrir (menu, arrastar ou o próprio submenu), Salvar como e Importar imagem
-alimentam a lista. Arquivo que não está mais no lugar sai da lista com um aviso, sem tentar abrir.
-"Restaurar padrões" não apaga a lista (é histórico do usuário, como as cores recentes).
-**Decidido:** 10 itens; documento recebido de sala do coop não entra (não tem arquivo).
-**Não coberto por teste:** o Salvar como (abre diálogo do sistema); usa a mesma chamada dos outros.
-Teste `RecentFilesUi`.
+`BrushPreset` ganhou `tool_category` (ids estáveis `pen`, `brush`, `eraser`...; desconhecido cai em
+Brush, `core/tool_category.hpp`) e `tags` (até 16, 32 caracteres), no `META` do `.drawbrush`.
+Embutidos separados por tópico. Paleta com busca por nome/tag sem acentos
+(`brush_palette_filter.cpp`) e filtro por tag; criar nasce no tópico aberto, importar continua em
+Pincel. Editor com **Sub-ferramenta** e **Tags**. Preset de borracha não vira o "último traço" do
+E. Teste `test_brush_organization`. O resto da F40 está no ROADMAP.
 
-**Ponto de partida:** o menu Arquivo tem Novo, Abrir, Importar imagem, Salvar, Salvar como,
-Exportar, Fechar aba e Sair (`ui/forms/*.ui`); não há lista de recentes nem nada com esse nome em
-`src/`. Abrir passa por `StartMain::OnOpenFile` e pelo `DocumentController`.
+## F41 — Guias e simetria (F27 e F31; 2026-12-12 e 2026-12-17)
 
-**Entrega:** submenu "Abrir recente" com os últimos N caminhos e "Limpar lista". **Gate:** abrir,
-salvar como e importar atualizam a lista; arquivo apagado ou movido some da lista com aviso, sem
-travar; a lista persiste (anexo próprio no `settings.bin`, no padrão dos anexos F23b/F26/F37);
-teste de UI. **Decidir antes:** quantos itens; se documentos de sala do coop entram.
+- **Régua e perspectiva (F41c/F41d).** Ferramenta **Régua** (`ToolId::Ruler`, categoria `Guide`;
+  atalhos `tool.ruler` e `paint.toggle_guide`, sem tecla de fábrica). Tipos: régua reta (traços
+  paralelos à régua), régua livre (`GuideKind::RulerOnLine`, o traço corre sobre a régua) e
+  perspectiva de 1, 2 e 3 pontos (a direção é a linha de fuga mais alinhada, decidida depois de
+  6 px e travada). Modelo em `tools/stroke_guide.*`; canvas em
+  `ui/canvas/canvas_guide_handler.*`. O encaixe é uma chamada em
+  `CanvasStrokeHandler::ProcessStrokeInput`, antes do `StrokePoint`: motor, replay e coop recebem
+  o ponto já encaixado. Teste `GuideUi`.
+- **Simetria local (F41e).** Espelhos, quatro cantos, radial (2 a 16) e espelho livre
+  (`SymmetryMode::FreeLines`, 1 a 8 linhas) em Propriedades [Régua]; atalho
+  `paint.toggle_symmetry`. Cada cópia tem um `BrushEngine` próprio
+  (`ui/canvas/canvas_symmetry_handler.*`, `tools/stroke_symmetry.*`), na ordem original → cópias.
+  Um gesto = um passo. Teste `SymmetryUi`.
+  Medição (2026-12-12, Debug `-O3`, caneta de 10 px, 61 pontos, 346 carimbos, melhor de 5): 1
+  traço 2,07 ms · 2 traços 2,81 · 8 traços 7,68 · 16 traços 13,64 (~0,75 ms por cópia).
+- **Simetria na sala (F41f, 2026-12-17, protocolo 9).** A cópia virou tipo do motor
+  (`brush/stroke_copy.*`); `STROKE_BEGIN` leva o centro e as cópias; o anfitrião (`CoopAuthority`)
+  tem um motor por cópia e fecha o gesto num commit só. Testes `CoopSymmetry` e `SymmetryUi` [7].
+- Limites e o que falta (replay, régua curva, board): no ROADMAP.
 
----
+## F42 — Exportação: PNG transparente e camada por camada (2026-12-16)
 
-## F62 — Painéis do pincel separados [ENTREGUE em 2026-12-15]
+- **F42a**: diálogo "Exportar Imagem" (`ui/dialogs/export_dialog`, `ui/document/document_export.cpp`)
+  com formato e "Fundo transparente" (só PNG); última escolha no apêndice `DRAWEXP1`
+  (`io/user_settings_export_io`). **Correção achada:** o papel nunca entrava na exportação (o
+  compositor o apagava); agora entra depois, por baixo (`PutPaperUnder`, `io/image_exporter.cpp`).
+  GoldenReplay e o golden do Linework **não foram regenerados**: pedem "sem papel" explicitamente.
+- **F42b**: decisões do usuário — escolher no diálogo (visíveis, todas ou selecionadas), pasta
+  vira prefixo no nome, cada arquivo como aparece (opacidade e máscara aplicadas, em Normal),
+  liberado na sala. Motor em `io/layer_export` (`PlanLayerExport`, `RenderLayerToRgba`,
+  `ExportLayersToFolder`). A pilha dos arquivos recompõe a imagem com diferença ≤ 2 por canal.
+  Teste `ExportUi`.
 
-Pedido do usuário em 2026-12-15 (imagem com linhas verdes): separar o painel Ferramentas em grupos
-que dá para esconder, mover, pôr em abas, soltar e redimensionar, "como janelinhas".
+## F43 — Seletor de cor em vários formatos (F43a–F43d, 2026-12-13)
 
-**Entregue:**
-- O painel Ferramentas virou quatro painéis (`QDockWidget`) e uma barra: **Ferramentas** (lista de
-  pincéis, que estica com o painel), **Estabilizador** (com os tamanhos rápidos), **Básico** (tamanho,
-  tam. mínimo, densidade, dens. mínima, dureza; nas outras ferramentas, as opções delas) e **Mais**
-  (espaçamento, ângulo, mistura, diluição, persistência e o modo de mistura). Os ícones das
-  ferramentas foram para a barra vertical "Ícones das ferramentas" (`ToolBarTools`), da altura da
-  janela, que vai para a esquerda ou a direita, solta ou fecha.
-- Ferramenta sem opções num painel: o painel fica no lugar com "Sem opções de pincel para esta
-  ferramenta." (dentro do painel Ferramentas, como nos testes que montam só o `ToolPanelWidget`, a
-  parte some como antes).
-- Visualização → Painéis: liga/desliga cada painel e a barra, e "Arrumar painéis como de fábrica".
-- Abrir sem layout salvo: Ferramentas, Estabilizador e Básico com a altura do conteúdo, o Mais com
-  o resto. Layout salvo antes desta versão abre com os painéis novos no lugar de fábrica.
-- O arranjo é o `saveState()` de sempre: vai no `draw_layout.bin` e nos perfis; o TAB esconde e
-  devolve os painéis novos como os outros.
-- Código: `tool_panels/tool_panel_page.*` (a parte e a área com rolagem que pede a altura do
-  conteúdo), `tool_panels/tool_panel_parts.cpp` (montagem e `DetachPart`), docks no `startmain.ui`
-  e em `WindowLayoutBuilder::SetupBrushPartDocks`/`ApplyFactoryDockHeights`.
+`ColorWheelShape` no apêndice `DRAWCLR1` (`io/user_settings_color_io.*`). Geometria sem estado em
+`ui/color/color_wheel_geometry.*`, pintura em `color_wheel_paint.cpp`, menu e arraste em
+`color_wheel_shapes.cpp`. Os sliders RGB/HSV ficam debaixo da roda; o painel tem as abas Roda,
+Navegador e Recentes. Cor pelo teclado: seis ações editáveis (`ColorWheelWidget::StepColor`, passo
+de 5° ou 5%). Decisões: triângulo em HSV com orientação fixa; **esfera** cromática (matiz no
+ângulo, saturação no raio) com barra de valor; quadrado com barra de matiz ao lado. Teste
+`ColorWheelShapes`. G7 da `ui`: 1175 → 1141.
 
-**Gate:** `ToolPanelDocksUi` (fábrica, aviso, controles ligados ao pincel, abas, menu, arranjo de
-fábrica, TAB, reabrir o programa e layout antigo); `UiInteractions` (janela cabe em 600 px de
-altura mínima) sem afrouxar; 50/50; G3 = 0, G5 sem arquivo novo acima de 400, G7 igual ao HEAD
-(ui 1065). **Não verificado:** no Windows/Wine e com tema diferente do padrão.
+## F44 — Redimensionar o canvas: primeira versão (2026-12-12)
 
----
+`Canvas::ResizeCanvas`, `Canvas::SetDPI`, `CanvasAnchor` (`core/canvas_resize.cpp`); retrato em
+`CropCanvasData` (`CaptureCanvasSizeSnapshot`/`ApplyCanvasSizeSnapshot`,
+`HistoryManager::RecordCanvasResize`); `ui/canvas/canvas_resize_handler.cpp`,
+`ui/document/document_resize.cpp` e a ação **Imagem → Tamanho do Canvas...** (`NewCanvasDialog`
+reusado). Crescer revela área transparente; diminuir recorta raster, máscara e umidade no pixel;
+Linework é re-rasterizado. Bloqueado em sala. Testes `CanvasResize` (14 casos) e `UiInteractions`.
+
+## F45, F48 e F59 — Entrada da caneta (2026-12-12 e 2026-12-14)
+
+Nenhuma foi conferida em mesa de verdade: seguem abertas no ROADMAP.
+- **F45 — Windows Ink**: `InputDiagnostics` (`ui/canvas/canvas_input_filter.cpp`,
+  `DRAW_INPUT_LOG=1`); `CanvasWidget::event` descarta `Touch*` e `ShouldIgnoreMouse` descarta o
+  mouse vindo de `TouchScreen` e a cópia da caneta (só clique/arrasto: o hover do Ink chega como
+  mouse e move o anel); `DisableWindowsInkFeedback` (`ui/common/windows_ink_feedback.cpp`, só
+  `_WIN32`). Teste `InputFilter`.
+- **F48 — Modificadoras e botões da caneta**: `ModifierSettings` e `PenButtonSettings` em
+  `io/user_settings_input_io` (anexo `DRAWINP1`); `CanvasWidget::ModifierHeld`,
+  `CanvasPointerHandler::HandlePenButton`, `KeymapManager::Trigger`; aba "Teclas e caneta". Decisão
+  do usuário: botão direito da caneta = Nenhum de fábrica, o do meio = Mão. Botão lateral nunca
+  pinta. Teste `PenButtonsUi`.
+- **F59 — WinTab**: `InputSettings::use_wintab` e a caixa "Usar WinTab" (só no Windows);
+  `ApplyWinTabPreference` chama `QWindowsApplication::setWinTabEnabled`; `draw_ui` liga
+  `Qt6::GuiPrivate` apenas em `WIN32`.
+
+## F46 — Abrir documentos `.kra` do Krita (2026-12-15)
+
+`io/kra_reader.cpp` + `io/kra_tile_decoder.cpp`, ligados ao `FileManager::OpenDocument`. As camadas
+do Krita são ladrilhos 64×64 em LZF ou crus (RGBA/RGBA16/GRAYA/GRAYA16); o XML é lido em `io/`, sem
+Qt. Abre dimensões, DPI, camadas de pintura, pastas aninhadas, nome, visibilidade, opacidade,
+travar transparência, modos de mesclagem por tabela (desconhecido = Normal) e a máscara de
+transparência. Camadas vetoriais, de filtro, de preenchimento, clone e de arquivo ficam de fora
+com um aviso único ao abrir (`DrawLoadReport::unsupported_items`, `ui/document/open_warnings.cpp`).
+Somente leitura. Teste `KraReader` (sintético com pasta, máscara, Multiply, ladrilhos NONE e LZF;
+zip corrompido). O teste do resto do gate está no ROADMAP.
+
+## F47 — Digitar o valor nos sliders do pincel (2026-12-13)
+
+`SliderValueEdit` (`ui/tool_panels/slider_value_edit.*`): caixa de 58 px no lugar do rótulo, em
+**todas** as linhas de `ToolPanelSections::BuildSliderRow`. Enter ou sair aplica; Esc, vazio ou
+inválido volta; depois de aplicar o foco sai da caixa. O tamanho é digitado em px
+(`ToolPanelWidget::OnSizeTyped`), com vírgula ou ponto, limitado a
+`kMinBrushSizePx`–`kMaxBrushSizePx`. Teste `BrushValueTyping`. Não conferido com o app aberto nem
+no Wine.
+
+## F49 — Curva de pressão global da caneta (2026-12-14)
+
+**Uma curva só**, para todas as mesas, com até 8 pontos, no modelo dos sensores do pincel
+(`brush/pressure_curve.*`, sem Qt). Fábrica = reta, que devolve a pressão sem conta (bit a bit);
+presets Suave e Firme. Aplicada em `CanvasPointerHandler` só nos eventos de mesa; "caneta
+encostada" segue sendo a pressão crua > 0. Anexo `DRAWPRS1` no `settings.bin`. Preferências →
+Pressão da caneta, com campo de teste. Teste `PressureCurveUi`. Não conferido numa mesa de verdade
+nem no coop com duas máquinas.
+
+## F50 — Abrir recente (2026-12-13)
+
+Submenu no menu Arquivo (`ui/main_window/recent_files_menu.*`) com os últimos **10** caminhos e
+"Limpar lista", no apêndice `DRAWREC1` (`io/user_settings_recent_io.*`). Abrir, Salvar como e
+Importar imagem alimentam a lista; arquivo sumido sai com aviso. Documento recebido de sala não
+entra. Teste `RecentFilesUi` (o Salvar como não é coberto).
+
+## F51 — Girar e espelhar o documento (2026-12-15; menus em 2026-12-19)
+
+- `Canvas::Reorient(CanvasOrientation)` (`core/canvas/canvas_reorient.cpp`); o item de desfazer é
+  o retrato do redimensionar. Cinco itens no menu Imagem. Só a folha inteira; guias, régua e
+  simetria ficam onde estão. Testes `CanvasReorient` e `CanvasReorientUi`.
+- **Coop (2026-12-16), decisão do usuário:** na sala é **local**: vira giro/espelho da **vista** de
+  quem aplicou, com aviso; a folha e o histórico não mudam.
+- **Clique direito no canvas (F51b):** `canvasContextMenuRequested` no soltar do botão direito sem
+  arrasto (4 px de tolerância; com traço aberto não abre); `StartMain::ShowCanvasContextMenu`.
+  Teste `CanvasContextMenu`.
+- **Espelho ao cruzar a alça no Ctrl+T (F51c):** `DragCornerScale`/`DragEdgeScale`
+  (`transform_geometry.cpp`) avisam quando a escala fica ≤ 0 e o quadro passa a ser desenhado pela
+  matriz (`quadToQuad`); matriz singular cai no caminho de 1 px. Teste `TransformMirror`.
+
+## F52 — Mesclar visíveis e achatar imagem (2026-12-13; coop em 2026-12-16)
+
+`MergeLayers` (`render/layer_merge.*`) e os itens do menu Camadas (`layer.merge_visible`,
+`layer.flatten`, sem tecla de fábrica). Compõe por `Renderer::ComposeTileStraight` numa camada
+raster nova no topo; um passo de desfazer. **Decidido:** em Mesclar visíveis as ocultas ficam; em
+Achatar são descartadas; Linework vira pixels; o papel não entra. **Coop (protocolo 8):** pedido ao
+Host (`LayerOpKind`), aceito só se quem pede pode editar todas as camadas que sairiam; não entra no
+desfazer cooperativo. Testes `LayerMerge`, `GroupGesturesUi` [7], `CoopMergeSession`.
+
+## F53 — Contorno de traço e de grupo (2026-12-15)
+
+- **Base**: `core/border_effect.hpp` (`BorderEffect`; `AlphaAt` governa a queda no pincel e no
+  compositor). Desligado por padrão: traço e composição bit a bit os de antes.
+- **Pincel**: grupo "Contorno do Traço" do catálogo, no preset e no coop (protocolo 7). O motor
+  estampa a borda antes da tinta e a recorta pela cobertura do traço (`brush_engine_border.cpp`).
+  Cerdas e pintura na máscara ficam de fora.
+- **Grupo e camada**: `Layer::Border()` é efeito vivo; `Renderer::AddOutlinedRef` isola o conteúdo
+  e aplica a distância euclidiana exata de `render/group_outline.cpp` (silhueta em meia cobertura,
+  1 px de antisserrilhado). Vale para pasta e para camada comum.
+- **Ao riscar**: `PendingDirtyTiles::Grow` cresce o trecho sujo por `CanvasOutlineReachPx` (0 sem
+  contorno). Custo da transformada durante o traço não medido.
+- Apêndice `DRAW_BORDER_1` no `.draw`; um passo de desfazer por pasta; coop `kEditBorder`.
+- Testes `BorderStroke`, `GroupBorder`, `CoopBorder`, `GroupOutlineRepaint`.
+
+## F60 — Quadro de referências estilo PureRef (2026-12-14)
+
+`ui/dialogs/reference_board`: itens com imagem, centro, escala e giro próprios. Abrir vários
+arquivos, colar e arrastar (PNG/JPG/BMP/WebP/GIF, e a imagem achatada de `.kra` e `.ora`).
+Arrastar o fundo move o quadro; roda dá zoom no cursor; **Ajustar** e **100%**; Ctrl+roda muda o
+tamanho da imagem, Ctrl+Shift+roda gira; **Pegar cor** e Alt+clique. Sem atalho de teclado novo. O
+menu Visualização chama **Referências**. Teste `ReferenceImage`.
+
+## F62 — Painéis do pincel separados (2026-12-15)
+
+O painel Ferramentas virou quatro `QDockWidget` (**Ferramentas**, **Estabilizador**, **Básico**,
+**Mais**) e a barra vertical "Ícones das ferramentas" (`ToolBarTools`). Visualização → Painéis liga
+cada um e tem "Arrumar painéis como de fábrica". O arranjo é o `saveState()` de sempre; layout
+antigo abre com os painéis novos no lugar de fábrica. Código: `tool_panels/tool_panel_page.*`,
+`tool_panel_parts.cpp`, `WindowLayoutBuilder::SetupBrushPartDocks`. Teste `ToolPanelDocksUi`. Não
+verificado no Wine nem com tema diferente do padrão.
+
+## F63 — Preenchimento por laço (2026-12-16; era a F53 da lista de 2026-12-12)
+
+Quarto modo do Balde, "Forma à mão" (`BucketGesture::Shape = 3`). Decisão do usuário: **borda
+suave**. Cobertura em `tools/polygon_coverage.cpp` (regra par-ímpar, exata na horizontal, 16
+subamostras na vertical); escrita por `WriteBucketCoverage`. Sem antisserrilhado dá os mesmos
+pixels de laço + Preencher Seleção (hash). Um gesto = um passo; coop pelo delta do balde. Medição:
+forma de ~3800 px com 6000 pontos em 4000×4000, `-O2`, 192 → 37 ms com o índice por linha. Teste
+`BucketShape` (7 casos).
 
 ## Desempenho e testes (dezembro de 2026)
 
-O que ficou em aberto destas rodadas está nas pendências do [`ROADMAP.md`](ROADMAP.md).
+O que ficou em aberto está nas pendências do [`ROADMAP.md`](ROADMAP.md). Máquina: Ryzen 9 7900.
+Salvo indicação, build `Desktop_Debug` (`-g -O3 -march=x86-64-v2`) e tudo com os **mesmos bytes**.
 
 ### Linha de base de desempenho (medida em 2026-12-13)
 
-Para comparar antes de qualquer otimização. **Build:** `build/Desktop_Debug` (`-g -O3
--march=x86-64-v2`, o mesmo das medições anteriores). **Máquina:** Ryzen 9 7900 (24 threads), com
-outros programas abertos (carga média 5,3). **Método:** `DRAW --bench <cenário>`, um por vez,
-mediana de 5 rodadas (3 nos cenários de 8000²); a coluna "faixa" é o menor e o maior p50 entre as
-rodadas. Tempos em ms **por evento da caneta**.
+`DRAW --bench <cenário>`, mediana de 5 rodadas (3 nos de 8000²), ms **por evento da caneta**.
 
 | Cenário | Fase | p50 | p95 | p99 | faixa do p50 |
 |---|---|---|---|---|---|
@@ -828,445 +905,126 @@ rodadas. Tempos em ms **por evento da caneta**.
 | `bristles` 64 / 200 / 600 px, desligado | carimbo | 0,11 / 0,80 / 2,69 | | | |
 | `bristles` 64 / 200 / 600 px, ligado | carimbo | 0,10 / 0,56 / 2,38 | | | |
 
-Outros tempos da mesma data: a suíte (108 testes, `ctest -j2`) leva 24,9 s, com os mais longos
-entre 2,2 e 2,6 s (`SymmetryUi`, `CoopE2EUi`, `GuideUi`, `CoopResume`); abrir a janela principal
-com os pincéis de fábrica leva 65 ms na primeira vez e ~21 ms nas seguintes, mais ~11 ms para
-mostrar e pintar.
+Suíte (108 testes, `ctest -j2`): 24,9 s. Abrir a janela principal: 65 ms na primeira vez, ~21 ms
+nas seguintes. Fora do orçamento de um evento (5 a 8 ms) só ficam os pincéis de 5000 px.
 
-**Leitura:** fora do orçamento de um evento de caneta (5 a 8 ms) só ficam os pincéis de 5000 px
-(`huge`, `smudge`, `smudge_pigment`). Contra os números de `bristles` e `carry_ink` anotados no
-`done.md`, nada piorou além do ruído. **Não medido:** perfil por função (o `perf` precisa de
-`kernel.perf_event_paranoid` ≤ 1 nesta máquina) e o antes/depois da F38 no compositor.
+### Pincel gigante: três rodadas (2026-12-13)
 
-### Pincel gigante: primeira rodada de otimização (2026-12-13)
+Alvo `--bench huge` (8000², 12 camadas, 5000 px). Pixels iguais: `LargeDabGolden` (seis casos por
+hash), `GoldenReplay`, `Bristles`, `ColorBlendPixel`, `TileComposite`, `CompositorLayers`.
 
-Alvo: `--bench huge` (8000², 12 camadas, pincel de 5000 px). Sem `perf` (bloqueado nesta
-máquina), a divisão do tempo saiu de cronômetros temporários no motor, já retirados: do tempo do
-carimbo, **82% era o laço de mistura por pixel** (metade no miolo, metade na borda esfumada) e
-**17% era memória numa thread só** (alocar 507 ladrilhos novos a 82 µs e copiar 173 para o desfazer
-a 106 µs).
+1. **Miolo e memória.** Do carimbo, 82% era o laço de mistura por pixel e 17% memória numa
+   thread só (CPU do miolo: 2557 → ~1100 ms). Mistura do miolo por tabelas (`brush/brush_tile_stamper_interior.cpp`); a
+   partir de 64 ladrilhos, cópias para o desfazer e alocações em paralelo depois do laço
+   (`brush_ink_dynamics.cpp`, `SparseGrid::InsertTile`); `alfa / 255` tabelado.
+2. **Borda esfumada.** `BlendColorPixel` em SSE2 (`brush_tile_stamper_color_blend.hpp`; referência
+   ao lado) e `ConstantAlphaBlender` para a cobertura total fora do miolo, só a partir de 16384
+   pixels (`kConstantAlphaMinPixels`; sem o limite, cerdas a 64 px ficavam 31% mais lentas).
+3. **Composição.** Cache de projeção por ladrilho (`LockedProjectionCache`, `Renderer::CacheOf`),
+   roubo de trabalho (`TileCompositorPool::RunAffine`) e conversão para ARGB32 em SSE2
+   (`render/tile_pixel_convert.cpp`). ThreadSanitizer sem avisos nos três caminhos.
 
-Feito, sem mudar nenhum byte do resultado:
-- **Miolo do carimbo** (`brush/brush_tile_stamper_interior.cpp`): a mistura foi separada no que
-  depende só do alfa de destino (tabela de 255 entradas por ladrilho), no que depende da cor de
-  destino (tabela de 256 cores recentes, por hash) e no dither (por pixel). O tempo de CPU do miolo
-  caiu de 2557 para ~1100 ms no cenário.
-- **Memória do carimbo grande** (`brush/brush_ink_dynamics.cpp`, `SparseGrid::InsertTile`): a
-  partir de 64 ladrilhos, as cópias para o desfazer e as alocações ficam para depois do laço e
-  são feitas em paralelo; abaixo disso, tudo segue na hora como antes.
-- **`alfa / 255` tabelado** em `BlendColorPixel` (a mesma divisão, fora do laço).
-
-| Cenário | Antes (p50) | Depois (p50) | Variação |
+| Cenário | Rodada 1 | Rodada 2 | Rodada 3 (composição) |
 |---|---|---|---|
-| `huge`, carimbo | 37,6 ms | 32,1 ms | −15% |
-| `huge`, composição | 12,6 ms | 12,2 ms | ruído |
-| `smudge_pigment` (um carimbo) | 55,1 ms | 39,5 ms | −28% |
-| `smudge` (um carimbo) | 27,8 ms | 25,7 ms | −8% |
-| `large`, carimbo | 0,93 ms | 0,84 ms | −10% |
-| `small`, carimbo | 0,24 ms | 0,21 ms | −12% |
+| `huge`, carimbo (p50) | 37,6 → 32,1 ms | 30,8 → 24,5 ms | |
+| `huge`, composição (p50) | | | 12,8 → 9,8 ms |
+| `smudge_pigment` / `smudge` (um carimbo) | 55,1 → 39,5 / 27,8 → 25,7 ms | ruído | |
+| `large`, total | carimbo 0,93 → 0,84 ms | 85,9 → 67,7 | 36,0 → 32,3 |
+| `small`, total | carimbo 0,24 → 0,21 ms | 13,8 → 11,5 | 7,6 → 6,3 |
+| `bristles` 600 px, sem / com cerdas | | 109,7 / 100,0 → 79,8 / 65,8 | 11,9 / 13,9 → 7,9 / 8,6 |
+| `carry_ink` 600 / 200 / 64 px, desligado | | 104,4 / 30,8 / 4,2 → 80,7 / 21,1 / 3,3 | |
+| `opacity` (1 camada em 12) | | | 44,8 → 14,2 |
 
-Mesma máquina e método da linha de base acima (carga média 6,3 na rodada de depois). Os demais
-cenários ficaram dentro de ±5%, que é o ruído desta máquina. **Pixels iguais:** `LargeDabGolden`
-(seis casos de carimbo grande fixados por hash, gravados com o motor de antes), `GoldenReplay` e
-os hashes de `Bristles`/`BrushEditorEngine` sem regenerar; CTest 109/109.
-
-### Pincel gigante: segunda rodada, a borda esfumada (2026-12-13)
-
-Feito, de novo sem mudar nenhum byte:
-- **Mistura por pixel em SSE2** (`brush/brush_tile_stamper_color_blend.hpp`): `BlendColorPixel`
-  calcula e quantiza os quatro canais de uma vez (dois `double` por registrador), sem o desvio por
-  canal do "valor já é inteiro". A conta antiga ficou como `BlendColorPixelReference`; o teste
-  `ColorBlendPixel` (conjunto `BrushEditorEngine`) compara as duas em 3 milhões de casos sorteados
-  mais uma varredura de alfas e tintas inteiras. Vale para todo o modo Cor (borda, ponta
-  customizada, textura, seleção), em qualquer tamanho de pincel.
-- **Cobertura total fora do miolo**: os pixels da borda que ainda têm o alfa cheio do carimbo usam a
-  mesma tabela de cores do miolo (`ConstantAlphaBlender`, em `brush_tile_stamper_blend_cache.hpp`).
-  Só a partir de 16384 pixels no trecho do ladrilho (`kConstantAlphaMinPixels`): montar a tabela
-  custa 255 divisões e, sem esse limite, cerdas a 64 px ficaram **31% mais lentas** (medido e
-  corrigido antes de fechar).
-
-Medição intercalada contra o commit anterior (as duas versões alternadas na mesma carga, total do
-carimbo em ms por cenário, mediana de 5 a 7 rodadas; carga média da máquina entre 6 e 17):
-
-| Cenário | Antes | Depois | Variação |
-|---|---|---|---|
-| `huge`, carimbo (p50 por evento) | 30,8 ms | 24,5 ms | −20% |
-| `large`, carimbo | 85,9 | 67,7 | −21% |
-| `small`, carimbo | 13,8 | 11,5 | −16% |
-| `bristles` 600 px, sem / com cerdas | 109,7 / 100,0 | 79,8 / 65,8 | −27% / −34% |
-| `bristles` 200 px, sem / com cerdas | 30,5 / 21,7 | 22,2 / 19,1 | −27% / −12% |
-| `bristles` 64 px, sem / com cerdas | 4,0 / 3,8 | 3,4 / 3,3 | −16% / −12% |
-| `carry_ink` 600 / 200 / 64 px, desligado | 104,4 / 30,8 / 4,2 | 80,7 / 21,1 / 3,3 | −23% / −32% / −21% |
-| `carry_ink` ligado, `smudge`, `smudge_pigment`, `oil_real` | | | dentro do ruído (outros modos de carimbo) |
-
-Composição não mudou (não foi tocada). **Pixels iguais:** `LargeDabGolden`, `GoldenReplay` e os
-hashes de cerdas sem regenerar; CTest 109/109 duas vezes.
-
-**O que sobrou** (o `huge` ficou em ~24 ms de carimbo + 12 ms de composição por evento, ainda longe
-dos 5 a 8 ms): a composição foi para a terceira rodada, abaixo; o resto da borda esfumada e a
-alocação de ladrilho estão nas pendências do roadmap.
-
-### Pincel gigante: terceira rodada, a composição (2026-12-13)
-
-Medido antes de mexer (cronômetros temporários, já retirados; `huge`, 10 eventos, 2193 ladrilhos):
-o tempo de CPU se dividia em três partes parecidas, **converter para a tela** (~230 ms), **misturar
-a camada ativa** (~230 ms) e **montar a base** das camadas de baixo (~290 ms, quase tudo nos 170
-ladrilhos montados pela primeira vez). A cópia da projeção em cache, candidata da rodada anterior,
-custava 8 ms: descartada. O achado maior foi outro: com a partição fixa por dono, **o trabalhador
-mais carregado levava quase o dobro da média** (soma 124 ms de CPU, ideal 10 ms por trabalhador,
-real 17 a 20 ms), e é ele que define o tempo da chamada.
-
-Feito, sem mudar nenhum byte:
-- **Cache de projeção do ladrilho, não do trabalhador** (`LockedProjectionCache`,
-  `Renderer::CacheOf`): o ladrilho escolhe o cache pela posição e o acessa com trava; a base é
-  composta fora dela. Antes o cache era de quem compunha, o que obrigava a partição fixa e fazia o
-  `CompositeRect` (distribuição dinâmica) gravar a projeção num cache onde o traço seguinte não a
-  procurava.
-- **Roubo de trabalho no pool** (`TileCompositorPool::RunAffine`): o dono começa pelos próprios
-  ladrilhos e quem termina ajuda nos dos outros. O `worker_index` da tarefa passou a ser o de quem
-  executa (escolhe buffers), não o do dono.
-- **Conversão para ARGB32 pré-multiplicado em SSE2** (`render/tile_pixel_convert.cpp`), 4 pixels
-  por vez; a conta é inteira e a referência ficou ao lado.
-
-Medição intercalada contra a versão anterior (total da composição em ms por cenário, mediana de 3
-a 7 rodadas, carga média da máquina entre 10 e 17):
-
-| Cenário | Antes | Depois | Variação |
-|---|---|---|---|
-| `huge` (p50 por evento) | 12,8 ms | 9,8 ms | −27% no total |
-| `opacity` (mudar a opacidade de 1 camada em 12) | 44,8 | 14,2 | −68% |
-| `bristles` 600 px, sem / com cerdas | 11,9 / 13,9 | 7,9 / 8,6 | −33% / −38% |
-| `bristles` 64 px, sem / com cerdas | 4,8 / 5,1 | 4,1 / 4,0 | −15% / −21% |
-| `small` | 7,6 | 6,3 | −17% |
-| `large` | 36,0 | 32,3 | −10% |
-
-O `opacity` ganhou mais porque era o caso do `CompositeRect` errando o cache. No `huge`, só o
-balanceamento deu −24%; a conversão SSE2 somou pouco ali (o cenário passa ~1 MB de memória por
-ladrilho e parece limitado pela banda de memória, não pela conta) e mais nos cenários de poucos
-ladrilhos. O carimbo não foi tocado.
-
-**Conferido:** `CompositorLayers` ganhou a comparação da conversão SSE2 com a referência (todo par
-canal × alfa, vários comprimentos de linha); `TileComposite` ganhou o teste de roubo de trabalho
-(partição de um dono só dividida por mais de um trabalhador) e continua conferindo a saída
-bit-exata entre 1 e N trabalhadores; um arnês temporário com ThreadSanitizer compôs pelos três
-caminhos (`CompositeRect`, `CompositeTiles`, 8 trabalhadores) com zero avisos e saída igual à de 1
-trabalhador; CTest 109/109 duas vezes.
-
-**Windows/Wine** (`build_windows_cross.sh --tests`, 2026-12-13): compila em Release e Debug, o
-`--bench small` roda e a suíte dá **108/109**. Passam todos os testes das três rodadas
-(`TileComposite`, `CompositorLayers`, `BrushEditorEngine`, `LargeDabGolden`, `GoldenReplay`,
-`Bristles`). A única falha era o `CoopResume`, e **já existia**: o mesmo teste compilado do commit
-`4f059a3` (anterior às três rodadas; `src/net` e o teste eram idênticos) falhava igual no Wine,
-4 de 4.
-- [x] **`CoopResume` no Wine** (teste 3, `test_coop_resume.cpp`): esperava que a Bia visse "Ana
-  caiu" e depois "Ana voltou"; no Wine chegava só "Ana voltou". O teste cortava só o lado da
-  Ana, e no Windows/Wine a reconexão dela (30 ms) chega ao Host antes do aviso de queda do socket
-  antigo; o Host então retoma pelo ramo `!from_suspended` de `coop_host_resume.cpp`, que só
-  anuncia a volta. O produto se comporta bem nos dois casos; o teste é que dependia da ordem do
-  Linux. Agora ele corta as duas pontas (`DebugDropPeer` + `DebugDropConnection`), como o teste 2
-  já fazia: a queda do Host entra na fila de eventos antes de a reconexão começar. Linux 8 de 8,
-  Wine 6 de 6; os 18 testes de coop passam no Wine.
-
-**O que sobrou na composição** (`huge` em ~10 ms por evento): banda de memória e primeira montagem
-da base, nas pendências do roadmap.
+Rodadas 2 e 3: medição intercalada contra o commit anterior, total em ms por cenário. **Wine**
+(2026-12-13): 108/109; a falha era o `CoopResume`, que já existia e dependia da ordem do Linux (a
+reconexão chega antes do aviso de queda, ramo `!from_suspended`). O teste passou a cortar as duas
+pontas: Linux 8 de 8, Wine 6 de 6.
 
 ### Óleo gigante: a leitura fora da folha (2026-12-18)
 
-Queixa: riscar a folha de ponta a ponta, bem rápido, com um pincel de óleo no tamanho máximo travava.
-Cenário novo para medir isso: `--bench sweep_oil` e `sweep_oil_real` (folha 3840×2160 pintada por
-inteiro, pincel de fábrica em 5000 px, 8 eventos da caneta de um canto ao outro), e as versões
-`_big` em 8000×8000 (`render/bench_sweep.cpp`; `bench_runner.cpp` ficou só com os cenários antigos
-e as peças comuns foram para `bench_parts.hpp`).
+Cenários `--bench sweep_oil`, `sweep_oil_real` (folha 3840×2160, pincel de 5000 px, 8 eventos) e
+`_big` (8000²), em `render/bench_sweep.cpp`. Com a ponta de cerdas o patch tem 7073 px de lado e o
+motor relia 50 milhões de pixels por carimbo numa folha de 8,3 milhões. `SmudgeOutsideCells`
+(`brush/smudge_source.{hpp,cpp}`): colunas e linhas fora da folha são calculadas uma vez e
+copiadas; divisão dinâmica das linhas (`kSmudgeCoarseRowChunk`).
 
-Medido antes (Debug `-O3`, Ryzen 9 7900): o Pincel Óleo fazia o traço em 88 ms (11 carimbos); o
-**Óleo Real levava 3225 ms** (41 carimbos, p50 de 466 ms por evento da caneta). Cronômetros
-temporários, já retirados: 2162 ms na absorção do patch de tinta e 1467 ms no carimbo. A causa da
-primeira parte: com a ponta de cerdas o patch tem 7073 px de lado, e a cada carimbo o motor relia
-os 50 milhões de pixels dessa área, quando a folha tem 8,3 milhões. O que sobra é a borda repetida.
-
-Feito, sem mudar nenhum byte (`SmudgeOutsideCells` em `brush/smudge_source.{hpp,cpp}`, usado por
-`SmudgeAccumulator::UpdateCoarse` e `SmudgeMixPatch::UpdateCoarse`):
-- **Colunas fora da folha**: as células inteiras à esquerda (ou à direita) da folha leem todas o
-  mesmo pixel da borda. Calcula-se uma de cada lado e copia-se para as outras. A cópia faria as
-  mesmas somas, na mesma ordem, com os mesmos valores.
-- **Linhas fora da folha**: uma linha de células inteira acima (ou abaixo) da folha lê os mesmos
-  pixels que a vizinha; a soma da anterior é reaproveitada.
-- **Divisão dinâmica entre as threads** (`kSmudgeCoarseRowChunk`): as linhas de dentro da folha,
-  que são as caras, ficam juntas no meio do patch; em fatias fixas caíam nas mesmas poucas threads.
-
-Depois: `sweep_oil_real` **3225 → 1751 ms** (mediana de 3; absorção 2162 → 584 ms), p50 por evento
-466 → 224 ms. `sweep_oil_real_big` (8000×8000, 104 carimbos) 12750 → 10095 ms: lá quase todo o
-patch cai dentro da folha. `sweep_oil` 88 → 69 ms. Bytes iguais: `GiantSmudgeGolden` (6 casos de
-dedo, óleo e pincel de tinta gigantes sobre folha menor que o patch, hashes gravados com o motor de
-antes) e os goldens que já existiam. O que ficou por fazer está no ROADMAP, "Dedo gigante lento".
+`sweep_oil_real` **3225 → 1751 ms** (absorção 2162 → 584 ms; p50 por evento 466 → 224 ms);
+`sweep_oil_real_big` 12750 → 10095 ms; `sweep_oil` 88 → 69 ms. Bytes iguais: `GiantSmudgeGolden`.
 
 ### Traço pesado: a tela acompanha (2026-12-18)
 
-Queixa: com o Óleo Real no tamanho máximo, riscar a folha rápido deixava a janela parada até o
-traço acabar. Com um pincel de 600–743 px em 3840×2160 (registro de uso do dia) acontecia o mesmo
-em escala menor: centenas de carimbos por traço e a tela só mostrava o resultado no fim.
-
-Causa: cada evento da caneta só volta quando todos os carimbos dele terminam, e a repintura é um
-pedido atendido pelo laço de eventos. Com o motor mais lento que a caneta, os eventos se acumulam
-e o laço atende a fila inteira antes de repintar. Medido (`HeavyStrokePresent`, janela 1280×720,
-eventos entregues em fila, Debug `-O3`, Ryzen 9 7900): zero repinturas durante o traço.
-
-Feito, sem mudar a ordem de nada:
-- **Motor** (`BrushEngine::SetStampObserver`, `brush/brush_engine_progress.cpp`): depois de cada
-  carimbo pintado, com os ladrilhos dele já em `LastDirtyTiles()`, o motor avisa quem observa. Todo
-  carimbo passa por `NoteDirty` (comum, cerdas, fita). Sem observador nada muda; o motor segue sem Qt.
-- **Canvas** (`ui/canvas/canvas_stroke_present.{hpp,cpp}`, `StrokePresentScope`): cada chamada do
-  canvas ao motor (ponto da caneta, alcance do estabilizador, fim do traço, reta do Shift, cópias
-  da simetria) fica envolvida. A cada carimbo confere-se há quanto tempo a tela não mostra o que o
-  traço já pintou (`CanvasPerfMonitor::UnshownWorkMs`, zerado a cada quadro); passou de 33 ms
-  (`kStrokePresentIntervalMs`), a área pintada e o anel do cursor são repintados ali mesmo com
-  `QWidget::repaint`. A contagem atravessa eventos, então vale para um carimbo demorado e para
-  muitos eventos acumulados. Nenhum evento é atendido no meio: os pontos chegam ao motor na ordem
-  de sempre e o fim do traço, o desfazer e a sala não sabem da diferença.
-- **Wayland** (`ui/common/window_system_flush.{hpp,cpp}`): lá o Qt só envia os quadros ao voltar
-  para o laço de eventos ou quando faltam buffers. Sonda num KWin 6.8 sem tela, Qt 6.12: de 10
-  repinturas seguidas a cada 100 ms, o compositor recebeu as 4 primeiras juntas, 400 ms depois da
-  primeira. Com `wl_display_flush` depois de cada repintura, recebeu cada uma em menos de 0,1 ms.
-  A função é achada pelo nome na biblioteca que o plugin do Qt já carregou (nada novo para
-  compilar); em X11, Windows e offscreen não faz nada.
-
-Antes → depois (3 rodadas de cada, a mudança desligada e religada no mesmo binário de teste):
+Com o motor mais lento que a caneta, a janela ficava parada até o fim do traço.
+- **Motor**: `BrushEngine::SetStampObserver` (`brush/brush_engine_progress.cpp`) avisa depois de
+  cada carimbo. Sem observador nada muda.
+- **Canvas**: `StrokePresentScope` (`ui/canvas/canvas_stroke_present.*`); passou de 33 ms sem
+  mostrar (`kStrokePresentIntervalMs`), repinta ali mesmo. Nenhum evento é atendido no meio. Vale
+  também para a forma automática (antes 10,8 s sem repintura; depois 71 repinturas em 11,7 s, maior intervalo 296 ms) e
+  para a reta do Shift.
+- **Wayland** (`ui/common/window_system_flush.*`): `wl_display_flush` depois de cada repintura
+  (sem ele o KWin recebia 4 quadros juntos, 400 ms depois).
 
 | Cenário | Maior intervalo sem repintura | Repinturas no traço | Traço inteiro |
 |---|---|---|---|
 | Óleo Real 5000 px, 3840×2160, 8 eventos | 1814–1917 ms → 74–87 ms | 0 → 38 | 1814–1917 → 2160–2254 ms |
 | Óleo Real 600 px, 80 eventos acumulados | 1512–1663 ms → 37–39 ms | 0 → 43–45 | 1512–1663 → 1569–1624 ms |
 
-O traço gigante ficou ~18% mais demorado no total: são 38 repinturas de janela inteira (~10 ms
-cada) que antes não existiam. No pincel médio a diferença some no ruído. O motor sozinho não
-piorou (`--bench sweep_oil_real`: 1843–1853 ms antes, com a máquina mais ocupada, 1683–1738 ms
-depois). O tempo de carimbo do HUD desconta a repintura feita no meio do passo
-(`CanvasPerfMonitor::TakeStrokePresentMs`), então continua medindo só o motor. No KWin sem tela,
-com a plataforma Wayland de verdade, o mesmo teste passou e o compositor recebeu os quadros
-espaçados em 42 ms na média (maior 87 ms; medido com o cenário médio ainda em 240 eventos).
-
-Bytes iguais: o teste compara o documento com o mesmo traço feito direto no motor, sem janela
-(`tests/canvas_pixel_hash.hpp`), confere desfazer e refazer, um passo só no histórico e a ordem dos
-ganchos da sala (começo, 8 pontos, fim com os retratos). Um traço leve continua repintando só
-pelo laço de eventos (teste 3). Sem a mudança o teste falha em "0 repinturas no meio".
-
-O alvo de 50 ms não foi atingido no pincel de 5000 px (74–87 ms: um carimbo de folha inteira mais
-a repintura). O que falta está no ROADMAP, "Dedo gigante lento".
+O traço gigante ficou ~18% mais demorado no total (38 repinturas de janela inteira); o motor
+sozinho não piorou (`sweep_oil_real` 1843–1853 → 1683–1738 ms). Teste `HeavyStrokePresent` (documento igual ao do motor sozinho; falha sem a mudança).
 
 ### Traço pesado: a fila (2026-12-18)
 
-Com a tela acompanhando, a janela ainda não atendia nada enquanto os eventos acumulados da caneta
-não acabavam. Pedido do usuário: fila de pontos com orçamento por quadro. Muda QUANDO cada evento
-é pintado; a ordem do que acontece no documento é a mesma.
-
-`ui/canvas/canvas_stroke_queue.{hpp,cpp}` (`CanvasStrokeQueue`, um objeto filho do canvas):
-- **Quando guarda**: movimento ou soltar (caneta ou mouse) vindo do sistema, com um traço em
-  andamento que já deixou pintura esperando por mais de 12 ms (`kStrokeQueueBudgetMs`) ou cujo
-  último passo custou mais que isso; e todo movimento seguinte enquanto houver fila. O evento é
-  copiado (`QEvent::clone`) e, na vez dele, reentregue por `CanvasWidget::event`: passa pelo mesmo
-  código de sempre. O aperto nunca entra na fila.
-- **Consumidor**: um temporizador de 0 ms pinta itens por 12 ms e devolve a vez; a repintura
-  normal acontece entre as fatias (a da parte anterior segue valendo dentro de um item demorado).
-- **Estabilizador**: com movimentos guardados, o tique do temporizador não roda (ver "O tique do
-  estabilizador marcava o traço", logo abaixo).
-- **Ninguém age sobre um traço pela metade**: enquanto há fila, um filtro na aplicação esvazia a
-  fila antes de entregar tecla, atalho, aperto, roda, gesto, menu de contexto, arrastar e soltar,
-  fechar, soltar ou arrastar com botão em outro widget, e foco, tamanho ou ocultação do próprio
-  canvas. `SetCanvas`, `SetActiveTool`, `Undo`, `Redo` e `GoToHistoryStep` também esvaziam.
-  Repintura, temporizadores e arrumação da interface passam sem esvaziar. Medido com a janela
-  principal inteira: a primeira versão esvaziava no `Resize` de um rótulo do rodapé (as
-  coordenadas do cursor), 42 itens de uma vez; por isso foco, tamanho e ocultação só contam no
-  canvas. Depois disso, nenhum esvaziamento fora do previsto, em offscreen e no Wayland.
-- **Só eventos do sistema** (`QEvent::spontaneous`): quem chama `sendEvent` (testes, código da
-  casa) continua vendo o efeito na volta da chamada. Em sala do Draw Coop a fila não se forma.
-  Liga e desliga em Preferências → Teclas e caneta; `DRAW_STROKE_QUEUE=0` desliga por cima (diagnóstico).
-
-Antes → depois (3 rodadas na mesma carga; "antes" é a parte anterior, sem fila):
+`CanvasStrokeQueue` (`ui/canvas/canvas_stroke_queue.*`). Muda QUANDO cada evento é pintado; a
+ordem no documento é a mesma.
+- Guarda movimento e soltar vindos do sistema (`QEvent::spontaneous`) quando o traço já deixou
+  pintura esperando por mais de 12 ms (`kStrokeQueueBudgetMs`); um temporizador de 0 ms pinta
+  itens por 12 ms e devolve a vez. O aperto nunca entra na fila.
+- Qualquer outra entrada (tecla, aperto, roda, menu, desfazer, trocar de ferramenta ou de
+  documento) esvazia a fila antes de ser atendida. Foco, tamanho e ocultação só contam no canvas.
+- **Estabilizador**: com movimento guardado, o tique do temporizador é descartado
+  (`SwallowTick`). A primeira versão o punha na fila e marcava o traço (19 e 17 tiques no meio do
+  traço contra 3 e 0 sem fila). **Lição:** "os mesmos pontos na mesma ordem" inclui os tiques;
+  todo teste de equivalência do traço precisa de um caso com estabilizador e o laço rodando.
+- **Anel do cursor**: cada movimento guardado leva o anel na hora (`LiveCursor`).
+- Opção em Preferências → Teclas e caneta (`InputSettings::stroke_queue`, de fábrica ligada);
+  `DRAW_STROKE_QUEUE=0` desliga por cima. Em sala a fila não se forma.
 
 | Cenário | Janela presa pelos eventos | Traço pronto em | Repinturas | Maior intervalo sem repintura |
 |---|---|---|---|---|
 | Óleo Real 5000 px, 8 eventos | 2370–2425 ms → 43–48 ms | 2370–2425 → 2338–2551 ms | 38 → 47 | 77–84 → 75–83 ms |
 | Óleo Real 600 px, 80 eventos | 1649–1880 ms → 14–31 ms | 1649–1880 → 1736–1795 ms | 45–51 → 76–80 | 38–41 → 37–38 ms |
 
-No traço gigante de 8 eventos o laço de eventos foi atendido 9 vezes no meio (antes, nenhuma): a
-menor fatia é um evento da caneta, e cada um ali solta ~5 carimbos de folha inteira. Com a caneta
-de verdade os eventos são muitos e pequenos.
-
-`StrokeQueueUi` (eventos de mouse entregues como os do sistema, por `qt_handleMouseEvent`):
-documento igual ao do motor sozinho, um passo de desfazer, ordem dos ganchos da sala; tecla no
-meio da fila só é atendida depois de todos os pontos; desfazer com fila pendente espera o traço
-terminar; segundo traço começa depois do primeiro; traço leve não forma fila; com estabilizador o
-traço guardado sai igual ao do motor sozinho. Com `DRAW_STROKE_QUEUE=0` o teste falha em
-"queued > 0". No KWin sem tela
-(Wayland de verdade) o teste passou e o compositor recebeu 285 quadros.
-
-Não coberto por teste: `QTabletEvent` (o teste injeta mouse), sala, e o relógio do airbrush
-parado com fila. Auditados e deixados como estavam: o autosave (grava o traço no ponto em que
-estiver, como já fazia entre dois eventos) e o aviso da forma automática (pode atrasar).
-
-**Forma automática e reta do Shift (mesmo dia, depois de um registro de uso).** Numa folha
-9999×9999 com pincel de 5000 px o usuário ainda viu a janela parar: o registro mostrava um segundo
-traço começando no mesmo ponto do primeiro, 124 ms depois dele, com 153 carimbos em 8,5 s. É a
-forma automática: ao segurar a caneta no fim, `DrawShapeStroke` desfaz o traço à mão e pinta a
-forma inteira chamando o motor direto, fora da repintura e da fila. Reproduzido (janela 1280×720,
-Óleo Real de 5000 px, 40 eventos e a caneta segurada): o redesenho levava 10,8 s **sem nenhuma
-repintura**. Agora ele roda dentro de um `StrokePresentScope`, cada passo marca o que pintou e os
-ladrilhos do traço à mão desfeito são marcados antes: **71 repinturas em 11,7 s, maior intervalo
-296 ms**. A reta do Shift (`DrawStraightLine`) já repintava no meio, mas só o último carimbo;
-passou a marcar cada passo. Testes 4 e 5 do `HeavyStrokePresent`: a forma automática ia de 1 para
-13 repinturas durante o soltar (o teste falha sem a correção) e a reta tem 36; nos dois o
-documento é igual ao de uma janela que nunca repinta.
-**O anel do cursor fica na caneta (mesmo dia, depois da queixa "o cursor ficou mais lento e
-trava no meio").** Com a fila, o anel só andava quando o movimento guardado era pintado: ficava
-para trás da caneta e avançava aos trancos (pincel de 600 px em 3840×2160, o registro de uso). O
-cursor do sistema é invisível nas ferramentas de pincel, então o anel é o único cursor. Agora cada
-movimento guardado leva o anel na hora para a posição dele (`CanvasStrokeQueue::LiveCursor`, lido
-por `CanvasBrushDragHandler::RingCenter`); o traço atrasa, o cursor não. Quando a fila esvazia o
-anel volta a ser o do último ponto pintado, que é o mesmo lugar. Teste 4 do `StrokeQueueUi`: com
-79 movimentos ainda na fila o anel já está onde a caneta parou (antes estava no primeiro ponto, e o
-teste falha sem a correção), e no fim a tela das repinturas parciais é igual à de uma repintura
-inteira (nenhum resto de anel). Limite que sobra: o anel só é repintado entre dois itens da fila,
-então com carimbos de 100 ms ou mais ele anda no ritmo dos carimbos.
-
-**O tique do estabilizador marcava o traço (mesmo dia; o usuário mostrou a pintura com as
-marcas).** Regressão da primeira versão da fila: ela punha o tique do temporizador do estabilizador
-na fila, entre os movimentos guardados. Cada tique é um passo a mais do estabilizador, com 8,33 ms
-fixos em vez do relógio dos eventos, e ainda adianta o relógio interno dele (os eventos seguintes
-caem no mesmo passo fixo). Com a janela ocupada o temporizador quase não rodava; com a fila a
-janela fica livre e ele roda a cada volta do laço. Sonda em tempo real (Óleo Real de 600 px,
-estabilizador 3, risco de 450 ms, 125 e 1000 eventos por segundo): **19 e 17 tiques no meio do
-traço com a fila, contra 3 e 0 sem ela.** O teste da primeira versão não pegava: entregava todos os
-eventos de uma vez (os tiques caíam depois do soltar) e, com estabilizador, só conferia que o traço
-terminava. Corrigido: com movimento guardado o tique é descartado (`CanvasStrokeQueue::SwallowTick`),
-porque a caneta já andou depois dele e é o movimento guardado que leva o estabilizador; sem fila
-o tique roda como sempre. A sonda passou a dar 2 e 0 tiques com a fila (6 e 0 sem ela). Teste 6 do
-`StrokeQueueUi`, refeito: estabilizador ligado, a caneta chega em duas levas com o laço rodando
-entre elas (o temporizador dispara com fila pendente) e o documento é igual, byte a byte, ao do
-motor sozinho sem nenhum tique; com os tiques rodando no meio, a suíte falha já no teste 1.
-Lição: "os mesmos pontos na mesma ordem" inclui os tiques; todo teste de equivalência do traço
-precisa de um caso com estabilizador e com o laço de eventos rodando no meio.
-
-**Opção nas Preferências (mesmo dia, a pedido do usuário).** A fila liga e desliga em
-Preferências → Teclas e caneta: "Em traço pesado, não prender o cursor nem a
-janela" (`InputSettings::stroke_queue`, de fábrica ligada). Vai no mesmo trecho do `settings.bin`
-que a opção de WinTab, num bit que significa "desligada": arquivo antigo, sem o bit, fica com o
-padrão. O canvas a recebe por `SetInputSettings`, como o resto da entrada; uma fila já formada é
-pintada até o fim, só não começa outra. `DRAW_STROKE_QUEUE=0` continua desligando por cima da
-opção. Testes: ida e volta no arquivo (`UserSettings`, `PenButtonsUi`), a caixa da página
-(`PenButtonsUi`) e o comportamento (teste 7 do `StrokeQueueUi`: desligada, o traço gigante é
-pintado dentro dos eventos e termina no soltar, com o mesmo documento; religada, a fila volta).
-As peças do teste da fila foram para `tests/stroke_queue_fixture.hpp`.
-
-O que esse cenário tem de lento e não mudou: cada carimbo de 5000 px nessa folha custa 100–150 ms,
-então a tela anda a 6–8 quadros por segundo durante o traço, e a forma automática pinta o traço
-uma segunda vez (os 11 s do traço viram 22 s). Durante o redesenho a janela mostra o progresso,
-mas não atende entrada: ele é um item só.
+Teste `StrokeQueueUi` (7 casos; peças em `tests/stroke_queue_fixture.hpp`). Não coberto:
+`QTabletEvent`, sala, relógio do airbrush parado com fila.
 
 ### Pincelada em segundo plano: prova de conceito (2026-12-18)
 
-A variante "publicar o gesto primeiro e finalizar a pigmentação em segundo plano" do
-`brainstorm_otimization.md` (ideia 5). **Desligada de fábrica**; liga em Preferências → Teclas e
-caneta ("Experimental: pincel de pigmento em segundo plano", `InputSettings::stroke_worker`, um bit
-a mais no trecho de entrada do `settings.bin`) ou com `DRAW_STROKE_WORKER=1` no ambiente.
+**Desligada de fábrica** (`InputSettings::stroke_worker`, ou `DRAW_STROKE_WORKER=1`).
+- **Motor** (`brush/stroke_worker.*`, sem Qt): uma thread aplica os traços, em ordem, a um
+  `BrushEngine` próprio sobre uma cópia que divide os ladrilhos. Resultado e histórico dividem os
+  ladrilhos finais com a grade viva (`ShareTilesOf` + `AdoptNewTiles`): ~512 KB a menos por
+  ladrilho tocado (~69 MB num traço de 5000 px que toca 135).
+- **Canvas** (`ui/canvas/canvas_stroke_worker.*`): silhueta só depois de 120 ms de motor no traço
+  em curso; tinta exata 24 ladrilhos a cada 33 ms; um passo de desfazer por traço.
+- **Espera a pincelada** tudo o que altera o documento dela (`SetBeforeMutationHook`), desfazer,
+  salvar, exportar, fechar, menu, painel de camadas e tecla que não seja só de segurar. **Não
+  espera**: roda, zoom, mover a vista, trocar de aba, outro traço de pigmento.
+- Salvamento automático só com o canvas parado (`CanvasStrokeHandler::StrokeBusy`).
+- Só cobre pincel de pigmento sem airbrush, camada raster, fora de sala, sem simetria, máscara,
+  régua nem gravação de sessão.
 
-O desenho final saiu de quatro voltas com o usuário no mesmo dia: (1) silhueta e troca no fim —
-travava no traço seguinte, que esperava o cálculo do anterior (2492 ms no pincel de 5000 px, 686 ms
-no de 600 px); (2) tinta em lotes sem silhueta — o usuário pediu a silhueta de volta e que clique e
-zoom não travassem; (3) o que ficou — com uma quarta volta, a silhueta deixou de piscar em traço
-curto: agora só entra depois de o motor gastar 120 ms no traço em curso (o que entra atrás de outro
-já nasce com ela):
-
-- **Motor** (`brush/stroke_worker.{hpp,cpp}`, sem Qt): uma thread própria recebe, de cada traço,
-  começo, pontos, tiques do estabilizador e fim, e os aplica na mesma ordem a um `BrushEngine` só
-  dela, sobre uma cópia do documento que divide os ladrilhos com o original
-  (`ShareCanvasSnapshot`, a do autosave). **Traços encadeados**: um traço novo entra na mesma fila
-  e é pintado em cima do anterior. Volta para a janela: o progresso (a cada 50 ms e quando
-  alcança a caneta) em cópias de ladrilhos; no fim de cada traço, o antes em retratos privados do
-  motor e o depois como os próprios ladrilhos da geração privada. O documento e o histórico
-  passam a dividi-los; a primeira escrita em qualquer um copia antes (cópia na escrita), como
-  manda o `ShareTiles`.
-- **Canvas** (`ui/canvas/canvas_stroke_worker.{hpp,cpp}`): o evento da caneta só entrega o ponto.
-  A **silhueta** do gesto só entra quando o motor já gastou 120 ms no traço em curso (o overlay de
-  traços remotos da sala, em cinza translúcido; um ponto a cada 10% do tamanho do pincel,
-  guardados até a hora de desenhar o gesto inteiro): um traço curto não a pisca, e um traço que
-  entra atrás de outro já nasce com ela. A **tinta exata entra aos poucos**: os
-  ladrilhos do progresso vão para o documento e são recompostos na tela 24 por vez a cada 33 ms.
-  No fim de cada traço os ladrilhos finais entram, UM passo de desfazer é registrado e a silhueta
-  dele some; se a espera passa de 150 ms depois de soltar, aparece "Aplicando pincelada…".
-- **A pincelada pertence ao documento em que começou** (quarta volta: o usuário trocou de aba e
-  apertou Espaço e a janela esperou). Trocar de aba não a interrompe; o resultado entra nesse
-  documento e no histórico dele mesmo fora da tela.
-- **O que espera a pincelada** (ela é encerrada, calculada e publicada antes): tudo o que vai
-  alterar o documento dela — toda `DocumentTransaction` avisa antes de mexer
-  (`SetBeforeMutationHook`, `core/history/document_transaction_hook.cpp`), mais desfazer e
-  refazer, clique na folha que vá para outra ferramenta e a reta do Shift —; salvar, exportar e
-  fechar; clique em menu ou no painel de camadas; tecla que não seja só de segurar (Shift, Ctrl,
-  Alt, Espaço); botão lateral da caneta. **O que não espera**: roda e zoom, mover a vista, trocar
-  de aba, clicar nos outros painéis, outro traço de pigmento na mesma camada. A versão anterior
-  decidia pelo widget sob o cursor em coordenadas globais, que no Wayland não são confiáveis:
-  todo clique na folha acabava esperando.
-- **Salvamento automático**: só roda com o canvas parado (`CanvasStrokeHandler::StrokeBusy`: sem
-  traço aberto, pincelada pendente nem fila); senão tenta de novo em 2 s. Vale também para o traço
-  pintado na hora.
-- **Só o que a prova cobre**: pincel de pigmento (modo dedo com mistura de pigmento, sem airbrush),
-  camada raster, fora de sala, sem simetria, máscara, régua, perspectiva nem gravação de sessão.
-
-Medido na janela principal inteira (documento 3840×2160 pintado, três traços seguidos em tempo
-real, 250 pontos a cada 2 ms, sem esperar entre eles; a mão leva 1500 ms):
+Medido na janela inteira (3840×2160 pintado, três traços seguidos, 250 pontos a cada 2 ms):
 
 | Pincel | Riscar os três levou | Pior aperto de traço | Tudo pronto em | Maior pausa da janela |
 |---|---|---|---|---|
 | Óleo Real 600 px | 1553–1583 ms | 0,17–0,19 ms | 1856–1857 ms | 50–74 ms |
 | Óleo Real 5000 px | 1630 ms | 0,17–0,22 ms | 4625 ms | 111 ms |
 
-Antes de rarear os pontos da silhueta, o pincel de 5000 px tinha pausas de 270–357 ms: cada
-repintura redesenhava um caminho de 1250 px de largura com centenas de pontos (30–105 ms).
-
-`StrokeWorkerUi` (9 casos): a silhueta só entra depois de o cálculo passar de 120 ms de motor (o
-traço curto começa sem ela, e o que entra atrás de outro já nasce com ela); tinta chegando antes de
-o traço acabar, sem passo de desfazer ainda; resultado byte a byte igual ao do motor sozinho; a roda
-dá zoom sem esperar;
-tecla espera e, com a caneta na mesa, encerra o traço; Shift não encerra; segundo traço riscado
-com o primeiro pendente, publicados na ordem com um desfazer por traço (o retrato do segundo é o
-fim do primeiro); desfazer, reta do Shift e troca de documento esperam; com estabilizador o
-resultado é o mesmo; pincel comum, ganchos da sala e chave desligada seguem o caminho de sempre.
-Os três seguintes, da revisão de segurança e memória: depois de um encerramento à força o traço
-seguinte volta a mostrar a tinta (o lote de progresso não deixa o aviso preso); publicar nunca
-recua o relógio de secagem; o retrato do histórico dividido com a grade viva sobrevive a um traço
-posterior (cada lado copia antes de escrever). O nono fecha o caso do aviso: um traço curto depois
-de um pesado não pisca a silhueta (o tempo que conta é o do traço em curso).
-
-Na revisão de 2026-12-18, sem mexer nos pixels nem no desfazer por traço: o resultado e o
-histórico deixaram de copiar ladrilhos (`ShareTilesOf` + `AdoptNewTiles`/`AdoptNewWetTiles`; a
-cópia na escrita protege os dois lados), o que tira ~512 KB por ladrilho tocado (a cópia do
-resultado mais a do retrato do histórico; ~69 MB num traço de 5000 px que toca 135) e a cópia de
-~2–3 ms por resultado mais ~2–10 ms por
-commit do histórico; a entrega do progresso se cala enquanto a janela não recolheu o lote
-anterior (`progress_announced_`); um encerramento à força descarta o lote pendente
-(`DiscardProgress`) em vez de prender o aviso; o relógio de secagem publicado é o maior entre o
-documento e o resultado; e `StrokeWorker::Stop()` (no destrutor do job) para e junta a thread
-antes de os membros sumirem. O tempo de ponta a ponta continua mandado pelo motor (~1720–1794 ms
-no traço de 5000 px, dentro do ruído de 1731–1748 ms de antes).
-
-Não feito nesta prova (está no ROADMAP): operações de camada que não passem por uma transação
-não esperam a pincelada; teto de memória com volta para o caminho de sempre; cancelar a pincelada; forma automática; a silhueta não é recortada na folha; sem
-verificador de corrida de threads (só os testes repetidos).
+Teste `StrokeWorkerUi` (9 casos; resultado byte a byte igual ao do motor sozinho).
 
 ### Óleo Real médio: divisão dinâmica das linhas na absorção (2026-12-18)
 
-Onde vai o tempo no caso de uso real (Óleo Real de 600 px em 3840×2160, 329 carimbos de 2,4 ms,
-cronômetros temporários já retirados): 60% é `SmudgeMixPatch::Update`, que absorve a tinta sob a
-ponta antes de cada carimbo, e 39% é pintar. Cenário novo para repetir a medida:
-`--bench sweep_oil_real_mid` (`RunSweepBench` ganhou tamanho e número de eventos).
-
-No patch de passo 1 as linhas eram divididas em fatias fixas (`schedule(static)`). As linhas do
-meio, onde a tinta acabou de mudar, pedem recodificação para pigmento; as das pontas saem do
-cache. Com fatias fixas, a thread mais lenta levava 1,43 ms por carimbo e a média 0,83: umas
-esperavam as outras. Trocado por `schedule(dynamic, kSmudgeFineRowChunk)` (2 linhas por fatia), o
-mesmo que o caminho em blocos do pincel gigante já usava. Cada linha é independente: mesmos bytes
-(goldens `BrushStrokeEngine`, `BrushEditorEngine` e `GoldenReplay` passam).
-
-Antes → depois, motor total do traço, 3 rodadas de cada (`taskset -c` para limitar os núcleos):
+No patch de passo 1, `schedule(static)` virou `schedule(dynamic, kSmudgeFineRowChunk)` (a thread
+mais lenta levava 1,43 ms por carimbo contra 0,83 de média). Cenário `--bench sweep_oil_real_mid`.
 
 | Cenário | 12 núcleos | 4 núcleos | 2 núcleos |
 |---|---|---|---|
@@ -1274,54 +1032,78 @@ Antes → depois, motor total do traço, 3 rodadas de cada (`taskset -c` para li
 | Óleo Real 400 px (`oil_real_large`) | 86–124 → 75–81 ms | | 317–350 → 283–353 ms |
 | Óleo Real 48 px (`oil_real`) | 35–45 → 33–40 ms | | 89–102 → 78–92 ms |
 
-Pela mediana: −9% com 12 núcleos, −10% com 4 e −12% com 2 no pincel de 600 px; nenhum caso piorou.
-Rendimento do traço inteiro por núcleos, medido no mesmo dia (antes da troca): pincel comum de
-5000 px 364 → 207 → 125 → 76 → 80 ms com 1, 2, 4, 8 e 12 núcleos (para de ganhar em 8); Óleo
-Real de 5000 px 15 500 → 8 077 → 4 335 → 2 364 → 1 818 ms. Com 24 threads nenhum dos dois melhora.
-Tentado e sem ganho: não atualizar os cantos do patch que a ponta nunca amostra (−4% com 12
-núcleos; os cantos já são baratos) e manter as threads em espera ativa entre carimbos.
+Pela mediana: −9% (12 núcleos), −10% (4) e −12% (2) no pincel de 600 px. Rendimento por núcleos
+(1, 2, 4, 8, 12): pincel comum de 5000 px 364 → 207 → 125 → 76 → 80 ms; Óleo Real de 5000 px
+15 500 → 8 077 → 4 335 → 2 364 → 1 818 ms. Com 24 threads nenhum melhora.
+**Fundo do cenário (2026-12-19):** o fundo chapado fazia o cache por posição acertar quase 100%;
+com fundos texturizados (`sweep_oil_real_mid_tex`, `..._tex_hf`) o traço custa +3 a +5% (mediana
+602 → 618 e 619 ms).
+
+### Mover camada e grupo: ladrilhos divididos (2026-12-21)
+
+O Mover copiava a grade ao apertar, no histórico e no desfazer. Agora divide o ladrilho
+(`SparseGrid::ShareTiles`): `tools/move_tool.cpp` (`CaptureLayers`, `BuildMoveItem`),
+`SparseGrid::Translated` e `ApplyGridSnapshotSet` (`core/history/history_operations.cpp`), que vale
+para o desfazer de **qualquer** passo de ladrilhos. O arraste sobe o teto da reserva de buffers
+enquanto dura (`Tile::SetPooledBufferLimit`, até 2048): 17–22 ms dos ~24 ms por evento eram criar
+os ladrilhos de destino. O Ctrl+T também divide os ladrilhos no
+retrato de antes (`SnapshotGridRegion`; não medido à parte). Mesmos hashes; suíte 58/58.
+Medido com `move_bench_probe 2 4096` (2 camadas cheias de 4096², `-O3`, três execuções):
+
+| | Antes | Depois |
+|---|---|---|
+| Apertar | 47–48 ms | 0,02–0,03 ms |
+| Mover em múltiplo de 256 px | 9,5–11,2 ms | 0,03 ms |
+| Mover livre (por evento) | 20–24 ms | 13,9–14,3 ms |
+| Soltar | 81–86 ms | 0,13–0,17 ms |
+| Desfazer | 11,0–11,8 ms | 0,10–0,18 ms |
+| Pico de memória | 561 MB | 354 MB |
 
 ### Revisão de otimização (2026-12-12, medida)
 
-Três ganhos fora das frentes, todos com antes/depois na mesma máquina e saída conferida. A suíte
-ficou verde em cada passo.
+- **Expandir/encolher seleção com canto redondo** (`core/selection_morph.cpp`): o quadrado de
+  mesmo raio decide os pixels longe da borda. Seleção irregular 2000², `-O2`: +64 px 331 → 71 ms;
+  −64 px 352 → 65 ms; +16 px 86 → 18 ms. Máscara bit a bit igual.
+- **Redimensionar e recortar sem copiar as camadas** (`SparseGrid::ShareTiles`). 6 camadas cheias
+  de 4000²: gravar 227 → 0,1 ms; desfazer 131 → 0,1 ms; refazer 28 → ~0 ms.
+- **Histórico conta ladrilho dividido uma vez** (`CropCanvasData::Bytes`): 768 → 384 MB contados
+  no mesmo cenário (antes o passo passava do teto de 512 MB e apagava o anterior).
+- **Miniatura da ponta em cache** (`CachedTipThumb`): 300 ícones com ponta de 512 px, 38 → 1,3 ms.
 
-- [x] **Expandir/encolher seleção com canto redondo** (`core/selection_morph.cpp`). O disco
-  procurava fonte nas 2r+1 linhas vizinhas para todo pixel. Agora o resultado do quadrado de mesmo
-  raio (O(área)) decide os pixels longe da borda (o disco cabe no quadrado), e só a faixa da borda
-  faz a busca. Seleção irregular 2000×2000, `-O2`: +64 px 331 → 71 ms; −64 px 352 → 65 ms;
-  +16 px 86 → 18 ms; sem arredondar, igual. Saída bit a bit idêntica (hash da máscara), também com
-  a seleção encostada na borda do canvas.
-- [x] **Redimensionar e recortar canvas sem copiar as camadas** (`core/history_operations.cpp`,
-  `ui/canvas/canvas_resize_handler.cpp`). O snapshot do histórico e o desfazer/refazer usam
-  `SparseGrid::ShareTiles` (cópia na escrita) em vez de cópia profunda. 6 camadas cheias de
-  4000×4000: gravar 227 → 0,1 ms; desfazer 131 → 0,1 ms; refazer 28 → ~0 ms. Pintar depois do
-  refazer não altera o estado guardado (conferido).
-- [x] **Histórico conta ladrilho dividido uma vez** (`CropCanvasData::Bytes`, em
-  `core/history_manager.cpp`). Os lados antes/depois que dividem o mesmo ladrilho contam uma vez
-  por item; a divisão com a camada viva segue contada (conservador). Mesmo cenário acima, crescendo
-  sem deslocar: 768 → 384 MB contados; antes o passo passava do teto de 512 MB e apagava o passo
-  anterior, agora os dois ficam. Teste `TestSnapshotBytesCountsSharedTilesOnce` em
-  `test_canvas_resize.cpp`.
+### Tentado e recusado
 
----
+Medido e não aplicado. Ler antes de repetir a tentativa.
+
+| Tentativa | Data | Número medido | Veredicto |
+|---|---|---|---|
+| Memo exato de `DecodeMix` | 2026-12-09 | ~28% de acerto | o custo da chave comeu o ganho |
+| Subir os limiares de thread da mistura só no Regular (`carry_ink` 64 px) | 2026-12-11 | 0,205 → 0,250 ms/evento | piorou |
+| Patch reduzido no Óleo Real; LTO; remover ladrilho vazio no meio do traço | antes da F20 | mais lento; sem ganho; há leitores a auditar | não aplicados |
+| Cópia da projeção em cache como alvo (`huge`) | 2026-12-13 | custava 8 ms | descartada |
+| Mais threads no dedo gigante (12 → 16 ou 23) | 2026-12-18 | −12%; depois 1724 contra 1742 ms | nada |
+| Cache de cores maior (256 → 4096 / 65536 entradas) | 2026-12-18 | −6% / −16% | não resolve |
+| Espaçar os carimbos do dedo gigante (`kSmudgeMaxStepDiameterRatio` 0,025 → 0,05 / 0,1) | 2026-12-18 | 1751 → 957 / 699 ms | cópias-fantasma à vista (7 a 20 níveis por canal) |
+| `DecodeMix` em linha no laço | 2026-12-18 | 1782 contra 1742 ms | nada |
+| `EncodeMemo` maior (4096 / 16384 entradas) | 2026-12-18 | 1707 / 1587 ms (−9%) | Óleo Real 400 px piora 31–32 → 35–38 ms; dedo pigmento 39–42 → 45–51 ms |
+| Não atualizar os cantos do patch; threads em espera ativa | 2026-12-18 | −4%; sem ganho | cantos já são baratos |
+| Desligar o cache por posição (`kMaxEncodedCacheCells = 0`) | 2026-12-19 | 681 / 893 / 905 ms (+13% / +44% / +46%) | o cache se paga |
+| Bandas do patch em `int16` (`DRAW_SMUDGE_BAND_INT16`) | 2026-12-19 | patch 34,9 → 23,3 MB; +12% (685 contra 613 ms) e +14% (719 contra 630); +17% de instruções | mais lento e muda ±1 em 0,19% dos canais (0,75–0,78% dos pixels) |
+| Copiar os blocos da translação do Mover em 4 threads | 2026-12-21 | 24,3 / 24,8 / 21,7 ms | a cópia não era o gargalo |
+| Simetria entregando ao desfazer só com ladrilho novo | 2026-12-21 | 84–99 → 83–96 ms | sem diferença |
+| Scratch reutilizável no carimbo (três vetores no heap) | 2026-12-21 | `tiny`: 3,23 → 2,94 ms, depois 3,26 → 3,25; `small` 12,84 → 12,71 | ganho não se reproduziu |
+
+Notas: a conta de pigmento por pixel do dedo gigante se divide em voltar para cor 28%, ponta e
+textura 20%, cache de codificação 14%, amostra do patch 12%, arredondar 11%, misturar 8% e dither
+8% (não há um desperdício só). Do scratch ficou o cenário `--bench tiny` como sonda; se o assunto
+voltar, medir contagem de alocações e olhar `bands`/`owner`/`band_modified`. Na quantização, a
+hipótese do L3 não fechava (`cells_` sozinho tem 20 MB); auditoria com `--dump-canvas` e
+`Program/scripts/compare_canvas.py`.
 
 ### Suíte de testes: conjuntos por família (2026-12-14)
 
-Pedido do usuário: juntar testes e diminuir a quantidade de entradas. Medido antes: 111 entradas
-no CTest, 28,4 s em série no Linux (19 s com `-j2`) e **614,8 s no Wine**, onde abrir um processo
-custa uns 5 s por teste, mais que quase todo teste.
-
-Feito:
-- **`draw_suite_member(<grupo> <Conjunto> <Nome> arquivo.cpp)`**: os testes pequenos da mesma
-  família dividem uma entrada do CTest e um processo. 17 conjuntos nos três grupos (lista no
-  `AGENTS.md`), mais o `BrushEditorEngine` que já existia. Cada teste continua rodando sozinho
-  (`<grupo> <Nome>`), e o conjunto imprime o nome de cada um antes de rodá-lo.
-- **Dois mini-grupos no lugar de quatro executáveis próprios**: `test_suite_tools` (mover e
-  seleção, sem Qt) e `test_suite_brush_import` (importação de pincéis, só Qt Gui). As oito fontes
-  de `src/ui/brush` compilavam duas vezes; agora uma.
-- Ficaram com entrada e processo próprios os 26 testes que montam a janela inteira, medem tempo
-  ou passam de meio segundo, e os três executáveis que precisam ser só seus.
+`draw_suite_member(<grupo> <Conjunto> <Nome> arquivo.cpp)`: os testes pequenos da mesma família
+dividem uma entrada do CTest e um processo (lista no `AGENTS.md`). `test_suite_tools` e
+`test_suite_brush_import` substituíram quatro executáveis próprios.
 
 | | Antes | Depois |
 |---|---|---|
@@ -1331,37 +1113,10 @@ Feito:
 | Linux, `ctest -j2` | ~19 s | ~19 s |
 | Wine, suíte inteira | 614,8 s | 296 s |
 
-No Linux o tempo não muda (abrir processo é barato; o teto é o `RESOURCE_LOCK` por executável,
-que deixa o grupo de interface em série). O ganho é no Wine, pela metade.
-
-**Achado no Wine, corrigido:** a primeira rodada agrupada falhou em `FloatingCanvas` e
-`ImmersiveMode`, que nem foram agrupados. Causa antiga, que a ordem nova só expôs: no Linux cada
-teste de interface aponta `HOME`/`XDG` para uma pasta temporária, mas no Windows o Qt acha a pasta
-de dados pelo sistema, então todos os testes do executável dividiam `%APPDATA%\test_suite_ui`. O
-layout salvo por um teste mudava o seguinte, e um diário de sessão deixado para trás travava o
-próximo no diálogo de recuperação (teto de 300 s). O despachante (`suite_main.cpp.in`) agora apaga
-as pastas de dados do executável de teste antes de cada teste, só no Windows. Conferido: suíte
-inteira no Wine 48/48 duas vezes seguidas (296 s cada), a primeira partindo do estado que travava
-e a segunda por cima do que a primeira deixou.
-
-**Testes lentos, medidos e deixados como estão:** os que mais demoram no Linux ou esperam relógio
-de propósito (`PerfMonitor` 1,4 s dormindo — resolvido, ver abaixo —, `AutoShapeUi` 0,8 s de pausa parada, os de coop com
-prazos de reconexão) ou são de robustez por força bruta (`DrawIOBuffer`: 5047 truncagens e 400
-corrupções em 1,1 s). Encurtar daria 1 a 2 s numa suíte de 19 s, com risco de teste instável.
-- [x] `PerfMonitor` dormia 650 ms "para testar o decaimento" e não conferia nada depois.
-  **Resolvido em 2026-12-14:** `CanvasPerfMonitor` ganhou relógio injetável (`SetClockForTest`) e
-  `UpdateFps` ficou público; o teste anda o tempo num relógio falso e confere o decaimento (cai
-  aos 300 ms de repouso, zera aos 650 ms). As outras esperas do teste (20×30 ms e 10×16 ms) também
-  saíram. `PerfMonitor`: ~1,4 s → 0,06 s.
-- [x] Os `WaitUntil` dos testes de coop giravam a 100% de CPU (`processEvents` não bloqueia).
-  **Resolvido em 2026-12-14:** `tests/event_wait.hpp` (`DrawTest::PumpEventsFor`) dorme até o
-  próximo evento (um timer limita a espera à fatia) e depois drena as rodadas seguintes como o
-  `processEvents(flags, ms)` antigo. As 14 cópias de `WaitUntil` e os 3 `Pump` trocaram só a linha
-  do `processEvents`. Testes de coop (`-R Coop -j1`): relógio igual (~9,5 s), CPU 10,3 → 4,5 s.
-  **Achado no caminho:** vários testes esperavam só o `joined` do convidado, que vale antes de o
-  Host processar o `Ready`; o giro antigo escondia a janela. `CoopBroadcast` e `CoopResume` agora
-  esperam o RTT inicial (o Pong do Host só chega depois do `Ready`) e o `host.Peers()` do teste 8
-  virou `WaitUntil`. Os outros arquivos com o mesmo padrão (`test_coop_session`,
-  `test_coop_edit_session`, `test_coop_hardening`, `test_coop_layer_session`,
-  `test_coop_linework_session`, `test_coop_p1_latency`, `test_coop_redo`, `test_coop_p2_gaps`)
-  passam 5×5 com a drenagem, mas continuam dependendo dela.
+- **Wine:** os testes dividiam `%APPDATA%\test_suite_ui`; o despachante (`suite_main.cpp.in`)
+  apaga as pastas de dados antes de cada teste, só no Windows.
+- `PerfMonitor` com relógio injetável (~1,4 s → 0,06 s). `tests/event_wait.hpp`: os `WaitUntil`
+  de coop deixaram de girar a 100% de CPU (10,3 → 4,5 s de CPU). `CoopBroadcast` e `CoopResume`
+  esperam o RTT inicial em vez do `joined`; os outros com o mesmo padrão dependem da drenagem.
+- Deixados como estão: testes que esperam relógio de propósito e os de robustez por força bruta
+  (`DrawIOBuffer`: 5047 truncagens e 400 corrupções em 1,1 s).

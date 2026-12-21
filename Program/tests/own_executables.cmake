@@ -110,3 +110,9 @@ add_executable(coop_session_probe coop/coop_session_probe.cpp)
 target_include_directories(coop_session_probe PRIVATE ${DRAW_SRC})
 target_link_libraries(coop_session_probe PRIVATE draw_net Qt6::Network)
 set_target_properties(coop_session_probe PROPERTIES AUTOUIC OFF AUTORCC OFF)
+
+# Sonda de medição do Mover (não é teste do CTest): tempo e pico de memória com camadas cheias.
+add_executable(move_bench_probe move_bench_probe.cpp ${DRAW_SRC}/tools/move_tool.cpp)
+target_include_directories(move_bench_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(move_bench_probe PRIVATE draw_engine)
+set_target_properties(move_bench_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)

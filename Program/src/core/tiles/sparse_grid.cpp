@@ -256,8 +256,11 @@ RectI SparseGrid::ContentBounds() const noexcept {
 }
 
 SparseGrid SparseGrid::Translated(int32_t dx, int32_t dy) const {
+    // Sem deslocamento, e no deslocamento de ladrilhos inteiros, o conteúdo de cada ladrilho não
+    // muda: a grade nova DIVIDE os ladrilhos com esta (ver ShareTiles) em vez de copiar 256 KB
+    // por ladrilho. Quem escrever num deles depois copia antes.
     if (dx == 0 && dy == 0) {
-        return *this;
+        return ShareTiles();
     }
 
     SparseGrid result;
@@ -274,7 +277,7 @@ SparseGrid SparseGrid::Translated(int32_t dx, int32_t dy) const {
             }
             const int32_t tx = KeyToTileX(k) + shift_tx;
             const int32_t ty = KeyToTileY(k) + shift_ty;
-            result.tiles_[MakeKey(tx, ty)] = std::make_shared<Tile>(*tile_ptr);
+            result.tiles_[MakeKey(tx, ty)] = tile_ptr;
         }
         return result;
     }

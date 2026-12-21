@@ -51,8 +51,10 @@ void SnapshotGridRegion(const SparseGrid* grid,
             if (only_missing && orig_tiles.find(k) != orig_tiles.end()) {
                 continue;
             }
-            const Tile* t = grid ? grid->GetTile(tx, ty) : nullptr;
-            orig_tiles[k] = t ? std::make_shared<Tile>(*t) : nullptr;
+            // O retrato DIVIDE o ladrilho com a grade em vez de copiar 256 KB (ver
+            // SparseGrid::ShareTiles): a transformação escreve pela grade, que copia antes.
+            const auto found = grid ? grid->Tiles().find(k) : decltype(grid->Tiles().find(k)){};
+            orig_tiles[k] = (grid && found != grid->Tiles().end()) ? found->second : nullptr;
         }
     }
 }

@@ -27,6 +27,14 @@ void KeysToCoords(const std::unordered_set<uint64_t>& keys, TileCoords& out) {
     }
 }
 
+// O ladrilho `key` de `grid`, DIVIDIDO com ela (nullptr se não existe). O histórico guarda o mesmo
+// ladrilho em vez de uma cópia de 256 KB: quem escrever nele depois copia antes (ver
+// SparseGrid::ShareTiles).
+[[nodiscard]] TilePtr SharedTile(const SparseGrid& grid, uint64_t key) {
+    const auto it = grid.Tiles().find(key);
+    return it == grid.Tiles().end() ? nullptr : it->second;
+}
+
 // F25: a máscara anda com a camada, então o mesmo passo de desfazer precisa devolvê-la. Entram os
 // ladrilhos da máscara de antes e de depois do deslocamento.
 void AppendMaskTiles(const SparseGrid& before, const SparseGrid& after, HistoryItem& item) {
@@ -34,12 +42,8 @@ void AppendMaskTiles(const SparseGrid& before, const SparseGrid& after, HistoryI
     CollectKeys(before, keys);
     CollectKeys(after, keys);
     for (uint64_t k : keys) {
-        const int32_t tx = SparseGrid::KeyToTileX(k);
-        const int32_t ty = SparseGrid::KeyToTileY(k);
-        const Tile* old_t = before.GetTile(tx, ty);
-        const Tile* new_t = after.GetTile(tx, ty);
-        item.old_mask_tiles.emplace_back(k, old_t ? std::make_shared<Tile>(*old_t) : nullptr);
-        item.new_mask_tiles.emplace_back(k, new_t ? std::make_shared<Tile>(*new_t) : nullptr);
+        item.old_mask_tiles.emplace_back(k, SharedTile(before, k));
+        item.new_mask_tiles.emplace_back(k, SharedTile(after, k));
     }
 }
 
@@ -73,15 +77,35 @@ void AppendMaskTiles(const SparseGrid& before, const SparseGrid& after, HistoryI
         }
         MovedLayer moved;
         moved.id = layer->Id();
-        moved.orig_grid = layer->Grid();
+        // Retrato de antes sem copiar pixels: divide os ladrilhos com a camada (o arrasto troca a
+        // grade dela inteira a cada passo, então ninguém escreve nos divididos).
+        moved.orig_grid = layer->Grid().ShareTiles();
         moved.has_mask = layer->HasMask();
         if (moved.has_mask) {
-            moved.orig_mask_grid = layer->MaskGrid();
+            moved.orig_mask_grid = layer->MaskGrid().ShareTiles();
         }
-        moved.orig_wet_grid = layer->WetGrid();
+        moved.orig_wet_grid = layer->WetGrid().ShareTiles();
         captured.push_back(std::move(moved));
     }
     return captured;
+}
+
+// Ladrilhos que um passo do arraste refaz (pixels, máscara e umidade de todas as camadas), com
+// folga para os que nascem na borda do deslocamento.
+[[nodiscard]] size_t TilesPerDragStep(const std::vector<MovedLayer>& layers) noexcept {
+    constexpr size_t kEdgeSlackTiles = 64;
+    size_t tiles = kEdgeSlackTiles;
+    for (const MovedLayer& moved : layers) {
+        tiles += moved.orig_grid.ActiveTileCount() + moved.orig_mask_grid.ActiveTileCount() +
+                 moved.orig_wet_grid.ActiveTileCount();
+    }
+    return tiles;
+}
+
+// Fim do arraste: a reserva de buffers volta ao tamanho de sempre.
+void RestoreTilePool() noexcept {
+    Tile::SetPooledBufferLimit(Tile::MAX_POOLED_BUFFERS);
+    Tile::ReleasePooledBuffers();
 }
 
 // Põe cada camada no lugar original deslocado de (dx, dy). Soma em `dirty_keys` os ladrilhos de
@@ -116,12 +140,8 @@ void ApplyOffset(Canvas& canvas, const std::vector<MovedLayer>& layers, int32_t 
     CollectKeys(moved.orig_grid, keys);
     CollectKeys(layer.Grid(), keys);
     for (uint64_t k : keys) {
-        const int32_t tx = SparseGrid::KeyToTileX(k);
-        const int32_t ty = SparseGrid::KeyToTileY(k);
-        const Tile* old_t = moved.orig_grid.GetTile(tx, ty);
-        const Tile* new_t = layer.Grid().GetTile(tx, ty);
-        item.old_tiles.emplace_back(k, old_t ? std::make_shared<Tile>(*old_t) : nullptr);
-        item.new_tiles.emplace_back(k, new_t ? std::make_shared<Tile>(*new_t) : nullptr);
+        item.old_tiles.emplace_back(k, SharedTile(moved.orig_grid, k));
+        item.new_tiles.emplace_back(k, SharedTile(layer.Grid(), k));
     }
     if (moved.has_mask) {
         AppendMaskTiles(moved.orig_mask_grid, layer.MaskGrid(), item);
@@ -160,6 +180,9 @@ bool MoveTool::MousePress(Canvas& canvas, Vec2 canvas_pos, const std::vector<int
     start_pos_ = canvas_pos;
     last_dx_ = 0;
     last_dy_ = 0;
+    // Cada passo do arraste solta e refaz todos os ladrilhos das camadas: os soltos ficam na
+    // reserva para o passo seguinte (medição no ROADMAP, "Mover camada e grupo").
+    Tile::SetPooledBufferLimit(TilesPerDragStep(layers_));
 
     had_selection_ = canvas.GetSelection().HasSelection();
     orig_selection_ = had_selection_ ? canvas.GetSelection() : Selection();
@@ -196,6 +219,7 @@ bool MoveTool::MouseRelease(Canvas& canvas, HistoryManager& history, TileCoords&
         return false;
     }
     is_active_ = false;
+    RestoreTilePool();
 
     if (last_dx_ == 0 && last_dy_ == 0) {
         layers_.clear();
@@ -217,6 +241,7 @@ void MoveTool::Cancel(Canvas& canvas, TileCoords& out_dirty_tiles) {
         return;
     }
     is_active_ = false;
+    RestoreTilePool();
 
     std::unordered_set<uint64_t> dirty_keys;
     ApplyOffset(canvas, layers_, 0, 0, dirty_keys);
