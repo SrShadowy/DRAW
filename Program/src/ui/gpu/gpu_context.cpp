@@ -1,11 +1,12 @@
-#include "gpu_dab_gl.hpp"
+#include "gpu_context.hpp"
 
 #if QT_CONFIG(opengl)
 #include "../../core/base/logger.hpp"
 #include <QCoreApplication>
+#include <QSurfaceFormat>
 #include <QThread>
 
-namespace Draw::GpuDab {
+namespace Draw::Gpu {
 
 namespace {
 
@@ -24,20 +25,44 @@ GLuint Compile(QOpenGLExtraFunctions* gl, GLenum type, const char* source) {
     }
     char log[kLogBytes] = {};
     gl->glGetShaderInfoLog(shader, kLogBytes, nullptr, log);
-    LOG_WARN("Brush", "Carimbo pela placa: programa não compilou: {}", log);
+    LOG_WARN("GPU", "Programa não compilou: {}", log);
     gl->glDeleteShader(shader);
     return 0;
 }
 
 } // namespace
 
-bool GlHost::OnOwnThread() const {
+Context* Context::Shared() noexcept {
+    // O contexto não pode sobreviver à plataforma gráfica; sai junto com o QCoreApplication.
+    static Context* shared = nullptr;
+    if (!QCoreApplication::instance()) {
+        return nullptr;
+    }
+    if (!shared) {
+        shared = new Context();
+        qAddPostRoutine([]() {
+            delete shared;
+            shared = nullptr;
+        });
+    }
+    return shared;
+}
+
+Context::~Context() {
+    if (ready_ && context_.makeCurrent(&surface_)) {
+        gl_->glDeleteBuffers(1, &quad_buffer_);
+        gl_->glDeleteVertexArrays(1, &quad_array_);
+        context_.doneCurrent();
+    }
+}
+
+bool Context::OnOwnThread() const noexcept {
     return QCoreApplication::instance() && QThread::currentThread() == QCoreApplication::instance()->thread();
 }
 
-bool GlHost::MakeCurrent() {
+bool Context::Initialize() {
     if (tried_) {
-        return ready_ && (QOpenGLContext::currentContext() == &context_ || context_.makeCurrent(&surface_));
+        return ready_;
     }
     tried_ = true;
     QSurfaceFormat format;
@@ -60,14 +85,30 @@ bool GlHost::MakeCurrent() {
     gl_->glBufferData(GL_ARRAY_BUFFER, sizeof(kCorners), kCorners, GL_STATIC_DRAW);
     gl_->glEnableVertexAttribArray(0);
     gl_->glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
-    gl_->glDisable(GL_BLEND);
-    gl_->glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    gl_->glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     ready_ = true;
     return true;
 }
 
-GLuint GlHost::BuildProgram(const char* vertex, const std::string& fragment) {
+bool Context::MakeCurrent() {
+    if (!Initialize()) {
+        return false;
+    }
+    if (QOpenGLContext::currentContext() != &context_ && !context_.makeCurrent(&surface_)) {
+        return false;
+    }
+    // A vista e o carimbo dividem este contexto: o que um deixou ligado não pode alterar o outro.
+    gl_->glDisable(GL_BLEND);
+    gl_->glDisable(GL_SCISSOR_TEST);
+    gl_->glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    gl_->glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    return true;
+}
+
+void Context::DoneCurrent() {
+    context_.doneCurrent();
+}
+
+GLuint Context::BuildProgram(const char* vertex, const std::string& fragment) {
     const GLuint vertex_shader = Compile(gl_, GL_VERTEX_SHADER, vertex);
     const GLuint fragment_shader = Compile(gl_, GL_FRAGMENT_SHADER, fragment.c_str());
     if (vertex_shader == 0 || fragment_shader == 0) {
@@ -84,8 +125,8 @@ GLuint GlHost::BuildProgram(const char* vertex, const std::string& fragment) {
     return linked == GL_TRUE ? program : 0;
 }
 
-GLuint GlHost::MakeTexture(GLenum internal_format, int width, int height, GLenum format, GLenum type,
-                           const void* pixels, bool linear) {
+GLuint Context::MakeTexture(GLenum internal_format, int width, int height, GLenum format, GLenum type,
+                            const void* pixels, bool linear) {
     GLuint texture = 0;
     const GLint filter = linear ? GL_LINEAR : GL_NEAREST;
     gl_->glGenTextures(1, &texture);
@@ -98,7 +139,7 @@ GLuint GlHost::MakeTexture(GLenum internal_format, int width, int height, GLenum
     return texture;
 }
 
-GLuint GlHost::MakeTarget(GLuint first, GLuint second) {
+GLuint Context::MakeTarget(GLuint first, GLuint second) {
     GLuint target = 0;
     gl_->glGenFramebuffers(1, &target);
     gl_->glBindFramebuffer(GL_FRAMEBUFFER, target);
@@ -115,7 +156,7 @@ GLuint GlHost::MakeTarget(GLuint first, GLuint second) {
     return target;
 }
 
-void GlHost::DrawUnitQuad() {
+void Context::DrawUnitQuad() {
     gl_->glBindVertexArray(quad_array_);
     gl_->glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
@@ -130,6 +171,6 @@ GLint Uniforms::At(const char* name) {
     return location;
 }
 
-} // namespace Draw::GpuDab
+} // namespace Draw::Gpu
 
 #endif // QT_CONFIG(opengl)

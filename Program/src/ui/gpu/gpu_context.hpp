@@ -9,19 +9,31 @@
 #include <string>
 #include <unordered_map>
 
-namespace Draw::GpuDab {
+namespace Draw::Gpu {
 
-// Contexto próprio do carimbo pela placa (OpenGL de mesa recente, sem janela) e as miudezas de GL que o
-// acelerador repete: programa com uniformes por nome, textura e alvo de desenho.
-class GlHost {
+// Um contexto OpenGL de mesa por processo, dono da canalização comum às duas frentes da F64:
+// vista do canvas (`ui/canvas/canvas_gpu_state.cpp`) e carimbo da placa (`ui/brush_gpu/`).
+// Antes da F64 cada frente criava o seu próprio contexto e repetia compilação de shader, textura,
+// alvo de desenho e quad; qualquer correção tinha de ser feita duas vezes.
+//
+// Uma chamada a MakeCurrent normaliza o estado que as duas frentes compartilham (blend, scissor e
+// alinhamento de pixels), para que o que uma deixou ligado não altere a outra. Cada frente continua
+// responsável pelo seu próprio programa, texturas e todos os uniformes.
+class Context {
 public:
-    // Cria o contexto na primeira chamada; depois só o torna corrente. false = sem OpenGL que sirva
-    // (a resposta fica guardada: não tenta de novo).
+    // O contexto do processo, ou nullptr sem QApplication. Vive até o fim da plataforma gráfica.
+    [[nodiscard]] static Context* Shared() noexcept;
+    ~Context();
+
+    Context(const Context&) = delete;
+    Context& operator=(const Context&) = delete;
+
     [[nodiscard]] bool MakeCurrent();
+    void DoneCurrent();
     [[nodiscard]] QOpenGLExtraFunctions* Gl() noexcept { return gl_; }
     [[nodiscard]] int MaxTextureSide() const noexcept { return max_texture_side_; }
-    // O contexto é desta thread?
-    [[nodiscard]] bool OnOwnThread() const;
+    // A placa é desta thread? O carimbo recusa o traço quando a chamada vem de outra thread.
+    [[nodiscard]] bool OnOwnThread() const noexcept;
 
     // Programa de `vertex` + `fragment` (0 se não compilar; o motivo vai para o log).
     [[nodiscard]] GLuint BuildProgram(const char* vertex, const std::string& fragment);
@@ -29,10 +41,13 @@ public:
     [[nodiscard]] GLuint MakeTexture(GLenum internal_format, int width, int height, GLenum format, GLenum type,
                                      const void* pixels, bool linear);
     // Alvo de desenho com `first` (e `second`, se não for 0) como saídas 0 e 1. 0 = a placa recusou.
-    [[nodiscard]] GLuint MakeTarget(GLuint first, GLuint second);
+    [[nodiscard]] GLuint MakeTarget(GLuint first, GLuint second = 0);
     void DrawUnitQuad();
 
 private:
+    Context() = default;
+    [[nodiscard]] bool Initialize();
+
     QOffscreenSurface surface_;
     QOpenGLContext context_;
     QOpenGLExtraFunctions* gl_ = nullptr;
@@ -56,6 +71,6 @@ private:
     std::unordered_map<std::string, GLint> locations_;
 };
 
-} // namespace Draw::GpuDab
+} // namespace Draw::Gpu
 
 #endif // QT_CONFIG(opengl)

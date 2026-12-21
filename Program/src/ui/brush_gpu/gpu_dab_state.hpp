@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gpu_dab_accelerator.hpp"
-#include "gpu_dab_gl.hpp"
+#include "../gpu/gpu_context.hpp"
 
 #if QT_CONFIG(opengl)
 #include <cstdint>
@@ -47,12 +47,12 @@ struct GpuDabBox {
 };
 
 struct GpuDabAccelerator::State {
-    GpuDab::GlHost host;
+    Gpu::Context* context = nullptr;
     QOpenGLExtraFunctions* gl = nullptr;
     GLuint absorb_program = 0;
     GLuint deposit_program = 0;
-    GpuDab::Uniforms absorb;
-    GpuDab::Uniforms deposit;
+    Gpu::Uniforms absorb;
+    Gpu::Uniforms deposit;
     bool programs_tried = false;
 
     SparseGrid* grid = nullptr;
@@ -88,7 +88,7 @@ struct GpuDabAccelerator::State {
     [[nodiscard]] bool EnsureBoxCopy(int32_t side);
     void UploadTiles(const GpuDabBox& box);
     [[nodiscard]] GLuint MaskTexture(const BrushTip& mask);
-    void SetMixSpace(GpuDab::Uniforms& uniforms, ColorMixMode mode);
+    void SetMixSpace(Gpu::Uniforms& uniforms, ColorMixMode mode);
     void DropPatch();
     void DropMasks();
 };

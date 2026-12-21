@@ -51,18 +51,19 @@ GpuDabAccelerator::~GpuDabAccelerator() = default;
 
 bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& canvas, SparseGrid& grid) {
     State& s = *state_;
-    if (!s.host.OnOwnThread() || !s.host.MakeCurrent()) {
+    s.context = Gpu::Context::Shared();
+    if (!s.context || !s.context->OnOwnThread() || !s.context->MakeCurrent()) {
         return false;
     }
-    s.gl = s.host.Gl();
+    s.gl = s.context->Gl();
     const int32_t width = canvas.Width();
     const int32_t height = canvas.Height();
     const int64_t box = static_cast<int64_t>(std::ceil(params.size * kTipDiagonal)) + kBoxSlackPx;
     const int64_t patch_side = std::min<int64_t>(box, kSmudgePatchMaxCells);
     const int64_t bytes = int64_t{width} * height * kBytesPerPixel + box * box * kBytesPerPixel +
                           patch_side * patch_side * kPatchBytesPerCell;
-    if (width <= 0 || height <= 0 || width > s.host.MaxTextureSide() || height > s.host.MaxTextureSide() ||
-        box > s.host.MaxTextureSide() || bytes > kMaxStrokeBytes || !s.EnsurePrograms()) {
+    if (width <= 0 || height <= 0 || width > s.context->MaxTextureSide() || height > s.context->MaxTextureSide() ||
+        box > s.context->MaxTextureSide() || bytes > kMaxStrokeBytes || !s.EnsurePrograms()) {
         return false;
     }
     s.grid = &grid;
@@ -79,7 +80,7 @@ bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& can
 
 void GpuDabAccelerator::AbsorbMixPatch(const MixPatchAbsorb& absorb) {
     State& s = *state_;
-    if (!s.host.MakeCurrent() || !s.EnsurePatch(absorb.extent)) {
+    if (!s.context || !s.context->MakeCurrent() || !s.EnsurePatch(absorb.extent)) {
         return;
     }
     QOpenGLExtraFunctions* gl = s.gl;
@@ -99,7 +100,7 @@ void GpuDabAccelerator::AbsorbMixPatch(const MixPatchAbsorb& absorb) {
     gl->glBindTexture(GL_TEXTURE_2D, s.patch_lo[s.current]);
     gl->glActiveTexture(GL_TEXTURE0);
     gl->glBindTexture(GL_TEXTURE_2D, s.layer);
-    GpuDab::Uniforms& u = s.absorb;
+    Gpu::Uniforms& u = s.absorb;
     gl->glUniform1i(u.At("layer"), 0);
     gl->glUniform1i(u.At("previous_lo"), 1);
     gl->glUniform1i(u.At("previous_hi"), 2);
@@ -112,13 +113,13 @@ void GpuDabAccelerator::AbsorbMixPatch(const MixPatchAbsorb& absorb) {
     gl->glUniform1f(u.At("load_alpha"), static_cast<float>(absorb.load_color.a) / kChannelMax);
     gl->glUniform4f(u.At("load_lo"), load[0], load[1], load[2], load[3]);
     gl->glUniform2f(u.At("load_hi"), load[4], load[5]);
-    s.host.DrawUnitQuad();
+    s.context->DrawUnitQuad();
     s.current = next;
 }
 
 void GpuDabAccelerator::Stamp(const DabContext& ctx, const std::vector<TileWorkItem>& work) {
     State& s = *state_;
-    if (work.empty() || s.patch_cells == 0 || !s.host.MakeCurrent()) {
+    if (work.empty() || s.patch_cells == 0 || !s.context || !s.context->MakeCurrent()) {
         return;
     }
     GpuDabBox box;
@@ -149,7 +150,7 @@ void GpuDabAccelerator::Stamp(const DabContext& ctx, const std::vector<TileWorkI
     gl->glViewport(0, 0, s.sheet_w, s.sheet_h);
     gl->glUseProgram(s.deposit_program);
     const BrushParams& params = *ctx.params;
-    GpuDab::Uniforms& u = s.deposit;
+    Gpu::Uniforms& u = s.deposit;
     const GLuint tip = params.custom_tip ? s.MaskTexture(*params.custom_tip) : 0;
     const GLuint grain = params.texture ? s.MaskTexture(*params.texture) : 0;
     const GLuint units[] = {s.box_copy, s.patch_lo[s.current], s.patch_hi[s.current], tip, grain};
@@ -180,13 +181,13 @@ void GpuDabAccelerator::Stamp(const DabContext& ctx, const std::vector<TileWorkI
     gl->glUniform1f(u.At("grain_strength"), static_cast<float>(ctx.texture_strength));
     gl->glUniform1ui(u.At("dab_index"), ctx.dab_index);
     s.SetMixSpace(u, params.mix_mode);
-    s.host.DrawUnitQuad();
+    s.context->DrawUnitQuad();
     s.pending.Include(box);
 }
 
 void GpuDabAccelerator::Flush() {
     State& s = *state_;
-    if (s.pending.Empty() || !s.host.MakeCurrent()) {
+    if (s.pending.Empty() || !s.context || !s.context->MakeCurrent()) {
         return;
     }
     const GpuDabBox box = s.pending;
@@ -211,7 +212,7 @@ void GpuDabAccelerator::Flush() {
 void GpuDabAccelerator::EndStroke() {
     State& s = *state_;
     Flush();
-    if (s.host.MakeCurrent()) {
+    if (s.context && s.context->MakeCurrent()) {
         // O patch pode ter centenas de MB e as máscaras são do pincel deste traço: saem agora. A
         // textura da camada fica para o próximo traço na mesma folha.
         s.DropPatch();

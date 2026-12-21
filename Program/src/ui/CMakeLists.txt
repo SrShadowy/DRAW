@@ -155,9 +155,10 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_viewport_cache.cpp
     canvas/canvas_gpu_view.cpp
     canvas/canvas_gpu_state.cpp
+    gpu/gpu_context.cpp
+    gpu/gpu_context.hpp
     brush_gpu/gpu_dab_accelerator.cpp
     brush_gpu/gpu_dab_state.cpp
-    brush_gpu/gpu_dab_gl.cpp
     canvas/canvas_perf_monitor.cpp
     canvas/canvas_render_handler.cpp
     canvas/canvas_linework_handler.cpp

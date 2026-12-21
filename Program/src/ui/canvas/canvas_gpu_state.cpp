@@ -8,10 +8,8 @@
 #include <QTransform>
 
 #if QT_CONFIG(opengl)
+#include "../gpu/gpu_context.hpp"
 #include <QMatrix4x4>
-#include <QOffscreenSurface>
-#include <QOpenGLContext>
-#include <QOpenGLExtraFunctions>
 #include <algorithm>
 #include <vector>
 
@@ -19,8 +17,6 @@ namespace Draw {
 
 namespace {
 
-constexpr int kGlMajor = 3;
-constexpr int kGlMinor = 3;
 // Teto de ladrilhos na placa: 1024 × 256 KB = 256 MB (341 MB com os níveis reduzidos). Uma vista
 // com mais ladrilhos visíveis que isso fica no caminho de sempre.
 constexpr size_t kMaxGpuTiles = 1024;
@@ -70,21 +66,16 @@ public:
 
 private:
     [[nodiscard]] bool EnsureReady();
-    [[nodiscard]] bool BuildProgram();
-    [[nodiscard]] GLuint CompileShader(GLenum type, const char* source);
     [[nodiscard]] bool EnsureTarget(QSize physical_size);
     [[nodiscard]] GLuint TextureFor(const QImage& tile_image);
     void DrawQuad(float x, float y, float width, float height);
     void DropStaleTextures();
 
-    QOffscreenSurface surface_;
-    QOpenGLContext context_;
+    Gpu::Context* context_ = nullptr;
     QOpenGLExtraFunctions* gl_ = nullptr;
     bool tried_ = false;
     bool ready_ = false;
     GLuint program_ = 0;
-    GLuint vertex_array_ = 0;
-    GLuint vertex_buffer_ = 0;
     GLuint framebuffer_ = 0;
     GLuint target_texture_ = 0;
     QSize target_size_;
@@ -99,7 +90,7 @@ private:
 };
 
 GpuState::~GpuState() {
-    if (ready_ && context_.makeCurrent(&surface_)) {
+    if (ready_ && context_ && context_->MakeCurrent()) {
         for (const auto& [key, texture] : textures_) {
             gl_->glDeleteTextures(1, &texture.id);
         }
@@ -108,75 +99,24 @@ GpuState::~GpuState() {
         }
         gl_->glDeleteTextures(1, &target_texture_);
         gl_->glDeleteFramebuffers(1, &framebuffer_);
-        gl_->glDeleteBuffers(1, &vertex_buffer_);
-        gl_->glDeleteVertexArrays(1, &vertex_array_);
         gl_->glDeleteProgram(program_);
-        context_.doneCurrent();
+        context_->DoneCurrent();
     }
 }
 
 bool GpuState::EnsureReady() {
     if (tried_) {
-        return ready_ && context_.makeCurrent(&surface_);
+        return ready_ && context_->MakeCurrent();
     }
     tried_ = true;
-    QSurfaceFormat format;
-    format.setRenderableType(QSurfaceFormat::OpenGL);
-    format.setVersion(kGlMajor, kGlMinor);
-    format.setProfile(QSurfaceFormat::CoreProfile);
-    context_.setFormat(format);
-    surface_.setFormat(format);
-    surface_.create();
-    if (!surface_.isValid() || !context_.create() || context_.isOpenGLES() ||
-        !context_.makeCurrent(&surface_)) {
+    context_ = Gpu::Context::Shared();
+    if (!context_ || !context_->MakeCurrent()) {
         return false;
     }
-    gl_ = context_.extraFunctions();
-    if (!BuildProgram()) {
-        context_.doneCurrent();
-        return false;
-    }
-    static const float kCorners[] = {0, 0, 1, 0, 0, 1, 1, 1};
-    gl_->glGenVertexArrays(1, &vertex_array_);
-    gl_->glBindVertexArray(vertex_array_);
-    gl_->glGenBuffers(1, &vertex_buffer_);
-    gl_->glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_);
-    gl_->glBufferData(GL_ARRAY_BUFFER, sizeof(kCorners), kCorners, GL_STATIC_DRAW);
-    gl_->glEnableVertexAttribArray(0);
-    gl_->glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
-    gl_->glGenFramebuffers(1, &framebuffer_);
-    ready_ = true;
-    return true;
-}
-
-GLuint GpuState::CompileShader(GLenum type, const char* source) {
-    const GLuint shader = gl_->glCreateShader(type);
-    gl_->glShaderSource(shader, 1, &source, nullptr);
-    gl_->glCompileShader(shader);
-    GLint compiled = GL_FALSE;
-    gl_->glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
-    if (compiled != GL_TRUE) {
-        gl_->glDeleteShader(shader);
-        return 0;
-    }
-    return shader;
-}
-
-bool GpuState::BuildProgram() {
-    const GLuint vertex = CompileShader(GL_VERTEX_SHADER, kVertexShader);
-    const GLuint fragment = CompileShader(GL_FRAGMENT_SHADER, kFragmentShader);
-    if (vertex == 0 || fragment == 0) {
-        return false;
-    }
-    program_ = gl_->glCreateProgram();
-    gl_->glAttachShader(program_, vertex);
-    gl_->glAttachShader(program_, fragment);
-    gl_->glLinkProgram(program_);
-    gl_->glDeleteShader(vertex);
-    gl_->glDeleteShader(fragment);
-    GLint linked = GL_FALSE;
-    gl_->glGetProgramiv(program_, GL_LINK_STATUS, &linked);
-    if (linked != GL_TRUE) {
+    gl_ = context_->Gl();
+    program_ = context_->BuildProgram(kVertexShader, kFragmentShader);
+    if (program_ == 0) {
+        context_->DoneCurrent();
         return false;
     }
     transform_at_ = gl_->glGetUniformLocation(program_, "transform");
@@ -187,6 +127,8 @@ bool GpuState::BuildProgram() {
     gl_->glUseProgram(program_);
     gl_->glUniform1i(gl_->glGetUniformLocation(program_, "tile"), 0);
     gl_->glUniform1f(gl_->glGetUniformLocation(program_, "tile_size"), static_cast<float>(Tile::SIZE));
+    gl_->glGenFramebuffers(1, &framebuffer_);
+    ready_ = true;
     return true;
 }
 
@@ -239,7 +181,7 @@ GLuint GpuState::TextureFor(const QImage& tile_image) {
 void GpuState::DrawQuad(float x, float y, float width, float height) {
     gl_->glUniform2f(origin_at_, x, y);
     gl_->glUniform2f(extent_at_, width, height);
-    gl_->glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    context_->DrawUnitQuad();
 }
 
 void GpuState::DropStaleTextures() {
@@ -275,7 +217,7 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
         return false;
     }
     if (!EnsureTarget(physical_size)) {
-        context_.doneCurrent();
+        context_->DoneCurrent();
         return false;
     }
     ++frame_;
@@ -298,7 +240,6 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
     gl_->glEnable(GL_BLEND);
     gl_->glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);   // ladrilhos pré-multiplicados
     gl_->glUseProgram(program_);
-    gl_->glBindVertexArray(vertex_array_);
     gl_->glUniformMatrix4fv(transform_at_, 1, GL_FALSE, transform.constData());
     gl_->glActiveTexture(GL_TEXTURE0);
 
@@ -338,7 +279,7 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
     }
     gl_->glDisable(GL_SCISSOR_TEST);
     DropStaleTextures();
-    context_.doneCurrent();
+    context_->DoneCurrent();
     return drew_all;
 }
 

@@ -14,14 +14,14 @@ bool GpuDabAccelerator::State::EnsurePrograms() {
         return absorb_program != 0 && deposit_program != 0;
     }
     programs_tried = true;
-    absorb_program = host.BuildProgram(GpuDab::kFullVertexShader,
+    absorb_program = context->BuildProgram(GpuDab::kFullVertexShader,
                                        std::string(GpuDab::kAbsorbFragmentHead) + GpuDab::kMixSpaceGlsl +
                                            GpuDab::kAbsorbFragmentMain);
-    deposit_program = host.BuildProgram(GpuDab::kBoxVertexShader,
+    deposit_program = context->BuildProgram(GpuDab::kBoxVertexShader,
                                         std::string(GpuDab::kDepositFragmentHead) + GpuDab::kMixSpaceGlsl +
                                             GpuDab::kDepositFragmentMain);
-    absorb = GpuDab::Uniforms(gl, absorb_program);
-    deposit = GpuDab::Uniforms(gl, deposit_program);
+    absorb = Gpu::Uniforms(gl, absorb_program);
+    deposit = Gpu::Uniforms(gl, deposit_program);
     return absorb_program != 0 && deposit_program != 0;
 }
 
@@ -33,8 +33,8 @@ bool GpuDabAccelerator::State::EnsureLayer() {
         gl->glDeleteFramebuffers(1, &layer_target);
         gl->glDeleteTextures(1, &layer);
     }
-    layer = host.MakeTexture(GL_RGBA8, sheet_w, sheet_h, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, false);
-    layer_target = host.MakeTarget(layer, 0);
+    layer = context->MakeTexture(GL_RGBA8, sheet_w, sheet_h, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, false);
+    layer_target = context->MakeTarget(layer, 0);
     layer_w = sheet_w;
     layer_h = sheet_h;
     return layer_target != 0;
@@ -58,9 +58,9 @@ bool GpuDabAccelerator::State::EnsurePatch(int32_t extent) {
     DropPatch();
     patch_step = shape.step;
     for (int i = 0; i < 2; ++i) {
-        patch_lo[i] = host.MakeTexture(GL_RGBA32F, shape.cells, shape.cells, GL_RGBA, GL_FLOAT, nullptr, true);
-        patch_hi[i] = host.MakeTexture(GL_RGBA32F, shape.cells, shape.cells, GL_RGBA, GL_FLOAT, nullptr, true);
-        patch_target[i] = host.MakeTarget(patch_lo[i], patch_hi[i]);
+        patch_lo[i] = context->MakeTexture(GL_RGBA32F, shape.cells, shape.cells, GL_RGBA, GL_FLOAT, nullptr, true);
+        patch_hi[i] = context->MakeTexture(GL_RGBA32F, shape.cells, shape.cells, GL_RGBA, GL_FLOAT, nullptr, true);
+        patch_target[i] = context->MakeTarget(patch_lo[i], patch_hi[i]);
         if (patch_target[i] == 0) {
             return false;
         }
@@ -77,8 +77,8 @@ bool GpuDabAccelerator::State::EnsureBoxCopy(int32_t side) {
         gl->glDeleteFramebuffers(1, &box_target);
         gl->glDeleteTextures(1, &box_copy);
     }
-    box_copy = host.MakeTexture(GL_RGBA8, side, side, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, false);
-    box_target = host.MakeTarget(box_copy, 0);
+    box_copy = context->MakeTexture(GL_RGBA8, side, side, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, false);
+    box_target = context->MakeTarget(box_copy, 0);
     box_side = side;
     return box_target != 0;
 }
@@ -109,7 +109,7 @@ void GpuDabAccelerator::State::UploadTiles(const GpuDabBox& box) {
 GLuint GpuDabAccelerator::State::MaskTexture(const BrushTip& mask) {
     GLuint& texture = masks[&mask];
     if (texture == 0) {
-        texture = host.MakeTexture(GL_R8, mask.Width(), mask.Height(), GL_RED, GL_UNSIGNED_BYTE, mask.Mask().data(),
+        texture = context->MakeTexture(GL_R8, mask.Width(), mask.Height(), GL_RED, GL_UNSIGNED_BYTE, mask.Mask().data(),
                                    false);
     }
     return texture;
@@ -122,7 +122,7 @@ void GpuDabAccelerator::State::DropMasks() {
     masks.clear();
 }
 
-void GpuDabAccelerator::State::SetMixSpace(GpuDab::Uniforms& uniforms, ColorMixMode mode) {
+void GpuDabAccelerator::State::SetMixSpace(Gpu::Uniforms& uniforms, ColorMixMode mode) {
     const MixSpaceConstants& space = MixSpace();
     float weights[kMixBands * 3];
     float back[kMixBands * 3];
