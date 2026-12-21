@@ -1,6 +1,7 @@
 #include "canvas_gpu_view.hpp"
 #include "canvas_gpu_state.hpp"
 #include "canvas_overlay_renderer.hpp"
+#include "../gpu/gpu_status.hpp"
 #include "../../core/canvas/canvas.hpp"
 
 #include <QPainter>
@@ -10,15 +11,6 @@
 namespace Draw {
 
 namespace {
-
-bool g_enabled = false;
-
-// DRAW_GPU_VIEW=1 liga a vista pela placa sem passar pelas preferências: é como os testes rodam o
-// mesmo cenário nos dois modos, e serve para experimentar a opção sem gravar nada no settings.bin.
-bool ForcedByEnvironment() noexcept {
-    static const bool forced = qEnvironmentVariableIntValue(CanvasGpuView::kForceEnvironmentVariable) != 0;
-    return forced;
-}
 
 constexpr uint8_t kOpaqueAlpha = 255;
 constexpr double kExactZoom = 1;   // 100%: um pixel da folha por pixel da janela
@@ -81,9 +73,9 @@ void PaintWithPainter(QImage& image, const CanvasGpuView::TileCache& tiles, cons
 
 } // namespace
 
-void CanvasGpuView::SetEnabled(bool enabled) noexcept { g_enabled = enabled; }
+void CanvasGpuView::SetEnabled(bool enabled) noexcept { Gpu::Settings::SetViewEnabled(enabled); }
 
-bool CanvasGpuView::IsEnabled() noexcept { return g_enabled || ForcedByEnvironment(); }
+bool CanvasGpuView::IsEnabled() noexcept { return Gpu::Settings::ViewEnabled(); }
 
 bool CanvasGpuView::WantsGpu(const ViewState& view, const Canvas& canvas) noexcept {
     if (!IsEnabled() || view.grayscale_view || canvas.PaperColor().a != kOpaqueAlpha) {
@@ -110,16 +102,33 @@ bool CanvasGpuView::RenderWithGpu(QImage& image, const TileCache& tiles, const C
 
 void CanvasGpuView::BuildViewportImage(QImage& image, const TileCache& tiles, const Canvas& canvas,
                                        const ViewState& view, QSize logical_size) {
-    if (WantsGpu(view, canvas) && RenderWithGpu(image, tiles, canvas, view, logical_size)) {
+    if (!IsEnabled()) {
+        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("desligada"));
+    } else if (!WantsGpu(view, canvas)) {
+        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("vista não elegível"));
+    } else if (RenderWithGpu(image, tiles, canvas, view, logical_size)) {
+        Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, QStringLiteral("ativo"));
         return;
+    } else {
+        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("OpenGL indisponível ou vista recusada"));
     }
     PaintWithPainter(image, tiles, canvas, view, logical_size);
 }
 
 void CanvasGpuView::PaintContent(QPainter& painter, const TileCache& tiles, const Canvas& canvas,
                                  const ViewState& view, QSize logical_size, const QRect& screen_rect) {
-    if (!WantsGpu(view, canvas) || !PaintRegionWithGpu(painter, tiles, canvas, view, logical_size, screen_rect)) {
+    if (!WantsGpu(view, canvas)) {
+        if (!IsEnabled()) {
+            Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("desligada"));
+        } else {
+            Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("vista não elegível"));
+        }
         CanvasOverlayRenderer::PaintCanvasContent(painter, tiles, canvas, view, QSizeF(logical_size), screen_rect);
+    } else if (!PaintRegionWithGpu(painter, tiles, canvas, view, logical_size, screen_rect)) {
+        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("OpenGL indisponível ou vista recusada"));
+        CanvasOverlayRenderer::PaintCanvasContent(painter, tiles, canvas, view, QSizeF(logical_size), screen_rect);
+    } else {
+        Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, QStringLiteral("ativo"));
     }
 }
 

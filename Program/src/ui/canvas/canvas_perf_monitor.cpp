@@ -1,6 +1,7 @@
 #include "canvas_perf_monitor.hpp"
 #include "../../core/canvas/canvas.hpp"
 #include "../../core/layers/layer.hpp"
+#include "../gpu/gpu_status.hpp"
 #include <QPainter>
 #include <QFont>
 #include <QColor>
@@ -14,7 +15,7 @@ namespace Draw {
 
 namespace {
 constexpr int kHudBoxW = 230;
-constexpr int kHudBaseBoxH = 138;
+constexpr int kHudBaseBoxH = 189;
 constexpr int kHudLineH = 17;
 constexpr int kHudMargin = 12;
 constexpr int kNetGoodRttMs = 80;
@@ -265,6 +266,21 @@ void CanvasPerfMonitor::DrawOverlay(QPainter& painter, int widget_w, int widget_
     painter.drawText(text_x, text_y,
                      QString("Paint:%1 ms")
                          .arg(last_paint_ms_, 0, 'f', 2));
+
+    text_y += kLineH;
+    const Gpu::Status gpu = Gpu::Settings::CurrentStatus();
+    painter.setPen(QColor(170, 205, 245));
+    painter.drawText(text_x, text_y,
+                     QString("GPU V:%1 · C:%2")
+                         .arg(gpu.view == Gpu::Backend::OpenGl ? QStringLiteral("GL") : QStringLiteral("CPU"))
+                         .arg(gpu.stamp == Gpu::Backend::OpenGl ? QStringLiteral("GL") : QStringLiteral("CPU")));
+
+    text_y += kLineH;
+    painter.setPen(QColor(170, 180, 200));
+    painter.drawText(text_x, text_y, QString("V: %1").arg(gpu.view_reason));
+
+    text_y += kLineH;
+    painter.drawText(text_x, text_y, QString("C: %1").arg(gpu.stamp_reason));
 
     text_y += kLineH;
     const std::string bottleneck = DetectBottleneck();

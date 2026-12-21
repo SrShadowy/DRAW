@@ -233,6 +233,12 @@ Uma `GpuSettings` lida uma vez ( mantendo `gpu_view` e `gpu_stamp` no `settings.
 compatibilidade de formato), um único ponto de env vars, um `GpuStatus` com backend/motivo e uma
 linha de log por decisão. `CanvasPerfMonitor` passa a mostrar o backend ativo.
 
+**Implementação iniciada:** `Gpu::Settings` recebe as duas preferências numa chamada, centraliza
+`DRAW_GPU_VIEW`/`DRAW_GPU_STAMP` e mantém o backend/motivo atual da vista e do carimbo. O HUD mostra
+backend e motivo; o log só repete quando a decisão muda. Defaults e bytes persistidos seguem iguais.
+O teste `SettingsUi` continua com a falha basal em `TestLegacyMigration` (nick `Legado`); verificação
+final da suíte fica pendente após essa falha preexistente.
+
 - **Verificar:** `UserSettings`, `GpuView`, `GpuDab`; round-trip do `settings.bin` intacto.
 - **Não fazer junto:** mudar defaults ou o formato do apêndice `DRAWDSP1` (seria classe 4).
 

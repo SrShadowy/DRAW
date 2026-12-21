@@ -55,6 +55,12 @@ target_sources(draw_ui PRIVATE
     document/document_export.cpp
 )
 
+# gpu/: preferências efetivas e estado observável dos backends.
+target_sources(draw_ui PRIVATE
+    gpu/gpu_status.cpp
+    gpu/gpu_status.hpp
+)
+
 # color/
 target_sources(draw_ui PRIVATE
     color/scratchpad.cpp

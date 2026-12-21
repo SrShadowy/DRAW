@@ -1,6 +1,7 @@
 #include "gpu_dab_accelerator.hpp"
 #include "gpu_dab_state.hpp"
 #include "../../core/canvas/canvas.hpp"
+#include "../gpu/gpu_status.hpp"
 
 #include <QCoreApplication>
 #include <algorithm>
@@ -11,22 +12,15 @@ namespace Draw {
 
 namespace {
 
-bool g_enabled = false;
-
 // Extremos de uma fração: nada e tudo.
 constexpr double kNone = 0;
 constexpr double kAll = 1;
 
-bool ForcedByEnvironment() noexcept {
-    static const bool forced = qEnvironmentVariableIntValue(GpuDabAccelerator::kForceEnvironmentVariable) != 0;
-    return forced;
-}
-
 } // namespace
 
-void GpuDabAccelerator::SetEnabled(bool enabled) noexcept { g_enabled = enabled; }
+void GpuDabAccelerator::SetEnabled(bool enabled) noexcept { Gpu::Settings::SetStampEnabled(enabled); }
 
-bool GpuDabAccelerator::IsEnabled() noexcept { return g_enabled || ForcedByEnvironment(); }
+bool GpuDabAccelerator::IsEnabled() noexcept { return Gpu::Settings::StampEnabled(); }
 
 GpuDabAccelerator* GpuDabAccelerator::Shared() {
     // Sai junto com o QCoreApplication: o contexto de OpenGL não pode sobreviver à plataforma gráfica.
@@ -53,6 +47,7 @@ bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& can
     State& s = *state_;
     s.context = Gpu::Context::Shared();
     if (!s.context || !s.context->OnOwnThread() || !s.context->MakeCurrent()) {
+        Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu, QStringLiteral("OpenGL indisponível ou thread incompatível"));
         return false;
     }
     s.gl = s.context->Gl();
@@ -64,17 +59,20 @@ bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& can
                           patch_side * patch_side * kPatchBytesPerCell;
     if (width <= 0 || height <= 0 || width > s.context->MaxTextureSide() || height > s.context->MaxTextureSide() ||
         box > s.context->MaxTextureSide() || bytes > kMaxStrokeBytes || !s.EnsurePrograms()) {
+        Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu, QStringLiteral("limite da placa ou recurso recusado"));
         return false;
     }
     s.grid = &grid;
     s.sheet_w = width;
     s.sheet_h = height;
     if (!s.EnsureLayer()) {
+        Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu, QStringLiteral("textura da camada recusada"));
         return false;
     }
     s.uploaded.clear();
     s.touched.clear();
     s.pending = GpuDabBox{};
+    Gpu::Settings::SetStampStatus(Gpu::Backend::OpenGl, QStringLiteral("ativo"));
     return true;
 }
 
