@@ -16,6 +16,8 @@ class QShortcut;
 
 namespace Draw {
 
+class ShortcutRegistry;
+
 // Barra vertical com as ferramentas fixas e os atalhos de pincel, numa lista única reordenável
 // arrastando (F34e; os atalhos são a F34c).
 class ToolStripWidget : public QWidget {
@@ -31,6 +33,9 @@ public:
 
     void SetActiveCategory(ToolCategory cat);
     void SetActiveTool(ToolId id);
+    // F12: as dicas das ferramentas fixas passam a mostrar as teclas atuais do registry; chamar
+    // de novo quando o usuário remapear atualiza os tooltips sem reconstruir os botões.
+    void SetShortcutRegistry(const ShortcutRegistry& registry);
     // F34c/F34e: os atalhos não ditam a altura mínima (o "mais" cobre o que não cabe); o mínimo é
     // o das ferramentas fixas visíveis no modo atual.
     [[nodiscard]] QSize minimumSizeHint() const override;
@@ -95,6 +100,7 @@ private:
     bool vector_mode_ = false;
     std::vector<ToolStripEntry> entries_;
     std::vector<StripButtonInfo> buttons_;
+    const ShortcutRegistry* shortcut_registry_ = nullptr;
 
     QVBoxLayout* layout_ = nullptr;
     QToolButton* more_button_ = nullptr;
@@ -111,6 +117,7 @@ private:
 
     void SetupUI();
     void RebuildStrip();
+    void RefreshShortcutTooltips();
     void UpdateButtonStyles();
     // Modo vetorial, folga de altura ("mais") e destaque do atalho ativo.
     void UpdateStripVisibility();

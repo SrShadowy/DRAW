@@ -1,12 +1,20 @@
 #include "tool_strip_order.hpp"
 #include "../../io/user_settings_favorites_io.hpp"
+#include "../shortcuts/shortcut_registry.hpp"
 
 #include <QMimeData>
+#include <QStringList>
 #include <utility>
 
 namespace Draw {
 
 namespace {
+
+// Dica das ferramentas fixas com as teclas de fábrica, antes de StartMain ligar o registry.
+const ShortcutRegistry& DefaultRegistry() {
+    static const ShortcutRegistry registry;
+    return registry;
+}
 
 bool ContainsCategory(const std::vector<ToolStripEntry>& entries, ToolCategory cat) {
     for (const ToolStripEntry& entry : entries) {
@@ -44,6 +52,24 @@ bool IsStripFixedCategory(ToolCategory cat) noexcept {
         }
     }
     return false;
+}
+
+QString FixedToolTooltip(const StripFixedTool& tool, const ShortcutRegistry* registry) {
+    const ShortcutRegistry& active = registry ? *registry : DefaultRegistry();
+    QString text = QString::fromUtf8(tool.tooltip);
+    QStringList keys;
+    for (const std::optional<ShortcutAction>& hint : tool.shortcut_hints) {
+        if (!hint) {
+            break;
+        }
+        for (const QKeySequence& sequence : active.ActiveSequences(*hint)) {
+            keys.append(sequence.toString(QKeySequence::NativeText));
+        }
+    }
+    if (!keys.isEmpty()) {
+        text += QStringLiteral(" [%1]").arg(keys.join(QStringLiteral(" / ")));
+    }
+    return text;
 }
 
 std::vector<ToolStripEntry> DefaultToolStripEntries() {

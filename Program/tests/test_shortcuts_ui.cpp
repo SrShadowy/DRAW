@@ -22,6 +22,7 @@
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QToolButton>
 #include <cassert>
 #include <iostream>
 
@@ -63,6 +64,17 @@ QList<QKeySequence> MenuShortcuts(StartMain& window, const char* object_name) {
     auto* action = window.findChild<QAction*>(object_name);
     assert(action);
     return action->shortcuts();
+}
+
+QToolButton* StripButton(StartMain& window, const QString& description) {
+    auto* strip = window.GetToolPanelWidget()->GetToolStrip();
+    assert(strip);
+    for (QToolButton* button : strip->findChildren<QToolButton*>()) {
+        if (button->toolTip().contains(description)) {
+            return button;
+        }
+    }
+    return nullptr;
 }
 
 void ApplyRegistry(StartMain& window, const ShortcutRegistry& registry) {
@@ -488,6 +500,39 @@ void TestColorStepShortcuts() {
     assert(hsv().hsvSaturation() == 0);
 }
 
+// F12 — as dicas das ferramentas fixas da faixa seguem o registry, não teclas gravadas no texto.
+void TestStripTooltipsFollowRegistry() {
+    std::cout << "[8] dicas da faixa seguem as teclas remapeadas..." << std::endl;
+    StartMain window;
+    window.SettingsStore().ResetToDefaults();
+    ShowWindow(window);
+
+    QToolButton* brush = StripButton(window, QStringLiteral("Pincel / Pintura"));
+    QToolButton* pen = StripButton(window, QStringLiteral("Caneta / Tinta"));
+    QToolButton* eraser = StripButton(window, QStringLiteral("Borracha"));
+    QToolButton* selection = StripButton(window, QStringLiteral("Seleção"));
+    QToolButton* airbrush = StripButton(window, QStringLiteral("Aerógrafo"));
+    assert(brush && pen && eraser && selection && airbrush);
+    assert(brush->toolTip().contains(QStringLiteral("[B]")));
+    assert(pen->toolTip().contains(QStringLiteral("[P]")));
+    assert(eraser->toolTip().contains(QStringLiteral("[E]")));   // ToggleEraser, não ToolEraser
+    assert(selection->toolTip().contains(QStringLiteral("[M / S / L / W]")));
+    assert(!airbrush->toolTip().contains(QStringLiteral("[")));   // sem tecla de fábrica
+
+    ShortcutRegistry registry = window.Shortcuts();
+    assert(registry.Assign(ShortcutAction::ToolBrush, 0, Seq("F5")).Ok());
+    assert(registry.Assign(ShortcutAction::ToggleEraser, 0, Seq("F6")).Ok());
+    ApplyRegistry(window, registry);
+    assert(brush->toolTip().contains(QStringLiteral("[F5]")));
+    assert(!brush->toolTip().contains(QStringLiteral("[B]")));
+    assert(eraser->toolTip().contains(QStringLiteral("[F6]")));
+
+    registry.Clear(ShortcutAction::ToolBrush, 0);
+    assert(registry.Assign(ShortcutAction::ToolBrush, 0, Seq("B")).Ok());
+    ApplyRegistry(window, registry);
+    assert(brush->toolTip().contains(QStringLiteral("[B]")));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -502,7 +547,8 @@ int main(int argc, char** argv) {
     TestPreferencesDialogAppliesOnOk();
     TestNudgeBrushKeysAndShiftLine();
     TestColorStepShortcuts();
+    TestStripTooltipsFollowRegistry();
 
-    std::cout << "[PASS] ShortcutsUi: all 7 checks passed." << std::endl;
+    std::cout << "[PASS] ShortcutsUi: all 8 checks passed." << std::endl;
     return 0;
 }

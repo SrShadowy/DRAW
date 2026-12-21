@@ -5,8 +5,10 @@
 // categoria é gravada pelo id estável (`ToolCategoryStorageId`), nunca pelo índice (I1); o atalho
 // guarda o id do preset. Só interface e preferências: não muda pixels nem o coop.
 #include "../../core/base/tool_category.hpp"
+#include "../shortcuts/shortcut_actions.hpp"
 
 #include <QString>
+#include <array>
 #include <optional>
 #include <vector>
 
@@ -14,29 +16,50 @@ class QMimeData;
 
 namespace Draw {
 
-// Botão fixo da faixa: categoria, ferramenta padrão e dica. A ordem desta tabela é a de fábrica.
+class ShortcutRegistry;
+
+// Quantas ações podem dar teclas para a dica de uma ferramenta fixa.
+inline constexpr size_t kMaxFixedToolShortcutHints = 3;
+
+// Botão fixo da faixa: categoria, ferramenta padrão, descrição da dica e as ações cujas teclas
+// atuais aparecem nela (F12). A ordem desta tabela é a de fábrica. As vagas sem ação ficam vazias
+// (nullopt), não no valor 0 do enum.
 struct StripFixedTool {
     ToolCategory category;
     ToolId tool;
     const char* tooltip;
+    std::array<std::optional<ShortcutAction>, kMaxFixedToolShortcutHints> shortcut_hints;
 };
 
 inline constexpr StripFixedTool kStripFixedTools[] = {
-    {ToolCategory::Navigation, ToolId::Hand, "Navegação / Pan [Espaço]"},
-    {ToolCategory::Move, ToolId::Move, "Mover Camada [V]"},
-    {ToolCategory::Selection, ToolId::SelectRect, "Seleção [M / W]"},
-    {ToolCategory::Eyedropper, ToolId::Eyedropper, "Conta-gotas [I]"},
-    {ToolCategory::Pen, ToolId::Pen, "Caneta / Tinta [P]"},
-    {ToolCategory::Pencil, ToolId::Marker, "Lápis / Marcador"},
-    {ToolCategory::Brush, ToolId::Brush, "Pincel / Pintura [B]"},
-    {ToolCategory::Airbrush, ToolId::Airbrush, "Aerógrafo [A]"},
-    {ToolCategory::Blend, ToolId::Smudge, "Mistura / Borrão [J]"},
-    {ToolCategory::Eraser, ToolId::Eraser, "Borracha [E]"},
-    {ToolCategory::Fill, ToolId::Bucket, "Balde / Preenchimento [G]"},
-    {ToolCategory::Linework, ToolId::LineworkPen, "Linework (vetorial)"},
-    {ToolCategory::Guide, ToolId::Ruler, "Régua / Guias de perspectiva"},
-    {ToolCategory::Deform, ToolId::Liquify, "Liquify (deformar com o pincel)"},
+    {ToolCategory::Navigation, ToolId::Hand, "Navegação / Pan (Espaço)",
+     {ShortcutAction::ToolHand}},
+    {ToolCategory::Move, ToolId::Move, "Mover Camada", {ShortcutAction::ToolMove}},
+    {ToolCategory::Selection, ToolId::SelectRect, "Seleção",
+     {ShortcutAction::ToolSelectRect, ShortcutAction::ToolSelectLasso,
+      ShortcutAction::ToolSelectWand}},
+    {ToolCategory::Eyedropper, ToolId::Eyedropper, "Conta-gotas",
+     {ShortcutAction::ToolEyedropper}},
+    {ToolCategory::Pen, ToolId::Pen, "Caneta / Tinta", {ShortcutAction::ToolPen}},
+    {ToolCategory::Pencil, ToolId::Marker, "Lápis / Marcador", {ShortcutAction::ToolMarker}},
+    {ToolCategory::Brush, ToolId::Brush, "Pincel / Pintura", {ShortcutAction::ToolBrush}},
+    {ToolCategory::Airbrush, ToolId::Airbrush, "Aerógrafo", {ShortcutAction::ToolAirbrush}},
+    {ToolCategory::Blend, ToolId::Smudge, "Mistura / Borrão", {ShortcutAction::ToolSmudge}},
+    {ToolCategory::Eraser, ToolId::Eraser, "Borracha",
+     {ShortcutAction::ToolEraser, ShortcutAction::ToggleEraser}},
+    {ToolCategory::Fill, ToolId::Bucket, "Balde / Preenchimento", {ShortcutAction::ToolBucket}},
+    {ToolCategory::Linework, ToolId::LineworkPen, "Linework (vetorial)",
+     {ShortcutAction::ToolLineworkPen}},
+    {ToolCategory::Guide, ToolId::Ruler, "Régua / Guias de perspectiva",
+     {ShortcutAction::ToolRuler}},
+    {ToolCategory::Deform, ToolId::Liquify, "Liquify (deformar com o pincel)",
+     {ShortcutAction::ToolLiquify}},
 };
+
+// Dica completa: descrição + teclas ativas das ações acima, no idioma do teclado do usuário.
+// registry nulo = teclas de fábrica (widget isolado, antes de StartMain ligar o registry).
+[[nodiscard]] QString FixedToolTooltip(const StripFixedTool& tool,
+                                       const ShortcutRegistry* registry);
 
 // Um item da lista: ferramenta fixa (categoria) OU atalho de pincel (id do preset).
 struct ToolStripEntry {

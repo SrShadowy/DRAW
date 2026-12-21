@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tour pelo DRAW — janela, pincéis e ferramentas — DRAW</title>
+<meta name="description" content="Um tour pelo DRAW com telas reais: a janela, como criar um pincel, as ferramentas, as camadas, as cores e os atalhos.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="alternate icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon-180.png">
+<meta name="theme-color" content="#17161a">
+<script>
+  // Tema antes de pintar, para não piscar (mesma chave do site).
+  (() => {
+    try {
+      if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light';
+    } catch { /* armazenamento bloqueado */ }
+  })();
+</script>
+<link rel="stylesheet" href="site/style.css">
+<link rel="stylesheet" href="site/tutorial.css">
+<script src="site/tutorial.js" defer></script>
+</head>
+<body>
+
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="top">
+  <a class="brand" href="index.html">DRAW</a>
+  <button id="menu" class="menu" type="button" aria-expanded="false" aria-controls="tabs">
+    <span aria-hidden="true">☰</span> <span id="menu-label">Tour</span>
+  </button>
+  <nav aria-label="Seções do tour">
+    <ul id="tabs" class="tabs">
+      <li><a href="#inicio" aria-current="page">Começo</a></li>
+      <li><a href="#janela">Janela</a></li>
+      <li><a href="#pincel">Pincel</a></li>
+      <li><a href="#ferramentas">Ferramentas</a></li>
+      <li><a href="#camadas">Camadas</a></li>
+      <li><a href="#ajustes">Ajustes</a></li>
+      <li><a href="#comecar">Começar</a></li>
+      <li><a href="index.html">Site</a></li>
+    </ul>
+  </nav>
+  <button id="theme" class="icon-btn theme" type="button" aria-label="Alternar entre tema escuro e claro">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7"/></g>
+      <path class="moon" d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/>
+    </svg>
+  </button>
+</header>
+
+<main id="conteudo" tabindex="-1">
+
+  <section id="inicio" class="page tut-hero" aria-labelledby="inicio-titulo">
+    <div class="page-body">
+      <div class="tut-hero-grid">
+        <div class="tut-hero-copy">
+          <p class="tag">Tour · por dentro do DRAW</p>
+          <h1 id="inicio-titulo" tabindex="-1">
+            Conheça o DRAW<br>por dentro
+            <svg viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M4 20 C60 6 130 28 190 14 S270 10 296 16"/>
+            </svg>
+          </h1>
+          <p class="lead">Como criar um pincel, escolher a ferramenta certa e organizar as camadas — com telas reais do programa, nada de desenho de mentira.</p>
+          <p class="tut-meta">
+            <span><b>1</b> janela</span>
+            <span><b>5</b> ferramentas</span>
+            <span>pincel, camadas e atalhos</span>
+          </p>
+          <div class="actions">
+            <a class="btn primary" href="#janela">Ver a janela</a>
+            <a class="btn" href="#pincel">Criar um pincel</a>
+          </div>
+        </div>
+
+        <figure class="tut-hero-shot">
+          <img src="prints/tour-editor.webp" width="1400" height="951" fetchpriority="high"
+               alt="Editor de pincel do DRAW: parâmetros à esquerda e três traços coloridos na área de teste">
+          <figcaption>O editor de pincel: parâmetros de um lado, área de teste do outro. A área de teste usa o mesmo motor do canvas.</figcaption>
+        </figure>
+      </div>
+    </div>
+    <a class="next" href="#janela">Próximo: a janela <span aria-hidden="true">↓</span></a>
+  </section>
+
+  <section id="janela" class="page" aria-labelledby="janela-titulo">
+    <div class="page-body">
+      <h2 id="janela-titulo" tabindex="-1">A janela inteira</h2>
+      <p class="tut-center">Tudo o que importa cabe em cinco áreas. O miolo é a folha; em volta ficam os pincéis, as ferramentas, as cores e as camadas.</p>
+
+      <figure class="tut-map">
+        <div class="tut-map-body">
+          <img src="prints/principal.webp" width="1440" height="900" loading="lazy"
+               alt="Janela do DRAW com uma paisagem pintada no centro, o painel de pincéis à esquerda, as cores no alto à direita e as camadas embaixo">
+          <span class="tut-pin" style="--x:7.6%;--y:9.5%" aria-hidden="true">1</span>
+          <span class="tut-pin" style="--x:2.4%;--y:14.5%" aria-hidden="true">2</span>
+          <span class="tut-pin" style="--x:45.6%;--y:5.2%" aria-hidden="true">3</span>
+          <span class="tut-pin" style="--x:88.2%;--y:22%" aria-hidden="true">4</span>
+          <span class="tut-pin" style="--x:88.2%;--y:62%" aria-hidden="true">5</span>
+        </div>
+        <figcaption>A janela com um desenho aberto: cada número vira uma seção deste tour.</figcaption>
+      </figure>
+
+      <ol class="tut-legend">
+        <li><b>1 · Pincéis e presets</b><span>A lista filtra por nome ou tag. <b>+ Pincel</b> cria um pincel do zero; o menu do botão direito edita, duplica, exporta.</span></li>
+        <li><b>2 · Ferramentas</b><span>A coluna da esquerda troca o que o clique faz: pintar, apagar, selecionar, preencher, deformar, medir.</span></li>
+        <li><b>3 · Barra do topo</b><span>Novo, abrir, salvar, desfazer, zoom, espelhar, destacar a tela e o nível do estabilizador.</span></li>
+        <li><b>4 · Cor</b><span>Roda, quadrado de matiz, RGB/HSV, recentes e navegador. A cor transparente apaga.</span></li>
+        <li><b>5 · Camadas</b><span>Modo de mesclagem, opacidade, travar alfa, corte, referência, pastas, máscaras e mesclagem.</span></li>
+      </ol>
+    </div>
+    <a class="next" href="#pincel">Próximo: crie um pincel <span aria-hidden="true">↓</span></a>
+  </section>
+
+  <section id="pincel" class="page" aria-labelledby="pincel-titulo">
+    <div class="page-body">
+      <h2 id="pincel-titulo" tabindex="-1">Crie um pincel</h2>
+      <p class="tut-center">O pincel é uma pilha de decisões: a ponta, a textura, os sensores e o jeito de misturar. O editor mostra o resultado antes de você salvar.</p>
+
+      <div class="tut-split">
+        <figure class="tut-shot tut-shot--palette">
+          <img src="prints/tour-paleta.webp" width="516" height="374" loading="lazy"
+               alt="Paleta de pincéis do DRAW com os botões + Pincel e Importar e a lista de presets">
+          <figcaption>A paleta: <b>+ Pincel</b> abre o editor; o botão direito num preset tem “Configurações do Pincel…” e “Duplicar Pincel”.</figcaption>
+        </figure>
+
+        <ol class="tut-steps-list">
+          <li><b>Abra o editor.</b> Use <b>+ Pincel</b> para começar do zero ou duplique um preset para não perder o original. O pincel novo nasce na sub-ferramenta que você está vendo.</li>
+          <li><b>Monte a ponta.</b> Na aba <b>Ponta</b>: forma, tamanho, dureza, espaçamento, ângulo, achatamento e até quadros animados. A ponta pode ser desenhada, importada ou redonda.</li>
+          <li><b>Escolha a textura.</b> Na aba <b>Textura</b>: gere uma textura procedural ou importe uma imagem, ajuste escala, brilho, contraste e corte. Dá para pintar e apagar a textura à mão.</li>
+          <li><b>Ligue os sensores.</b> Na aba <b>Sensores</b>: diga o que muda com a pressão, a inclinação ou a velocidade — tamanho, densidade, mistura. O gráfico mostra a resposta.</li>
+          <li><b>Teste e salve.</b> A área de teste usa o mesmo motor do canvas. <b>Repetir último traço</b> compara ajustes no mesmo gesto; <b>Salvar Pincel</b> guarda o preset.</li>
+        </ol>
+      </div>
+
+      <figure class="tut-shot tut-shot--wide">
+        <img src="prints/tour-pincel-ponta.webp" width="1400" height="951" loading="lazy"
+             alt="Aba Ponta do editor de pincel, com os controles de geração, a prévia da ponta e os quadros da ponta animada">
+        <figcaption>A aba <b>Ponta</b> por inteiro: à esquerda o formulário, à direita a geração e a prévia. O mesmo editor guarda a textura, os sensores e a barra de ferramentas.</figcaption>
+      </figure>
+
+      <div class="tut-details">
+        <figure class="tut-shot">
+          <img src="prints/tour-textura.webp" width="676" height="676" loading="lazy"
+               alt="Textura procedural cinza gerada no editor de pincel, pronta para repetir no traço">
+          <figcaption><b>Textura:</b> uma imagem em cinza que se repete pelo traço. Pode ser gerada, desenhada à mão ou importada.</figcaption>
+        </figure>
+        <figure class="tut-shot">
+          <img src="prints/tour-sensores.webp" width="1000" height="986" loading="lazy"
+               alt="Gráfico de sensores do pincel ligando o tamanho à pressão da caneta">
+          <figcaption><b>Sensores:</b> cada ligação (aqui, tamanho pela pressão) vira uma curva. O gráfico mostra a resposta antes de pintar.</figcaption>
+        </figure>
+      </div>
+
+      <p class="tut-note">Dica de quem pinta: comece com um pincel que já funciona e mude uma coisa por vez. O <b>estabilizador</b> fica no painel da ferramenta, não no preset.</p>
+    </div>
+    <a class="next" href="#ferramentas">Próximo: as ferramentas <span aria-hidden="true">↓</span></a>
+  </section>
+
+  <section id="ferramentas" class="page" aria-labelledby="ferramentas-titulo">
+    <div class="page-body">
+      <h2 id="ferramentas-titulo" tabindex="-1">As ferramentas</h2>
+      <p class="tut-center">A ferramenta escolhida abre as próprias propriedades no painel da esquerda. Estes são os cinco grupos que resolvem quase tudo.</p>
+
+      <div class="tut-tools">
+        <article class="tut-tool">
+          <img src="prints/tour-pincel-basico.webp" width="516" height="520" loading="lazy"
+               alt="Painel Básico do pincel com tamanho, densidade e dureza da borda">
+          <div class="tut-tool-copy">
+            <h3>Pincel e família</h3>
+            <p>Tamanho, densidade e dureza no painel; pressão e inclinação nos sensores. <b>B</b> volta ao pincel, <b>P</b> à caneta, <b>E</b> à borracha.</p>
+            <p class="tut-tool-tip">O estabilizador segura o traço; o pincel d’água e o dedo misturam a cor que já está na tela.</p>
+          </div>
+        </article>
+
+        <article class="tut-tool">
+          <img src="prints/tour-selecao.webp" width="516" height="520" loading="lazy"
+               alt="Propriedades da seleção: exibição transparente ou colorida e os botões Expandir e Encolher">
+          <div class="tut-tool-copy">
+            <h3>Seleção</h3>
+            <p>Retângulo (<b>M</b>), laço (<b>S</b>/<b>L</b>) e varinha (<b>W</b>). <b>Shift</b> soma, <b>Ctrl</b> subtrai, e <b>Expandir…</b>/<b>Encolher…</b> ajustam a borda.</p>
+            <p class="tut-tool-tip">A caneta e a borracha de seleção desenham a máscara à mão, com borda dura.</p>
+          </div>
+        </article>
+
+        <article class="tut-tool">
+          <img src="prints/tour-balde.webp" width="516" height="520" loading="lazy"
+               alt="Propriedades do balde: modo clique, detecção na camada atual, tolerância e fechar vãos">
+          <div class="tut-tool-copy">
+            <h3>Balde</h3>
+            <p><b>G</b> abre o balde: modo clique ou arrastar, tolerância, expandir/contrair e fechar vãos. Detecta na camada atual ou no que está visível.</p>
+            <p class="tut-tool-tip">Para pintar só dentro de uma área, selecione antes; o balde respeita a seleção.</p>
+          </div>
+        </article>
+
+        <article class="tut-tool">
+          <img src="prints/tour-liquify.webp" width="516" height="520" loading="lazy"
+               alt="Propriedades do liquify: modo empurrar, camadas selecionadas e força">
+          <div class="tut-tool-copy">
+            <h3>Liquify</h3>
+            <p>Empurra os pixels como se a tinta ainda estivesse molhada. Escolha o modo, a camada ou o grupo, a força e a dureza do pincel.</p>
+            <p class="tut-tool-tip">Aplique no fim: enquanto a ferramenta está ativa, dá para cancelar ou restaurar tudo.</p>
+          </div>
+        </article>
+
+        <article class="tut-tool">
+          <img src="prints/tour-guia.webp" width="516" height="520" loading="lazy"
+               alt="Propriedades da régua: guia desligada, régua reta, perspectiva e simetria">
+          <div class="tut-tool-copy">
+            <h3>Régua e simetria</h3>
+            <p>Régua reta, guias de perspectiva e simetria de espelho ou radial. Com <b>Shift</b>, o ângulo trava de 15 em 15 graus.</p>
+            <p class="tut-tool-tip">A guia puxa o traço só quando você chega perto: a linha assenta sem você acertar o pixel.</p>
+          </div>
+        </article>
+      </div>
+
+      <p class="tut-note">A mesma lógica vale para o resto da barra: cada ferramenta tem propriedades próprias e um atalho. O menu <b>Visualização</b> ainda dá o espelho (<b>H</b>), a vista em preto e branco e o modo imersivo (<b>TAB</b>).</p>
+    </div>
+    <a class="next" href="#camadas">Próximo: camadas e cores <span aria-hidden="true">↓</span></a>
+  </section>
+
+  <section id="camadas" class="page" aria-labelledby="camadas-titulo">
+    <div class="page-body">
+      <h2 id="camadas-titulo" tabindex="-1">Camadas e cores</h2>
+      <p class="tut-center">Duas colunas que trabalham juntas: a cor decide o que entra, a camada decide como isso se mistura com o resto.</p>
+
+      <div class="tut-pair">
+        <article class="tut-panel-card">
+          <img src="prints/tour-camadas.webp" width="616" height="950" loading="lazy"
+               alt="Painel de camadas com Efeitos, Luz, Arte-final, Sombra, Cores, Esboço e Fundo, mostrando modo e opacidade">
+          <div>
+            <h3>Camadas</h3>
+            <p>O modo de mesclagem e a opacidade ficam no topo do painel. <b>Travar Alfa</b> prende a pintura ao que já existe; <b>Corte</b> prende à camada de baixo; <b>Referência</b> usa a camada como guia sem aparecer no resultado.</p>
+            <ul class="tut-list">
+              <li>Pastas guardam grupos; a máscara esconde sem apagar.</li>
+              <li>Arraste para reordenar; o olho esconde, o cadeado trava.</li>
+              <li><b>Mesclar visíveis</b> e <b>Achatar imagem</b> ficam no menu de camadas.</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="tut-panel-card">
+          <img src="prints/tour-cores.webp" width="616" height="858" loading="lazy"
+               alt="Painel de cor do DRAW com a roda cromática, o quadrado de matiz e os sliders RGB">
+          <div>
+            <h3>Cores</h3>
+            <p>A roda escolhe o matiz; o quadrado dentro dela ajusta saturação e valor. Embaixo, os sliders <b>RGB</b> ou <b>HSV</b> para quem pensa em números.</p>
+            <ul class="tut-list">
+              <li><b>Recentes</b> guarda as últimas cores; o <b>Navegador</b> acha qualquer ponto da tela.</li>
+              <li>A troca rápida alterna primária e secundária; o quadriculado é transparente.</li>
+              <li>Pintar com a cor transparente é o mesmo que apagar.</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </div>
+    <a class="next" href="#ajustes">Próximo: atalhos e ajustes <span aria-hidden="true">↓</span></a>
+  </section>
+
+  <section id="ajustes" class="page" aria-labelledby="ajustes-titulo">
+    <div class="page-body">
+      <h2 id="ajustes-titulo" tabindex="-1">Atalhos e ajustes</h2>
+      <p class="tut-center">Quase tudo tem atalho, e cada ação aceita até três combinações. A caneta tem uma curva de pressão só dela, por cima dos sensores de cada pincel.</p>
+
+      <ul class="tut-chips" aria-label="Atalhos principais">
+        <li><b>P</b> caneta</li>
+        <li><b>B</b> pincel</li>
+        <li><b>G</b> balde</li>
+        <li><b>M</b> seleção</li>
+        <li><b>S</b> laço</li>
+        <li><b>W</b> varinha</li>
+        <li><b>V</b> mover</li>
+        <li><b>I</b> conta-gotas</li>
+        <li><b>H</b> espelhar</li>
+        <li><b>TAB</b> imersivo</li>
+        <li><b>Espaço</b> mover a tela</li>
+      </ul>
+
+      <div class="tut-prefs">
+        <figure class="tut-shot">
+          <img src="prints/tour-atalhos.webp" width="1600" height="1192" loading="lazy"
+               alt="Preferências na aba Atalhos, com três colunas de combinações por ação">
+          <figcaption><b>Preferências → Atalhos</b>: clique num campo e pressione a combinação. <b>TAB</b> e <b>Espaço</b> são reservados.</figcaption>
+        </figure>
+        <figure class="tut-shot">
+          <img src="prints/tour-pressao.webp" width="620" height="580" loading="lazy"
+               alt="Gráfico da curva de pressão da caneta nas preferências, com a resposta linear">
+          <figcaption><b>Preferências → Pressão da caneta</b>: a curva vale para todos os pincéis; os sensores de cada um continuam valendo por cima.</figcaption>
+        </figure>
+      </div>
+
+      <p class="tut-note">Ainda nas preferências: o editor de tema, o autosave e o tamanho do histórico, os layouts de painéis, as teclas e os botões da caneta. O tema claro/escuro do site é o mesmo que você vê aqui.</p>
+    </div>
+    <a class="next" href="#comecar">Próximo: comece agora <span aria-hidden="true">↓</span></a>
+  </section>
+
+  <section id="comecar" class="page" aria-labelledby="comecar-titulo">
+    <div class="page-body">
+      <h2 id="comecar-titulo" tabindex="-1">Comece a pintar</h2>
+      <p class="tut-center">Este tour mostrou a janela, o editor de pincel e as ferramentas. O resto se aprende pintando: abra um documento e faça um traço.</p>
+
+      <ol class="tut-recap">
+        <li><b>A janela</b><span>Pincéis à esquerda, ferramentas na coluna, cor à direita e camadas embaixo. <a href="#janela">Rever</a></span></li>
+        <li><b>O pincel</b><span>Ponta, textura e sensores no mesmo editor, com área de teste. <a href="#pincel">Rever</a></span></li>
+        <li><b>As ferramentas</b><span>Seleção, balde, liquify e guias abrem as próprias propriedades. <a href="#ferramentas">Rever</a></span></li>
+      </ol>
+
+      <div class="tut-cta">
+        <h3>Abra o DRAW</h3>
+        <p>A melhor forma de conhecer o programa é sujar uma camada. Crie um documento, escolha um pincel e faça só um traço hoje.</p>
+        <div class="actions">
+          <a class="btn primary" href="index.html#baixar">Baixar o DRAW</a>
+          <a class="btn" href="index.html">Voltar ao site</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<a id="up" class="up" href="#inicio" aria-label="Voltar ao início" title="Voltar ao início" hidden><span aria-hidden="true">↑</span></a>
+
+<footer>
+  <p>Software livre sob a <a href="https://github.com/SrShadowy/DRAW/blob/main/LICENSE">GPL-3.0</a>. Feito por <a href="https://github.com/SrShadowy">SrShadowy</a>.</p>
+</footer>
+
+</body>
+</html>

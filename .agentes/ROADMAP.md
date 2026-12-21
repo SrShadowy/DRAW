@@ -1949,7 +1949,15 @@ Itens que continuam abertos. O contexto de cada um está em [`done.md`](done.md)
   **Limites declarados:** borda dura (a seleção não tem meio-termo); sem pressão nem
   estabilizador (o seletor de estabilizador aparece no painel, mas não age nessas ferramentas);
   a seleção só se atualiza ao soltar (durante o arrasto aparece a faixa do traço).
-- [ ] **F12**: atalhos fixos do canvas fora do registry; dicas de tecla da faixa de ferramentas fixas.
+- [ ] **F12**: atalhos fixos do canvas fora do registry (Espaço para pan etc.).
+- [x] **F12**: dicas de tecla da faixa de ferramentas fixas — **entregue em 2026-12-20**. Antes as
+  teclas eram texto fixo em `kStripFixedTools` (`[V]`, `[B]`, `[A]`, `[J]`...), que mentia depois de
+  um remapeio e ainda anunciava teclas sem bind de fábrica (A, J). Agora `FixedToolTooltip` lê as
+  sequências ativas do `ShortcutRegistry` por ação e `StartMain::ApplyUserSettings` reatualiza os
+  tooltips ao trocar as preferências. Espaço (pan) segue descrito entre parênteses: é modificadora
+  reservada, não ação do registry. Gate: `ShortcutsUi` [8] (dicas de fábrica, remapeio de Pincel e
+  Borracha, volta ao padrão), `BrushUi` e `ToolsUi` verdes, CTest 58/58; G1/G1c/G2/G3/G3b/G4 sem
+  mudança, G5 sem arquivo novo acima de 400, G7 sem crescimento.
 - [x] **F20**: Dedo e Desfoque sobre área vazia alocavam ladrilhos e faziam o carimbo inteiro sem
   mudar nenhum pixel — **corrigido em 2026-12-15** (`StampCannotChangeEmptyTile` em
   `brush/brush_ink_dynamics.cpp`). O desfoque pula o ladrilho vazio quando os quatro vizinhos também
@@ -2227,6 +2235,10 @@ da F40 visto pelo lado do desempenho.
   compressões. Candidato: marca de "sujo" no gerenciador (ou índice com mtime + hash) e comprimir só
   o alterado; comparar primeiro um metadado leve. Gate: mudar 1 de 400 → só 1 arquivo recomprimido;
   gravação medida antes/depois; `BrushStore` bit a bit sem mudar.
+  *Conferido em 2026-12-21:* dentro de uma sessão isso **já não acontece** — `BrushStampCache`
+  (`io/brush_store.cpp:178-246`) guarda hash de conteúdo + tamanho + mtime e `SaveOneBrush` sai antes
+  de montar os bytes quando bate. O que sobra é a **abertura a frio**, com o cache vazio; é isso que
+  um índice persistente (F40a) resolve.
 - [ ] **Abrir o app decompõe todas as máscaras.** `BrushManager()` → `LoadBrushStore` →
   `LoadOneBrush` descomprime ponta, quadros e textura de todos os pincéis (`brush_manager.cpp:58-61`,
   `io/brush_store.cpp:225-249`, `io/brush_file.cpp:150-237`). Candidato: índice leve + carga sob
@@ -2241,6 +2253,18 @@ da F40 visto pelo lado do desempenho.
   remonta mais a lista de tags (`RebuildGridCells`). **Falta:** atualizar só a célula alterada em
   vez de recriar todas, e a grade virtualizada na F40c. Gate: 400 pincéis, reconstrução medida
   antes/depois; teste de UI por evento; nenhum pixel muda.
+- [ ] **Um carimbo, três vetores no heap — medido e recusado (2026-12-21).** `StampOne` alocava
+  `modified_tiles` e copiava o vetor devolvido por `StampBatch`, que por sua vez alocava
+  `modified_tiles` e `modified_flags`. Implementado com scratch reutilizável em `BrushEngine`,
+  fazendo `StampBatch`/`StampMixBatch`/`StampSequentialBatch` acrescentarem os ladrilhos na mesma
+  ordem: **bytes idênticos** (GoldenReplay, `BrushStrokeEngine`/`LargeDabGolden` e
+  `BrushEditorEngine` verdes, sem regenerar). Medido em Release, 8 pares intercalados, cenário novo
+  `--bench tiny` (512×512, 1 camada, 2000 dabs de 1 px): primeira rodada 3,23 → 2,94 ms (mediana,
+  −9%, 8/8 pares); segunda rodada, mesma máquina e mesmos binários, 3,26 → 3,25 ms (−0,3%, 4/8
+  pares). Em `--bench small` (60 dabs de 60 px), 12,84 → 12,71 ms (−1%, ruído). Como o ganho não
+  se reproduziu, o diff do motor foi revertido; ficou o cenário `tiny` como sonda barata. Se o
+  assunto voltar: medir **contagem de alocações** (não só tempo) e olhar `bands`/`owner`/
+  `band_modified` dos modos de mistura, que alocam por lote.
 - [ ] **Carga de tinta a 64 px** (já no `done.md`): o custo está em `ApplyMixPixel`/
   `StampTile_SmudgeMix` e no `LoadCell` por célula do patch. Candidatos a medir, bit a bit:
   `DecodeMix` em lote/SIMD (ver a pendência "Mistura de cor"); `EncodeMemo` de 256 para 512/1024

@@ -211,6 +211,9 @@ int RunBristleBench() {
 } // namespace
 
 int BenchRunner::Run(const std::string& scenario, const std::string& dump_canvas_path) {
+    if (scenario == "tiny") {
+        return RunStrokeBench(512, 512, 1, 2000, "Cenário TINY (512x512, 1 camada, 2000 dabs, pincel 1px)", 1);
+    }
     if (scenario == "small") {
         return RunStrokeBench(1920, 1080, 4, 60, "Cenário SMALL (1920x1080, 4 camadas, 60 dabs)");
     } else if (scenario == "large") {

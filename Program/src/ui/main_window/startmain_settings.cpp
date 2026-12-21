@@ -138,6 +138,8 @@ void StartMain::ApplyUserSettings() {
     // F12: atalhos personalizados valem para o teclado (KeymapManager) e para os menus.
     shortcuts_.ApplyOverrides(s.shortcut_overrides);
     shortcut_binder_.ApplyAll(shortcuts_);
+    // F12: a dica das ferramentas fixas na faixa mostra as teclas agora vigentes.
+    tool_panel_widget_->GetToolStrip()->SetShortcutRegistry(shortcuts_);
     if (canvas_widget_) {
         ApplyHistoryLimits(canvas_widget_->History());
     }

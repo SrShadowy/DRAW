@@ -152,7 +152,7 @@ void ToolStripWidget::RebuildStrip() {
             if (!fixed) {
                 continue;
             }
-            tooltip = QString::fromUtf8(fixed->tooltip);
+            tooltip = FixedToolTooltip(*fixed, shortcut_registry_);
             icon = BrushIconFactory::GetCategoryIcon(entry.category, panel_m.strip_icon_size_px);
         }
 
@@ -232,6 +232,22 @@ void ToolStripWidget::SetActiveCategory(ToolCategory cat) {
 void ToolStripWidget::SetActiveTool(ToolId id) {
     ToolCategory cat = GetToolCategory(id);
     SetActiveCategory(cat);
+}
+
+void ToolStripWidget::SetShortcutRegistry(const ShortcutRegistry& registry) {
+    shortcut_registry_ = &registry;
+    RefreshShortcutTooltips();
+}
+
+void ToolStripWidget::RefreshShortcutTooltips() {
+    for (const StripButtonInfo& info : buttons_) {
+        if (info.entry.is_favorite || !info.button) {
+            continue;
+        }
+        if (const StripFixedTool* fixed = FixedToolFor(info.entry.category)) {
+            info.button->setToolTip(FixedToolTooltip(*fixed, shortcut_registry_));
+        }
+    }
 }
 
 const ToolStripWidget::StripButtonInfo* ToolStripWidget::ButtonInfoAt(
