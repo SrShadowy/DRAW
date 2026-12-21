@@ -90,6 +90,7 @@ void GpuDabAccelerator::State::UploadTiles(const GpuDabBox& box) {
     const SparseGrid& source = *grid;
     gl->glBindTexture(GL_TEXTURE_2D, layer);
     gl->glPixelStorei(GL_UNPACK_ROW_LENGTH, Tile::SIZE);
+    uint64_t sent = 0;
     for (int32_t ty = box.y0 / Tile::SIZE; ty * Tile::SIZE < box.y1; ++ty) {
         for (int32_t tx = box.x0 / Tile::SIZE; tx * Tile::SIZE < box.x1; ++tx) {
             if (!uploaded.insert(TileKey(tx, ty)).second) {
@@ -101,9 +102,18 @@ void GpuDabAccelerator::State::UploadTiles(const GpuDabBox& box) {
             const int32_t height = std::min<int32_t>(Tile::SIZE, sheet_h - ty * Tile::SIZE);
             gl->glTexSubImage2D(GL_TEXTURE_2D, 0, tx * Tile::SIZE, ty * Tile::SIZE, width, height, GL_RGBA,
                                 GL_UNSIGNED_BYTE, pixels);
+            ++sent;
         }
     }
     gl->glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    Gpu::Settings::CountUploadedTiles(Gpu::Front::Stamp, sent);
+}
+
+void GpuDabAccelerator::State::ReportTextureBytes() const {
+    const uint64_t layer_bytes = static_cast<uint64_t>(layer_w) * layer_h * kBytesPerPixel;
+    const uint64_t box_bytes = static_cast<uint64_t>(box_side) * box_side * kBytesPerPixel;
+    const uint64_t patch_bytes = static_cast<uint64_t>(patch_cells) * patch_cells * kPatchBytesPerCell;
+    Gpu::Settings::SetTextureBytes(Gpu::Front::Stamp, layer_bytes + box_bytes + patch_bytes);
 }
 
 GLuint GpuDabAccelerator::State::MaskTexture(const BrushTip& mask) {

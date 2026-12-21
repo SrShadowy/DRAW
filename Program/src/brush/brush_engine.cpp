@@ -105,7 +105,7 @@ void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
                            [this, &canvas](const StrokePoint& dab) {
                                StampDab(canvas, dab);
                            });
-    FlushAcceleratedPixels();
+    EndAcceleratedStep();
 }
 
 void BrushEngine::UpdateStroke(Canvas& canvas, const StrokePoint& raw_pt) {
@@ -126,7 +126,7 @@ void BrushEngine::UpdateStroke(Canvas& canvas, const StrokePoint& raw_pt) {
                                });
     }
     AirbrushTick(canvas, raw_pt.timestamp);
-    FlushAcceleratedPixels();
+    EndAcceleratedStep();
 }
 
 bool BrushEngine::StepCatchUp(Canvas& canvas) {
@@ -143,7 +143,7 @@ bool BrushEngine::StepCatchUp(Canvas& canvas) {
                                [this, &canvas](const StrokePoint& dab) {
                                    StampDab(canvas, dab);
                                });
-        FlushAcceleratedPixels();
+        EndAcceleratedStep();
         return true;
     }
     return false;

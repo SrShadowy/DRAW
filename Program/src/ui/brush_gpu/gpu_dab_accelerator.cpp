@@ -4,9 +4,11 @@
 #include "../gpu/gpu_status.hpp"
 
 #include <QCoreApplication>
+#include <QPainter>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 namespace Draw {
 
@@ -38,17 +40,42 @@ GpuDabAccelerator* GpuDabAccelerator::Shared() {
     return shared;
 }
 
+// O que os programas da placa fazem hoje: o dedo com patch de mistura nos três espaços, com ou
+// sem tinta própria, ponta redonda ou customizada, textura e as variações por carimbo (que chegam
+// prontas no contexto do carimbo). Cada item tem prova no teste GpuDab.
+DabFeatures GpuDabAccelerator::Capabilities() const noexcept {
+    return DabFeature::SmudgeMixPatch | DabFeature::MixPerceptual | DabFeature::MixPigment |
+           DabFeature::PaintLoad | DabFeature::CustomTip | DabFeature::Texture | DabFeature::DabVariation;
+}
+
+// O motor nem ofereceu o traço: o estado mostra o que faltou em vez de ficar com o do traço anterior.
+void GpuDabAccelerator::StrokeDeclined(DabFeatures missing) {
+    Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu,
+                                  QStringLiteral("fora do acelerador: %1").arg(QString::fromUtf8(FirstFeatureName(missing))));
+}
+
 #if QT_CONFIG(opengl)
 
 GpuDabAccelerator::GpuDabAccelerator() : state_(std::make_unique<State>()) {}
 GpuDabAccelerator::~GpuDabAccelerator() = default;
 
+// O traço fica no processador: registra o motivo e devolve false (o que BeginStroke devolve).
+bool GpuDabAccelerator::Refuse(const QString& reason) {
+    Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu, reason);
+    return false;
+}
+
 bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& canvas, SparseGrid& grid) {
     State& s = *state_;
     s.context = Gpu::Context::Shared();
-    if (!s.context || !s.context->OnOwnThread() || !s.context->MakeCurrent()) {
-        Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu, QStringLiteral("OpenGL indisponível ou thread incompatível"));
-        return false;
+    if (!s.context) {
+        return Refuse(QStringLiteral("sem aplicativo gráfico"));
+    }
+    if (!s.context->OnOwnThread()) {
+        return Refuse(QStringLiteral("traço fora da thread da interface"));
+    }
+    if (!s.context->MakeCurrent()) {
+        return Refuse(QStringLiteral("OpenGL de mesa indisponível"));
     }
     s.gl = s.context->Gl();
     const int32_t width = canvas.Width();
@@ -57,22 +84,36 @@ bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& can
     const int64_t patch_side = std::min<int64_t>(box, kSmudgePatchMaxCells);
     const int64_t bytes = int64_t{width} * height * kBytesPerPixel + box * box * kBytesPerPixel +
                           patch_side * patch_side * kPatchBytesPerCell;
-    if (width <= 0 || height <= 0 || width > s.context->MaxTextureSide() || height > s.context->MaxTextureSide() ||
-        box > s.context->MaxTextureSide() || bytes > kMaxStrokeBytes || !s.EnsurePrograms()) {
-        Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu, QStringLiteral("limite da placa ou recurso recusado"));
-        return false;
+    const int max_side = s.context->MaxTextureSide();
+    if (width <= 0 || height <= 0) {
+        return Refuse(QStringLiteral("folha sem área"));
+    }
+    if (width > max_side || height > max_side || box > max_side) {
+        return Refuse(QStringLiteral("folha ou pincel acima do limite de textura da placa (%1 px)").arg(max_side));
+    }
+    if (bytes > kMaxStrokeBytes) {
+        return Refuse(QStringLiteral("o traço pede %1 MB de memória de vídeo, acima do teto de %2 MB")
+                          .arg(bytes / kBytesPerMegabyte)
+                          .arg(kMaxStrokeBytes / kBytesPerMegabyte));
+    }
+    if (!s.EnsurePrograms()) {
+        return Refuse(QStringLiteral("os programas da placa não compilaram (ver o log)"));
     }
     s.grid = &grid;
     s.sheet_w = width;
     s.sheet_h = height;
     if (!s.EnsureLayer()) {
-        Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu, QStringLiteral("textura da camada recusada"));
-        return false;
+        return Refuse(QStringLiteral("a placa recusou a textura da camada"));
     }
     s.uploaded.clear();
     s.touched.clear();
     s.pending = GpuDabBox{};
-    Gpu::Settings::SetStampStatus(Gpu::Backend::OpenGl, QStringLiteral("ativo"));
+    s.ReportTextureBytes();
+    // A camada residente é pedida por traço e só vale se a placa também aceitar mostrá-la.
+    const Layer* wanted = std::exchange(s.resident_layer, nullptr);
+    s.resident = wanted != nullptr && s.stroke_view.Begin(canvas, *wanted);
+    Gpu::Settings::SetStampStatus(Gpu::Backend::OpenGl, s.resident ? QStringLiteral("ativo, camada na placa")
+                                                                   : QStringLiteral("ativo"));
     return true;
 }
 
@@ -192,11 +233,25 @@ void GpuDabAccelerator::Flush() {
     s.readback.resize(static_cast<size_t>(box.Width()) * box.Height() * kBytesPerPixel);
     s.gl->glBindFramebuffer(GL_FRAMEBUFFER, s.layer_target);
     s.gl->glReadPixels(box.x0, box.y0, box.Width(), box.Height(), GL_RGBA, GL_UNSIGNED_BYTE, s.readback.data());
+    Gpu::Settings::CountReadback(s.readback.size());
     const size_t row_bytes = static_cast<size_t>(box.Width()) * kBytesPerPixel;
+    // Cada ladrilho recebe o seu trecho da caixa lida; um não depende do outro, então a cópia vai em
+    // paralelo. Medido em 2026-12-21 (folha 9999², Óleo Real 5000 px, ~400 ladrilhos por volta): a
+    // cópia em série custava ~10 ms por volta. A ordem não muda o resultado.
+    s.copy_list.clear();
     for (const auto& [key, item] : s.touched) {
+        s.copy_list.push_back(&item);
+    }
+    const int tile_count = static_cast<int>(s.copy_list.size());
+    const uint8_t* const pixels = s.readback.data();
+#if defined(_OPENMP)
+    #pragma omp parallel for schedule(static) if(tile_count >= kParallelCopyMinTiles)
+#endif
+    for (int i = 0; i < tile_count; ++i) {
+        const TileWorkItem& item = *s.copy_list[static_cast<size_t>(i)];
         Color32* tile = item.tile->Data();
         for (int32_t y = item.start_y; y <= item.end_y; ++y) {
-            const uint8_t* from = s.readback.data() + static_cast<size_t>(y - box.y0) * row_bytes +
+            const uint8_t* from = pixels + static_cast<size_t>(y - box.y0) * row_bytes +
                                   static_cast<size_t>(item.start_x - box.x0) * kBytesPerPixel;
             Color32* to = tile + static_cast<size_t>(y - item.tile_top) * Tile::SIZE + (item.start_x - item.tile_left);
             std::memcpy(to, from, static_cast<size_t>(item.end_x - item.start_x + 1) * kBytesPerPixel);
@@ -207,15 +262,41 @@ void GpuDabAccelerator::Flush() {
     s.pending = GpuDabBox{};
 }
 
+void GpuDabAccelerator::StepEnded() {
+    // Com a camada residente os ladrilhos esperam o fim do traço: a tela lê a camada da placa.
+    if (!state_->resident) {
+        Flush();
+    }
+}
+
+void GpuDabAccelerator::PrepareResident(const Layer* layer) noexcept { state_->resident_layer = layer; }
+
+bool GpuDabAccelerator::IsResident() const noexcept { return state_->resident; }
+
+void GpuDabAccelerator::PaintResidentOver(QPainter& painter, const Canvas& canvas, const ViewState& view,
+                                          QSize logical_size, const QRect& screen_rect) {
+    State& s = *state_;
+    if (!s.resident) {
+        return;
+    }
+    const GpuStrokeView::ResidentLayer layer{s.layer, s.sheet_w, s.sheet_h, &s.touched};
+    s.stroke_view.PaintOver(painter, canvas, view, logical_size, screen_rect, layer);
+}
+
 void GpuDabAccelerator::EndStroke() {
     State& s = *state_;
     Flush();
+    if (s.resident) {
+        s.stroke_view.End();
+        s.resident = false;
+    }
     if (s.context && s.context->MakeCurrent()) {
         // O patch pode ter centenas de MB e as máscaras são do pincel deste traço: saem agora. A
         // textura da camada fica para o próximo traço na mesma folha.
         s.DropPatch();
         s.DropMasks();
     }
+    s.ReportTextureBytes();
     s.uploaded.clear();
     s.grid = nullptr;
 }
@@ -230,6 +311,10 @@ void GpuDabAccelerator::AbsorbMixPatch(const MixPatchAbsorb&) {}
 void GpuDabAccelerator::Stamp(const DabContext&, const std::vector<TileWorkItem>&) {}
 void GpuDabAccelerator::Flush() {}
 void GpuDabAccelerator::EndStroke() {}
+void GpuDabAccelerator::StepEnded() {}
+void GpuDabAccelerator::PrepareResident(const Layer*) noexcept {}
+bool GpuDabAccelerator::IsResident() const noexcept { return false; }
+void GpuDabAccelerator::PaintResidentOver(QPainter&, const Canvas&, const ViewState&, QSize, const QRect&) {}
 
 #endif // QT_CONFIG(opengl)
 

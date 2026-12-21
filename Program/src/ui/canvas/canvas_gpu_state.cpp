@@ -1,4 +1,5 @@
 #include "canvas_gpu_state.hpp"
+#include "../gpu/gpu_status.hpp"
 #include "canvas_overlay_renderer.hpp"
 #include "../../core/canvas/canvas.hpp"
 #include "../../core/tiles/tile.hpp"
@@ -68,6 +69,10 @@ private:
     [[nodiscard]] bool EnsureReady();
     [[nodiscard]] bool EnsureTarget(QSize physical_size);
     [[nodiscard]] GLuint TextureFor(const QImage& tile_image);
+    // A vista fica no processador: registra o motivo e devolve false (o que Render devolve).
+    [[nodiscard]] static bool Refuse(const QString& reason);
+    // Memória de vídeo que a vista segura agora: ladrilhos (com os níveis reduzidos) e o alvo.
+    void ReportTextureBytes() const;
     void DrawQuad(float x, float y, float width, float height);
     void DropStaleTextures();
 
@@ -175,7 +180,23 @@ GLuint GpuState::TextureFor(const QImage& tile_image) {
     gl_->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, Tile::SIZE, Tile::SIZE, 0, GL_BGRA, GL_UNSIGNED_BYTE,
                       tile_image.constBits());
     gl_->glGenerateMipmap(GL_TEXTURE_2D);
+    Gpu::Settings::CountUploadedTiles(Gpu::Front::View, 1);
     return texture.id;
+}
+
+bool GpuState::Refuse(const QString& reason) {
+    Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, reason);
+    return false;
+}
+
+void GpuState::ReportTextureBytes() const {
+    // Os níveis reduzidos de uma textura somam um terço dela.
+    constexpr uint64_t kMipNumerator = 4;
+    constexpr uint64_t kMipDenominator = 3;
+    const uint64_t tiles = textures_.size() + spare_textures_.size();
+    const uint64_t target = static_cast<uint64_t>(target_size_.width()) * target_size_.height() * kBytesPerPixel;
+    Gpu::Settings::SetTextureBytes(Gpu::Front::View,
+                                   tiles * Tile::BYTE_SIZE * kMipNumerator / kMipDenominator + target);
 }
 
 void GpuState::DrawQuad(float x, float y, float width, float height) {
@@ -204,7 +225,7 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
                       QSize logical_size, const QTransform& sheet_to_window) {
     if (image.format() != QImage::Format_ARGB32_Premultiplied ||
         image.bytesPerLine() != image.width() * kBytesPerPixel) {
-        return false;
+        return Refuse(QStringLiteral("imagem de destino em formato inesperado"));
     }
     int32_t tx_min = 0;
     int32_t tx_max = 0;
@@ -213,12 +234,15 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
     CanvasOverlayRenderer::GetVisibleTileBounds(view, QSizeF(logical_size), canvas.Width(), canvas.Height(),
                                                 tx_min, tx_max, ty_min, ty_max);
     const size_t visible_tiles = static_cast<size_t>(tx_max - tx_min + 1) * static_cast<size_t>(ty_max - ty_min + 1);
-    if (visible_tiles > kMaxGpuTiles || !EnsureReady()) {
-        return false;
+    if (visible_tiles > kMaxGpuTiles) {
+        return Refuse(QStringLiteral("%1 ladrilhos visíveis, acima do teto de %2").arg(visible_tiles).arg(kMaxGpuTiles));
+    }
+    if (!EnsureReady()) {
+        return Refuse(QStringLiteral("OpenGL de mesa indisponível"));
     }
     if (!EnsureTarget(physical_size)) {
         context_->DoneCurrent();
-        return false;
+        return Refuse(QStringLiteral("a placa recusou o alvo de desenho"));
     }
     ++frame_;
 
@@ -276,11 +300,13 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
         gl_->glPixelStorei(GL_PACK_ALIGNMENT, kBytesPerPixel);
         gl_->glReadPixels(read_origin.x(), read_origin.y(), image.width(), image.height(), GL_BGRA,
                           GL_UNSIGNED_BYTE, image.bits());
+        Gpu::Settings::CountReadback(static_cast<uint64_t>(image.sizeInBytes()));
     }
     gl_->glDisable(GL_SCISSOR_TEST);
     DropStaleTextures();
+    ReportTextureBytes();
     context_->DoneCurrent();
-    return drew_all;
+    return drew_all || Refuse(QStringLiteral("ladrilho composto em formato inesperado"));
 }
 
 GpuState* State() {

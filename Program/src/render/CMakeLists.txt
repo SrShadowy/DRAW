@@ -8,6 +8,7 @@ target_sources(draw_engine PRIVATE
     group_outline.cpp
     renderer_outline.cpp
     renderer_partial.cpp
+    layer_sandwich.cpp
     renderer_tile.cpp
     blend_row_normal.cpp
     blend_row_source.cpp

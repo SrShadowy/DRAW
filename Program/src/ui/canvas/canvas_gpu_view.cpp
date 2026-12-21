@@ -15,22 +15,6 @@ namespace {
 constexpr uint8_t kOpaqueAlpha = 255;
 constexpr double kExactZoom = 1;   // 100%: um pixel da folha por pixel da janela
 
-// A mesma transformação de PaintCanvasContent, de pixels da folha para pixels lógicos da janela
-// (sem o arredondamento da translação, que só importa em 100% sem giro, onde a placa não entra).
-QTransform SheetToWindow(const ViewState& view, const Canvas& canvas, QSize logical_size) {
-    QTransform transform;
-    const QPointF window_center = QRectF(QPointF(0, 0), QSizeF(logical_size)).center();
-    const QPointF sheet_center = QRectF(0, 0, canvas.Width(), canvas.Height()).center();
-    transform.translate(window_center.x() + view.pan.x, window_center.y() + view.pan.y);
-    transform.rotateRadians(view.rotation_rad);
-    transform.scale(view.zoom, view.zoom);
-    if (view.flip_horizontal) {
-        transform.scale(-1, 1);
-    }
-    transform.translate(-sheet_center.x(), -sheet_center.y());
-    return transform;
-}
-
 // Trecho `screen_rect` da vista pela placa, pintado em `painter` (o widget, sem transformação). A
 // placa desenha a vista inteira e só o trecho volta para a memória; o contorno da folha entra por
 // cima, com a mesma transformação deslocada para o canto do trecho.
@@ -47,7 +31,7 @@ bool PaintRegionWithGpu(QPainter& painter, const CanvasGpuView::TileCache& tiles
                                .toAlignedRect()
                                .intersected(QRect(QPoint(0, 0), physical_size));
     QImage region(physical.size(), QImage::Format_ARGB32_Premultiplied);
-    const QTransform sheet_to_window = SheetToWindow(view, canvas, logical_size);
+    const QTransform sheet_to_window = CanvasGpuView::SheetToWindow(view, canvas, logical_size);
     if (!RenderViewWithGpu(region, physical_size, physical.topLeft(), tiles, canvas, view, logical_size,
                            sheet_to_window)) {
         return false;
@@ -61,6 +45,34 @@ bool PaintRegionWithGpu(QPainter& painter, const CanvasGpuView::TileCache& tiles
     region.setDevicePixelRatio(dpr);
     painter.drawImage(QPointF(physical.topLeft()) / dpr, region);
     return true;
+}
+
+// Por que esta vista fica no processador mesmo com a opção ligada, ou nullptr se a placa entra.
+// Os números que justificam cada regra estão em canvas_gpu_view.hpp.
+const char* WhyNotGpu(const ViewState& view, const Canvas& canvas) noexcept {
+    if (view.grayscale_view) {
+        return "vista em preto e branco";
+    }
+    if (canvas.PaperColor().a != kOpaqueAlpha) {
+        return "papel transparente";
+    }
+    const bool rotated = std::abs(view.rotation_rad) > CanvasOverlayRenderer::kRotationEpsilon;
+    const bool zoomed_out = view.zoom < kExactZoom - CanvasOverlayRenderer::kExactZoomEpsilon;
+    return (rotated || zoomed_out) ? nullptr : "zoom de 100% ou mais, sem giro";
+}
+
+// A vista fica no processador? Registra o motivo. Quando a placa é tentada e recusa, quem registra
+// é a parte de OpenGL (canvas_gpu_state.cpp), que sabe qual limite estourou.
+bool StaysOnCpu(const ViewState& view, const Canvas& canvas) {
+    if (!CanvasGpuView::IsEnabled()) {
+        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("desligada"));
+        return true;
+    }
+    const char* why = WhyNotGpu(view, canvas);
+    if (why != nullptr) {
+        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QString::fromUtf8(why));
+    }
+    return why != nullptr;
 }
 
 void PaintWithPainter(QImage& image, const CanvasGpuView::TileCache& tiles, const Canvas& canvas,
@@ -77,18 +89,33 @@ void CanvasGpuView::SetEnabled(bool enabled) noexcept { Gpu::Settings::SetViewEn
 
 bool CanvasGpuView::IsEnabled() noexcept { return Gpu::Settings::ViewEnabled(); }
 
-bool CanvasGpuView::WantsGpu(const ViewState& view, const Canvas& canvas) noexcept {
-    if (!IsEnabled() || view.grayscale_view || canvas.PaperColor().a != kOpaqueAlpha) {
-        return false;
+QTransform CanvasGpuView::SheetToWindow(const ViewState& view, const Canvas& canvas, QSize logical_size,
+                                        double device_pixel_ratio) {
+    QTransform transform;
+    const QPointF window_center = QRectF(QPointF(0, 0), QSizeF(logical_size)).center();
+    const QPointF sheet_center = QRectF(0, 0, canvas.Width(), canvas.Height()).center();
+    transform.translate(window_center.x() + view.pan.x, window_center.y() + view.pan.y);
+    transform.rotateRadians(view.rotation_rad);
+    transform.scale(view.zoom, view.zoom);
+    if (view.flip_horizontal) {
+        transform.scale(-1, 1);
     }
-    const bool rotated = std::abs(view.rotation_rad) > CanvasOverlayRenderer::kRotationEpsilon;
-    const bool zoomed_out = view.zoom < kExactZoom - CanvasOverlayRenderer::kExactZoomEpsilon;
-    return rotated || zoomed_out;
+    transform.translate(-sheet_center.x(), -sheet_center.y());
+    // Vista só deslocada numa tela sem escala: o caminho de sempre arredonda o deslocamento para
+    // pixel inteiro (SnapTranslationToWholePixels); quem pinta por cima dele tem de cair no mesmo lugar.
+    if (device_pixel_ratio == kExactZoom && transform.type() == QTransform::TxTranslate) {
+        return QTransform::fromTranslate(std::round(transform.dx()), std::round(transform.dy()));
+    }
+    return transform;
+}
+
+bool CanvasGpuView::WantsGpu(const ViewState& view, const Canvas& canvas) noexcept {
+    return IsEnabled() && WhyNotGpu(view, canvas) == nullptr;
 }
 
 bool CanvasGpuView::RenderWithGpu(QImage& image, const TileCache& tiles, const Canvas& canvas,
                                   const ViewState& view, QSize logical_size) {
-    const QTransform sheet_to_window = SheetToWindow(view, canvas, logical_size);
+    const QTransform sheet_to_window = CanvasGpuView::SheetToWindow(view, canvas, logical_size);
     if (!RenderViewWithGpu(image, image.size(), QPoint(0, 0), tiles, canvas, view, logical_size, sheet_to_window)) {
         return false;
     }
@@ -102,34 +129,20 @@ bool CanvasGpuView::RenderWithGpu(QImage& image, const TileCache& tiles, const C
 
 void CanvasGpuView::BuildViewportImage(QImage& image, const TileCache& tiles, const Canvas& canvas,
                                        const ViewState& view, QSize logical_size) {
-    if (!IsEnabled()) {
-        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("desligada"));
-    } else if (!WantsGpu(view, canvas)) {
-        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("vista não elegível"));
-    } else if (RenderWithGpu(image, tiles, canvas, view, logical_size)) {
-        Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, QStringLiteral("ativo"));
+    if (StaysOnCpu(view, canvas) || !RenderWithGpu(image, tiles, canvas, view, logical_size)) {
+        PaintWithPainter(image, tiles, canvas, view, logical_size);
         return;
-    } else {
-        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("OpenGL indisponível ou vista recusada"));
     }
-    PaintWithPainter(image, tiles, canvas, view, logical_size);
+    Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, QStringLiteral("ativa"));
 }
 
 void CanvasGpuView::PaintContent(QPainter& painter, const TileCache& tiles, const Canvas& canvas,
                                  const ViewState& view, QSize logical_size, const QRect& screen_rect) {
-    if (!WantsGpu(view, canvas)) {
-        if (!IsEnabled()) {
-            Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("desligada"));
-        } else {
-            Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("vista não elegível"));
-        }
+    if (StaysOnCpu(view, canvas) || !PaintRegionWithGpu(painter, tiles, canvas, view, logical_size, screen_rect)) {
         CanvasOverlayRenderer::PaintCanvasContent(painter, tiles, canvas, view, QSizeF(logical_size), screen_rect);
-    } else if (!PaintRegionWithGpu(painter, tiles, canvas, view, logical_size, screen_rect)) {
-        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("OpenGL indisponível ou vista recusada"));
-        CanvasOverlayRenderer::PaintCanvasContent(painter, tiles, canvas, view, QSizeF(logical_size), screen_rect);
-    } else {
-        Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, QStringLiteral("ativo"));
+        return;
     }
+    Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, QStringLiteral("ativa"));
 }
 
 } // namespace Draw

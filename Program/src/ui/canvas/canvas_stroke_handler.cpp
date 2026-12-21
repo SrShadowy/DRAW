@@ -1,5 +1,6 @@
 #include "canvas_stroke_handler.hpp"
 #include "../brush_gpu/gpu_dab_accelerator.hpp"
+#include "../brush_gpu/gpu_stroke_view.hpp"
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_cursor_region.hpp"
 #include "canvas_stroke_present.hpp"
@@ -57,11 +58,38 @@ bool CanvasStrokeHandler::PrepareStrokeTarget(CanvasWidget& w) {
         return false;
     }
     w.brush_engine_.SetPaintsMask(on_mask);
-    // F64d (BETA): carimbo pela placa só no traço de um motor só. Com simetria os outros motores
-    // escrevem na mesma camada pelo processador, e na sala o resultado tem de ser o do anfitrião.
-    const bool alone = w.guide_state_.symmetry.settings.mode == SymmetryMode::Off && !w.coop_hooks_.stroke_begin;
-    w.brush_engine_.SetDabAccelerator(alone ? GpuDabAccelerator::Shared() : nullptr);
+    // F64d (BETA): o motor negocia com o acelerador o que o traço usa. Simetria (outros motores
+    // escrevem na mesma camada pelo processador) e sala (o resultado tem de ser o do anfitrião) são
+    // contexto que só a tela conhece, então vão junto como requisitos.
+    DabFeatures context = 0;
+    if (w.guide_state_.symmetry.settings.mode != SymmetryMode::Off) {
+        context = context | DabFeature::MirroredCopies;
+    }
+    if (w.coop_hooks_.stroke_begin) {
+        context = context | DabFeature::RoomSession;
+    }
+    GpuDabAccelerator* accelerator = GpuDabAccelerator::Shared();
+    if (accelerator && layer) {
+        // Camada residente: só quando a pilha em volta da camada deixa mostrá-la direto da placa.
+        const bool resident = GpuStrokeView::WhyNot(*w.canvas_, *layer, w.view_state_) == nullptr;
+        accelerator->PrepareResident(resident ? layer : nullptr);
+    }
+    w.brush_engine_.SetDabAccelerator(accelerator, context);
     return true;
+}
+
+GpuDabAccelerator* CanvasStrokeHandler::ResidentAccelerator(const CanvasWidget& w) {
+    if (!w.brush_engine_.IsInStroke() || !w.brush_engine_.IsStrokeAccelerated()) {
+        return nullptr;
+    }
+    GpuDabAccelerator* accelerator = GpuDabAccelerator::Shared();
+    return (accelerator && accelerator->IsResident()) ? accelerator : nullptr;
+}
+
+void CanvasStrokeHandler::PaintResidentStroke(CanvasWidget& w, QPainter& painter, const QRect& screen_rect) {
+    if (GpuDabAccelerator* accelerator = ResidentAccelerator(w)) {
+        accelerator->PaintResidentOver(painter, *w.canvas_, w.view_state_, QSize(w.width(), w.height()), screen_rect);
+    }
 }
 
 void CanvasStrokeHandler::CommitStrokeTransaction(CanvasWidget& w) {

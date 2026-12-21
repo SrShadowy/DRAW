@@ -5,6 +5,8 @@
 #include <QRect>
 #include <QPoint>
 
+class QPainter;
+
 namespace Draw {
 
 class BrushEngine;
@@ -13,6 +15,7 @@ class CanvasStrokeJob;
 class CanvasWidget;
 struct StrokePoint;
 class DocumentTransaction;
+class GpuDabAccelerator;
 
 // Manipulador modular de execução e transação de traços (Clean Architecture/Gate G5)
 class CanvasStrokeHandler {
@@ -28,6 +31,11 @@ public:
     [[nodiscard]] static QRect StraightGuideScreenRect(const CanvasWidget& w);
     static void BeginStrokeTransaction(CanvasWidget& widget);
     static void CommitStrokeTransaction(CanvasWidget& widget);
+    // F64, camada residente: o acelerador do traço em andamento, se ele está mantendo a camada
+    // riscada na placa (nullptr fora disso). Com ele, os ladrilhos dessa camada estão atrasados
+    // até o fim do traço e a região riscada é pintada por PaintResidentStroke.
+    [[nodiscard]] static GpuDabAccelerator* ResidentAccelerator(const CanvasWidget& widget);
+    static void PaintResidentStroke(CanvasWidget& widget, QPainter& painter, const QRect& screen_rect);
     // Entrega a `tx` os retratos dos ladrilhos que `engine` tocou: os da máscara quando o traço
     // pinta nela (F25), senão os de cor e de umidade.
     static void AdoptStrokeOldTiles(DocumentTransaction& tx, const BrushEngine& engine, int layer_id);

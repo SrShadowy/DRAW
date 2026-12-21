@@ -1,9 +1,17 @@
 #pragma once
 
 #include "../../brush/dab_accelerator.hpp"
+#include "../gpu/gpu_status.hpp"
+#include "../../core/canvas/view_state.hpp"
+#include <QRect>
+#include <QSize>
 #include <memory>
 
+class QPainter;
+
 namespace Draw {
+
+class Layer;
 
 // F64d (BETA): o carimbo do dedo com patch de mistura (o Óleo Real e parentes) feito pela placa de
 // vídeo. Durante o traço a camada riscada mora numa textura do tamanho da folha, enviada ladrilho
@@ -23,15 +31,30 @@ public:
     [[nodiscard]] static GpuDabAccelerator* Shared();
     static void SetEnabled(bool enabled) noexcept;
     [[nodiscard]] static bool IsEnabled() noexcept;
-    static constexpr const char* kForceEnvironmentVariable = "DRAW_GPU_STAMP";
+    static constexpr const char* kForceEnvironmentVariable = Gpu::kStampEnvironmentVariable;
 
     [[nodiscard]] bool BeginStroke(const BrushParams& params, const Canvas& canvas, SparseGrid& grid) override;
     void AbsorbMixPatch(const MixPatchAbsorb& absorb) override;
     void Stamp(const DabContext& ctx, const std::vector<TileWorkItem>& work) override;
     void Flush() override;
     void EndStroke() override;
+    void StepEnded() override;
+
+    // Camada residente (docs/GPU.md, "Camada residente"): o próximo traço, se aceito, mantém a camada só na placa
+    // e a tela lê dela; os ladrilhos recebem os pixels no fim do traço. `layer` é a camada que vai
+    // ser riscada; nullptr = traço comum (os ladrilhos voltam a cada passo). Quem começa o traço
+    // decide antes de BeginStroke, com GpuStrokeView::WhyNot.
+    void PrepareResident(const Layer* layer) noexcept;
+    // O traço em andamento está residente?
+    [[nodiscard]] bool IsResident() const noexcept;
+    // Pinta por cima do conteúdo de sempre os ladrilhos em que a placa está à frente da memória.
+    void PaintResidentOver(QPainter& painter, const Canvas& canvas, const ViewState& view, QSize logical_size,
+                           const QRect& screen_rect);
+    [[nodiscard]] DabFeatures Capabilities() const noexcept override;
+    void StrokeDeclined(DabFeatures missing) override;
 
 private:
+    [[nodiscard]] static bool Refuse(const QString& reason);
     struct State;
     std::unique_ptr<State> state_;
 };

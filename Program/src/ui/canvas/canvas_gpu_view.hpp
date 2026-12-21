@@ -1,9 +1,11 @@
 #pragma once
 
 #include <QImage>
+#include <QTransform>
 #include <QSize>
 #include <cstdint>
 #include <unordered_map>
+#include "../gpu/gpu_status.hpp"
 #include "../../core/canvas/view_state.hpp"
 
 class QPainter;
@@ -32,7 +34,7 @@ public:
 
     // Variável de ambiente que força a opção ligada (qualquer inteiro diferente de zero), sem
     // tocar nas preferências. Lida uma vez por processo.
-    static constexpr const char* kForceEnvironmentVariable = "DRAW_GPU_VIEW";
+    static constexpr const char* kForceEnvironmentVariable = Gpu::kViewEnvironmentVariable;
 
     // Liga/desliga para o processo inteiro (preferência do usuário; desligado de fábrica).
     static void SetEnabled(bool enabled) noexcept;
@@ -40,6 +42,12 @@ public:
 
     // A vista ganha com a placa? (ligada, zoom abaixo de 100% ou girada, papel opaco, em cores.)
     [[nodiscard]] static bool WantsGpu(const ViewState& view, const Canvas& canvas) noexcept;
+
+    // De pixels da folha para pixels lógicos da janela: a mesma transformação de
+    // PaintCanvasContent. Com `device_pixel_ratio` 1 e a vista só deslocada (100%, sem giro), o
+    // deslocamento é arredondado para pixel inteiro, como o caminho de sempre faz; 0 = sem arredondar.
+    [[nodiscard]] static QTransform SheetToWindow(const ViewState& view, const Canvas& canvas, QSize logical_size,
+                                                  double device_pixel_ratio = 0);
 
     // Monta em `image` (o cache da vista, tamanho físico com devicePixelRatio) o conteúdo do
     // canvas: pela placa quando WantsGpu e ela responde, senão pelo QPainter de sempre.

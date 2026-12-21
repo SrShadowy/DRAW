@@ -137,3 +137,10 @@ add_executable(oil_gpu_bench_probe oil_gpu_bench_probe.cpp)
 target_include_directories(oil_gpu_bench_probe PRIVATE ${DRAW_SRC})
 target_link_libraries(oil_gpu_bench_probe PRIVATE draw_ui)
 set_target_properties(oil_gpu_bench_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+
+# Sonda de medição do traço na tela de verdade (não é teste do CTest): onde vai o tempo de cada
+# evento da caneta (motor, composição, pintura), com o carimbo e a vista no processador ou na placa.
+add_executable(stroke_window_probe stroke_window_probe.cpp)
+target_include_directories(stroke_window_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(stroke_window_probe PRIVATE draw_ui)
+set_target_properties(stroke_window_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)

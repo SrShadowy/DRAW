@@ -2,6 +2,7 @@
 
 #include "brush_tile_stamper.hpp"
 #include "color_mix.hpp"
+#include "dab_capabilities.hpp"
 #include <vector>
 
 namespace Draw {
@@ -39,9 +40,21 @@ public:
     virtual void AbsorbMixPatch(const MixPatchAbsorb& absorb) = 0;
     // Um carimbo. `work` são os ladrilhos que ele toca, já criados e já copiados para o desfazer.
     virtual void Stamp(const DabContext& ctx, const std::vector<TileWorkItem>& work) = 0;
-    // Devolve aos ladrilhos tudo que foi carimbado desde o último Flush.
+    // Devolve aos ladrilhos, agora, tudo que foi carimbado desde o último Flush.
     virtual void Flush() = 0;
+    // Fim de um passo do motor (um evento da caneta). O padrão põe os ladrilhos em dia. Um
+    // acelerador que mantém a camada consigo durante o traço (camada residente, docs/GPU.md, "Camada residente")
+    // não faz nada aqui: nesse caso quem mostra a tela lê a camada dele, e os ladrilhos só voltam a
+    // valer depois de Flush (o motor chama no fim do traço; quem precisar deles antes também).
+    virtual void StepEnded() { Flush(); }
     virtual void EndStroke() = 0;
+
+    // O que este acelerador sabe fazer (dab_capabilities.hpp). O motor só oferece o traço cujos
+    // requisitos estão todos aqui; o que não for declarado fica no processador.
+    [[nodiscard]] virtual DabFeatures Capabilities() const noexcept = 0;
+    // Aviso, só para diagnóstico: o traço que vai começar usa `missing`, que este acelerador não
+    // declarou, e por isso nem foi oferecido.
+    virtual void StrokeDeclined(DabFeatures /*missing*/) {}
 };
 
 } // namespace Draw

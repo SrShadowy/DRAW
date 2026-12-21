@@ -1,54 +1,109 @@
 #include "gpu_status.hpp"
 
 #include "../../core/base/logger.hpp"
-#include <QByteArray>
+#include <atomic>
+#include <mutex>
 
 namespace Draw::Gpu {
 namespace {
 
-bool view_enabled = false;
-bool stamp_enabled = false;
-Status status;
+std::atomic<bool> view_enabled{false};
+std::atomic<bool> stamp_enabled{false};
 
-bool Forced(const char* name) noexcept {
-    static const bool force_view = qEnvironmentVariableIntValue("DRAW_GPU_VIEW") != 0;
-    static const bool force_stamp = qEnvironmentVariableIntValue("DRAW_GPU_STAMP") != 0;
-    return QByteArray(name) == QByteArray("DRAW_GPU_VIEW") ? force_view : force_stamp;
+// Backend e motivo mudam poucas vezes e levam texto: ficam atrás de uma trava. Os contadores
+// andam a cada quadro e a cada carimbo: são atômicos, sem trava.
+std::mutex status_mutex;
+Status status;
+std::atomic<uint64_t> view_tiles_uploaded{0};
+std::atomic<uint64_t> stamp_tiles_uploaded{0};
+std::atomic<uint64_t> readback_bytes{0};
+std::atomic<uint64_t> view_texture_bytes{0};
+std::atomic<uint64_t> stamp_texture_bytes{0};
+
+// Lidas uma vez por processo.
+bool ViewForced() noexcept {
+    static const bool forced = qEnvironmentVariableIntValue(kViewEnvironmentVariable) != 0;
+    return forced;
 }
 
-void LogDecision(const char* feature, Backend backend, const QString& reason) {
-    const char* selected = backend == Backend::OpenGl ? "OpenGL" : "CPU";
-    LOG_INFO("GPU", "{}: {} ({})", feature, selected, reason.toStdString());
+bool StampForced() noexcept {
+    static const bool forced = qEnvironmentVariableIntValue(kStampEnvironmentVariable) != 0;
+    return forced;
+}
+
+const char* BackendName(Backend backend) noexcept { return backend == Backend::OpenGl ? "OpenGL" : "CPU"; }
+
+// Troca backend e motivo de uma frente; devolve true se a decisão mudou (e merece uma linha de log).
+bool Decide(Backend& backend_slot, QString& reason_slot, Backend backend, const QString& reason) {
+    const std::lock_guard<std::mutex> lock(status_mutex);
+    if (backend_slot == backend && reason_slot == reason) {
+        return false;
+    }
+    backend_slot = backend;
+    reason_slot = reason;
+    return true;
 }
 
 } // namespace
 
-void Settings::SetViewEnabled(bool enabled) noexcept { view_enabled = enabled; }
-void Settings::SetStampEnabled(bool enabled) noexcept { stamp_enabled = enabled; }
+void Settings::SetViewEnabled(bool enabled) {
+    view_enabled = enabled;
+    if (!ViewEnabled()) {
+        SetViewStatus(Backend::Cpu, QStringLiteral("desligada"));
+    }
+}
+
+void Settings::SetStampEnabled(bool enabled) {
+    stamp_enabled = enabled;
+    if (!StampEnabled()) {
+        SetStampStatus(Backend::Cpu, QStringLiteral("desligado"));
+    }
+}
+
 void Settings::Configure(bool view, bool stamp) {
     view_enabled = view;
     stamp_enabled = stamp;
-    SetViewStatus(Backend::Cpu, ViewEnabled() ? QStringLiteral("aguardando vista") : QStringLiteral("desligada"));
-    SetStampStatus(Backend::Cpu, StampEnabled() ? QStringLiteral("aguardando traço") : QStringLiteral("desligado"));
+    SetViewStatus(Backend::Cpu, ViewEnabled() ? QStringLiteral("aguardando a vista") : QStringLiteral("desligada"));
+    SetStampStatus(Backend::Cpu, StampEnabled() ? QStringLiteral("aguardando o traço") : QStringLiteral("desligado"));
 }
-bool Settings::ViewEnabled() noexcept { return view_enabled || Forced("DRAW_GPU_VIEW"); }
-bool Settings::StampEnabled() noexcept { return stamp_enabled || Forced("DRAW_GPU_STAMP"); }
-Status Settings::CurrentStatus() { return status; }
 
-void Settings::SetViewStatus(Backend backend, QString reason) {
-    if (status.view != backend || status.view_reason != reason) {
-        status.view = backend;
-        status.view_reason = std::move(reason);
-        LogDecision("Vista", backend, status.view_reason);
+bool Settings::ViewEnabled() noexcept { return view_enabled || ViewForced(); }
+bool Settings::StampEnabled() noexcept { return stamp_enabled || StampForced(); }
+
+Status Settings::CurrentStatus() {
+    Status copy;
+    {
+        const std::lock_guard<std::mutex> lock(status_mutex);
+        copy = status;
+    }
+    copy.view_tiles_uploaded = view_tiles_uploaded;
+    copy.stamp_tiles_uploaded = stamp_tiles_uploaded;
+    copy.readback_bytes = readback_bytes;
+    copy.view_texture_bytes = view_texture_bytes;
+    copy.stamp_texture_bytes = stamp_texture_bytes;
+    return copy;
+}
+
+void Settings::SetViewStatus(Backend backend, const QString& reason) {
+    if (Decide(status.view, status.view_reason, backend, reason)) {
+        LOG_INFO("GPU", "Vista: {} ({})", BackendName(backend), reason.toStdString());
     }
 }
 
-void Settings::SetStampStatus(Backend backend, QString reason) {
-    if (status.stamp != backend || status.stamp_reason != reason) {
-        status.stamp = backend;
-        status.stamp_reason = std::move(reason);
-        LogDecision("Carimbo", backend, status.stamp_reason);
+void Settings::SetStampStatus(Backend backend, const QString& reason) {
+    if (Decide(status.stamp, status.stamp_reason, backend, reason)) {
+        LOG_INFO("GPU", "Carimbo: {} ({})", BackendName(backend), reason.toStdString());
     }
+}
+
+void Settings::CountUploadedTiles(Front front, uint64_t tiles) noexcept {
+    (front == Front::View ? view_tiles_uploaded : stamp_tiles_uploaded) += tiles;
+}
+
+void Settings::CountReadback(uint64_t bytes) noexcept { readback_bytes += bytes; }
+
+void Settings::SetTextureBytes(Front front, uint64_t bytes) noexcept {
+    (front == Front::View ? view_texture_bytes : stamp_texture_bytes) = bytes;
 }
 
 } // namespace Draw::Gpu

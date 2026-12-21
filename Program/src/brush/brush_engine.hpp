@@ -84,12 +84,21 @@ public:
     void SetStampObserver(std::function<void()> observer) { stamp_observer_ = std::move(observer); }
     // F64d (BETA): quem carimba no lugar do processador, ou nullptr (o de sempre). Vale a partir do
     // próximo traço; cada traço pergunta ao acelerador se ele o aceita (ver dab_accelerator.hpp).
-    void SetDabAccelerator(DabAccelerator* accelerator) noexcept { accelerator_ = accelerator; }
+    // `context`: o que só quem começa o traço sabe e o acelerador precisa aceitar (simetria, sala;
+    // conjunto de DabFeature, ver dab_capabilities.hpp).
+    void SetDabAccelerator(DabAccelerator* accelerator, uint64_t context = 0) noexcept {
+        accelerator_ = accelerator;
+        accelerator_context_ = context;
+    }
     // O traço em andamento está indo pelo acelerador?
     [[nodiscard]] bool IsStrokeAccelerated() const noexcept { return accelerated_; }
-    // Põe os ladrilhos em dia com o que o acelerador já carimbou. O motor chama ao fim de cada passo;
-    // quem lê os ladrilhos NO MEIO de um passo (a tela que acompanha o traço pesado) chama antes.
+    // Põe os ladrilhos em dia, agora, com o que o acelerador já carimbou. O motor chama no fim do
+    // traço; quem precisar LER os ladrilhos da camada riscada antes disso chama primeiro.
     void FlushAcceleratedPixels();
+    // Fim de um passo para o acelerador: ele põe os ladrilhos em dia, a menos que esteja mantendo a
+    // camada consigo (DabAccelerator::StepEnded). O motor chama ao fim de cada evento; a tela que
+    // repinta NO MEIO de um passo (traço pesado) chama antes de recompor.
+    void EndAcceleratedStep();
 private:
     std::function<void()> stamp_observer_;
     [[nodiscard]] Layer* ResolveTargetLayer(Canvas& canvas) const noexcept;
@@ -147,6 +156,7 @@ private:
     SmudgeAccumulator smudge_accum_;   // patch de tinta do dedo (Smudge)
     SmudgeMixPatch smudge_mix_patch_;  // dedo com mistura perceptual/pigmento ou tinta própria
     DabAccelerator* accelerator_ = nullptr;
+    uint64_t accelerator_context_ = 0;      // DabFeatures do contexto do traço
     bool accelerated_ = false;              // este traço vai pelo acelerador
     bool accelerated_patch_ready_ = false;  // o patch do acelerador já absorveu um carimbo
     // brush_engine_stamp.cpp: zera os patches e pergunta ao acelerador se ele aceita o traço; no fim

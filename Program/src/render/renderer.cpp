@@ -33,6 +33,10 @@ namespace {
     return h;
 }
 
+} // namespace
+
+namespace RendererDetail {
+
 const Layer* FindClippingBaseLayer(const Canvas& canvas, size_t layer_idx) noexcept {
     for (size_t b = layer_idx; b > 0; --b) {
         const Layer* cand = canvas.GetLayer(b - 1);
@@ -45,7 +49,7 @@ const Layer* FindClippingBaseLayer(const Canvas& canvas, size_t layer_idx) noexc
 
 // Uma pasta com contorno aparece na pilha como UMA referência com o conteúdo já composto e
 // contornado; as camadas de dentro não entram duas vezes.
-[[nodiscard]] bool HasOutlinedFolderAncestor(const Canvas& canvas, const Layer& layer) noexcept {
+bool HasOutlinedFolderAncestor(const Canvas& canvas, const Layer& layer) noexcept {
     int parent_id = layer.ParentFolderId();
     for (int depth = 0; depth < kMaxFolderDepth && parent_id != 0; ++depth) {
         const Layer* parent = canvas.FindLayerById(parent_id);
@@ -60,9 +64,6 @@ const Layer* FindClippingBaseLayer(const Canvas& canvas, size_t layer_idx) noexc
     return false;
 }
 
-} // namespace
-
-namespace RendererDetail {
 
 // Referência de uma camada de pixels. Usada tanto pela pilha normal quanto pela composição do
 // conteúdo de uma pasta com contorno — nesse caso o chamador não aplica o "pulo" de pasta contornada.
@@ -117,6 +118,8 @@ bool MakeLeafLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t layer
 
 } // namespace RendererDetail
 
+using RendererDetail::FindClippingBaseLayer;
+using RendererDetail::HasOutlinedFolderAncestor;
 using RendererDetail::MakeLeafLayerRef;
 
 void Renderer::ResolveTileLayers(const Canvas& canvas, int32_t tx, int32_t ty, std::vector<TileRef>& out_refs,

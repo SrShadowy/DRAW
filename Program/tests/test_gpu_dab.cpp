@@ -88,10 +88,15 @@ StrokePoint PointAt(int i) {
 struct Result {
     std::vector<uint8_t> pixels;
     bool accelerated = false;
+    bool resident = false;
 };
 
-Result Paint(const BrushParams& params, DabAccelerator* accelerator) {
+// `resident`: a camada fica só na placa durante o traço e os ladrilhos recebem tudo no fim.
+Result Paint(const BrushParams& params, DabAccelerator* accelerator, GpuDabAccelerator* resident = nullptr) {
     const std::shared_ptr<Canvas> canvas = MakeSheet();
+    if (resident) {
+        resident->PrepareResident(canvas->ActiveLayer());
+    }
     BrushEngine engine;
     engine.SetStabilizerLevel(0);
     engine.SetParams(params);
@@ -100,6 +105,7 @@ Result Paint(const BrushParams& params, DabAccelerator* accelerator) {
     engine.BeginStroke(*canvas, PointAt(0));
     Result result;
     result.accelerated = engine.IsStrokeAccelerated();
+    result.resident = resident != nullptr && resident->IsResident();
     for (int i = 1; i <= kStrokePoints; ++i) {
         engine.UpdateStroke(*canvas, PointAt(i));
     }
@@ -156,6 +162,11 @@ bool CheckClose(const char* name, const BrushParams& params, GpuDabAccelerator& 
     }
     const Result again = Paint(params, &gpu);
     assert(again.pixels == by_gpu.pixels);   // a placa repetida dá o mesmo documento
+    // Camada residente: os mesmos programas, só a hora de devolver os pixels muda. O documento tem
+    // de ser idêntico ao do traço que devolve a cada passo.
+    const Result kept = Paint(params, &gpu, &gpu);
+    assert(kept.accelerated && kept.resident);
+    assert(kept.pixels == by_gpu.pixels);
     const Diff diff = Compare(by_cpu.pixels, by_gpu.pixels, before);
     std::cout << "  " << name << ": " << diff.touched << " pixels tocados, diferenca media " << diff.mean
               << ", maxima " << diff.max << "\n";

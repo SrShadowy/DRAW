@@ -7,33 +7,23 @@
 
 namespace Draw {
 
-namespace {
-
-// O que o acelerador sabe fazer hoje: o dedo com patch de mistura (pigmento, perceptual ou tinta
-// própria), que é o carimbo mais caro do motor. O resto segue no caminho de sempre.
-bool StrokeFitsAccelerator(const BrushParams& params, const Canvas& canvas, const Layer& layer,
-                           bool paints_mask) noexcept {
-    if (params.mode != BrushPaintMode::Smudge || paints_mask) {
-        return false;
-    }
-    const bool mix_patch = params.mix_mode != ColorMixMode::Regular || params.smudge_paint > 0;
-    const bool unsupported = params.smudge_tip_mix > 0 || UsesWetPaint(params) || UsesBristles(params) ||
-                             UsesRibbon(params) || UsesBorder(params, params.mode) ||
-                             params.tip_frames.size() > 1;
-    return mix_patch && !unsupported && !layer.IsLockTransparency() && !canvas.GetSelection().HasSelection();
-}
-
-} // namespace
-
 void BrushEngine::BeginStrokePatches(Canvas& canvas) {
     smudge_accum_.Reset();
     smudge_mix_patch_.Reset();
     accelerated_ = false;
     accelerated_patch_ready_ = false;
     Layer* layer = ResolveTargetLayer(canvas);
-    if (accelerator_ && layer && StrokeFitsAccelerator(params_, canvas, *layer, paints_mask_)) {
-        accelerated_ = accelerator_->BeginStroke(params_, canvas, TargetGrid(*layer));
+    if (!accelerator_ || !layer) {
+        return;
     }
+    // Só sai do processador o traço cujos requisitos o acelerador declarou todos.
+    const DabFeatures needs = StrokeRequirements(params_, canvas, *layer, paints_mask_, accelerator_context_);
+    const DabFeatures missing = needs & ~accelerator_->Capabilities();
+    if (missing != 0) {
+        accelerator_->StrokeDeclined(missing);
+        return;
+    }
+    accelerated_ = accelerator_->BeginStroke(params_, canvas, TargetGrid(*layer));
 }
 
 void BrushEngine::EndStrokePatches() {
@@ -49,6 +39,12 @@ void BrushEngine::EndStrokePatches() {
 void BrushEngine::FlushAcceleratedPixels() {
     if (accelerated_) {
         accelerator_->Flush();
+    }
+}
+
+void BrushEngine::EndAcceleratedStep() {
+    if (accelerated_) {
+        accelerator_->StepEnded();
     }
 }
 

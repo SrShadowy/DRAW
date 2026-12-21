@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gpu_dab_accelerator.hpp"
+#include "gpu_stroke_view.hpp"
 #include "../gpu/gpu_context.hpp"
 
 #if QT_CONFIG(opengl)
@@ -14,6 +15,7 @@
 
 namespace Draw {
 
+inline constexpr int64_t kBytesPerMegabyte = int64_t{1} << 20;
 inline constexpr int kBytesPerPixel = 4;
 inline constexpr int kChannelMax = 255;
 // Teto da memória de vídeo do traço (camada + caixa do carimbo + patch): acima disso o traço fica
@@ -22,6 +24,8 @@ inline constexpr int64_t kMaxStrokeBytes = int64_t{1536} << 20;
 inline constexpr int kPatchBytesPerCell = 2 * 2 * 4 * 4;   // duas texturas de 4 floats, em dupla (ida e volta)
 // Folga, em pixels, em volta da caixa do maior carimbo (ponta girada cobre a diagonal).
 inline constexpr double kTipDiagonal = 1.41421356;
+// Abaixo disto a cópia de volta aos ladrilhos não compensa abrir a região paralela.
+inline constexpr int kParallelCopyMinTiles = 128;
 inline constexpr int kBoxSlackPx = 4;
 
 inline uint64_t TileKey(int32_t tx, int32_t ty) noexcept {
@@ -81,12 +85,19 @@ struct GpuDabAccelerator::State {
     GpuDabBox pending;                                         // o que a placa pintou e os ladrilhos ainda não têm
     std::unordered_map<uint64_t, TileWorkItem> touched;
     std::vector<uint8_t> readback;
+    // Camada residente: pedida para o próximo traço, e valendo no traço em andamento.
+    const Layer* resident_layer = nullptr;
+    bool resident = false;
+    GpuStrokeView stroke_view;
+    std::vector<const TileWorkItem*> copy_list;          // os ladrilhos de uma volta, para a cópia em paralelo
 
     [[nodiscard]] bool EnsurePrograms();
     [[nodiscard]] bool EnsureLayer();
     [[nodiscard]] bool EnsurePatch(int32_t extent);
     [[nodiscard]] bool EnsureBoxCopy(int32_t side);
     void UploadTiles(const GpuDabBox& box);
+    // Memória de vídeo que o carimbo segura agora: camada, caixa do carimbo e patch.
+    void ReportTextureBytes() const;
     [[nodiscard]] GLuint MaskTexture(const BrushTip& mask);
     void SetMixSpace(Gpu::Uniforms& uniforms, ColorMixMode mode);
     void DropPatch();

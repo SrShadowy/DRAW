@@ -165,8 +165,10 @@ target_sources(draw_ui PRIVATE
     gpu/gpu_context.hpp
     brush_gpu/gpu_dab_accelerator.cpp
     brush_gpu/gpu_dab_state.cpp
+    brush_gpu/gpu_stroke_view.cpp
     canvas/canvas_perf_monitor.cpp
     canvas/canvas_render_handler.cpp
+    canvas/canvas_render_dirty.cpp
     canvas/canvas_linework_handler.cpp
     canvas/canvas_linework_overlay.cpp
     canvas/canvas_key_handler.cpp

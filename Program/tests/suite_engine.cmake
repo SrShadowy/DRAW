@@ -16,6 +16,7 @@ draw_suite_member(test_suite_engine CanvasEngine CanvasSnapshot test_canvas_snap
 # --- LayersEngine ---
 # F25 — máscara de camada: compositor, criar/excluir/aplicar, desfazer e .draw.
 draw_suite_member(test_suite_engine LayersEngine LayerMask test_layer_mask.cpp)
+draw_suite_member(test_suite_engine LayersEngine LayerSandwich test_layer_sandwich.cpp)
 # F38/F39a — grupos aninhados (visibilidade e opacidade pela cadeia) e alvos de mover/transformar.
 draw_suite_member(test_suite_engine LayersEngine LayerTree test_layer_tree.cpp)
 # Contorno de grupo: efeito vivo no compositor, desfazer, .draw e coop.
@@ -31,6 +32,7 @@ draw_suite_member(test_suite_engine LayersEngine Liquify test_liquify.cpp)
 draw_suite_member(test_suite_engine BrushStrokeEngine SelectionStroke test_selection_stroke.cpp)
 # Carimbo grande do modo Cor fixado por hash (miolo de ladrilhos inteiros e borda esfumada).
 draw_suite_member(test_suite_engine BrushStrokeEngine LargeDabGolden test_large_dab_golden.cpp)
+draw_suite_member(test_suite_engine BrushStrokeEngine DabCapabilities test_dab_capabilities.cpp)
 # Dedo, óleo e pincel de tinta gigantes sobre folha menor que o patch da ponta, fixados por hash.
 draw_suite_member(test_suite_engine BrushStrokeEngine GiantSmudgeGolden test_giant_smudge_golden.cpp)
 # Dedo e Desfoque sobre área vazia: sem ladrilho novo nem trabalho à toa; resto fixado por hash.

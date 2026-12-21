@@ -38,8 +38,12 @@ draw_suite_member(test_suite_ui HeadlessUi WetPaint test_wet_paint.cpp)
 # F37 — aviso de atualização: comparação de versões e leitura da release (sem rede).
 draw_suite_member(test_suite_ui HeadlessUi UpdateCheck test_update_check.cpp)
 draw_suite_member(test_suite_ui HeadlessUi GpuView test_gpu_view.cpp)
+# docs/GPU.md, P1: quem desenha cada frente (vista e carimbo) e por quê.
+draw_suite_test(test_suite_ui GpuStatus test_gpu_status.cpp)
 # F64d: carimbo do dedo com mistura pela placa de vídeo, por tolerância contra o processador.
 draw_suite_test(test_suite_ui GpuDab test_gpu_dab.cpp)
+# docs/GPU.md §3.1: a tela durante o traço com a camada riscada na placa, contra o processador.
+draw_suite_test(test_suite_ui GpuResidentUi test_gpu_resident_ui.cpp)
 
 # --- DialogsUi ---
 draw_suite_member(test_suite_ui DialogsUi AboutDialog test_about_dialog.cpp)
