@@ -154,7 +154,7 @@ void TestSavedColor() {
     preset.id = "contorno";
     preset.name = "Contorno";
     preset.params = p;
-    const std::string path = "/tmp/opencode/test_border_preset.json";
+    const std::string path = "/tmp/DRAW/test_border_preset.json";
     assert(SaveBrushPresetsJson(path, {preset}));
     std::vector<BrushPreset> back;
     assert(LoadBrushPresetsJson(path, back) && back.size() == 1);

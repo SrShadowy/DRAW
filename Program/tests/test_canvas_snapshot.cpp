@@ -14,8 +14,8 @@ using namespace Draw;
 
 namespace {
 
-const std::string kPathA = "/tmp/opencode/snapshot_a.draw";
-const std::string kPathB = "/tmp/opencode/snapshot_b.draw";
+const std::string kPathA = "/tmp/DRAW/snapshot_a.draw";
+const std::string kPathB = "/tmp/DRAW/snapshot_b.draw";
 
 std::vector<uint8_t> ReadFile(const std::string& path) {
     std::ifstream f(path, std::ios::binary);

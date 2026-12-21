@@ -116,7 +116,7 @@ void TestPresetJson() {
     preset.id = "teste";
     preset.name = "Teste";
     preset.params = ProbeParams();
-    const std::string path = "/tmp/opencode/test_brush_param_catalog.json";
+    const std::string path = "/tmp/DRAW/test_brush_param_catalog.json";
     assert(SaveBrushPresetsJson(path, {preset}));
     std::vector<BrushPreset> back;
     assert(LoadBrushPresetsJson(path, back) && back.size() == 1);
@@ -140,7 +140,7 @@ void TestPresetJson() {
 // campo certo. Renomear um id do catálogo quebra este teste.
 void TestOldJsonKeys() {
     std::cout << "[2b] JSON antigo: cada chave cai no campo certo\n";
-    const std::string path = "/tmp/opencode/test_brush_param_catalog_old.json";
+    const std::string path = "/tmp/DRAW/test_brush_param_catalog_old.json";
     {
         std::ofstream(path, std::ios::binary) << R"([{"id":"antigo","name":"Antigo","params":{
             "mode": 1, "size": 33, "min_size": 0.125, "density": 0.375, "min_density": 0.625,

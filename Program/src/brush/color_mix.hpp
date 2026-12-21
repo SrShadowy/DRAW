@@ -20,6 +20,18 @@ using MixVector = std::array<float, kMixBands>;   // canais não usados pelo esp
 // out = {r, g, b} em sRGB [0, 255], sem quantizar.
 void DecodeMix(ColorMixMode mode, const MixVector& value, std::array<double, 3>& out) noexcept;
 
+// As constantes dos espaços de mistura, para quem refaz a conta fora daqui (o carimbo pela placa
+// de vídeo, F64d): peso de (R, G, B) linear em cada faixa do pigmento, a volta das faixas para RGB,
+// a reflectância mínima e as matrizes RGB linear <-> cones LMS do espaço perceptual (por linhas).
+struct MixSpaceConstants {
+    std::array<std::array<float, 3>, kMixBands> band_weights{};
+    std::array<std::array<float, kMixBands>, 3> bands_to_rgb{};
+    float reflectance_floor = 0;
+    std::array<std::array<float, 3>, 3> rgb_to_lms{};
+    std::array<std::array<float, 3>, 3> lms_to_rgb{};
+};
+[[nodiscard]] const MixSpaceConstants& MixSpace() noexcept;
+
 // Mistura opaca de duas cores: t = 0 devolve `a`, t = 1 devolve `b` (alfa de `a`).
 [[nodiscard]] Color32 MixColors(ColorMixMode mode, Color32 a, Color32 b, double t) noexcept;
 

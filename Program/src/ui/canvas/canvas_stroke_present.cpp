@@ -53,6 +53,7 @@ void CanvasStrokeHandler::PresentStampedIfOverdue(CanvasWidget& w, const BrushEn
     perf.ClearUnshownWork();
     const auto present_begin = std::chrono::steady_clock::now();
     if (w.isVisible()) {
+        w.brush_engine_.FlushAcceleratedPixels();   // F64d: os ladrilhos em dia antes de recompor
         // O que o passo pintou até aqui. Ao fim do passo o canvas marca tudo de novo (o mesmo
         // conjunto ou maior), então nada fica sem recompor.
         w.pending_dirty_tiles_.MarkRects(engine.LastDirtyTiles(), engine.LastDirtyTileRects());

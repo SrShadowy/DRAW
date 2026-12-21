@@ -97,7 +97,7 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir build/Desktop_Debug --output-on-failu
 QT_QPA_PLATFORM=offscreen ctest --test-dir build/Desktop_Debug -R Nome
 ```
 
-Alguns testes gravam arquivos temporários em `/tmp/opencode`; se a pasta não existir, crie com `mkdir -p /tmp/opencode`.
+Alguns testes gravam arquivos temporários em `/tmp/DRAW`; se a pasta não existir, crie com `mkdir -p /tmp/DRAW`.
 
 ### Windows
 ```powershell

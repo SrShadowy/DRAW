@@ -3,10 +3,13 @@
 #include <QImage>
 #include <QSize>
 #include <cstdint>
+#include <unordered_map>
 #include "../../core/base/types.hpp"
 #include "../../core/canvas/view_state.hpp"
 
 namespace Draw {
+
+class Canvas;
 
 // Cache da viewport em resolução de tela: fundo + papel + tiles já compostos,
 // sem cursor e sem sobreposições.
@@ -36,6 +39,11 @@ public:
     [[nodiscard]] bool Matches(const ViewState& view, QSize logical_size,
                                int32_t canvas_width, int32_t canvas_height,
                                Color32 paper_color) const noexcept;
+
+    // Desenha o conteúdo do canvas na imagem inteira: pela placa de vídeo quando a opção BETA está
+    // ligada e a vista ganha com ela (ver canvas_gpu_view.hpp), senão pelo QPainter de sempre.
+    void Build(const std::unordered_map<uint64_t, QImage>& tile_cache, const Canvas& canvas,
+               const ViewState& view, QSize logical_size);
 
     // Descarta o conteúdo sem tocar na imagem (evita realocar no próximo build).
     void Invalidate() noexcept { has_content_ = false; }

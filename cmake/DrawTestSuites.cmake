@@ -81,6 +81,16 @@ function(draw_suite_group SUITE GROUP)
     endwhile()
 endfunction()
 
+# Segunda rodada de um teste do grupo com a vista do canvas pela placa de vídeo (F64a, BETA): a
+# entrada `<Nome>.Gpu` roda o MESMO teste com DRAW_GPU_VIEW=1. Serve para os testes que olham a
+# tela; sem OpenGL na máquina a vista cai no caminho de sempre e a rodada repete a primeira.
+function(draw_suite_gpu_variant SUITE)
+    foreach(name IN LISTS ARGN)
+        add_test(NAME ${name}.Gpu COMMAND ${SUITE} ${name})
+        set_tests_properties(${name}.Gpu PROPERTIES RESOURCE_LOCK ${SUITE} ENVIRONMENT "DRAW_GPU_VIEW=1")
+    endforeach()
+endfunction()
+
 function(draw_finalize_suite SUITE QT_LIBS)
     get_property(sources GLOBAL PROPERTY DRAW_SUITE_${SUITE}_SOURCES)
     get_property(cases GLOBAL PROPERTY DRAW_SUITE_${SUITE}_CASES)

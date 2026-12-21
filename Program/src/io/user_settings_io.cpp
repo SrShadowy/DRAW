@@ -140,6 +140,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsExportIO::Write(writer.Stream(), sane.export_options);         // F42
     UserSettingsFavoritesIO::Write(writer.Stream(), sane.favorites);          // F34c
     UserSettingsStripIO::Write(writer.Stream(), sane.strip_order);           // F34e
+    UserSettingsDisplayIO::Write(writer.Stream(), sane.display);             // tela pela placa (BETA)
     return writer.Commit() == Status::Success;
 }
 
@@ -250,6 +251,10 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
                                                 bytes.data() + favorites_at,
                                                 bytes.size() - favorites_at);
     UserSettingsStripIO::Read(bytes.data() + strip_at, bytes.size() - strip_at, s.strip_order);
+    // Exibição: depois da ordem da barra. Ausente/corrompido = tela pelo caminho de sempre.
+    const size_t display_at = strip_at + UserSettingsStripIO::ChunkBytes(bytes.data() + strip_at,
+                                                                         bytes.size() - strip_at);
+    UserSettingsDisplayIO::Read(bytes.data() + display_at, bytes.size() - display_at, s.display);
     Sanitize(s);
     out = std::move(s);
     return true;

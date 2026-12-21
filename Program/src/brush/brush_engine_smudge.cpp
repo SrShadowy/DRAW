@@ -1,4 +1,5 @@
 #include "brush_engine.hpp"
+#include "dab_accelerator.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -40,7 +41,7 @@ bool BrushEngine::AbsorbInkPatch(const Canvas& canvas, const SparseGrid& grid, V
 
     // Pincel que carrega tinta começa o traço carregado (a cor ativa); depois repõe por distância
     // percorrida. O dedo com tinta própria usa a mesma regra, com o controle dele.
-    const bool first = !smudge_mix_patch_.IsReady();
+    const bool first = accelerated_ ? !accelerated_patch_ready_ : !smudge_mix_patch_.IsReady();
     double load_amount{};
     if (is_smudge && params_.smudge_paint > 0.0) {
         const double keep_paint = 1.0 - std::min(params_.smudge_paint, 1.0);
@@ -51,6 +52,14 @@ bool BrushEngine::AbsorbInkPatch(const Canvas& canvas, const SparseGrid& grid, V
         load_amount = first ? kUnit : kUnit - std::pow(keep_paint, smudge_fraction);
     }
     const Color32 load_color = is_smudge ? active_color_ : dab_color;
+    if (accelerated_) {
+        // O patch mora no acelerador; o traço só é aceito sem mistura dentro da ponta e sem umidade.
+        const double keep = first ? double{} : params_.persistence;   // o primeiro carimbo não guarda nada
+        accelerator_->AbsorbMixPatch(MixPatchAbsorb{pos, SmudgePatchExtent(params_), keep, params_.mix_mode,
+                                                    load_color, load_amount});
+        accelerated_patch_ready_ = true;
+        return true;
+    }
     smudge_mix_patch_.Update(grid, pos, SmudgePatchExtent(params_), canvas.Width(), canvas.Height(),
                              params_.persistence, params_.mix_mode, load_color, load_amount, stroke_wet_);
 

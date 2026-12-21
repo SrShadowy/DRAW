@@ -116,3 +116,24 @@ add_executable(move_bench_probe move_bench_probe.cpp ${DRAW_SRC}/tools/move_tool
 target_include_directories(move_bench_probe PRIVATE ${DRAW_SRC})
 target_link_libraries(move_bench_probe PRIVATE draw_engine)
 set_target_properties(move_bench_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+
+# Sonda de medição da tela (não é teste do CTest): montar a vista do canvas pelo caminho de sempre
+# contra a placa de vídeo (CanvasGpuView), com a diferença entre as duas imagens.
+add_executable(view_bench_probe view_bench_probe.cpp)
+target_include_directories(view_bench_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(view_bench_probe PRIVATE draw_ui)
+set_target_properties(view_bench_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+
+# Sonda de medição do carimbo (não é teste do CTest): um carimbo pelo motor contra um protótipo do
+# mesmo carimbo pela placa de vídeo, com a diferença de pixels (F64d).
+add_executable(stamp_gpu_probe stamp_gpu_probe.cpp)
+target_include_directories(stamp_gpu_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(stamp_gpu_probe PRIVATE draw_engine Qt6::Gui)
+set_target_properties(stamp_gpu_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+
+# Sonda de medição do Óleo Real (não é teste do CTest): o traço pelo motor de sempre contra o
+# carimbo pela placa de vídeo (F64d), em folha grande.
+add_executable(oil_gpu_bench_probe oil_gpu_bench_probe.cpp)
+target_include_directories(oil_gpu_bench_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(oil_gpu_bench_probe PRIVATE draw_ui)
+set_target_properties(oil_gpu_bench_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)

@@ -747,6 +747,177 @@ instalado; funciona no Linux e no Windows.
 
 ---
 
+## F64 — Placa de vídeo (GPU), em BETA [EM ANDAMENTO — F64a e a primeira versão da F64d entregues em 2026-12-21]
+
+Objetivo do usuário: tela mais leve e pincel pesado mais rápido, como opção marcada BETA. A placa
+entra por etapas, e só a primeira não mexe no resultado do desenho.
+
+**F64a — a vista do canvas pela placa (entregue em 2026-12-21).** Preferências → "Desenhar a tela
+pela placa de vídeo (BETA)", desligada de fábrica. O cache da vista (`CanvasViewportCache::Build`)
+passa por `CanvasGpuView`: com a opção ligada e zoom abaixo de 100% ou vista girada, a placa desenha
+o fundo, o papel e os ladrilhos já compostos (um ladrilho por textura, enviada só quando a imagem
+do ladrilho muda) e a imagem volta para o cache; o contorno da folha e todas as sobreposições
+continuam no QPainter. Ladrilhos compostos, documento, histórico, sala e exportação não mudam.
+Código: `ui/canvas/canvas_gpu_view.*` (regra e volta ao caminho de sempre),
+`ui/canvas/canvas_gpu_state.*` (OpenGL 3.3 de mesa pelo QtGui, sem módulo novo do Qt),
+`io/user_settings_display_io.*` (apêndice `DRAWDSP1` no fim do `settings.bin`). Teste: `GpuView`
+(conjunto `HeadlessUi`) e o campo novo em `UserSettings`.
+
+Medido com `view_bench_probe` (folha 3840×2160 cheia, RX 9070 XT, mediana de 9, já com a leitura
+de volta da imagem; "hoje" é o QPainter):
+
+| Vista | 1920×1080 | 2560×1440 | 3840×2160 |
+|---|---|---|---|
+| Folha inteira na janela | 7,9–8,5 → 0,8–0,9 ms | 6,1–6,3 → 1,4–1,6 ms | |
+| 100% girada 15° | 4,0–6,1 → 0,7–0,8 ms | 12,0–13,0 → 1,2–1,4 ms | 24,8–25,0 → 3,6–5,2 ms |
+| 100% sem giro (fica no de sempre) | 0,3 contra 0,7–0,8 ms | 0,8–0,9 contra 1,4 ms | 3,5–3,7 contra 6,3–6,4 ms |
+
+Diferença entre as duas imagens numa folha de degradê: média de 0,5–0,6 nível por canal; o máximo
+(105–222) fica na borda da folha, que a placa desenha sem suavização. A primeira vista paga a
+criação do contexto e o envio dos ladrilhos (50–140 ms com 135 ladrilhos).
+
+**Testes nos dois modos (2026-12-21).** `DRAW_GPU_VIEW=1` liga a vista pela placa sem passar pelas
+preferências. Dez testes que olham a tela têm uma segunda entrada no CTest, `<Nome>.Gpu`, que roda
+o mesmo teste com a variável (`draw_suite_gpu_variant` em `suite_ui.cmake`): `GpuView`,
+`StrokeRepaint`, `GroupOutlineRepaint`, `CursorRingRegion`, `UiInteractions`, `CanvasReorientUi`,
+`TransformFrameZoom`, `ViewGrayscale`, `LineworkUi` e `GroupGesturesUi`. Suíte: 68/68.
+Rodar a suíte inteira com a variável achou um defeito: durante o traço o widget repintava a
+vizinhança do carimbo pelo QPainter enquanto o resto da tela vinha da placa, com filtros
+diferentes (`StrokeRepaint` falhava em 50%). Agora `CanvasGpuView::PaintContent` faz a repintura do
+traço pela placa também (desenha só o trecho, com recorte, e traz só ele de volta).
+Custo medido dessa repintura no traço leve (caneta de 12 px, janela 1280×720, folha 3840×2160 a
+30%): ~0,45–0,5 ms por evento contra ~0,07 ms do QPainter. Com pincel gigante, cada repintura
+reenvia os ladrilhos sujos: ~7 ms com os 135 ladrilhos da folha sujos.
+Fora das rodadas `.Gpu`: `StrokeQueueUi` e `HeavyStrokePresent`, que medem tempo. No modo da placa
+o traço leve de 40 eventos passa dos 16 ms do tique de alcance e o teste conta um ponto a mais.
+Os testes de pincel não têm modo da placa: carimbo e Dedo pela placa existem só na sonda.
+
+Limites declarados da F64a:
+- Só entra com zoom abaixo de 100% ou vista girada. Em 100% e em zoom acima de 100% sem giro o
+  caminho de sempre ganha ou empata (a placa paga a leitura de volta).
+- Papel transparente e vista em preto e branco (F28) ficam no caminho de sempre.
+- Mais de 1024 ladrilhos visíveis (folha acima de ~8000² inteira na janela) fica no de sempre:
+  seriam mais de 256 MB de textura.
+- Borda da folha serrilhada na vista girada; a emenda entre ladrilhos usa filtro por ladrilho
+  (sem costura como a `DrawTileSeams`). Nenhuma das duas foi conferida a olho.
+- Durante o traço a repintura da vizinhança do carimbo fica mais cara (~0,5 ms contra ~0,07 ms
+  por evento) e, com pincel gigante, reenvia os ladrilhos sujos a cada repintura (~7 ms com a
+  folha 4K inteira suja). Não medi o efeito disso num traço pesado de verdade.
+- Sem OpenGL 3.3 de mesa, ou se a criação do contexto falhar, a sessão fica no caminho de sempre
+  sem aviso ao usuário.
+
+- [ ] **Conferir a F64a a olho e no Windows.** Girar e afastar o zoom com a opção ligada num
+  desenho de verdade (borda da folha, emendas, linework fino); rodar no Wine e numa máquina com
+  placa integrada. Nada disso foi feito.
+- [ ] **F64b — tirar a leitura de volta.** O canvas vira uma superfície da placa e as sobreposições
+  vão por cima; é o que falta para a placa ganhar também em 100% (hoje 3,6 → 0,4 ms sem a leitura,
+  medido no protótipo). Mexe na base do `CanvasWidget` e em todo teste que lê a tela: classe 3/4.
+- [ ] **F64c — compor os ladrilhos na placa.** A composição do pincel gigante custa ~10 ms por
+  carimbo (`huge`, ver `done.md`). A mesclagem inteira é exata na placa só para os modos de conta
+  inteira; os outros precisam de teste com tolerância. Depende da F64b para não ler de volta.
+**F64d — carimbo do Óleo Real pela placa (primeira versão entregue em 2026-12-21, por decisão
+explícita do usuário).** Preferências → "Pintar o Óleo Real pela placa de vídeo (BETA)", desligada
+de fábrica; `DRAW_GPU_STAMP=1` força. O motor ganhou uma interface sem Qt, `DabAccelerator`
+(`brush/dab_accelerator.hpp`): com um acelerador aceito no começo do traço, a absorção do patch de
+mistura e a conta por pixel do carimbo saem dele; o motor continua decidindo onde cai cada carimbo,
+que ladrilhos ele toca, as cópias do desfazer e o que ficou sujo. Sem acelerador o motor é o de
+antes (os testes exatos rodam assim). `GpuDabAccelerator` (`ui/brush_gpu/`) mantém a camada riscada
+numa textura do tamanho da folha, enviada ladrilho a ladrilho conforme o traço chega, e devolve os
+pixels aos ladrilhos ao fim de cada passo do motor (e antes da repintura no meio do passo).
+Aceita: dedo com patch de mistura (pigmento, perceptual ou regular com tinta própria), ponta redonda
+ou customizada girada, textura, patch em blocos. O shader repete o dither do motor.
+
+Medido com `oil_gpu_bench_probe 9999 10` (Óleo Real, folha 9999×9999 cheia, RX 9070 XT, 10 eventos
+andando 10% do diâmetro, uma rodada; tempo do motor por evento, já com a volta aos ladrilhos):
+
+| Pincel | Processador | Placa | Diferença máxima entre os documentos |
+|---|---|---|---|
+| 600 px | 8,9 ms | 0,7 ms | 1 nível |
+| 1500 px | 69,8 ms | 3,3 ms | 1 nível |
+| 5000 px | 709,5 ms | 52,2 ms | 1 nível |
+
+Teste `GpuDab` (seis pincéis, 24 eventos): diferença média de 0,002 a 0,007 nível por canal e
+máxima de 1 a 2 níveis; a placa repetida dá o mesmo documento; pincel fora do acelerador sai igual
+ao de sempre. `brush_engine.cpp` caiu de 413 para 363 linhas (o carimbo foi para
+`brush_engine_stamp.cpp`).
+
+Limites declarados:
+- Só o dedo com patch de mistura. Caneta, aerógrafo, Pincel Óleo (modo Pincel), aquarela,
+  marcador, borracha, desfoque, dedo regular sem tinta, cerdas, fita, contorno, tinta molhada e
+  mistura dentro da ponta ("Borrão de Óleo") seguem no processador.
+- Fica no processador também com seleção ativa, transparência travada, pintura na máscara,
+  simetria ligada, dentro de sala e na pincelada em segundo plano (outra thread).
+- O pixel gravado difere do processador (1 a 2 níveis no medido). `HeavyStrokePresent` e
+  `StrokeWorkerUi` falham com `DRAW_GPU_STAMP=1`: um espera o traço lento, o outro o hash exato.
+  Replay e goldens continuam valendo só no processador.
+- Memória de vídeo: a camada (4 bytes por pixel da folha) fica alocada entre traços; mais a caixa
+  do carimbo e o patch durante o traço. Teto de 1,5 GB por traço e do lado máximo de textura da
+  placa; acima disso o traço fica no processador, sem aviso.
+- Todo ladrilho tocado conta como alterado (o desfazer e a recomposição não encolhem para o que
+  de fato mudou).
+- A medição é do motor: composição e pintura da tela continuam no processador e passam a ser a
+  maior parte do tempo no pincel gigante. Não foi medido na janela de verdade.
+- 22 constantes de GLSL (curva sRGB, dither) entraram como literais em `gpu_dab_shaders.hpp`:
+  são o espelho das de `brush/color_mix.cpp` e `brush_tile_stamper_math.hpp` (G7: ui 1140 → 1163).
+
+- [ ] **Conferir a F64d na janela e fora desta máquina**: riscar com o Óleo Real grande com a
+  opção ligada (tela, desfazer, salvar e reabrir), placa integrada, Windows/Wine.
+- [ ] **F64d, o resto dos pincéis**: modo Cor e dedo regular (já medidos no protótipo abaixo),
+  depois Pincel/aquarela; simetria e sala pedem que a cópia da camada na placa saiba quando o
+  processador escreveu nela (`Tile` já tem número de revisão).
+
+Protótipos que levaram a esta entrega (`stamp_gpu_probe`, fora do motor):
+
+  Protótipo medido em 2026-12-21 com `stamp_gpu_probe` (folha 3840×2160 cheia, RX 9070 XT, mediana
+  de 7, dureza 0,5, densidade 0,6; o protótipo não é o motor, só a mesma borda e a mesma mistura
+  do modo Cor em ponto flutuante de 32 bits, sem dither):
+
+  | Pincel | Motor, Cor | Motor, Dedo¹ | Motor, Dedo com pigmento¹ | Placa, Cor | Placa, Cor + ler de volta |
+  |---|---|---|---|---|---|
+  | 200 px | 0,5 ms | 1,9 ms | 1,0–1,2 ms | 0,05–0,06 ms | 0,13–0,15 ms |
+  | 600 px | 1,1–1,2 ms | 6,5–6,9 ms | 6,6–6,7 ms | 0,06–0,07 ms | 0,25–0,30 ms |
+  | 2000 px | 4,1–4,3 ms | 37–38 ms | 95–98 ms | 0,14–0,17 ms | 1,4–1,5 ms |
+  | 5000 px | 8,9–9,4 ms | 82–85 ms | 182–187 ms | 0,24–0,27 ms | 6,2–6,3 ms |
+
+  ¹ Por evento da caneta que anda 5% do diâmetro; pode conter mais de um carimbo. Na placa, uma
+  carga parecida com a do Dedo (copiar a caixa, ler deslocado e misturar) custou 0,06–0,25 ms por
+  carimbo e 0,13–3,4 ms com a leitura de volta; **não** é o Dedo nem a mistura de pigmento de
+  verdade, que não foram escritos para a placa.
+
+  Pixels do modo Cor, motor contra placa, um carimbo em folha limpa: 52–79% dos pixels tocados
+  diferem, por no máximo 2 níveis (média 0,5–0,9 nível). É o dither do motor contra o
+  arredondamento da placa; todo teste de hash de pincel deixaria de passar.
+
+  O que a medição diz: (1) trazer os pixels de volta a cada carimbo come quase todo o ganho no
+  pincel gigante do modo Cor (9 → 6 ms), então a camada riscada tem de morar na placa durante o
+  traço e voltar para a memória só no fim (depende da F64b/F64c); (2) o ganho grande está no Dedo
+  e no pigmento, que são justamente os que faltam escrever e medir de verdade; (3) nada disso
+  mede o custo de manter texturas de camada, selos de histórico e a sala.
+  **Dedo de verdade na placa (2026-12-21, mesma sonda).** Modo regular, sem tinta própria: patch
+  de tinta em ponto flutuante que absorve a folha antes de pintar, depósito em pré-multiplicado
+  por mistura de duas fontes, patch em blocos com leitura bilinear acima de 2048 células. A
+  referência são as peças do próprio motor (`SmudgeAccumulator` + `BrushTileStamper::StampBatch`)
+  nos mesmos 12 pontos seguidos, cada um andando 2,5% do diâmetro:
+
+  | Pincel | Motor, por carimbo | Placa, por carimbo | Pixels com mais de 2 níveis | Diferença máxima / média |
+  |---|---|---|---|---|
+  | 200 px | 0,46 ms | 0,07 ms | 2,9% | 6 / 1,2 |
+  | 600 px | 1,2 ms | 0,07 ms | 24% | 7 / 1,8 |
+  | 2000 px | 7,0 ms | 0,26 ms | 8,5% | 9 / 1,3 |
+  | 5000 px | 16,4 ms | 0,32 ms | 1,3% | 5 / 1,1 |
+
+  Trazer a folha inteira (3840×2160) de volta uma vez, no fim do traço: ~5 ms.
+  A diferença de pixels cresce com o número de carimbos: sem o dither do motor, o arredondamento
+  de 8 bits se acumula a cada depósito (12 carimbos aqui). Uma versão de verdade precisa repetir
+  o dither do motor no shader ou manter a camada riscada em 16 bits durante o traço; nenhuma das
+  duas foi testada.
+  Fora do protótipo: folha com transparência (a placa guarda pré-multiplicado de 8 bits; o motor,
+  cor reta), transparência travada, seleção, ponta customizada, textura, mistura perceptual e de
+  pigmento, tinta própria e mistura dentro da ponta. O pigmento, que é o mais pesado no motor
+  (95–187 ms por evento em 2000–5000 px), continua sem medição na placa.
+
+---
+
 ## Pendências herdadas de fases concluídas
 
 Itens que continuam abertos. O contexto, as medições e o que já foi **tentado e recusado** estão

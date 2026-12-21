@@ -13,7 +13,7 @@
   <property name="windowTitle">
    <string>Editor de Pincel</string>
   </property>
-  <layout class="QVBoxLayout" name="mainLayout" stretch="0,1,0">
+  <layout class="QVBoxLayout" name="mainLayout" stretch="0,1,0,0">
    <item>
     <layout class="QHBoxLayout" name="headerLayout" stretch="0,2,0,1">
      <item>
@@ -69,7 +69,7 @@
    <item>
     <widget class="QSplitter" name="splitter">
      <property name="orientation">
-      <enum>Qt::Horizontal</enum>
+      <enum>Qt::Orientation::Horizontal</enum>
      </property>
      <property name="childrenCollapsible">
       <bool>false</bool>
@@ -99,15 +99,15 @@
         </widget>
        </item>
        <item>
-        <widget class="Draw::BrushStrokeThumbnail" name="thumbnail"/>
+        <widget class="Draw::BrushStrokeThumbnail" name="thumbnail" native="true"/>
        </item>
        <item>
         <widget class="QScrollArea" name="paramsScroll">
+         <property name="frameShape">
+          <enum>QFrame::Shape::NoFrame</enum>
+         </property>
          <property name="widgetResizable">
           <bool>true</bool>
-         </property>
-         <property name="frameShape">
-          <enum>QFrame::NoFrame</enum>
          </property>
          <widget class="QWidget" name="paramsContainer"/>
         </widget>
@@ -118,278 +118,6 @@
       <property name="currentIndex">
        <number>0</number>
       </property>
-      <widget class="QWidget" name="tabTest">
-       <attribute name="title">
-        <string>Testar</string>
-       </attribute>
-       <layout class="QVBoxLayout" name="testLayout" stretch="0,0,1,0">
-        <item>
-         <layout class="QHBoxLayout" name="testToolbar" stretch="0,0,0,0,1,0,0">
-          <item>
-           <widget class="QLabel" name="labelBackground">
-            <property name="text">
-             <string>Fundo:</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QComboBox" name="comboBackground">
-            <item>
-             <property name="text">
-              <string>Branco</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>Cinza médio</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>Faixas coloridas</string>
-             </property>
-            </item>
-            <item>
-             <property name="text">
-              <string>Transparente</string>
-             </property>
-            </item>
-           </widget>
-          </item>
-          <item>
-           <widget class="QPushButton" name="btnInkColor">
-            <property name="toolTip">
-             <string>Cor usada nos traços de teste</string>
-            </property>
-            <property name="text">
-             <string>Cor da tinta...</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QPushButton" name="btnCompareSaved">
-            <property name="toolTip">
-             <string>Redesenha o último traço com os parâmetros salvos para comparar com os atuais</string>
-            </property>
-            <property name="checkable">
-             <bool>true</bool>
-            </property>
-            <property name="text">
-             <string>Ver original</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <spacer name="testSpacer">
-            <property name="orientation">
-             <enum>Qt::Horizontal</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>0</width>
-              <height>0</height>
-             </size>
-            </property>
-           </spacer>
-          </item>
-          <item>
-           <widget class="QPushButton" name="btnRepeatStroke">
-            <property name="toolTip">
-             <string>Limpa e desenha de novo o último traço com os parâmetros atuais</string>
-            </property>
-            <property name="text">
-             <string>Repetir último traço</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QPushButton" name="btnClearTest">
-            <property name="text">
-             <string>Limpar</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <layout class="QHBoxLayout" name="testSimRow" stretch="0,1,0,0,1,0,1">
-          <item>
-           <widget class="QLabel" name="labelSimPressure">
-            <property name="text">
-             <string>Pressão:</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QSlider" name="sliderSimPressure">
-            <property name="toolTip">
-             <string>Pressão simulada para quem desenha com o mouse (a caneta usa a pressão real)</string>
-            </property>
-            <property name="minimum">
-             <number>0</number>
-            </property>
-            <property name="maximum">
-             <number>100</number>
-            </property>
-            <property name="value">
-             <number>100</number>
-            </property>
-            <property name="orientation">
-             <enum>Qt::Horizontal</enum>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLabel" name="labelSimPressureValue">
-            <property name="minimumSize">
-             <size>
-              <width>42</width>
-              <height>0</height>
-             </size>
-            </property>
-            <property name="text">
-             <string>100%</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLabel" name="labelSimTilt">
-            <property name="text">
-             <string>Inclinação:</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QSlider" name="sliderSimTilt">
-            <property name="toolTip">
-             <string>Inclinação simulada para quem desenha com o mouse (0° = em pé, 90° = deitada)</string>
-            </property>
-            <property name="minimum">
-             <number>0</number>
-            </property>
-            <property name="maximum">
-             <number>90</number>
-            </property>
-            <property name="value">
-             <number>0</number>
-            </property>
-            <property name="orientation">
-             <enum>Qt::Horizontal</enum>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLabel" name="labelSimTiltValue">
-            <property name="minimumSize">
-             <size>
-              <width>42</width>
-              <height>0</height>
-             </size>
-            </property>
-            <property name="text">
-             <string>0°</string>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <spacer name="testSimSpacer">
-            <property name="orientation">
-             <enum>Qt::Horizontal</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>0</width>
-              <height>0</height>
-             </size>
-            </property>
-           </spacer>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <widget class="Draw::BrushPreviewCanvas" name="preview"/>
-        </item>
-        <item>
-         <widget class="QLabel" name="labelPreviewHint">
-          <property name="text">
-           <string>Rabisque aqui: é o mesmo motor de pincel do canvas (mesmos pixels).</string>
-          </property>
-         </widget>
-        </item>
-       </layout>
-      </widget>
-      <widget class="QWidget" name="tabTip">
-       <attribute name="title">
-        <string>Ponta</string>
-       </attribute>
-       <layout class="QVBoxLayout" name="tipTabLayout" stretch="0,1">
-        <property name="leftMargin">
-         <number>0</number>
-        </property>
-        <property name="topMargin">
-         <number>0</number>
-        </property>
-        <property name="rightMargin">
-         <number>0</number>
-        </property>
-        <property name="bottomMargin">
-         <number>0</number>
-        </property>
-        <item>
-         <widget class="Draw::BrushTipRecipeForm" name="tipRecipe"/>
-        </item>
-        <item>
-         <widget class="Draw::BrushMaskPanel" name="tipPanel"/>
-        </item>
-       </layout>
-      </widget>
-      <widget class="QWidget" name="tabTexture">
-       <attribute name="title">
-        <string>Textura</string>
-       </attribute>
-       <layout class="QVBoxLayout" name="textureTabLayout" stretch="0,1">
-        <property name="leftMargin">
-         <number>0</number>
-        </property>
-        <property name="topMargin">
-         <number>0</number>
-        </property>
-        <property name="rightMargin">
-         <number>0</number>
-        </property>
-        <property name="bottomMargin">
-         <number>0</number>
-        </property>
-        <item>
-         <widget class="Draw::BrushTextureRecipeForm" name="textureRecipe"/>
-        </item>
-        <item>
-         <widget class="Draw::BrushMaskPanel" name="texturePanel"/>
-        </item>
-       </layout>
-      </widget>
-      <widget class="QWidget" name="tabSensors">
-       <attribute name="title">
-        <string>Sensores</string>
-       </attribute>
-       <layout class="QVBoxLayout" name="sensorsTabLayout">
-        <property name="leftMargin">
-         <number>0</number>
-        </property>
-        <property name="topMargin">
-         <number>0</number>
-        </property>
-        <property name="rightMargin">
-         <number>0</number>
-        </property>
-        <property name="bottomMargin">
-         <number>0</number>
-        </property>
-        <item>
-         <widget class="Draw::BrushSensorsForm" name="sensorsForm"/>
-        </item>
-       </layout>
-      </widget>
       <widget class="QWidget" name="tabToolbar">
        <attribute name="title">
         <string>Barra de ferramentas</string>
@@ -447,6 +175,278 @@
         </item>
        </layout>
       </widget>
+      <widget class="QWidget" name="tabTest">
+       <attribute name="title">
+        <string>Testar</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="testLayout" stretch="0,0,1,0">
+        <item>
+         <layout class="QHBoxLayout" name="testToolbar" stretch="0,0,0,0,1,0,0">
+          <item>
+           <widget class="QLabel" name="labelBackground">
+            <property name="text">
+             <string>Fundo:</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QComboBox" name="comboBackground">
+            <item>
+             <property name="text">
+              <string>Branco</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Cinza médio</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Faixas coloridas</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Transparente</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnInkColor">
+            <property name="toolTip">
+             <string>Cor usada nos traços de teste</string>
+            </property>
+            <property name="text">
+             <string>Cor da tinta...</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnCompareSaved">
+            <property name="toolTip">
+             <string>Redesenha o último traço com os parâmetros salvos para comparar com os atuais</string>
+            </property>
+            <property name="text">
+             <string>Ver original</string>
+            </property>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="testSpacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnRepeatStroke">
+            <property name="toolTip">
+             <string>Limpa e desenha de novo o último traço com os parâmetros atuais</string>
+            </property>
+            <property name="text">
+             <string>Repetir último traço</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="btnClearTest">
+            <property name="text">
+             <string>Limpar</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="testSimRow" stretch="0,1,0,0,1,0,1">
+          <item>
+           <widget class="QLabel" name="labelSimPressure">
+            <property name="text">
+             <string>Pressão:</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QSlider" name="sliderSimPressure">
+            <property name="toolTip">
+             <string>Pressão simulada para quem desenha com o mouse (a caneta usa a pressão real)</string>
+            </property>
+            <property name="minimum">
+             <number>0</number>
+            </property>
+            <property name="maximum">
+             <number>100</number>
+            </property>
+            <property name="value">
+             <number>100</number>
+            </property>
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="labelSimPressureValue">
+            <property name="minimumSize">
+             <size>
+              <width>42</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="text">
+             <string>100%</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="labelSimTilt">
+            <property name="text">
+             <string>Inclinação:</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QSlider" name="sliderSimTilt">
+            <property name="toolTip">
+             <string>Inclinação simulada para quem desenha com o mouse (0° = em pé, 90° = deitada)</string>
+            </property>
+            <property name="minimum">
+             <number>0</number>
+            </property>
+            <property name="maximum">
+             <number>90</number>
+            </property>
+            <property name="value">
+             <number>0</number>
+            </property>
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="labelSimTiltValue">
+            <property name="minimumSize">
+             <size>
+              <width>42</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="text">
+             <string>0°</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="testSimSpacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="Draw::BrushPreviewCanvas" name="preview" native="true"/>
+        </item>
+        <item>
+         <widget class="QLabel" name="labelPreviewHint">
+          <property name="text">
+           <string>Rabisque aqui: é o mesmo motor de pincel do canvas (mesmos pixels).</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tabTip">
+       <attribute name="title">
+        <string>Ponta</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="tipTabLayout" stretch="0,1">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="Draw::BrushTipRecipeForm" name="tipRecipe" native="true"/>
+        </item>
+        <item>
+         <widget class="Draw::BrushMaskPanel" name="tipPanel" native="true"/>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tabTexture">
+       <attribute name="title">
+        <string>Textura</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="textureTabLayout" stretch="0,1">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="Draw::BrushTextureRecipeForm" name="textureRecipe" native="true"/>
+        </item>
+        <item>
+         <widget class="Draw::BrushMaskPanel" name="texturePanel" native="true"/>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tabSensors">
+       <attribute name="title">
+        <string>Sensores</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="sensorsTabLayout">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="Draw::BrushSensorsForm" name="sensorsForm" native="true"/>
+        </item>
+       </layout>
+      </widget>
      </widget>
     </widget>
    </item>
@@ -475,7 +475,7 @@
      <item>
       <spacer name="footerSpacer">
        <property name="orientation">
-        <enum>Qt::Horizontal</enum>
+        <enum>Qt::Orientation::Horizontal</enum>
        </property>
        <property name="sizeHint" stdset="0">
         <size>
@@ -488,10 +488,10 @@
      <item>
       <widget class="QDialogButtonBox" name="buttonBox">
        <property name="orientation">
-        <enum>Qt::Horizontal</enum>
+        <enum>Qt::Orientation::Horizontal</enum>
        </property>
        <property name="standardButtons">
-        <set>QDialogButtonBox::Cancel|QDialogButtonBox::Save</set>
+        <set>QDialogButtonBox::StandardButton::Cancel|QDialogButtonBox::StandardButton::Save</set>
        </property>
       </widget>
      </item>

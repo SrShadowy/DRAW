@@ -55,12 +55,12 @@ jobs:
           ninja -C build/Desktop_Release
 
       # O servidor não tem tela: os testes de interface usam a plataforma "offscreen" do Qt.
-      # Alguns testes gravam arquivos temporários em /tmp/opencode.
+      # Alguns testes gravam arquivos temporários em /tmp/DRAW.
       - name: Test
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          mkdir -p /tmp/opencode
+          mkdir -p /tmp/DRAW
           ctest --test-dir build/Desktop_Release --output-on-failure --timeout 300 -j 2
 
       - name: Generate AppImage

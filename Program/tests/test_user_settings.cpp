@@ -63,6 +63,8 @@ void TestRoundTrip() {
     in.coop_nick = "Sumi";
     in.coop_last_address = "192.168.0.10:47777";
     in.updates.check_on_startup = false;
+    in.display.gpu_view = true;
+    in.display.gpu_stamp = true;
     in.color_picker.wheel_shape = ColorWheelShape::Disc;
     in.input.use_wintab = true;   // F59: opção de leitura da mesa
     in.input.stroke_queue = false;   // fila do traço pesado desligada (o padrão é ligada)
@@ -79,6 +81,8 @@ void TestRoundTrip() {
     assert(out.coop_nick == in.coop_nick);
     assert(out.coop_last_address == in.coop_last_address);
     assert(out.updates.check_on_startup == in.updates.check_on_startup);
+    assert(out.display.gpu_view == in.display.gpu_view);
+    assert(out.display.gpu_stamp == in.display.gpu_stamp);
     assert(out.color_picker == in.color_picker);
     assert(out.input.use_wintab == in.input.use_wintab);
     assert(out.input.stroke_queue == in.input.stroke_queue);
@@ -101,6 +105,8 @@ void TestDefaultsWhenMissing() {
     assert(defaults.history_max_steps == kDefaultHistorySteps);
     assert(defaults.floating_always_on_top == (kDefaultFloatingAlwaysOnTop != 0));
     assert(defaults.updates.check_on_startup == (kDefaultCheckUpdatesOnStartup != 0));
+    assert(defaults.display.gpu_view == (kDefaultGpuView != 0));
+    assert(defaults.display.gpu_stamp == (kDefaultGpuStamp != 0));
     assert(defaults.color_picker.wheel_shape == kDefaultColorWheelShape);
 }
 

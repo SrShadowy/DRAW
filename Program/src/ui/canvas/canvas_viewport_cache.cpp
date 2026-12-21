@@ -1,4 +1,5 @@
 #include "canvas_viewport_cache.hpp"
+#include "canvas_gpu_view.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -67,6 +68,11 @@ void CanvasViewportCache::MarkBuilt(const ViewState& view, QSize logical_size,
     canvas_height_ = canvas_height;
     paper_color_ = paper_color;
     has_content_ = !image_.isNull();
+}
+
+void CanvasViewportCache::Build(const std::unordered_map<uint64_t, QImage>& tile_cache, const Canvas& canvas,
+                                const ViewState& view, QSize logical_size) {
+    CanvasGpuView::BuildViewportImage(image_, tile_cache, canvas, view, logical_size);
 }
 
 } // namespace Draw

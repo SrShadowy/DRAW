@@ -76,7 +76,7 @@ constexpr int kBenchRuns = 3;
 static void TestUiNoLongerBlocks() {
     std::cout << "[Teste 1] SaveSnapshot nao bloqueia a UI (antes/depois, mesmo cenario)..." << std::endl;
     const Canvas canvas = MakeCanvas(kLargeTilesPerSide);
-    const std::string direct_path = "/tmp/opencode/autosave_direct.draw";
+    const std::string direct_path = "/tmp/DRAW/autosave_direct.draw";
 
     // "antes": exatamente o que o autosave sincrono fazia — DrawIO::Save na thread da UI.
     std::vector<double> direct;

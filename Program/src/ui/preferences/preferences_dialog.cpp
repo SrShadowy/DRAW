@@ -59,6 +59,8 @@ void PreferencesDialog::SetupGeneral() {
     ui->historyMb->setValue(static_cast<int>(settings_.history_max_megabytes));
     ui->historySteps->setValue(static_cast<int>(settings_.history_max_steps));
     ui->checkUpdatesOnStartup->setChecked(settings_.updates.check_on_startup);
+    ui->gpuViewBeta->setChecked(settings_.display.gpu_view);
+    ui->gpuStampBeta->setChecked(settings_.display.gpu_stamp);
     connect(ui->checkUpdatesNow, &QPushButton::clicked, this, &PreferencesDialog::CheckUpdatesNow);
     connect(ui->autosaveEnabled, &QCheckBox::toggled,
             ui->autosaveInterval, &QSpinBox::setEnabled);
@@ -291,6 +293,8 @@ void PreferencesDialog::ResetToDefaults() {
     ui->historyMb->setValue(static_cast<int>(settings_.history_max_megabytes));
     ui->historySteps->setValue(static_cast<int>(settings_.history_max_steps));
     ui->checkUpdatesOnStartup->setChecked(settings_.updates.check_on_startup);
+    ui->gpuViewBeta->setChecked(settings_.display.gpu_view);
+    ui->gpuStampBeta->setChecked(settings_.display.gpu_stamp);
     ui->updateCheckStatus->clear();
     ui->alwaysOnTop->setChecked(settings_.floating_always_on_top);
     LoadAutoShape();
@@ -308,6 +312,8 @@ void PreferencesDialog::CommitChanges() {
     settings_.history_max_steps = static_cast<uint32_t>(ui->historySteps->value());
     settings_.floating_always_on_top = ui->alwaysOnTop->isChecked();
     settings_.updates.check_on_startup = ui->checkUpdatesOnStartup->isChecked();
+    settings_.display.gpu_view = ui->gpuViewBeta->isChecked();
+    settings_.display.gpu_stamp = ui->gpuStampBeta->isChecked();
     settings_.auto_shape.enabled = ui->autoShapeEnabled->isChecked();
     settings_.auto_shape.hold_ms = ui->autoShapeHold->value();
     settings_.shortcut_overrides = shortcuts_page_->Edited().ToOverrides();

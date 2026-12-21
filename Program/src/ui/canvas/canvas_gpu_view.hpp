@@ -1,0 +1,61 @@
+#pragma once
+
+#include <QImage>
+#include <QSize>
+#include <cstdint>
+#include <unordered_map>
+#include "../../core/canvas/view_state.hpp"
+
+class QPainter;
+class QRect;
+
+namespace Draw {
+
+class Canvas;
+
+// BETA: a placa de vídeo desenha a vista do canvas (papel + ladrilhos já compostos) no cache da
+// vista. Só a apresentação muda: os ladrilhos compostos, o documento, o histórico e a sala
+// continuam vindo do motor, então nada do que é gravado depende da placa.
+//
+// Motivo (medido em 2026-12-21, folha 3840×2160, sonda view_bench_probe): montar a vista pelo
+// QPainter custa 6–9 ms com a folha inteira na janela e 5–26 ms com a vista girada (janela de
+// 1920×1080 a 3840×2160). Em 100% sem giro o caminho de sempre já é uma cópia (0,3–4 ms) e ganha
+// da placa, que paga a leitura de volta da imagem; por isso WantsGpu só aceita zoom abaixo de 100%
+// e vista girada.
+//
+// Limites: papel transparente e vista em preto e branco ficam no caminho de sempre; a imagem não é
+// idêntica pixel a pixel à do QPainter (filtro de escala diferente); sem OpenGL de mesa recente, ou se a
+// placa falhar uma vez, a sessão inteira volta ao caminho de sempre.
+class CanvasGpuView {
+public:
+    using TileCache = std::unordered_map<uint64_t, QImage>;
+
+    // Variável de ambiente que força a opção ligada (qualquer inteiro diferente de zero), sem
+    // tocar nas preferências. Lida uma vez por processo.
+    static constexpr const char* kForceEnvironmentVariable = "DRAW_GPU_VIEW";
+
+    // Liga/desliga para o processo inteiro (preferência do usuário; desligado de fábrica).
+    static void SetEnabled(bool enabled) noexcept;
+    [[nodiscard]] static bool IsEnabled() noexcept;
+
+    // A vista ganha com a placa? (ligada, zoom abaixo de 100% ou girada, papel opaco, em cores.)
+    [[nodiscard]] static bool WantsGpu(const ViewState& view, const Canvas& canvas) noexcept;
+
+    // Monta em `image` (o cache da vista, tamanho físico com devicePixelRatio) o conteúdo do
+    // canvas: pela placa quando WantsGpu e ela responde, senão pelo QPainter de sempre.
+    static void BuildViewportImage(QImage& image, const TileCache& tiles, const Canvas& canvas,
+                                   const ViewState& view, QSize logical_size);
+
+    // O mesmo conteúdo direto em `painter` (o widget, durante o traço), só no trecho `screen_rect`.
+    // Com a placa no comando da vista, a repintura do traço também sai dela: senão o trecho
+    // repintado pelo QPainter ficaria com filtro diferente do resto da tela.
+    static void PaintContent(QPainter& painter, const TileCache& tiles, const Canvas& canvas,
+                             const ViewState& view, QSize logical_size, const QRect& screen_rect);
+
+    // Só a placa, sem olhar a preferência. false = não desenhou nada (sem OpenGL, ladrilho de
+    // formato inesperado, ladrilhos visíveis demais): `image` fica como estava.
+    [[nodiscard]] static bool RenderWithGpu(QImage& image, const TileCache& tiles, const Canvas& canvas,
+                                            const ViewState& view, QSize logical_size);
+};
+
+} // namespace Draw

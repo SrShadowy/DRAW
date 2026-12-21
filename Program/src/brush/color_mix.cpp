@@ -185,6 +185,12 @@ const BandsToRgb& PseudoInverse() noexcept {
 
 } // namespace
 
+const MixSpaceConstants& MixSpace() noexcept {
+    static const MixSpaceConstants constants{kBandWeights, PseudoInverse(), kReflectanceFloor, kRgbToLms,
+                                             kLmsToRgb};
+    return constants;
+}
+
 MixVector EncodeMix(ColorMixMode mode, Color32 color) noexcept {
     MixVector out{};
     if (mode == ColorMixMode::Regular) {

@@ -15,6 +15,8 @@
 
 namespace Draw {
 
+class DabAccelerator;
+
 // Orquestrador de Pintura e Execução de Traços
 class BrushEngine {
 public:
@@ -80,6 +82,14 @@ public:
     // um passo demorado já pintou. Quem observa só lê: não chama o motor de volta nem altera o
     // documento. Vazio (o padrão), nada muda.
     void SetStampObserver(std::function<void()> observer) { stamp_observer_ = std::move(observer); }
+    // F64d (BETA): quem carimba no lugar do processador, ou nullptr (o de sempre). Vale a partir do
+    // próximo traço; cada traço pergunta ao acelerador se ele o aceita (ver dab_accelerator.hpp).
+    void SetDabAccelerator(DabAccelerator* accelerator) noexcept { accelerator_ = accelerator; }
+    // O traço em andamento está indo pelo acelerador?
+    [[nodiscard]] bool IsStrokeAccelerated() const noexcept { return accelerated_; }
+    // Põe os ladrilhos em dia com o que o acelerador já carimbou. O motor chama ao fim de cada passo;
+    // quem lê os ladrilhos NO MEIO de um passo (a tela que acompanha o traço pesado) chama antes.
+    void FlushAcceleratedPixels();
 private:
     std::function<void()> stamp_observer_;
     [[nodiscard]] Layer* ResolveTargetLayer(Canvas& canvas) const noexcept;
@@ -136,6 +146,15 @@ private:
     bool has_last_dab_pos_ = false;
     SmudgeAccumulator smudge_accum_;   // patch de tinta do dedo (Smudge)
     SmudgeMixPatch smudge_mix_patch_;  // dedo com mistura perceptual/pigmento ou tinta própria
+    DabAccelerator* accelerator_ = nullptr;
+    bool accelerated_ = false;              // este traço vai pelo acelerador
+    bool accelerated_patch_ready_ = false;  // o patch do acelerador já absorveu um carimbo
+    // brush_engine_stamp.cpp: zera os patches e pergunta ao acelerador se ele aceita o traço; no fim
+    // do traço, solta os dois. StampPaint é a conta por pixel de um carimbo, por quem estiver no comando.
+    void BeginStrokePatches(Canvas& canvas);
+    void EndStrokePatches();
+    [[nodiscard]] std::vector<std::pair<int32_t, int32_t>> StampPaint(const DabContext& ctx,
+                                                                      std::vector<TileWorkItem>& work);
     // F21g: estado por cerda (cor retida e carga), preservado durante o traço. Vetor vazio = sem cerdas.
     struct BristleState {
         double r = 0.0;

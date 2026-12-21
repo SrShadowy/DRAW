@@ -95,7 +95,7 @@ void TestChunk() {
     assert(untouched == InputSettings{});
 
     // Pelo arquivo inteiro de preferências.
-    const std::string path = "/tmp/opencode/test_brush_drag_settings.bin";
+    const std::string path = "/tmp/DRAW/test_brush_drag_settings.bin";
     UserSettings settings;
     settings.input = custom;
     assert(UserSettingsIO::Save(path, settings));

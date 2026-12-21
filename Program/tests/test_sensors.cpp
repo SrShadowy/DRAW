@@ -247,7 +247,7 @@ std::string ReadAll(const std::string& path) {
 
 void TestJson() {
     std::cout << "[8] JSON: ida e volta exata; sem sensores, nada a mais; invalido = sem sensores\n";
-    const std::string path = "/tmp/opencode/test_sensors.json";
+    const std::string path = "/tmp/DRAW/test_sensors.json";
     BrushPreset plain;
     plain.id = "sem";
     BrushPreset with;

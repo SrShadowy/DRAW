@@ -24,6 +24,7 @@ public:
     // Definidos em canvas_content_painter.cpp, com a costura das emendas.
     static void FillPaper(QPainter& painter, const Canvas& canvas, bool grayscale = false);
     static void DrawPaper(QPainter& painter, const Canvas& canvas, bool grayscale = false);
+    static void DrawPaperOutline(QPainter& painter, const Canvas& canvas);
     // Com a vista girada cada ladrilho é desenhado como um quadrilátero à parte, e o arredondamento
     // do Qt pode deixar um pixel da emenda sem dono (aparece a cor do papel) ou com dois. Redesenha,
     // por cima de cada emenda dentro de `screen_rect`, uma faixa estreita já composta com o papel.

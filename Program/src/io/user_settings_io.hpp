@@ -5,6 +5,7 @@
 #include "user_settings_shape_io.hpp"
 #include "user_settings_export_io.hpp"
 #include "user_settings_update_io.hpp"
+#include "user_settings_display_io.hpp"
 #include "user_settings_input_io.hpp"
 #include "user_settings_color_io.hpp"
 #include "user_settings_recent_io.hpp"
@@ -95,6 +96,8 @@ struct UserSettings {
     FavoritePresetsData favorites;
     // F34e: ordem única da barra, fixas e atalhos (anexo próprio, ver user_settings_strip_io.hpp).
     ToolStripOrderData strip_order;
+    // Exibição: tela do canvas pela placa de vídeo, BETA (anexo próprio, ver user_settings_display_io.hpp).
+    DisplaySettings display;
 };
 
 class UserSettingsIO {

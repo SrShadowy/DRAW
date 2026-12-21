@@ -1,6 +1,7 @@
 #include "canvas_render_handler.hpp"
 #include "canvas_widget.hpp"
 #include "canvas_brush_drag_handler.hpp"
+#include "canvas_gpu_view.hpp"
 #include "canvas_overlay_renderer.hpp"
 #include "canvas_linework_handler.hpp"
 #include "canvas_stroke_handler.hpp"
@@ -313,8 +314,7 @@ bool CanvasRenderHandler::EnsureViewportCache(CanvasWidget& w) {
         return false;
     }
 
-    QPainter painter(&w.viewport_cache_.Image());
-    PaintContent(w, painter, QRect(QPoint(0, 0), logical_size));
+    w.viewport_cache_.Build(w.tile_cache_, *w.canvas_, w.view_state_, logical_size);
 
     w.viewport_cache_.MarkBuilt(w.view_state_, logical_size,
                                 w.canvas_->Width(), w.canvas_->Height(),
@@ -327,9 +327,8 @@ void CanvasRenderHandler::PaintContent(CanvasWidget& w, QPainter& painter,
     if (!w.canvas_) {
         return;
     }
-    CanvasOverlayRenderer::PaintCanvasContent(painter, w.tile_cache_, *w.canvas_,
-                                              w.view_state_,
-                                              QSizeF(w.width(), w.height()), screen_rect);
+    CanvasGpuView::PaintContent(painter, w.tile_cache_, *w.canvas_, w.view_state_,
+                                QSize(w.width(), w.height()), screen_rect);
 }
 
 void CanvasRenderHandler::DrawOverlays(CanvasWidget& w, QPainter& painter) {

@@ -113,7 +113,7 @@ std::string ReadAll(const std::string& path) {
 
 void TestRecipeJson() {
     std::cout << "[4] receita da ponta no JSON: ida e volta; sem receita, nada a mais\n";
-    const std::string path = "/tmp/opencode/test_tip_procedural.json";
+    const std::string path = "/tmp/DRAW/test_tip_procedural.json";
     BrushPreset plain;
     plain.id = "sem";
     BrushPreset with;

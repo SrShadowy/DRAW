@@ -71,8 +71,7 @@ void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
     last_dirty_rect_ = RectI();
     last_dab_pos_ = initial_pt.pos;
     has_last_dab_pos_ = false;
-    smudge_accum_.Reset();
-    smudge_mix_patch_.Reset();
+    BeginStrokePatches(canvas);
 
     LOG_DEBUG("Brush", "Traço iniciado em ({:.1f}, {:.1f}), pressão={:.2f}, tam={:.1f}",
               initial_pt.pos.x, initial_pt.pos.y, initial_pt.pressure, params_.size);
@@ -106,6 +105,7 @@ void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
                            [this, &canvas](const StrokePoint& dab) {
                                StampDab(canvas, dab);
                            });
+    FlushAcceleratedPixels();
 }
 
 void BrushEngine::UpdateStroke(Canvas& canvas, const StrokePoint& raw_pt) {
@@ -126,6 +126,7 @@ void BrushEngine::UpdateStroke(Canvas& canvas, const StrokePoint& raw_pt) {
                                });
     }
     AirbrushTick(canvas, raw_pt.timestamp);
+    FlushAcceleratedPixels();
 }
 
 bool BrushEngine::StepCatchUp(Canvas& canvas) {
@@ -142,6 +143,7 @@ bool BrushEngine::StepCatchUp(Canvas& canvas) {
                                [this, &canvas](const StrokePoint& dab) {
                                    StampDab(canvas, dab);
                                });
+        FlushAcceleratedPixels();
         return true;
     }
     return false;
@@ -167,6 +169,7 @@ void BrushEngine::EndStroke(Canvas& canvas) {
     interpolator_.Finish([this, &canvas](const StrokePoint& dab) {
         StampDab(canvas, dab);
     });
+    FlushAcceleratedPixels();   // antes de podar e de fechar o traço: os ladrilhos têm de estar em dia
 
     const auto elapsed_ms = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - stroke_start_time_).count();
@@ -188,9 +191,7 @@ void BrushEngine::EndStroke(Canvas& canvas) {
         }
     }
 
-    // O patch do dedo só vale dentro do traço; segurá-lo prenderia a memória até o próximo dedo.
-    smudge_accum_.Release();
-    smudge_mix_patch_.Release();
+    EndStrokePatches();
 
     is_in_stroke_ = false;
     stroke_wet_ = WetPickup{};
@@ -230,57 +231,6 @@ void BrushEngine::StampDab(Canvas& canvas, const StrokePoint& dab) {
         return;
     }
     StampVaried(canvas, dab);
-}
-
-// F17: N carimbos sorteados em volta do ponto do traço. Cada um vê o mesmo "ponto anterior", para a
-// direção do traço (follow_direction) valer igual para todos; o quadro da ponta animada é trocado
-// na cópia local dos parâmetros e devolvido ao fim.
-void BrushEngine::StampVaried(Canvas& canvas, const StrokePoint& dab) {
-    const double diameter = PressureDiameter(params_, dab.pressure);
-    const Vec2 previous_pos = last_dab_pos_;
-    const bool had_previous = has_last_dab_pos_;
-    const BrushTipPtr first_frame = params_.custom_tip;
-    const int count = DabCountOf(params_);
-    for (int i = 0; i < count; ++i) {
-        DabVariation variation = DrawDabVariation(dab_rng_, params_, diameter);
-        if (params_.tip_frame_order == TipFrameOrder::Sequence && !params_.tip_frames.empty()) {
-            variation.frame = stroke_dab_count_ % params_.tip_frames.size();   // corrente: A, B, A, B...
-        }
-        if (params_.tip_frames.size() > 1 && params_.tip_frames[variation.frame]) {
-            params_.custom_tip = params_.tip_frames[variation.frame];
-        }
-        last_dab_pos_ = previous_pos;
-        has_last_dab_pos_ = had_previous;
-        StampOne(canvas, dab, Sensed(variation));
-    }
-    params_.custom_tip = first_frame;
-}
-
-void BrushEngine::StampOne(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation,
-                           const DabInkOverride* ink_override) {
-    DabContext ctx;
-    RectI bounds{};
-    dab_work_list_.clear();
-    if (!PrepareDab(canvas, dab, variation, ink_override, ctx, bounds, dab_work_list_)) {
-        return;
-    }
-    std::vector<std::pair<int32_t, int32_t>> modified_tiles;
-    RectI border_bounds;
-    // A borda é estampada ANTES da tinta e só uma vez por passo (as cerdas chamam StampOne com
-    // override próprio; nesse caso o contorno fica desligado na primeira versão).
-    if (!paints_mask_ && ink_override == nullptr) {
-        StampBorder(canvas, ctx, dab_work_list_, modified_tiles, border_bounds);
-    }
-    const std::vector<std::pair<int32_t, int32_t>> paint_tiles =
-        BrushTileStamper::StampBatch(ctx, dab_work_list_);
-    modified_tiles.insert(modified_tiles.end(), paint_tiles.begin(), paint_tiles.end());
-    DepositWet(canvas, ctx, dab_work_list_);
-    RectI dirty_bounds = bounds;
-    if (!border_bounds.IsEmpty()) {
-        dirty_bounds.ExpandToInclude(border_bounds.x0, border_bounds.y0);
-        dirty_bounds.ExpandToInclude(border_bounds.x1 - 1, border_bounds.y1 - 1);
-    }
-    NoteDirty(modified_tiles, dirty_bounds);
 }
 
 bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVariation& variation,

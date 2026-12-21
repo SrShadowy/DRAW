@@ -35,10 +35,10 @@ namespace {
 
 
 
-const std::string kPathA = std::string("/tmp/opencode/test_linework_") + DRAW_TEST_TMP_PREFIX + "_a.draw";
-const std::string kPathB = std::string("/tmp/opencode/test_linework_") + DRAW_TEST_TMP_PREFIX + "_b.draw";
-const std::string kPathV1 = std::string("/tmp/opencode/test_linework_") + DRAW_TEST_TMP_PREFIX + "_v1.draw";
-const std::string kPathGoldenTmp = std::string("/tmp/opencode/test_linework_") + DRAW_TEST_TMP_PREFIX + "_golden.ppm";
+const std::string kPathA = std::string("/tmp/DRAW/test_linework_") + DRAW_TEST_TMP_PREFIX + "_a.draw";
+const std::string kPathB = std::string("/tmp/DRAW/test_linework_") + DRAW_TEST_TMP_PREFIX + "_b.draw";
+const std::string kPathV1 = std::string("/tmp/DRAW/test_linework_") + DRAW_TEST_TMP_PREFIX + "_v1.draw";
+const std::string kPathGoldenTmp = std::string("/tmp/DRAW/test_linework_") + DRAW_TEST_TMP_PREFIX + "_golden.ppm";
 const std::string kPathGolden = std::string(DRAW_TEST_GOLDEN_DIR) + "/linework_golden.ppm";
 
 [[maybe_unused]] ControlNode Node(double x, double y, float pressure = 1, float weight = 4,

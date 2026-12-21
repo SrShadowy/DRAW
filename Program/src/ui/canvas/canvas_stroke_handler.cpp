@@ -1,4 +1,5 @@
 #include "canvas_stroke_handler.hpp"
+#include "../brush_gpu/gpu_dab_accelerator.hpp"
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_cursor_region.hpp"
 #include "canvas_stroke_present.hpp"
@@ -56,6 +57,10 @@ bool CanvasStrokeHandler::PrepareStrokeTarget(CanvasWidget& w) {
         return false;
     }
     w.brush_engine_.SetPaintsMask(on_mask);
+    // F64d (BETA): carimbo pela placa só no traço de um motor só. Com simetria os outros motores
+    // escrevem na mesma camada pelo processador, e na sala o resultado tem de ser o do anfitrião.
+    const bool alone = w.guide_state_.symmetry.settings.mode == SymmetryMode::Off && !w.coop_hooks_.stroke_begin;
+    w.brush_engine_.SetDabAccelerator(alone ? GpuDabAccelerator::Shared() : nullptr);
     return true;
 }
 

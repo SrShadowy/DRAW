@@ -2,6 +2,8 @@
 // layout (F9b/F9c), atalhos (F12) e limites do histórico.
 
 #include "startmain.h"
+#include "../brush_gpu/gpu_dab_accelerator.hpp"
+#include "../canvas/canvas_gpu_view.hpp"
 #include "../common/wintab_support.hpp"
 #include "../dialogs/update_checker.hpp"
 #include "../tool_panels/tool_strip_order.hpp"
@@ -135,6 +137,9 @@ void StartMain::ApplyUserSettings() {
     const Draw::UserSettings& s = settings_store_.Settings();
     // F59: escolhe a API da mesa (WinTab x Windows Ink) antes de qualquer traço desta sessão.
     Draw::ApplyWinTabPreference(s.input.use_wintab);
+    // BETA: vista do canvas pela placa de vídeo (vale para todas as janelas de canvas).
+    Draw::CanvasGpuView::SetEnabled(s.display.gpu_view);
+    Draw::GpuDabAccelerator::SetEnabled(s.display.gpu_stamp);   // BETA: carimbo do dedo com mistura
     // F12: atalhos personalizados valem para o teclado (KeymapManager) e para os menus.
     shortcuts_.ApplyOverrides(s.shortcut_overrides);
     shortcut_binder_.ApplyAll(shortcuts_);

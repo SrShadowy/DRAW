@@ -40,7 +40,7 @@ Pontos que valem para todos:
 
 - **Imagens de referência**: `GoldenReplay` reproduz traços gravados e compara pixel a pixel com as imagens de `Program/tests/golden/`. Elas só são regeneradas com auditoria (causa e medição registradas).
 - **Sem tela**: os testes de interface rodam com `QT_QPA_PLATFORM=offscreen`.
-- **Arquivos temporários**: alguns testes gravam em `/tmp/opencode`; se a pasta não existir, crie com `mkdir -p /tmp/opencode`.
+- **Arquivos temporários**: alguns testes gravam em `/tmp/DRAW`; se a pasta não existir, crie com `mkdir -p /tmp/DRAW`.
 
 ---
 

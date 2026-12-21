@@ -37,6 +37,9 @@ draw_suite_member(test_suite_ui HeadlessUi BucketReference test_bucket_reference
 draw_suite_member(test_suite_ui HeadlessUi WetPaint test_wet_paint.cpp)
 # F37 — aviso de atualização: comparação de versões e leitura da release (sem rede).
 draw_suite_member(test_suite_ui HeadlessUi UpdateCheck test_update_check.cpp)
+draw_suite_member(test_suite_ui HeadlessUi GpuView test_gpu_view.cpp)
+# F64d: carimbo do dedo com mistura pela placa de vídeo, por tolerância contra o processador.
+draw_suite_test(test_suite_ui GpuDab test_gpu_dab.cpp)
 
 # --- DialogsUi ---
 draw_suite_member(test_suite_ui DialogsUi AboutDialog test_about_dialog.cpp)
@@ -140,3 +143,12 @@ draw_suite_test(test_suite_ui SymmetryUi test_symmetry_ui.cpp)
 draw_suite_test(test_suite_ui LayerMaskUi test_layer_mask_ui.cpp)
 # F21b/F21c/F21d — editor de pincel (parâmetros do catálogo, teste fiel, ponta e textura desenhadas).
 draw_suite_test(test_suite_ui BrushEditor test_brush_editor.cpp)
+
+# --- Vista pela placa de vídeo (F64a, BETA) ---
+# Os testes que olham a tela rodam de novo com a placa desenhando a vista (`<Nome>.Gpu`).
+# Ficam de fora os que medem tempo (StrokeQueueUi, HeavyStrokePresent): no modo da placa cada
+# repintura do traço custa ~0,5 ms em vez de ~0,07 ms, o traço leve de 40 eventos passa dos 16 ms do
+# tique de alcance e a contagem exata de pontos do teste muda sem que a tela esteja errada.
+draw_suite_gpu_variant(test_suite_ui
+    GpuView StrokeRepaint GroupOutlineRepaint CursorRingRegion UiInteractions CanvasReorientUi
+    TransformFrameZoom ViewGrayscale LineworkUi GroupGesturesUi)

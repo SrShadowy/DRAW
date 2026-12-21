@@ -275,7 +275,7 @@ size_t FileSize(const std::string& path) {
 
 void TestSettingsChunk() {
     std::cout << "[6] settings.bin: anexo DRAWSHP1\n";
-    const std::string path = "/tmp/opencode/test_auto_shape_settings.bin";
+    const std::string path = "/tmp/DRAW/test_auto_shape_settings.bin";
     UserSettings plain;
     plain.coop_nick = "nick";
     plain.palette.recent_colors = {Color32(1, 2, 3, 255)};
