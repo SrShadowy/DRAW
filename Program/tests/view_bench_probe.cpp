@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <unordered_map>
 #include <vector>
 
@@ -32,7 +33,6 @@ int kSheetW = kDefaultSheetW;
 int kSheetH = kDefaultSheetH;
 constexpr int kRepeats = 9;
 constexpr double kFitMargin = 0.95;
-constexpr double kPi = 3.14159265358979323846;
 constexpr double kTiltDeg = 15.0;
 
 using Clock = std::chrono::steady_clock;
@@ -80,7 +80,7 @@ ViewState ViewFor(const Scene& scene) {
     const double fit = std::min(scene.window.width() / static_cast<double>(kSheetW),
                                 scene.window.height() / static_cast<double>(kSheetH)) * kFitMargin;
     view.SetZoom(scene.zoom > 0.0 ? scene.zoom : fit);
-    view.rotation_rad = scene.tilt_deg * kPi / 180.0;
+    view.rotation_rad = scene.tilt_deg * Draw::kPi / 180.0;
     return view;
 }
 
@@ -126,6 +126,24 @@ PixelDiff Compare(const QImage& a, const QImage& b) {
 
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
+    if (argc > 1 && std::strcmp(argv[1], "--smoke") == 0) {
+        kSheetW = 256;
+        kSheetH = 256;
+        const TileCache tiles = MakeTiles();
+        const Canvas canvas(kSheetW, kSheetH, 300.0);
+        ViewState view;
+        view.SetZoom(0.5);
+        view.rotation_rad = kTiltDeg * Draw::kPi / 180.0;
+        const QSize window(160, 120);
+        QImage image(window, QImage::Format_ARGB32_Premultiplied);
+        CanvasGpuView::SetEnabled(true);
+        const bool drew_gpu = CanvasGpuView::RenderWithGpu(image, tiles, canvas, view, window);
+        QPainter painter(&image);
+        CanvasOverlayRenderer::PaintCanvasContent(painter, tiles, canvas, view, QSizeF(window), QRect());
+        painter.end();
+        std::printf("view_bench_probe smoke: folha %dx%d, placa %s\n", kSheetW, kSheetH, drew_gpu ? "sim" : "nao");
+        return 0;
+    }
     if (argc > 2) {
         kSheetW = std::atoi(argv[1]);
         kSheetH = std::atoi(argv[2]);

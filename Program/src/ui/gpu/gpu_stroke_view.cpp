@@ -6,6 +6,8 @@
 #include "../canvas/canvas_gpu_view.hpp"
 #include "../canvas/canvas_overlay_renderer.hpp"
 #include "gpu_context.hpp"
+#include "gpu_composed_tile.hpp"
+#include "gpu_handles.hpp"
 #include "gpu_status.hpp"
 
 #include <QImage>
@@ -41,8 +43,8 @@ struct ContextRelease {
 
 // Camadas de baixo e de cima de um ladrilho, como textura (0 = nada toca o ladrilho nessa parte).
 struct TileParts {
-    GLuint below = 0;
-    GLuint above = 0;
+    Gpu::Texture below;
+    Gpu::Texture above;
     bool smooth = false;   // filtro com que as texturas estão configuradas agora
 };
 
@@ -68,6 +70,8 @@ struct GpuStrokeView::State {
     GLint smooth_filter_at = -1;
     GLint layer_opacity_at = -1;
     GLint paper_at = -1;
+    GLint outline_at = -1;
+    GLint outline_width_at = -1;
     GLint layer_at = -1;
     GLint below_at = -1;
     GLint above_at = -1;
@@ -76,8 +80,9 @@ struct GpuStrokeView::State {
     GLint origin_at = -1;
     GLint extent_at = -1;
     bool program_tried = false;
-    GLuint target_texture = 0;
-    GLuint target = 0;
+    GpuComposedTile composed;
+    Gpu::Texture target_texture;
+    Gpu::Framebuffer target;
     QSize target_size;
     LayerSandwich sandwich;
     LayerFilter below_filter;
@@ -88,6 +93,7 @@ struct GpuStrokeView::State {
 
     [[nodiscard]] bool EnsureProgram();
     [[nodiscard]] bool EnsureTarget(QSize physical_size);
+    void DrawComposedTile(const QMatrix4x4& to_window, QSize physical_size, const QRectF& on_sheet);
     [[nodiscard]] GLuint Upload(bool has_content, bool smooth);
     [[nodiscard]] TileParts& PartsOf(const Canvas& canvas, int32_t tx, int32_t ty, bool smooth);
     void DropParts();
@@ -104,6 +110,8 @@ bool GpuStrokeView::State::EnsureProgram() {
             smooth_filter_at = uniforms.At("smooth_filter");
             layer_opacity_at = uniforms.At("layer_opacity");
             paper_at = uniforms.At("paper");
+            outline_at = uniforms.At("outline");
+            outline_width_at = uniforms.At("outline_width");
             layer_at = uniforms.At("layer");
             below_at = uniforms.At("below");
             above_at = uniforms.At("above");
@@ -117,18 +125,35 @@ bool GpuStrokeView::State::EnsureProgram() {
 }
 
 bool GpuStrokeView::State::EnsureTarget(QSize physical_size) {
-    if (target != 0 && target_size == physical_size) {
+    if (target && target_size == physical_size) {
         return true;
     }
-    if (target != 0) {
-        gl->glDeleteFramebuffers(1, &target);
-        gl->glDeleteTextures(1, &target_texture);
-    }
-    target_texture = context->MakeTexture(GL_RGBA8, physical_size.width(), physical_size.height(), GL_BGRA,
-                                          GL_UNSIGNED_BYTE, nullptr, false);
-    target = context->MakeTarget(target_texture);
-    target_size = target != 0 ? physical_size : QSize();
-    return target != 0;
+    target.Reset();
+    target_texture.Reset();
+    target_texture.Reset(gl, context->MakeTexture(GL_RGBA8, physical_size.width(), physical_size.height(), GL_BGRA,
+                                                  GL_UNSIGNED_BYTE, nullptr, false));
+    target.Reset(gl, context->MakeTarget(target_texture.Id()));
+    target_size = target ? physical_size : QSize();
+    return static_cast<bool>(target);
+}
+
+// Compõe o ladrilho de `on_sheet`, com as partes já ligadas, em resolução nativa e o desenha
+// reduzido na janela. Deixa ligados o programa de compor e o alvo da janela.
+void GpuStrokeView::State::DrawComposedTile(const QMatrix4x4& to_window, QSize physical_size, const QRectF& on_sheet) {
+    const QPointF corner = on_sheet.topLeft();
+    gl->glDisable(GL_SCISSOR_TEST);
+    const QMatrix4x4 to_tile = composed.BindTarget(corner);
+    gl->glUniformMatrix4fv(transform_at, 1, GL_FALSE, to_tile.constData());
+    gl->glUniform2f(origin_at, static_cast<float>(corner.x()), static_cast<float>(corner.y()));
+    // O ladrilho inteiro, mesmo o que sobra da folha: os níveis reduzidos leem até a borda dele.
+    gl->glUniform2f(extent_at, static_cast<float>(Tile::SIZE), static_cast<float>(Tile::SIZE));
+    context->DrawUnitQuad();
+
+    gl->glBindFramebuffer(GL_FRAMEBUFFER, target.Id());
+    gl->glViewport(0, 0, physical_size.width(), physical_size.height());
+    gl->glEnable(GL_SCISSOR_TEST);
+    composed.Draw(to_window, on_sheet);
+    gl->glUseProgram(program);
 }
 
 // `scratch_pixels` (reto) vira uma textura pré-multiplicada com filtro; sem conteúdo, nenhuma.
@@ -148,28 +173,20 @@ TileParts& GpuStrokeView::State::PartsOf(const Canvas& canvas, int32_t tx, int32
     }
     scratch_pixels.resize(Tile::PIXEL_COUNT);
     if (sandwich.has_below) {
-        slot->second.below = Upload(
-            Renderer::ComposeTileStraight(canvas, tx, ty, below_filter, scratch_refs, scratch_pixels.data()), smooth);
+        const bool has_content =
+            Renderer::ComposeTileStraight(canvas, tx, ty, below_filter, scratch_refs, scratch_pixels.data());
+        slot->second.below.Reset(gl, Upload(has_content, smooth));
     }
     if (sandwich.has_above) {
-        slot->second.above = Upload(
-            Renderer::ComposeTileStraight(canvas, tx, ty, above_filter, scratch_refs, scratch_pixels.data()), smooth);
+        const bool has_content =
+            Renderer::ComposeTileStraight(canvas, tx, ty, above_filter, scratch_refs, scratch_pixels.data());
+        slot->second.above.Reset(gl, Upload(has_content, smooth));
     }
     slot->second.smooth = smooth;
     return slot->second;
 }
 
-void GpuStrokeView::State::DropParts() {
-    for (const auto& [key, tile] : parts) {
-        if (tile.below != 0) {
-            gl->glDeleteTextures(1, &tile.below);
-        }
-        if (tile.above != 0) {
-            gl->glDeleteTextures(1, &tile.above);
-        }
-    }
-    parts.clear();
-}
+void GpuStrokeView::State::DropParts() { parts.clear(); }
 
 GpuStrokeView::GpuStrokeView() : state_(std::make_unique<State>()) {}
 GpuStrokeView::~GpuStrokeView() = default;
@@ -201,16 +218,16 @@ void GpuStrokeView::End() {
 
 uint64_t GpuStrokeView::TextureBytes() const noexcept {
     const State& s = *state_;
-    uint64_t bytes = 0;
-    if (s.target != 0) {
+    uint64_t bytes = s.composed.TextureBytes();
+    if (s.target) {
         bytes += static_cast<uint64_t>(s.target_size.width()) * static_cast<uint64_t>(s.target_size.height()) *
                  Gpu::kBytesPerPixel;
     }
     for (const auto& [key, tile] : s.parts) {
-        if (tile.below != 0) {
+        if (tile.below) {
             bytes += Tile::BYTE_SIZE;
         }
-        if (tile.above != 0) {
+        if (tile.above) {
             bytes += Tile::BYTE_SIZE;
         }
     }
@@ -237,6 +254,12 @@ bool GpuStrokeView::PaintOver(QPainter& painter, const Canvas& canvas, const Vie
     if (physical.isEmpty() || !s.EnsureTarget(physical_size)) {
         return false;
     }
+    // Com a vista pela placa, o resto da tela é a imagem pronta reduzida por níveis: o trecho
+    // riscado sai do mesmo jeito, senão as linhas finas mudam em volta do traço. Com a vista pelo
+    // processador (bilinear), filtrar cada parte direto é o que combina.
+    const bool view_on_gpu = CanvasGpuView::WantsGpu(view, canvas) &&
+                             Gpu::Settings::CurrentStatus().view == Gpu::Backend::OpenGl;
+    const bool composed_first = view_on_gpu && s.composed.Ensure(*s.context);
     int32_t tx_min = 0;
     int32_t tx_max = 0;
     int32_t ty_min = 0;
@@ -245,7 +268,7 @@ bool GpuStrokeView::PaintOver(QPainter& painter, const Canvas& canvas, const Vie
                                                 QRectF(wanted), tx_min, tx_max, ty_min, ty_max);
 
     QOpenGLExtraFunctions* gl = s.gl;
-    gl->glBindFramebuffer(GL_FRAMEBUFFER, s.target);
+    gl->glBindFramebuffer(GL_FRAMEBUFFER, s.target.Id());
     gl->glViewport(0, 0, physical_size.width(), physical_size.height());
     gl->glEnable(GL_SCISSOR_TEST);
     gl->glScissor(physical.x(), physical.y(), physical.width(), physical.height());
@@ -259,13 +282,17 @@ bool GpuStrokeView::PaintOver(QPainter& painter, const Canvas& canvas, const Vie
     projection.ortho(0, static_cast<float>(logical_size.width()), 0, static_cast<float>(logical_size.height()), -1, 1);
     const QMatrix4x4 transform =
         projection * QMatrix4x4(CanvasGpuView::SheetToWindow(view, canvas, logical_size, dpr));
-    const bool smooth = CanvasOverlayRenderer::NeedsSmoothFilter(view);
+    const bool smooth = !composed_first && CanvasOverlayRenderer::NeedsSmoothFilter(view);
     const Color32 paper = canvas.PaperColor();
     gl->glUniformMatrix4fv(s.transform_at, 1, GL_FALSE, transform.constData());
     gl->glUniform1f(s.tile_size_at, static_cast<float>(Tile::SIZE));
     gl->glUniform1i(s.smooth_filter_at, smooth ? 1 : 0);
     gl->glUniform1f(s.layer_opacity_at, s.sandwich.layer_opacity);
     gl->glUniform3f(s.paper_at, paper.r / Gpu::kChannelMax, paper.g / Gpu::kChannelMax, paper.b / Gpu::kChannelMax);
+    // Vista pelo processador: o contorno fica por baixo das camadas. Pela placa, por cima (adiante).
+    const QColor outline(CanvasOverlayRenderer::kPaperOutlineColor);
+    gl->glUniform3f(s.outline_at, outline.redF(), outline.greenF(), outline.blueF());
+    gl->glUniform1f(s.outline_width_at, view_on_gpu ? 0 : CanvasOverlayRenderer::kPaperOutlineWidth);
     gl->glUniform1i(s.layer_at, 0);
     gl->glUniform1i(s.below_at, 1);
     gl->glUniform1i(s.above_at, 2);
@@ -278,7 +305,7 @@ bool GpuStrokeView::PaintOver(QPainter& painter, const Canvas& canvas, const Vie
             continue;
         }
         TileParts& parts = s.PartsOf(canvas, item.tx, item.ty, smooth);
-        const GLuint textures[] = {parts.below, parts.above};
+        const GLuint textures[] = {parts.below.Id(), parts.above.Id()};
         for (int i = 0; i < 2; ++i) {
             gl->glActiveTexture(GL_TEXTURE1 + i);
             gl->glBindTexture(GL_TEXTURE_2D, textures[i]);
@@ -288,14 +315,19 @@ bool GpuStrokeView::PaintOver(QPainter& painter, const Canvas& canvas, const Vie
             }
         }
         parts.smooth = smooth;
-        gl->glUniform1i(s.has_below_at, parts.below != 0 ? 1 : 0);
-        gl->glUniform1i(s.has_above_at, parts.above != 0 ? 1 : 0);
+        gl->glUniform1i(s.has_below_at, parts.below ? 1 : 0);
+        gl->glUniform1i(s.has_above_at, parts.above ? 1 : 0);
         // O quadrado para na borda da folha: o ladrilho da ponta sobra para fora dela.
         const int32_t x = item.tx * Tile::SIZE;
         const int32_t y = item.ty * Tile::SIZE;
+        const float width = static_cast<float>(std::min<int32_t>(Tile::SIZE, canvas.Width() - x));
+        const float height = static_cast<float>(std::min<int32_t>(Tile::SIZE, canvas.Height() - y));
+        if (composed_first) {
+            s.DrawComposedTile(transform, physical_size, QRectF(x, y, width, height));
+            continue;
+        }
         gl->glUniform2f(s.origin_at, static_cast<float>(x), static_cast<float>(y));
-        gl->glUniform2f(s.extent_at, static_cast<float>(std::min<int32_t>(Tile::SIZE, canvas.Width() - x)),
-                        static_cast<float>(std::min<int32_t>(Tile::SIZE, canvas.Height() - y)));
+        gl->glUniform2f(s.extent_at, width, height);
         s.context->DrawUnitQuad();
     }
     gl->glActiveTexture(GL_TEXTURE0);
@@ -307,6 +339,16 @@ bool GpuStrokeView::PaintOver(QPainter& painter, const Canvas& canvas, const Vie
     gl->glDisable(GL_SCISSOR_TEST);
     gl->glBindFramebuffer(GL_FRAMEBUFFER, 0);
     Gpu::Settings::CountReadback(static_cast<uint64_t>(region.sizeInBytes()));
+    if (view_on_gpu) {
+        // Só onde o trecho tem ladrilho: fora dele o contorno já está na tela.
+        QPainter outline_painter(&region);
+        outline_painter.setCompositionMode(QPainter::CompositionMode_SourceAtop);
+        outline_painter.setRenderHint(QPainter::Antialiasing, true);
+        outline_painter.setTransform(CanvasGpuView::SheetToWindow(view, canvas, logical_size, dpr) *
+                                     QTransform::fromScale(dpr, dpr) *
+                                     QTransform::fromTranslate(-physical.x(), -physical.y()));
+        CanvasOverlayRenderer::DrawPaperOutline(outline_painter, canvas);
+    }
     region.setDevicePixelRatio(dpr);
     painter.drawImage(QPointF(physical.topLeft()) / dpr, region);
     return true;

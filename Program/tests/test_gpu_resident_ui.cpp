@@ -7,6 +7,7 @@
 #include "../src/brush/brush_engine.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_stroke_handler.hpp"
+#include "../src/ui/canvas/canvas_gpu_view.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/gpu/gpu_status.hpp"
 #include "event_wait.hpp"
@@ -260,6 +261,102 @@ void TestGpuRefusesWithWorkerOn() {
     std::cout << "Teste 4: placa que recusa na hora com o segundo plano ligado cai no processador na janela. OK\n";
 }
 
+// Vista afastada pela placa: riscar não pode mudar o filtro do que já estava na tela. Compara a tela
+// no meio do traço com a de depois de soltar, no mesmo documento: são o mesmo desenho, um saído da
+// camada residente e o outro da vista parada. Com linhas de 1 px, trocar de filtro salta aos olhos.
+void TestThinLinesKeepTheirFilter() {
+    constexpr int kLineStep = 9;
+    // O que sobra acima de kMaxExactViewDiff é o contorno de 1 px da folha, que o trecho riscado cobre
+    // até soltar (medido: 0,13% dos pixels, máxima 29).
+    constexpr double kMaxMean = 0.5;
+    constexpr double kMaxOutline = 0.004;
+    for (const float rotation_deg : {0.0f, 20.0f}) {
+        const std::shared_ptr<Canvas> canvas = MakeDocument(BlendMode::Normal);
+        Layer& lines = *canvas->GetLayer(4);
+        for (int y = 0; y < kSheet; ++y) {
+            for (int x = (y / 3) % kLineStep; x < kSheet; x += kLineStep) {
+                lines.Grid().GetOrCreateTile(x / Tile::SIZE, y / Tile::SIZE)
+                    ->Data()[(y % Tile::SIZE) * Tile::SIZE + x % Tile::SIZE] = Color32(10, 10, 20, 255);
+            }
+        }
+        lines.BumpRevision();
+        Gpu::Settings::Configure(true, true);
+        StrokeView view(canvas, 0.3f, rotation_deg);
+        view.Send(QEvent::MouseButtonPress, PointAt(0), Qt::LeftButton);
+        for (int i = 1; i <= kEvents; ++i) {
+            view.Send(QEvent::MouseMove, PointAt(i), Qt::LeftButton);
+        }
+        const bool resident = CanvasStrokeHandler::ResidentAccelerator(view.widget) != nullptr;
+        const bool view_on_gpu = Gpu::Settings::CurrentStatus().view == Gpu::Backend::OpenGl;
+        const QImage during = view.Screen();
+        view.Send(QEvent::MouseButtonRelease, PointAt(kEvents), Qt::NoButton);
+        const Diff diff = Compare(during, view.Screen());
+        Gpu::Settings::Configure(false, false);
+        std::cout << "  linhas finas a 30%, giro " << rotation_deg << ": do traco para o solto, media " << diff.mean
+                  << ", maxima " << diff.max << ", " << diff.share_over * 100 << "% acima de " << kMaxExactViewDiff
+                  << "\n";
+        assert(resident && view_on_gpu);
+        assert(diff.mean < kMaxMean && diff.share_over <= kMaxOutline);
+    }
+    std::cout << "Teste 5: riscar com a vista afastada nao muda o filtro da tela. OK\n";
+}
+
+// Riscar em cima da borda da folha não pode apagar o contorno dela, com a vista de cada lado e o
+// papel aparecendo (é por baixo das camadas que o caminho do processador o desenha). Compara o meio
+// do traço com a tela de depois de soltar, só na faixa em volta da borda.
+void TestSheetOutlineStays() {
+    constexpr int kBandPx = 2;
+    // Medido sem o contorno: média de 7 a 28 níveis na faixa; com ele, de 0,3 a 1,6.
+    constexpr double kMaxBandMean = 3;
+    double worst = 0;
+    struct Case { bool view_on_gpu; float zoom; float rotation_deg; };
+    for (const Case& c : {Case{false, 1.0f, 0.0f}, Case{false, 2.0f, 0.0f}, Case{false, 1.0f, 20.0f},
+                          Case{true, 0.5f, 0.0f}, Case{true, 1.0f, 20.0f}}) {
+        const auto canvas = std::make_shared<Canvas>(kSheet, kSheet, 300.0);
+        Gpu::Settings::Configure(c.view_on_gpu, true);
+        StrokeView view(canvas, c.zoom, c.rotation_deg);
+        // A borda esquerda da folha no centro da janela; o traço corre ao longo dela.
+        const QPointF center(kWindowW / 2.0, kWindowH / 2.0);
+        const auto on_window = [&](double sheet_y) {
+            return CanvasGpuView::SheetToWindow(view.widget.GetViewState(), *canvas, QSize(kWindowW, kWindowH))
+                .map(QPointF(0, sheet_y));
+        };
+        view.widget.SetPan(0, kSheet / 2.0f);   // o ponto da folha que fica no centro da janela
+        QApplication::processEvents();
+        const QPointF along = (on_window(kSheet / 2.0 + 1) - on_window(kSheet / 2.0)) / c.zoom;   // 1 px da janela
+        const auto at = [&](double t) { return center + along * t; };
+        const QImage idle = view.Screen();
+        view.Send(QEvent::MouseButtonPress, at(-60), Qt::LeftButton);
+        for (int i = 1; i <= kEvents; ++i) {
+            view.Send(QEvent::MouseMove, at(-60 + 120.0 * i / kEvents), Qt::LeftButton);
+        }
+        const bool resident = CanvasStrokeHandler::ResidentAccelerator(view.widget) != nullptr;
+        const bool view_active = Gpu::Settings::CurrentStatus().view == Gpu::Backend::OpenGl;
+        const QImage during = view.Screen();
+        view.Send(QEvent::MouseButtonRelease, at(60), Qt::NoButton);
+        const QImage after = view.Screen();
+        Gpu::Settings::Configure(false, false);
+        double total = 0;
+        int count = 0;
+        const QPointF across(-along.y(), along.x());
+        for (int t = -60; t <= 60; ++t) {
+            for (int side = -kBandPx; side <= kBandPx; ++side) {
+                const QPoint p = (at(t) + across * side).toPoint();
+                total += std::abs(qGray(during.pixel(p)) - qGray(after.pixel(p)));
+                ++count;
+            }
+        }
+        std::cout << "  contorno, vista " << (c.view_on_gpu ? "placa" : "processador") << ", " << c.zoom * 100
+                  << "%, giro " << c.rotation_deg << ": media na borda " << total / count << std::endl;
+        assert((on_window(kSheet / 2.0) - center).manhattanLength() < 1);
+        assert(resident && view_active == c.view_on_gpu);
+        assert(during != idle);
+        worst = std::max(worst, total / count);
+    }
+    assert(worst < kMaxBandMean);
+    std::cout << "Teste 6: o contorno da folha continua na tela durante o traco. OK\n";
+}
+
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
     // O teste compara o processador com a placa: com a placa forçada pelo ambiente não há o que comparar.
@@ -291,6 +388,8 @@ int main(int argc, char** argv) {
         std::cout << "Teste 2: com modo de mesclagem acima o traco sai do modo residente e a tela segue certa. OK\n";
         TestGpuGoesBeforeWorker();
         TestGpuRefusesWithWorkerOn();
+        TestThinLinesKeepTheirFilter();
+        TestSheetOutlineStays();
     }
     std::cout << "GpuResidentUi: OK\n";
     return 0;

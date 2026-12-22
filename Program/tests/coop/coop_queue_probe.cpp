@@ -22,6 +22,7 @@
 #include <QElapsedTimer>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -113,8 +114,9 @@ void PasteWholeSheet(CoopSession& session, int32_t layer_id, uint32_t seed) {
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    const int kbit = argc > 1 ? std::atoi(argv[1]) : kDefaultKbit;
-    const int delay_ms = argc > 2 ? std::atoi(argv[2]) : kDefaultDelayMs;
+    const bool smoke = argc > 1 && std::strcmp(argv[1], "--smoke") == 0;
+    const int kbit = argc > 1 && !smoke ? std::atoi(argv[1]) : kDefaultKbit;
+    const int delay_ms = argc > 2 && !smoke ? std::atoi(argv[2]) : kDefaultDelayMs;
 
     auto doc = std::make_shared<Canvas>(kCanvasSize, kCanvasSize, 300.0);
     FillNoise(*doc->GetLayer(0), 1);
@@ -139,13 +141,26 @@ int main(int argc, char** argv) {
     QObject::connect(&guest, &CoopClient::joined, [&]() { joined = true; });
     ClientConfig guest_cfg;
     guest_cfg.host = "127.0.0.1";
-    guest_cfg.port = link.Port();
+    guest_cfg.port = smoke ? host.ServerPort() : link.Port();
     guest_cfg.nick = "Convidado";
     guest_cfg.password = kPassword;
     guest.Connect(guest_cfg);
     if (!WaitUntil([&]() { return joined; })) {
         std::printf("o convidado nao entrou\n");
         return 1;
+    }
+    if (smoke) {
+        PenStroke(guest, layer_id, 0);
+        bool same = false;
+        QElapsedTimer timer;
+        timer.start();
+        while (!same && timer.elapsed() < 10000) {
+            DrawTest::PumpEventsFor(2);
+            same = TestHash::HashCanvasPixels(*doc) == TestHash::HashCanvasPixels(*guest.Document());
+        }
+        host.Leave();
+        std::printf("coop_queue_probe smoke: %s\n", same ? "documentos iguais" : "DIVERGIU");
+        return same ? 0 : 1;
     }
 
     // Espera o fio ficar quieto e devolve quando o último byte passou.

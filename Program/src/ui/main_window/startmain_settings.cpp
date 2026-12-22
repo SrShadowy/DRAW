@@ -4,7 +4,7 @@
 #include "startmain.h"
 #include "../gpu/gpu_devices.hpp"
 #include "../gpu/gpu_status.hpp"
-#include "../brush_gpu/gpu_dab_accelerator.hpp"
+#include "../gpu/gpu_dab_accelerator.hpp"
 #include "../canvas/canvas_gpu_view.hpp"
 #include "../common/wintab_support.hpp"
 #include "../dialogs/update_checker.hpp"

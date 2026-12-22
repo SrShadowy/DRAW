@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gpu_context.hpp"
+#include "gpu_handles.hpp"
 #include "gpu_status.hpp"
 #include "../../core/canvas/view_state.hpp"
 #include "../../core/tiles/sparse_grid.hpp"
@@ -50,7 +51,6 @@ struct TileRegion {
     int32_t y1 = 0;
 };
 
-inline constexpr int64_t kBytesPerMegabyte = int64_t{1} << 20;
 // A memória de vídeo tem um teto único no contexto da placa (`Gpu::Context::MemoryBudgetBytes`):
 // a sessão confere a camada + ferramenta + o que a vista já segura contra ele.
 // Abaixo disto a cópia de volta aos ladrilhos não compensa abrir a região paralela (medido:
@@ -105,13 +105,16 @@ public:
     [[nodiscard]] QOpenGLExtraFunctions* Gl() noexcept { return gl_; }
     [[nodiscard]] int32_t Width() const noexcept { return sheet_w_; }
     [[nodiscard]] int32_t Height() const noexcept { return sheet_h_; }
-    [[nodiscard]] GLuint LayerTexture() const noexcept { return layer_; }
+    [[nodiscard]] GLuint LayerTexture() const noexcept { return layer_.Id(); }
 
     // Envia os ladrilhos de `box` que ainda não foram nesta sessão (ladrilho que não existe =
     // transparente). Tudo que um passo for LER ou ESCREVER na camada tem de passar por aqui antes.
     void UploadTiles(const Box& box);
     // A camada vira o alvo do desenho, com o visor do tamanho da folha.
     void BindLayerTarget();
+    // Garante, antes do primeiro passo, a cópia de trecho com pelo menos `side` de lado (no máximo a
+    // folha) e a de um pixel: no meio da operação não há mais o que a placa possa recusar.
+    [[nodiscard]] bool ReserveCopies(int64_t side);
     // Copia `box` da camada, como está agora, para o canto de uma textura auxiliar e a devolve
     // (0 = a placa recusou). Para o passo que precisa do destino de antes de pintar.
     [[nodiscard]] GLuint CopyBox(const Box& box);
@@ -138,22 +141,24 @@ public:
 
 private:
     [[nodiscard]] bool EnsureLayer();
+    [[nodiscard]] bool EnsureBoxCopy(int32_t side);
+    [[nodiscard]] bool EnsurePixelCopy();
 
     Context* context_ = nullptr;
     QOpenGLExtraFunctions* gl_ = nullptr;
     SparseGrid* grid_ = nullptr;
     int32_t sheet_w_ = 0;
     int32_t sheet_h_ = 0;
-    GLuint layer_ = 0;
-    GLuint layer_target_ = 0;
+    Texture layer_;
+    Framebuffer layer_target_;
     int32_t layer_w_ = 0;
     int32_t layer_h_ = 0;
     std::unordered_set<uint64_t> uploaded_;   // ladrilhos da camada já na placa nesta sessão
-    GLuint box_copy_ = 0;
-    GLuint box_target_ = 0;
+    Texture box_copy_;
+    Framebuffer box_target_;
     int32_t box_side_ = 0;
-    GLuint pixel_copy_ = 0;                                // 1×1, para ReadPixel
-    GLuint pixel_target_ = 0;
+    Texture pixel_copy_;                                   // 1×1, para ReadPixel
+    Framebuffer pixel_target_;
     Box pending_;                                          // o que a placa pintou e os ladrilhos ainda não têm
     std::unordered_map<uint64_t, TileRegion> ahead_;
     std::vector<uint8_t> readback_;

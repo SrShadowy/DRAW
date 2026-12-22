@@ -5,6 +5,7 @@
 // ser os do traço pintado na hora.
 #include "../src/ui/canvas/canvas_busy_overlay.hpp"
 #include "../src/ui/canvas/canvas_stroke_handler.hpp"
+#include "../src/ui/gpu/gpu_status.hpp"
 #include "stroke_queue_fixture.hpp"
 
 #include <QElapsedTimer>
@@ -448,6 +449,9 @@ void TestShortStrokeAfterHeavyOneShowsNoSilhouette() {
 } // namespace
 
 int main(int argc, char** argv) {
+    // Este teste é do caminho do processador (pincelada em segundo plano): com a placa
+    // forçada pelo ambiente o traço não passa por ele. Lido uma vez por processo: antes de tudo.
+    qunsetenv(Gpu::kStampEnvironmentVariable);
     QApplication app(argc, argv);
     qputenv(kWorkerEnv, "1");
     TestGiantStrokeRunsOffTheWindowThread();

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../../brush/dab_accelerator.hpp"
-#include "../gpu/gpu_status.hpp"
+#include "gpu_status.hpp"
 #include "../../core/canvas/view_state.hpp"
 #include <QRect>
 #include <QSize>

@@ -20,6 +20,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <unordered_map>
 #include <vector>
 
@@ -155,8 +156,7 @@ void Report(const char* name, const Layer& layer, const Snapshot& before) {
 } // namespace
 
 int main(int argc, char** argv) {
-    (void)argc;
-    (void)argv;
+    const bool smoke = argc > 1 && std::strcmp(argv[1], "--smoke") == 0;
     std::printf("Peso de um commit por participante (ladrilho de %d px, %zu bytes sem compactar)\n",
                 Tile::SIZE, static_cast<size_t>(Tile::BYTE_SIZE));
 
@@ -164,6 +164,9 @@ int main(int argc, char** argv) {
     Snapshot before = Take(*blank.GetLayer(0));
     Stroke(blank, Pen(), Color32(20, 20, 20, 255), Vec2(300, 300), Vec2(1100, 800));
     Report("caneta 12 px, camada vazia", *blank.GetLayer(0), before);
+    if (smoke) {
+        return 0;
+    }
 
     Canvas painted(kCanvasSize, kCanvasSize, 300.0);
     PaintBackground(painted);

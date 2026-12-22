@@ -18,13 +18,6 @@ namespace {
 constexpr int kGlMajor = 3;
 constexpr int kGlMinor = 3;
 constexpr int kLogBytes = 512;
-constexpr uint64_t kBytesPerKilobyte = 1024;
-constexpr uint64_t kBytesPerMegabyte = uint64_t{1} << 20;
-// Reserva para o driver e para o sistema: o DRAW usa até 3/4 da memória dedicada lida da placa.
-constexpr uint64_t kBudgetNumerator = 3;
-constexpr uint64_t kBudgetDenominator = 4;
-// Sem extensão que informe a memória da placa, o teto conservador de uma sessão.
-constexpr uint64_t kDefaultMemoryBudgetBytes = uint64_t{1536} << 20;
 constexpr GLenum kNumExtensions = 0x821D;
 constexpr GLenum kExtensions = 0x1F03;
 constexpr GLenum kGpuMemoryDedicatedNvx = 0x9047;
@@ -43,9 +36,6 @@ bool HasExtension(QOpenGLExtraFunctions* gl, const char* wanted) {
     }
     return false;
 }
-
-// Fração de `bytes` que o DRAW pode usar, deixando a reserva do sistema e do driver.
-uint64_t WithReserve(uint64_t bytes) noexcept { return bytes / kBudgetDenominator * kBudgetNumerator; }
 
 // Um valor em KB que o driver informa por glGetIntegerv; 0 se não vier nada.
 uint64_t QueryKilobytes(QOpenGLExtraFunctions* gl, GLenum what) {
@@ -71,14 +61,6 @@ GLuint Compile(QOpenGLExtraFunctions* gl, GLenum type, const char* source) {
 }
 
 } // namespace
-
-uint64_t MemoryBudget(uint64_t total, std::optional<uint64_t> free_now, uint64_t held) noexcept {
-    if (total == 0) {
-        return kDefaultMemoryBudgetBytes;
-    }
-    const uint64_t of_total = WithReserve(total);
-    return free_now ? std::min(of_total, held + *free_now) : of_total;
-}
 
 bool Context::WasCreated() noexcept { return creation_tried; }
 
@@ -246,7 +228,7 @@ GLuint Context::MakeTarget(GLuint first, GLuint second) {
         const GLenum outputs[] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
         gl_->glDrawBuffers(2, outputs);
     }
-    if (gl_->glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+    if (refuse_targets_ || gl_->glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         gl_->glDeleteFramebuffers(1, &target);
         return 0;
     }

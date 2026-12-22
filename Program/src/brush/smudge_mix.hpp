@@ -7,6 +7,12 @@
 
 namespace Draw {
 
+struct BrushParams;
+
+// Lado do patch do dedo em pixels: cobre o maior dab possível do traço (tamanho máximo, ponta
+// rotacionada). Não muda durante o traço (brush_engine_smudge.cpp).
+[[nodiscard]] int32_t SmudgePatchExtent(const BrushParams& params) noexcept;
+
 // Tinta no espaço de mistura, ponderada pela quantidade: c = a · EncodeMix(cor), a em [0, 1].
 struct MixInk {
     MixVector c{};

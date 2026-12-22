@@ -5,7 +5,7 @@
 namespace Draw {
 
 // Constantes da matemática de pixel compartilhadas entre o carimbo do processador e o da placa
-// (o GLSL é gerado a partir daqui em ui/brush_gpu/gpu_dab_shaders.hpp). Mudar uma curva ou um
+// (o GLSL é gerado a partir daqui em ui/gpu/gpu_dab_shaders.hpp). Mudar uma curva ou um
 // hash exige editar só este lugar; o shader acompanha.
 inline constexpr float kSrgbByteMax = 255.0f;
 inline constexpr double kChannelMax = 255.0;

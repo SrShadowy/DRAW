@@ -759,6 +759,13 @@ void ComparePixels(GpuStamper& gpu, const std::vector<uint8_t>& sheet_pixels, do
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
+    if (argc > 1 && std::strcmp(argv[1], "--smoke") == 0) {
+        const std::vector<uint8_t> blank(static_cast<size_t>(kSheetW) * kSheetH * 4, 0);
+        GpuStamper gpu;
+        const bool has_gpu = gpu.Init(blank);
+        std::printf("stamp_gpu_probe smoke: placa %s\n", has_gpu ? gpu.RendererName() : "indisponivel");
+        return 0;
+    }
     Canvas canvas(kSheetW, kSheetH, 300.0);
     FillSheet(canvas);
     const std::vector<uint8_t> sheet_pixels = FlattenLayer(canvas);

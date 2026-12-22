@@ -3,14 +3,14 @@
 // tabelas), então a comparação é por tolerância: diferença média e máxima por canal. O que é exato:
 // a placa repetida dá sempre o mesmo documento, e um pincel que o acelerador não aceita sai igual
 // ao de sempre. Sem OpenGL na plataforma o teste confere só essa última parte.
-#include "../src/ui/gpu/gpu_context.hpp"
 #include "../src/brush/brush_engine.hpp"
 #include "../src/core/canvas/canvas.hpp"
-#include "../src/ui/brush_gpu/gpu_dab_accelerator.hpp"
-#include "../src/ui/brush_gpu/gpu_dab_blur_shader.hpp"
-#include "../src/ui/brush_gpu/gpu_dab_paint_shader.hpp"
-#include "../src/ui/brush_gpu/gpu_dab_shaders.hpp"
-#include "../src/ui/brush_gpu/gpu_dab_smudge_shader.hpp"
+#include "../src/ui/gpu/gpu_context.hpp"
+#include "../src/ui/gpu/gpu_dab_accelerator.hpp"
+#include "../src/ui/gpu/gpu_dab_blur_shader.hpp"
+#include "../src/ui/gpu/gpu_dab_paint_shader.hpp"
+#include "../src/ui/gpu/gpu_dab_shaders.hpp"
+#include "../src/ui/gpu/gpu_dab_smudge_shader.hpp"
 #include "canvas_pixel_hash.hpp"
 #include "heavy_stroke_scene.hpp"
 
@@ -43,15 +43,14 @@ constexpr double kMaxBlurMeanDiff = 0.2;
 constexpr int kMaxBlurChannelDiff = 8;
 // Borda do Desfoque com um ladrilho que nunca existiu: o processador usa o próprio pixel como
 // vizinho ausente; a placa usa transparente. A diferença fica no contorno do ladrilho; o teto é
-// próprio e medido neste caso (docs/GPU.md §3.11).
+// próprio e medido neste caso (docs/GPU.md §4.2).
 constexpr double kMaxBlurEdgeMeanDiff = 0.5;
 constexpr int kMaxBlurEdgeChannelDiff = 8;
 constexpr int kBlurEdgeSheet = 512;   // 2 × 2 ladrilhos, só um pintado
 constexpr int kBlurEdgePoints = 12;
 constexpr double kCoarsePatchBrushPx = 2400;   // acima de 2048 px o patch vira blocos de 2×2
-
-// Os seis pincéis são medidos antes de o teste decidir: a saída mostra todos, não só o primeiro.
-bool g_all_close = true;
+// Até este alfa (de 255) a cor do pixel não é comparada.
+constexpr int kBarelyVisibleAlpha = 2;
 
 // Quadro em andamento: faixas de cor opacas, um trecho semitransparente e um canto vazio.
 std::shared_ptr<Canvas> MakeSheet() {
@@ -115,24 +114,24 @@ struct Result {
     bool deferred = false;
 };
 
-// O que o documento tem além do pincel e que muda a conta do carimbo.
+// O que o documento tem além do pincel e que muda a conta do carimbo. Passado explicitamente por
+// teste: antes era um global e um teste deixava o cenário para o seguinte.
 enum class Setup {
     Plain,
     LockedAlpha,     // camada com a transparência travada
     RectSelection,   // seleção retangular no meio da folha
     MaskSelection,   // seleção por máscara (um losango)
 };
-Setup g_setup = Setup::Plain;
 
-void ApplySetup(Canvas& canvas) {
+void ApplySetup(Canvas& canvas, Setup setup) {
     const int32_t quarter = kSheet / 4;
-    if (g_setup == Setup::LockedAlpha) {
+    if (setup == Setup::LockedAlpha) {
         canvas.ActiveLayer()->SetLockTransparency(true);
     }
-    if (g_setup == Setup::RectSelection) {
+    if (setup == Setup::RectSelection) {
         canvas.GetSelection().SelectRect(RectI(quarter, quarter, kSheet - quarter, kSheet - quarter));
     }
-    if (g_setup == Setup::MaskSelection) {
+    if (setup == Setup::MaskSelection) {
         const double mid = kSheet / 2;
         const double reach = kSheet / 2 - quarter / 2;
         canvas.GetSelection().SelectPolygon(
@@ -167,14 +166,12 @@ Result PaintOn(Canvas& canvas, const BrushParams& params, DabAccelerator* accele
 }
 
 // `resident`: a camada fica só na placa durante o traço e os ladrilhos recebem tudo no fim.
-Result Paint(const BrushParams& params, DabAccelerator* accelerator, GpuDabAccelerator* resident = nullptr) {
+Result Paint(const BrushParams& params, DabAccelerator* accelerator, GpuDabAccelerator* resident = nullptr,
+             Setup setup = Setup::Plain) {
     const std::shared_ptr<Canvas> canvas = MakeSheet();
-    ApplySetup(*canvas);
+    ApplySetup(*canvas, setup);
     return PaintOn(*canvas, params, accelerator, resident, PointAt, kStrokePoints);
 }
-
-// Até este alfa (de 255) a cor do pixel não é comparada.
-constexpr int kBarelyVisibleAlpha = 2;
 
 struct Diff {
     double mean = 0;
@@ -242,30 +239,6 @@ BrushParams PaintBrush(const char* preset_id, double size, ColorMixMode mix) {
     return params;
 }
 
-bool CheckClose(const char* name, const BrushParams& params, GpuDabAccelerator& gpu,
-                const std::vector<uint8_t>& before, double max_mean = kMaxMeanDiff, int max_channel = kMaxChannelDiff) {
-    const Result by_cpu = Paint(params, nullptr);
-    const Result by_gpu = Paint(params, &gpu);
-    assert(!by_cpu.accelerated);
-    if (!by_gpu.accelerated) {
-        std::cout << "  " << name << ": a placa recusou o traco (sem OpenGL?): comparacao pulada\n";
-        return false;
-    }
-    const Result again = Paint(params, &gpu);
-    assert(again.pixels == by_gpu.pixels);   // a placa repetida dá o mesmo documento
-    // Camada residente: os mesmos programas, só a hora de devolver os pixels muda. O documento tem
-    // de ser idêntico ao do traço que devolve a cada passo.
-    const Result kept = Paint(params, &gpu, &gpu);
-    assert(kept.accelerated && kept.resident && kept.deferred);
-    assert(!by_gpu.resident && !by_gpu.deferred);
-    assert(kept.pixels == by_gpu.pixels);
-    const Diff diff = Compare(by_cpu.pixels, by_gpu.pixels, before);
-    std::cout << "  " << name << ": " << diff.touched << " pixels tocados, diferenca media " << diff.mean
-              << ", maxima " << diff.max << "\n";
-    g_all_close = g_all_close && diff.touched > 0 && diff.mean < max_mean && diff.max <= max_channel;
-    return true;
-}
-
 // Folha 512×512 com só o ladrilho da direita (1,0) pintado: o da esquerda nunca existiu.
 std::shared_ptr<Canvas> MakeBlurEdgeSheet() {
     auto canvas = std::make_shared<Canvas>(kBlurEdgeSheet, kBlurEdgeSheet, 300.0);
@@ -292,35 +265,38 @@ Result PaintBlurEdge(const BrushParams& params, DabAccelerator* accelerator) {
     return PaintOn(*canvas, params, accelerator, nullptr, BlurEdgePointAt, kBlurEdgePoints);
 }
 
-// A seleção é editada entre dois traços na mesma folha e com o mesmo acelerador: a máscara da
-// placa tem de ser reenviada, não reaproveitada do primeiro traço.
-void TestSelectionEditedBetweenStrokes(GpuDabAccelerator& gpu) {
-    const BrushParams params = OilReal(300);
-    auto cpu_canvas = MakeSheet();
-    auto gpu_canvas = MakeSheet();
-    const double mid = kSheet / 2;
-    const double reach = kSheet * 0.2;
-    for (Canvas* canvas : {cpu_canvas.get(), gpu_canvas.get()}) {
-        const double cx = kSheet * 0.3;
-        canvas->GetSelection().SelectPolygon(
-            {Vec2(cx, mid - reach), Vec2(cx + reach, mid), Vec2(cx, mid + reach), Vec2(cx - reach, mid)},
-            kSheet, kSheet);
+// Estado de um cenário do GpuDab: um acelerador, a folha de referência e o resultado acumulado dos
+// seis pincéis. Fica no main como um objeto local; cada teste recebe o mesmo estado de propósito
+// (o acelerador guarda camada e programas entre traços), mas nenhum cenário vaza para o outro.
+struct Harness {
+    GpuDabAccelerator gpu;
+    std::vector<uint8_t> before = Flatten(*MakeSheet());
+    bool all_close = true;
+
+    bool CheckClose(const char* name, const BrushParams& params, Setup setup = Setup::Plain,
+                    double max_mean = kMaxMeanDiff, int max_channel = kMaxChannelDiff) {
+        const Result by_cpu = Paint(params, nullptr, nullptr, setup);
+        const Result by_gpu = Paint(params, &gpu, nullptr, setup);
+        assert(!by_cpu.accelerated);
+        if (!by_gpu.accelerated) {
+            std::cout << "  " << name << ": a placa recusou o traco (sem OpenGL?): comparacao pulada\n";
+            return false;
+        }
+        const Result again = Paint(params, &gpu, nullptr, setup);
+        assert(again.pixels == by_gpu.pixels);   // a placa repetida dá o mesmo documento
+        // Camada residente: os mesmos programas, só a hora de devolver os pixels muda. O documento
+        // tem de ser idêntico ao do traço que devolve a cada passo.
+        const Result kept = Paint(params, &gpu, &gpu, setup);
+        assert(kept.accelerated && kept.resident && kept.deferred);
+        assert(!by_gpu.resident && !by_gpu.deferred);
+        assert(kept.pixels == by_gpu.pixels);
+        const Diff diff = Compare(by_cpu.pixels, by_gpu.pixels, before);
+        std::cout << "  " << name << ": " << diff.touched << " pixels tocados, diferenca media " << diff.mean
+                  << ", maxima " << diff.max << "\n";
+        all_close = all_close && diff.touched > 0 && diff.mean < max_mean && diff.max <= max_channel;
+        return true;
     }
-    const Result first_cpu = PaintOn(*cpu_canvas, params, nullptr, nullptr, PointAt, kStrokePoints);
-    const Result first_gpu = PaintOn(*gpu_canvas, params, &gpu, nullptr, PointAt, kStrokePoints);
-    assert(!first_cpu.accelerated && first_gpu.accelerated);
-    const double shift = kSheet * 0.35;
-    cpu_canvas->GetSelection().Translate(static_cast<int32_t>(shift), 0);
-    gpu_canvas->GetSelection().Translate(static_cast<int32_t>(shift), 0);
-    const Result second_cpu = PaintOn(*cpu_canvas, params, nullptr, nullptr, PointAt, kStrokePoints);
-    const Result second_gpu = PaintOn(*gpu_canvas, params, &gpu, nullptr, PointAt, kStrokePoints);
-    assert(second_gpu.accelerated);
-    const Diff diff = Compare(second_cpu.pixels, second_gpu.pixels, Flatten(*MakeSheet()));
-    std::cout << "  selecao editada entre dois tracos: " << diff.touched << " pixels tocados, diferenca media "
-              << diff.mean << ", maxima " << diff.max << "\n";
-    g_all_close = g_all_close && diff.touched > 0 && diff.mean < kMaxMeanDiff && diff.max <= kMaxChannelDiff;
-    std::cout << "Teste 8: selecao editada entre dois tracos reenvia a mascara. OK\n";
-}
+};
 
 // O GLSL sai das constantes do motor: nenhum token sobrou sem substituição e o dither é o mesmo
 // hash de brush_tile_stamper_math.hpp.
@@ -339,7 +315,229 @@ void TestShaderSources() {
     assert(GpuDab::BlurFragment().find("blur_mode") == std::string::npos);
     assert(GpuDab::PaintFragment(false).find("paint_mode") == std::string::npos);
     assert(GpuDab::SmudgePlainDepositFragment().find("plain_ink") == std::string::npos);
-    std::cout << "Teste 0: shaders gerados das constantes do motor, um programa por familia. OK\n";
+    std::cout << "Teste shaders: gerados das constantes do motor, um programa por familia. OK\n";
+}
+
+void TestUnsupportedBrush(Harness& h) {
+    // Pincel que o acelerador não aceita (a Renda, que é fita): o motor nem tenta, e o documento é o de sempre.
+    BrushParams pen = DrawTest::HeavyStroke::PresetAt("builtin_lace_ribbon", 60);
+    const Result pen_plain = Paint(pen, nullptr);
+    const Result pen_offered = Paint(pen, &h.gpu);
+    assert(!pen_offered.accelerated);
+    assert(pen_offered.pixels == pen_plain.pixels);
+    std::cout << "Teste pincel fora do acelerador: sai igual ao de sempre. OK\n";
+}
+
+// Primeiro cenário com a placa; devolve false se a placa não existe (sem OpenGL).
+bool TestSmudgeDeposit(Harness& h) {
+    const bool ran = h.CheckClose("Oleo Real 120 px (ponta e textura)", OilReal(120));
+    if (!ran) {
+        return false;
+    }
+    h.CheckClose("Oleo Real 420 px (ponta e textura)", OilReal(420));
+    h.CheckClose("pigmento 300 px, ponta redonda", PlainSmudge(300, ColorMixMode::Pigment));
+    h.CheckClose("perceptual 300 px, ponta redonda", PlainSmudge(300, ColorMixMode::Perceptual));
+    h.CheckClose("regular com tinta 300 px", PlainSmudge(300, ColorMixMode::Regular));
+    h.CheckClose("Oleo Real 2400 px (patch em blocos, maior que a folha)", OilReal(kCoarsePatchBrushPx));
+    assert(h.all_close);
+    std::cout << "Teste carimbo pela placa: perto do processador em 6 pinceis. OK\n";
+    return true;
+}
+
+void TestTipMix(Harness& h) {
+    h.CheckClose("Borrao de Oleo 120 px (mistura na ponta)", OilSmudge(120));
+    h.CheckClose("Borrao de Oleo 420 px (mistura na ponta)", OilSmudge(420));
+    h.CheckClose("Borrao de Oleo 2400 px (patch em blocos)", OilSmudge(kCoarsePatchBrushPx));
+    assert(h.all_close);
+    std::cout << "Teste mistura dentro da ponta: perto do processador. OK\n";
+}
+
+void TestPlainFinger(Harness& h) {
+    h.CheckClose("Borrao (dedo simples) 120 px", PlainFinger(120));
+    h.CheckClose("Borrao (dedo simples) 420 px", PlainFinger(420));
+    h.CheckClose("Borrao (dedo simples) 2400 px (patch em blocos)", PlainFinger(kCoarsePatchBrushPx));
+    h.CheckClose("transparencia travada, Borrao 300 px", PlainFinger(300), Setup::LockedAlpha);
+    h.CheckClose("selecao por mascara, Borrao 300 px", PlainFinger(300), Setup::MaskSelection);
+    assert(h.all_close);
+    std::cout << "Teste dedo sem mistura: perto do processador. OK\n";
+}
+
+void TestCarryInk(Harness& h) {
+    h.CheckClose("Pincel de Tinta 120 px", InkBrush(120, BrushPaintMode::Color));
+    h.CheckClose("Pincel de Tinta 420 px", InkBrush(420, BrushPaintMode::Color));
+    h.CheckClose("Pincel de Tinta 420 px, modo Pincel", InkBrush(420, BrushPaintMode::Brush));
+    h.CheckClose("Pincel de Tinta 420 px, modo Aquarela", InkBrush(420, BrushPaintMode::WaterColor));
+    h.CheckClose("transparencia travada, Pincel de Tinta 300 px", InkBrush(300, BrushPaintMode::Color), Setup::LockedAlpha);
+    assert(h.all_close);
+    std::cout << "Teste pincel que carrega tinta: perto do processador. OK\n";
+}
+
+void TestBlur(Harness& h) {
+    h.CheckClose("Desfoque 120 px", BlurBrush(120), Setup::Plain, kMaxBlurMeanDiff, kMaxBlurChannelDiff);
+    h.CheckClose("Desfoque 420 px", BlurBrush(420), Setup::Plain, kMaxBlurMeanDiff, kMaxBlurChannelDiff);
+    h.CheckClose("Desfoque 2400 px", BlurBrush(kCoarsePatchBrushPx), Setup::Plain, kMaxBlurMeanDiff, kMaxBlurChannelDiff);
+    h.CheckClose("transparencia travada, Desfoque 300 px", BlurBrush(300), Setup::LockedAlpha, kMaxBlurMeanDiff,
+                 kMaxBlurChannelDiff);
+    h.CheckClose("selecao por mascara, Desfoque 300 px", BlurBrush(300), Setup::MaskSelection, kMaxBlurMeanDiff,
+                 kMaxBlurChannelDiff);
+    assert(h.all_close);
+    std::cout << "Teste Desfoque: perto do processador (tolerancia propria). OK\n";
+}
+
+void TestPaintModes(Harness& h) {
+    // Com a mistura Regular o acelerador recusa (o processador é mais rápido) e o documento é o de sempre.
+    const BrushParams plain_pen = PaintBrush("builtin_pen", 300, ColorMixMode::Regular);
+    const Result pen_by_gpu = Paint(plain_pen, &h.gpu);
+    assert(!pen_by_gpu.accelerated && pen_by_gpu.pixels == Paint(plain_pen, nullptr).pixels);
+    for (const ColorMixMode mix : {ColorMixMode::Pigment, ColorMixMode::Perceptual}) {
+        const char* space = mix == ColorMixMode::Pigment ? "pigmento" : "perceptual";
+        for (const char* preset : {"builtin_pen", "builtin_oil", "builtin_water", "builtin_marker"}) {
+            h.CheckClose((std::string(preset) + " 300 px, " + space).c_str(), PaintBrush(preset, 300, mix));
+        }
+    }
+    h.CheckClose("aquarela 2400 px, pigmento", PaintBrush("builtin_water", kCoarsePatchBrushPx, ColorMixMode::Pigment));
+    h.CheckClose("transparencia travada, aquarela 300 px pigmento",
+                 PaintBrush("builtin_water", 300, ColorMixMode::Pigment), Setup::LockedAlpha);
+    h.CheckClose("transparencia travada, marcador 300 px pigmento",
+                 PaintBrush("builtin_marker", 300, ColorMixMode::Pigment), Setup::LockedAlpha);
+    h.CheckClose("selecao por mascara, pincel oleo 300 px",
+                 PaintBrush("builtin_oil", 300, ColorMixMode::Perceptual), Setup::MaskSelection);
+    assert(h.all_close);
+    std::cout << "Teste modos de pintura: perto do processador. OK\n";
+}
+
+void TestLockedAlphaAndSelection(Harness& h) {
+    h.CheckClose("transparencia travada, Oleo Real 420 px", OilReal(420), Setup::LockedAlpha);
+    h.CheckClose("selecao retangular, Oleo Real 420 px", OilReal(420), Setup::RectSelection);
+    h.CheckClose("selecao por mascara, Oleo Real 420 px", OilReal(420), Setup::MaskSelection);
+    h.CheckClose("selecao por mascara, Borrao de Oleo 300 px", OilSmudge(300), Setup::MaskSelection);
+    assert(h.all_close);
+    std::cout << "Teste trava de transparencia e selecao: perto do processador. OK\n";
+}
+
+// A seleção é editada entre dois traços na mesma folha e com o mesmo acelerador: a máscara da
+// placa tem de ser reenviada, não reaproveitada do primeiro traço.
+void TestSelectionEdited(Harness& h) {
+    const BrushParams params = OilReal(300);
+    auto cpu_canvas = MakeSheet();
+    auto gpu_canvas = MakeSheet();
+    const double mid = kSheet / 2;
+    const double reach = kSheet * 0.2;
+    for (Canvas* canvas : {cpu_canvas.get(), gpu_canvas.get()}) {
+        const double cx = kSheet * 0.3;
+        canvas->GetSelection().SelectPolygon(
+            {Vec2(cx, mid - reach), Vec2(cx + reach, mid), Vec2(cx, mid + reach), Vec2(cx - reach, mid)},
+            kSheet, kSheet);
+    }
+    const Result first_cpu = PaintOn(*cpu_canvas, params, nullptr, nullptr, PointAt, kStrokePoints);
+    const Result first_gpu = PaintOn(*gpu_canvas, params, &h.gpu, nullptr, PointAt, kStrokePoints);
+    assert(!first_cpu.accelerated && first_gpu.accelerated);
+    const double shift = kSheet * 0.35;
+    cpu_canvas->GetSelection().Translate(static_cast<int32_t>(shift), 0);
+    gpu_canvas->GetSelection().Translate(static_cast<int32_t>(shift), 0);
+    const Result second_cpu = PaintOn(*cpu_canvas, params, nullptr, nullptr, PointAt, kStrokePoints);
+    const Result second_gpu = PaintOn(*gpu_canvas, params, &h.gpu, nullptr, PointAt, kStrokePoints);
+    assert(second_gpu.accelerated);
+    const Diff diff = Compare(second_cpu.pixels, second_gpu.pixels, Flatten(*MakeSheet()));
+    std::cout << "  selecao editada entre dois tracos: " << diff.touched << " pixels tocados, diferenca media "
+              << diff.mean << ", maxima " << diff.max << "\n";
+    h.all_close = h.all_close && diff.touched > 0 && diff.mean < kMaxMeanDiff && diff.max <= kMaxChannelDiff;
+    assert(h.all_close);
+    std::cout << "Teste selecao editada: reenvia a mascara entre dois tracos. OK\n";
+}
+
+void TestBlurEdge(Harness& h) {
+    const std::vector<uint8_t> edge_before = Flatten(*MakeBlurEdgeSheet());
+    const Result edge_cpu = PaintBlurEdge(BlurBrush(120), nullptr);
+    const Result edge_gpu = PaintBlurEdge(BlurBrush(120), &h.gpu);
+    assert(!edge_cpu.accelerated && edge_gpu.accelerated);
+    const Diff edge_diff = Compare(edge_cpu.pixels, edge_gpu.pixels, edge_before);
+    std::cout << "  Desfoque na borda de ladrilho nunca pintado: " << edge_diff.touched
+              << " pixels tocados, diferenca media " << edge_diff.mean << ", maxima " << edge_diff.max << "\n";
+    assert(edge_diff.touched > 0 && edge_diff.mean < kMaxBlurEdgeMeanDiff &&
+           edge_diff.max <= kMaxBlurEdgeChannelDiff);
+    assert(h.all_close);
+    std::cout << "Teste Desfoque na borda de area nunca pintada: dentro da tolerancia propria. OK\n";
+}
+
+void TestIdleMemory(Harness& h) {
+    // Entre traços o carimbo guarda a camada na placa; devolvida, não segura mais nada, e o
+    // traço seguinte sai igual (as texturas são refeitas).
+    const Result before_release = Paint(OilReal(420), &h.gpu);
+    assert(before_release.accelerated);
+    const uint64_t layer_bytes = uint64_t{kSheet} * kSheet * 4;
+    assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) >= layer_bytes);
+    h.gpu.ReleaseIdleMemory();
+    assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) < layer_bytes);   // a camada saiu
+    const Result after_release = Paint(OilReal(420), &h.gpu);
+    assert(after_release.accelerated && after_release.pixels == before_release.pixels);
+    // Quem precisa do espaço pede pela placa, sem conhecer o carimbo.
+    assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) >= layer_bytes);
+    Gpu::Context::ReclaimIdle();
+    assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) < layer_bytes);
+    std::cout << "Teste memoria ociosa: o carimbo devolve o que guardava, sozinho ou a pedido. OK\n";
+}
+
+void TestMemoryCeiling(Harness& h) {
+    // Teto único: a memória simulada da vista ocupa tudo; o carimbo tem de recusar o traço.
+    Gpu::Settings::SetTextureBytes(Gpu::Front::View, uint64_t{1} << 50);
+    const Result refused = Paint(OilReal(120), &h.gpu);
+    const QString reason = Gpu::Settings::CurrentStatus().stamp_reason;
+    Gpu::Settings::SetTextureBytes(Gpu::Front::View, 0);
+    assert(!refused.accelerated);
+    assert(reason.contains(QStringLiteral("teto único")));
+    std::cout << "Teste teto de memoria: unico para vista e pincelada. OK\n";
+}
+
+// A placa recusa o alvo da camada (sem memória): o traço vai para o processador, nada fica pela
+// metade, e o traço seguinte, com a placa de volta, refaz a textura e sai igual ao de sempre.
+void TestRefusedLayerTarget(Harness& h) {
+    const Result expected = Paint(OilReal(120), &h.gpu);
+    const Result by_cpu = Paint(OilReal(120), nullptr);
+    h.gpu.ReleaseIdleMemory();
+    Gpu::Context* context = Gpu::Context::Shared();
+    context->RefuseTargetsForTest(true);
+    for (int attempt = 0; attempt < 2; ++attempt) {   // a segunda não pode achar a textura "pronta"
+        const Result refused = Paint(OilReal(120), &h.gpu);
+        assert(!refused.accelerated && refused.pixels == by_cpu.pixels);
+    }
+    context->RefuseTargetsForTest(false);
+    const Result back = Paint(OilReal(120), &h.gpu);
+    assert(back.accelerated && back.pixels == expected.pixels);
+    std::cout << "Teste alvo recusado: processador, sem textura pela metade, e a placa volta igual. OK\n";
+}
+
+// A memória da placa acaba no MEIO do traço: tudo que ele usa já foi pedido no começo, então ele
+// termina igual. E se faltar só a memória da ferramenta (a camada já está lá), o traço inteiro vai
+// para o processador, em vez de perder os carimbos.
+void TestMemoryRunsOutMidStroke(Harness& h) {
+    Gpu::Context* context = Gpu::Context::Shared();
+    const auto paint = [&](bool runs_out) {
+        h.gpu.ReleaseIdleMemory();
+        const std::shared_ptr<Canvas> canvas = MakeSheet();
+        BrushEngine engine;
+        engine.SetParams(OilReal(420));
+        engine.SetStabilizerLevel(0);
+        engine.SetActiveColor(Color32(230, 40, 40, 255));
+        engine.SetDabAccelerator(&h.gpu);
+        engine.BeginStroke(*canvas, PointAt(0));
+        assert(engine.IsStrokeAccelerated());
+        context->RefuseTargetsForTest(runs_out);
+        for (int i = 1; i <= kStrokePoints; ++i) {
+            engine.UpdateStroke(*canvas, PointAt(i));
+        }
+        engine.EndStroke(*canvas);
+        context->RefuseTargetsForTest(false);
+        return Flatten(*canvas);
+    };
+    assert(paint(true) == paint(false));
+
+    const Result by_cpu = Paint(OilReal(420), nullptr);
+    context->RefuseTargetsForTest(true);   // a camada e a cópia ficaram do traço anterior; o patch não
+    const Result refused = Paint(OilReal(420), &h.gpu);
+    context->RefuseTargetsForTest(false);
+    assert(!refused.accelerated && refused.pixels == by_cpu.pixels);
+    std::cout << "Teste memoria no meio do traco: nenhum carimbo se perde. OK\n";
 }
 
 } // namespace
@@ -347,134 +545,24 @@ void TestShaderSources() {
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
     TestShaderSources();
-    GpuDabAccelerator gpu;
-    const std::vector<uint8_t> before = Flatten(*MakeSheet());
-
-    // Pincel que o acelerador não aceita (a Renda, que é fita): o motor nem tenta, e o documento é o de sempre.
-    BrushParams pen = DrawTest::HeavyStroke::PresetAt("builtin_lace_ribbon", 60);
-    const Result pen_plain = Paint(pen, nullptr);
-    const Result pen_offered = Paint(pen, &gpu);
-    assert(!pen_offered.accelerated);
-    assert(pen_offered.pixels == pen_plain.pixels);
-    std::cout << "Teste 1: pincel fora do acelerador sai igual ao de sempre. OK\n";
-
-    bool ran = CheckClose("Oleo Real 120 px (ponta e textura)", OilReal(120), gpu, before);
-    if (ran) {
-        CheckClose("Oleo Real 420 px (ponta e textura)", OilReal(420), gpu, before);
-        CheckClose("pigmento 300 px, ponta redonda", PlainSmudge(300, ColorMixMode::Pigment), gpu, before);
-        CheckClose("perceptual 300 px, ponta redonda", PlainSmudge(300, ColorMixMode::Perceptual), gpu, before);
-        CheckClose("regular com tinta 300 px", PlainSmudge(300, ColorMixMode::Regular), gpu, before);
-        CheckClose("Oleo Real 2400 px (patch em blocos, maior que a folha)", OilReal(kCoarsePatchBrushPx), gpu, before);
-        assert(g_all_close);
-        std::cout << "Teste 2: carimbo pela placa perto do processador em 6 pinceis. OK\n";
-
-        CheckClose("Borrao de Oleo 120 px (mistura na ponta)", OilSmudge(120), gpu, before);
-        CheckClose("Borrao de Oleo 420 px (mistura na ponta)", OilSmudge(420), gpu, before);
-        CheckClose("Borrao de Oleo 2400 px (patch em blocos)", OilSmudge(kCoarsePatchBrushPx), gpu, before);
-        assert(g_all_close);
-        std::cout << "Teste 3: mistura dentro da ponta pela placa perto do processador. OK\n";
-
-        CheckClose("Borrao (dedo simples) 120 px", PlainFinger(120), gpu, before);
-        CheckClose("Borrao (dedo simples) 420 px", PlainFinger(420), gpu, before);
-        CheckClose("Borrao (dedo simples) 2400 px (patch em blocos)", PlainFinger(kCoarsePatchBrushPx), gpu, before);
-        g_setup = Setup::LockedAlpha;
-        CheckClose("transparencia travada, Borrao 300 px", PlainFinger(300), gpu, before);
-        g_setup = Setup::MaskSelection;
-        CheckClose("selecao por mascara, Borrao 300 px", PlainFinger(300), gpu, before);
-        g_setup = Setup::Plain;
-        assert(g_all_close);
-        std::cout << "Teste 5: dedo sem mistura pela placa perto do processador. OK\n";
-
-        CheckClose("Pincel de Tinta 120 px", InkBrush(120, BrushPaintMode::Color), gpu, before);
-        CheckClose("Pincel de Tinta 420 px", InkBrush(420, BrushPaintMode::Color), gpu, before);
-        CheckClose("Pincel de Tinta 420 px, modo Pincel", InkBrush(420, BrushPaintMode::Brush), gpu, before);
-        CheckClose("Pincel de Tinta 420 px, modo Aquarela", InkBrush(420, BrushPaintMode::WaterColor), gpu, before);
-        g_setup = Setup::LockedAlpha;
-        CheckClose("transparencia travada, Pincel de Tinta 300 px", InkBrush(300, BrushPaintMode::Color), gpu, before);
-        g_setup = Setup::Plain;
-        assert(g_all_close);
-        std::cout << "Teste 6: pincel que carrega tinta pela placa perto do processador. OK\n";
-
-        CheckClose("Desfoque 120 px", BlurBrush(120), gpu, before, kMaxBlurMeanDiff, kMaxBlurChannelDiff);
-        CheckClose("Desfoque 420 px", BlurBrush(420), gpu, before, kMaxBlurMeanDiff, kMaxBlurChannelDiff);
-        CheckClose("Desfoque 2400 px", BlurBrush(kCoarsePatchBrushPx), gpu, before, kMaxBlurMeanDiff, kMaxBlurChannelDiff);
-        g_setup = Setup::LockedAlpha;
-        CheckClose("transparencia travada, Desfoque 300 px", BlurBrush(300), gpu, before, kMaxBlurMeanDiff, kMaxBlurChannelDiff);
-        g_setup = Setup::MaskSelection;
-        CheckClose("selecao por mascara, Desfoque 300 px", BlurBrush(300), gpu, before, kMaxBlurMeanDiff, kMaxBlurChannelDiff);
-        g_setup = Setup::Plain;
-        assert(g_all_close);
-        std::cout << "Teste 7: Desfoque pela placa perto do processador (tolerancia propria). OK\n";
-
-        // Com a mistura Regular o acelerador recusa (o processador é mais rápido) e o documento é o de sempre.
-        const BrushParams plain_pen = PaintBrush("builtin_pen", 300, ColorMixMode::Regular);
-        const Result pen_by_gpu = Paint(plain_pen, &gpu);
-        assert(!pen_by_gpu.accelerated && pen_by_gpu.pixels == Paint(plain_pen, nullptr).pixels);
-        for (const ColorMixMode mix : {ColorMixMode::Pigment, ColorMixMode::Perceptual}) {
-            const std::string space = mix == ColorMixMode::Regular ? "regular" : mix == ColorMixMode::Pigment ? "pigmento" : "perceptual";
-            for (const char* preset : {"builtin_pen", "builtin_oil", "builtin_water", "builtin_marker"}) {
-                CheckClose((std::string(preset) + " 300 px, " + space).c_str(), PaintBrush(preset, 300, mix), gpu, before);
-            }
-        }
-        CheckClose("aquarela 2400 px, pigmento", PaintBrush("builtin_water", kCoarsePatchBrushPx, ColorMixMode::Pigment), gpu, before);
-        g_setup = Setup::LockedAlpha;
-        CheckClose("transparencia travada, aquarela 300 px pigmento", PaintBrush("builtin_water", 300, ColorMixMode::Pigment), gpu, before);
-        CheckClose("transparencia travada, marcador 300 px pigmento", PaintBrush("builtin_marker", 300, ColorMixMode::Pigment), gpu, before);
-        g_setup = Setup::MaskSelection;
-        CheckClose("selecao por mascara, pincel oleo 300 px", PaintBrush("builtin_oil", 300, ColorMixMode::Perceptual), gpu, before);
-        g_setup = Setup::Plain;
-        assert(g_all_close);
-        std::cout << "Teste 11: modos de pintura pela placa perto do processador. OK\n";
-
-        g_setup = Setup::LockedAlpha;
-        CheckClose("transparencia travada, Oleo Real 420 px", OilReal(420), gpu, before);
-        g_setup = Setup::RectSelection;
-        CheckClose("selecao retangular, Oleo Real 420 px", OilReal(420), gpu, before);
-        g_setup = Setup::MaskSelection;
-        CheckClose("selecao por mascara, Oleo Real 420 px", OilReal(420), gpu, before);
-        CheckClose("selecao por mascara, Borrao de Oleo 300 px", OilSmudge(300), gpu, before);
-        g_setup = Setup::Plain;
-        assert(g_all_close);
-        std::cout << "Teste 4: trava de transparencia e selecao pela placa perto do processador. OK\n";
-
-        TestSelectionEditedBetweenStrokes(gpu);
-        const std::vector<uint8_t> edge_before = Flatten(*MakeBlurEdgeSheet());
-        const Result edge_cpu = PaintBlurEdge(BlurBrush(120), nullptr);
-        const Result edge_gpu = PaintBlurEdge(BlurBrush(120), &gpu);
-        assert(!edge_cpu.accelerated && edge_gpu.accelerated);
-        const Diff edge_diff = Compare(edge_cpu.pixels, edge_gpu.pixels, edge_before);
-        std::cout << "  Desfoque na borda de ladrilho nunca pintado: " << edge_diff.touched
-                  << " pixels tocados, diferenca media " << edge_diff.mean << ", maxima " << edge_diff.max << "\n";
-        assert(edge_diff.touched > 0 && edge_diff.mean < kMaxBlurEdgeMeanDiff &&
-               edge_diff.max <= kMaxBlurEdgeChannelDiff);
-        std::cout << "Teste 9: Desfoque na borda de area nunca pintada dentro da tolerancia propria. OK\n";
-        assert(g_all_close);
-
-        // Entre traços o carimbo guarda a camada na placa; devolvida, não segura mais nada, e o
-        // traço seguinte sai igual (as texturas são refeitas).
-        const Result before_release = Paint(OilReal(420), &gpu);
-        assert(before_release.accelerated);
-        const uint64_t layer_bytes = uint64_t{kSheet} * kSheet * 4;
-        assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) >= layer_bytes);
-        gpu.ReleaseIdleMemory();
-        assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) < layer_bytes);   // a camada saiu
-        const Result after_release = Paint(OilReal(420), &gpu);
-        assert(after_release.accelerated && after_release.pixels == before_release.pixels);
-        // Quem precisa do espaço pede pela placa, sem conhecer o carimbo.
-        assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) >= layer_bytes);
-        Gpu::Context::ReclaimIdle();
-        assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) < layer_bytes);
-        std::cout << "Teste 12: o carimbo devolve a memoria guardada entre tracos, sozinho ou a pedido. OK\n";
-
-        // Teto único: a memória simulada da vista ocupa tudo; o carimbo tem de recusar o traço.
-        Gpu::Settings::SetTextureBytes(Gpu::Front::View, uint64_t{1} << 50);
-        const Result refused = Paint(OilReal(120), &gpu);
-        const QString reason = Gpu::Settings::CurrentStatus().stamp_reason;
-        Gpu::Settings::SetTextureBytes(Gpu::Front::View, 0);
-        assert(!refused.accelerated);
-        assert(reason.contains(QStringLiteral("teto único")));
-        std::cout << "Teste 10: o teto de memoria de video e unico para vista e carimbo. OK\n";
+    Harness h;
+    TestUnsupportedBrush(h);
+    if (!TestSmudgeDeposit(h)) {
+        std::cout << "GpuDab: OK (sem OpenGL)\n";
+        return 0;
     }
+    TestTipMix(h);
+    TestPlainFinger(h);
+    TestCarryInk(h);
+    TestBlur(h);
+    TestPaintModes(h);
+    TestLockedAlphaAndSelection(h);
+    TestSelectionEdited(h);
+    TestBlurEdge(h);
+    TestIdleMemory(h);
+    TestMemoryCeiling(h);
+    TestRefusedLayerTarget(h);
+    TestMemoryRunsOutMidStroke(h);
     std::cout << "GpuDab: OK\n";
     return 0;
 }

@@ -1,6 +1,7 @@
 #include "canvas_perf_monitor.hpp"
 #include "../../core/canvas/canvas.hpp"
 #include "../../core/layers/layer.hpp"
+#include "../gpu/gpu_memory_policy.hpp"
 #include "../gpu/gpu_status.hpp"
 #include <QPainter>
 #include <QFont>
@@ -17,7 +18,6 @@ namespace {
 constexpr int kHudBoxW = 400;   // cabe a linha de contadores da placa sem cortar o "vídeo … MB"
 constexpr int kHudLineH = 17;
 constexpr int kHudBaseBoxH = 189 + kHudLineH;   // + a linha dos contadores da placa
-constexpr uint64_t kBytesPerMegabyte = uint64_t{1} << 20;
 constexpr int kHudMargin = 12;
 constexpr int kNetGoodRttMs = 80;
 constexpr int kNetSlowRttMs = 250;
@@ -288,8 +288,8 @@ void CanvasPerfMonitor::DrawOverlay(QPainter& painter, int widget_w, int widget_
                      QString("env %1+%2 · lido %3 MB · vídeo %4 MB")
                          .arg(gpu.view_tiles_uploaded)
                          .arg(gpu.stamp_tiles_uploaded)
-                         .arg(gpu.readback_bytes / kBytesPerMegabyte)
-                         .arg((gpu.view_texture_bytes + gpu.stamp_texture_bytes) / kBytesPerMegabyte));
+                         .arg(gpu.readback_bytes / Gpu::kBytesPerMegabyte)
+                         .arg((gpu.view_texture_bytes + gpu.stamp_texture_bytes) / Gpu::kBytesPerMegabyte));
 
     text_y += kLineH;
     const std::string bottleneck = DetectBottleneck();

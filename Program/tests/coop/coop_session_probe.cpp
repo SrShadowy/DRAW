@@ -335,6 +335,10 @@ void Usage() {
 int main(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
     const std::string role = (argc > 1) ? argv[1] : std::string();
+    if (role == "--smoke") {
+        Usage();
+        return EXIT_SUCCESS;
+    }
     if (role == "host") {
         return RunHost(argc > 2 ? static_cast<uint16_t>(std::atoi(argv[2])) : kDefaultPort);
     }

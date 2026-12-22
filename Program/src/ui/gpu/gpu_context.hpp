@@ -3,6 +3,7 @@
 #include <QtGui/qtguiglobal.h>
 
 #if QT_CONFIG(opengl)
+#include "gpu_memory_policy.hpp"
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
@@ -15,7 +16,7 @@
 namespace Draw::Gpu {
 
 // Um contexto OpenGL de mesa por processo, dono da canalização comum às duas frentes da F64:
-// vista do canvas (`ui/canvas/canvas_gpu_state.cpp`) e carimbo da placa (`ui/brush_gpu/`).
+// vista do canvas (`ui/canvas/canvas_gpu_state.cpp`) e carimbo da placa (`ui/gpu/`).
 // Antes da F64 cada frente criava o seu próprio contexto e repetia compilação de shader, textura,
 // alvo de desenho e quad; qualquer correção tinha de ser feita duas vezes.
 //
@@ -61,6 +62,8 @@ public:
                                      const void* pixels, bool linear);
     // Alvo de desenho com `first` (e `second`, se não for 0) como saídas 0 e 1. 0 = a placa recusou.
     [[nodiscard]] GLuint MakeTarget(GLuint first, GLuint second = 0);
+    // Só para teste: enquanto ligado, MakeTarget recusa, como uma placa sem memória.
+    void RefuseTargetsForTest(bool refuse) noexcept { refuse_targets_ = refuse; }
     void DrawUnitQuad();
 
 private:
@@ -78,19 +81,8 @@ private:
     QString renderer_name_;
     bool tried_ = false;
     bool ready_ = false;
+    bool refuse_targets_ = false;
 };
-
-// O teto de memória de vídeo do DRAW, em bytes. `total` é a memória dedicada da placa (0 = o driver
-// não informa: vale um teto fixo conservador). `free_now` é o que a placa tem livre neste momento,
-// quando o driver informa, e `held` o que o próprio DRAW segura nela. O teto é o menor entre:
-//   - 3/4 do total (a reserva do sistema e do driver);
-//   - o que o DRAW segura mais o que está livre agora (outros programas também usam a placa: uma
-//     máquina virtual ou um jogo aberto podem ter levado metade dela).
-// `held` é o MAIOR valor que o DRAW já segurou, não o de agora: o driver guarda por um tempo a
-// memória das texturas soltas para reaproveitar, e nesse intervalo ela não aparece como livre nem
-// é mais contada pelo DRAW. Com o valor de agora, o traço seguinte a um traço grande era recusado
-// numa placa pequena (medido na Radeon 610M, docs/GPU.md, "Teto e memória livre").
-[[nodiscard]] uint64_t MemoryBudget(uint64_t total, std::optional<uint64_t> free_now, uint64_t held) noexcept;
 
 // Uniformes de um programa pelo nome, com a posição guardada depois da primeira consulta.
 class Uniforms {

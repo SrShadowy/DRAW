@@ -3,7 +3,7 @@
 #include "canvas_stroke_handler.hpp"
 #include "canvas_stroke_queue.hpp"
 #include "canvas_widget.hpp"
-#include "../brush_gpu/gpu_dab_accelerator.hpp"
+#include "../gpu/gpu_dab_accelerator.hpp"
 #include "../../brush/dab_capabilities.hpp"
 #include "../../brush/stroke_route.hpp"
 #include "../../core/base/tool_category.hpp"

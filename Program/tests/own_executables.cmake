@@ -151,3 +151,22 @@ add_executable(brush_cost_probe brush_cost_probe.cpp)
 target_include_directories(brush_cost_probe PRIVATE ${DRAW_SRC})
 target_link_libraries(brush_cost_probe PRIVATE draw_ui)
 set_target_properties(brush_cost_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+
+# Fumaça das sondas de medição (F64, docs/GPU.md §8): uma entrada só no CTest que executa cada
+# sonda num cenário mínimo e falha se alguma deixou de abrir, de aceitar os argumentos ou de sair
+# com 0. O número medido (e as rodadas longas) continua fora da suíte.
+add_test(NAME ProbesSmoke COMMAND ${CMAKE_COMMAND}
+    -DPROBE_VIEW_BENCH=$<TARGET_FILE:view_bench_probe>
+    -DPROBE_STAMP_GPU=$<TARGET_FILE:stamp_gpu_probe>
+    -DPROBE_OIL_GPU=$<TARGET_FILE:oil_gpu_bench_probe>
+    -DPROBE_STROKE_WINDOW=$<TARGET_FILE:stroke_window_probe>
+    -DPROBE_BRUSH_COST=$<TARGET_FILE:brush_cost_probe>
+    -DPROBE_MOVE_BENCH=$<TARGET_FILE:move_bench_probe>
+    -DPROBE_LIQUIFY_BENCH=$<TARGET_FILE:liquify_bench_probe>
+    -DPROBE_COOP_COMMIT_SIZE=$<TARGET_FILE:coop_commit_size_probe>
+    -DPROBE_COOP_DETERMINISM=$<TARGET_FILE:coop_determinism_probe>
+    -DPROBE_COOP_SLOW_LINK=$<TARGET_FILE:coop_slow_link_probe>
+    -DPROBE_COOP_QUEUE=$<TARGET_FILE:coop_queue_probe>
+    -DPROBE_COOP_SESSION=$<TARGET_FILE:coop_session_probe>
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/probes_smoke.cmake)
+set_tests_properties(ProbesSmoke PROPERTIES TIMEOUT 180)

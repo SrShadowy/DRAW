@@ -11,6 +11,7 @@
 
 #if QT_CONFIG(opengl)
 #include "../gpu/gpu_context.hpp"
+#include "../gpu/gpu_handles.hpp"
 #include <QMatrix4x4>
 #include <algorithm>
 #include <vector>
@@ -66,8 +67,8 @@ private:
     bool tried_ = false;
     bool ready_ = false;
     GLuint program_ = 0;
-    GLuint framebuffer_ = 0;
-    GLuint target_texture_ = 0;
+    Gpu::Framebuffer framebuffer_;
+    Gpu::Texture target_texture_;
     QSize target_size_;
     GLint transform_at_ = -1;
     GLint origin_at_ = -1;
@@ -80,8 +81,8 @@ private:
 GpuState::~GpuState() {
     if (ready_ && context_ && context_->MakeCurrent()) {
         tiles_.DropAll();
-        gl_->glDeleteTextures(1, &target_texture_);
-        gl_->glDeleteFramebuffers(1, &framebuffer_);
+        target_texture_.Reset();
+        framebuffer_.Reset();
         gl_->glDeleteProgram(program_);
         context_->DoneCurrent();
     }
@@ -111,25 +112,27 @@ bool GpuState::EnsureReady() {
     gl_->glUseProgram(program_);
     gl_->glUniform1i(gl_->glGetUniformLocation(program_, "tile"), 0);
     gl_->glUniform1f(gl_->glGetUniformLocation(program_, "tile_size"), static_cast<float>(Tile::SIZE));
-    gl_->glGenFramebuffers(1, &framebuffer_);
+    GLuint framebuffer = 0;
+    gl_->glGenFramebuffers(1, &framebuffer);
+    framebuffer_.Reset(gl_, framebuffer);
     ready_ = true;
     return true;
 }
 
 bool GpuState::EnsureTarget(QSize physical_size) {
-    gl_->glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_);
+    gl_->glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_.Id());
     if (physical_size == target_size_) {
         return true;
     }
-    if (target_texture_ == 0) {
-        gl_->glGenTextures(1, &target_texture_);
+    if (!target_texture_) {
+        target_texture_.Reset(gl_, context_->MakeTexture(GL_RGBA8, physical_size.width(), physical_size.height(),
+                                                         GL_BGRA, GL_UNSIGNED_BYTE, nullptr, false));
+    } else {
+        gl_->glBindTexture(GL_TEXTURE_2D, target_texture_.Id());
+        gl_->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, physical_size.width(), physical_size.height(), 0,
+                          GL_BGRA, GL_UNSIGNED_BYTE, nullptr);
     }
-    gl_->glBindTexture(GL_TEXTURE_2D, target_texture_);
-    gl_->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    gl_->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    gl_->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, physical_size.width(), physical_size.height(), 0,
-                      GL_BGRA, GL_UNSIGNED_BYTE, nullptr);
-    gl_->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture_, 0);
+    gl_->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture_.Id(), 0);
     if (gl_->glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         target_size_ = QSize();
         return false;

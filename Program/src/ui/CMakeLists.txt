@@ -168,13 +168,14 @@ target_sources(draw_ui PRIVATE
     gpu/gpu_layer_session.cpp
     gpu/gpu_selection_mask.cpp
     gpu/gpu_stroke_view.cpp
+    gpu/gpu_composed_tile.cpp
     gpu/gpu_context.hpp
-    brush_gpu/gpu_dab_accelerator.cpp
-    brush_gpu/gpu_dab_state.cpp
-    brush_gpu/gpu_dab_idle.cpp
-    brush_gpu/gpu_dab_paint.cpp
-    brush_gpu/gpu_dab_stamp.cpp
-    brush_gpu/gpu_dab_tip_mix.cpp
+    gpu/gpu_dab_accelerator.cpp
+    gpu/gpu_dab_state.cpp
+    gpu/gpu_dab_idle.cpp
+    gpu/gpu_dab_paint.cpp
+    gpu/gpu_dab_stamp.cpp
+    gpu/gpu_dab_tip_mix.cpp
     canvas/canvas_perf_monitor.cpp
     canvas/canvas_render_handler.cpp
     canvas/canvas_render_dirty.cpp

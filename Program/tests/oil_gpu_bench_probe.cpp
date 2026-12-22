@@ -7,7 +7,7 @@
 //      ~1,6 GB de memória durante a medição: 400 MB por documento, mais as cópias do desfazer)
 #include "../src/brush/brush_engine.hpp"
 #include "../src/core/canvas/canvas.hpp"
-#include "../src/ui/brush_gpu/gpu_dab_accelerator.hpp"
+#include "../src/ui/gpu/gpu_dab_accelerator.hpp"
 #include "heavy_stroke_scene.hpp"
 
 #include <QApplication>

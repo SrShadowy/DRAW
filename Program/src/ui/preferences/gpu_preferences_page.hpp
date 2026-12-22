@@ -14,7 +14,7 @@ namespace Draw {
 // Preferências → Placa de vídeo. Tudo que é de GPU num lugar só:
 //   - qual placa o DRAW usa (notebook com integrada e dedicada: a automática cai quase sempre na
 //     integrada; aqui a pessoa manda o trabalho para a outra);
-//   - o que a placa faz (as duas opções BETA da F64: a vista e o carimbo);
+//   - o que a placa faz (as duas opções BETA da F64: a vista e a pincelada);
 //   - o estado de agora (quem está desenhando cada frente, por quê, e o que a placa movimentou).
 // Edita uma CÓPIA; o diálogo grava ao confirmar. A troca de placa vale ao reiniciar o DRAW (o
 // sistema decide a placa quando o contexto de OpenGL é criado); as duas opções valem na hora.

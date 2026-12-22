@@ -11,7 +11,7 @@
 #include "../src/brush/brush_engine.hpp"
 #include "../src/brush/dab_capabilities.hpp"
 #include "../src/core/canvas/canvas.hpp"
-#include "../src/ui/brush_gpu/gpu_dab_accelerator.hpp"
+#include "../src/ui/gpu/gpu_dab_accelerator.hpp"
 
 #include <QApplication>
 #include <algorithm>

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gpu_context.hpp"
+#include "gpu_handles.hpp"
 #include "gpu_layer_session.hpp"
 
 #include <cstdint>
@@ -39,7 +40,7 @@ public:
     [[nodiscard]] SelectionShape Shape() const noexcept { return shape_; }
     // Caixa da seleção em pixels da folha, x1/y1 exclusivos.
     [[nodiscard]] const Box& Bounds() const noexcept { return bounds_; }
-    [[nodiscard]] GLuint Texture() const noexcept { return shape_ == SelectionShape::Mask ? texture_ : 0; }
+    [[nodiscard]] GLuint Texture() const noexcept { return shape_ == SelectionShape::Mask ? texture_.Id() : 0; }
     [[nodiscard]] uint64_t TextureBytes() const noexcept;
     // Memória de vídeo que `selection` vai pedir numa folha deste tamanho.
     [[nodiscard]] static int64_t BytesFor(const Selection& selection, int32_t width, int32_t height) noexcept;
@@ -49,7 +50,7 @@ private:
     const Selection* selection_ = nullptr;
     SelectionShape shape_ = SelectionShape::None;
     Box bounds_;
-    GLuint texture_ = 0;
+    ::Draw::Gpu::Texture texture_;
     int32_t width_ = 0;
     int32_t height_ = 0;
     uint64_t revision_ = 0;

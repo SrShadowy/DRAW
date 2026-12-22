@@ -104,7 +104,7 @@ void Settings::SetViewStatus(Backend backend, const QString& reason) {
 
 void Settings::SetStampStatus(Backend backend, const QString& reason) {
     if (Decide(status.stamp, status.stamp_reason, backend, reason)) {
-        LOG_INFO("GPU", "Carimbo: {} ({})", BackendName(backend), reason.toStdString());
+        LOG_INFO("GPU", "Pincelada: {} ({})", BackendName(backend), reason.toStdString());
     }
 }
 

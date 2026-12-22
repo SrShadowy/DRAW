@@ -6,7 +6,7 @@
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/core/tiles/tile.hpp"
 #include "../src/render/tile_projection_cache.hpp"
-#include "../src/ui/brush_gpu/gpu_dab_accelerator.hpp"
+#include "../src/ui/gpu/gpu_dab_accelerator.hpp"
 #include "../src/ui/canvas/canvas_gpu_view.hpp"
 #include "../src/ui/gpu/gpu_context.hpp"
 #include "../src/ui/gpu/gpu_status.hpp"

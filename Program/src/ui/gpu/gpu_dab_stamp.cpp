@@ -49,14 +49,14 @@ void GpuDabAccelerator::AbsorbMixPatch(const MixPatchAbsorb& absorb) {
     if (program.id == 0) {
         return;
     }
-    gl->glBindFramebuffer(GL_FRAMEBUFFER, s.patch_target[next]);
+    gl->glBindFramebuffer(GL_FRAMEBUFFER, s.patch_target[next].Id());
     gl->glViewport(0, 0, s.patch_cells, s.patch_cells);
     gl->glUseProgram(program.id);
     Gpu::Uniforms& u = program.uniforms;
     gl->glActiveTexture(GL_TEXTURE0);
     gl->glBindTexture(GL_TEXTURE_2D, s.session.LayerTexture());
     gl->glActiveTexture(GL_TEXTURE1);
-    gl->glBindTexture(GL_TEXTURE_2D, s.patch_lo[s.current]);
+    gl->glBindTexture(GL_TEXTURE_2D, s.patch_lo[s.current].Id());
     gl->glUniform1i(u.At("layer"), 0);
     gl->glUniform1i(u.At("previous_lo"), 1);
     gl->glUniform2i(u.At("patch_origin"), s.patch_x0, s.patch_y0);
@@ -64,7 +64,7 @@ void GpuDabAccelerator::AbsorbMixPatch(const MixPatchAbsorb& absorb) {
     gl->glUniform1f(u.At("keep"), static_cast<float>(std::clamp(absorb.keep, kNone, kAll)));
     if (!absorb.plain) {
         gl->glActiveTexture(GL_TEXTURE2);
-        gl->glBindTexture(GL_TEXTURE_2D, s.patch_hi[s.current]);
+        gl->glBindTexture(GL_TEXTURE_2D, s.patch_hi[s.current].Id());
         gl->glUniform1i(u.At("previous_hi"), 2);
         s.SetMixSpace(u, absorb.mode);
         const MixVector load = EncodeMix(absorb.mode, absorb.load_color);
@@ -180,10 +180,10 @@ void GpuDabAccelerator::Stamp(const DabContext& ctx, const std::vector<TileWorkI
     // O que só a família usa.
     if (family == State::Family::SmudgeMix) {
         gl->glActiveTexture(GL_TEXTURE0 + kDepositPatchLoUnit);
-        gl->glBindTexture(GL_TEXTURE_2D, s.patch_lo[s.current]);
+        gl->glBindTexture(GL_TEXTURE_2D, s.patch_lo[s.current].Id());
         gl->glUniform1i(u.At("patch_lo"), kDepositPatchLoUnit);
         gl->glActiveTexture(GL_TEXTURE0 + kDepositPatchHiUnit);
-        gl->glBindTexture(GL_TEXTURE_2D, s.patch_hi[s.current]);
+        gl->glBindTexture(GL_TEXTURE_2D, s.patch_hi[s.current].Id());
         gl->glUniform1i(u.At("patch_hi"), kDepositPatchHiUnit);
         gl->glUniform2i(u.At("patch_origin"), s.patch_x0, s.patch_y0);
         gl->glUniform1i(u.At("patch_step"), s.patch_step);
@@ -192,7 +192,7 @@ void GpuDabAccelerator::Stamp(const DabContext& ctx, const std::vector<TileWorkI
         s.SetMixSpace(u, params.mix_mode);
     } else if (family == State::Family::SmudgePlain) {
         gl->glActiveTexture(GL_TEXTURE0 + kDepositPatchLoUnit);
-        gl->glBindTexture(GL_TEXTURE_2D, s.patch_lo[s.current]);
+        gl->glBindTexture(GL_TEXTURE_2D, s.patch_lo[s.current].Id());
         gl->glUniform1i(u.At("patch_lo"), kDepositPatchLoUnit);
         gl->glUniform2i(u.At("patch_origin"), s.patch_x0, s.patch_y0);
         gl->glUniform1i(u.At("patch_step"), s.patch_step);

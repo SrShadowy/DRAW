@@ -32,6 +32,8 @@ uniform bool has_above;
 uniform bool smooth_filter;
 uniform float layer_opacity;
 uniform vec3 paper;
+uniform vec3 outline;          // contorno da folha, por baixo das camadas (CanvasOverlayRenderer::DrawPaper)
+uniform float outline_width;   // em pixels da folha; 0 = quem chama desenha o contorno
 in vec2 sheet_px;
 in vec2 tile_uv;
 out vec4 color;
@@ -52,8 +54,18 @@ vec4 LayerPremultiplied() {
     return mix(top, bottom, w.y);
 }
 
+// Quanto deste pixel da janela o contorno cobre (o traço dele é centrado na borda da folha).
+float OutlineCoverage() {
+    vec2 to_edge = min(sheet_px, vec2(textureSize(layer, 0)) - sheet_px);
+    float inside = min(to_edge.x, to_edge.y);
+    float pixel = length(vec2(dFdx(sheet_px.x), dFdy(sheet_px.x)));   // lado do pixel da janela na folha
+    float reach = outline_width / 2;
+    return clamp((min(reach, inside + pixel / 2) - max(-reach, inside - pixel / 2)) / pixel, 0, 1);
+}
+
 void main() {
     vec3 c = paper;
+    if (outline_width > 0) c = mix(c, outline, OutlineCoverage());
     if (has_below) {
         vec4 b = texture(below, tile_uv);
         c = b.rgb + c * (1 - b.a);
@@ -65,6 +77,17 @@ void main() {
         c = a.rgb + c * (1 - a.a);
     }
     color = vec4(c, 1);
+}
+)";
+
+// O ladrilho já composto em resolução nativa, reduzido para a janela com os níveis da textura.
+inline constexpr const char* kComposedTileFragmentShader = R"(#version 330 core
+uniform sampler2D composed;
+in vec2 sheet_px;
+in vec2 tile_uv;
+out vec4 color;
+void main() {
+    color = vec4(texture(composed, tile_uv).rgb, 1);
 }
 )";
 

@@ -7,6 +7,7 @@
 #include "../src/brush/brush_engine.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
+#include "../src/ui/gpu/gpu_status.hpp"
 #include "canvas_pixel_hash.hpp"
 #include "heavy_stroke_scene.hpp"
 #include "event_wait.hpp"
@@ -322,6 +323,9 @@ void TestShiftLinePresents() {
 } // namespace
 
 int main(int argc, char** argv) {
+    // Este teste é do caminho do processador (traço lento repinta no meio): com a placa
+    // forçada pelo ambiente o traço não passa por ele. Lido uma vez por processo: antes de tudo.
+    qunsetenv(Gpu::kStampEnvironmentVariable);
     QApplication app(argc, argv);
     TestGiantBrushSweep();
     TestMediumBrushBacklog();

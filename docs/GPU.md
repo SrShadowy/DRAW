@@ -28,19 +28,21 @@ Vulkan, `QGraphicsScene`, `QOpenGLWidget` nem segundo contexto.
 
 | Assunto | Arquivos |
 |---|---|
-| **Contexto, teto e uniformes** | `ui/gpu/gpu_context.{hpp,cpp}` |
+| **Contexto e uniformes** | `ui/gpu/gpu_context.{hpp,cpp}` |
+| **Política de memória (teto, ociosidade, reserva da vista)** | `ui/gpu/gpu_memory_policy.hpp` |
+| **Donos automáticos de textura/FBO** | `ui/gpu/gpu_handles.hpp` (`Gpu::Texture`, `Gpu::Framebuffer`) |
 | **Preferências, estado, contadores, HUD** | `ui/gpu/gpu_status.{hpp,cpp}`; HUD em `ui/canvas/canvas_perf_monitor.cpp` |
 | **Escolha de placa** | `ui/gpu/gpu_devices.{hpp,cpp}`; página em `ui/preferences/gpu_preferences_page.{hpp,cpp}`; persistência `io/user_settings_gpu_io.*` |
 | **Vista pela placa** | `ui/canvas/canvas_gpu_view.{hpp,cpp}`, `canvas_gpu_state.{hpp,cpp}`, `gpu_tile_textures.{hpp,cpp}` |
 | **Sessão de camada (comum às ferramentas)** | `ui/gpu/gpu_layer_session.{hpp,cpp}` |
 | **Seleção como máscara na placa** | `ui/gpu/gpu_selection_mask.{hpp,cpp}` |
-| **Camada residente (tela durante o traço)** | `ui/gpu/gpu_stroke_view.{hpp,cpp}`, `gpu_stroke_shaders.hpp`; `render/layer_sandwich.{hpp,cpp}` |
-| **Carimbo (famílias e shaders)** | `ui/brush_gpu/gpu_dab_accelerator.{hpp,cpp}`, `gpu_dab_stamp.cpp` (a absorção e o depósito de um carimbo), `gpu_dab_state.{hpp,cpp}`, `gpu_dab_paint.cpp`, `gpu_dab_tip_mix.cpp`, `gpu_dab_idle.cpp`; shaders abaixo |
-| **Trecho comum dos shaders** | `ui/brush_gpu/gpu_dab_shaders.hpp` |
-| **Família dedo** | `ui/brush_gpu/gpu_dab_smudge_shader.hpp` (absorção com/sem mistura + depósito simples/com mistura) |
-| **Família desfoque** | `ui/brush_gpu/gpu_dab_blur_shader.hpp` |
-| **Família pintura** | `ui/brush_gpu/gpu_dab_paint_shader.hpp` (programa Ink e programa Marker) |
-| **Mistura dentro da ponta** | `ui/brush_gpu/gpu_dab_tip_mix_shaders.hpp` |
+| **Camada residente (tela durante o traço)** | `ui/gpu/gpu_stroke_view.{hpp,cpp}`, `gpu_composed_tile.{hpp,cpp}`, `gpu_stroke_shaders.hpp`; `render/layer_sandwich.{hpp,cpp}` |
+| **Carimbo (famílias e shaders)** | `ui/gpu/gpu_dab_accelerator.{hpp,cpp}`, `gpu_dab_stamp.cpp` (a absorção e o depósito de um carimbo), `gpu_dab_state.{hpp,cpp}`, `gpu_dab_paint.cpp`, `gpu_dab_tip_mix.cpp`, `gpu_dab_idle.cpp`; shaders abaixo |
+| **Trecho comum dos shaders** | `ui/gpu/gpu_dab_shaders.hpp` |
+| **Família dedo** | `ui/gpu/gpu_dab_smudge_shader.hpp` (absorção com/sem mistura + depósito simples/com mistura) |
+| **Família desfoque** | `ui/gpu/gpu_dab_blur_shader.hpp` |
+| **Família pintura** | `ui/gpu/gpu_dab_paint_shader.hpp` (programa Ink e programa Marker) |
+| **Mistura dentro da ponta** | `ui/gpu/gpu_dab_tip_mix_shaders.hpp` |
 | **Interface do motor** | `brush/dab_accelerator.hpp`, `dab_capabilities.{hpp,cpp}`, `stroke_route.{hpp,cpp}`, `color_math.hpp`, `color_mix.{hpp,cpp}` |
 
 Constantes de pixel compartilhadas entre C++ e GLSL ficam em `brush/color_math.hpp` (sRGB, dither,
@@ -140,7 +142,7 @@ jeito. Cada `State::Program` guarda `{GLuint id; Gpu::Uniforms uniforms;}`.
   tolerância própria:
   - dedo / pincel de tinta / pintura: média < 0,05, máxima ≤ 4 níveis (medido 0,001–0,007);
   - Desfoque: média < 0,2, máxima ≤ 8 (medido 0,06–0,09/4–5); na borda de um ladrilho que nunca
-    existiu, média < 0,5 e máxima ≤ 8 (Teste 9 do `GpuDab`).
+    existiu, média < 0,5 e máxima ≤ 8 (teste de borda do Desfoque no `GpuDab`).
 - O Desfoque **não é a mesma conta** do processador por construção: o CPU percorre pixels em
   ordem e lê vizinhos já alterados no carimbo; a placa lê todos como estavam antes. O vizinho em
   ladrilho inexistente vale o próprio pixel no CPU e transparente na placa.
@@ -161,6 +163,13 @@ traço:
   `ResolveLayerSandwich` aceita camada Normal, visível/opacidade > 0, sem máscara, recorte, cor de
   camada ou contorno (nem pasta em volta), e nada acima com modo de mesclagem ou recortado por
   ela. Modo de mesclagem **abaixo** não atrapalha.
+- Tudo que o traço usa na placa é reservado antes do primeiro carimbo (`State::ReserveStroke`): ou o
+  traço inteiro vai pela placa, ou o traço inteiro fica no processador. Recurso novo entra ali.
+- O contorno da folha faz parte do trecho mostrado: por baixo das camadas com a vista pelo processador
+  (no shader), por cima com a vista pela placa, como cada caminho o desenha parado.
+- Com a vista também pela placa, cada ladrilho riscado é composto em resolução nativa e reduzido pelos
+  níveis da textura (`GpuComposedTile`), como a vista parada; com a vista pelo processador, cada parte
+  é filtrada direto (bilinear). Trocar um pelo outro faz as linhas finas mudarem em volta do traço.
 - `GpuStrokeView` compõe `papel ⊕ abaixo ⊕ camada ⊕ acima` por ladrilho riscado e lê de volta só a
   janela; `Renderer::ComposeTileStraight` faz as partes de baixo/cima (G6 = um compositor).
 - Enquanto residente, `DabAccelerator::DefersTileWriteback()` é verdadeiro e
@@ -188,7 +197,11 @@ volta o trecho pedido (`glReadPixels`). Entra só quando `WhyNotGpu` deixa: vist
 
 ## 6. Memória de vídeo
 
-Há um **teto único** em `Gpu::MemoryBudget(total, free_now, held)`:
+Os números da política ficam num lugar só, `ui/gpu/gpu_memory_policy.hpp`: o teto único
+(`Gpu::MemoryBudget`), a reserva de 3/4, o teto fixo sem extensão, os 5 s de ociosidade e a reserva
+de texturas da vista (120 quadros, até 64 texturas, 4/3 pelos níveis reduzidos).
+
+O **teto único** é `Gpu::MemoryBudget(total, free_now, held)`:
 
 - `total`: memória dedicada lida da placa (`GL_NVX_gpu_memory_info`; se não houver,
   `GL_ATI_meminfo`; sem extensão, teto fixo de 1536 MB);
@@ -203,10 +216,14 @@ cabe registra o motivo em MB e fica no processador.
 
 Quem guarda memória “para depois”:
 - carimbo entre traços: textura da camada, cópia de trecho e máscara de seleção; devolve depois de
-  5 s sem pintar (`gpu_dab_idle.cpp` / `ReleaseIdleMemory`) e quando outra frente pede espaço
-  (`Gpu::Context::AddReclaimer` / `ReclaimIdle`);
+  `Gpu::kIdleReleaseMs` (5 s) sem pintar (`gpu_dab_idle.cpp` / `ReleaseIdleMemory`) e quando outra
+  frente pede espaço (`Gpu::Context::AddReclaimer` / `ReclaimIdle`);
 - `SelectionMask::Prepare` solta a textura antiga quando a seleção deixa de ser por máscara;
 - a vista solta o que não está à vista antes de desistir da placa.
+
+Toda textura e todo alvo de desenho têm dono automático (`Gpu::Texture` / `Gpu::Framebuffer`,
+`ui/gpu/gpu_handles.hpp`): os `Drop…` que restam só chamam `Reset`, e a textura sai no `Reset` ou
+no destrutor (quando o contexto ainda é o mesmo). `GpuTileTextures` usa os mesmos donos.
 
 Contadores em `Gpu::Status`: ladrilhos enviados (vista/carimbo), bytes lidos de volta, memória de
 cada frente. `GpuDabAccelerator::ReleaseIdleMemory` é o que o relógio de ociosidade e o reclaimer
@@ -234,7 +251,7 @@ testada.
 ## 8. Testes, sondas e gates
 
 - Suíte completa: `QT_QPA_PLATFORM=offscreen nice -n 19 ctest --test-dir build/Desktop_Debug -j2`
-  (72 entradas CTest / 167 testes; 72/72 na RX 9070 XT).
+  (73 entradas CTest / 167 testes + `ProbesSmoke`; 73/73 na RX 9070 XT).
 - Entradas da placa: `ctest -R '^(Gpu|.*\.Gpu$)'` (14 entradas: `GpuDab`, `GpuResidentUi`,
   `GpuStatus`, `GpuDevices` e as `.Gpu` de tela com `DRAW_GPU_VIEW=1`). Na Radeon 610M:
   `DRI_PRIME=pci-0000_0e_00_0` — 14/14 passando (orçamento de memória de 384 MB).
@@ -243,9 +260,14 @@ testada.
   prioridade sobre a pincelada em segundo plano), `GpuStatus` (motivos, contadores, orçamento),
   `GpuDevices` (listagem e página), `DabCapabilities` (requisitos e `DecideStrokeRoute`),
   `LayerSandwich`, `PerfMonitor`.
-- Sondas de medição (fora do CTest, compilam com o alvo): `view_bench_probe`,
+- Sondas de medição (as rodadas longas continuam fora do CTest): `view_bench_probe`,
   `stamp_gpu_probe`, `oil_gpu_bench_probe`, `stroke_window_probe`, `brush_cost_probe`,
-  `move_bench_probe`, `liquify_bench_probe` e as probes de coop.
+  `move_bench_probe`, `liquify_bench_probe` e as probes de coop. `ProbesSmoke` (uma entrada do
+  CTest, `Program/tests/probes_smoke.cmake`) executa todas num cenário mínimo (`--smoke` ou
+  argumentos pequenos) e falha se alguma deixou de abrir ou de aceitar os argumentos.
+- `GpuDab` é organizado em funções nomeadas (shaders, pincel fora do acelerador, dedo, mistura na
+  ponta, desfoque, pintura, seleção, memória ociosa, teto) com o cenário passado explicitamente;
+  não há mais `g_setup`/`g_all_close` globais.
 - Gates: G3 vazio (`grep -rln '#include <Q' Program/src/{core,brush,render,io}`); G6 = 1
   (`Renderer::CompositeRect`); G5 nenhum arquivo de `Program/src/` > 400 linhas; G7 literais
   fracionários não crescer (`color_math.hpp` centraliza os constantes); `GoldenReplay` só CPU.
@@ -263,15 +285,9 @@ testada.
 - **Sincronização por revisão** (D7): `UploadTiles` ainda guarda só o conjunto de ladrilhos já
   enviados no traço; se a CPU escrever no ladrilho durante o traço (coop/simetria), a textura pode
   ficar velha. Simetria e sala são recusadas em `AssessStroke`.
-- **Nomes**: a UI chama a frente de “ferramentas” enquanto o código usa `stamp`/`carimbo`
-  (`Front::Stamp`, `gpu_stamp`); metade do código do carimbo está em `ui/brush_gpu/` e a
-  canalização em `ui/gpu/`.
-- **Política de memória** ainda tem constantes espalhadas (ociosidade de 5 s, reserva de texturas
-  etc.) mesmo com o teto único em `Gpu::Context`.
-- **Texturas sem dono automático**: cada família ainda cria/apaga à mão em `Drop…`; um
-  vazamento futuro é possível. `GpuTileTextures` já encapsula as da vista.
-- **Testes de carimbo** (`test_gpu_dab.cpp`) ainda são vários blocos num `main` só com estado
-  global de cenário; as sondas de medição não são cobertas pela suíte.
+- **Nome legado do formato**: `Front::Stamp`, `gpu_stamp` e `DRAW_GPU_STAMP` continuam com esse
+  nome para não quebrar `settings.bin` nem os comandos já documentados; a interface fala
+  “pincelada” e todo o código da placa mora em `ui/gpu/`.
 - **Plataforma**: Windows não executado; placa integrada só pela suíte automática em 610M;
   conferência a olho e NVIDIA proprietária pendentes. `settings.bin`/coop não mudam por causa da
   GPU.

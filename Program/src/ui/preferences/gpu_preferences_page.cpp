@@ -15,7 +15,6 @@ namespace Draw {
 namespace {
 
 constexpr int kStatusRefreshMs = 500;
-constexpr quint64 kBytesPerMegabyte = quint64{1} << 20;
 
 QLabel* Note(const QString& text, QWidget* parent) {
     auto* label = new QLabel(text, parent);
@@ -67,15 +66,13 @@ GpuPreferencesPage::GpuPreferencesPage(const DisplaySettings& display, const Gpu
     work_layout->addWidget(Note(QStringLiteral(
         "A placa desenha a vista quando o zoom está abaixo de 100% ou a tela está girada. O desenho "
         "gravado não muda."), work_box));
-    stamp_check_ = new QCheckBox(QStringLiteral("Usar a placa de vídeo nas ferramentas"), work_box);
+    stamp_check_ = new QCheckBox(QStringLiteral("Usar a placa de vídeo na pincelada"), work_box);
     stamp_check_->setObjectName(QStringLiteral("gpuStampBeta"));
     work_layout->addWidget(stamp_check_);
     work_layout->addWidget(Note(QStringLiteral(
-        "Toda ferramenta que já sabe trabalhar pela placa passa a usá-la; as outras continuam no "
-        "processador, sem você precisar escolher. Hoje vão pela placa os pincéis de dedo, os que "
-        "carregam tinta, o Desfoque e os pincéis comuns quando misturam por pigmento: bem mais "
-        "rápido com pincel grande, com o resultado mudando muito pouco. Pincel comum sem pigmento "
-        "fica no processador, que nesse caso já é o mais rápido. "
+        "A placa assume a pincelada quando o traço usa só o que ela já sabe fazer e quando a conta "
+        "nela vale a pena (em geral, carimbos grandes); os demais traços continuam no processador, "
+        "sem você precisar escolher. O resultado pode variar em poucos níveis por canal. "
         "O bloco \"Agora\", abaixo, diz quem está fazendo cada coisa e por quê."), work_box));
     layout->addWidget(work_box);
 
@@ -157,8 +154,8 @@ void GpuPreferencesPage::RefreshStatus() {
             .arg(BackendName(status.view), status.view_reason, BackendName(status.stamp), status.stamp_reason)
             .arg(status.view_tiles_uploaded)
             .arg(status.stamp_tiles_uploaded)
-            .arg(status.readback_bytes / kBytesPerMegabyte)
-            .arg((status.view_texture_bytes + status.stamp_texture_bytes) / kBytesPerMegabyte));
+            .arg(status.readback_bytes / Gpu::kBytesPerMegabyte)
+            .arg((status.view_texture_bytes + status.stamp_texture_bytes) / Gpu::kBytesPerMegabyte));
 }
 
 void GpuPreferencesPage::showEvent(QShowEvent* event) {

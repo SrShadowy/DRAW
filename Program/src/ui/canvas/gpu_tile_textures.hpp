@@ -4,6 +4,7 @@
 
 #if QT_CONFIG(opengl)
 
+#include "../gpu/gpu_handles.hpp"
 #include <QImage>
 #include <QOpenGLExtraFunctions>
 #include <cstdint>
@@ -48,14 +49,14 @@ public:
 
 private:
     struct TileTexture {
-        GLuint id = 0;
+        Gpu::Texture id;
         qint64 image_key = 0;      // QImage::cacheKey() do que está na textura
         uint64_t last_frame = 0;
     };
 
     QOpenGLExtraFunctions* gl_ = nullptr;
     std::unordered_map<uint64_t, TileTexture> textures_;   // chave: PlaceKey
-    std::vector<GLuint> spare_;
+    std::vector<Gpu::Texture> spare_;
     uint64_t frame_ = 0;
 };
 

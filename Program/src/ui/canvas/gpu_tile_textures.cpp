@@ -2,23 +2,19 @@
 
 #if QT_CONFIG(opengl)
 
+#include "../gpu/gpu_memory_policy.hpp"
 #include "../gpu/gpu_status.hpp"
 #include "../../core/tiles/tile.hpp"
 #include "../../render/tile_projection_cache.hpp"
 
 #include <algorithm>
 #include <functional>
+#include <utility>
 
 namespace Draw {
 
 namespace {
 
-// Textura sem uso por este tanto de quadros volta para a reserva.
-constexpr uint64_t kStaleFrames = 120;
-constexpr size_t kMaxSpareTextures = 64;
-// Os níveis reduzidos somam um terço ao tamanho da textura.
-constexpr uint64_t kMipNumerator = 4;
-constexpr uint64_t kMipDenominator = 3;
 // Espalha o endereço do documento pelos bits da chave de posição (constante de Fibonacci de 64 bits).
 constexpr uint64_t kPlaceHashMix = 0x9E3779B97F4A7C15ull;
 
@@ -40,17 +36,19 @@ bool GpuTileTextures::Touch(uint64_t place) {
 GLuint GpuTileTextures::TextureFor(uint64_t place, const QImage& tile_image) {
     TileTexture& texture = textures_[place];
     texture.last_frame = frame_;
-    const bool is_new = texture.id == 0;
+    const bool is_new = !texture.id;
     if (!is_new && texture.image_key == tile_image.cacheKey()) {
-        return texture.id;
+        return texture.id.Id();
     }
     if (is_new && spare_.empty()) {
-        gl_->glGenTextures(1, &texture.id);
+        GLuint name = 0;
+        gl_->glGenTextures(1, &name);
+        texture.id.Reset(gl_, name);
     } else if (is_new) {
-        texture.id = spare_.back();
+        texture.id = std::move(spare_.back());
         spare_.pop_back();
     }
-    gl_->glBindTexture(GL_TEXTURE_2D, texture.id);
+    gl_->glBindTexture(GL_TEXTURE_2D, texture.id.Id());
     if (is_new) {
         gl_->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
         gl_->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -65,7 +63,7 @@ GLuint GpuTileTextures::TextureFor(uint64_t place, const QImage& tile_image) {
     gl_->glGenerateMipmap(GL_TEXTURE_2D);
     texture.image_key = tile_image.cacheKey();
     Gpu::Settings::CountUploadedTiles(Gpu::Front::View, 1);
-    return texture.id;
+    return texture.id.Id();
 }
 
 void GpuTileTextures::DropUnused() {
@@ -74,13 +72,9 @@ void GpuTileTextures::DropUnused() {
             ++it;
             continue;
         }
-        gl_->glDeleteTextures(1, &it->second.id);
         it = textures_.erase(it);
     }
-    if (!spare_.empty()) {
-        gl_->glDeleteTextures(static_cast<GLsizei>(spare_.size()), spare_.data());
-        spare_.clear();
-    }
+    spare_.clear();
 }
 
 void GpuTileTextures::DropAll() {
@@ -90,14 +84,12 @@ void GpuTileTextures::DropAll() {
 
 void GpuTileTextures::DropStale() {
     for (auto it = textures_.begin(); it != textures_.end();) {
-        if (frame_ - it->second.last_frame < kStaleFrames) {
+        if (frame_ - it->second.last_frame < Gpu::kTileStaleFrames) {
             ++it;
             continue;
         }
-        if (spare_.size() < kMaxSpareTextures) {
-            spare_.push_back(it->second.id);
-        } else {
-            gl_->glDeleteTextures(1, &it->second.id);
+        if (spare_.size() < Gpu::kMaxSpareTileTextures) {
+            spare_.push_back(std::move(it->second.id));
         }
         it = textures_.erase(it);
     }
@@ -105,7 +97,7 @@ void GpuTileTextures::DropStale() {
 
 uint64_t GpuTileTextures::Bytes(size_t missing) const noexcept {
     const uint64_t count = textures_.size() + std::max<uint64_t>(spare_.size(), missing);
-    return count * Tile::BYTE_SIZE * kMipNumerator / kMipDenominator;
+    return count * Tile::BYTE_SIZE * Gpu::kMipBytesNumerator / Gpu::kMipBytesDenominator;
 }
 
 } // namespace Draw

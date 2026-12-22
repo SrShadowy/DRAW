@@ -1,7 +1,7 @@
 #include "gpu_dab_accelerator.hpp"
 #include "gpu_dab_state.hpp"
 #include "../../core/canvas/canvas.hpp"
-#include "../gpu/gpu_status.hpp"
+#include "gpu_status.hpp"
 
 #include <QCoreApplication>
 #include <QPainter>
@@ -123,10 +123,17 @@ bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& can
         return Refuse(refusal);
     }
     if (!s.EnsurePrograms()) {
+        s.session.End();   // recusado depois de aberto: o motor não chama EndStroke
         return Refuse(QStringLiteral("os programas da placa não compilaram (ver o log)"));
     }
     if (!s.selection.Prepare(*s.session.GlContext(), canvas.GetSelection(), canvas.Width(), canvas.Height())) {
+        s.session.End();
         return Refuse(QStringLiteral("a placa recusou a textura da seleção"));
+    }
+    if (!s.ReserveStroke(params, box)) {
+        s.session.End();
+        s.DropPatch();
+        return Refuse(QStringLiteral("a placa recusou a memória do traço"));
     }
     s.tip_pull = 0;
     // A camada residente é pedida por traço e só vale se a placa também aceitar mostrá-la.

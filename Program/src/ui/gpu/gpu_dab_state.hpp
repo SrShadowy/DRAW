@@ -1,8 +1,9 @@
 #pragma once
 
 #include "gpu_dab_accelerator.hpp"
-#include "../gpu/gpu_layer_session.hpp"
-#include "../gpu/gpu_selection_mask.hpp"
+#include "gpu_handles.hpp"
+#include "gpu_layer_session.hpp"
+#include "gpu_selection_mask.hpp"
 
 #if QT_CONFIG(opengl)
 #include <QTimer>
@@ -41,9 +42,9 @@ struct GpuDabAccelerator::State {
     Program deposit_paint_marker;
     bool programs_tried = false;
 
-    GLuint patch_lo[2] = {0, 0};
-    GLuint patch_hi[2] = {0, 0};
-    GLuint patch_target[2] = {0, 0};
+    Gpu::Texture patch_lo[2];
+    Gpu::Texture patch_hi[2];
+    Gpu::Framebuffer patch_target[2];
     int32_t patch_cells = 0;
     int32_t patch_step = 1;
     int32_t patch_x0 = 0;
@@ -52,9 +53,9 @@ struct GpuDabAccelerator::State {
 
     // Mistura dentro da ponta: a soma da tinta sob o carimbo, reduzida em níveis até 1×1 (o último).
     struct TipSumLevel {
-        GLuint lo = 0;
-        GLuint hi = 0;
-        GLuint target = 0;
+        Gpu::Texture lo;
+        Gpu::Texture hi;
+        Gpu::Framebuffer target;
         int32_t side = 0;
     };
     GLuint tip_sum_program = 0;
@@ -66,12 +67,15 @@ struct GpuDabAccelerator::State {
 
     Gpu::SelectionMask selection;
     QTimer idle_timer;   // dispara ReleaseIdleMemory depois de um tempo sem pintar
-    std::unordered_map<const BrushTip*, GLuint> masks;   // pontas e texturas deste traço
+    std::unordered_map<const BrushTip*, Gpu::Texture> masks;   // pontas e texturas deste traço
     // Camada residente pedida para o próximo traço (quem começa o traço decide; ver PrepareResident).
     const Layer* resident_layer = nullptr;
 
     [[nodiscard]] bool EnsurePrograms();
     [[nodiscard]] bool EnsurePatch(int32_t extent);
+    // Tudo que o traço vai pedir à placa, criado antes do primeiro carimbo: um carimbo recusado no
+    // meio seria tinta que some. false = o traço inteiro fica no processador.
+    [[nodiscard]] bool ReserveStroke(const BrushParams& params, int64_t box_side);
     // Qual família/programa pinta o carimbo deste pincel (gpu_dab_state.cpp).
     [[nodiscard]] static Family FamilyOf(const BrushParams& params) noexcept;
     // Recusa de combinação que a lista de recursos não expressa (modo de pintura sem mistura).

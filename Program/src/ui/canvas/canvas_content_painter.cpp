@@ -98,7 +98,7 @@ void CanvasOverlayRenderer::DrawPaper(QPainter& painter, const Canvas& canvas, b
 }
 
 void CanvasOverlayRenderer::DrawPaperOutline(QPainter& painter, const Canvas& canvas) {
-    painter.setPen(QColor(30, 30, 30));
+    painter.setPen(QPen(QColor(kPaperOutlineColor), kPaperOutlineWidth));
     painter.drawRect(QRect(0, 0, canvas.Width(), canvas.Height()));
 }
 

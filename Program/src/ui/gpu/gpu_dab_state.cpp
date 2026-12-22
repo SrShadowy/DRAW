@@ -68,12 +68,11 @@ bool GpuDabAccelerator::State::EnsurePrograms() {
 }
 
 void GpuDabAccelerator::State::DropPatch() {
-    if (patch_cells == 0) {
-        return;
+    for (int i = 0; i < 2; ++i) {
+        patch_target[i].Reset();
+        patch_lo[i].Reset();
+        patch_hi[i].Reset();
     }
-    session.Gl()->glDeleteFramebuffers(2, patch_target);
-    session.Gl()->glDeleteTextures(2, patch_lo);
-    session.Gl()->glDeleteTextures(2, patch_hi);
     patch_cells = 0;
     DropTipSum();   // os níveis da soma têm o tamanho do patch
 }
@@ -85,16 +84,34 @@ bool GpuDabAccelerator::State::EnsurePatch(int32_t extent) {
     }
     DropPatch();
     patch_step = shape.step;
+    QOpenGLExtraFunctions* gl = session.Gl();
     for (int i = 0; i < 2; ++i) {
-        patch_lo[i] = session.GlContext()->MakeTexture(GL_RGBA32F, shape.cells, shape.cells, GL_RGBA, GL_FLOAT, nullptr, true);
-        patch_hi[i] = session.GlContext()->MakeTexture(GL_RGBA32F, shape.cells, shape.cells, GL_RGBA, GL_FLOAT, nullptr, true);
-        patch_target[i] = session.GlContext()->MakeTarget(patch_lo[i], patch_hi[i]);
-        if (patch_target[i] == 0) {
+        patch_lo[i].Reset(gl,
+                          session.GlContext()->MakeTexture(GL_RGBA32F, shape.cells, shape.cells, GL_RGBA, GL_FLOAT,
+                                                           nullptr, true));
+        patch_hi[i].Reset(gl,
+                          session.GlContext()->MakeTexture(GL_RGBA32F, shape.cells, shape.cells, GL_RGBA, GL_FLOAT,
+                                                           nullptr, true));
+        patch_target[i].Reset(gl, session.GlContext()->MakeTarget(patch_lo[i].Id(), patch_hi[i].Id()));
+        if (!patch_target[i]) {
+            DropPatch();
             return false;
         }
     }
     patch_cells = shape.cells;
     return true;
+}
+
+bool GpuDabAccelerator::State::ReserveStroke(const BrushParams& params, int64_t box_side) {
+    if (!session.ReserveCopies(box_side)) {
+        return false;
+    }
+    const Family family = FamilyOf(params);
+    if (family != Family::SmudgePlain && family != Family::SmudgeMix) {
+        return true;   // sem patch: só olha o destino
+    }
+    return EnsurePatch(SmudgePatchExtent(params)) &&
+           (family == Family::SmudgePlain || params.smudge_tip_mix <= 0 || EnsureTipSum());
 }
 
 void GpuDabAccelerator::State::ReportTextureBytes() const {
@@ -104,20 +121,16 @@ void GpuDabAccelerator::State::ReportTextureBytes() const {
 }
 
 GLuint GpuDabAccelerator::State::MaskTexture(const BrushTip& mask) {
-    GLuint& texture = masks[&mask];
-    if (texture == 0) {
-        texture = session.GlContext()->MakeTexture(GL_R8, mask.Width(), mask.Height(), GL_RED, GL_UNSIGNED_BYTE, mask.Mask().data(),
-                                   false);
+    Gpu::Texture& texture = masks[&mask];
+    if (!texture) {
+        QOpenGLExtraFunctions* gl = session.Gl();
+        texture.Reset(gl, session.GlContext()->MakeTexture(GL_R8, mask.Width(), mask.Height(), GL_RED,
+                                                           GL_UNSIGNED_BYTE, mask.Mask().data(), false));
     }
-    return texture;
+    return texture.Id();
 }
 
-void GpuDabAccelerator::State::DropMasks() {
-    for (const auto& [mask, texture] : masks) {
-        session.Gl()->glDeleteTextures(1, &texture);
-    }
-    masks.clear();
-}
+void GpuDabAccelerator::State::DropMasks() { masks.clear(); }
 
 void GpuDabAccelerator::State::SetMixSpace(Gpu::Uniforms& uniforms, ColorMixMode mode) {
     const MixSpaceConstants& space = MixSpace();

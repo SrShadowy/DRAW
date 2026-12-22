@@ -7,15 +7,14 @@
 
 namespace Draw {
 
-namespace {
-
-// Lado do patch do dedo: cobre o maior dab possivel do traco (tamanho maximo, ponta rotacionada).
 int32_t SmudgePatchExtent(const BrushParams& params) noexcept {
     constexpr double kRotatedTipDiagonal = 1.41421356;
     const double r_outer = std::max(1.0, params.size) * 0.5 + 0.5;
     const double bound = (params.custom_tip != nullptr) ? r_outer * kRotatedTipDiagonal : r_outer;
     return static_cast<int32_t>(std::ceil(2.0 * bound)) + kSmudgePatchMarginPx;
 }
+
+namespace {
 
 constexpr double kUnit = 1;
 

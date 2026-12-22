@@ -81,6 +81,7 @@ QString LayerSession::Begin(const Canvas& canvas, SparseGrid& grid, int64_t tool
     sheet_w_ = width;
     sheet_h_ = height;
     if (!EnsureLayer()) {
+        grid_ = nullptr;   // recusada: não há operação aberta (InSession)
         return QStringLiteral("a placa recusou a textura da camada");
     }
     uploaded_.clear();
@@ -91,24 +92,28 @@ QString LayerSession::Begin(const Canvas& canvas, SparseGrid& grid, int64_t tool
 }
 
 bool LayerSession::EnsureLayer() {
-    if (layer_ != 0 && layer_w_ == sheet_w_ && layer_h_ == sheet_h_) {
+    if (layer_target_ && layer_w_ == sheet_w_ && layer_h_ == sheet_h_) {
         return true;
     }
-    if (layer_ != 0) {
-        gl_->glDeleteFramebuffers(1, &layer_target_);
-        gl_->glDeleteTextures(1, &layer_);
+    layer_target_.Reset();
+    layer_.Reset();
+    layer_.Reset(gl_, context_->MakeTexture(GL_RGBA8, sheet_w_, sheet_h_, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, false));
+    layer_target_.Reset(gl_, context_->MakeTarget(layer_.Id(), 0));
+    if (!layer_target_) {
+        // Textura sem alvo não serve para nada: guardada, a próxima operação a tomaria por pronta.
+        layer_.Reset();
+        layer_w_ = layer_h_ = 0;
+        return false;
     }
-    layer_ = context_->MakeTexture(GL_RGBA8, sheet_w_, sheet_h_, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, false);
-    layer_target_ = context_->MakeTarget(layer_, 0);
     layer_w_ = sheet_w_;
     layer_h_ = sheet_h_;
-    return layer_target_ != 0;
+    return true;
 }
 
 void LayerSession::UploadTiles(const Box& box) {
     static const std::vector<uint8_t> kEmptyTile(Tile::BYTE_SIZE, 0);
     const SparseGrid& source = *grid_;
-    gl_->glBindTexture(GL_TEXTURE_2D, layer_);
+    gl_->glBindTexture(GL_TEXTURE_2D, layer_.Id());
     gl_->glPixelStorei(GL_UNPACK_ROW_LENGTH, Tile::SIZE);
     uint64_t sent = 0;
     for (int32_t ty = box.y0 / Tile::SIZE; ty * Tile::SIZE < box.y1; ++ty) {
@@ -130,29 +135,50 @@ void LayerSession::UploadTiles(const Box& box) {
 }
 
 void LayerSession::BindLayerTarget() {
-    gl_->glBindFramebuffer(GL_FRAMEBUFFER, layer_target_);
+    gl_->glBindFramebuffer(GL_FRAMEBUFFER, layer_target_.Id());
     gl_->glViewport(0, 0, sheet_w_, sheet_h_);
 }
 
-GLuint LayerSession::CopyBox(const Box& box) {
-    const int32_t side = std::max(box.Width(), box.Height());
-    if (box_copy_ == 0 || box_side_ < side) {
-        if (box_copy_ != 0) {
-            gl_->glDeleteFramebuffers(1, &box_target_);
-            gl_->glDeleteTextures(1, &box_copy_);
-        }
-        box_copy_ = context_->MakeTexture(GL_RGBA8, side, side, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, false);
-        box_target_ = context_->MakeTarget(box_copy_, 0);
-        box_side_ = side;
-        if (box_target_ == 0) {
-            return 0;
-        }
+bool LayerSession::ReserveCopies(int64_t side) {
+    const int64_t sheet_side = std::max(sheet_w_, sheet_h_);
+    return MakeCurrent() && EnsureBoxCopy(static_cast<int32_t>(std::min(side, sheet_side))) && EnsurePixelCopy();
+}
+
+bool LayerSession::EnsureBoxCopy(int32_t side) {
+    if (box_target_ && box_side_ >= side) {
+        return true;
     }
-    gl_->glBindFramebuffer(GL_READ_FRAMEBUFFER, layer_target_);
-    gl_->glBindFramebuffer(GL_DRAW_FRAMEBUFFER, box_target_);
+    box_target_.Reset();
+    box_copy_.Reset();
+    box_copy_.Reset(gl_, context_->MakeTexture(GL_RGBA8, side, side, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, false));
+    box_target_.Reset(gl_, context_->MakeTarget(box_copy_.Id(), 0));
+    if (!box_target_) {
+        box_copy_.Reset();
+        box_side_ = 0;
+        return false;
+    }
+    box_side_ = side;
+    return true;
+}
+
+bool LayerSession::EnsurePixelCopy() {
+    if (pixel_target_) {
+        return true;
+    }
+    pixel_copy_.Reset(gl_, context_->MakeTexture(GL_RGBA8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, false));
+    pixel_target_.Reset(gl_, context_->MakeTarget(pixel_copy_.Id(), 0));
+    return static_cast<bool>(pixel_target_);
+}
+
+GLuint LayerSession::CopyBox(const Box& box) {
+    if (!EnsureBoxCopy(std::max(box.Width(), box.Height()))) {
+        return 0;
+    }
+    gl_->glBindFramebuffer(GL_READ_FRAMEBUFFER, layer_target_.Id());
+    gl_->glBindFramebuffer(GL_DRAW_FRAMEBUFFER, box_target_.Id());
     gl_->glBlitFramebuffer(box.x0, box.y0, box.x1, box.y1, 0, 0, box.Width(), box.Height(), GL_COLOR_BUFFER_BIT,
                            GL_NEAREST);
-    return box_copy_;
+    return box_copy_.Id();
 }
 
 Color32 LayerSession::ReadPixel(int32_t x, int32_t y) {
@@ -160,18 +186,17 @@ Color32 LayerSession::ReadPixel(int32_t x, int32_t y) {
         return Color32::Transparent();
     }
     UploadTiles(Box{x, y, x + 1, y + 1});
-    if (pixel_target_ == 0) {
-        pixel_copy_ = context_->MakeTexture(GL_RGBA8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, false);
-        pixel_target_ = context_->MakeTarget(pixel_copy_, 0);
+    if (!EnsurePixelCopy()) {
+        return Color32::Transparent();
     }
     // O pixel é copiado para uma textura de 1×1 e lido dela, não da camada: ler direto da textura
     // grande a cada carimbo fazia o driver tratá-la como "lida pelo processador" e todos os traços
     // seguintes ficavam ~5 ms mais lentos por evento (medido: docs/GPU.md, "Modos de pintura").
     Color32 pixel;
-    gl_->glBindFramebuffer(GL_READ_FRAMEBUFFER, layer_target_);
-    gl_->glBindFramebuffer(GL_DRAW_FRAMEBUFFER, pixel_target_);
+    gl_->glBindFramebuffer(GL_READ_FRAMEBUFFER, layer_target_.Id());
+    gl_->glBindFramebuffer(GL_DRAW_FRAMEBUFFER, pixel_target_.Id());
     gl_->glBlitFramebuffer(x, y, x + 1, y + 1, 0, 0, 1, 1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    gl_->glBindFramebuffer(GL_FRAMEBUFFER, pixel_target_);
+    gl_->glBindFramebuffer(GL_FRAMEBUFFER, pixel_target_.Id());
     gl_->glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixel);
     Settings::CountReadback(sizeof(pixel));
     return pixel;
@@ -196,7 +221,7 @@ void LayerSession::Flush() {
     }
     const Box box = pending_;
     readback_.resize(static_cast<size_t>(box.Width()) * box.Height() * kBytesPerPixel);
-    gl_->glBindFramebuffer(GL_FRAMEBUFFER, layer_target_);
+    gl_->glBindFramebuffer(GL_FRAMEBUFFER, layer_target_.Id());
     gl_->glReadPixels(box.x0, box.y0, box.Width(), box.Height(), GL_RGBA, GL_UNSIGNED_BYTE, readback_.data());
     Settings::CountReadback(readback_.size());
     const size_t row_bytes = static_cast<size_t>(box.Width()) * kBytesPerPixel;
@@ -239,7 +264,7 @@ void LayerSession::PaintResidentOver(QPainter& painter, const Canvas& canvas, co
     if (!resident_) {
         return;
     }
-    const GpuStrokeView::ResidentLayer layer{layer_, sheet_w_, sheet_h_, &ahead_};
+    const GpuStrokeView::ResidentLayer layer{layer_.Id(), sheet_w_, sheet_h_, &ahead_};
     stroke_view_->PaintOver(painter, canvas, view, logical_size, screen_rect, layer);
 }
 
@@ -257,14 +282,13 @@ void LayerSession::ReleaseIdle() {
     if (InSession() || gl_ == nullptr) {
         return;
     }
-    const GLuint targets[] = {layer_target_, box_target_, pixel_target_};
-    const GLuint textures[] = {layer_, box_copy_, pixel_copy_};
     gl_->glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    gl_->glDeleteFramebuffers(3, targets);   // o nome 0 é ignorado
-    gl_->glDeleteTextures(3, textures);
-    layer_ = layer_target_ = 0;
-    box_copy_ = box_target_ = 0;
-    pixel_copy_ = pixel_target_ = 0;
+    layer_target_.Reset();
+    box_target_.Reset();
+    pixel_target_.Reset();
+    layer_.Reset();
+    box_copy_.Reset();
+    pixel_copy_.Reset();
     layer_w_ = layer_h_ = 0;
     box_side_ = 0;
 }
