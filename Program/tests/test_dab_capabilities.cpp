@@ -33,6 +33,7 @@ public:
     }
     void AbsorbMixPatch(const MixPatchAbsorb&) override { assert(false && "traço recusado não absorve"); }
     void Stamp(const DabContext&, const std::vector<TileWorkItem>&) override { assert(false && "traço recusado não carimba"); }
+    [[nodiscard]] Color32 ReadPixel(int32_t, int32_t) override { return Color32::Transparent(); }
     void Flush() override {}
     void EndStroke() override { assert(false && "traço recusado não termina no acelerador"); }
     [[nodiscard]] DabFeatures Capabilities() const noexcept override { return capabilities_; }

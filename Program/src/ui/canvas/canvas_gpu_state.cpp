@@ -1,4 +1,5 @@
 #include "canvas_gpu_state.hpp"
+#include "gpu_tile_textures.hpp"
 #include "../gpu/gpu_status.hpp"
 #include "canvas_overlay_renderer.hpp"
 #include "../../core/canvas/canvas.hpp"
@@ -18,12 +19,6 @@ namespace Draw {
 
 namespace {
 
-// Os níveis reduzidos de uma textura somam um terço dela.
-constexpr uint64_t kMipNumerator = 4;
-constexpr uint64_t kMipDenominator = 3;
-// Textura sem uso por este tanto de quadros volta para a reserva.
-constexpr uint64_t kStaleFrames = 120;
-constexpr size_t kMaxSpareTextures = 64;
 const char* const kVertexShader =
     "#version 330 core\n"
     "layout(location = 0) in vec2 corner;\n"
@@ -46,11 +41,6 @@ const char* const kFragmentShader =
     "out vec4 color;\n"
     "void main() { color = use_flat ? flat_color : texture(tile, uv); }\n";
 
-struct TileTexture {
-    GLuint id = 0;
-    uint64_t last_frame = 0;
-};
-
 // Contexto, programa e texturas, um só para o processo (as janelas de canvas dividem). Filho do
 // QCoreApplication: morre antes da plataforma gráfica.
 class GpuState : public QObject {
@@ -65,13 +55,11 @@ public:
 private:
     [[nodiscard]] bool EnsureReady();
     [[nodiscard]] bool EnsureTarget(QSize physical_size);
-    [[nodiscard]] GLuint TextureFor(const QImage& tile_image);
     // A vista fica no processador: registra o motivo e devolve false (o que Render devolve).
     [[nodiscard]] static bool Refuse(const QString& reason);
     // Memória de vídeo que a vista segura agora: ladrilhos (com os níveis reduzidos) e o alvo.
     void ReportTextureBytes() const;
     void DrawQuad(float x, float y, float width, float height);
-    void DropStaleTextures();
 
     Gpu::Context* context_ = nullptr;
     QOpenGLExtraFunctions* gl_ = nullptr;
@@ -86,19 +74,12 @@ private:
     GLint extent_at_ = -1;
     GLint flat_color_at_ = -1;
     GLint use_flat_at_ = -1;
-    std::unordered_map<qint64, TileTexture> textures_;   // chave: QImage::cacheKey()
-    std::vector<GLuint> spare_textures_;
-    uint64_t frame_ = 0;
+    GpuTileTextures tiles_;
 };
 
 GpuState::~GpuState() {
     if (ready_ && context_ && context_->MakeCurrent()) {
-        for (const auto& [key, texture] : textures_) {
-            gl_->glDeleteTextures(1, &texture.id);
-        }
-        if (!spare_textures_.empty()) {
-            gl_->glDeleteTextures(static_cast<GLsizei>(spare_textures_.size()), spare_textures_.data());
-        }
+        tiles_.DropAll();
         gl_->glDeleteTextures(1, &target_texture_);
         gl_->glDeleteFramebuffers(1, &framebuffer_);
         gl_->glDeleteProgram(program_);
@@ -116,6 +97,7 @@ bool GpuState::EnsureReady() {
         return false;
     }
     gl_ = context_->Gl();
+    tiles_.Attach(gl_);
     program_ = context_->BuildProgram(kVertexShader, kFragmentShader);
     if (program_ == 0) {
         context_->DoneCurrent();
@@ -156,62 +138,20 @@ bool GpuState::EnsureTarget(QSize physical_size) {
     return true;
 }
 
-// Textura do ladrilho, enviada só quando a imagem mudou (a chave do QImage muda a cada escrita).
-GLuint GpuState::TextureFor(const QImage& tile_image) {
-    TileTexture& texture = textures_[tile_image.cacheKey()];
-    texture.last_frame = frame_;
-    if (texture.id != 0) {
-        return texture.id;
-    }
-    if (spare_textures_.empty()) {
-        gl_->glGenTextures(1, &texture.id);
-    } else {
-        texture.id = spare_textures_.back();
-        spare_textures_.pop_back();
-    }
-    gl_->glBindTexture(GL_TEXTURE_2D, texture.id);
-    gl_->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    gl_->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    gl_->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    gl_->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    gl_->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, Tile::SIZE, Tile::SIZE, 0, GL_BGRA, GL_UNSIGNED_BYTE,
-                      tile_image.constBits());
-    gl_->glGenerateMipmap(GL_TEXTURE_2D);
-    Gpu::Settings::CountUploadedTiles(Gpu::Front::View, 1);
-    return texture.id;
-}
-
 bool GpuState::Refuse(const QString& reason) {
     Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, reason);
     return false;
 }
 
 void GpuState::ReportTextureBytes() const {
-    const uint64_t tiles = textures_.size() + spare_textures_.size();
     const uint64_t target = static_cast<uint64_t>(target_size_.width()) * target_size_.height() * Gpu::kBytesPerPixel;
-    Gpu::Settings::SetTextureBytes(Gpu::Front::View,
-                                   tiles * Tile::BYTE_SIZE * kMipNumerator / kMipDenominator + target);
+    Gpu::Settings::SetTextureBytes(Gpu::Front::View, tiles_.Bytes() + target);
 }
 
 void GpuState::DrawQuad(float x, float y, float width, float height) {
     gl_->glUniform2f(origin_at_, x, y);
     gl_->glUniform2f(extent_at_, width, height);
     context_->DrawUnitQuad();
-}
-
-void GpuState::DropStaleTextures() {
-    for (auto it = textures_.begin(); it != textures_.end();) {
-        if (frame_ - it->second.last_frame < kStaleFrames) {
-            ++it;
-            continue;
-        }
-        if (spare_textures_.size() < kMaxSpareTextures) {
-            spare_textures_.push_back(it->second.id);
-        } else {
-            gl_->glDeleteTextures(1, &it->second.id);
-        }
-        it = textures_.erase(it);
-    }
 }
 
 bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
@@ -231,37 +171,44 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
         return Refuse(QStringLiteral("OpenGL de mesa indisponível"));
     }
     // Teto único de memória de vídeo: a vista não pode somar ao que o carimbo já segura acima do
-    // que a placa tem. A conta usa os ladrilhos visíveis que ainda precisam de textura, os que a
-    // vista já segura (inclusive os da reserva) e o alvo desta leitura.
-    size_t new_tile_textures = 0;
+    // que a placa tem. A conta usa as posições à vista que ainda não têm textura, o que a vista já
+    // segura (inclusive a reserva) e o alvo desta leitura.
+    tiles_.BeginFrame();
+    size_t missing_textures = 0;
     for (int32_t ty = ty_min; ty <= ty_max; ++ty) {
         for (int32_t tx = tx_min; tx <= tx_max; ++tx) {
-            const auto it = tiles.find(MakeTileKey(tx, ty));
-            if (it != tiles.end() && textures_.find(it->second.cacheKey()) == textures_.end()) {
-                ++new_tile_textures;
+            // O que já tem textura fica marcado como à vista: não sai na limpeza abaixo.
+            if (tiles.find(MakeTileKey(tx, ty)) != tiles.end() &&
+                !tiles_.Touch(GpuTileTextures::PlaceKey(canvas, tx, ty))) {
+                ++missing_textures;
             }
         }
     }
-    const uint64_t tiles_after =
-        textures_.size() + std::max<uint64_t>(spare_textures_.size(), new_tile_textures);
-    const uint64_t tile_bytes = static_cast<uint64_t>(Tile::BYTE_SIZE) * kMipNumerator / kMipDenominator;
     const uint64_t target_bytes =
         static_cast<uint64_t>(physical_size.width()) * physical_size.height() * Gpu::kBytesPerPixel;
-    const uint64_t view_bytes = tiles_after * tile_bytes + target_bytes;
     const uint64_t stamp_bytes = Gpu::Settings::TextureBytes(Gpu::Front::Stamp);
     const uint64_t budget = context_->MemoryBudgetBytes();
-    if (view_bytes + stamp_bytes > budget) {
+    if (tiles_.Bytes(missing_textures) + target_bytes + stamp_bytes > budget) {
+        tiles_.DropUnused();   // primeiro abre espaço: o que não está à vista sai
+    }
+    if (tiles_.Bytes(missing_textures) + target_bytes + Gpu::Settings::TextureBytes(Gpu::Front::Stamp) > budget) {
+        // Depois pede de volta o que o carimbo guardava para o próximo traço.
+        Gpu::Context::ReclaimIdle();
+        if (!context_->MakeCurrent()) {
+            return Refuse(QStringLiteral("OpenGL de mesa indisponível"));
+        }
+    }
+    if (tiles_.Bytes(missing_textures) + target_bytes + Gpu::Settings::TextureBytes(Gpu::Front::Stamp) > budget) {
+        // Nem só com o que está à vista cabe: a vista não desenha e devolve tudo que segurava.
+        tiles_.DropAll();
+        ReportTextureBytes();
         context_->DoneCurrent();
-        return Refuse(QStringLiteral("vista pede %1 MB e o carimbo segura %2 MB, acima do teto único de %3 MB da placa")
-                          .arg(view_bytes / (uint64_t{1} << 20))
-                          .arg(stamp_bytes / (uint64_t{1} << 20))
-                          .arg(budget / (uint64_t{1} << 20)));
+        return Refuse(QStringLiteral("a vista não cabe no teto único de memória de vídeo da placa"));
     }
     if (!EnsureTarget(physical_size)) {
         context_->DoneCurrent();
         return Refuse(QStringLiteral("a placa recusou o alvo de desenho"));
     }
-    ++frame_;
 
     // A linha 0 do quadro da placa é a de baixo; a projeção põe o topo da janela nela, e a leitura
     // de volta cai direto na ordem de linhas do QImage.
@@ -309,7 +256,7 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
             const int32_t y = ty * Tile::SIZE;
             const int32_t width = std::min<int32_t>(Tile::SIZE, canvas.Width() - x);
             const int32_t height = std::min<int32_t>(Tile::SIZE, canvas.Height() - y);
-            gl_->glBindTexture(GL_TEXTURE_2D, TextureFor(tile_image));
+            gl_->glBindTexture(GL_TEXTURE_2D, tiles_.TextureFor(GpuTileTextures::PlaceKey(canvas, tx, ty), tile_image));
             DrawQuad(static_cast<float>(x), static_cast<float>(y), static_cast<float>(width),
                      static_cast<float>(height));
         }
@@ -321,7 +268,7 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
         Gpu::Settings::CountReadback(static_cast<uint64_t>(image.sizeInBytes()));
     }
     gl_->glDisable(GL_SCISSOR_TEST);
-    DropStaleTextures();
+    tiles_.DropStale();
     ReportTextureBytes();
     context_->DoneCurrent();
     return drew_all || Refuse(QStringLiteral("ladrilho composto em formato inesperado"));

@@ -14,7 +14,7 @@
 namespace Draw {
 
 namespace {
-constexpr int kHudBoxW = 230;
+constexpr int kHudBoxW = 400;   // cabe a linha de contadores da placa sem cortar o "vídeo … MB"
 constexpr int kHudLineH = 17;
 constexpr int kHudBaseBoxH = 189 + kHudLineH;   // + a linha dos contadores da placa
 constexpr uint64_t kBytesPerMegabyte = uint64_t{1} << 20;

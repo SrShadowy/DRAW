@@ -5,6 +5,7 @@
 #include "../gpu/gpu_selection_mask.hpp"
 
 #if QT_CONFIG(opengl)
+#include <QTimer>
 #include <cstdint>
 #include <unordered_map>
 #include <unordered_set>
@@ -55,12 +56,17 @@ struct GpuDabAccelerator::State {
     bool plain_ink = false;   // o patch deste traço é o do dedo sem mistura
 
     Gpu::SelectionMask selection;
+    QTimer idle_timer;   // dispara ReleaseIdleMemory depois de um tempo sem pintar
     std::unordered_map<const BrushTip*, GLuint> masks;   // pontas e texturas deste traço
     // Camada residente pedida para o próximo traço (quem começa o traço decide; ver PrepareResident).
     const Layer* resident_layer = nullptr;
 
     [[nodiscard]] bool EnsurePrograms();
     [[nodiscard]] bool EnsurePatch(int32_t extent);
+    // gpu_dab_paint.cpp: o valor do uniforme `paint_mode` para o pincel (0 = não é modo de pintura:
+    // dedo, desfoque ou pincel que carrega tinta) e a tinta do carimbo de um modo de pintura.
+    [[nodiscard]] static int PaintModeOf(const BrushParams& params) noexcept;
+    void SetPaintInk(Gpu::Uniforms& uniforms, const DabContext& ctx);
     // gpu_dab_tip_mix.cpp
     [[nodiscard]] bool EnsureTipSum();
     void DropTipSum();
@@ -76,6 +82,12 @@ struct GpuDabAccelerator::State {
     void DropMasks();
 };
 
+} // namespace Draw
+
+#else
+
+namespace Draw {
+struct GpuDabAccelerator::State {};   // sem OpenGL neste Qt: nenhum traço é aceito
 } // namespace Draw
 
 #endif // QT_CONFIG(opengl)

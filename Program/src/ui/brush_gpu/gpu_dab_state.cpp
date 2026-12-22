@@ -2,6 +2,7 @@
 
 #if QT_CONFIG(opengl)
 #include "gpu_dab_blur_shader.hpp"
+#include "gpu_dab_paint_shader.hpp"
 #include "gpu_dab_tip_mix_shaders.hpp"
 #include "../../brush/brush_tip.hpp"
 #include "../../core/tiles/sparse_grid.hpp"
@@ -21,7 +22,8 @@ bool GpuDabAccelerator::State::EnsurePrograms() {
         std::string(GpuDab::kAbsorbFragmentHead) + mix_space + GpuDab::AbsorbFragmentMain());
     deposit_program = session.GlContext()->BuildProgram(
         GpuDab::kBoxVertexShader,
-        std::string(GpuDab::kDepositFragmentHead) + mix_space + GpuDab::DepositFragmentMain() + GpuDab::BlurGlsl());
+        std::string(GpuDab::kDepositFragmentHead) + mix_space + GpuDab::DepositFragmentMain() + GpuDab::BlurGlsl() +
+            GpuDab::PaintGlsl());
     absorb = Gpu::Uniforms(session.Gl(), absorb_program);
     deposit = Gpu::Uniforms(session.Gl(), deposit_program);
     return absorb_program != 0 && deposit_program != 0;

@@ -91,6 +91,12 @@ public:
     // a próxima operação na mesma folha.
     void End();
 
+    // Há uma operação aberta (entre Begin e End)?
+    [[nodiscard]] bool InSession() const noexcept { return grid_ != nullptr; }
+    // Fora de uma operação: solta a textura da camada, a cópia de trecho e a de um pixel. A
+    // próxima operação as cria de novo. Pede o contexto corrente.
+    void ReleaseIdle();
+
     [[nodiscard]] bool MakeCurrent();
     [[nodiscard]] Context* GlContext() noexcept { return context_; }
     [[nodiscard]] QOpenGLExtraFunctions* Gl() noexcept { return gl_; }
@@ -106,6 +112,10 @@ public:
     // Copia `box` da camada, como está agora, para o canto de uma textura auxiliar e a devolve
     // (0 = a placa recusou). Para o passo que precisa do destino de antes de pintar.
     [[nodiscard]] GLuint CopyBox(const Box& box);
+
+    // Um pixel da camada como está agora na placa (transparente fora da folha). Espera a placa
+    // terminar o que estava desenhando: é para quem precisa de um valor pontual, não de uma área.
+    [[nodiscard]] Color32 ReadPixel(int32_t x, int32_t y);
 
     // A placa pintou `region`: os ladrilhos dela estão atrasados até o próximo Flush.
     void MarkAhead(const TileRegion& region);
@@ -139,6 +149,8 @@ private:
     GLuint box_copy_ = 0;
     GLuint box_target_ = 0;
     int32_t box_side_ = 0;
+    GLuint pixel_copy_ = 0;                                // 1×1, para ReadPixel
+    GLuint pixel_target_ = 0;
     Box pending_;                                          // o que a placa pintou e os ladrilhos ainda não têm
     std::unordered_map<uint64_t, TileRegion> ahead_;
     std::vector<uint8_t> readback_;

@@ -39,6 +39,10 @@ using namespace Draw;
 
 namespace {
 
+// Teto para o diálogo modal do teste 9 aparecer: se não aparecer, destrava e falha em vez de
+// deixar o CTest inteiro esperar o timeout (o timer único de 30 ms perdia a janela no CI lento).
+constexpr int kModalDialogWatchdogMs = 10000;
+
 void SendMouseAction(QWidget& target, QEvent::Type type, QPointF pos, Qt::MouseButtons buttons) {
     QMouseEvent ev(type, pos, pos, Qt::LeftButton, buttons, Qt::NoModifier);
     QApplication::sendEvent(&target, &ev);
@@ -488,11 +492,17 @@ void TestCanvasResizeUi() {
     assert(action != nullptr && window.findChild<QMenu*>("menuImagem") != nullptr);
 
     bool saw_dialog = false;
-    QTimer::singleShot(30, [&]() {
-        auto* dialog = qobject_cast<NewCanvasDialog*>(QApplication::activeModalWidget());
-        if (!dialog) {
+    bool dialog_failed = false;
+    QTimer dialog_poll;
+    dialog_poll.setInterval(10);
+    QObject::connect(&dialog_poll, &QTimer::timeout, &window, [&]() {
+        // Não depende de activeModalWidget/offscreen: o diálogo é filho de StartMain enquanto o
+        // exec() está aberto. O laço tenta até a janela existir e estar visível.
+        auto* dialog = window.findChild<NewCanvasDialog*>();
+        if (!dialog || !dialog->isVisible()) {
             return;
         }
+        dialog_poll.stop();
         saw_dialog = true;
         // O diálogo vem preenchido com o tamanho atual do documento.
         auto* spin_w = dialog->findChild<QSpinBox*>("spinWidth");
@@ -503,9 +513,22 @@ void TestCanvasResizeUi() {
         spin_h->setValue(old_h + 48);
         dialog->accept();
     });
+    QTimer watchdog;
+    watchdog.setSingleShot(true);
+    watchdog.setInterval(kModalDialogWatchdogMs);
+    QObject::connect(&watchdog, &QTimer::timeout, &window, [&]() {
+        dialog_failed = true;
+        if (auto* dialog = window.findChild<NewCanvasDialog*>()) {
+            dialog->reject();   // sair do exec para o teste falhar, não o CTest inteiro
+        }
+    });
+    dialog_poll.start();
+    watchdog.start();
     action->trigger();
+    watchdog.stop();
+    dialog_poll.stop();
 
-    assert(saw_dialog);
+    assert(saw_dialog && !dialog_failed);
     assert(active_canvas->Width() == old_w + 64);
     assert(active_canvas->Height() == old_h + 48);
     assert(active_widget->History().CanUndo());

@@ -103,7 +103,8 @@ void UpdateDabInkDynamics(const Canvas& /*canvas*/,
                           InkState& ink,
                           double& in_out_dab_alpha,
                           bool allow_dry,
-                          const WetPickup& wet_pickup) {
+                          const WetPickup& wet_pickup,
+                          const Color32* sampled_override) {
     const bool wet = params.mode == BrushPaintMode::WaterColor || params.mode == BrushPaintMode::Brush;
     if (!wet && !(allow_dry && params.carry_ink)) {
         return;
@@ -113,9 +114,9 @@ void UpdateDabInkDynamics(const Canvas& /*canvas*/,
     const double ag = static_cast<double>(ink.active_color.g);
     const double ab = static_cast<double>(ink.active_color.b);
 
-    const Color32 sampled = grid.GetPixel(
-        static_cast<int32_t>(dab_pos.x),
-        static_cast<int32_t>(dab_pos.y));
+    const Color32 sampled = sampled_override
+        ? *sampled_override
+        : grid.GetPixel(static_cast<int32_t>(dab_pos.x), static_cast<int32_t>(dab_pos.y));
 
     if (sampled.a > 0) {
         const double c_r = sampled.r;

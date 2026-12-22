@@ -201,6 +201,11 @@ uniform float grain_strength;
 uniform uint dab_index;
 uniform bool plain_ink;             // dedo sem mistura (ApplySmudgePixel do motor)
 uniform bool blur_mode;             // Desfoque: não usa o patch, lê os vizinhos do destino
+uniform int paint_mode;             // 0 = não; 1 Cor/Pincel/Aquarela, 2 Marcador
+uniform vec3 ink_rgb;               // a tinta do carimbo em 0–255, e a mesma no espaço de mistura
+uniform vec4 ink_lo;
+uniform vec2 ink_hi;
+uniform float marker_max_alpha;
 uniform ivec2 sheet_size;
 uniform bool lock_alpha;            // transparência travada: o alfa do destino não muda
 uniform int selection_shape;        // 0 sem seleção, 1 só a caixa, 2 caixa e máscara
@@ -244,6 +249,7 @@ float Quantize(float value, float dither) {
 }
 
 vec4 BlurPixel(ivec2 p, float falloff, float dither);   // gpu_dab_blur_shader.hpp
+vec4 PaintPixel(ivec2 p, float falloff, float dither);  // gpu_dab_paint_shader.hpp
 
 // Dedo sem mistura: `ink` é a cor pré-multiplicada do patch e `dst` o destino, os dois em 0–255.
 vec4 DepositPlainInk(vec4 ink, vec4 dst, float rate, float dither) {
@@ -289,6 +295,10 @@ void main() {
     }
     if (blur_mode) {
         color = BlurPixel(p, falloff, DitherUnit(p)) / $ChannelMax;
+        return;
+    }
+    if (paint_mode != 0) {
+        color = PaintPixel(p, falloff, DitherUnit(p)) / $ChannelMax;
         return;
     }
     float rate = dab_alpha * falloff;

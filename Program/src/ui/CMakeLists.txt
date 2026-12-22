@@ -162,6 +162,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_viewport_cache.cpp
     canvas/canvas_gpu_view.cpp
     canvas/canvas_gpu_state.cpp
+    canvas/gpu_tile_textures.cpp
     gpu/gpu_context.cpp
     gpu/gpu_devices.cpp
     gpu/gpu_layer_session.cpp
@@ -170,6 +171,8 @@ target_sources(draw_ui PRIVATE
     gpu/gpu_context.hpp
     brush_gpu/gpu_dab_accelerator.cpp
     brush_gpu/gpu_dab_state.cpp
+    brush_gpu/gpu_dab_idle.cpp
+    brush_gpu/gpu_dab_paint.cpp
     brush_gpu/gpu_dab_tip_mix.cpp
     canvas/canvas_perf_monitor.cpp
     canvas/canvas_render_handler.cpp

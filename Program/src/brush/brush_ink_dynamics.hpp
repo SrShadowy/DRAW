@@ -35,7 +35,10 @@ void UpdateDabInkDynamics(const Canvas& canvas,
                           InkState& ink,
                           double& in_out_dab_alpha,
                           bool allow_dry = false,
-                          const WetPickup& wet = {});
+                          const WetPickup& wet = {},
+                          const Color32* sampled_override = nullptr);
+// `sampled_override`: a cor sob a ponta, quando quem chama a tem de uma fonte mais atual que
+// `grid` (o traço pela placa de vídeo, em que os ladrilhos podem estar atrasados).
 
 // Prepara a lista de TileWorkItem dentro da área delimitada pelo dab e captura snapshots de undo.
 // Ladrilho vazio em que o carimbo não pode mudar nada fica de fora (sem alocar nem guardar para o

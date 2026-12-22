@@ -72,9 +72,10 @@ GpuPreferencesPage::GpuPreferencesPage(const DisplaySettings& display, const Gpu
     work_layout->addWidget(stamp_check_);
     work_layout->addWidget(Note(QStringLiteral(
         "Toda ferramenta que já sabe trabalhar pela placa passa a usá-la; as outras continuam no "
-        "processador, sem você precisar escolher. Hoje vão pela placa os pincéis de dedo (Borrão, "
-        "Borrão de Óleo, Óleo Real), os que carregam tinta (Pincel de Tinta) e o Desfoque: bem mais rápido com "
-        "pincel grande, com o resultado mudando muito pouco. "
+        "processador, sem você precisar escolher. Hoje vão pela placa os pincéis de dedo, os que "
+        "carregam tinta, o Desfoque e os pincéis comuns quando misturam por pigmento: bem mais "
+        "rápido com pincel grande, com o resultado mudando muito pouco. Pincel comum sem pigmento "
+        "fica no processador, que nesse caso já é o mais rápido. "
         "O bloco \"Agora\", abaixo, diz quem está fazendo cada coisa e por quê."), work_box));
     layout->addWidget(work_box);
 

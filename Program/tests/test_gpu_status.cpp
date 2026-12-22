@@ -38,6 +38,9 @@ CanvasGpuView::TileCache MakeTiles() {
     return tiles;
 }
 
+// Quantas vezes a vista é refeita com todos os ladrilhos repintados (teste do vazamento de texturas).
+constexpr int kRepaintRounds = 5;
+
 // Monta a vista como o cache da tela faz e devolve o estado depois.
 Gpu::Status BuildView(const ViewState& view, const Canvas& canvas) {
     static const CanvasGpuView::TileCache tiles = MakeTiles();
@@ -117,11 +120,24 @@ void TestViewReasons() {
         assert(status.view_tiles_uploaded > before.view_tiles_uploaded);   // os ladrilhos foram para a placa
         assert(status.readback_bytes > before.readback_bytes);             // e a imagem voltou
         assert(status.view_texture_bytes > 0);
+        // Repintar os mesmos ladrilhos não aumenta o que a vista segura: cada posição tem uma
+        // textura só, que recebe a imagem nova (era uma textura nova por repintura, até 12 GB).
+        const uint64_t held = status.view_texture_bytes;
+        for (int round = 0; round < kRepaintRounds; ++round) {
+            const CanvasGpuView::TileCache repainted = MakeTiles();   // imagens novas, chaves novas
+            QImage image(kWindow, QImage::Format_ARGB32_Premultiplied);
+            CanvasGpuView::BuildViewportImage(image, repainted, canvas, zoomed_out, kWindow);
+            const Gpu::Status again = Gpu::Settings::CurrentStatus();
+            assert(again.view == Gpu::Backend::OpenGl);
+            assert(again.view_texture_bytes == held);
+        }
         // O teto é único: se o carimbo já ocupa a memória toda, a vista volta ao processador.
         Gpu::Settings::SetTextureBytes(Gpu::Front::Stamp, uint64_t{1} << 50);
         const Gpu::Status refused = BuildView(zoomed_out, canvas);
         Gpu::Settings::SetTextureBytes(Gpu::Front::Stamp, 0);
         assert(refused.view == Gpu::Backend::Cpu);
+        // E devolve o que segurava: sem desenhar, a vista não prende memória que o carimbo pode usar.
+        assert(refused.view_texture_bytes < held);
         assert(refused.view_reason.contains(QStringLiteral("teto único")));
     } else {
         std::cout << "  sem OpenGL: a vista ficou no processador (" << status.view_reason.toStdString() << ")\n";
@@ -165,9 +181,10 @@ void TestStampReasons() {
     }
 
     // Depois de um traço pela placa, o estado não pode continuar "ativo" no traço que não foi.
-    status = Dab(PresetAt("builtin_pen", 40), *canvas, gpu);
+    // (A Renda é fita, que a placa não faz; os modos de pintura comuns ela já aceita.)
+    status = Dab(PresetAt("builtin_lace_ribbon", 40), *canvas, gpu);
     assert(status.stamp == Gpu::Backend::Cpu);
-    assert(status.stamp_reason == QStringLiteral("fora do acelerador: pincel no modo Cor"));
+    assert(status.stamp_reason.startsWith(QStringLiteral("fora do acelerador: ")));
 
     // Mistura dentro da ponta, seleção e transparência travada já vão pela placa: com OpenGL o traço
     // é aceito; sem, fica no processador com o motivo da placa.

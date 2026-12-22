@@ -36,6 +36,7 @@ public:
     [[nodiscard]] bool BeginStroke(const BrushParams& params, const Canvas& canvas, SparseGrid& grid) override;
     void AbsorbMixPatch(const MixPatchAbsorb& absorb) override;
     void Stamp(const DabContext& ctx, const std::vector<TileWorkItem>& work) override;
+    [[nodiscard]] Color32 ReadPixel(int32_t x, int32_t y) override;
     void Flush() override;
     void EndStroke() override;
     [[nodiscard]] bool DefersTileWriteback() const noexcept override;
@@ -48,6 +49,10 @@ public:
     // O traço em andamento está residente?
     [[nodiscard]] bool IsResident() const noexcept;
     // Pinta por cima do conteúdo de sempre os ladrilhos em que a placa está à frente da memória.
+    // Devolve a memória de vídeo guardada para o próximo traço (a camada, a cópia de trecho, a
+    // máscara da seleção). Não faz nada no meio de um traço. Chamado sozinho depois de um tempo
+    // sem pintar e por quem precisar do espaço (Gpu::Context::ReclaimIdle).
+    void ReleaseIdleMemory();
     void PaintResidentOver(QPainter& painter, const Canvas& canvas, const ViewState& view, QSize logical_size,
                            const QRect& screen_rect);
     [[nodiscard]] DabFeatures Capabilities() const noexcept override;

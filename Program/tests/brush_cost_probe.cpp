@@ -6,7 +6,7 @@
 // do motor (BrushEngine::UpdateStroke), sem composição nem tela. Para cada pincel a sonda diz
 // também o que o traço usa e o que falta para a placa aceitá-lo hoje.
 //
-// Uso: brush_cost_probe [lado_da_folha] [eventos]   (padrão 6000 e 8; a folha 6000² pede ~400 MB)
+// Uso: brush_cost_probe [lado_da_folha] [eventos] [pigmento|comum] [trecho do nome]   (padrão 6000 e 8; a folha 6000² pede ~400 MB)
 #include "../src/brush/brush_default_presets.hpp"
 #include "../src/brush/brush_engine.hpp"
 #include "../src/brush/dab_capabilities.hpp"
@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
 #include <memory>
 #include <string>
 #include <vector>
@@ -66,6 +67,8 @@ struct Cost {
     double event_ms = 0;   // mediana por evento
     size_t dabs = 0;       // carimbos do traço inteiro
     int events = 0;        // eventos de fato medidos
+    double begin_ms = 0;   // BeginStroke (pela placa: preparar a camada e as texturas do traço)
+    double end_ms = 0;     // EndStroke (pela placa: devolver os pixels e soltar as texturas)
 };
 
 // `accelerator`: nullptr mede o processador; senão, o traço é oferecido à placa (o tempo inclui a
@@ -81,7 +84,9 @@ Cost Measure(const BrushParams& base, double size, int side, int events, DabAcce
     engine.SetDabAccelerator(accelerator);
     const double step = size * kEventStepRatio;
     const double x0 = side / 2.0 - step * events / 2.0;
+    const auto begin0 = Clock::now();
     engine.BeginStroke(*canvas, StrokePoint(Vec2(x0, side / 2.0), 1.0, 0.0, 0.0, 0.0));
+    const double begin_ms = Ms(begin0, Clock::now());
     std::vector<double> samples;
     for (int i = 1; i <= events; ++i) {
         const StrokePoint point(Vec2(x0 + i * step, side / 2.0 + 30.0 * std::sin(i * 0.9)), 1.0, 0.0, 0.0, i * 16.0);
@@ -95,7 +100,10 @@ Cost Measure(const BrushParams& base, double size, int side, int events, DabAcce
     Cost cost;
     cost.dabs = engine.StrokeDabCount();
     cost.events = static_cast<int>(samples.size());
+    cost.begin_ms = begin_ms;
+    const auto end0 = Clock::now();
     engine.EndStroke(*canvas);
+    cost.end_ms = Ms(end0, Clock::now());
     std::sort(samples.begin(), samples.end());
     cost.event_ms = samples[samples.size() / 2];
     return cost;
@@ -123,6 +131,11 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     const int side = argc > 1 ? std::atoi(argv[1]) : kDefaultSheet;
     const int events = argc > 2 ? std::atoi(argv[2]) : kDefaultEvents;
+    // Terceiro argumento "pigmento": os pincéis que aceitam mistura de cor passam a misturar por
+    // pigmento (o caminho caro no processador), para medir esse caso nos presets de fábrica.
+    const bool force_pigment = argc > 3 && std::string(argv[3]) == "pigmento";
+    // Quarto argumento: mede só os pincéis cujo nome contém este texto.
+    const char* const only = argc > 4 ? argv[4] : nullptr;
     std::vector<BrushPreset> presets;
     AppendDefaultBrushPresets(presets);
     GpuDabAccelerator gpu;
@@ -131,7 +144,13 @@ int main(int argc, char** argv) {
     std::printf("Custo no processador por evento da caneta (ms, mediana), folha %d x %d cheia, ate %d eventos de 10%% do diametro\n",
                 side, side, events);
     std::printf("%-22s %10s %10s %10s   %s\n", "pincel", "600 px", "1500 px", "5000 px", "falta para a placa");
-    for (const BrushPreset& preset : presets) {
+    for (BrushPreset& preset : presets) {
+        if (only != nullptr && preset.name.find(only) == std::string::npos) {
+            continue;
+        }
+        if (force_pigment && SupportsColorMix(preset.params.mode)) {
+            preset.params.mix_mode = ColorMixMode::Pigment;
+        }
         std::printf("%-22s", preset.name.c_str());
         for (double size : kBrushSizes) {
             const Cost cost = Measure(preset.params, size, side, events);
@@ -144,12 +163,14 @@ int main(int argc, char** argv) {
             continue;
         }
         std::printf("%-22s", "   pela placa");
+        std::string edges;
         for (double size : kBrushSizes) {
             const Cost cost = Measure(preset.params, size, side, events, &gpu);
             std::printf(" %8.1f%s", cost.event_ms, cost.events < events ? "*" : " ");
             std::fflush(stdout);
+            edges += std::format("  {:.0f} px: comeco {:.1f} ms, fim {:.1f} ms;", size, cost.begin_ms, cost.end_ms);
         }
-        std::printf("\n");
+        std::printf("\n   %s\n", edges.c_str());
     }
     std::printf("* = medido em menos eventos (o pincel passou de %.0f ms num evento)\n", kSlowEventMs);
     return 0;

@@ -139,6 +139,28 @@ GLuint LayerSession::CopyBox(const Box& box) {
     return box_copy_;
 }
 
+Color32 LayerSession::ReadPixel(int32_t x, int32_t y) {
+    if (x < 0 || y < 0 || x >= sheet_w_ || y >= sheet_h_ || !MakeCurrent()) {
+        return Color32::Transparent();
+    }
+    UploadTiles(Box{x, y, x + 1, y + 1});
+    if (pixel_target_ == 0) {
+        pixel_copy_ = context_->MakeTexture(GL_RGBA8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, false);
+        pixel_target_ = context_->MakeTarget(pixel_copy_, 0);
+    }
+    // O pixel é copiado para uma textura de 1×1 e lido dela, não da camada: ler direto da textura
+    // grande a cada carimbo fazia o driver tratá-la como "lida pelo processador" e todos os traços
+    // seguintes ficavam ~5 ms mais lentos por evento (medido: docs/GPU.md, "Modos de pintura").
+    Color32 pixel;
+    gl_->glBindFramebuffer(GL_READ_FRAMEBUFFER, layer_target_);
+    gl_->glBindFramebuffer(GL_DRAW_FRAMEBUFFER, pixel_target_);
+    gl_->glBlitFramebuffer(x, y, x + 1, y + 1, 0, 0, 1, 1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    gl_->glBindFramebuffer(GL_FRAMEBUFFER, pixel_target_);
+    gl_->glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixel);
+    Settings::CountReadback(sizeof(pixel));
+    return pixel;
+}
+
 void LayerSession::MarkAhead(const TileRegion& region) {
     pending_.Include(Box{region.x0, region.y0, region.x1 + 1, region.y1 + 1});
     // Vários passos tocam o mesmo ladrilho em trechos diferentes antes de uma volta: vale a união.
@@ -213,6 +235,22 @@ void LayerSession::End() {
     }
     uploaded_.clear();
     grid_ = nullptr;
+}
+
+void LayerSession::ReleaseIdle() {
+    if (InSession() || gl_ == nullptr) {
+        return;
+    }
+    const GLuint targets[] = {layer_target_, box_target_, pixel_target_};
+    const GLuint textures[] = {layer_, box_copy_, pixel_copy_};
+    gl_->glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    gl_->glDeleteFramebuffers(3, targets);   // o nome 0 é ignorado
+    gl_->glDeleteTextures(3, textures);
+    layer_ = layer_target_ = 0;
+    box_copy_ = box_target_ = 0;
+    pixel_copy_ = pixel_target_ = 0;
+    layer_w_ = layer_h_ = 0;
+    box_side_ = 0;
 }
 
 uint64_t LayerSession::TextureBytes() const noexcept {

@@ -47,6 +47,10 @@ public:
     virtual void AbsorbMixPatch(const MixPatchAbsorb& absorb) = 0;
     // Um carimbo. `work` são os ladrilhos que ele toca, já criados e já copiados para o desfazer.
     virtual void Stamp(const DabContext& ctx, const std::vector<TileWorkItem>& work) = 0;
+    // A cor de um pixel da camada como está AGORA, com tudo que já foi carimbado (transparente fora
+    // da folha). O Pincel e a Aquarela leem a tela sob a ponta a cada carimbo, e os ladrilhos podem
+    // estar atrasados. É uma ida e volta à placa: o motor só chama quando o modo pede.
+    [[nodiscard]] virtual Color32 ReadPixel(int32_t x, int32_t y) = 0;
     // Devolve aos ladrilhos, agora, tudo que foi carimbado desde o último Flush.
     virtual void Flush() = 0;
     // O acelerador está adiando a volta dos pixels aos ladrilhos (camada residente, docs/GPU.md,

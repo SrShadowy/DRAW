@@ -3,6 +3,7 @@
 // tabelas), então a comparação é por tolerância: diferença média e máxima por canal. O que é exato:
 // a placa repetida dá sempre o mesmo documento, e um pincel que o acelerador não aceita sai igual
 // ao de sempre. Sem OpenGL na plataforma o teste confere só essa última parte.
+#include "../src/ui/gpu/gpu_context.hpp"
 #include "../src/brush/brush_engine.hpp"
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/ui/brush_gpu/gpu_dab_accelerator.hpp"
@@ -231,6 +232,13 @@ BrushParams BlurBrush(double size) {
     return DrawTest::HeavyStroke::PresetAt("builtin_blur", size);
 }
 
+// Um pincel de fábrica de modo de pintura, no tamanho e no espaço de mistura pedidos.
+BrushParams PaintBrush(const char* preset_id, double size, ColorMixMode mix) {
+    BrushParams params = DrawTest::HeavyStroke::PresetAt(preset_id, size);
+    params.mix_mode = mix;
+    return params;
+}
+
 bool CheckClose(const char* name, const BrushParams& params, GpuDabAccelerator& gpu,
                 const std::vector<uint8_t>& before, double max_mean = kMaxMeanDiff, int max_channel = kMaxChannelDiff) {
     const Result by_cpu = Paint(params, nullptr);
@@ -333,8 +341,8 @@ int main(int argc, char** argv) {
     GpuDabAccelerator gpu;
     const std::vector<uint8_t> before = Flatten(*MakeSheet());
 
-    // Pincel que o acelerador não aceita (modo Cor): o motor nem tenta, e o documento é o de sempre.
-    BrushParams pen = DrawTest::HeavyStroke::PresetAt("builtin_pen", 60);
+    // Pincel que o acelerador não aceita (a Renda, que é fita): o motor nem tenta, e o documento é o de sempre.
+    BrushParams pen = DrawTest::HeavyStroke::PresetAt("builtin_lace_ribbon", 60);
     const Result pen_plain = Paint(pen, nullptr);
     const Result pen_offered = Paint(pen, &gpu);
     assert(!pen_offered.accelerated);
@@ -389,6 +397,26 @@ int main(int argc, char** argv) {
         assert(g_all_close);
         std::cout << "Teste 7: Desfoque pela placa perto do processador (tolerancia propria). OK\n";
 
+        // Com a mistura Regular o acelerador recusa (o processador é mais rápido) e o documento é o de sempre.
+        const BrushParams plain_pen = PaintBrush("builtin_pen", 300, ColorMixMode::Regular);
+        const Result pen_by_gpu = Paint(plain_pen, &gpu);
+        assert(!pen_by_gpu.accelerated && pen_by_gpu.pixels == Paint(plain_pen, nullptr).pixels);
+        for (const ColorMixMode mix : {ColorMixMode::Pigment, ColorMixMode::Perceptual}) {
+            const std::string space = mix == ColorMixMode::Regular ? "regular" : mix == ColorMixMode::Pigment ? "pigmento" : "perceptual";
+            for (const char* preset : {"builtin_pen", "builtin_oil", "builtin_water", "builtin_marker"}) {
+                CheckClose((std::string(preset) + " 300 px, " + space).c_str(), PaintBrush(preset, 300, mix), gpu, before);
+            }
+        }
+        CheckClose("aquarela 2400 px, pigmento", PaintBrush("builtin_water", kCoarsePatchBrushPx, ColorMixMode::Pigment), gpu, before);
+        g_setup = Setup::LockedAlpha;
+        CheckClose("transparencia travada, aquarela 300 px pigmento", PaintBrush("builtin_water", 300, ColorMixMode::Pigment), gpu, before);
+        CheckClose("transparencia travada, marcador 300 px pigmento", PaintBrush("builtin_marker", 300, ColorMixMode::Pigment), gpu, before);
+        g_setup = Setup::MaskSelection;
+        CheckClose("selecao por mascara, pincel oleo 300 px", PaintBrush("builtin_oil", 300, ColorMixMode::Perceptual), gpu, before);
+        g_setup = Setup::Plain;
+        assert(g_all_close);
+        std::cout << "Teste 11: modos de pintura pela placa perto do processador. OK\n";
+
         g_setup = Setup::LockedAlpha;
         CheckClose("transparencia travada, Oleo Real 420 px", OilReal(420), gpu, before);
         g_setup = Setup::RectSelection;
@@ -412,6 +440,22 @@ int main(int argc, char** argv) {
                edge_diff.max <= kMaxBlurEdgeChannelDiff);
         std::cout << "Teste 9: Desfoque na borda de area nunca pintada dentro da tolerancia propria. OK\n";
         assert(g_all_close);
+
+        // Entre traços o carimbo guarda a camada na placa; devolvida, não segura mais nada, e o
+        // traço seguinte sai igual (as texturas são refeitas).
+        const Result before_release = Paint(OilReal(420), &gpu);
+        assert(before_release.accelerated);
+        const uint64_t layer_bytes = uint64_t{kSheet} * kSheet * 4;
+        assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) >= layer_bytes);
+        gpu.ReleaseIdleMemory();
+        assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) < layer_bytes);   // a camada saiu
+        const Result after_release = Paint(OilReal(420), &gpu);
+        assert(after_release.accelerated && after_release.pixels == before_release.pixels);
+        // Quem precisa do espaço pede pela placa, sem conhecer o carimbo.
+        assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) >= layer_bytes);
+        Gpu::Context::ReclaimIdle();
+        assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) < layer_bytes);
+        std::cout << "Teste 12: o carimbo devolve a memoria guardada entre tracos, sozinho ou a pedido. OK\n";
 
         // Teto único: a memória simulada da vista ocupa tudo; o carimbo tem de recusar o traço.
         Gpu::Settings::SetTextureBytes(Gpu::Front::View, uint64_t{1} << 50);

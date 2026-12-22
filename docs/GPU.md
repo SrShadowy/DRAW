@@ -580,6 +580,91 @@ memória de verdade, em até esse mesmo valor. Fica sempre abaixo dos 3/4 do tot
 Prova: `GpuStatus`, teste 4 (a conta, com os números das duas placas); a suíte inteira na RX
 (72/72) e as 14 entradas da placa na Radeon 610M com `DRI_PRIME=pci-0000_0e_00_0`.
 
+### 3.14 Vazamento de texturas da vista (2026-12-22)
+
+Achado no uso real (folha 9999×10809, Aquarela de 5000 px pelo processador, vista afastada): a
+vista pela placa foi a ~12 GB, bateu no teto único e ficou presa — não desenhava, não soltava nada
+e ainda impedia o carimbo de usar a placa (`a vista já segura 11719 MB`).
+
+Causa: a vista guardava uma textura por **chave de QImage**. A chave muda a cada repintura do
+ladrilho, então num traço pesado pelo processador cada quadro criava centenas de texturas novas, e
+as antigas só saíam 120 quadros depois — e nem isso quando a vista recusava, porque o contador de
+quadros só andava quando ela desenhava. O defeito é anterior ao teto único; o teto o tornou visível.
+
+Correção (`ui/canvas/gpu_tile_textures.{hpp,cpp}`, classe `GpuTileTextures`):
+
+- uma textura por **posição de ladrilho**; quando o ladrilho muda, a mesma textura recebe a imagem
+  nova (`glTexSubImage2D`). A vista não segura mais texturas que posições que mostrou;
+- antes de recusar por memória, solta o que não está à vista (`DropUnused`); se ainda assim não
+  couber, devolve tudo (`DropAll`) em vez de ficar segurando;
+- o motivo da recusa não leva mais números que mudam a cada quadro (enchiam o log com centenas de
+  linhas iguais).
+
+Prova: `GpuStatus`, teste 2 — cinco rodadas com todos os ladrilhos repintados deixam a memória da
+vista igual, e a vista recusada devolve o que segurava. `view_bench_probe 9999 9999` sem mudança
+(1,9 / 2,3 ms com a folha inteira).
+
+### 3.15 Modos de pintura pela placa (2026-12-22)
+
+`DabFeature::ModeColor`, `ModeBrush`, `ModeWaterColor`, `ModeMarker`: a conta de `ApplyInkPixel`
+em GLSL (`gpu_dab_paint_shader.hpp`), que com a mistura Regular coincide com
+`BlendColorPixelReference` e `ApplyMarkerPixel`. Não usa patch.
+
+**Só com mistura de pigmento ou perceptual.** A medição decidiu (`brush_cost_probe 6000 8`, ms por
+evento em 600 / 1500 / 5000 px; "placa" devolve os pixels a cada evento):
+
+| Pincel de fábrica | mistura comum, processador | mistura comum, placa | pigmento, processador | pigmento, placa |
+|---|---|---|---|---|
+| Caneta | 0,7 / 2,1 / 9,5 | 0,2 / 1,8 / 24,2 | 0,5 / 3,2 / 27,1 | 0,3 / 1,7 / 24,1 |
+| Aerógrafo | 0,8 / 2,6 / 15,7 | 0,3 / 1,6 / 22,5 | 1,2 / 7,5 / 76,4 | 0,2 / 1,7 / 25,0 |
+| Pincel Óleo | 0,8 / 2,7 / 13,5 | 0,4 / 1,8 / 22,8 | 0,8 / 4,8 / 42,9 | 0,4 / 1,6 / 24,4 |
+| Aquarela | 0,8 / 2,5 / 15,8 | — | 1,2 / 7,2 / 67,1 | 0,5 / 1,8 / 21,6 |
+| Marcador | 0,9 / 2,6 / 16,6 | — | 1,2 / 7,3 / 67,4 | 0,3 / 1,5 / 24,2 |
+
+Com a mistura comum o processador já é rápido e em 5000 px ganha da placa nesta sonda; o
+acelerador recusa esses traços em `BeginStroke` (`modo de pintura sem mistura de pigmento: o
+processador é mais rápido`). A Borracha ficou de fora pelo mesmo motivo. No uso real, o Aquarela
+com pigmento em 5000 px custava 70–85 ms por carimbo no processador.
+
+**Pegar tinta da tela.** O Pincel e a Aquarela leem o pixel sob a ponta a cada carimbo
+(`UpdateDabInkDynamics`), e pela placa os ladrilhos podem estar atrasados. O motor pergunta ao
+acelerador (`DabAccelerator::ReadPixel`), que copia o pixel para uma textura de 1×1 e lê dela.
+Ler direto da textura da camada foi a primeira tentativa e tinha um efeito colateral medido:
+depois de um traço assim, **todos** os traços seguintes pela placa ficavam ~5 ms mais lentos por
+evento (Pincel Chato 0,3 → 5,4 ms em 600 px, logo depois do Pincel Óleo). Com a cópia de 1×1 o
+efeito some (0,3 ms). A causa provável é o driver passar a tratar a textura grande como lida pelo
+processador; não foi investigada além da medição.
+
+Diferença para o processador (`GpuDab`, teste 11): 4 pincéis × pigmento e perceptual, aquarela de
+2400 px, trava de transparência e seleção — máxima 2 níveis.
+
+### 3.16 O que fica na placa entre traços, e a devolução (2026-12-22)
+
+As camadas do documento **não** vão para a placa uma a uma: ficam na memória do sistema. Na placa
+ficam (a) os ladrilhos compostos à vista (§3.14), (b) a camada em que se pinta, durante o traço,
+e (c) o resumo de baixo/cima dos ladrilhos tocados, também só durante o traço.
+
+O que sobrava depois do traço era do carimbo: a textura da camada (folha × 4 bytes), a cópia de
+trecho (até o lado do maior carimbo ao quadrado × 4) e a máscara da seleção, guardadas "para o
+próximo traço" sem prazo. No uso real: `o carimbo segura 526 MB`, contando contra a vista.
+
+- **Por ociosidade:** 5 s depois do fim do traço sem outro começar, o carimbo devolve tudo
+  (`GpuDabAccelerator::ReleaseIdleMemory`, `gpu_dab_idle.cpp`; `LayerSession::ReleaseIdle`,
+  `SelectionMask::Drop`).
+- **A pedido:** quem guarda memória "para depois" registra como devolvê-la
+  (`Gpu::Context::AddReclaimer`); a vista chama `Gpu::Context::ReclaimIdle()` antes de desistir da
+  placa por falta de espaço. Uma frente não conhece a outra.
+
+Por que não devolver ao fim de cada traço: preparar a camada de novo custa no começo do traço.
+`brush_cost_probe 9999 8 comum "Óleo Real"` (a sonda agora mede começo e fim do traço): primeiro
+traço na folha, 38–50 ms de começo; traços seguintes com a camada guardada, 8–9 ms. Depois da
+mudança os números são os mesmos (41–48 ms / 8,5–9,0 ms), porque traços seguidos continuam
+reaproveitando.
+
+Prova: `GpuDab`, teste 12 (devolvida, a camada sai da conta; o traço seguinte dá o mesmo
+documento; `ReclaimIdle` faz o mesmo sem conhecer o carimbo). O disparo do relógio de 5 s não
+tem teste: só a função que ele chama.
+
 ---
 
 ## 4. Arquitetura alvo

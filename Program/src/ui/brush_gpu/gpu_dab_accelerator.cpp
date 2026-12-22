@@ -50,7 +50,8 @@ GpuDabAccelerator* GpuDabAccelerator::Shared() {
 // variações por carimbo (que chegam prontas no contexto do carimbo), respeitando a seleção e a
 // transparência travada. Cada item tem prova no teste GpuDab.
 DabFeatures GpuDabAccelerator::Capabilities() const noexcept {
-    return DabFeature::ModeBlur | DabFeature::SmudgePlain | DabFeature::SmudgeMixPatch | DabFeature::MixPerceptual | DabFeature::MixPigment |
+    return DabFeature::ModeColor | DabFeature::ModeBrush | DabFeature::ModeWaterColor | DabFeature::ModeMarker |
+           DabFeature::ModeBlur | DabFeature::SmudgePlain | DabFeature::SmudgeMixPatch | DabFeature::MixPerceptual | DabFeature::MixPigment |
            DabFeature::PaintLoad | DabFeature::CarryInk | DabFeature::TipMix | DabFeature::CustomTip | DabFeature::Texture |
            DabFeature::DabVariation | DabFeature::Selection | DabFeature::LockedAlpha;
 }
@@ -63,8 +64,6 @@ void GpuDabAccelerator::StrokeDeclined(DabFeatures missing) {
 
 #if QT_CONFIG(opengl)
 
-GpuDabAccelerator::GpuDabAccelerator() : state_(std::make_unique<State>()) {}
-GpuDabAccelerator::~GpuDabAccelerator() = default;
 
 // O traço fica no processador: registra o motivo e devolve false (o que BeginStroke devolve).
 bool GpuDabAccelerator::Refuse(const QString& reason) {
@@ -74,6 +73,13 @@ bool GpuDabAccelerator::Refuse(const QString& reason) {
 
 bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& canvas, SparseGrid& grid) {
     State& s = *state_;
+    s.idle_timer.stop();   // voltou a pintar: o que estava guardado vai ser usado
+    // Modo de pintura com a mistura comum: o processador já faz esse carimbo em poucos
+    // milissegundos mesmo com pincel gigante, e a placa não ganha dele (medido: docs/GPU.md,
+    // "Modos de pintura"). Só o que mistura fora do sRGB (pigmento, perceptual) vem para cá.
+    if (State::PaintModeOf(params) != 0 && params.mix_mode == ColorMixMode::Regular) {
+        return Refuse(QStringLiteral("modo de pintura sem mistura de pigmento: o processador é mais rápido"));
+    }
     // O que o carimbo pede além da camada: a caixa do maior carimbo, o patch de tinta e a máscara
     // da seleção, se houver.
     const int64_t box = static_cast<int64_t>(std::ceil(params.size * kTipDiagonal)) + kBoxSlackPx;
@@ -156,8 +162,10 @@ void GpuDabAccelerator::AbsorbMixPatch(const MixPatchAbsorb& absorb) {
 void GpuDabAccelerator::Stamp(const DabContext& ctx, const std::vector<TileWorkItem>& work) {
     State& s = *state_;
     const BrushParams& params = *ctx.params;
-    const bool blurs = params.mode == BrushPaintMode::Blur;   // o Desfoque não tem patch
-    if (work.empty() || (s.patch_cells == 0 && !blurs) || !s.session.MakeCurrent()) {
+    const bool blurs = params.mode == BrushPaintMode::Blur;
+    // O Desfoque e os modos de pintura não têm patch: a conta deles só olha o destino.
+    const bool uses_patch = !blurs && State::PaintModeOf(params) == 0;
+    if (work.empty() || (uses_patch && s.patch_cells == 0) || !s.session.MakeCurrent()) {
         return;
     }
     Gpu::Box box;
@@ -210,7 +218,8 @@ void GpuDabAccelerator::Stamp(const DabContext& ctx, const std::vector<TileWorkI
     gl->glUniform1i(u.At("grain_subtract"), params.texture_mode == BrushTextureMode::Subtract ? 1 : 0);
     gl->glUniform1f(u.At("grain_strength"), static_cast<float>(ctx.texture_strength));
     gl->glUniform1ui(u.At("dab_index"), ctx.dab_index);
-    gl->glUniform1i(u.At("plain_ink"), (s.plain_ink && !blurs) ? 1 : 0);
+    gl->glUniform1i(u.At("plain_ink"), (s.plain_ink && uses_patch) ? 1 : 0);
+    s.SetPaintInk(u, ctx);
     gl->glUniform1i(u.At("lock_alpha"), ctx.lock_alpha ? 1 : 0);
     const Gpu::Box& selected = s.selection.Bounds();
     gl->glUniform1i(u.At("selection_shape"), static_cast<int>(s.selection.Shape()));
@@ -227,6 +236,8 @@ void GpuDabAccelerator::Stamp(const DabContext& ctx, const std::vector<TileWorkI
                                             item.end_y});
     }
 }
+
+Color32 GpuDabAccelerator::ReadPixel(int32_t x, int32_t y) { return state_->session.ReadPixel(x, y); }
 
 void GpuDabAccelerator::Flush() { state_->session.Flush(); }
 
@@ -255,16 +266,17 @@ void GpuDabAccelerator::EndStroke() {
         s.DropMasks();
     }
     s.ReportTextureBytes();
+    // A camada e a cópia de trecho ficam para o traço seguinte, mas não para sempre
+    // (ReleaseIdleMemory, gpu_dab_idle.cpp).
+    s.idle_timer.start();
 }
 
 #else // sem OpenGL neste Qt: nenhum traço é aceito
 
-struct GpuDabAccelerator::State {};
-GpuDabAccelerator::GpuDabAccelerator() : state_(std::make_unique<State>()) {}
-GpuDabAccelerator::~GpuDabAccelerator() = default;
 bool GpuDabAccelerator::BeginStroke(const BrushParams&, const Canvas&, SparseGrid&) { return false; }
 void GpuDabAccelerator::AbsorbMixPatch(const MixPatchAbsorb&) {}
 void GpuDabAccelerator::Stamp(const DabContext&, const std::vector<TileWorkItem>&) {}
+Color32 GpuDabAccelerator::ReadPixel(int32_t, int32_t) { return Color32::Transparent(); }
 void GpuDabAccelerator::Flush() {}
 void GpuDabAccelerator::EndStroke() {}
 bool GpuDabAccelerator::DefersTileWriteback() const noexcept { return false; }

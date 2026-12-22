@@ -7,6 +7,7 @@
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
 #include <QString>
+#include <functional>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -44,6 +45,12 @@ public:
     // dividem. Relê a memória livre da placa a cada chamada: outro programa pode ter ocupado ou
     // soltado memória desde a última. Pede o contexto corrente.
     [[nodiscard]] uint64_t MemoryBudgetBytes();
+    // Quem guarda memória de vídeo "para depois" (o carimbo, entre traços) registra como devolvê-la.
+    // ReclaimIdle chama todos: é o que uma frente faz antes de desistir da placa por falta de
+    // espaço. Só na thread da interface.
+    static void AddReclaimer(const void* owner, std::function<void()> release);
+    static void RemoveReclaimer(const void* owner);
+    static void ReclaimIdle();
     // A placa é desta thread? O carimbo recusa o traço quando a chamada vem de outra thread.
     [[nodiscard]] bool OnOwnThread() const noexcept;
 

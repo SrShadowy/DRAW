@@ -160,7 +160,7 @@ void TestOverlayRectAndIdleDecay() {
     std::cout << "[Teste 7] Retângulo do Overlay e decaimento em repouso (Idle)..." << std::endl;
     CanvasPerfMonitor mon;
     const QRect r = mon.GetOverlayRect(1000, 800);
-    assert(r.width() >= 230);
+    assert(r.width() >= 330);
     assert(r.height() >= 138);
     assert(r.right() <= 1000);
 

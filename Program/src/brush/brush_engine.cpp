@@ -1,4 +1,5 @@
 #include "brush_engine.hpp"
+#include "dab_accelerator.hpp"
 #include "brush_wet_paint.hpp"
 #include "brush_ink_dynamics.hpp"
 #include "brush_tile_stamper.hpp"
@@ -154,7 +155,14 @@ bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVa
     // O patch carrega as cores; a dinâmica de uma cor só vale quando ele não está no comando.
     if (!carry_ink && ink_override == nullptr) {
         InkState ink{dab_color, picked_ink_color_, ink_r_, ink_g_, ink_b_};
-        UpdateDabInkDynamics(canvas, grid, params_, pos, ink, dab_alpha, false, stroke_wet_);
+        // Pela placa os ladrilhos podem estar atrasados: quem pega tinta da tela pergunta a ela.
+        const bool picks_up = params_.mode == BrushPaintMode::Brush || params_.mode == BrushPaintMode::WaterColor;
+        Color32 under_tip;
+        if (accelerated_ && picks_up) {
+            under_tip = accelerator_->ReadPixel(static_cast<int32_t>(pos.x), static_cast<int32_t>(pos.y));
+        }
+        UpdateDabInkDynamics(canvas, grid, params_, pos, ink, dab_alpha, false, stroke_wet_,
+                             (accelerated_ && picks_up) ? &under_tip : nullptr);
         picked_ink_color_ = ink.picked_ink_color;
         ink_r_ = ink.r;
         ink_g_ = ink.g;

@@ -55,6 +55,16 @@ bool SelectionMask::Prepare(Context& context, const Selection& selection, int32_
     return texture_ != 0;
 }
 
+void SelectionMask::Drop() {
+    if (texture_ != 0 && context_ != nullptr) {
+        context_->Gl()->glDeleteTextures(1, &texture_);
+    }
+    texture_ = 0;
+    width_ = height_ = 0;
+    uploaded_.clear();
+    shape_ = SelectionShape::None;
+}
+
 void SelectionMask::UploadTiles(const Box& box) {
     if (shape_ != SelectionShape::Mask || texture_ == 0) {
         return;

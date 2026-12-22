@@ -33,6 +33,9 @@ public:
     // seleção). Sem máscara (seleção retangular ou nenhuma) não faz nada.
     void UploadTiles(const Box& box);
 
+    // Solta a textura da máscara (a próxima Prepare a cria e envia de novo).
+    void Drop();
+
     [[nodiscard]] SelectionShape Shape() const noexcept { return shape_; }
     // Caixa da seleção em pixels da folha, x1/y1 exclusivos.
     [[nodiscard]] const Box& Bounds() const noexcept { return bounds_; }

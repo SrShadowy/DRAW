@@ -7,6 +7,8 @@
 #include <QSurfaceFormat>
 #include <QThread>
 #include <algorithm>
+#include <utility>
+#include <vector>
 #include <cstring>
 
 namespace Draw::Gpu {
@@ -101,6 +103,29 @@ Context::~Context() {
         gl_->glDeleteBuffers(1, &quad_buffer_);
         gl_->glDeleteVertexArrays(1, &quad_array_);
         context_.doneCurrent();
+    }
+}
+
+namespace {
+
+std::vector<std::pair<const void*, std::function<void()>>>& Reclaimers() {
+    static std::vector<std::pair<const void*, std::function<void()>>> reclaimers;
+    return reclaimers;
+}
+
+} // namespace
+
+void Context::AddReclaimer(const void* owner, std::function<void()> release) {
+    Reclaimers().emplace_back(owner, std::move(release));
+}
+
+void Context::RemoveReclaimer(const void* owner) {
+    std::erase_if(Reclaimers(), [owner](const auto& entry) { return entry.first == owner; });
+}
+
+void Context::ReclaimIdle() {
+    for (const auto& [owner, release] : Reclaimers()) {
+        release();
     }
 }
 
