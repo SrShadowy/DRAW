@@ -4,6 +4,7 @@
 #include "../canvas/canvas_widget.hpp"
 #include "../dialogs/update_checker.hpp"
 #include "shortcuts_preferences_page.hpp"
+#include "gpu_preferences_page.hpp"
 #include "input_preferences_page.hpp"
 #include "pressure_preferences_page.hpp"
 #include "theme_editor_page.hpp"
@@ -59,8 +60,6 @@ void PreferencesDialog::SetupGeneral() {
     ui->historyMb->setValue(static_cast<int>(settings_.history_max_megabytes));
     ui->historySteps->setValue(static_cast<int>(settings_.history_max_steps));
     ui->checkUpdatesOnStartup->setChecked(settings_.updates.check_on_startup);
-    ui->gpuViewBeta->setChecked(settings_.display.gpu_view);
-    ui->gpuStampBeta->setChecked(settings_.display.gpu_stamp);
     connect(ui->checkUpdatesNow, &QPushButton::clicked, this, &PreferencesDialog::CheckUpdatesNow);
     connect(ui->autosaveEnabled, &QCheckBox::toggled,
             ui->autosaveInterval, &QSpinBox::setEnabled);
@@ -127,6 +126,10 @@ void PreferencesDialog::SetupPages() {
             [this](const QString& message) {
                 QMessageBox::warning(this, QStringLiteral("Atalho não atribuído"), message);
             });
+
+    // F64 — tudo que é de placa de vídeo numa aba só, depois da de Interface.
+    gpu_page_ = new GpuPreferencesPage(settings_.display, settings_.gpu_device, ui->tabs);
+    ui->tabs->insertTab(ui->tabs->indexOf(ui->interfaceTab) + 1, gpu_page_, QStringLiteral("Placa de vídeo"));
 
     // F48 — teclas modificadoras e botões da caneta, ao lado dos atalhos.
     input_page_ = new InputPreferencesPage(settings_.input, ui->tabs);
@@ -293,8 +296,7 @@ void PreferencesDialog::ResetToDefaults() {
     ui->historyMb->setValue(static_cast<int>(settings_.history_max_megabytes));
     ui->historySteps->setValue(static_cast<int>(settings_.history_max_steps));
     ui->checkUpdatesOnStartup->setChecked(settings_.updates.check_on_startup);
-    ui->gpuViewBeta->setChecked(settings_.display.gpu_view);
-    ui->gpuStampBeta->setChecked(settings_.display.gpu_stamp);
+    gpu_page_->SetSettings(settings_.display, settings_.gpu_device);
     ui->updateCheckStatus->clear();
     ui->alwaysOnTop->setChecked(settings_.floating_always_on_top);
     LoadAutoShape();
@@ -312,8 +314,8 @@ void PreferencesDialog::CommitChanges() {
     settings_.history_max_steps = static_cast<uint32_t>(ui->historySteps->value());
     settings_.floating_always_on_top = ui->alwaysOnTop->isChecked();
     settings_.updates.check_on_startup = ui->checkUpdatesOnStartup->isChecked();
-    settings_.display.gpu_view = ui->gpuViewBeta->isChecked();
-    settings_.display.gpu_stamp = ui->gpuStampBeta->isChecked();
+    settings_.display = gpu_page_->EditedDisplay();
+    settings_.gpu_device = gpu_page_->EditedDevice();
     settings_.auto_shape.enabled = ui->autoShapeEnabled->isChecked();
     settings_.auto_shape.hold_ms = ui->autoShapeHold->value();
     settings_.shortcut_overrides = shortcuts_page_->Edited().ToOverrides();

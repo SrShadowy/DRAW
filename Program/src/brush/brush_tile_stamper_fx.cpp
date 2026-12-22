@@ -9,10 +9,6 @@ namespace {
 
 constexpr int kBlurNeighborCount = 5;
 constexpr int kBlurCenterNeighborIndex = 4;
-constexpr double kBlurCenterWeight = 2.0;
-constexpr double kBlurWeightSum = 6.0;
-constexpr double kBlurRateScale = 0.45;
-constexpr double kBlurAlphaRateScale = 0.5;
 
 bool ApplyBlurPixel(const DabContext& ctx,
                     const Color32* tile_data,

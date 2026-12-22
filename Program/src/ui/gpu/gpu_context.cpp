@@ -1,10 +1,13 @@
 #include "gpu_context.hpp"
+#include "gpu_status.hpp"
 
 #if QT_CONFIG(opengl)
 #include "../../core/base/logger.hpp"
 #include <QCoreApplication>
 #include <QSurfaceFormat>
 #include <QThread>
+#include <algorithm>
+#include <cstring>
 
 namespace Draw::Gpu {
 
@@ -13,6 +16,41 @@ namespace {
 constexpr int kGlMajor = 3;
 constexpr int kGlMinor = 3;
 constexpr int kLogBytes = 512;
+constexpr uint64_t kBytesPerKilobyte = 1024;
+constexpr uint64_t kBytesPerMegabyte = uint64_t{1} << 20;
+// Reserva para o driver e para o sistema: o DRAW usa até 3/4 da memória dedicada lida da placa.
+constexpr uint64_t kBudgetNumerator = 3;
+constexpr uint64_t kBudgetDenominator = 4;
+// Sem extensão que informe a memória da placa, o teto conservador de uma sessão.
+constexpr uint64_t kDefaultMemoryBudgetBytes = uint64_t{1536} << 20;
+constexpr GLenum kNumExtensions = 0x821D;
+constexpr GLenum kExtensions = 0x1F03;
+constexpr GLenum kGpuMemoryDedicatedNvx = 0x9047;
+constexpr GLenum kGpuMemoryAvailableNowNvx = 0x9049;
+constexpr GLenum kTextureFreeMemoryAti = 0x87FC;
+bool creation_tried = false;   // a placa desta sessão já foi decidida pelo sistema
+
+bool HasExtension(QOpenGLExtraFunctions* gl, const char* wanted) {
+    GLint count = 0;
+    gl->glGetIntegerv(kNumExtensions, &count);
+    for (GLint i = 0; i < count; ++i) {
+        const auto* name = reinterpret_cast<const char*>(gl->glGetStringi(kExtensions, static_cast<GLuint>(i)));
+        if (name && std::strcmp(name, wanted) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Fração de `bytes` que o DRAW pode usar, deixando a reserva do sistema e do driver.
+uint64_t WithReserve(uint64_t bytes) noexcept { return bytes / kBudgetDenominator * kBudgetNumerator; }
+
+// Um valor em KB que o driver informa por glGetIntegerv; 0 se não vier nada.
+uint64_t QueryKilobytes(QOpenGLExtraFunctions* gl, GLenum what) {
+    GLint kilobytes[4] = {};   // a consulta da ATI devolve quatro valores; o primeiro é o total livre
+    gl->glGetIntegerv(what, kilobytes);
+    return kilobytes[0] > 0 ? static_cast<uint64_t>(kilobytes[0]) * kBytesPerKilobyte : uint64_t{};
+}
 
 GLuint Compile(QOpenGLExtraFunctions* gl, GLenum type, const char* source) {
     const GLuint shader = gl->glCreateShader(type);
@@ -31,6 +69,16 @@ GLuint Compile(QOpenGLExtraFunctions* gl, GLenum type, const char* source) {
 }
 
 } // namespace
+
+uint64_t MemoryBudget(uint64_t total, std::optional<uint64_t> free_now, uint64_t held) noexcept {
+    if (total == 0) {
+        return kDefaultMemoryBudgetBytes;
+    }
+    const uint64_t of_total = WithReserve(total);
+    return free_now ? std::min(of_total, held + *free_now) : of_total;
+}
+
+bool Context::WasCreated() noexcept { return creation_tried; }
 
 Context* Context::Shared() noexcept {
     // O contexto não pode sobreviver à plataforma gráfica; sai junto com o QCoreApplication.
@@ -56,6 +104,14 @@ Context::~Context() {
     }
 }
 
+uint64_t Context::MemoryBudgetBytes() {
+    std::optional<uint64_t> free_now;
+    if (free_memory_query_ != 0) {
+        free_now = QueryKilobytes(gl_, free_memory_query_);
+    }
+    return MemoryBudget(total_memory_bytes_, free_now, Settings::MostTextureBytesHeld());
+}
+
 bool Context::OnOwnThread() const noexcept {
     return QCoreApplication::instance() && QThread::currentThread() == QCoreApplication::instance()->thread();
 }
@@ -65,6 +121,7 @@ bool Context::Initialize() {
         return ready_;
     }
     tried_ = true;
+    creation_tried = true;
     QSurfaceFormat format;
     format.setRenderableType(QSurfaceFormat::OpenGL);
     format.setVersion(kGlMajor, kGlMinor);
@@ -77,6 +134,21 @@ bool Context::Initialize() {
     }
     gl_ = context_.extraFunctions();
     gl_->glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture_side_);
+    // Memória dedicada e a consulta da memória livre: NVX quando há (AMD e NVIDIA no Mesa e no
+    // driver da NVIDIA); senão só a memória livre da ATI, sem total.
+    if (HasExtension(gl_, "GL_NVX_gpu_memory_info")) {
+        total_memory_bytes_ = QueryKilobytes(gl_, kGpuMemoryDedicatedNvx);
+        free_memory_query_ = kGpuMemoryAvailableNowNvx;
+    } else if (HasExtension(gl_, "GL_ATI_meminfo")) {
+        free_memory_query_ = kTextureFreeMemoryAti;
+        total_memory_bytes_ = QueryKilobytes(gl_, kTextureFreeMemoryAti);   // o livre no nascimento faz de total
+    }
+    const uint64_t free_now = free_memory_query_ != 0 ? QueryKilobytes(gl_, free_memory_query_) : uint64_t{};
+    LOG_INFO("GPU", "Memória de vídeo: {} MB na placa, {} MB livres agora, teto de {} MB",
+             total_memory_bytes_ / kBytesPerMegabyte, free_now / kBytesPerMegabyte,
+             MemoryBudgetBytes() / kBytesPerMegabyte);
+    renderer_name_ = QString::fromUtf8(reinterpret_cast<const char*>(gl_->glGetString(GL_RENDERER)));
+    LOG_INFO("GPU", "Contexto criado em: {}", renderer_name_.toStdString());
     static const float kCorners[] = {0, 0, 1, 0, 0, 1, 1, 1};
     gl_->glGenVertexArrays(1, &quad_array_);
     gl_->glBindVertexArray(quad_array_);

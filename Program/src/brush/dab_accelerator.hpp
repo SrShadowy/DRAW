@@ -17,6 +17,13 @@ struct MixPatchAbsorb {
     ColorMixMode mode = ColorMixMode::Regular;
     Color32 load_color;        // tinta própria reposta no patch
     double load_amount = 0;    // [0, 1]; 0 = sem carga
+    // Mistura dentro da ponta, feita DEPOIS da absorção (SmudgeMixPatch::MixAcrossTip): cada célula
+    // vai `tip_mix` [0, 1] em direção à cor média do que o carimbo de raio `tip_radius` carrega.
+    double tip_radius = 0;
+    double tip_mix = 0;        // 0 = sem mistura neste carimbo
+    // Dedo sem mistura (o que SmudgeAccumulator faz): o patch guarda a cor pré-multiplicada pelo
+    // alfa, em sRGB, sem espaço de mistura, sem tinta própria e sem mistura dentro da ponta.
+    bool plain = false;
 };
 
 // F64d (BETA): quem carimba no lugar do BrushTileStamper, fora do processador. O motor continua
@@ -42,10 +49,13 @@ public:
     virtual void Stamp(const DabContext& ctx, const std::vector<TileWorkItem>& work) = 0;
     // Devolve aos ladrilhos, agora, tudo que foi carimbado desde o último Flush.
     virtual void Flush() = 0;
-    // Fim de um passo do motor (um evento da caneta). O padrão põe os ladrilhos em dia. Um
-    // acelerador que mantém a camada consigo durante o traço (camada residente, docs/GPU.md, "Camada residente")
-    // não faz nada aqui: nesse caso quem mostra a tela lê a camada dele, e os ladrilhos só voltam a
-    // valer depois de Flush (o motor chama no fim do traço; quem precisar deles antes também).
+    // O acelerador está adiando a volta dos pixels aos ladrilhos (camada residente, docs/GPU.md,
+    // "Camada residente")? Enquanto for verdade, os ladrilhos da camada alvo podem estar atrasados; quem for
+    // lê-los no meio do traço chama BrushEngine::FlushAcceleratedPixels() antes. O motor usa isto
+    // para decidir o fim de passo e expõe a mesma pergunta em BrushEngine::TilesDeferred().
+    [[nodiscard]] virtual bool DefersTileWriteback() const noexcept { return false; }
+    // Fim de um passo do motor (um evento da caneta). O motor só chama quando a escrita não é
+    // adiada; o padrão põe os ladrilhos em dia.
     virtual void StepEnded() { Flush(); }
     virtual void EndStroke() = 0;
 

@@ -36,6 +36,10 @@ void BrushEngine::EndStrokePatches() {
     smudge_mix_patch_.Release();
 }
 
+bool BrushEngine::TilesDeferred() const noexcept {
+    return accelerated_ && accelerator_ && accelerator_->DefersTileWriteback();
+}
+
 void BrushEngine::FlushAcceleratedPixels() {
     if (accelerated_) {
         accelerator_->Flush();
@@ -43,7 +47,7 @@ void BrushEngine::FlushAcceleratedPixels() {
 }
 
 void BrushEngine::EndAcceleratedStep() {
-    if (accelerated_) {
+    if (accelerated_ && !accelerator_->DefersTileWriteback()) {
         accelerator_->StepEnded();
     }
 }

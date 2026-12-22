@@ -6,6 +6,7 @@
 #include "user_settings_export_io.hpp"
 #include "user_settings_update_io.hpp"
 #include "user_settings_display_io.hpp"
+#include "user_settings_gpu_io.hpp"
 #include "user_settings_input_io.hpp"
 #include "user_settings_color_io.hpp"
 #include "user_settings_recent_io.hpp"
@@ -98,6 +99,8 @@ struct UserSettings {
     ToolStripOrderData strip_order;
     // Exibição: tela do canvas pela placa de vídeo, BETA (anexo próprio, ver user_settings_display_io.hpp).
     DisplaySettings display;
+    // Placa de vídeo escolhida para o trabalho de GPU (anexo próprio, ver user_settings_gpu_io.hpp).
+    GpuDeviceSettings gpu_device;
 };
 
 class UserSettingsIO {

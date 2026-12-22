@@ -12,7 +12,6 @@ namespace Draw {
 
 namespace {
 
-constexpr uint8_t kOpaqueAlpha = 255;
 constexpr double kExactZoom = 1;   // 100%: um pixel da folha por pixel da janela
 
 // Trecho `screen_rect` da vista pela placa, pintado em `painter` (o widget, sem transformação). A
@@ -50,11 +49,8 @@ bool PaintRegionWithGpu(QPainter& painter, const CanvasGpuView::TileCache& tiles
 // Por que esta vista fica no processador mesmo com a opção ligada, ou nullptr se a placa entra.
 // Os números que justificam cada regra estão em canvas_gpu_view.hpp.
 const char* WhyNotGpu(const ViewState& view, const Canvas& canvas) noexcept {
-    if (view.grayscale_view) {
-        return "vista em preto e branco";
-    }
-    if (canvas.PaperColor().a != kOpaqueAlpha) {
-        return "papel transparente";
+    if (const char* why = CanvasGpuView::WhyDocumentNotGpu(view, canvas)) {
+        return why;
     }
     const bool rotated = std::abs(view.rotation_rad) > CanvasOverlayRenderer::kRotationEpsilon;
     const bool zoomed_out = view.zoom < kExactZoom - CanvasOverlayRenderer::kExactZoomEpsilon;
@@ -107,6 +103,16 @@ QTransform CanvasGpuView::SheetToWindow(const ViewState& view, const Canvas& can
         return QTransform::fromTranslate(std::round(transform.dx()), std::round(transform.dy()));
     }
     return transform;
+}
+
+const char* CanvasGpuView::WhyDocumentNotGpu(const ViewState& view, const Canvas& canvas) noexcept {
+    if (view.grayscale_view) {
+        return "vista em preto e branco";
+    }
+    if (canvas.PaperColor().a != Gpu::kOpaqueAlpha) {
+        return "papel transparente";
+    }
+    return nullptr;
 }
 
 bool CanvasGpuView::WantsGpu(const ViewState& view, const Canvas& canvas) noexcept {

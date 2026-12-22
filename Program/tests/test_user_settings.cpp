@@ -65,6 +65,7 @@ void TestRoundTrip() {
     in.updates.check_on_startup = false;
     in.display.gpu_view = true;
     in.display.gpu_stamp = true;
+    in.gpu_device.device_id = "pci-0000_03_00_0";
     in.color_picker.wheel_shape = ColorWheelShape::Disc;
     in.input.use_wintab = true;   // F59: opção de leitura da mesa
     in.input.stroke_queue = false;   // fila do traço pesado desligada (o padrão é ligada)
@@ -83,6 +84,7 @@ void TestRoundTrip() {
     assert(out.updates.check_on_startup == in.updates.check_on_startup);
     assert(out.display.gpu_view == in.display.gpu_view);
     assert(out.display.gpu_stamp == in.display.gpu_stamp);
+    assert(out.gpu_device.device_id == in.gpu_device.device_id);
     assert(out.color_picker == in.color_picker);
     assert(out.input.use_wintab == in.input.use_wintab);
     assert(out.input.stroke_queue == in.input.stroke_queue);
@@ -107,6 +109,7 @@ void TestDefaultsWhenMissing() {
     assert(defaults.updates.check_on_startup == (kDefaultCheckUpdatesOnStartup != 0));
     assert(defaults.display.gpu_view == (kDefaultGpuView != 0));
     assert(defaults.display.gpu_stamp == (kDefaultGpuStamp != 0));
+    assert(defaults.gpu_device.device_id.empty());
     assert(defaults.color_picker.wheel_shape == kDefaultColorWheelShape);
 }
 

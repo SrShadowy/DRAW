@@ -8,6 +8,7 @@
 #include "../src/render/tile_projection_cache.hpp"
 #include "../src/ui/brush_gpu/gpu_dab_accelerator.hpp"
 #include "../src/ui/canvas/canvas_gpu_view.hpp"
+#include "../src/ui/gpu/gpu_context.hpp"
 #include "../src/ui/gpu/gpu_status.hpp"
 #include "heavy_stroke_scene.hpp"
 
@@ -52,6 +53,14 @@ void TestSwitchesAndDefaults() {
     const Gpu::Status off = Gpu::Settings::CurrentStatus();
     assert(off.view == Gpu::Backend::Cpu && off.stamp == Gpu::Backend::Cpu);
 
+    Gpu::Settings::SetTextureBytes(Gpu::Front::View, 1000);
+    Gpu::Settings::SetTextureBytes(Gpu::Front::Stamp, 2000);
+    assert(Gpu::Settings::TextureBytes(Gpu::Front::View) == 1000);
+    assert(Gpu::Settings::TextureBytes(Gpu::Front::Stamp) == 2000);
+    assert(Gpu::Settings::TextureBytesInUse() == 3000);
+    Gpu::Settings::SetTextureBytes(Gpu::Front::View, 0);
+    Gpu::Settings::SetTextureBytes(Gpu::Front::Stamp, 0);
+
     Gpu::Settings::Configure(true, false);
     assert(Gpu::Settings::ViewEnabled());
     assert(CanvasGpuView::IsEnabled());   // as fachadas antigas leem o mesmo lugar
@@ -60,6 +69,19 @@ void TestSwitchesAndDefaults() {
     assert(Gpu::Settings::StampEnabled() && GpuDabAccelerator::IsEnabled());
     assert(GpuDabAccelerator::Shared() != nullptr);
     Gpu::Settings::Configure(false, false);
+
+    // Reconfigurar com a frente ativa preserva o estado dela, em vez de voltar para "aguardando".
+    Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, QStringLiteral("ativa"));
+    Gpu::Settings::Configure(true, false);
+    const Gpu::Status kept_view = Gpu::Settings::CurrentStatus();
+    assert(kept_view.view == Gpu::Backend::OpenGl && kept_view.view_reason == QStringLiteral("ativa"));
+    Gpu::Settings::SetStampStatus(Gpu::Backend::OpenGl, QStringLiteral("ativo"));
+    Gpu::Settings::Configure(true, true);
+    const Gpu::Status kept_both = Gpu::Settings::CurrentStatus();
+    assert(kept_both.view == Gpu::Backend::OpenGl && kept_both.stamp == Gpu::Backend::OpenGl);
+    Gpu::Settings::Configure(false, false);
+    Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("desligada"));
+    Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu, QStringLiteral("desligado"));
     std::cout << "Teste 1: as duas preferencias e as fachadas antigas leem o mesmo lugar. OK\n";
 }
 
@@ -95,6 +117,12 @@ void TestViewReasons() {
         assert(status.view_tiles_uploaded > before.view_tiles_uploaded);   // os ladrilhos foram para a placa
         assert(status.readback_bytes > before.readback_bytes);             // e a imagem voltou
         assert(status.view_texture_bytes > 0);
+        // O teto é único: se o carimbo já ocupa a memória toda, a vista volta ao processador.
+        Gpu::Settings::SetTextureBytes(Gpu::Front::Stamp, uint64_t{1} << 50);
+        const Gpu::Status refused = BuildView(zoomed_out, canvas);
+        Gpu::Settings::SetTextureBytes(Gpu::Front::Stamp, 0);
+        assert(refused.view == Gpu::Backend::Cpu);
+        assert(refused.view_reason.contains(QStringLiteral("teto único")));
     } else {
         std::cout << "  sem OpenGL: a vista ficou no processador (" << status.view_reason.toStdString() << ")\n";
         assert(!status.view_reason.isEmpty() && status.view_reason != QStringLiteral("ativa"));
@@ -141,20 +169,21 @@ void TestStampReasons() {
     assert(status.stamp == Gpu::Backend::Cpu);
     assert(status.stamp_reason == QStringLiteral("fora do acelerador: pincel no modo Cor"));
 
+    // Mistura dentro da ponta, seleção e transparência travada já vão pela placa: com OpenGL o traço
+    // é aceito; sem, fica no processador com o motivo da placa.
     BrushParams with_tip_mix = oil;
     with_tip_mix.smudge_tip_mix = 0.5;
     status = Dab(with_tip_mix, *canvas, gpu);
-    assert(status.stamp == Gpu::Backend::Cpu);
-    assert(status.stamp_reason == QStringLiteral("fora do acelerador: mistura dentro da ponta"));
+    assert((status.stamp == Gpu::Backend::OpenGl) == has_gpu);
 
     canvas->GetSelection().SelectRect(RectI(10, 10, 300, 300));
     status = Dab(oil, *canvas, gpu);
-    assert(status.stamp == Gpu::Backend::Cpu && status.stamp_reason == QStringLiteral("fora do acelerador: seleção ativa"));
+    assert((status.stamp == Gpu::Backend::OpenGl) == has_gpu);
     canvas->GetSelection().Clear();
 
     canvas->ActiveLayer()->SetLockTransparency(true);
     status = Dab(oil, *canvas, gpu);
-    assert(status.stamp == Gpu::Backend::Cpu && status.stamp_reason == QStringLiteral("fora do acelerador: transparência travada"));
+    assert((status.stamp == Gpu::Backend::OpenGl) == has_gpu);
     canvas->ActiveLayer()->SetLockTransparency(false);
 
     // Simetria e sala são contexto de quem começa o traço: entram como requisitos que faltam.
@@ -175,8 +204,37 @@ void TestStampReasons() {
 
 } // namespace
 
+#if QT_CONFIG(opengl)
+// A conta do teto de memória de vídeo, com os números desta máquina (em MB) e os casos de borda.
+void TestMemoryBudget() {
+    constexpr uint64_t mb = uint64_t{1} << 20;
+    // Placa de 16 GB sem ninguém usando: valem os 3/4 do total.
+    assert(Gpu::MemoryBudget(16384 * mb, 16000 * mb, 0) == 12288 * mb);
+    // A mesma placa com outro programa segurando metade: vale o que está livre.
+    assert(Gpu::MemoryBudget(16384 * mb, 8240 * mb, 0) == 8240 * mb);
+    // O que o DRAW segura não conta contra ele duas vezes: soma-se ao que está livre.
+    assert(Gpu::MemoryBudget(16384 * mb, 8240 * mb, 1000 * mb) == 9240 * mb);
+    // E nunca passa dos 3/4 do total, por mais que o DRAW já segure.
+    assert(Gpu::MemoryBudget(16384 * mb, 8240 * mb, 20000 * mb) == 12288 * mb);
+    // Integrada de 512 MB.
+    assert(Gpu::MemoryBudget(512 * mb, 481 * mb, 0) == 384 * mb);
+    // Depois de um traço de 200 MB na integrada: o driver ainda guarda essa memória (livre 281),
+    // e o teto continua o mesmo para o traço seguinte.
+    assert(Gpu::MemoryBudget(512 * mb, 281 * mb, 200 * mb) == 384 * mb);
+    // Placa cheia: o teto é só o que o DRAW já tem (nada novo cabe).
+    assert(Gpu::MemoryBudget(16384 * mb, 0, 300 * mb) == 300 * mb);
+    // Driver que não informa a memória livre: 3/4 do total. Que não informa nada: teto fixo.
+    assert(Gpu::MemoryBudget(16384 * mb, std::nullopt, 0) == 12288 * mb);
+    assert(Gpu::MemoryBudget(0, std::nullopt, 0) == 1536 * mb);
+    std::cout << "Teste 4: o teto de memoria de video olha o total, o livre agora e o que o DRAW ja segura. OK\n";
+}
+#endif
+
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
+#if QT_CONFIG(opengl)
+    TestMemoryBudget();
+#endif
     TestSwitchesAndDefaults();
     TestViewReasons();
     TestStampReasons();

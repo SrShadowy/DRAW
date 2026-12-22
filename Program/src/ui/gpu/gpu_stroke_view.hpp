@@ -15,7 +15,9 @@ namespace Draw {
 
 class Canvas;
 class Layer;
-struct TileWorkItem;
+namespace Gpu {
+struct TileRegion;
+}
 
 // Camada residente (docs/GPU.md, "Camada residente"): durante um traço acelerado a camada riscada fica só na placa
 // e a tela mostra a região riscada a partir dela, sem esperar os pixels voltarem aos ladrilhos.
@@ -42,7 +44,7 @@ public:
         uint32_t texture = 0;
         int32_t sheet_w = 0;
         int32_t sheet_h = 0;
-        const std::unordered_map<uint64_t, TileWorkItem>* ahead = nullptr;
+        const std::unordered_map<uint64_t, Gpu::TileRegion>* ahead = nullptr;
     };
 
     // Pinta por cima de `painter` (o widget, sem transformação; o conteúdo de sempre já está lá) os
@@ -50,6 +52,10 @@ public:
     // naquele trecho até o fim do traço).
     bool PaintOver(QPainter& painter, const Canvas& canvas, const ViewState& view, QSize logical_size,
                    const QRect& screen_rect, const ResidentLayer& resident);
+
+    // Memória de vídeo que a vista residente segura agora (alvo e texturas de baixo/cima; estas
+    // crescem com os ladrilhos tocados durante o traço), em bytes.
+    [[nodiscard]] uint64_t TextureBytes() const noexcept;
 
 private:
     struct State;

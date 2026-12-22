@@ -1,6 +1,7 @@
 #include "dab_capabilities.hpp"
 #include "brush_dab_variation.hpp"
 #include "../core/canvas/canvas.hpp"
+#include <array>
 
 namespace Draw {
 
@@ -8,6 +9,11 @@ namespace {
 
 // O modo e, no dedo, qual dos dois patches ele usa (a mesma regra de BrushEngine::AbsorbInkPatch).
 DabFeature ModeFeature(const BrushParams& params) noexcept {
+    // Pincel que carrega tinta: quem deposita é o patch (BrushTileStamper::StampBatch dá prioridade
+    // a ele), igual nos três modos que o aceitam. O modo não é um requisito à parte.
+    if (UsesCarryInk(params)) {
+        return DabFeature::CarryInk;
+    }
     switch (params.mode) {
         case BrushPaintMode::Color: return DabFeature::ModeColor;
         case BrushPaintMode::Brush: return DabFeature::ModeBrush;
@@ -24,7 +30,9 @@ DabFeature ModeFeature(const BrushParams& params) noexcept {
 }
 
 // Nome de cada recurso, na ordem dos bits de DabFeature.
-constexpr const char* kFeatureNames[kDabFeatureCount] = {
+static_assert(static_cast<uint64_t>(DabFeature::RoomSession) == (uint64_t{1} << (kDabFeatureCount - 1)),
+              "Atualize kDabFeatureCount e kFeatureNames ao acrescentar um DabFeature");
+constexpr std::array<const char*, kDabFeatureCount> kFeatureNames = {
     "pincel no modo Cor",
     "pincel no modo Pincel",
     "pincel no modo Aquarela",
@@ -55,10 +63,40 @@ constexpr const char* kFeatureNames[kDabFeatureCount] = {
     "dentro de uma sala",
 };
 
+constexpr bool AllFeatureNamesPresent() noexcept {
+    for (const char* name : kFeatureNames) {
+        if (name == nullptr) {
+            return false;
+        }
+    }
+    return true;
+}
+static_assert(AllFeatureNamesPresent(), "Todo DabFeature precisa de nome em kFeatureNames");
+
+// Decomposição exaustiva de BrushParams: a quantidade de nomes tem de bater com os campos do
+// agregado. Um campo novo em brush_params.hpp quebra a compilação aqui, no arquivo que decide os
+// DabFeatures do traço: decida se ele vira requisito (e acrescente a prova em DabCapabilities ou
+// GpuDab) antes de só pôr o nome na lista.
+void CheckBrushParamsInventory(const BrushParams& params) noexcept {
+    [[maybe_unused]] const auto& [name, mode, size, min_size_ratio, density, min_density_ratio, hardness,
+                                  color_blending, dilution, persistence, spacing, mix_mode, smudge_paint,
+                                  smudge_tip_mix, custom_tip, tip_angle_deg, follow_direction, roundness,
+                                  texture_name, texture_strength, blotmap_name, scatter, dab_count, size_jitter,
+                                  opacity_jitter, rotation_jitter_deg, tip_frames, tip_frame_order, ribbon,
+                                  ribbon_scale, sketch, sketch_line_width, sketch_offset, sketch_density,
+                                  sketch_magnetify, sketch_link_previous, texture, texture_mode,
+                                  texture_min_strength_ratio, texture_offset_x, texture_offset_y, texture_per_dab,
+                                  color_hue_jitter_deg, color_saturation_jitter, color_value_jitter,
+                                  color_jitter_per_stroke, sensors, airbrush, airbrush_rate, stabilizer, carry_ink,
+                                  ink_charge, bristle_count, bristle_spread, bristle_width, bristle_tilt,
+                                  wet_paint, wet_strokes, dry_pickup, border] = params;
+}
+
 } // namespace
 
 DabFeatures StrokeRequirements(const BrushParams& params, const Canvas& canvas, const Layer& layer,
                                bool paints_mask, DabFeatures context) noexcept {
+    CheckBrushParamsInventory(params);
     const bool smudge = params.mode == BrushPaintMode::Smudge;
     DabFeatures needs = context | ModeFeature(params);
     const auto add = [&needs](bool used, DabFeature feature) {

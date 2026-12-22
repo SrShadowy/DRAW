@@ -26,6 +26,7 @@ target_sources(draw_engine PRIVATE
     brush_manager.cpp
     brush_ink_dynamics.cpp
     brush_engine.cpp
+    brush_engine_lifecycle.cpp
     brush_engine_bristles.cpp
     brush_engine_smudge.cpp
     brush_engine_stamp.cpp

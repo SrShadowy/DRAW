@@ -38,7 +38,7 @@ public:
     void Stamp(const DabContext& ctx, const std::vector<TileWorkItem>& work) override;
     void Flush() override;
     void EndStroke() override;
-    void StepEnded() override;
+    [[nodiscard]] bool DefersTileWriteback() const noexcept override;
 
     // Camada residente (docs/GPU.md, "Camada residente"): o próximo traço, se aceito, mantém a camada só na placa
     // e a tela lê dela; os ladrilhos recebem os pixels no fim do traço. `layer` é a camada que vai

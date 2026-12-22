@@ -1,10 +1,16 @@
 #include "layer_sandwich.hpp"
 #include "renderer_layer_ref.hpp"
 #include "../core/layers/layer_tree.hpp"
+#include <unordered_set>
+#include <utility>
 
 namespace Draw {
 
 namespace {
+
+LayerFilter FilterFor(std::unordered_set<const Layer*> accepted) {
+    return [accepted = std::move(accepted)](const Layer& layer) { return accepted.count(&layer) != 0; };
+}
 
 // Aparece na tela: visível pela cadeia de pastas e com alguma opacidade.
 bool Shows(const Canvas& canvas, const Layer& layer) noexcept {
@@ -72,7 +78,18 @@ LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer) noe
         sandwich.why_not = why;
         return sandwich;
     }
-    sandwich.layer_opacity = ResolveEffectiveLayerState(canvas, layer).opacity;
+    // O compositor esconde a camada (e as de dentro de uma pasta oculta) antes de qualquer mistura.
+    // Sem isto a camada residente apareceria na tela mesmo com a camada ou uma pasta em volta oculta.
+    const EffectiveLayerState effective = ResolveEffectiveLayerState(canvas, layer);
+    if (!effective.visible) {
+        sandwich.why_not = "a camada está oculta";
+        return sandwich;
+    }
+    if (effective.opacity <= 0) {
+        sandwich.why_not = "camada com opacidade zero";
+        return sandwich;
+    }
+    sandwich.layer_opacity = effective.opacity;
     for (size_t i = 0; i < canvas.LayerCount(); ++i) {
         const Layer* other = canvas.GetLayer(i);
         if (!other || other == &layer || !Shows(canvas, *other)) {
@@ -97,31 +114,37 @@ LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer) noe
     return sandwich;
 }
 
+LayerFilter SandwichBelowFilter(const Canvas& canvas, const LayerSandwich& sandwich) {
+    std::unordered_set<const Layer*> accepted;
+    const size_t end = sandwich.layer_index < canvas.LayerCount() ? sandwich.layer_index : canvas.LayerCount();
+    for (size_t i = 0; i < end; ++i) {
+        if (const Layer* layer = canvas.GetLayer(i)) {
+            accepted.insert(layer);
+        }
+    }
+    return FilterFor(std::move(accepted));
+}
+
+LayerFilter SandwichAboveFilter(const Canvas& canvas, const LayerSandwich& sandwich) {
+    std::unordered_set<const Layer*> accepted;
+    const size_t begin = sandwich.layer_index < canvas.LayerCount() ? sandwich.layer_index + 1 : canvas.LayerCount();
+    for (size_t i = begin; i < canvas.LayerCount(); ++i) {
+        if (const Layer* layer = canvas.GetLayer(i)) {
+            accepted.insert(layer);
+        }
+    }
+    return FilterFor(std::move(accepted));
+}
+
 bool ComposeSandwichBelow(const Canvas& canvas, const LayerSandwich& sandwich, int32_t tx, int32_t ty,
                           std::vector<TileRef>& scratch_refs, Color32* out) {
-    const Layer* middle = canvas.GetLayer(sandwich.layer_index);
-    const LayerFilter below = [&canvas, &sandwich, middle](const Layer& layer) {
-        // A ordem é a do canvas: aceita o que vem antes da camada do meio.
-        for (size_t i = 0; i < sandwich.layer_index; ++i) {
-            if (canvas.GetLayer(i) == &layer) {
-                return &layer != middle;
-            }
-        }
-        return false;
-    };
+    const LayerFilter below = SandwichBelowFilter(canvas, sandwich);
     return Renderer::ComposeTileStraight(canvas, tx, ty, below, scratch_refs, out);
 }
 
 bool ComposeSandwichAbove(const Canvas& canvas, const LayerSandwich& sandwich, int32_t tx, int32_t ty,
                           std::vector<TileRef>& scratch_refs, Color32* out) {
-    const LayerFilter above = [&canvas, &sandwich](const Layer& layer) {
-        for (size_t i = sandwich.layer_index + 1; i < canvas.LayerCount(); ++i) {
-            if (canvas.GetLayer(i) == &layer) {
-                return true;
-            }
-        }
-        return false;
-    };
+    const LayerFilter above = SandwichAboveFilter(canvas, sandwich);
     return Renderer::ComposeTileStraight(canvas, tx, ty, above, scratch_refs, out);
 }
 

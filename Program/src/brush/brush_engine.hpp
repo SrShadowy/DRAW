@@ -8,6 +8,7 @@
 #include "stabilizer.hpp"
 #include "interpolator.hpp"
 #include "brush_tile_stamper.hpp"
+#include "dab_capabilities.hpp"
 #include "../core/canvas/canvas.hpp"
 #include <unordered_map>
 #include <chrono>
@@ -86,18 +87,23 @@ public:
     // próximo traço; cada traço pergunta ao acelerador se ele o aceita (ver dab_accelerator.hpp).
     // `context`: o que só quem começa o traço sabe e o acelerador precisa aceitar (simetria, sala;
     // conjunto de DabFeature, ver dab_capabilities.hpp).
-    void SetDabAccelerator(DabAccelerator* accelerator, uint64_t context = 0) noexcept {
+    void SetDabAccelerator(DabAccelerator* accelerator, DabFeatures context = 0) noexcept {
         accelerator_ = accelerator;
         accelerator_context_ = context;
     }
     // O traço em andamento está indo pelo acelerador?
     [[nodiscard]] bool IsStrokeAccelerated() const noexcept { return accelerated_; }
+    // O acelerador está adiando os ladrilhos da camada alvo (camada residente na placa)? Enquanto
+    // for verdade, leituras de ladrilhos no MEIO do traço veem o estado de antes do traço: chame
+    // FlushAcceleratedPixels() antes. A composição dos ladrilhos sujos e a tela consultam isto;
+    // é a única pergunta que diz se os ladrilhos estão atrasados.
+    [[nodiscard]] bool TilesDeferred() const noexcept;
     // Põe os ladrilhos em dia, agora, com o que o acelerador já carimbou. O motor chama no fim do
     // traço; quem precisar LER os ladrilhos da camada riscada antes disso chama primeiro.
     void FlushAcceleratedPixels();
-    // Fim de um passo para o acelerador: ele põe os ladrilhos em dia, a menos que esteja mantendo a
-    // camada consigo (DabAccelerator::StepEnded). O motor chama ao fim de cada evento; a tela que
-    // repinta NO MEIO de um passo (traço pesado) chama antes de recompor.
+    // Fim de um passo para o acelerador: o motor só deixa o acelerador adiar a escrita quando
+    // TilesDeferred() é verdadeiro. A tela que repinta NO MEIO de um passo (traço pesado) chama
+    // antes de recompor.
     void EndAcceleratedStep();
 private:
     std::function<void()> stamp_observer_;
@@ -156,7 +162,7 @@ private:
     SmudgeAccumulator smudge_accum_;   // patch de tinta do dedo (Smudge)
     SmudgeMixPatch smudge_mix_patch_;  // dedo com mistura perceptual/pigmento ou tinta própria
     DabAccelerator* accelerator_ = nullptr;
-    uint64_t accelerator_context_ = 0;      // DabFeatures do contexto do traço
+    DabFeatures accelerator_context_ = 0;   // contexto do traço (simetria, sala...)
     bool accelerated_ = false;              // este traço vai pelo acelerador
     bool accelerated_patch_ready_ = false;  // o patch do acelerador já absorveu um carimbo
     // brush_engine_stamp.cpp: zera os patches e pergunta ao acelerador se ele aceita o traço; no fim
@@ -208,6 +214,9 @@ private:
     std::unordered_map<uint64_t, std::vector<uint8_t>> ribbon_coverage_;
 
     std::chrono::steady_clock::time_point stroke_start_time_;
+    // Tempo gasto dentro do motor neste traço (BeginStroke, UpdateStroke e EndStroke): o resto da
+    // duração do traço é a mão de quem pinta e a tela.
+    double stroke_paint_ms_ = 0;
     size_t stroke_dab_count_ = 0;
 
     // Um passo do traço: um carimbo, ou N sorteados quando há variação (F17)

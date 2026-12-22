@@ -1,4 +1,5 @@
 #include "color_mix.hpp"
+#include "color_math.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -10,15 +11,6 @@
 namespace Draw {
 
 namespace {
-
-constexpr float kByteMax = 255.0f;
-
-// Curva de transferência sRGB (IEC 61966-2-1).
-constexpr float kSrgbKnee = 0.04045f;
-constexpr float kLinearKnee = 0.0031308f;
-constexpr float kSrgbSlope = 12.92f;
-constexpr float kSrgbOffset = 0.055f;
-constexpr float kSrgbGamma = 2.4f;
 
 using Matrix3 = std::array<std::array<float, 3>, 3>;
 
@@ -46,7 +38,7 @@ float ToLinear(uint8_t value) noexcept {
     static const auto table = []() {
         std::array<float, 256> t{};
         for (size_t i = 0; i < t.size(); ++i) {
-            const float c = static_cast<float>(i) / kByteMax;
+            const float c = static_cast<float>(i) / kSrgbByteMax;
             t[i] = (c <= kSrgbKnee) ? c / kSrgbSlope
                                     : std::pow((c + kSrgbOffset) / (1.0f + kSrgbOffset), kSrgbGamma);
         }
@@ -114,7 +106,7 @@ private:
 
 const Table& SrgbByteTable() noexcept {
     static const Table table(0.0f, 1.0f, [](float c) {
-        return kByteMax * ((c <= kLinearKnee)
+        return kSrgbByteMax * ((c <= kLinearKnee)
             ? c * kSrgbSlope
             : (1.0f + kSrgbOffset) * std::pow(c, 1.0f / kSrgbGamma) - kSrgbOffset);
     });

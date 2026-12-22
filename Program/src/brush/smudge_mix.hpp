@@ -24,6 +24,9 @@ struct EncodedUnder {
     MixVector value{};
 };
 
+// Mistura dentro da ponta: abaixo disto a ponta não carrega tinta que dê uma cor média.
+inline constexpr double kMinTipInk = 1e-6;
+
 struct MixPaintLoad;   // tinta própria reposta a cada carimbo (smudge_mix.cpp)
 
 // Patch do dedo para mistura perceptual/pigmento e para o dedo com tinta própria. Mesmo modelo do

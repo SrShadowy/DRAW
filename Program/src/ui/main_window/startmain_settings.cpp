@@ -2,6 +2,7 @@
 // layout (F9b/F9c), atalhos (F12) e limites do histórico.
 
 #include "startmain.h"
+#include "../gpu/gpu_devices.hpp"
 #include "../gpu/gpu_status.hpp"
 #include "../brush_gpu/gpu_dab_accelerator.hpp"
 #include "../canvas/canvas_gpu_view.hpp"
@@ -139,6 +140,9 @@ void StartMain::ApplyUserSettings() {
     // F59: escolhe a API da mesa (WinTab x Windows Ink) antes de qualquer traço desta sessão.
     Draw::ApplyWinTabPreference(s.input.use_wintab);
     // BETA: vista do canvas pela placa de vídeo (vale para todas as janelas de canvas).
+    // A placa escolhida tem de valer antes de o contexto de OpenGL existir (a primeira vez que a
+    // vista ou o carimbo usam a placa); depois disso a troca só vale ao reiniciar.
+    Draw::Gpu::ApplyDevicePreference(QString::fromStdString(s.gpu_device.device_id));
     Draw::Gpu::Settings::Configure(s.display.gpu_view, s.display.gpu_stamp);
     // F12: atalhos personalizados valem para o teclado (KeymapManager) e para os menus.
     shortcuts_.ApplyOverrides(s.shortcut_overrides);

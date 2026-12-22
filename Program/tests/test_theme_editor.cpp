@@ -226,14 +226,14 @@ void TestPreferencesCancelReverts() {
 
     bool saw_page = false;
     bool live_applied = false;
-    bool seven_tabs = false;
+    bool eight_tabs = false;
     QTimer::singleShot(30, [&]() {
         auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
         if (!dialog) {
             return;
         }
         auto* tabs = dialog->findChild<QTabWidget*>();
-        seven_tabs = tabs && tabs->count() == 7;   // F49 acrescentou "Pressão da caneta"
+        eight_tabs = tabs && tabs->count() == 8;   // F49 "Pressão da caneta"; F64 "Placa de vídeo"
         auto* page = dialog->findChild<ThemeEditorPage*>();
         saw_page = page != nullptr;
         if (page) {
@@ -246,7 +246,7 @@ void TestPreferencesCancelReverts() {
     PreferencesDialog::Show(window);
 
     assert(saw_page);
-    assert(seven_tabs);
+    assert(eight_tabs);
     assert(live_applied);
     assert(Theme::Active().colors.surface.window ==
            ThemePresets::SoftGraphite().colors.surface.window);

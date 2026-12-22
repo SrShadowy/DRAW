@@ -15,6 +15,11 @@ enum class Front { View, Stamp };
 inline constexpr const char* kViewEnvironmentVariable = "DRAW_GPU_VIEW";
 inline constexpr const char* kStampEnvironmentVariable = "DRAW_GPU_STAMP";
 
+// Constantes comuns às frentes da placa (vista, carimbo e camada residente).
+inline constexpr uint8_t kOpaqueAlpha = 255;
+inline constexpr int kBytesPerPixel = 4;
+inline constexpr float kChannelMax = 255;
+
 // Quem está desenhando cada frente agora e por quê, mais o que a placa movimentou desde que o
 // programa abriu. É o que o HUD e o log mostram: sem isto a volta ao processador era silenciosa.
 struct Status {
@@ -52,6 +57,12 @@ public:
     static void CountUploadedTiles(Front front, uint64_t tiles) noexcept;
     static void CountReadback(uint64_t bytes) noexcept;
     static void SetTextureBytes(Front front, uint64_t bytes) noexcept;
+    [[nodiscard]] static uint64_t TextureBytes(Front front) noexcept;
+    // Soma das duas frentes: é contra isto que o teto único de memória de vídeo é conferido.
+    [[nodiscard]] static uint64_t TextureBytesInUse() noexcept;
+    // O maior total que as duas frentes já seguraram ao mesmo tempo nesta sessão (para o teto de
+    // memória: o driver demora a devolver a memória das texturas soltas).
+    [[nodiscard]] static uint64_t MostTextureBytesHeld() noexcept;
 };
 
 } // namespace Draw::Gpu

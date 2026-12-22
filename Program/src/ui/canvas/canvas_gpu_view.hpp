@@ -43,6 +43,10 @@ public:
     // A vista ganha com a placa? (ligada, zoom abaixo de 100% ou girada, papel opaco, em cores.)
     [[nodiscard]] static bool WantsGpu(const ViewState& view, const Canvas& canvas) noexcept;
 
+    // Regras de documento/vista comuns à vista pela placa e à camada residente (preto e branco ou
+    // papel transparente): motivo para ficar no processador, ou nullptr se a placa pode entrar.
+    [[nodiscard]] static const char* WhyDocumentNotGpu(const ViewState& view, const Canvas& canvas) noexcept;
+
     // De pixels da folha para pixels lógicos da janela: a mesma transformação de
     // PaintCanvasContent. Com `device_pixel_ratio` 1 e a vista só deslocada (100%, sem giro), o
     // deslocamento é arredondado para pixel inteiro, como o caminho de sempre faz; 0 = sem arredondar.

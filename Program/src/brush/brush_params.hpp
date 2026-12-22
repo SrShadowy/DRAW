@@ -110,6 +110,9 @@ inline constexpr int kMaxRotationJitterDeg = 360;
 inline constexpr int kMaxSketchLineWidthPx = 50;
 
 // Parâmetros do Pincel
+// Campo novo aqui: o compilador para em dab_capabilities.cpp (CheckBrushParamsInventory) até você
+// decidir se o campo vira um DabFeature em StrokeRequirements (e provar em DabCapabilities/GpuDab).
+// Ausência de capacidade = processador; não basta acrescentar o nome à lista.
 struct BrushParams {
     std::string name = "Pincel";
     BrushPaintMode mode = BrushPaintMode::Color;

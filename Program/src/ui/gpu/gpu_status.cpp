@@ -19,6 +19,7 @@ std::atomic<uint64_t> stamp_tiles_uploaded{0};
 std::atomic<uint64_t> readback_bytes{0};
 std::atomic<uint64_t> view_texture_bytes{0};
 std::atomic<uint64_t> stamp_texture_bytes{0};
+std::atomic<uint64_t> most_texture_bytes{0};   // o maior total das duas frentes nesta sessão
 
 // Lidas uma vez por processo.
 bool ViewForced() noexcept {
@@ -61,10 +62,21 @@ void Settings::SetStampEnabled(bool enabled) {
 }
 
 void Settings::Configure(bool view, bool stamp) {
+    const Status now = CurrentStatus();
     view_enabled = view;
     stamp_enabled = stamp;
-    SetViewStatus(Backend::Cpu, ViewEnabled() ? QStringLiteral("aguardando a vista") : QStringLiteral("desligada"));
-    SetStampStatus(Backend::Cpu, StampEnabled() ? QStringLiteral("aguardando o traço") : QStringLiteral("desligado"));
+    // Reabrir as Preferências com a frente já ativa não pode derrubar o estado para "aguardando":
+    // o motivo e o backend atuais continuam valendo até a próxima escolha de verdade.
+    if (!ViewEnabled()) {
+        SetViewStatus(Backend::Cpu, QStringLiteral("desligada"));
+    } else if (now.view != Backend::OpenGl) {
+        SetViewStatus(Backend::Cpu, QStringLiteral("aguardando a vista"));
+    }
+    if (!StampEnabled()) {
+        SetStampStatus(Backend::Cpu, QStringLiteral("desligado"));
+    } else if (now.stamp != Backend::OpenGl) {
+        SetStampStatus(Backend::Cpu, QStringLiteral("aguardando o traço"));
+    }
 }
 
 bool Settings::ViewEnabled() noexcept { return view_enabled || ViewForced(); }
@@ -104,6 +116,20 @@ void Settings::CountReadback(uint64_t bytes) noexcept { readback_bytes += bytes;
 
 void Settings::SetTextureBytes(Front front, uint64_t bytes) noexcept {
     (front == Front::View ? view_texture_bytes : stamp_texture_bytes) = bytes;
+    const uint64_t in_use = TextureBytesInUse();
+    uint64_t most = most_texture_bytes.load();
+    while (in_use > most && !most_texture_bytes.compare_exchange_weak(most, in_use)) {
+    }
+}
+
+uint64_t Settings::TextureBytes(Front front) noexcept {
+    return front == Front::View ? view_texture_bytes.load() : stamp_texture_bytes.load();
+}
+
+uint64_t Settings::MostTextureBytesHeld() noexcept { return most_texture_bytes.load(); }
+
+uint64_t Settings::TextureBytesInUse() noexcept {
+    return view_texture_bytes.load() + stamp_texture_bytes.load();
 }
 
 } // namespace Draw::Gpu

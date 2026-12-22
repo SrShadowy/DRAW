@@ -2,6 +2,7 @@
 
 #include "../../io/user_settings_io.hpp"
 #include "../../io/workspace_profile_io.hpp"
+#include "gpu_preferences_page.hpp"
 #include "input_preferences_page.hpp"
 #include "shortcuts_preferences_page.hpp"
 #include "theme_editor_page.hpp"
@@ -52,6 +53,7 @@ private:
     UserSettings settings_;
     ThemeEditorPage* theme_page_ = nullptr;
     ShortcutsPreferencesPage* shortcuts_page_ = nullptr;
+    GpuPreferencesPage* gpu_page_ = nullptr;       // F64
     InputPreferencesPage* input_page_ = nullptr;   // F48
     PressurePreferencesPage* pressure_page_ = nullptr;   // F49
     std::unique_ptr<ThemePreviewSession> theme_session_;

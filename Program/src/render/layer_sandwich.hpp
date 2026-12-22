@@ -22,6 +22,12 @@ struct LayerSandwich {
 
 [[nodiscard]] LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer) noexcept;
 
+// Filtros prontos para Renderer::ComposeTileStraight que aceitam as camadas abaixo (ou acima) da
+// camada do sanduíche. Construir uma vez por traço evita procurar a posição de cada camada a cada
+// ladrilho.
+[[nodiscard]] LayerFilter SandwichBelowFilter(const Canvas& canvas, const LayerSandwich& sandwich);
+[[nodiscard]] LayerFilter SandwichAboveFilter(const Canvas& canvas, const LayerSandwich& sandwich);
+
 // As camadas abaixo (ou acima) da camada do sanduíche no ladrilho (tx, ty), compostas pela mesma
 // mistura do canvas (Renderer::ComposeTileStraight, I6): RGBA reto, sem papel, Tile::PIXEL_COUNT
 // pixels em `out`. false = nenhuma camada dessa parte toca o ladrilho (out fica transparente).

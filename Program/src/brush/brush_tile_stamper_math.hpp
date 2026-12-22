@@ -2,23 +2,16 @@
 
 #include "brush_tile_stamper.hpp"
 #include "brush_tip.hpp"
+#include "color_math.hpp"
 #include <algorithm>
 #include <cmath>
 
 namespace Draw {
 
-inline constexpr double kChannelMax = 255.0;
 inline constexpr double kMarkerAlphaScale = 0.45;
-inline constexpr double kMinSignificantAlpha = 0.001;
 inline constexpr double kMinComposeAlpha = 0.0001;
 inline constexpr double kOpaqueAlphaThreshold = 0.999;
-inline constexpr double kMinCustomTipFalloff = 0.001;
-inline constexpr double kQuantizeExactEpsilon = 1e-5;
-inline constexpr double kDitherUnitScale = 1.0 / 65536.0;
-inline constexpr uint32_t kDitherLowMask16 = 0xFFFFu;
 inline constexpr double kInvChannelMax = 1 / kChannelMax;
-// Meio pixel / meia unidade: centro do pixel, arredondamento e centro do intervalo do dither.
-inline constexpr double kHalfUnit = 0.5;
 
 // Calcula o intervalo horizontal [out_start_x, out_end_x] tocado pelo círculo do dab na linha atual.
 [[nodiscard]] inline bool ComputeCircleRowSpan(const DabContext& ctx,
@@ -135,15 +128,15 @@ inline constexpr double kCoverageFull = 1;
 // A parte de (y, dab_index) não depende de x: os laços por linha calculam a semente uma vez
 // (DitherRowSeed) e chamam DabDitherUnitWithRowSeed; DabDitherUnit é a mesma conta de uma vez só.
 [[nodiscard]] inline uint32_t DitherRowSeed(int32_t y, uint32_t dab_index) noexcept {
-    return (static_cast<uint32_t>(y) * 0x9e3779b9u) ^ (dab_index * 0x85ebca6bu);
+    return (static_cast<uint32_t>(y) * kDitherYStride) ^ (dab_index * kDitherDabStride);
 }
 
 [[nodiscard]] inline double DabDitherUnitWithRowSeed(int32_t x, uint32_t row_seed) noexcept {
-    uint32_t h = (static_cast<uint32_t>(x) * 0x1f1f1f1fu) ^ row_seed;
+    uint32_t h = (static_cast<uint32_t>(x) * kDitherXStride) ^ row_seed;
     h ^= h >> 16;
-    h *= 0x7feb352du;
+    h *= kDitherMixA;
     h ^= h >> 15;
-    h *= 0x846ca68bu;
+    h *= kDitherMixB;
     h ^= h >> 16;
     return (static_cast<double>(h & kDitherLowMask16) + kHalfUnit) * kDitherUnitScale;
 }

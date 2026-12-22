@@ -160,6 +160,20 @@ void TestWhenItDoesNotApply() {
         assert(WhyNot(stack, *stack.multiply).empty());
     }
     {
+        Stack stack;
+        stack.middle->SetVisible(false);
+        assert(WhyNot(stack, *stack.middle) == "a camada está oculta");
+        stack.middle->SetVisible(true);
+        Layer* folder = stack.canvas->AddFolder("pasta").get();
+        stack.middle->SetParentFolderId(folder->Id());
+        folder->SetVisible(false);
+        assert(WhyNot(stack, *stack.middle) == "a camada está oculta");
+        folder->SetVisible(true);
+        assert(WhyNot(stack, *stack.middle).empty());
+        stack.middle->SetOpacity(0.0f);
+        assert(WhyNot(stack, *stack.middle) == "camada com opacidade zero");
+    }
+    {
         Stack stack;   // sozinha no documento: nada abaixo, nada acima
         const auto alone = std::make_shared<Canvas>(kSheet, kSheet, 72.0);
         const LayerSandwich only = ResolveLayerSandwich(*alone, *alone->GetLayer(0));

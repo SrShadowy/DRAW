@@ -144,3 +144,10 @@ add_executable(stroke_window_probe stroke_window_probe.cpp)
 target_include_directories(stroke_window_probe PRIVATE ${DRAW_SRC})
 target_link_libraries(stroke_window_probe PRIVATE draw_ui)
 set_target_properties(stroke_window_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+
+# Sonda de medição do custo de cada pincel de fábrica no processador (não é teste do CTest): diz
+# em que ordem vale levar os pincéis para a placa de vídeo (docs/GPU.md, P5).
+add_executable(brush_cost_probe brush_cost_probe.cpp)
+target_include_directories(brush_cost_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(brush_cost_probe PRIVATE draw_ui)
+set_target_properties(brush_cost_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)

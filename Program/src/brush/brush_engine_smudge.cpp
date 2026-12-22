@@ -33,6 +33,17 @@ bool BrushEngine::AbsorbInkPatch(const Canvas& canvas, const SparseGrid& grid, V
     const bool use_mix_patch = is_smudge
         ? (params_.mix_mode != ColorMixMode::Regular || params_.smudge_paint > 0.0 || params_.smudge_tip_mix > 0)
         : carry_ink;
+    if (!use_mix_patch && accelerated_) {
+        // O patch do dedo simples também mora no acelerador; o primeiro carimbo não guarda nada.
+        MixPatchAbsorb absorb;
+        absorb.center = pos;
+        absorb.extent = SmudgePatchExtent(params_);
+        absorb.keep = accelerated_patch_ready_ ? params_.persistence : double{};
+        absorb.plain = true;
+        accelerator_->AbsorbMixPatch(absorb);
+        accelerated_patch_ready_ = true;
+        return false;
+    }
     if (!use_mix_patch) {
         smudge_accum_.Update(grid, pos, SmudgePatchExtent(params_), canvas.Width(), canvas.Height(),
                              params_.persistence);
@@ -53,10 +64,13 @@ bool BrushEngine::AbsorbInkPatch(const Canvas& canvas, const SparseGrid& grid, V
     }
     const Color32 load_color = is_smudge ? active_color_ : dab_color;
     if (accelerated_) {
-        // O patch mora no acelerador; o traço só é aceito sem mistura dentro da ponta e sem umidade.
+        // O patch mora no acelerador; o traço só é aceito sem umidade.
         const double keep = first ? double{} : params_.persistence;   // o primeiro carimbo não guarda nada
+        // Encostar a ponta não mistura nada (a mesma regra do caminho de sempre, logo abaixo).
+        const bool mixes_tip = !first && params_.smudge_tip_mix > 0;
+        const double tip_mix = mixes_tip ? RateForStep(params_.smudge_tip_mix, smudge_fraction) : double{};
         accelerator_->AbsorbMixPatch(MixPatchAbsorb{pos, SmudgePatchExtent(params_), keep, params_.mix_mode,
-                                                    load_color, load_amount});
+                                                    load_color, load_amount, radius, tip_mix});
         accelerated_patch_ready_ = true;
         return true;
     }

@@ -1,11 +1,12 @@
 #include "gpu_stroke_view.hpp"
 #include "gpu_stroke_shaders.hpp"
-#include "../../brush/brush_tile_stamper.hpp"
+#include "gpu_layer_session.hpp"
 #include "../../core/canvas/canvas.hpp"
+#include "../../core/tiles/tile.hpp"
 #include "../canvas/canvas_gpu_view.hpp"
 #include "../canvas/canvas_overlay_renderer.hpp"
-#include "../gpu/gpu_context.hpp"
-#include "../gpu/gpu_status.hpp"
+#include "gpu_context.hpp"
+#include "gpu_status.hpp"
 
 #include <QImage>
 #include <QMatrix4x4>
@@ -16,18 +17,9 @@
 
 namespace Draw {
 
-namespace {
-
-constexpr uint8_t kOpaqueAlpha = 255;
-
-} // namespace
-
 const char* GpuStrokeView::WhyNot(const Canvas& canvas, const Layer& layer, const ViewState& view) noexcept {
-    if (view.grayscale_view) {
-        return "vista em preto e branco";
-    }
-    if (canvas.PaperColor().a != kOpaqueAlpha) {
-        return "papel transparente";
+    if (const char* why = CanvasGpuView::WhyDocumentNotGpu(view, canvas)) {
+        return why;
     }
     const LayerSandwich sandwich = ResolveLayerSandwich(canvas, layer);
     return sandwich.valid ? nullptr : sandwich.why_not;
@@ -37,22 +29,30 @@ const char* GpuStrokeView::WhyNot(const Canvas& canvas, const Layer& layer, cons
 
 namespace {
 
-constexpr int kBytesPerPixel = 4;
-constexpr float kChannelMax = 255;
+// Devolve o contexto à plataforma ao sair do escopo, inclusive nos retornos de falha.
+struct ContextRelease {
+    Gpu::Context* context = nullptr;
+    ~ContextRelease() {
+        if (context) {
+            context->DoneCurrent();
+        }
+    }
+};
 
 // Camadas de baixo e de cima de um ladrilho, como textura (0 = nada toca o ladrilho nessa parte).
 struct TileParts {
     GLuint below = 0;
     GLuint above = 0;
+    bool smooth = false;   // filtro com que as texturas estão configuradas agora
 };
 
 // RGBA reto -> pré-multiplicado, no lugar (a placa filtra a textura; reto, a borda transparente
 // puxaria a cor para o que estiver nos canais de um pixel invisível).
 void Premultiply(std::vector<Color32>& pixels) noexcept {
     for (Color32& p : pixels) {
-        p.r = static_cast<uint8_t>((p.r * p.a + kOpaqueAlpha / 2) / kOpaqueAlpha);
-        p.g = static_cast<uint8_t>((p.g * p.a + kOpaqueAlpha / 2) / kOpaqueAlpha);
-        p.b = static_cast<uint8_t>((p.b * p.a + kOpaqueAlpha / 2) / kOpaqueAlpha);
+        p.r = static_cast<uint8_t>((p.r * p.a + Gpu::kOpaqueAlpha / 2) / Gpu::kOpaqueAlpha);
+        p.g = static_cast<uint8_t>((p.g * p.a + Gpu::kOpaqueAlpha / 2) / Gpu::kOpaqueAlpha);
+        p.b = static_cast<uint8_t>((p.b * p.a + Gpu::kOpaqueAlpha / 2) / Gpu::kOpaqueAlpha);
     }
 }
 
@@ -63,19 +63,33 @@ struct GpuStrokeView::State {
     QOpenGLExtraFunctions* gl = nullptr;
     GLuint program = 0;
     Gpu::Uniforms uniforms;
+    GLint transform_at = -1;
+    GLint tile_size_at = -1;
+    GLint smooth_filter_at = -1;
+    GLint layer_opacity_at = -1;
+    GLint paper_at = -1;
+    GLint layer_at = -1;
+    GLint below_at = -1;
+    GLint above_at = -1;
+    GLint has_below_at = -1;
+    GLint has_above_at = -1;
+    GLint origin_at = -1;
+    GLint extent_at = -1;
     bool program_tried = false;
     GLuint target_texture = 0;
     GLuint target = 0;
     QSize target_size;
     LayerSandwich sandwich;
+    LayerFilter below_filter;
+    LayerFilter above_filter;
     std::unordered_map<uint64_t, TileParts> parts;
     std::vector<TileRef> scratch_refs;
     std::vector<Color32> scratch_pixels;
 
     [[nodiscard]] bool EnsureProgram();
     [[nodiscard]] bool EnsureTarget(QSize physical_size);
-    [[nodiscard]] GLuint Upload(bool has_content);
-    [[nodiscard]] const TileParts& PartsOf(const Canvas& canvas, int32_t tx, int32_t ty);
+    [[nodiscard]] GLuint Upload(bool has_content, bool smooth);
+    [[nodiscard]] TileParts& PartsOf(const Canvas& canvas, int32_t tx, int32_t ty, bool smooth);
     void DropParts();
 };
 
@@ -84,6 +98,20 @@ bool GpuStrokeView::State::EnsureProgram() {
         program_tried = true;
         program = context->BuildProgram(GpuDab::kTileVertexShader, GpuDab::kTileFragmentShader);
         uniforms = Gpu::Uniforms(gl, program);
+        if (program != 0) {
+            transform_at = uniforms.At("transform");
+            tile_size_at = uniforms.At("tile_size");
+            smooth_filter_at = uniforms.At("smooth_filter");
+            layer_opacity_at = uniforms.At("layer_opacity");
+            paper_at = uniforms.At("paper");
+            layer_at = uniforms.At("layer");
+            below_at = uniforms.At("below");
+            above_at = uniforms.At("above");
+            has_below_at = uniforms.At("has_below");
+            has_above_at = uniforms.At("has_above");
+            origin_at = uniforms.At("origin");
+            extent_at = uniforms.At("extent");
+        }
     }
     return program != 0;
 }
@@ -104,27 +132,30 @@ bool GpuStrokeView::State::EnsureTarget(QSize physical_size) {
 }
 
 // `scratch_pixels` (reto) vira uma textura pré-multiplicada com filtro; sem conteúdo, nenhuma.
-GLuint GpuStrokeView::State::Upload(bool has_content) {
+GLuint GpuStrokeView::State::Upload(bool has_content, bool smooth) {
     if (!has_content) {
         return 0;
     }
     Premultiply(scratch_pixels);
     return context->MakeTexture(GL_RGBA8, Tile::SIZE, Tile::SIZE, GL_RGBA, GL_UNSIGNED_BYTE, scratch_pixels.data(),
-                                true);
+                                smooth);
 }
 
-const TileParts& GpuStrokeView::State::PartsOf(const Canvas& canvas, int32_t tx, int32_t ty) {
+TileParts& GpuStrokeView::State::PartsOf(const Canvas& canvas, int32_t tx, int32_t ty, bool smooth) {
     const auto [slot, is_new] = parts.try_emplace(MakeTileKey(tx, ty));
     if (!is_new) {
         return slot->second;
     }
     scratch_pixels.resize(Tile::PIXEL_COUNT);
     if (sandwich.has_below) {
-        slot->second.below = Upload(ComposeSandwichBelow(canvas, sandwich, tx, ty, scratch_refs, scratch_pixels.data()));
+        slot->second.below = Upload(
+            Renderer::ComposeTileStraight(canvas, tx, ty, below_filter, scratch_refs, scratch_pixels.data()), smooth);
     }
     if (sandwich.has_above) {
-        slot->second.above = Upload(ComposeSandwichAbove(canvas, sandwich, tx, ty, scratch_refs, scratch_pixels.data()));
+        slot->second.above = Upload(
+            Renderer::ComposeTileStraight(canvas, tx, ty, above_filter, scratch_refs, scratch_pixels.data()), smooth);
     }
+    slot->second.smooth = smooth;
     return slot->second;
 }
 
@@ -146,11 +177,15 @@ GpuStrokeView::~GpuStrokeView() = default;
 bool GpuStrokeView::Begin(const Canvas& canvas, const Layer& layer) {
     State& s = *state_;
     s.sandwich = ResolveLayerSandwich(canvas, layer);
-    s.context = Gpu::Context::Shared();
-    if (!s.sandwich.valid || !s.context || !s.context->MakeCurrent()) {
+    Gpu::Context* context = Gpu::Context::Shared();
+    if (!s.sandwich.valid || !context || !context->MakeCurrent()) {
         return false;
     }
-    s.gl = s.context->Gl();
+    const ContextRelease release{context};
+    s.context = context;
+    s.gl = context->Gl();
+    s.below_filter = s.sandwich.has_below ? SandwichBelowFilter(canvas, s.sandwich) : LayerFilter{};
+    s.above_filter = s.sandwich.has_above ? SandwichAboveFilter(canvas, s.sandwich) : LayerFilter{};
     s.DropParts();
     return s.EnsureProgram();
 }
@@ -158,8 +193,28 @@ bool GpuStrokeView::Begin(const Canvas& canvas, const Layer& layer) {
 void GpuStrokeView::End() {
     State& s = *state_;
     if (s.context && s.gl && s.context->MakeCurrent()) {
+        const ContextRelease release{s.context};
         s.DropParts();
+        s.gl->glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
+}
+
+uint64_t GpuStrokeView::TextureBytes() const noexcept {
+    const State& s = *state_;
+    uint64_t bytes = 0;
+    if (s.target != 0) {
+        bytes += static_cast<uint64_t>(s.target_size.width()) * static_cast<uint64_t>(s.target_size.height()) *
+                 Gpu::kBytesPerPixel;
+    }
+    for (const auto& [key, tile] : s.parts) {
+        if (tile.below != 0) {
+            bytes += Tile::BYTE_SIZE;
+        }
+        if (tile.above != 0) {
+            bytes += Tile::BYTE_SIZE;
+        }
+    }
+    return bytes;
 }
 
 bool GpuStrokeView::PaintOver(QPainter& painter, const Canvas& canvas, const ViewState& view, QSize logical_size,
@@ -173,6 +228,7 @@ bool GpuStrokeView::PaintOver(QPainter& painter, const Canvas& canvas, const Vie
     if (!s.context || !s.context->MakeCurrent()) {
         return false;
     }
+    const ContextRelease release{s.context};
     const qreal dpr = painter.device()->devicePixelRatioF();
     const QSize physical_size = (QSizeF(logical_size) * dpr).toSize();
     const QRect physical = QRectF(wanted.x() * dpr, wanted.y() * dpr, wanted.width() * dpr, wanted.height() * dpr)
@@ -205,15 +261,14 @@ bool GpuStrokeView::PaintOver(QPainter& painter, const Canvas& canvas, const Vie
         projection * QMatrix4x4(CanvasGpuView::SheetToWindow(view, canvas, logical_size, dpr));
     const bool smooth = CanvasOverlayRenderer::NeedsSmoothFilter(view);
     const Color32 paper = canvas.PaperColor();
-    Gpu::Uniforms& u = s.uniforms;
-    gl->glUniformMatrix4fv(u.At("transform"), 1, GL_FALSE, transform.constData());
-    gl->glUniform1f(u.At("tile_size"), static_cast<float>(Tile::SIZE));
-    gl->glUniform1i(u.At("smooth_filter"), smooth ? 1 : 0);
-    gl->glUniform1f(u.At("layer_opacity"), s.sandwich.layer_opacity);
-    gl->glUniform3f(u.At("paper"), paper.r / kChannelMax, paper.g / kChannelMax, paper.b / kChannelMax);
-    gl->glUniform1i(u.At("layer"), 0);
-    gl->glUniform1i(u.At("below"), 1);
-    gl->glUniform1i(u.At("above"), 2);
+    gl->glUniformMatrix4fv(s.transform_at, 1, GL_FALSE, transform.constData());
+    gl->glUniform1f(s.tile_size_at, static_cast<float>(Tile::SIZE));
+    gl->glUniform1i(s.smooth_filter_at, smooth ? 1 : 0);
+    gl->glUniform1f(s.layer_opacity_at, s.sandwich.layer_opacity);
+    gl->glUniform3f(s.paper_at, paper.r / Gpu::kChannelMax, paper.g / Gpu::kChannelMax, paper.b / Gpu::kChannelMax);
+    gl->glUniform1i(s.layer_at, 0);
+    gl->glUniform1i(s.below_at, 1);
+    gl->glUniform1i(s.above_at, 2);
     gl->glActiveTexture(GL_TEXTURE0);
     gl->glBindTexture(GL_TEXTURE_2D, resident.texture);
 
@@ -222,33 +277,35 @@ bool GpuStrokeView::PaintOver(QPainter& painter, const Canvas& canvas, const Vie
         if (item.tx < tx_min || item.tx > tx_max || item.ty < ty_min || item.ty > ty_max) {
             continue;
         }
-        const TileParts& parts = s.PartsOf(canvas, item.tx, item.ty);
+        TileParts& parts = s.PartsOf(canvas, item.tx, item.ty, smooth);
         const GLuint textures[] = {parts.below, parts.above};
         for (int i = 0; i < 2; ++i) {
             gl->glActiveTexture(GL_TEXTURE1 + i);
             gl->glBindTexture(GL_TEXTURE_2D, textures[i]);
-            if (textures[i] != 0) {
+            if (textures[i] != 0 && parts.smooth != smooth) {
                 gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
                 gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
             }
         }
-        gl->glUniform1i(u.At("has_below"), parts.below != 0 ? 1 : 0);
-        gl->glUniform1i(u.At("has_above"), parts.above != 0 ? 1 : 0);
+        parts.smooth = smooth;
+        gl->glUniform1i(s.has_below_at, parts.below != 0 ? 1 : 0);
+        gl->glUniform1i(s.has_above_at, parts.above != 0 ? 1 : 0);
         // O quadrado para na borda da folha: o ladrilho da ponta sobra para fora dela.
         const int32_t x = item.tx * Tile::SIZE;
         const int32_t y = item.ty * Tile::SIZE;
-        gl->glUniform2f(u.At("origin"), static_cast<float>(x), static_cast<float>(y));
-        gl->glUniform2f(u.At("extent"), static_cast<float>(std::min<int32_t>(Tile::SIZE, canvas.Width() - x)),
+        gl->glUniform2f(s.origin_at, static_cast<float>(x), static_cast<float>(y));
+        gl->glUniform2f(s.extent_at, static_cast<float>(std::min<int32_t>(Tile::SIZE, canvas.Width() - x)),
                         static_cast<float>(std::min<int32_t>(Tile::SIZE, canvas.Height() - y)));
         s.context->DrawUnitQuad();
     }
     gl->glActiveTexture(GL_TEXTURE0);
 
     QImage region(physical.size(), QImage::Format_ARGB32_Premultiplied);
-    gl->glPixelStorei(GL_PACK_ALIGNMENT, kBytesPerPixel);
+    gl->glPixelStorei(GL_PACK_ALIGNMENT, Gpu::kBytesPerPixel);
     gl->glReadPixels(physical.x(), physical.y(), physical.width(), physical.height(), GL_BGRA, GL_UNSIGNED_BYTE,
                      region.bits());
     gl->glDisable(GL_SCISSOR_TEST);
+    gl->glBindFramebuffer(GL_FRAMEBUFFER, 0);
     Gpu::Settings::CountReadback(static_cast<uint64_t>(region.sizeInBytes()));
     region.setDevicePixelRatio(dpr);
     painter.drawImage(QPointF(physical.topLeft()) / dpr, region);
@@ -265,6 +322,7 @@ void GpuStrokeView::End() {}
 bool GpuStrokeView::PaintOver(QPainter&, const Canvas&, const ViewState&, QSize, const QRect&, const ResidentLayer&) {
     return false;
 }
+uint64_t GpuStrokeView::TextureBytes() const noexcept { return 0; }
 
 #endif // QT_CONFIG(opengl)
 

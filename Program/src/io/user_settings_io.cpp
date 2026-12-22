@@ -141,6 +141,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsFavoritesIO::Write(writer.Stream(), sane.favorites);          // F34c
     UserSettingsStripIO::Write(writer.Stream(), sane.strip_order);           // F34e
     UserSettingsDisplayIO::Write(writer.Stream(), sane.display);             // tela pela placa (BETA)
+    UserSettingsGpuIO::Write(writer.Stream(), sane.gpu_device);                // placa escolhida
     return writer.Commit() == Status::Success;
 }
 
@@ -255,6 +256,10 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     const size_t display_at = strip_at + UserSettingsStripIO::ChunkBytes(bytes.data() + strip_at,
                                                                          bytes.size() - strip_at);
     UserSettingsDisplayIO::Read(bytes.data() + display_at, bytes.size() - display_at, s.display);
+    // Placa escolhida: depois do de exibição. Ausente/corrompido = automática.
+    const size_t gpu_device_at = display_at + UserSettingsDisplayIO::ChunkBytes(bytes.data() + display_at,
+                                                                                bytes.size() - display_at);
+    UserSettingsGpuIO::Read(bytes.data() + gpu_device_at, bytes.size() - gpu_device_at, s.gpu_device);
     Sanitize(s);
     out = std::move(s);
     return true;

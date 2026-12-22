@@ -15,10 +15,10 @@ void CanvasRenderHandler::FlushPendingDirtyTiles(CanvasWidget& w) {
     if (w.pending_dirty_tiles_.Empty()) {
         return;
     }
-    // F64, camada residente: durante o traço os ladrilhos da camada riscada estão atrasados (ela
-    // mora na placa) e recompor agora gravaria no cache a imagem velha. Os ladrilhos sujos ficam
+    // F64, camada residente: o motor diz que os ladrilhos da camada riscada estão atrasados (ela
+    // mora na placa); recompor agora gravaria no cache a imagem velha. Os ladrilhos sujos ficam
     // guardados; quando o traço termina os pixels voltam e tudo é recomposto de uma vez.
-    if (CanvasStrokeHandler::ResidentAccelerator(w) != nullptr) {
+    if (w.brush_engine_.TilesDeferred()) {
         return;
     }
     if (!w.canvas_) {

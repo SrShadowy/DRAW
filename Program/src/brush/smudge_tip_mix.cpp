@@ -10,9 +10,6 @@ namespace Draw {
 
 namespace {
 
-// Abaixo disto a ponta não carrega tinta que dê uma cor média.
-constexpr double kMinTipInk = 1e-6;
-
 // Tinta somada de um trecho do patch, em precisão dupla (somas de até 2048² células).
 struct TipInkSum {
     std::array<double, kMixBands> c{};

@@ -108,26 +108,6 @@
          </property>
         </widget>
        </item>
-       <item row="8" column="0" colspan="2">
-        <widget class="QCheckBox" name="gpuViewBeta">
-         <property name="toolTip">
-          <string>A placa de vídeo desenha a vista quando o zoom está abaixo de 100% ou a tela está girada. O desenho gravado não muda. Se a placa não responder, o DRAW volta sozinho ao modo de sempre.</string>
-         </property>
-         <property name="text">
-          <string>Desenhar a tela pela placa de vídeo (BETA)</string>
-         </property>
-        </widget>
-       </item>
-       <item row="9" column="0" colspan="2">
-        <widget class="QCheckBox" name="gpuStampBeta">
-         <property name="toolTip">
-          <string>A placa de vídeo faz a pincelada do Óleo Real e dos outros pincéis de dedo com mistura. Fica bem mais rápido com pincel grande, mas o resultado muda um pouco em relação ao modo de sempre. Não vale com simetria ligada nem dentro de uma sala.</string>
-         </property>
-         <property name="text">
-          <string>Pintar o Óleo Real pela placa de vídeo (BETA)</string>
-         </property>
-        </widget>
-       </item>
       </layout>
      </widget>
      <widget class="QWidget" name="interfaceTab">

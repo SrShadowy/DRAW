@@ -163,6 +163,7 @@ struct Run {
     QImage after;                 // a tela depois de soltar
     bool accelerated = false;
     bool resident = false;
+    bool deferred = false;
 };
 
 Run Paint(bool with_gpu, BlendMode above_mode, float zoom, float rotation_deg) {
@@ -174,10 +175,13 @@ Run Paint(bool with_gpu, BlendMode above_mode, float zoom, float rotation_deg) {
         view.Send(QEvent::MouseMove, PointAt(i), Qt::LeftButton);
         run.accelerated = view.engine.IsStrokeAccelerated();
         run.resident = CanvasStrokeHandler::ResidentAccelerator(view.widget) != nullptr;
+        run.deferred = view.engine.TilesDeferred();
+        assert(run.resident == run.deferred);
         run.during.push_back(view.Screen());
     }
     view.Send(QEvent::MouseButtonRelease, PointAt(kEvents), Qt::NoButton);
     assert(!view.engine.IsInStroke());
+    assert(!view.engine.TilesDeferred());
     assert(CanvasStrokeHandler::ResidentAccelerator(view.widget) == nullptr);
     run.after = view.Screen();
     Gpu::Settings::Configure(false, false);
@@ -188,12 +192,12 @@ Run Paint(bool with_gpu, BlendMode above_mode, float zoom, float rotation_deg) {
 bool CheckView(const char* name, float zoom, float rotation_deg) {
     const Run cpu = Paint(false, BlendMode::Normal, zoom, rotation_deg);
     const Run gpu = Paint(true, BlendMode::Normal, zoom, rotation_deg);
-    assert(!cpu.accelerated && !cpu.resident);
+    assert(!cpu.accelerated && !cpu.resident && !cpu.deferred);
     if (!gpu.accelerated) {
         std::cout << "  " << name << ": a placa recusou o traco (sem OpenGL?): comparacao pulada\n";
         return false;
     }
-    assert(gpu.resident);
+    assert(gpu.resident && gpu.deferred);
     const bool exact_view = zoom == 1.0f && rotation_deg == 0.0f;
     Diff worst;
     for (size_t i = 0; i < cpu.during.size(); ++i) {
@@ -216,6 +220,46 @@ bool CheckView(const char* name, float zoom, float rotation_deg) {
 
 } // namespace
 
+// A pincelada em segundo plano pinta pelo processador e não fala com a placa. Com as duas opções
+// ligadas, o traço que a placa aceita é pintado por ela, no motor da janela, e não pelo trabalhador.
+void TestGpuGoesBeforeWorker() {
+    StrokeView view(MakeDocument(BlendMode::Normal), 1.0f, 0.0f);
+    InputSettings input = view.widget.GetInputSettings();
+    input.stroke_worker = true;
+    view.widget.SetInputSettings(input);
+    Gpu::Settings::SetStampEnabled(true);
+    view.Send(QEvent::MouseButtonPress, PointAt(0), Qt::LeftButton);
+    view.Send(QEvent::MouseMove, PointAt(1), Qt::LeftButton);
+    const bool by_engine = view.engine.IsInStroke();   // com o trabalhador, o motor da janela nem começa
+    const bool by_gpu = view.engine.IsStrokeAccelerated();
+    view.Send(QEvent::MouseButtonRelease, PointAt(1), Qt::NoButton);
+    Gpu::Settings::SetStampEnabled(false);
+    assert(by_engine && by_gpu);
+    std::cout << "Teste 3: o traco que a placa aceita nao vai para a pincelada em segundo plano. OK\n";
+}
+
+// Placa ligada, trabalhador ligado, mas a placa recusa já no começo (folha acima do limite de
+// textura/teto de memória): o traço segue pelo motor do processador na janela, não pelo trabalhador.
+void TestGpuRefusesWithWorkerOn() {
+    constexpr int kHugeSheet = 50000;   // só ocupa memória de vídeo se a placa tentar a camada inteira
+    StrokeView view(std::make_shared<Canvas>(kHugeSheet, kHugeSheet, 300.0), 1.0f, 0.0f);
+    InputSettings input = view.widget.GetInputSettings();
+    input.stroke_worker = true;
+    view.widget.SetInputSettings(input);
+    Gpu::Settings::SetStampEnabled(true);
+    view.Send(QEvent::MouseButtonPress, PointAt(0), Qt::LeftButton);
+    const bool by_engine = view.engine.IsInStroke();
+    const bool accelerated = view.engine.IsStrokeAccelerated();
+    const bool by_worker = CanvasStrokeHandler::WorkerStrokePending(view.widget);
+    view.Send(QEvent::MouseMove, PointAt(1), Qt::LeftButton);
+    view.Send(QEvent::MouseButtonRelease, PointAt(1), Qt::NoButton);
+    const QString reason = Gpu::Settings::CurrentStatus().stamp_reason;
+    Gpu::Settings::SetStampEnabled(false);
+    assert(by_engine && !accelerated && !by_worker);
+    assert(!reason.isEmpty());
+    std::cout << "Teste 4: placa que recusa na hora com o segundo plano ligado cai no processador na janela. OK\n";
+}
+
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
     // O teste compara o processador com a placa: com a placa forçada pelo ambiente não há o que comparar.
@@ -235,7 +279,7 @@ int main(int argc, char** argv) {
         // ladrilhos voltam a cada passo (o de antes), e a tela continua certa.
         const Run cpu = Paint(false, BlendMode::Multiply, 1.0f, 0.0f);
         const Run gpu = Paint(true, BlendMode::Multiply, 1.0f, 0.0f);
-        assert(gpu.accelerated && !gpu.resident);
+        assert(gpu.accelerated && !gpu.resident && !gpu.deferred);
         Diff worst;
         for (size_t i = 0; i < cpu.during.size(); ++i) {
             const Diff diff = Compare(cpu.during[i], gpu.during[i]);
@@ -245,6 +289,8 @@ int main(int argc, char** argv) {
         std::cout << "  fora do modo residente: media " << worst.mean << ", maxima " << worst.max << "\n";
         assert(worst.mean < kMaxExactMeanDiff && worst.max <= kMaxExactViewDiff);
         std::cout << "Teste 2: com modo de mesclagem acima o traco sai do modo residente e a tela segue certa. OK\n";
+        TestGpuGoesBeforeWorker();
+        TestGpuRefusesWithWorkerOn();
     }
     std::cout << "GpuResidentUi: OK\n";
     return 0;

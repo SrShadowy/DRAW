@@ -2,7 +2,7 @@
 // caminho de sempre (QPainter em memória) e pela placa de vídeo (CanvasGpuView, já com a leitura de
 // volta), e o quanto as duas imagens diferem. A folha de teste é um degradê ondulado, sem cor chapada.
 //
-// Uso: view_bench_probe   (com QT_QPA_PLATFORM=offscreen não há OpenGL: mede só o caminho de sempre)
+// Uso: view_bench_probe [largura altura]  (folha; padrão 3840 2160)   (com QT_QPA_PLATFORM=offscreen não há OpenGL: mede só o caminho de sempre)
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/core/canvas/view_state.hpp"
 #include "../src/core/tiles/tile.hpp"
@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <unordered_map>
 #include <vector>
 
@@ -24,8 +25,11 @@ using namespace Draw;
 
 namespace {
 
-constexpr int kSheetW = 3840;
-constexpr int kSheetH = 2160;
+constexpr int kDefaultSheetW = 3840;
+constexpr int kDefaultSheetH = 2160;
+// Lados da folha medida: os de fábrica ou os dois primeiros argumentos.
+int kSheetW = kDefaultSheetW;
+int kSheetH = kDefaultSheetH;
 constexpr int kRepeats = 9;
 constexpr double kFitMargin = 0.95;
 constexpr double kPi = 3.14159265358979323846;
@@ -122,6 +126,11 @@ PixelDiff Compare(const QImage& a, const QImage& b) {
 
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
+    if (argc > 2) {
+        kSheetW = std::atoi(argv[1]);
+        kSheetH = std::atoi(argv[2]);
+    }
+    std::printf("folha %d x %d\n", kSheetW, kSheetH);
     const TileCache tiles = MakeTiles();
     const Canvas canvas(kSheetW, kSheetH, 300.0);
 
@@ -146,7 +155,7 @@ int main(int argc, char** argv) {
         std::printf("primeira vista pela placa (contexto + %zu ladrilhos): %.2f ms\n", tiles.size(),
                     Ms(warm0, Clock::now()));
     } else {
-        std::printf("sem OpenGL nesta plataforma: só o caminho de sempre\n");
+        std::printf("a placa não desenhou a primeira vista (sem OpenGL, ou folha acima do teto de ladrilhos): só o caminho de sempre\n");
     }
     CanvasGpuView::SetEnabled(true);
 

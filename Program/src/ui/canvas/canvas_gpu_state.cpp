@@ -18,15 +18,12 @@ namespace Draw {
 
 namespace {
 
-// Teto de ladrilhos na placa: 1024 × 256 KB = 256 MB (341 MB com os níveis reduzidos). Uma vista
-// com mais ladrilhos visíveis que isso fica no caminho de sempre.
-constexpr size_t kMaxGpuTiles = 1024;
+// Os níveis reduzidos de uma textura somam um terço dela.
+constexpr uint64_t kMipNumerator = 4;
+constexpr uint64_t kMipDenominator = 3;
 // Textura sem uso por este tanto de quadros volta para a reserva.
 constexpr uint64_t kStaleFrames = 120;
 constexpr size_t kMaxSpareTextures = 64;
-constexpr float kChannelMax = 255;
-constexpr int kBytesPerPixel = 4;
-
 const char* const kVertexShader =
     "#version 330 core\n"
     "layout(location = 0) in vec2 corner;\n"
@@ -190,11 +187,8 @@ bool GpuState::Refuse(const QString& reason) {
 }
 
 void GpuState::ReportTextureBytes() const {
-    // Os níveis reduzidos de uma textura somam um terço dela.
-    constexpr uint64_t kMipNumerator = 4;
-    constexpr uint64_t kMipDenominator = 3;
     const uint64_t tiles = textures_.size() + spare_textures_.size();
-    const uint64_t target = static_cast<uint64_t>(target_size_.width()) * target_size_.height() * kBytesPerPixel;
+    const uint64_t target = static_cast<uint64_t>(target_size_.width()) * target_size_.height() * Gpu::kBytesPerPixel;
     Gpu::Settings::SetTextureBytes(Gpu::Front::View,
                                    tiles * Tile::BYTE_SIZE * kMipNumerator / kMipDenominator + target);
 }
@@ -224,7 +218,7 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
                       const CanvasGpuView::TileCache& tiles, const Canvas& canvas, const ViewState& view,
                       QSize logical_size, const QTransform& sheet_to_window) {
     if (image.format() != QImage::Format_ARGB32_Premultiplied ||
-        image.bytesPerLine() != image.width() * kBytesPerPixel) {
+        image.bytesPerLine() != image.width() * Gpu::kBytesPerPixel) {
         return Refuse(QStringLiteral("imagem de destino em formato inesperado"));
     }
     int32_t tx_min = 0;
@@ -233,12 +227,35 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
     int32_t ty_max = 0;
     CanvasOverlayRenderer::GetVisibleTileBounds(view, QSizeF(logical_size), canvas.Width(), canvas.Height(),
                                                 tx_min, tx_max, ty_min, ty_max);
-    const size_t visible_tiles = static_cast<size_t>(tx_max - tx_min + 1) * static_cast<size_t>(ty_max - ty_min + 1);
-    if (visible_tiles > kMaxGpuTiles) {
-        return Refuse(QStringLiteral("%1 ladrilhos visíveis, acima do teto de %2").arg(visible_tiles).arg(kMaxGpuTiles));
-    }
     if (!EnsureReady()) {
         return Refuse(QStringLiteral("OpenGL de mesa indisponível"));
+    }
+    // Teto único de memória de vídeo: a vista não pode somar ao que o carimbo já segura acima do
+    // que a placa tem. A conta usa os ladrilhos visíveis que ainda precisam de textura, os que a
+    // vista já segura (inclusive os da reserva) e o alvo desta leitura.
+    size_t new_tile_textures = 0;
+    for (int32_t ty = ty_min; ty <= ty_max; ++ty) {
+        for (int32_t tx = tx_min; tx <= tx_max; ++tx) {
+            const auto it = tiles.find(MakeTileKey(tx, ty));
+            if (it != tiles.end() && textures_.find(it->second.cacheKey()) == textures_.end()) {
+                ++new_tile_textures;
+            }
+        }
+    }
+    const uint64_t tiles_after =
+        textures_.size() + std::max<uint64_t>(spare_textures_.size(), new_tile_textures);
+    const uint64_t tile_bytes = static_cast<uint64_t>(Tile::BYTE_SIZE) * kMipNumerator / kMipDenominator;
+    const uint64_t target_bytes =
+        static_cast<uint64_t>(physical_size.width()) * physical_size.height() * Gpu::kBytesPerPixel;
+    const uint64_t view_bytes = tiles_after * tile_bytes + target_bytes;
+    const uint64_t stamp_bytes = Gpu::Settings::TextureBytes(Gpu::Front::Stamp);
+    const uint64_t budget = context_->MemoryBudgetBytes();
+    if (view_bytes + stamp_bytes > budget) {
+        context_->DoneCurrent();
+        return Refuse(QStringLiteral("vista pede %1 MB e o carimbo segura %2 MB, acima do teto único de %3 MB da placa")
+                          .arg(view_bytes / (uint64_t{1} << 20))
+                          .arg(stamp_bytes / (uint64_t{1} << 20))
+                          .arg(budget / (uint64_t{1} << 20)));
     }
     if (!EnsureTarget(physical_size)) {
         context_->DoneCurrent();
@@ -269,7 +286,8 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
 
     const Color32 paper = canvas.PaperColor();
     gl_->glUniform1i(use_flat_at_, 1);
-    gl_->glUniform4f(flat_color_at_, paper.r / kChannelMax, paper.g / kChannelMax, paper.b / kChannelMax, 1);
+    gl_->glUniform4f(flat_color_at_, paper.r / Gpu::kChannelMax, paper.g / Gpu::kChannelMax,
+                     paper.b / Gpu::kChannelMax, 1);
     DrawQuad(0, 0, static_cast<float>(canvas.Width()), static_cast<float>(canvas.Height()));
 
     gl_->glUniform1i(use_flat_at_, 0);
@@ -297,7 +315,7 @@ bool GpuState::Render(QImage& image, QSize physical_size, QPoint read_origin,
         }
     }
     if (drew_all) {
-        gl_->glPixelStorei(GL_PACK_ALIGNMENT, kBytesPerPixel);
+        gl_->glPixelStorei(GL_PACK_ALIGNMENT, Gpu::kBytesPerPixel);
         gl_->glReadPixels(read_origin.x(), read_origin.y(), image.width(), image.height(), GL_BGRA,
                           GL_UNSIGNED_BYTE, image.bits());
         Gpu::Settings::CountReadback(static_cast<uint64_t>(image.sizeInBytes()));

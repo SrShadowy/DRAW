@@ -1,6 +1,6 @@
 #include "canvas_stroke_handler.hpp"
 #include "../brush_gpu/gpu_dab_accelerator.hpp"
-#include "../brush_gpu/gpu_stroke_view.hpp"
+#include "../gpu/gpu_stroke_view.hpp"
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_cursor_region.hpp"
 #include "canvas_stroke_present.hpp"
@@ -79,7 +79,7 @@ bool CanvasStrokeHandler::PrepareStrokeTarget(CanvasWidget& w) {
 }
 
 GpuDabAccelerator* CanvasStrokeHandler::ResidentAccelerator(const CanvasWidget& w) {
-    if (!w.brush_engine_.IsInStroke() || !w.brush_engine_.IsStrokeAccelerated()) {
+    if (!w.brush_engine_.TilesDeferred()) {
         return nullptr;
     }
     GpuDabAccelerator* accelerator = GpuDabAccelerator::Shared();

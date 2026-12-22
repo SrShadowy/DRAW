@@ -154,6 +154,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_stroke_present.cpp
     canvas/canvas_stroke_queue.cpp
     canvas/canvas_stroke_worker.cpp
+    canvas/canvas_stroke_worker_job.cpp
     canvas/canvas_stroke_worker_publish.cpp
     canvas/canvas_cursor_region.cpp
     canvas/canvas_overlay_renderer.cpp
@@ -162,10 +163,14 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_gpu_view.cpp
     canvas/canvas_gpu_state.cpp
     gpu/gpu_context.cpp
+    gpu/gpu_devices.cpp
+    gpu/gpu_layer_session.cpp
+    gpu/gpu_selection_mask.cpp
+    gpu/gpu_stroke_view.cpp
     gpu/gpu_context.hpp
     brush_gpu/gpu_dab_accelerator.cpp
     brush_gpu/gpu_dab_state.cpp
-    brush_gpu/gpu_stroke_view.cpp
+    brush_gpu/gpu_dab_tip_mix.cpp
     canvas/canvas_perf_monitor.cpp
     canvas/canvas_render_handler.cpp
     canvas/canvas_render_dirty.cpp
@@ -200,6 +205,7 @@ target_sources(draw_ui PRIVATE
 target_sources(draw_ui PRIVATE
     preferences/preferences_dialog.cpp
     preferences/shortcuts_preferences_page.cpp
+    preferences/gpu_preferences_page.cpp
     preferences/input_preferences_page.cpp
     preferences/pressure_preferences_page.cpp
     preferences/pressure_test_pad.cpp

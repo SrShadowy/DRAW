@@ -48,6 +48,7 @@ target_sources(draw_engine PRIVATE
     user_settings_favorites_io.cpp
     user_settings_strip_io.cpp
     user_settings_display_io.cpp
+    user_settings_gpu_io.cpp
     workspace_profile_io.cpp
     abr_reader.cpp
     utf16_text.cpp

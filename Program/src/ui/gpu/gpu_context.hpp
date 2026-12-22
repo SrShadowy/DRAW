@@ -6,6 +6,8 @@
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
+#include <QString>
+#include <optional>
 #include <string>
 #include <unordered_map>
 
@@ -28,10 +30,20 @@ public:
     Context(const Context&) = delete;
     Context& operator=(const Context&) = delete;
 
+    // O sistema já decidiu a placa desta sessão? (O contexto foi criado, ou a criação foi tentada.)
+    // A escolha de placa das Preferências só vale antes disso (gpu_devices.hpp).
+    [[nodiscard]] static bool WasCreated() noexcept;
+    // O nome que o driver dá à placa em uso ("" antes de o contexto existir).
+    [[nodiscard]] const QString& RendererName() const noexcept { return renderer_name_; }
+
     [[nodiscard]] bool MakeCurrent();
     void DoneCurrent();
     [[nodiscard]] QOpenGLExtraFunctions* Gl() noexcept { return gl_; }
     [[nodiscard]] int MaxTextureSide() const noexcept { return max_texture_side_; }
+    // Teto único de memória de vídeo do processo (MemoryBudget, abaixo), que vista e carimbo
+    // dividem. Relê a memória livre da placa a cada chamada: outro programa pode ter ocupado ou
+    // soltado memória desde a última. Pede o contexto corrente.
+    [[nodiscard]] uint64_t MemoryBudgetBytes();
     // A placa é desta thread? O carimbo recusa o traço quando a chamada vem de outra thread.
     [[nodiscard]] bool OnOwnThread() const noexcept;
 
@@ -54,9 +66,24 @@ private:
     GLuint quad_array_ = 0;
     GLuint quad_buffer_ = 0;
     int max_texture_side_ = 0;
+    uint64_t total_memory_bytes_ = 0;    // memória dedicada da placa; 0 = o driver não informa
+    GLenum free_memory_query_ = 0;       // consulta da memória livre agora; 0 = o driver não informa
+    QString renderer_name_;
     bool tried_ = false;
     bool ready_ = false;
 };
+
+// O teto de memória de vídeo do DRAW, em bytes. `total` é a memória dedicada da placa (0 = o driver
+// não informa: vale um teto fixo conservador). `free_now` é o que a placa tem livre neste momento,
+// quando o driver informa, e `held` o que o próprio DRAW segura nela. O teto é o menor entre:
+//   - 3/4 do total (a reserva do sistema e do driver);
+//   - o que o DRAW segura mais o que está livre agora (outros programas também usam a placa: uma
+//     máquina virtual ou um jogo aberto podem ter levado metade dela).
+// `held` é o MAIOR valor que o DRAW já segurou, não o de agora: o driver guarda por um tempo a
+// memória das texturas soltas para reaproveitar, e nesse intervalo ela não aparece como livre nem
+// é mais contada pelo DRAW. Com o valor de agora, o traço seguinte a um traço grande era recusado
+// numa placa pequena (medido na Radeon 610M, docs/GPU.md, "Teto e memória livre").
+[[nodiscard]] uint64_t MemoryBudget(uint64_t total, std::optional<uint64_t> free_now, uint64_t held) noexcept;
 
 // Uniformes de um programa pelo nome, com a posição guardada depois da primeira consulta.
 class Uniforms {
