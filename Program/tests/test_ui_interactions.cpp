@@ -433,6 +433,13 @@ void TestAutosaveProgressOverlay() {
         QApplication::processEvents();
     }
     assert(!overlay->IsBusy());
+
+    // A janela é destruída sem closeEvent. Sem encerrar a sessão, o diário fica como o de uma queda e
+    // a próxima StartMain abre a pergunta modal de recuperação 100 ms depois: em máquina lenta (CI)
+    // o teste travava nela até o teto do CTest.
+    assert(!window.GetAutosaveManager()->HasUnrecoveredSession());
+    window.GetAutosaveManager()->OnCleanShutdown();
+    assert(!AutosaveManager().HasUnrecoveredSession());
 }
 
 void TestCanvasResizeUi() {

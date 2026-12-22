@@ -281,6 +281,10 @@ std::vector<RecoveryDocument> AutosaveManager::ReadSessionJournal() const {
 }
 
 bool AutosaveManager::HasUnrecoveredSession() const {
+    // Com snapshot desta sessão já gravado, o diário no disco é dela, não de uma interrompida.
+    if (!active_snapshots_.empty()) {
+        return false;
+    }
     auto docs = ReadSessionJournal();
     return !docs.empty();
 }

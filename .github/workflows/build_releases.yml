@@ -8,10 +8,12 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
-# Um push novo no mesmo ramo cancela a execução anterior (economiza minutos).
+# Um push novo no mesmo PR cancela a execução anterior (economiza minutos). Push/tag na main
+# não cancela um build em andamento: cancelar no meio do Ninja aparecia como "operation was
+# canceled" e ainda deixava o commit sem artefato de release.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # A mesma versão do kit documentado no README para o build de Windows.
@@ -21,6 +23,14 @@ jobs:
   build-linux:
     name: Linux AppImage (x86-64)
     runs-on: ubuntu-24.04
+    # O job compila o projeto quatro vezes (testes e os três AppImages). O CMake lê o launcher do
+    # ambiente, então vale também para o build_appimage.sh.
+    env:
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: 'true'
+      CCACHE_MAXSIZE: 1G
 
     steps:
       - name: Checkout Code
@@ -32,7 +42,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            cmake ninja-build build-essential file curl zlib1g-dev \
+            cmake ninja-build ccache build-essential file curl zlib1g-dev \
             libgl1-mesa-dev libegl1 libfontconfig1-dev libfreetype6-dev libfuse2 \
             libxkbcommon-dev libxkbcommon-x11-0 libx11-xcb-dev \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
@@ -48,6 +58,14 @@ jobs:
           arch: 'linux_gcc_64'
           modules: 'qtimageformats'
           cache: true
+
+      # A chave é única por execução (o cache do Actions não é regravável); restaura o mais recente.
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-linux-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-linux-
 
       - name: Build
         run: |
@@ -66,6 +84,14 @@ jobs:
       - name: Generate AppImage
         run: |
           bash Program/scripts/build_appimage.sh
+
+      # Grava mesmo se um teste falhar: a próxima tentativa já encontra o que foi compilado.
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-linux-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v4
