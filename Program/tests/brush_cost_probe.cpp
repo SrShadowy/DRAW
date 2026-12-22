@@ -109,20 +109,26 @@ Cost Measure(const BrushParams& base, double size, int side, int events, DabAcce
     return cost;
 }
 
-// Tudo que o traço usa e a placa ainda não declarou, por nome, separado por vírgula.
-std::string MissingOnGpu(const BrushParams& params, DabFeatures capabilities) {
+// O que falta para a placa aceitar o traço, pela mesma decisão usada pelo motor/pincelada/HUD.
+std::string MissingOnGpu(const BrushParams& params, const GpuDabAccelerator& gpu) {
     const Canvas canvas(64, 64, 72.0);
-    DabFeatures missing = StrokeRequirements(params, canvas, *canvas.ActiveLayer(), false, 0) & ~capabilities;
-    std::string names;
-    for (int bit = 0; bit < kDabFeatureCount; ++bit) {
-        const DabFeatures one = DabFeatures{1} << bit;
-        if ((missing & one) == 0) {
-            continue;
-        }
-        names += (names.empty() ? "" : ", ");
-        names += FirstFeatureName(one);
+    const StrokeAssessment assessment = gpu.AssessStroke(params, canvas, *canvas.ActiveLayer(), false, 0);
+    if (assessment.missing == 0 && assessment.reason.empty()) {
+        return "nada: ja vai pela placa";
     }
-    return names.empty() ? "nada: ja vai pela placa" : names;
+    if (assessment.missing != 0) {
+        std::string names;
+        for (int bit = 0; bit < kDabFeatureCount; ++bit) {
+            const DabFeatures one = DabFeatures{1} << bit;
+            if ((assessment.missing & one) == 0) {
+                continue;
+            }
+            names += (names.empty() ? "" : ", ");
+            names += FirstFeatureName(one);
+        }
+        return names;
+    }
+    return assessment.reason;
 }
 
 } // namespace
@@ -139,7 +145,6 @@ int main(int argc, char** argv) {
     std::vector<BrushPreset> presets;
     AppendDefaultBrushPresets(presets);
     GpuDabAccelerator gpu;
-    const DabFeatures capabilities = gpu.Capabilities();
 
     std::printf("Custo no processador por evento da caneta (ms, mediana), folha %d x %d cheia, ate %d eventos de 10%% do diametro\n",
                 side, side, events);
@@ -157,7 +162,7 @@ int main(int argc, char** argv) {
             std::printf(" %8.1f%s", cost.event_ms, cost.events < events ? "*" : " ");
             std::fflush(stdout);
         }
-        const std::string missing = MissingOnGpu(preset.params, capabilities);
+        const std::string missing = MissingOnGpu(preset.params, gpu);
         std::printf("   %s\n", missing.c_str());
         if (missing.rfind("nada", 0) != 0) {
             continue;

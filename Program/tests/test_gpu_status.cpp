@@ -186,6 +186,11 @@ void TestStampReasons() {
     assert(status.stamp == Gpu::Backend::Cpu);
     assert(status.stamp_reason.startsWith(QStringLiteral("fora do acelerador: ")));
 
+    // Combinação: modo Cor sem mistura de pigmento é recusado pela mesma decisão de rota.
+    status = Dab(PresetAt("builtin_pen", 40), *canvas, gpu);
+    assert(status.stamp == Gpu::Backend::Cpu);
+    assert(status.stamp_reason.contains(QStringLiteral("modo de pintura sem mistura de pigmento")));
+
     // Mistura dentro da ponta, seleção e transparência travada já vão pela placa: com OpenGL o traço
     // é aceito; sem, fica no processador com o motivo da placa.
     BrushParams with_tip_mix = oil;

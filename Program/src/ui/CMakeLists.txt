@@ -173,6 +173,7 @@ target_sources(draw_ui PRIVATE
     brush_gpu/gpu_dab_state.cpp
     brush_gpu/gpu_dab_idle.cpp
     brush_gpu/gpu_dab_paint.cpp
+    brush_gpu/gpu_dab_stamp.cpp
     brush_gpu/gpu_dab_tip_mix.cpp
     canvas/canvas_perf_monitor.cpp
     canvas/canvas_render_handler.cpp

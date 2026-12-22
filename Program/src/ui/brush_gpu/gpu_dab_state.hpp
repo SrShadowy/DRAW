@@ -24,11 +24,21 @@ inline constexpr int kBoxSlackPx = 4;
 // O que é do carimbo: os programas, o patch de tinta e as máscaras da ponta e da textura. A camada
 // na placa, o envio dos ladrilhos, a volta dos pixels e a tela durante o traço são da sessão.
 struct GpuDabAccelerator::State {
+    struct Program {
+        GLuint id = 0;
+        Gpu::Uniforms uniforms;
+    };
+    // Uma família de carimbo = um arquivo de shader e um programa próprio (uma chave a menos).
+    enum class Family : uint8_t { None, SmudgePlain, SmudgeMix, Blur, PaintInk, PaintMarker };
+
     Gpu::LayerSession session;
-    GLuint absorb_program = 0;
-    GLuint deposit_program = 0;
-    Gpu::Uniforms absorb;
-    Gpu::Uniforms deposit;
+    Program absorb_mix;
+    Program absorb_plain;
+    Program deposit_smudge_mix;
+    Program deposit_smudge_plain;
+    Program deposit_blur;
+    Program deposit_paint_ink;
+    Program deposit_paint_marker;
     bool programs_tried = false;
 
     GLuint patch_lo[2] = {0, 0};
@@ -53,7 +63,6 @@ struct GpuDabAccelerator::State {
     // Quanto cada célula do patch ainda tem de ir para a média da ponta. O patch guarda a tinta de
     // ANTES do puxão; quem o lê (o depósito e a próxima absorção) aplica o puxão na leitura.
     float tip_pull = 0;
-    bool plain_ink = false;   // o patch deste traço é o do dedo sem mistura
 
     Gpu::SelectionMask selection;
     QTimer idle_timer;   // dispara ReleaseIdleMemory depois de um tempo sem pintar
@@ -63,10 +72,12 @@ struct GpuDabAccelerator::State {
 
     [[nodiscard]] bool EnsurePrograms();
     [[nodiscard]] bool EnsurePatch(int32_t extent);
-    // gpu_dab_paint.cpp: o valor do uniforme `paint_mode` para o pincel (0 = não é modo de pintura:
-    // dedo, desfoque ou pincel que carrega tinta) e a tinta do carimbo de um modo de pintura.
-    [[nodiscard]] static int PaintModeOf(const BrushParams& params) noexcept;
-    void SetPaintInk(Gpu::Uniforms& uniforms, const DabContext& ctx);
+    // Qual família/programa pinta o carimbo deste pincel (gpu_dab_state.cpp).
+    [[nodiscard]] static Family FamilyOf(const BrushParams& params) noexcept;
+    // Recusa de combinação que a lista de recursos não expressa (modo de pintura sem mistura).
+    [[nodiscard]] static const char* PaintComboReason(const BrushParams& params) noexcept;
+    // gpu_dab_paint.cpp: a tinta do carimbo de um modo de pintura e o alfa máximo do marcador.
+    void SetPaintInk(Gpu::Uniforms& uniforms, const DabContext& ctx, bool marker);
     // gpu_dab_tip_mix.cpp
     [[nodiscard]] bool EnsureTipSum();
     void DropTipSum();

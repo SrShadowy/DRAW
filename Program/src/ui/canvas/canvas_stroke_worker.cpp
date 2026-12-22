@@ -5,6 +5,7 @@
 #include "canvas_widget.hpp"
 #include "../brush_gpu/gpu_dab_accelerator.hpp"
 #include "../../brush/dab_capabilities.hpp"
+#include "../../brush/stroke_route.hpp"
 #include "../../core/base/tool_category.hpp"
 #include <QApplication>
 #include <QKeyEvent>
@@ -56,24 +57,6 @@ bool CanvasStrokeHandler::StrokeBusy(const CanvasWidget& w) {
     return StrokeOpen(w) || WorkerStrokePending(w) || CanvasStrokeQueue::PendingCount(w) > 0;
 }
 
-namespace {
-
-// A placa de vídeo (F64d) aceitaria este traço? O trabalhador pinta pelo processador, numa cópia
-// do documento, e não fala com a placa: quando os dois valem, a placa tem a vez, porque com ela o
-// traço deixa de ser pesado (docs/GPU.md, "Pincelada em segundo plano").
-bool GpuWouldTakeStroke(const BrushEngine& engine, const Canvas& canvas, const Layer& layer) {
-    const GpuDabAccelerator* accelerator = GpuDabAccelerator::Shared();
-    if (!accelerator) {
-        return false;
-    }
-    BrushParams params = engine.Params();
-    params.mode = StrokePaintMode(params.mode, engine.ActiveColor());   // o modo que o traço usa de fato
-    const DabFeatures needs = StrokeRequirements(params, canvas, layer, false, DabFeatures{});
-    return (needs & ~accelerator->Capabilities()) == 0;
-}
-
-} // namespace
-
 // O traço que começaria agora pode ir para o trabalhador (sem olhar ferramenta nem teclas)?
 bool CanvasStrokeHandler::WorkerStrokeAllowed(const CanvasWidget& w) {
     const bool enabled = w.GetInputSettings().stroke_worker || qgetenv(kWorkerEnv) == "1";
@@ -83,8 +66,16 @@ bool CanvasStrokeHandler::WorkerStrokeAllowed(const CanvasWidget& w) {
                               !(layer && layer->PaintsOnMask()) &&
                               w.guide_state_.symmetry.settings.mode == SymmetryMode::Off &&
                               !w.guide_state_.guide.Snaps() && w.record_file_path_.empty();
-    return enabled && plain_stroke && IsPigmentBrush(engine.Params()) && layer &&
-           layer->Type() == LayerType::Raster && !layer->IsLinework() && !GpuWouldTakeStroke(engine, *w.canvas_, *layer);
+    const bool candidate = enabled && plain_stroke && IsPigmentBrush(engine.Params()) && layer &&
+                           layer->Type() == LayerType::Raster && !layer->IsLinework();
+    if (!candidate) {
+        return false;
+    }
+    BrushParams params = engine.Params();
+    params.mode = StrokePaintMode(params.mode, engine.ActiveColor());   // o modo que o traço usa de fato
+    const StrokeRoute route = DecideStrokeRoute(
+        {params, *w.canvas_, *layer, false, DabFeatures{}, GpuDabAccelerator::Shared(), true});
+    return route.painter == StrokePainter::Worker;
 }
 
 bool CanvasStrokeHandler::ChainsWorkerStroke(const CanvasWidget& w, Qt::KeyboardModifiers mods) {
@@ -103,6 +94,7 @@ bool CanvasStrokeHandler::TryBeginWorkerStroke(CanvasWidget& w, const StrokePoin
     if (!WorkerStrokeAllowed(w)) {
         return false;
     }
+    Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu, QStringLiteral("pincelada em segundo plano"));   // o HUD lê o mesmo veredito
     const BrushEngine& engine = w.brush_engine_;
     const int layer_id = w.canvas_->ActiveLayer()->Id();
     CanvasStrokeJob& job = CanvasStrokeJob::Of(w);

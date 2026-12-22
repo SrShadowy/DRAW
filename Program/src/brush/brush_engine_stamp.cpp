@@ -1,5 +1,6 @@
 #include "brush_engine.hpp"
 #include "dab_accelerator.hpp"
+#include "stroke_route.hpp"
 
 // BrushEngine: um carimbo depois de preparado (variações, contorno, tinta, umidade) e quem faz a
 // conta por pixel dele: o BrushTileStamper de sempre ou, por opção, um acelerador (F64d).
@@ -16,11 +17,11 @@ void BrushEngine::BeginStrokePatches(Canvas& canvas) {
     if (!accelerator_ || !layer) {
         return;
     }
-    // Só sai do processador o traço cujos requisitos o acelerador declarou todos.
-    const DabFeatures needs = StrokeRequirements(params_, canvas, *layer, paints_mask_, accelerator_context_);
-    const DabFeatures missing = needs & ~accelerator_->Capabilities();
-    if (missing != 0) {
-        accelerator_->StrokeDeclined(missing);
+    // A mesma decisão única usada pela pincelada em segundo plano e pelo HUD.
+    const StrokeRoute route = DecideStrokeRoute(
+        {params_, canvas, *layer, paints_mask_, accelerator_context_, accelerator_, false});
+    if (route.painter != StrokePainter::Gpu) {
+        accelerator_->StrokeDeclined(route.missing, route.reason);
         return;
     }
     accelerated_ = accelerator_->BeginStroke(params_, canvas, TargetGrid(*layer));

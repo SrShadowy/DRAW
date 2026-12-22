@@ -83,6 +83,9 @@ public:
     LayerSession(const LayerSession&) = delete;
     LayerSession& operator=(const LayerSession&) = delete;
 
+    // Só confere os limites da placa (contexto, thread, textura, teto único de memória) para a
+    // camada + `tool_bytes`; vazio = aceita. Serve para AssessStroke antes de Begin.
+    [[nodiscard]] QString Validate(const Canvas& canvas, int64_t tool_bytes, int64_t tool_side) const;
     // Começa a trabalhar em `grid` (uma camada de `canvas`). `tool_bytes` é a memória de vídeo que a
     // ferramenta vai pedir além da camada, e `tool_side` o lado da maior textura dela. Devolve ""
     // se a placa aceitou; senão o motivo, e a operação fica no processador.

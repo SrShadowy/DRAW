@@ -31,6 +31,7 @@ target_sources(draw_engine PRIVATE
     brush_engine_smudge.cpp
     brush_engine_stamp.cpp
     dab_capabilities.cpp
+    stroke_route.cpp
     brush_engine_border.cpp
     brush_engine_progress.cpp
     stroke_worker.cpp

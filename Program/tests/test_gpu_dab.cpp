@@ -7,7 +7,10 @@
 #include "../src/brush/brush_engine.hpp"
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/ui/brush_gpu/gpu_dab_accelerator.hpp"
+#include "../src/ui/brush_gpu/gpu_dab_blur_shader.hpp"
+#include "../src/ui/brush_gpu/gpu_dab_paint_shader.hpp"
 #include "../src/ui/brush_gpu/gpu_dab_shaders.hpp"
+#include "../src/ui/brush_gpu/gpu_dab_smudge_shader.hpp"
 #include "canvas_pixel_hash.hpp"
 #include "heavy_stroke_scene.hpp"
 
@@ -323,14 +326,20 @@ void TestSelectionEditedBetweenStrokes(GpuDabAccelerator& gpu) {
 // hash de brush_tile_stamper_math.hpp.
 void TestShaderSources() {
     for (const std::string& source :
-         {GpuDab::MixSpaceGlsl(), GpuDab::AbsorbFragmentMain(), GpuDab::DepositFragmentMain()}) {
+         {GpuDab::MixSpaceGlsl(), GpuDab::DepositCommonGlsl(), GpuDab::AbsorbMixFragment(),
+          GpuDab::AbsorbPlainFragment(), GpuDab::SmudgeMixDepositFragment(), GpuDab::SmudgePlainDepositFragment(),
+          GpuDab::BlurFragment(), GpuDab::PaintFragment(false), GpuDab::PaintFragment(true)}) {
         assert(source.find('$') == std::string::npos);
     }
-    const std::string deposit = GpuDab::DepositFragmentMain();
+    const std::string deposit = GpuDab::DepositCommonGlsl();
     assert(deposit.find(std::format("{:#x}u", kDitherXStride)) != std::string::npos);
     assert(deposit.find(std::format("{}", kQuantizeExactEpsilon)) != std::string::npos);
     assert(GpuDab::MixSpaceGlsl().find(std::format("{}", kSrgbKnee)) != std::string::npos);
-    std::cout << "Teste 0: shaders gerados das constantes do motor. OK\n";
+    // Uma família, um programa: chaves de outro modo não aparecem no texto.
+    assert(GpuDab::BlurFragment().find("blur_mode") == std::string::npos);
+    assert(GpuDab::PaintFragment(false).find("paint_mode") == std::string::npos);
+    assert(GpuDab::SmudgePlainDepositFragment().find("plain_ink") == std::string::npos);
+    std::cout << "Teste 0: shaders gerados das constantes do motor, um programa por familia. OK\n";
 }
 
 } // namespace

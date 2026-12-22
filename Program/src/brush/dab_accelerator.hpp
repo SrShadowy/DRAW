@@ -3,11 +3,24 @@
 #include "brush_tile_stamper.hpp"
 #include "color_mix.hpp"
 #include "dab_capabilities.hpp"
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace Draw {
 
 class Canvas;
+class Layer;
+
+// Resposta do acelerador para um traço: vazio = aceita; `missing` diz quais recursos faltam (e
+// o motivo deles é FirstFeatureName) ou `reason` explica uma recusa que a lista de recursos não
+// expressa (combinação de modo, memória, textura, thread...).
+struct StrokeAssessment {
+    DabFeatures missing = 0;
+    std::string reason;
+
+    [[nodiscard]] bool Accepted() const noexcept { return missing == 0 && reason.empty(); }
+};
 
 // Absorção do patch de mistura num carimbo (o que SmudgeMixPatch::Update recebe no caminho de sempre).
 struct MixPatchAbsorb {
@@ -63,12 +76,25 @@ public:
     virtual void StepEnded() { Flush(); }
     virtual void EndStroke() = 0;
 
-    // O que este acelerador sabe fazer (dab_capabilities.hpp). O motor só oferece o traço cujos
-    // requisitos estão todos aqui; o que não for declarado fica no processador.
+    // O que este acelerador sabe fazer sem combinações (dab_capabilities.hpp). Para decidir um
+    // traço use AssessStroke (combinações, memória, thread, etc); a lista sozinha é só o padrão
+    // do AssessStroke para aceleradores simples.
     [[nodiscard]] virtual DabFeatures Capabilities() const noexcept = 0;
-    // Aviso, só para diagnóstico: o traço que vai começar usa `missing`, que este acelerador não
-    // declarou, e por isso nem foi oferecido.
-    virtual void StrokeDeclined(DabFeatures /*missing*/) {}
+    // A decisão única sobre um traço: vazio = aceita agora; `missing`/`reason` = motivo.
+    [[nodiscard]] virtual StrokeAssessment AssessStroke(const BrushParams& params, const Canvas& canvas,
+                                                       const Layer& layer, bool paints_mask,
+                                                       DabFeatures context) const {
+        StrokeAssessment result;
+        const DabFeatures needs = StrokeRequirements(params, canvas, layer, paints_mask, context);
+        result.missing = needs & ~Capabilities();
+        if (result.missing != 0) {
+            result.reason = FirstFeatureName(result.missing);
+        }
+        return result;
+    }
+    // Aviso, só para diagnóstico: o traço não foi aceito por este acelerador. O motivo já saiu de
+    // AssessStroke (recurso faltando ou recusa de combinação/limite).
+    virtual void StrokeDeclined(DabFeatures /*missing*/, std::string_view /*reason*/) {}
 };
 
 } // namespace Draw

@@ -9,11 +9,8 @@ namespace {
 
 // O modo e, no dedo, qual dos dois patches ele usa (a mesma regra de BrushEngine::AbsorbInkPatch).
 DabFeature ModeFeature(const BrushParams& params) noexcept {
-    // Pincel que carrega tinta: quem deposita é o patch (BrushTileStamper::StampBatch dá prioridade
-    // a ele), igual nos três modos que o aceitam. O modo não é um requisito à parte.
-    if (UsesCarryInk(params)) {
-        return DabFeature::CarryInk;
-    }
+    // O modo é sempre declarado; o pincel que carrega tinta acrescenta CarryInk em
+    // StrokeRequirements. A combinação (modo + CarryInk + mistura) quem decide é AssessStroke.
     switch (params.mode) {
         case BrushPaintMode::Color: return DabFeature::ModeColor;
         case BrushPaintMode::Brush: return DabFeature::ModeBrush;

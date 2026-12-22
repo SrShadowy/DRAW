@@ -3,7 +3,7 @@
 #if QT_CONFIG(opengl)
 #include "gpu_dab_blur_shader.hpp"
 #include "gpu_dab_paint_shader.hpp"
-#include "gpu_dab_tip_mix_shaders.hpp"
+#include "gpu_dab_smudge_shader.hpp"
 #include "../../brush/brush_tip.hpp"
 #include "../../core/tiles/sparse_grid.hpp"
 #include <algorithm>
@@ -11,22 +11,60 @@
 
 namespace Draw {
 
+GpuDabAccelerator::State::Family GpuDabAccelerator::State::FamilyOf(const BrushParams& params) noexcept {
+    // Pincel que carrega tinta deposita pelo patch, como o dedo, em qualquer dos modos.
+    if (UsesCarryInk(params)) {
+        return Family::SmudgeMix;
+    }
+    switch (params.mode) {
+        case BrushPaintMode::Color:
+        case BrushPaintMode::Brush:
+        case BrushPaintMode::WaterColor:
+            return Family::PaintInk;
+        case BrushPaintMode::Marker:
+            return Family::PaintMarker;
+        case BrushPaintMode::Blur:
+            return Family::Blur;
+        case BrushPaintMode::Smudge: {
+            const bool plain = params.mix_mode == ColorMixMode::Regular && params.smudge_paint <= 0 &&
+                               params.smudge_tip_mix <= 0;
+            return plain ? Family::SmudgePlain : Family::SmudgeMix;
+        }
+        default:
+            return Family::None;
+    }
+}
+
+const char* GpuDabAccelerator::State::PaintComboReason(const BrushParams& params) noexcept {
+    const Family family = FamilyOf(params);
+    if ((family == Family::PaintInk || family == Family::PaintMarker) &&
+        params.mix_mode == ColorMixMode::Regular) {
+        return "modo de pintura sem mistura de pigmento: o processador é mais rápido";
+    }
+    return nullptr;
+}
+
 bool GpuDabAccelerator::State::EnsurePrograms() {
     if (programs_tried) {
-        return absorb_program != 0 && deposit_program != 0;
+        return absorb_mix.id != 0 && absorb_plain.id != 0 && deposit_smudge_mix.id != 0 &&
+               deposit_smudge_plain.id != 0 && deposit_blur.id != 0 && deposit_paint_ink.id != 0 &&
+               deposit_paint_marker.id != 0;
     }
     programs_tried = true;
-    const std::string mix_space = GpuDab::MixSpaceGlsl() + GpuDab::TipMeanGlsl();
-    absorb_program = session.GlContext()->BuildProgram(
-        GpuDab::kFullVertexShader,
-        std::string(GpuDab::kAbsorbFragmentHead) + mix_space + GpuDab::AbsorbFragmentMain());
-    deposit_program = session.GlContext()->BuildProgram(
-        GpuDab::kBoxVertexShader,
-        std::string(GpuDab::kDepositFragmentHead) + mix_space + GpuDab::DepositFragmentMain() + GpuDab::BlurGlsl() +
-            GpuDab::PaintGlsl());
-    absorb = Gpu::Uniforms(session.Gl(), absorb_program);
-    deposit = Gpu::Uniforms(session.Gl(), deposit_program);
-    return absorb_program != 0 && deposit_program != 0;
+    auto build = [this](const char* vertex, std::string fragment, Program& program) {
+        program.id = session.GlContext()->BuildProgram(vertex, fragment);
+        program.uniforms = Gpu::Uniforms(session.Gl(), program.id);
+        return program.id != 0;
+    };
+    bool ok = true;
+    ok = build(GpuDab::kFullVertexShader, GpuDab::AbsorbMixFragment(), absorb_mix) && ok;
+    ok = build(GpuDab::kFullVertexShader, GpuDab::AbsorbPlainFragment(), absorb_plain) && ok;
+    ok = build(GpuDab::kBoxVertexShader, GpuDab::SmudgeMixDepositFragment(), deposit_smudge_mix) && ok;
+    ok = build(GpuDab::kBoxVertexShader, GpuDab::SmudgePlainDepositFragment(), deposit_smudge_plain) && ok;
+    ok = build(GpuDab::kBoxVertexShader, GpuDab::BlurFragment(), deposit_blur) && ok;
+    ok = build(GpuDab::kBoxVertexShader, GpuDab::PaintFragment(false), deposit_paint_ink) && ok;
+    ok = build(GpuDab::kBoxVertexShader, GpuDab::PaintFragment(true), deposit_paint_marker) && ok;
+    return ok;
 }
 
 void GpuDabAccelerator::State::DropPatch() {

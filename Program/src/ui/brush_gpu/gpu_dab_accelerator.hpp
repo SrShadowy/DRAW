@@ -56,7 +56,9 @@ public:
     void PaintResidentOver(QPainter& painter, const Canvas& canvas, const ViewState& view, QSize logical_size,
                            const QRect& screen_rect);
     [[nodiscard]] DabFeatures Capabilities() const noexcept override;
-    void StrokeDeclined(DabFeatures missing) override;
+    [[nodiscard]] StrokeAssessment AssessStroke(const BrushParams& params, const Canvas& canvas, const Layer& layer,
+                                                bool paints_mask, DabFeatures context) const override;
+    void StrokeDeclined(DabFeatures missing, std::string_view reason) override;
 
 private:
     [[nodiscard]] static bool Refuse(const QString& reason);

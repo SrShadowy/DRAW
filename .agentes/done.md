@@ -1120,3 +1120,696 @@ dividem uma entrada do CTest e um processo (lista no `AGENTS.md`). `test_suite_t
   esperam o RTT inicial em vez do `joined`; os outros com o mesmo padrão dependem da drenagem.
 - Deixados como estão: testes que esperam relógio de propósito e os de robustez por força bruta
   (`DrawIOBuffer`: 5047 truncagens e 400 corrupções em 1,1 s).
+
+
+---
+
+## F64 — GPU (vista, carimbo e camada residente) — histórico (2026-12-21/22)
+
+> Movido de `docs/GPU.md` em 2026-12-22. O guia atual (`docs/GPU.md`) descreve como o código é
+> hoje; aqui ficam as medições, decisões e tentativas datadas que levaram até ele.
+
+### 3.1 Medido na tela de verdade (2026-12-21) — onde o tempo está agora
+
+`stroke_window_probe 9999 12` (Óleo Real pelo `CanvasWidget`, folha 9999×9999 cheia, 1 camada,
+janela 1920×1080, plataforma `offscreen`, mediana de 12 eventos andando 10% do diâmetro; "evento" é
+do envio do movimento até a tela acabar de repintar):
+
+| Pincel, zoom 10% | Tudo no CPU: evento | Carimbo pela placa: evento | motor | compor | pintar |
+|---|---|---|---|---|---|
+| 600 px | 10,1 ms | 1,0 ms | 0,7 | 0,1 | 0,1 |
+| 1500 px | 72,3 ms | 4,2 ms | 3,3 | 0,4 | 0,5 |
+| 5000 px | 756,3 ms | 64,7 ms | 54,2 | 5,1 | 5,6 |
+
+A 100% de zoom os números são os mesmos ou menores (5000 px: 55,6 ms; motor 53,4, compor 0,7,
+pintar 1,4). **Compor e pintar a tela somam 16% do evento no pior caso e menos de 1 ms nos
+outros**: levar só a composição (A2) ou só a vista (A1 sem a camada residente) para a placa não
+muda o que a mão sente.
+
+Dentro do passo acelerado do motor (medição temporária com `glFinish` por etapa, folha 9999²,
+12 eventos, já retirada do código):
+
+| Pincel | enviar ladrilhos | absorver o patch | depositar | ler de volta | copiar para os ladrilhos |
+|---|---|---|---|---|---|
+| 600 px (58 carimbos) | 2,8 ms | 7,3 | 5,8 | 4,1 | 1,2 |
+| 1500 px (52 carimbos) | 6,1 ms | 8,4 | 9,3 | 39,0 | 11,3 |
+| 5000 px (52 carimbos) | 28,0 ms | 55,5 | 58,9 | **329,3** | **123,1** |
+
+No pincel de 5000 px, ler de volta (27 ms por evento, ~100 MB) e copiar (10 ms) são **72% do passo**;
+os três programas da placa somam 23%. É banda de transferência da placa para a memória: não melhora
+com shader, só deixando de trazer os pixels a cada evento.
+
+Feito com esse dado: a cópia de volta aos ladrilhos em paralelo a partir de 128 ladrilhos por volta
+(`kParallelCopyMinTiles`). `oil_gpu_bench_probe 9999 12`, três rodadas: 5000 px **52,2–53,8 →
+46,1–48,3 ms** por evento; 1500 px 3,3–4,3 → 3,4–3,7 (sem mudança). Recusado no caminho: o mesmo
+com limiar de 16 ladrilhos piorou o de 1500 px (4,3 → 6,5 ms), porque abrir as threads custa mais
+que copiar ~40 ladrilhos.
+
+**O que isso muda na ordem:**
+
+- P3 e P4 **separados** rendem pouco. O que resta de grande (a leitura de volta do pincel gigante)
+  só some com os dois juntos **e** a camada residente: tela e composição lendo a camada direto da
+  placa, e os ladrilhos recebendo os pixels só no fim do traço.
+- Esse ganho é do pincel gigante (acima de ~3000 px). Até 1500 px o evento já custa 1 a 4 ms.
+- P5 (mais pincéis na placa) não depende de P3: o carimbo ganha mesmo com a leitura de volta
+  (13× a 21× no Óleo Real). É o passo de menor risco com ganho medido.
+
+### 3.2 Camada residente — entregue em 2026-12-21 (no lugar de P3 + P4 como estavam escritos)
+
+A §3.1 mostrou que o que pesa é trazer a caixa do carimbo de volta a cada evento. A saída não
+precisou trocar a base da tela (`QOpenGLWidget`) nem compor a pilha inteira na placa:
+
+- **A camada riscada mora na placa durante o traço.** `DabAccelerator::StepEnded()` é o fim de um
+  evento; o acelerador residente não faz nada nele. `Flush()` ("ladrilhos em dia agora") fica para o
+  fim do traço (`BrushEngine::EndStroke`, antes de podar) e para quem precisar dos ladrilhos antes.
+- **A tela mostra só a região riscada a partir da placa.** Para cada ladrilho em que a placa está à
+  frente da memória, `GpuStrokeView` desenha `papel ⊕ camadas de baixo ⊕ camada riscada ⊕ camadas
+  de cima` e lê de volta **só os pixels da janela** (1 a 8 MB em 1920×1080, contra ~100 MB da caixa
+  do pincel de 5000 px). O `CanvasWidget` continua um widget comum: o resultado é pintado por cima
+  do conteúdo de sempre (`CanvasStrokeHandler::PaintResidentStroke`).
+- **O que está embaixo e em cima não muda no traço**: é composto pelo compositor de sempre
+  (`Renderer::ComposeTileStraight`, I6) uma vez por ladrilho e enviado como textura. Não existe um
+  segundo compositor: G6 continua com uma linha.
+- **Os ladrilhos sujos esperam.** `CanvasRenderHandler::FlushPendingDirtyTiles` não recompõe
+  enquanto o traço está residente; ao soltar, os pixels voltam de uma vez e tudo é recomposto.
+
+Quando vale (`render/layer_sandwich.{hpp,cpp}`, `ResolveLayerSandwich`): a camada riscada usa
+mesclagem Normal, sem máscara, sem recorte, sem cor de camada e sem contorno (nem dela nem de pasta
+em volta); nada acima dela usa modo de mesclagem nem está recortado por ela. Modo de mesclagem
+**abaixo** não atrapalha. Papel transparente e vista em preto e branco também tiram o traço do modo
+residente (`GpuStrokeView::WhyNot`). Fora disso o traço é o da F64d de antes: acelerado, com os
+ladrilhos voltando a cada evento.
+
+Medido com `stroke_window_probe 9999 12` (mesma cena da §3.1, plataforma `offscreen`, mediana por
+evento; "antes" é o carimbo pela placa devolvendo os pixels a cada evento):
+
+| Pincel | zoom | Tudo no CPU | Antes | Camada residente | Soltar a caneta (CPU → residente) |
+|---|---|---|---|---|---|
+| 600 px | 10% | 9,9 ms | 1,0 ms | 0,7 ms | 20,1 → 19,6 ms |
+| 1500 px | 10% | 71,0 ms | 4,2 ms | 2,1 ms | 36,4 → 26,6 ms |
+| 1500 px | 100% | 76,1 ms | 6,1 ms | 4,2 ms | 16,3 → 9,3 ms |
+| 5000 px | 10% | 754,0 ms | 64,7 ms | **14,3 ms** | 201,6 → 137,6 ms |
+| 5000 px | 100% | 705,5 ms | 55,6 ms | **13,9 ms** | 87,3 → 82,3 ms |
+
+Uma rodada de 12 eventos por linha. O tempo de soltar inclui trazer de volta o traço inteiro.
+
+Provas:
+
+- `LayerSandwich` (motor): as três partes juntas dão a imagem do compositor com no máximo 2 níveis
+  de diferença (o compositor arredonda a cada camada); cada caso que não se separa tem o seu motivo.
+- `GpuDab`: o traço residente grava o documento **idêntico, byte a byte**, ao do traço que devolve
+  os pixels a cada passo (mesmos programas; muda só a hora de devolver).
+- `GpuResidentUi` (janela de verdade, 5 camadas, uma de multiplicar abaixo): a tela a cada evento
+  contra o caminho todo pelo processador. 100%: média 0,66 e máxima 2 níveis; 50%: 0,38 e 3;
+  200%: 1,00 e 15, com 0,11% dos pixels acima de 6; 100% girada 20°: 0,72 e 35, com 0,03% acima
+  de 6. Depois de soltar: máxima 1. Com uma camada de multiplicar acima, o traço sai do modo
+  residente e a tela segue certa (máxima 1).
+
+Limites declarados:
+
+- Com escala ou giro, a tela **durante o traço** difere mais nas bordas duras de transparência: a
+  placa filtra cada parte e depois compõe; o processador compõe e depois filtra. Some ao soltar.
+  O conserto é compor em resolução nativa numa textura e filtrar depois (não feito).
+- A região riscada é pintada pela placa por cima de uma tela pintada pelo processador. Em 100% as
+  duas caem no mesmo pixel; com escala há a diferença de filtro acima entre o que foi riscado e o
+  que não foi, até soltar. Não foi conferido a olho.
+- Tudo que lê os ladrilhos da camada riscada **durante** o traço vê o estado de antes do traço. O
+  autosave já espera o traço acabar (`StrokeBusy`); o navegador mostra a miniatura atrasada até
+  soltar. A pergunta "os ladrilhos estão atrasados?" é uma só, `BrushEngine::TilesDeferred()` (o
+  acelerador só declara `DefersTileWriteback()`); quem passar a ler ladrilhos no meio do traço
+  chama `BrushEngine::FlushAcceleratedPixels()` antes.
+- A volta dos pixels no fim é de uma vez: a caixa do traço inteiro na memória (até 4 bytes por
+  pixel da folha, ~400 MB numa folha 9999² toda riscada) e a pausa da tabela ao soltar.
+- Máscara, recorte, cor de camada, contorno e modo de mesclagem na camada riscada ou acima dela
+  deixam o traço fora do modo residente, sem aviso além do HUD ("ativo" em vez de "ativo, camada
+  na placa").
+- Medido só em `offscreen` e com uma camada; com camadas abaixo ou acima, o primeiro evento sobre
+  cada ladrilho paga a composição dessas partes (não medido).
+
+### 3.3 Escolher a placa — entregue em 2026-12-21
+
+Pedido do usuário: quem tem notebook com placa integrada e dedicada precisa poder mandar o trabalho
+para a dedicada, porque a escolha automática do sistema cai quase sempre na integrada (a que
+acende a tela). Como o contexto do DRAW não tem janela (o resultado volta por leitura), a placa do
+trabalho não precisa ser a da tela.
+
+- **Preferências → Placa de vídeo** (`ui/preferences/gpu_preferences_page.{hpp,cpp}`): tudo de GPU
+  numa aba só. Três blocos: a placa usada (seletor), o que a placa faz (as duas opções BETA, que
+  saíram da aba Geral) e o estado de agora (`Gpu::Status`, atualizado enquanto a aba aparece).
+- **Lista e escolha** em `ui/gpu/gpu_devices.{hpp,cpp}`: `Gpu::ListDevices()` e
+  `Gpu::ApplyDevicePreference(id)`. `Gpu::Context` passou a guardar o nome que o driver dá à placa
+  em uso (`RendererName`) e a dizer se o sistema já decidiu a placa da sessão (`WasCreated`).
+- **Gravação**: apêndice próprio `DRAWGPU1` no fim do `settings.bin`
+  (`io/user_settings_gpu_io.{hpp,cpp}`), com o identificador da placa; vazio = automática. Arquivo
+  antigo lê "automática".
+
+Como cada sistema escolhe:
+
+| Sistema | Lista | Como a escolha vale |
+|---|---|---|
+| Linux | uma entrada por placa PCI em `/sys/class/drm/cardN`, com o nome da base `pci.ids` do sistema e a marca de qual é a da tela (`boot_vga`) | `DRI_PRIME=pci-<endereço>` antes de o contexto existir (Mesa); com o driver proprietário da NVIDIA, também `__NV_PRIME_RENDER_OFFLOAD` e `__GLX_VENDOR_LIBRARY_NAME` |
+| Windows | os nomes dos adaptadores (`EnumDisplayDevices`), em duas entradas: alto desempenho e economia de energia | o perfil por aplicativo em `HKCU\Software\Microsoft\DirectX\UserGpuPreferences`, a mesma chave de Configurações → Tela → Elementos gráficos; o Windows não deixa apontar uma placa pelo nome |
+| outros | vazia | só a automática |
+
+**A troca vale ao reiniciar o DRAW.** O sistema decide a placa quando o contexto de OpenGL é criado
+(na primeira vez que a vista ou o carimbo usam a placa); a escolha gravada é aplicada na abertura
+do programa, antes disso. A aba avisa quando a escolha do seletor ainda não é a da sessão.
+"Automática" não mexe em nada: um `DRI_PRIME` posto à mão, ou uma escolha feita nas Configurações
+do Windows, continua valendo.
+
+Verificado nesta máquina (duas placas AMD): a lista mostrou `AMD Radeon 610M` e
+`AMD Radeon RX 9070/9070 XT/9070 GRE` (a da tela); pedindo cada uma, o contexto foi criado em
+"AMD Ryzen 9 7900 … raphael_mendocino" (a integrada) e em "AMD Radeon RX 9070 XT". Teste
+`GpuDevices`: a listagem contra uma pasta de mentira no formato do `/sys` (integrada Intel,
+dedicada NVIDIA e um modelo que a base não conhece) e a página contra as preferências que ela
+edita, incluindo a escolha gravada de uma placa que saiu da máquina.
+
+Limites declarados:
+
+- **Windows: escrito e compilado para Windows, nunca executado.** Nem a lista, nem a gravação na
+  chave do registro, nem o efeito na placa usada foram vistos rodando.
+- **NVIDIA com driver proprietário no Linux: não testado** (não há uma nesta máquina).
+- Não há troca de placa com o programa aberto: seria preciso recriar o contexto e tudo que mora
+  nele (programas, texturas, a camada residente).
+- O nome vem da base `pci.ids`; sem ela a lista mostra fabricante e números ("AMD (1002:7550)").
+- A lista não diz qual placa é mais rápida nem escolhe pela pessoa.
+
+### 3.4 Quanto cada pincel custa hoje no processador (2026-12-21) — a ordem do P5
+
+`brush_cost_probe 6000 8`: cada pincel de fábrica riscando numa folha 6000×6000 cheia, tempo do
+motor por evento da caneta (mediana de 8 eventos andando 10% do diâmetro; uma rodada), e o que o
+traço usa que a placa ainda não declarou (`StrokeRequirements` contra
+`GpuDabAccelerator::Capabilities`):
+
+| Pincel | 600 px | 1500 px | 5000 px | Falta para a placa |
+|---|---|---|---|---|
+| Desfoque | 9,7 ms | 59,1 ms | **623,1 ms** | desfoque |
+| Borrão de Óleo | 9,1 | 70,8 | **608,1** | mistura dentro da ponta |
+| Óleo Real | 8,2 | 72,6 | 594,5 | nada (já vai pela placa) |
+| Borrão / Smudge | 5,1 | 24,0 | **170,7** | dedo sem mistura |
+| Renda (Fita) | 2,4 | 14,1 | 138,6 | modo Cor, fita |
+| Pincel de Tinta | 1,6 | 10,3 | 95,4 | modo Cor, pincel que carrega tinta |
+| Cerdas | 1,2 | 5,6 | 44,8 | modo Cor, pincel que carrega tinta, cerdas |
+| Aquarela Suave | 0,8 | 3,1 | 18,1 | modo Aquarela |
+| Aerógrafo | 0,8 | 2,6 | 17,5 | modo Cor |
+| Marcador | 0,9 | 2,7 | 17,3 | modo Marcador |
+| Pincel Óleo | 0,9 | 2,9 | 15,9 | modo Pincel |
+| Lápis Sketch | 0,8 | 1,6 | 12,0 | modo Cor |
+| Pincel Chato | 0,7 | 2,2 | 10,9 | modo Cor |
+| Caneta Tinta | 0,6 | 2,1 | 8,9 | modo Cor |
+| Borracha | 0,2 | 1,0 | 6,1 | borracha |
+| Corrente | — | — | — | modo Cor, ponta animada (o espaçamento dela é maior que o passo da sonda: não carimbou) |
+
+O que a tabela diz:
+
+- **Os pincéis de mistura e arraste são os caros**; os modos simples (Cor, Pincel, Aquarela,
+  Marcador, Borracha) custam de 0,2 a 3 ms até 1500 px e de 6 a 18 ms em 5000 px. Levar os simples
+  para a placa só muda alguma coisa no pincel gigante.
+- **Borrão de Óleo** pesa o mesmo que o Óleo Real e só falta **uma** peça (a mistura dentro da
+  ponta): é o próximo com melhor retorno.
+- **Desfoque** é o mais caro de todos e não reaproveita nada do que existe (lê os vizinhos, com
+  ordem entre carimbos).
+- **Borrão / Smudge** (dedo sem mistura) já rodou no protótipo: 16,4 → 0,32 ms por carimbo.
+- **Pincel de Tinta** usa o mesmo patch de mistura do Óleo Real, em modo Cor.
+- **Fita e Cerdas** pesam, mas são os difíceis: não são um carimbo por passo.
+
+Ordem do P5 por esse número: Borrão de Óleo → Borrão / Smudge → Pincel de Tinta → Desfoque →
+(Fita, Cerdas) → modos simples. Seleção ativa e transparência travada entram junto do primeiro,
+porque derrubam qualquer um deles para o processador.
+
+### 3.5 Uma camada de comunicação para todas as ferramentas — `Gpu::LayerSession` (2026-12-21)
+
+Pedido do usuário: com a GPU ligada, as ferramentas devem ir pela placa sem que cada uma precise
+refazer a ligação com ela. A parte que **não depende da ferramenta** saiu do acelerador do pincel
+e virou `Gpu::LayerSession` (`ui/gpu/gpu_layer_session.{hpp,cpp}`):
+
+| O que toda operação pela placa precisa | Onde mora |
+|---|---|
+| A camada como textura da folha, enviada ladrilho a ladrilho conforme o trabalho chega | `UploadTiles(box)` |
+| Onde desenhar: a camada como alvo, e uma cópia do trecho "como estava antes" | `BindLayerTarget()`, `CopyBox(box)` |
+| Registrar onde a placa ficou à frente da memória | `MarkAhead(TileRegion)` |
+| Devolver os pixels aos ladrilhos, de uma vez, em paralelo | `Flush()` |
+| Mostrar na tela direto da placa enquanto os ladrilhos esperam (camada residente) | `BeginResident()`, `PaintResidentOver()` |
+| Limites da placa e motivo de recusa (lado de textura, teto de memória, thread) | `Begin()` devolve o motivo |
+
+O carimbo (`GpuDabAccelerator`) ficou só com o que é dele: os dois programas, o patch de tinta e as
+máscaras da ponta e da textura. `GpuStrokeView` (a vista da camada residente) foi para `ui/gpu/`
+junto da sessão e fala em `Gpu::TileRegion`, não mais no `TileWorkItem` do carimbo.
+
+**Como uma ferramenta nova entra na placa** (liquify, desfoque, transformar, mover):
+
+1. Um objeto pequeno com `Gpu::LayerSession` dentro: `Begin(canvas, grade, memória_extra, maior_lado)`.
+2. Para cada passo: `UploadTiles` do que vai ler e escrever, `CopyBox` se lê e escreve no mesmo
+   lugar, `BindLayerTarget`, o programa dela, `MarkAhead` do que pintou.
+3. `Flush()` quando os ladrilhos têm de valer, ou `BeginResident` para a tela acompanhar sem
+   esperar; `End()` ao terminar.
+4. Do lado do motor, a interface da ferramenta (como `DabAccelerator` para o pincel) e, no teste,
+   a comparação por tolerância contra o processador.
+
+**O que a camada resolve e o que ela não resolve.** Ela tira de cada ferramenta toda a
+canalização (cerca de dois terços do que o acelerador do pincel tinha). Ela **não** faz a conta da
+ferramenta rodar na placa sozinha: a conta por pixel de cada uma (o que um carimbo, um desfoque ou
+um liquify faz com cada pixel) ainda precisa existir como programa da placa. Hoje essa conta existe
+duas vezes para o que já foi levado, uma no motor e uma em GLSL, amarradas pelas constantes
+compartilhadas (`brush/color_math.hpp`) e pelo teste por tolerância. Para existir uma vez só há
+dois caminhos, e os dois são decisão de projeto:
+
+- **Fonte única com o processador como está:** escrever cada conta num subconjunto que é C++ e
+  GLSL ao mesmo tempo e incluir o mesmo texto dos dois lados. O motor de hoje usa `double`, tabelas
+  e SSE2 e tem goldens fixados por hash; trocar a conta dele pela compartilhada muda os pixels do
+  processador (classe 4, com a auditoria de goldens da F13/E4).
+- **A placa como motor principal:** a conta existe só em GLSL e o processador vira a alternativa
+  (lenta, ou por OpenGL em software). É o desenho dos programas feitos para GPU desde o começo;
+  aqui quebra o replay determinístico e os invariantes I8.
+
+Enquanto essa decisão não for tomada, vale o que existe: cada ferramenta levada tem as duas contas
+e um teste que as compara.
+
+Verificado: `GpuDab`, `GpuResidentUi`, `GpuStatus` e `GpuDevices` com **os mesmos números de antes
+da extração** (a troca é só de organização).
+
+### 3.6 Borrão de Óleo, seleção e transparência travada pela placa (2026-12-21)
+
+Decisão do usuário: **duas contas, testadas** (o processador segue como referência exata; cada
+ferramenta levada ganha a conta em GLSL e um teste por tolerância). Primeira leva depois da sessão:
+
+- **Mistura dentro da ponta** (`DabFeature::TipMix`, o que faltava ao Borrão de Óleo). A tinta sob
+  o círculo do carimbo é somada na placa por redução em níveis (blocos de 8×8 até 1×1,
+  `gpu_dab_tip_mix.cpp`), sem trazer nada de volta. O patch guarda a tinta de antes do puxão; quem
+  o lê (o depósito e a absorção seguinte) aplica o puxão na leitura (`PullToTipMean`), o que poupa
+  uma passada inteira pelo patch por carimbo. O motor pede pela mesma chamada da absorção
+  (`MixPatchAbsorb::tip_radius`, `tip_mix`).
+- **Transparência travada** (`DabFeature::LockedAlpha`): a mesma regra de `ApplyMixPixel`.
+- **Seleção** (`DabFeature::Selection`): `Gpu::SelectionMask` (`ui/gpu/`), para qualquer
+  ferramenta. Retangular vai só pela caixa; por máscara, uma textura de um canal do tamanho da
+  folha, enviada ladrilho a ladrilho e guardada enquanto a seleção for a mesma.
+
+Diferença para o processador (`GpuDab`, folha 2048²): Borrão de Óleo 120 / 420 / 2400 px, média
+0,001–0,002, máxima 2 níveis; trava e seleção (retangular e máscara), máxima 1.
+
+Tempo por evento, só o motor (`brush_cost_probe 6000 8`, a sonda agora mede também pela placa,
+devolvendo os pixels a cada evento):
+
+| Pincel | 600 px | 1500 px | 5000 px |
+|---|---|---|---|
+| Borrão de Óleo, processador | 8,2 ms | 73,0 ms | 608,2 ms |
+| Borrão de Óleo, placa | 1,9 ms | 4,8 ms | 44,8 ms |
+| Óleo Real, processador | 8,2 ms | 68,6 ms | 591,0 ms |
+| Óleo Real, placa | 0,7 ms | 3,4 ms | 43,4 ms |
+
+A soma da ponta custa ~1,2 ms por evento (a diferença para o Óleo Real), visível nos tamanhos
+pequenos. Próximos da ordem medida (§3.4): Borrão/Smudge (dedo sem mistura), Pincel de Tinta,
+Desfoque.
+
+### 3.7 Borrão / Smudge (dedo sem mistura) pela placa (2026-12-21)
+
+`DabFeature::SmudgePlain`: o dedo que no processador usa o `SmudgeAccumulator` (cor pré-multiplicada
+em sRGB, sem espaço de mistura). Entrou como um modo dos mesmos dois programas (`plain_ink`): a
+absorção soma a cor pré-multiplicada e o depósito segue `ApplySmudgePixel`, com a trava de
+transparência dele. Patch, ponta, textura, seleção e camada residente são os mesmos do dedo com
+mistura. O motor pede com `MixPatchAbsorb::plain`.
+
+Diferença para o processador (`GpuDab`): 120 / 420 / 2400 px, com trava e com seleção por máscara,
+máxima 1 nível. O teste passou a comparar só o alfa nos pixels com alfa até 2 dos dois lados: no
+dedo de 2400 px, 3 pixels saíram com alfa 1 no processador e 0 na placa, e aí a cor de um lado não
+tem par no outro.
+
+Tempo por evento, só o motor (`brush_cost_probe 6000 8`):
+
+| Borrão / Smudge | 600 px | 1500 px | 5000 px |
+|---|---|---|---|
+| processador | 4,8 ms | 26,3 ms | 173,9 ms |
+| placa | 0,9 ms | 3,1 ms | 31,1 ms |
+
+Diferença de comportamento, sem efeito nos pixels: pela placa o motor não sabe se o patch está
+vazio (traço que começa no transparente), então os ladrilhos sob o carimbo são criados mesmo que
+fiquem transparentes; no processador esse carimbo é pulado.
+
+### 3.8 Pincel de Tinta (pincel que carrega tinta) pela placa (2026-12-21)
+
+`DabFeature::CarryInk`. Não pediu programa novo: no motor o pincel que carrega tinta usa o mesmo
+patch de mistura e o mesmo depósito do dedo (`BrushTileStamper::StampBatch` dá prioridade ao patch),
+só com a carga vindo de `ink_charge`, e o caminho acelerado de `AbsorbInkPatch` já a calculava.
+O que mudou foi a descrição do traço: `ModeFeature` devolve `CarryInk` quando o pincel carrega
+tinta, em vez do bit do modo (Cor, Pincel ou Aquarela), porque nesses traços o modo não escolhe a
+conta. Sem isso a placa teria de declarar "modo Cor" inteiro para aceitar só este caso.
+
+Diferença para o processador (`GpuDab`): 120 / 420 px nos três modos e com trava de transparência,
+média até 0,004, máxima 2 níveis.
+
+| Pincel de Tinta | 600 px | 1500 px | 5000 px |
+|---|---|---|---|
+| processador | 1,9 ms | 10,7 ms | 95,2 ms |
+| placa | 0,3 ms | 1,7 ms | 23,8 ms |
+
+Fora da placa, dos pincéis de fábrica com custo alto: Desfoque (modo próprio, lê os vizinhos),
+Renda (fita) e Cerdas (cada cerda é um carimbo do modo Cor com cor própria).
+
+### 3.9 Pincelada em segundo plano e a placa (2026-12-21)
+
+Achado no uso real: com as duas opções ligadas (Preferências → entrada, "pincelada em segundo
+plano", e a placa nas ferramentas), o traço de pigmento ia para o trabalhador, que pinta pelo
+processador numa cópia do documento e nunca oferece o traço à placa. Sintoma no log: `Carimbo: CPU
+(aguardando o traço)` a sessão inteira e ~7 ms por carimbo a 1500 px, com o traço terminando
+depois de a caneta soltar.
+
+Regra nova (`CanvasStrokeHandler::WorkerStrokeAllowed`): o traço que a placa aceita (requisitos
+todos nas capacidades) não vai para o trabalhador. O que ela não aceita (tinta molhada, cerdas…)
+continua indo. Se a placa recusar na hora (memória de vídeo, por exemplo), o traço segue pelo
+processador no caminho de sempre, não pelo trabalhador. Prova: `GpuResidentUi`, teste 3.
+
+### 3.10 Teto da vista: de 1024 para 2048 ladrilhos (2026-12-21)
+
+No uso real, a folha 9999×9999 inteira na janela tem 1600 ladrilhos e a vista voltava para o
+processador (`1600 ladrilhos visíveis, acima do teto de 1024`). O teto subiu para 2048 (512 MB de
+textura, 683 MB com os níveis reduzidos). `view_bench_probe 9999 9999` (a sonda agora aceita o
+tamanho da folha), mediana de 9, duas rodadas:
+
+| Cena (folha 9999²) | processador | placa |
+|---|---|---|
+| 1920×1080, folha inteira | 13,9–15,9 ms | 1,5–1,7 ms |
+| 2560×1440, folha inteira | 20,0–21,5 ms | 2,2 ms |
+| 3840×2160, 100% girada | 25,0–27,2 ms | 3,5–3,6 ms |
+
+Primeira vista (contexto e envio dos 1600 ladrilhos): 96–110 ms, uma vez.
+
+Diferença de imagem com a folha inteira (zoom de ~10%): média 0,6–0,8 nível, máxima 141–145. A
+máxima vem do filtro de redução (o processador e a placa reduzem 10× de formas diferentes) sobre o
+padrão ondulado de alta frequência da sonda. Não foi conferida a olho num desenho de verdade.
+
+O teto continua existindo porque o documento vai a 100000 px de lado; acima de 2048 ladrilhos
+visíveis seria preciso desenhar de uma versão reduzida da folha, não ladrilho a ladrilho. Ele foi
+depois substituído pelo **teto único de memória de vídeo** (§3.12), compartilhado com o carimbo.
+
+### 3.11 Desfoque pela placa e o log do traço (2026-12-21)
+
+`DabFeature::ModeBlur`. O Desfoque não usa patch: cada pixel vai em direção à média dele com os
+quatro vizinhos. Entrou como um modo do programa de depósito (`blur_mode`,
+`gpu_dab_blur_shader.hpp`), com a cópia do destino levando um pixel a mais de cada lado. As
+constantes do desfoque saíram de `brush_tile_stamper_fx.cpp` para `brush/color_math.hpp`.
+
+**Não é a mesma conta, por construção.** No processador o carimbo percorre os pixels em ordem,
+ladrilho a ladrilho, e cada pixel já lê os vizinhos de cima e da esquerda alterados no mesmo
+carimbo. A placa lê todos como estavam antes do carimbo. Uma segunda diferença: no processador o
+vizinho que cairia num ladrilho que não existe vale o próprio pixel; na placa ele vale
+transparente. Por isso a tolerância do Desfoque no `GpuDab` é própria (média < 0,2, máxima ≤ 8),
+mais larga que a dos outros pincéis.
+
+Medido (`GpuDab`, 120 / 420 / 2400 px, com trava e com seleção por máscara): média 0,06–0,09,
+máxima 4–5. A borda com ladrilho que nunca existiu é exercitada pelo **Teste 9** do `GpuDab`
+(folha 512² com um só ladrilho pintado): média 0,27, máxima 4 em 1760 pixels; o teto próprio é 0,5
+de média e 8 de máxima.
+
+| Desfoque (`brush_cost_probe 6000 8`) | 600 px | 1500 px | 5000 px |
+|---|---|---|---|
+| processador | 9,7 ms | 59,1 ms | 636,7 ms |
+| placa | 0,3 ms | 1,4 ms | 23,3 ms |
+
+**Log.** A linha "Traço finalizado" passou a dizer quanto do tempo foi do motor e quem pintou:
+`150 dabs em 1065.9ms, 310.2ms pintando pela placa (tiles modificados: 101)`. "em" continua sendo
+o relógio do traço inteiro, com a mão e a tela.
+
+### 3.12 Teto único de memória de vídeo (2026-12-21)
+
+Antes cada frente tinha o seu teto: a vista parava em 2048 ladrilhos (683 MB com os níveis
+reduzidos) e cada sessão de camada confiava em 1536 MB, sem olhar a outra. Numa folha 9999×9999
+com pincel de 5000 px a vista (~683 MB), a camada (~400 MB), o patch e a máscara (~100 MB) somavam
+perto de 2 GB; numa placa de 512 MB como a Radeon 610M isso não cabe.
+
+- `Gpu::Context` lê a memória total da placa ao criar o contexto: `GL_NVX_gpu_memory_info`
+  (memória dedicada; vale para AMD e NVIDIA nesta máquina) e, não havendo, `GL_ATI_meminfo`
+  (memória livre no nascimento); sem nenhuma extensão, usa 1536 MB como teto conservador. Guarda
+  **3/4** do valor lido (reserva para o driver/sistema) em `MemoryBudgetBytes()`.
+- `Gpu::Settings::TextureBytes(Front)` e `TextureBytesInUse()` são a contabilidade única das duas
+  frentes. A vista confere, antes de criar o alvo e enviar os ladrilhos que ainda faltam, se
+  `vista + carimbo` cabe no orçamento; a `LayerSession::Begin` confere
+  `camada + ferramenta + vista + vista residente` contra o mesmo número. Quem não cabe registra o
+  motivo em MB e fica no processador (o carimbo cai no caminho de sempre, inclusive com a pincelada
+  em segundo plano ligada).
+- `SelectionMask::Prepare` solta a textura de máscara quando a seleção deixa de ser por máscara
+  (retangular/nula), para não segurar memória antiga.
+- Prova: `GpuStatus` simula o carimbo ocupando tudo e vê a vista voltar ao processador com motivo
+  do teto único; `GpuDab` (Teste 10) simula a vista ocupando tudo e vê o carimbo recusar o traço.
+  A suíte da placa (14 entradas, incluindo `GpuDab`, `GpuResidentUi`, `GpuStatus`, `GpuDevices` e
+  as `.Gpu`) passa inteira com `DRI_PRIME=pci-0000_0e_00_0` na Radeon 610M (512 MB dedicada,
+  orçamento 384 MB).
+
+### 3.13 Teto e memória livre (2026-12-21)
+
+O teto de §3.12 usava só a memória **total** da placa, lida uma vez. Medido nesta máquina
+(`glxinfo -B`): a RX 9070 XT informa 16384 MB dedicados, mas com outra coisa aberta só 8240 MB
+estavam livres; o teto de 12288 MB passava do que havia. O teto agora é
+`Gpu::MemoryBudget(total, livre_agora, segurado)`:
+
+- o menor entre **3/4 do total** e **o que o DRAW segura + o que está livre agora**;
+- a memória livre é relida a cada conferência (`GL_NVX_gpu_memory_info`, "current available";
+  ou `GL_ATI_meminfo`), porque outro programa pode ocupar ou soltar memória a qualquer momento;
+- "o que o DRAW segura" é o **maior** total que as duas frentes já seguraram na sessão
+  (`Gpu::Settings::MostTextureBytesHeld`), não o do instante.
+
+O terceiro ponto veio de duas tentativas que falharam na Radeon 610M. Com o valor do instante, o
+segundo traço seguido era recusado: o driver guarda por um tempo a memória das texturas soltas
+para reaproveitar, e nesse intervalo ela não aparece como livre nem é mais contada pelo DRAW. Uma
+reserva extra de 3/4 sobre o livre também foi tentada e retirada: encolhia o teto até numa placa
+vazia (360 MB em vez de 384 MB na integrada).
+
+Limite conhecido: usar o maior valor já segurado superestima o teto depois que o driver devolve a
+memória de verdade, em até esse mesmo valor. Fica sempre abaixo dos 3/4 do total.
+
+Prova: `GpuStatus`, teste 4 (a conta, com os números das duas placas); a suíte inteira na RX
+(72/72) e as 14 entradas da placa na Radeon 610M com `DRI_PRIME=pci-0000_0e_00_0`.
+
+### 3.14 Vazamento de texturas da vista (2026-12-22)
+
+Achado no uso real (folha 9999×10809, Aquarela de 5000 px pelo processador, vista afastada): a
+vista pela placa foi a ~12 GB, bateu no teto único e ficou presa — não desenhava, não soltava nada
+e ainda impedia o carimbo de usar a placa (`a vista já segura 11719 MB`).
+
+Causa: a vista guardava uma textura por **chave de QImage**. A chave muda a cada repintura do
+ladrilho, então num traço pesado pelo processador cada quadro criava centenas de texturas novas, e
+as antigas só saíam 120 quadros depois — e nem isso quando a vista recusava, porque o contador de
+quadros só andava quando ela desenhava. O defeito é anterior ao teto único; o teto o tornou visível.
+
+Correção (`ui/canvas/gpu_tile_textures.{hpp,cpp}`, classe `GpuTileTextures`):
+
+- uma textura por **posição de ladrilho**; quando o ladrilho muda, a mesma textura recebe a imagem
+  nova (`glTexSubImage2D`). A vista não segura mais texturas que posições que mostrou;
+- antes de recusar por memória, solta o que não está à vista (`DropUnused`); se ainda assim não
+  couber, devolve tudo (`DropAll`) em vez de ficar segurando;
+- o motivo da recusa não leva mais números que mudam a cada quadro (enchiam o log com centenas de
+  linhas iguais).
+
+Prova: `GpuStatus`, teste 2 — cinco rodadas com todos os ladrilhos repintados deixam a memória da
+vista igual, e a vista recusada devolve o que segurava. `view_bench_probe 9999 9999` sem mudança
+(1,9 / 2,3 ms com a folha inteira).
+
+### 3.15 Modos de pintura pela placa (2026-12-22)
+
+`DabFeature::ModeColor`, `ModeBrush`, `ModeWaterColor`, `ModeMarker`: a conta de `ApplyInkPixel`
+em GLSL (`gpu_dab_paint_shader.hpp`), que com a mistura Regular coincide com
+`BlendColorPixelReference` e `ApplyMarkerPixel`. Não usa patch.
+
+**Só com mistura de pigmento ou perceptual.** A medição decidiu (`brush_cost_probe 6000 8`, ms por
+evento em 600 / 1500 / 5000 px; "placa" devolve os pixels a cada evento):
+
+| Pincel de fábrica | mistura comum, processador | mistura comum, placa | pigmento, processador | pigmento, placa |
+|---|---|---|---|---|
+| Caneta | 0,7 / 2,1 / 9,5 | 0,2 / 1,8 / 24,2 | 0,5 / 3,2 / 27,1 | 0,3 / 1,7 / 24,1 |
+| Aerógrafo | 0,8 / 2,6 / 15,7 | 0,3 / 1,6 / 22,5 | 1,2 / 7,5 / 76,4 | 0,2 / 1,7 / 25,0 |
+| Pincel Óleo | 0,8 / 2,7 / 13,5 | 0,4 / 1,8 / 22,8 | 0,8 / 4,8 / 42,9 | 0,4 / 1,6 / 24,4 |
+| Aquarela | 0,8 / 2,5 / 15,8 | — | 1,2 / 7,2 / 67,1 | 0,5 / 1,8 / 21,6 |
+| Marcador | 0,9 / 2,6 / 16,6 | — | 1,2 / 7,3 / 67,4 | 0,3 / 1,5 / 24,2 |
+
+Com a mistura comum o processador já é rápido e em 5000 px ganha da placa nesta sonda; o
+acelerador recusa esses traços em `BeginStroke` (`modo de pintura sem mistura de pigmento: o
+processador é mais rápido`). A Borracha ficou de fora pelo mesmo motivo. No uso real, o Aquarela
+com pigmento em 5000 px custava 70–85 ms por carimbo no processador.
+
+**Pegar tinta da tela.** O Pincel e a Aquarela leem o pixel sob a ponta a cada carimbo
+(`UpdateDabInkDynamics`), e pela placa os ladrilhos podem estar atrasados. O motor pergunta ao
+acelerador (`DabAccelerator::ReadPixel`), que copia o pixel para uma textura de 1×1 e lê dela.
+Ler direto da textura da camada foi a primeira tentativa e tinha um efeito colateral medido:
+depois de um traço assim, **todos** os traços seguintes pela placa ficavam ~5 ms mais lentos por
+evento (Pincel Chato 0,3 → 5,4 ms em 600 px, logo depois do Pincel Óleo). Com a cópia de 1×1 o
+efeito some (0,3 ms). A causa provável é o driver passar a tratar a textura grande como lida pelo
+processador; não foi investigada além da medição.
+
+Diferença para o processador (`GpuDab`, teste 11): 4 pincéis × pigmento e perceptual, aquarela de
+2400 px, trava de transparência e seleção — máxima 2 níveis.
+
+### 3.16 O que fica na placa entre traços, e a devolução (2026-12-22)
+
+As camadas do documento **não** vão para a placa uma a uma: ficam na memória do sistema. Na placa
+ficam (a) os ladrilhos compostos à vista (§3.14), (b) a camada em que se pinta, durante o traço,
+e (c) o resumo de baixo/cima dos ladrilhos tocados, também só durante o traço.
+
+O que sobrava depois do traço era do carimbo: a textura da camada (folha × 4 bytes), a cópia de
+trecho (até o lado do maior carimbo ao quadrado × 4) e a máscara da seleção, guardadas "para o
+próximo traço" sem prazo. No uso real: `o carimbo segura 526 MB`, contando contra a vista.
+
+- **Por ociosidade:** 5 s depois do fim do traço sem outro começar, o carimbo devolve tudo
+  (`GpuDabAccelerator::ReleaseIdleMemory`, `gpu_dab_idle.cpp`; `LayerSession::ReleaseIdle`,
+  `SelectionMask::Drop`).
+- **A pedido:** quem guarda memória "para depois" registra como devolvê-la
+  (`Gpu::Context::AddReclaimer`); a vista chama `Gpu::Context::ReclaimIdle()` antes de desistir da
+  placa por falta de espaço. Uma frente não conhece a outra.
+
+Por que não devolver ao fim de cada traço: preparar a camada de novo custa no começo do traço.
+`brush_cost_probe 9999 8 comum "Óleo Real"` (a sonda agora mede começo e fim do traço): primeiro
+traço na folha, 38–50 ms de começo; traços seguintes com a camada guardada, 8–9 ms. Depois da
+mudança os números são os mesmos (41–48 ms / 8,5–9,0 ms), porque traços seguidos continuam
+reaproveitando.
+
+Prova: `GpuDab`, teste 12 (devolvida, a camada sai da conta; o traço seguinte dá o mesmo
+documento; `ReclaimIdle` faz o mesmo sem conhecer o carimbo). O disparo do relógio de 5 s não
+tem teste: só a função que ele chama.
+
+---
+
+### P0 — Extrair `GpuContext` comum
+
+Criar `Program/src/ui/gpu/gpu_context.{hpp,cpp}`. Mover para lá: criação do contexto 3.3, surface,
+`extraFunctions`, constantes GL, `Compile`/`BuildProgram`, `Uniforms`, `MakeTexture`,
+`MakeTarget`, quad e a checagem "há OpenGL?". `canvas_gpu_state.cpp` e `gpu_dab_gl.cpp` viram
+clientes, mantendo as assinaturas públicas de `RenderViewWithGpu` e `GlHost` se isso reduzir o diff.
+
+- **Verificar:** `nice -n 19 ninja -j4 -C build/Desktop_Debug`; `ctest -R 'GpuView|GpuDab'`; comparar
+  as imagens antes/depois com o mesmo cenário (devem ser idênticas).
+- **Não fazer junto:** mudar filtro, resolver fallback silencioso ou mexer em preferências.
+- **Entregue (2026-12-21):** `Gpu::Context` único com `Shared()` (validade por `qAddPostRoutine`),
+  `MakeCurrent` normalizando blend/scissor/pixel store, `Uniforms` comum e `GpuDab` reduzido a
+  shaders + dados próprios. `gpu_dab_gl.{hpp,cpp}` removido; `gpu_context.{hpp,cpp}` no CMake.
+  **Medido:** build limpo; `GpuView` e `GpuDab` byte a byte iguais ao baseline salvo antes da
+  refatoração; suíte completa 69/69 (81,7 s); G3 = 0, G6 = 1, G7 = 1163 (sem crescimento).
+
+### P1 — Unificar settings, status e log
+
+Uma `GpuSettings` lida uma vez ( mantendo `gpu_view` e `gpu_stamp` no `settings.bin` por
+compatibilidade de formato), um único ponto de env vars, um `GpuStatus` com backend/motivo e uma
+linha de log por decisão. `CanvasPerfMonitor` passa a mostrar o backend ativo.
+
+**Entregue (2026-12-21):** `Gpu::Settings` (`ui/gpu/gpu_status.{hpp,cpp}`) recebe as duas
+preferências numa chamada (`Configure`), é o único lugar que lê `DRAW_GPU_VIEW`/`DRAW_GPU_STAMP`
+(uma vez por processo) e guarda, por frente, backend e motivo. `CanvasGpuView::IsEnabled` e
+`GpuDabAccelerator::IsEnabled` viraram fachadas dele. O log (`[GPU]`) só ganha linha quando a decisão
+muda; o HUD mostra backend, os dois motivos e os contadores. Defaults e bytes do `settings.bin`
+seguem iguais.
+
+O que cada motivo cobre (cada volta ao processador tem o seu; nenhum é genérico):
+
+| Frente | Motivo | Quem decide |
+|---|---|---|
+| Vista | `desligada`; `vista em preto e branco`; `papel transparente`; `zoom de 100% ou mais, sem giro` | `WhyNotGpu`/`StaysOnCpu` em `canvas_gpu_view.cpp` |
+| Vista | `vista pede X MB e o carimbo segura Y MB, acima do teto único de Z MB da placa`; `OpenGL de mesa indisponível`; `a placa recusou o alvo de desenho`; formato inesperado de imagem ou ladrilho | `GpuState::Refuse` em `canvas_gpu_state.cpp` |
+| Carimbo | `desligado`; `simetria ligada`; `dentro de uma sala` | `CanvasStrokeHandler::PrepareStrokeTarget` |
+| Carimbo | `pincel fora do acelerador (só o dedo com mistura)`; `recurso do pincel fora do acelerador`; `pintando a máscara`; `transparência travada`; `seleção ativa` | o motor (`WhyNotAccelerated` em `brush_engine_stamp.cpp`) avisa por `DabAccelerator::StrokeDeclined(DabDecline)` |
+| Carimbo | `operação fora da thread da interface`; `OpenGL de mesa indisponível`; folha ou ferramenta acima do limite de textura; `a operação pede X MB de memória de vídeo (a vista já segura Y MB), acima do teto único de Z MB da placa`; programas que não compilaram; textura da camada recusada | `Gpu::LayerSession::Begin` (limites da placa) e `GpuDabAccelerator::BeginStroke` (programas) |
+
+Contadores (`Gpu::Status`, última linha do HUD): ladrilhos enviados pela vista e pelo carimbo,
+bytes lidos de volta e memória de vídeo que cada frente segura. Backend e motivo ficam atrás de
+uma trava e os contadores são atômicos, porque o carimbo recusa o traço de outra thread e registra
+o motivo de lá.
+
+Antes desta entrega o estado do carimbo só mudava dentro do `BeginStroke` do acelerador: um traço
+recusado pelo motor (caneta, seleção, simetria...) deixava o HUD mostrando "ativo" do traço anterior.
+
+**Medido:** `GpuStatus` (novo, 3 provas) passa; suíte completa e gates no relatório da entrega. A
+"falha basal" do `SettingsUi` em `TestLegacyMigration` anotada durante a implementação **não se
+reproduziu**: `SettingsUi` passou na linha de base (69/69) tirada antes de qualquer edição do P1.
+
+**Fora do P1 (fica para o P2):** os motivos são texto, não um tipo; `WhyNotAccelerated` ainda
+enumera à mão o que o acelerador não faz (D4). O P2 troca isso por `Capabilities` declaradas pelo
+backend, e `DabDecline` vira o que sobra depois da negociação.
+
+- **Verificar:** `UserSettings`, `GpuView`, `GpuDab`; round-trip do `settings.bin` intacto.
+- **Não fazer junto:** mudar defaults ou o formato do apêndice `DRAWDSP1` (seria classe 4).
+
+### P2 — `RenderBackend` + capacidades
+
+Generalizar `DabAccelerator` sem trazer Qt para o motor. Toda operação pergunta `Capabilities`
+antes de começar; ausência = CPU. O filtro `StrokeFitsAccelerator` passa a consultar o backend em vez
+de enumerar recursos.
+
+- **Verificar:** suíte `BrushStrokeEngine`, `GpuDab`, todos os goldens; nenhuma imagem muda.
+- **Por que antes da F64b:** é o que impede a F64c de virar um terceiro caminho de composição.
+
+**Entregue (2026-12-21), para o carimbo:**
+
+- `brush/dab_capabilities.{hpp,cpp}` (motor, sem Qt): `DabFeature` é a lista de tudo que um traço
+  pode exigir de quem faz a conta por pixel (28 itens: modo, espaço de mistura, ponta, textura,
+  extras do pincel, alvo e contexto). `StrokeRequirements` calcula o que o traço que vai começar
+  usa; `FirstFeatureName` dá o nome do que faltou.
+- `DabAccelerator::Capabilities()` é o que o acelerador declara. `BrushEngine::BeginStrokePatches`
+  faz `faltam = requisitos & ~capacidades`: vazio → oferece o traço; senão `StrokeDeclined(faltam)`.
+  A lista escrita à mão (`WhyNotAccelerated`, `DabDecline`) saiu.
+- Simetria e sala viraram requisitos de **contexto** (`MirroredCopies`, `RoomSession`), que a tela
+  informa em `SetDabAccelerator(acelerador, contexto)`. A tela não decide mais sozinha: entrega
+  sempre o acelerador e o motor negocia. Sobraram dois lugares que decidem o carimbo (motor:
+  capacidades; acelerador: limites da placa) e um que decide a vista.
+- `GpuDabAccelerator::Capabilities()` declara só o que o `GpuDab` prova: dedo com patch de mistura,
+  perceptual, pigmento, tinta própria, ponta customizada, textura, variação por carimbo.
+- Motivo no HUD/log: `fora do acelerador: <o que faltou>` (ex.: `pincel no modo Cor`,
+  `mistura dentro da ponta`, `seleção ativa`, `simetria ligada`).
+- Teste `DabCapabilities` (motor, conjunto `BrushStrokeEngine`), com acelerador de mentira:
+  sem nada declarado os 16 pincéis de fábrica ficam no processador com o documento idêntico;
+  cada recurso usado vira requisito; o traço só é oferecido quando nada falta; todo item tem nome.
+
+**Como levar um pincel novo para a placa (P5):** implementar no shader, acrescentar o `DabFeature`
+em `GpuDabAccelerator::Capabilities()` e uma linha no `GpuDab` que o prove. Sem as três coisas o
+traço continua no processador.
+
+**Limite que continua:** `StrokeRequirements` ainda é escrito à mão, mas um campo novo em
+`BrushParams` **quebra a compilação** em `CheckBrushParamsInventory` (`dab_capabilities.cpp`): o
+compilador obriga a decidir ali se ele vira `DabFeature` (e a prova em `DabCapabilities`/`GpuDab`).
+O que mudou é que existe **um** lugar para isso, do lado do motor, e não uma lista de exclusões do
+lado de quem acelera.
+
+**Deixado de fora de propósito:** uma interface `RenderBackend` com `Composite` e `Present`. Hoje
+não existe segunda implementação de composição nem de vista para caber nela; a assinatura sai junto
+com o P3 (vista sem leitura de volta) e o P4 (composição), quando houver código real dos dois lados.
+
+### P3 — F64b (canvas como superfície da GPU)
+
+O canvas passa a ser desenhado diretamente na superfície da placa; sobreposições (contorno,
+seleção, cursores, HUD) vão por cima. Fim do `glReadPixels` da vista e da repintura dupla com
+filtros diferentes. Mexe na base do `CanvasWidget` e em todo teste que lê a tela — classe 3/4,
+precisa de aprovação explícita se algum contrato público mudar.
+
+- **Medir antes/depois:** `view_bench_probe` (ou o probe unificado), mesmos cenários da tabela §1.2,
+  mais a janela de verdade (que hoje não está medida).
+- **Verificar:** suíte completa + as 10 entradas `.Gpu` + `StrokeRepaint` (que hoje falhava 50%
+  quando os filtros divergiam).
+
+### P4 — F64c (composição na placa)
+
+Compor os ladrilhos na placa, com a camada residente. Atenção: I6/G6 — a implementação GPU é o
+*mesmo* `Renderer::CompositeRect`, não um segundo compositor. Modos de conta inteira podem ser
+exatos; os outros precisam de teste por tolerância registrado.
+
+- **Verificar:** `TileComposite`, `CompositorLayers`, `BlendRowNormal`, `BlendRowModes`, golden.
+- **Gate:** nenhum segundo `void Renderer::CompositeRect` (G6 continua com uma linha).
+
+### P5 — Estender carimbo
+
+Ordem sugerida: modo Cor → dedo regular → Pincel/aquarela. Antes disso, resolver o contrato de
+pixel: 8 bits + dither idêntico ao do motor, ou 16 bits durante o traço (a sonda mostrou que sem
+isso o erro se acumula). Trocar `set<TileKey>` por `map<TileKey, revision>`; habilitar simetria e
+sala quando a sincronização estiver provada. Traço em segundo plano continua fora até haver
+contexto por thread.
+
+- **Verificar:** ampliar `GpuDab` com os novos pincéis e comparar por tolerância documentada;
+  `CoopSymmetry`, `HeavyStrokePresent`, `StrokeWorkerUi` continuam no CPU.
+
+### P6 — Liquify / blend por linha
+
+Começar por `WarpRows` (`liquify_warp.cpp:165-191`): campo linear contíguo, saída por tile, sem
+dependência entre pixels. Depois `BlendLayerRow` (`blend_row.hpp:25-47`) como fragment shader por
+tile, respeitando a ordem exata das contas float de `BlendMath` (`core/effects/blend_modes.hpp:23-354`).
+
+### P7 — Verificação e documentação
+
+Conferir na janela (borda da folha girada, emendas, linework fino), no Wine e numa máquina com
+placa integrada. Atualizar o ROADMAP, `done.md`, contagem de testes em `AGENTS.md`, `.agentes/AGENTS.md`,
+`docs/MODULES_AND_TESTING.md` e este arquivo. Escrever o ADR de GPU com as decisões de P3–P5.
+
+---

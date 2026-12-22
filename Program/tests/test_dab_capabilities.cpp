@@ -5,6 +5,7 @@
 #include "../src/brush/brush_default_presets.hpp"
 #include "../src/brush/brush_engine.hpp"
 #include "../src/brush/dab_accelerator.hpp"
+#include "../src/brush/stroke_route.hpp"
 #include "../src/core/canvas/canvas.hpp"
 #include "canvas_pixel_hash.hpp"
 
@@ -37,7 +38,7 @@ public:
     void Flush() override {}
     void EndStroke() override { assert(false && "traço recusado não termina no acelerador"); }
     [[nodiscard]] DabFeatures Capabilities() const noexcept override { return capabilities_; }
-    void StrokeDeclined(DabFeatures why) override {
+    void StrokeDeclined(DabFeatures why, std::string_view) override {
         ++declined;
         missing = why;
     }
@@ -132,6 +133,12 @@ void TestRequirementsFollowTheStroke() {
     assert(HasFeature(StrokeRequirements(smudge, *canvas, layer, true, 0), DabFeature::MaskTarget));
     needs = StrokeRequirements(smudge, *canvas, layer, false, DabFeature::MirroredCopies | DabFeature::RoomSession);
     assert(HasFeature(needs, DabFeature::MirroredCopies) && HasFeature(needs, DabFeature::RoomSession));
+    // Pincel que carrega tinta: declara o modo real e CarryInk (a combinação é de AssessStroke).
+    BrushParams carry;
+    carry.mode = BrushPaintMode::Color;
+    carry.carry_ink = true;
+    needs = StrokeRequirements(carry, *canvas, layer, false, 0);
+    assert(HasFeature(needs, DabFeature::ModeColor) && HasFeature(needs, DabFeature::CarryInk));
     std::cout << "Teste 2: cada recurso usado vira requisito. OK\n";
 }
 
@@ -166,6 +173,47 @@ void TestOfferedOnlyWhenNothingIsMissing() {
     std::cout << "Teste 3: so e oferecido o traco a que nada falta; o aviso diz o que faltou. OK\n";
 }
 
+// Teste 4: a mesma decisão responde quem pinta o traço e por quê (motor, segundo plano e HUD).
+void TestRouteDecision() {
+    auto canvas = MakeSheet();
+    Layer& layer = *canvas->ActiveLayer();
+    const BrushParams smudge = MixSmudge();
+    const DabFeatures enough = DabFeature::SmudgeMixPatch | DabFeature::MixPigment | DabFeature::PaintLoad;
+    RecordingAccelerator all(enough);
+    StrokeRoute route = DecideStrokeRoute({smudge, *canvas, layer, false, 0, &all, false});
+    assert(route.painter == StrokePainter::Gpu && route.missing == 0 && !route.reason.empty());
+
+    RecordingAccelerator none(0);
+    route = DecideStrokeRoute({smudge, *canvas, layer, false, 0, &none, true});
+    assert(route.painter == StrokePainter::Worker && route.missing != 0);
+    route = DecideStrokeRoute({smudge, *canvas, layer, false, 0, &none, false});
+    assert(route.painter == StrokePainter::Cpu && route.missing != 0);
+
+    // Recusa por limite/combinação (sem recurso faltando) fica no processador da janela, não no
+    // trabalhador: é a mesma regra do teste 4 do GpuResidentUi.
+    class RefusingAccelerator final : public DabAccelerator {
+    public:
+        bool BeginStroke(const BrushParams&, const Canvas&, SparseGrid&) override { return false; }
+        void AbsorbMixPatch(const MixPatchAbsorb&) override {}
+        void Stamp(const DabContext&, const std::vector<TileWorkItem>&) override {}
+        [[nodiscard]] Color32 ReadPixel(int32_t, int32_t) override { return Color32::Transparent(); }
+        void Flush() override {}
+        void EndStroke() override {}
+        [[nodiscard]] DabFeatures Capabilities() const noexcept override { return kEverything; }
+        [[nodiscard]] StrokeAssessment AssessStroke(const BrushParams&, const Canvas&, const Layer&, bool,
+                                                   DabFeatures) const override {
+            StrokeAssessment refused;
+            refused.reason = "teto de memoria";
+            return refused;
+        }
+    };
+    RefusingAccelerator refusing;
+    route = DecideStrokeRoute({smudge, *canvas, layer, false, 0, &refusing, true});
+    assert(route.painter == StrokePainter::Cpu && route.missing == 0 &&
+           route.reason == "teto de memoria");
+    std::cout << "Teste 4: DecideStrokeRoute responde quem pinta e por que, igual para motor/worker/HUD. OK\n";
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -174,6 +222,7 @@ int main(int argc, char** argv) {
     TestNothingDeclaredStaysOnCpu();
     TestRequirementsFollowTheStroke();
     TestOfferedOnlyWhenNothingIsMissing();
+    TestRouteDecision();
     std::cout << "DabCapabilities: OK\n";
     return 0;
 }

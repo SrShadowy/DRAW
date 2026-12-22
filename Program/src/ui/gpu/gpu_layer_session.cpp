@@ -29,38 +29,54 @@ LayerSession::~LayerSession() = default;
 
 bool LayerSession::MakeCurrent() { return context_ != nullptr && context_->MakeCurrent(); }
 
-QString LayerSession::Begin(const Canvas& canvas, SparseGrid& grid, int64_t tool_bytes, int64_t tool_side) {
-    context_ = Context::Shared();
-    if (!context_) {
+QString LayerSession::Validate(const Canvas& canvas, int64_t tool_bytes, int64_t tool_side) const {
+    Context* context = Context::Shared();
+    if (!context) {
         return QStringLiteral("sem aplicativo gráfico");
     }
-    if (!context_->OnOwnThread()) {
+    if (!context->OnOwnThread()) {
         return QStringLiteral("operação fora da thread da interface");
     }
+    if (!context->MakeCurrent()) {
+        return QStringLiteral("OpenGL de mesa indisponível");
+    }
+    const int32_t width = canvas.Width();
+    const int32_t height = canvas.Height();
+    const int max_side = context->MaxTextureSide();
+    QString error;
+    if (width <= 0 || height <= 0) {
+        error = QStringLiteral("folha sem área");
+    } else if (width > max_side || height > max_side || tool_side > max_side) {
+        error = QStringLiteral("folha ou ferramenta acima do limite de textura da placa (%1 px)").arg(max_side);
+    } else {
+        const uint64_t view_bytes = Settings::TextureBytes(Front::View);
+        const uint64_t bytes = static_cast<uint64_t>(width) * height * kBytesPerPixel +
+                               static_cast<uint64_t>(tool_bytes) + view_bytes + stroke_view_->TextureBytes();
+        const uint64_t budget = context->MemoryBudgetBytes();
+        if (bytes > budget) {
+            error = QStringLiteral("a operação pede %1 MB de memória de vídeo (a vista já segura %2 MB), "
+                                   "acima do teto único de %3 MB da placa")
+                        .arg(bytes / kBytesPerMegabyte)
+                        .arg(view_bytes / kBytesPerMegabyte)
+                        .arg(budget / kBytesPerMegabyte);
+        }
+    }
+    context->DoneCurrent();
+    return error;
+}
+
+QString LayerSession::Begin(const Canvas& canvas, SparseGrid& grid, int64_t tool_bytes, int64_t tool_side) {
+    const QString error = Validate(canvas, tool_bytes, tool_side);
+    if (!error.isEmpty()) {
+        return error;
+    }
+    context_ = Context::Shared();
     if (!context_->MakeCurrent()) {
         return QStringLiteral("OpenGL de mesa indisponível");
     }
     gl_ = context_->Gl();
     const int32_t width = canvas.Width();
     const int32_t height = canvas.Height();
-    const int max_side = context_->MaxTextureSide();
-    if (width <= 0 || height <= 0) {
-        return QStringLiteral("folha sem área");
-    }
-    if (width > max_side || height > max_side || tool_side > max_side) {
-        return QStringLiteral("folha ou ferramenta acima do limite de textura da placa (%1 px)").arg(max_side);
-    }
-    const uint64_t view_bytes = Settings::TextureBytes(Front::View);
-    const uint64_t bytes = static_cast<uint64_t>(width) * height * kBytesPerPixel +
-                           static_cast<uint64_t>(tool_bytes) + view_bytes + stroke_view_->TextureBytes();
-    const uint64_t budget = context_->MemoryBudgetBytes();
-    if (bytes > budget) {
-        return QStringLiteral("a operação pede %1 MB de memória de vídeo (a vista já segura %2 MB), "
-                              "acima do teto único de %3 MB da placa")
-            .arg(bytes / kBytesPerMegabyte)
-            .arg(view_bytes / kBytesPerMegabyte)
-            .arg(budget / kBytesPerMegabyte);
-    }
     grid_ = &grid;
     sheet_w_ = width;
     sheet_h_ = height;
