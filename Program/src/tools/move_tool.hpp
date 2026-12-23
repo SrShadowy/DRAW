@@ -23,6 +23,12 @@ public:
     // Desloca a camada ativa para a posição atual canvas_pos
     bool MouseMove(Canvas& canvas, Vec2 canvas_pos, std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles);
 
+    // Arraste no ritmo da tela: anota a posição sem refazer as camadas (false = o deslocamento não
+    // mudou); ApplyRequestedMove faz o deslocamento da última posição anotada. Quem usa aplica
+    // antes de MouseRelease; Cancel descarta o que faltava.
+    bool RequestMove(Vec2 canvas_pos);
+    bool ApplyRequestedMove(Canvas& canvas, std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles);
+
     // Finaliza o arrasto e grava no histórico se houve deslocamento
     bool MouseRelease(Canvas& canvas, HistoryManager& history, std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles);
 
@@ -50,6 +56,8 @@ private:
     Vec2 start_pos_{0, 0};
     int32_t last_dx_ = 0;
     int32_t last_dy_ = 0;
+    int32_t requested_dx_ = 0;   // deslocamento anotado, igual a last_* quando não falta aplicar
+    int32_t requested_dy_ = 0;
 
     bool had_selection_ = false;
     Selection orig_selection_;

@@ -180,31 +180,48 @@ bool MoveTool::MousePress(Canvas& canvas, Vec2 canvas_pos, const std::vector<int
     start_pos_ = canvas_pos;
     last_dx_ = 0;
     last_dy_ = 0;
+    requested_dx_ = 0;
+    requested_dy_ = 0;
     // Cada passo do arraste solta e refaz todos os ladrilhos das camadas: os soltos ficam na
     // reserva para o passo seguinte (medição no ROADMAP, "Mover camada e grupo").
     Tile::SetPooledBufferLimit(TilesPerDragStep(layers_));
 
     had_selection_ = canvas.GetSelection().HasSelection();
-    orig_selection_ = had_selection_ ? canvas.GetSelection() : Selection();
+    orig_selection_ = had_selection_ ? canvas.GetSelection().SharedSnapshot() : Selection();
     return true;
 }
 
 bool MoveTool::MouseMove(Canvas& canvas, Vec2 canvas_pos, TileCoords& out_dirty_tiles) {
+    return RequestMove(canvas_pos) && ApplyRequestedMove(canvas, out_dirty_tiles);
+}
+
+bool MoveTool::RequestMove(Vec2 canvas_pos) {
     if (!is_active_) {
         return false;
     }
 
     const int32_t dx = static_cast<int32_t>(std::round(canvas_pos.x - start_pos_.x));
     const int32_t dy = static_cast<int32_t>(std::round(canvas_pos.y - start_pos_.y));
-    if (dx == last_dx_ && dy == last_dy_) {
+    if (dx == requested_dx_ && dy == requested_dy_) {
         return false;
     }
+    requested_dx_ = dx;
+    requested_dy_ = dy;
+    return true;
+}
+
+bool MoveTool::ApplyRequestedMove(Canvas& canvas, TileCoords& out_dirty_tiles) {
+    if (!is_active_ || (requested_dx_ == last_dx_ && requested_dy_ == last_dy_)) {
+        return false;
+    }
+    const int32_t dx = requested_dx_;
+    const int32_t dy = requested_dy_;
 
     std::unordered_set<uint64_t> dirty_keys;
     ApplyOffset(canvas, layers_, dx, dy, dirty_keys);
 
     if (had_selection_) {
-        canvas.GetSelection() = orig_selection_;
+        canvas.GetSelection().AssignShared(orig_selection_);
         canvas.GetSelection().Translate(dx, dy);
     }
 

@@ -150,6 +150,8 @@ Tile::Tile() noexcept {
     }
 }
 
+Tile::Tile(Uninitialized) noexcept : pixels_(AcquireTileBuffer()) {}
+
 Tile::~Tile() noexcept {
     if (pixels_) {
         ReleaseTileBuffer(pixels_);

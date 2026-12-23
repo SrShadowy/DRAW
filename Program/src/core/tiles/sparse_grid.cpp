@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstring>
 #include <limits>
+#include <thread>
 #if defined(__GLIBC__)
 #include <malloc.h>
 #endif
@@ -19,56 +20,83 @@ int32_t FloorDivTile(int32_t val, int32_t d) noexcept {
     return q;
 }
 
-void BlitShiftedTile(const Tile& src_tile,
-                     int32_t tx,
-                     int32_t ty,
-                     int32_t dx,
-                     int32_t dy,
-                     SparseGrid& result) {
-    const int32_t dst_x0 = tx * Tile::SIZE + dx;
-    const int32_t dst_y0 = ty * Tile::SIZE + dy;
-    const int32_t dst_x1 = dst_x0 + Tile::SIZE - 1;
-    const int32_t dst_y1 = dst_y0 + Tile::SIZE - 1;
+// Um ladrilho de destino da translação recebe pedaços de até quatro ladrilhos de origem (2 colunas
+// × 2 linhas). `split_*` = primeira coluna/linha do destino que vem do vizinho seguinte.
+constexpr int32_t kSourcesPerAxis = 2;
+constexpr int kParallelTranslateMinTiles = 32;
+constexpr int kMaxTranslateThreads = 4;
 
-    const int32_t dtx0 = FloorDivTile(dst_x0, Tile::SIZE);
-    const int32_t dtx1 = FloorDivTile(dst_x1, Tile::SIZE);
-    const int32_t dty0 = FloorDivTile(dst_y0, Tile::SIZE);
-    const int32_t dty1 = FloorDivTile(dst_y1, Tile::SIZE);
+struct TranslationSplit {
+    int32_t shift_tx = 0;   // ladrilhos inteiros do deslocamento
+    int32_t shift_ty = 0;
+    int32_t split_x = 0;    // resto em pixels, [0, Tile::SIZE)
+    int32_t split_y = 0;
+};
 
-    for (int32_t dty = dty0; dty <= dty1; ++dty) {
-        const int32_t tile_top = dty * Tile::SIZE;
-        const int32_t iy0 = std::max(dst_y0, tile_top);
-        const int32_t iy1 = std::min(dst_y1, tile_top + Tile::SIZE - 1);
-        if (iy0 > iy1) {
+struct TranslatedTile {
+    uint64_t key = 0;
+    const Tile* sources[kSourcesPerAxis][kSourcesPerAxis] = {};   // [linha][coluna]; nullptr = vazio
+    TilePtr tile;
+};
+
+// Copia (ou zera, sem origem) as colunas [x0, x1) e linhas [y0, y1) do destino.
+void WriteTranslatedBlock(Tile& dst, const Tile* src, int32_t x0, int32_t x1, int32_t y0, int32_t y1,
+                          int32_t src_x, int32_t src_y) noexcept {
+    const size_t bytes = static_cast<size_t>(x1 - x0) * sizeof(Color32);
+    if (bytes == 0) {
+        return;
+    }
+    for (int32_t y = y0; y < y1; ++y) {
+        Color32* dst_row = dst.Data() + y * Tile::SIZE + x0;
+        if (src) {
+            std::memcpy(static_cast<void*>(dst_row), src->Data() + (src_y + y - y0) * Tile::SIZE + src_x, bytes);
+        } else {
+            std::memset(static_cast<void*>(dst_row), 0, bytes);
+        }
+    }
+}
+
+// Monta o ladrilho de destino. Fica sem ladrilho se nada do que chegou nele tem alfa.
+void BuildTranslatedTile(TranslatedTile& target, const TranslationSplit& split) {
+    auto tile = std::make_shared<Tile>(Tile::Uninitialized{});
+    const int32_t sx = split.split_x;
+    const int32_t sy = split.split_y;
+    const auto& src = target.sources;
+    WriteTranslatedBlock(*tile, src[0][0], 0, sx, 0, sy, Tile::SIZE - sx, Tile::SIZE - sy);
+    WriteTranslatedBlock(*tile, src[0][1], sx, Tile::SIZE, 0, sy, 0, Tile::SIZE - sy);
+    WriteTranslatedBlock(*tile, src[1][0], 0, sx, sy, Tile::SIZE, Tile::SIZE - sx, 0);
+    WriteTranslatedBlock(*tile, src[1][1], sx, Tile::SIZE, sy, Tile::SIZE, 0, 0);
+    if (!tile->IsCompletelyTransparent()) {
+        target.tile = std::move(tile);
+    }
+}
+
+// Os ladrilhos de destino, cada um com as suas origens (as vazias não entram).
+std::vector<TranslatedTile> PlanTranslation(const std::unordered_map<uint64_t, TilePtr>& tiles,
+                                            const TranslationSplit& split) {
+    std::vector<TranslatedTile> plan;
+    std::unordered_map<uint64_t, size_t> index;
+    plan.reserve(tiles.size() * kSourcesPerAxis);
+    index.reserve(tiles.size() * kSourcesPerAxis);
+    const int32_t reach_x = split.split_x > 0 ? 1 : 0;
+    const int32_t reach_y = split.split_y > 0 ? 1 : 0;
+    for (const auto& [key, tile] : tiles) {
+        if (!tile || tile->IsCompletelyTransparent()) {
             continue;
         }
-
-        for (int32_t dtx = dtx0; dtx <= dtx1; ++dtx) {
-            const int32_t tile_left = dtx * Tile::SIZE;
-            const int32_t ix0 = std::max(dst_x0, tile_left);
-            const int32_t ix1 = std::min(dst_x1, tile_left + Tile::SIZE - 1);
-            if (ix0 > ix1) {
-                continue;
-            }
-
-            Tile* dst_tile = result.GetOrCreateTile(dtx, dty);
-            if (!dst_tile) {
-                continue;
-            }
-
-            const int32_t block_w = ix1 - ix0 + 1;
-            const int32_t sx0 = ix0 - dst_x0;
-            const int32_t ddx0 = ix0 - tile_left;
-
-            for (int32_t y = iy0; y <= iy1; ++y) {
-                const int32_t sy = y - dst_y0;
-                const int32_t ddy = y - tile_top;
-                const Color32* src_row = src_tile.Data() + sy * Tile::SIZE + sx0;
-                Color32* dst_row = dst_tile->Data() + ddy * Tile::SIZE + ddx0;
-                std::memcpy(dst_row, src_row, static_cast<size_t>(block_w) * sizeof(Color32));
+        for (int32_t down = 0; down <= reach_y; ++down) {
+            for (int32_t right = 0; right <= reach_x; ++right) {
+                const uint64_t dst_key = SparseGrid::MakeKey(SparseGrid::KeyToTileX(key) + split.shift_tx + right,
+                                                             SparseGrid::KeyToTileY(key) + split.shift_ty + down);
+                const auto [it, inserted] = index.try_emplace(dst_key, plan.size());
+                if (inserted) {
+                    plan.emplace_back().key = dst_key;
+                }
+                plan[it->second].sources[1 - down][1 - right] = tile.get();
             }
         }
     }
+    return plan;
 }
 
 } // namespace
@@ -282,14 +310,29 @@ SparseGrid SparseGrid::Translated(int32_t dx, int32_t dy) const {
         return result;
     }
 
-    for (const auto& [k, tile_ptr] : tiles_) {
-        if (!tile_ptr || tile_ptr->IsCompletelyTransparent()) {
-            continue;
-        }
-        BlitShiftedTile(*tile_ptr, KeyToTileX(k), KeyToTileY(k), dx, dy, result);
+    TranslationSplit split;
+    split.shift_tx = FloorDivTile(dx, Tile::SIZE);
+    split.shift_ty = FloorDivTile(dy, Tile::SIZE);
+    split.split_x = dx - split.shift_tx * Tile::SIZE;
+    split.split_y = dy - split.shift_ty * Tile::SIZE;
+
+    std::vector<TranslatedTile> plan = PlanTranslation(tiles_, split);
+    const int count = static_cast<int>(plan.size());
+#if defined(_OPENMP)
+    static const int threads =
+        std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, kMaxTranslateThreads);
+    #pragma omp parallel for schedule(static) num_threads(threads) if(count >= kParallelTranslateMinTiles)
+#endif
+    for (int i = 0; i < count; ++i) {
+        BuildTranslatedTile(plan[static_cast<size_t>(i)], split);
     }
 
-    result.PruneEmptyTiles();
+    result.tiles_.reserve(plan.size());
+    for (TranslatedTile& target : plan) {
+        if (target.tile) {
+            result.tiles_.emplace(target.key, std::move(target.tile));
+        }
+    }
     return result;
 }
 

@@ -1094,6 +1094,31 @@ Medido com `move_bench_probe 2 4096` (2 camadas cheias de 4096², `-O3`, três e
 | Desfazer | 11,0–11,8 ms | 0,10–0,18 ms |
 | Pico de memória | 561 MB | 354 MB |
 
+### Mover: arraste no ritmo da tela (2026-12-23)
+
+- **Um deslocamento por quadro:** o movimento só anota a posição (`MoveTool::RequestMove`); a repintura
+  desloca as camadas (`CanvasToolDispatcher::ApplyPendingMove`). Soltar aplica o que faltava antes de gravar.
+- **Só recompõe o que está à vista:** o arraste passou a usar `MarkTilesDirty`, como o traço. Antes
+  recompunha a camada inteira a cada movimento. O que está fora espera aparecer.
+- **`SparseGrid::Translated` por ladrilho de destino:** escreve cada um uma vez, sem zerar antes
+  (`Tile::Uninitialized`), com até 4 threads a partir de 32 ladrilhos. Ladrilho que fica vazio é descartado
+  sem esvaziar a reserva de buffers: com borda vazia (todo desenho comum) ela era jogada fora a cada
+  movimento. Vale também para a seleção e as setas.
+
+`move_window_probe` (nova; a tela de verdade, offscreen, processador), 3 camadas, folha 4096², mediana de
+três rodadas alternadas, ms. "Rajada" = 8 movimentos antes de um quadro, por movimento:
+
+| Caso | evento antes → depois | rajada antes → depois | soltar antes → depois |
+|---|---|---|---|
+| Cheia, 25% | 42,3 → 30,5 | 34,5 → 3,4 | 11,2 → 10,3 |
+| Cheia, 100% | 35,1 → 17,5 | 35,4 → 2,3 | 6,9 → 3,0 |
+| Desenho, 25% | 19,2 → 11,2 | 17,0 → 1,4 | 5,1 → 4,4 |
+| Desenho, 100% | 17,7 → 8,9 | 16,8 → 1,2 | 3,1 → 2,8 |
+
+Só a ferramenta (`move_bench_probe 2 4096`): 12,6–12,9 → 8,4–8,5 ms, mesmos hashes. Testes: pixel a pixel e
+posição anotada em `MoveTool`; tela igual à recomposta do zero em `GroupGesturesUi` [2b] (também com
+`DRAW_GPU_VIEW=1`, à mão). Suíte 74/74. Não conferido com caneta, nem no Windows.
+
 ### Revisão de otimização (2026-12-12, medida)
 
 - **Expandir/encolher seleção com canto redondo** (`core/selection_morph.cpp`): o quadrado de

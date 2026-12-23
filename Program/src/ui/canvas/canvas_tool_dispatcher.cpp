@@ -267,10 +267,8 @@ bool CanvasToolDispatcher::DispatchToolMove(CanvasWidget& w, Vec2 c_pos, bool is
 
     // O mouse nao marca is_mouse_drawing_ para o mover: vale o estado da propria ferramenta.
     if (w.active_tool_id_ == ToolId::Move && (is_dragging || w.move_tool_.IsActive())) {
-        std::vector<std::pair<int32_t, int32_t>> dirty;
-        if (w.move_tool_.MouseMove(*w.canvas_, c_pos, dirty)) {
-            w.UpdateCompositeTiles(dirty);
-            w.update();
+        if (w.move_tool_.RequestMove(c_pos)) {
+            w.update();   // o deslocamento sai na repintura (ApplyPendingMove)
             emit w.strokeUpdated();
         }
         return true;
@@ -285,18 +283,26 @@ bool CanvasToolDispatcher::DispatchToolMove(CanvasWidget& w, Vec2 c_pos, bool is
     return false;
 }
 
+void CanvasToolDispatcher::ApplyPendingMove(CanvasWidget& w) {
+    std::vector<std::pair<int32_t, int32_t>> dirty;
+    if (w.canvas_ && w.move_tool_.ApplyRequestedMove(*w.canvas_, dirty)) {
+        w.MarkTilesDirty(dirty);
+    }
+}
+
 bool CanvasToolDispatcher::DispatchToolRelease(CanvasWidget& w, Vec2 c_pos) {
     if (w.bucket_gesture_.active) {
         return CanvasBucketHandler::Release(w, c_pos);
     }
 
     if (w.active_tool_id_ == ToolId::Move) {
+        ApplyPendingMove(w);
+        w.update();   // também quando o arraste volta ao ponto de partida e nada é gravado
         std::vector<std::pair<int32_t, int32_t>> dirty;
         if (w.move_tool_.MouseRelease(*w.canvas_, w.History(), dirty)) {
             w.CoopSubmitMoves(w.coop_move_before_);
             w.coop_move_before_.clear();
-            w.UpdateCompositeTiles(dirty);
-            w.update();
+            w.MarkTilesDirty(dirty);
             emit w.historyChanged();
             emit w.strokeUpdated();
             emit w.strokeFinished();

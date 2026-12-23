@@ -21,6 +21,9 @@ public:
     static bool DispatchToolPress(CanvasWidget& w, Vec2 c_pos, QPoint screen_pt, Qt::KeyboardModifiers mods);
     static bool DispatchToolMove(CanvasWidget& w, Vec2 c_pos, bool is_dragging);
     static bool DispatchToolRelease(CanvasWidget& w, Vec2 c_pos);
+    // Arraste do Mover: desloca as camadas até a última posição do ponteiro. Chamado uma vez por
+    // repintura, para vários movimentos entre dois quadros custarem um deslocamento só.
+    static void ApplyPendingMove(CanvasWidget& w);
 
 private:
     static bool ApplyBucketToolFill(CanvasWidget& w, Vec2 c_pos);

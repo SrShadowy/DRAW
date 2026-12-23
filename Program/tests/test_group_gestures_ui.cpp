@@ -181,6 +181,44 @@ void TestMoveGroupByMouse() {
     }
 }
 
+// A tela de agora tem de ser a mesma de recompor tudo do zero.
+void AssertScreenIsFresh(Rig& r) {
+    const QImage shown = r.widget->grab().toImage();
+    r.widget->RecompositeAll();
+    assert(shown == r.widget->grab().toImage());
+}
+
+// O arraste desloca as camadas na repintura e só recompõe o que está à vista; o resto espera.
+void TestMoveDragKeepsScreenFresh() {
+    std::cout << "[2b] a tela durante e depois do arraste = recompor do zero, tambem fora da vista..." << std::endl;
+    Rig r;
+    r.Activate(r.group);
+    r.widget->SetActiveTool(ToolId::Move);
+    r.widget->SetZoom(4.0f);   // parte dos ladrilhos fica fora da vista
+    const SparseGrid start = r.l1->Grid();
+    const QImage before = r.widget->grab().toImage();
+    const auto drag_to = [&r](double x, double y) {
+        r.Mouse(QEvent::MouseMove, r.Screen(x, y), Qt::LeftButton);
+    };
+
+    r.Mouse(QEvent::MouseButtonPress, r.Screen(100, 100), Qt::LeftButton);
+    drag_to(160, 170);
+    const QImage during = r.widget->grab().toImage();
+    assert(during != before);
+    assert(SameGrid(r.l1->Grid(), start.Translated(60, 70)));
+    AssertScreenIsFresh(r);
+    drag_to(100, 100);   // volta ao ponto de partida e solta antes de qualquer repintura
+    r.Mouse(QEvent::MouseButtonRelease, r.Screen(100, 100), Qt::NoButton);
+    assert(SameGrid(r.l1->Grid(), start));
+    assert(r.widget->grab().toImage() == before);
+
+    r.Drag(Vec2(100, 100), Vec2(140, 60));   // nenhuma repintura entre os movimentos
+    assert(SameGrid(r.l1->Grid(), start.Translated(40, -40)));
+    r.widget->grab();
+    r.widget->SetZoom(1.0f);   // o que tinha ficado fora aparece agora
+    AssertScreenIsFresh(r);
+}
+
 void TestNudgeSelectedLayers() {
     std::cout << "[3] setas movem as camadas selecionadas no painel; oculta viaja, bloqueada fica..." << std::endl;
     Rig r;
@@ -373,6 +411,7 @@ int main(int argc, char* argv[]) {
 
     TestHiddenTopGroupOnScreen();
     TestMoveGroupByMouse();
+    TestMoveDragKeepsScreenFresh();
     TestNudgeSelectedLayers();
     TestTransformGroupMatchesLayerByLayer();
     TestTransformGroupCancelRestores();

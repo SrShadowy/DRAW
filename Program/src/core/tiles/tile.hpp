@@ -27,6 +27,10 @@ public:
     static void SetPooledBufferLimit(size_t limit) noexcept;
 
     Tile() noexcept;
+    // Ladrilho com os pixels por escrever (lixo da reserva): só para quem escreve TODOS antes de
+    // qualquer leitura. Poupa zerar 256 KB que serão cobertos.
+    struct Uninitialized {};
+    explicit Tile(Uninitialized) noexcept;
     ~Tile() noexcept;
 
     Tile(Tile&& other) noexcept;

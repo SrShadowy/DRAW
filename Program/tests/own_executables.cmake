@@ -117,6 +117,12 @@ target_include_directories(move_bench_probe PRIVATE ${DRAW_SRC})
 target_link_libraries(move_bench_probe PRIVATE draw_engine)
 set_target_properties(move_bench_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 
+# Sonda de medição do Mover na tela de verdade (não é teste do CTest): deslocar, compor e pintar.
+add_executable(move_window_probe move_window_probe.cpp)
+target_include_directories(move_window_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(move_window_probe PRIVATE draw_ui)
+set_target_properties(move_window_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+
 # Sonda de medição da tela (não é teste do CTest): montar a vista do canvas pelo caminho de sempre
 # contra a placa de vídeo (CanvasGpuView), com a diferença entre as duas imagens.
 add_executable(view_bench_probe view_bench_probe.cpp)
@@ -162,6 +168,7 @@ add_test(NAME ProbesSmoke COMMAND ${CMAKE_COMMAND}
     -DPROBE_STROKE_WINDOW=$<TARGET_FILE:stroke_window_probe>
     -DPROBE_BRUSH_COST=$<TARGET_FILE:brush_cost_probe>
     -DPROBE_MOVE_BENCH=$<TARGET_FILE:move_bench_probe>
+    -DPROBE_MOVE_WINDOW=$<TARGET_FILE:move_window_probe>
     -DPROBE_LIQUIFY_BENCH=$<TARGET_FILE:liquify_bench_probe>
     -DPROBE_COOP_COMMIT_SIZE=$<TARGET_FILE:coop_commit_size_probe>
     -DPROBE_COOP_DETERMINISM=$<TARGET_FILE:coop_determinism_probe>

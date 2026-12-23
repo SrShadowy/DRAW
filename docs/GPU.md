@@ -291,7 +291,7 @@ testada.
   `LayerSandwich`, `PerfMonitor`.
 - Sondas de medição (as rodadas longas continuam fora do CTest): `view_bench_probe`,
   `stamp_gpu_probe`, `oil_gpu_bench_probe`, `stroke_window_probe`, `brush_cost_probe`,
-  `move_bench_probe`, `liquify_bench_probe` e as probes de coop. `ProbesSmoke` (uma entrada do
+  `move_bench_probe`, `move_window_probe`, `liquify_bench_probe` e as probes de coop. `ProbesSmoke` (uma entrada do
   CTest, `Program/tests/probes_smoke.cmake`) executa todas num cenário mínimo (`--smoke` ou
   argumentos pequenos) e falha se alguma deixou de abrir ou de aceitar os argumentos.
 - `GpuDab` é organizado em funções nomeadas (shaders, pincel fora do acelerador, dedo, mistura na

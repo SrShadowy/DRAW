@@ -47,6 +47,80 @@ void TestSparseGridTranslatedArbitrary() {
     std::cout << "  -> OK!" << std::endl;
 }
 
+// A translação monta cada ladrilho de destino direto das origens, sem zerar antes: buraco entre
+// ladrilhos, borda vazia e deslocamento negativo têm de sair iguais ao pixel a pixel. O número de
+// ladrilhos passa do limite que liga as threads.
+void TestSparseGridTranslatedMatchesPixels() {
+    std::cout << "[Teste 2b] Translated igual ao deslocamento pixel a pixel..." << std::endl;
+    constexpr int kTiles = 8;
+    constexpr int kSide = kTiles * Tile::SIZE;
+    constexpr int kReach = 2 * Tile::SIZE;   // folga maior que os deslocamentos
+    SparseGrid grid;
+    for (int ty = 0; ty < kTiles; ++ty) {
+        for (int tx = 0; tx < kTiles; ++tx) {
+            if ((tx + ty) % 5 == 4) {
+                continue;   // buraco: destino com menos de quatro origens
+            }
+            Color32* data = grid.GetOrCreateTile(tx, ty)->Data();
+            const int from = tx == kTiles - 1 ? Tile::SIZE / 2 : 0;   // coluna da borda meio vazia
+            for (int i = 0; i < static_cast<int>(Tile::PIXEL_COUNT); ++i) {
+                if (i % Tile::SIZE >= from) {
+                    data[i] = Color32(uint8_t(i), uint8_t(i >> 8), uint8_t(tx * 16 + ty), 255);
+                }
+            }
+        }
+    }
+    const std::pair<int, int> offsets[] = {{35, 45}, {-3, 7}, {-300, -1}, {256, 5}, {-9, -256}, {200, 0}};
+    for (const auto& [dx, dy] : offsets) {
+        // Duas vezes: a segunda usa buffers da reserva, com os pixels de antes.
+        for (int round = 0; round < 2; ++round) {
+            const SparseGrid shifted = grid.Translated(dx, dy);
+            for (int y = -kReach; y < kSide + kReach; y += 3) {
+                for (int x = -kReach; x < kSide + kReach; ++x) {
+                    assert(shifted.GetPixel(x, y) == grid.GetPixel(x - dx, y - dy));
+                }
+            }
+            for (const auto& [key, tile] : shifted.Tiles()) {
+                assert(!tile->IsCompletelyTransparent());
+            }
+        }
+    }
+    std::cout << "  -> OK!" << std::endl;
+}
+
+// Vários movimentos anotados viram um deslocamento só, o do último.
+void TestRequestedMoveAppliesLast() {
+    std::cout << "[Teste 4b] MoveTool no ritmo da tela: vale a ultima posicao..." << std::endl;
+    Canvas canvas(400, 400);
+    HistoryManager history;
+    Layer* l = canvas.ActiveLayer();
+    const Color32 ink(255, 128, 0, 255);
+    l->Grid().SetPixel(80, 80, ink);
+    MoveTool tool;
+    std::vector<std::pair<int32_t, int32_t>> dirty;
+    assert(tool.MousePress(canvas, Vec2(100, 100)));
+    assert(tool.RequestMove(Vec2(110, 100)));
+    assert(tool.RequestMove(Vec2(130, 150)));
+    assert(!tool.RequestMove(Vec2(130, 150)));
+    assert(l->Grid().GetPixel(80, 80) == ink);   // ainda não andou
+    assert(tool.ApplyRequestedMove(canvas, dirty));
+    assert(!tool.ApplyRequestedMove(canvas, dirty));
+    assert(l->Grid().GetPixel(110, 130) == ink);
+
+    assert(tool.RequestMove(Vec2(100, 100)));    // volta ao ponto de partida
+    assert(tool.ApplyRequestedMove(canvas, dirty));
+    assert(l->Grid().GetPixel(80, 80) == ink);
+    assert(!tool.MouseRelease(canvas, history, dirty));
+    assert(!history.CanUndo());
+
+    assert(tool.MousePress(canvas, Vec2(100, 100)));
+    assert(tool.RequestMove(Vec2(120, 100)));
+    tool.Cancel(canvas, dirty);                  // o que faltava é descartado
+    assert(l->Grid().GetPixel(80, 80) == ink);
+    assert(!tool.ApplyRequestedMove(canvas, dirty));
+    std::cout << "  -> OK!" << std::endl;
+}
+
 void TestSparseGridNegativeCoordinates() {
     std::cout << "[Teste 3] SparseGrid::Translated para coordenadas negativas e volta..." << std::endl;
     SparseGrid grid;
@@ -167,11 +241,13 @@ int main(int, char**) {
     std::cout << "=== Executando Suíte de Testes da Ferramenta de Mover ===" << std::endl;
     TestSparseGridTranslatedAligned();
     TestSparseGridTranslatedArbitrary();
+    TestSparseGridTranslatedMatchesPixels();
+    TestRequestedMoveAppliesLast();
     TestSparseGridNegativeCoordinates();
     TestMoveToolInteractiveUndoRedo();
     TestMoveToolNudge();
     TestMoveSelectionUndoRedo();
     TestSelectionTranslate();
-    std::cout << "=== Todos os 7 testes da Ferramenta de Mover PASSARAM com sucesso! ===" << std::endl;
+    std::cout << "=== Todos os 9 testes da Ferramenta de Mover PASSARAM com sucesso! ===" << std::endl;
     return 0;
 }

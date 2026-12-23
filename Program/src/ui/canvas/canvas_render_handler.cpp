@@ -5,6 +5,7 @@
 #include "canvas_overlay_renderer.hpp"
 #include "canvas_linework_handler.hpp"
 #include "canvas_stroke_handler.hpp"
+#include "canvas_tool_dispatcher.hpp"
 #include "../qt_bridge/renderer_qt_adapter.hpp"
 #include "../../core/base/types.hpp"
 #include "../../core/layers/layer_tree.hpp"
@@ -215,6 +216,7 @@ void CanvasRenderHandler::Paint(CanvasWidget& w, QPaintEvent* event, QWidget& de
     // 1. Durante o traço de pintura ativo:
     // Renderiza DIRETAMENTE no widget apenas a região suja do dab (Cirurgia A).
     // Jamais reconstrói a imagem da tela inteira durante o traço (0.11 ms vs 15.5 ms).
+    CanvasToolDispatcher::ApplyPendingMove(w);
     FlushPendingDirtyTiles(w);
     const bool on_surface = w.gpu_surface_ != nullptr && PaintOnSurface(w, painter, repaint_rect);
     if (!on_surface && w.brush_engine_.IsInStroke()) {

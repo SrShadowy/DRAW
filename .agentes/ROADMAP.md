@@ -934,11 +934,11 @@ de 2026)".
     camada que não usam transação; teto de memória com volta para o caminho de sempre; cancelar;
     forma automática, simetria, máscara, régua e sala; recortar a silhueta na folha; passar um
     verificador de corrida de threads.
-- [ ] **Mover livre** (resto da rodada de 2026-12-21, ver `done.md`): o arraste livre ainda zera e
-  copia todos os ladrilhos a cada evento (~7 ms por camada de 4096×4096). Candidatos: não zerar o
-  ladrilho de destino que será coberto por inteiro; refazer só no ritmo da tela. O ganho do
-  Ctrl+T com ladrilhos divididos não foi medido à parte. Se o arraste for interrompido sem soltar
-  nem cancelar, o teto da reserva de buffers fica alto até o próximo arraste terminar.
+- [ ] **Mover livre** (arraste no ritmo da tela entregue em 2026-12-23, ver `done.md`): sobra o
+  custo de 3 camadas cheias de 4096² com a folha inteira à vista (~30 ms por quadro: deslocar e
+  recompor). O ganho do Ctrl+T com ladrilhos divididos não foi medido à parte. Se o arraste for
+  interrompido sem soltar nem cancelar, o teto da reserva de buffers fica alto até o próximo
+  arraste terminar.
 - [ ] **F20, Dedo e Desfoque sobre área vazia** (corrigido em 2026-12-15): o tempo do traço não
   foi medido. Ficaram de fora: dedo com mistura perceptual/pigmento ou tinta própria, e dedo que
   já carregou tinta e entrou no vazio (o patch dilui mas nunca zera).
