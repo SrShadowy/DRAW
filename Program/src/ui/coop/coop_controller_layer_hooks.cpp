@@ -44,6 +44,8 @@ LayerPanelWidget::CoopLayerHooks CoopController::BuildLayerPanelHooks() {
             session_->RequestAddLayer(name, above_layer_id, LayerType::VectorLinework);
         }
     };
+    layer_hooks.allow_edit = [this](int layer_id) { return AllowStroke(layer_id); };
+    layer_hooks.mask_edited = [this](const HistoryItem& step) { SubmitMaskEdit(step); };
     layer_hooks.notify_blocked = [this](const QString& what) {
         NotifyThrottled(QString("\"%1\" ainda não sincroniza na sala.").arg(what));
     };

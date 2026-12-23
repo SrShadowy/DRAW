@@ -81,6 +81,9 @@ void CoopController::FillPastedLayer(int layer_id) {
     tx.CaptureOldTiles(layer_id, old_tiles);
     tx.Commit();
     canvas->CoopSubmitTransaction(tx);
+    if (content->HasMask()) {
+        FillPastedMask(*content, *layer);   // o mesmo gesto dos pixels
+    }
     canvas->RecompositeAll();
 }
 

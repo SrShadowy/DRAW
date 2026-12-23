@@ -91,6 +91,9 @@ private:
     // Colar/soltar imagem (coop_controller_paste.cpp).
     void PasteLayer(const std::shared_ptr<Layer>& content);
     void FillPastedLayer(int layer_id);
+    void FillPastedMask(const Layer& content, Layer& layer);
+    // F25: a máscara desta camada acabou de ser editada aqui; `step` é o passo que ficou no histórico.
+    void SubmitMaskEdit(const HistoryItem& step);
     [[nodiscard]] QString NickOf(uint16_t peer_id) const;
     // F9a: grava apelido (e, ao entrar, o ultimo endereco) em settings.bin.
     void PersistCoopIdentity(bool with_address);
@@ -117,6 +120,7 @@ private:
     QElapsedTimer notify_throttle_;
     QString last_notice_;
     uint32_t local_stroke_ref_ = 0;
+    int32_t local_stroke_plane_ = -1;   // a camada do traço ou a máscara dela (coop_plane.hpp)
     QTimer layer_edit_timer_;   // junta rajadas (arrastar o slider de opacidade) num pedido
     std::vector<QMetaObject::Connection> panel_connections_;
     bool applying_layer_change_ = false;

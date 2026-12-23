@@ -4,6 +4,8 @@
 #include "coop_controller.hpp"
 #include "../canvas/canvas_busy_overlay.hpp"
 #include "coop_dialogs.hpp"
+#include "../../brush/brush_tile_stamper.hpp"
+#include "../../net/coop_plane.hpp"
 #include "../main_window/startmain.h"
 #include "../../net/coop_host.hpp"
 
@@ -13,10 +15,20 @@ namespace Draw {
 
 namespace {
 constexpr int kNoticeMs = 5000;
+// Prévia do traço de outro participante numa máscara (RGBA): a cor da tinta dele não aparece no
+// desenho, então a linha vai no vermelho com que a máscara é mostrada (canvas_mask_overlay).
+constexpr quint32 kMaskStrokePreview = 0xEB2D3C82;
+constexpr double kMaskRevealsBelow = 128;   // cor que esconde menos que isto aparece como borracha
 constexpr int kCoopOkNoticeMs = 3000;
 constexpr int kCoopWarnNoticeMs = 4500;
 constexpr int kCoopStallNoticeMs = 6000;
 constexpr int kCoopErrorNoticeMs = 6000;
+// Pintar de claro na máscara mostra de novo: para quem assiste, é um traço de borracha.
+bool RevealsMask(quint32 rgba) {
+    const QColor c = QColor::fromRgb(static_cast<QRgb>(rgba >> 8));
+    return MaskHideForColor(Color32(static_cast<uint8_t>(c.red()), static_cast<uint8_t>(c.green()),
+                                    static_cast<uint8_t>(c.blue()), 255)) < kMaskRevealsBelow;
+}
 constexpr qint64 kRepeatNoticeMs = 1500;   // mesmo aviso repetido (cada movimento do mouse) nao inunda
 
 QString DescribeLayerRefusal(Coop::RoomMode mode) {
@@ -41,9 +53,12 @@ void CoopController::AttachParticipantToggle(QAction* act, uint16_t peer_id, boo
 
 void CoopController::AttachEditSession(Coop::CoopSession* session) {
     connect(session, &Coop::CoopSession::remoteStrokeBegan, this,
-            [this](quint16 author, quint32 ref, int, double size_px, quint32 rgba, bool is_eraser,
+            [this](quint16 author, quint32 ref, int plane, double size_px, quint32 rgba, bool is_eraser,
                    const StrokeCopies& copies) {
-                window_.GetCanvasWidget()->CoopStrokes().Begin(author, ref, size_px, rgba, is_eraser, copies);
+                const bool on_mask = Coop::IsMaskPlane(plane);
+                const quint32 shown = on_mask ? kMaskStrokePreview : rgba;
+                const bool erases = is_eraser || (on_mask && RevealsMask(rgba));
+                window_.GetCanvasWidget()->CoopStrokes().Begin(author, ref, size_px, shown, erases, copies);
                 RepaintIfShowingSession();
             });
     connect(session, &Coop::CoopSession::remoteStrokePoints, this,
@@ -73,9 +88,11 @@ void CoopController::InstallEditHooks() {
             // F41f: com simetria, as cópias vão no começo do traço e a sala acompanha os
             // retratos do gesto inteiro.
             const CanvasWidget* canvas = window_.GetCanvasWidget();
+            const Layer* layer = session_canvas_->FindLayerById(layer_id);
+            local_stroke_plane_ = layer && layer->PaintsOnMask() ? Coop::MaskPlaneOf(layer_id) : layer_id;
             local_stroke_ref_ =
-                session_->BeginLocalStroke(layer_id, params, color, first, canvas->LiveStrokeCopies());
-            session_->TrackLocalStroke(local_stroke_ref_, layer_id, &canvas->LiveStrokeOldTiles());
+                session_->BeginLocalStroke(local_stroke_plane_, params, color, first, canvas->LiveStrokeCopies());
+            session_->TrackLocalStroke(local_stroke_ref_, local_stroke_plane_, &canvas->LiveStrokeOldTiles());
         }
     };
     hooks.stroke_point = [this](const StrokePoint& point) {
@@ -83,11 +100,11 @@ void CoopController::InstallEditHooks() {
             session_->AddLocalPoint(local_stroke_ref_, point);
         }
     };
-    hooks.stroke_end = [this](int layer_id, const Coop::OldTiles& old_tiles) {
+    hooks.stroke_end = [this](int /*layer_id*/, const Coop::OldTiles& old_tiles) {
         if (session_ && local_stroke_ref_ != 0) {
             const ToolId tool = window_.GetCanvasWidget()->ActiveToolId();
             session_->NameNextEdit(ToolCategoryShortName(GetToolCategory(tool)));
-            session_->EndLocalStroke(local_stroke_ref_, layer_id, old_tiles);
+            session_->EndLocalStroke(local_stroke_ref_, local_stroke_plane_, old_tiles);
         }
         local_stroke_ref_ = 0;
     };
