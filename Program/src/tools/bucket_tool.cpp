@@ -1,4 +1,5 @@
 #include "bucket_tool.hpp"
+#include "write_target.hpp"
 #include "bucket_detect.hpp"
 #include "bucket_fill_mask.hpp"
 #include "bucket_fill_writer.hpp"
@@ -71,6 +72,7 @@ RectI BucketTool::Fill(Canvas& canvas,
     if (!layer) {
         return RectI();
     }
+    const WriteTarget target = WriteTarget::Of(*layer);
 
     if (start_x < 0 || start_x >= canvas.Width() || start_y < 0 || start_y >= canvas.Height()) {
         return RectI();
@@ -93,15 +95,17 @@ RectI BucketTool::Fill(Canvas& canvas,
     std::optional<FillMask> mask;
     {
         BucketDetectionSource source(canvas, opts.source);
-        mask = DetectConnected(source, sel, bounds, opts, start_x, start_y, fill_color);
+        // A região sai do desenho também quando se pinta na máscara; "já está desta cor" só vale nos pixels.
+        mask = DetectConnected(source, sel, bounds, opts, start_x, start_y,
+                               target.is_mask ? std::nullopt : std::optional<Color32>(fill_color));
     }
     if (!mask) {
         return RectI();
     }
 
     const FillMask region = MorphFillMask(*mask, opts.expand_px);
-    const RectI dirty = WriteBucketRegion(layer->Grid(), sel, region, fill_color, opts.antialias,
-                                          layer->IsLockTransparency(), opts.expand_px > 0, out_old_tiles);
+    const RectI dirty = WriteBucketRegion(target.grid, sel, region, target.Ink(fill_color), opts.antialias,
+                                          target.lock_alpha, opts.expand_px > 0, out_old_tiles);
     if (out_region) {
         *out_region = region;
     }
@@ -114,6 +118,7 @@ RectI BucketTool::FillLasso(Canvas& canvas, const std::vector<Vec2>& lasso, Colo
     if (!layer || lasso.size() < kMinLassoPoints) {
         return RectI();
     }
+    const WriteTarget target = WriteTarget::Of(*layer);
     BucketSettings opts = options;
     UserSettingsBucketIO::Sanitize(opts);
     // Fechar vãos só vale no laço com "Fechar formas abertas" ligado (as áreas vedadas de uma vez só).
@@ -190,8 +195,8 @@ RectI BucketTool::FillLasso(Canvas& canvas, const std::vector<Vec2>& lasso, Colo
         }
     }
     const FillMask region = MorphFillMask(paint, opts.expand_px);
-    return WriteBucketRegion(layer->Grid(), sel, region, fill_color, opts.antialias,
-                             layer->IsLockTransparency(), opts.expand_px > 0, out_old_tiles);
+    return WriteBucketRegion(target.grid, sel, region, target.Ink(fill_color), opts.antialias,
+                             target.lock_alpha, opts.expand_px > 0, out_old_tiles);
 }
 
 RectI BucketTool::FillShape(Canvas& canvas, const std::vector<Vec2>& outline, Color32 fill_color,
@@ -200,12 +205,13 @@ RectI BucketTool::FillShape(Canvas& canvas, const std::vector<Vec2>& outline, Co
     if (!layer || outline.size() < kMinLassoPoints) {
         return RectI();
     }
+    const WriteTarget target = WriteTarget::Of(*layer);
     const Selection& sel = canvas.GetSelection();
-    const bool lock_alpha = layer->IsLockTransparency();
+    const bool lock_alpha = target.lock_alpha;
     if (antialias) {
         const PolygonCoverage coverage(outline, RectI(0, 0, canvas.Width(), canvas.Height()));
         const auto row = [&coverage](int32_t y, std::vector<uint8_t>& out) { coverage.Row(y, out); };
-        return WriteBucketCoverage(layer->Grid(), sel, coverage.Bounds(), row, fill_color, lock_alpha,
+        return WriteBucketCoverage(target.grid, sel, coverage.Bounds(), row, target.Ink(fill_color), lock_alpha,
                                    out_old_tiles);
     }
     Selection shape;
@@ -217,7 +223,7 @@ RectI BucketTool::FillShape(Canvas& canvas, const std::vector<Vec2>& outline, Co
     if (sel.HasSelection()) {
         region.IntersectWith(MaskFromSelection(sel, shape.Bounds()));
     }
-    return WriteBucketRegion(layer->Grid(), sel, region, fill_color, /*antialias=*/false, lock_alpha,
+    return WriteBucketRegion(target.grid, sel, region, target.Ink(fill_color), /*antialias=*/false, lock_alpha,
                              /*grew=*/false, out_old_tiles);
 }
 

@@ -1,4 +1,5 @@
 #include "gradient_tool.hpp"
+#include "write_target.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -74,8 +75,11 @@ RectI GradientTool::Apply(Canvas& canvas, Vec2 start, Vec2 end,
     }
     double radius = std::sqrt(len_sq);
 
-    SparseGrid& grid = layer->Grid();
-    bool lock_alpha = layer->IsLockTransparency();
+    const WriteTarget target = WriteTarget::Of(*layer);
+    SparseGrid& grid = target.grid;
+    const bool lock_alpha = target.lock_alpha;
+    start_color = target.Ink(start_color);
+    end_color = target.Ink(end_color);
     const Selection& sel = canvas.GetSelection();
 
     RectI apply_bounds(0, 0, w, h);
@@ -118,6 +122,9 @@ RectI GradientTool::Apply(Canvas& canvas, Vec2 start, Vec2 end,
                              start_x, end_x, start_y, end_y,
                              start, dx, dy, len_sq, radius, start_color, end_color, type);
         }
+    }
+    if (target.is_mask) {
+        grid.PruneEmptyTiles();
     }
 
     return apply_bounds;

@@ -46,11 +46,15 @@ void CoopHost::HandleLayerEditRequest(Peer& peer, const Frame& frame) {
 
 void CoopHost::ExecuteMergeDown(uint16_t peer, uint32_t client_ref, int32_t layer_id,
                                 std::optional<RejectedReason>& rejection) {
-    const auto commit = authority_->MergeDown(peer, client_ref, layer_id, rejection);
+    std::optional<CommitResult> mask_commit;
+    const auto commit = authority_->MergeDown(peer, client_ref, layer_id, rejection, &mask_commit);
     if (!commit) {
         return;
     }
     BroadcastCommit(*commit);   // pixels da de baixo primeiro (seq menor); depois some a de cima
+    if (mask_commit) {
+        BroadcastCommit(*mask_commit);
+    }
     PublishLayerTree();
     emit layersChanged(peer == kHostPeerId ? commit->header.layer_id : -1);
 }
@@ -68,6 +72,9 @@ void CoopHost::ExecuteDuplicate(uint16_t peer, uint32_t client_ref, int32_t laye
         BroadcastLineworkState(*copy, peer, client_ref);   // ...e o modelo vetorial (C3b)
     }
     BroadcastCommit(authority_->ContentCommit(peer, client_ref, CommitKind::LayerCopy, *copy));   // ...e os pixels
+    if (copy_layer && copy_layer->HasMask()) {
+        BroadcastCommit(authority_->ContentCommit(peer, client_ref, CommitKind::LayerCopy, MaskPlaneOf(*copy)));
+    }
     emit layersChanged(peer == kHostPeerId ? *copy : -1);
     emit ownersChanged();
 }

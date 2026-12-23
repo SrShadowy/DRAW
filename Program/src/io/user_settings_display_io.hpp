@@ -14,12 +14,15 @@ inline constexpr uint8_t kDefaultGpuView = 0;
 inline constexpr uint8_t kDefaultGpuStamp = 0;
 
 struct DisplaySettings {
-    // BETA: a placa de vídeo desenha a vista do canvas (zoom abaixo de 100% e vista girada). O
-    // documento não muda: os pixels gravados, o histórico e a sala continuam vindo do motor.
+    // BETA: a placa de vídeo desenha a vista do canvas direto na janela (lida antes de o programa
+    // abrir; ligada no meio da sessão, só ajuda abaixo de 100% ou girada). O documento não
+    // muda: os pixels gravados, o histórico e a sala continuam vindo do motor.
     bool gpu_view = (kDefaultGpuView != 0);
     // BETA: a placa de vídeo faz o carimbo do dedo com mistura (o Óleo Real e parentes). O pixel
     // gravado muda um pouco em relação ao do processador (ver brush/dab_accelerator.hpp).
     bool gpu_stamp = (kDefaultGpuStamp != 0);
+    // F25: mostrar em vermelho no canvas o que a máscara esconde, enquanto se pinta nela.
+    bool mask_tint = true;
 
     bool operator==(const DisplaySettings&) const = default;
 };

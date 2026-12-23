@@ -1,3 +1,6 @@
+#include <chrono>
+#include <cstdio>
+static double TmpNow(){return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();}
 #include "gpu_layer_session.hpp"
 
 #if QT_CONFIG(opengl)
@@ -220,10 +223,12 @@ void LayerSession::Flush() {
         return;
     }
     const Box box = pending_;
+    const double a0=TmpNow(); gl_->glFinish(); const double a1=TmpNow();
     readback_.resize(static_cast<size_t>(box.Width()) * box.Height() * kBytesPerPixel);
     gl_->glBindFramebuffer(GL_FRAMEBUFFER, layer_target_.Id());
     gl_->glReadPixels(box.x0, box.y0, box.Width(), box.Height(), GL_RGBA, GL_UNSIGNED_BYTE, readback_.data());
     Settings::CountReadback(readback_.size());
+    const double a2=TmpNow();
     const size_t row_bytes = static_cast<size_t>(box.Width()) * kBytesPerPixel;
     // Cada ladrilho recebe o seu trecho da caixa lida; um não depende do outro, então a cópia vai em
     // paralelo. Medido em 2026-12-21 (folha 9999², Óleo Real 5000 px, ~400 ladrilhos por volta): a
@@ -252,10 +257,11 @@ void LayerSession::Flush() {
     }
     ahead_.clear();
     pending_ = Box{};
+    std::fprintf(stderr,"TMP flush finish %.1f read %.1f copy %.1f MB %.1f\n",a1-a0,a2-a1,TmpNow()-a2,readback_.size()/1e6);
 }
 
 bool LayerSession::BeginResident(const Canvas& canvas, const Layer& layer) {
-    resident_ = stroke_view_->Begin(canvas, layer);
+    resident_ = stroke_view_->Begin(canvas, layer, TextureBytes() + Settings::TextureBytes(Front::View));
     return resident_;
 }
 
@@ -268,10 +274,21 @@ void LayerSession::PaintResidentOver(QPainter& painter, const Canvas& canvas, co
     stroke_view_->PaintOver(painter, canvas, view, logical_size, screen_rect, layer);
 }
 
+void LayerSession::PaintResidentOnSurface(const SurfaceTarget& surface, const Canvas& canvas, const ViewState& view,
+                                          QSize logical_size, double device_pixel_ratio, const QRect& screen_rect) {
+    if (!resident_) {
+        return;
+    }
+    const GpuStrokeView::ResidentLayer layer{layer_.Id(), sheet_w_, sheet_h_, &ahead_};
+    stroke_view_->PaintOnSurface(surface, canvas, view, logical_size, device_pixel_ratio, screen_rect, layer);
+}
+
 void LayerSession::End() {
     Flush();
     if (resident_) {
+        const double e0=TmpNow();
         stroke_view_->End();
+        std::fprintf(stderr,"TMP soltar texturas do traco %.1f\n",TmpNow()-e0);
         resident_ = false;
     }
     uploaded_.clear();

@@ -1,6 +1,8 @@
 #include "layer_sandwich.hpp"
 #include "renderer_layer_ref.hpp"
+#include "blend_row.hpp"
 #include "../core/layers/layer_tree.hpp"
+#include <algorithm>
 #include <unordered_set>
 #include <utility>
 
@@ -27,23 +29,14 @@ size_t IndexOf(const Canvas& canvas, const Layer& layer) noexcept {
     return canvas.LayerCount();
 }
 
-// A camada do meio tem de ser pixels puros sob mistura Normal: qualquer outra coisa muda a conta
-// que o compositor faz com ela, e o sanduíche deixaria de ser a mesma imagem.
+// A camada do meio tem de ser pixels que entram na pilha por uma conta por pixel. O contorno não é:
+// ele olha a vizinhança.
 const char* WhyLayerDoesNotFit(const Canvas& canvas, const Layer& layer) noexcept {
     if (layer.Type() == LayerType::Folder) {
         return "a camada é uma pasta";
     }
-    if (layer.Mode() != BlendMode::Normal) {
-        return "camada com modo de mesclagem";
-    }
-    if (layer.HasMask()) {
-        return "camada com máscara";
-    }
-    if (layer.IsClippingGroup()) {
-        return "camada recortada pela de baixo";
-    }
-    if (layer.HasLayerColor()) {
-        return "camada com cor de camada";
+    if (layer.PaintsOnMask()) {   // o traço não é nos pixels da camada
+        return "pintando a máscara";
     }
     if (layer.HasBorder() || RendererDetail::HasOutlinedFolderAncestor(canvas, layer)) {
         return "camada ou pasta com contorno";
@@ -51,23 +44,66 @@ const char* WhyLayerDoesNotFit(const Canvas& canvas, const Layer& layer) noexcep
     return nullptr;
 }
 
-// O que está acima só pode ser composto à parte se não olhar para baixo: mistura Normal e nenhum
-// recorte preso à camada do meio (o recorte usa o alfa dela, que muda durante o traço).
-const char* WhyAboveDoesNotFit(const Canvas& canvas, const Layer& above, size_t above_index,
-                               const Layer& middle) noexcept {
-    if (above.Mode() != BlendMode::Normal) {
-        return "camada acima com modo de mesclagem";
+constexpr uint32_t kOpaque = 255;
+
+// O modo com que o passo entra na pilha depois de composto sozinho. O limiar de 1 bit já foi
+// decidido ali (não olha para baixo): o que sobra é uma imagem comum.
+BlendMode StepMode(const Layer& layer) noexcept {
+    if (layer.Type() == LayerType::Folder || layer.Mode() == BlendMode::BinaryThreshold) {
+        return BlendMode::Normal;
     }
-    if (above.Type() != LayerType::Folder && above.IsClippingGroup() &&
-        RendererDetail::FindClippingBaseLayer(canvas, above_index) == &middle) {
-        return "camada acima recortada por esta";
+    return layer.Mode();
+}
+
+bool ClippedBy(const Canvas& canvas, size_t index, const Layer& base) noexcept {
+    const Layer* layer = canvas.GetLayer(index);
+    return layer && layer->Type() != LayerType::Folder && layer->IsClippingGroup() &&
+           RendererDetail::FindClippingBaseLayer(canvas, index) == &base;
+}
+
+// Junta a camada de cima aos passos. nullptr = coube; senão, por que não.
+const char* AddAbove(const Canvas& canvas, const Layer& above, size_t index, const Layer& middle,
+                     LayerSandwich& sandwich) {
+    SandwichStep step;
+    step.mode = StepMode(above);
+    step.clipped_to_layer = ClippedBy(canvas, index, middle);
+    step.clipped_index = index;
+    if (step.clipped_to_layer && above.HasBorder()) {
+        return "camada com contorno recortada por esta";   // o recorte entra antes do contorno
     }
+    if (step.clipped_to_layer && above.Mode() == BlendMode::BinaryThreshold) {
+        return "camada de limiar recortada por esta";   // o limiar é decidido depois do recorte
+    }
+    const bool plain = step.mode == BlendMode::Normal && !step.clipped_to_layer;
+    std::vector<SandwichStep>& steps = sandwich.above;
+    const bool joins = plain && !steps.empty() && steps.back().mode == BlendMode::Normal &&
+                       !steps.back().clipped_to_layer;
+    if (!joins) {
+        if (steps.size() == kMaxSandwichSteps) {
+            return "muitas camadas com modo de mesclagem acima";
+        }
+        steps.push_back(std::move(step));
+    }
+    std::vector<const Layer*>& layers = steps.back().layers;
+    layers.push_back(&above);
+    if (above.Type() == LayerType::Folder) {   // a pasta com contorno compõe os filhos dentro dela
+        for (size_t i = 0; i < canvas.LayerCount(); ++i) {
+            const Layer* child = canvas.GetLayer(i);
+            if (child && IsInsideFolder(canvas, *child, above.Id())) {
+                if (ClippedBy(canvas, i, middle)) {
+                    return "pasta com contorno recortada por esta";
+                }
+                layers.push_back(child);
+            }
+        }
+    }
+    sandwich.simple = sandwich.simple && plain;
     return nullptr;
 }
 
 } // namespace
 
-LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer) noexcept {
+LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer) {
     LayerSandwich sandwich;
     sandwich.layer_index = IndexOf(canvas, layer);
     if (sandwich.layer_index >= canvas.LayerCount()) {
@@ -90,6 +126,9 @@ LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer) noe
         return sandwich;
     }
     sandwich.layer_opacity = effective.opacity;
+    sandwich.layer_mode = layer.Mode();
+    sandwich.layer_covered = layer.MaskHides() || layer.IsClippingGroup();
+    sandwich.simple = layer.Mode() == BlendMode::Normal && !sandwich.layer_covered && !layer.HasLayerColor();
     for (size_t i = 0; i < canvas.LayerCount(); ++i) {
         const Layer* other = canvas.GetLayer(i);
         if (!other || other == &layer || !Shows(canvas, *other)) {
@@ -97,7 +136,7 @@ LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer) noe
         }
         // Pasta sem contorno não desenha nada por si: só os filhos contam, cada um na sua vez.
         const bool draws = other->Type() != LayerType::Folder || other->HasBorder();
-        if (!draws) {
+        if (!draws || RendererDetail::HasOutlinedFolderAncestor(canvas, *other)) {   // vem na pasta dela
             continue;
         }
         if (i < sandwich.layer_index) {
@@ -105,7 +144,7 @@ LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer) noe
             continue;
         }
         sandwich.has_above = true;
-        if (const char* why = WhyAboveDoesNotFit(canvas, *other, i, layer)) {
+        if (const char* why = AddAbove(canvas, *other, i, layer, sandwich)) {
             sandwich.why_not = why;
             return sandwich;
         }
@@ -146,6 +185,52 @@ bool ComposeSandwichAbove(const Canvas& canvas, const LayerSandwich& sandwich, i
                           std::vector<TileRef>& scratch_refs, Color32* out) {
     const LayerFilter above = SandwichAboveFilter(canvas, sandwich);
     return Renderer::ComposeTileStraight(canvas, tx, ty, above, scratch_refs, out);
+}
+
+LayerFilter SandwichStepFilter(const SandwichStep& step) {
+    return FilterFor(std::unordered_set<const Layer*>(step.layers.begin(), step.layers.end()));
+}
+
+bool ComposeSandwichStep(const Canvas& canvas, const SandwichStep& step, const LayerFilter& filter, int32_t tx,
+                         int32_t ty, std::vector<TileRef>& scratch_refs, Color32* out) {
+    if (!step.clipped_to_layer) {
+        return Renderer::ComposeTileStraight(canvas, tx, ty, filter, scratch_refs, out);
+    }
+    std::fill_n(out, Tile::PIXEL_COUNT, Color32::Transparent());
+    TileRef ref{};
+    if (!RendererDetail::MakeUnclippedLayerRef(canvas, tx, ty, step.clipped_index, *step.layers.front(), nullptr,
+                                               ref)) {
+        return false;
+    }
+    for (int32_t row = 0; row < Tile::SIZE; ++row) {
+        BlendLayerRow(ref, out, static_cast<size_t>(row) * Tile::SIZE);
+    }
+    return true;
+}
+
+void ComposeSandwichCover(const Canvas& canvas, const LayerSandwich& sandwich, int32_t tx, int32_t ty, uint8_t* out) {
+    std::fill_n(out, Tile::PIXEL_COUNT, static_cast<uint8_t>(kOpaque));
+    const Layer& layer = *canvas.GetLayer(sandwich.layer_index);
+    const Tile* mask = layer.MaskHides() ? layer.MaskGrid().GetTile(tx, ty) : nullptr;
+    if (mask) {
+        const Color32* hidden = mask->Data();
+        for (size_t i = 0; i < Tile::PIXEL_COUNT; ++i) {
+            out[i] = static_cast<uint8_t>(kOpaque - hidden[i].a);
+        }
+    }
+    if (!layer.IsClippingGroup()) {
+        return;
+    }
+    const Layer* base = RendererDetail::FindClippingBaseLayer(canvas, sandwich.layer_index);
+    const Tile* base_tile = base ? base->Grid().GetTile(tx, ty) : nullptr;
+    if (!base_tile) {   // sem base no ladrilho a camada recortada não aparece
+        std::fill_n(out, Tile::PIXEL_COUNT, uint8_t{});
+        return;
+    }
+    const Color32* clip = base_tile->Data();
+    for (size_t i = 0; i < Tile::PIXEL_COUNT; ++i) {
+        out[i] = static_cast<uint8_t>(static_cast<uint32_t>(out[i]) * clip[i].a / kOpaque);
+    }
 }
 
 } // namespace Draw

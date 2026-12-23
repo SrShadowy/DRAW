@@ -22,7 +22,7 @@ bool HasLinework(const Canvas& canvas) noexcept {
 
 } // namespace
 
-Status WriteBorderChunk(std::ostream& file, const Canvas& canvas) {
+Status WriteBorderChunk(std::ostream& file, const Canvas& canvas, bool even_if_empty) {
     std::vector<const Layer*> bordered;
     for (size_t i = 0; i < canvas.LayerCount(); ++i) {
         const Layer* layer = canvas.GetLayer(i);
@@ -30,7 +30,7 @@ Status WriteBorderChunk(std::ostream& file, const Canvas& canvas) {
             bordered.push_back(layer);
         }
     }
-    if (bordered.empty()) {
+    if (bordered.empty() && !even_if_empty) {
         return Status::Success;
     }
     if (!HasLinework(canvas)) {

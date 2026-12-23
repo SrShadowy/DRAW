@@ -3,6 +3,8 @@
 
 #include "startmain.h"
 #include "../dialogs/reference_window.h"
+#include "../layers/layer_mask_actions.hpp"
+#include "../layers/layer_panel_widget.hpp"
 #include "../canvas/floating_canvas_controller.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
 #include "../workspace/window_layout_builder.hpp"
@@ -68,6 +70,20 @@ void StartMain::SetGrayscaleView(bool on) {
 
 bool StartMain::IsGrayscaleView() const noexcept {
     return canvas_widget_ && canvas_widget_->IsGrayscaleView();
+}
+
+void StartMain::SetMaskView(Draw::MaskView view, bool on) {
+    if (!canvas_widget_ || !canvas_widget_->GetCanvas()) {
+        return;
+    }
+    if (on) {
+        Draw::LayerMaskActions::SetPaintTarget(*layer_panel_widget_, canvas_widget_->GetCanvas()->ActiveLayer(), true);
+    }
+    Draw::CanvasMaskOverlay::SetOn(*canvas_widget_, view, on);
+    if (view == Draw::MaskView::Tint) {
+        settings_store_.UpdateMaskTint(on);
+    }
+    emit maskViewChanged(view, on);
 }
 
 void StartMain::ToggleReferenceWindow() {

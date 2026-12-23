@@ -133,6 +133,8 @@ enum class ShortcutAction : uint16_t {
     ViewRotateCcw,
     ViewFloatingCanvas,
     ViewGrayscale,
+    ViewMaskTint,   // F25
+    ViewMaskOnly,   // F25
     // Camadas
     LayerNew,
     LayerNewGroup,

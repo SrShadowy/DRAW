@@ -24,14 +24,28 @@
   que sairiam (a camada nova é dela); fora isso, recusa. Na sala não entra no desfazer.
 - **Máscara de camada** (só camada raster): esconde partes da camada sem apagar os pixels. A
   máscara guarda quanto esconde; camada sem nada pintado na máscara aparece inteira.
-  - Pelo menu de contexto da camada: Criar Máscara (tudo à mostra), Criar Máscara da Seleção
-    (esconde o que está fora da seleção), Aplicar (apaga de verdade o que ela esconde) e Excluir.
-  - A linha da camada mostra o botão da máscara. Clicar nele escolhe onde o pincel pinta: na
-    máscara ou nos pixels. Na máscara, **o pincel esconde e a borracha devolve**.
+  - Pelo menu de contexto da camada, em "Máscara de Camada": criar mostrando tudo, escondendo tudo
+    ou da seleção (esconde o que está fora dela); desativar e ativar; inverter; esconder ou mostrar
+    a seleção; selecionar o que aparece; aplicar (une à camada: apaga de verdade o que ela esconde)
+    e excluir.
+  - A linha da camada mostra a miniatura da máscara (branco mostra, preto esconde). Clicar nela
+    escolhe onde o pincel pinta, com moldura azul quando é na máscara; Shift+clique desativa ou
+    ativa (X vermelho); Alt+clique mostra só a máscara.
+  - Na máscara vale o valor da cor: **preto esconde, branco revela, cinza deixa meio à mostra**; a
+    borracha revela. Balde, degradê, preencher e limpar seleção seguem a mesma regra, e a região do
+    balde continua saindo do desenho.
+  - Com o pincel na máscara, o que ela esconde aparece em vermelho no canvas. O menu Visualização
+    oculta o vermelho (`Ctrl+Shift+M`; a escolha é lembrada ao reabrir) ou troca o desenho pela máscara em cinza (`Ctrl+Alt+M`). É
+    só vista: não vai para o arquivo nem para a exportação.
+  - Desativada, a camada aparece inteira e a máscara fica guardada. O estado vai no `.draw` e no
+    `.psd`; mesclar abaixo ignora a máscara desativada.
   - Mover leva a máscara junto; mesclar abaixo leva as máscaras em conta; o conta-gotas não lê o
     que está escondido. Cada operação é um passo de desfazer.
-  - Ainda não: máscara em sala do Draw Coop, no Ctrl+T, em pasta ou Linework; balde e degradê na
-    máscara; desativar a máscara por um instante.
+  - O Ctrl+T leva a máscara junto (a prévia do gesto a mostra só ao confirmar).
+  - Numa sala do Draw Coop vale tudo isso, para quem pode editar a camada, e todos veem o resultado.
+    Pintar na camada ou na máscara, o vermelho e "só a máscara" são de cada um. Excluir ou unir a
+    máscara que outro acabou de pintar é recusado. Todos precisam da mesma versão.
+  - Ainda não: máscara em pasta ou Linework.
 - **Modos de mesclagem** (`BlendMode` em `core/layers/layer.hpp`): Normal, Multiplicar, Tela, Sobrepor,
   Luminosidade (adição), Sombra, Cor, Limiar 1 bit, Escurecer, Clarear, Subexposição de cor,
   Superexposição de cor, Luz direta, Luz suave e Diferença. As fórmulas estão em

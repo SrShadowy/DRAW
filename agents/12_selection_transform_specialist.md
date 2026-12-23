@@ -45,8 +45,8 @@
   camadas continuam separadas (não achata) e recebem a mesma transformação; o gesto inteiro é um
   passo de desfazer. Sem seleção de pixels, o quadro do Ctrl+T cobre a união do conteúdo.
   Camada oculta dentro do alvo viaja junto; bloqueada (ou dentro de grupo bloqueado) e Linework
-  ficam de fora. Numa sala do Draw Coop vale igual, se todas as camadas do gesto são suas e
-  nenhuma tem máscara; um Ctrl+Z na sala desfaz o gesto inteiro.
+  ficam de fora. Numa sala do Draw Coop vale igual, se todas as camadas do gesto são
+  suas (a máscara vai junto); um Ctrl+Z na sala desfaz o gesto inteiro.
 - **Liquify** (ferramenta própria na faixa, F22): deforma a camada ativa com um pincel; com uma
   pasta ativa ou várias camadas marcadas no painel, deforma todas juntas, com a mesma deformação
   (linha, cor e sombra continuam alinhadas) e um passo de desfazer só. Vale a mesma regra de Mover
@@ -65,7 +65,7 @@
   máscara e a tinta molhada da camada deformam junto. Qualquer outra edição com a sessão aberta a
   aplica antes. **Numa sala do Draw Coop** não há sessão: cada gesto é aplicado ao soltar e os
   outros o veem nessa hora (sem prévia ao vivo); um `Ctrl+Z` na sala desfaz o gesto inteiro, em
-  todas as camadas. Vale se todas as camadas do gesto são suas e nenhuma tem máscara; a tinta
+  todas as camadas. Vale se todas as camadas do gesto são suas; a máscara deforma junto, a tinta
   molhada não deforma lá. Em troca, gestos seguidos na sala reamostram o resultado do anterior.
 - `Shift` ao escalar mantém a proporção: no canto a escala acompanha a diagonal; na alça lateral
   a outra dimensão vem junto, centrada. No giro, `Shift` prende em passos de 15°.

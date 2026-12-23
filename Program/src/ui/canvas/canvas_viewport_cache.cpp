@@ -70,6 +70,13 @@ void CanvasViewportCache::MarkBuilt(const ViewState& view, QSize logical_size,
     has_content_ = !image_.isNull();
 }
 
+void CanvasViewportCache::MarkBuiltElsewhere(const ViewState& view, QSize logical_size, int32_t canvas_width,
+                                             int32_t canvas_height, Color32 paper_color) noexcept {
+    MarkBuilt(view, logical_size, canvas_width, canvas_height, paper_color);
+    image_ = QImage();   // EnsureImage a recria (e descarta este registro) se o processador voltar a pintar
+    has_content_ = true;
+}
+
 void CanvasViewportCache::Build(const std::unordered_map<uint64_t, QImage>& tile_cache, const Canvas& canvas,
                                 const ViewState& view, QSize logical_size) {
     CanvasGpuView::BuildViewportImage(image_, tile_cache, canvas, view, logical_size);

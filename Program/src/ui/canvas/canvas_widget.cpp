@@ -1,4 +1,5 @@
 #include "canvas_widget.hpp"
+#include "canvas_gpu_surface.hpp"
 #include "canvas_input_filter.hpp"
 #include "../common/windows_ink_feedback.hpp"
 #include "canvas_key_handler.hpp"
@@ -48,6 +49,7 @@ CanvasWidget::CanvasWidget(
     connect(&catch_up_timer_, &QTimer::timeout, this, &CanvasWidget::OnCatchUpTimer);
     perf_monitor_.Attach(this);
 
+    gpu_surface_ = CanvasGpuSurface::CreateFor(*this);   // antes das outras filhas: fica embaixo delas
     selection_launcher_ = new SelectionLauncherWidget(this);
     CanvasSelectionHandler::ConnectLauncher(*this, *selection_launcher_);
 
@@ -273,7 +275,8 @@ bool CanvasWidget::event(QEvent* event) {
 }
 
 void CanvasWidget::paintEvent(QPaintEvent* event) {
-    CanvasRenderHandler::Paint(*this, event);
+    if (gpu_surface_) return;   // F64b: quem pinta é a filha que cobre o canvas
+    CanvasRenderHandler::Paint(*this, event, *this);
 }
 
 void CanvasWidget::tabletEvent(QTabletEvent* event) {

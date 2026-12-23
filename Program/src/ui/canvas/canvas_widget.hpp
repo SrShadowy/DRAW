@@ -45,6 +45,7 @@
 #include "canvas_dirty_tiles.hpp"
 #include "canvas_perf_monitor.hpp"
 #include "canvas_linework_state.hpp"
+#include "canvas_mask_overlay.hpp"
 
 namespace Draw {
 
@@ -55,6 +56,7 @@ class CanvasStrokeHandler;
 class CanvasRenderHandler;
 class CanvasToolDispatcher;
 class CanvasBusyOverlay;
+class CanvasGpuSurface;
 
 class CanvasWidget : public QWidget {
     Q_OBJECT
@@ -74,6 +76,7 @@ class CanvasWidget : public QWidget {
     friend class CanvasGuideHandler;
     friend class CanvasSymmetryHandler;
     friend class CanvasLiquifyHandler;
+    friend class CanvasMaskOverlay;
     friend class LineworkOps;
 
 public:
@@ -123,14 +126,7 @@ public:
     [[nodiscard]] bool IsHorizontalFlipped() const noexcept { return view_state_.flip_horizontal; }
     // F28: filtro so da vista; alterna invalida o cache da viewport pelo SameView.
     [[nodiscard]] bool IsGrayscaleView() const noexcept { return view_state_.IsGrayscaleView(); }
-    void SetGrayscaleView(bool on) {
-        if (view_state_.IsGrayscaleView() == on) {
-            return;
-        }
-        view_state_.SetGrayscaleView(on);
-        NotifyViewportChanged();
-        update();
-    }
+    void SetGrayscaleView(bool on);
     void ToggleHorizontalFlip() { ToggleFlip(); }
     void SetHorizontalFlipped(bool f) noexcept { view_state_.SetHorizontalFlipped(f); }
     // F11b: cada janela (principal ou flutuante) guarda a propria vista; ao migrar, reaplica e avisa.
@@ -159,6 +155,7 @@ public:
     void HideBusyOverlay();
     [[nodiscard]] bool IsBusy() const noexcept;
     [[nodiscard]] CanvasBusyOverlay* BusyOverlay() noexcept { return busy_overlay_; }
+    [[nodiscard]] CanvasGpuSurface* GpuSurface() const noexcept { return gpu_surface_; }
     [[nodiscard]] ToolId ActiveToolId() const noexcept { return active_tool_id_; }
     [[nodiscard]] bool IsTransformActive() const noexcept { return transform_tool_.IsActive(); }
     // Área de tela da linha-guia do Shift no último movimento (vazia sem guia); entra na repintura
@@ -207,12 +204,12 @@ public:
     void CoopSubmitTransaction(const DocumentTransaction& tx) const;
     // Envia tiles alterados (antes -> agora). O que saiu do canvas e descartado nos dois lados,
     // porque o Host recusaria o delta inteiro. join_previous (F39d): mesmo gesto do envio anterior.
-    bool CoopSubmitTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& old_tiles,
+    // `plane`: a camada ou a máscara dela (coop_plane.hpp).
+    bool CoopSubmitTiles(int plane, const std::unordered_map<uint64_t, TilePtr>& old_tiles,
                          bool join_previous = false) const;
     // Mover: compara a camada com a copia de antes (Moves: várias camadas num gesto só, F39d).
-    bool CoopSubmitMove(int layer_id, const SparseGrid& before, bool join_previous = false) const;
+    bool CoopSubmitMove(int plane, const SparseGrid& before, bool join_previous = false) const;
     void CoopSubmitMoves(const std::vector<std::pair<int, SparseGrid>>& before) const;
-    [[nodiscard]] bool CoopCanMoveActive() const;
     void CoopPasteLayer(const std::shared_ptr<Layer>& content) const;
     // Draw Coop (F14/C1): cursores dos outros participantes.
     [[nodiscard]] CoopCursorOverlay& CoopCursors() noexcept { return coop_cursors_; }
@@ -374,6 +371,7 @@ private:
     std::shared_ptr<HistoryManager> history_manager_;
     SelectionLauncherWidget* selection_launcher_ = nullptr;
     CanvasBusyOverlay* busy_overlay_ = nullptr;
+    CanvasGpuSurface* gpu_surface_ = nullptr;   // F64b: nullptr = o canvas pinta a si mesmo
 
     Vec2 gradient_start_{0, 0};
     Vec2 gradient_end_{0, 0};
@@ -396,6 +394,7 @@ private:
     Color32 nav_picked_color_{};   // última cor do conta-gotas com Alt (vira o colorPicked ao soltar)
     BrushDragState brush_drag_;    // F36c: Ctrl+Alt + arrastar (NavMode::BrushAdjust)
     CanvasGuideState guide_state_; // F41c/F41d: régua e perspectiva (da vista, I7)
+    MaskViewState mask_view_;      // F25: como a máscara aparece na tela (da vista, I7)
     CanvasLiquifyState liquify_;   // F22: sessão de liquify e opções do pincel
     bool is_ctrl_held_ = false;
 
@@ -410,7 +409,7 @@ private:
     bool is_shift_held_ = false;
     bool is_alt_held_ = false;   // F48: Alt pode ser a tecla de qualquer função da tabela
     bool is_space_held_ = false;
-    std::vector<std::pair<int, SparseGrid>> coop_move_before_;   // camadas antes do arrasto (so na sala)
+    std::vector<std::pair<int, SparseGrid>> coop_move_before_;   // planos antes do arrasto (so na sala)
     bool selection_filled_ = false;
     BucketSettings bucket_options_;   // F23b: opções do balde (painel da ferramenta)
     BucketSettings wand_options_ = DefaultWandSettings();     // F23f: opções da varinha

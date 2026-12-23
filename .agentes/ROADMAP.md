@@ -88,13 +88,13 @@ da F24 e da F34 está nas pendências, no fim deste arquivo.
 
 | Fase | Recurso | O que entrega | Cuidado |
 |---|---|---|---|
-| [ ] F25 | **Máscara de camada** (primeira versão, em estado inicial; ver abaixo) | Esconder e revelar sem apagar pixels | Um compositor só (I6); desfazer (I2), `.draw` versionado (I10), coop |
+| [ ] F25 | **Máscara de camada** (segunda versão entregue; ver abaixo) | Esconder e revelar sem apagar pixels | Um compositor só (I6); desfazer (I2), `.draw` versionado (I10), coop |
 | [ ] F32 | **Camadas de ajuste** | Matiz/saturação, brilho e curvas sem alterar os pixels | Mexe no compositor: medir antes e depois; `.draw` versionado (I10) |
 | [ ] F33 | **Timelapse** — *opcional, menor prioridade* | Gravar o processo do desenho | A pessoa já pode gravar a tela. Não descartado; só depois de todas as outras |
 
 F32 e F33 não começaram (conferido no código em 2026-12-12): não há camada de ajuste nem timelapse.
 
-### F25 — Máscara de camada [EM ANDAMENTO — primeira versão entregue em 2026-12-12, em estado inicial]
+### F25 — Máscara de camada [EM ANDAMENTO — segunda versão em 2026-12-22]
 
 > **Avaliação do usuário (2026-12-13): a máscara está em estado inicial e ainda vai precisar de
 > muita edição para ficar boa.** A primeira versão abaixo é ponto de partida, não frente
@@ -113,18 +113,21 @@ testes) está em [`done.md`](done.md), "F25".
    deixa meio à mostra. A borracha e a cor transparente revelam; dedo e desfoque agem sobre o que
    já está na máscara.
 
-**O que falta:** o usuário ainda não listou. O mínimo conhecido são os limites declarados:
-- **Em sala do Draw Coop a máscara não vale**: criar, excluir, aplicar e pintar nela avisam e não
-  executam (a máscara não trafega). Falta mensagem própria.
+3. (2026-12-22) **A máscara tem de ser visível, dar para ocultar, unir à camada e desativar.**
+   Entregue: ver "F25" em [`done.md`](done.md), "Segunda versão".
+
+**O que falta** (limites conhecidos; o usuário ainda não conferiu a segunda versão com a caneta):
+- Na sala do Draw Coop a máscara vale desde 2026-12-22 (protocolo 11, ver [`done.md`](done.md)), mas
+  só foi conferida por teste em 127.0.0.1: falta uma sala entre duas máquinas, com a caneta e com
+  Windows de um dos lados.
 - Durante o gesto do Ctrl+T a prévia mostra os pixels sem a máscara; só ao confirmar ela volta.
-- Ainda não há como **ver a máscara em cinza**, nem miniatura dela, nem a paleta virar tons de
-  cinza ao pintar nela: a pessoa escolhe preto, branco ou cinza na roda de cores normal.
-- Balde, degradê, preencher e limpar seleção sempre agem nos pixels, mesmo com o alvo na máscara.
-- Sem desativar a máscara por um instante, sem miniatura dela (o botão é um ícone) e sem máscara
-  em pasta ou em Linework.
+- A roda de cores não vira tons de cinza ao pintar na máscara.
+- Sem máscara em pasta ou em Linework.
 - Ao pintar na máscara não há forma automática (F26).
-- `.sai2` continua sem máscara (aviso ao salvar). Um build antigo que abra um `.draw` novo com
-  máscara a mostra invertida.
+- Balde com borda suave na máscara: branco revela com borda dura, e cinza sobre área toda escondida
+  deixa um contorno de 1 px.
+- `.sai2` continua sem máscara (aviso ao salvar). Um build antigo que abra um `.draw` novo mostra a
+  máscara desativada como ativa.
 - Fita (ribbon) na máscara segue acumulando como preto.
 
 ---
@@ -379,8 +382,8 @@ sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17.
   traços por gesto) e o tempo dele não foi medido; o seno e o cosseno do azimute da caneta
   inclinada são calculados nos dois lados e podem diferir no último bit entre Linux e Windows
   (aí o resultado oficial do anfitrião substitui a prévia ao soltar; não testado no Wine); duas
-  janelas de verdade numa sala e caneta de verdade não foram testadas; pintar na máscara segue
-  fora da sala, com ou sem simetria. Todos na sala precisam da mesma versão (protocolo 9).
+  janelas de verdade numa sala e caneta de verdade não foram testadas; pintar na máscara vale
+  na sala desde a F25 (2026-12-22). Todos na sala precisam da mesma versão (protocolo 11).
 
 **Gate de saída:**
 - Guia desligada = pixels de hoje, bit a bit (GoldenReplay sem regenerar); board e guias não mudam
@@ -747,14 +750,15 @@ instalado; funciona no Linux e no Windows.
 
 ---
 
-## F64 — Placa de vídeo (GPU), em BETA [EM ANDAMENTO — vista, pincéis pesados e camada residente entregues; faltam as conferências com caneta, Windows e NVIDIA]
+## F64 — Placa de vídeo (GPU), em BETA [EM ANDAMENTO — vista direto na janela, pincéis pesados e camada residente entregues; faltam as conferências com caneta, Windows e NVIDIA]
 
 Objetivo do usuário: tela mais leve e pincel pesado mais rápido, como opção marcada BETA e desligada
 de fábrica (Preferências → Placa de vídeo). Como funciona hoje: [`docs/GPU.md`](../docs/GPU.md).
 Medições, decisões e tentativas: [`done.md`](done.md), "F64 — GPU".
 
 **Já entregue (2026-12-21/22):**
-- **Vista (F64a):** zoom abaixo de 100% ou vista girada, com papel opaco e em cores.
+- **Vista (F64a/F64b):** direto na janela em qualquer zoom (opção ligada ao abrir o programa) ou, ligada no
+  meio da sessão, só abaixo de 100% ou girada; sempre com papel opaco e em cores.
 - **Pincéis (F64d):** dedo simples e com mistura, mistura dentro da ponta, pincel que carrega tinta,
   Desfoque, e os modos Cor, Pincel, Aquarela e Marcador **só com mistura perceptual ou de pigmento**
   (com a comum o processador já é rápido). Valem seleção e transparência travada.
@@ -785,16 +789,17 @@ de 1 a 4 px, sete vistas, nas duas placas AMD):
 - [ ] **Simetria e sala pela placa.** Hoje são recusadas. A cópia da camada na placa precisa saber
   quando o processador escreveu num ladrilho durante o traço: `UploadTiles` guarda só quais já
   foram enviados, não a revisão (`Tile` já tem número de revisão).
-- [ ] **Residente em mais casos:** máscara, recorte, cor de camada, contorno e modo de mesclagem na
-  camada riscada (ou mesclagem acima dela) ainda devolvem os pixels a cada evento.
+- [x] **Residente em mais casos (2026-12-22):** máscara, recorte, cor de camada e modo de mesclagem, na
+  camada riscada ou acima dela (`done.md`, §3.19). Só o contorno (da camada ou de pasta em volta) e mais
+  de seis passos de mesclagem acima ainda devolvem os pixels a cada evento.
 - [ ] **Fita e Cerdas.** São os pincéis caros que sobram no processador (138,6 e 44,8 ms por evento em
   5000 px) e os difíceis: não são um carimbo por passo. Seguem no processador também borracha,
   caneta binária, tinta molhada, contorno, sketch e pintura na máscara.
-- [ ] **F64b — tirar a leitura de volta da vista.** O canvas vira uma superfície da placa e as
-  sobreposições vão por cima; é o que falta para a placa ganhar também em 100% (3,6 → 0,4 ms sem a
-  leitura, medido no protótipo). Mexe na base do `CanvasWidget` e em todo teste que lê a tela:
-  classe 3/4, com aprovação explícita.
-- [ ] **F64c — compor os ladrilhos na placa.** Depende da F64b. **Prioridade baixa:** compor e pintar
+- [x] **F64b — tirar a leitura de volta da vista** (2026-12-22). O canvas é uma superfície da placa e as
+  sobreposições vão por cima, em qualquer zoom, se a opção já estava ligada ao abrir o programa. O evento
+  do traço caiu nos seis casos medidos (1500 px em 100%: 6,3 → 3,1 ms); arrastar a tela não ganhou, e
+  soltar em 100% piorou (9,7 → 15,6 ms). `done.md` §3.20.
+- [ ] **F64c — compor os ladrilhos na placa.** A F64b, de que dependia, está pronta. **Prioridade baixa:** compor e pintar
   somavam 16% do evento no pior caso medido, e a camada residente já tirou o maior custo do traço.
   Só os modos de conta inteira saem exatos; os outros pedem teste por tolerância.
 

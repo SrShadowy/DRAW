@@ -3,14 +3,13 @@
 #include "canvas_selection_handler.hpp"
 #include "canvas_widget.hpp"
 #include "../../core/layers/layer_tree.hpp"
+#include "../../net/coop_plane.hpp"
 #include <QTimer>
 #include <algorithm>
 
 namespace Draw {
 
 namespace {
-
-constexpr char kCoopMaskEditName[] = "Liquify em camada com máscara";
 
 // A pressão que vira força: a da caneta passa pela curva das Preferências; o mouse vale 1.
 [[nodiscard]] double GesturePressure(const CanvasWidget& w, const CanvasPointerEvent& ev) noexcept {
@@ -75,18 +74,13 @@ const LiquifySession& CanvasLiquifyHandler::Session(const CanvasWidget& w) {
     return w.liquify_.session;
 }
 
-// Na sala do Draw Coop: todas as camadas do gesto têm de poder ser editadas por mim, e nenhuma
-// pode ter máscara (a máscara não trafega; deformar só a tinta deixaria os participantes
-// diferentes). false = já avisou; o gesto não começa.
+// Na sala do Draw Coop: todas as camadas do gesto têm de poder ser editadas por mim. false = já
+// avisou; o gesto não começa.
 bool CanvasLiquifyHandler::RoomAllows(CanvasWidget& w, const std::vector<int>& targets) {
     if (!w.CoopInSession()) {
         return true;
     }
     for (const int id : targets) {
-        const Layer* layer = w.canvas_->FindLayerById(id);
-        if (layer && layer->HasMask()) {
-            return !w.CoopBlocksEdit(kCoopMaskEditName);
-        }
         if (w.coop_hooks_.allow_stroke && !w.coop_hooks_.allow_stroke(id)) {
             return false;   // allow_stroke já avisou de quem é a camada
         }
@@ -94,12 +88,13 @@ bool CanvasLiquifyHandler::RoomAllows(CanvasWidget& w, const std::vector<int>& t
     return true;
 }
 
-// Manda para a sala o que a sessão aplicada mudou: um delta por camada, todos no mesmo gesto (um
-// Ctrl+Z na sala desfaz a sessão inteira).
+// Manda para a sala o que a sessão aplicada mudou: um delta por camada (e um da máscara dela), todos
+// no mesmo gesto (um Ctrl+Z na sala desfaz a sessão inteira).
 void CanvasLiquifyHandler::SubmitToRoom(const CanvasWidget& w, const std::vector<LiquifyLayerChange>& changes) {
     bool sent = false;
     for (const LiquifyLayerChange& change : changes) {
         sent = w.CoopSubmitTiles(change.layer_id, change.old_tiles, sent) || sent;
+        sent = w.CoopSubmitTiles(Coop::MaskPlaneOf(change.layer_id), change.old_mask_tiles, sent) || sent;
     }
 }
 
@@ -303,6 +298,7 @@ bool CanvasLiquifyHandler::UndoGesture(CanvasWidget& w) {
 void CanvasLiquifyHandler::RoomChangedTiles(CanvasWidget& w, int layer_id,
                                             const std::vector<std::pair<int32_t, int32_t>>& tiles,
                                             bool authority) {
+    layer_id = Coop::LayerOfPlane(layer_id);   // a prévia mexe nos pixels e na máscara da camada
     CanvasLiquifyState& state = w.liquify_;
     if (!state.session.IsActive() || !w.canvas_) {
         return;

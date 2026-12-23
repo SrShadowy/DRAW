@@ -12,6 +12,9 @@ class QPainter;
 namespace Draw {
 
 class Layer;
+namespace Gpu {
+struct SurfaceTarget;
+}
 
 // F64d (BETA): o carimbo do dedo com patch de mistura (o Óleo Real e parentes) feito pela placa de
 // vídeo. Durante o traço a camada riscada mora numa textura do tamanho da folha, enviada ladrilho
@@ -55,6 +58,9 @@ public:
     void ReleaseIdleMemory();
     void PaintResidentOver(QPainter& painter, const Canvas& canvas, const ViewState& view, QSize logical_size,
                            const QRect& screen_rect);
+    // F64b: o mesmo, direto na superfície da janela.
+    void PaintResidentOnSurface(const Gpu::SurfaceTarget& surface, const Canvas& canvas, const ViewState& view,
+                                QSize logical_size, double device_pixel_ratio, const QRect& screen_rect);
     [[nodiscard]] DabFeatures Capabilities() const noexcept override;
     [[nodiscard]] StrokeAssessment AssessStroke(const BrushParams& params, const Canvas& canvas, const Layer& layer,
                                                 bool paints_mask, DabFeatures context) const override;

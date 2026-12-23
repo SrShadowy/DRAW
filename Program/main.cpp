@@ -1,6 +1,7 @@
 #include "src/ui/main_window/startmain.h"
 #include "src/cli/app_cli_runner.hpp"
 #include "src/ui/common/app_appearance.hpp"
+#include "src/ui/gpu/gpu_surface_setup.hpp"
 #include "src/ui/document/document_controller.hpp"
 #include "src/ui/qt_bridge/qt_logger_bridge.hpp"
 #include "src/ui/qt_bridge/qt_raster_codec.hpp"
@@ -49,6 +50,7 @@ void OpenInitialDocumentIfPresent(StartMain& window, const std::string& open_doc
 
 int main(int argc, char *argv[])
 {
+    Draw::Gpu::PrepareSurfaceBeforeApplication(argc, argv);   // F64b: só vale antes do QApplication
     QApplication a(argc, argv);
     QApplication::setApplicationVersion(QString::fromLatin1(DRAW_APP_VERSION));
     Draw::InstallAppAppearance();

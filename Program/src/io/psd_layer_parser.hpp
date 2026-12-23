@@ -37,6 +37,7 @@ struct PsdLayerRecord {
     bool visible = true;
     bool lock_transparency = false;
     bool has_mask = false;
+    bool mask_disabled = false;
     int32_t mask_top = 0;
     int32_t mask_left = 0;
     int32_t mask_bottom = 0;

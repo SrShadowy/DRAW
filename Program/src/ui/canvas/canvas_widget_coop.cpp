@@ -2,6 +2,7 @@
 // alterados (um gesto em várias camadas vai como um gesto só, F39d). Separado de
 // canvas_widget_commands.cpp (teto G5).
 #include "canvas_widget.hpp"
+#include "../../net/coop_plane.hpp"
 
 namespace Draw {
 
@@ -37,12 +38,19 @@ void CanvasWidget::CoopSubmitTransaction(const DocumentTransaction& tx) const {
     for (const auto& [layer_id, old_tiles] : tx.CapturedTiles()) {
         sent = CoopSubmitTiles(layer_id, old_tiles, sent) || sent;
     }
+    for (const auto& [layer_id, old_tiles] : tx.CapturedMaskTiles()) {   // F25
+        sent = CoopSubmitTiles(Coop::MaskPlaneOf(layer_id), old_tiles, sent) || sent;
+    }
 }
 
-bool CanvasWidget::CoopSubmitTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& old_tiles,
+bool CanvasWidget::CoopSubmitTiles(int plane, const std::unordered_map<uint64_t, TilePtr>& old_tiles,
                                    bool join_previous) const {
-    Layer* layer = canvas_ ? canvas_->FindLayerById(layer_id) : nullptr;
+    Layer* layer = canvas_ ? Coop::FindPlaneLayer(*canvas_, plane) : nullptr;
     if (!layer || !CoopInSession() || !coop_hooks_.submit_delta) {
+        return false;
+    }
+    if (Coop::IsMaskPlane(plane) && !layer->HasMask()) {
+        layer->MaskGrid().Clear();   // outro participante a tirou no meio do gesto: não há o que mandar
         return false;
     }
     const int32_t cols = (canvas_->Width() + Tile::SIZE - 1) / Tile::SIZE;
@@ -54,7 +62,7 @@ bool CanvasWidget::CoopSubmitTiles(int layer_id, const std::unordered_map<uint64
         const int32_t tx = SparseGrid::KeyToTileX(key);
         const int32_t ty = SparseGrid::KeyToTileY(key);
         if (tx < 0 || ty < 0 || tx >= cols || ty >= rows) {
-            layer->Grid().RemoveTile(tx, ty);
+            Coop::PlaneGrid(*layer, plane).RemoveTile(tx, ty);
             continue;
         }
         coords.emplace_back(tx, ty);
@@ -63,19 +71,19 @@ bool CanvasWidget::CoopSubmitTiles(int layer_id, const std::unordered_map<uint64
     if (coords.empty()) {
         return false;
     }
-    coop_hooks_.submit_delta(layer_id, coords, inside, join_previous);
+    coop_hooks_.submit_delta(plane, coords, inside, join_previous);
     return true;
 }
 
 void CanvasWidget::CoopSubmitMoves(const std::vector<std::pair<int, SparseGrid>>& before) const {
     bool sent = false;
-    for (const auto& [layer_id, grid] : before) {
-        sent = CoopSubmitMove(layer_id, grid, sent) || sent;
+    for (const auto& [plane, grid] : before) {
+        sent = CoopSubmitMove(plane, grid, sent) || sent;
     }
 }
 
-bool CanvasWidget::CoopSubmitMove(int layer_id, const SparseGrid& before, bool join_previous) const {
-    const Layer* layer = canvas_ ? canvas_->FindLayerById(layer_id) : nullptr;
+bool CanvasWidget::CoopSubmitMove(int plane, const SparseGrid& before, bool join_previous) const {
+    const Layer* layer = canvas_ ? Coop::FindPlaneLayer(std::as_const(*canvas_), plane) : nullptr;
     if (!layer) {
         return false;
     }
@@ -83,19 +91,10 @@ bool CanvasWidget::CoopSubmitMove(int layer_id, const SparseGrid& before, bool j
     for (const auto& [key, tile] : before.Tiles()) {
         old_tiles.emplace(key, std::make_shared<Tile>(*tile));
     }
-    for (const auto& [key, tile] : layer->Grid().Tiles()) {
+    for (const auto& [key, tile] : Coop::PlaneGrid(*layer, plane).Tiles()) {
         old_tiles.emplace(key, nullptr);   // posicoes novas; as que ja existiam ficam como estavam
     }
-    return CoopSubmitTiles(layer_id, old_tiles, join_previous);
-}
-
-bool CanvasWidget::CoopCanMoveActive() const {
-    if (!CoopCanEditActive()) {
-        return false;
-    }
-    const Layer* active = canvas_ ? canvas_->ActiveLayer() : nullptr;
-    // A mascara nao trafega: mover so a pintura deixaria os participantes diferentes.
-    return !CoopInSession() || !active || !active->HasMask() || !CoopBlocksEdit("Mover camada com máscara");
+    return CoopSubmitTiles(plane, old_tiles, join_previous);
 }
 
 } // namespace Draw

@@ -51,6 +51,10 @@ target_include_directories(draw_ui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 target_link_libraries(draw_ui PUBLIC draw_engine draw_net Qt6::Widgets Qt6::Svg Qt6::Network)
+if (TARGET Qt6::OpenGLWidgets)
+    target_link_libraries(draw_ui PRIVATE Qt6::OpenGLWidgets)
+    target_compile_definitions(draw_ui PRIVATE DRAW_HAS_GL_SURFACE)
+endif()
 if (WIN32 AND TARGET Qt6::GuiPrivate)
     # WinTab (F59): setWinTabEnabled vive no cabeçalho privado QWindowsApplication. Sem esse pacote
     # (Qt sem os cabeçalhos privados) a opção não é compilada e wintab_support fica no-op.

@@ -118,7 +118,7 @@ void CoopClient::EndLocalStroke(uint32_t client_ref, int32_t layer_id, const Old
         emit tilesChanged(layer_id, replica_->RollbackPending(client_ref));
         return;
     }
-    replica_->TagUndoRef(client_ref, /*join_previous=*/false, {TakeEditName(kStrokeStepName), layer_id});
+    replica_->TagUndoRef(client_ref, /*join_previous=*/false, {TakeEditName(kStrokeStepName), LayerOfPlane(layer_id)});
     FlushStrokeBatch();   // TODOS os pontos saem antes do STROKE_END (o Host fecha o traco nele)
     stroke_end_times_[client_ref] = std::chrono::steady_clock::now();
     SendReliable(MsgType::StrokeEnd, Encode(StrokeEndMsg{client_ref}));
@@ -232,6 +232,9 @@ void CoopClient::OnCommitApplied(const AppliedCommit& applied) {
         emit remoteStrokeCommitted(applied.header.author, applied.header.client_ref);
     }
     emit tilesChanged(applied.header.layer_id, applied.tiles);
+    if (applied.header.mask_state != MaskState::Unchanged) {
+        emit layersChanged(-1);   // a máscara surgiu, saiu ou foi ligada: o painel e a tela inteira mudam
+    }
     // Pedido efêmero, como o do checksum: sem conexão, a conferência periódica da camada repete.
     if (!applied.missing.empty() && conn_ && stage_ == Stage::Ready) {
         ++diff_resync_requests_;
@@ -290,8 +293,11 @@ void CoopClient::HandleRejected(const Frame& frame) {
         // reenviar ponta, quadros e textura.
         sent_tip_hashes_.clear();
     }
+    const bool mask_changed = replica_->PendingChangesMask(rejected->client_ref);
     const TileList repaint = replica_->RollbackPending(rejected->client_ref);
-    if (repaint.empty()) {
+    if (mask_changed) {
+        emit layersChanged(-1);
+    } else if (repaint.empty()) {
         // Recusado no BEGIN, antes de o traco terminar: desfaz no EndLocalStroke.
         rejected_refs_.insert(rejected->client_ref);
     } else {

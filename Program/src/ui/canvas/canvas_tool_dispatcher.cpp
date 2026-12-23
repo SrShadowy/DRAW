@@ -42,7 +42,7 @@ bool CanvasToolDispatcher::ApplyBucketToolFill(CanvasWidget& w, Vec2 c_pos) {
 
     if (!dirty.IsEmpty()) {
         if (Layer* cur = w.canvas_->ActiveLayer()) {
-            tx.CaptureOldTiles(cur->Id(), old_tiles);
+            tx.CaptureWrittenTiles(*cur, old_tiles);
             tx.Commit();
             w.CoopSubmitTransaction(tx);
             emit w.historyChanged();
@@ -74,7 +74,7 @@ bool CanvasToolDispatcher::ApplyGradientToolFill(CanvasWidget& w) {
 
     if (!dirty.IsEmpty()) {
         if (Layer* cur = w.canvas_->ActiveLayer()) {
-            tx.CaptureOldTiles(cur->Id(), old_tiles);
+            tx.CaptureWrittenTiles(*cur, old_tiles);
             tx.Commit();
             w.CoopSubmitTransaction(tx);
             cur->BumpRevision();
@@ -90,7 +90,7 @@ bool CanvasToolDispatcher::ApplyGradientToolFill(CanvasWidget& w) {
 
 bool CanvasToolDispatcher::DispatchMoveAndSelectionPress(CanvasWidget& w, Vec2 c_pos, Qt::KeyboardModifiers mods) {
     if (w.active_tool_id_ == ToolId::Move) {
-        if (!w.canvas_ || !w.CoopCanMoveActive()) {
+        if (!w.canvas_ || !w.CoopCanEditActive()) {
             return true;
         }
         const std::vector<int> targets = CanvasSelectionHandler::GestureTargets(w);

@@ -5,10 +5,13 @@
 // Também confere que o traço cai fora do modo residente quando a pilha não deixa, e que depois de
 // soltar a caneta a tela e o documento estão em dia. Sem OpenGL, as comparações são puladas.
 #include "../src/brush/brush_engine.hpp"
+#include "../src/render/layer_sandwich.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_stroke_handler.hpp"
 #include "../src/ui/canvas/canvas_gpu_view.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
+#include "../src/ui/gpu/gpu_context.hpp"
+#include "../src/ui/gpu/gpu_memory_policy.hpp"
 #include "../src/ui/gpu/gpu_status.hpp"
 #include "event_wait.hpp"
 #include "heavy_stroke_scene.hpp"
@@ -21,6 +24,7 @@
 #include <cmath>
 #include <iostream>
 #include <memory>
+#include <string>
 #include <vector>
 
 using namespace Draw;
@@ -167,9 +171,9 @@ struct Run {
     bool deferred = false;
 };
 
-Run Paint(bool with_gpu, BlendMode above_mode, float zoom, float rotation_deg) {
+Run Paint(bool with_gpu, const std::shared_ptr<Canvas>& document, float zoom, float rotation_deg) {
     Gpu::Settings::Configure(false, with_gpu);
-    StrokeView view(MakeDocument(above_mode), zoom, rotation_deg);
+    StrokeView view(document, zoom, rotation_deg);
     Run run;
     view.Send(QEvent::MouseButtonPress, PointAt(0), Qt::LeftButton);
     for (int i = 1; i <= kEvents; ++i) {
@@ -191,8 +195,8 @@ Run Paint(bool with_gpu, BlendMode above_mode, float zoom, float rotation_deg) {
 
 // Tela a cada evento, e depois de soltar, com a camada residente contra o processador.
 bool CheckView(const char* name, float zoom, float rotation_deg) {
-    const Run cpu = Paint(false, BlendMode::Normal, zoom, rotation_deg);
-    const Run gpu = Paint(true, BlendMode::Normal, zoom, rotation_deg);
+    const Run cpu = Paint(false, MakeDocument(BlendMode::Normal), zoom, rotation_deg);
+    const Run gpu = Paint(true, MakeDocument(BlendMode::Normal), zoom, rotation_deg);
     assert(!cpu.accelerated && !cpu.resident && !cpu.deferred);
     if (!gpu.accelerated) {
         std::cout << "  " << name << ": a placa recusou o traco (sem OpenGL?): comparacao pulada\n";
@@ -357,6 +361,117 @@ void TestSheetOutlineStays() {
     std::cout << "Teste 6: o contorno da folha continua na tela durante o traco. OK\n";
 }
 
+// Máscara, recorte, cor de camada e modos de mesclagem na camada riscada e acima dela: a placa faz a
+// conta do compositor. Compara a tela no meio do traço (camada na placa) com a mesma janela depois de
+// devolver os pixels aos ladrilhos e recompor (o compositor de sempre), sem soltar a caneta nem abrir
+// outra janela: os dois encerram o traço, e o fim dele ainda carimba a ponta.
+void TestStacksWithBlending() {
+    constexpr int kModes = static_cast<int>(BlendMode::Hue) + 1;
+    constexpr int kAboveShift = 5;    // o modo de cima anda junto com o da camada, sem repetir o par
+    // Medido (RX 9070 XT): sem escala, média até 0,43 e máxima 2 (Cor e Matiz arredondam em outro
+    // ponto). Com escala soma-se o filtro da janela; girada, a borda da folha.
+    constexpr double kMaxMean = 0.6;
+    constexpr int kMaxLevel = 3;
+    constexpr double kMaxScaledMean = 1.0;
+    constexpr double kMaxScaledOutliers = 0.003;
+    struct Case {
+        std::string name;
+        std::shared_ptr<Canvas> document;
+        float zoom = 1.0f;
+        float rotation_deg = 0.0f;
+        bool view_on_gpu = false;
+    };
+    std::vector<Case> cases;
+    for (int i = 0; i < kModes; ++i) {
+        Case c{"modo " + std::to_string(i), MakeDocument(static_cast<BlendMode>((i + kAboveShift) % kModes))};
+        c.document->GetLayer(2)->SetBlendMode(static_cast<BlendMode>(i));
+        cases.push_back(c);
+    }
+    const auto hide_stripes = [](Layer& layer) {
+        layer.EnableMask(true);
+        for (int ty = 0; ty * Tile::SIZE < kSheet; ++ty) {
+            for (int tx = 0; tx * Tile::SIZE < kSheet; tx += 2) {   // ladrilho sem máscara mostra tudo
+                Color32* data = layer.MaskGrid().GetOrCreateTile(tx, ty)->Data();
+                for (size_t p = 0; p < Tile::PIXEL_COUNT; ++p) {
+                    data[p] = Color32(0, 0, 0, static_cast<uint8_t>((p / 20) % 256));
+                }
+            }
+        }
+    };
+    const auto everything = [&]() {
+        const std::shared_ptr<Canvas> document = MakeDocument(BlendMode::Multiply);
+        Layer& painted = *document->GetLayer(2);
+        hide_stripes(painted);
+        painted.SetClippingGroup(true);
+        painted.SetBlendMode(BlendMode::Screen);
+        painted.SetLayerColorEnabled(true);
+        painted.SetLayerColor(Color32(20, 60, 200, 255));
+        painted.SetSubColor(Color32(250, 240, 200, 255));
+        return document;
+    };
+    Case mask{"mascara", MakeDocument(BlendMode::Normal)};
+    hide_stripes(*mask.document->GetLayer(2));
+    cases.push_back(mask);
+    Case clip{"recortada pela de baixo", MakeDocument(BlendMode::Normal)};
+    clip.document->GetLayer(2)->SetClippingGroup(true);
+    cases.push_back(clip);
+    Case clipped_above{"recortada por ela, multiplicar", MakeDocument(BlendMode::Multiply)};
+    clipped_above.document->GetLayer(3)->SetClippingGroup(true);
+    clipped_above.document->GetLayer(4)->SetClippingGroup(true);
+    cases.push_back(clipped_above);
+    cases.push_back({"tudo junto", everything()});
+    cases.push_back({"tudo junto, 50%", everything(), 0.5f});
+    cases.push_back({"tudo junto, 200%", everything(), 2.0f});
+    cases.push_back({"tudo junto, girada", everything(), 1.0f, 20.0f});
+    cases.push_back({"tudo junto, 50%, vista pela placa", everything(), 0.5f, 0.0f, true});
+
+    bool all_close = true;
+    for (const Case& c : cases) {
+        Gpu::Settings::Configure(c.view_on_gpu, true);
+        StrokeView view(c.document, c.zoom, c.rotation_deg);
+        const QImage idle = view.Screen();
+        view.Send(QEvent::MouseButtonPress, PointAt(0), Qt::LeftButton);
+        for (int i = 1; i <= kEvents; i += 3) {
+            view.Send(QEvent::MouseMove, PointAt(i), Qt::LeftButton);
+        }
+        const bool resident = CanvasStrokeHandler::ResidentAccelerator(view.widget) != nullptr;
+        const QImage during = view.Screen();
+        view.engine.FlushAcceleratedPixels();   // nada à frente na placa: a tela sai só dos ladrilhos
+        view.widget.RecompositeAll();
+        const Diff diff = Compare(during, view.Screen());
+        view.Send(QEvent::MouseButtonRelease, PointAt(kEvents), Qt::NoButton);
+        Gpu::Settings::Configure(false, false);
+        const bool scaled = c.zoom != 1.0f || c.rotation_deg != 0.0f;
+        const bool close = scaled ? (diff.mean < kMaxScaledMean && diff.share_over <= kMaxScaledOutliers)
+                                  : (diff.mean < kMaxMean && diff.max <= kMaxLevel);
+        std::cout << "  " << c.name << ": media " << diff.mean << ", maxima " << diff.max << ", "
+                  << diff.share_over * 100 << "% acima de " << kMaxExactViewDiff << (resident ? "" : " (NAO residente)")
+                  << (close ? "" : "  <-- LONGE") << (during == idle ? "  <-- PARADA" : "") << "\n";
+        all_close = all_close && close && resident && during != idle;
+    }
+    assert(all_close);
+    std::cout << "Teste 7: mascara, recorte, cor e modos de mesclagem aparecem certos durante o traco. OK\n";
+
+    // Placa em que a camada cabe, mas não as texturas da pilha para a folha inteira: o traço continua
+    // na placa, só que devolvendo os pixels a cada passo.
+    // Medido: a camada e a cópia de trecho seguram 39 MB; os seis passos na folha inteira pedem mais 45.
+    constexpr uint64_t kTightBudget = 70 * Gpu::kBytesPerMegabyte;
+    const auto many_steps = [&]() {
+        const std::shared_ptr<Canvas> document = everything();
+        while (ResolveLayerSandwich(*document, *document->GetLayer(2)).above.size() < kMaxSandwichSteps) {
+            document->AddLayer("mais")->SetBlendMode(BlendMode::Multiply);
+        }
+        document->SetActiveLayerIndex(2);
+        return document;
+    };
+    assert(Paint(true, many_steps(), 1.0f, 0.0f).resident);
+    Gpu::Context::Shared()->LimitMemoryForTest(kTightBudget);
+    const Run tight = Paint(true, many_steps(), 1.0f, 0.0f);
+    Gpu::Context::Shared()->LimitMemoryForTest(0);
+    assert(tight.accelerated && !tight.resident);
+    std::cout << "Teste 8: sem memoria para a pilha o traco sai do modo residente. OK\n";
+}
+
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
     // O teste compara o processador com a placa: com a placa forçada pelo ambiente não há o que comparar.
@@ -372,10 +487,17 @@ int main(int argc, char** argv) {
         assert(g_all_close);
         std::cout << "Teste 1: a tela com a camada na placa acompanha a do processador em 4 vistas. OK\n";
 
-        // Camada de multiplicar logo acima: a pilha não se separa, o traço vai pela placa mas os
-        // ladrilhos voltam a cada passo (o de antes), e a tela continua certa.
-        const Run cpu = Paint(false, BlendMode::Multiply, 1.0f, 0.0f);
-        const Run gpu = Paint(true, BlendMode::Multiply, 1.0f, 0.0f);
+        // Contorno na camada riscada: a pilha não se separa, o traço vai pela placa mas os
+        // ladrilhos voltam a cada passo, e a tela continua certa.
+        const auto outlined = []() {
+            const std::shared_ptr<Canvas> document = MakeDocument(BlendMode::Normal);
+            BorderEffect border;
+            border.SetEnabled(true);
+            document->GetLayer(2)->SetBorder(border);
+            return document;
+        };
+        const Run cpu = Paint(false, outlined(), 1.0f, 0.0f);
+        const Run gpu = Paint(true, outlined(), 1.0f, 0.0f);
         assert(gpu.accelerated && !gpu.resident && !gpu.deferred);
         Diff worst;
         for (size_t i = 0; i < cpu.during.size(); ++i) {
@@ -385,11 +507,12 @@ int main(int argc, char** argv) {
         }
         std::cout << "  fora do modo residente: media " << worst.mean << ", maxima " << worst.max << "\n";
         assert(worst.mean < kMaxExactMeanDiff && worst.max <= kMaxExactViewDiff);
-        std::cout << "Teste 2: com modo de mesclagem acima o traco sai do modo residente e a tela segue certa. OK\n";
+        std::cout << "Teste 2: com contorno na camada o traco sai do modo residente e a tela segue certa. OK\n";
         TestGpuGoesBeforeWorker();
         TestGpuRefusesWithWorkerOn();
         TestThinLinesKeepTheirFilter();
         TestSheetOutlineStays();
+        TestStacksWithBlending();
     }
     std::cout << "GpuResidentUi: OK\n";
     return 0;

@@ -71,7 +71,7 @@ public:
     void RequestMergeShown(bool flatten) override;
     void PublishLocalLineworkEdits(int32_t layer_id, const std::vector<LineworkDelta>& deltas) override;
     void SubmitDelta(int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
-                     const OldTiles& old_tiles, bool join_previous = false) override;
+                     const OldTiles& old_tiles, bool join_previous = false, const MaskChange& mask = {}) override;
     void RequestUndo() override;
     [[nodiscard]] bool CanUndoInSession() const override;
     [[nodiscard]] bool CanRedoInSession() const override;

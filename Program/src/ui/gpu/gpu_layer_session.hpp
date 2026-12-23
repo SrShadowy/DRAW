@@ -3,6 +3,7 @@
 #include "gpu_context.hpp"
 #include "gpu_handles.hpp"
 #include "gpu_status.hpp"
+#include "gpu_surface_target.hpp"
 #include "../../core/canvas/view_state.hpp"
 #include "../../core/tiles/sparse_grid.hpp"
 
@@ -135,6 +136,8 @@ public:
     [[nodiscard]] bool IsResident() const noexcept { return resident_; }
     void PaintResidentOver(QPainter& painter, const Canvas& canvas, const ViewState& view, QSize logical_size,
                            const QRect& screen_rect);
+    void PaintResidentOnSurface(const SurfaceTarget& surface, const Canvas& canvas, const ViewState& view,
+                                QSize logical_size, double device_pixel_ratio, const QRect& screen_rect);
 
     // Memória de vídeo que a sessão segura agora (camada, cópia de trecho e a vista residente).
     [[nodiscard]] uint64_t TextureBytes() const noexcept;

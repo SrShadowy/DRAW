@@ -108,6 +108,18 @@ void CanvasSelectionHandler::ExecuteCrop(CanvasWidget& widget) {
     }
 }
 
+void CanvasSelectionHandler::ReplaceSelection(CanvasWidget& widget, const Selection& selection,
+                                              const std::string& description) {
+    if (!widget.canvas_) {
+        return;
+    }
+    const Selection before = widget.canvas_->GetSelection().SharedSnapshot();
+    widget.canvas_->GetSelection().AssignShared(selection);
+    widget.RecordSelectionHistory(before, description);
+    UpdateLauncher(widget);
+    widget.update();
+}
+
 void CanvasSelectionHandler::InvertSelection(CanvasWidget& widget) {
     if (!widget.canvas_) {
         return;
@@ -129,7 +141,7 @@ void CanvasSelectionHandler::ClearSelection(CanvasWidget& widget) {
     if (!d.IsEmpty()) {
         Layer* cur = widget.canvas_->ActiveLayer();
         if (cur) {
-            tx.CaptureOldTiles(cur->Id(), old_tiles);
+            tx.CaptureWrittenTiles(*cur, old_tiles);
             tx.Commit();
             widget.CoopSubmitTransaction(tx);
             cur->BumpRevision();
@@ -152,7 +164,7 @@ void CanvasSelectionHandler::FillSelection(CanvasWidget& widget) {
     if (!d.IsEmpty()) {
         Layer* cur = widget.canvas_->ActiveLayer();
         if (cur) {
-            tx.CaptureOldTiles(cur->Id(), old_tiles);
+            tx.CaptureWrittenTiles(*cur, old_tiles);
             tx.Commit();
             widget.CoopSubmitTransaction(tx);
             cur->BumpRevision();

@@ -170,6 +170,8 @@ void StartMain::ApplyUserSettings() {
         canvas_widget_->SetWandOptions(s.wand);
         canvas_widget_->SetAutoShapeSettings(s.auto_shape);   // F26
         canvas_widget_->SetInputSettings(s.input);            // F48
+        Draw::CanvasMaskOverlay::SetOn(*canvas_widget_, Draw::MaskView::Tint, s.display.mask_tint);   // F25
+        emit maskViewChanged(Draw::MaskView::Tint, s.display.mask_tint);
     }
     color_wheel_widget_->SetShape(s.color_picker.wheel_shape);   // F43
 }

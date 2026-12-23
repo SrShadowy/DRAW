@@ -119,45 +119,63 @@ void TestWhenItDoesNotApply() {
         Stack stack;   // modo de mesclagem ABAIXO não atrapalha: o de baixo é composto como sempre
         assert(WhyNot(stack, *stack.middle).empty());
         const LayerSandwich bottom = ResolveLayerSandwich(*stack.canvas, *stack.canvas->GetLayer(0));
-        assert(!bottom.valid);   // acima do fundo há uma camada de multiplicar
-        assert(std::string(bottom.why_not) == "camada acima com modo de mesclagem");
+        // Acima do fundo: multiplicar (um passo) e três normais seguidas (outro).
+        assert(bottom.valid && !bottom.simple && bottom.above.size() == 2);
+        assert(bottom.above[0].mode == BlendMode::Multiply && bottom.above[1].layers.size() == 3);
         const LayerSandwich top = ResolveLayerSandwich(*stack.canvas, *stack.above_b);
         assert(top.valid && top.has_below && !top.has_above);
     }
+    // Cada uma destas tira a pilha do caso simples, mas ela continua se separando.
+    const auto splits = [](const Stack& stack) {
+        const LayerSandwich sandwich = ResolveLayerSandwich(*stack.canvas, *stack.middle);
+        assert(sandwich.valid);
+        return !sandwich.simple;
+    };
     {
         Stack stack;
+        assert(!splits(stack));
         stack.middle->SetBlendMode(BlendMode::Screen);
-        assert(WhyNot(stack, *stack.middle) == "camada com modo de mesclagem");
-    }
-    {
-        Stack stack;
+        assert(splits(stack));
+        stack.middle->SetBlendMode(BlendMode::Normal);
         stack.middle->EnableMask(true);
-        assert(WhyNot(stack, *stack.middle) == "camada com máscara");
-    }
-    {
-        Stack stack;
+        assert(splits(stack));
+        stack.middle->SetMaskActive(false);   // desativada, não conta
+        assert(!splits(stack));
         stack.middle->SetClippingGroup(true);
-        assert(WhyNot(stack, *stack.middle) == "camada recortada pela de baixo");
-    }
-    {
-        Stack stack;
+        assert(splits(stack));
+        stack.middle->SetClippingGroup(false);
         stack.middle->SetLayerColorEnabled(true);
-        assert(WhyNot(stack, *stack.middle) == "camada com cor de camada");
-    }
-    {
-        Stack stack;
+        assert(splits(stack));
+        stack.middle->SetLayerColorEnabled(false);
         stack.above_a->SetBlendMode(BlendMode::Multiply);
-        assert(WhyNot(stack, *stack.middle) == "camada acima com modo de mesclagem");
+        assert(splits(stack));
         stack.above_a->SetVisible(false);   // escondida, deixa de contar
-        assert(WhyNot(stack, *stack.middle).empty());
+        assert(!splits(stack));
     }
     {
         Stack stack;
         stack.above_a->SetClippingGroup(true);   // recortada pela do meio: usa o alfa dela
-        assert(WhyNot(stack, *stack.middle) == "camada acima recortada por esta");
+        const LayerSandwich sandwich = ResolveLayerSandwich(*stack.canvas, *stack.middle);
+        assert(sandwich.valid && !sandwich.simple && sandwich.above.size() == 2);
+        assert(sandwich.above[0].clipped_to_layer && !sandwich.above[1].clipped_to_layer);
+        stack.above_a->SetBlendMode(BlendMode::BinaryThreshold);
+        assert(WhyNot(stack, *stack.middle) == "camada de limiar recortada por esta");
         // A mesma camada recortada não atrapalha quem está mais abaixo da base dela.
-        stack.multiply->SetBlendMode(BlendMode::Normal);
         assert(WhyNot(stack, *stack.multiply).empty());
+    }
+    {
+        Stack stack;   // cada modo de mesclagem acima é uma textura: há um teto
+        for (size_t i = 0; i <= kMaxSandwichSteps; ++i) {
+            assert(WhyNot(stack, *stack.middle).empty() == (i < kMaxSandwichSteps));
+            stack.canvas->AddLayer("modo")->SetBlendMode(BlendMode::Multiply);
+        }
+    }
+    {
+        Stack stack;
+        BorderEffect border;
+        border.SetEnabled(true);
+        stack.middle->SetBorder(border);
+        assert(WhyNot(stack, *stack.middle) == "camada ou pasta com contorno");
     }
     {
         Stack stack;

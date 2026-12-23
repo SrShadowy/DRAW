@@ -2,67 +2,71 @@
 #include "layer_panel_widget.hpp"
 #include "../../core/layers/layer_mask.hpp"
 #include <QMenu>
-#include <QPainter>
-#include <QPixmap>
 
 namespace Draw {
 
 namespace {
 
-const char* const kBlockedInRoom = "Máscara de camada";
-
-// Cores do ícone (as mesmas dos ícones de ferramenta: tinta clara e destaque azul).
-constexpr QRgb kChipInk = 0xFFD5DBE8;
-constexpr QRgb kChipAccent = 0xFF38BDF8;
-constexpr QRgb kChipFill = 0xFF1B1F2A;
-constexpr double kChipFramePen = 1.4;
-constexpr double kChipCornerRadius = 2.0;
-constexpr double kChipHoleRatio = 0.28;   // raio do círculo, em fração do lado
-
-// Depois de uma operação que deu certo: as linhas mostram a máscara e o canvas recompõe.
-void Finish(LayerPanelWidget& panel) {
-    panel.RefreshList();
-    emit panel.layerAppearanceChanged();
+// Clicar na máscara de outra camada também a torna a ativa: é nela que o pincel vai pintar.
+void ActivateLayer(LayerPanelWidget& panel, const Canvas& canvas, const Layer* layer) {
+    for (size_t i = 0; i < canvas.LayerCount(); ++i) {
+        if (canvas.GetLayer(i) == layer && i != canvas.ActiveLayerIndex()) {
+            panel.HandleLayerClick(i, Qt::NoModifier);
+        }
+    }
 }
 
 } // namespace
 
-void LayerMaskActions::Add(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, Layer* layer) {
-    if (!history || !layer || panel.CoopBlocks(kBlockedInRoom)) {
-        return;
+bool LayerMaskActions::Run(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, const Layer* layer,
+                           Operation operation) {
+    if (!history || !layer) {
+        return false;
     }
-    if (LayerMaskOps::Add(canvas, *history, layer->Id())) {
-        layer->SetMaskPaintTarget(true);   // quem cria a máscara quer pintar nela
-        Finish(panel);
+    const LayerPanelWidget::CoopLayerHooks& room = panel.CoopHooks();
+    const bool in_room = room.in_session && room.in_session();
+    if (in_room && room.allow_edit && !room.allow_edit(layer->Id())) {
+        return false;
+    }
+    if (!operation(canvas, *history, layer->Id())) {
+        return false;
+    }
+    if (in_room && room.mask_edited && !history->UndoItems().empty()) {
+        room.mask_edited(history->UndoItems().back());
+    }
+    panel.RefreshList();
+    emit panel.layerAppearanceChanged();
+    return true;
+}
+
+void LayerMaskActions::Add(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, Layer* layer) {
+    if (Run(panel, canvas, history, layer, &LayerMaskOps::Add)) {
+        SetPaintTarget(panel, layer, true);   // quem cria a máscara quer pintar nela
+    }
+}
+
+void LayerMaskActions::AddHidingAll(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, Layer* layer) {
+    if (Run(panel, canvas, history, layer, &LayerMaskOps::AddHidingAll)) {
+        SetPaintTarget(panel, layer, true);
     }
 }
 
 void LayerMaskActions::AddFromSelection(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history,
                                         Layer* layer) {
-    if (!history || !layer || panel.CoopBlocks(kBlockedInRoom)) {
-        return;
-    }
-    if (LayerMaskOps::AddFromSelection(canvas, *history, layer->Id())) {
-        Finish(panel);
-    }
+    Run(panel, canvas, history, layer, &LayerMaskOps::AddFromSelection);
 }
 
 void LayerMaskActions::Remove(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, Layer* layer) {
-    if (!history || !layer || panel.CoopBlocks(kBlockedInRoom)) {
-        return;
-    }
-    if (LayerMaskOps::Remove(canvas, *history, layer->Id())) {
-        Finish(panel);
-    }
+    Run(panel, canvas, history, layer, &LayerMaskOps::Remove);
 }
 
 void LayerMaskActions::Apply(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, Layer* layer) {
-    if (!history || !layer || panel.CoopBlocks(kBlockedInRoom)) {
-        return;
-    }
-    if (LayerMaskOps::Apply(canvas, *history, layer->Id())) {
-        Finish(panel);
-    }
+    Run(panel, canvas, history, layer, &LayerMaskOps::Apply);
+}
+
+void LayerMaskActions::SetActive(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, Layer* layer,
+                                 bool active) {
+    Run(panel, canvas, history, layer, active ? &LayerMaskOps::Activate : &LayerMaskOps::Deactivate);
 }
 
 void LayerMaskActions::SetPaintTarget(LayerPanelWidget& panel, Layer* layer, bool on_mask) {
@@ -73,53 +77,90 @@ void LayerMaskActions::SetPaintTarget(LayerPanelWidget& panel, Layer* layer, boo
     panel.RefreshList();
 }
 
+void LayerMaskActions::SetView(LayerPanelWidget& panel, Layer* layer, MaskView view, bool on) {
+    if (!panel.MaskHooks().set_view) {
+        return;
+    }
+    if (on) {
+        SetPaintTarget(panel, layer, true);
+    }
+    panel.MaskHooks().set_view(view, on);
+}
+
+void LayerMaskActions::OnChipClicked(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, Layer* layer,
+                                     Qt::KeyboardModifiers mods) {
+    if (mods & Qt::ShiftModifier) {
+        SetActive(panel, canvas, history, layer, !layer->IsMaskActive());
+        return;
+    }
+    const bool was_active_layer = canvas.ActiveLayer() == layer;
+    ActivateLayer(panel, canvas, layer);
+    const LayerMaskHooks& hooks = panel.MaskHooks();
+    if ((mods & Qt::AltModifier) && hooks.is_view_on) {
+        const bool showing = was_active_layer && layer->PaintsOnMask() && hooks.is_view_on(MaskView::OnlyMask);
+        SetView(panel, layer, MaskView::OnlyMask, !showing);
+        return;
+    }
+    SetPaintTarget(panel, layer, !was_active_layer || !layer->PaintsOnMask());
+}
+
 void LayerMaskActions::AddMenuActions(QMenu& menu, LayerPanelWidget& panel, Canvas& canvas,
                                       HistoryManager* history, Layer* layer) {
     if (!history || !layer || layer->Type() != LayerType::Raster || layer->IsLinework()) {
         return;
     }
     menu.addSeparator();
-    if (!layer->HasMask()) {
-        QAction* add = menu.addAction("Criar Máscara", &panel, [&panel, &canvas, history, layer]() {
-            Add(panel, canvas, history, layer);
+    QMenu* sub = menu.addMenu("Máscara de Camada");
+    const bool accepts = LayerMaskOps::Accepts(layer);
+    const bool has_selection = canvas.GetSelection().HasSelection();
+    const auto add = [&](const char* text, bool enabled, auto action) {
+        QAction* item = sub->addAction(text, &panel, std::move(action));
+        item->setEnabled(enabled);
+        return item;
+    };
+    const auto add_operation = [&](const char* text, bool enabled, Operation operation) {
+        add(text, enabled, [&panel, &canvas, history, layer, operation]() {
+            Run(panel, canvas, history, layer, operation);
         });
-        QAction* from_selection =
-            menu.addAction("Criar Máscara da Seleção", &panel, [&panel, &canvas, history, layer]() {
-                AddFromSelection(panel, canvas, history, layer);
-            });
-        add->setEnabled(LayerMaskOps::Accepts(layer));
-        from_selection->setEnabled(LayerMaskOps::Accepts(layer) && canvas.GetSelection().HasSelection());
+    };
+
+    if (!layer->HasMask()) {
+        add("Criar Mostrando Tudo", accepts, [&panel, &canvas, history, layer]() { Add(panel, canvas, history, layer); });
+        add("Criar Escondendo Tudo", accepts,
+            [&panel, &canvas, history, layer]() { AddHidingAll(panel, canvas, history, layer); });
+        add_operation("Criar da Seleção", accepts && has_selection, &LayerMaskOps::AddFromSelection);
         return;
     }
-    QAction* target = menu.addAction("Pintar na Máscara", &panel, [&panel, layer]() {
-        SetPaintTarget(panel, layer, !layer->PaintsOnMask());
-    });
-    target->setCheckable(true);
-    target->setChecked(layer->PaintsOnMask());
-    QAction* apply = menu.addAction("Aplicar Máscara", &panel, [&panel, &canvas, history, layer]() {
-        Apply(panel, canvas, history, layer);
-    });
-    QAction* remove = menu.addAction("Excluir Máscara", &panel, [&panel, &canvas, history, layer]() {
-        Remove(panel, canvas, history, layer);
-    });
-    apply->setEnabled(LayerMaskOps::Accepts(layer));
-    remove->setEnabled(LayerMaskOps::Accepts(layer));
-}
 
-QIcon LayerMaskActions::ChipIcon(bool paint_target, int size_px) {
-    QPixmap pixmap(size_px, size_px);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    const QColor ink(paint_target ? kChipAccent : kChipInk);
-    painter.setPen(QPen(ink, kChipFramePen));
-    painter.setBrush(QColor(kChipFill));
-    painter.drawRoundedRect(QRectF(1, 1, size_px - 2, size_px - 2), kChipCornerRadius, kChipCornerRadius);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(ink);
-    const double radius = size_px * kChipHoleRatio;
-    painter.drawEllipse(QPointF(size_px * 0.5, size_px * 0.5), radius, radius);
-    return QIcon(pixmap);
+    const auto add_toggle = [&](const char* text, bool on, bool enabled, auto action) {
+        QAction* item = add(text, enabled, std::move(action));
+        item->setCheckable(true);
+        item->setChecked(on);
+    };
+    add_toggle("Pintar na Máscara", layer->PaintsOnMask(), true,
+               [&panel, layer]() { SetPaintTarget(panel, layer, !layer->PaintsOnMask()); });
+    if (const auto& is_on = panel.MaskHooks().is_view_on; is_on && canvas.ActiveLayer() == layer) {
+        const bool painting = layer->PaintsOnMask();
+        for (const auto& [text, view] : {std::pair{"Mostrar em Vermelho no Desenho", MaskView::Tint},
+                                         std::pair{"Ver Só a Máscara", MaskView::OnlyMask}}) {
+            const bool shown = painting && is_on(view);
+            add_toggle(text, shown, true, [&panel, layer, view, shown]() { SetView(panel, layer, view, !shown); });
+        }
+    }
+    sub->addSeparator();
+    add_operation(layer->IsMaskActive() ? "Desativar" : "Ativar", accepts,
+                  layer->IsMaskActive() ? &LayerMaskOps::Deactivate : &LayerMaskOps::Activate);
+    add_operation("Inverter", accepts, &LayerMaskOps::Invert);
+    add_operation("Esconder a Seleção", accepts && has_selection, &LayerMaskOps::HideSelection);
+    add_operation("Mostrar a Seleção", accepts && has_selection, &LayerMaskOps::RevealSelection);
+    if (panel.MaskHooks().select) {
+        add("Selecionar o que Aparece", true, [&panel, &canvas, layer]() {
+            panel.MaskHooks().select(LayerMaskOps::ShownSelection(canvas, *layer));
+        });
+    }
+    sub->addSeparator();
+    add_operation("Aplicar (Unir à Camada)", accepts, &LayerMaskOps::Apply);
+    add_operation("Excluir", accepts, &LayerMaskOps::Remove);
 }
 
 } // namespace Draw

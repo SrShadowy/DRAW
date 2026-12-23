@@ -109,6 +109,7 @@ struct HistoryItem {
         bool after = false;
     };
     std::optional<MaskToggle> mask_toggle;
+    std::optional<MaskToggle> mask_active;   // só quando o passo ativa ou desativa a máscara
 
     LayerPropertyChangeData property_change;
     std::shared_ptr<CropCanvasData> crop_data;

@@ -1,4 +1,5 @@
 #include "selection_tool.hpp"
+#include "write_target.hpp"
 #include "bucket_tool.hpp"
 #include "../core/selection/selection_stroke.hpp"
 #include "../core/base/tool_category.hpp"
@@ -13,7 +14,7 @@ namespace {
 constexpr double kMinBrushPointGapSquared = 1;
 
 RectI ApplySelectionPixelWrite(const Canvas& canvas,
-                               Layer& layer,
+                               SparseGrid& grid,
                                const RectI& bounds,
                                Color32 write_color,
                                bool create_missing_tiles,
@@ -39,7 +40,7 @@ RectI ApplySelectionPixelWrite(const Canvas& canvas,
             const int32_t start_x = std::max(x0, tile_left);
             const int32_t end_x = std::min(x1 - 1, tile_left + Tile::SIZE - 1);
 
-            Tile* existing = layer.Grid().GetTile(tx, ty);
+            Tile* existing = grid.GetTile(tx, ty);
             if (!create_missing_tiles && !existing) {
                 continue;
             }
@@ -51,7 +52,7 @@ RectI ApplySelectionPixelWrite(const Canvas& canvas,
                 }
             }
 
-            Tile* tile = create_missing_tiles ? layer.Grid().GetOrCreateTile(tx, ty) : existing;
+            Tile* tile = create_missing_tiles ? grid.GetOrCreateTile(tx, ty) : existing;
             Color32* data = tile->Data();
 
             for (int32_t y = start_y; y <= end_y; ++y) {
@@ -207,21 +208,22 @@ RectI SelectionTool::ClearSelectedPixels(Canvas& canvas,
         return RectI();
     }
 
+    SparseGrid& grid = WriteTarget::Of(*layer).grid;
     const Selection& sel = canvas.GetSelection();
     if (!sel.HasSelection()) {
         if (out_old_tiles) {
-            layer->Grid().ForEachTileConst([&](int32_t tx, int32_t ty, const Tile& tile) {
+            grid.ForEachTileConst([&](int32_t tx, int32_t ty, const Tile& tile) {
                 const uint64_t k = SparseGrid::MakeKey(tx, ty);
                 (*out_old_tiles)[k] = std::make_shared<Tile>(tile);
             });
         }
-        layer->Grid().Clear();
+        grid.Clear();
         return RectI(0, 0, canvas.Width(), canvas.Height());
     }
 
     const RectI dirty = ApplySelectionPixelWrite(
-        canvas, *layer, sel.Bounds(), Color32::Transparent(), /*create_missing_tiles=*/false, out_old_tiles);
-    layer->Grid().PruneEmptyTiles();
+        canvas, grid, sel.Bounds(), Color32::Transparent(), /*create_missing_tiles=*/false, out_old_tiles);
+    grid.PruneEmptyTiles();
     return dirty;
 }
 
@@ -236,7 +238,9 @@ RectI SelectionTool::FillSelection(Canvas& canvas,
 
     const Selection& sel = canvas.GetSelection();
     const RectI bounds = sel.HasSelection() ? sel.Bounds() : RectI(0, 0, canvas.Width(), canvas.Height());
-    return ApplySelectionPixelWrite(canvas, *layer, bounds, color, /*create_missing_tiles=*/true, out_old_tiles);
+    const WriteTarget target = WriteTarget::Of(*layer);
+    return ApplySelectionPixelWrite(canvas, target.grid, bounds, target.Ink(color), /*create_missing_tiles=*/true,
+                                    out_old_tiles);
 }
 
 } // namespace Draw

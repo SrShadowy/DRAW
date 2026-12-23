@@ -52,6 +52,9 @@ public:
     // F25: o mesmo para a máscara da camada (Layer::MaskGrid), quando o traço pinta nela. Segue o
     // contrato do AdoptOldTiles. Corpo em document_transaction_mask.cpp.
     void AdoptOldMaskTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& snapshots);
+    // Balde, degradê, preencher e limpar: os retratos são do plano em que a ferramenta escreveu (a
+    // máscara, com ela como alvo de pintura; senão a cor).
+    void CaptureWrittenTiles(const Layer& layer, const std::unordered_map<uint64_t, TilePtr>& snapshots);
 
     // Mutações vetoriais (camada Linework). Cada uma altera o modelo, re-rasteriza a área afetada
     // na hora e registra a mudança para undo/redo/rollback. Camada inexistente/não-Linework,
@@ -80,6 +83,10 @@ public:
     [[nodiscard]] const std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>>&
     CapturedWetTiles() const noexcept {
         return captured_wet_tiles_;
+    }
+    [[nodiscard]] const std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>>&
+    CapturedMaskTiles() const noexcept {
+        return captured_mask_tiles_;
     }
 
 private:

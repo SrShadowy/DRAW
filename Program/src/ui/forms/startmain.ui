@@ -155,6 +155,8 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <addaction name="actionGirar90Horario"/>
     <addaction name="actionGirar90AntiHorario"/>
     <addaction name="ActionViewGrayscale"/>
+    <addaction name="actionVerMascaraVermelho"/>
+    <addaction name="actionVerSoMascara"/>
     <addaction name="ActionReferenceWindow"/>
     <addaction name="separator"/>
     <addaction name="actionCanvasFlutuante"/>
@@ -596,6 +598,31 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
    </property>
    <property name="statusTip">
     <string>Conferir valores em escala de cinza sem alterar a pintura (Ctrl+Shift+K)</string>
+   </property>
+  </action>
+  <action name="actionVerMascaraVermelho">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Máscara em Vermelho ao Pintar Nela</string>
+   </property>
+   <property name="statusTip">
+    <string>Mostrar ou ocultar em vermelho o que a máscara esconde, enquanto o pincel pinta nela</string>
+   </property>
+  </action>
+  <action name="actionVerSoMascara">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Ver Só a Máscara</string>
+   </property>
+   <property name="statusTip">
+    <string>Trocar o desenho pela máscara da camada ativa: branco mostra, preto esconde</string>
    </property>
   </action>
   <action name="ActionReferenceWindow">

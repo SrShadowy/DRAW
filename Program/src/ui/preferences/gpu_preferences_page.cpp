@@ -64,8 +64,8 @@ GpuPreferencesPage::GpuPreferencesPage(const DisplaySettings& display, const Gpu
     view_check_->setObjectName(QStringLiteral("gpuViewBeta"));
     work_layout->addWidget(view_check_);
     work_layout->addWidget(Note(QStringLiteral(
-        "A placa desenha a vista quando o zoom está abaixo de 100% ou a tela está girada. O desenho "
-        "gravado não muda."), work_box));
+        "A placa desenha a tela direto na janela, em qualquer zoom. Ligar vale por inteiro ao reiniciar o "
+        "DRAW; até lá ela só ajuda com o zoom abaixo de 100% ou a tela girada. O desenho gravado não muda."), work_box));
     stamp_check_ = new QCheckBox(QStringLiteral("Usar a placa de vídeo na pincelada"), work_box);
     stamp_check_->setObjectName(QStringLiteral("gpuStampBeta"));
     work_layout->addWidget(stamp_check_);

@@ -113,6 +113,15 @@ void StartMain::ConnectCanvasAndBrushSignals() {
     });
 
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerChanged, canvas_widget_, &Draw::CanvasWidget::RecompositeAll);
+    // F25: a máscara na tela acompanha a camada ativa e o alvo do pincel.
+    connect(layer_panel_widget_, &Draw::LayerPanelWidget::activeLayerTypeChanged, canvas_widget_,
+            [this]() { Draw::CanvasMaskOverlay::OnTargetChanged(*canvas_widget_); });
+    layer_panel_widget_->SetMaskHooks(Draw::LayerMaskHooks{
+        .is_view_on = [this](Draw::MaskView view) { return Draw::CanvasMaskOverlay::IsOn(*canvas_widget_, view); },
+        .set_view = [this](Draw::MaskView view, bool on) { SetMaskView(view, on); },
+        .select = [this](const Draw::Selection& selection) {
+            Draw::CanvasSelectionHandler::ReplaceSelection(*canvas_widget_, selection, "Selecionar pela Máscara");
+        }});
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerAppearanceChanged, canvas_widget_, &Draw::CanvasWidget::RecompositeAppearance);
     // Pintou: a cor que estava sendo acertada fica nas recentes.
     connect(canvas_widget_, &Draw::CanvasWidget::strokeFinished, recent_color_tracker_,

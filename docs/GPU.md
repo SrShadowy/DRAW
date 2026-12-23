@@ -19,8 +19,9 @@
 | G5 | Nenhum `.cpp`/`.hpp` de `Program/src/` passa de 400 linhas; quando aperta, divide por responsabilidade. |
 
 O contexto é um só (`Gpu::Context`, `ui/gpu/gpu_context.{hpp,cpp}`): `QOpenGLSurface` +
-`QOpenGLContext` 3.3 core, `#if QT_CONFIG(opengl)` com ramo `#else` que recusa a placa. Não há
-Vulkan, `QGraphicsScene`, `QOpenGLWidget` nem segundo contexto.
+`QOpenGLContext` 3.3 core, `#if QT_CONFIG(opengl)` com ramo `#else` que recusa a placa. Tudo é desenhado
+nele. A exceção é a janela (F64b, §5): o `QOpenGLWidget` do canvas tem o contexto do Qt, que só divide as
+texturas com o nosso. Não há Vulkan nem `QGraphicsScene`.
 
 ---
 
@@ -34,9 +35,10 @@ Vulkan, `QGraphicsScene`, `QOpenGLWidget` nem segundo contexto.
 | **Preferências, estado, contadores, HUD** | `ui/gpu/gpu_status.{hpp,cpp}`; HUD em `ui/canvas/canvas_perf_monitor.cpp` |
 | **Escolha de placa** | `ui/gpu/gpu_devices.{hpp,cpp}`; página em `ui/preferences/gpu_preferences_page.{hpp,cpp}`; persistência `io/user_settings_gpu_io.*` |
 | **Vista pela placa** | `ui/canvas/canvas_gpu_view.{hpp,cpp}`, `canvas_gpu_state.{hpp,cpp}`, `gpu_tile_textures.{hpp,cpp}` |
+| **Canvas como superfície da placa (F64b)** | `ui/canvas/canvas_gpu_surface.{hpp,cpp}` (as duas filhas), `canvas_surface_painter.cpp` (o que vai em cada uma), `ui/gpu/gpu_surface_target.hpp`; preparo antes do `QApplication` em `ui/gpu/gpu_surface_setup.{hpp,cpp}` |
 | **Sessão de camada (comum às ferramentas)** | `ui/gpu/gpu_layer_session.{hpp,cpp}` |
 | **Seleção como máscara na placa** | `ui/gpu/gpu_selection_mask.{hpp,cpp}` |
-| **Camada residente (tela durante o traço)** | `ui/gpu/gpu_stroke_view.{hpp,cpp}`, `gpu_composed_tile.{hpp,cpp}`, `gpu_stroke_shaders.hpp`; `render/layer_sandwich.{hpp,cpp}` |
+| **Camada residente (tela durante o traço)** | `ui/gpu/gpu_stroke_view.{hpp,cpp}`, `gpu_stroke_view_state.hpp`, `gpu_stroke_view_paint.cpp`, `gpu_stack_tiles.{hpp,cpp}`, `gpu_composed_tile.{hpp,cpp}`, `gpu_stroke_shaders.hpp`, `gpu_stack_shader.hpp`; `render/layer_sandwich.{hpp,cpp}` |
 | **Carimbo (famílias e shaders)** | `ui/gpu/gpu_dab_accelerator.{hpp,cpp}`, `gpu_dab_stamp.cpp` (a absorção e o depósito de um carimbo), `gpu_dab_state.{hpp,cpp}`, `gpu_dab_paint.cpp`, `gpu_dab_tip_mix.cpp`, `gpu_dab_idle.cpp`; shaders abaixo |
 | **Trecho comum dos shaders** | `ui/gpu/gpu_dab_shaders.hpp` |
 | **Família dedo** | `ui/gpu/gpu_dab_smudge_shader.hpp` (absorção com/sem mistura + depósito simples/com mistura) |
@@ -160,9 +162,17 @@ jeito. Cada `State::Program` guarda `{GLuint id; Gpu::Uniforms uniforms;}`.
 traço:
 
 - `GpuStrokeView::WhyNot` exige papel opaco, vista em cores e um `LayerSandwich` válido:
-  `ResolveLayerSandwich` aceita camada Normal, visível/opacidade > 0, sem máscara, recorte, cor de
-  camada ou contorno (nem pasta em volta), e nada acima com modo de mesclagem ou recortado por
-  ela. Modo de mesclagem **abaixo** não atrapalha.
+  `ResolveLayerSandwich` recusa camada oculta, com contorno (dela ou de pasta em volta), pintura na
+  máscara, camada de limiar ou com contorno recortada por ela, e mais de `kMaxSandwichSteps` passos
+  acima. Modo de mesclagem **abaixo** não atrapalha.
+- **Dois programas.** Tudo em Normal (`LayerSandwich::simple`): três partes, `gpu_stroke_shaders.hpp`.
+  Com máscara, recorte, cor de camada ou modo de mesclagem na camada ou acima dela:
+  `gpu_stack_shader.hpp`, a conta de `BlendMath` por pixel, com uma textura por passo de cima
+  (`GpuStackTiles`; normais seguidas viram um passo) e outra com quanto a camada aparece (máscara ×
+  base de recorte). **Modo de mesclagem novo entra também ali**; o `GpuResidentUi` (teste 7) percorre
+  todos. Nesse programa o ladrilho é sempre composto antes de filtrar, nas duas vistas.
+- As texturas da pilha para a folha inteira têm de caber no teto; senão o traço segue na placa, sem
+  ficar residente.
 - Tudo que o traço usa na placa é reservado antes do primeiro carimbo (`State::ReserveStroke`): ou o
   traço inteiro vai pela placa, ou o traço inteiro fica no processador. Recurso novo entra ali.
 - O contorno da folha faz parte do trecho mostrado: por baixo das camadas com a vista pelo processador
@@ -170,8 +180,8 @@ traço:
 - Com a vista também pela placa, cada ladrilho riscado é composto em resolução nativa e reduzido pelos
   níveis da textura (`GpuComposedTile`), como a vista parada; com a vista pelo processador, cada parte
   é filtrada direto (bilinear). Trocar um pelo outro faz as linhas finas mudarem em volta do traço.
-- `GpuStrokeView` compõe `papel ⊕ abaixo ⊕ camada ⊕ acima` por ladrilho riscado e lê de volta só a
-  janela; `Renderer::ComposeTileStraight` faz as partes de baixo/cima (G6 = um compositor).
+- `GpuStrokeView` compõe `papel ⊕ abaixo ⊕ camada ⊕ acima` por ladrilho riscado, direto na superfície
+  da janela ou, sem ela, lendo de volta só o trecho; `Renderer::ComposeTileStraight` faz as partes de baixo/cima (G6 = um compositor).
 - Enquanto residente, `DabAccelerator::DefersTileWriteback()` é verdadeiro e
   `BrushEngine::TilesDeferred()` responde pela regra. A tela pintada pelo processador não recompõe
   os ladrilhos sujos durante o traço (`CanvasRenderHandler::FlushPendingDirtyTiles`); quem for ler
@@ -182,9 +192,27 @@ traço:
 
 ## 5. Vista pela placa
 
-`CanvasGpuView` / `GpuState` desenham fundo, papel e ladrilhos já compostos numa textura e leem de
-volta o trecho pedido (`glReadPixels`). Entra só quando `WhyNotGpu` deixa: vista ligada, zoom <
-100% ou girada, papel opaco e em cores (`canvas_gpu_view.cpp`). `DRAW_GPU_VIEW=1` força a opção.
+`CanvasGpuView` / `GpuState` desenham fundo, papel e ladrilhos já compostos. `DRAW_GPU_VIEW=1` força a
+opção. Há dois destinos:
+
+- **Superfície (F64b), sem leitura de volta, em qualquer zoom.** Existe quando a opção já estava ligada
+  ao abrir o programa: `PrepareSurfaceBeforeApplication` lê o `settings.bin` antes do `QApplication`,
+  porque contextos divididos só podem ser pedidos ali. O `CanvasWidget` continua um `QWidget` e ganha
+  duas filhas transparentes à entrada: embaixo o widget de OpenGL, cuja textura o nosso contexto
+  escreve; em cima a `CanvasOverlay`, onde `CanvasRenderHandler::Paint` passa a pintar as sobreposições.
+  Papel transparente, preto e branco ou falta de memória: a filha de cima pinta o quadro inteiro pelo
+  processador, até a placa voltar.
+- **Memória (F64a), com `glReadPixels`.** Opção ligada no meio da sessão, ou contextos sem divisão. Só
+  entra com zoom < 100% ou vista girada (`WhyNotGpu`).
+
+Opção desligada: nenhuma filha é criada e o caminho é o de sempre.
+
+- O Qt não chama o `paintGL` da filha quando o pai repinta: quem escreve na textura é a pintura da
+  `CanvasOverlay`, antes da composição da janela. Não mover esse desenho para o `paintGL`.
+- Quem cria textura no meio do desenho muda a unidade ativa: a textura da camada riscada é ligada
+  depois das outras do ladrilho (`gpu_stroke_view_paint.cpp`; pego pelo `GpuSurface`, teste 2).
+- Teste que lê a tela com a superfície ligada soma `GpuSurface()->GrabContent()` e a `CanvasOverlay`;
+  `grab()` sai preto na plataforma `offscreen`.
 
 - `GpuTileTextures` guarda **uma textura por posição de ladrilho** (não por `QImage::cacheKey`), o
   que evita o vazamento de texturas por repintura; textura sem uso volta para a reserva e é
@@ -251,13 +279,14 @@ testada.
 ## 8. Testes, sondas e gates
 
 - Suíte completa: `QT_QPA_PLATFORM=offscreen nice -n 19 ctest --test-dir build/Desktop_Debug -j2`
-  (73 entradas CTest / 167 testes + `ProbesSmoke`; 73/73 na RX 9070 XT).
-- Entradas da placa: `ctest -R '^(Gpu|.*\.Gpu$)'` (14 entradas: `GpuDab`, `GpuResidentUi`,
-  `GpuStatus`, `GpuDevices` e as `.Gpu` de tela com `DRAW_GPU_VIEW=1`). Na Radeon 610M:
-  `DRI_PRIME=pci-0000_0e_00_0` — 14/14 passando (orçamento de memória de 384 MB).
+  (74 entradas CTest / 169 testes + `ProbesSmoke`; 74/74 na RX 9070 XT).
+- Entradas da placa: `ctest -R '^(Gpu|.*\.Gpu$)'` (15 entradas: `GpuDab`, `GpuResidentUi`,
+  `GpuSurface`, `GpuStatus`, `GpuDevices` e as `.Gpu` de tela com `DRAW_GPU_VIEW=1`). Na Radeon 610M:
+  `DRI_PRIME=pci-0000_0e_00_0` — 15/15 passando (orçamento de memória de 384 MB).
 - Testes principais: `GpuView`, `GpuDab` (famílias de carimbo, tolerâncias, seleção editada,
   borda do Desfoque, teto único, memória ociosa), `GpuResidentUi` (tela durante o traço e
-  prioridade sobre a pincelada em segundo plano), `GpuStatus` (motivos, contadores, orçamento),
+  prioridade sobre a pincelada em segundo plano), `GpuSurface` (a superfície contra o caminho de
+  sempre, quedas e voltas, troca de janela), `GpuStatus` (motivos, contadores, orçamento),
   `GpuDevices` (listagem e página), `DabCapabilities` (requisitos e `DecideStrokeRoute`),
   `LayerSandwich`, `PerfMonitor`.
 - Sondas de medição (as rodadas longas continuam fora do CTest): `view_bench_probe`,
@@ -277,7 +306,8 @@ testada.
 ## 9. Limites e dívidas atuais
 
 - **Duas contas (C++ e GLSL)**: constantes são fonte única (`color_math.hpp`/`MixSpaceGlsl`), mas
-  a forma das fórmulas ainda existe nos dois lados e é segurada pelos testes por tolerância.
+  a forma das fórmulas ainda existe nos dois lados e é segurada pelos testes por tolerância. Vale
+  também para os modos de mesclagem da camada residente (`gpu_stack_shader.hpp`).
 - **Desfoque** pela placa não é a mesma conta do processador (ordem dos pixels e vizinho em
   ladrilho inexistente); diferença documentada no `GpuDab`.
 - **Driver**: `ReadPixel` usa cópia 1×1 para evitar efeito colateral de leitura da textura grande;
@@ -288,6 +318,8 @@ testada.
 - **Nome legado do formato**: `Front::Stamp`, `gpu_stamp` e `DRAW_GPU_STAMP` continuam com esse
   nome para não quebrar `settings.bin` nem os comandos já documentados; a interface fala
   “pincelada” e todo o código da placa mora em `ui/gpu/`.
+- **Superfície (F64b)**: ligar a opção só vale por inteiro ao reiniciar. Soltar o traço em 100% ficou mais
+  lento (`done.md` §3.20) e a causa não foi isolada.
 - **Plataforma**: Windows não executado; placa integrada só pela suíte automática em 610M;
   conferência a olho e NVIDIA proprietária pendentes. `settings.bin`/coop não mudam por causa da
   GPU.

@@ -37,7 +37,7 @@ Cabeçalho fixo de **12 bytes**, seguido de `payload_len` bytes:
 | Campo | Tipo | Valor |
 |---|---|---|
 | `magic` | `u32` | `0x504F4344` (`"DCOP"`) |
-| `version` | `u16` | `10` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
+| `version` | `u16` | `11` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
 | `type` | `u16` | tabela §5 |
 | `payload_len` | `u32` | `≤ kMaxFramePayload` |
 
@@ -190,7 +190,7 @@ como **uma** atualização atômica.
 - **Liquify (F22d)**: vai por `DELTA_SUBMIT`, sem mensagem própria. Cada gesto é aplicado ao soltar
   (um delta por camada, no mesmo gesto). A prévia fica no documento de quem deforma só durante o
   gesto; se a sala escreve nesses tiles no meio dele, o convidado refaz a prévia por cima do que
-  chegou e o anfitrião aplica o gesto na hora. Camada com máscara não entra; a umidade não deforma.
+  chegou e o anfitrião aplica o gesto na hora. A máscara da camada deforma junto e vai no plano dela (§6g); a umidade não deforma.
 - `DELTA_SUBMIT` acima de 1 MiB vai em partes (`more = 1`, mesmo `client_ref`), aplicadas de uma vez na última. `RESYNC_REQUEST` sem lista de ladrilhos devolve todas as posições de tile do canvas, inclusive vazias.
 - **Desfazer (C4)**: só o próprio commit, só se nenhum tile dele mudou de versão depois.
   O Host guarda como desfazer os últimos 64 commits **de cada participante** (antes de 2026-12-17
@@ -205,6 +205,27 @@ como **uma** atualização atômica.
   par `UNDO_REQUEST`/`REDO_REQUEST` acima. Ambos exigem que o `seq` alvo seja do próprio autor e
   que as versões dos tiles ainda batam (CAS). O UNDO guarda o tile retirado para o REDO poder
   devolvê-lo; um commit novo nos mesmos tiles descarta os REDOs pendentes.
+
+### 6g. Máscara de camada (F25, protocolo 11)
+
+A máscara é um segundo **plano** da camada (`net/coop_plane.hpp`). O campo `layer_id` de traço,
+`COMMIT`/`COMMIT_TILE`, `DELTA_SUBMIT`, `TILE_VERSIONS`, `LAYER_CHECKSUM` e `RESYNC_REQUEST` endereça
+um plano: o id da camada (pixels) ou `id | 1 << 30` (máscara). Versões, conflito, diferença,
+confirmação ao autor, fila e conferência valem por plano, então pintar na camada e na máscara no
+mesmo ladrilho não conflita. A permissão é a da camada. `LAYER_TREE` recusa id com esse bit.
+
+| Regra | Decisão |
+|---|---|
+| Estado (sem máscara, ligada, desativada) | vai no `COMMIT` (`mask_state u8`: 0 não mudou, 1 nenhuma, 2 ligada, 3 desativada) e no `DELTA_SUBMIT` (`antes u8`, `depois u8`), nunca no `LAYER_TREE`: chega junto dos ladrilhos dela |
+| Mudar o estado | só entra se a máscara está no Host como quem pediu a viu; senão `REJECTED(conflito)` |
+| Excluir ou unir | recusado se a máscara tem no Host ladrilho que o pedido não cobre, ou um traço aberto nela: não apaga o que outro acabou de pintar |
+| Unir à camada | delta dos pixels e delta da máscara no mesmo gesto: um desfazer só |
+| Máscara tirada com um traço aberto nela | o Host descarta o traço para todos; não entra no desfazer |
+| Mover, Ctrl+T, liquify | os dois planos no mesmo gesto |
+| Duplicar, mesclar abaixo | o Host manda também o plano da máscara (na mescla, a de baixo fica sem ela) |
+| Local, não trafega | se eu pinto na camada ou na máscara, o vermelho e "mostrar só a máscara" |
+
+A prévia do traço dos outros na máscara é vermelha quando esconde e de borracha quando mostra.
 
 ### 6b. Permissões da sala (decisões do usuário, 2026-12-01)
 

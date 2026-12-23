@@ -20,7 +20,8 @@
   e máscara aplicadas. Modo de mesclagem e recorte não saem. Pergunta antes de sobrescrever; arquivo
   que falha não para os outros. Vale também numa sala do Draw Coop (exporta a sua cópia).
 - No `.draw`, o alfa da máscara de camada é **quanto esconde** (0 = nada, 255 = tudo; sem ladrilho
-  = tudo à mostra).
+  = tudo à mostra). Máscara desativada vai num apêndice opcional no fim do arquivo; um build antigo
+  o ignora e a mostra ativa.
 - Ao salvar em `.sai2`, o Linework é achatado, máscaras de camada não vão junto e modos de
   mesclagem diferentes de Normal podem divergir. O programa avisa; para não perder nada, use `.draw`.
 - Ao salvar em `.psd` vão camadas, pastas (abertas ou fechadas), modos de mesclagem, opacidade,

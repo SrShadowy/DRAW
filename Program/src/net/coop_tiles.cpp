@@ -171,8 +171,9 @@ BrushTipPtr DecodeBrushTip(const CustomTipDataMsg& msg) {
     return tip;
 }
 
-uint32_t ComputeLayerCrc32(const Layer& layer) {
-    const auto& tiles = layer.Grid().Tiles();
+uint32_t ComputePlaneCrc32(const Layer& layer, int32_t plane) {
+    const SparseGrid& grid = PlaneGrid(layer, plane);
+    const auto& tiles = grid.Tiles();
     std::vector<std::pair<int32_t, int32_t>> coords;
     coords.reserve(tiles.size());
     for (const auto& [key, tile] : tiles) {
@@ -183,7 +184,7 @@ uint32_t ComputeLayerCrc32(const Layer& layer) {
     std::sort(coords.begin(), coords.end());
     uLong crc = crc32(0L, Z_NULL, 0);
     for (const auto& [tx, ty] : coords) {
-        const Tile* tile = layer.Grid().GetTile(tx, ty);
+        const Tile* tile = grid.GetTile(tx, ty);
         if (!tile) {
             continue;
         }
@@ -192,7 +193,15 @@ uint32_t ComputeLayerCrc32(const Layer& layer) {
         crc = crc32(crc, reinterpret_cast<const Bytef*>(tile->Data()),
                     static_cast<uInt>(Tile::PIXEL_COUNT * sizeof(Color32)));
     }
+    if (IsMaskPlane(plane)) {
+        const auto state = static_cast<Bytef>(MaskStateOf(layer));   // ligada ou não também tem de bater
+        crc = crc32(crc, &state, sizeof(state));
+    }
     return static_cast<uint32_t>(crc);
+}
+
+uint32_t ComputeLayerCrc32(const Layer& layer) {
+    return ComputePlaneCrc32(layer, layer.Id());
 }
 
 } // namespace Draw::Coop

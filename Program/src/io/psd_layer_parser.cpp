@@ -208,6 +208,7 @@ bool ParsePsdLayerRecord(BigEndianCursor& cur, PsdLayerRecord& rec) {
             && mask_cur.I32(rec.mask_bottom) && mask_cur.I32(rec.mask_right)
             && mask_cur.U8(rec.mask_default_color) && mask_cur.U8(mask_flags)) {
             rec.has_mask = true;
+            rec.mask_disabled = (mask_flags & kPsdMaskFlagDisabled) != 0;
         }
     }
     if (!extra.Skip(mask_len)) {
@@ -321,6 +322,7 @@ void WritePsdLayerMask(Layer& layer,
     const int32_t mw = rec.mask_right - rec.mask_left;
     const int32_t mh = rec.mask_bottom - rec.mask_top;
     layer.EnableMask(true);
+    layer.SetMaskActive(!rec.mask_disabled);
 
     if (rec.mask_default_color == 0) {
         // Fora do retângulo da máscara, tudo escondido.

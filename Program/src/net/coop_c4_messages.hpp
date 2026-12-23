@@ -12,8 +12,9 @@
 namespace Draw::Coop {
 
 inline constexpr size_t kMaxDeltaTilesPerMsg = 4096;
-// Bytes fixos: da mensagem (ref, camada, mais, quantidade) e de cada tile.
-inline constexpr size_t kDeltaHeaderBytes = 13;
+// Bytes fixos: da mensagem (ref, camada, mais, máscara antes e depois, quantidade) e de cada
+// tile.
+inline constexpr size_t kDeltaHeaderBytes = 15;
 inline constexpr size_t kDeltaTileHeaderBytes = 17;
 
 struct DeltaTileEntry {
@@ -29,6 +30,7 @@ struct DeltaSubmitMsg {
     int32_t layer_id = -1;
     std::vector<DeltaTileEntry> tiles;
     bool more = false;   // delta maior que um quadro: o Host junta as partes antes de aplicar
+    MaskChange mask;     // F25: só no plano da máscara; com ela o delta pode não ter ladrilho nenhum
 };
 
 // Versao oficial de cada tile ja editado: sem isso quem entra depois partiria do zero no CAS.

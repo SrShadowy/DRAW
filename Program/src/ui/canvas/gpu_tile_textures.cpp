@@ -60,7 +60,8 @@ GLuint GpuTileTextures::TextureFor(uint64_t place, const QImage& tile_image) {
         gl_->glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Tile::SIZE, Tile::SIZE, GL_BGRA, GL_UNSIGNED_BYTE,
                              tile_image.constBits());
     }
-    gl_->glGenerateMipmap(GL_TEXTURE_2D);
+    static const bool tmp_skip = qEnvironmentVariableIsSet("TMP_NOMIP");
+    if (tmp_skip) gl_->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); else gl_->glGenerateMipmap(GL_TEXTURE_2D);
     texture.image_key = tile_image.cacheKey();
     Gpu::Settings::CountUploadedTiles(Gpu::Front::View, 1);
     return texture.id.Id();

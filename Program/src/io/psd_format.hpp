@@ -17,6 +17,9 @@ inline constexpr uint16_t kPsdResourceResolution = 0x03ED;
 inline constexpr double kPsdDpiFixedScale = 65536;
 
 // Bits do byte de flags do registro de camada.
+// Bit do byte de flags da máscara de camada.
+inline constexpr uint8_t kPsdMaskFlagDisabled = 0x02;
+
 inline constexpr uint8_t kPsdFlagTransparencyProtected = 0x01;
 inline constexpr uint8_t kPsdFlagHidden = 0x02;
 inline constexpr uint8_t kPsdFlagBit4Valid = 0x08;        // o bit seguinte tem significado

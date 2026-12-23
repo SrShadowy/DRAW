@@ -314,7 +314,9 @@ void PreferencesDialog::CommitChanges() {
     settings_.history_max_steps = static_cast<uint32_t>(ui->historySteps->value());
     settings_.floating_always_on_top = ui->alwaysOnTop->isChecked();
     settings_.updates.check_on_startup = ui->checkUpdatesOnStartup->isChecked();
+    const bool mask_tint = settings_.display.mask_tint;   // F25: é do menu Visualização, não desta página
     settings_.display = gpu_page_->EditedDisplay();
+    settings_.display.mask_tint = mask_tint;
     settings_.gpu_device = gpu_page_->EditedDevice();
     settings_.auto_shape.enabled = ui->autoShapeEnabled->isChecked();
     settings_.auto_shape.hold_ms = ui->autoShapeHold->value();

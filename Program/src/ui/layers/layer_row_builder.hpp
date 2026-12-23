@@ -29,6 +29,7 @@ struct LayerRowState {
     bool is_collapsed = false;
     bool is_clipping = false;
     bool has_mask = false;          // F25: a linha mostra o botão da máscara
+    bool mask_active = true;        // F25: desativada = X na miniatura
     bool paints_mask = false;       // F25: o pincel pinta na máscara desta camada
     LayerType type = LayerType::Raster;
     BlendMode mode = BlendMode::Normal;

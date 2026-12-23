@@ -5,6 +5,7 @@
 #include "draw_io_tiles.hpp"
 #include "draw_io_wet.hpp"
 #include "draw_io_border.hpp"
+#include "draw_io_mask.hpp"
 #include <algorithm>
 #include <cstring>
 #include <fstream>
@@ -206,9 +207,13 @@ Status WriteCanvas(std::ostream& file, const Canvas& canvas) {
     if (!IsOk(wet_status)) {
         return wet_status;
     }
-    const Status border_status = WriteBorderChunk(file, canvas);
+    const Status border_status = WriteBorderChunk(file, canvas, HasInactiveMask(canvas));
     if (!IsOk(border_status)) {
         return border_status;
+    }
+    const Status mask_status = WriteMaskOffChunk(file, canvas);
+    if (!IsOk(mask_status)) {
+        return mask_status;
     }
     return file.good() ? Status::Success : Status::IOError;
 }
@@ -248,6 +253,10 @@ Status ReadCanvas(std::istream& file, Canvas& out_canvas, DrawLoadReport* report
     const Status border_status = ReadBorderChunk(file, out_canvas);
     if (!IsOk(border_status)) {
         return border_status;
+    }
+    const Status mask_status = ReadMaskOffChunk(file, out_canvas);
+    if (!IsOk(mask_status)) {
+        return mask_status;
     }
     if (header.active_layer < out_canvas.LayerCount()) {
         out_canvas.SetActiveLayerIndex(header.active_layer);

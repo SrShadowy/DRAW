@@ -30,7 +30,10 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 // 10: CommitTile leva a camada e pode ser só uma confirmação para o autor (`Same`) ou um ladrilho
 //     que um mais novo já substituiu na fila (`Superseded`); ResyncRequest pode pedir só alguns
 //     ladrilhos.
-inline constexpr uint16_t kProtocolVersion = 10;
+// 11 (F25): a máscara da camada. O campo da camada de traço, commit, delta, versões, conferência e
+//     reenvio pode endereçar a máscara (coop_plane.hpp); Commit e DeltaSubmit levam a mudança de
+//     estado dela (criada, ligada, desligada, tirada).
+inline constexpr uint16_t kProtocolVersion = 11;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
 // valer tambem em sondas, testes e usos programaticos.

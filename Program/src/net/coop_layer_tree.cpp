@@ -22,7 +22,7 @@ bool CoherentTree(const LayerTree& tree) {
     }
     std::map<int32_t, const LayerNode*> by_id;
     for (const LayerNode& n : tree) {
-        if (n.id <= 0 || !by_id.emplace(n.id, &n).second) {
+        if (n.id <= 0 || IsMaskPlane(n.id) || !by_id.emplace(n.id, &n).second) {
             return false;
         }
     }

@@ -13,7 +13,8 @@ struct DisplayChunkV1 {
     uint32_t version = kDisplayChunkVersion;
     uint8_t gpu_view = kDefaultGpuView;
     uint8_t gpu_stamp = kDefaultGpuStamp;
-    uint8_t pad[2]{};
+    uint8_t mask_tint_hidden = 0;   // era folga (0): arquivo antigo = vermelho à mostra
+    uint8_t pad = 0;
     uint32_t crc32 = 0;
 };
 
@@ -37,6 +38,7 @@ void UserSettingsDisplayIO::Write(std::ostream& out, const DisplaySettings& sett
     std::memcpy(chunk.magic, kDisplayChunkMagic, sizeof(kDisplayChunkMagic));
     chunk.gpu_view = settings.gpu_view ? 1 : 0;
     chunk.gpu_stamp = settings.gpu_stamp ? 1 : 0;
+    chunk.mask_tint_hidden = settings.mask_tint ? 0 : 1;
     chunk.crc32 = ChunkCrc(chunk);
     out.write(reinterpret_cast<const char*>(&chunk), sizeof(chunk));
 }
@@ -65,6 +67,7 @@ bool UserSettingsDisplayIO::Read(const uint8_t* data, size_t size, DisplaySettin
     DisplaySettings settings;
     settings.gpu_view = (chunk.gpu_view != 0);
     settings.gpu_stamp = (chunk.gpu_stamp != 0);
+    settings.mask_tint = (chunk.mask_tint_hidden == 0);
     out = settings;
     return true;
 }

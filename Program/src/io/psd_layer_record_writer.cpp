@@ -78,14 +78,14 @@ void WriteUnicodeName(BigEndianWriter& out, const std::string& name) {
     out.Zeros(padded - payload);
 }
 
-void WriteMaskRecord(BigEndianWriter& out, const RectI& rect) {
+void WriteMaskRecord(BigEndianWriter& out, const RectI& rect, bool active) {
     out.U32(kPsdMaskRecordBytes);
     out.I32(rect.y0);
     out.I32(rect.x0);
     out.I32(rect.y1);
     out.I32(rect.x1);
     out.U8(kPsdMaxAlpha);   // fora do retângulo: à mostra (sem ladrilho na máscara do DRAW)
-    out.U8(0);              // flags: máscara ligada, posição relativa ao documento
+    out.U8(active ? 0 : kPsdMaskFlagDisabled);   // posição relativa ao documento
     out.Zeros(kPsdMaskRecordPadding);
 }
 
@@ -171,7 +171,7 @@ void WritePsdLayerRecord(BigEndianWriter& out, PsdLayerEntry& entry) {
     const std::streamoff extra_at = out.Tell();
     out.U32(0);
     if (pixels && layer.HasMask()) {
-        WriteMaskRecord(out, entry.mask_rect);
+        WriteMaskRecord(out, entry.mask_rect, layer.IsMaskActive());
     } else {
         out.U32(0);
     }

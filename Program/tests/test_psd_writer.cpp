@@ -96,6 +96,11 @@ Canvas BuildDocument() {
     masked->EnableMask(true);
     FillRect(masked->MaskGrid(), RectI(0, 0, 50, 100), Color32(0, 0, 0, 255));
     FillRect(masked->MaskGrid(), RectI(60, 0, 70, 100), Color32(0, 0, 0, 128));
+    LayerPtr mask_off = canvas.AddLayer("Mascara desativada");
+    FillRect(mask_off->Grid(), RectI(140, 0, 150, 10), Color32(0, 90, 0, 255));
+    mask_off->EnableMask(true);
+    mask_off->SetMaskActive(false);
+    FillRect(mask_off->MaskGrid(), RectI(140, 0, 145, 10), Color32(0, 0, 0, 255));
     LayerPtr binary = canvas.AddLayer("Binaria");
     FillRect(binary->Grid(), RectI(120, 120, 130, 130), Color32(90, 90, 90, 255));
     binary->SetBlendMode(BlendMode::BinaryThreshold);
@@ -154,7 +159,7 @@ void TestRoundTrip() {
         assert(a.IsLockTransparency() == b.IsLockTransparency());
         assert(a.Type() != LayerType::Folder || a.IsCollapsed() == b.IsCollapsed());
         assert(ParentName(original, a) == ParentName(reopened, b));
-        assert(a.HasMask() == b.HasMask());
+        assert(a.HasMask() == b.HasMask() && a.IsMaskActive() == b.IsMaskActive());
         assert(GridHash(a.Grid()) == GridHash(b.Grid()));
         assert(!a.HasMask() || GridHash(a.MaskGrid()) == GridHash(b.MaskGrid()));
     }

@@ -107,7 +107,7 @@ public:
     void RequestDuplicate(int32_t layer_id) override;
     void RequestMergeShown(bool flatten) override;
     void SubmitDelta(int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
-                     const OldTiles& old_tiles, bool join_previous = false) override;
+                     const OldTiles& old_tiles, bool join_previous = false, const MaskChange& mask = {}) override;
     void RequestUndo() override;
     [[nodiscard]] bool CanUndoInSession() const override;
     void RequestRedo() override;

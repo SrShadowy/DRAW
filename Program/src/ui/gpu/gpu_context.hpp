@@ -8,6 +8,7 @@
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
 #include <QString>
+#include <QSurfaceFormat>
 #include <functional>
 #include <optional>
 #include <string>
@@ -38,6 +39,8 @@ public:
     // O nome que o driver dá à placa em uso ("" antes de o contexto existir).
     [[nodiscard]] const QString& RendererName() const noexcept { return renderer_name_; }
 
+    // O formato de todo contexto do DRAW (OpenGL de mesa 3.3): os que dividem texturas têm de combinar.
+    [[nodiscard]] static QSurfaceFormat Format();
     [[nodiscard]] bool MakeCurrent();
     void DoneCurrent();
     [[nodiscard]] QOpenGLExtraFunctions* Gl() noexcept { return gl_; }
@@ -64,6 +67,8 @@ public:
     [[nodiscard]] GLuint MakeTarget(GLuint first, GLuint second = 0);
     // Só para teste: enquanto ligado, MakeTarget recusa, como uma placa sem memória.
     void RefuseTargetsForTest(bool refuse) noexcept { refuse_targets_ = refuse; }
+    // Só para teste: a placa como se tivesse no máximo `bytes` para o DRAW (0 = o teto de verdade).
+    void LimitMemoryForTest(uint64_t bytes) noexcept { memory_limit_for_test_ = bytes; }
     void DrawUnitQuad();
 
 private:
@@ -82,6 +87,7 @@ private:
     bool tried_ = false;
     bool ready_ = false;
     bool refuse_targets_ = false;
+    uint64_t memory_limit_for_test_ = 0;
 };
 
 // Uniformes de um programa pelo nome, com a posição guardada depois da primeira consulta.

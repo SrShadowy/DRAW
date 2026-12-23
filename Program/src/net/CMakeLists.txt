@@ -38,5 +38,7 @@ target_sources(draw_net PRIVATE
     coop_tiles.cpp
     coop_authority.cpp
     coop_authority_c4.cpp
+    coop_authority_mask.cpp
     coop_replica.cpp
+    coop_replica_pending.cpp
 )

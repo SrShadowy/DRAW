@@ -30,6 +30,15 @@ void CanvasWidget::InvertSelection() {
     CanvasSelectionHandler::InvertSelection(*this);
 }
 
+void CanvasWidget::SetGrayscaleView(bool on) {
+    if (view_state_.IsGrayscaleView() == on) {
+        return;
+    }
+    view_state_.SetGrayscaleView(on);
+    NotifyViewportChanged();
+    update();
+}
+
 void CanvasWidget::ClearSelection() {
     if (!CoopCanEditActive()) {
         return;
@@ -67,7 +76,7 @@ void CanvasWidget::CancelTransform() {
 }
 
 void CanvasWidget::MoveActiveLayer(int32_t dx, int32_t dy) {
-    if (!CoopCanMoveActive()) {
+    if (!CoopCanEditActive()) {
         return;
     }
     CanvasSelectionHandler::MoveActiveLayer(*this, dx, dy);

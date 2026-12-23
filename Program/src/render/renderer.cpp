@@ -67,8 +67,8 @@ bool HasOutlinedFolderAncestor(const Canvas& canvas, const Layer& layer) noexcep
 
 // Referência de uma camada de pixels. Usada tanto pela pilha normal quanto pela composição do
 // conteúdo de uma pasta com contorno — nesse caso o chamador não aplica o "pulo" de pasta contornada.
-bool MakeLeafLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t layer_idx,
-                                    const Layer& layer, const LayerFilter* accept, TileRef& out) noexcept {
+bool MakeUnclippedLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t layer_idx,
+                           const Layer& layer, const LayerFilter* accept, TileRef& out) noexcept {
     if (!layer.IsVisible()) {
         return false;
     }
@@ -99,11 +99,19 @@ bool MakeLeafLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t layer
     out.layer_revision = layer.Revision();
     out.tile_revision = tile->Revision();
 
-    if (layer.HasMask()) {
+    if (layer.MaskHides()) {
         const Tile* mask_tile = layer.MaskGrid().GetTile(tx, ty);
         if (mask_tile) {
             out.mask_pixels = mask_tile->Data();
         }
+    }
+    return true;
+}
+
+bool MakeLeafLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t layer_idx,
+                      const Layer& layer, const LayerFilter* accept, TileRef& out) noexcept {
+    if (!MakeUnclippedLayerRef(canvas, tx, ty, layer_idx, layer, accept, out)) {
+        return false;
     }
     if (layer.IsClippingGroup()) {
         const Layer* base = FindClippingBaseLayer(canvas, layer_idx);

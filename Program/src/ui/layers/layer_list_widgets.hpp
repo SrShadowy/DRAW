@@ -31,6 +31,7 @@ public:
     std::function<bool()> has_multi_selection_fn;
     QPushButton* pen_btn = nullptr;
     QLabel* thumb_label = nullptr;
+    QPushButton* mask_btn = nullptr;   // F25: só em camada com máscara
 
     explicit LayerRowWidget(QWidget* p = nullptr) : QWidget(p) {
         setAttribute(Qt::WA_Hover, true);

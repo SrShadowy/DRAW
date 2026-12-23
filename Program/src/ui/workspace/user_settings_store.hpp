@@ -53,6 +53,8 @@ public:
     void ClearRecentFiles();
     // F42: última escolha do diálogo de exportação. Vale na hora, grava depois, sem settingsChanged.
     void UpdateExportOptions(const ExportSettings& options);
+    // F25: vermelho da máscara no canvas, à mostra ou oculto. Mesma regra.
+    void UpdateMaskTint(bool shown);
     // F34c: atalhos de pincel da barra da esquerda. Mesma regra de debounce.
     void SetFavoritePresets(const FavoritePresetsData& favorites);
     // F34e: ordem única da barra (fixas e atalhos). Mesma regra de debounce.

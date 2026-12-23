@@ -165,6 +165,17 @@ void GpuDabAccelerator::PaintResidentOver(QPainter& painter, const Canvas& canva
     s.ReportTextureBytes();
 }
 
+void GpuDabAccelerator::PaintResidentOnSurface(const Gpu::SurfaceTarget& surface, const Canvas& canvas,
+                                               const ViewState& view, QSize logical_size,
+                                               double device_pixel_ratio, const QRect& screen_rect) {
+    State& s = *state_;
+    if (!s.session.IsResident()) {
+        return;
+    }
+    s.session.PaintResidentOnSurface(surface, canvas, view, logical_size, device_pixel_ratio, screen_rect);
+    s.ReportTextureBytes();
+}
+
 void GpuDabAccelerator::EndStroke() {
     State& s = *state_;
     s.session.End();
@@ -193,6 +204,8 @@ bool GpuDabAccelerator::DefersTileWriteback() const noexcept { return false; }
 void GpuDabAccelerator::PrepareResident(const Layer*) noexcept {}
 bool GpuDabAccelerator::IsResident() const noexcept { return false; }
 void GpuDabAccelerator::PaintResidentOver(QPainter&, const Canvas&, const ViewState&, QSize, const QRect&) {}
+void GpuDabAccelerator::PaintResidentOnSurface(const Gpu::SurfaceTarget&, const Canvas&, const ViewState&, QSize,
+                                               double, const QRect&) {}
 
 #endif // QT_CONFIG(opengl)
 

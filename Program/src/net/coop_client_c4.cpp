@@ -5,6 +5,8 @@
 #include "coop_c4_messages.hpp"
 #include "coop_tiles.hpp"
 
+#include <utility>
+
 namespace Draw::Coop {
 
 bool CoopClient::IsSpectator() const {
@@ -57,28 +59,30 @@ SessionHistory CoopClient::OwnHistory() const {
 }
 
 void CoopClient::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldTiles& old_tiles,
-                             bool join_previous) {
+                             bool join_previous, const MaskChange& mask) {
     const auto doc = Document();
-    if (!SessionAlive() || !doc || tiles.empty()) {
+    if (!SessionAlive() || !doc || (tiles.empty() && !mask.Any())) {
         return;
     }
-    const Layer* layer = doc->FindLayerById(layer_id);
+    const Layer* layer = FindPlaneLayer(std::as_const(*doc), layer_id);
     if (!layer || layer->Type() != LayerType::Raster) {
         return;
     }
     DeltaSubmitMsg msg;
     msg.client_ref = ++next_ref_;
-    replica_->TagUndoRef(msg.client_ref, join_previous, {TakeEditName(kEditStepName), layer_id});
+    replica_->TagUndoRef(msg.client_ref, join_previous, {TakeEditName(kEditStepName), LayerOfPlane(layer_id)});
     MarkAction();
     msg.layer_id = layer_id;
+    msg.mask = mask;
+    const SparseGrid& grid = PlaneGrid(*layer, layer_id);
     size_t bytes = kDeltaHeaderBytes;
-    replica_->RememberPending(msg.client_ref, layer_id, old_tiles);
+    replica_->RememberPending(msg.client_ref, layer_id, old_tiles, mask);
     for (const auto& [tx, ty] : tiles) {
         DeltaTileEntry entry;
         entry.tx = tx;
         entry.ty = ty;
         entry.base_version = replica_->TileVersion(layer_id, tx, ty);
-        EncodeTilePayload(layer->Grid().GetTile(tx, ty), entry.encoding, entry.data);
+        EncodeTilePayload(grid.GetTile(tx, ty), entry.encoding, entry.data);
         // Nao cabe no quadro atual: envia a parte e continua na proxima.
         const size_t entry_bytes = kDeltaTileHeaderBytes + entry.data.size();
         if (!msg.tiles.empty() && bytes + entry_bytes > kMaxFramePayload) {
@@ -101,14 +105,14 @@ void CoopClient::HandleLayerChecksum(const Frame& frame) {
     if (!msg || !doc || !conn_ || stage_ != Stage::Ready || stroke_batch_ref_ != 0) {
         return;
     }
-    const Layer* layer = doc->FindLayerById(msg->layer_id);
+    const Layer* layer = FindPlaneLayer(std::as_const(*doc), msg->layer_id);
     if (!layer || layer->Type() != LayerType::Raster || layer->IsLinework()) {
         return;
     }
     if (replica_->HasPendingOn(msg->layer_id)) {
         return;   // a camada daqui tem tinta que o Host ainda não contou: não dá para comparar
     }
-    if (ComputeLayerCrc32(*layer) != msg->crc32) {
+    if (ComputePlaneCrc32(*layer, msg->layer_id) != msg->crc32) {
         ++checksum_resync_requests_;
         conn_->Send(MsgType::ResyncRequest, Encode(ResyncRequestMsg{msg->layer_id, {}}));
     }

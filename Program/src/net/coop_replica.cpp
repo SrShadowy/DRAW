@@ -34,12 +34,12 @@ void CoopReplica::SetOwner(const LayerOwnerMsg& owner) {
 }
 
 uint16_t CoopReplica::OwnerOf(int32_t layer_id) const {
-    const auto it = owners_.find(layer_id);
+    const auto it = owners_.find(LayerOfPlane(layer_id));
     return (it == owners_.end()) ? kHostId : it->second;
 }
 
 bool CoopReplica::CanEdit(int32_t layer_id) const {
-    if (!canvas_.FindLayerById(layer_id)) {
+    if (!FindPlaneLayer(canvas_, layer_id)) {
         return false;
     }
     if (my_id_ == kHostId) {
@@ -126,12 +126,12 @@ bool CoopReplica::PendingStroke::Touches(uint64_t key) const {
     return old_tiles.count(key) != 0 || (live_old_tiles && live_old_tiles->count(key) != 0);
 }
 
-const Tile* CoopReplica::OfficialBase(const PendingStroke* confirmed, const Layer& layer,
+const Tile* CoopReplica::OfficialBase(const PendingStroke* confirmed, const Layer& layer, int32_t plane,
                                       uint64_t key) const {
     // A base de um traço pendente: a que um commit anterior deixou (rebase), senão o retrato de
     // antes do traço. nullptr = este traço não cobre o ladrilho.
     const auto base_of = [&](const PendingStroke& stroke) -> const TilePtr* {
-        if (stroke.layer_id != layer.Id()) {
+        if (stroke.layer_id != plane) {
             return nullptr;
         }
         const auto kept = stroke.old_tiles.find(key);
@@ -154,7 +154,7 @@ const Tile* CoopReplica::OfficialBase(const PendingStroke* confirmed, const Laye
             return base->get();
         }
     }
-    return layer.Grid().GetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
+    return PlaneGrid(layer, plane).GetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
 }
 
 bool CoopReplica::RebaseIfPreviewed(int32_t layer_id, uint64_t key, const TilePtr& official) {
@@ -182,7 +182,7 @@ void CoopReplica::WriteTile(SparseGrid& grid, int32_t tx, int32_t ty, const Tile
 // sobra da previa ficaria para sempre so neste convidado.
 void CoopReplica::UndoLeftovers(const PendingStroke& confirmed, const PendingCommit& commit,
                                 std::vector<std::pair<int32_t, int32_t>>& repaint) {
-    Layer* layer = canvas_.FindLayerById(confirmed.layer_id);
+    Layer* layer = FindPlaneLayer(canvas_, confirmed.layer_id);
     if (!layer) {
         return;
     }
@@ -194,7 +194,7 @@ void CoopReplica::UndoLeftovers(const PendingStroke& confirmed, const PendingCom
         if (in_commit || RebaseIfPreviewed(confirmed.layer_id, key, base)) {
             continue;
         }
-        WriteTile(layer->Grid(), tx, ty, base);
+        WriteTile(PlaneGrid(*layer, confirmed.layer_id), tx, ty, base);
         repaint.emplace_back(tx, ty);
     }
     layer->BumpRevision();
@@ -204,7 +204,7 @@ bool CoopReplica::ResolveTile(PendingCommit& commit, size_t i, const PendingStro
                               const Layer& layer) const {
     const uint64_t key = SparseGrid::MakeKey(commit.coords[i].first, commit.coords[i].second);
     if (commit.encodings[i] == TileEncoding::ZlibXor) {
-        ApplyTileDiff(*commit.tiles[i], OfficialBase(confirmed, layer, key));
+        ApplyTileDiff(*commit.tiles[i], OfficialBase(confirmed, layer, commit.header.layer_id, key));
         return TileCrc32(*commit.tiles[i]) == commit.content_crcs[i];
     }
     if (commit.encodings[i] != TileEncoding::Same) {
@@ -236,9 +236,11 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
             pending_strokes_.erase(it);
         }
     }
-    Layer* layer = canvas_.FindLayerById(commit.header.layer_id);
+    const int32_t plane = commit.header.layer_id;
+    Layer* layer = FindPlaneLayer(canvas_, plane);
     if (layer) {
-        SparseGrid& grid = layer->Grid();
+        AdoptMaskState(*layer, plane, commit.header.mask_state);   // antes: máscara nova nasce vazia
+        SparseGrid& grid = PlaneGrid(*layer, plane);
         for (size_t i = 0; i < commit.coords.size(); ++i) {
             const auto [tx, ty] = commit.coords[i];
             const uint64_t key = SparseGrid::MakeKey(tx, ty);
@@ -252,28 +254,31 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
                 continue;
             }
             if (i < commit.versions.size()) {
-                tile_versions_[{commit.header.layer_id, tx, ty}] = commit.versions[i];
+                tile_versions_[{plane, tx, ty}] = commit.versions[i];
             }
             // Confirmação: o conteúdo oficial saiu daqui. O que houver a mais no ladrilho é trabalho
             // novo por cima dele (outro traço, a prévia de uma ferramenta) e fica.
             const bool already_here = commit.encodings[i] == TileEncoding::Same;
-            if (!RebaseIfPreviewed(commit.header.layer_id, key, commit.tiles[i]) && !already_here) {
+            if (!RebaseIfPreviewed(plane, key, commit.tiles[i]) && !already_here) {
                 WriteTile(grid, tx, ty, commit.tiles[i]);
             }
             // A umidade não tem prévia: a do Host vale sempre (só muda a pega dos próximos traços).
-            if (i < commit.wet_tiles.size()) {
+            if (i < commit.wet_tiles.size() && !IsMaskPlane(plane)) {
                 WriteTile(layer->WetGrid(), tx, ty, commit.wet_tiles[i]);
             }
         }
         layer->BumpRevision();
         canvas_.SetModified(true);
     }
-    if (commit.header.author == my_id_ && !commit.coords.empty()) {
+    const MaskState mask_state = commit.header.mask_state;
+    if (commit.header.author == my_id_ && (!commit.coords.empty() || mask_state != MaskState::Unchanged)) {
         const CommitKind kind = commit.header.kind;
         // Um REDO tambem vira desfazivel; o UNDO do meu proprio commit vira refazivel.
         // Edição de Linework chega como commit de traço, mas o Host não guarda como desfazê-la:
         // fica fora da fila, senão o próximo Ctrl+Z seria gasto num pedido que ele recusa.
-        const bool host_can_undo = !(layer && layer->IsLinework());
+        // Traço numa máscara que saiu no meio dele também (o Host o descartou).
+        const bool discarded = kind == CommitKind::Stroke && mask_state == MaskState::None;
+        const bool host_can_undo = !(layer && layer->IsLinework()) && !discarded;
         if (host_can_undo &&
             (kind == CommitKind::Stroke || kind == CommitKind::Delta || kind == CommitKind::Redo)) {
             own_undo_.Add(commit.header.client_ref, commit.header.seq);
@@ -329,65 +334,6 @@ void CoopReplica::BeginLocalStroke(uint32_t client_ref, int32_t layer_id,
     PendingStroke& pending = pending_strokes_[client_ref];
     pending.layer_id = layer_id;
     pending.live_old_tiles = live_old_tiles;
-}
-
-void CoopReplica::RememberPending(uint32_t client_ref, int32_t layer_id,
-                                  const std::unordered_map<uint64_t, TilePtr>& old_tiles) {
-    PendingStroke& pending = pending_strokes_[client_ref];
-    // Bases ja rebaseadas durante o traco valem mais que a copia de antes do traco.
-    std::unordered_map<uint64_t, TilePtr> rebased = std::move(pending.old_tiles);
-    pending.layer_id = layer_id;
-    pending.old_tiles = old_tiles;
-    for (auto& [key, tile] : rebased) {
-        pending.old_tiles[key] = std::move(tile);
-    }
-    pending.live_old_tiles = nullptr;
-    pending.submitted.clear();
-    if (const Layer* layer = canvas_.FindLayerById(layer_id)) {
-        const auto& tiles = std::as_const(*layer).Grid().Tiles();
-        for (const auto& [key, old_tile] : old_tiles) {
-            const auto it = tiles.find(key);
-            if (it != tiles.end()) {
-                pending.submitted.emplace(key, it->second);   // divide; quem pintar por cima copia antes
-            }
-        }
-    }
-}
-
-bool CoopReplica::HasPendingOn(int32_t layer_id) const {
-    return std::any_of(pending_strokes_.begin(), pending_strokes_.end(),
-                       [layer_id](const auto& entry) { return entry.second.layer_id == layer_id; });
-}
-
-void CoopReplica::ForgetPending(uint32_t client_ref) {
-    pending_strokes_.erase(client_ref);
-}
-
-std::vector<std::pair<int32_t, int32_t>> CoopReplica::RollbackPending(uint32_t client_ref) {
-    std::vector<std::pair<int32_t, int32_t>> repaint;
-    const auto it = pending_strokes_.find(client_ref);
-    if (it == pending_strokes_.end()) {
-        return repaint;
-    }
-    Layer* layer = canvas_.FindLayerById(it->second.layer_id);
-    if (layer) {
-        SparseGrid& grid = layer->Grid();
-        for (const auto& [key, old_tile] : it->second.old_tiles) {
-            const int32_t tx = SparseGrid::KeyToTileX(key);
-            const int32_t ty = SparseGrid::KeyToTileY(key);
-            if (!old_tile || old_tile->IsCompletelyTransparent()) {
-                grid.RemoveTile(tx, ty);
-            } else {
-                Tile* target = grid.GetOrCreateTile(tx, ty);
-                std::copy(old_tile->Data(), old_tile->Data() + Tile::PIXEL_COUNT, target->Data());
-                target->MarkDirty(true);
-            }
-            repaint.emplace_back(tx, ty);
-        }
-        layer->BumpRevision();
-    }
-    pending_strokes_.erase(it);
-    return repaint;
 }
 
 uint32_t CoopReplica::TileVersion(int32_t layer_id, int32_t tx, int32_t ty) const {

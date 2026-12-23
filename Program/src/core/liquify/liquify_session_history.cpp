@@ -97,12 +97,13 @@ bool LiquifySession::PushParts(HistoryManager& history, std::vector<HistoryItem>
                                std::vector<LiquifyLayerChange>* changes) {
     if (changes) {
         for (const HistoryItem& part : parts) {
-            if (part.old_tiles.empty()) {
+            if (part.old_tiles.empty() && part.old_mask_tiles.empty()) {
                 continue;
             }
             LiquifyLayerChange change;
             change.layer_id = part.layer_id;
             change.old_tiles.insert(part.old_tiles.begin(), part.old_tiles.end());
+            change.old_mask_tiles.insert(part.old_mask_tiles.begin(), part.old_mask_tiles.end());
             changes->push_back(std::move(change));
         }
     }

@@ -42,16 +42,6 @@ TilePtr CloneTileOrNull(const SparseGrid& grid, int32_t tx, int32_t ty) {
 
 } // namespace
 
-std::vector<TileVersionEntry> CoopAuthority::VersionsTable() const {
-    std::vector<TileVersionEntry> table;
-    table.reserve(versions_.size());
-    for (const auto& [key, version] : versions_) {
-        const auto& [layer_id, tx, ty] = key;
-        table.push_back({layer_id, tx, ty, version});
-    }
-    return table;
-}
-
 void CoopAuthority::SetSpectator(uint16_t peer, bool spectator) {
     if (peer == kHostId) {
         return;
@@ -68,14 +58,16 @@ bool CoopAuthority::IsSpectator(uint16_t peer) const noexcept {
 }
 
 void CoopAuthority::RecordUndo(const CommitResult& result,
-                               const std::unordered_map<uint64_t, TilePtr>& old_tiles) {
-    if (result.tiles.empty() || result.tiles.size() != result.versions.size()) {
+                               const std::unordered_map<uint64_t, TilePtr>& old_tiles,
+                               const MaskChange& mask) {
+    if ((result.tiles.empty() && !mask.Any()) || result.tiles.size() != result.versions.size()) {
         return;
     }
     UndoRecord rec;
     rec.seq = result.header.seq;
     rec.author = result.header.author;
     rec.layer_id = result.header.layer_id;
+    rec.mask = mask;
     rec.tiles.reserve(result.tiles.size());
     for (size_t i = 0; i < result.tiles.size(); ++i) {
         const int32_t tx = result.tiles[i].first;
@@ -131,7 +123,7 @@ std::optional<CommitResult> CoopAuthority::ApplyDeltaSubmit(
     std::vector<std::pair<int32_t, int32_t>>& conflict_tiles) {
     rejection.reset();
     conflict_tiles.clear();
-    if (!LayerEditable(msg.layer_id)) {
+    if (!LayerEditable(msg.layer_id, msg.mask.Any())) {
         rejection = RejectedReason::NoSuchLayer;
         return std::nullopt;
     }
@@ -139,7 +131,7 @@ std::optional<CommitResult> CoopAuthority::ApplyDeltaSubmit(
         rejection = RejectedReason::NotAllowed;
         return std::nullopt;
     }
-    Layer* layer = canvas_.FindLayerById(msg.layer_id);
+    Layer* layer = FindPlaneLayer(canvas_, msg.layer_id);
     const int32_t max_tx = (canvas_.Width() + Tile::SIZE - 1) / Tile::SIZE;
     const int32_t max_ty = (canvas_.Height() + Tile::SIZE - 1) / Tile::SIZE;
 
@@ -161,7 +153,12 @@ std::optional<CommitResult> CoopAuthority::ApplyDeltaSubmit(
             conflict_tiles.emplace_back(entry.tx, entry.ty);
         }
     }
-    if (!conflict_tiles.empty()) {
+    std::vector<std::pair<int32_t, int32_t>> coords;
+    coords.reserve(msg.tiles.size());
+    for (const DeltaTileEntry& entry : msg.tiles) {
+        coords.emplace_back(entry.tx, entry.ty);
+    }
+    if (!conflict_tiles.empty() || !MaskChangeFits(msg.layer_id, msg.mask, coords)) {
         rejection = RejectedReason::Conflict;
         return std::nullopt;
     }
@@ -184,19 +181,22 @@ std::optional<CommitResult> CoopAuthority::ApplyDeltaSubmit(
 
     // 3. Captura old_tiles para undo cooperativo, aplica ao Grid oficial e gera CommitResult.
     std::unordered_map<uint64_t, TilePtr> old_tiles;
-    std::vector<std::pair<int32_t, int32_t>> coords;
-    coords.reserve(msg.tiles.size());
+    SparseGrid& grid = PlaneGrid(*layer, msg.layer_id);
+    if (msg.mask.after != MaskState::None) {
+        ApplyMaskState(*layer, msg.mask.after);   // a que sai só depois: antes, os retratos do laço
+    }
     for (size_t i = 0; i < msg.tiles.size(); ++i) {
         const int32_t tx = msg.tiles[i].tx;
         const int32_t ty = msg.tiles[i].ty;
-        old_tiles.emplace(SparseGrid::MakeKey(tx, ty), CloneTileOrNull(layer->Grid(), tx, ty));
-        WriteTile(layer->Grid(), tx, ty, decoded[i]);
-        coords.emplace_back(tx, ty);
+        old_tiles.emplace(SparseGrid::MakeKey(tx, ty), CloneTileOrNull(grid, tx, ty));
+        WriteTile(grid, tx, ty, decoded[i]);
     }
+    ApplyMaskState(*layer, msg.mask.after);
 
     CommitResult result = MakeCommit(peer, msg.client_ref, CommitKind::Delta, msg.layer_id, coords);
+    result.header.mask_state = msg.mask.after;
     result.author_has.assign(coords.size(), 1);   // são os bytes que ele acabou de mandar
-    RecordUndo(result, old_tiles);
+    RecordUndo(result, old_tiles, msg.mask);
     return result;
 }
 
@@ -213,7 +213,7 @@ std::optional<CommitResult> CoopAuthority::ApplyUndoRequest(
         rejection = RejectedReason::NotAllowed;
         return std::nullopt;
     }
-    if (!LayerEditable(it->layer_id)) {
+    if (!LayerEditable(it->layer_id, it->mask.Any())) {
         rejection = RejectedReason::NoSuchLayer;
         return std::nullopt;
     }
@@ -223,7 +223,18 @@ std::optional<CommitResult> CoopAuthority::ApplyUndoRequest(
             return std::nullopt;
         }
     }
-    Layer* layer = canvas_.FindLayerById(it->layer_id);
+    std::vector<std::pair<int32_t, int32_t>> coords;
+    coords.reserve(it->tiles.size());
+    for (const UndoTile& t : it->tiles) {
+        coords.emplace_back(t.tx, t.ty);
+    }
+    const MaskChange mask = it->mask.Reversed();
+    if (!MaskChangeFits(it->layer_id, mask, coords)) {
+        rejection = RejectedReason::Conflict;
+        return std::nullopt;
+    }
+    Layer* layer = FindPlaneLayer(canvas_, it->layer_id);
+    SparseGrid& grid = PlaneGrid(*layer, it->layer_id);
     // Captura o conteudo DO COMMIT DESFEITO antes de escrever o estado anterior: e exatamente
     // isso que o REDO vai devolver. Sem esta copia o Host nao tem o que refazer.
     RedoRecord redo;
@@ -232,14 +243,12 @@ std::optional<CommitResult> CoopAuthority::ApplyUndoRequest(
     redo.undone = *it;
     redo.tiles.reserve(it->tiles.size());
     for (const UndoTile& t : it->tiles) {
-        const Tile* current = layer->Grid().GetTile(t.tx, t.ty);
+        const Tile* current = grid.GetTile(t.tx, t.ty);
         redo.tiles.push_back({t.tx, t.ty, current ? CloneTileData(*current) : nullptr, 0});
     }
-    std::vector<std::pair<int32_t, int32_t>> coords;
-    coords.reserve(it->tiles.size());
+    ApplyMaskState(*layer, mask.after);
     for (const UndoTile& t : it->tiles) {
-        WriteTile(layer->Grid(), t.tx, t.ty, t.old_tile);
-        coords.emplace_back(t.tx, t.ty);
+        WriteTile(grid, t.tx, t.ty, t.old_tile);
     }
     const UndoRecord undone = std::move(*it);
     undo_history_.erase(it);
@@ -251,6 +260,7 @@ std::optional<CommitResult> CoopAuthority::ApplyUndoRequest(
     std::vector<TilePtr> previous = SharedPrevious(undone.layer_id, coords, before, BaseNow());
     CommitResult result =
         MakeCommit(peer, request.client_ref, CommitKind::Undo, undone.layer_id, coords);
+    result.header.mask_state = mask.after;
     result.previous = std::move(previous);
     RestampPreviousUndo(undone, result);
     // Os redos empilhados antes deste tambem passam a valer para a versao nova.
@@ -279,7 +289,7 @@ std::optional<CommitResult> CoopAuthority::ApplyRedoRequest(
         rejection = RejectedReason::NotAllowed;
         return std::nullopt;
     }
-    if (!LayerEditable(it->layer_id)) {
+    if (!LayerEditable(it->layer_id, it->undone.mask.Any())) {
         rejection = RejectedReason::NoSuchLayer;
         return std::nullopt;
     }
@@ -290,18 +300,28 @@ std::optional<CommitResult> CoopAuthority::ApplyRedoRequest(
             return std::nullopt;
         }
     }
-    Layer* layer = canvas_.FindLayerById(it->layer_id);
     std::vector<std::pair<int32_t, int32_t>> coords;
     coords.reserve(it->tiles.size());
+    for (const RedoTile& t : it->tiles) {
+        coords.emplace_back(t.tx, t.ty);
+    }
+    const MaskChange mask = it->undone.mask;
+    if (!MaskChangeFits(it->layer_id, mask, coords)) {
+        rejection = RejectedReason::Conflict;
+        return std::nullopt;
+    }
+    Layer* layer = FindPlaneLayer(canvas_, it->layer_id);
+    SparseGrid& grid = PlaneGrid(*layer, it->layer_id);
+    ApplyMaskState(*layer, mask.after);
     std::unordered_map<uint64_t, TilePtr> before;
     for (const RedoTile& t : it->tiles) {
-        before.emplace(SparseGrid::MakeKey(t.tx, t.ty), CloneTileOrNull(layer->Grid(), t.tx, t.ty));
-        WriteTile(layer->Grid(), t.tx, t.ty, t.tile);
-        coords.emplace_back(t.tx, t.ty);
+        before.emplace(SparseGrid::MakeKey(t.tx, t.ty), CloneTileOrNull(grid, t.tx, t.ty));
+        WriteTile(grid, t.tx, t.ty, t.tile);
     }
     std::vector<TilePtr> previous = SharedPrevious(it->layer_id, coords, before, BaseNow());
     CommitResult result =
         MakeCommit(peer, request.client_ref, CommitKind::Redo, it->layer_id, coords);
+    result.header.mask_state = mask.after;
     result.previous = std::move(previous);
     RestampPendingRedos(it->layer_id, coords, result.versions, &*it);
 

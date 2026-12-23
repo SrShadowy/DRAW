@@ -1,8 +1,10 @@
 #pragma once
 
 #include "canvas_gpu_view.hpp"
+#include "../gpu/gpu_surface_target.hpp"
 
 class QPoint;
+class QRect;
 class QTransform;
 
 namespace Draw {
@@ -17,5 +19,12 @@ namespace Draw {
                                      const CanvasGpuView::TileCache& tiles, const Canvas& canvas,
                                      const ViewState& view, QSize logical_size,
                                      const QTransform& sheet_to_window);
+
+// F64b: a mesma vista desenhada direto na superfície da janela, só no trecho `physical` (pixels
+// físicos, linha 0 em cima), sem voltar para a memória. false = não desenhou (o motivo fica registrado).
+[[nodiscard]] bool RenderViewOnSurface(const Gpu::SurfaceTarget& surface, const QRect& physical,
+                                       const CanvasGpuView::TileCache& tiles, const Canvas& canvas,
+                                       const ViewState& view, QSize logical_size,
+                                       const QTransform& sheet_to_window);
 
 } // namespace Draw

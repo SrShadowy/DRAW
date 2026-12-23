@@ -52,6 +52,11 @@ public:
                    int32_t canvas_width, int32_t canvas_height,
                    Color32 paper_color) noexcept;
 
+    // O mesmo registro para um conteúdo que não está na imagem daqui, e sim na superfície da placa
+    // (F64b). A imagem sai da memória: não é usada enquanto a superfície vale.
+    void MarkBuiltElsewhere(const ViewState& view, QSize logical_size, int32_t canvas_width, int32_t canvas_height,
+                            Color32 paper_color) noexcept;
+
     [[nodiscard]] bool HasContent() const noexcept { return has_content_; }
     [[nodiscard]] QImage& Image() noexcept { return image_; }
     [[nodiscard]] const QImage& Image() const noexcept { return image_; }

@@ -99,9 +99,12 @@ public:
     // --- C4: Ferramentas nao-traco (CAS), Undo cooperativo e papel Espectador --------
     // F39d: `join_previous` = este delta é do mesmo gesto do anterior (mover/Ctrl+T em várias
     // camadas): o Ctrl+Z da sala desfaz o gesto inteiro.
+    // F25: `layer_id` pode ser a máscara da camada (MaskPlaneOf), aqui e no traço. `mask`: a edição
+    // também a criou, excluiu, ligou ou desligou; aí pode não haver ladrilho nenhum.
     virtual void SubmitDelta(int32_t /*layer_id*/,
                              const std::vector<std::pair<int32_t, int32_t>>& /*tiles*/,
-                             const OldTiles& /*old_tiles*/, bool /*join_previous*/ = false) {}
+                             const OldTiles& /*old_tiles*/, bool /*join_previous*/ = false,
+                             const MaskChange& /*mask*/ = {}) {}
     virtual void RequestUndo() {}
     [[nodiscard]] virtual bool CanUndoInSession() const { return false; }
     // C4: refazer um desfazer cooperativo (stub ate a implementacao).

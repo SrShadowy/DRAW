@@ -1,3 +1,6 @@
+#include <chrono>
+#include <cstdio>
+static double TmpNow(){return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();}
 #include "canvas_render_handler.hpp"
 #include "canvas_widget.hpp"
 #include "canvas_brush_drag_handler.hpp"
@@ -195,7 +198,7 @@ void CanvasRenderHandler::RecompositeAppearance(CanvasWidget& w) {
     w.update();
 }
 
-void CanvasRenderHandler::Paint(CanvasWidget& w, QPaintEvent* event) {
+void CanvasRenderHandler::Paint(CanvasWidget& w, QPaintEvent* event, QWidget& device) {
     const auto t0 = std::chrono::high_resolution_clock::now();
     const QRect widget_rect(0, 0, w.width(), w.height());
     const QRect repaint_rect = event->rect().intersected(widget_rect);
@@ -203,7 +206,7 @@ void CanvasRenderHandler::Paint(CanvasWidget& w, QPaintEvent* event) {
         return;
     }
 
-    QPainter painter(&w);
+    QPainter painter(&device);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
@@ -215,8 +218,13 @@ void CanvasRenderHandler::Paint(CanvasWidget& w, QPaintEvent* event) {
     // 1. Durante o traço de pintura ativo:
     // Renderiza DIRETAMENTE no widget apenas a região suja do dab (Cirurgia A).
     // Jamais reconstrói a imagem da tela inteira durante o traço (0.11 ms vs 15.5 ms).
-    if (w.brush_engine_.IsInStroke()) {
-        FlushPendingDirtyTiles(w);
+    const double d0=TmpNow();
+    FlushPendingDirtyTiles(w);
+    const double d1=TmpNow();
+    const uint64_t u0=Gpu::Settings::CurrentStatus().view_tiles_uploaded;
+    const bool on_surface = w.gpu_surface_ != nullptr && PaintOnSurface(w, painter, repaint_rect);
+    if (!w.brush_engine_.IsInStroke() && d1-d0>0.2) std::fprintf(stderr,"TMP compor %.1f superficie %.1f ladrilhos %d\n",d1-d0,TmpNow()-d1,int(Gpu::Settings::CurrentStatus().view_tiles_uploaded-u0));
+    if (!on_surface && w.brush_engine_.IsInStroke()) {
         w.viewport_cache_.Invalidate();
         PaintContent(w, painter, repaint_rect);
         DrawOverlays(w, painter);
@@ -228,13 +236,14 @@ void CanvasRenderHandler::Paint(CanvasWidget& w, QPaintEvent* event) {
 
     // 2. Fora do traço (hover do cursor / repintura):
     // Garante que o cache da viewport esteja atualizado UMA VEZ.
-    FlushPendingDirtyTiles(w);
-    const bool rebuilt_whole = EnsureViewportCache(w);
+    const bool rebuilt_whole = !on_surface && EnsureViewportCache(w);
     if (rebuilt_whole && event->rect() != widget_rect) {
         painter.setClipRect(widget_rect, Qt::ReplaceClip);
     }
 
-    if (w.viewport_cache_.HasContent()) {
+    if (on_surface) {
+        // Nada a copiar: o conteúdo já está na janela.
+    } else if (w.viewport_cache_.HasContent()) {
         // Cópia 1:1 ultra-rápida do cache de tela (0.05 ms por frame de hover)
         painter.drawImage(QPoint(0, 0), w.viewport_cache_.Image());
     } else {
@@ -302,6 +311,7 @@ void CanvasRenderHandler::DrawOverlays(CanvasWidget& w, QPainter& painter) {
     }
     painter.translate(-w.canvas_->Width() * 0.5, -w.canvas_->Height() * 0.5);
 
+    CanvasMaskOverlay::Draw(painter, w);   // F25: a máscara em que se pinta, embaixo de tudo
     // 1. Overlay Recorte
     if (w.active_tool_id_ == ToolId::Crop && w.crop_tool_.HasSelection()) {
         CanvasOverlayRenderer::DrawCrop(painter, *w.canvas_, w.crop_tool_);

@@ -338,7 +338,7 @@ Color32 Canvas::SampleCompositedPixel(int32_t x, int32_t y) const noexcept {
             continue;
         }
         Color32 p = l->Grid().GetPixel(x, y);
-        if (p.a > 0 && l->HasMask()) {
+        if (p.a > 0 && l->MaskHides()) {
             // F25: o que a máscara esconde não entra na cor lida (conta-gotas).
             constexpr uint32_t kOpaqueAlpha = 255;
             const uint32_t shown = kOpaqueAlpha - l->MaskGrid().GetPixel(x, y).a;

@@ -54,9 +54,6 @@ void CanvasStrokeHandler::AdoptStrokeOldTiles(DocumentTransaction& tx, const Bru
 bool CanvasStrokeHandler::PrepareStrokeTarget(CanvasWidget& w) {
     const Layer* layer = w.canvas_ ? w.canvas_->ActiveLayer() : nullptr;
     const bool on_mask = layer && layer->PaintsOnMask();
-    if (on_mask && w.CoopBlocksEdit("Pintar na máscara")) {
-        return false;
-    }
     w.brush_engine_.SetPaintsMask(on_mask);
     // F64d (BETA): o motor negocia com o acelerador o que o traço usa. Simetria (outros motores
     // escrevem na mesma camada pelo processador) e sala (o resultado tem de ser o do anfitrião) são

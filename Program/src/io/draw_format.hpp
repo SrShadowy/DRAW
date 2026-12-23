@@ -41,6 +41,11 @@ constexpr char DRAW_BORDER_MAGIC[16] = "DRAW_BORDER_1";
 constexpr uint32_t DRAW_BORDER_VERSION = 1;
 constexpr uint32_t DRAW_BORDER_MAX_LAYERS = 100000;
 
+// Apêndice opcional das máscaras desativadas (F25). Vem DEPOIS do de contorno (vazio, se o documento
+// não tiver nenhum). Só existe quando há máscara desativada; um build antigo a abre ativa.
+constexpr char DRAW_MASK_OFF_MAGIC[16] = "DRAW_MASKOFF_1";
+constexpr uint32_t DRAW_MASK_OFF_VERSION = 1;
+
 #pragma pack(push, 1)
 
 // Cabeçalho principal do arquivo de projeto .draw
@@ -149,6 +154,13 @@ struct DrawBorderLayerHeader {
     double width_px;
     double hardness;
     double opacity;
+};
+
+struct DrawMaskOffChunkHeader {
+    char magic[16];           // DRAW_MASK_OFF_MAGIC
+    uint32_t version;
+    uint32_t layer_count;     // seguido de um int32_t (id da camada, I1) por máscara desativada
+    uint32_t reserved;
 };
 
 #pragma pack(pop)

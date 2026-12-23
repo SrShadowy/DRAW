@@ -609,7 +609,7 @@ descrita abaixo.
 Conferido fora do DRAW: ImageMagick, PIL e Krita leem os arquivos (a camada Binária vai como
 Normal, com aviso). O que falta (PSB, 16 bits na gravação etc.) está no ROADMAP.
 
-## F25 — Máscara de camada: primeira versão (2026-12-12; em estado inicial)
+## F25 — Máscara de camada: primeira versão (2026-12-12) e segunda (2026-12-22)
 
 O usuário avaliou em 2026-12-13 que ainda precisa de muita edição: a frente segue aberta no
 ROADMAP, com as decisões e os limites.
@@ -633,6 +633,41 @@ ROADMAP, com as decisões e os limites.
   com a mesma matriz (`CaptureLayerPlanes`/`PlaceLayerMask`, teste 5); a tinta molhada do trecho
   seca.
 - Testes `LayerMask` e `LayerMaskUi`.
+
+### Segunda versão (2026-12-22): visível, ocultável e desativável
+
+- **Na tela** (`ui/canvas/canvas_mask_overlay.*`, só vista, I7): com o pincel na máscara, o que ela
+  esconde aparece em vermelho; `Ctrl+Shift+M` oculta, e a escolha fica no `settings.bin`
+  (`DisplaySettings::mask_tint`). `Ctrl+Alt+M` troca o desenho pela máscara em
+  cinza. Ladrilhos em 8 bits, só os visíveis, refeitos só quando mudam.
+- **Desativar** (`Layer::SetMaskActive`, `MaskHides()` = o que o compositor pergunta): reversível, um
+  passo de desfazer (`HistoryItem::mask_active`). Grava no `.draw` por apêndice opcional
+  (`io/draw_io_mask.*`, depois do de contorno; sem máscara desativada o arquivo é byte a byte o de
+  antes) e no `.psd` pelo bit 1 das flags da máscara, lido e escrito.
+- **Miniatura** na linha da camada (`ui/layers/layer_mask_chip.cpp`): clique pinta nela, Shift+clique
+  desativa, Alt+clique mostra só a máscara.
+- **Operações novas:** criar escondendo tudo, inverter, esconder ou mostrar a seleção e selecionar o
+  que aparece. No submenu "Máscara de Camada".
+- **Balde, degradê, preencher e limpar** escrevem na máscara quando ela é o alvo
+  (`tools/write_target.hpp`), com a mesma regra de cor do pincel.
+- Medido (build de depuração, folha 1920×1080 a 30%, pincel de 300 px, 3 repetições de 120 eventos):
+  mediana por evento 0,54–0,55 ms sem o vermelho e 0,61–0,70 ms com ele; quadro inteiro 0,16–0,21
+  → 2,0–2,2 ms. Miniatura: 0,013 ms.
+
+### Na sala do Draw Coop (2026-12-22, protocolo 11)
+
+- A máscara é um segundo **plano** da camada no fio e nas tabelas do Host (`net/coop_plane.hpp`):
+  versões, conflito, confirmação, fila, conferência e reenvio passaram a valer por plano, sem tabela
+  nova. Regras em `agents/16_coop_protocol_spec.md` §6g.
+- O estado (sem, ligada, desativada) viaja com os ladrilhos, no `COMMIT` e no `DELTA_SUBMIT`. No
+  `LAYER_TREE` ele chegaria separado deles, e um atraso mostraria a camada sem máscara no meio.
+- Saíram os bloqueios de criar, pintar, mover, Ctrl+T e liquify; colar camada com máscara a leva junto
+  (antes ela se perdia). Corrigido junto: duplicar ou mesclar uma camada que já tinha máscara ao abrir
+  a sala deixava os participantes diferentes.
+- `mask_edited` do painel recebe o passo do histórico; por isso inverter ou esconder sem efeito
+  devolve `false` em `LayerMaskOps` (não há passo a mandar).
+- Testes: `CoopMask` (rede, anfitrião e dois convidados), `CoopLiquify` [máscara], `CoopE2EUi` [6f]
+  (duas janelas) e `LiquifyUi` [8].
 
 ## F28–F30 — Conforto
 
@@ -689,7 +724,7 @@ arquivo nem no coop. Testes `LayerTree` e `GroupGesturesUi` [1]; passam no Wine 
   (`Renderer::ComposeTileStraight`); no Confirm cada camada é transformada com a MESMA matriz. As
   camadas continuam separadas (caminho A).
 - **Coop (F39d)**, sem mensagem nova: um `DELTA_SUBMIT` por camada. O gesto só começa se quem o
-  faz pode editar todas as camadas e nenhuma tem máscara. O Ctrl+Z da sala desfaz o gesto inteiro
+  faz pode editar todas as camadas (com máscara, desde 2026-12-22). O Ctrl+Z da sala desfaz o gesto inteiro
   (`CoopUndoUnits`, `net/coop_undo_units.hpp`).
 - Decisões: camada **oculta** dentro do alvo viaja junto; **bloqueada** fica; **Linework** fica de
   fora; ordem de baixo para cima. A opção C (nó não destrutivo) ficou adiada, no ROADMAP.
@@ -1859,6 +1894,67 @@ por cima, só nos ladrilhos riscados. Diferença média na borda entre o meio do
 
 **Testes.** `HeavyStrokePresent` e `StrokeWorkerUi` são do caminho do processador e agora tiram
 `DRAW_GPU_STAMP` do próprio processo; antes falhavam com a placa forçada.
+
+### 3.19 Camada residente com máscara, recorte, cor e modos de mesclagem (2026-12-22)
+
+Antes só ficava residente a camada Normal sem nada disso e com só camadas Normal acima. Agora
+`LayerSandwich` separa o que está acima em passos (normais seguidas viram um; cada modo de mesclagem ou
+camada recortada pela riscada é um) e `gpu_stack_shader.hpp` repete a conta de `BlendMath` por pixel.
+A pilha só de camadas Normal segue no programa de antes, intocado.
+
+Tela no meio do traço contra a mesma janela recomposta pelo processador (`GpuResidentUi`, teste 7; igual
+na RX 9070 XT e na 610M): os 17 modos na camada e acima dela, máscara, recorte, cor e tudo junto, a 100%:
+máxima 1 ou 2 níveis; com 50% e 200%, máxima 3; girada, 0,09% dos pixels acima de 6 (borda da folha).
+
+Medido (`stroke_window_probe 4096 6 pilha`: folha 4096², máscara e Multiplicar acima, Óleo Real, vista
+pelo processador, RX 9070 XT, uma rodada, `offscreen`), ms por evento:
+
+| Pincel, zoom | Processador | Placa, antes | Placa, residente | Soltar, antes → residente |
+|---|---|---|---|---|
+| 600 px, 25% | 12,4 | 2,7 | 2,6 | 10,5 → 14,2 |
+| 600 px, 100% | 12,9 | 2,3 | 3,8 | 3,5 → 6,7 |
+| 1500 px, 25% | 93,8 | 6,3 | 6,8 | 13,4 → 21,8 |
+| 1500 px, 100% | 89,8 | 6,5 | 7,1 | 6,5 → 11,4 |
+| 5000 px, 25% | 600,8 | 53,1 | 23,1 | 39,2 → 57,6 |
+| 5000 px, 100% | 508,6 | 39,1 | 10,8 | 7,9 → 34,1 |
+
+O ganho é do pincel gigante; até 1500 px empata ou perde até 1,5 ms por evento, e soltar custa mais (a
+volta dos pixels é uma vez só, no fim). As texturas da pilha para a folha inteira têm de caber no teto de
+memória (teste 8); senão o traço fica como antes.
+
+Armadilha ao medir a tela no meio do traço: abrir outra janela (ou soltar) encerra o traço, que ainda
+carimba a ponta. A comparação tem de ser na mesma janela.
+
+### 3.20 F64b — o canvas como superfície da placa (2026-12-22)
+
+A vista deixou de voltar para a memória. Desenho e regras em `docs/GPU.md` §5. A opção continua BETA e
+desligada de fábrica; desligada, nada é criado.
+
+Medido com `stroke_window_probe 4096 8 placa [superficie]`, Óleo Real, janela Wayland de 1920×1080 num KWin
+isolado, RX 9070 XT, build Debug, mediana de três rodadas alternadas. "Volta" é o caminho anterior. ms:
+
+| Caso | evento, volta | evento, superfície | soltar, volta → superfície |
+|---|---|---|---|
+| 600 px, 25% | 3,7 | 1,5 | 9,1 → 7,1 |
+| 600 px, 100% | 2,9 | 1,9 | 4,7 → 5,7 |
+| 1500 px, 25% | 7,1 | 3,9 | 32,9 → 31,9 |
+| 1500 px, 100% | 6,3 | 3,1 | 9,7 → 15,6 |
+| 5000 px, 25% | 20,2 | 16,9 | 76,7 → 77,2 |
+| 5000 px, 100% | 11,4 | 10,3 | 49,5 → 55,7 |
+
+- **Soltar em 100% piorou**; a causa não foi isolada.
+- **Arrastar a tela não ganhou** (duas rodadas): 1,6 a 3,1 ms em 25% (volta: 2,0 a 2,8; processador: ~8,6)
+  e 1,6 a 2,1 ms em 100% (volta: 1,0 a 1,6; processador: ~1,2).
+- A composição da janela pelo Qt não entra nesses números: a sonda espera só o contexto do DRAW.
+- Traço pesado no processador: a tela continua recebendo quadros durante o traço (5000 px em 100%: 38
+  sem a superfície, 40 com ela).
+
+Conferido: `GpuSurface` (oito vistas; as exatas com até 2 níveis de diferença; traço pela placa e pelo
+processador; preto e branco, falta de memória, redimensionar, trocar de janela) em `offscreen` nas duas placas
+AMD e em Wayland; foto do programa inteiro no KWin.
+
+Defeito pego pelo teste antes de sair: ladrilho novo no meio do traço aparecia sem a camada riscada (a
+criação das texturas trocava a que estava ligada).
 
 ### P0 — Extrair `GpuContext` comum
 

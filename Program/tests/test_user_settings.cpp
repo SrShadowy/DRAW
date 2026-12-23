@@ -65,6 +65,7 @@ void TestRoundTrip() {
     in.updates.check_on_startup = false;
     in.display.gpu_view = true;
     in.display.gpu_stamp = true;
+    in.display.mask_tint = false;
     in.gpu_device.device_id = "pci-0000_03_00_0";
     in.color_picker.wheel_shape = ColorWheelShape::Disc;
     in.input.use_wintab = true;   // F59: opção de leitura da mesa
@@ -84,6 +85,7 @@ void TestRoundTrip() {
     assert(out.updates.check_on_startup == in.updates.check_on_startup);
     assert(out.display.gpu_view == in.display.gpu_view);
     assert(out.display.gpu_stamp == in.display.gpu_stamp);
+    assert(out.display.mask_tint == in.display.mask_tint);
     assert(out.gpu_device.device_id == in.gpu_device.device_id);
     assert(out.color_picker == in.color_picker);
     assert(out.input.use_wintab == in.input.use_wintab);

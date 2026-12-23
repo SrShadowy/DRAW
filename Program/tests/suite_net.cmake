@@ -31,6 +31,8 @@ draw_suite_member(test_suite_net CoopLoopback CoopGroupGesture test_coop_group_g
 draw_suite_member(test_suite_net CoopLoopback CoopLiquify test_coop_liquify.cpp)
 # F41f — simetria na sala: o traço leva as cópias, o Host refaz todas; um desfazer para o gesto.
 draw_suite_member(test_suite_net CoopLoopback CoopSymmetry test_coop_symmetry.cpp)
+# F25 — a máscara da camada na sala: criar, pintar, unir, excluir, desfazer, conflito e conferência.
+draw_suite_member(test_suite_net CoopLoopback CoopMask test_coop_mask.cpp)
 # Protocolo 9 — commit de traço só com a diferença de cada ladrilho; conferência por CRC.
 draw_suite_member(test_suite_net CoopLoopback CoopCommitDiff test_coop_commit_diff.cpp)
 # Protocolo 9 — duas pistas de envio: urgente passa à frente, quadro grande viaja em pedaços.

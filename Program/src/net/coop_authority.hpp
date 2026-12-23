@@ -77,7 +77,8 @@ public:
     // diferença; sem ela os ladrilhos vão inteiros.
     CommitResult CommitLocal(int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
                              const std::unordered_map<uint64_t, TilePtr>* old_tiles = nullptr,
-                             CommitKind kind = CommitKind::Stroke, const StrokeBase* base = nullptr);
+                             CommitKind kind = CommitKind::Stroke, const StrokeBase* base = nullptr,
+                             const MaskChange& mask = {});
     [[nodiscard]] StrokeBase BaseNow() const noexcept { return {next_seq_ - 1, document_epoch_}; }
     // O Host mandou o documento (ou ladrilhos avulsos) a alguém com o que estava pintado na hora,
     // inclusive traços ainda abertos: esses traços não podem mais ir como diferença.
@@ -111,10 +112,12 @@ public:
     std::optional<RejectedReason> EditLayers(uint16_t peer, const LayerEditRequestMsg& request,
                                              std::vector<int32_t>& created);
     // Mescla `layer_id` na de baixo. Devolve o commit da de BAIXO (enviar ANTES da arvore).
+    // `mask_commit`: a de baixo tinha máscara, e a mescla a uniu aos pixels (enviar logo depois).
     std::optional<CommitResult> MergeDown(uint16_t peer, uint32_t client_ref, int32_t layer_id,
-                                          std::optional<RejectedReason>& rejection);
+                                          std::optional<RejectedReason>& rejection,
+                                          std::optional<CommitResult>* mask_commit = nullptr);
     // Duplica `layer_id`; devolve o id da copia (dono = `peer`). Os pixels vao por ContentCommit
-    // DEPOIS da arvore (a camada precisa existir antes dos tiles).
+    // DEPOIS da arvore (a camada precisa existir antes dos tiles); com máscara, mais um dela.
     std::optional<int32_t> Duplicate(uint16_t peer, int32_t layer_id, std::optional<RejectedReason>& rejection);
     CommitResult ContentCommit(uint16_t author, uint32_t client_ref, CommitKind kind, int32_t layer_id);
     // F52: mescla as camadas à mostra (ou achata) numa camada nova, dona = `peer`. Só se `peer` pode
@@ -177,6 +180,7 @@ private:
         uint64_t seq = 0;
         uint16_t author = 0;
         int32_t layer_id = -1;
+        MaskChange mask;   // F25: o commit também mudou o estado da máscara
         std::vector<UndoTile> tiles;
     };
     // O tile que o UNDO tirou: sem ele o Host nao teria o que devolver no REDO.
@@ -218,10 +222,16 @@ private:
     [[nodiscard]] std::vector<TilePtr> SharedPrevious(
         int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
         const std::unordered_map<uint64_t, TilePtr>& old_tiles, const StrokeBase& base) const;
-    void RecordUndo(const CommitResult& result, const std::unordered_map<uint64_t, TilePtr>& old_tiles);
+    void RecordUndo(const CommitResult& result, const std::unordered_map<uint64_t, TilePtr>& old_tiles,
+                    const MaskChange& mask = {});
     // Guarda o registro e tira os que passam da cota do autor ou do teto de ladrilhos.
     void PushUndoRecord(UndoRecord record);
-    [[nodiscard]] bool LayerEditable(int32_t layer_id) const;
+    // Camada de pintura e, no plano da máscara, com máscara (ou o pedido é o que a cria).
+    [[nodiscard]] bool LayerEditable(int32_t plane, bool changes_mask = false) const;
+    [[nodiscard]] bool MaskChangeFits(int32_t plane, const MaskChange& change,
+                                      const std::vector<std::pair<int32_t, int32_t>>& tiles) const;
+    CommitResult DiscardMaskStroke(uint16_t peer, uint32_t client_ref, int32_t plane, Layer& layer,
+                                   const std::vector<std::pair<int32_t, int32_t>>& tiles);
     // O que o último passo de `engine` (o original ou uma cópia de `stroke`) pintou.
     void CollectDirty(RemoteStroke& stroke, const BrushEngine& engine,
                       std::vector<std::pair<int32_t, int32_t>>& out);

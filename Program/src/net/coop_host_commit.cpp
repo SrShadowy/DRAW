@@ -7,6 +7,7 @@
 
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 namespace Draw::Coop {
 
@@ -75,7 +76,8 @@ struct CoopHost::CommitTileFrames {
 
 void CoopHost::BroadcastCommit(const CommitResult& commit) {
     const int32_t layer_id = commit.header.layer_id;
-    const Layer* layer = config_.document->FindLayerById(layer_id);
+    const Layer* layer = FindPlaneLayer(std::as_const(*config_.document), layer_id);
+    const bool wet_plane = layer && !IsMaskPlane(layer_id);   // a máscara não tem umidade
     std::vector<CommitTileFrames> tiles(commit.tiles.size());
     for (size_t i = 0; i < commit.tiles.size(); ++i) {
         CommitTileFrames& t = tiles[i];
@@ -85,10 +87,10 @@ void CoopHost::BroadcastCommit(const CommitResult& commit) {
         t.msg.tx = tx;
         t.msg.ty = ty;
         t.msg.version = commit.versions[i];
-        t.tile = layer ? layer->Grid().GetTile(tx, ty) : nullptr;
+        t.tile = layer ? PlaneGrid(*layer, layer_id).GetTile(tx, ty) : nullptr;
         // Só a diferença, quando o commit traz o conteúdo de antes que todos têm (protocolo 9).
         EncodeCommitPixels(t.tile, i < commit.previous.size() ? commit.previous[i].get() : nullptr, t.msg);
-        EncodeTilePayload(layer ? layer->WetGrid().GetTile(tx, ty) : nullptr, t.msg.wet_encoding, t.msg.wet_data);
+        EncodeTilePayload(wet_plane ? layer->WetGrid().GetTile(tx, ty) : nullptr, t.msg.wet_encoding, t.msg.wet_data);
         // Ladrilho que ficou vazio já vai em poucos bytes: não precisa de confirmação.
         t.author_has = i < commit.author_has.size() && commit.author_has[i] != 0 &&
                        t.msg.encoding != TileEncoding::Empty;
@@ -142,6 +144,9 @@ void CoopHost::BroadcastCommit(const CommitResult& commit) {
         }
     }
     emit tilesChanged(commit.header.layer_id, commit.tiles);
+    if (commit.header.mask_state != MaskState::Unchanged) {
+        emit layersChanged(-1);   // a máscara surgiu, saiu ou foi ligada: o painel e a tela inteira mudam
+    }
 }
 
 std::vector<SharedFrame> CoopHost::ChooseCommitFrames(std::vector<CommitTileFrames>& tiles, bool is_author,

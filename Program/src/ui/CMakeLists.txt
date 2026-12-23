@@ -162,12 +162,18 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_viewport_cache.cpp
     canvas/canvas_gpu_view.cpp
     canvas/canvas_gpu_state.cpp
+    canvas/canvas_gpu_surface.cpp
+    canvas/canvas_surface_painter.cpp
+    canvas/canvas_gpu_surface.hpp
     canvas/gpu_tile_textures.cpp
     gpu/gpu_context.cpp
     gpu/gpu_devices.cpp
     gpu/gpu_layer_session.cpp
     gpu/gpu_selection_mask.cpp
+    gpu/gpu_stack_tiles.cpp
     gpu/gpu_stroke_view.cpp
+    gpu/gpu_stroke_view_paint.cpp
+    gpu/gpu_surface_setup.cpp
     gpu/gpu_composed_tile.cpp
     gpu/gpu_context.hpp
     gpu/gpu_dab_accelerator.cpp
@@ -189,6 +195,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_auto_shape_handler.cpp
     canvas/canvas_brush_drag_handler.cpp
     canvas/canvas_guide_handler.cpp
+    canvas/canvas_mask_overlay.cpp
     canvas/canvas_liquify_handler.cpp
     canvas/canvas_symmetry_handler.cpp
     canvas/canvas_navigation_handler.cpp
@@ -229,6 +236,7 @@ target_sources(draw_ui PRIVATE
     layers/layer_reorder_handler.cpp
     layers/layer_batch_actions.cpp
     layers/layer_mask_actions.cpp
+    layers/layer_mask_chip.cpp
     layers/layer_selection_state.cpp
     layers/layer_clipboard.cpp
     layers/layer_panel_widget.cpp
@@ -293,6 +301,7 @@ target_sources(draw_ui PRIVATE
     coop/coop_controller_edit.cpp
     coop/coop_controller_history.cpp
     coop/coop_controller_layer_hooks.cpp
+    coop/coop_controller_mask.cpp
     coop/coop_controller_resume.cpp
     coop/coop_controller_identity.cpp
     coop/coop_controller_linework.cpp

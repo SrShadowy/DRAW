@@ -3,6 +3,7 @@
 #include "canvas_selection_handler.hpp"
 #include "canvas_widget.hpp"
 #include "../../core/layers/layer_tree.hpp"
+#include "../../net/coop_plane.hpp"
 #include <utility>
 
 namespace Draw {
@@ -32,12 +33,8 @@ bool CanvasSelectionHandler::CoopAllowsTargets(const CanvasWidget& widget, const
         return true;
     }
     for (const int id : targets) {
-        const Layer* layer = widget.canvas_->FindLayerById(id);
-        if (!layer) {
+        if (!widget.canvas_->FindLayerById(id)) {
             continue;
-        }
-        if (layer->HasMask()) {
-            return !widget.CoopBlocksEdit("Mover camada com máscara");
         }
         if (widget.coop_hooks_.allow_stroke && !widget.coop_hooks_.allow_stroke(id)) {
             return false;   // allow_stroke já avisou de quem é a camada
@@ -52,16 +49,20 @@ std::vector<std::pair<int, SparseGrid>> CanvasSelectionHandler::CoopGridsBefore(
     if (!widget.canvas_ || !widget.CoopInSession()) {
         return grids;
     }
-    if (targets.empty()) {
-        if (const Layer* active = widget.canvas_->ActiveLayer()) {
-            grids.emplace_back(active->Id(), active->Grid());
+    const auto add = [&grids](const Layer* layer) {
+        if (!layer) {
+            return;
         }
-        return grids;
+        grids.emplace_back(layer->Id(), layer->Grid());
+        if (layer->HasMask()) {
+            grids.emplace_back(Coop::MaskPlaneOf(layer->Id()), layer->MaskGrid());
+        }
+    };
+    if (targets.empty()) {
+        add(widget.canvas_->ActiveLayer());
     }
     for (const int id : targets) {
-        if (const Layer* layer = widget.canvas_->FindLayerById(id)) {
-            grids.emplace_back(id, layer->Grid());
-        }
+        add(widget.canvas_->FindLayerById(id));
     }
     return grids;
 }

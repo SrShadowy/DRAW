@@ -112,6 +112,9 @@ void Context::ReclaimIdle() {
 }
 
 uint64_t Context::MemoryBudgetBytes() {
+    if (memory_limit_for_test_ != 0) {
+        return memory_limit_for_test_;
+    }
     std::optional<uint64_t> free_now;
     if (free_memory_query_ != 0) {
         free_now = QueryKilobytes(gl_, free_memory_query_);
@@ -123,16 +126,23 @@ bool Context::OnOwnThread() const noexcept {
     return QCoreApplication::instance() && QThread::currentThread() == QCoreApplication::instance()->thread();
 }
 
+QSurfaceFormat Context::Format() {
+    QSurfaceFormat format;
+    format.setRenderableType(QSurfaceFormat::OpenGL);
+    format.setVersion(kGlMajor, kGlMinor);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    return format;
+}
+
 bool Context::Initialize() {
     if (tried_) {
         return ready_;
     }
     tried_ = true;
     creation_tried = true;
-    QSurfaceFormat format;
-    format.setRenderableType(QSurfaceFormat::OpenGL);
-    format.setVersion(kGlMajor, kGlMinor);
-    format.setProfile(QSurfaceFormat::CoreProfile);
+    const QSurfaceFormat format = Format();
+    // F64b: com a superfície pedida ao abrir, as texturas daqui e as da janela são as mesmas.
+    context_.setShareContext(QOpenGLContext::globalShareContext());
     context_.setFormat(format);
     surface_.setFormat(format);
     surface_.create();

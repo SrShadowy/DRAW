@@ -19,9 +19,16 @@ namespace Draw {
 
 namespace {
 
-// F25: botão da máscara na linha da camada (px).
-constexpr int kMaskChipWidthPx = 18;
-constexpr int kMaskChipIconPx = 14;
+// F25: miniatura da máscara na linha da camada (px).
+constexpr int kMaskChipSizePx = 26;
+
+QString MaskChipToolTip(const Layer& layer) {
+    QString text = layer.PaintsOnMask()
+                       ? QStringLiteral("Pintando na máscara: preto esconde, branco mostra.\nClique: voltar a pintar na camada")
+                       : QStringLiteral("Máscara de camada.\nClique: pintar nela");
+    text += layer.IsMaskActive() ? QStringLiteral("\nShift+clique: desativar") : QStringLiteral("\nShift+clique: ativar (está desativada)");
+    return text + QStringLiteral("\nAlt+clique: ver só a máscara");
+}
 
 int ComputeFolderDepth(const Canvas& canvas, const Layer* layer) {
     int depth = 0;
@@ -86,6 +93,7 @@ std::vector<LayerRowState> LayerRowBuilder::CaptureRowStates(const LayerPanelWid
         state.is_collapsed = layer->IsCollapsed();
         state.is_clipping = layer->IsClippingGroup();
         state.has_mask = layer->HasMask();
+        state.mask_active = layer->IsMaskActive();
         state.paints_mask = layer->PaintsOnMask();
         state.type = layer->Type();
         state.mode = layer->Mode();
@@ -201,18 +209,17 @@ void LayerRowBuilder::BuildCenterPreviewColumn(
     hl->addWidget(lbl_thumb);
 
     if (layer->HasMask()) {
-        // F25: botão da máscara. Clicar escolhe se o pincel pinta nela ou nos pixels da camada.
+        // F25: miniatura da máscara, que também é o botão de pintar nela.
         auto* btn_mask = new QPushButton(row_w);
-        btn_mask->setFixedSize(kMaskChipWidthPx, list_m.layer_thumb_size_px);
-        btn_mask->setIcon(LayerMaskActions::ChipIcon(layer->PaintsOnMask(), kMaskChipIconPx));
-        btn_mask->setIconSize(QSize(kMaskChipIconPx, kMaskChipIconPx));
-        btn_mask->setToolTip(layer->PaintsOnMask()
-                                 ? "Máscara: o pincel esconde e a borracha devolve.\nClique para voltar a pintar na camada."
-                                 : "Máscara de camada.\nClique para pintar nela (o pincel esconde, a borracha devolve).");
+        btn_mask->setFixedSize(kMaskChipSizePx, list_m.layer_thumb_size_px);
+        btn_mask->setIcon(LayerMaskActions::ChipIcon(canvas, *layer, kMaskChipSizePx));
+        btn_mask->setIconSize(QSize(kMaskChipSizePx, kMaskChipSizePx));
+        btn_mask->setToolTip(MaskChipToolTip(*layer));
         btn_mask->setStyleSheet(ThemeProject::LayerPanelTheme::ClipButtonStyle());
         btn_mask->setObjectName(QStringLiteral("layerMaskButton"));
-        QObject::connect(btn_mask, &QPushButton::clicked, &panel, [&panel, layer]() {
-            LayerMaskActions::SetPaintTarget(panel, layer, !layer->PaintsOnMask());
+        typed_row->mask_btn = btn_mask;
+        QObject::connect(btn_mask, &QPushButton::clicked, &panel, [&panel, &canvas, layer]() {
+            LayerMaskActions::OnChipClicked(panel, canvas, panel.history_, layer, QApplication::keyboardModifiers());
         });
         hl->addWidget(btn_mask);
     }
@@ -352,6 +359,9 @@ void LayerRowBuilder::UpdateListThumbnails(QListWidget& list_layers, const Canva
         if (row_w && row_w->thumb_label) {
             if (const Layer* layer = canvas.GetLayer(idx)) {
                 LayerThumbnailService::UpdateThumbnailAsync(row_w->thumb_label, &canvas, layer);
+                if (row_w->mask_btn && layer->HasMask()) {
+                    row_w->mask_btn->setIcon(LayerMaskActions::ChipIcon(canvas, *layer, kMaskChipSizePx));
+                }
             }
         }
     }

@@ -50,6 +50,12 @@ Camadas normais, vetoriais (*Linework*) e pastas. Para cada uma há 15 modos de 
 opacidade, **Travar Alfa**, **Corte** (recorta na camada de baixo), **Referência** (para o balde),
 **Cor** (efeito de cor da camada) e etiqueta colorida.
 
+A **máscara** esconde sem apagar: clique com o direito na camada, **Máscara de Camada**. Pinte nela
+de preto para esconder e de branco para mostrar; o que está escondido aparece em vermelho
+(`Ctrl+Shift+M` oculta, `Ctrl+Alt+M` mostra só a máscara). Na miniatura da máscara, clique para
+pintar nela ou na camada, `Shift`+clique para desativar e `Alt`+clique para ver só ela. Numa sala do Draw
+Coop todos veem a máscara; ver em vermelho e onde pintar são de cada um.
+
 ## Vista
 
 Zoom, giro e espelho mudam só o que se vê, nunca os pixels do desenho. No menu **Visualização**

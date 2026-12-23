@@ -236,11 +236,12 @@ RectI LiquifySession::RestoreAll(Canvas& canvas) {
 
 // O ladrilho da camada ainda mostra a prévia da sessão? Se não, alguém escreveu nele: o que está
 // lá vira o original. true = o original mudou.
-bool LiquifySession::RebaseTile(Target& target, const Layer& layer, int32_t tx, int32_t ty) const {
-    const Tile* current = layer.Grid().GetTile(tx, ty);
+bool LiquifySession::RebaseTile(Target& target, Plane plane, const Layer& layer, int32_t tx, int32_t ty) const {
+    SparseGrid& original = plane == Plane::Mask ? target.mask : target.color;
+    const Tile* current = (plane == Plane::Mask ? layer.MaskGrid() : layer.Grid()).GetTile(tx, ty);
     Tile expected;
     const bool has_pixels =
-        WarpLiquifyTile(target.color, field_, tx, ty, OptionsFor(target, Plane::Color), expected);
+        WarpLiquifyTile(original, field_, tx, ty, OptionsFor(target, plane), expected);
     const bool still_preview = current
         ? std::memcmp(current->Data(), expected.Data(), Tile::BYTE_SIZE) == 0
         : !has_pixels;
@@ -248,8 +249,8 @@ bool LiquifySession::RebaseTile(Target& target, const Layer& layer, int32_t tx, 
         return false;
     }
     if (!current) {
-        target.color.RemoveTile(tx, ty);
-    } else if (Tile* base = target.color.GetOrCreateTile(tx, ty)) {
+        original.RemoveTile(tx, ty);
+    } else if (Tile* base = original.GetOrCreateTile(tx, ty)) {
         *base = *current;
     }
     return true;
@@ -267,7 +268,9 @@ RectI LiquifySession::Rebase(Canvas& canvas, int layer_id,
             continue;
         }
         for (const auto& [tx, ty] : tiles) {
-            rebased = RebaseTile(target, *layer, tx, ty) || rebased;
+            for (const Plane plane : {Plane::Color, Plane::Mask}) {
+                rebased = (HasPlane(target, plane) && RebaseTile(target, plane, *layer, tx, ty)) || rebased;
+            }
         }
     }
     // Pixels deslocados podem vir dos ladrilhos trocados: toda a prévia é refeita.

@@ -1,13 +1,15 @@
 // F25 — máscara de camada no núcleo, sem tela: o compositor lê a máscara como "quanto esconde";
 // criar, criar pela seleção, excluir e aplicar são um passo de desfazer cada; o motor de pincel
 // pinta na máscara sem tocar os pixels; a transação do traço devolve a máscara no desfazer; mesclar
-// abaixo leva em conta as máscaras das duas camadas.
+// abaixo leva em conta as máscaras das duas camadas; desativar e inverter.
 #include "../src/brush/brush_engine.hpp"
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/core/history/document_transaction.hpp"
 #include "../src/core/layers/layer_mask.hpp"
+#include "../src/io/draw_io.hpp"
 #include "../src/render/renderer.hpp"
 #include "canvas_pixel_hash.hpp"
+#include <algorithm>
 #include <cassert>
 #include <iostream>
 #include <vector>
@@ -253,6 +255,102 @@ void TestMergeDownRespectsMasks() {
     assert(ShownHash(canvas) == before);
 }
 
+// Teste 5 — desativar: a camada aparece inteira, a máscara fica guardada, e o desfazer, a cópia, o
+// mesclar e o arquivo respeitam o estado.
+void TestDeactivate() {
+    std::cout << "[5] desativar e ativar; desfazer, copia, mesclar e arquivo..." << std::endl;
+    Canvas canvas(kSide, kSide, 300.0);
+    HistoryManager history;
+    Layer* layer = PaintedLayer(canvas);
+    const int id = layer->Id();
+    const uint64_t plain = ShownHash(canvas);
+    assert(!LayerMaskOps::Deactivate(canvas, history, id));   // sem máscara
+    canvas.GetSelection().SelectRect(RectI(60, 60, 200, 200));
+    assert(LayerMaskOps::AddFromSelection(canvas, history, id));
+    canvas.GetSelection().Clear();
+    const uint64_t masked = ShownHash(canvas);
+    const uint64_t mask = MaskHash(*layer);
+    std::vector<uint8_t> file_active;
+    assert(IsOk(DrawIO::SaveToBuffer(canvas, file_active)));
+
+    assert(!LayerMaskOps::Activate(canvas, history, id));   // já está
+    assert(LayerMaskOps::Deactivate(canvas, history, id));
+    assert(ShownHash(canvas) == plain && MaskHash(*layer) == mask);
+    assert(canvas.SampleCompositedPixel(30, 30) == kPaint);
+    assert(!layer->Clone()->IsMaskActive());
+    history.Undo(canvas);
+    assert(ShownHash(canvas) == masked);
+    history.Redo(canvas);
+    assert(ShownHash(canvas) == plain);
+
+    // Arquivo: o estado volta; o que vem antes do apêndice é o arquivo de sempre.
+    std::vector<uint8_t> file_inactive;
+    assert(IsOk(DrawIO::SaveToBuffer(canvas, file_inactive)));
+    assert(file_inactive.size() > file_active.size());
+    assert(std::equal(file_active.begin(), file_active.end(), file_inactive.begin()));
+    Canvas reopened(1, 1);
+    assert(IsOk(DrawIO::LoadFromBuffer(file_inactive.data(), file_inactive.size(), reopened)));
+    assert(reopened.GetLayer(0)->HasMask() && !reopened.GetLayer(0)->IsMaskActive());
+    assert(MaskHash(*reopened.GetLayer(0)) == mask && ShownHash(reopened) == plain);
+    Canvas truncated(1, 1);
+    assert(!IsOk(DrawIO::LoadFromBuffer(file_inactive.data(), file_inactive.size() - 1, truncated)));
+
+    // Uma máscara nova nasce ativa; desfazer até a antiga a devolve desativada.
+    assert(LayerMaskOps::Remove(canvas, history, id));
+    assert(LayerMaskOps::AddHidingAll(canvas, history, id));
+    assert(layer->IsMaskActive() && ShownAlpha(canvas, 100, 100) == 0);
+    history.Undo(canvas);
+    history.Undo(canvas);
+    assert(layer->HasMask() && !layer->IsMaskActive() && MaskHash(*layer) == mask);
+
+    // Mesclar abaixo: a desativada não esconde nada.
+    Layer* top = canvas.AddLayer("Cima").get();
+    FillRect(top->Grid(), 150, 150, 160, 160, kPaint);
+    const uint64_t both = ShownHash(canvas);
+    assert(canvas.MergeLayerDown(1) == Status::Success);
+    assert(ShownHash(canvas) == both);
+}
+
+// Teste 6 — inverter, esconder/mostrar a seleção e selecionar o que aparece, cada um num passo.
+void TestEditMask() {
+    std::cout << "[6] inverter, selecao na mascara e selecao pela mascara..." << std::endl;
+    constexpr int32_t kWide = Tile::SIZE + 44;   // mais de um ladrilho, com sobra fora da folha
+    Canvas canvas(kWide, kSide, 300.0);
+    HistoryManager history;
+    Layer* layer = PaintedLayer(canvas);
+    const int id = layer->Id();
+    assert(!LayerMaskOps::Invert(canvas, history, id));
+    canvas.GetSelection().SelectRect(RectI(60, 60, 280, 200));
+    assert(!LayerMaskOps::HideSelection(canvas, history, id));   // sem máscara
+    assert(LayerMaskOps::Add(canvas, history, id));
+
+    size_t steps = history.UndoSteps();
+    assert(LayerMaskOps::HideSelection(canvas, history, id) && history.UndoSteps() == steps + 1);
+    const auto hide = [&](int x, int y) { return static_cast<int>(layer->MaskGrid().GetPixel(x, y).a); };
+    assert(hide(60, 60) == 255 && hide(279, 199) == 255 && hide(59, 60) == 0 && hide(280, 100) == 0);
+
+    // O contrário, na folha toda e só nela; duas vezes = o começo.
+    assert(LayerMaskOps::Invert(canvas, history, id));
+    assert(hide(60, 60) == 0 && hide(59, 60) == 255 && hide(kWide - 1, 0) == 255 && hide(kWide, 0) == 0);
+    const Selection shown = LayerMaskOps::ShownSelection(canvas, *layer);
+    assert(shown.Bounds().x0 == 60 && shown.Bounds().y0 == 60 && shown.Bounds().x1 == 280 && shown.Bounds().y1 == 200);
+    assert(shown.IsSelected(150, 150) && !shown.IsSelected(59, 60));
+    history.Undo(canvas);
+    assert(hide(60, 60) == 255 && hide(59, 60) == 0);
+    history.Redo(canvas);
+    assert(LayerMaskOps::Invert(canvas, history, id));
+    assert(hide(60, 60) == 255 && hide(59, 60) == 0);
+
+    assert(LayerMaskOps::RevealSelection(canvas, history, id));
+    assert(layer->MaskGrid().ActiveTileCount() == 0);   // nada escondido = nenhum ladrilho
+    history.Undo(canvas);
+    assert(hide(279, 199) == 255);
+
+    layer->MaskGrid().Clear();
+    assert(LayerMaskOps::Invert(canvas, history, id));
+    assert(!LayerMaskOps::ShownSelection(canvas, *layer).HasSelection());   // tudo escondido
+}
+
 } // namespace
 
 int main(int, char**) {
@@ -260,7 +358,9 @@ int main(int, char**) {
     TestOperationsAreUndoable();
     TestBrushPaintsMask();
     TestMergeDownRespectsMasks();
+    TestDeactivate();
+    TestEditMask();
 
-    std::cout << "[PASS] LayerMask: all 4 checks passed." << std::endl;
+    std::cout << "[PASS] LayerMask: all 6 checks passed." << std::endl;
     return 0;
 }

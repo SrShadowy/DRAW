@@ -48,11 +48,14 @@ QMatrix4x4 GpuComposedTile::BindTarget(QPointF corner) {
     return to_tile;
 }
 
-void GpuComposedTile::Draw(const QMatrix4x4& to_window, const QRectF& on_sheet) {
+void GpuComposedTile::Draw(const QMatrix4x4& to_window, const QRectF& on_sheet, bool reduced_levels) {
     QOpenGLExtraFunctions* gl = context_->Gl();
     gl->glActiveTexture(GL_TEXTURE0 + kComposedUnit);
     gl->glBindTexture(GL_TEXTURE_2D, texture_.Id());
-    gl->glGenerateMipmap(GL_TEXTURE_2D);
+    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, reduced_levels ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+    if (reduced_levels) {
+        gl->glGenerateMipmap(GL_TEXTURE_2D);
+    }
     gl->glUseProgram(program_);
     gl->glUniform1i(uniforms_.At("composed"), kComposedUnit);
     gl->glUniform1f(uniforms_.At("tile_size"), static_cast<float>(Tile::SIZE));

@@ -150,6 +150,8 @@ public:
     // F28: filtro de exibicao em preto e branco (so na vista, nunca no documento).
     void SetGrayscaleView(bool on);
     [[nodiscard]] bool IsGrayscaleView() const noexcept;
+    // F25: como a máscara da camada ativa aparece no canvas (só na vista). Ligar põe o pincel nela.
+    void SetMaskView(Draw::MaskView view, bool on);
     // F29: janela de referencia (imagem solta, fora do documento).
     void ToggleReferenceWindow();
     [[nodiscard]] bool IsReferenceWindowVisible() const noexcept;
@@ -174,6 +176,7 @@ signals:
     void floatingCanvasChanged(bool floating);
     // F28: o item checkable do menu acompanha a vista ativa.
     void grayscaleViewChanged(bool on);
+    void maskViewChanged(Draw::MaskView view, bool on);
     // F29: a janela pode ser fechada pelo X do sistema, nao so pelo menu.
     void referenceWindowChanged(bool visible);
 

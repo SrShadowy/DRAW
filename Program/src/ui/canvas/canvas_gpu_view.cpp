@@ -26,9 +26,7 @@ bool PaintRegionWithGpu(QPainter& painter, const CanvasGpuView::TileCache& tiles
     }
     const qreal dpr = painter.device()->devicePixelRatioF();
     const QSize physical_size = (QSizeF(logical_size) * dpr).toSize();
-    const QRect physical = QRectF(wanted.x() * dpr, wanted.y() * dpr, wanted.width() * dpr, wanted.height() * dpr)
-                               .toAlignedRect()
-                               .intersected(QRect(QPoint(0, 0), physical_size));
+    const QRect physical = CanvasGpuView::PhysicalRect(wanted, dpr, physical_size);
     QImage region(physical.size(), QImage::Format_ARGB32_Premultiplied);
     const QTransform sheet_to_window = CanvasGpuView::SheetToWindow(view, canvas, logical_size);
     if (!RenderViewWithGpu(region, physical_size, physical.topLeft(), tiles, canvas, view, logical_size,
@@ -57,14 +55,13 @@ const char* WhyNotGpu(const ViewState& view, const Canvas& canvas) noexcept {
     return (rotated || zoomed_out) ? nullptr : "zoom de 100% ou mais, sem giro";
 }
 
-// A vista fica no processador? Registra o motivo. Quando a placa é tentada e recusa, quem registra
+// A vista fica no processador por `why` (nullptr = a placa entra)? Registra o motivo. Quando a placa é tentada e recusa, quem registra
 // é a parte de OpenGL (canvas_gpu_state.cpp), que sabe qual limite estourou.
-bool StaysOnCpu(const ViewState& view, const Canvas& canvas) {
+bool StaysOnCpu(const char* why) {
     if (!CanvasGpuView::IsEnabled()) {
         Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("desligada"));
         return true;
     }
-    const char* why = WhyNotGpu(view, canvas);
     if (why != nullptr) {
         Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QString::fromUtf8(why));
     }
@@ -133,9 +130,30 @@ bool CanvasGpuView::RenderWithGpu(QImage& image, const TileCache& tiles, const C
     return true;
 }
 
+QRect CanvasGpuView::PhysicalRect(const QRect& logical, double device_pixel_ratio, QSize physical_size) {
+    const QTransform to_physical = QTransform::fromScale(device_pixel_ratio, device_pixel_ratio);
+    return to_physical.mapRect(QRectF(logical)).toAlignedRect().intersected(QRect(QPoint(0, 0), physical_size));
+}
+
+bool CanvasGpuView::PaintSurface(const Gpu::SurfaceTarget& surface, const TileCache& tiles, const Canvas& canvas,
+                                 const ViewState& view, QSize logical_size, double device_pixel_ratio,
+                                 const QRect& screen_rect) {
+    if (StaysOnCpu(WhyDocumentNotGpu(view, canvas))) {
+        return false;
+    }
+    const QRect physical = PhysicalRect(screen_rect, device_pixel_ratio, surface.size);
+    if (!physical.isEmpty() &&
+        !RenderViewOnSurface(surface, physical, tiles, canvas, view, logical_size,
+                             SheetToWindow(view, canvas, logical_size, device_pixel_ratio))) {
+        return false;
+    }
+    Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, QStringLiteral("ativa, direto na janela"));
+    return true;
+}
+
 void CanvasGpuView::BuildViewportImage(QImage& image, const TileCache& tiles, const Canvas& canvas,
                                        const ViewState& view, QSize logical_size) {
-    if (StaysOnCpu(view, canvas) || !RenderWithGpu(image, tiles, canvas, view, logical_size)) {
+    if (StaysOnCpu(WhyNotGpu(view, canvas)) || !RenderWithGpu(image, tiles, canvas, view, logical_size)) {
         PaintWithPainter(image, tiles, canvas, view, logical_size);
         return;
     }
@@ -144,7 +162,7 @@ void CanvasGpuView::BuildViewportImage(QImage& image, const TileCache& tiles, co
 
 void CanvasGpuView::PaintContent(QPainter& painter, const TileCache& tiles, const Canvas& canvas,
                                  const ViewState& view, QSize logical_size, const QRect& screen_rect) {
-    if (StaysOnCpu(view, canvas) || !PaintRegionWithGpu(painter, tiles, canvas, view, logical_size, screen_rect)) {
+    if (StaysOnCpu(WhyNotGpu(view, canvas)) || !PaintRegionWithGpu(painter, tiles, canvas, view, logical_size, screen_rect)) {
         CanvasOverlayRenderer::PaintCanvasContent(painter, tiles, canvas, view, QSizeF(logical_size), screen_rect);
         return;
     }

@@ -6,6 +6,7 @@
 // F22c — com uma pasta ativa ou várias camadas marcadas no painel, todas deformam juntas com o
 // mesmo campo e um passo de desfazer; bloqueada e Linework ficam de fora, oculta no grupo vai junto.
 // F22d — numa sala do Draw Coop cada gesto é aplicado ao soltar e vai para a sala como um gesto só.
+#include "../src/net/coop_plane.hpp"
 #include "../src/core/liquify/liquify_session.hpp"
 #include "../src/ui/canvas/canvas_liquify_handler.hpp"
 #include "../src/ui/canvas/canvas_selection_handler.hpp"
@@ -527,12 +528,8 @@ void TestRoom() {
     assert(room.sent.size() == 3 && !room.sent[1].join_previous && room.sent[2].join_previous);
     assert(room.sent[1].layer_id != room.sent[2].layer_id);
 
-    // Camada com máscara (a máscara não trafega) e camada de outro participante: o gesto não começa.
+    // Camada de outro participante: o gesto não começa.
     const uint64_t settled = w.Hash();
-    other->EnableMask(true);
-    w.Drag({From(w), Middle(w), To(w)});
-    assert(room.blocked.size() == 1 && room.blocked[0].contains("máscara"));
-    other->EnableMask(false);
     room.forbidden_layer = other->Id();
     w.Drag({From(w), Middle(w), To(w)});
     assert(room.sent.size() == 3 && !w.SessionOpen() && w.Hash() == settled);
@@ -571,6 +568,29 @@ void TestRoom() {
     assert(!w.SessionOpen() && room.sent.size() == 5);
     w.Mouse(QEvent::MouseButtonRelease, Middle(w));
     assert(room.sent.size() == 5);
+
+    // Camada com máscara (F25): ela deforma junto e vai no plano dela, no mesmo gesto dos pixels.
+    w.layer->EnableMask(true);
+    const Color32 hidden(0, 0, 0, 255);
+    for (int y = 0; y < doc.Height() / 2; ++y) {
+        for (int x = 0; x < doc.Width(); ++x) {
+            w.layer->MaskGrid().SetPixel(x, y, hidden);
+        }
+    }
+    w.Drag({From(w), Middle(w), To(w)});
+    assert(room.sent.size() == 7 && !room.sent[5].join_previous && room.sent[6].join_previous);
+    assert(room.sent[5].layer_id == w.layer->Id() && room.sent[6].layer_id == Coop::MaskPlaneOf(w.layer->Id()));
+    assert(room.blocked.empty());
+
+    // A máscara é tirada por outro no meio do gesto: só os pixels vão, e não sobra ladrilho dela.
+    w.Mouse(QEvent::MouseButtonPress, From(w));
+    w.Mouse(QEvent::MouseMove, Middle(w));
+    w.layer->EnableMask(false);
+    w.layer->MaskGrid().Clear();
+    w.Mouse(QEvent::MouseMove, To(w));
+    w.Mouse(QEvent::MouseButtonRelease, To(w));
+    assert(room.sent.size() == 8 && room.sent[7].layer_id == w.layer->Id());
+    assert(w.layer->MaskGrid().ActiveTileCount() == 0);
     w.canvas.SetCoopEditHooks({});
 }
 

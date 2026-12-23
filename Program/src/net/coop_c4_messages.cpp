@@ -7,6 +7,17 @@ namespace {
 
 constexpr uint8_t kMaxEncoding = static_cast<uint8_t>(TileEncoding::Zlib);
 
+// As duas pontas juntas ou nenhuma, e só na máscara.
+bool ReadMaskChange(Reader& r, int32_t plane, MaskChange& change) {
+    const uint8_t before = r.U8();
+    const uint8_t after = r.U8();
+    if (!r.Ok() || before > kMaxMaskState || after > kMaxMaskState || (before == 0) != (after == 0)) {
+        return false;
+    }
+    change = {static_cast<MaskState>(before), static_cast<MaskState>(after)};
+    return !change.Any() || (before != after && IsMaskPlane(plane));
+}
+
 } // namespace
 
 Bytes Encode(const DeltaSubmitMsg& m) {
@@ -14,6 +25,8 @@ Bytes Encode(const DeltaSubmitMsg& m) {
     w.U32(m.client_ref);
     w.I32(m.layer_id);
     w.U8(m.more ? 1 : 0);
+    w.U8(static_cast<uint8_t>(m.mask.before));
+    w.U8(static_cast<uint8_t>(m.mask.after));
     w.U32(static_cast<uint32_t>(m.tiles.size()));
     Bytes out = w.Take();
     for (const DeltaTileEntry& tile : m.tiles) {
@@ -102,9 +115,10 @@ std::optional<DeltaSubmitMsg> DecodeDeltaSubmit(const Bytes& p) {
     m.layer_id = r.I32();
     const uint8_t more = r.U8();
     m.more = (more == 1);
+    const bool mask_ok = ReadMaskChange(r, m.layer_id, m.mask);
     const uint32_t count = r.U32();
-    if (!r.Ok() || more > 1 || m.client_ref == 0 || m.layer_id < 0 || count == 0 ||
-        count > kMaxDeltaTilesPerMsg) {
+    if (!r.Ok() || more > 1 || !mask_ok || m.client_ref == 0 || m.layer_id < 0 ||
+        (count == 0 && !m.mask.Any()) || count > kMaxDeltaTilesPerMsg) {
         return std::nullopt;
     }
     m.tiles.reserve(count);

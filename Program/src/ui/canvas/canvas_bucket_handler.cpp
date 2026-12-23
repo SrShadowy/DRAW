@@ -116,10 +116,11 @@ void CanvasBucketHandler::FillAt(CanvasWidget& w, Vec2 c_pos) {
 
 void CanvasBucketHandler::Finish(CanvasWidget& w) {
     BucketGestureState& g = w.bucket_gesture_;
-    const bool changed = !g.old_tiles.empty() && w.canvas_->FindLayerById(g.layer_id) != nullptr;
+    const Layer* painted = w.canvas_->FindLayerById(g.layer_id);
+    const bool changed = !g.old_tiles.empty() && painted != nullptr;
     if (changed) {
         auto tx = w.BeginTransaction(g.mode == BucketGesture::Shape ? kShapeHistoryName : kBucketHistoryName);
-        tx.CaptureOldTiles(g.layer_id, g.old_tiles);
+        tx.CaptureWrittenTiles(*painted, g.old_tiles);
         tx.Commit();
         w.CoopSubmitTransaction(tx);
         emit w.historyChanged();

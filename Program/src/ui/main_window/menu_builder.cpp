@@ -141,6 +141,16 @@ void ConnectViewMenu(StartMain& window, Ui::StartMain* ui) {
     ConnectTriggered(ui->ActionViewGrayscale, &window, &StartMain::SetGrayscaleView);
     QObject::connect(&window, &StartMain::grayscaleViewChanged, ui->ActionViewGrayscale,
                      [act = ui->ActionViewGrayscale](bool on) { act->setChecked(on); });
+    // F25 — a máscara na tela, enquanto se pinta nela.
+    for (const auto& [action, view] : {std::pair{ui->actionVerMascaraVermelho, MaskView::Tint},
+                                       std::pair{ui->actionVerSoMascara, MaskView::OnlyMask}}) {
+        QObject::connect(action, &QAction::triggered, &window, [&window, view](bool on) { window.SetMaskView(view, on); });
+        QObject::connect(&window, &StartMain::maskViewChanged, action, [action, view](MaskView changed, bool on) {
+            if (changed == view) {
+                action->setChecked(on);
+            }
+        });
+    }
     // F29 — imagem de referencia flutuante (fora do documento).
     ConnectTriggered(ui->ActionReferenceWindow, &window, &StartMain::ToggleReferenceWindow);
     QObject::connect(&window, &StartMain::referenceWindowChanged, ui->ActionReferenceWindow,
@@ -260,6 +270,8 @@ void BindUiShortcuts(StartMain& window, Ui::StartMain* ui) {
         {ui->actionGirar90Horario, ShortcutAction::ViewRotateCw},
         {ui->actionGirar90AntiHorario, ShortcutAction::ViewRotateCcw},
         {ui->ActionViewGrayscale, ShortcutAction::ViewGrayscale},
+        {ui->actionVerMascaraVermelho, ShortcutAction::ViewMaskTint},
+        {ui->actionVerSoMascara, ShortcutAction::ViewMaskOnly},
         {ui->actionCanvasFlutuante, ShortcutAction::ViewFloatingCanvas},
         {ui->actionNovaCamada, ShortcutAction::LayerNew},
         {ui->actionNovoGrupo, ShortcutAction::LayerNewGroup},

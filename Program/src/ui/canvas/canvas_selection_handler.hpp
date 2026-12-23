@@ -26,6 +26,8 @@ public:
                              CanvasAnchor anchor,
                              double dpi);
     static void InvertSelection(CanvasWidget& widget);
+    // Troca a seleção por outra pronta (ex.: a da máscara da camada), num passo chamado `description`.
+    static void ReplaceSelection(CanvasWidget& widget, const Selection& selection, const std::string& description);
     // Cresce (delta > 0) ou encolhe (delta < 0) a borda em |delta| px, com canto reto ou redondo.
     static void MorphSelection(CanvasWidget& widget, int32_t delta_px, bool round_corner);
     static void ClearSelection(CanvasWidget& widget);
@@ -36,9 +38,10 @@ public:
     // = só a camada ativa, pelo caminho de sempre.
     [[nodiscard]] static std::vector<int> GestureTargets(const CanvasWidget& widget);
     // F39d — numa sala do Draw Coop: o gesto em grupo só vale se todas as camadas podem ser editadas
-    // por mim e nenhuma tem máscara (a máscara não trafega). false = já avisou; não fazer o gesto.
+    // por mim. false = já avisou; não fazer o gesto.
     [[nodiscard]] static bool CoopAllowsTargets(const CanvasWidget& widget, const std::vector<int>& targets);
-    // Grade de antes de cada camada do gesto (a ativa, se `targets` vazio), para mandar à sala depois.
+    // Grade de antes de cada camada do gesto (a ativa, se `targets` vazio) e da máscara dela, pelo
+    // plano (coop_plane.hpp), para mandar à sala depois.
     [[nodiscard]] static std::vector<std::pair<int, SparseGrid>> CoopGridsBefore(
         const CanvasWidget& widget, const std::vector<int>& targets);
     static void StartTransform(CanvasWidget& widget);

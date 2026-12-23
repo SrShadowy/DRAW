@@ -108,6 +108,7 @@ Bytes Encode(const CommitMsg& m) {
     w.I32(m.layer_id);
     w.U32(m.tile_count);
     w.U32(m.wet_clock);
+    w.U8(static_cast<uint8_t>(m.mask_state));
     return w.Take();
 }
 
@@ -260,8 +261,11 @@ std::optional<CommitMsg> DecodeCommit(const Bytes& p) {
     m.layer_id = r.I32();
     m.tile_count = r.U32();
     m.wet_clock = r.U32();
+    const uint8_t mask_state = r.U8();
     m.kind = static_cast<CommitKind>(kind);
-    return Finish(r, m, kind <= kMaxCommitKind);
+    m.mask_state = static_cast<MaskState>(mask_state);
+    const bool mask_ok = mask_state <= kMaxMaskState && (mask_state == 0 || IsMaskPlane(m.layer_id));
+    return Finish(r, m, kind <= kMaxCommitKind && mask_ok);
 }
 
 std::optional<CommitTileMsg> DecodeCommitTile(const Bytes& p) {
@@ -348,7 +352,7 @@ std::optional<LayerOpMsg> DecodeLayerOp(const Bytes& p) {
     const uint8_t type = r.U8();
     m.op = static_cast<LayerOpKind>(op);
     m.layer_type = static_cast<LayerType>(type);
-    return Finish(r, m, op >= 1 && op <= kMaxLayerOp && m.layer_id >= 0 &&
+    return Finish(r, m, op >= 1 && op <= kMaxLayerOp && m.layer_id >= 0 && !IsMaskPlane(m.layer_id) &&
                         type <= static_cast<uint8_t>(LayerType::Folder) &&
                         type != static_cast<uint8_t>(LayerType::Folder));
 }

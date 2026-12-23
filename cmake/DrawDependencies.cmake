@@ -1,6 +1,8 @@
 # Dependências externas: Qt 6, OpenMP e zlib.
 find_package(QT NAMES Qt6 REQUIRED COMPONENTS Widgets Network Svg)
 find_package(Qt6 REQUIRED COMPONENTS Widgets Network Svg)
+# Canvas como superfície da placa (F64b, BETA). Sem o módulo, o DRAW compila sem ela.
+find_package(Qt6 QUIET COMPONENTS OpenGLWidgets)
 if (WIN32)
     # WinTab (F59): QWindowsApplication vem do pacote privado do módulo Gui, que o Qt instala à
     # parte. O Qt oficial o traz; se faltar, o DRAW compila sem a opção (wintab_support vira no-op).

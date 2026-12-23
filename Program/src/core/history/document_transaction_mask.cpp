@@ -18,6 +18,15 @@ void DocumentTransaction::AdoptOldMaskTiles(int layer_id,
     }
 }
 
+void DocumentTransaction::CaptureWrittenTiles(const Layer& layer,
+                                              const std::unordered_map<uint64_t, TilePtr>& snapshots) {
+    if (layer.PaintsOnMask()) {
+        AdoptOldMaskTiles(layer.Id(), snapshots);
+    } else {
+        CaptureOldTiles(layer.Id(), snapshots);
+    }
+}
+
 void DocumentTransaction::CommitMaskOnlyLayers() {
     for (const auto& [layer_id, tiles] : captured_mask_tiles_) {
         if (captured_tiles_.find(layer_id) == captured_tiles_.end() &&

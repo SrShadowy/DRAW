@@ -12,6 +12,7 @@
 #include <vector>
 #include "../../core/canvas/canvas.hpp"
 #include "../../core/history/history_manager.hpp"
+#include "layer_mask_actions.hpp"
 #include "layer_property_bar.hpp"
 #include "layer_row_builder.hpp"
 #include "layer_selection_state.hpp"
@@ -50,6 +51,9 @@ public:
         // So o anfitriao: participantes que podem receber a camada, e a transferencia.
         std::function<std::vector<std::pair<uint16_t, QString>>()> transfer_targets;
         std::function<void(int layer_id, uint16_t peer_id)> transfer;
+        // F25: posso editar a camada? false = já avisou. E a edição de máscara recém-feita, para enviar.
+        std::function<bool(int layer_id)> allow_edit;
+        std::function<void(const HistoryItem& step)> mask_edited;
         // Mexem em pixels: na sala viram pedido ao Host (C3a).
         std::function<void(int layer_id)> merge_down;
         std::function<void(int layer_id)> duplicate;
@@ -60,6 +64,9 @@ public:
     };
     void SetCoopHooks(CoopLayerHooks hooks);
     [[nodiscard]] const CoopLayerHooks& CoopHooks() const noexcept { return coop_hooks_; }
+    // F25: ver a máscara no canvas e selecionar por ela.
+    void SetMaskHooks(LayerMaskHooks hooks) { mask_hooks_ = std::move(hooks); }
+    [[nodiscard]] const LayerMaskHooks& MaskHooks() const noexcept { return mask_hooks_; }
     // true = em sala e `what` ainda nao sincroniza: avisa, desfaz o controle e NAO executa.
     [[nodiscard]] bool CoopBlocks(const QString& what);
     // true = em sala: o pedido foi ao Host (a camada muda quando a resposta chegar). Nao executar.
@@ -118,6 +125,7 @@ private:
     QPushButton* btn_move_down_ = nullptr;
     QListWidget* list_layers_ = nullptr;
     CoopLayerHooks coop_hooks_;
+    LayerMaskHooks mask_hooks_;
     std::vector<LayerRowState> row_states_;   // o que as linhas atuais mostram, na ordem da lista
     bool thumbnails_refresh_pending_ = false;
 

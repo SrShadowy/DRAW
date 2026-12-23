@@ -3,6 +3,7 @@
 // Mensagens de EDICAO do Draw Coop (F14/C2): tracos, commits de tiles, camadas e permissoes.
 // Contrato em agents/16_coop_protocol_spec.md §5, §6 e §6b. Codificacao pura (sem Qt).
 
+#include "coop_plane.hpp"
 #include "coop_protocol.hpp"
 
 #include "../core/layers/layer.hpp"
@@ -60,7 +61,7 @@ struct RoomSettingsMsg { RoomMode mode = RoomMode::PerLayer; };
 
 struct StrokeBeginMsg {
     uint32_t client_ref = 0;
-    int32_t layer_id = -1;
+    int32_t layer_id = -1;   // plano: a camada ou a máscara dela (coop_plane.hpp)
     BrushParams params;     // se custom_tip_hash != 0, ponta vem de CustomTipData cacheada
     Color32 color;
     uint64_t custom_tip_hash = 0;
@@ -97,10 +98,12 @@ struct CommitMsg {
     uint16_t author = 0;
     uint32_t client_ref = 0;
     CommitKind kind = CommitKind::Stroke;
-    int32_t layer_id = -1;
+    int32_t layer_id = -1;   // plano: a camada ou a máscara dela (coop_plane.hpp)
     uint32_t tile_count = 0;
     // F21h (protocolo 6): relógio de secagem do Host DEPOIS deste commit; a réplica adota.
     uint32_t wet_clock = 0;
+    // F25 (protocolo 11): como a máscara da camada fica depois deste commit (só no plano dela).
+    MaskState mask_state = MaskState::Unchanged;
 };
 
 struct CommitTileMsg {

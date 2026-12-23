@@ -53,7 +53,7 @@ void CoopHost::EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTi
     if (authority_) {
         authority_->SetHostLiveStroke(-1, nullptr);
     }
-    if (!authority_ || !config_.document->FindLayerById(layer_id)) {
+    if (!authority_ || !FindPlaneLayer(*config_.document, layer_id)) {
         return;
     }
     Broadcast(MsgType::StrokeEnd, Encode(StrokeEndMsg{client_ref, kHostPeerId}), kHostPeerId);
@@ -64,7 +64,7 @@ void CoopHost::EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTi
     }
     const CommitResult commit =
         authority_->CommitLocal(layer_id, tiles, &old_tiles, CommitKind::Stroke, &local_stroke_base_);
-    host_step_ = {TakeEditName(kStrokeStepName), layer_id};
+    host_step_ = {TakeEditName(kStrokeStepName), LayerOfPlane(layer_id)};
     RecordHostUndo(commit);
     BroadcastCommit(commit);
 }

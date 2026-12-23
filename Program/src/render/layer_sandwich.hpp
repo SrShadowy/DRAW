@@ -9,8 +9,22 @@ namespace Draw {
 // inteira (a camada riscada pela placa de vídeo, docs/GPU.md, "Camada residente"): quem mostra compõe
 // "abaixo ⊕ camada ⊕ acima" e só a parte do meio muda durante o traço.
 //
-// A separação só é a mesma conta do compositor quando a camada entra por mistura Normal simples e
-// nada acima dela depende do que está embaixo. `valid` diz se é o caso; `why_not` diz por que não.
+// Com a camada em mistura Normal simples e nada acima dela que olhe para baixo, o de cima é UMA
+// imagem (`simple`). Fora disso (máscara, recorte, cor de camada, modo de mesclagem na camada ou
+// acima dela) quem mostra repete, por pixel, a conta do compositor: aplica a camada com o modo dela
+// e depois cada passo de `above`, em ordem. `valid` diz se a pilha se separa; `why_not`, por que não.
+
+// Um passo de cima: camadas Normal seguidas viram uma imagem só; uma camada com modo de mesclagem,
+// ou recortada pela camada do meio, é um passo sozinha.
+struct SandwichStep {
+    BlendMode mode = BlendMode::Normal;
+    bool clipped_to_layer = false;   // o alfa é multiplicado pelo da camada do meio, que muda no traço
+    size_t clipped_index = 0;        // posição da camada, quando recortada
+    std::vector<const Layer*> layers;
+};
+
+inline constexpr size_t kMaxSandwichSteps = 6;   // cada passo é uma textura por ladrilho riscado
+
 struct LayerSandwich {
     bool valid = false;
     const char* why_not = "";       // motivo curto, para diagnóstico ("" quando válido)
@@ -18,9 +32,13 @@ struct LayerSandwich {
     float layer_opacity = 0;        // opacidade efetiva (a dela vezes a das pastas em volta)
     bool has_below = false;         // há camada visível abaixo
     bool has_above = false;         // há camada visível acima
+    bool simple = true;             // abaixo ⊕ camada ⊕ acima, tudo em Normal
+    BlendMode layer_mode = BlendMode::Normal;
+    bool layer_covered = false;     // máscara ou recorte: ver ComposeSandwichCover
+    std::vector<SandwichStep> above;
 };
 
-[[nodiscard]] LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer) noexcept;
+[[nodiscard]] LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer);
 
 // Filtros prontos para Renderer::ComposeTileStraight que aceitam as camadas abaixo (ou acima) da
 // camada do sanduíche. Construir uma vez por traço evita procurar a posição de cada camada a cada
@@ -35,5 +53,15 @@ struct LayerSandwich {
                                         std::vector<TileRef>& scratch_refs, Color32* out);
 [[nodiscard]] bool ComposeSandwichAbove(const Canvas& canvas, const LayerSandwich& sandwich, int32_t tx, int32_t ty,
                                         std::vector<TileRef>& scratch_refs, Color32* out);
+
+// Um passo de cima no ladrilho, em RGBA reto, já com a opacidade no alfa e sem o recorte pela camada
+// do meio. O filtro (SandwichStepFilter) é construído uma vez por traço.
+[[nodiscard]] LayerFilter SandwichStepFilter(const SandwichStep& step);
+[[nodiscard]] bool ComposeSandwichStep(const Canvas& canvas, const SandwichStep& step, const LayerFilter& filter,
+                                       int32_t tx, int32_t ty, std::vector<TileRef>& scratch_refs, Color32* out);
+
+// Quanto da camada do meio aparece em cada pixel do ladrilho (0..255), pela máscara dela e pela base
+// de recorte: os dois fatores que o compositor aplica ao alfa, e que não mudam durante o traço.
+void ComposeSandwichCover(const Canvas& canvas, const LayerSandwich& sandwich, int32_t tx, int32_t ty, uint8_t* out);
 
 } // namespace Draw

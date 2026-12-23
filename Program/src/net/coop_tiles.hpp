@@ -32,5 +32,7 @@ void ApplyTileDiff(Tile& diff, const Tile* base) noexcept;
 
 // Checksum deterministico (C4): CRC-32 dos tiles ativos nao-vazios da camada.
 [[nodiscard]] uint32_t ComputeLayerCrc32(const Layer& layer);
+// O mesmo para um plano; no da máscara entra também se ela existe e está ligada (coop_plane.hpp).
+[[nodiscard]] uint32_t ComputePlaneCrc32(const Layer& layer, int32_t plane);
 
 } // namespace Draw::Coop

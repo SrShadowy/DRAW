@@ -14,7 +14,8 @@ std::unique_ptr<BrushEngine> MakeStrokeEngine(const BrushParams& params, Color32
     engine->SetParams(params);
     engine->SetActiveColor(color);
     engine->SetStabilizerLevel(static_cast<int>(params.stabilizer));
-    engine->SetTargetLayerId(layer_id);
+    engine->SetTargetLayerId(LayerOfPlane(layer_id));
+    engine->SetPaintsMask(IsMaskPlane(layer_id));
     return engine;
 }
 
@@ -50,12 +51,12 @@ CoopAuthority::CoopAuthority(Canvas& canvas, RoomMode mode) : canvas_(canvas), m
 }
 
 uint16_t CoopAuthority::OwnerOf(int32_t layer_id) const {
-    const auto it = owners_.find(layer_id);
+    const auto it = owners_.find(LayerOfPlane(layer_id));
     return (it == owners_.end()) ? kHostId : it->second;
 }
 
 bool CoopAuthority::CanEdit(uint16_t peer, int32_t layer_id) const {
-    if (!canvas_.FindLayerById(layer_id)) {
+    if (!FindPlaneLayer(canvas_, layer_id)) {
         return false;
     }
     if (peer == kHostId) {
@@ -91,11 +92,6 @@ bool CoopAuthority::Transfer(int32_t layer_id, uint16_t new_owner) {
     }
     owners_[layer_id] = new_owner;
     return true;
-}
-
-bool CoopAuthority::LayerEditable(int32_t layer_id) const {
-    const Layer* layer = canvas_.FindLayerById(layer_id);
-    return layer && layer->Type() == LayerType::Raster && !layer->IsLinework();
 }
 
 std::optional<RejectedReason> CoopAuthority::BeginRemoteStroke(uint16_t peer, const StrokeBeginMsg& begin) {
@@ -143,7 +139,7 @@ std::vector<std::pair<int32_t, int32_t>> CoopAuthority::AddRemotePoints(uint16_t
         return dirty;
     }
     RemoteStroke& stroke = it->second;
-    if (!canvas_.FindLayerById(stroke.layer_id)) {
+    if (!FindPlaneLayer(canvas_, stroke.layer_id)) {
         return dirty;   // camada sumiu no meio do traco: o END fecha sem tiles
     }
     // Cada ponto vai ao original e depois a cada cópia, a ordem de quem pintou (F41f).
@@ -166,7 +162,8 @@ std::optional<CommitResult> CoopAuthority::EndRemoteStroke(uint16_t peer, uint32
     }
     RemoteStroke stroke = std::move(it->second);
     strokes_.erase(it);
-    const bool layer_alive = canvas_.FindLayerById(stroke.layer_id) != nullptr;
+    Layer* layer = FindPlaneLayer(canvas_, stroke.layer_id);
+    const bool layer_alive = layer != nullptr;
     std::vector<std::pair<int32_t, int32_t>> last_dirty;   // o commit leva `touched`, não isto
     if (stroke.engine->IsInStroke() && layer_alive) {
         stroke.engine->EndStroke(canvas_);
@@ -184,6 +181,9 @@ std::optional<CommitResult> CoopAuthority::EndRemoteStroke(uint16_t peer, uint32
         stroke.touched.insert({SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key)});
     }
     const std::vector<std::pair<int32_t, int32_t>> tiles(stroke.touched.begin(), stroke.touched.end());
+    if (layer && !LayerEditable(stroke.layer_id)) {
+        return DiscardMaskStroke(peer, client_ref, stroke.layer_id, *layer, tiles);
+    }
     std::vector<TilePtr> previous = SharedPrevious(stroke.layer_id, tiles, old_tiles, stroke.base);
     std::vector<uint8_t> author_has;
     author_has.reserve(tiles.size());
@@ -208,15 +208,17 @@ int32_t CoopAuthority::RemoteStrokeLayer(uint16_t peer) const {
 
 CommitResult CoopAuthority::CommitLocal(int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
                                           const std::unordered_map<uint64_t, TilePtr>* old_tiles,
-                                          CommitKind kind, const StrokeBase* base) {
+                                          CommitKind kind, const StrokeBase* base,
+                                          const MaskChange& mask) {
     std::vector<TilePtr> previous;
     if (old_tiles && base && kind == CommitKind::Stroke) {
         previous = SharedPrevious(layer_id, tiles, *old_tiles, *base);
     }
     CommitResult result = MakeCommit(kHostId, 0, kind, layer_id, tiles);
+    result.header.mask_state = mask.after;
     result.previous = std::move(previous);
     if (old_tiles) {
-        RecordUndo(result, *old_tiles);
+        RecordUndo(result, *old_tiles, mask);
     }
     return result;
 }
@@ -325,6 +327,16 @@ CoopAuthority::PeerLeftResult CoopAuthority::PeerLeft(uint16_t peer) {
 uint32_t CoopAuthority::TileVersion(int32_t layer_id, int32_t tx, int32_t ty) const {
     const auto it = versions_.find({layer_id, tx, ty});
     return (it == versions_.end()) ? 0 : it->second;
+}
+
+std::vector<TileVersionEntry> CoopAuthority::VersionsTable() const {
+    std::vector<TileVersionEntry> table;
+    table.reserve(versions_.size());
+    for (const auto& [key, version] : versions_) {
+        const auto& [layer_id, tx, ty] = key;
+        table.push_back({layer_id, tx, ty, version});
+    }
+    return table;
 }
 
 CommitResult CoopAuthority::MakeCommit(uint16_t author, uint32_t client_ref, CommitKind kind,

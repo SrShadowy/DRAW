@@ -88,12 +88,15 @@ public:
     // pinta a previa; precisa viver ate RememberPending (fim do traco).
     void BeginLocalStroke(uint32_t client_ref, int32_t layer_id,
                           const std::unordered_map<uint64_t, TilePtr>* live_old_tiles);
-    // Guarda os tiles de ANTES do meu traco para desfazer a previa se o Host recusar.
+    // Guarda os tiles de ANTES do meu traco para desfazer a previa se o Host recusar. `mask`: a
+    // edição também mudou o estado da máscara (F25).
     void RememberPending(uint32_t client_ref, int32_t layer_id,
-                         const std::unordered_map<uint64_t, TilePtr>& old_tiles);
+                         const std::unordered_map<uint64_t, TilePtr>& old_tiles, const MaskChange& mask = {});
     void ForgetPending(uint32_t client_ref);
     // Tenho tinta nesta camada que o Host ainda não confirmou?
     [[nodiscard]] bool HasPendingOn(int32_t layer_id) const;
+    // A edição pendente `client_ref` mudou o estado da máscara da camada?
+    [[nodiscard]] bool PendingChangesMask(uint32_t client_ref) const;
     // Restaura os tiles de antes; devolve os tiles para repintar.
     std::vector<std::pair<int32_t, int32_t>> RollbackPending(uint32_t client_ref);
 
@@ -119,10 +122,14 @@ private:
         // O conteúdo que saiu daqui (a prévia pronta, ou os ladrilhos do delta), dividido com a
         // camada: quando o Host só confirma (`Same`), é este o conteúdo oficial.
         std::unordered_map<uint64_t, TilePtr> submitted;
+        MaskChange mask;   // `before` é o estado OFICIAL e segue os commits, como `old_tiles`
         [[nodiscard]] bool Touches(uint64_t key) const;
     };
 
     AppliedCommit Apply(PendingCommit& commit);
+    // Estado oficial da máscara: vai para a camada ou, com uma mudança minha ainda a caminho, vira o
+    // `before` dela (coop_replica_pending.cpp).
+    void AdoptMaskState(Layer& layer, int32_t plane, MaskState state);
     // Resolve o ladrilho `i` do commit para o conteúdo oficial. false = não fechou com o CRC.
     [[nodiscard]] bool ResolveTile(PendingCommit& commit, size_t i, const PendingStroke* confirmed,
                                    const Layer& layer) const;
@@ -132,7 +139,7 @@ private:
     // O conteúdo OFICIAL do ladrilho antes do commit que está sendo aplicado: a base do meu traço
     // mais antigo que ainda o cobre com prévia (`confirmed` é o que o commit acabou de confirmar),
     // ou o próprio ladrilho quando não há prévia minha nele. nullptr = ladrilho vazio.
-    [[nodiscard]] const Tile* OfficialBase(const PendingStroke* confirmed, const Layer& layer,
+    [[nodiscard]] const Tile* OfficialBase(const PendingStroke* confirmed, const Layer& layer, int32_t plane,
                                            uint64_t key) const;
     void WriteTile(SparseGrid& grid, int32_t tx, int32_t ty, const TilePtr& tile);
     [[nodiscard]] static bool DecodeCommitPayload(TileEncoding encoding, const Bytes& data, TilePtr& out);

@@ -2,19 +2,26 @@
 // pincel (esconde) e com a borracha (devolve) sem tocar os pixels, alternar o alvo pelo botão da
 // linha, mover a camada e desfazer levando a máscara junto, simetria na máscara e aplicar.
 #include "../src/core/layers/layer_mask.hpp"
+#include "../src/tools/bucket_tool.hpp"
+#include "../src/tools/gradient_tool.hpp"
+#include "../src/tools/selection_tool.hpp"
 #include "../src/ui/canvas/canvas_key_handler.hpp"
 #include "../src/ui/canvas/canvas_symmetry_handler.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/layers/layer_mask_actions.hpp"
 #include "../src/ui/layers/layer_panel_widget.hpp"
 #include "../src/ui/main_window/startmain.h"
+#include "../src/ui/preferences/preferences_dialog.hpp"
 #include "../src/ui/tool_panels/tool_panel_widget.hpp"
 #include "canvas_pixel_hash.hpp"
+#include <QAction>
 #include <QApplication>
+#include <QDialogButtonBox>
 #include <QListWidget>
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QStandardPaths>
+#include <QTimer>
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -385,6 +392,188 @@ void TestTransformKeepsItsLayer() {
     assert(w.Pixels() == pixels && other->Grid().ActiveTileCount() == 0);
 }
 
+// Cor na TELA (com as sobreposições) no ponto `offset` do centro da folha.
+QColor OnScreen(Window& w, Vec2 offset) {
+    QApplication::processEvents();
+    const Vec2 s = w.canvas.CanvasToScreen(w.center + offset, Vec2(w.canvas.width() * 0.5, w.canvas.height() * 0.5));
+    const QImage shot = w.canvas.grab().toImage();
+    return shot.pixelColor(static_cast<int>(s.x * shot.devicePixelRatio()), static_cast<int>(s.y * shot.devicePixelRatio()));
+}
+
+QAction* ActionNamed(StartMain& window, const char* name) {
+    auto* action = window.findChild<QAction*>(QString::fromLatin1(name));
+    assert(action);
+    return action;
+}
+
+// Teste 7 — a máscara aparece em vermelho enquanto se pinta nela, dá para ocultar, e "ver só a
+// máscara" a mostra em cinza. Nada disso muda o documento.
+void TestMaskIsVisible() {
+    std::cout << "[7] mascara visivel no canvas, ocultar e ver so ela..." << std::endl;
+    Window w;
+    w.canvas.SetViewportZoom(1.0);
+    const Vec2 hidden(0, 30);    // onde a máscara vai esconder, fora da tinta
+    const Vec2 shown(60, 30);
+    const QColor paper = OnScreen(w, hidden);
+    LayerMaskActions::Add(w.layers, w.Doc(), w.History(), w.Active());
+    w.engine.SetActiveColor(kMaskBlack);
+    const uint64_t pixels = w.Pixels();
+    w.Drag({w.center + Vec2(0, 10), w.center + hidden, w.center + Vec2(0, 50)});
+    w.Mouse(QEvent::MouseMove, w.center + Vec2(150, 150));   // o cursor longe do ponto medido
+    const uint64_t mask = w.Mask();
+    const size_t steps = w.UndoSteps();
+    QAction* tint = ActionNamed(w.main, "actionVerMascaraVermelho");
+    QAction* only = ActionNamed(w.main, "actionVerSoMascara");
+    assert(tint->isChecked() && !only->isChecked());
+
+    const QColor red = OnScreen(w, hidden);
+    assert(red.red() > red.green() + 60 && red != paper);
+    assert(OnScreen(w, shown) == paper);
+
+    tint->trigger();   // ocultar
+    assert(!tint->isChecked() && OnScreen(w, hidden) == paper);
+    only->trigger();
+    assert(OnScreen(w, hidden) == QColor(Qt::black) && OnScreen(w, shown) == QColor(Qt::white));
+    only->trigger();
+    tint->trigger();
+    assert(OnScreen(w, hidden) == red);
+
+    // Desfazer some com o vermelho; pintar na camada também (o aviso é de onde o pincel mexe).
+    w.canvas.Undo();
+    assert(OnScreen(w, hidden) == paper);
+    w.canvas.Redo();
+    assert(OnScreen(w, hidden) == red);
+    LayerMaskActions::SetPaintTarget(w.layers, w.Active(), false);
+    assert(OnScreen(w, hidden) == paper);
+    assert(w.Mask() == mask && w.Pixels() == pixels && w.UndoSteps() == steps);
+}
+
+// Teste 8 — a miniatura da linha: mostra o que está pintado; Shift desativa, Alt vê só a máscara e
+// clicar na de outra camada a ativa. Esconder a seleção e preencher na máscara, com desfazer.
+void TestChipAndActions() {
+    std::cout << "[8] miniatura, desativar, ver so a mascara e preencher nela..." << std::endl;
+    Window w;
+    w.Line(-50, 0);
+    const uint64_t pixels = w.Pixels();
+    Layer* layer = w.Active();
+    LayerMaskActions::Add(w.layers, w.Doc(), w.History(), layer);
+    const auto chip = [&]() {
+        QPushButton* button = w.MaskButton();
+        assert(button);
+        return button->icon().pixmap(button->iconSize()).toImage();
+    };
+    const QImage empty = chip();
+    assert(empty.pixelColor(empty.width() / 2, empty.height() / 2) == QColor(Qt::white));
+
+    w.canvas.SelectAll();
+    w.engine.SetActiveColor(kMaskBlack);
+    w.canvas.FillSelection();
+    QApplication::processEvents();
+    const QImage full = chip();
+    assert(full.pixelColor(full.width() / 2, full.height() / 2) == QColor(Qt::black));
+    assert(w.SeesPaper(Vec2(0, 0)) && w.Pixels() == pixels);
+
+    LayerMaskActions::OnChipClicked(w.layers, w.Doc(), w.History(), layer, Qt::ShiftModifier);
+    assert(!layer->IsMaskActive() && !w.SeesPaper(Vec2(0, 0)) && chip() != full);
+    w.canvas.Undo();
+    assert(layer->IsMaskActive() && w.SeesPaper(Vec2(0, 0)) && chip() == full);
+    w.canvas.Undo();   // o preencher
+    assert(!w.SeesPaper(Vec2(0, 0)) && chip() == empty);
+
+    LayerMaskActions::OnChipClicked(w.layers, w.Doc(), w.History(), layer, Qt::AltModifier);
+    QAction* only = ActionNamed(w.main, "actionVerSoMascara");
+    assert(only->isChecked() && layer->PaintsOnMask());
+    LayerMaskActions::OnChipClicked(w.layers, w.Doc(), w.History(), layer, Qt::AltModifier);
+    assert(!only->isChecked());
+
+    w.Doc().AddLayer("Outra");
+    w.layers.RefreshList();
+    assert(w.Active() != layer);
+    LayerMaskActions::OnChipClicked(w.layers, w.Doc(), w.History(), layer, Qt::NoModifier);
+    assert(w.Active() == layer && layer->PaintsOnMask());
+}
+
+// Teste 9 — com a máscara como alvo, balde, degradê, preencher e limpar escrevem nela pela mesma
+// regra de cor do pincel e não tocam os pixels.
+void TestToolsWriteOnMask() {
+    std::cout << "[9] balde, degrade, preencher e limpar na mascara..." << std::endl;
+    constexpr int kSide = Tile::SIZE;
+    constexpr Color32 kPaint(200, 60, 40, 255);
+    Canvas canvas(kSide, kSide, 300.0);
+    HistoryManager history;
+    Layer* layer = canvas.GetLayer(0);
+    for (int y = 20; y < 120; ++y) {
+        for (int x = 20; x < 120; ++x) {
+            layer->Grid().SetPixel(x, y, kPaint);
+        }
+    }
+    const uint64_t pixels = TestHash::HashCanvasPixels(canvas);
+    assert(LayerMaskOps::Add(canvas, history, layer->Id()));
+    layer->SetMaskPaintTarget(true);
+    layer->SetLockTransparency(true);   // vale para os pixels, não para a máscara
+    const auto hide = [&](int x, int y) { return static_cast<int>(layer->MaskGrid().GetPixel(x, y).a); };
+
+    // Balde preto na área pintada: esconde só ela.
+    assert(!BucketTool::Fill(canvas, 50, 50, kMaskBlack).IsEmpty());
+    assert(hide(50, 50) == 255 && hide(119, 119) == 255 && hide(10, 10) == 0 && hide(120, 120) == 0);
+
+    // Preencher de branco revela; cinza esconde em parte. Limpar devolve tudo.
+    canvas.GetSelection().SelectRect(RectI(20, 20, 60, 60));
+    std::unordered_map<uint64_t, TilePtr> old_tiles;
+    {
+        DocumentTransaction tx(canvas, history, "Preencher");
+        SelectionTool::FillSelection(canvas, kMaskWhite, &old_tiles);
+        tx.CaptureWrittenTiles(*layer, old_tiles);
+        tx.Commit();
+    }
+    assert(hide(50, 50) == 0 && hide(70, 70) == 255);
+    history.Undo(canvas);
+    assert(hide(50, 50) == 255);
+    history.Redo(canvas);
+    assert(hide(50, 50) == 0);
+    SelectionTool::FillSelection(canvas, kMaskGray);
+    assert(hide(50, 50) == kGrayHide);
+    canvas.GetSelection().Clear();
+    SelectionTool::ClearSelectedPixels(canvas);
+    assert(layer->MaskGrid().ActiveTileCount() == 0);
+
+    // Degradê de branco a preto: a camada some aos poucos.
+    GradientTool::Apply(canvas, Vec2(0, 0), Vec2(kSide, 0), kMaskWhite, kMaskBlack, GradientType::Linear);
+    assert(hide(0, 100) == 0 && hide(kSide - 1, 100) > 250);
+    assert(hide(64, 100) < hide(128, 100) && hide(128, 100) < hide(192, 100));
+    assert(TestHash::HashCanvasPixels(canvas) == pixels);
+}
+
+// Teste 10 — ocultar o vermelho vale na próxima abertura, e o OK das Preferências não o traz de volta.
+void TestTintChoiceIsRemembered() {
+    std::cout << "[10] a escolha do vermelho e lembrada..." << std::endl;
+    Window w;
+    const auto tint_in = [](StartMain& window) {
+        const bool shown = CanvasMaskOverlay::IsOn(*window.GetCanvasWidget(), MaskView::Tint);
+        assert(ActionNamed(window, "actionVerMascaraVermelho")->isChecked() == shown);
+        return shown;
+    };
+    assert(tint_in(w.main));
+    ActionNamed(w.main, "actionVerMascaraVermelho")->trigger();
+    w.main.SettingsStore().SaveNow();
+    {
+        StartMain reopened;
+        assert(!tint_in(reopened));
+    }
+    QTimer::singleShot(0, &w.main, []() {
+        QWidget* dialog = QApplication::activeModalWidget();
+        assert(dialog);
+        dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+    });
+    assert(PreferencesDialog::Show(w.main));
+    assert(!tint_in(w.main) && !w.main.SettingsStore().Settings().display.mask_tint);
+
+    ActionNamed(w.main, "actionVerMascaraVermelho")->trigger();
+    w.main.SettingsStore().SaveNow();
+    StartMain shown_again;
+    assert(tint_in(shown_again));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -398,7 +587,11 @@ int main(int argc, char** argv) {
     TestMaskValueFollowsColor();
     TestTransformCarriesMask();
     TestTransformKeepsItsLayer();
+    TestMaskIsVisible();
+    TestChipAndActions();
+    TestToolsWriteOnMask();
+    TestTintChoiceIsRemembered();
 
-    std::cout << "[PASS] LayerMaskUi: all 6 checks passed." << std::endl;
+    std::cout << "[PASS] LayerMaskUi: all 10 checks passed." << std::endl;
     return 0;
 }

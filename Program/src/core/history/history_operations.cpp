@@ -153,6 +153,9 @@ void ApplyMaskSnapshot(Canvas& canvas, const HistoryItem& item, bool is_undo) {
     if (item.mask_toggle) {
         layer->EnableMask(is_undo ? item.mask_toggle->before : item.mask_toggle->after);
     }
+    if (item.mask_active) {
+        layer->SetMaskActive(is_undo ? item.mask_active->before : item.mask_active->after);
+    }
     layer->BumpRevision();
 }
 
@@ -271,7 +274,8 @@ void ExecuteHistoryTransition(Canvas& canvas, const HistoryItem& item, bool is_u
             const auto& tiles = is_undo ? item.old_tiles : item.new_tiles;
             const auto& wet_tiles = is_undo ? item.old_wet_tiles : item.new_wet_tiles;
             ApplyTileSnapshotSet(canvas, item.layer_id, tiles, wet_tiles);
-            if (!item.old_mask_tiles.empty() || !item.new_mask_tiles.empty() || item.mask_toggle) {
+            if (!item.old_mask_tiles.empty() || !item.new_mask_tiles.empty() || item.mask_toggle ||
+                item.mask_active) {
                 ApplyMaskSnapshot(canvas, item, is_undo);
             }
             break;

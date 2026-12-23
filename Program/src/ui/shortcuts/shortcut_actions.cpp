@@ -118,6 +118,8 @@ constexpr ShortcutActionInfo kActions[] = {
     {A::ViewRotateCcw, "view.rotate_ccw", "Girar 90° Anti-horário", C::View, {}},
     {A::ViewFloatingCanvas, "view.floating_canvas", "Canvas Flutuante", C::View, {"Ctrl+Shift+F", nullptr, nullptr}},
     {A::ViewGrayscale, "view.grayscale", "Ver em Preto e Branco", C::View, {"Ctrl+Shift+K", nullptr, nullptr}},
+    {A::ViewMaskTint, "view.mask_tint", "Máscara em Vermelho ao Pintar Nela", C::View, {"Ctrl+Shift+M", nullptr, nullptr}},
+    {A::ViewMaskOnly, "view.mask_only", "Ver Só a Máscara", C::View, {"Ctrl+Alt+M", nullptr, nullptr}},
 
     {A::LayerNew, "layer.new", "Nova Camada", C::Layers, {"Ctrl+Shift+N", nullptr, nullptr}},
     {A::LayerNewGroup, "layer.new_group", "Novo Grupo", C::Layers, {}},

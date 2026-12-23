@@ -79,9 +79,10 @@ void BakeLayerMask(Layer& layer) {
     if (!layer.HasMask()) {
         return;
     }
-    // Cada ladrilho é resolvido uma vez, fora do laço de pixel.
+    // Cada ladrilho é resolvido uma vez, fora do laço de pixel. Máscara desativada não esconde: sai
+    // sem mexer nos pixels, que é o que estava na tela.
     for (const auto& [key, mask_tile] : layer.MaskGrid().Tiles()) {
-        Tile* color = mask_tile ? layer.Grid().GetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key))
+        Tile* color = (mask_tile && layer.MaskHides()) ? layer.Grid().GetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key))
                                 : nullptr;
         if (color) {
             BakeMaskTile(*color, *mask_tile);

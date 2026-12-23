@@ -7,6 +7,7 @@
 
 class QPainter;
 class QPaintEvent;
+class QWidget;
 
 namespace Draw {
 
@@ -20,8 +21,9 @@ class CanvasWidget;
 // carregava interação, navegação e transação no mesmo arquivo.
 class CanvasRenderHandler {
 public:
-    // Pinta o quadro pedido pelo paintEvent, do jeito que o backing store exige.
-    static void Paint(CanvasWidget& widget, QPaintEvent* event);
+    // Pinta em `device` o quadro pedido pelo paintEvent, do jeito que o backing store exige. `device` é o
+    // próprio canvas ou, com ele como superfície da placa, a filha que o cobre (canvas_gpu_surface.hpp).
+    static void Paint(CanvasWidget& widget, QPaintEvent* event, QWidget& device);
 
     static void FlushPendingDirtyTiles(CanvasWidget& widget);
     static void UpdateOffscreenVisibleTiles(CanvasWidget& widget);
@@ -38,6 +40,9 @@ private:
     // inteiro (a tela precisa ser repintada toda).
     static bool EnsureViewportCache(CanvasWidget& widget);
     static void PaintContent(CanvasWidget& widget, QPainter& painter, const QRect& screen_rect);
+    // F64b: conteúdo na superfície da placa e o contorno da folha em `painter`. false = a vista não pode
+    // ser da placa agora: quem chama pinta tudo em `painter`.
+    static bool PaintOnSurface(CanvasWidget& widget, QPainter& painter, const QRect& repaint_rect);
     static void DrawOverlays(CanvasWidget& widget, QPainter& painter);
 };
 

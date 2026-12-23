@@ -22,6 +22,7 @@ inline constexpr size_t kLiquifyGestureUndoLimit = 32;
 struct LiquifyLayerChange {
     int layer_id = 0;
     std::unordered_map<uint64_t, TilePtr> old_tiles;
+    std::unordered_map<uint64_t, TilePtr> old_mask_tiles;
 };
 
 // F22 — uma sessão de liquify. Abre sobre uma ou mais camadas, guarda o original de cada uma
@@ -70,7 +71,7 @@ public:
     RectI Rebase(Canvas& canvas, int layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles);
 
     // Grava a sessão como um passo de desfazer e a fecha. false = nada mudou (nada é empilhado).
-    // `changes`, se dado, recebe por camada os ladrilhos de cor que mudaram.
+    // `changes`, se dado, recebe por camada os ladrilhos de cor e de máscara que mudaram.
     bool Apply(Canvas& canvas, HistoryManager& history, std::vector<LiquifyLayerChange>* changes = nullptr);
     // O mesmo, sem ler as camadas: o "depois" é redesenhado do original. Para quando outro caminho
     // já mexeu no documento com a sessão aberta (o aviso do histórico).
@@ -110,7 +111,7 @@ private:
     void MarkTiles(const RectI& area);
     void Close() noexcept;
 
-    bool RebaseTile(Target& target, const Layer& layer, int32_t tx, int32_t ty) const;
+    bool RebaseTile(Target& target, Plane plane, const Layer& layer, int32_t tx, int32_t ty) const;
 
     // liquify_session_history.cpp
     bool PushParts(HistoryManager& history, std::vector<HistoryItem> parts,

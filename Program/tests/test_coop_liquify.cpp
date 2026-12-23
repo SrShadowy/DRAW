@@ -11,6 +11,8 @@
 #include "event_wait.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
+#include "net/coop_plane.hpp"
+#include "net/coop_tiles.hpp"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -87,13 +89,20 @@ LiquifyBrush Brush() {
 // O que o canvas faz ao aplicar (CanvasWidget::CoopSubmitTiles): um delta por camada, no mesmo gesto.
 void Submit(CoopSession& session, const std::vector<LiquifyLayerChange>& changes) {
     bool joined = false;
-    for (const LiquifyLayerChange& change : changes) {
+    const auto send = [&](int32_t plane, const OldTiles& old_tiles) {
+        if (old_tiles.empty()) {
+            return;
+        }
         TileList coords;
-        for (const auto& [key, tile] : change.old_tiles) {
+        for (const auto& [key, tile] : old_tiles) {
             coords.emplace_back(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
         }
-        session.SubmitDelta(change.layer_id, coords, change.old_tiles, joined);
+        session.SubmitDelta(plane, coords, old_tiles, joined);
         joined = true;
+    };
+    for (const LiquifyLayerChange& change : changes) {
+        send(change.layer_id, change.old_tiles);
+        send(MaskPlaneOf(change.layer_id), change.old_mask_tiles);
     }
 }
 
@@ -286,6 +295,77 @@ void TestHostGesture() {
     room.host.Leave();
 }
 
+uint32_t MaskCrc(const Canvas& doc, int32_t id) {
+    return ComputePlaneCrc32(*doc.FindLayerById(id), MaskPlaneOf(id));
+}
+
+// F25: a máscara deforma junto e viaja no mesmo gesto; o que outro pinta nela no meio não se perde.
+void TestMaskFollows() {
+    std::cout << "[máscara] deforma junto nos dois lados e volta no mesmo desfazer\n";
+    Room room;
+    const auto hide_block = [](Layer& layer) {
+        ApplyMaskState(layer, MaskState::On);
+        for (int y = kBlockY0; y < kBlockY1; ++y) {
+            for (int x = kFirstFrom.x; x < kBlockX1; ++x) {
+                layer.MaskGrid().SetPixel(x, y, Color32(0, 0, 0, 255));
+            }
+        }
+    };
+    const auto hide_corner = [](Layer& layer) {
+        for (int y = 0; y < kPaintSize; ++y) {
+            for (int x = 0; x < kPaintSize; ++x) {
+                layer.MaskGrid().SetPixel(150 + x, 180 + y, Color32(0, 0, 0, 255));
+            }
+        }
+    };
+    auto reference = BuildDocument();
+    hide_block(*reference->FindLayerById(room.a));
+    hide_block(*room.doc->FindLayerById(room.a));
+    hide_block(*room.GuestDoc().FindLayerById(room.a));
+    const uint32_t before = MaskCrc(*room.doc, room.a);
+    const uint64_t pixels = Hash(*room.doc);
+    hide_corner(*reference->FindLayerById(room.a));
+    const uint32_t painted = MaskCrc(*reference, room.a);
+    LiquifyOnce(*reference, {room.a}, kFirstFrom, kFirstTo);
+    const uint32_t warped = MaskCrc(*reference, room.a);
+    assert(warped != before && warped != painted);
+
+    Canvas& doc = room.GuestDoc();
+    HistoryManager history;
+    LiquifySession session;
+    const bool opened = session.Begin(doc, {room.a}, /*with_wet=*/false);
+    assert(opened);
+    session.Press(doc, Brush(), kFirstFrom, 1);
+    session.Move(doc, Brush(), (kFirstFrom + kFirstTo) / 2, 1);
+    int redrawn = 0;
+    QObject::connect(room.ana.client.get(), &CoopSession::tilesChanged, [&](int plane, const TileList& tiles) {
+        redrawn += session.Rebase(doc, LayerOfPlane(plane), tiles).IsEmpty() ? 0 : 1;
+    });
+    Layer& host_layer = *room.doc->FindLayerById(room.a);
+    OldTiles old_tiles;
+    old_tiles[SparseGrid::MakeKey(0, 0)] = std::make_shared<Tile>(*host_layer.MaskGrid().GetTile(0, 0));
+    hide_corner(host_layer);
+    room.host.SubmitDelta(MaskPlaneOf(room.a), {{0, 0}}, old_tiles);
+    assert(WaitUntil([&]() { return redrawn >= 1; }));
+
+    session.Move(doc, Brush(), kFirstTo, 1);
+    session.Release();
+    std::vector<LiquifyLayerChange> changes;
+    session.Apply(doc, history, &changes);
+    assert(changes.size() == 1 && !changes[0].old_mask_tiles.empty());
+    Submit(*room.ana.client, changes);
+    assert(WaitUntil([&]() {
+        return room.Is(Hash(*reference)) && MaskCrc(*room.doc, room.a) == warped && MaskCrc(doc, room.a) == warped;
+    }));
+    assert(WaitUntil([&]() { return room.ana.client->CanUndoInSession(); }));
+    room.ana.client->RequestUndo();
+    assert(WaitUntil([&]() {
+        return room.Is(pixels) && MaskCrc(*room.doc, room.a) == painted && MaskCrc(doc, room.a) == painted;
+    }));
+    assert(!room.ana.client->CanUndoInSession());
+    room.host.Leave();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -294,6 +374,7 @@ int main(int argc, char** argv) {
     TestNextGestureBeforeConfirmation();
     TestForeignPaintDuringGesture();
     TestHostGesture();
+    TestMaskFollows();
     std::cout << "CoopLiquify OK\n";
     return 0;
 }

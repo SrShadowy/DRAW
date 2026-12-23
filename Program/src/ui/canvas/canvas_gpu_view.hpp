@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <unordered_map>
 #include "../gpu/gpu_status.hpp"
+#include "../gpu/gpu_surface_target.hpp"
 #include "../../core/canvas/view_state.hpp"
 
 class QPainter;
@@ -15,14 +16,15 @@ namespace Draw {
 
 class Canvas;
 
-// BETA: a placa de vídeo desenha a vista do canvas (papel + ladrilhos já compostos) no cache da
-// vista. Só a apresentação muda: os ladrilhos compostos, o documento, o histórico e a sala
+// BETA: a placa de vídeo desenha a vista do canvas (papel + ladrilhos já compostos): direto na
+// superfície da janela, em qualquer zoom (F64b, canvas_gpu_surface.hpp), ou, sem superfície, no cache da
+// vista em memória. Só a apresentação muda: os ladrilhos compostos, o documento, o histórico e a sala
 // continuam vindo do motor, então nada do que é gravado depende da placa.
 //
 // Motivo (medido em 2026-12-21, folha 3840×2160, sonda view_bench_probe): montar a vista pelo
 // QPainter custa 6–9 ms com a folha inteira na janela e 5–26 ms com a vista girada (janela de
 // 1920×1080 a 3840×2160). Em 100% sem giro o caminho de sempre já é uma cópia (0,3–4 ms) e ganha
-// da placa, que paga a leitura de volta da imagem; por isso WantsGpu só aceita zoom abaixo de 100%
+// da placa quando ela paga a leitura de volta da imagem; por isso, sem superfície, WantsGpu só aceita zoom abaixo de 100%
 // e vista girada.
 //
 // Limites: papel transparente e vista em preto e branco ficam no caminho de sempre; a imagem não é
@@ -63,6 +65,15 @@ public:
     // repintado pelo QPainter ficaria com filtro diferente do resto da tela.
     static void PaintContent(QPainter& painter, const TileCache& tiles, const Canvas& canvas,
                              const ViewState& view, QSize logical_size, const QRect& screen_rect);
+
+    // F64b: o mesmo conteúdo direto na superfície da janela (canvas_gpu_surface.hpp), em qualquer zoom,
+    // sem voltar para a memória e sem o contorno da folha (vai com as sobreposições, na transformação
+    // SheetToWindow com o `device_pixel_ratio`). false = não desenhou; o motivo fica no estado da vista.
+    [[nodiscard]] static bool PaintSurface(const Gpu::SurfaceTarget& surface, const TileCache& tiles,
+                                           const Canvas& canvas, const ViewState& view, QSize logical_size,
+                                           double device_pixel_ratio, const QRect& screen_rect);
+    // Trecho lógico da janela em pixels físicos de um quadro de `physical_size`.
+    [[nodiscard]] static QRect PhysicalRect(const QRect& logical, double device_pixel_ratio, QSize physical_size);
 
     // Só a placa, sem olhar a preferência. false = não desenhou nada (sem OpenGL, ladrilho de
     // formato inesperado, ladrilhos visíveis demais): `image` fica como estava.

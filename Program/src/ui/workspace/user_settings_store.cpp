@@ -43,6 +43,7 @@ void UserSettingsStore::CopyDelayedFields(const UserSettings& from, UserSettings
     to.export_options = from.export_options;
     to.favorites = from.favorites;   // F34c
     to.strip_order = from.strip_order;   // F34e
+    to.display.mask_tint = from.display.mask_tint;   // F25: só este; o resto da exibição é do diálogo
 }
 
 void UserSettingsStore::SaveDelayedFields() {
@@ -131,6 +132,14 @@ void UserSettingsStore::UpdateExportOptions(const ExportSettings& options) {
         return;
     }
     settings_.export_options = options;
+    bucket_save_timer_.start();
+}
+
+void UserSettingsStore::UpdateMaskTint(bool shown) {
+    if (shown == settings_.display.mask_tint) {
+        return;
+    }
+    settings_.display.mask_tint = shown;
     bucket_save_timer_.start();
 }
 

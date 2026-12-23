@@ -6,6 +6,7 @@
 #include "coop_tiles.hpp"
 
 #include <iterator>
+#include <utility>
 
 namespace Draw::Coop {
 
@@ -45,6 +46,11 @@ void CoopHost::PublishLayerChecksums() {
             next_checksum_layer_ = (idx + 1) % count;
             const uint32_t crc = ComputeLayerCrc32(*layer);
             Broadcast(MsgType::LayerChecksum, Encode(LayerChecksumMsg{layer->Id(), crc}), kHostPeerId);
+            const int32_t mask = MaskPlaneOf(layer->Id());
+            if (layer->HasMask() && !authority_->HasOpenStroke(mask)) {
+                Broadcast(MsgType::LayerChecksum, Encode(LayerChecksumMsg{mask, ComputePlaneCrc32(*layer, mask)}),
+                          kHostPeerId);
+            }
             return;
         }
     }
@@ -67,15 +73,16 @@ void CoopHost::SetPeerSpectator(uint16_t peer_id, bool spectator) {
 
 void CoopHost::RecordHostUndo(const CommitResult& commit) {
     const CommitKind kind = commit.header.kind;
-    if ((kind != CommitKind::Stroke && kind != CommitKind::Delta && kind != CommitKind::Redo) ||
-        commit.tiles.empty()) {
+    const bool empty = commit.tiles.empty() && commit.header.mask_state == MaskState::Unchanged;
+    if ((kind != CommitKind::Stroke && kind != CommitKind::Delta && kind != CommitKind::Redo) || empty) {
         return;
     }
     host_undo_.AddDirect(commit.header.seq, host_join_next_, host_step_.name, host_step_.layer_id);
 }
 
 void CoopHost::RecordHostRedo(const CommitResult& commit) {
-    if (commit.header.kind != CommitKind::Undo || commit.tiles.empty()) {
+    const bool empty = commit.tiles.empty() && commit.header.mask_state == MaskState::Unchanged;
+    if (commit.header.kind != CommitKind::Undo || empty) {
         return;
     }
     host_redo_.AddDirect(commit.header.seq, host_join_next_, host_step_.name, host_step_.layer_id);
@@ -147,15 +154,15 @@ void CoopHost::RequestRedo() {
 }
 
 void CoopHost::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldTiles& old_tiles,
-                           bool join_previous) {
-    if (!authority_ || !config_.document || !config_.document->FindLayerById(layer_id) ||
-        tiles.empty()) {
+                           bool join_previous, const MaskChange& mask) {
+    if (!authority_ || !config_.document || !FindPlaneLayer(*config_.document, layer_id) ||
+        (tiles.empty() && !mask.Any())) {
         return;
     }
     const CommitResult commit =
-        authority_->CommitLocal(layer_id, tiles, &old_tiles, CommitKind::Delta);
+        authority_->CommitLocal(layer_id, tiles, &old_tiles, CommitKind::Delta, nullptr, mask);
     host_join_next_ = join_previous;
-    host_step_ = {TakeEditName(kEditStepName), layer_id};
+    host_step_ = {TakeEditName(kEditStepName), LayerOfPlane(layer_id)};
     RecordHostUndo(commit);
     host_join_next_ = false;
     BroadcastCommit(commit);
@@ -165,7 +172,7 @@ void CoopHost::SendTileSubsetToPeer(Peer& peer, int32_t layer_id, const TileList
     if (!authority_ || !config_.document || !peer.conn || tiles.empty()) {
         return;
     }
-    const Layer* layer = config_.document->FindLayerById(layer_id);
+    const Layer* layer = FindPlaneLayer(std::as_const(*config_.document), layer_id);
     if (!layer) {
         return;
     }
@@ -179,6 +186,8 @@ void CoopHost::SendTileSubsetToPeer(Peer& peer, int32_t layer_id, const TileList
     header.layer_id = layer_id;
     header.tile_count = static_cast<uint32_t>(tiles.size());
     header.wet_clock = config_.document->WetClock();
+    const bool on_mask = IsMaskPlane(layer_id);
+    header.mask_state = on_mask ? MaskStateOf(*layer) : MaskState::Unchanged;
     SendReliable(peer, MsgType::Commit, Encode(header));
     for (const auto& [tx, ty] : tiles) {
         CommitTileMsg msg;
@@ -187,8 +196,8 @@ void CoopHost::SendTileSubsetToPeer(Peer& peer, int32_t layer_id, const TileList
         msg.tx = tx;
         msg.ty = ty;
         msg.version = authority_->TileVersion(layer_id, tx, ty);
-        EncodeTilePayload(layer->Grid().GetTile(tx, ty), msg.encoding, msg.data);
-        EncodeTilePayload(layer->WetGrid().GetTile(tx, ty), msg.wet_encoding, msg.wet_data);
+        EncodeTilePayload(PlaneGrid(*layer, layer_id).GetTile(tx, ty), msg.encoding, msg.data);
+        EncodeTilePayload(on_mask ? nullptr : layer->WetGrid().GetTile(tx, ty), msg.wet_encoding, msg.wet_data);
         SendReliable(peer, MsgType::CommitTile, Encode(msg));
     }
 }
@@ -286,7 +295,7 @@ void CoopHost::HandleResyncRequest(Peer& peer, const Frame& frame) {
     }
     if (!msg->tiles.empty()) {
         // Só os ladrilhos que não fecharam: pedido pequeno, sem o intervalo mínimo da camada inteira.
-        const Layer* asked = config_.document->FindLayerById(msg->layer_id);
+        const Layer* asked = FindPlaneLayer(std::as_const(*config_.document), msg->layer_id);
         if (asked && asked->Type() == LayerType::Raster) {
             SendTileSubsetToPeer(peer, msg->layer_id, msg->tiles);
         }
@@ -296,7 +305,7 @@ void CoopHost::HandleResyncRequest(Peer& peer, const Frame& frame) {
         return;
     }
     peer.last_resync.restart();
-    const Layer* layer = config_.document->FindLayerById(msg->layer_id);
+    const Layer* layer = FindPlaneLayer(std::as_const(*config_.document), msg->layer_id);
     if (!layer || layer->Type() != LayerType::Raster) {
         return;
     }

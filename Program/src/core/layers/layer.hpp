@@ -167,6 +167,11 @@ public:
     // qualquer grade esparsa (podar vazios, transladar, recortar).
     [[nodiscard]] bool HasMask() const noexcept { return has_mask_; }
     void EnableMask(bool enable = true) noexcept { has_mask_ = enable; }
+    // Máscara desativada: continua na camada, mas não esconde nada até ser reativada.
+    [[nodiscard]] bool IsMaskActive() const noexcept { return mask_active_; }
+    void SetMaskActive(bool active) noexcept { mask_active_ = active; }
+    // A máscara muda o que se vê? É esta a pergunta de quem compõe, lê cor ou mescla.
+    [[nodiscard]] bool MaskHides() const noexcept { return has_mask_ && mask_active_; }
     // O que as ferramentas de pincel pintam nesta camada: os pixels ou a máscara. É escolha de
     // quem edita (painel de camadas), não entra no arquivo nem no desfazer. Só vale com máscara.
     [[nodiscard]] bool PaintsOnMask() const noexcept { return has_mask_ && mask_is_paint_target_; }
@@ -195,6 +200,7 @@ private:
         clone->lock_transparency_ = lock_transparency_;
         clone->is_reference_ = is_reference_;
         clone->has_mask_ = has_mask_;
+        clone->mask_active_ = mask_active_;
         clone->id_ = id_;
         clone->parent_folder_id_ = parent_folder_id_;
         clone->is_collapsed_ = is_collapsed_;
@@ -247,6 +253,7 @@ private:
     bool lock_transparency_ = false;
     bool is_reference_ = false;
     bool has_mask_ = false;
+    bool mask_active_ = true;
     bool mask_is_paint_target_ = false;
 
     int id_ = 0;

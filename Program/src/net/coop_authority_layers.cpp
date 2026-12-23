@@ -6,6 +6,8 @@
 #include "../core/tiles/sparse_grid.hpp"
 #include "../render/layer_merge.hpp"
 
+#include <utility>
+
 namespace Draw::Coop {
 
 namespace {
@@ -35,7 +37,8 @@ std::optional<RejectedReason> CoopAuthority::EditLayers(uint16_t peer, const Lay
 }
 
 std::optional<CommitResult> CoopAuthority::MergeDown(uint16_t peer, uint32_t client_ref, int32_t layer_id,
-                                                     std::optional<RejectedReason>& rejection) {
+                                                     std::optional<RejectedReason>& rejection,
+                                                     std::optional<CommitResult>* mask_commit) {
     rejection.reset();
     const int idx = canvas_.FindLayerIndexById(layer_id);
     const Layer* upper = canvas_.FindLayerById(layer_id);
@@ -48,15 +51,29 @@ std::optional<CommitResult> CoopAuthority::MergeDown(uint16_t peer, uint32_t cli
         rejection = RejectedReason::NotAllowed;   // precisa poder editar as duas (§6c)
         return std::nullopt;
     }
-    // Tiles que mudam na de baixo = onde a de cima tem conteudo.
+    // Tiles que mudam na de baixo = onde a de cima tem conteudo, e onde a máscara da de baixo escondia
+    // (a mescla a une aos pixels).
     std::vector<std::pair<int32_t, int32_t>> tiles;
     upper->Grid().ForEachTileConst([&tiles](int32_t tx, int32_t ty, const Tile&) { tiles.emplace_back(tx, ty); });
     const int32_t lower_id = lower->Id();
+    const bool lower_had_mask = lower->HasMask();
+    std::vector<std::pair<int32_t, int32_t>> mask_tiles;
+    std::as_const(*lower).MaskGrid().ForEachTileConst([&](int32_t tx, int32_t ty, const Tile&) {
+        mask_tiles.emplace_back(tx, ty);
+        if (!upper->Grid().GetTile(tx, ty) && lower->Grid().GetTile(tx, ty)) {
+            tiles.emplace_back(tx, ty);
+        }
+    });
     const Layer* active = canvas_.ActiveLayer();
     const int active_id = (active && active->Id() != layer_id) ? active->Id() : lower_id;
     canvas_.MergeLayerDown(static_cast<size_t>(idx));
     canvas_.SetActiveLayerIndex(static_cast<size_t>(std::max(0, canvas_.FindLayerIndexById(active_id))));
-    return MakeCommit(peer, client_ref, CommitKind::LayerMerge, lower_id, tiles);
+    CommitResult merged = MakeCommit(peer, client_ref, CommitKind::LayerMerge, lower_id, tiles);
+    if (lower_had_mask && mask_commit) {
+        *mask_commit = MakeCommit(peer, client_ref, CommitKind::LayerMerge, MaskPlaneOf(lower_id), mask_tiles);
+        (*mask_commit)->header.mask_state = MaskState::None;
+    }
+    return merged;
 }
 
 std::optional<int32_t> CoopAuthority::Duplicate(uint16_t peer, int32_t layer_id,
@@ -122,10 +139,17 @@ std::optional<int32_t> CoopAuthority::MergeShown(uint16_t peer, bool flatten,
 
 CommitResult CoopAuthority::ContentCommit(uint16_t author, uint32_t client_ref, CommitKind kind, int32_t layer_id) {
     std::vector<std::pair<int32_t, int32_t>> tiles;
-    if (const Layer* layer = canvas_.FindLayerById(layer_id)) {
-        layer->Grid().ForEachTileConst([&tiles](int32_t tx, int32_t ty, const Tile&) { tiles.emplace_back(tx, ty); });
+    const Layer* layer = FindPlaneLayer(std::as_const(canvas_), layer_id);
+    if (layer) {
+        PlaneGrid(*layer, layer_id).ForEachTileConst([&tiles](int32_t tx, int32_t ty, const Tile&) {
+            tiles.emplace_back(tx, ty);
+        });
     }
-    return MakeCommit(author, client_ref, kind, layer_id, tiles);
+    CommitResult result = MakeCommit(author, client_ref, kind, layer_id, tiles);
+    if (layer && IsMaskPlane(layer_id)) {
+        result.header.mask_state = MaskStateOf(*layer);
+    }
+    return result;
 }
 
 } // namespace Draw::Coop

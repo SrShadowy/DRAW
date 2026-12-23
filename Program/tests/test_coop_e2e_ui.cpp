@@ -10,7 +10,10 @@
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/coop/coop_dialogs.hpp"
 #include "../src/ui/document/document_controller.hpp"
+#include "../src/ui/layers/layer_mask_actions.hpp"
 #include "../src/ui/layers/layer_panel_widget.hpp"
+#include "../src/net/coop_plane.hpp"
+#include "../src/net/coop_tiles.hpp"
 #include "../src/ui/tool_panels/quick_bar_widget.hpp"
 #include "canvas_pixel_hash.hpp"
 
@@ -516,6 +519,97 @@ int main(int argc, char* argv[]) {
     assert(WaitUntil([&]() { return !host_doc->FindLayerById(moved_id) &&
                                     !guest_doc->FindLayerById(moved_id) && same_doc(); }));
     std::cout << "  mover e recortar: documentos iguais nos dois" << std::endl;
+
+    std::cout << "[6f] Mascara de camada na sala: criar, pintar, desativar, mover, liquify, unir..." << std::endl;
+    const size_t layers_before_mask = guest_doc->LayerCount();
+    assert(DocumentController::ImportImageAsLayer(guest_window, stamp_path, nullptr));
+    assert(WaitUntil([&]() { return guest_doc->LayerCount() == layers_before_mask + 1 &&
+                                    guest_doc->ActiveLayer()->Grid().ActiveTileCount() > 0 && same_doc(); }));
+    PumpFor(kSettleMs);
+    const int masked_id = guest_doc->ActiveLayer()->Id();
+    const auto mask_crc = [&](const Canvas& doc) {
+        const Layer* layer = doc.FindLayerById(masked_id);
+        assert(layer);
+        return Coop::ComputePlaneCrc32(*layer, Coop::MaskPlaneOf(masked_id));
+    };
+    const auto mask_synced_from = [&](uint32_t before) {
+        const auto same = [&]() { return mask_crc(*host_doc) == mask_crc(*guest_doc) && same_doc(); };
+        const bool ok = WaitUntil([&]() { return mask_crc(*host_doc) != before && same(); });
+        PumpFor(kSettleMs);
+        return ok && same();
+    };
+    CanvasWidget& painter = *guest_window.GetCanvasWidget();
+    const auto masked = [&]() { return guest_doc->FindLayerById(masked_id); };
+    select(*guest_doc, guest_panel, masked_id);
+    guest_window.GetQuickBarWidget()->SetStabilizerLevel(static_cast<int>(StabilizerLevel::Off));
+    uint32_t mask_before = mask_crc(*host_doc);
+    LayerMaskActions::Add(guest_panel, *guest_doc, &painter.History(), masked());
+    assert(mask_synced_from(mask_before) && host_doc->FindLayerById(masked_id)->HasMask());
+    assert(!host_doc->FindLayerById(masked_id)->PaintsOnMask());   // onde se pinta e de cada um
+
+    const uint64_t pixels_before = HashCanvas(*host_doc);
+    const uint32_t mask_empty = mask_crc(*host_doc);
+    painter.SetActiveTool(ToolId::Pen);
+    assert(masked()->PaintsOnMask());
+    DrawStroke(painter, QPointF(500, 300));
+    assert(mask_synced_from(mask_empty) && HashCanvas(*host_doc) == pixels_before);
+    std::cout << "  criar e pintar: a mascara chega, os pixels nao mudam" << std::endl;
+
+    const uint32_t mask_painted = mask_crc(*host_doc);
+    painter.Undo();
+    assert(mask_synced_from(mask_painted) && mask_crc(*host_doc) == mask_empty);
+    painter.Redo();
+    assert(mask_synced_from(mask_empty) && mask_crc(*host_doc) == mask_painted);
+
+    LayerMaskActions::SetActive(guest_panel, *guest_doc, &painter.History(), masked(), false);
+    assert(mask_synced_from(mask_painted) && !host_doc->FindLayerById(masked_id)->IsMaskActive());
+    LayerMaskActions::SetActive(guest_panel, *guest_doc, &painter.History(), masked(), true);
+    assert(WaitUntil([&]() { return mask_crc(*host_doc) == mask_painted; }));
+
+    painter.MoveActiveLayer(3, 2);
+    assert(mask_synced_from(mask_painted));
+    const uint32_t mask_shifted = mask_crc(*host_doc);
+    painter.StartTransform();
+    Mouse(painter, QEvent::MouseButtonPress, QPointF(520, 310), Qt::LeftButton);
+    Mouse(painter, QEvent::MouseMove, QPointF(535, 322), Qt::LeftButton);
+    Mouse(painter, QEvent::MouseButtonRelease, QPointF(535, 322), Qt::NoButton);
+    painter.ConfirmTransform();
+    assert(mask_synced_from(mask_shifted));
+    const uint32_t mask_moved = mask_crc(*host_doc);
+    painter.SetActiveTool(ToolId::Liquify);
+    Mouse(painter, QEvent::MouseButtonPress, QPointF(520, 310), Qt::LeftButton);
+    Mouse(painter, QEvent::MouseMove, QPointF(560, 350), Qt::LeftButton);
+    Mouse(painter, QEvent::MouseButtonRelease, QPointF(560, 350), Qt::NoButton);
+    painter.SetActiveTool(ToolId::Pen);   // sair da ferramenta aplica
+    assert(mask_synced_from(mask_moved));
+    std::cout << "  desfazer, desativar, mover, Ctrl+T e liquify: mascara igual nos dois" << std::endl;
+
+    const uint32_t mask_last = mask_crc(*host_doc);
+    LayerMaskActions::Apply(guest_panel, *guest_doc, &painter.History(), masked());
+    assert(mask_synced_from(mask_last) && !host_doc->FindLayerById(masked_id)->HasMask());
+    painter.Undo();
+    assert(WaitUntil([&]() { return host_doc->FindLayerById(masked_id)->HasMask() &&
+                                    mask_crc(*host_doc) == mask_last && mask_crc(*guest_doc) == mask_last && same_doc(); }));
+    // Camada do anfitriao no modo "cada um na sua": a mascara dela nao e do convidado.
+    select(*guest_doc, guest_panel, host_layer);
+    LayerMaskActions::Add(guest_panel, *guest_doc, &painter.History(), guest_doc->FindLayerById(host_layer));
+    PumpFor(kSettleMs);
+    assert(!guest_doc->FindLayerById(host_layer)->HasMask() && !host_doc->FindLayerById(host_layer)->HasMask());
+    // Colar uma camada com mascara leva a mascara.
+    select(*guest_doc, guest_panel, masked_id);
+    const size_t layers_before_paste = host_doc->LayerCount();
+    painter.Copy();
+    painter.Paste();
+    assert(WaitUntil([&]() { return host_doc->LayerCount() == layers_before_paste + 1 && same_doc() &&
+                                    host_doc->FindLayerById(guest_doc->ActiveLayer()->Id()) &&
+                                    host_doc->FindLayerById(guest_doc->ActiveLayer()->Id())->HasMask(); }));
+    const int pasted_id = guest_doc->ActiveLayer()->Id();
+    const uint32_t pasted_crc = Coop::ComputePlaneCrc32(*guest_doc->ActiveLayer(), Coop::MaskPlaneOf(pasted_id));
+    assert(pasted_crc == mask_last);
+    assert(WaitUntil([&]() {
+        return Coop::ComputePlaneCrc32(*host_doc->FindLayerById(pasted_id), Coop::MaskPlaneOf(pasted_id)) == pasted_crc;
+    }));
+    std::cout << "  unir, desfazer, permissao e colar com mascara: iguais nos dois" << std::endl;
 
     std::cout << "[7] Anfitriao encerra a sala..." << std::endl;
     QAction* leave = FindAction(host_window.menuBar(), "&Conexão", "&Encerrar sala");

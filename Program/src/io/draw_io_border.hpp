@@ -10,7 +10,8 @@ namespace Draw {
 // ReadWetChunk/WriteWetChunk. Sem efeito, não grava nada e o arquivo fica byte a byte o de antes;
 // com efeito, grava apêndices vazios de Linework/umidade se o documento não tiver nenhum deles,
 // para que um leitor antigo continue achando só chunks que conhece.
-[[nodiscard]] Status WriteBorderChunk(std::ostream& file, const Canvas& canvas);
+// `even_if_empty`: grava o cabeçalho sem camadas, para quem vem depois dele.
+[[nodiscard]] Status WriteBorderChunk(std::ostream& file, const Canvas& canvas, bool even_if_empty = false);
 [[nodiscard]] Status ReadBorderChunk(std::istream& file, Canvas& out_canvas);
 
 } // namespace Draw

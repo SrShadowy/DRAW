@@ -13,7 +13,7 @@
 namespace Draw {
 
 // Um ladrilho composto em resolução nativa e desenhado na janela pelos níveis reduzidos da textura,
-// como a vista parada faz (ui/canvas/gpu_tile_textures.cpp). É um só, refeito a cada ladrilho.
+// como a vista parada faz (ui/canvas/gpu_tile_textures.cpp), ou sem eles. É um só, refeito a cada ladrilho.
 // Toda chamada pede o contexto corrente.
 class GpuComposedTile {
 public:
@@ -22,8 +22,9 @@ public:
     // Liga o ladrilho como alvo e devolve a transformação da folha para ele. `corner` é o canto do
     // ladrilho na folha, em pixels.
     [[nodiscard]] QMatrix4x4 BindTarget(QPointF corner);
-    // Refaz os níveis reduzidos e desenha o ladrilho em `on_sheet` no alvo ligado agora.
-    void Draw(const QMatrix4x4& to_window, const QRectF& on_sheet);
+    // Desenha o ladrilho em `on_sheet` no alvo ligado agora. `reduced_levels`: refaz e usa os níveis
+    // reduzidos (a vista pela placa); sem eles, só o filtro bilinear (a vista pelo processador).
+    void Draw(const QMatrix4x4& to_window, const QRectF& on_sheet, bool reduced_levels);
     [[nodiscard]] uint64_t TextureBytes() const noexcept;
 
 private:
