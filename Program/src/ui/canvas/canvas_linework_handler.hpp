@@ -24,6 +24,9 @@ public:
     // Desfazer com Curve/Line em andamento: tira o último nó clicado. A curva ainda não está no
     // documento, então não mexe no histórico. false = não havia nó pendente (segue o desfazer comum).
     static bool UndoPendingNode(CanvasWidget& w);
+    // Arraste de nó: leva o nó até a última posição do ponteiro. Chamado uma vez por repintura, para
+    // vários movimentos entre dois quadros custarem uma rasterização só.
+    static void ApplyPendingDrag(CanvasWidget& w);
     // Prévia e alças, em coordenadas de canvas (painter já com a transformação de visão).
     static void DrawOverlay(QPainter& painter, CanvasWidget& w);
 };

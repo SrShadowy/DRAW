@@ -1119,6 +1119,31 @@ Só a ferramenta (`move_bench_probe 2 4096`): 12,6–12,9 → 8,4–8,5 ms, mesm
 posição anotada em `MoveTool`; tela igual à recomposta do zero em `GroupGesturesUi` [2b] (também com
 `DRAW_GPU_VIEW=1`, à mão). Suíte 74/74. Não conferido com caneta, nem no Windows.
 
+### Liquify, Linework e setas: só o que está à vista (2026-12-23)
+
+- **Recompor na repintura:** os três marcam o trecho sujo (`CanvasRenderHandler::MarkRectDirty` /
+  `MarkTilesDirty`) em vez de recompor na hora; o que está fora da vista espera aparecer.
+- **Liquify:** durante o gesto a tela repinta só o pedaço alterado, como no traço; antes a vista inteira era
+  remontada a cada evento. Ao soltar, volta ao cache da vista.
+- **Linework, nó:** um arraste por quadro (`ApplyPendingDrag`; soltar aplica o que faltava).
+- **Linework, rasterizador:** pixel já coberto por inteiro é pulado (nenhuma cápsula passa de 1 e a cor é a de
+  quem chegou primeiro) e os ladrilhos saem em até 8 threads. Vale para abrir arquivo, desfazer e sala.
+
+`gesture_window_probe 4096 16` (nova; offscreen, processador), média de duas rodadas alternadas, ms. "Rajada" =
+8 eventos antes de um quadro, por evento. Mesmos hashes nos dez casos:
+
+| Caso | evento 25% | evento 100% | rajada 25% | rajada 100% |
+|---|---|---|---|---|
+| Liquify 200 px | 9,9 → 0,6 | 1,4 → 0,7 | 1,6 → 0,5 | 0,6 → 0,4 |
+| Liquify 1000 px | 13,6 → 4,6 | 6,9 → 6,4 | 5,6 → 3,9 | 4,4 → 4,1 |
+| Linework, linha 4 px | 36,8 → 12,5 | 12,6 → 4,3 | 9,8 → 1,5 | 9,0 → 0,5 |
+| Linework, linha 40 px | 176,8 → 19,7 | 178,3 → 11,4 | 156,2 → 2,5 | 154,6 → 1,3 |
+| Setas do Mover | 18,1 → 18,7 | 11,5 → 8,4 | 10,0 → 6,4 | 9,2 → 5,3 |
+
+Sem ganho: seta com um toque por quadro e a folha inteira à vista; liquify de 1000 px em 100% (o custo é
+deformar, não compor). Testes: `StrokeRepaint` 7 (tela igual à recomposta do zero durante e depois dos três
+gestos) e `LineworkModel` 6b (hash do rasterizador de antes). Não conferido com caneta, nem no Windows.
+
 ### Revisão de otimização (2026-12-12, medida)
 
 - **Expandir/encolher seleção com canto redondo** (`core/selection_morph.cpp`): o quadrado de

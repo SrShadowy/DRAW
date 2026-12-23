@@ -6,6 +6,7 @@
 #include <cstring>
 #include <iostream>
 #include <limits>
+#include <map>
 
 using namespace Draw;
 
@@ -145,6 +146,42 @@ static void TestDeterministic() {
         RasterizeAllLinework(model, second);
         assert(SameGrid(first, second));
     }
+}
+
+// Linhas grossas, sobrepostas, coloridas e com pressão variando, em vários ladrilhos: o hash saiu do
+// rasterizador de antes das threads e do atalho do pixel já coberto (2026-12-23).
+static void TestThickLinesGolden() {
+    std::cout << "[Test 6b] Linha grossa em varios ladrilhos: pixels fixados por hash..." << std::endl;
+    constexpr uint64_t kExpected = 0xda718572024b67c9ull;
+    LineworkModel model;
+    for (int s = 0; s < 6; ++s) {
+        std::vector<ControlNode> nodes;
+        for (int n = 0; n < 5; ++n) {
+            nodes.push_back(Node(40 + n * 170, 60 + s * 110 + ((n + s) % 2) * 90, 0.02f + 0.23f * float((n + s) % 5),
+                                 float(3 + s * 14), Color32(uint8_t(n * 60), uint8_t(s * 40), 200, uint8_t(255 - s * 30))));
+        }
+        model.AddStroke(Stroke(std::move(nodes), s == 3));
+    }
+    SparseGrid grid;
+    RasterizeAllLinework(model, grid);
+    std::map<uint64_t, const Tile*> ordered;
+    for (const auto& [key, tile] : grid.Tiles()) {
+        ordered.emplace(key, tile.get());
+    }
+    assert(ordered.size() > 8);
+    uint64_t hash = 1469598103934665603ull;
+    const auto mix = [&hash](uint64_t v) { hash = (hash ^ v) * 1099511628211ull; };
+    for (const auto& [key, tile] : ordered) {
+        mix(key);
+        for (size_t i = 0; i < Tile::PIXEL_COUNT; ++i) {
+            const Color32 c = tile->Data()[i];
+            mix((uint64_t(c.r) << 24) | (uint64_t(c.g) << 16) | (uint64_t(c.b) << 8) | c.a);
+        }
+    }
+    if (hash != kExpected) {
+        std::cout << "  hash obtido: " << std::hex << hash << std::endl;
+    }
+    assert(hash == kExpected);
 }
 
 static void TestIncrementalMatchesFull() {
@@ -325,6 +362,7 @@ int main(int, char**) {
     TestPressureTapers();
     TestOnlyTouchedTilesExist();
     TestDeterministic();
+    TestThickLinesGolden();
     TestIncrementalMatchesFull();
     TestSurgicalDirtyMatchesFull();
     TestRemovingEverythingFreesTiles();

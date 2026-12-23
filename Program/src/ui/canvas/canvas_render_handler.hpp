@@ -32,6 +32,9 @@ public:
                                      const std::vector<std::pair<int32_t, int32_t>>& dirty_tiles,
                                      const std::vector<RectI>* dirty_rects = nullptr);
     static void UpdateCompositeRect(CanvasWidget& widget, const RectI& dirty_rect);
+    // O mesmo trecho, mas recomposto só na próxima repintura e só onde está à vista: para gestos que
+    // mudam a camada várias vezes por quadro. Quem chama pede a repintura (update).
+    static void MarkRectDirty(CanvasWidget& widget, const RectI& dirty_rect);
     static void RecompositeAll(CanvasWidget& widget);
     static void RecompositeAppearance(CanvasWidget& widget);
 

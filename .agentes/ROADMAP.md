@@ -847,7 +847,9 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [ ] **F46 (`.kra`, entregue):** falta o teste do gate para nome com `../`, arquivo gigante e
   abrir → pintar → salvar `.draw` com o coop hospedando o documento.
 - [ ] **F51 e F63 (entregues):** conferir no Wine.
-- [ ] **F8**: editar 1 nó com área suja ampla custa 104,8 ms; cachear as amostras por traço.
+- [x] **F8**: editar 1 nó com área suja ampla (2026-12-23, ver `done.md`, "Liquify, Linework e setas"):
+  linha de 40 px, ~177 → ~20 ms com a folha 4096² à vista. Cachear as amostras por traço não foi feito;
+  só voltar se medir que a amostragem pesa.
 - [ ] **F8**: Eraser por segmento, mover/transformar Linework.
 - [ ] **F12**: atalhos fixos do canvas fora do registry (Espaço para pan etc.).
 - [ ] **F23**: teste de sala (coop) de ponta a ponta para o balde.

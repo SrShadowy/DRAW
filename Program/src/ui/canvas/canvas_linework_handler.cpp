@@ -1,6 +1,9 @@
 #include "canvas_linework_handler.hpp"
+#include "canvas_render_handler.hpp"
 #include "canvas_widget.hpp"
 #include <algorithm>
+#include <optional>
+#include <utility>
 
 namespace Draw {
 
@@ -75,7 +78,7 @@ public:
         if (tx.AddLineworkStroke(layer->Id(), std::move(stroke), &dirty) == kInvalidStrokeId) {
             return;
         }
-        w.UpdateCompositeRect(dirty);
+        CanvasRenderHandler::MarkRectDirty(w, dirty);
         Finish(w, tx);
     }
 
@@ -155,11 +158,11 @@ public:
         const RectI dirty = (stroke.nodes.size() < kMinNodesForStroke)
             ? tx.RemoveLineworkStroke(layer.Id(), hit.stroke)
             : tx.ReplaceLineworkStroke(layer.Id(), hit.stroke, std::move(stroke));
-        w.UpdateCompositeRect(dirty);
+        CanvasRenderHandler::MarkRectDirty(w, dirty);
         Finish(w, tx);
     }
 
-    static void UpdateNodeDrag(CanvasWidget& w, Layer& layer, const CanvasPointerEvent& ev) {
+    static void UpdateNodeDrag(CanvasWidget& w, Layer& layer, Vec2 canvas_pos, double screen_x) {
         auto& st = w.linework_state_;
         const LineworkStroke* current = layer.Linework()->FindStroke(st.drag_stroke);
         if (!st.drag_tx || !current || st.drag_node >= current->nodes.size()) {
@@ -168,15 +171,14 @@ public:
         LineworkStroke updated = *current;
         ControlNode& node = updated.nodes[st.drag_node];
         if (w.active_tool_id_ == ToolId::LineworkEdit) {
-            node.position = ev.canvas_pos;
+            node.position = canvas_pos;
         } else {
-            const double delta = (ev.screen_pos.x - st.drag_start_screen_x) * kPressurePerScreenPx;
+            const double delta = (screen_x - st.drag_start_screen_x) * kPressurePerScreenPx;
             node.pressure = static_cast<float>(std::clamp(st.drag_start_pressure + delta,
                                                           double{kLineworkMinPressure},
                                                           double{kLineworkMaxPressure}));
         }
-        w.UpdateCompositeRect(st.drag_tx->ReplaceLineworkStroke(layer.Id(), st.drag_stroke, std::move(updated)));
-        w.update();
+        CanvasRenderHandler::MarkRectDirty(w, st.drag_tx->ReplaceLineworkStroke(layer.Id(), st.drag_stroke, std::move(updated)));
     }
 
     // ---- Weight / Color / Eraser (varrem traços sob o cursor) ----
@@ -191,7 +193,7 @@ public:
         }
         st.touched.push_back(*hit);
         if (w.active_tool_id_ == ToolId::LineworkEraser) {
-            w.UpdateCompositeRect(st.drag_tx->RemoveLineworkStroke(layer.Id(), *hit));
+            CanvasRenderHandler::MarkRectDirty(w, st.drag_tx->RemoveLineworkStroke(layer.Id(), *hit));
             return;
         }
         LineworkStroke updated = *layer.Linework()->FindStroke(*hit);
@@ -202,7 +204,7 @@ public:
                 n.color = w.brush_engine_.ActiveColor();
             }
         }
-        w.UpdateCompositeRect(st.drag_tx->ReplaceLineworkStroke(layer.Id(), *hit, std::move(updated)));
+        CanvasRenderHandler::MarkRectDirty(w, st.drag_tx->ReplaceLineworkStroke(layer.Id(), *hit, std::move(updated)));
     }
 
     static const char* StrokeBrushDescription(ToolId tool) {
@@ -271,13 +273,21 @@ bool CanvasLineworkHandler::HandleMove(CanvasWidget& w, const CanvasPointerEvent
         if (tool == ToolId::LineworkPen && !st.freehand.empty()) {
             st.freehand.push_back({ev.canvas_pos, NodePressure(w, ev)});
         } else if (LineworkOps::IsNodeTool(tool)) {
-            LineworkOps::UpdateNodeDrag(w, *layer, ev);
+            st.pending_drag = LineworkToolState::PendingDrag{ev.canvas_pos, ev.screen_pos.x};   // sai na repintura (ApplyPendingDrag)
         } else if (LineworkOps::IsStrokeBrushTool(tool)) {
             LineworkOps::ApplyStrokeBrush(w, *layer, ev.canvas_pos);
         }
     }
     w.update();
     return true;
+}
+
+void CanvasLineworkHandler::ApplyPendingDrag(CanvasWidget& w) {
+    const auto pending = std::exchange(w.linework_state_.pending_drag, std::nullopt);
+    Layer* layer = pending ? LineworkOps::EditableLayer(w) : nullptr;
+    if (layer) {
+        LineworkOps::UpdateNodeDrag(w, *layer, pending->canvas_pos, pending->screen_x);
+    }
 }
 
 bool CanvasLineworkHandler::HandleRelease(CanvasWidget& w, const CanvasPointerEvent& ev) {
@@ -289,6 +299,7 @@ bool CanvasLineworkHandler::HandleRelease(CanvasWidget& w, const CanvasPointerEv
     if (tool == ToolId::LineworkPen) {
         LineworkOps::FinishPen(w);
     } else if (!LineworkOps::IsPendingTool(tool)) {
+        ApplyPendingDrag(w);
         LineworkOps::EndDrag(w);
     }
     w.update();

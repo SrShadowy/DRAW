@@ -3,6 +3,7 @@
 #include "../effects/blend_modes.hpp"
 #include <algorithm>
 #include <cmath>
+#include <thread>
 
 namespace Draw {
 
@@ -19,6 +20,9 @@ constexpr double kNoCoverage = 0;
 constexpr double kFullCoverage = 1;
 constexpr double kSegmentStartT = 0;
 constexpr double kSegmentEndT = 1;
+// Cada ladrilho é independente e pesado (todas as cápsulas que o tocam): vale abrir threads já com dois.
+constexpr int kParallelRasterMinTiles = 2;
+constexpr int kMaxRasterThreads = 8;
 
 int32_t FloorDivTile(int32_t v) noexcept {
     return (v >= 0) ? (v / Tile::SIZE) : -((-v + Tile::SIZE - 1) / Tile::SIZE);
@@ -54,6 +58,12 @@ void AccumulateCapsule(const LineworkSample& a,
     for (int32_t y = area.y0; y < area.y1; ++y) {
         const size_t row_off = static_cast<size_t>(y - tile_rect.y0) * Tile::SIZE;
         for (int32_t x = area.x0; x < area.x1; ++x) {
+            const size_t idx = row_off + static_cast<size_t>(x - tile_rect.x0);
+            // Já coberto por inteiro: nenhuma cápsula passa disso, e a cor é a de quem chegou primeiro.
+            // Numa linha grossa é quase todo pixel (as amostras distam 1 px).
+            if (buf.coverage[idx] >= static_cast<float>(kFullCoverage)) {
+                continue;
+            }
             const Vec2 p(x + kPixelCenterOffset, y + kPixelCenterOffset);
             const Vec2 ap = p - a.position;
             const double t = (len_sq > 0)
@@ -67,7 +77,6 @@ void AccumulateCapsule(const LineworkSample& a,
                 cov *= raw_r / kMinVisibleRadiusPx;
             }
 
-            const size_t idx = row_off + static_cast<size_t>(x - tile_rect.x0);
             if (cov > buf.coverage[idx]) {
                 buf.coverage[idx] = static_cast<float>(cov);
                 buf.color[idx] = (t < kNearestSampleSplitT) ? a.color : b.color;
@@ -78,15 +87,14 @@ void AccumulateCapsule(const LineworkSample& a,
 }
 
 // Compõe o traço acumulado no ladrilho e zera a área usada do buffer.
-void FlushStroke(StrokeTileBuffer& buf, const RectI& tile_rect, SparseGrid& grid, int32_t tx, int32_t ty,
-                 Tile*& tile) {
+void FlushStroke(StrokeTileBuffer& buf, const RectI& tile_rect, TilePtr& tile) {
     if (buf.touched.IsEmpty()) {
         return;
     }
     // Resolvido uma vez por ladrilho, fora do laço de pixel (inviolável 4). Se nenhum pixel ganhar
-    // cobertura, RasterizeTile remove o ladrilho vazio no fim.
+    // cobertura, RasterizeTile descarta o ladrilho vazio no fim.
     if (!tile) {
-        tile = grid.GetOrCreateTile(tx, ty);
+        tile = std::make_shared<Tile>();
     }
     Color32* data = tile->Data();
 
@@ -105,15 +113,14 @@ void FlushStroke(StrokeTileBuffer& buf, const RectI& tile_rect, SparseGrid& grid
     buf.touched = RectI();
 }
 
-void RasterizeTile(const LineworkModel& model,
-                   const std::vector<std::vector<LineworkSample>>& samples,
-                   SparseGrid& grid,
-                   int32_t tx,
-                   int32_t ty,
-                   StrokeTileBuffer& buf) {
-    grid.RemoveTile(tx, ty);
+// O ladrilho (tx, ty) pintado do zero; nullptr se nada o toca. Não mexe na grade: roda em threads.
+[[nodiscard]] TilePtr RasterizeTile(const LineworkModel& model,
+                                    const std::vector<std::vector<LineworkSample>>& samples,
+                                    int32_t tx,
+                                    int32_t ty,
+                                    StrokeTileBuffer& buf) {
     const RectI tile_rect(tx * Tile::SIZE, ty * Tile::SIZE, (tx + 1) * Tile::SIZE, (ty + 1) * Tile::SIZE);
-    Tile* tile = nullptr;
+    TilePtr tile;
 
     const auto& strokes = model.Strokes();
     for (size_t s = 0; s < strokes.size(); ++s) {
@@ -127,15 +134,16 @@ void RasterizeTile(const LineworkModel& model,
         for (size_t i = 1; i < pts.size(); ++i) {
             AccumulateCapsule(pts[i - 1], pts[i], tile_rect, buf);
         }
-        FlushStroke(buf, tile_rect, grid, tx, ty, tile);
+        FlushStroke(buf, tile_rect, tile);
     }
 
     if (tile) {
         tile->MarkDirty();
         if (tile->IsCompletelyTransparent()) {
-            grid.RemoveTile(tx, ty);
+            tile.reset();
         }
     }
+    return tile;
 }
 
 } // namespace
@@ -161,11 +169,32 @@ std::vector<TileCoord> RasterizeLinework(const LineworkModel& model, SparseGrid&
         }
     }
 
-    StrokeTileBuffer buf;
     for (int32_t ty = ty0; ty <= ty1; ++ty) {
         for (int32_t tx = tx0; tx <= tx1; ++tx) {
-            RasterizeTile(model, samples, grid, tx, ty, buf);
+            grid.RemoveTile(tx, ty);
             processed.emplace_back(tx, ty);
+        }
+    }
+
+    const int count = static_cast<int>(processed.size());
+    std::vector<TilePtr> painted(processed.size());
+#if defined(_OPENMP)
+    static const int threads = std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, kMaxRasterThreads);
+    #pragma omp parallel num_threads(threads) if(count >= kParallelRasterMinTiles)
+#endif
+    {
+        StrokeTileBuffer buf;
+#if defined(_OPENMP)
+        #pragma omp for schedule(dynamic)
+#endif
+        for (int i = 0; i < count; ++i) {
+            const auto [tx, ty] = processed[static_cast<size_t>(i)];
+            painted[static_cast<size_t>(i)] = RasterizeTile(model, samples, tx, ty, buf);
+        }
+    }
+    for (size_t i = 0; i < painted.size(); ++i) {
+        if (painted[i]) {
+            grid.InsertTile(processed[i].first, processed[i].second, std::move(painted[i]));
         }
     }
     return processed;

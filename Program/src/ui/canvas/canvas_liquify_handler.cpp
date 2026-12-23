@@ -1,5 +1,6 @@
 #include "canvas_liquify_handler.hpp"
 #include "canvas_pointer_handler.hpp"
+#include "canvas_render_handler.hpp"
 #include "canvas_selection_handler.hpp"
 #include "canvas_widget.hpp"
 #include "../../core/layers/layer_tree.hpp"
@@ -167,7 +168,7 @@ void CanvasLiquifyHandler::Refresh(CanvasWidget& w, const RectI& dirty) {
     if (dirty.IsEmpty()) {
         return;
     }
-    w.UpdateCompositeRect(dirty);
+    CanvasRenderHandler::MarkRectDirty(w, dirty);
     const QRect screen = w.MapCanvasRectToScreen(dirty);
     if (screen.isEmpty()) {
         w.update();
@@ -208,6 +209,7 @@ void CanvasLiquifyHandler::EndGesture(CanvasWidget& w) {
         return;
     }
     w.liquify_.session.Release();
+    w.update();   // durante o gesto a tela saiu aos pedaços: agora a vista inteira volta ao cache
     if (w.liquify_.in_room) {
         Apply(w);   // F22d: na sala o gesto vale ao soltar (Apply já avisa o fim do traço)
         return;

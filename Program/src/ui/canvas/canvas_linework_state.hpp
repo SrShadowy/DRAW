@@ -3,6 +3,7 @@
 #include "../../core/history/document_transaction.hpp"
 #include "../../core/linework/linework_editing.hpp"
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace Draw {
@@ -24,12 +25,19 @@ struct LineworkToolState {
     size_t drag_node = 0;
     double drag_start_screen_x = 0;
     float drag_start_pressure = kLineworkDefaultPressure;
+    // Última posição do ponteiro ainda não aplicada ao nó (Edit/Pressure).
+    struct PendingDrag {
+        Vec2 canvas_pos{0, 0};
+        double screen_x = 0;
+    };
+    std::optional<PendingDrag> pending_drag;
     std::vector<LineworkStrokeId> touched;    // traços já afetados neste arrasto (Weight/Color/Eraser)
 
     void ResetDrag() noexcept {
         drag_tx.reset();
         drag_stroke = kInvalidStrokeId;
         drag_node = 0;
+        pending_drag.reset();
         touched.clear();
     }
 };

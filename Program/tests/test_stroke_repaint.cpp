@@ -1,6 +1,9 @@
 #include "../src/brush/brush_default_presets.hpp"
 #include "../src/brush/brush_engine.hpp"
+#include "../src/core/linework/linework_rasterizer.hpp"
 #include "../src/render/renderer.hpp"
+#include "../src/ui/canvas/canvas_key_handler.hpp"
+#include "../src/ui/canvas/canvas_liquify_handler.hpp"
 #include "../src/ui/canvas/canvas_overlay_renderer.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 
@@ -12,9 +15,11 @@
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace Draw;
@@ -347,6 +352,105 @@ void TestHalfPixelViewHasNoSeams() {
     std::cout << "Teste 6: zoom 100% a meio pixel sem linhas de papel nas emendas. OK" << std::endl;
 }
 
+// A tela de agora (repinturas parciais, só os ladrilhos à vista) = o documento recomposto do zero.
+void AssertScreenIsFresh(CanvasWidget& widget) {
+    QApplication::processEvents();
+    const QImage shown = ScreenContents(widget);
+    assert(shown == FullRepaint(widget));
+    widget.RecompositeAll();
+    assert(shown == FullRepaint(widget));
+}
+
+// Teste 7: Liquify, nó do Linework e setas do Mover recompõem na repintura e só o que está à vista.
+// A tela tem de acompanhar o gesto, também com vários eventos por quadro, e o que ficou fora da
+// vista tem de aparecer certo ao afastar o zoom.
+void TestGesturesKeepScreenFresh() {
+    for (const float zoom : {0.5f, 1.0f, 4.0f}) {
+        {
+            const std::shared_ptr<Canvas> canvas = MakeDocument(true);
+            canvas->SetActiveLayerIndex(0);
+            BrushParams params = PresetParams("builtin_pen");
+            params.size = 90;
+            StrokeView view(canvas, params, zoom, 0.0f);
+            view.widget.SetActiveTool(ToolId::Liquify);
+            const QImage before = ScreenContents(view.widget);
+            SendMouse(view.widget, QEvent::MouseButtonPress, StrokePoint01(0.0), Qt::LeftButton);
+            for (int i = 1; i <= kStrokeSteps; ++i) {
+                SendMouse(view.widget, QEvent::MouseMove, StrokePoint01(double(i) / kStrokeSteps), Qt::LeftButton);
+                if (i % 3 != 0) {   // às vezes dois eventos no mesmo quadro
+                    AssertScreenIsFresh(view.widget);
+                }
+            }
+            SendMouse(view.widget, QEvent::MouseButtonRelease, StrokePoint01(1.0), Qt::NoButton);
+            AssertScreenIsFresh(view.widget);
+            assert(ScreenContents(view.widget) != before);
+            CanvasLiquifyHandler::Cancel(view.widget);
+            AssertScreenIsFresh(view.widget);
+            view.widget.SetZoom(0.4f);
+            AssertScreenIsFresh(view.widget);
+        }
+        {
+            const std::shared_ptr<Canvas> canvas = MakeDocument();
+            Layer* lines = canvas->AddLayer("Linhas", LayerType::VectorLinework).get();
+            LineworkStroke stroke;
+            for (const Vec2& at : {Vec2(60, 80), Vec2(350, 350), Vec2(640, 600)}) {
+                ControlNode node;
+                node.position = at;
+                node.weight = 30;
+                node.color = Color32(200, 30, 40, 200);
+                stroke.nodes.push_back(node);
+            }
+            const LineworkStrokeId id = lines->Linework()->AddStroke(std::move(stroke));
+            RasterizeAllLinework(*lines->Linework(), lines->Grid());
+            canvas->SetActiveLayerIndex(2);
+            StrokeView view(canvas, PresetParams("builtin_pen"), zoom, 0.0f);
+            view.widget.SetActiveTool(ToolId::LineworkEdit);
+            const QPointF middle(kWidgetW * 0.5, kWidgetH * 0.5);   // o nó do meio, no centro da folha
+            const QImage before = ScreenContents(view.widget);
+            SendMouse(view.widget, QEvent::MouseButtonPress, middle, Qt::LeftButton);
+            for (int i = 1; i <= kStrokeSteps; ++i) {
+                SendMouse(view.widget, QEvent::MouseMove, middle + QPointF(i * 9, i * -5), Qt::LeftButton);
+                if (i % 3 == 0) {
+                    AssertScreenIsFresh(view.widget);
+                }
+            }
+            const QPointF end = middle + QPointF(kStrokeSteps * 9, kStrokeSteps * -5);
+            SendMouse(view.widget, QEvent::MouseButtonRelease, end, Qt::NoButton);   // o último move ainda não saiu
+            const Vec2 expected = view.widget.MapScreenToCanvas(end);
+            const Vec2 node = lines->Linework()->FindStroke(id)->nodes[1].position;
+            assert((node - expected).Length() < 1e-6);
+            SparseGrid fresh;
+            RasterizeAllLinework(*lines->Linework(), fresh);
+            assert(fresh.ActiveTileCount() == lines->Grid().ActiveTileCount());
+            for (const auto& [key, tile] : fresh.Tiles()) {
+                const Tile* other = std::as_const(lines->Grid()).GetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
+                assert(other && std::memcmp(tile->Data(), other->Data(), Tile::BYTE_SIZE) == 0);
+            }
+            AssertScreenIsFresh(view.widget);
+            assert(ScreenContents(view.widget) != before);
+            view.widget.SetZoom(0.4f);
+            AssertScreenIsFresh(view.widget);
+        }
+        {
+            const std::shared_ptr<Canvas> canvas = MakeDocument();
+            canvas->SetActiveLayerIndex(0);
+            StrokeView view(canvas, PresetParams("builtin_pen"), zoom, 0.0f);
+            view.widget.SetActiveTool(ToolId::Move);
+            const QImage before = ScreenContents(view.widget);
+            for (int i = 0; i < kStrokeSteps; ++i) {
+                CanvasKeyHandler::Nudge(view.widget, 5, -3);
+            }
+            AssertScreenIsFresh(view.widget);
+            assert(ScreenContents(view.widget) != before);
+            view.widget.Undo();
+            AssertScreenIsFresh(view.widget);
+            view.widget.SetZoom(0.4f);
+            AssertScreenIsFresh(view.widget);
+        }
+    }
+    std::cout << "Teste 7: liquify, nó do Linework e setas mantêm a tela em dia. OK" << std::endl;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -358,6 +462,7 @@ int main(int argc, char** argv) {
     TestRotatedViewHasNoPaperDots();
     TestSeamsKeepTranslucentColours();
     TestHalfPixelViewHasNoSeams();
+    TestGesturesKeepScreenFresh();
     std::cout << "StrokeRepaint: todos os testes passaram." << std::endl;
     return 0;
 }

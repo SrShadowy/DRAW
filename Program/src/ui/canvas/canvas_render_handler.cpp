@@ -217,9 +217,11 @@ void CanvasRenderHandler::Paint(CanvasWidget& w, QPaintEvent* event, QWidget& de
     // Renderiza DIRETAMENTE no widget apenas a região suja do dab (Cirurgia A).
     // Jamais reconstrói a imagem da tela inteira durante o traço (0.11 ms vs 15.5 ms).
     CanvasToolDispatcher::ApplyPendingMove(w);
+    CanvasLineworkHandler::ApplyPendingDrag(w);
     FlushPendingDirtyTiles(w);
     const bool on_surface = w.gpu_surface_ != nullptr && PaintOnSurface(w, painter, repaint_rect);
-    if (!on_surface && w.brush_engine_.IsInStroke()) {
+    // O gesto do liquify também muda só um pedaço por evento: vale o mesmo caminho.
+    if (!on_surface && (w.brush_engine_.IsInStroke() || w.liquify_.session.InGesture())) {
         w.viewport_cache_.Invalidate();
         PaintContent(w, painter, repaint_rect);
         DrawOverlays(w, painter);

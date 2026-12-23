@@ -62,4 +62,24 @@ void CanvasRenderHandler::FlushPendingDirtyTiles(CanvasWidget& w) {
     }
 }
 
+void CanvasRenderHandler::MarkRectDirty(CanvasWidget& w, const RectI& dirty_rect) {
+    if (!w.canvas_) {
+        return;
+    }
+    const RectI bounded = dirty_rect.Intersected(RectI(0, 0, w.canvas_->Width(), w.canvas_->Height()));
+    if (bounded.IsEmpty()) {
+        return;
+    }
+    std::vector<std::pair<int32_t, int32_t>> tiles;
+    std::vector<RectI> rects;
+    for (int32_t ty = bounded.y0 / Tile::SIZE; ty <= (bounded.y1 - 1) / Tile::SIZE; ++ty) {
+        for (int32_t tx = bounded.x0 / Tile::SIZE; tx <= (bounded.x1 - 1) / Tile::SIZE; ++tx) {
+            const RectI tile(tx * Tile::SIZE, ty * Tile::SIZE, (tx + 1) * Tile::SIZE, (ty + 1) * Tile::SIZE);
+            tiles.emplace_back(tx, ty);
+            rects.push_back(bounded.Intersected(tile));
+        }
+    }
+    w.pending_dirty_tiles_.MarkRects(tiles, rects);
+}
+
 } // namespace Draw
