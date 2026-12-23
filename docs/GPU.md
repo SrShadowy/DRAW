@@ -191,7 +191,8 @@ traço:
 - Enquanto residente, `DabAccelerator::DefersTileWriteback()` é verdadeiro e
   `BrushEngine::TilesDeferred()` responde pela regra. A tela pintada pelo processador não recompõe
   os ladrilhos sujos durante o traço (`CanvasRenderHandler::FlushPendingDirtyTiles`); quem for ler
-  ladrilhos no meio do traço chama `BrushEngine::FlushAcceleratedPixels()` antes.
+  ladrilhos no meio do traço chama `BrushEngine::FlushAcceleratedPixels()` antes. O motor também não pergunta à
+  memória se um ladrilho já riscado está vazio (`tiles_behind` em `CollectDabTileWorkItems`).
 - Ao soltar, `EndStroke` faz `Flush()` e devolve tudo aos ladrilhos; a tela é recomposta.
 
 ---
@@ -326,7 +327,7 @@ testada.
   “pincelada” e todo o código da placa mora em `ui/gpu/`.
 - **Superfície (F64b)**: ligar a opção só vale por inteiro ao reiniciar. Soltar o traço em 100% custa
   ~2 ms a mais que sem ela: os ladrilhos riscados são reenviados à placa (`done.md` §3.21).
-- **Plataforma**: Windows + NVIDIA (RTX 2060 SUPER) visto só por um log de usuário (`done.md` §3.22); placa integrada só pela suíte automática em 610M;
+- **Plataforma**: Windows + NVIDIA visto só por logs de usuários (RTX 2060 SUPER e RTX 5060, `done.md` §3.22 e §3.23); placa integrada só pela suíte automática em 610M;
   conferência a olho e NVIDIA proprietária pendentes. `settings.bin`/coop não mudam por causa da
   GPU.
 - **Falha de memória** é conferida no começo da operação (e no `AssessStroke`), não a cada ladrilho

@@ -45,6 +45,9 @@ void UpdateDabInkDynamics(const Canvas& canvas,
 // desfazer): sempre na borracha; no desfoque, quando os quatro vizinhos também estão vazios (ele
 // não escreve em pixel transparente, mas um vizinho com conteúdo lê este ladrilho na borda); e no
 // dedo, quando `deposits_nothing` diz que o patch dele não carrega tinta nenhuma.
+// `tiles_behind`: a tinta deste traço está na placa e a memória dos ladrilhos já tocados (os que estão em
+// `stroke_old_tiles`) é a de antes. Eles contam como cheios, sem olhar: a memória não sabe responder, e
+// varrê-la inteira a cada carimbo era o que travava o pincel gigante em folha vazia.
 void CollectDabTileWorkItems(const BrushParams& params,
                              SparseGrid& grid,
                              Vec2 dab_pos,
@@ -53,7 +56,8 @@ void CollectDabTileWorkItems(const BrushParams& params,
                              const RectI& pixel_bounds,
                              std::unordered_map<uint64_t, TilePtr>& stroke_old_tiles,
                              std::vector<TileWorkItem>& out_work_list,
-                             bool deposits_nothing = false);
+                             bool deposits_nothing = false,
+                             bool tiles_behind = false);
 
 // Soma os ladrilhos alterados por um carimbo (e o trecho de cada um) ao sujo do passo.
 void AccumulateDirtyTiles(const std::vector<std::pair<int32_t, int32_t>>& modified_tiles,

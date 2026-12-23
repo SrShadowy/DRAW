@@ -787,6 +787,12 @@ de 5° ou 5%). Decisões: triângulo em HSV com orientação fixa; **esfera** cr
 ângulo, saturação no raio) com barra de valor; quadrado com barra de matiz ao lado. Teste
 `ColorWheelShapes`. G7 da `ui`: 1175 → 1141.
 
+**Barras com cores nos sliders RGB e HSV (2026-12-23).** Cada slider debaixo da roda virou um
+`ColorBarSlider` (`ui/color/color_bar_slider`): a barra mostra a cor que cada posição daria, com o marcador
+embaixo dela, e clicar leva o marcador direto ao ponto. É um `QSlider`, então teclado, roda do mouse e sinais
+seguem iguais. A barra de matiz mostra sempre as cores puras, mesmo quando a cor é cinza. Teste:
+`ColorWheelShapes`, caso 9.
+
 ## F44 — Redimensionar o canvas: primeira versão (2026-12-12)
 
 `Canvas::ResizeCanvas`, `Canvas::SetDPI`, `CanvasAnchor` (`core/canvas_resize.cpp`); retrato em
@@ -2084,6 +2090,31 @@ medido**; o log novo mostra.
 
 Não feito: reaproveitar entre traços os ladrilhos já enviados. O envio foi 10 a 14 ms dos 5000 px aqui, e exige
 que todo escritor de `Tile::Data()` avise a revisão; um esquecido pintaria por cima de pixel velho.
+
+### 3.23 Primeiro traço em folha vazia pela placa (2026-12-23)
+
+Segundo log de Windows + NVIDIA (RTX 5060). O primeiro traço em folha nova custava muito mais que os
+seguintes: 2600 px, 1712 ms de motor contra 237 no traço seguinte de área parecida; 5000 px em 9999², 4290 ms
+contra 917. Dá ~21 ms **por carimbo** no caso maior. (O "~0 por carimbo" de §3.22 vale para folha já pintada: os
+três primeiros traços daquele log tinham ficado fora do ajuste.) O preparo de 372 ms do primeiro traço de todos
+repete o de §3.22.
+
+**Causa:** com a camada residente a tinta fica só na placa e a memória dos ladrilhos segue vazia até soltar.
+`CollectDabTileWorkItems` perguntava `IsCompletelyTransparent` de cada ladrilho em todo carimbo, e em ladrilho
+vazio isso lê os 256 KB (~100 MB por carimbo de 5000 px). A resposta também estava errada: "vazio" era o estado
+de antes do traço, e o Desfoque a usa para pular ladrilho.
+
+**Correção:** no traço pela placa, ladrilho que o traço já tocou conta como cheio, sem olhar (`tiles_behind`).
+No processador nada muda.
+
+RX 9070 XT, `stroke_window_probe 9999 12 placa vazia`, Óleo Real de 5000 px, duas rodadas alternadas:
+
+| | motor por evento | evento inteiro |
+|---|---|---|
+| zoom 10% | 12,2 → 2,0 ms | 31,1 → 22,3 ms |
+| zoom 100% | 12,0 → 1,9 ms | 22,4 → 13,2 ms |
+
+O ganho na NVIDIA não foi medido. Teste: `GpuDab`, "folha vazia".
 
 ### P0 — Extrair `GpuContext` comum
 

@@ -17,8 +17,9 @@
 // `pilha`: a camada riscada tem máscara e uma camada de Multiplicar por cima.
 // `superficie`: "carimbo e vista" desenha direto na janela (F64b), sem voltar para a memória.
 // `placa`: mede só "carimbo e vista", para repetir sem esperar o processador.
+// `vazia`: a folha começa sem nada pintado, como num desenho novo.
 // `frio`: não compila os programas da placa antes, como o DRAW faz ao abrir; mostra o 1º traço sem isso.
-// Uso: stroke_window_probe [lado_da_folha] [eventos] [pilha] [superficie] [placa] [frio]   (padrão 9999 e 12; a folha 9999² pede ~2 GB)
+// Uso: stroke_window_probe [lado_da_folha] [eventos] [pilha] [superficie] [placa] [frio] [vazia]   (padrão 9999 e 12; a folha 9999² pede ~2 GB)
 #include "../src/brush/brush_engine.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
@@ -68,8 +69,11 @@ double Median(std::vector<double> samples) {
     return samples.empty() ? 0.0 : samples[samples.size() / 2];
 }
 
-std::shared_ptr<Canvas> MakeSheet(int side) {
+std::shared_ptr<Canvas> MakeSheet(int side, bool empty) {
     auto canvas = std::make_shared<Canvas>(side, side, 300.0);
+    if (empty) {
+        return canvas;
+    }
     Layer* layer = canvas->ActiveLayer();
     for (int ty = 0; ty * Tile::SIZE < side; ++ty) {
         for (int tx = 0; tx * Tile::SIZE < side; ++tx) {
@@ -166,8 +170,8 @@ void AddStack(Canvas& canvas) {
     canvas.SetActiveLayerIndex(painted_index);
 }
 
-EventTimes Paint(int side, double size, int events, double zoom, bool stack) {
-    const std::shared_ptr<Canvas> canvas = MakeSheet(side);
+EventTimes Paint(int side, double size, int events, double zoom, bool stack, bool empty) {
+    const std::shared_ptr<Canvas> canvas = MakeSheet(side, empty);
     if (stack) {
         AddStack(*canvas);
     }
@@ -266,24 +270,25 @@ int main(int argc, char** argv) {
     const int side = argc > 1 ? std::atoi(argv[1]) : kDefaultSheet;
     const int events = argc > 2 ? std::atoi(argv[2]) : kDefaultEvents;
     const bool stack = asked("pilha");
+    const bool empty = asked("vazia");
     const double fit = std::min(kWindowW / static_cast<double>(side), kWindowH / static_cast<double>(side)) * kFitMargin;
-    std::printf("Oleo Real na tela %dx%d, folha %d x %d cheia (%s), %d eventos, mediana por evento\n", kWindowW,
-                kWindowH, side, side, stack ? "mascara e Multiplicar acima" : "1 camada", events);
+    std::printf("Oleo Real na tela %dx%d, folha %d x %d %s (%s), %d eventos, mediana por evento\n", kWindowW,
+                kWindowH, side, side, empty ? "vazia" : "cheia", stack ? "mascara e Multiplicar acima" : "1 camada", events);
     std::printf("plataforma: %s\n", qPrintable(QGuiApplication::platformName()));
     for (double size : kBrushSizes) {
         for (const double zoom : {fit, 1.0}) {
             std::printf("  %4.0f px, zoom %.0f%%\n", size, zoom * 100);
             if (!asked("placa")) {
                 Gpu::Settings::Configure(false, false);
-                Report("tudo no processador", Paint(side, size, events, zoom, stack));
+                Report("tudo no processador", Paint(side, size, events, zoom, stack, empty));
                 Gpu::Settings::Configure(false, true);
-                Report("carimbo pela placa", Paint(side, size, events, zoom, stack));
+                Report("carimbo pela placa", Paint(side, size, events, zoom, stack, empty));
             }
             Gpu::Settings::Configure(true, true);
             if (GpuDabAccelerator* accelerator = asked("frio") ? nullptr : GpuDabAccelerator::Shared()) {
                 accelerator->WarmUp();
             }
-            Report("carimbo e vista", Paint(side, size, events, zoom, stack));
+            Report("carimbo e vista", Paint(side, size, events, zoom, stack, empty));
         }
     }
     Gpu::Settings::Configure(false, false);

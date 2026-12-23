@@ -340,6 +340,54 @@ void TestHueSliderHoldsOnGray() {
     assert(signals_seen > 0);
 }
 
+// A barra de cada slider mostra a cor que a posição daria, e o clique leva o marcador até ela.
+void TestBarsShowTheColorTheyGive() {
+    std::cout << "[9] barras com cores: pontas certas, clique e arraste..." << std::endl;
+    ColorSlidersWidget widget;
+    widget.resize(kPanelSizes[1]);
+    const Color32 start = kTargets[0];
+    widget.SetColor(start);
+    std::vector<ColorBarSlider*> channels;   // R, G e B, na ordem da aba
+    for (ColorBarSlider* bar : widget.findChildren<ColorBarSlider*>()) {
+        if (bar->maximum() == kChannelMax) {
+            channels.push_back(bar);
+        }
+    }
+    assert(channels.size() == 3);
+    ColorBarSlider& red = *channels[0];
+    assert(red.Stops().first().second == QColor(0, start.g, start.b));
+    assert(red.Stops().last().second == QColor(kChannelMax, start.g, start.b));
+
+    int signals_seen = 0;
+    QObject::connect(&widget, &ColorSlidersWidget::colorChanged, [&](Color32) { ++signals_seen; });
+    red.resize(kPanelSizes[0].width(), red.height());
+    for (const int value : {0, kRedAfter, kChannelMax}) {
+        Click(red, QPointF(red.XForValue(value), red.BarRect().center().y()));
+        assert(red.value() == value && !red.isSliderDown());
+        assert(widget.CurrentColor() == Color32(value, start.g, start.b, 255));
+    }
+    assert(signals_seen == 3);
+    // As outras barras acompanham: o verde agora parte da cor com o vermelho novo.
+    assert(channels[1]->Stops().first().second == QColor(kChannelMax, 0, start.b));
+
+    // Arrastar para fora prende na ponta; sem o botão apertado, mover não muda nada.
+    SendMouse(red, QEvent::MouseButtonPress, QPointF(red.XForValue(kRedAfter), 0));
+    SendMouse(red, QEvent::MouseMove, QPointF(-red.width(), 0));
+    assert(red.value() == 0);
+    SendMouse(red, QEvent::MouseButtonRelease, QPointF(-red.width(), 0));
+    SendMouse(red, QEvent::MouseMove, QPointF(red.XForValue(kRedAfter), 0));
+    assert(red.value() == 0);
+
+    // A saturação vai do cinza à cor cheia; a matiz mostra as cores puras até num cinza.
+    ColorBarSlider& hue = *static_cast<ColorBarSlider*>(FindHsvSliders(widget).h);
+    ColorBarSlider& saturation = *static_cast<ColorBarSlider*>(FindHsvSliders(widget).s);
+    const QGradientStops pure = hue.Stops();
+    widget.SetColor(Color32(128, 128, 128, 255));
+    assert(hue.Stops() == pure && pure.first().second == pure.last().second);
+    assert(saturation.Stops().first().second.saturation() == 0);
+    assert(saturation.Stops().last().second.saturation() == kChannelMax);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -355,7 +403,8 @@ int main(int argc, char** argv) {
     TestSlidersBelowWheel();
     TestShapeSurvivesRestart();
     TestHueSliderHoldsOnGray();
+    TestBarsShowTheColorTheyGive();
 
-    std::cout << "[PASS] ColorWheelShapes: all 8 checks passed." << std::endl;
+    std::cout << "[PASS] ColorWheelShapes: all 9 checks passed." << std::endl;
     return 0;
 }

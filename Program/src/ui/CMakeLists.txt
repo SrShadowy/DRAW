@@ -68,6 +68,7 @@ target_sources(draw_ui PRIVATE
     color/color_wheel_geometry.cpp
     color/color_wheel_paint.cpp
     color/color_wheel_shapes.cpp
+    color/color_bar_slider.cpp
     color/color_sliders_widget.cpp
     color/scratchpad_widget.cpp
     color/color_palette_widget.cpp

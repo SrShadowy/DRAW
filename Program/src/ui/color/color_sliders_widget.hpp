@@ -1,9 +1,9 @@
 #pragma once
 
 #include <QWidget>
-#include <QSlider>
 #include <QSpinBox>
 #include <QTabWidget>
+#include "color_bar_slider.hpp"
 #include "../../core/base/types.hpp"
 
 namespace Draw {
@@ -28,6 +28,8 @@ private:
     void OnHsvSlidersChanged();
     void UpdateUiFromColor();
     void UpdateRgbSlidersFromColor();
+    // Cada barra mostra o que a cor viraria mexendo só naquele componente.
+    void UpdateBarColors();
 
     Color32 current_color_{230, 40, 40, 255};
     bool updating_ = false;
@@ -36,16 +38,16 @@ private:
     int kept_hue_ = 0;
     int kept_saturation_ = 0;
 
-    QSlider* r_slider_ = nullptr;
-    QSlider* g_slider_ = nullptr;
-    QSlider* b_slider_ = nullptr;
+    ColorBarSlider* r_slider_ = nullptr;
+    ColorBarSlider* g_slider_ = nullptr;
+    ColorBarSlider* b_slider_ = nullptr;
     QSpinBox* r_spin_ = nullptr;
     QSpinBox* g_spin_ = nullptr;
     QSpinBox* b_spin_ = nullptr;
 
-    QSlider* h_slider_ = nullptr;
-    QSlider* s_slider_ = nullptr;
-    QSlider* v_slider_ = nullptr;
+    ColorBarSlider* h_slider_ = nullptr;
+    ColorBarSlider* s_slider_ = nullptr;
+    ColorBarSlider* v_slider_ = nullptr;
     QSpinBox* h_spin_ = nullptr;
     QSpinBox* s_spin_ = nullptr;
     QSpinBox* v_spin_ = nullptr;

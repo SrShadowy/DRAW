@@ -4,6 +4,7 @@
 // a placa repetida dá sempre o mesmo documento, e um pincel que o acelerador não aceita sai igual
 // ao de sempre. Sem OpenGL na plataforma o teste confere só essa última parte.
 #include "../src/brush/brush_engine.hpp"
+#include "../src/brush/brush_ink_dynamics.hpp"
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/ui/gpu/gpu_context.hpp"
 #include "../src/ui/gpu/gpu_dab_accelerator.hpp"
@@ -24,6 +25,7 @@
 #include <functional>
 #include <iostream>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 using namespace Draw;
@@ -462,6 +464,47 @@ void TestBlurEdge(Harness& h) {
     std::cout << "Teste Desfoque na borda de area nunca pintada: dentro da tolerancia propria. OK\n";
 }
 
+// Folha nova: durante o traço residente a tinta só está na placa e os ladrilhos da memória seguem
+// vazios. O motor não pode tomá-los por vazios (o carimbo seguinte sumiria) nem varrê-los de novo.
+void TestEmptySheet(Harness& h) {
+    const auto paint = [&](const BrushParams& params, bool dot, DabAccelerator* accelerator, GpuDabAccelerator* resident) {
+        Canvas canvas(kSheet, kSheet, 300.0);
+        if (dot) {   // um ladrilho pintado no começo do traço: o Desfoque o espalha para os vazios
+            const StrokePoint start = PointAt(0);
+            Tile* tile = canvas.ActiveLayer()->Grid().GetOrCreateTile(static_cast<int32_t>(start.pos.x) / Tile::SIZE,
+                                                                      static_cast<int32_t>(start.pos.y) / Tile::SIZE);
+            std::fill_n(tile->Data(), Tile::PIXEL_COUNT, Color32(200, 40, 90, 255));
+        }
+        return PaintOn(canvas, params, accelerator, resident, PointAt, kStrokePoints);
+    };
+    const std::vector<uint8_t> blank(h.before.size(), 0);
+    for (const double size : {120.0, 900.0}) {   // carimbo pequeno e o que reparte a memória entre threads
+        const Result by_cpu = paint(OilReal(size), false, nullptr, nullptr);
+        const Result by_step = paint(OilReal(size), false, &h.gpu, nullptr);
+        const Result kept = paint(OilReal(size), false, &h.gpu, &h.gpu);
+        assert(kept.resident && kept.pixels == by_step.pixels);
+        const Diff diff = Compare(by_cpu.pixels, kept.pixels, blank);
+        std::cout << "  Oleo Real de " << size << " px em folha vazia: " << diff.touched << " pixels, media " << diff.mean
+                  << ", maxima " << diff.max << "\n";
+        assert(diff.touched > 0 && diff.mean < kMaxMeanDiff && diff.max <= kMaxChannelDiff);
+    }
+    const Result blur_step = paint(BlurBrush(300), true, &h.gpu, nullptr);
+    const Result blur_kept = paint(BlurBrush(300), true, &h.gpu, &h.gpu);
+    assert(blur_kept.resident && blur_kept.pixels == blur_step.pixels);
+
+    // A regra, sem a placa: ladrilho já tocado e com a memória vazia só é "vazio" se a memória estiver em dia.
+    SparseGrid grid;
+    grid.GetOrCreateTile(0, 0);
+    std::unordered_map<uint64_t, TilePtr> touched{{SparseGrid::MakeKey(0, 0), nullptr}};
+    for (const bool behind : {false, true}) {
+        std::vector<TileWorkItem> work;
+        CollectDabTileWorkItems(BlurBrush(40), grid, Vec2(100, 100), 400, 0, RectI(80, 80, 120, 120), touched, work,
+                                false, behind);
+        assert(work.size() == (behind ? 1u : 0u) && (work.empty() || !work[0].was_empty));
+    }
+    std::cout << "Teste folha vazia: residente igual ao que devolve a cada passo. OK\n";
+}
+
 void TestIdleMemory(Harness& h) {
     // Entre traços o carimbo guarda a camada na placa; devolvida, não segura mais nada, e o
     // traço seguinte sai igual (as texturas são refeitas).
@@ -614,6 +657,7 @@ int main(int argc, char** argv) {
     TestLockedAlphaAndSelection(h);
     TestSelectionEdited(h);
     TestBlurEdge(h);
+    TestEmptySheet(h);
     TestIdleMemory(h);
     TestWarmUp();
     TestLongReadback(h);

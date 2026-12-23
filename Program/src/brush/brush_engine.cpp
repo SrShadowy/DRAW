@@ -209,7 +209,7 @@ bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVa
     // vazio ele não muda pixel nenhum, só deixa ladrilhos transparentes criados).
     const bool deposits_nothing = !accelerated_ && ctx.smudge_accum != nullptr && !smudge_accum_.HasInk();
     CollectDabTileWorkItems(params_, grid, pos, r_outer2, r_inner2, bounds, stroke_old_tiles_, work,
-                            deposits_nothing);
+                            deposits_nothing, /*tiles_behind=*/accelerated_);
     return true;
 }
 
