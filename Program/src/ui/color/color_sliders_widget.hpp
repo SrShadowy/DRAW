@@ -24,10 +24,26 @@ signals:
 private:
     void SetupRgbTab(QWidget* tab);
     void SetupHsvTab(QWidget* tab);
+    void SetupLabTab(QWidget* tab);
+    void SetupCmykTab(QWidget* tab);
+    void SetupGrayTab(QWidget* tab);
+    // Uma linha: letra, barra e caixa de número ligadas entre si. `object_name` identifica a barra.
+    void AddRow(QWidget* tab, const QString& name, const char* object_name, int min_value, int max_value,
+                ColorBarSlider*& slider, QSpinBox*& spin, void (ColorSlidersWidget::*on_changed)());
     void OnRgbSlidersChanged();
     void OnHsvSlidersChanged();
-    void UpdateUiFromColor();
+    void OnLabSlidersChanged();
+    void OnCmykSlidersChanged();
+    void OnGraySliderChanged();
+    // As abas. A que originou a mudança não é recalculada: os sliders dela ficam onde a pessoa os pôs.
+    enum class Tab { None, Rgb, Hsv, Lab, Cmyk, Gray };
+    void ApplyColorFrom(Tab source, Color32 color);
+    void UpdateUiFromColor(Tab source = Tab::None);
     void UpdateRgbSlidersFromColor();
+    void UpdateHsvSlidersFromColor();
+    void UpdateLabSlidersFromColor();
+    void UpdateCmykSlidersFromColor();
+    void UpdateGraySliderFromColor();
     // Cada barra mostra o que a cor viraria mexendo só naquele componente.
     void UpdateBarColors();
 
@@ -51,6 +67,25 @@ private:
     QSpinBox* h_spin_ = nullptr;
     QSpinBox* s_spin_ = nullptr;
     QSpinBox* v_spin_ = nullptr;
+
+    ColorBarSlider* lab_l_slider_ = nullptr;
+    ColorBarSlider* lab_a_slider_ = nullptr;
+    ColorBarSlider* lab_b_slider_ = nullptr;
+    QSpinBox* lab_l_spin_ = nullptr;
+    QSpinBox* lab_a_spin_ = nullptr;
+    QSpinBox* lab_b_spin_ = nullptr;
+
+    ColorBarSlider* cyan_slider_ = nullptr;
+    ColorBarSlider* magenta_slider_ = nullptr;
+    ColorBarSlider* yellow_slider_ = nullptr;
+    ColorBarSlider* key_slider_ = nullptr;
+    QSpinBox* cyan_spin_ = nullptr;
+    QSpinBox* magenta_spin_ = nullptr;
+    QSpinBox* yellow_spin_ = nullptr;
+    QSpinBox* key_spin_ = nullptr;
+
+    ColorBarSlider* gray_slider_ = nullptr;
+    QSpinBox* gray_spin_ = nullptr;
 };
 
 } // namespace Draw

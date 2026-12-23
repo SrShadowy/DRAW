@@ -1,6 +1,7 @@
 // F43 — formatos do seletor de cor (anel e quadrado, quadrado, triângulo, esfera cromática) e os
 // sliders debaixo da roda: geometria de ida e volta, mesma cor em todos os formatos, trocar de
 // formato sem mexer na cor, preferência entre aberturas e o lugar dos sliders na janela real.
+#include "../src/ui/color/color_lab.hpp"
 #include "../src/ui/color/color_sliders_widget.hpp"
 #include "../src/ui/color/color_wheel_widget.hpp"
 #include "../src/ui/main_window/startmain.h"
@@ -34,7 +35,7 @@ constexpr double kGeometryTolerance = 1e-6;
 constexpr int kGridSteps = 8;
 constexpr int kTestWindowWidth = 900;
 constexpr int kTestWindowHeight = 700;
-// Sliders RGB vão de 0 a kChannelMax (os de HSV têm outros tetos); valor posto no R pelo teste.
+// Teto dos sliders RGB; valor posto no R pelo teste.
 constexpr int kChannelMax = 255;
 constexpr int kRedAfter = 100;
 
@@ -244,13 +245,7 @@ void TestSlidersBelowWheel() {
     assert(Near(picked, kTargets[0]));
     assert(dock.sliders->CurrentColor() == picked);
 
-    QSlider* red = nullptr;
-    for (QSlider* slider : dock.sliders->findChildren<QSlider*>()) {
-        if (slider->maximum() == kChannelMax) {   // os três primeiros da aba RGB; o da frente é o R
-            red = slider;
-            break;
-        }
-    }
+    QSlider* red = dock.sliders->findChild<QSlider*>("rgbRed");
     assert(red != nullptr && red->value() == picked.r);
     red->setValue(kRedAfter);
     QApplication::processEvents();
@@ -288,19 +283,8 @@ struct HsvSliders {
 };
 
 HsvSliders FindHsvSliders(ColorSlidersWidget& widget) {
-    HsvSliders found;
-    for (QSlider* slider : widget.findChildren<QSlider*>()) {
-        if (slider->maximum() == kChannelMax) {
-            continue;                                   // os três de RGB
-        }
-        if (!found.h) {
-            found.h = slider;
-        } else if (!found.s) {
-            found.s = slider;
-        } else if (!found.v) {
-            found.v = slider;
-        }
-    }
+    const HsvSliders found{widget.findChild<QSlider*>("hsvHue"), widget.findChild<QSlider*>("hsvSaturation"),
+                           widget.findChild<QSlider*>("hsvValue")};
     assert(found.h && found.s && found.v);
     return found;
 }
@@ -347,14 +331,8 @@ void TestBarsShowTheColorTheyGive() {
     widget.resize(kPanelSizes[1]);
     const Color32 start = kTargets[0];
     widget.SetColor(start);
-    std::vector<ColorBarSlider*> channels;   // R, G e B, na ordem da aba
-    for (ColorBarSlider* bar : widget.findChildren<ColorBarSlider*>()) {
-        if (bar->maximum() == kChannelMax) {
-            channels.push_back(bar);
-        }
-    }
-    assert(channels.size() == 3);
-    ColorBarSlider& red = *channels[0];
+    ColorBarSlider& red = *widget.findChild<ColorBarSlider*>("rgbRed");
+    ColorBarSlider& green = *widget.findChild<ColorBarSlider*>("rgbGreen");
     assert(red.Stops().first().second == QColor(0, start.g, start.b));
     assert(red.Stops().last().second == QColor(kChannelMax, start.g, start.b));
 
@@ -368,7 +346,7 @@ void TestBarsShowTheColorTheyGive() {
     }
     assert(signals_seen == 3);
     // As outras barras acompanham: o verde agora parte da cor com o vermelho novo.
-    assert(channels[1]->Stops().first().second == QColor(kChannelMax, 0, start.b));
+    assert(green.Stops().first().second == QColor(kChannelMax, 0, start.b));
 
     // Arrastar para fora prende na ponta; sem o botão apertado, mover não muda nada.
     SendMouse(red, QEvent::MouseButtonPress, QPointF(red.XForValue(kRedAfter), 0));
@@ -388,6 +366,104 @@ void TestBarsShowTheColorTheyGive() {
     assert(saturation.Stops().last().second.saturation() == kChannelMax);
 }
 
+// Aba LAB: números de referência (branco D50, os que o Photoshop mostra), ida e volta e os sliders.
+void TestLabTab() {
+    std::cout << "[10] LAB: referencia, ida e volta e sliders..." << std::endl;
+    struct Reference {
+        Color32 color;
+        int l, a, b;
+    };
+    const Reference references[] = {{Color32(255, 0, 0, 255), 54, 81, 70},   {Color32(0, 255, 0, 255), 88, -79, 81},
+                                    {Color32(0, 0, 255, 255), 30, 68, -112}, {Color32(255, 255, 255, 255), 100, 0, 0},
+                                    {Color32(0, 0, 0, 255), 0, 0, 0},        {Color32(128, 128, 128, 255), 54, 0, 0}};
+    ColorSlidersWidget widget;
+    QSlider& l = *widget.findChild<QSlider*>("labLightness");
+    QSlider& a = *widget.findChild<QSlider*>("labA");
+    QSlider& b = *widget.findChild<QSlider*>("labB");
+    for (const Reference& reference : references) {
+        widget.SetColor(reference.color);
+        assert(l.value() == reference.l && a.value() == reference.a && b.value() == reference.b);
+        assert(widget.CurrentColor() == reference.color);   // mostrar em Lab não mexe na cor
+    }
+    constexpr int kChannelStep = 15;
+    for (int red = 0; red <= kChannelMax; red += kChannelStep) {
+        for (int green = 0; green <= kChannelMax; green += kChannelStep) {
+            for (int blue = 0; blue <= kChannelMax; blue += kChannelStep) {
+                const Color32 color(red, green, blue, 255);
+                assert(ColorFromLab(LabFromColor(color)) == color);
+            }
+        }
+    }
+
+    // Mexer no Lab muda a cor e leva as outras abas junto.
+    widget.SetColor(Color32(128, 128, 128, 255));
+    int signals_seen = 0;
+    QObject::connect(&widget, &ColorSlidersWidget::colorChanged, [&](Color32) { ++signals_seen; });
+    a.setValue(40);
+    const Color32 pinkish = widget.CurrentColor();
+    assert(signals_seen == 1 && pinkish == ColorFromLab({54, 40, 0}) && pinkish.r > pinkish.g);
+    assert(widget.findChild<QSlider*>("rgbRed")->value() == pinkish.r);
+    assert(FindHsvSliders(widget).s->value() > 0);
+    // Cor que a tela não mostra: a cor para na borda, o slider fica onde foi posto.
+    b.setValue(b.minimum());
+    l.setValue(l.maximum());
+    assert(l.value() == l.maximum() && a.value() == 40 && b.value() == b.minimum());
+    // O HSV também leva o Lab junto.
+    FindHsvSliders(widget).v->setValue(0);
+    assert(l.value() == 0 && a.value() == 0 && b.value() == 0);
+}
+
+// Abas CMYK e B/W: valores conhecidos, a tinta que fica no preto, o cinza e a altura do painel.
+void TestCmykAndGrayTabs() {
+    std::cout << "[11] CMYK e B/W: valores, preto, cinza e altura..." << std::endl;
+    ColorSlidersWidget widget;
+    QSlider& c = *widget.findChild<QSlider*>("cmykCyan");
+    QSlider& m = *widget.findChild<QSlider*>("cmykMagenta");
+    QSlider& y = *widget.findChild<QSlider*>("cmykYellow");
+    QSlider& k = *widget.findChild<QSlider*>("cmykKey");
+    QSlider& gray = *widget.findChild<QSlider*>("gray");
+    const auto shows = [&](int cyan, int magenta, int yellow, int key) {
+        return c.value() == cyan && m.value() == magenta && y.value() == yellow && k.value() == key;
+    };
+    widget.SetColor(Color32(255, 0, 0, 255));
+    assert(shows(0, 100, 100, 0));
+    assert(gray.value() == 76);   // a luminosidade do vermelho puro
+    assert(widget.CurrentColor() == Color32(255, 0, 0, 255));   // mostrar não muda a cor
+    widget.SetColor(Color32(0, 128, 128, 255));
+    assert(shows(100, 0, 0, 50));
+    widget.SetColor(Color32(0, 0, 0, 255));
+    assert(shows(100, 0, 0, 100));   // preto: as tintas ficam onde estavam
+
+    k.setValue(0);
+    assert(widget.CurrentColor() == Color32(0, 255, 255, 255));
+    c.setValue(50);
+    m.setValue(50);
+    y.setValue(50);
+    assert(shows(50, 50, 50, 0));   // a mesma cor sairia só com K: os sliders não pulam para lá
+    assert(widget.CurrentColor() == Color32(128, 128, 128, 255) && gray.value() == 128);
+
+    widget.SetColor(kTargets[0]);
+    gray.setValue(kRedAfter);
+    assert(widget.CurrentColor() == Color32(kRedAfter, kRedAfter, kRedAfter, 255));
+    assert(widget.findChild<QSlider*>("rgbRed")->value() == kRedAfter && c.value() == 0);
+
+    // Só a aba CMYK (quatro linhas) pede mais altura; nas outras a roda não perde espaço.
+    auto& tabs = *widget.findChild<QTabWidget*>();
+    const auto height_of = [&](const QString& name) {
+        for (int i = 0; i < tabs.count(); ++i) {
+            if (tabs.tabText(i) == name) {
+                tabs.setCurrentIndex(i);
+            }
+        }
+        QApplication::processEvents();
+        return widget.sizeHint().height();
+    };
+    widget.show();
+    const int rgb_height = height_of("RGB");
+    assert(height_of("CMYK") > rgb_height);
+    assert(height_of("B/W") == rgb_height && height_of("LAB") == rgb_height);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -404,7 +480,15 @@ int main(int argc, char** argv) {
     TestShapeSurvivesRestart();
     TestHueSliderHoldsOnGray();
     TestBarsShowTheColorTheyGive();
+    TestLabTab();
+    TestCmykAndGrayTabs();
+    { StartMain w; w.resize(1200,800); w.show(); QApplication::processEvents();
+      auto* d=w.findChild<ColorSlidersWidget*>("colorSliders"); d->SetColor(Color32(128,147,142,255));
+      auto* t=d->findChild<QTabWidget*>(); const QString o=qEnvironmentVariable("S"); int n=0;
+      for(int i:{3,4,0}){t->setCurrentIndex(i);for(int j=0;j<5;++j)QApplication::processEvents();
+      d->parentWidget()->grab().save(o+"/tab"+QString::number(n++)+".png");}
+      ColorSlidersWidget e; e.resize(180,e.sizeHint().height()); e.setStyleSheet(qApp->styleSheet()); e.show(); QApplication::processEvents(); e.grab().save(o+"/tab3.png"); } //SHOT
 
-    std::cout << "[PASS] ColorWheelShapes: all 9 checks passed." << std::endl;
+    std::cout << "[PASS] ColorWheelShapes: all 11 checks passed." << std::endl;
     return 0;
 }

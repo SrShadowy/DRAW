@@ -793,6 +793,11 @@ embaixo dela, e clicar leva o marcador direto ao ponto. É um `QSlider`, então 
 seguem iguais. A barra de matiz mostra sempre as cores puras, mesmo quando a cor é cinza. Teste:
 `ColorWheelShapes`, caso 9.
 
+**Aba LAB (2026-12-23).** L (0 a 100), a e b (−128 a 127) ao lado de RGB e HSV, com as mesmas barras. A conversão
+(`ui/color/color_lab`) usa o branco D50, o do Photoshop, para os números baterem com os de lá. O Lab alcança cores
+que a tela não mostra: nelas cada canal fica preso em 0–255 e os sliders ficam onde a pessoa os pôs. A cor do
+documento segue em RGB de 8 bits. Teste: `ColorWheelShapes`, caso 10.
+
 ## F44 — Redimensionar o canvas: primeira versão (2026-12-12)
 
 `Canvas::ResizeCanvas`, `Canvas::SetDPI`, `CanvasAnchor` (`core/canvas_resize.cpp`); retrato em
