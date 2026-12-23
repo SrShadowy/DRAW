@@ -482,12 +482,6 @@ int main(int argc, char** argv) {
     TestBarsShowTheColorTheyGive();
     TestLabTab();
     TestCmykAndGrayTabs();
-    { StartMain w; w.resize(1200,800); w.show(); QApplication::processEvents();
-      auto* d=w.findChild<ColorSlidersWidget*>("colorSliders"); d->SetColor(Color32(128,147,142,255));
-      auto* t=d->findChild<QTabWidget*>(); const QString o=qEnvironmentVariable("S"); int n=0;
-      for(int i:{3,4,0}){t->setCurrentIndex(i);for(int j=0;j<5;++j)QApplication::processEvents();
-      d->parentWidget()->grab().save(o+"/tab"+QString::number(n++)+".png");}
-      ColorSlidersWidget e; e.resize(180,e.sizeHint().height()); e.setStyleSheet(qApp->styleSheet()); e.show(); QApplication::processEvents(); e.grab().save(o+"/tab3.png"); } //SHOT
 
     std::cout << "[PASS] ColorWheelShapes: all 11 checks passed." << std::endl;
     return 0;

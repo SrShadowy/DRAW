@@ -65,6 +65,37 @@ constexpr int kHueStopDeg = 60;
     return static_cast<int>(std::lround(static_cast<double>(part) * kPercentMax / whole));
 }
 
+// O QTabWidget reserva a altura da aba mais alta. O CMYK tem uma linha a mais que as outras: aqui ela
+// só ocupa espaço (que sai da roda de cores) com a aba dele aberta. A primeira aba dá a altura mínima.
+class ColorModelTabs : public QTabWidget {
+public:
+    explicit ColorModelTabs(QWidget* parent) : QTabWidget(parent) {
+        connect(this, &QTabWidget::currentChanged, this, [this] { updateGeometry(); });
+    }
+
+    [[nodiscard]] QSize sizeHint() const override {
+        return WithoutHiddenRows(QTabWidget::sizeHint(), &QWidget::sizeHint);
+    }
+
+    [[nodiscard]] QSize minimumSizeHint() const override {
+        return WithoutHiddenRows(QTabWidget::minimumSizeHint(), &QWidget::minimumSizeHint);
+    }
+
+private:
+    [[nodiscard]] QSize WithoutHiddenRows(QSize size, QSize (QWidget::*hint)() const) const {
+        if (count() == 0) {
+            return size;
+        }
+        int tallest = 0;
+        for (int i = 0; i < count(); ++i) {
+            tallest = std::max(tallest, (widget(i)->*hint)().height());
+        }
+        const int shown = std::max((widget(0)->*hint)().height(), (currentWidget()->*hint)().height());
+        size.rheight() -= tallest - shown;
+        return size;
+    }
+};
+
 void AddTabLayout(QWidget* tab) {
     auto* layout = new QVBoxLayout(tab);
     layout->setContentsMargins(kTabMarginPx, kTabMarginPx, kTabMarginPx, kTabMarginPx);
@@ -84,7 +115,7 @@ ColorSlidersWidget::ColorSlidersWidget(QWidget* parent)
         panel_m.brush_grid_margin_px);
     main_layout->setSpacing(panel_m.brush_grid_spacing_px);
 
-    auto* tabs = new QTabWidget(this);
+    auto* tabs = new ColorModelTabs(this);
     tabs->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::ColorSlidersTabsStyle());
 
     auto* rgb_tab = new QWidget();
@@ -101,20 +132,11 @@ ColorSlidersWidget::ColorSlidersWidget(QWidget* parent)
 
     auto* cmyk_tab = new QWidget();
     SetupCmykTab(cmyk_tab);
-    const int cmyk_index = tabs->addTab(cmyk_tab, "CMYK");
+    tabs->addTab(cmyk_tab, "CMYK");
 
     auto* gray_tab = new QWidget();
     SetupGrayTab(gray_tab);
     tabs->addTab(gray_tab, "B/W");
-
-    // O CMYK tem uma linha a mais: ela só ocupa espaço (que sai da roda) com a aba dele aberta.
-    const auto fit_height = [tabs, cmyk_tab, cmyk_index](int index) {
-        const auto vertical = index == cmyk_index ? QSizePolicy::Preferred : QSizePolicy::Ignored;
-        cmyk_tab->setSizePolicy(QSizePolicy::Preferred, vertical);
-        tabs->updateGeometry();
-    };
-    connect(tabs, &QTabWidget::currentChanged, this, fit_height);
-    fit_height(tabs->currentIndex());
 
     main_layout->addWidget(tabs);
     // Fica debaixo da roda de cores: ocupa só a altura das três linhas, o resto é da roda.

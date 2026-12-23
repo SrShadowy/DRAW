@@ -798,6 +798,12 @@ seguem iguais. A barra de matiz mostra sempre as cores puras, mesmo quando a cor
 que a tela não mostra: nelas cada canal fica preso em 0–255 e os sliders ficam onde a pessoa os pôs. A cor do
 documento segue em RGB de 8 bits. Teste: `ColorWheelShapes`, caso 10.
 
+**Abas CMYK e B/W (2026-12-23).** O CMYK sai da conta direta sobre o RGB, sem perfil de impressão (ICC): serve
+para escolher cor, e os números não são os do Photoshop. No preto as tintas C, M e Y ficam onde estavam. O B/W é
+uma barra só, de 0 a 255; numa cor ele mostra a luminosidade (`BlendMath::Luma`), e mexer nele troca a cor pelo
+cinza. A linha a mais do CMYK só tira altura da roda com a aba dele aberta (`ColorModelTabs`). A aba em que a
+pessoa mexe não é recalculada; as outras acompanham. Teste: `ColorWheelShapes`, caso 11.
+
 ## F44 — Redimensionar o canvas: primeira versão (2026-12-12)
 
 `Canvas::ResizeCanvas`, `Canvas::SetDPI`, `CanvasAnchor` (`core/canvas_resize.cpp`); retrato em
