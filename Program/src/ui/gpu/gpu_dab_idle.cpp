@@ -2,10 +2,14 @@
 
 
 #if QT_CONFIG(opengl)
+#include "../../core/base/logger.hpp"
 #include "gpu_context.hpp"
+
+#include <QElapsedTimer>
 #endif
 
-// GpuDabAccelerator: devolver a memória de vídeo que o carimbo guarda entre traços.
+// GpuDabAccelerator: o que acontece fora do traço — preparar os programas antes do primeiro e
+// devolver a memória de vídeo que o carimbo guarda entre um e outro.
 // Separado de gpu_dab_accelerator.cpp (teto G5).
 
 namespace Draw {
@@ -23,6 +27,19 @@ GpuDabAccelerator::GpuDabAccelerator() : state_(std::make_unique<State>()) {
 
 GpuDabAccelerator::~GpuDabAccelerator() { Gpu::Context::RemoveReclaimer(this); }
 
+void GpuDabAccelerator::WarmUp() {
+    State& s = *state_;
+    if (s.programs_tried || s.session.InSession() || !s.session.Attach()) {
+        return;
+    }
+    QElapsedTimer clock;
+    clock.start();
+    const bool ready = s.EnsurePrograms() && s.EnsureTipSumProgram();
+    s.session.WarmUpResident();
+    LOG_INFO("GPU", "Programas da pincelada {} em {} ms", ready ? "prontos" : "recusados pela placa",
+             clock.elapsed());
+}
+
 void GpuDabAccelerator::ReleaseIdleMemory() {
     State& s = *state_;
     s.idle_timer.stop();
@@ -39,6 +56,7 @@ void GpuDabAccelerator::ReleaseIdleMemory() {
 GpuDabAccelerator::GpuDabAccelerator() : state_(std::make_unique<State>()) {}
 GpuDabAccelerator::~GpuDabAccelerator() = default;
 void GpuDabAccelerator::ReleaseIdleMemory() {}
+void GpuDabAccelerator::WarmUp() {}
 
 #endif // QT_CONFIG(opengl)
 

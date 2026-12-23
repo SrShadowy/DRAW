@@ -9,15 +9,19 @@
 
 namespace Draw {
 
-bool GpuDabAccelerator::State::EnsureTipSum() {
-    if (!tip_sum.empty()) {
-        return true;
-    }
+bool GpuDabAccelerator::State::EnsureTipSumProgram() {
     if (tip_sum_program == 0) {
         tip_sum_program = session.GlContext()->BuildProgram(GpuDab::kFullVertexShader, GpuDab::kTipSumFragment);
         tip_sum_uniforms = Gpu::Uniforms(session.Gl(), tip_sum_program);
     }
-    if (tip_sum_program == 0) {
+    return tip_sum_program != 0;
+}
+
+bool GpuDabAccelerator::State::EnsureTipSum() {
+    if (!tip_sum.empty()) {
+        return true;
+    }
+    if (!EnsureTipSumProgram()) {
         return false;
     }
     // Do lado do patch até 1×1, dividindo por kTipSumFactor a cada nível (arredondado para cima).

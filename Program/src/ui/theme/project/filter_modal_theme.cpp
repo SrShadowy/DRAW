@@ -23,6 +23,7 @@ QString BuildDialogStyle(const ThemeSpec& spec) {
           QString::number(ty.base_font_px));
 
     const QString group_rule = ThemeFields::BuildGroupBoxStyle(spec);
+    const QString checkbox_rule = ThemeFields::BuildCheckBoxStyle(spec);
     const QString slider_rule = ThemeFields::BuildFilterSliderStyle(spec);
 
     const QString spin_rule = QString(
@@ -58,7 +59,8 @@ QString BuildDialogStyle(const ThemeSpec& spec) {
           c.border.control,
           c.brand.secondary_action_hover);
 
-    return dialog_rule + group_rule + slider_rule + spin_rule + ok_button_rule + cancel_button_rule;
+    return dialog_rule + group_rule + checkbox_rule + slider_rule + spin_rule + ok_button_rule +
+           cancel_button_rule;
 }
 
 void Apply(QDialog* dialog, const ThemeSpec& spec) {

@@ -72,6 +72,7 @@ struct GpuDabAccelerator::State {
     const Layer* resident_layer = nullptr;
 
     [[nodiscard]] bool EnsurePrograms();
+    [[nodiscard]] bool EnsureTipSumProgram();
     [[nodiscard]] bool EnsurePatch(int32_t extent);
     // Tudo que o traço vai pedir à placa, criado antes do primeiro carimbo: um carimbo recusado no
     // meio seria tinta que some. false = o traço inteiro fica no processador.

@@ -4,6 +4,7 @@
 #include "gpu_handles.hpp"
 #include "gpu_status.hpp"
 #include "gpu_surface_target.hpp"
+#include "gpu_tile_readback.hpp"
 #include "../../core/canvas/view_state.hpp"
 #include "../../core/tiles/sparse_grid.hpp"
 
@@ -101,6 +102,9 @@ public:
     // próxima operação as cria de novo. Pede o contexto corrente.
     void ReleaseIdle();
 
+    // Liga a sessão ao contexto da placa, sem abrir operação (para preparar programas antes do 1º
+    // traço). false = não há placa utilizável ou a chamada vem de outra thread.
+    [[nodiscard]] bool Attach();
     [[nodiscard]] bool MakeCurrent();
     [[nodiscard]] Context* GlContext() noexcept { return context_; }
     [[nodiscard]] QOpenGLExtraFunctions* Gl() noexcept { return gl_; }
@@ -133,6 +137,8 @@ public:
     // Camada residente (docs/GPU.md, "Camada residente"): a tela passa a ler `layer` direto da
     // placa e os ladrilhos só voltam em Flush/End. false = a placa não pôde mostrá-la.
     bool BeginResident(const Canvas& canvas, const Layer& layer);
+    // Compila os programas da camada residente. Pede o contexto corrente (Attach).
+    void WarmUpResident();
     [[nodiscard]] bool IsResident() const noexcept { return resident_; }
     void PaintResidentOver(QPainter& painter, const Canvas& canvas, const ViewState& view, QSize logical_size,
                            const QRect& screen_rect);
@@ -164,8 +170,8 @@ private:
     Framebuffer pixel_target_;
     Box pending_;                                          // o que a placa pintou e os ladrilhos ainda não têm
     std::unordered_map<uint64_t, TileRegion> ahead_;
-    std::vector<uint8_t> readback_;
-    std::vector<const TileRegion*> copy_list_;             // os ladrilhos de uma volta, para a cópia em paralelo
+    TileReadback readback_;
+    std::vector<const TileRegion*> copy_list_;             // os ladrilhos de uma volta, para a leitura
     bool resident_ = false;
     std::unique_ptr<GpuStrokeView> stroke_view_;
 };

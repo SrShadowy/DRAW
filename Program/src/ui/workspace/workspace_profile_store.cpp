@@ -1,4 +1,5 @@
 #include "workspace_profile_store.hpp"
+#include "../../io/background_save.hpp"
 #include <QDir>
 #include <QStandardPaths>
 
@@ -6,6 +7,8 @@ namespace Draw {
 
 WorkspaceProfileStore::WorkspaceProfileStore(QObject* parent)
     : QObject(parent) {}
+
+WorkspaceProfileStore::~WorkspaceProfileStore() { BackgroundSave::Shared().Wait(); }
 
 bool WorkspaceProfileStore::Initialize(const QString& data_dir, const LayoutSnapshot& default_layout) {
     QString dir_path = data_dir;
@@ -18,6 +21,7 @@ bool WorkspaceProfileStore::Initialize(const QString& data_dir, const LayoutSnap
     }
     path_ = dir.filePath(kWorkspaceStoreFileName);
 
+    BackgroundSave::Shared().Wait();
     WorkspaceStoreData loaded;
     const bool from_disk = WorkspaceProfileIO::Load(path_.toStdString(), loaded);
     data_ = from_disk ? std::move(loaded) : WorkspaceStoreData{};
@@ -58,7 +62,12 @@ bool WorkspaceProfileStore::UpdateProfile(uint32_t index, const LayoutSnapshot& 
     WorkspaceProfile& profile = data_.profiles[index];
     profile.layout = layout;
     profile.visible_components = visible_components;
-    Commit();
+    // Acompanha o layout, que é gravado durante o uso (trocar de cor, mexer num painel): em segundo plano.
+    if (!path_.isEmpty()) {
+        const std::string path = path_.toStdString();
+        BackgroundSave::Shared().Post(path, [path, data = data_]() { WorkspaceProfileIO::Save(path, data); });
+    }
+    emit profilesChanged();
     return true;
 }
 
@@ -115,6 +124,7 @@ void WorkspaceProfileStore::SaveNow() {
     if (path_.isEmpty()) {
         return;
     }
+    BackgroundSave::Shared().Wait();   // uma gravação atrasada não pode passar por cima desta
     WorkspaceProfileIO::Save(path_.toStdString(), data_);
 }
 

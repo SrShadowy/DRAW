@@ -129,6 +129,12 @@ target_include_directories(gesture_window_probe PRIVATE ${DRAW_SRC})
 target_link_libraries(gesture_window_probe PRIVATE draw_ui)
 set_target_properties(gesture_window_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 
+# Sonda de medição da troca de cor na janela inteira (não é teste do CTest): o clique e as paradas depois dele.
+add_executable(color_change_probe color_change_probe.cpp)
+target_include_directories(color_change_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(color_change_probe PRIVATE draw_ui)
+set_target_properties(color_change_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+
 # Sonda de medição da tela (não é teste do CTest): montar a vista do canvas pelo caminho de sempre
 # contra a placa de vídeo (CanvasGpuView), com a diferença entre as duas imagens.
 add_executable(view_bench_probe view_bench_probe.cpp)
@@ -176,6 +182,7 @@ add_test(NAME ProbesSmoke COMMAND ${CMAKE_COMMAND}
     -DPROBE_MOVE_BENCH=$<TARGET_FILE:move_bench_probe>
     -DPROBE_MOVE_WINDOW=$<TARGET_FILE:move_window_probe>
     -DPROBE_GESTURE_WINDOW=$<TARGET_FILE:gesture_window_probe>
+    -DPROBE_COLOR_CHANGE=$<TARGET_FILE:color_change_probe>
     -DPROBE_LIQUIFY_BENCH=$<TARGET_FILE:liquify_bench_probe>
     -DPROBE_COOP_COMMIT_SIZE=$<TARGET_FILE:coop_commit_size_probe>
     -DPROBE_COOP_DETERMINISM=$<TARGET_FILE:coop_determinism_probe>

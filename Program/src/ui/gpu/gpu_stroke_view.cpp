@@ -132,6 +132,14 @@ bool GpuStrokeView::Begin(const Canvas& canvas, const Layer& layer, uint64_t hel
                              : s.stack.Begin(*context, canvas, s.sandwich) && s.composed.Ensure(*context);
 }
 
+void GpuStrokeView::WarmUp(Gpu::Context& context) {
+    State& s = *state_;
+    s.context = &context;
+    s.gl = context.Gl();
+    (void)s.EnsureProgram();   // se falhar, Begin recusa o traço residente com o mesmo resultado
+    (void)s.composed.Ensure(context);
+}
+
 void GpuStrokeView::End() {
     State& s = *state_;
     if (s.context && s.gl && s.context->MakeCurrent()) {
@@ -165,6 +173,7 @@ struct GpuStrokeView::State {};
 GpuStrokeView::GpuStrokeView() : state_(std::make_unique<State>()) {}
 GpuStrokeView::~GpuStrokeView() = default;
 bool GpuStrokeView::Begin(const Canvas&, const Layer&, uint64_t) { return false; }
+void GpuStrokeView::WarmUp(Gpu::Context&) {}
 void GpuStrokeView::End() {}
 bool GpuStrokeView::PaintOver(QPainter&, const Canvas&, const ViewState&, QSize, const QRect&, const ResidentLayer&) {
     return false;

@@ -169,6 +169,7 @@ target_sources(draw_ui PRIVATE
     gpu/gpu_context.cpp
     gpu/gpu_devices.cpp
     gpu/gpu_layer_session.cpp
+    gpu/gpu_tile_readback.cpp
     gpu/gpu_selection_mask.cpp
     gpu/gpu_stack_tiles.cpp
     gpu/gpu_stroke_view.cpp

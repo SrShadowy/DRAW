@@ -9,17 +9,21 @@
 //   compor   = composição dos ladrilhos sujos (processador)
 //   pintar   = o resto da repintura (conteúdo, sobreposições; com a camada residente, também a
 //              espera pela placa terminar os carimbos do evento)
+//   pior     = o evento mais demorado do traço (a mediana esconde a travada)
+//   começo   = do encostar da caneta até a tela repintar (programas, texturas e o 1º carimbo)
 //   arrastar = um passo de arrastar a tela, antes do traço, até repintar
 //   soltar   = do soltar da caneta até a tela repintar (com a camada residente, a volta dos pixels)
 //
 // `pilha`: a camada riscada tem máscara e uma camada de Multiplicar por cima.
 // `superficie`: "carimbo e vista" desenha direto na janela (F64b), sem voltar para a memória.
 // `placa`: mede só "carimbo e vista", para repetir sem esperar o processador.
-// Uso: stroke_window_probe [lado_da_folha] [eventos] [pilha] [superficie] [placa]   (padrão 9999 e 12; a folha 9999² pede ~2 GB)
+// `frio`: não compila os programas da placa antes, como o DRAW faz ao abrir; mostra o 1º traço sem isso.
+// Uso: stroke_window_probe [lado_da_folha] [eventos] [pilha] [superficie] [placa] [frio]   (padrão 9999 e 12; a folha 9999² pede ~2 GB)
 #include "../src/brush/brush_engine.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/gpu/gpu_context.hpp"
+#include "../src/ui/gpu/gpu_dab_accelerator.hpp"
 #include "../src/ui/gpu/gpu_status.hpp"
 #include "../src/ui/gpu/gpu_surface_setup.hpp"
 #include "event_wait.hpp"
@@ -123,6 +127,7 @@ struct EventTimes {
     bool stamp_on_gpu = false;
     bool view_on_gpu = false;
     bool resident = false;
+    double press_ms = 0;
     double release_ms = 0;
     double release_engine_ms = 0;   // fim do traço: volta dos pixels, histórico e composição
     double release_paint_ms = 0;    // repintura da tela inteira
@@ -197,8 +202,11 @@ EventTimes Paint(int side, double size, int events, double zoom, bool stack) {
     }
     widget.SetViewportPan(Vec2(0, 0));
     QApplication::processEvents();
+    const auto press0 = Clock::now();
     Send(widget, QEvent::MouseButtonPress, start, Qt::LeftButton);
     QApplication::processEvents();
+    FinishGpu();
+    times.press_ms = Ms(press0, Clock::now());
     for (int i = 1; i <= events; ++i) {
         widget.ResetCounters();
         const QPointF pos(start.x() + i * step_px, start.y() + 4.0 * std::sin(i * 0.9));
@@ -241,8 +249,8 @@ void Report(const char* label, const EventTimes& t) {
     const double engine = Median(t.engine_ms);
     const double composite = Median(t.composite_ms);
     const double paint = Median(t.paint_ms);
-    std::printf("    %-22s evento %7.1f ms | motor %7.1f | compor %6.1f | pintar %6.1f | soltar %7.1f (fim %.1f, tela %.1f, placa %.1f%s) | arrastar %5.1f ms   [carimbo %s%s, vista %s]\n",
-                label, event, engine, composite, paint, t.release_ms, t.release_engine_ms, t.release_paint_ms,
+    std::printf("    %-22s comeco %6.1f | evento %7.1f ms (pior %.1f) | motor %7.1f | compor %6.1f | pintar %6.1f | soltar %7.1f (fim %.1f, tela %.1f, placa %.1f%s) | arrastar %5.1f ms   [carimbo %s%s, vista %s]\n",
+                label, t.press_ms, event, *std::max_element(t.event_ms.begin(), t.event_ms.end()), engine, composite, paint, t.release_ms, t.release_engine_ms, t.release_paint_ms,
                 t.release_gpu_ms, t.release_deferred ? ", adiada" : "", Median(t.pan_ms), t.stamp_on_gpu ? "placa" : "proc.",
                 t.resident ? " + camada residente" : "", t.view_on_gpu ? "placa" : "proc.");
 }
@@ -272,6 +280,9 @@ int main(int argc, char** argv) {
                 Report("carimbo pela placa", Paint(side, size, events, zoom, stack));
             }
             Gpu::Settings::Configure(true, true);
+            if (GpuDabAccelerator* accelerator = asked("frio") ? nullptr : GpuDabAccelerator::Shared()) {
+                accelerator->WarmUp();
+            }
             Report("carimbo e vista", Paint(side, size, events, zoom, stack));
         }
     }

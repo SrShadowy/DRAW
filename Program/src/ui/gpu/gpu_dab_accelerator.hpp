@@ -51,6 +51,9 @@ public:
     void PrepareResident(const Layer* layer) noexcept;
     // O traço em andamento está residente?
     [[nodiscard]] bool IsResident() const noexcept;
+    // Cria o contexto e compila os programas da placa agora, em vez de no 1º traço (o driver leva
+    // centenas de ms na primeira vez). Repetir não custa nada.
+    void WarmUp();
     // Pinta por cima do conteúdo de sempre os ladrilhos em que a placa está à frente da memória.
     // Devolve a memória de vídeo guardada para o próximo traço (a camada, a cópia de trecho, a
     // máscara da seleção). Não faz nada no meio de um traço. Chamado sozinho depois de um tempo

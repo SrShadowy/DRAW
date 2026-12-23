@@ -1209,6 +1209,28 @@ dividem uma entrada do CTest e um processo (lista no `AGENTS.md`). `test_suite_t
 
 ---
 
+## Travada ao trocar de cor: gravações fora da thread da interface (2026-12-23)
+
+Relato de usuário. 250 ms depois de trocar de cor a janela gravava `draw_layout.bin` e `workspaces.bin`, e
+400 ms depois da pausa das recentes, `settings.bin`. Cada um com `fsync` duas vezes e cópia `.bak`, na thread da
+interface: a parada caía em cima do traço seguinte. Mexer em painel, estabilizador e opções do balde pagava o
+mesmo.
+
+- `io/background_save.{hpp,cpp}`: uma fila por processo, sem Qt, em ordem; pedido novo do mesmo arquivo
+  substitui o que ainda espera. O estado é copiado na interface e gravado na outra thread.
+- Quem lê ou grava direto um desses arquivos chama `BackgroundSave::Shared().Wait()` antes, e fechar também
+  espera: a gravação continua atômica e nada se perde ao sair.
+- As ações explícitas (Preferências, criar/renomear/excluir perfil) continuam gravando na hora.
+
+Maior parada depois da troca (`color_change_probe`, janela inteira, build Debug, lista de recentes cheia):
+
+| Disco | antes | depois |
+|---|---|---|
+| SSD (btrfs) | 21 ms, e mais uma de 10 ms | 1 ms |
+| `fsync` atrasado em 30 ms (simulado) | 121 ms, e mais uma de 60 ms | 1 ms |
+
+Não medido no Windows: que era isto o que o usuário sentia é dedução.
+
 ## F64 — GPU (vista, carimbo e camada residente) — histórico (2026-12-21/22)
 
 > Movido de `docs/GPU.md` em 2026-12-22. O guia atual (`docs/GPU.md`) descreve como o código é
@@ -2031,6 +2053,37 @@ Soltar, com a superfície, mediana de três rodadas alternadas, ms (havia um jog
 
 Tentativa descartada: limite de 8 ladrilhos (o da pincelada em segundo plano) deixava os pincéis de 600 e
 1500 px de 5 a 8 ms mais lentos.
+
+### 3.22 Travadas do Óleo Real num Windows com RTX 2060 SUPER (2026-12-23)
+
+Primeiro log de Windows + NVIDIA (build da linha 0.2.27 beta, que ainda se identifica como 0.2.26), folha 9999²:
+
+- **Primeiro Óleo Real:** 331 ms antes de o traço começar, contra ~2 ms nos seguintes. É ali que os programas
+  eram compilados (deduzido: o log não separa).
+- **5000 px:** motor de 230 a 1500 ms por traço. O ajuste sobre 28 traços dá ~0,77 ms por ladrilho tocado e
+  ~0 por carimbo: o custo é mover ladrilhos (cópia do desfazer, envio e volta), não a conta do pincel.
+- O resto do traço (~14 ms por carimbo, com a mão e a tela juntas) o log não separa.
+
+Feito:
+- **Volta dos pixels por blocos (`TileReadback`):** dois PBOs de até 32 MB em rodízio, só com os trechos
+  riscados. Antes ia o retângulo inteiro para um buffer comum (até 400 MB, zerado a cada crescimento e
+  nunca devolvido). Se o bloco falhar, os mesmos trechos são lidos direto para os ladrilhos.
+- **Programas compilados ao abrir** ou ao ligar a opção (`GpuDabAccelerator::WarmUp`).
+- **Log:** "Traço finalizado" diz quanto do motor foi ao soltar, e `[GPU] Programas da pincelada prontos em N ms`.
+
+RX 9070 XT, folha 9999², `offscreen`, build Debug, duas rodadas alternadas, soltar em ms:
+
+| Caso | antes | depois |
+|---|---|---|
+| 600 px, 10% / 100% | 6,2 / 3,9 | 6,1 / 3,0 |
+| 1500 px, 10% / 100% | 35,1 / 24,3 | 20,3 / 7,9 |
+| 5000 px, 10% / 100% | 125,4 / 71,1 | 92,0 / 48,2 |
+
+Começo do 1º traço sem o cache de programas do driver (folha 2048²): 31 → 5,7 ms. **O ganho na NVIDIA não foi
+medido**; o log novo mostra.
+
+Não feito: reaproveitar entre traços os ladrilhos já enviados. O envio foi 10 a 14 ms dos 5000 px aqui, e exige
+que todo escritor de `Tile::Data()` avise a revisão; um esquecido pintaria por cima de pixel velho.
 
 ### P0 — Extrair `GpuContext` comum
 

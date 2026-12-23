@@ -16,6 +16,7 @@ namespace Draw {
 class Canvas;
 class Layer;
 namespace Gpu {
+class Context;
 struct TileRegion;
 struct SurfaceTarget;
 }
@@ -35,6 +36,9 @@ public:
 
     // Por que este traço NÃO pode ficar residente, ou nullptr se pode.
     [[nodiscard]] static const char* WhyNot(const Canvas& canvas, const Layer& layer, const ViewState& view);
+
+    // Compila os programas da pilha simples (tudo em Normal), para o 1º traço não esperar por eles.
+    void WarmUp(Gpu::Context& context);
 
     // Começo de um traço residente em `layer`. false = a placa recusou (o traço segue não residente).
     // `held_bytes`: a memória de vídeo que o DRAW já segura. A pilha com mesclagem pode pedir várias

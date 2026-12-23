@@ -37,6 +37,7 @@ texturas com o nosso. Não há Vulkan nem `QGraphicsScene`.
 | **Vista pela placa** | `ui/canvas/canvas_gpu_view.{hpp,cpp}`, `canvas_gpu_state.{hpp,cpp}`, `gpu_tile_textures.{hpp,cpp}` |
 | **Canvas como superfície da placa (F64b)** | `ui/canvas/canvas_gpu_surface.{hpp,cpp}` (as duas filhas), `canvas_surface_painter.cpp` (o que vai em cada uma), `ui/gpu/gpu_surface_target.hpp`; preparo antes do `QApplication` em `ui/gpu/gpu_surface_setup.{hpp,cpp}` |
 | **Sessão de camada (comum às ferramentas)** | `ui/gpu/gpu_layer_session.{hpp,cpp}` |
+| **Volta dos pixels aos ladrilhos** | `ui/gpu/gpu_tile_readback.{hpp,cpp}` |
 | **Seleção como máscara na placa** | `ui/gpu/gpu_selection_mask.{hpp,cpp}` |
 | **Camada residente (tela durante o traço)** | `ui/gpu/gpu_stroke_view.{hpp,cpp}`, `gpu_stroke_view_state.hpp`, `gpu_stroke_view_paint.cpp`, `gpu_stack_tiles.{hpp,cpp}`, `gpu_composed_tile.{hpp,cpp}`, `gpu_stroke_shaders.hpp`, `gpu_stack_shader.hpp`; `render/layer_sandwich.{hpp,cpp}` |
 | **Carimbo (famílias e shaders)** | `ui/gpu/gpu_dab_accelerator.{hpp,cpp}`, `gpu_dab_stamp.cpp` (a absorção e o depósito de um carimbo), `gpu_dab_state.{hpp,cpp}`, `gpu_dab_paint.cpp`, `gpu_dab_tip_mix.cpp`, `gpu_dab_idle.cpp`; shaders abaixo |
@@ -114,9 +115,14 @@ ladrilhos tocados, cópias para desfazer e sujeira. A canalização pesada fica 
 2. `CopyBox(box)`: copia a caixa atual para uma textura auxiliar (destino “antes do carimbo”).
 3. `BindLayerTarget()`: a camada vira o alvo do desenho.
 4. `MarkAhead(region)`: registra onde a placa está à frente da memória.
-5. `Flush()`: lê de volta a união pendente (`glReadPixels`) e copia em paralelo para os ladrilhos.
+5. `Flush()`: traz de volta os trechos riscados por blocos de transferência (`Gpu::TileReadback`, dois PBOs em
+   rodízio) e copia em paralelo para os ladrilhos; sem bloco, lê direto para o ladrilho.
 6. `BeginResident` / `PaintResidentOver`: a tela acompanha sem esperar o `Flush` (seção 5).
 7. `ReleaseIdle` / `Textures`: limpeza pedida pelo próprio carimbo (seção 6).
+
+Os programas são compilados por `GpuDabAccelerator::WarmUp`, chamado ao abrir o DRAW e ao aplicar as
+Preferências com a pincelada ligada. Programa novo do carimbo entra em `EnsurePrograms`, ou o primeiro traço
+volta a esperar o driver.
 
 ### 4.1 Famílias e programas
 
@@ -320,7 +326,7 @@ testada.
   “pincelada” e todo o código da placa mora em `ui/gpu/`.
 - **Superfície (F64b)**: ligar a opção só vale por inteiro ao reiniciar. Soltar o traço em 100% custa
   ~2 ms a mais que sem ela: os ladrilhos riscados são reenviados à placa (`done.md` §3.21).
-- **Plataforma**: Windows não executado; placa integrada só pela suíte automática em 610M;
+- **Plataforma**: Windows + NVIDIA (RTX 2060 SUPER) visto só por um log de usuário (`done.md` §3.22); placa integrada só pela suíte automática em 610M;
   conferência a olho e NVIDIA proprietária pendentes. `settings.bin`/coop não mudam por causa da
   GPU.
 - **Falha de memória** é conferida no começo da operação (e no `AssessStroke`), não a cada ladrilho

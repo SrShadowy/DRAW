@@ -24,6 +24,7 @@ class WorkspaceProfileStore : public QObject {
 
 public:
     explicit WorkspaceProfileStore(QObject* parent = nullptr);
+    ~WorkspaceProfileStore() override;   // espera a gravação que estiver a caminho
 
     // Le `workspaces.bin`; ausente/corrompido -> so o Default de fabrica. Grava o Normalize.
     // `default_layout` e o layout de fabrica usado para sintetizar o Default ausente.
@@ -39,7 +40,8 @@ public:
 
     // Seleciona um perfil ativo. Indice invalido e ignorado. Grava.
     bool SetActive(uint32_t index);
-    // Atualiza o conteudo de um perfil (layout + visibilidade) e grava. Recusa indice invalido.
+    // Atualiza o conteudo de um perfil (layout + visibilidade) e grava em segundo plano. Recusa
+    // indice invalido.
     bool UpdateProfile(uint32_t index, const LayoutSnapshot& layout, uint16_t visible_components);
     // "Salvar layout atual como...": acrescenta um perfil novo, torna-o ativo e grava.
     // Devolve o indice do novo perfil, ou kNoProfile se o nome for invalido/duplicado/limite cheio.

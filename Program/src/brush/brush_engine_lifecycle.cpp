@@ -148,9 +148,10 @@ void BrushEngine::EndStroke(Canvas& canvas) {
     const auto elapsed_ms = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - stroke_start_time_).count();
     // "em" é o relógio do traço inteiro (inclui a mão e a tela); "pintando" é só o motor.
-    LOG_DEBUG("Brush", "Traço finalizado: {} dabs em {:.1f}ms, {:.1f}ms pintando pel{} (tiles modificados: {})",
-              stroke_dab_count_, elapsed_ms, stroke_paint_ms_ + paint_clock.Elapsed(),
-              accelerated_ ? "a placa" : "o processador", stroke_old_tiles_.size());
+    const double release_ms = paint_clock.Elapsed();   // com a placa, a volta dos pixels aos ladrilhos
+    LOG_DEBUG("Brush", "Traço finalizado: {} dabs em {:.1f}ms, {:.1f}ms pintando pel{}, {:.1f}ms deles ao soltar (tiles modificados: {})",
+              stroke_dab_count_, elapsed_ms, stroke_paint_ms_ + release_ms,
+              accelerated_ ? "a placa" : "o processador", release_ms, stroke_old_tiles_.size());
 
     Layer* active = ResolveTargetLayer(canvas);
     if (active && stroke_dab_count_ > 0) {

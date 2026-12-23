@@ -11,6 +11,7 @@
 #include "../src/ui/gpu/gpu_dab_paint_shader.hpp"
 #include "../src/ui/gpu/gpu_dab_shaders.hpp"
 #include "../src/ui/gpu/gpu_dab_smudge_shader.hpp"
+#include "../src/ui/gpu/gpu_layer_session.hpp"
 #include "canvas_pixel_hash.hpp"
 #include "heavy_stroke_scene.hpp"
 
@@ -30,6 +31,7 @@ using namespace Draw;
 namespace {
 
 constexpr int kSheet = 1536;   // 6 × 6 ladrilhos
+constexpr int kLongSheet = 4608;   // 18 × 18 ladrilhos: três blocos da volta dos pixels
 constexpr int kStrokePoints = 24;
 // Medido em 2026-12-21 (RX 9070 XT, 24 eventos): média de 0,002 a 0,007 nível por canal e máxima
 // de 1 a 2 níveis nos seis pincéis. Os tetos deixam folga para outra placa e pegam conta errada
@@ -478,6 +480,59 @@ void TestIdleMemory(Harness& h) {
     std::cout << "Teste memoria ociosa: o carimbo devolve o que guardava, sozinho ou a pedido. OK\n";
 }
 
+// Preparar os programas antes do primeiro traço não muda o que ele pinta, e não segura a camada.
+void TestWarmUp() {
+    GpuDabAccelerator cold;
+    GpuDabAccelerator warm;
+    warm.WarmUp();
+    warm.WarmUp();   // repetir não refaz nada
+    const Result expected = Paint(OilReal(120), &cold);
+    const Result prepared = Paint(OilReal(120), &warm);
+    assert(expected.accelerated && prepared.accelerated && prepared.pixels == expected.pixels);
+    std::cout << "Teste programas prontos antes do traco: mesmo resultado. OK\n";
+}
+
+// Traço que cruza mais ladrilhos do que os dois blocos da volta aguentam: nenhum trecho se perde.
+void TestLongReadback(Harness& h) {
+    const auto canvas = std::make_shared<Canvas>(kLongSheet, kLongSheet, 72.0);
+    SparseGrid& grid = canvas->ActiveLayer()->Grid();
+    std::vector<Gpu::TileRegion> regions;
+    Gpu::LayerSession session;
+    assert(session.Begin(*canvas, grid, 0, 0).isEmpty());
+    session.UploadTiles(Gpu::Box{0, 0, kLongSheet, kLongSheet});
+    session.BindLayerTarget();
+    QOpenGLExtraFunctions* gl = session.Gl();
+    gl->glEnable(GL_SCISSOR_TEST);
+    for (int32_t ty = 0; ty * Tile::SIZE < kLongSheet; ++ty) {
+        for (int32_t tx = 0; tx * Tile::SIZE < kLongSheet; ++tx) {
+            // Cada ladrilho com a sua cor e um trecho de tamanho diferente, longe da borda.
+            const Gpu::TileRegion region{grid.GetOrCreateTile(tx, ty), tx, ty, tx * Tile::SIZE + 1 + tx,
+                                         ty * Tile::SIZE + 1, (tx + 1) * Tile::SIZE - 2, (ty + 1) * Tile::SIZE - 2 - ty};
+            gl->glScissor(region.x0, region.y0, region.x1 - region.x0 + 1, region.y1 - region.y0 + 1);
+            gl->glClearColor(static_cast<float>(tx) / 255, static_cast<float>(ty) / 255, 1, 1);
+            gl->glClear(GL_COLOR_BUFFER_BIT);
+            session.MarkAhead(region);
+            regions.push_back(region);
+        }
+    }
+    gl->glDisable(GL_SCISSOR_TEST);
+    session.End();
+    for (const Gpu::TileRegion& r : regions) {
+        for (int32_t y = 0; y < Tile::SIZE; ++y) {
+            for (int32_t x = 0; x < Tile::SIZE; ++x) {
+                const int32_t gx = r.tx * Tile::SIZE + x;
+                const int32_t gy = r.ty * Tile::SIZE + y;
+                const bool inside = gx >= r.x0 && gx <= r.x1 && gy >= r.y0 && gy <= r.y1;
+                const Color32 expected = inside ? Color32(static_cast<uint8_t>(r.tx), static_cast<uint8_t>(r.ty), 255, 255)
+                                                : Color32::Transparent();
+                assert(r.tile->Data()[y * Tile::SIZE + x] == expected);
+            }
+        }
+    }
+    h.gpu.ReleaseIdleMemory();
+    std::cout << "Teste volta longa: " << regions.size() << " ladrilhos em blocos, cada um com o seu trecho. OK\n";
+}
+
 void TestMemoryCeiling(Harness& h) {
     // Teto único: a memória simulada da vista ocupa tudo; o carimbo tem de recusar o traço.
     Gpu::Settings::SetTextureBytes(Gpu::Front::View, uint64_t{1} << 50);
@@ -560,6 +615,8 @@ int main(int argc, char** argv) {
     TestSelectionEdited(h);
     TestBlurEdge(h);
     TestIdleMemory(h);
+    TestWarmUp();
+    TestLongReadback(h);
     TestMemoryCeiling(h);
     TestRefusedLayerTarget(h);
     TestMemoryRunsOutMidStroke(h);

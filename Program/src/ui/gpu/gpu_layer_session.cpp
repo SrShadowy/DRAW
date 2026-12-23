@@ -6,7 +6,6 @@
 
 #include <QPainter>
 #include <algorithm>
-#include <cstring>
 
 namespace Draw::Gpu {
 
@@ -26,6 +25,18 @@ void Box::Include(const Box& other) noexcept {
 
 LayerSession::LayerSession() : stroke_view_(std::make_unique<GpuStrokeView>()) {}
 LayerSession::~LayerSession() = default;
+
+bool LayerSession::Attach() {
+    Context* context = Context::Shared();
+    if (!context || !context->OnOwnThread() || !context->MakeCurrent()) {
+        return false;
+    }
+    context_ = context;
+    gl_ = context->Gl();
+    return true;
+}
+
+void LayerSession::WarmUpResident() { stroke_view_->WarmUp(*context_); }
 
 bool LayerSession::MakeCurrent() { return context_ != nullptr && context_->MakeCurrent(); }
 
@@ -70,11 +81,9 @@ QString LayerSession::Begin(const Canvas& canvas, SparseGrid& grid, int64_t tool
     if (!error.isEmpty()) {
         return error;
     }
-    context_ = Context::Shared();
-    if (!context_->MakeCurrent()) {
+    if (!Attach()) {
         return QStringLiteral("OpenGL de mesa indisponível");
     }
-    gl_ = context_->Gl();
     const int32_t width = canvas.Width();
     const int32_t height = canvas.Height();
     grid_ = &grid;
@@ -219,36 +228,14 @@ void LayerSession::Flush() {
     if (pending_.Empty() || !MakeCurrent()) {
         return;
     }
-    const Box box = pending_;
-    readback_.resize(static_cast<size_t>(box.Width()) * box.Height() * kBytesPerPixel);
-    gl_->glBindFramebuffer(GL_FRAMEBUFFER, layer_target_.Id());
-    gl_->glReadPixels(box.x0, box.y0, box.Width(), box.Height(), GL_RGBA, GL_UNSIGNED_BYTE, readback_.data());
-    Settings::CountReadback(readback_.size());
-    const size_t row_bytes = static_cast<size_t>(box.Width()) * kBytesPerPixel;
-    // Cada ladrilho recebe o seu trecho da caixa lida; um não depende do outro, então a cópia vai em
-    // paralelo. Medido em 2026-12-21 (folha 9999², Óleo Real 5000 px, ~400 ladrilhos por volta): a
-    // cópia em série custava ~10 ms por volta. A ordem não muda o resultado.
     copy_list_.clear();
     for (const auto& [key, region] : ahead_) {
         copy_list_.push_back(&region);
     }
-    const int tile_count = static_cast<int>(copy_list_.size());
-    const uint8_t* const pixels = readback_.data();
-#if defined(_OPENMP)
-    #pragma omp parallel for schedule(static) if(tile_count >= kParallelCopyMinTiles)
-#endif
-    for (int i = 0; i < tile_count; ++i) {
-        const TileRegion& region = *copy_list_[static_cast<size_t>(i)];
-        Color32* tile = region.tile->Data();
-        const int32_t tile_left = region.tx * Tile::SIZE;
-        const int32_t tile_top = region.ty * Tile::SIZE;
-        for (int32_t y = region.y0; y <= region.y1; ++y) {
-            const uint8_t* from = pixels + static_cast<size_t>(y - box.y0) * row_bytes +
-                                  static_cast<size_t>(region.x0 - box.x0) * kBytesPerPixel;
-            Color32* to = tile + static_cast<size_t>(y - tile_top) * Tile::SIZE + (region.x0 - tile_left);
-            std::memcpy(to, from, static_cast<size_t>(region.x1 - region.x0 + 1) * kBytesPerPixel);
-        }
-        region.tile->MarkDirty();
+    gl_->glBindFramebuffer(GL_FRAMEBUFFER, layer_target_.Id());
+    Settings::CountReadback(readback_.Read(gl_, copy_list_));
+    for (const TileRegion* region : copy_list_) {
+        region->tile->MarkDirty();
     }
     ahead_.clear();
     pending_ = Box{};
@@ -298,6 +285,7 @@ void LayerSession::ReleaseIdle() {
     layer_.Reset();
     box_copy_.Reset();
     pixel_copy_.Reset();
+    readback_.Reset();
     layer_w_ = layer_h_ = 0;
     box_side_ = 0;
 }

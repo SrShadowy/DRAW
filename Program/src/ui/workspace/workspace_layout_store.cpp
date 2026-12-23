@@ -1,4 +1,5 @@
 #include "workspace_layout_store.hpp"
+#include "../../io/background_save.hpp"
 #include <QByteArray>
 #include <QDir>
 #include <QSettings>
@@ -11,9 +12,7 @@ WorkspaceLayoutStore::WorkspaceLayoutStore(QObject* parent)
     save_timer_ = new QTimer(this);
     save_timer_->setSingleShot(true);
     save_timer_->setInterval(kLayoutSaveDebounceMs);
-    connect(save_timer_, &QTimer::timeout, this, [this]() {
-        FlushPendingSave();
-    });
+    connect(save_timer_, &QTimer::timeout, this, &WorkspaceLayoutStore::PostPendingSave);
 }
 
 WorkspaceLayoutStore::~WorkspaceLayoutStore() {
@@ -53,6 +52,7 @@ void WorkspaceLayoutStore::NotifyPersist() {
 }
 
 bool WorkspaceLayoutStore::LoadWithLegacyFallback(LayoutSnapshot& out_snapshot) const {
+    BackgroundSave::Shared().Wait();
     if (!layout_path_.isEmpty() && LayoutStateIO::Load(layout_path_.toStdString(), out_snapshot)) {
         return true;
     }
@@ -95,16 +95,26 @@ void WorkspaceLayoutStore::SaveLayoutNow(const LayoutSnapshot& snapshot) {
     if (save_timer_ && save_timer_->isActive()) {
         save_timer_->stop();
     }
+    BackgroundSave::Shared().Wait();   // uma gravação atrasada não pode passar por cima desta
     LayoutStateIO::Save(layout_path_.toStdString(), snapshot);
     NotifyPersist();
+    BackgroundSave::Shared().Wait();
 }
 
 void WorkspaceLayoutStore::FlushPendingSave() {
+    PostPendingSave();
+    BackgroundSave::Shared().Wait();
+}
+
+void WorkspaceLayoutStore::PostPendingSave() {
     if (!has_pending_save_ || !snapshot_provider_ || layout_path_.isEmpty()) {
         return;
     }
     has_pending_save_ = false;
-    LayoutStateIO::Save(layout_path_.toStdString(), snapshot_provider_());
+    const std::string path = layout_path_.toStdString();
+    BackgroundSave::Shared().Post(path, [path, snapshot = snapshot_provider_()]() {
+        LayoutStateIO::Save(path, snapshot);
+    });
     NotifyPersist();
 }
 

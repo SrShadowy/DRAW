@@ -1,5 +1,6 @@
 #include "user_settings_store.hpp"
 #include "../coop/coop_dialogs.hpp"
+#include "../../io/background_save.hpp"
 #include "../../net/coop_protocol.hpp"
 #include <QDir>
 #include <QSettings>
@@ -32,6 +33,7 @@ UserSettingsStore::~UserSettingsStore() {
         bucket_save_timer_.stop();
         SaveDelayedFields();
     }
+    BackgroundSave::Shared().Wait();
 }
 
 void UserSettingsStore::CopyDelayedFields(const UserSettings& from, UserSettings& to) {
@@ -52,13 +54,16 @@ void UserSettingsStore::SaveDelayedFields() {
     }
     // Uma cor ou uma opção do balde não pode levar junto o resto da memória desta janela: outra
     // janela aberta pode ter gravado preferências ou o endereço da sala depois que esta leu.
-    UserSettings on_disk;
-    if (!UserSettingsIO::Load(path_.toStdString(), on_disk)) {
-        SaveNow();
-        return;
-    }
-    CopyDelayedFields(settings_, on_disk);
-    UserSettingsIO::Save(path_.toStdString(), on_disk);
+    const std::string path = path_.toStdString();
+    BackgroundSave::Shared().Post(path, [path, mine = settings_]() {
+        UserSettings on_disk;
+        if (UserSettingsIO::Load(path, on_disk)) {
+            CopyDelayedFields(mine, on_disk);
+            UserSettingsIO::Save(path, on_disk);
+        } else {
+            UserSettingsIO::Save(path, mine);
+        }
+    });
 }
 
 void UserSettingsStore::UpdateBucketOptions(const BucketSettings& options) {
@@ -220,6 +225,7 @@ bool UserSettingsStore::Initialize(const QString& data_dir) {
     }
     path_ = dir.filePath(kUserSettingsFileName);
 
+    BackgroundSave::Shared().Wait();   // outra janela pode ter acabado de gravar
     const bool loaded = UserSettingsIO::Load(path_.toStdString(), settings_);
     if (!loaded) {
         settings_ = UserSettings{};
@@ -263,6 +269,7 @@ void UserSettingsStore::UpdateCoopIdentity(const std::string& nick,
                                            const std::optional<std::string>& last_address) {
     // Le do disco antes de gravar: o arquivo pode ter sido atualizado por outra instancia (uma
     // segunda janela identificada no Coop). So os campos do Coop tocados por esta acao mudam.
+    BackgroundSave::Shared().Wait();
     UserSettings on_disk;
     if (!UserSettingsIO::Load(path_.toStdString(), on_disk)) {
         on_disk = settings_;
@@ -310,6 +317,7 @@ void UserSettingsStore::SaveNow() {
     if (path_.isEmpty()) {
         return;
     }
+    BackgroundSave::Shared().Wait();   // uma gravação atrasada não pode passar por cima desta
     UserSettingsIO::Save(path_.toStdString(), settings_);
 }
 

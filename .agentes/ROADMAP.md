@@ -786,6 +786,8 @@ de 1 a 4 px, sete vistas, nas duas placas AMD):
 - [ ] **Windows/Wine.** A lista de placas e a gravação da escolha compilam, mas nunca rodaram. A
   suíte do Wine fica para a build de release.
 - [ ] **NVIDIA** com driver proprietário no Linux.
+- [ ] **Windows + NVIDIA, repetir o log** com a build nova: as travadas do Óleo Real gigante foram
+  atacadas (`done.md` §3.22), mas o ganho nessa placa não foi medido.
 - [ ] **Simetria e sala pela placa.** Hoje são recusadas. A cópia da camada na placa precisa saber
   quando o processador escreveu num ladrilho durante o traço: `UploadTiles` guarda só quais já
   foram enviados, não a revisão (`Tile` já tem número de revisão).

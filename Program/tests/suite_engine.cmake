@@ -83,6 +83,8 @@ draw_suite_member(test_suite_engine FileReaders ZipReader test_zip_reader.cpp)
 draw_suite_member(test_suite_engine FileReaders PsdReader test_psd_reader.cpp)
 draw_suite_member(test_suite_engine FileReaders PsdWriter test_psd_writer.cpp)
 draw_suite_member(test_suite_engine FileReaders KraReader test_kra_reader.cpp)
+# Gravação em segundo plano do layout, dos perfis e das preferências: ordem, troca e fechamento.
+draw_suite_member(test_suite_engine FileReaders BackgroundSave test_background_save.cpp)
 
 # --- BrushEditorEngine ---
 # Editor de pincel, motor dos blocos (cada um leva centésimos de segundo; uma entrada só no CTest):

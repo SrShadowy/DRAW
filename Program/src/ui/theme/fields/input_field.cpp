@@ -96,8 +96,58 @@ QString BuildLineEditRules(const ThemeSpec& spec) {
 
 } // namespace
 
+QString BuildCheckBoxStyle(const ThemeSpec& spec) {
+    const auto& c = spec.colors;
+    const auto& sh = spec.metrics.shape;
+
+    constexpr int kIndicatorPx = 14;
+    constexpr int kSpacingPx = 6;
+    return QString(
+        "/* CheckBox */\n"
+        "QCheckBox {\n"
+        "    background: transparent;\n"
+        "    spacing: %1px;\n"
+        "}\n"
+        "QCheckBox::indicator {\n"
+        "    width: %2px;\n"
+        "    height: %2px;\n"
+        "    border: %3px solid %4;\n"
+        "    border-radius: %5px;\n"
+        "    background-color: %6;\n"
+        "}\n"
+        "QCheckBox::indicator:hover {\n"
+        "    background-color: %7;\n"
+        "    border-color: %8;\n"
+        "}\n"
+        "QCheckBox::indicator:checked {\n"
+        "    background-color: %9;\n"
+        "    border-color: %10;\n"
+        "    image: url(:/icons/check.svg);\n"
+        "}\n"
+        "QCheckBox::indicator:disabled {\n"
+        "    background-color: %11;\n"
+        "    border-color: %12;\n"
+        "}\n"
+        "QCheckBox::indicator:checked:disabled {\n"
+        "    background-color: %11;\n"
+        "    border-color: %12;\n"
+        "}\n"
+    ).arg(QString::number(kSpacingPx),
+          QString::number(kIndicatorPx),
+          QString::number(sh.border_thin_px),
+          c.border.control,
+          QString::number(sh.radius_sm_px),
+          c.surface.control,
+          c.surface.control_hover,
+          c.border.hover,
+          c.brand.primary_soft_bg,
+          c.brand.primary_soft_border,
+          c.surface.disabled,
+          c.border.subtle);
+}
+
 QString BuildInputStyle(const ThemeSpec& spec) {
-    return BuildComboAndSpinRules(spec) + BuildLineEditRules(spec);
+    return BuildComboAndSpinRules(spec) + BuildLineEditRules(spec) + BuildCheckBoxStyle(spec);
 }
 
 QString BuildGroupBoxStyle(const ThemeSpec& spec) {

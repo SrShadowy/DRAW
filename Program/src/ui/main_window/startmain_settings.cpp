@@ -144,6 +144,12 @@ void StartMain::ApplyUserSettings() {
     // vista ou o carimbo usam a placa); depois disso a troca só vale ao reiniciar.
     Draw::Gpu::ApplyDevicePreference(QString::fromStdString(s.gpu_device.device_id));
     Draw::Gpu::Settings::Configure(s.display.gpu_view, s.display.gpu_stamp);
+    // Os programas da placa são compilados já, com a janela no ar, e não no meio do primeiro traço.
+    QTimer::singleShot(0, this, []() {
+        if (Draw::GpuDabAccelerator* accelerator = Draw::GpuDabAccelerator::Shared()) {
+            accelerator->WarmUp();
+        }
+    });
     // F12: atalhos personalizados valem para o teclado (KeymapManager) e para os menus.
     shortcuts_.ApplyOverrides(s.shortcut_overrides);
     shortcut_binder_.ApplyAll(shortcuts_);

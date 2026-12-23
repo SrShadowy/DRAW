@@ -28,6 +28,7 @@ target_sources(draw_engine PRIVATE
     image_exporter.cpp
     layer_export.cpp
     atomic_file.cpp
+    background_save.cpp
     brush_file.cpp
     brush_pack.cpp
     brush_manager_disk.cpp

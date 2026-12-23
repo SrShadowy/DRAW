@@ -60,6 +60,7 @@ void AssertAllGeneratorsClean(const ThemeSpec& spec) {
     AssertNoUnresolvedPlaceholders(
         ThemeFields::BuildSuccessActionButtonStyle(spec, 5, 10, 4), "BuildSuccessActionButtonStyle");
     AssertNoUnresolvedPlaceholders(ThemeFields::BuildInputStyle(spec), "BuildInputStyle");
+    assert(ThemeFields::BuildInputStyle(spec).contains(QStringLiteral("QCheckBox::indicator:checked")));
     AssertNoUnresolvedPlaceholders(ThemeFields::BuildGroupBoxStyle(spec), "BuildGroupBoxStyle");
     AssertNoUnresolvedPlaceholders(ThemeFields::BuildSliderStyle(spec), "BuildSliderStyle");
     AssertNoUnresolvedPlaceholders(ThemeFields::BuildFilterSliderStyle(spec), "BuildFilterSliderStyle");
@@ -84,6 +85,8 @@ void AssertAllGeneratorsClean(const ThemeSpec& spec) {
     AssertNoUnresolvedPlaceholders(ThemeProject::AboutModalTheme::NavButtonStyle(spec), "AboutNav");
 
     AssertNoUnresolvedPlaceholders(ThemeProject::FilterModalTheme::BuildDialogStyle(spec), "FilterDialogStyle");
+    assert(ThemeProject::FilterModalTheme::BuildDialogStyle(spec).contains(
+        QStringLiteral("QCheckBox::indicator:checked")));
     AssertNoUnresolvedPlaceholders(ThemeProject::BrushSettingsModalTheme::BuildDialogStyle(spec), "BrushDialogStyle");
     AssertNoUnresolvedPlaceholders(ThemeProject::BrushSettingsModalTheme::TipPreviewStyle(spec), "BrushTipPreview");
     AssertNoUnresolvedPlaceholders(ThemeProject::BrushSettingsModalTheme::TipInfoLabelStyle(spec), "BrushTipInfo");

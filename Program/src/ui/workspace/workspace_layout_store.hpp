@@ -38,10 +38,12 @@ public:
 
     void ScheduleSave();
     void SaveLayoutNow(const LayoutSnapshot& snapshot);
-    void FlushPendingSave();
+    void FlushPendingSave();   // volta com o arquivo gravado
     void FlushAll();
 
 private:
+    // O que o relógio chama: copia o estado agora e grava em segundo plano (BackgroundSave).
+    void PostPendingSave();
     void NotifyPersist();
 
     QString layout_path_;

@@ -6,4 +6,7 @@
     <qresource prefix="/mascot">
         <file alias="sumi-chibi.png">mascot/sumi-chibi.png</file>
     </qresource>
+    <qresource prefix="/icons">
+        <file alias="check.svg">icons/check.svg</file>
+    </qresource>
 </RCC>
