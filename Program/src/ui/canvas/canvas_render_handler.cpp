@@ -1,6 +1,3 @@
-#include <chrono>
-#include <cstdio>
-static double TmpNow(){return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();}
 #include "canvas_render_handler.hpp"
 #include "canvas_widget.hpp"
 #include "canvas_brush_drag_handler.hpp"
@@ -218,12 +215,8 @@ void CanvasRenderHandler::Paint(CanvasWidget& w, QPaintEvent* event, QWidget& de
     // 1. Durante o traço de pintura ativo:
     // Renderiza DIRETAMENTE no widget apenas a região suja do dab (Cirurgia A).
     // Jamais reconstrói a imagem da tela inteira durante o traço (0.11 ms vs 15.5 ms).
-    const double d0=TmpNow();
     FlushPendingDirtyTiles(w);
-    const double d1=TmpNow();
-    const uint64_t u0=Gpu::Settings::CurrentStatus().view_tiles_uploaded;
     const bool on_surface = w.gpu_surface_ != nullptr && PaintOnSurface(w, painter, repaint_rect);
-    if (!w.brush_engine_.IsInStroke() && d1-d0>0.2) std::fprintf(stderr,"TMP compor %.1f superficie %.1f ladrilhos %d\n",d1-d0,TmpNow()-d1,int(Gpu::Settings::CurrentStatus().view_tiles_uploaded-u0));
     if (!on_surface && w.brush_engine_.IsInStroke()) {
         w.viewport_cache_.Invalidate();
         PaintContent(w, painter, repaint_rect);

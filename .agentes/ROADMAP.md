@@ -798,7 +798,8 @@ de 1 a 4 px, sete vistas, nas duas placas AMD):
 - [x] **F64b — tirar a leitura de volta da vista** (2026-12-22). O canvas é uma superfície da placa e as
   sobreposições vão por cima, em qualquer zoom, se a opção já estava ligada ao abrir o programa. O evento
   do traço caiu nos seis casos medidos (1500 px em 100%: 6,3 → 3,1 ms); arrastar a tela não ganhou, e
-  soltar em 100% piorou (9,7 → 15,6 ms). `done.md` §3.20.
+  soltar em 100% custa ~2 ms a mais (reenvio dos ladrilhos); em troca, soltar o pincel gigante ficou mais
+  rápido em todos os modos (histórico em paralelo). `done.md` §3.20 e §3.21.
 - [ ] **F64c — compor os ladrilhos na placa.** A F64b, de que dependia, está pronta. **Prioridade baixa:** compor e pintar
   somavam 16% do evento no pior caso medido, e a camada residente já tirou o maior custo do traço.
   Só os modos de conta inteira saem exatos; os outros pedem teste por tolerância.

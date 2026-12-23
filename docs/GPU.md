@@ -318,8 +318,8 @@ testada.
 - **Nome legado do formato**: `Front::Stamp`, `gpu_stamp` e `DRAW_GPU_STAMP` continuam com esse
   nome para não quebrar `settings.bin` nem os comandos já documentados; a interface fala
   “pincelada” e todo o código da placa mora em `ui/gpu/`.
-- **Superfície (F64b)**: ligar a opção só vale por inteiro ao reiniciar. Soltar o traço em 100% ficou mais
-  lento (`done.md` §3.20) e a causa não foi isolada.
+- **Superfície (F64b)**: ligar a opção só vale por inteiro ao reiniciar. Soltar o traço em 100% custa
+  ~2 ms a mais que sem ela: os ladrilhos riscados são reenviados à placa (`done.md` §3.21).
 - **Plataforma**: Windows não executado; placa integrada só pela suíte automática em 610M;
   conferência a olho e NVIDIA proprietária pendentes. `settings.bin`/coop não mudam por causa da
   GPU.

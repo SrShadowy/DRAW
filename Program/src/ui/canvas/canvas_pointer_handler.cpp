@@ -1,6 +1,3 @@
-#include <chrono>
-#include <cstdio>
-static double TmpNow(){return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();}
 #include "canvas_pointer_handler.hpp"
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_brush_drag_handler.hpp"
@@ -80,9 +77,7 @@ void CanvasPointerHandler::DispatchStrokeEnd(CanvasWidget& w, Vec2 c_pos, double
 
     w.is_mouse_drawing_ = false;
     w.catch_up_timer_.stop();
-    const double c0=TmpNow();
     CanvasStrokeHandler::EndEngineStroke(w);
-    const double c1=TmpNow();
     const bool mirrored = CanvasSymmetryHandler::EndStroke(w);   // F41e
     if (w.coop_stroke_layer_id_ >= 0 && w.coop_hooks_.stroke_end) {
         w.coop_hooks_.stroke_end(w.coop_stroke_layer_id_, w.LiveStrokeOldTiles());
@@ -100,7 +95,6 @@ void CanvasPointerHandler::DispatchStrokeEnd(CanvasWidget& w, Vec2 c_pos, double
     w.pending_dirty_tiles_.MarkRects(w.brush_engine_.LastDirtyTiles(), w.brush_engine_.LastDirtyTileRects());
     const CanvasAutoShapeHandler::OldTiles freehand_old = CanvasAutoShapeHandler::CaptureFreehandOldTiles(w);
     w.CommitStrokeTransaction();
-    std::fprintf(stderr,"TMP motor %.1f historico %.1f\n",c1-c0,TmpNow()-c1);
     // F26. Com cópias espelhadas não há forma automática (ela refaria só o traço original), nem ao
     // pintar na máscara (F25: ela refaz o traço nos pixels): os pontos nem foram guardados, então o
     // aviso também não aparece.

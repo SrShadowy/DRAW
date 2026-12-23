@@ -1942,7 +1942,7 @@ isolado, RX 9070 XT, build Debug, mediana de três rodadas alternadas. "Volta" �
 | 5000 px, 25% | 20,2 | 16,9 | 76,7 → 77,2 |
 | 5000 px, 100% | 11,4 | 10,3 | 49,5 → 55,7 |
 
-- **Soltar em 100% piorou**; a causa não foi isolada.
+- **Soltar em 100% piorou**; causa em §3.21.
 - **Arrastar a tela não ganhou** (duas rodadas): 1,6 a 3,1 ms em 25% (volta: 2,0 a 2,8; processador: ~8,6)
   e 1,6 a 2,1 ms em 100% (volta: 1,0 a 1,6; processador: ~1,2).
 - A composição da janela pelo Qt não entra nesses números: a sonda espera só o contexto do DRAW.
@@ -1955,6 +1955,32 @@ AMD e em Wayland; foto do programa inteiro no KWin.
 
 Defeito pego pelo teste antes de sair: ladrilho novo no meio do traço aparecia sem a camada riscada (a
 criação das texturas trocava a que estava ligada).
+
+### 3.21 Onde vai o tempo ao soltar o traço (2026-12-22)
+
+`stroke_window_probe` passou a dividir o soltar em fim (motor e histórico), tela e placa. Com cronômetros
+temporários por dentro, RX 9070 XT, folha 4096², build Debug:
+
+- **A piora da superfície em 100% (F64b) é a repintura:** ~2 ms a mais, em todas as rodadas. Os ladrilhos
+  riscados são reenviados à placa; sem superfície, em 100%, a vista é só uma cópia na memória. O resto da
+  diferença de §3.20 ficou dentro da variação das rodadas. Gerar ou não os níveis reduzidos das texturas não
+  mudou o tempo, então ficou como estava.
+- **O maior custo do pincel gigante era do histórico, com ou sem placa:** ~18 ms copiando, um por um, os
+  ladrilhos do "refazer" (256 KB cada). A cópia agora vai em paralelo (`AppendCurrentTiles`), a partir de 128
+  ladrilhos e com até 4 threads. Os pixels são os mesmos.
+- O outro grande custo é a leitura da placa: 15 a 20 ms para 67 MB. Não mudou.
+
+Soltar, com a superfície, mediana de três rodadas alternadas, ms (havia um jogo aberto na máquina):
+
+| Caso | antes | depois |
+|---|---|---|
+| 600 px, 25% / 100% | 6,2 / 5,6 | 5,2 / 6,1 |
+| 1500 px, 25% / 100% | 23,0 / 11,3 | 22,4 / 11,4 |
+| 5000 px, 25% | 77,0 | 60,0 |
+| 5000 px, 100% | 56,5 | 42,2 |
+
+Tentativa descartada: limite de 8 ladrilhos (o da pincelada em segundo plano) deixava os pincéis de 600 e
+1500 px de 5 a 8 ms mais lentos.
 
 ### P0 — Extrair `GpuContext` comum
 

@@ -9,8 +9,69 @@
 
 using namespace Draw;
 
+namespace {
+
+// Um traço que toca mais ladrilhos que o limite da cópia em paralelo do "depois" (128): cada um volta
+// e refaz com o próprio valor, inclusive o que nasceu e o que sumiu no traço.
+void TestLargeStrokeHistory() {
+    constexpr int kSide = 13;   // 169 ladrilhos
+    Canvas canvas(kSide * Tile::SIZE, kSide * Tile::SIZE, 300.0);
+    Layer& layer = *canvas.GetLayer(0);
+    const auto value = [](int tx, int ty, int pass) {
+        return Color32(static_cast<uint8_t>(tx * 7), static_cast<uint8_t>(ty * 11), static_cast<uint8_t>(pass * 90), 255);
+    };
+    const auto born = [](int tx, int ty) { return (tx + ty) % 5 == 0; };
+    const auto gone = [](int tx, int ty) { return (tx + ty) % 5 == 1; };
+    for (int ty = 0; ty < kSide; ++ty) {
+        for (int tx = 0; tx < kSide; ++tx) {
+            layer.Grid().RemoveTile(tx, ty);
+            if (!born(tx, ty)) {
+                layer.Grid().GetOrCreateTile(tx, ty)->Clear(value(tx, ty, 1));
+            }
+        }
+    }
+    HistoryManager history;
+    {
+        DocumentTransaction tx_all(canvas, history, "Traço grande");
+        for (int ty = 0; ty < kSide; ++ty) {
+            for (int tx = 0; tx < kSide; ++tx) {
+                tx_all.TouchPixel(layer.Id(), tx * Tile::SIZE, ty * Tile::SIZE);
+                if (gone(tx, ty)) {
+                    layer.Grid().RemoveTile(tx, ty);
+                } else {
+                    layer.Grid().GetOrCreateTile(tx, ty)->Clear(value(tx, ty, 2));
+                }
+            }
+        }
+        tx_all.Commit();
+    }
+    const auto holds = [&](int pass) {
+        for (int ty = 0; ty < kSide; ++ty) {
+            for (int tx = 0; tx < kSide; ++tx) {
+                const bool empty = pass == 1 ? born(tx, ty) : gone(tx, ty);
+                const Tile* tile = layer.Grid().GetTile(tx, ty);
+                const Color32 expected = empty ? Color32::Transparent() : value(tx, ty, pass);
+                const Color32 first = tile ? tile->GetPixel(0, 0) : Color32::Transparent();
+                const Color32 last = tile ? tile->GetPixel(Tile::SIZE - 1, Tile::SIZE - 1) : Color32::Transparent();
+                if (!(first == expected) || !(last == expected)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+    assert(holds(2));
+    assert(history.Undo(canvas) && holds(1));
+    assert(history.Redo(canvas) && holds(2));
+    assert(history.Undo(canvas) && holds(1));
+    std::cout << "[0] Traço de " << kSide * kSide << " ladrilhos desfaz e refaz igual" << std::endl;
+}
+
+} // namespace
+
 int main(int, char**) {
     std::cout << "=== Teste de Recuperação de Sessão e Histórico (Desfazer/Refazer) ===" << std::endl;
+    TestLargeStrokeHistory();
 
     std::string temp_path = "test_recovery_session_temp.draw";
 
