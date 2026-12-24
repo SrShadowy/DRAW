@@ -922,13 +922,29 @@ solta não pode seguir a caneta. Teste: `ColorWheelShapes`, caso 12. Falta uma c
 `HistoryManager::RecordCanvasResize`); `ui/canvas/canvas_resize_handler.cpp`,
 `ui/document/document_resize.cpp` e a ação **Imagem → Tamanho do Canvas...** (`NewCanvasDialog`
 reusado). Crescer revela área transparente; diminuir recorta raster, máscara e umidade no pixel;
-Linework é re-rasterizado. Bloqueado em sala. Testes `CanvasResize` (14 casos) e `UiInteractions`.
+Linework é re-rasterizado. Em sala, ver F44d abaixo. Testes `CanvasResize` (14 casos) e `UiInteractions`.
 
 **Prévia e proporção travada (F44c, 2026-12-23).** O diálogo mostra a miniatura do desenho com a folha nova por cima:
 o que sai fica tingido, o que entra aparece como papel, e a âncora vale na hora. Fica no diálogo, não sobre a tela:
 o diálogo taparia a folha, e uma folha maior sairia da vista. A conta da âncora é uma só (`CanvasResizeShift`), usada
 pelo motor e pela prévia. A trava guarda a proporção de quando foi ligada (ir e voltar não acumula arredondamento);
 inverter ou escolher predefinição passa a valer a proporção nova. Teste: `UiInteractions` (1b).
+
+**Na sala (F44d, 2026-12-24).** Só o anfitrião muda o tamanho (`coop_host_resize.cpp`). Protocolo 12: quem está em
+versão diferente não entra na mesma sala.
+- **Ninguém refaz a conta:** cada convidado recebe o documento inteiro de novo, pelo caminho da volta de queda (F35), e
+  por isso o canvas termina igual por construção. O documento é serializado uma vez só, para todos.
+- **Continuam:** donos das camadas, espectadores, modo da sala, lugar na sala e a camada ativa de cada um. **Traço em
+  andamento** termina antes; fica o que já tinha chegado ao anfitrião.
+- **Limites:** o desfazer da sala recomeça vazio e a mudança não tem Ctrl+Z (exceção à I2, com aviso antes de
+  confirmar). O convidado perde Ctrl+T aberto e seleção. Ação dele que não chegou a tempo, inclusive a fila de
+  quem estava caído, é descartada com aviso, porque as coordenadas eram do canvas antigo. Recortar segue bloqueado.
+- **Corrigido junto:** quem caía de novo enquanto recebia o documento inteiro ficava com as camadas presas a um
+  participante que os outros não viam sair; depois da recarga, a camada ativa pulava para a do anfitrião; e um Ctrl+T
+  aberto seria cancelado por cima do documento novo.
+
+Testes: `CoopResize` (crescer com traço aberto, encolher duas vezes com gente entrando, fora do ar, cair no meio),
+`CoopResumeUi` [5] (pelo menu, duas janelas) e `NetProtocol`.
 
 ## F45, F48 e F59 — Entrada da caneta (2026-12-12 e 2026-12-14)
 

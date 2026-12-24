@@ -152,4 +152,21 @@ CommitResult CoopAuthority::ContentCommit(uint16_t author, uint32_t client_ref, 
     return result;
 }
 
+void CoopAuthority::CloseRemoteStrokes() {
+    while (!strokes_.empty()) {
+        const auto& [peer, stroke] = *strokes_.begin();
+        (void)EndRemoteStroke(peer, stroke.client_ref);   // tira o traço de `strokes_`
+    }
+}
+
+void CoopAuthority::RestartDocument() {
+    versions_.clear();
+    last_commit_seq_.clear();
+    author_runs_.clear();
+    undo_history_.clear();
+    redo_history_.clear();
+    (void)NextSeq();   // a mudança ocupa um lugar na ordem da sala
+    NoteDocumentSent();
+}
+
 } // namespace Draw::Coop

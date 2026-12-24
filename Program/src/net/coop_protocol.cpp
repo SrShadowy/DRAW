@@ -318,6 +318,7 @@ Bytes Encode(const ResumedMsg& m) {
     Writer w;
     w.U64(m.received);
     w.U8(m.snapshot ? 1 : 0);
+    w.U8(m.document_replaced ? 1 : 0);
     w.U16(static_cast<uint16_t>(m.peers.size()));
     for (const PeerInfo& p : m.peers) {
         WritePeer(w, p);
@@ -356,8 +357,10 @@ std::optional<ResumedMsg> DecodeResumed(const Bytes& p) {
     m.received = r.U64();
     const uint8_t snapshot = r.U8();
     m.snapshot = (snapshot != 0);
+    const uint8_t replaced = r.U8();
+    m.document_replaced = (replaced != 0);
     const uint16_t count = r.U16();
-    bool valid = r.Ok() && snapshot <= 1 && count <= kMaxPeers;
+    bool valid = r.Ok() && snapshot <= 1 && replaced <= snapshot && count <= kMaxPeers;
     for (uint16_t i = 0; valid && i < count; ++i) {
         m.peers.push_back(ReadPeer(r, valid));
     }

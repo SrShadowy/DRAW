@@ -98,6 +98,10 @@ void CoopClient::HandleResumed(const Frame& frame) {
     const auto resumed = DecodeResumed(frame.payload);
     // O Host diz quantos quadros meus já tem: abaixo do que ainda guardo não dá para completar;
     // acima do que enviei é mensagem inválida.
+    if (stage_ == Stage::AwaitWelcome && resuming_ && resumed && resumed->document_replaced) {
+        DropReplacedDocument();   // mudou de tamanho enquanto eu estava fora
+        resuming_ = true;
+    }
     if (stage_ != Stage::AwaitWelcome || !resuming_ || !resumed ||
         !outbox_.CanResendAfter(resumed->received) || !outbox_.Acknowledge(resumed->received)) {
         Fail("Não foi possível retomar a sessão da sala.");
@@ -126,6 +130,37 @@ void CoopClient::HandleResumed(const Frame& frame) {
     emit networkNotice(NetworkNoticeKind::Ok, "Reconectado à sala!", -1);
     emit peersChanged();
     emit ownersChanged();
+}
+
+void CoopClient::HandleDocumentReset() {
+    if (stage_ != Stage::Ready && stage_ != Stage::AwaitSnapshot && stage_ != Stage::Snapshot) {
+        Fail("A sala enviou uma mensagem inválida.");
+        return;
+    }
+    DropReplacedDocument();
+    if (stage_ == Stage::Ended) {
+        return;
+    }
+    snapshot_.clear();
+    stage_ = Stage::AwaitSnapshot;
+    emit networkNotice(NetworkNoticeKind::Loading, "O anfitrião mudou o tamanho do canvas. Recebendo...", -1);
+}
+
+void CoopClient::DropReplacedDocument() {
+    if (document_) {
+        emit documentAboutToReload();
+        document_replaced_ = true;   // daqui até o documento novo chegar, nada de edição
+    }
+    dropped_actions_ += QueuedActions();
+    DiscardStrokeBatch();
+    open_stroke_ref_ = 0;
+    outbox_.Reset();
+    action_marks_.clear();
+    sent_tip_hashes_.clear();   // uma ponta a caminho foi ignorada pelo anfitrião: vai de novo
+    ack_timer_.stop();
+    ResetIncomingStream();
+    awaiting_pong_ = false;
+    resuming_ = false;
 }
 
 void CoopClient::HandleAck(const Frame& frame) {
@@ -215,7 +250,13 @@ bool CoopClient::LoadSnapshotIntoSession() {
         emit documentAboutToReload();   // a UI encerra o traço em andamento pelo caminho normal
         CloseOpenStroke();
         replica_.reset();   // aponta para o conteúdo antigo
+        const Layer* active = document_->ActiveLayer();
+        const int active_id = active ? active->Id() : -1;
         *document_ = std::move(*loaded);
+        // O arquivo traz a camada ativa do anfitrião; cada um continua na sua.
+        if (const int index = document_->FindLayerIndexById(active_id); index >= 0) {
+            document_->SetActiveLayerIndex(static_cast<size_t>(index));
+        }
     } else {
         document_ = std::move(loaded);
     }
@@ -227,6 +268,7 @@ bool CoopClient::LoadSnapshotIntoSession() {
             replica_->SetSpectator(peer.role == PeerRole::Spectator);
         }
     }
+    document_replaced_ = false;
     expected_tree_ = CaptureTree(*document_);
     rejected_refs_.clear();
     stroke_end_times_.clear();

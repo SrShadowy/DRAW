@@ -37,7 +37,7 @@ Cabeçalho fixo de **12 bytes**, seguido de `payload_len` bytes:
 | Campo | Tipo | Valor |
 |---|---|---|
 | `magic` | `u32` | `0x504F4344` (`"DCOP"`) |
-| `version` | `u16` | `11` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
+| `version` | `u16` | `12` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
 | `type` | `u16` | tabela §5 |
 | `payload_len` | `u32` | `≤ kMaxFramePayload` |
 
@@ -106,8 +106,9 @@ se aumenta o limite.
 | 66 | `REDO_REQUEST` | C→H | `client_ref`, `target_seq` = seq do `COMMIT` de Undo a refazer | C4 |
 | 67 | `ACK` | ambos | `received u64`: quantos quadros **confiáveis** do outro lado já chegaram (§6f) | F35 |
 | 68 | `RESUME` | C→H | no lugar do `HELLO`: `app_version`, `nick`, `client_nonce[16]`, `session_token[16]`, `received u64` | F35 |
-| 69 | `RESUMED` | H→C | `received u64`, `snapshot u8` (1 = documento inteiro a seguir), lista de peers | F35 |
+| 69 | `RESUMED` | H→C | `received u64`, `snapshot u8` (1 = documento inteiro a seguir), `document_replaced u8` (1 = o canvas mudou de tamanho enquanto ele estava fora: a fila dele não vale mais), lista de peers | F35 |
 | 70 | `PEER_LINK` | H→* | `peer_id u16`, `online u8`: caiu e está reconectando, ou voltou | F35 |
+| 72 | `DOCUMENT_RESET` | H→C | vazio: o canvas mudou de tamanho; o documento inteiro vem a seguir | F44d |
 
 **`BrushParams` completo**: todos os campos de `brush_params.hpp` (inclui `tip_angle_deg`,
 `follow_direction`, `roundness`, textura, blotmap). O formato `DRAWSTRK` v1 de `stroke_session.cpp`
@@ -308,6 +309,9 @@ confiável**:
   Host por `kResumeWindowMs` (60 s): mesmo `peer_id`, mesmas camadas, desfazer e traço pela metade
   intactos; as edições dos outros entram na fila dele. Os demais recebem `PEER_LINK{online = 0}`,
   não `PEER_LEFT`. Vencido o prazo vale a regra de saída (§6b).
+- **Redimensionar o canvas** (F44d): só o anfitrião. Ele fecha os traços abertos, muda o documento, zera versões e
+  desfazer da sala e manda `DOCUMENT_RESET` + documento inteiro a todos. Os fluxos confiáveis recomeçam do zero
+  nos dois sentidos; o que estava a caminho falava do documento antigo e é descartado.
 - **Volta**: `RESUME` → `CHALLENGE` → `AUTH` → `RESUMED`.
   - Cada lado reenvia só os quadros depois do `received` que o outro informou. Um traço cortado no
     meio continua do ponto seguinte, com os mesmos pontos e tempos (I8).

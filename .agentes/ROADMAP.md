@@ -468,7 +468,7 @@ chamador) ficou como estava: remover é classe 4, só com pedido.
 
 ---
 
-## F44 — Redimensionar o canvas atual [EM ANDAMENTO — primeira versão entregue]
+## F44 — Redimensionar o canvas atual [ENTREGUE — falta conferir no Wine]
 
 Pedido do usuário em 2026-12-12: "redimensionar um novo tamanho de canvas para não precisar criar
 um novo e sim mudar a resolução do atual". Peso M/G. Muda dimensões do documento e pixels visíveis:
@@ -479,8 +479,8 @@ Motor (F44a), desfazer num passo (F44b) e a ação **Imagem → Tamanho do Canva
 
 **Falta:**
 - [x] **F44c — Diálogo e menu.** Prévia e proporção travada entregues em 2026-12-23 (`done.md`, "F44").
-- [ ] **Coop (resto da F44d):** hoje redimensionar fica **bloqueado** em sala, com aviso. Liberar
-  exige mensagem com as novas dimensões e a réplica recusando ladrilhos fora dos limites.
+- [x] **Coop (F44d)** (2026-12-24, `done.md` "F44"): o anfitrião redimensiona e a sala recebe o documento novo.
+- [ ] **Extras da sala, se fizerem falta:** desfazer o redimensionamento e recortar o canvas em sala.
 - [ ] **Wine:** gate "mesmo resultado no Linux e no Wine" ainda não conferido.
 
 **Gate de saída do que falta:** nos dois lados do

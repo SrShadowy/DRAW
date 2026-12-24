@@ -7,6 +7,7 @@
 #include "../canvas/canvas_selection_handler.hpp"
 #include <QMessageBox>
 #include <QStatusBar>
+#include <QStringList>
 
 namespace Draw {
 
@@ -23,12 +24,14 @@ void DocumentController::ResizeCanvas(StartMain& window) {
     if (!canvas || !canvas_widget) {
         return;
     }
-    if (canvas_widget->CoopInSession()) {
+    const bool in_room = canvas_widget->CoopInSession();
+    if (in_room && !canvas_widget->CoopCanResize()) {
         QMessageBox::information(&window, "Tamanho do Canvas",
-                                 "Redimensionar o canvas não está disponível durante uma sessão "
-                                 "do Draw Coop.");
+                                 "Na sala, só o anfitrião muda o tamanho do canvas.");
         return;
     }
+    // Um Ctrl+T aberto guarda a posição no canvas antigo: vira o passo dele antes da mudança.
+    CanvasSelectionHandler::ConfirmTransform(*canvas_widget);
 
     NewCanvasDialog dlg(&window);
     dlg.ConfigureForResize(canvas->Width(), canvas->Height(), canvas->DPI());
@@ -42,11 +45,17 @@ void DocumentController::ResizeCanvas(StartMain& window) {
     const int32_t new_width = dlg.CanvasWidth();
     const int32_t new_height = dlg.CanvasHeight();
     const bool shrinking = new_width < canvas->Width() || new_height < canvas->Height();
+    QStringList warnings;
     if (shrinking) {
+        warnings << "Diminuir o canvas descarta em definitivo o conteúdo que ficar fora dos novos limites.";
+    }
+    if (in_room) {
+        warnings << "Todos na sala recebem o canvas novo. O desfazer de todos recomeça vazio, e a mudança não "
+                    "pode ser desfeita com Ctrl+Z.";
+    }
+    if (!warnings.isEmpty()) {
         const auto answer = QMessageBox::warning(
-            &window, "Tamanho do Canvas",
-            "Diminuir o canvas descarta em definitivo o conteúdo que ficar fora dos novos "
-            "limites.\n\nContinuar?",
+            &window, "Tamanho do Canvas", warnings.join("\n\n") + "\n\nContinuar?",
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
         if (answer != QMessageBox::Yes) {
             return;

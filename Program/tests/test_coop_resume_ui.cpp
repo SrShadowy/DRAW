@@ -7,6 +7,7 @@
 #include "../src/net/coop_host.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/coop/coop_dialogs.hpp"
+#include "../src/ui/dialogs/new_canvas_dialog.hpp"
 #include "../src/ui/layers/layer_panel_widget.hpp"
 #include "canvas_pixel_hash.hpp"
 #include <QApplication>
@@ -15,6 +16,8 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
+#include <QLabel>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QSpinBox>
@@ -223,6 +226,51 @@ int main(int argc, char* argv[]) {
     const uint64_t before_last = HashCanvas(*host_doc);
     DrawStroke(guest_canvas, QPointF(420, 480));
     assert(WaitUntil([&]() { return settled() && same_doc() && HashCanvas(*host_doc) != before_last; }));
+
+    std::cout << "[5] F44d: o anfitrião muda o tamanho do canvas pelo menu, com um Ctrl+T aberto nela..." << std::endl;
+    auto* guest_resize = guest_window.findChild<QAction*>("actionTamanhoDoCanvas");
+    auto* host_resize = host_window.findChild<QAction*>("actionTamanhoDoCanvas");
+    assert(guest_resize && host_resize);
+    QStringList boxes;
+    auto* responder = new QTimer(&app);
+    QObject::connect(responder, &QTimer::timeout, [&boxes]() {
+        QWidget* modal = QApplication::activeModalWidget();
+        if (auto* box = qobject_cast<QMessageBox*>(modal)) {
+            boxes << box->text();
+            QAbstractButton* yes = box->button(QMessageBox::Yes);
+            (yes ? yes : box->button(QMessageBox::Ok))->click();
+        } else if (auto* dialog = qobject_cast<NewCanvasDialog*>(modal)) {
+            dialog->findChild<QSpinBox*>("spinWidth")->setValue(1500);
+            dialog->findChild<QSpinBox*>("spinHeight")->setValue(1250);
+            dialog->accept();
+        }
+    });
+    responder->start(kModalPollMs);
+    const int guest_width = guest_doc->Width();
+    guest_resize->trigger();   // a convidada não pode
+    assert(boxes.size() == 1 && boxes[0].contains("só o anfitrião") && guest_doc->Width() == guest_width);
+    guest_window.GetLayerPanelWidget()->SelectionState().SelectSingle(guest_layer);
+    guest_canvas.StartTransform();
+    assert(guest_canvas.IsTransformActive());
+    host_resize->trigger();
+    responder->stop();
+    assert(boxes.size() == 2 && boxes[1].contains("Todos na sala"));
+    assert(host_doc->Width() == 1500 && host_doc->Height() == 1250);
+    assert(WaitUntil([&]() { return reloads == 2 && settled() && same_doc(); }));
+    assert(!guest_canvas.IsTransformActive() && guest_doc->Width() == 1500);
+    const auto shows_size = [](StartMain& window) {
+        for (const QLabel* label : window.statusBar()->findChildren<QLabel*>()) {
+            if (label->text().contains("1500 × 1250")) {
+                return true;
+            }
+        }
+        return false;
+    };
+    assert(shows_size(host_window) && shows_size(guest_window));
+    assert(guest_doc->ActiveLayer()->Id() == guest_layer);   // ela continua na camada dela
+    const uint64_t before_resized = HashCanvas(*host_doc);
+    DrawStroke(guest_canvas, QPointF(420, 380));
+    assert(WaitUntil([&]() { return settled() && same_doc() && HashCanvas(*host_doc) != before_resized; }));
 
     FindAction(host_window.menuBar(), "&Conexão", "&Encerrar sala")->trigger();
     auto* closer = new QTimer(&app);

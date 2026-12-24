@@ -118,6 +118,9 @@ public:
     // So o anfitriao (§6b): muda o modo para todos / passa uma camada a outro participante.
     void SetRoomMode(RoomMode mode);
     bool TransferLayer(int32_t layer_id, uint16_t new_owner);
+    // F44d (coop_host_resize.cpp): muda o tamanho do canvas da sala. Todos recebem o documento
+    // inteiro de novo e o desfazer da sala recomeça vazio. false = medida inválida (nada mudou).
+    bool ResizeDocument(int32_t width, int32_t height, CanvasAnchor anchor, double dpi);
 
     static constexpr uint16_t kHostPeerId = 0;
 
@@ -127,6 +130,7 @@ private:
     // Entrada em andamento: o documento e serializado num worker e enviado em fluxo; edicoes
     // feitas depois da copia ficam na fila deste peer ate o snapshot terminar (nunca no meio dele).
     struct SnapshotSend {
+        uint64_t id = 0;   // um worker que serializou um documento já trocado não vale para este envio
         std::shared_ptr<const Bytes> data;   // nulo enquanto o worker serializa
         uint32_t crc = 0;
         uint64_t base_seq = 0;
@@ -152,6 +156,7 @@ private:
         // optional engajado no Peer esta construido (-Wmaybe-uninitialized no move do delta).
         std::unique_ptr<DeltaSubmitMsg> partial_delta;   // partes ja recebidas de um delta grande
         bool ack_due = false;
+        bool document_replaced = false;   // F44d: ele ainda não confirmou o documento redimensionado
     };
 
     struct Peer {
@@ -166,6 +171,8 @@ private:
         uint64_t resume_received = 0;     // quantos quadros confiáveis meus ele diz já ter
         bool final_close = false;         // fechada por recusa ou substituída: não fica à espera de volta
         bool resumed = false;             // voltou pelo caminho do documento inteiro
+        bool reloading = false;           // F44d: já estava na sala e recebe o documento redimensionado
+        uint32_t stale_readies = 0;       // F44d: Ready de um documento trocado antes de ele chegar aqui
         uint64_t pending_ping_token = 0;
         QElapsedTimer ping_rtt_timer;
         QElapsedTimer cursor_rate_timer;
@@ -185,7 +192,8 @@ private:
         PeerInfo info;
         LinkState link;
         qint64 since_ms = 0;      // uptime_ no momento da queda
-        bool was_ready = false;   // false = caiu ainda recebendo o documento
+        bool was_ready = false;   // já fazia parte da sala (false = caiu ainda entrando)
+        bool needs_document = false;   // caiu recebendo o documento, ou ele mudou de tamanho
     };
 
     void OnNewConnection();
@@ -242,7 +250,18 @@ private:
     // Edicoes vao tambem a quem esta ENTRANDO: chegam depois do snapshot na fila do socket.
     void BroadcastEdit(MsgType type, const Bytes& payload);
     void StartSnapshot(uint64_t key, Peer& peer);
-    void OnSnapshotSerialized(uint64_t key, std::shared_ptr<const Bytes> data, uint32_t crc);
+    // As duas metades do envio: o estado da sala na hora da cópia, e a serialização (uma só para
+    // todos os destinos, por par chave do participante + SnapshotSend::id).
+    void PrepareSnapshot(Peer& peer);
+    void SerializeSnapshot(std::vector<std::pair<uint64_t, uint64_t>> targets);
+    void SendResizedDocument();
+    static void RestartLink(LinkState& link);
+    // Já faz parte da sala para os outros, mesmo que esteja recebendo o documento de novo.
+    [[nodiscard]] static bool InRoom(const Peer& peer) noexcept {
+        return peer.stage == Stage::Ready ||
+               (peer.stage == Stage::AwaitReady && (peer.resumed || peer.reloading));
+    }
+    void OnSnapshotSerialized(uint64_t key, uint64_t snapshot_id, std::shared_ptr<const Bytes> data, uint32_t crc);
     void PumpSnapshot(uint64_t key);
     void FinishSnapshot(Peer& peer);
     void Reject(Peer& peer, RejectReason reason, const std::string& detail = {});
@@ -289,6 +308,7 @@ private:
     uint64_t next_key_ = 1;
     uint16_t next_peer_id_ = kHostPeerId + 1;
     uint64_t ping_token_ = 0;
+    uint64_t next_snapshot_id_ = 0;
     std::unique_ptr<CoopAuthority> authority_;
     uint32_t next_local_ref_ = 0;
     size_t stroke_point_frames_ = 0;   // diagnostico: um quadro por lote de pontos

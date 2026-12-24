@@ -5,6 +5,7 @@
 
 #include <QTcpSocket>
 #include <algorithm>
+#include <utility>
 #include <zlib.h>
 
 namespace Draw::Coop {
@@ -149,6 +150,9 @@ void CoopClient::OnFrame(const Frame& frame) {
         case MsgType::Ack:
             HandleAck(frame);
             return;
+        case MsgType::DocumentReset:
+            HandleDocumentReset();
+            return;
         case MsgType::Resumed:
             HandleResumed(frame);
             return;
@@ -239,6 +243,7 @@ void CoopClient::HandleSnapshotEnd() {
     }
     emit networkNotice(NetworkNoticeKind::Progress, "Abrindo documento... 100%", 100);
     const bool reloading = (document_ != nullptr);
+    const bool resized = document_replaced_;
     if (!LoadSnapshotIntoSession()) {
         Fail("O documento da sala não pôde ser aberto (versões diferentes do DRAW?).");
         return;
@@ -257,11 +262,19 @@ void CoopClient::HandleSnapshotEnd() {
     conn_->Send(MsgType::Ready);
     ResendPending();   // o que ficou na fila enquanto eu estava fora vai por cima do documento novo
     SendPingProbe();   // mede o RTT inicial logo ao entrar em vez de esperar 5 s
-    emit networkNotice(NetworkNoticeKind::Ok, reloading ? "Reconectado à sala!" : "Conectado à sala!", -1);
+    const QString done = resized     ? QString("O anfitrião mudou o canvas para %1 × %2 px.")
+                                           .arg(document_->Width()).arg(document_->Height())
+                         : reloading ? QString("Reconectado à sala!")
+                                     : QString("Conectado à sala!");
+    emit networkNotice(NetworkNoticeKind::Ok, done, -1);
     emit peersChanged();
     if (reloading) {
         emit layersChanged(-1);
         emit ownersChanged();
+        if (const size_t dropped = std::exchange(dropped_actions_, 0); dropped > 0) {
+            emit editRejected(done + QString(" %1 ação(ões) sua(s) não chegaram a tempo e podem ter se perdido.")
+                                         .arg(dropped));
+        }
         return;
     }
     emit joined();

@@ -33,7 +33,9 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 // 11 (F25): a máscara da camada. O campo da camada de traço, commit, delta, versões, conferência e
 //     reenvio pode endereçar a máscara (coop_plane.hpp); Commit e DeltaSubmit levam a mudança de
 //     estado dela (criada, ligada, desligada, tirada).
-inline constexpr uint16_t kProtocolVersion = 11;
+// 12 (F44d): DocumentReset (o anfitrião mudou o tamanho do canvas e o documento inteiro vem de novo)
+//     e Resumed diz se isso aconteceu enquanto o participante estava fora.
+inline constexpr uint16_t kProtocolVersion = 12;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
 // valer tambem em sondas, testes e usos programaticos.
@@ -158,6 +160,9 @@ enum class MsgType : uint16_t {
     // Transporte (protocolo 9): pedaço de um quadro grande. `u8 last` + bytes do quadro original
     // (cabeçalho incluído). Quem monta e desmonta é a CoopConnection; nunca chega aos handlers.
     Fragment = 71,
+    // H→C (F44d): o documento mudou de tamanho. O que estava a caminho nos dois sentidos não vale mais e
+    // o documento inteiro vem a seguir (SnapshotBegin...), com os fluxos confiáveis recomeçando do zero.
+    DocumentReset = 72,
 };
 
 enum class PeerRole : uint8_t { Painter = 0, Spectator = 1 };
@@ -219,6 +224,7 @@ struct ResumeMsg {
 struct ResumedMsg {
     uint64_t received = 0;
     bool snapshot = false;
+    bool document_replaced = false;   // F44d: outro tamanho; a fila do convidado era do documento antigo
     std::vector<PeerInfo> peers;
 };
 struct PeerLinkMsg { uint16_t peer_id = 0; bool online = true; };

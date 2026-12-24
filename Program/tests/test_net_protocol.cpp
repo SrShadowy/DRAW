@@ -149,6 +149,12 @@ static void TestResumeMessagesAndOutbox() {
     Bytes bad_flag = Encode(resumed);
     bad_flag[sizeof(uint64_t)] = 2;   // o booleano só aceita 0 ou 1
     assert(!DecodeResumed(bad_flag).has_value());
+    // F44d: documento trocado só existe junto com o documento inteiro.
+    resumed.document_replaced = true;
+    const auto replaced = DecodeResumed(Encode(resumed));
+    assert(replaced && replaced->snapshot && replaced->document_replaced);
+    resumed.snapshot = false;
+    assert(!DecodeResumed(Encode(resumed)).has_value());
     ResumedMsg crowded = resumed;
     crowded.peers.assign(kMaxPeers + 1, MakePeer(1, "X"));
     assert(!DecodeResumed(Encode(crowded)).has_value());
@@ -197,10 +203,10 @@ static void TestLittleEndianLayout() {
     std::cout << "[Teste 2] Layout little-endian fixo do cabecalho..." << std::endl;
     const Bytes frame = EncodeFrame(MsgType::Ping, Encode(PingMsg{1}));
     assert(frame.size() == kFrameHeaderBytes + sizeof(uint64_t));
-    // Versão 11: máscara de camada na sala (F25); a 10 foi confirmação ao autor e ladrilho ultrapassado na fila, a 9 as cópias da simetria no
+    // Versão 12: redimensionar o canvas na sala (F44d); a 11 foi a máscara de camada na sala (F25); a 10 foi confirmação ao autor e ladrilho ultrapassado na fila, a 9 as cópias da simetria no
     // começo do traço (F41f), a 8 mesclar visíveis e achatar na sala (F52), a 7 o contorno do traço, a 6 a F21h (umidade), a 5 a F21g (cerdas), a 4 a F21f
     // (carry_ink) e a 3 a F35 (retomada).
-    const Bytes expected_header = {'D', 'C', 'O', 'P', 11, 0, 7, 0, 8, 0, 0, 0};
+    const Bytes expected_header = {'D', 'C', 'O', 'P', 12, 0, 7, 0, 8, 0, 0, 0};
     assert(Bytes(frame.begin(), frame.begin() + kFrameHeaderBytes) == expected_header);
 }
 

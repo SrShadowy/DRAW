@@ -141,7 +141,7 @@ private:
     // Retomada (coop_client_resume.cpp)
     // Há documento e sessão viva: conectado, ou caído e tentando voltar. Vale para aceitar edições.
     [[nodiscard]] bool SessionAlive() const noexcept {
-        return replica_ != nullptr && (stage_ == Stage::Ready || resuming_);
+        return replica_ != nullptr && !document_replaced_ && (stage_ == Stage::Ready || resuming_);
     }
     void OpenConnection();
     // A conexão acabou sem a sala recusar: tenta voltar se der; senão encerra com `final_reason`.
@@ -149,6 +149,9 @@ private:
     void TryReconnect();
     void HandleResumed(const Frame& frame);
     void HandleAck(const Frame& frame);
+    // F44d: o anfitrião mudou o tamanho do canvas. O que estava na fila era do documento antigo.
+    void HandleDocumentReset();
+    void DropReplacedDocument();
     void HandlePeerLink(const Frame& frame);
     // Envia um quadro do fluxo confiável: entra na fila de reenvio e sai agora se houver conexão.
     void SendReliable(MsgType type, const Bytes& payload);
@@ -211,6 +214,8 @@ private:
     int reconnect_attempt_ = 0;
     uint32_t open_stroke_ref_ = 0;       // traço local começado e ainda sem fim
     bool has_session_ = false;           // já recebi o Welcome (tenho token para voltar)
+    bool document_replaced_ = false;     // o documento à mostra é o de antes de um redimensionamento
+    size_t dropped_actions_ = 0;         // ações minhas que o redimensionamento descartou
     bool resuming_ = false;              // caí e ainda não voltei ao estado pronto
 };
 

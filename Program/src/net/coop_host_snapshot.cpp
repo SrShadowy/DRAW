@@ -28,7 +28,17 @@ uint32_t SnapshotCrc32(const Bytes& bytes) {
 } // namespace
 
 void CoopHost::StartSnapshot(uint64_t key, Peer& peer) {
+    PrepareSnapshot(peer);
+    emit networkNotice(NetworkNoticeKind::Loading,
+                       QString("Preparando sala para %1...")
+                           .arg(QString::fromStdString(peer.info.nick)),
+                       -1);
+    SerializeSnapshot({{key, peer.snapshot->id}});
+}
+
+void CoopHost::PrepareSnapshot(Peer& peer) {
     peer.snapshot = std::make_unique<SnapshotSend>();
+    peer.snapshot->id = ++next_snapshot_id_;
     if (authority_) {
         authority_->NoteDocumentSent();   // o documento vai com os traços abertos como estão agora
         // Estado da sala no MESMO instante da copia: o que mudar depois vai pela fila de edicoes.
@@ -38,21 +48,22 @@ void CoopHost::StartSnapshot(uint64_t key, Peer& peer) {
         peer.snapshot->owners = authority_->OwnersTable();
         peer.snapshot->versions = authority_->VersionsTable();
     }
+}
 
+void CoopHost::SerializeSnapshot(std::vector<std::pair<uint64_t, uint64_t>> targets) {
     if (!config_.document) {
         // Sala so de presenca (C1) com snapshot customizado: sincrono, sem documento para copiar.
         auto data = std::make_shared<const Bytes>(config_.snapshot_provider());
-        OnSnapshotSerialized(key, data, SnapshotCrc32(*data));
+        const uint32_t crc = SnapshotCrc32(*data);
+        for (const auto& [key, id] : targets) {
+            OnSnapshotSerialized(key, id, data, crc);
+        }
         return;
     }
 
-    emit networkNotice(NetworkNoticeKind::Loading,
-                       QString("Preparando sala para %1...")
-                           .arg(QString::fromStdString(peer.info.nick)),
-                       -1);
     std::shared_ptr<const Canvas> copy = DeepCopyCanvas(*config_.document);
     QPointer<CoopHost> self(this);
-    QThreadPool::globalInstance()->start([self, key, copy]() {
+    QThreadPool::globalInstance()->start([self, targets = std::move(targets), copy]() {
         auto data = std::make_shared<Bytes>();
         if (!copy || !IsOk(DrawIO::SaveToBuffer(*copy, *data))) {
             data->clear();
@@ -62,18 +73,22 @@ void CoopHost::StartSnapshot(uint64_t key, Peer& peer) {
         if (!app) {
             return;   // processo encerrando
         }
-        QMetaObject::invokeMethod(app, [self, key, data, crc]() {
-            if (self) {
-                self->OnSnapshotSerialized(key, data, crc);
+        QMetaObject::invokeMethod(app, [self, targets, data, crc]() {
+            for (const auto& [key, id] : targets) {
+                if (self) {
+                    self->OnSnapshotSerialized(key, id, data, crc);
+                }
             }
         }, Qt::QueuedConnection);
     });
 }
 
-void CoopHost::OnSnapshotSerialized(uint64_t key, std::shared_ptr<const Bytes> data, uint32_t crc) {
+void CoopHost::OnSnapshotSerialized(uint64_t key, uint64_t snapshot_id, std::shared_ptr<const Bytes> data,
+                                    uint32_t crc) {
     const auto it = peers_.find(key);
-    if (it == peers_.end() || it->second.conn->IsClosing() || !it->second.snapshot) {
-        return;   // saiu enquanto o worker serializava
+    if (it == peers_.end() || it->second.conn->IsClosing() || !it->second.snapshot ||
+        it->second.snapshot->id != snapshot_id) {
+        return;   // saiu, ou o documento foi trocado, enquanto o worker serializava
     }
     Peer& peer = it->second;
     if (data->empty()) {

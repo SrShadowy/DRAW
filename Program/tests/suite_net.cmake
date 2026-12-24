@@ -41,6 +41,8 @@ draw_suite_member(test_suite_net CoopLoopback CoopConnectionLanes test_coop_conn
 draw_suite_member(test_suite_net CoopLoopback CoopQueue test_coop_queue.cpp)
 # F52 — mesclar visíveis e achatar na sala: o Host faz, todos terminam iguais; sem permissão, recusa.
 draw_suite_member(test_suite_net CoopLoopback CoopMergeSession test_coop_merge_session.cpp)
+# F44d — o anfitrião muda o tamanho do canvas com a sala aberta.
+draw_suite_member(test_suite_net CoopLoopback CoopResize test_coop_resize.cpp)
 # F14/C3b — Linework pela rede: Host + 2 convidados, ids alocados pelo Host, modelo + pixels.
 draw_suite_member(test_suite_net CoopLoopback CoopLineworkSession test_coop_linework_session.cpp)
 # F14/C3a — estrutura de camadas pela rede (loopback): Host + 2 convidados, pastas/mesclar/duplicar.

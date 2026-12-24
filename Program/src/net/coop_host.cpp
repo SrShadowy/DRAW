@@ -94,7 +94,7 @@ std::vector<PeerInfo> CoopHost::Peers() const {
     self.color_rgba = PeerColorFor(kHostPeerId);
     list.push_back(self);
     for (const auto& [key, peer] : peers_) {
-        if (peer.stage == Stage::Ready && !peer.conn->IsClosing()) {
+        if (InRoom(peer) && !peer.conn->IsClosing()) {
             list.push_back(peer.info);
         }
     }
@@ -311,7 +311,13 @@ void CoopHost::HandleReady(Peer& peer) {
         Reject(peer, RejectReason::ProtocolError);
         return;
     }
+    if (peer.stale_readies > 0) {
+        --peer.stale_readies;   // era do documento de antes do redimensionamento (F44d)
+        return;
+    }
     peer.stage = Stage::Ready;
+    peer.reloading = false;
+    peer.link.document_replaced = false;
     Broadcast(MsgType::PeerJoined, Encode(peer.info), peer.info.peer_id, /*include_joining=*/true);
     if (peer.resumed) {
         // Voltou pelo caminho do documento inteiro: para os outros ele nunca saiu, só reconectou.

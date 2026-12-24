@@ -47,6 +47,9 @@ public:
     static void StartTransform(CanvasWidget& widget);
     static void ConfirmTransform(CanvasWidget& widget);
     static void CancelTransform(CanvasWidget& widget);
+    // O documento vai ser trocado: desfaz Ctrl+T, Mover e gesto de Linework abertos, que guardam
+    // retratos do conteúdo antigo.
+    static void AbandonGestures(CanvasWidget& widget);
     static void MoveActiveLayer(CanvasWidget& widget, int32_t dx, int32_t dy);
     static void Copy(CanvasWidget& widget);
     static void Cut(CanvasWidget& widget);

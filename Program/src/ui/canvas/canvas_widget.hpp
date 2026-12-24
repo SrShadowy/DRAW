@@ -183,6 +183,7 @@ public:
         std::function<void()> request_redo;
         // Colar/soltar imagem na sala: pede a camada ao Host e envia os pixels.
         std::function<void(const std::shared_ptr<Layer>& content)> paste_layer;
+        std::function<bool(int32_t w, int32_t h, CanvasAnchor anchor, double dpi)> resize_canvas;   // F44d: só no anfitrião
         std::function<void()> layers_changed;   // a UI mudou a estrutura fora do painel
     };
     void SetCoopEditHooks(CoopEditHooks hooks) { coop_hooks_ = std::move(hooks); }
@@ -200,6 +201,7 @@ public:
     [[nodiscard]] bool CoopInSession() const {
         return coop_hooks_.in_session && coop_hooks_.in_session();
     }
+    [[nodiscard]] bool CoopCanResize() const { return static_cast<bool>(coop_hooks_.resize_canvas); }
     [[nodiscard]] bool CoopCanEditActive() const;
     void CoopSubmitTransaction(const DocumentTransaction& tx) const;
     // Envia tiles alterados (antes -> agora). O que saiu do canvas e descartado nos dois lados,

@@ -141,6 +141,11 @@ void CoopController::InstallEditHooks() {
         }
     };
     hooks.paste_layer = [this](const std::shared_ptr<Layer>& content) { PasteLayer(content); };
+    if (QPointer<Coop::CoopHost> host = qobject_cast<Coop::CoopHost*>(session_.data())) {
+        hooks.resize_canvas = [host](int32_t width, int32_t height, CanvasAnchor anchor, double dpi) {
+            return host && host->ResizeDocument(width, height, anchor, dpi);
+        };
+    }
     hooks.layers_changed = [this]() {
         window_.GetLayerPanelWidget()->RefreshList();
         OnLocalLayerEdit();
@@ -207,7 +212,9 @@ bool CoopController::AllowStroke(int layer_id) {
     if (joined_ && session_->CanEditLayer(layer_id)) {
         return true;
     }
-    if (session_->IsSpectator()) {
+    if (joined_ && !session_->IsActive()) {
+        NotifyThrottled("Aguarde: o canvas da sala está chegando.");
+    } else if (session_->IsSpectator()) {
         NotifyThrottled("Você está como espectador nesta sala.");
     } else if (session_->Mode() == Coop::RoomMode::HostOnly) {
         NotifyThrottled("Nesta sala só o anfitrião pinta.");

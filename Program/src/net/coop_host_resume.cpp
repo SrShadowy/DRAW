@@ -61,7 +61,7 @@ void CoopHost::Drop(uint64_t key) {
             SuspendPeer(it);
             return;
         }
-        const bool was_ready = (peer.stage == Stage::Ready);
+        const bool was_ready = InRoom(peer);
         const bool announce_loss = !peer.sent_bye && server_.isListening();
         const uint16_t peer_id = peer.info.peer_id;
         const QString nick = QString::fromStdString(peer.info.nick);
@@ -91,7 +91,8 @@ void CoopHost::SuspendPeer(std::map<uint64_t, Peer>::iterator it) {
     suspended.link = std::move(peer.link);
     suspended.link.ack_due = false;
     suspended.since_ms = uptime_.elapsed();
-    suspended.was_ready = (peer.stage == Stage::Ready);
+    suspended.was_ready = InRoom(peer);
+    suspended.needs_document = (peer.stage != Stage::Ready);
     const uint16_t peer_id = suspended.info.peer_id;
     const bool was_ready = suspended.was_ready;
     const QString nick = QString::fromStdString(suspended.info.nick);
@@ -198,6 +199,9 @@ void CoopHost::SendPendingAcks() {
 }
 
 void CoopHost::HandleAck(Peer& peer, const Frame& frame) {
+    if (peer.stage == Stage::AwaitReady) {
+        return;   // confirma o fluxo do documento anterior, que já recomeçou (F44d)
+    }
     const auto ack = DecodeAck(frame.payload);
     if (peer.stage != Stage::Ready || !ack || !peer.link.outbox.Acknowledge(ack->received)) {
         Reject(peer, RejectReason::ProtocolError, "confirmacao fora da faixa");
@@ -270,13 +274,16 @@ bool CoopHost::ResumeSession(uint64_t key, Peer& peer) {
     }
     const bool from_suspended = (suspended != suspended_.end());
     LinkState& saved = from_suspended ? suspended->second.link : old->second.link;
-    if (peer.resume_received > saved.outbox.SentCount()) {
+    const bool needs_document = from_suspended ? suspended->second.needs_document
+                                               : (old->second.stage != Stage::Ready);
+    // Com o documento inteiro a caminho o fluxo recomeça: a contagem dele é do fluxo anterior.
+    if (!needs_document && peer.resume_received > saved.outbox.SentCount()) {
         // Diz ter recebido mais do que foi enviado: número fora da faixa. A sessão fica como está.
         Reject(peer, RejectReason::ProtocolError, "confirmacao fora da faixa");
         return true;
     }
     const bool was_ready = from_suspended ? suspended->second.was_ready
-                                          : (old->second.stage == Stage::Ready);
+                                          : InRoom(old->second);
     peer.info = from_suspended ? suspended->second.info : old->second.info;
     peer.link = std::move(saved);
     peer.link.ack_due = false;
@@ -291,10 +298,11 @@ bool CoopHost::ResumeSession(uint64_t key, Peer& peer) {
     }
 
     const uint64_t received_by_guest = peer.resume_received;
-    const bool incremental = was_ready && peer.link.outbox.CanResendAfter(received_by_guest);
+    const bool incremental = was_ready && !needs_document && peer.link.outbox.CanResendAfter(received_by_guest);
     ResumedMsg resumed;
     resumed.received = peer.link.rx_count;
     resumed.snapshot = !incremental;
+    resumed.document_replaced = peer.link.document_replaced;
     resumed.peers = Peers();
     resumed.peers.push_back(peer.info);
     peer.link.rx_acked = peer.link.rx_count;

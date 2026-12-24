@@ -2,6 +2,7 @@
 // próprio porque canvas_selection_handler.cpp e canvas_widget_commands.cpp já estão no teto (G5).
 // Ambos anexam a seleção ao passo de histórico: o undo devolve pixels/dimensões e seleção juntos.
 
+#include "canvas_linework_handler.hpp"
 #include "canvas_selection_handler.hpp"
 #include "canvas_widget.hpp"
 #include "../../core/history/history_operations.hpp"
@@ -131,8 +132,26 @@ void CanvasSelectionHandler::ReorientCanvas(CanvasWidget& widget, CanvasOrientat
     widget.update();
 }
 
+void CanvasSelectionHandler::AbandonGestures(CanvasWidget& widget) {
+    if (!widget.canvas_) {
+        return;
+    }
+    CancelTransform(widget);
+    if (widget.move_tool_.IsActive()) {
+        std::vector<std::pair<int32_t, int32_t>> dirty;
+        widget.move_tool_.Cancel(*widget.canvas_, dirty);
+    }
+    CanvasLineworkHandler::Cancel(widget);
+}
+
 void CanvasWidget::ResizeCanvas(int32_t new_width, int32_t new_height, CanvasAnchor anchor,
                                 double dpi) {
+    if (CoopInSession()) {
+        if (coop_hooks_.resize_canvas && coop_hooks_.resize_canvas(new_width, new_height, anchor, dpi)) {
+            emit canvasCropped();
+        }
+        return;
+    }
     CanvasSelectionHandler::ResizeCanvas(*this, new_width, new_height, anchor, dpi);
 }
 

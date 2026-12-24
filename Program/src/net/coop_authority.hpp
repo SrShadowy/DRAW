@@ -148,6 +148,12 @@ public:
     };
     PeerLeftResult PeerLeft(uint16_t peer);
 
+    // F44d: o documento vai mudar de tamanho. CloseRemoteStrokes ANTES (o que já foi pintado fica);
+    // RestartDocument DEPOIS: versões, desfazer e refazer apontavam para os ladrilhos antigos.
+    // Donos, espectadores e modo da sala continuam.
+    void CloseRemoteStrokes();
+    void RestartDocument();
+
     // Teto de ladrilhos guardados para desfazer (os testes usam um teto pequeno).
     void SetUndoTileBudget(size_t tiles) noexcept { undo_tile_budget_ = tiles; }
 

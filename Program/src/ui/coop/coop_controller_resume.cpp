@@ -8,6 +8,7 @@
 
 #include "../main_window/startmain.h"
 #include "../canvas/canvas_pointer_handler.hpp"
+#include "../canvas/canvas_selection_handler.hpp"
 #include "../canvas/canvas_widget.hpp"
 #include "../layers/layer_panel_widget.hpp"
 #include "../layers/layer_thumbnail_service.hpp"
@@ -47,6 +48,7 @@ void CoopController::OnDocumentAboutToReload() {
         CanvasPointerHandler::EndStrokeNow(*window_.GetCanvasWidget());
         // F22d: a prévia do liquify é só desta tela e o documento vai ser trocado: sai sem enviar.
         CanvasLiquifyHandler::Cancel(*window_.GetCanvasWidget());
+        CanvasSelectionHandler::AbandonGestures(*window_.GetCanvasWidget());
     }
 }
 
@@ -55,6 +57,9 @@ void CoopController::OnDocumentReloaded() {
     pending_pastes_.clear();
     // As camadas foram recriadas com os mesmos ids: as miniaturas guardadas são do conteúdo antigo.
     LayerThumbnailService::ClearCache();
+    // As prévias dos traços dos outros eram do conteúdo antigo (Clear também solta o canvas).
+    window_.GetCanvasWidget()->CoopStrokes().Clear();
+    window_.GetCanvasWidget()->CoopStrokes().Bind(session_canvas_.get());
     if (!ShowingSessionCanvas()) {
         return;   // ao voltar para a aba da sala, a janela liga o canvas de novo
     }
@@ -64,6 +69,7 @@ void CoopController::OnDocumentReloaded() {
     canvas->SetCanvas(session_canvas_, canvas->HistoryShared());
     window_.GetLayerPanelWidget()->SetCanvas(session_canvas_);
     window_.GetNavigatorWidget()->SetCanvas(session_canvas_);
+    emit canvas->canvasCropped();    // o tamanho pode ser outro: rodapé e navegador
     applying_layer_change_ = false;
 }
 
