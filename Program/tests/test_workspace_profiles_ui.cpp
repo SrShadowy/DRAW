@@ -64,6 +64,10 @@ void TestMainWindowProfileRestore() {
         scratch->hide();
         QApplication::processEvents();
         assert(!scratch->isVisible());
+        // De novo, já sem o Rascunho: com fontes largas (Wine) a janela nasce maior que o pedido e que a
+        // tela, e a volta ao perfil a traria para o mínimo de agora.
+        window.resize(kTestWindowWidth, kTestWindowHeight);
+        QApplication::processEvents();
 
         test_index = window.SaveCurrentAsProfile("Teste");
         assert(test_index != WorkspaceProfileIO::kNoProfile);

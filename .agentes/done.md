@@ -1060,6 +1060,25 @@ documento antigo abre idêntico.
 
 Testes: `IsolatedFolder`, `IsolatedFolderUi`, `CoopBorder` [3], `KraReader`, `PsdReader`. Wine não rodado.
 
+## Suíte no Wine (2026-12-24)
+
+Todos os testes no Wine passam: 76 de 76 sem janela, e `GpuSurface` e `GpuResidentUi` de novo com janela.
+Vale também para as entregas de dezembro abaixo que dizem "Wine não rodado".
+
+- **Causa da maioria das falhas:** o Wine descarta as variáveis `QT_*` do Linux, então `QT_QPA_PLATFORM=offscreen`
+  nunca valeu e a suíte abria janelas de verdade; foco e janelas por cima derrubavam testes ao acaso. O certo é
+  `WINEQT_QPA_PLATFORM` (`build_windows_cross.sh` corrigido). Sem janela não há OpenGL no Windows: os testes
+  da placa se pulam, por isso rodam uma segunda vez com `windows`.
+- **Defeito do programa corrigido:** os textos da barra de status (memória, posição, pressão) entravam na largura mínima
+  da janela. Em janela pequena ela crescia no meio do traço e o canvas andava sob a caneta
+  (`window_layout_builder.cpp`).
+- **Só nos testes:** `move_bench_probe` não compilava no Windows; pontos e larguras fixos que as fontes do Wine
+  mudavam (`CoopE2EUi`, `WorkspaceProfilesUi`, `BrushUi`, `ShapeUi`); o tique do alcance contado como ponto
+  (`StrokeQueueUi`).
+- **Limites:** no Wine, a queda de um convidado no meio do envio do documento às vezes não é avisada; ele sai pelo
+  prazo sem atividade (120 s). Não conferido em Windows de verdade. `GpuResidentUi` com janela falhou uma vez nas
+  três cópias ao mesmo tempo, na vista girada; não se repetiu em 24 execuções e a causa não foi achada.
+
 ## F55 — Degradê com várias cores e presets (2026-12-24)
 
 - **Motor** (`core/effects/gradient_ramp.*`): 2 a 16 paradas, cada uma com posição, opacidade e cor (própria,
@@ -1076,7 +1095,7 @@ Testes: `IsolatedFolder`, `IsolatedFolderUi`, `CoopBorder` [3], `KraReader`, `Ps
 - **Linear ou radial** no painel (2026-12-24): o radial sai de onde o arraste começa, e um círculo mostra até onde
   vai. A escolha é da ferramenta, não do preset; é um byte no fim do bloco (sem ele, linear).
 - **Limite:** exportar o pacote ainda pede ao menos um pincel personalizado.
-- Testes `Gradient` (conjunto `ToolsUi`) e `GradientUi`. Conferido na janela real (offscreen). Wine não.
+- Testes `Gradient` (conjunto `ToolsUi`) e `GradientUi`. Conferido na janela real (offscreen) e no Wine.
 
 ## F54 — Formas: linha, retângulo e elipse (2026-12-24)
 
@@ -1092,7 +1111,7 @@ fábrica). Arrastar mostra a prévia na espessura e na cor do pincel; soltar des
   desfazer; só ele = cor principal, junto do contorno = secundária. Na sala vai em ladrilhos, um gesto só.
 - **Cantos:** a curva do motor passava ~0,3 px do canto. Os últimos passos de cada lado caem pela metade
   (`tools/shape_tool.cpp`). A forma automática (F26) tem o mesmo ressalto e não foi mexida: mudaria os pixels.
-- Teste `ShapeUi`. Conferido na janela real (offscreen). Wine e caneta de verdade não.
+- Teste `ShapeUi`. Conferido na janela real (offscreen) e no Wine; com caneta de verdade, não.
 
 ## F42e/F42f — Exportar num diálogo só (2026-12-24)
 

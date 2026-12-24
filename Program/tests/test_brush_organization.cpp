@@ -611,6 +611,11 @@ void TestCellsAreReused() {
         fresh.SetCategoryFilter(topic);
         search_of(fresh)->setText(query);
         prepare(fresh);
+        // Um texto mais largo de uma busca anterior pode ter alargado a paleta: as duas na mesma largura.
+        const int width = std::max(palette.width(), fresh.width());
+        palette.resize(width, palette.height());
+        fresh.resize(width, fresh.height());
+        QApplication::processEvents();
         const auto reused = visible_cells(palette);
         const auto created = visible_cells(fresh);
         assert(reused.size() == created.size());

@@ -4,6 +4,7 @@
 // (uma de multiplicar abaixo, duas normais acima) e compara a TELA a cada evento, por tolerância.
 // Também confere que o traço cai fora do modo residente quando a pilha não deixa, e que depois de
 // soltar a caneta a tela e o documento estão em dia. Sem OpenGL, as comparações são puladas.
+#include "ignore_desktop_input.hpp"
 #include "../src/brush/brush_engine.hpp"
 #include "../src/render/layer_sandwich.hpp"
 #include "../src/render/renderer.hpp"
@@ -99,6 +100,7 @@ struct StrokeView {
     std::shared_ptr<Canvas> canvas;
     BrushEngine engine;
     Renderer renderer;
+    DrawTest::IgnoreDesktopInput ignore_desktop_input;   // antes do canvas: vive mais que ele
     CanvasWidget widget;
 
     StrokeView(std::shared_ptr<Canvas> document, float zoom, float rotation_deg)
@@ -111,6 +113,7 @@ struct StrokeView {
             DrawTest::PumpEventsFor(kExposeSliceMs);
         }
         widget.SetActiveTool(ToolId::Pen);
+        widget.installEventFilter(&ignore_desktop_input);
         engine.SetParams(DrawTest::HeavyStroke::PresetAt(DrawTest::HeavyStroke::kOilRealId, kBrushPx));
         engine.SetStabilizerLevel(0);
         engine.SetActiveColor(Color32(230, 40, 40, 255));

@@ -205,7 +205,7 @@ step "[6/7] Smoke test no Wine (sem Qt/MinGW no caminho)..."
 if [ "$SKIP_SMOKE" -eq 1 ] || ! command -v wine >/dev/null 2>&1; then
     ok "Ignorado (sem wine ou --skip-smoke)."
 else
-    (cd "$DIST_DIR" && WINEDEBUG=-all WINEPATH="" QT_QPA_PLATFORM=offscreen \
+    (cd "$DIST_DIR" && WINEDEBUG=-all WINEPATH="" WINEQT_QPA_PLATFORM=offscreen \
         wine ./DRAW.exe --bench small >/dev/null 2>&1) || \
         fail "DRAW.exe nao executou no Wine com PATH minimo: DLL ou plugin faltando no pacote."
     ok "DRAW.exe --bench small executou sem dependencias externas."
@@ -216,9 +216,16 @@ if [ "$RUN_TESTS" -eq 1 ]; then
     require wine "Instale o wine para rodar os testes."
     configure_draw "$TEST_BUILD_DIR" Debug ON -DCMAKE_CROSSCOMPILING_EMULATOR=wine
     ninja -C "$TEST_BUILD_DIR" -j "$JOBS"
-    WINEDEBUG=-all WINEPATH="$QT_PREFIX/bin;$(printf '%s;' "${SEARCH_DIRS[@]}")" \
-        QT_QPA_PLATFORM=offscreen QT_PLUGIN_PATH="$QT_PREFIX/plugins" \
+    export WINEDEBUG=-all WINEPATH="$QT_PREFIX/bin;$(printf '%s;' "${SEARCH_DIRS[@]}")"
+    # O Wine descarta as variaveis QT_* do Linux; com o prefixo WINE elas passam. Sem isto a suite abria
+    # janelas de verdade, e o foco ou outra janela por cima derrubava testes ao acaso.
+    export WINEQT_PLUGIN_PATH="$QT_PREFIX/plugins"
+    WINEQT_QPA_PLATFORM=offscreen \
         ctest --test-dir "$TEST_BUILD_DIR" --output-on-failure --timeout 300 || fail "Testes falharam no Wine."
+    # Sem janela nao ha OpenGL no Windows e estes se pulam: rodam de novo com janela.
+    WINEQT_QPA_PLATFORM=windows \
+        ctest --test-dir "$TEST_BUILD_DIR" -R '^Gpu(Surface|ResidentUi)$' --output-on-failure --timeout 300 || \
+        fail "Testes da placa de video falharam no Wine."
 fi
 
 # ------------------------------------------------------------------------------

@@ -3,6 +3,7 @@
 // cima. O teste compara a tela (superfície + sobreposições) com o caminho de sempre na mesma janela, em
 // vários zooms, girada, espelhada, no meio de um traço pela placa e pelo processador, depois de
 // redimensionar e de mudar de janela, e confere as voltas ao processador. Sem OpenGL, é pulado.
+#include "ignore_desktop_input.hpp"
 #include "../src/brush/brush_engine.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_gpu_surface.hpp"
@@ -104,12 +105,14 @@ Diff Compare(const QImage& a, const QImage& b) {
 struct Window {
     BrushEngine engine;
     Renderer renderer;
+    DrawTest::IgnoreDesktopInput ignore_desktop_input;   // antes do canvas: vive mais que ele
     CanvasWidget widget;
 
     explicit Window(std::shared_ptr<Canvas> document) : widget(std::move(document), engine, renderer) {
         widget.resize(kWindowW, kWindowH);
         widget.show();
         widget.SetActiveTool(ToolId::Pen);
+        widget.installEventFilter(&ignore_desktop_input);
         engine.SetParams(DrawTest::HeavyStroke::PresetAt(DrawTest::HeavyStroke::kOilRealId, kBrushPx));
         engine.SetStabilizerLevel(0);
         engine.SetActiveColor(Color32(230, 40, 40, 255));

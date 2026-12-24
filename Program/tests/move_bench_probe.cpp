@@ -1,7 +1,9 @@
 // Sonda de medição do Mover (não é teste): tempo de apertar, arrastar e soltar e pico de memória
 // com camadas cheias. Uso: move_bench_probe [camadas] [lado_px].
 #include "../src/tools/move_tool.hpp"
+#if !defined(_WIN32)
 #include <sys/resource.h>
+#endif
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -16,10 +18,14 @@ double Ms(std::chrono::steady_clock::time_point from) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
 }
 
-long PeakRssMb() {
+long PeakRssMb() {   // 0 no Windows
+#if defined(_WIN32)
+    return 0;
+#else
     rusage usage{};
     getrusage(RUSAGE_SELF, &usage);
     return usage.ru_maxrss / 1024;
+#endif
 }
 
 uint64_t HashLayers(const Canvas& canvas) {

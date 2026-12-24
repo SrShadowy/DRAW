@@ -539,6 +539,13 @@ int main(int argc, char* argv[]) {
         return ok && same();
     };
     CanvasWidget& painter = *guest_window.GetCanvasWidget();
+    // Os pontos daqui são da tela: com fontes largas (Wine) os painéis tomavam a vista e eles caíam fora da
+    // camada.
+    constexpr int kMinViewWidth = 480;
+    if (painter.width() < kMinViewWidth) {
+        guest_window.resize(guest_window.width() + kMinViewWidth - painter.width(), guest_window.height());
+        PumpFor(kSettleMs);
+    }
     const auto masked = [&]() { return guest_doc->FindLayerById(masked_id); };
     select(*guest_doc, guest_panel, masked_id);
     guest_window.GetQuickBarWidget()->SetStabilizerLevel(static_cast<int>(StabilizerLevel::Off));

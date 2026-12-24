@@ -30,7 +30,8 @@ Campo vazio ou dúvida → **leia o repositório antes de escrever código**.
 |---|---|
 | [`regras/01-filosofia.md`](regras/01-filosofia.md) | começo de qualquer tarefa |
 | [`regras/05-sem-regressao.md`](regras/05-sem-regressao.md) | **sempre que for editar** |
-| [`ROADMAP.md`](ROADMAP.md) | antes de escolher o que fazer; ordem e dependências |
+| [`ROADMAP.md`](ROADMAP.md) | antes de escolher o que fazer; só a lista |
+| [`ROADMAP_DETALHES.md`](ROADMAP_DETALHES.md) | antes de começar um item: contrato, decisões, limites e gate |
 | [`done.md`](done.md) | contexto, medições e limitações de fases já concluídas |
 | [`agentes/01-invariantes-dominio.md`](agentes/01-invariantes-dominio.md) | `core/`, `Canvas`, `Layer`, histórico |
 | [`agentes/02-transacao-undo.md`](agentes/02-transacao-undo.md) | qualquer mutação de documento ou undo |

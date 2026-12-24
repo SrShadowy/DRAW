@@ -334,6 +334,12 @@ void TestDropWhileReloading() {
     HostConfig config = MakeHostConfig(doc);
     config.timeouts.resume_window_ms = 1500;
     config.timeouts.ping_interval_ms = 100;   // o prazo de volta é conferido no batimento
+#if defined(_WIN32)
+    // No Wine o fechamento no meio do envio às vezes não é avisado, e quem tira a Bia da sala é o prazo
+    // sem atividade (120 s de fábrica). Curto aqui, para o teste passar por ele.
+    config.timeouts.snapshot_ms = 2000;
+    config.timeouts.close_grace_ms = 500;
+#endif
     CoopHost host;
     StartHost(host, config);
     Guest ana;

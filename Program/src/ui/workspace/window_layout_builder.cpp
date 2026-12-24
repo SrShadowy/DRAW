@@ -231,6 +231,9 @@ void WindowLayoutBuilder::SetupStatusBar(StartMain& window) {
     window.status_dim_label_ = new QLabel(
         QString("%1 × %2 px").arg(kDefaultCanvasWidth).arg(kDefaultCanvasHeight),
         &window);
+    // Os textos mudam enquanto se desenha. Sem isto eles entram na largura mínima da janela: pequena, ela
+    // crescia no meio do traço e o canvas andava debaixo da caneta.
+    window.statusBar()->setSizePolicy(QSizePolicy::Ignored, window.statusBar()->sizePolicy().verticalPolicy());
     window.status_mem_label_ = new QLabel("RAM: 0 KB", &window);
     window.status_pos_label_ = new QLabel("X: 0, Y: 0", &window);
     window.status_pres_label_ = new QLabel("Pres: 0%", &window);

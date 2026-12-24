@@ -65,6 +65,7 @@ struct StrokeView {
     Renderer renderer;
     WatchedCanvas widget;
     int clock_ms = 0;   // relógio dos eventos
+    double last_point_ms = -1.0;   // relógio do último ponto que a sala viu
 
     StrokeView(const std::shared_ptr<Canvas>& canvas, const BrushParams& params)
         : widget(canvas, engine, renderer) {
@@ -85,7 +86,14 @@ struct StrokeView {
 
         CanvasWidget::CoopEditHooks hooks;
         hooks.stroke_begin = [this](int, const BrushParams&, Color32, const StrokePoint&) { widget.order += 'B'; };
-        hooks.stroke_point = [this](const StrokePoint&) { widget.order += 'p'; };
+        // O tique do alcance repete para a sala o último ponto cru, idêntico; quantos vêm depende da
+        // velocidade da máquina. Só ponto novo entra na ordem.
+        hooks.stroke_point = [this](const StrokePoint& point) {
+            if (point.timestamp != last_point_ms) {
+                widget.order += 'p';
+            }
+            last_point_ms = point.timestamp;
+        };
         hooks.stroke_end = [this](int, const std::unordered_map<uint64_t, TilePtr>&) { widget.order += 'E'; };
         widget.SetCoopEditHooks(hooks);
     }

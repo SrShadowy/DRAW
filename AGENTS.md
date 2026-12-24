@@ -6,7 +6,7 @@ Porta de entrada para agentes neste repositório. Quatro camadas:
 |---|---|---|
 | **Engenharia** (como trabalhar) | [`.agentes/AGENTS.md`](.agentes/AGENTS.md) + [`.agentes/regras/`](.agentes/regras/) | menor diff, baseline, classes 1–4, verificação em camadas |
 | **Arquitetura** (o que é inviolável aqui) | [`.agentes/AGENTS.md`](.agentes/AGENTS.md) §2–§4 + [`.agentes/agentes/`](.agentes/agentes/) | invariantes, transação, determinismo, compositor, fronteiras |
-| **Execução** (o que fazer agora) | [`.agentes/ROADMAP.md`](.agentes/ROADMAP.md) | fases por fazer, ordem, gates de saída; as concluídas (F0–F20) em [`.agentes/done.md`](.agentes/done.md) |
+| **Execução** (o que fazer agora) | [`.agentes/ROADMAP.md`](.agentes/ROADMAP.md) | lista do que falta (explicação, decisões e gates em [`.agentes/ROADMAP_DETALHES.md`](.agentes/ROADMAP_DETALHES.md)); as concluídas (F0–F20) em [`.agentes/done.md`](.agentes/done.md) |
 | **Funcional** (como o DRAW se comporta) | [`agents/`](agents/README.md) | fichas de comportamento por área |
 
 Conflito: funcional define *o quê*, arquitetura define *como*, roadmap define *quando*.
@@ -54,7 +54,8 @@ Conflito: funcional define *o quê*, arquitetura define *como*, roadmap define *
     um laço de `GetPixel`.
   - **Esperar pela condição** (`WaitUntil`), não por tempo fixo.
 - **Windows/Wine**: `Program/scripts/build_windows_cross.sh --tests` compila para Windows no Linux e
-  roda a suíte no Wine (cada teste com teto de 300 s; ~5 min ao todo). Rodar depois de mexer em
+  roda a suíte no Wine (cada teste com teto de 300 s; ~5 min ao todo). O Wine ignora `QT_*` do Linux: use `WINEQT_QPA_PLATFORM=offscreen`
+  (`GpuSurface` e `GpuResidentUi` só valem com `windows`). Rodar depois de mexer em
   caminhos de arquivo, threads, fontes/ícones ou estilo: é onde essas diferenças aparecem. No
   Windows `HOME`/`XDG` não isolam a pasta de dados: o despachante dos grupos apaga
   `%APPDATA%\<executável de teste>` antes de cada teste, então um teste não herda o que o outro
