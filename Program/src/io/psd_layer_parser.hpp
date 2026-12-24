@@ -44,6 +44,7 @@ struct PsdLayerRecord {
     int32_t mask_right = 0;
     uint8_t mask_default_color = kPsdMaxAlpha;
     uint32_t section_type = 0;
+    const char* unsupported = nullptr;   // o que a camada tem e o DRAW não faz (PsdUnsupportedFeature)
     std::string name;
 };
 

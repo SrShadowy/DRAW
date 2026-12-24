@@ -5,12 +5,16 @@
 #include "canvas_pixel_hash.hpp"
 #include "core/canvas/canvas.hpp"
 #include "event_wait.hpp"
+#include "io/draw_io.hpp"
+#include "io/kra_reader.hpp"
+#include "kra_fixture.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <cassert>
+#include <filesystem>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -359,6 +363,39 @@ void TestDropWhileReloading() {
     assert(WaitSame(*doc, ana) && !ana.ended);
 }
 
+// F46 — documento aberto de um .kra vira sala, recebe pintura e é salvo como .draw.
+void TestHostKritaDocument() {
+    std::cout << "[5] hospedar um documento do Krita, pintar e salvar" << std::endl;
+    const std::filesystem::path dir = std::filesystem::temp_directory_path();
+    const std::string kra = (dir / "draw_coop_krita.kra").string();
+    const std::string saved = (dir / "draw_coop_krita.draw").string();
+    KraFixture::WriteBytes(kra, KraFixture::Document(
+        "<layer name=\"Cor\" nodetype=\"paintlayer\" filename=\"layer2\" channelflags=\"1110\"/>"
+        "<layer name=\"Base\" nodetype=\"paintlayer\" filename=\"layer1\"/>",
+        {{"proj/layers/layer1", KraFixture::LzfTile({10, 20, 30, 255})},
+         {"proj/layers/layer1.defaultpixel", {200, 210, 220, 255}},
+         {"proj/layers/layer2", KraFixture::RawTile({40, 50, 60, 128}, "64,64")}},
+        "width=\"700\" height=\"500\""));
+    auto doc = std::make_shared<Canvas>();
+    const Status opened = KraReader::LoadFromFile(kra, *doc);
+    assert(IsOk(opened) && doc->LayerCount() == 2);
+    CoopHost host;
+    StartHost(host, MakeHostConfig(doc));
+    Guest ana;
+    ana.Join(host.ServerPort(), "Ana");
+    assert(WaitSame(*doc, ana));
+    const uint64_t before = TestHash::HashCanvasPixels(*doc);
+    PaintViaSession(*ana.client, doc->GetLayer(0)->Id(), MakeStroke(100, 300, 8, 1), kRed);
+    assert(WaitUntil([&]() { return TestHash::HashCanvasPixels(*doc) != before; }));
+    assert(WaitSame(*doc, ana));
+    const Status stored = DrawIO::Save(saved, *doc);
+    Canvas reopened;
+    const Status loaded = DrawIO::Load(saved, reopened);
+    assert(IsOk(stored) && IsOk(loaded) && Same(*doc, reopened));
+    std::filesystem::remove(kra);
+    std::filesystem::remove(saved);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -367,6 +404,7 @@ int main(int argc, char** argv) {
     TestShrinkTwiceWhileJoining();
     TestResizeWhileOffline();
     TestDropWhileReloading();
+    TestHostKritaDocument();
     std::cout << "CoopResize: todos os testes passaram." << std::endl;
     return 0;
 }

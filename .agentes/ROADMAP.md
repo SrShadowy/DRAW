@@ -821,18 +821,19 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [ ] **Importar brush** (`.sut`, Clip Studio) — peso G. O `.sut` é um arquivo SQLite (tabelas de
   parâmetros + ponta PNG embutida): exige ler SQLite (dependência nova, também no build Windows) e
   mapear parâmetros sem documentação aberta.
-- [ ] **F24 (PSD, entregue):** PSB (versão 2) é recusado como versão não suportada; canal que
-  falha ao decodificar deixa a camada vazia sem aviso; 16 bits reduzidos pelo byte alto (sem
-  arredondar); recorte em cima de pasta (o "Sylvanas" fica com erro médio 1,8); efeitos de camada
-  e camadas de ajuste não existem; o gravador não grava 16 bits, efeitos nem a cor do papel.
+- [ ] **F24 (PSD, entregue):** PSB (versão 2) é recusado como versão não suportada; recorte em cima
+  de pasta (o "Sylvanas" fica com erro médio 1,8); efeitos de camada e camadas de ajuste não existem
+  (desde 2026-12-24 avisa ao abrir, como dos canais ilegíveis); modo de mesclagem sem par abre como
+  Normal sem aviso; o gravador não grava 16 bits, efeitos nem a cor do papel.
 - [ ] **F34 (entregue), extras opcionais:** desenhar o ícone no mini-canvas do editor e a
   preferência "ao lado / no lugar" da amostra; atalhos de teclado "Favorito 1..N" (o registry da
   F12 não tem ação por posição); conflito do atalho de um pincel com um atalho do app remapeado
   nas Preferências não é detectado (só os padrões de fábrica).
 - [ ] **F39 (entregue):** o pico de memória de um gesto grande em várias camadas não foi medido;
   Windows/Wine não rodado.
-- [ ] **F46 (`.kra`, entregue):** falta o teste do gate para nome com `../`, arquivo gigante e
-  abrir → pintar → salvar `.draw` com o coop hospedando o documento.
+- [ ] **F46 (`.kra`, entregue; leitura de arquivos reais corrigida em 2026-12-24, ver `done.md`):**
+  conferir com um arquivo real que tenha máscara de transparência; modo de mesclagem sem par abre como
+  Normal sem aviso; mistura em luz linear não existe no DRAW.
 - [ ] **F51 e F63 (entregues):** conferir no Wine.
 - [x] **F8**: editar 1 nó com área suja ampla (2026-12-23, ver `done.md`, "Liquify, Linework e setas"):
   linha de 40 px, ~177 → ~20 ms com a folha 4096² à vista. Cachear as amostras por traço não foi feito;

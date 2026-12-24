@@ -1,140 +1,150 @@
 #include "../src/io/file_manager.hpp"
 #include "../src/io/kra_reader.hpp"
+#include "../src/io/sample16.hpp"
+#include "kra_fixture.hpp"
 #include <cassert>
+#include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <filesystem>
-#include <fstream>
+#include <iostream>
 #include <string>
 #include <vector>
 
 using namespace Draw;
+using namespace KraFixture;
 
 namespace {
 
-uint32_t Crc32(const uint8_t* data, size_t len) noexcept {
-    uint32_t crc = 0xFFFFFFFFu;
-    for (size_t i = 0; i < len; ++i) {
-        crc ^= data[i];
-        for (int b = 0; b < 8; ++b) {
-            crc = (crc & 1u) ? ((crc >> 1) ^ 0xEDB88320u) : (crc >> 1);
+struct Opened {
+    Status status = Status::Success;
+    Canvas canvas;
+    DrawLoadReport report;
+};
+
+Opened Open(const Bytes& bytes) {
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "draw_test_case.kra";
+    WriteBytes(path, bytes);
+    Opened o;
+    o.status = KraReader::LoadFromFile(path.string(), o.canvas, &o.report);
+    std::filesystem::remove(path);
+    return o;
+}
+
+const std::string kPaint = "<layer name=\"Tinta\" nodetype=\"paintlayer\" filename=\"layer1\" x=\"0\" y=\"0\" ";
+
+using Lines = std::vector<std::string>;
+
+// Perfil ICC só com a curva: gama 1,0 (luz linear, o padrão do Krita em 16 bits) ou outra.
+Bytes IccWithGamma(uint16_t gamma_u8_8) {
+    Bytes icc(128, 0);
+    const auto u32 = [&icc](uint32_t v) {
+        for (int shift = 24; shift >= 0; shift -= 8) {
+            icc.push_back(static_cast<uint8_t>(v >> shift));
         }
+    };
+    u32(1);
+    for (const char c : std::string("rTRC")) {
+        icc.push_back(static_cast<uint8_t>(c));
     }
-    return ~crc;
-}
-
-void PushU16Le(std::vector<uint8_t>& b, uint16_t v) {
-    b.push_back(static_cast<uint8_t>(v & 0xFFu));
-    b.push_back(static_cast<uint8_t>(v >> 8));
-}
-
-void PushU32Le(std::vector<uint8_t>& b, uint32_t v) {
-    b.push_back(static_cast<uint8_t>(v & 0xFFu));
-    b.push_back(static_cast<uint8_t>((v >> 8) & 0xFFu));
-    b.push_back(static_cast<uint8_t>((v >> 16) & 0xFFu));
-    b.push_back(static_cast<uint8_t>((v >> 24) & 0xFFu));
-}
-
-std::vector<uint8_t> BuildStoredZip(const std::vector<std::pair<std::string, std::vector<uint8_t>>>& files) {
-    std::vector<uint8_t> zip;
-    std::vector<uint32_t> offsets;
-    std::vector<uint32_t> crcs;
-
-    for (const auto& [name, data] : files) {
-        offsets.push_back(static_cast<uint32_t>(zip.size()));
-        const uint32_t crc = Crc32(data.data(), data.size());
-        crcs.push_back(crc);
-
-        PushU32Le(zip, 0x04034B50u);
-        PushU16Le(zip, 20);
-        PushU16Le(zip, 0);
-        PushU16Le(zip, 0); // stored
-        PushU16Le(zip, 0);
-        PushU16Le(zip, 0);
-        PushU32Le(zip, crc);
-        PushU32Le(zip, static_cast<uint32_t>(data.size()));
-        PushU32Le(zip, static_cast<uint32_t>(data.size()));
-        PushU16Le(zip, static_cast<uint16_t>(name.size()));
-        PushU16Le(zip, 0);
-        zip.insert(zip.end(), name.begin(), name.end());
-        zip.insert(zip.end(), data.begin(), data.end());
+    u32(144);
+    u32(14);
+    for (const char c : std::string("curv")) {
+        icc.push_back(static_cast<uint8_t>(c));
     }
+    u32(0);
+    u32(1);
+    icc.push_back(static_cast<uint8_t>(gamma_u8_8 >> 8));
+    icc.push_back(static_cast<uint8_t>(gamma_u8_8 & 0xFF));
+    return icc;
+}
 
-    const uint32_t cd_offset = static_cast<uint32_t>(zip.size());
-    for (size_t i = 0; i < files.size(); ++i) {
-        const auto& [name, data] = files[i];
-        PushU32Le(zip, 0x02014B50u);
-        PushU16Le(zip, 20);
-        PushU16Le(zip, 20);
-        PushU16Le(zip, 0);
-        PushU16Le(zip, 0);
-        PushU16Le(zip, 0);
-        PushU16Le(zip, 0);
-        PushU32Le(zip, crcs[i]);
-        PushU32Le(zip, static_cast<uint32_t>(data.size()));
-        PushU32Le(zip, static_cast<uint32_t>(data.size()));
-        PushU16Le(zip, static_cast<uint16_t>(name.size()));
-        PushU16Le(zip, 0);
-        PushU16Le(zip, 0);
-        PushU16Le(zip, 0);
-        PushU16Le(zip, 0);
-        PushU32Le(zip, 0);
-        PushU32Le(zip, offsets[i]);
-        zip.insert(zip.end(), name.begin(), name.end());
+void TestSixteenBitsAndLinearLight() {
+    std::cout << "[2] 16 bits, com o perfil comum e em luz linear..." << std::endl;
+    for (int v = 0; v <= 65535; ++v) {
+        const uint8_t exact = static_cast<uint8_t>(std::lround(v * 255.0 / 65535.0));
+        assert(Sample16To8(static_cast<uint16_t>(v)) == exact);
     }
-    const uint32_t cd_size = static_cast<uint32_t>(zip.size()) - cd_offset;
-
-    PushU32Le(zip, 0x06054B50u);
-    PushU16Le(zip, 0);
-    PushU16Le(zip, 0);
-    PushU16Le(zip, static_cast<uint16_t>(files.size()));
-    PushU16Le(zip, static_cast<uint16_t>(files.size()));
-    PushU32Le(zip, cd_size);
-    PushU32Le(zip, cd_offset);
-    PushU16Le(zip, 0);
-    return zip;
+    // 0x8BB3 linear é o cinza 195 do sRGB; sem perfil linear, 139.
+    const Bytes grey = {0xB3, 0x8B, 0xB3, 0x8B, 0xB3, 0x8B, 0xFF, 0xFF};
+    const std::string layer = kPaint + "colorspacename=\"RGBA16\"/>";
+    const Opened plain = Open(Document(layer, {{"proj/layers/layer1", LzfTile(grey)},
+                                               {"proj/layers/layer1.icc", IccWithGamma(0x0233)}}));
+    assert(plain.canvas.GetLayer(0)->Grid().GetPixel(5, 5) == Color32(139, 139, 139, 255));
+    const Opened linear = Open(Document(layer, {{"proj/layers/layer1", LzfTile(grey)},
+                                                {"proj/layers/layer1.icc", IccWithGamma(0x0100)}}));
+    assert(linear.canvas.GetLayer(0)->Grid().GetPixel(5, 5) == Color32(195, 195, 195, 255));
+    assert(plain.report.damaged_items.empty() && linear.report.damaged_items.empty());
 }
 
-std::vector<uint8_t> ToBytes(const std::string& s) {
-    return std::vector<uint8_t>(s.begin(), s.end());
+void TestDefaultPixelClipAndMask() {
+    std::cout << "[3] cor de fundo, herdar alfa e máscara do Krita..." << std::endl;
+    const Opened o = Open(Document(
+        kPaint + "channelflags=\"1110\"><masks><mask name=\"M\" nodetype=\"transparencymask\" "
+                 "filename=\"mask1\" x=\"0\" y=\"0\"/></masks></layer>",
+        {{"proj/layers/layer1", RawTile({0, 0, 0, 0}, "-32,0")},
+         {"proj/layers/layer1.defaultpixel", {30, 20, 10, 255}},
+         {"proj/layers/mask1.pixelselection", LzfTile({255}, "-32,-32")},
+         {"proj/layers/mask1.pixelselection.defaultpixel", {0}}}));
+    assert(IsOk(o.status) && o.report.damaged_items.empty());
+    const Layer& layer = *o.canvas.GetLayer(0);
+    assert(layer.IsClippingGroup());
+    assert(layer.Grid().GetPixel(40, 40) == Color32(10, 20, 30, 255));   // onde não há ladrilho
+    assert(layer.Grid().GetPixel(5, 5).a == 0);                          // ladrilho transparente vence
+    assert(layer.Grid().GetPixel(70, 5).a == 0 && layer.Grid().ActiveTileCount() == 1);   // só o canvas
+    assert(layer.HasMask() && layer.MaskGrid().GetPixel(5, 5).a == 0 && layer.MaskGrid().GetPixel(40, 5).a == 255);
 }
 
-// Tile 64x64 NONE RGBA (BGRA na memoria do Krita)
-std::vector<uint8_t> BuildKraTileFileNoneRgba(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    std::vector<uint8_t> out = ToBytes("VERSION 2\nTILEWIDTH 64\nTILEHEIGHT 64\nPIXELSIZE 4\nDATA 1\n0,0,NONE,16384\n");
-    for (int i = 0; i < 64 * 64; ++i) {
-        out.push_back(b);
-        out.push_back(g);
-        out.push_back(r);
-        out.push_back(a);
+void TestDamageIsReported() {
+    std::cout << "[4] o que não abre é avisado, com o nome..." << std::endl;
+    Bytes cut = LzfTile({1, 2, 3, 255});
+    cut.resize(cut.size() / 2);
+    const std::string mask = "><masks><mask name=\"M\" nodetype=\"transparencymask\" filename=\"mask1\"/></masks></layer>";
+    const Opened o = Open(Document(kPaint + mask, {{"proj/layers/layer1", cut}, {"proj/layers/mask1", cut}}));
+    assert(IsOk(o.status) && o.canvas.LayerCount() == 1);
+    assert((o.report.damaged_items == Lines{"Tinta (camada)", "Tinta (máscara)"}));
+    assert(!o.canvas.GetLayer(0)->HasMask());
+    assert((Open(Document(kPaint + "/>", {})).report.damaged_items == Lines{"Tinta (camada)"}));   // sem o arquivo
+
+    const Opened cmyk = Open(Document(kPaint + "colorspacename=\"CMYK\"/>",
+                                      {{"proj/layers/layer1", RawTile({1, 2, 3, 4, 255})}}));
+    assert(cmyk.report.unsupported_items.size() == 1 && cmyk.report.damaged_items.empty());
+    assert(cmyk.canvas.GetLayer(0)->Grid().ActiveTileCount() == 0);
+
+    // Estilo de camada: só avisa se algum efeito estiver ligado.
+    const auto styled = [](const char* effect) {
+        return Open(Document(kPaint + "layerstyle=\"{1}\"/>", {{"proj/layers/layer1", RawTile({1, 2, 3, 255})},
+                    {"proj/annotations/layerstyles.asl", ToBytes(std::string("8BSLenabbool") + effect)}}));
+    };
+    assert((styled("\1").report.unsupported_items == Lines{"Tinta (estilo de camada)"}));
+    assert(styled("\2").report.unsupported_items.empty());
+}
+
+void TestHostileFiles() {
+    std::cout << "[5] arquivos malformados não derrubam nem leem fora da memória..." << std::endl;
+    const auto with_data = [](const std::string& data) {
+        return Open(Document(kPaint + "/>", {{"proj/layers/layer1", ToBytes(data)}}));
+    };
+    // Lados cujo produto dá a volta em 64 bits, posição no limite do inteiro, contagem absurda.
+    for (const char* data : {"VERSION 2\nTILEWIDTH 2147483647\nTILEHEIGHT 2147483647\nPIXELSIZE 4\nDATA 1\n0,0,LZF,1\n\1",
+                             "VERSION 2\nTILEWIDTH 65536\nTILEHEIGHT 65536\nPIXELSIZE 4\nDATA 1\n0,0,LZF,1\n\1",
+                             "VERSION 2\nTILEWIDTH 64\nTILEHEIGHT 64\nPIXELSIZE 4\nDATA 1\n2147483647,0,LZF,1\n\1",
+                             "VERSION 2\nTILEWIDTH 64\nTILEHEIGHT 64\nPIXELSIZE 4\nDATA 2147483647\n0,0,LZF,0\n",
+                             "VERSION 2\nTILEWIDTH 64\nTILEHEIGHT 64\nPIXELSIZE 4\nDATA 1\n0,0,LZF,2147483647\n\1", ""}) {
+        const Opened o = with_data(data);
+        assert(IsOk(o.status) && o.report.damaged_items.size() == 1);
     }
-    return out;
-}
-
-// Tile 64x64 LZF (1 literal block per byte-plane? Use literal chunks of 32 bytes for planar BGRA)
-std::vector<uint8_t> BuildKraTileFileLzfAlphaMask(uint8_t mask_val) {
-    // 4096 bytes of mask_val encoded in LZF: 1 literal byte + backreference 4095 bytes
-    // Wait: max LZF backreference is 255 + 9 = 264 bytes. Use 16 chunks of (ctrl=7 + 7=264) or simple literals of 32 bytes.
-    std::vector<uint8_t> lzf;
-    size_t remaining = 4096;
-    while (remaining > 0) {
-        const size_t chunk = std::min<size_t>(remaining, 32);
-        lzf.push_back(static_cast<uint8_t>(chunk - 1));
-        for (size_t i = 0; i < chunk; ++i) {
-            lzf.push_back(mask_val);
-        }
-        remaining -= chunk;
+    std::string deep;
+    for (int i = 0; i < 200000; ++i) {
+        deep += "<layer nodetype=\"grouplayer\"><layers>";
     }
-    std::vector<uint8_t> out = ToBytes(
-        "VERSION 2\nTILEWIDTH 64\nTILEHEIGHT 64\nPIXELSIZE 1\nDATA 1\n0,0,LZF,"
-        + std::to_string(lzf.size()) + "\n");
-    out.insert(out.end(), lzf.begin(), lzf.end());
-    return out;
-}
+    (void)Open(Document(deep, {}));   // sem estourar a pilha
+    assert(!IsOk(Open(Document("", {}, "width=\"2000000\" height=\"2000000\"")).status));   // canvas gigante
 
-void WriteBytesFile(const std::filesystem::path& path, const std::vector<uint8_t>& bytes) {
-    std::ofstream out(path, std::ios::binary);
-    out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    // Nome com "../": o leitor nunca grava em disco nem sai do zip.
+    const Opened up = Open(Document(
+        "<layer name=\"Sobe\" nodetype=\"paintlayer\" filename=\"../../../etc/passwd\"/>",
+        {{"../../fora", {1, 2, 3}}}));
+    assert(IsOk(up.status) && (up.report.damaged_items == Lines{"Sobe (camada)"}));
 }
 
 } // namespace
@@ -165,20 +175,20 @@ int main(int, char**) {
     const auto zip_bytes = BuildStoredZip({
         {"mimetype", ToBytes("application/x-krita")},
         {"maindoc.xml", ToBytes(maindoc)},
-        {"proj/layers/layer1", BuildKraTileFileNoneRgba(12, 34, 56, 255)},
-        {"proj/layers/mask1", BuildKraTileFileLzfAlphaMask(55)},
-        {"proj/layers/layer2", BuildKraTileFileNoneRgba(200, 150, 100, 255)},
+        {"proj/layers/layer1", RawTile({56, 34, 12, 255})},
+        {"proj/layers/mask1", LzfTile({55})},
+        {"proj/layers/layer2", LzfTile({100, 150, 200, 255})},
     });
 
     const std::filesystem::path kra_path = std::filesystem::temp_directory_path() / "draw_test.kra";
-    WriteBytesFile(kra_path, zip_bytes);
+    WriteBytes(kra_path, zip_bytes);
 
     Canvas canvas;
     FileManager fm;
     DrawLoadReport report;
     assert(fm.OpenDocument(kra_path.string(), canvas, &report) == Status::Success);
     // F46c: o que ficou de fora é contado, com nome e tipo; o resto abre como antes.
-    assert(report.unsupported_items.size() == 2);
+    assert(report.unsupported_items.size() == 2 && report.damaged_items.empty());
     assert(report.unsupported_items[0] == "Nitidez (máscara de filtro)");
     assert(report.unsupported_items[1] == "Contorno (camada vetorial)");
     assert(canvas.Width() == 64);
@@ -210,9 +220,13 @@ int main(int, char**) {
 
     // Corrupted KRA fails cleanly
     const std::filesystem::path bad_kra = std::filesystem::temp_directory_path() / "draw_bad.kra";
-    WriteBytesFile(bad_kra, {'P', 'K', 3, 4, 0});
+    WriteBytes(bad_kra, {'P', 'K', 3, 4, 0});
     assert(KraReader::LoadFromFile(bad_kra.string(), canvas) != Status::Success);
     std::filesystem::remove(bad_kra);
 
+    TestSixteenBitsAndLinearLight();
+    TestDefaultPixelClipAndMask();
+    TestDamageIsReported();
+    TestHostileFiles();
     return 0;
 }

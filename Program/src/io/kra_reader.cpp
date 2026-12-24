@@ -1,17 +1,17 @@
 #include "kra_reader.hpp"
+#include "icc_linear.hpp"
 #include "kra_node_labels.hpp"
 #include "kra_tile_decoder.hpp"
+#include "kra_xml.hpp"
+#include "psd_layer_features.hpp"
 #include "zip_reader.hpp"
 #include "../core/base/logger.hpp"
 
-#include <cctype>
-#include <charconv>
-#include <cstdlib>
+#include <algorithm>
 #include <fstream>
 #include <string>
 #include <utility>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 namespace Draw {
@@ -22,151 +22,10 @@ constexpr size_t kKraMaxFileBytes = 512u * 1024u * 1024u;
 constexpr double kKraDefaultDpi = 300;
 constexpr uint8_t kMaxAlpha = 255;
 
-struct KraNode {
-    std::string tag;
-    std::unordered_map<std::string, std::string> attrs;
-    std::vector<KraNode> children;
-};
-
-std::string UnescapeXml(std::string_view sv) {
-    std::string out;
-    out.reserve(sv.size());
-    for (size_t i = 0; i < sv.size(); ++i) {
-        if (sv[i] != '&') {
-            out.push_back(sv[i]);
-            continue;
-        }
-        const size_t semi = sv.find(';', i + 1);
-        if (semi == std::string_view::npos) {
-            out.push_back('&');
-            continue;
-        }
-        const std::string_view ent = sv.substr(i + 1, semi - i - 1);
-        if (ent == "amp") out.push_back('&');
-        else if (ent == "lt") out.push_back('<');
-        else if (ent == "gt") out.push_back('>');
-        else if (ent == "quot") out.push_back('"');
-        else if (ent == "apos") out.push_back('\'');
-        else out.append(sv.substr(i, semi - i + 1));
-        i = semi;
-    }
-    return out;
-}
-
-void SkipXmlWs(std::string_view xml, size_t& pos) noexcept {
-    while (pos < xml.size() && std::isspace(static_cast<unsigned char>(xml[pos]))) {
-        ++pos;
-    }
-}
-
-void ParseXmlAttributes(std::string_view body, std::unordered_map<std::string, std::string>& attrs) {
-    size_t pos = 0;
-    while (pos < body.size()) {
-        SkipXmlWs(body, pos);
-        if (pos >= body.size()) break;
-        const size_t eq = body.find('=', pos);
-        if (eq == std::string_view::npos) break;
-        std::string key(body.substr(pos, eq - pos));
-        while (!key.empty() && std::isspace(static_cast<unsigned char>(key.back()))) {
-            key.pop_back();
-        }
-        pos = eq + 1;
-        SkipXmlWs(body, pos);
-        if (pos >= body.size() || (body[pos] != '"' && body[pos] != '\'')) break;
-        const char quote = body[pos++];
-        const size_t end_q = body.find(quote, pos);
-        if (end_q == std::string_view::npos) break;
-        attrs[std::move(key)] = UnescapeXml(body.substr(pos, end_q - pos));
-        pos = end_q + 1;
-    }
-}
-
-bool ParseXmlElement(std::string_view xml, size_t& pos, KraNode& out) {
-    while (pos < xml.size()) {
-        const size_t lt = xml.find('<', pos);
-        if (lt == std::string_view::npos) return false;
-        pos = lt + 1;
-        if (pos >= xml.size()) return false;
-        if (xml[pos] == '?' || xml[pos] == '!') {
-            if (xml.compare(pos, 3, "!--") == 0) {
-                const size_t end_c = xml.find("-->", pos + 3);
-                if (end_c == std::string_view::npos) return false;
-                pos = end_c + 3;
-            } else {
-                const size_t gt = xml.find('>', pos);
-                if (gt == std::string_view::npos) return false;
-                pos = gt + 1;
-            }
-            continue;
-        }
-        if (xml[pos] == '/') {
-            return false;
-        }
-        break;
-    }
-
-    const size_t tag_start = pos;
-    while (pos < xml.size() && !std::isspace(static_cast<unsigned char>(xml[pos]))
-           && xml[pos] != '>' && xml[pos] != '/') {
-        ++pos;
-    }
-    out.tag.assign(xml.substr(tag_start, pos - tag_start));
-
-    const size_t gt = xml.find('>', pos);
-    if (gt == std::string_view::npos) return false;
-    const bool self_closing = (gt > pos && xml[gt - 1] == '/');
-    const size_t attr_end = self_closing ? (gt - 1) : gt;
-    ParseXmlAttributes(xml.substr(pos, attr_end - pos), out.attrs);
-    pos = gt + 1;
-    if (self_closing) {
-        return true;
-    }
-
-    while (pos < xml.size()) {
-        const size_t next_lt = xml.find('<', pos);
-        if (next_lt == std::string_view::npos) break;
-        if (next_lt + 1 < xml.size() && xml[next_lt + 1] == '/') {
-            const size_t close_gt = xml.find('>', next_lt);
-            pos = (close_gt == std::string_view::npos) ? xml.size() : (close_gt + 1);
-            return true;
-        }
-        pos = next_lt;
-        KraNode child;
-        if (ParseXmlElement(xml, pos, child)) {
-            out.children.push_back(std::move(child));
-        } else {
-            ++pos;
-        }
-    }
-    return true;
-}
-
-const KraNode* FindChildByTag(const KraNode& node, std::string_view tag) noexcept {
-    for (const KraNode& c : node.children) {
-        if (c.tag == tag) return &c;
-    }
-    return nullptr;
-}
-
-std::string AttrStr(const KraNode& node, const char* key, const char* def = "") {
-    auto it = node.attrs.find(key);
-    return (it != node.attrs.end()) ? it->second : std::string(def);
-}
-
-int32_t AttrInt(const KraNode& node, const char* key, int32_t def = 0) noexcept {
-    auto it = node.attrs.find(key);
-    if (it == node.attrs.end() || it->second.empty()) return def;
-    int32_t val = def;
-    std::from_chars(it->second.data(), it->second.data() + it->second.size(), val);
-    return val;
-}
-
-double AttrDouble(const KraNode& node, const char* key, double def) noexcept {
-    auto it = node.attrs.find(key);
-    if (it == node.attrs.end() || it->second.empty()) return def;
-    char* end = nullptr;
-    const double v = std::strtod(it->second.c_str(), &end);
-    return (end != it->second.c_str() && v > 0) ? v : def;
+// "Herdar alfa": o Krita desliga o último canal (o alfa) da camada. É a camada de recorte daqui.
+bool InheritsAlpha(const KraNode& node) {
+    const std::string flags = AttrStr(node, "channelflags");
+    return !flags.empty() && flags.back() == '0';
 }
 
 BlendMode MapKraBlendMode(std::string_view op) noexcept {
@@ -210,42 +69,99 @@ const ZipEntry* FindKraLayerEntry(const ZipArchive& zip,
     return nullptr;
 }
 
-void ApplyTransparencyMask(const KraNode& node,
-                           const ZipArchive& zip,
-                           const std::string& doc_name,
-                           Layer& target_layer) {
-    const std::string filename = AttrStr(node, "filename");
+// Os pixels de uma camada ou máscara. false = o arquivo dela falta ou está danificado; o que deu para
+// ler antes do defeito fica na grade.
+bool LoadKraPixels(const KraNode& node, const ZipArchive& zip, const std::string& doc_name,
+                   KraColorSpace color_space, bool is_mask, const Canvas& canvas, SparseGrid& grid) {
+    std::string filename = AttrStr(node, "filename");
     const ZipEntry* entry = FindKraLayerEntry(zip, doc_name, filename);
-    if (!entry) return;
+    if (entry == nullptr && is_mask) {
+        filename += ".pixelselection";
+        entry = FindKraLayerEntry(zip, doc_name, filename);
+    }
     std::vector<uint8_t> raw;
     std::string err;
-    if (!zip.Extract(*entry, raw, err)) return;
-    if (DecodeKraLayerData(raw, AttrInt(node, "x", 0), AttrInt(node, "y", 0),
-                           KraColorSpace::Alpha8, true, target_layer.MaskGrid())) {
-        target_layer.EnableMask(true);
-    } else {
-        LOG_WARN("IO", "KRA: falha ao decodificar máscara '{}'", filename);
+    if (entry == nullptr || !zip.Extract(*entry, raw, err)) {
+        return false;
+    }
+    KraPlane plane;
+    plane.offset_x = AttrInt(node, "x", 0);
+    plane.offset_y = AttrInt(node, "y", 0);
+    plane.canvas_w = canvas.Width();
+    plane.canvas_h = canvas.Height();
+    plane.color_space = color_space;
+    plane.is_mask = is_mask;
+    if (const ZipEntry* fill = FindKraLayerEntry(zip, doc_name, filename + ".defaultpixel")) {
+        if (!zip.Extract(*fill, plane.default_pixel, err)) {
+            return false;
+        }
+    }
+    if (const ZipEntry* profile = is_mask ? nullptr : FindKraLayerEntry(zip, doc_name, filename + ".icc")) {
+        std::vector<uint8_t> icc;
+        plane.linear_light = zip.Extract(*profile, icc, err) && IccIsLinear(icc);
+    }
+    return DecodeKraLayerData(raw, plane, grid);
+}
+
+// Algum estilo de camada ligado? O Krita guarda os estilos num arquivo só, no formato do Photoshop.
+bool HasActiveStyles(const ZipArchive& zip) {
+    constexpr std::string_view kStylesFile = "/layerstyles.asl";
+    for (const ZipEntry& entry : zip.Entries()) {
+        std::vector<uint8_t> bytes;
+        std::string err;
+        if (std::string_view(entry.name).ends_with(kStylesFile) && zip.Extract(entry, bytes, err)) {
+            return HasEnabledEffect(BigEndianCursor(bytes.data(), bytes.size()));
+        }
+    }
+    return false;
+}
+
+void NoteStyle(const KraNode& node, bool styles_active, DrawLoadReport* report) {
+    if (styles_active && report != nullptr && !AttrStr(node, "layerstyle").empty()) {
+        report->unsupported_items.push_back(AttrStr(node, "name", "sem nome") + " (estilo de camada)");
     }
 }
 
-void NoteUnsupported(const KraNode& node, const std::string& nodetype, std::vector<std::string>* unsupported) {
-    if (unsupported != nullptr) {
-        unsupported->push_back(AttrStr(node, "name", "sem nome") + " (" + KraNodeKindLabel(nodetype) + ")");
+void NoteDamaged(const std::string& layer_name, const char* what, DrawLoadReport* report) {
+    LOG_WARN("IO", "KRA: {} de '{}' ilegível", what, layer_name);
+    if (report != nullptr) {
+        report->damaged_items.push_back(layer_name + " (" + what + ")");
+    }
+}
+
+void ApplyTransparencyMask(const KraNode& node,
+                           const ZipArchive& zip,
+                           const std::string& doc_name,
+                           const Canvas& canvas,
+                           Layer& target_layer,
+                           DrawLoadReport* report) {
+    if (LoadKraPixels(node, zip, doc_name, KraColorSpace::Alpha8, true, canvas, target_layer.MaskGrid())) {
+        target_layer.EnableMask(true);
+    } else {
+        // Sem a máscara a camada aparece inteira: meia máscara esconderia pedaços ao acaso.
+        target_layer.MaskGrid().Clear();
+        NoteDamaged(target_layer.Name(), "máscara", report);
+    }
+}
+
+void NoteUnsupported(const KraNode& node, const std::string& nodetype, DrawLoadReport* report) {
+    if (report != nullptr) {
+        report->unsupported_items.push_back(AttrStr(node, "name", "sem nome") + " (" + KraNodeKindLabel(nodetype) + ")");
     }
 }
 
 // A primeira máscara de transparência vira a máscara da camada (F25); as outras ficam de fora.
 void ImportKraMasks(const KraNode& masks, const ZipArchive& zip, const std::string& doc_name,
-                    Layer& layer, std::vector<std::string>* unsupported) {
+                    const Canvas& canvas, Layer& layer, DrawLoadReport* report) {
     bool has_mask = false;
     for (const KraNode& m : masks.children) {
         if (m.tag != "mask") continue;
         const std::string nodetype = AttrStr(m, "nodetype");
         if (nodetype == "transparencymask" && !has_mask) {
-            ApplyTransparencyMask(m, zip, doc_name, layer);
+            ApplyTransparencyMask(m, zip, doc_name, canvas, layer, report);
             has_mask = true;
         } else {
-            NoteUnsupported(m, nodetype, unsupported);
+            NoteUnsupported(m, nodetype, report);
         }
     }
 }
@@ -254,9 +170,10 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
                                 const ZipArchive& zip,
                                 const std::string& doc_name,
                                 KraColorSpace doc_cs,
+                                bool styles_active,
                                 int parent_folder_id,
                                 Canvas& canvas,
-                                std::vector<std::string>* unsupported) {
+                                DrawLoadReport* report) {
     for (auto it = layers_node.children.rbegin(); it != layers_node.children.rend(); ++it) {
         const KraNode& node = *it;
         if (node.tag != "layer") continue;
@@ -265,7 +182,7 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
         if (nodetype == "grouplayer") {
             const int folder_id = canvas.NextLayerId();
             if (const KraNode* child_layers = FindChildByTag(node, "layers")) {
-                ImportKraLayersBottomToTop(*child_layers, zip, doc_name, doc_cs, folder_id, canvas, unsupported);
+                ImportKraLayersBottomToTop(*child_layers, zip, doc_name, doc_cs, styles_active, folder_id, canvas, report);
             }
             auto folder = std::make_shared<Layer>(AttrStr(node, "name", "Pasta"), LayerType::Folder);
             folder->SetId(folder_id);
@@ -276,37 +193,37 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
             folder->SetCollapsed(AttrInt(node, "collapsed", 0) != 0);
             folder->SetBlendMode(MapKraBlendMode(AttrStr(node, "compositeop", "normal")));
             canvas.InsertLayer(canvas.LayerCount(), folder);
+            NoteStyle(node, styles_active, report);
             continue;
         }
 
         if (nodetype != "paintlayer") {
-            NoteUnsupported(node, nodetype, unsupported);
+            NoteUnsupported(node, nodetype, report);
             continue;
         }
 
+        NoteStyle(node, styles_active, report);
         LayerPtr layer = canvas.AddLayer(AttrStr(node, "name", "Camada"));
         layer->SetParentFolderId(parent_folder_id);
         layer->SetOpacity(static_cast<float>(AttrInt(node, "opacity", kMaxAlpha)) / static_cast<float>(kMaxAlpha));
         layer->SetVisible(AttrInt(node, "visible", 1) != 0);
         layer->SetLocked(AttrInt(node, "locked", 0) != 0);
         layer->SetLockTransparency(AttrInt(node, "alphalock", 0) != 0);
+        layer->SetClippingGroup(InheritsAlpha(node));
         layer->SetBlendMode(MapKraBlendMode(AttrStr(node, "compositeop", "normal")));
 
         const std::string cs_name = AttrStr(node, "colorspacename");
         const KraColorSpace layer_cs = cs_name.empty() ? doc_cs : ParseKraColorSpace(cs_name);
-        if (const ZipEntry* entry = FindKraLayerEntry(zip, doc_name, AttrStr(node, "filename"))) {
-            std::vector<uint8_t> raw;
-            std::string err;
-            if (zip.Extract(*entry, raw, err)) {
-                if (!DecodeKraLayerData(raw, AttrInt(node, "x", 0), AttrInt(node, "y", 0),
-                                        layer_cs, false, layer->Grid())) {
-                    LOG_WARN("IO", "KRA: falha ao decodificar camada '{}'", layer->Name());
-                }
+        if (layer_cs == KraColorSpace::Unsupported) {
+            if (report != nullptr) {
+                report->unsupported_items.push_back(layer->Name() + " (cores em um formato que o DRAW não lê)");
             }
+        } else if (!LoadKraPixels(node, zip, doc_name, layer_cs, false, canvas, layer->Grid())) {
+            NoteDamaged(layer->Name(), "camada", report);
         }
 
         if (const KraNode* masks = FindChildByTag(node, "masks")) {
-            ImportKraMasks(*masks, zip, doc_name, *layer, unsupported);
+            ImportKraMasks(*masks, zip, doc_name, canvas, *layer, report);
         }
     }
 }
@@ -314,7 +231,7 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
 } // namespace
 
 Status KraReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas,
-                               std::vector<std::string>* unsupported) {
+                               DrawLoadReport* report) {
     std::ifstream file(filepath, std::ios::binary | std::ios::ate);
     if (!file.is_open()) {
         return Status::IOError;
@@ -372,7 +289,7 @@ Status KraReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas,
     out_canvas.ClearLayers();
 
     if (const KraNode* layers_node = FindChildByTag(*image_node, "layers")) {
-        ImportKraLayersBottomToTop(*layers_node, zip, doc_name, doc_cs, 0, out_canvas, unsupported);
+        ImportKraLayersBottomToTop(*layers_node, zip, doc_name, doc_cs, HasActiveStyles(zip), 0, out_canvas, report);
     }
     if (out_canvas.LayerCount() == 0) {
         out_canvas.AddLayer("Camada 1");

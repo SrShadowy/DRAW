@@ -1,5 +1,6 @@
 #include "psd_channel_decoder.hpp"
 #include "psd_format.hpp"
+#include "sample16.hpp"
 #include <algorithm>
 #include <cstring>
 #include <zlib.h>
@@ -90,7 +91,8 @@ bool ConvertRawTo8Bit(const uint8_t* raw,
     if (depth == kPsdDepth16) {
         out_8bit.resize(pixel_count);
         for (size_t i = 0; i < pixel_count; ++i) {
-            out_8bit[i] = raw[i * kBytesPerSample16];
+            const uint8_t* be = raw + i * kBytesPerSample16;
+            out_8bit[i] = Sample16To8(static_cast<uint16_t>((be[0] << 8) | be[1]));
         }
         return true;
     }

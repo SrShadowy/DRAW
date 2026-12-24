@@ -37,6 +37,10 @@
 - A gravação de `.draw`, `.sai2` e `.psd` é atômica (`io/atomic_file.*`): escreve num temporário e só então
   substitui o original, guardando um `.bak`.
 - Um `.draw` com ladrilhos ilegíveis abre assim mesmo; esses ladrilhos ficam em branco.
+- Ao abrir `.kra` e `.psd`, um aviso lista pelo nome o que estava ilegível, e outro o que o DRAW não
+  faz (camada vetorial, de ajuste ou de preenchimento, efeitos e estilos de camada). O resto abre.
+- No `.kra`, "herdar alfa" vira camada de recorte e cores em luz linear (o padrão do Krita em 16 bits)
+  são convertidas para sRGB; transparências suaves podem ficar um pouco mais escuras que no Krita.
 
 Detalhes binários em [`specs/03_SAI2_BINARY_FORMAT.md`](../specs/03_SAI2_BINARY_FORMAT.md) e
 [`specs/04_SAI1_LEGACY_FORMAT.md`](../specs/04_SAI1_LEGACY_FORMAT.md).

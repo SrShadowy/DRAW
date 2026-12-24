@@ -2,8 +2,8 @@
 
 #include "../core/canvas/canvas.hpp"
 #include "../core/base/types.hpp"
+#include "draw_io.hpp"
 #include <string>
-#include <vector>
 
 namespace Draw {
 
@@ -11,11 +11,11 @@ namespace Draw {
 // Suporta RGBA/RGBA16/GRAYA/GRAYA16, pastas, modos de mesclagem, opacidade e máscaras.
 class KraReader {
 public:
-    // `unsupported` (opcional) recebe uma linha por item do arquivo que ficou de fora: camadas que
-    // não são de pintura (vetor, filtro, preenchimento, clone, arquivo) e máscaras que não são a
-    // de transparência. O resto do documento abre normalmente.
+    // `report` (opcional) recebe uma linha por item que ficou de fora (camadas que não são de
+    // pintura, máscaras que não são a de transparência, cores que o DRAW não lê) e por item
+    // danificado. O resto do documento abre normalmente.
     static Status LoadFromFile(const std::string& filepath, Canvas& out_canvas,
-                               std::vector<std::string>* unsupported = nullptr);
+                               DrawLoadReport* report = nullptr);
 };
 
 } // namespace Draw

@@ -31,12 +31,8 @@ void WarnAboutDamagedTiles(QWidget& window, const QString& path, uint32_t droppe
     });
 }
 
-// Um aviso só, com a lista do que o arquivo tinha e o DRAW não abre (F46c).
-void WarnAboutUnsupportedItems(QWidget& window, const QString& path,
-                               const std::vector<std::string>& items) {
-    if (items.empty()) {
-        return;
-    }
+// A lista para a mensagem: uma linha por item, com teto (o resto vira "… e mais N").
+QString BulletList(const std::vector<std::string>& items) {
     constexpr qsizetype kMaxListedItems = 12;
     QStringList lines;
     for (const std::string& item : items) {
@@ -46,13 +42,40 @@ void WarnAboutUnsupportedItems(QWidget& window, const QString& path,
         }
         lines << "• " + QString::fromStdString(item);
     }
+    return lines.join("\n");
+}
+
+// O que o arquivo tinha e não deu para ler (.kra e .psd).
+void WarnAboutDamagedItems(QWidget& window, const QString& path, const std::vector<std::string>& items) {
+    if (items.empty()) {
+        return;
+    }
+    QPointer<QWidget> guard(&window);
+    const QString message = QString(
+        "O arquivo estava danificado e isto não pôde ser lido por inteiro:\n\n%1\n\n"
+        "O restante foi aberto normalmente. Para não sobrescrever o original, use \"Salvar como\" "
+        "com outro nome.\n\n%2")
+        .arg(BulletList(items), path);
+    QTimer::singleShot(0, &window, [guard, message]() {
+        if (guard) {
+            QMessageBox::warning(guard, "Arquivo danificado", message);
+        }
+    });
+}
+
+// Um aviso só, com a lista do que o arquivo tinha e o DRAW não abre (F46c).
+void WarnAboutUnsupportedItems(QWidget& window, const QString& path,
+                               const std::vector<std::string>& items) {
+    if (items.empty()) {
+        return;
+    }
     QPointer<QWidget> guard(&window);
     const QString message = QString(
         "O DRAW não abre %1 item(ns) deste arquivo; eles ficaram de fora e o restante foi aberto "
         "normalmente:\n\n%2\n\n"
         "Para não perder esses itens, não salve por cima do original.\n\n%3")
         .arg(items.size())
-        .arg(lines.join("\n"))
+        .arg(BulletList(items))
         .arg(path);
     QTimer::singleShot(0, &window, [guard, message]() {
         if (guard) {
@@ -65,6 +88,7 @@ void WarnAboutUnsupportedItems(QWidget& window, const QString& path,
 
 void WarnAboutOpenedFile(QWidget& window, const QString& path, const DrawLoadReport& report) {
     WarnAboutDamagedTiles(window, path, report.dropped_tiles);
+    WarnAboutDamagedItems(window, path, report.damaged_items);
     WarnAboutUnsupportedItems(window, path, report.unsupported_items);
 }
 

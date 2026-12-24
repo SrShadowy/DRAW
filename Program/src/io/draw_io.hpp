@@ -13,9 +13,11 @@ namespace Draw {
 struct DrawLoadReport {
     // Tiles com tamanho declarado invalido ou zlib corrompido: ficam em branco no documento.
     uint32_t dropped_tiles = 0;
-    // O que o arquivo tinha e o DRAW não abre (hoje só o .kra preenche): uma linha por item, já
+    // O que o arquivo tinha e o DRAW não abre (.kra e .psd): uma linha por item, já
     // em texto para mostrar a quem abriu, por exemplo "Contorno (camada vetorial)".
     std::vector<std::string> unsupported_items;
+    // O que o DRAW abriria mas estava ilegível no arquivo (.kra e .psd), por exemplo "Rosto (máscara)".
+    std::vector<std::string> damaged_items;
 };
 
 // Serializador e Desserializador de alta performance do formato nativo .draw

@@ -6,7 +6,9 @@
 #include "../core/base/logger.hpp"
 
 #include <cstdlib>
+#include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace Draw {
@@ -33,13 +35,55 @@ float PsdEffectiveOpacity(const PsdLayerRecord& rec) noexcept {
     return (static_cast<float>(rec.opacity) / max_alpha) * (static_cast<float>(rec.fill_opacity) / max_alpha);
 }
 
+// Quantos canais de cor o modo usa (ids 0..n-1).
+int16_t PsdColorChannelCount(uint16_t color_mode) noexcept {
+    if (color_mode == kPsdModeCmyk) {
+        return 4;
+    }
+    return color_mode == kPsdModeRgb ? 3 : 1;
+}
+
+using PsdDecodedChannels = std::unordered_map<int16_t, std::vector<uint8_t>>;
+
+// Anota os canais que a camada tem e não puderam ser lidos. Devolve false quando nenhuma cor abriu:
+// pintar assim daria um retângulo preto por cima do desenho.
+bool NoteDamagedChannels(const PsdLayerRecord& rec, uint16_t color_mode, const PsdDecodedChannels& decoded,
+                         DrawLoadReport& report) {
+    const int16_t colors = PsdColorChannelCount(color_mode);
+    int lost_colors = 0;
+    int read_colors = 0;
+    bool lost_alpha = false;
+    bool lost_mask = false;
+    for (const PsdChannelRef& ch : rec.channels) {
+        const bool read = decoded.count(ch.id) != 0;
+        if (ch.id >= 0 && ch.id < colors) {
+            ++(read ? read_colors : lost_colors);
+        } else if (ch.id == kPsdChannelAlpha) {
+            lost_alpha = !read;
+        } else if (ch.id == kPsdChannelMask && rec.has_mask) {
+            lost_mask = !read;
+        }
+    }
+    const std::string name = rec.name.empty() ? "Camada" : rec.name;
+    if (lost_colors > 0) {
+        report.damaged_items.push_back(name + (read_colors == 0 ? " (pixels)" : " (parte das cores)"));
+    } else if (lost_alpha) {
+        report.damaged_items.push_back(name + " (transparência)");
+    }
+    if (lost_mask) {
+        report.damaged_items.push_back(name + " (máscara)");
+    }
+    return lost_colors == 0 || read_colors > 0;
+}
+
 bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
                       uint32_t width,
                       uint32_t height,
                       uint16_t depth,
                       uint16_t color_mode,
                       const std::vector<uint8_t>& palette,
-                      Canvas& out_canvas) {
+                      Canvas& out_canvas,
+                      DrawLoadReport& report) {
     uint16_t count_u16 = 0;
     if (!lm_cur.U16(count_u16)) {
         return false;
@@ -58,7 +102,7 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
 
     std::vector<LayerPtr> folder_stack;
     for (const PsdLayerRecord& rec : records) {
-        std::unordered_map<int16_t, std::vector<uint8_t>> decoded;
+        PsdDecodedChannels decoded;
         for (const PsdChannelRef& ch : rec.channels) {
             if (ch.data_length > lm_cur.Remaining()) {
                 return false;
@@ -69,7 +113,8 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
             const int32_t cw = is_mask ? (rec.mask_right - rec.mask_left) : (rec.right - rec.left);
             const int32_t ch_h = is_mask ? (rec.mask_bottom - rec.mask_top) : (rec.bottom - rec.top);
             std::vector<uint8_t> ch_data;
-            if (ch.data_length >= 2 && DecodePsdLayerChannel(ch_win, cw, ch_h, depth, ch_data)) {
+            const bool empty = (cw <= 0 || ch_h <= 0);   // sem área não há o que ler nem o que perder
+            if (empty || DecodePsdLayerChannel(ch_win, cw, ch_h, depth, ch_data)) {
                 decoded[ch.id] = std::move(ch_data);
             }
         }
@@ -106,8 +151,13 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
         layer->SetClippingGroup(rec.clipping);
         layer->SetLockTransparency(rec.lock_transparency);
         layer->SetParentFolderId(folder_stack.empty() ? 0 : folder_stack.back()->Id());
-        WritePsdLayerPixels(*layer, rec, color_mode, decoded, palette,
-                            static_cast<int32_t>(width), static_cast<int32_t>(height));
+        if (rec.unsupported != nullptr) {
+            report.unsupported_items.push_back(layer->Name() + " (" + rec.unsupported + ")");
+        }
+        if (NoteDamagedChannels(rec, color_mode, decoded, report)) {
+            WritePsdLayerPixels(*layer, rec, color_mode, decoded, palette,
+                                static_cast<int32_t>(width), static_cast<int32_t>(height));
+        }
         if (rec.has_mask) {
             auto it_m = decoded.find(kPsdChannelMask);
             const std::vector<uint8_t> empty_mask;
@@ -126,7 +176,8 @@ bool LoadPsdLayers(BigEndianCursor lm_cur,
                    uint16_t depth,
                    uint16_t color_mode,
                    const std::vector<uint8_t>& palette,
-                   Canvas& out_canvas) {
+                   Canvas& out_canvas,
+                   DrawLoadReport& report) {
     uint32_t layer_info_len = 0;
     if (!lm_cur.U32(layer_info_len)) {
         return true;   // seção vazia: sem camadas, vale a imagem achatada
@@ -136,7 +187,7 @@ bool LoadPsdLayers(BigEndianCursor lm_cur,
     }
     if (layer_info_len >= kPsdMinLayerInfoBytes) {
         return LoadPsdLayerInfo(lm_cur.Window(layer_info_len), width, height, depth, color_mode,
-                                palette, out_canvas);
+                                palette, out_canvas, report);
     }
     lm_cur.Skip(layer_info_len);
 
@@ -156,7 +207,7 @@ bool LoadPsdLayers(BigEndianCursor lm_cur,
         }
         if (PsdTagEquals(key, "Lr16")) {
             return LoadPsdLayerInfo(lm_cur.Window(len), width, height, depth, color_mode, palette,
-                                    out_canvas);
+                                    out_canvas, report);
         }
         lm_cur.Skip(len);
     }
@@ -165,7 +216,7 @@ bool LoadPsdLayers(BigEndianCursor lm_cur,
 
 } // namespace
 
-Status PsdReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas) {
+Status PsdReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas, DrawLoadReport* report) {
     // Mapeado, não copiado: um PSD de vários GB não ocupa o próprio tamanho em RAM antes de decodificar.
     MappedFile file;
     if (!file.Open(filepath)) {
@@ -224,10 +275,13 @@ Status PsdReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas) 
 
     out_canvas = Canvas(static_cast<int32_t>(width), static_cast<int32_t>(height), dpi);
     out_canvas.ClearLayers();
-    if (!LoadPsdLayers(lm_cur, width, height, depth, color_mode, palette, out_canvas)) {
+    DrawLoadReport found;
+    if (!LoadPsdLayers(lm_cur, width, height, depth, color_mode, palette, out_canvas, found)) {
         // Camadas pela metade enganam (o documento parece completo): vale a imagem achatada.
         LOG_WARN("IO", "PSD: seção de camadas corrompida; abrindo a imagem achatada");
         out_canvas.ClearLayers();
+        found = {};
+        found.damaged_items.push_back("As camadas do arquivo (o desenho abriu numa camada só)");
     }
 
     if (out_canvas.LayerCount() == 0) {
@@ -243,6 +297,12 @@ Status PsdReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas) 
 
     out_canvas.SetActiveLayerIndex(out_canvas.LayerCount() > 0 ? out_canvas.LayerCount() - 1 : 0);
     out_canvas.SetModified(false);
+    if (!found.damaged_items.empty()) {
+        LOG_WARN("IO", "PSD danificado: {} item(ns) ilegível(is): {}", found.damaged_items.size(), filepath);
+    }
+    if (report != nullptr) {
+        *report = std::move(found);
+    }
     LOG_INFO("IO", "PSD carregado: {}x{} px, {} camada(s)", width, height, out_canvas.LayerCount());
     return Status::Success;
 }

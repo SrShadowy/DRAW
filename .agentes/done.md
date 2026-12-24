@@ -989,7 +989,34 @@ travar transparência, modos de mesclagem por tabela (desconhecido = Normal) e a
 transparência. Camadas vetoriais, de filtro, de preenchimento, clone e de arquivo ficam de fora
 com um aviso único ao abrir (`DrawLoadReport::unsupported_items`, `ui/document/open_warnings.cpp`).
 Somente leitura. Teste `KraReader` (sintético com pasta, máscara, Multiply, ladrilhos NONE e LZF;
-zip corrompido). O teste do resto do gate está no ROADMAP.
+zip corrompido).
+
+**Arquivos reais do Krita não abriam (corrigido em 2026-12-24).** O teste usava ladrilhos montados com o mesmo engano
+do leitor. Num arquivo gravado pelo Krita há **um byte antes dos dados** de cada ladrilho (1 = LZF, 0 = cru); sem ele a
+leitura falhava no primeiro ladrilho e a camada ficava vazia, só com uma linha no log. Conferido em 22 arquivos reais
+(393 camadas de pintura, 82.925 ladrilhos), comparando a composição com o `mergedimage.png` que o Krita grava:
+
+| | Antes | Depois |
+|---|---|---|
+| Camadas de pintura que falhavam sem aviso | 330 de 393 (as outras 63 não têm ladrilho) | 0 |
+| 8 bits (sRGB) sem vetor, erro médio por canal (0 a 255) | camadas vazias | 0,00 |
+| 16 bits, erro médio | camadas vazias | mediana geral ~1 |
+
+- **Também passou a ler:** cor de fundo da camada (`.defaultpixel`), perfil em luz linear, que é o padrão do Krita em
+  16 bits (`io/icc_linear.*`, converte para sRGB), "herdar alfa" como camada de recorte, e a máscara no nome que o
+  Krita usa (`.pixelselection`). A máscara não apareceu em nenhum arquivo real: **falta conferir com um**.
+- **Diferenças que ficam:** o DRAW mistura transparência em sRGB e o Krita, nesses arquivos de 16 bits, em luz linear
+  (sombras suaves saem mais escuras). Vetor, texto e estilo de camada ficam de fora, com aviso.
+- **Só o canvas:** o que o Krita guarda fora da folha não entra (como no PSD).
+
+**Avisos ao abrir `.kra` e `.psd` (2026-12-24).** `DrawLoadReport::damaged_items` lista o que estava ilegível, com o nome
+da camada. O `.psd` passou a avisar também de camada de ajuste, de preenchimento e efeitos ligados
+(`io/psd_layer_features.*`); camada sem nenhuma cor legível fica vazia, em vez de um retângulo preto opaco.
+16 bits para 8 arredonda (`io/sample16.hpp`). Arquivo malformado: lados e posições dos ladrilhos e aninhamento do XML têm
+teto (antes, leitura fora da memória e estouro de pilha). Rodado com AddressSanitizer e UBSan.
+
+Testes: `KraReader`, `PsdReader`, `RecentFilesUi` [4] (os avisos na janela), `CoopResize` [5] (`.kra` → sala → pintar →
+`.draw`). `tests/kra_fixture.hpp` monta o formato verdadeiro.
 
 ## F47 — Digitar o valor nos sliders do pincel (2026-12-13)
 

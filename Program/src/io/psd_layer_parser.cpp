@@ -1,9 +1,10 @@
 #include "psd_layer_parser.hpp"
+#include "psd_layer_features.hpp"
+#include "grid_row_writer.hpp"
 #include "psd_format.hpp"
 #include "psd_channel_decoder.hpp"
 #include "utf16_text.hpp"
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -14,35 +15,6 @@ namespace {
 constexpr double kPsdDefaultDpi = 300;
 constexpr size_t kIndexedPaletteEntries = 256;
 constexpr Color32 kPsdMaskHidden(0, 0, 0, kPsdMaxAlpha);
-
-// Escreve os pixels [x0, x1) da linha y (coordenadas do canvas, já recortadas ao canvas) ladrilho a
-// ladrilho: um acesso à grade por trecho, não por pixel. `pixel_at(x)` dá a cor de cada x. O
-// ladrilho só é criado quando o trecho tem algum alfa; trecho todo transparente só sobrescreve
-// ladrilho que já existe (o mesmo resultado do SetPixel que ficava aqui).
-template <typename PixelAt>
-void WriteGridRow(SparseGrid& grid, int32_t y, int32_t x0, int32_t x1, PixelAt&& pixel_at) {
-    const int32_t ty = y >> Tile::COORD_SHIFT;
-    const int32_t py = y - ty * Tile::SIZE;
-    std::array<Color32, Tile::SIZE> segment;
-    for (int32_t x = x0; x < x1;) {
-        const int32_t tx = x >> Tile::COORD_SHIFT;
-        const int32_t tile_x0 = tx * Tile::SIZE;
-        const int32_t seg_end = std::min(x1, tile_x0 + Tile::SIZE);
-        const int32_t count = seg_end - x;
-        bool any_alpha = false;
-        for (int32_t i = 0; i < count; ++i) {
-            segment[static_cast<size_t>(i)] = pixel_at(x + i);
-            any_alpha = any_alpha || segment[static_cast<size_t>(i)].a != 0;
-        }
-        Tile* tile = any_alpha ? grid.GetOrCreateTile(tx, ty) : grid.GetTile(tx, ty);
-        if (tile) {
-            Color32* dst = tile->Data() + static_cast<size_t>(py) * Tile::SIZE + (x - tile_x0);
-            std::copy_n(segment.data(), count, dst);
-            tile->MarkDirty();
-        }
-        x = seg_end;
-    }
-}
 
 BlendMode MapPsdBlendMode(const uint8_t key[4]) noexcept {
     if (PsdTagEquals(key, "mul ")) return BlendMode::Multiply;
@@ -97,6 +69,8 @@ void ParseAdditionalLayerInfo(BigEndianCursor& extra, PsdLayerRecord& rec) {
             block.U32(rec.section_type);
         } else if (PsdTagEquals(key, "iOpa") && len >= 1) {
             block.U8(rec.fill_opacity);
+        } else if (const char* feature = PsdUnsupportedFeature(key, block)) {
+            rec.unsupported = feature;
         }
 
         const size_t pad4 = (4u - (len % 4u)) % 4u;

@@ -6,11 +6,14 @@
 #include "../src/ui/document/document_controller.hpp"
 #include "../src/ui/main_window/recent_files_menu.hpp"
 #include "../src/ui/main_window/startmain.h"
+#include "event_wait.hpp"
+#include "kra_fixture.hpp"
 
 #include <QApplication>
 #include <QFile>
 #include <QImage>
 #include <QMenu>
+#include <QMessageBox>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <cassert>
@@ -171,6 +174,36 @@ void TestMenuOnRealWindow(const QString& dir) {
     window.SettingsStore().ClearRecentFiles();
 }
 
+// Abrir um arquivo com pedaços ilegíveis ou que o DRAW não faz: o documento abre e a pessoa é avisada.
+void TestOpenWarnings(const QString& dir) {
+    std::cout << "[4] arquivo danificado ou aberto em parte: avisa com o nome do que faltou..." << std::endl;
+    const QString path = dir + "/estragado.kra";
+    KraFixture::WriteBytes(path.toStdString(), KraFixture::Document(
+        "<layer name=\"Rosto\" nodetype=\"paintlayer\" filename=\"layer1\"/>"
+        "<layer name=\"Texto\" nodetype=\"shapelayer\" filename=\"layer2\"/>",
+        {{"proj/layers/layer1", {1, 2, 3}}}));
+    StartMain window;
+    QStringList titles;
+    QString texts;
+    QTimer closer;
+    QObject::connect(&closer, &QTimer::timeout, [&]() {
+        if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+            titles << box->windowTitle();
+            texts += box->text();
+            box->close();
+        }
+    });
+    closer.start(5);
+    const bool opened = DocumentController::OpenFilePath(window, path);
+    assert(opened);
+    const bool both = DrawTest::WaitFor([&]() { return titles.size() == 2; }, 5000);
+    assert(both);
+    titles.sort();
+    assert((titles == QStringList{"Arquivo aberto em parte", "Arquivo danificado"}));
+    assert(texts.contains("Rosto (camada)") && texts.contains("Texto (camada vetorial)"));
+    window.SettingsStore().ClearRecentFiles();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -186,7 +219,8 @@ int main(int argc, char** argv) {
     TestListRules();
     TestSettingsRoundTrip(temp_home.path());
     TestMenuOnRealWindow(temp_home.path());
+    TestOpenWarnings(temp_home.path());
 
-    std::cout << "[PASS] RecentFilesUi: all 3 checks passed." << std::endl;
+    std::cout << "[PASS] RecentFilesUi: all 4 checks passed." << std::endl;
     return 0;
 }

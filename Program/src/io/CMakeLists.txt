@@ -8,6 +8,7 @@ target_sources(draw_engine PRIVATE
     sai1_reader.cpp
     psd_channel_decoder.cpp
     psd_layer_parser.cpp
+    psd_layer_features.cpp
     psd_reader.cpp
     psd_writer.cpp
     psd_layer_writer.cpp
@@ -15,6 +16,8 @@ target_sources(draw_engine PRIVATE
     mapped_file.cpp
     kra_tile_decoder.cpp
     kra_reader.cpp
+    kra_xml.cpp
+    icc_linear.cpp
     kra_node_labels.cpp
     file_manager.cpp
     draw_io.cpp

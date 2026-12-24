@@ -74,13 +74,12 @@ Status FileManager::OpenDocument(const std::string& filepath, Canvas& out_canvas
             status = sai2_reader_.LoadFromFile(filepath, out_canvas);
         } else if (std::memcmp(magic, "8BPS", 4) == 0) {
             LOG_DEBUG("IO", "Formato identificado: Adobe Photoshop (.psd)");
-            status = PsdReader::LoadFromFile(filepath, out_canvas);
+            status = PsdReader::LoadFromFile(filepath, out_canvas, report);
         } else if (static_cast<uint8_t>(magic[0]) == 0x50 && static_cast<uint8_t>(magic[1]) == 0x4B
                    && static_cast<uint8_t>(magic[2]) == 0x03 && static_cast<uint8_t>(magic[3]) == 0x04
                    && EndsWithCaseInsensitive(filepath, ".kra")) {
             LOG_DEBUG("IO", "Formato identificado: Krita (.kra)");
-            status = KraReader::LoadFromFile(filepath, out_canvas,
-                                             report ? &report->unsupported_items : nullptr);
+            status = KraReader::LoadFromFile(filepath, out_canvas, report);
         }
     }
 

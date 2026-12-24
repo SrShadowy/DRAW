@@ -1,5 +1,6 @@
 #include "../src/io/file_manager.hpp"
 #include "../src/io/psd_reader.hpp"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdint>
@@ -210,6 +211,9 @@ struct SingleLayerPsd {
     uint8_t opacity = 255;
     int fill_opacity = -1;       // >= 0: grava o bloco "iOpa" (opacidade de preenchimento)
     uint8_t r = 200, g = 100, b = 50;
+    std::vector<int16_t> broken;           // canais com dados ilegíveis (ZIP inválido)
+    const char* block_key = nullptr;       // bloco adicional extra na camada
+    std::string block_data;
     bool truncate_second_record = false;   // anuncia 2 camadas e corta o 2º registro
 };
 
@@ -244,10 +248,14 @@ std::vector<uint8_t> BuildSingleLayerPsd(const SingleLayerPsd& o) {
 
     const int32_t w = o.right - o.left;
     const int32_t h = o.bottom - o.top;
-    const auto ch_a = SolidRawChannel(o.depth, w, h, 255);
-    const auto ch_r = SolidRawChannel(o.depth, w, h, o.r);
-    const auto ch_g = SolidRawChannel(o.depth, w, h, o.g);
-    const auto ch_b = SolidRawChannel(o.depth, w, h, o.b);
+    const auto channel = [&](int16_t id, uint8_t value) {
+        const bool broken = std::find(o.broken.begin(), o.broken.end(), id) != o.broken.end();
+        return broken ? std::vector<uint8_t>{0, 2, 9, 9, 9, 9} : SolidRawChannel(o.depth, w, h, value);
+    };
+    const auto ch_a = channel(-1, 255);
+    const auto ch_r = channel(0, o.r);
+    const auto ch_g = channel(1, o.g);
+    const auto ch_b = channel(2, o.b);
     auto extra = BuildLayerExtra("Solid", "", 99u, false);
     if (o.fill_opacity >= 0) {
         PushTag(extra, "8BIM");
@@ -255,6 +263,14 @@ std::vector<uint8_t> BuildSingleLayerPsd(const SingleLayerPsd& o) {
         PushU32(extra, 4);
         PushU8(extra, static_cast<uint8_t>(o.fill_opacity));
         PushU8(extra, 0); PushU16(extra, 0);   // o resto do bloco de 4 bytes
+    }
+
+    if (o.block_key) {
+        PushTag(extra, "8BIM");
+        PushTag(extra, o.block_key);
+        PushU32(extra, static_cast<uint32_t>(o.block_data.size()));
+        extra.insert(extra.end(), o.block_data.begin(), o.block_data.end());
+        while (extra.size() % 4 != 0) PushU8(extra, 0);
     }
 
     std::vector<uint8_t> info;
@@ -296,11 +312,12 @@ std::vector<uint8_t> BuildSingleLayerPsd(const SingleLayerPsd& o) {
     return psd;
 }
 
-Canvas LoadPsdBytes(const std::vector<uint8_t>& bytes, const char* file_name) {
+Canvas LoadPsdBytes(const std::vector<uint8_t>& bytes, const char* file_name, DrawLoadReport* report = nullptr) {
     const std::filesystem::path path = std::filesystem::temp_directory_path() / file_name;
     WriteBytesFile(path, bytes);
     Canvas canvas;
-    assert(PsdReader::LoadFromFile(path.string(), canvas) == Status::Success);
+    const Status status = PsdReader::LoadFromFile(path.string(), canvas, report);
+    assert(status == Status::Success);
     std::filesystem::remove(path);
     return canvas;
 }
@@ -385,6 +402,59 @@ void TestCorruptedLayerSectionOpensMergedImage() {
     assert(canvas.GetLayer(0)->Name() == "Camada 1");
     assert(SameRgb(canvas.GetLayer(0)->Grid().GetPixel(1, 1), kMergedGrey, kMergedGrey, kMergedGrey));
 }
+
+// O que não dá para ler, e o que o DRAW não faz, é avisado com o nome da camada.
+void TestReportsWhatIsMissing() {
+    using Lines = std::vector<std::string>;
+    const auto load = [](const SingleLayerPsd& o, DrawLoadReport& report) {
+        return LoadPsdBytes(BuildSingleLayerPsd(o), "draw_test_psd_report.psd", &report);
+    };
+    DrawLoadReport clean;
+    load({}, clean);
+    assert(clean.damaged_items.empty() && clean.unsupported_items.empty());
+
+    SingleLayerPsd all;
+    all.broken = {0, 1, 2};
+    DrawLoadReport r_all;
+    const Canvas empty = load(all, r_all);
+    assert((r_all.damaged_items == Lines{"Solid (pixels)"}));
+    assert(empty.GetLayer(0)->Grid().ActiveTileCount() == 0);   // antes: um retângulo preto opaco
+
+    SingleLayerPsd one;
+    one.broken = {1};
+    DrawLoadReport r_one;
+    const Canvas partial = load(one, r_one);
+    assert((r_one.damaged_items == Lines{"Solid (parte das cores)"}));
+    assert(SameRgb(partial.GetLayer(0)->Grid().GetPixel(0, 0), 200, 0, 50));
+
+    SingleLayerPsd alpha;
+    alpha.broken = {-1};
+    DrawLoadReport r_alpha;
+    load(alpha, r_alpha);
+    assert((r_alpha.damaged_items == Lines{"Solid (transparência)"}));
+
+    SingleLayerPsd cut;
+    cut.truncate_second_record = true;
+    DrawLoadReport r_cut;
+    load(cut, r_cut);
+    assert(r_cut.damaged_items.size() == 1);
+
+    using namespace std::string_literals;
+    const auto feature = [&](const char* key, const std::string& data) {
+        SingleLayerPsd o;
+        o.block_key = key;
+        o.block_data = data;
+        DrawLoadReport report;
+        load(o, report);
+        assert(report.damaged_items.empty());
+        return report.unsupported_items;
+    };
+    assert((feature("levl", "x") == Lines{"Solid (camada de ajuste)"}));
+    assert((feature("SoCo", "x") == Lines{"Solid (camada de preenchimento)"}));
+    assert((feature("lfx2", "masterFXSwitchbool\1 enabbool\1"s) == Lines{"Solid (efeitos de camada)"}));
+    assert(feature("lfx2", "masterFXSwitchbool\0 enabbool\1"s).empty());   // olho dos efeitos fechado
+    assert(feature("lfx2", "masterFXSwitchbool\1 enabbool\0"s).empty());
+}
 } // namespace
 
 int main(int, char**) {
@@ -436,5 +506,6 @@ int main(int, char**) {
     TestBlendKeysLinearDodgeAndLuminosity();
     TestCorruptedLayerSectionOpensMergedImage();
     TestLinearLightWithFillOpacity();
+    TestReportsWhatIsMissing();
     return 0;
 }
