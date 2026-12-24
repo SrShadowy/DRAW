@@ -68,7 +68,7 @@ bool CanvasToolDispatcher::ApplyGradientToolFill(CanvasWidget& w) {
         w.gradient_start_,
         w.gradient_end_,
         ResolveGradient(w.gradient_, w.brush_engine_.ActiveColor(), w.secondary_color_),
-        GradientType::Linear,
+        w.gradient_type_,
         &old_tiles);
 
     if (!dirty.IsEmpty()) {

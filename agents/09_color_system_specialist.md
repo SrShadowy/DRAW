@@ -37,6 +37,8 @@
 
 - As Propriedades [Gradiente] têm a lista de presets, a barra e a cor escolhida. Mudar qualquer coisa já vale
   para o próximo degradê.
+- **Formato**: *Linear* vai do começo ao fim do arraste; *Radial* abre em círculo a partir do começo dele, com o
+  alcance desenhado durante o arraste. Trocar de preset não muda o formato.
 - **Barra**: clicar põe outra cor, arrastar um marcador muda a posição, dois cliques abrem a cor. De 2 a 16.
 - Cada ponto usa uma cor **própria**, a **principal** ou a **secundária** (as duas acompanham o seletor), e tem
   opacidade. Com algum ponto translúcido o degradê entra por cima da pintura; sem nenhum, troca a área.

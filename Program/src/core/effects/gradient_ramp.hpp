@@ -17,6 +17,10 @@ inline constexpr size_t kMaxGradientPresets = 64;     // cabem com folga no teto
 inline constexpr size_t kMaxGradientNameBytes = 64;   // UTF-8
 inline constexpr uint8_t kGradientOpaque = 255;
 
+// Linear: do começo ao fim do arraste. Radial: do centro, onde o arraste começa, até a distância dele.
+enum class GradientType : uint8_t { Linear = 0, Radial };
+inline constexpr GradientType kMaxGradientType = GradientType::Radial;
+
 enum class GradientColorSource : uint8_t { Fixed = 0, Primary, Secondary };
 inline constexpr GradientColorSource kMaxGradientColorSource = GradientColorSource::Secondary;
 
@@ -37,6 +41,7 @@ struct GradientPreset {
 // O degradê em uso e os presets da pessoa. Os de fábrica não entram: vêm do programa.
 struct GradientLibrary {
     GradientPreset active;
+    GradientType type = GradientType::Linear;   // da ferramenta: trocar de preset não muda
     std::vector<GradientPreset> presets;
     GradientLibrary();   // em uso: o primeiro de fábrica
     bool operator==(const GradientLibrary&) const = default;

@@ -3,6 +3,7 @@
 // os presets no settings.bin e no pacote .drawbrushes, com arquivo corrompido e versões anteriores.
 #include "../src/io/brush_pack.hpp"
 #include "../src/io/gradient_io.hpp"
+#include "../src/io/state_crc32.hpp"
 #include "../src/io/user_settings_io.hpp"
 #include "../src/tools/gradient_tool.hpp"
 #include <algorithm>
@@ -184,6 +185,7 @@ GradientLibrary SampleLibrary() {
                         {{0, GradientColorSource::Primary, Color32::Black(), 255},
                          {700, GradientColorSource::Secondary, Color32::Black(), 10}}}};
     library.active = library.presets[1];
+    library.type = GradientType::Radial;
     return library;
 }
 
@@ -235,6 +237,20 @@ void TestSettingsFile() {
         const std::vector<uint8_t> cut(chunk.begin(), chunk.begin() + static_cast<std::ptrdiff_t>(size));
         assert(!GradientIO::Read(cut.data(), cut.size(), out));
     }
+
+    // Bloco gravado antes de o formato existir: igual, sem o último byte. Vale linear.
+    std::vector<uint8_t> earlier(chunk.begin(), chunk.end() - 1);
+    constexpr size_t kSizeAt = 12;
+    constexpr size_t kCrcAt = 16;
+    constexpr size_t kContentAt = 20;
+    const auto content_bytes = static_cast<uint32_t>(earlier.size() - kContentAt);
+    const uint32_t crc = ~UpdateCrc32(earlier.data() + kContentAt, content_bytes);
+    for (size_t i = 0; i < 4; ++i) {
+        earlier[kSizeAt + i] = static_cast<uint8_t>(content_bytes >> (8 * i));
+        earlier[kCrcAt + i] = static_cast<uint8_t>(crc >> (8 * i));
+    }
+    assert(GradientIO::Read(earlier.data(), earlier.size(), out));
+    assert(out.type == GradientType::Linear && out.presets == SampleLibrary().presets);
 
     // Lista cheia com tudo no máximo: longe do teto do arquivo, que se passar perde TODAS as preferências.
     GradientLibrary full;

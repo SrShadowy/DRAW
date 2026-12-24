@@ -11,7 +11,8 @@ namespace Draw {
 // (.drawbrushes): nos dois, uma versão anterior do programa ignora os bytes a mais.
 //
 // Layout (little-endian): magic[8] | u32 versão | u32 bytes do conteúdo | u32 CRC do conteúdo | conteúdo
-//   conteúdo: degradê em uso | u8 quantos presets | presets
+//   conteúdo: degradê em uso | u8 quantos presets | presets | u8 formato (linear ou radial)
+//   o formato veio depois: sem ele é linear, e quem não o conhece ignora o byte
 //   degradê:  u8 bytes do nome | nome | u8 paradas | { u16 posição | u8 origem | u8 r, g, b | u8 opacidade }
 inline constexpr char kGradientChunkMagic[8] = {'D', 'R', 'A', 'W', 'G', 'R', 'D', '1'};
 inline constexpr uint32_t kGradientChunkVersion = 1;

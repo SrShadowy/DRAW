@@ -8,11 +8,6 @@
 
 namespace Draw {
 
-enum class GradientType : uint8_t {
-    Linear = 0,
-    Radial
-};
-
 class GradientTool {
 public:
     // Sem parada translúcida, o degradê troca o que havia na área (como sempre foi). Com alguma, entra por

@@ -96,7 +96,7 @@ void StartMain::ConnectCanvasAndBrushSignals() {
             });
     connect(tool_panel_widget_->GradientOptions(), &Draw::GradientEditor::changed, this,
             [this](const Draw::GradientLibrary& gradients) {   // F55
-                canvas_widget_->SetGradient(gradients.active);
+                canvas_widget_->SetGradient(gradients.active, gradients.type);
                 settings_store_.UpdateGradients(gradients);
             });
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::bucketOptionsChanged, this,

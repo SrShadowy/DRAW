@@ -75,6 +75,7 @@ void GradientIO::Append(std::vector<uint8_t>& out, const GradientLibrary& librar
     for (const GradientPreset& preset : sane.presets) {
         PutPreset(content, preset);
     }
+    content.push_back(static_cast<uint8_t>(sane.type));
     out.insert(out.end(), kGradientChunkMagic, kGradientChunkMagic + sizeof(kGradientChunkMagic));
     PutU32(out, kGradientChunkVersion);
     PutU32(out, static_cast<uint32_t>(content.size()));
@@ -108,6 +109,9 @@ bool GradientIO::Read(const uint8_t* data, size_t size, GradientLibrary& out) {
             return false;
         }
         library.presets.push_back(std::move(preset));
+    }
+    if (at < content_bytes && content[at] <= static_cast<uint8_t>(kMaxGradientType)) {
+        library.type = static_cast<GradientType>(content[at]);
     }
     SanitizeGradients(library);
     out = std::move(library);

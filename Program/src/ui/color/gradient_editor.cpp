@@ -59,6 +59,16 @@ GradientEditor::GradientEditor(QWidget* parent) : QWidget(parent) {
     title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
     layout->addWidget(title);
 
+    auto* type_row = new QHBoxLayout();
+    type_row->addWidget(new QLabel("Formato:", this));
+    type_ = new QComboBox(this);
+    type_->addItem("Linear", static_cast<int>(GradientType::Linear));
+    type_->addItem("Radial", static_cast<int>(GradientType::Radial));
+    type_->setToolTip("Linear: do começo ao fim do arraste.\n"
+                      "Radial: em círculo, a partir de onde o arraste começa.");
+    type_row->addWidget(type_, 1);
+    layout->addLayout(type_row);
+
     presets_ = new QComboBox(this);
     presets_->setIconSize(kSwatchSize);
     presets_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
@@ -114,6 +124,10 @@ GradientEditor::GradientEditor(QWidget* parent) : QWidget(parent) {
     description->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
     layout->addWidget(description);
 
+    connect(type_, &QComboBox::activated, this, [this]() {
+        library_.type = static_cast<GradientType>(type_->currentData().toInt());
+        emit changed(library_);
+    });
     connect(presets_, &QComboBox::activated, this, &GradientEditor::ChoosePreset);
     connect(save, &QPushButton::clicked, this, &GradientEditor::AskName);
     connect(delete_, &QPushButton::clicked, this, &GradientEditor::DeleteActivePreset);
@@ -160,6 +174,7 @@ void GradientEditor::AdoptActive(const GradientPreset& gradient, int selected) {
 
 void GradientEditor::SetLibrary(const GradientLibrary& library) {
     library_ = library;
+    type_->setCurrentIndex(type_->findData(static_cast<int>(library_.type)));   // `activated` só sai de clique
     bar_->SetGradient(library_.active, 0);
     SyncPresets();
     SyncStop();

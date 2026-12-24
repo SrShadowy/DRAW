@@ -80,7 +80,7 @@ public:
     static void DrawCrop(QPainter& painter, const Canvas& canvas, const CropTool& crop_tool);
     static void DrawSelection(QPainter& painter, const Canvas& canvas, const SelectionTool& tool, ToolId active_tool,
                               bool filled = false);
-    static void DrawGradientLine(QPainter& painter, Vec2 start, Vec2 end);
+    static void DrawGradientLine(QPainter& painter, Vec2 start, Vec2 end, bool radial);
     // F23e: laço em andamento (balde), com o mesmo desenho da pré-visualização da seleção.
     static void DrawLassoPreview(QPainter& painter, const std::vector<Vec2>& points);
     static void DrawStraightLineGuide(QPainter& painter, Vec2 p0, Vec2 p1);

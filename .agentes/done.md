@@ -1073,8 +1073,9 @@ Testes: `IsolatedFolder`, `IsolatedFolderUi`, `CoopBorder` [3], `KraReader`, `Ps
   do `.drawbrushes` exportado. Versões anteriores ignoram o bloco nos dois. Importar não repete um degradê
   igual e numera nome repetido.
 - **Dithering ficou de fora:** mudaria os pixels do degradê de sempre.
-- **Limites:** só linear na interface (o radial existe no motor, sem botão); exportar o pacote ainda pede ao
-  menos um pincel personalizado.
+- **Linear ou radial** no painel (2026-12-24): o radial sai de onde o arraste começa, e um círculo mostra até onde
+  vai. A escolha é da ferramenta, não do preset; é um byte no fim do bloco (sem ele, linear).
+- **Limite:** exportar o pacote ainda pede ao menos um pincel personalizado.
 - Testes `Gradient` (conjunto `ToolsUi`) e `GradientUi`. Conferido na janela real (offscreen). Wine não.
 
 ## F54 — Formas: linha, retângulo e elipse (2026-12-24)

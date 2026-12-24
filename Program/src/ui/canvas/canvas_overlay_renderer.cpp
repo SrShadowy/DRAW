@@ -334,9 +334,14 @@ void CanvasOverlayRenderer::DrawLassoPreview(QPainter& painter, const std::vecto
     DrawPreviewShape(painter, preview, /*filled=*/false);
 }
 
-void CanvasOverlayRenderer::DrawGradientLine(QPainter& painter, Vec2 start, Vec2 end) {
+void CanvasOverlayRenderer::DrawGradientLine(QPainter& painter, Vec2 start, Vec2 end, bool radial) {
     painter.setPen(ScreenPen(QColor(255, 200, 0), kGradientLinePenPx, Qt::SolidLine));
     painter.drawLine(QPointF(start.x, start.y), QPointF(end.x, end.y));
+    if (radial) {   // até onde o degradê vai; daí para fora é a última cor
+        const double radius = (end - start).Length();
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(QPointF(start.x, start.y), radius, radius);
+    }
     painter.setBrush(QColor(255, 200, 0));
     painter.drawEllipse(QPointF(start.x, start.y), 3, 3);
     painter.drawEllipse(QPointF(end.x, end.y), 3, 3);

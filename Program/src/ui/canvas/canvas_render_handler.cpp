@@ -315,7 +315,8 @@ void CanvasRenderHandler::DrawOverlays(CanvasWidget& w, QPainter& painter) {
     }
     // 2. Linha do Gradiente
     if (w.active_tool_id_ == ToolId::Gradient && w.is_gradient_dragging_) {
-        CanvasOverlayRenderer::DrawGradientLine(painter, w.gradient_start_, w.gradient_end_);
+        CanvasOverlayRenderer::DrawGradientLine(painter, w.gradient_start_, w.gradient_end_,
+                                                w.gradient_type_ == GradientType::Radial);
     }
     // 2b. Laço do balde (F23e)
     CanvasBucketHandler::DrawOverlay(painter, w);

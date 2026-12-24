@@ -35,6 +35,7 @@ public:
 
     [[nodiscard]] GradientBar* Bar() const noexcept { return bar_; }
     [[nodiscard]] QComboBox* PresetCombo() const noexcept { return presets_; }
+    [[nodiscard]] QComboBox* TypeCombo() const noexcept { return type_; }
     [[nodiscard]] QComboBox* SourceCombo() const noexcept { return source_; }
     [[nodiscard]] QSpinBox* OpacitySpin() const noexcept { return opacity_; }
     [[nodiscard]] QPushButton* RemoveButton() const noexcept { return remove_; }
@@ -60,6 +61,7 @@ private:
     GradientLibrary library_;
     Color32 primary_ = Color32::Black();
     Color32 secondary_ = Color32::White();
+    QComboBox* type_ = nullptr;
     QComboBox* presets_ = nullptr;
     GradientBar* bar_ = nullptr;
     QComboBox* source_ = nullptr;

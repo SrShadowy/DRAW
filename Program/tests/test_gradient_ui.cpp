@@ -84,6 +84,26 @@ void TestWindow() {
     canvas.Undo();
     assert(TestHash::HashCanvasPixels(*canvas.GetCanvas()) == before);
 
+    std::cout << "[1b] radial: do centro para fora, igual para todos os lados; trocar de preset não muda" << std::endl;
+    Choose(*editor.TypeCombo(), "Radial");
+    Choose(*editor.PresetCombo(), "Principal → secundária");
+    assert(editor.Library().type == GradientType::Radial);
+    const Vec2 c = canvas.MapScreenToCanvas(center);
+    const double radius = b.x - c.x;
+    Drag(canvas, center, center + QPointF(100, 0));
+    const auto around = [&](double dx, double dy) {
+        return layer.Grid().GetPixel(static_cast<int>(c.x + dx), static_cast<int>(c.y + dy));
+    };
+    assert(std::abs(around(0, 0).r - kInk.r) < 4 && around(-radius - 5, 0) == kSecond && around(0, radius + 5) == kSecond);
+    const Color32 half = around(radius / 2, 0);
+    for (const Color32 other : {around(-radius / 2, 0), around(0, radius / 2), around(0, -radius / 2)}) {
+        assert(std::abs(other.r - half.r) < 5 && std::abs(other.g - half.g) < 5);
+    }
+    canvas.Undo();
+    assert(TestHash::HashCanvasPixels(*canvas.GetCanvas()) == before);
+    Mouse(bar, QEvent::MouseButtonPress, {bar.XForPosition(500), 10});
+    Mouse(bar, QEvent::MouseButtonRelease, {bar.XForPosition(500), 10});
+
     std::cout << "[2] arrastar além da outra, opacidade, cor do seletor, remover" << std::endl;
     Drag(bar, {bar.XForPosition(500), 28}, {bar.XForPosition(1000) + 30, 28});
     assert(bar.Gradient().stops[static_cast<size_t>(bar.Selected())].position == kGradientPositionMax);
@@ -119,6 +139,8 @@ void TestReopen() {
     const GradientLibrary& library = window.GetToolPanelWidget()->GradientOptions()->Library();
     assert(library.presets.size() == 1 && library.presets[0].name == "Meu");
     assert(library.active.stops == FactoryGradients().back().stops);
+    assert(library.type == GradientType::Radial);
+    assert(window.GetToolPanelWidget()->GradientOptions()->TypeCombo()->currentText() == "Radial");
     window.SettingsStore().ResetToDefaults();
     assert(window.GetToolPanelWidget()->GradientOptions()->Library() == GradientLibrary{});
 }
