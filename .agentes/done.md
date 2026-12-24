@@ -1076,6 +1076,14 @@ Build antigo abre o `.draw` com esses modos como Normal.
 - **Contra o Krita 6.0.5**, um arquivo por modo em três situações (opaco, translúcido com opacidade, sobre
   fundo translúcido): diferença máxima de 1, 1 e 3. Gabarito na suíte: `tests/golden/krita_modes.kra`.
 - **Placa contra processador** (`GpuResidentUi`, teste 7, todos os modos): máxima de 2.
+- **Matiz e Cor sobre fundo translúcido** (corrigidos no mesmo dia, decidido com o usuário): a cor nova valia
+  até onde o fundo não cobre. Agora os dois passam por `WhereCovered`, como os novos. Contra o Krita, em pasta
+  isolada translúcida: Matiz, erro médio 20,0 → 0,5; Cor, 15,6 → 1,6. Sobre fundo opaco nada muda (8 milhões
+  de pares sorteados, bit a bit).
+- **Cor, conta nova** (mesmo dia, decidido com o usuário; esta muda também sobre fundo opaco): o canal que
+  estourava era cortado, e o brilho se perdia. Agora é `WithSatAndLuma` com a matiz e a saturação da camada,
+  como no Krita. Erro médio e máximo: opaco 2,9 / 42 → 0 / 0; translúcido 1,1 / 16 → 0,2 / 1; pasta isolada
+  1,6 / 36 → 0,4 / 2. Onde nada estoura muda no máximo 1 nível (antes truncava, agora arredonda).
 - Continuam sem par, com aviso: Apagar, Atrás, a Mistura sólida própria do Krita e os modos só dele.
 
 Testes: `BlendRowModes` (rápido = referência em todo par de canais e de alfas; [9] Dissolver), `KraReader` [9],

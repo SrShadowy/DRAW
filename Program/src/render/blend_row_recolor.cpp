@@ -50,27 +50,10 @@ inline __m128 Luma(__m128 red, __m128 green, __m128 blue) noexcept {
     return _mm_add_ps(_mm_add_ps(red_part, green_part), blue_part);
 }
 
-// O corte em 0..255 e a conversão para inteiro (truncando, sem arredondar) de BlendMath::BlendColor.
+// O corte em 0..255 e a conversão para inteiro (truncando, sem arredondar).
 inline __m128i ClampToChannel(__m128 value) noexcept {
     const __m128 clamped = _mm_min_ps(_mm_max_ps(value, _mm_setzero_ps()), _mm_set1_ps(kMaxChannelF));
     return _mm_cvttps_epi32(clamped);
-}
-
-// Cor: a origem com a luminância do destino. Destino vazio = a origem como está.
-inline __m128i ColorSource(__m128i src, __m128i dst) noexcept {
-    const __m128 src_red = ChannelAsFloat(src, 0);
-    const __m128 src_green = ChannelAsFloat(src, kGreenShift);
-    const __m128 src_blue = ChannelAsFloat(src, kBlueShift);
-    const __m128 dst_luma = Luma(ChannelAsFloat(dst, 0), ChannelAsFloat(dst, kGreenShift),
-                                 ChannelAsFloat(dst, kBlueShift));
-    const __m128 delta = _mm_sub_ps(dst_luma, Luma(src_red, src_green, src_blue));
-    const __m128i red = ClampToChannel(_mm_add_ps(src_red, delta));
-    const __m128i green = _mm_slli_epi32(ClampToChannel(_mm_add_ps(src_green, delta)), kGreenShift);
-    const __m128i blue = _mm_slli_epi32(ClampToChannel(_mm_add_ps(src_blue, delta)), kBlueShift);
-    const __m128i src_alpha_bits = _mm_andnot_si128(_mm_set1_epi32(kColorMask), src);
-    const __m128i recolored = _mm_or_si128(_mm_or_si128(red, green), _mm_or_si128(blue, src_alpha_bits));
-    const __m128i dst_empty = _mm_cmpeq_epi32(_mm_srli_epi32(dst, kAlphaShift), _mm_setzero_si128());
-    return Select(dst_empty, src, recolored);
 }
 
 inline __m128 Min3(__m128 a, __m128 b, __m128 c) noexcept { return _mm_min_ps(a, _mm_min_ps(b, c)); }
@@ -138,12 +121,12 @@ inline __m128i PackColor(const Rgb4& c, __m128i src) noexcept {
     return _mm_or_si128(_mm_or_si128(red, green), _mm_or_si128(blue, src_alpha_bits));
 }
 
-// Matiz: BlendMath::HueSource em 4 pixels.
-inline __m128i HueSource(__m128i src, __m128i dst) noexcept {
-    const Rgb4 d = LoadRgb(dst);
-    const __m128i recolored = PackColor(WithSatAndLuma(LoadRgb(src), Saturation(d), Luma(d)), src);
-    const __m128i dst_empty = _mm_cmpeq_epi32(_mm_srli_epi32(dst, kAlphaShift), _mm_setzero_si128());
-    return Select(dst_empty, src, recolored);
+// BlendMath::Rounded em 4 pixels.
+inline Rgb4 Rounded(const Rgb4& c) noexcept {
+    auto channel = [](__m128 v) {
+        return _mm_cvtepi32_ps(ClampToChannel(_mm_add_ps(v, _mm_set1_ps(BlendMath::kUnitF / 2))));
+    };
+    return {channel(c.r), channel(c.g), channel(c.b)};
 }
 
 // BlendMath::WhereCovered em 4 pixels.
@@ -155,16 +138,27 @@ inline __m128i WhereCovered(__m128i src, const Rgb4& s, const Rgb4& mixed, __m12
     return PackColor({channel(s.r, mixed.r), channel(s.g, mixed.g), channel(s.b, mixed.b)}, src);
 }
 
+inline __m128i HueSource(__m128i src, __m128i dst) noexcept {
+    const Rgb4 s = LoadRgb(src);
+    const Rgb4 d = LoadRgb(dst);
+    return WhereCovered(src, s, Rounded(WithSatAndLuma(s, Saturation(d), Luma(d))), dst);
+}
+
+inline __m128i ColorSource(__m128i src, __m128i dst) noexcept {
+    const Rgb4 s = LoadRgb(src);
+    return WhereCovered(src, s, Rounded(WithSatAndLuma(s, Saturation(s), Luma(LoadRgb(dst)))), dst);
+}
+
 inline __m128i SaturationSource(__m128i src, __m128i dst) noexcept {
     const Rgb4 s = LoadRgb(src);
     const Rgb4 d = LoadRgb(dst);
-    return WhereCovered(src, s, WithSatAndLuma(d, Saturation(s), Luma(d)), dst);
+    return WhereCovered(src, s, Rounded(WithSatAndLuma(d, Saturation(s), Luma(d))), dst);
 }
 
 inline __m128i LuminanceSource(__m128i src, __m128i dst) noexcept {
     const Rgb4 s = LoadRgb(src);
     const Rgb4 d = LoadRgb(dst);
-    return WhereCovered(src, s, WithSatAndLuma(d, Saturation(d), Luma(s)), dst);
+    return WhereCovered(src, s, Rounded(WithSatAndLuma(d, Saturation(d), Luma(s))), dst);
 }
 
 // Cor mais escura e mais clara: a cor inteira de quem ganha na luminância; empate fica com o destino.
@@ -196,18 +190,6 @@ inline __m128i BinarySource(__m128i src, __m128i /*dst*/) noexcept {
 }
 
 // A conta de referência da cor nova, um pixel: o que BlendMath faz antes de chamar BlendNormal.
-inline Color32 ColorSourceReference(Color32 src, Color32 dst) noexcept {
-    if (dst.a == 0) {
-        return src;
-    }
-    const float lum_dst = BlendMath::kLumaRed * dst.r + BlendMath::kLumaGreen * dst.g + BlendMath::kLumaBlue * dst.b;
-    const float lum_src = BlendMath::kLumaRed * src.r + BlendMath::kLumaGreen * src.g + BlendMath::kLumaBlue * src.b;
-    const float delta = lum_dst - lum_src;
-    return Color32(static_cast<uint8_t>(std::clamp(src.r + delta, BlendMath::kZeroF, kMaxChannelF)),
-                   static_cast<uint8_t>(std::clamp(src.g + delta, BlendMath::kZeroF, kMaxChannelF)),
-                   static_cast<uint8_t>(std::clamp(src.b + delta, BlendMath::kZeroF, kMaxChannelF)), src.a);
-}
-
 inline Color32 BinarySourceReference(Color32 src, Color32 /*dst*/) noexcept {
     if (src.a < BlendMath::kBinaryMinAlpha) {
         return Color32::Transparent();
@@ -259,7 +241,7 @@ bool HasRecolorRow(BlendMode mode) noexcept {
 void BlendRecolorRow(BlendMode mode, Color32* dst, const Color32* src, size_t count, float opacity) noexcept {
     switch (mode) {
         case BlendMode::Color:
-            RecolorAndBlend(dst, src, count, opacity, &ColorSource, &ColorSourceReference);
+            RecolorAndBlend(dst, src, count, opacity, &ColorSource, &BlendMath::ColorSource);
             return;
         case BlendMode::Hue:
             RecolorAndBlend(dst, src, count, opacity, &HueSource, &BlendMath::HueSource);

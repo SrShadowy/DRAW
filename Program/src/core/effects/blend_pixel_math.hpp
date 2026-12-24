@@ -77,45 +77,48 @@ public:
         return static_cast<uint8_t>(std::clamp(c + 0.5f, 0.0f, 255.0f));
     }
 
-    // Matiz, a cor nova da origem (a mistura depois é a do Normal): a matiz da origem com a saturação e
-    // a luminância do destino. Destino vazio = a origem como está.
-    static inline Color32 HueSource(Color32 src, Color32 dst) noexcept {
-        if (dst.a == 0) {
-            return src;
-        }
-        const Rgb c = WithSatAndLuma(src, Saturation(dst), Luma(dst.r, dst.g, dst.b));
-        return Color32(RoundToChannel(c.r), RoundToChannel(c.g), RoundToChannel(c.b), src.a);
+    static inline Color32 Rounded(Rgb c) noexcept {
+        return Color32(RoundToChannel(c.r), RoundToChannel(c.g), RoundToChannel(c.b), 255);
     }
 
     // Nos modos de cor abaixo a mistura só vale onde o destino cobre: a cor nova da origem vai da dela
-    // mesma (destino vazio) à misturada (destino opaco), e o Normal faz o resto.
-    static inline Color32 WhereCovered(Color32 src, Rgb mixed, Color32 dst) noexcept {
+    // mesma (destino vazio) à misturada (destino opaco), e o Normal faz o resto. `mixed` já vem em inteiros:
+    // com o destino opaco ela sai intacta.
+    static inline Color32 WhereCovered(Color32 src, Color32 mixed, Color32 dst) noexcept {
         const float da = static_cast<float>(dst.a) * kInv255;
-        auto channel = [da](uint8_t s, float m) {
+        auto channel = [da](uint8_t s, uint8_t m) {
             const float from = s;
-            return RoundToChannel(from + (m - from) * da);
+            return RoundToChannel(from + (static_cast<float>(m) - from) * da);
         };
         return Color32(channel(src.r, mixed.r), channel(src.g, mixed.g), channel(src.b, mixed.b), src.a);
     }
 
+    // Matiz: a matiz da origem com a saturação e a luminância do destino.
+    static inline Color32 HueSource(Color32 src, Color32 dst) noexcept {
+        return WhereCovered(src, Rounded(WithSatAndLuma(src, Saturation(dst), Luma(dst.r, dst.g, dst.b))), dst);
+    }
+
+    // Cor: a matiz e a saturação da origem com a luminância do destino.
+    static inline Color32 ColorSource(Color32 src, Color32 dst) noexcept {
+        return WhereCovered(src, Rounded(WithSatAndLuma(src, Saturation(src), Luma(dst.r, dst.g, dst.b))), dst);
+    }
+
     static inline Color32 SaturationSource(Color32 src, Color32 dst) noexcept {
-        return WhereCovered(src, WithSatAndLuma(dst, Saturation(src), Luma(dst.r, dst.g, dst.b)), dst);
+        return WhereCovered(src, Rounded(WithSatAndLuma(dst, Saturation(src), Luma(dst.r, dst.g, dst.b))), dst);
     }
 
     static inline Color32 LuminanceSource(Color32 src, Color32 dst) noexcept {
-        return WhereCovered(src, WithSatAndLuma(dst, Saturation(dst), Luma(src.r, src.g, src.b)), dst);
+        return WhereCovered(src, Rounded(WithSatAndLuma(dst, Saturation(dst), Luma(src.r, src.g, src.b))), dst);
     }
 
     static inline Color32 DarkerColorSource(Color32 src, Color32 dst) noexcept {
         const bool keeps_src = Luma(src.r, src.g, src.b) < Luma(dst.r, dst.g, dst.b);
-        const Color32 c = keeps_src ? src : dst;
-        return WhereCovered(src, {static_cast<float>(c.r), static_cast<float>(c.g), static_cast<float>(c.b)}, dst);
+        return WhereCovered(src, keeps_src ? src : dst, dst);
     }
 
     static inline Color32 LighterColorSource(Color32 src, Color32 dst) noexcept {
         const bool keeps_src = Luma(src.r, src.g, src.b) > Luma(dst.r, dst.g, dst.b);
-        const Color32 c = keeps_src ? src : dst;
-        return WhereCovered(src, {static_cast<float>(c.r), static_cast<float>(c.g), static_cast<float>(c.b)}, dst);
+        return WhereCovered(src, keeps_src ? src : dst, dst);
     }
 
     // Exclusão: d + s - 2ds. A soma dos dois produtos nunca passa de 255 * 255.

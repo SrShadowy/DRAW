@@ -270,21 +270,8 @@ public:
         return BlendNormal(dst, HueSource(src, dst), opacity);
     }
 
-    // Blend Color (Transferência de cromaticidade preservando luminância do fundo)
     static inline Color32 BlendColor(Color32 dst, Color32 src, float opacity) noexcept {
-        float da = static_cast<float>(dst.a) / 255.0f;
-        if (da <= 0.0f) {
-            return BlendNormal(dst, src, opacity);
-        }
-        float lum_dst = kLumaRed * dst.r + kLumaGreen * dst.g + kLumaBlue * dst.b;
-        float lum_src = kLumaRed * src.r + kLumaGreen * src.g + kLumaBlue * src.b;
-        float delta = lum_dst - lum_src;
-
-        uint8_t cr = static_cast<uint8_t>(std::clamp(src.r + delta, 0.0f, 255.0f));
-        uint8_t cg = static_cast<uint8_t>(std::clamp(src.g + delta, 0.0f, 255.0f));
-        uint8_t cb = static_cast<uint8_t>(std::clamp(src.b + delta, 0.0f, 255.0f));
-
-        return BlendNormal(dst, Color32(cr, cg, cb, src.a), opacity);
+        return BlendNormal(dst, ColorSource(src, dst), opacity);
     }
 
     static inline Color32 Blend(Color32 dst, Color32 src, BlendMode mode, float opacity) noexcept {

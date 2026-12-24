@@ -329,6 +329,24 @@ void TestHue() {
     const Color32 on_grey = BlendMath::Blend(Color32(kGrey, kGrey, kGrey, 255), Color32(0, 0, 255, 255),
                                              BlendMode::Hue, 1.0f);
     assert(on_grey.r == kGrey && on_grey.g == kGrey && on_grey.b == kGrey);
+
+    // Destino meio coberto: metade do resultado é a origem pura e metade a mistura; vazio, só a origem.
+    constexpr uint8_t kHalfAlpha = 128;
+    for (const BlendMode mode : {BlendMode::Hue, BlendMode::Color}) {
+        const Color32 source(0, 0, 255, 255);
+        const Color32 full = BlendMath::Blend(Color32(255, 0, 0, 255), source, mode, 1.0f);
+        const Color32 half = BlendMath::Blend(Color32(255, 0, 0, kHalfAlpha), source, mode, 1.0f);
+        assert(std::abs(half.r - full.r / 2) <= 1 && half.a == 255);
+        assert(BlendMath::Blend(Color32::Transparent(), source, mode, 1.0f) == source);
+        (void)full;
+        (void)half;
+    }
+    // Cor: azul puro sobre cinza 90 guarda a luminância do cinza (cortar o canal daria 61, 61, 255 = 83).
+    const Color32 blue_on_grey = BlendMath::Blend(Color32(kGrey, kGrey, kGrey, 255), Color32(0, 0, 255, 255),
+                                                  BlendMode::Color, 1.0f);
+    assert(std::abs(BlendMath::Luma(blue_on_grey.r, blue_on_grey.g, blue_on_grey.b) - kGrey) < 1.0f);
+    assert(blue_on_grey.b == 255 && blue_on_grey.r == blue_on_grey.g);
+    (void)blue_on_grey;
     (void)blue_on_red;
     (void)grey_source;
     (void)on_grey;

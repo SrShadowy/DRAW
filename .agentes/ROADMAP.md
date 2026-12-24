@@ -839,9 +839,6 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [x] **Recorte sobre pasta ou sobre várias camadas** (2026-12-24, ver `done.md`).
 - [x] **Recorte sobre base semitransparente** (2026-12-24, ver `done.md`, "Conjunto de recorte").
 - [x] **Modos de mesclagem que faltavam** (2026-12-24, ver `done.md`, "Onze modos de mesclagem").
-- [ ] **Matiz e Cor sobre fundo translúcido**: a cor nova vale até onde o fundo não cobre, e no Krita não
-  (Matiz: erro médio 20, máximo 90). `BlendMath::WhereCovered`, usado nos modos novos, resolve, mas muda
-  desenhos que já usam esses dois modos: decidir com o usuário.
 - [ ] **F51 e F63 (entregues):** conferir no Wine.
 - [x] **F8**: editar 1 nó com área suja ampla (2026-12-23, ver `done.md`, "Liquify, Linework e setas"):
   linha de 40 px, ~177 → ~20 ms com a folha 4096² à vista. Cachear as amostras por traço não foi feito;

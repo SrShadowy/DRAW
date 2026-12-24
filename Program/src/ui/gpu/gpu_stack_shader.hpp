@@ -103,7 +103,7 @@ vec3 BlendFaded(vec3 d, vec3 s, float sa, int mode) {
     return mix(min(d * 255 / max(255 - faded, vec3(1e-6)), 255), vec3(255), greaterThanEqual(faded, vec3(255)));
 }
 
-// Matiz, Cor e os quatro de ColorSource trocam a cor da origem e misturam como o Normal.
+// Os modos de ColorSource trocam a cor da origem e misturam como o Normal.
 float Saturation(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
 vec3 WithSatAndLuma(vec3 hue, float sat, float target) {
     float low_s = min(hue.r, min(hue.g, hue.b));
@@ -118,11 +118,13 @@ vec3 WithSatAndLuma(vec3 hue, float sat, float target) {
     return c;
 }
 bool ReplacesColor(int mode) {
-    return mode == $Saturation || mode == $Luminance || mode == $DarkerColor || mode == $LighterColor;
+    return mode == $Hue || mode == $Color || mode == $Saturation || mode == $Luminance || mode == $DarkerColor || mode == $LighterColor;
 }
 vec3 ColorSource(vec3 s, vec3 d, int mode) {
-    if (mode == $Saturation) return WithSatAndLuma(d, Saturation(s), Luma(d));
-    if (mode == $Luminance) return WithSatAndLuma(d, Saturation(d), Luma(s));
+    if (mode == $Hue) return Round(WithSatAndLuma(s, Saturation(d), Luma(d)));
+    if (mode == $Color) return Round(WithSatAndLuma(s, Saturation(s), Luma(d)));
+    if (mode == $Saturation) return Round(WithSatAndLuma(d, Saturation(s), Luma(d)));
+    if (mode == $Luminance) return Round(WithSatAndLuma(d, Saturation(d), Luma(s)));
     if (mode == $DarkerColor) return Luma(s) < Luma(d) ? s : d;
     return Luma(s) > Luma(d) ? s : d;
 }
@@ -149,8 +151,6 @@ vec4 Blend(vec4 d, vec4 s, int mode, float opacity) {
     if (sa <= 0) return d;
     float da = d.a / 255;
     if (da <= 0) return vec4(s.rgb, floor(clamp(sa * 255 + 0.5, 0, 255)));
-    if (mode == $Hue) { s.rgb = Round(WithSatAndLuma(s.rgb, Saturation(d.rgb), Luma(d.rgb))); mode = $Normal; }
-    if (mode == $Color) { s.rgb = floor(clamp(s.rgb + Luma(d.rgb) - Luma(s.rgb), 0, 255)); mode = $Normal; }
     if (ReplacesColor(mode)) { s.rgb = Round(mix(s.rgb, ColorSource(s.rgb, d.rgb, mode), da)); mode = $Normal; }
     float out_a = sa + da * (1 - sa);
     vec3 both;
