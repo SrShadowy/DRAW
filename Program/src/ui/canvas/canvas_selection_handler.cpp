@@ -5,6 +5,7 @@
 #include "../../core/history/history_operations.hpp"
 #include "../../tools/selection_tool.hpp"
 #include "../../tools/move_tool.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -126,7 +127,7 @@ void CanvasSelectionHandler::InvertSelection(CanvasWidget& widget) {
     }
     const Selection before = widget.canvas_->GetSelection().SharedSnapshot();
     widget.canvas_->GetSelection().Invert(widget.canvas_->Width(), widget.canvas_->Height());
-    widget.RecordSelectionHistory(before, "Inverter Seleção");
+    widget.RecordSelectionHistory(before, DRAW_UI_TEXT("Draw::UiText", "Inverter Seleção"));
     UpdateLauncher(widget);
     widget.update();
 }
@@ -135,7 +136,7 @@ void CanvasSelectionHandler::ClearSelection(CanvasWidget& widget) {
     if (!widget.canvas_) {
         return;
     }
-    auto tx = widget.BeginTransaction("Limpar Seleção");
+    auto tx = widget.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Limpar Seleção"));
     std::unordered_map<uint64_t, TilePtr> old_tiles;
     RectI d = SelectionTool::ClearSelectedPixels(*widget.canvas_, &old_tiles);
     if (!d.IsEmpty()) {
@@ -158,7 +159,7 @@ void CanvasSelectionHandler::FillSelection(CanvasWidget& widget) {
     if (!widget.canvas_) {
         return;
     }
-    auto tx = widget.BeginTransaction("Preencher Seleção");
+    auto tx = widget.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Preencher Seleção"));
     std::unordered_map<uint64_t, TilePtr> old_tiles;
     RectI d = SelectionTool::FillSelection(*widget.canvas_, widget.brush_engine_.ActiveColor(), &old_tiles);
     if (!d.IsEmpty()) {
@@ -215,7 +216,7 @@ void CanvasSelectionHandler::ConfirmTransform(CanvasWidget& widget) {
         } else if (is_group) {
             // F39c: os ladrilhos de antes de todas as camadas entram numa transação só, que vira
             // um passo de desfazer para o gesto inteiro.
-            auto tx = widget.BeginTransaction("Transformação Livre");
+            auto tx = widget.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Transformação Livre"));
             for (const TransformTool::GroupTarget& target : widget.transform_tool_.GroupTargets()) {
                 if (!target.orig_tiles.empty()) {
                     tx.CaptureOldTiles(target.layer_id, target.orig_tiles);
@@ -239,7 +240,7 @@ void CanvasSelectionHandler::ConfirmTransform(CanvasWidget& widget) {
             const int layer_id = widget.transform_tool_.TargetLayerId();
             Layer* cur = widget.canvas_ ? widget.canvas_->FindLayerById(layer_id) : nullptr;
             if (cur != nullptr && !widget.transform_tool_.OldTiles().empty()) {
-                auto tx = widget.BeginTransaction("Transformação Livre");
+                auto tx = widget.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Transformação Livre"));
                 tx.CaptureOldTiles(layer_id, widget.transform_tool_.OldTiles());
                 tx.AdoptOldMaskTiles(layer_id, widget.transform_tool_.OldPlanes().orig_mask_tiles);
                 tx.AdoptOldWetTiles(layer_id, widget.transform_tool_.OldPlanes().orig_wet_tiles);

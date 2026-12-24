@@ -1,6 +1,7 @@
 #include "quick_bar_widget.hpp"
 #include "../theme/project/workspace_widgets_theme.hpp"
 #include "../common/ui_icons.hpp"
+#include "../common/ui_text.hpp"
 #include <QHBoxLayout>
 #include <QFrame>
 #include <QSignalBlocker>
@@ -32,7 +33,7 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
         if (min_w > 0) {
             btn->setMinimumWidth(min_w);
         }
-        btn->setStyleSheet("QPushButton { padding: 2px 6px; }");
+        btn->setStyleSheet(QStringLiteral("QPushButton { padding: 2px 6px; }"));
         if (!tip.isEmpty()) {
             btn->setToolTip(tip);
         }
@@ -50,13 +51,13 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
     };
 
     // 0. Ações Rápidas de Arquivo
-    auto* btn_new = make_text_btn("Novo", "Novo Canvas (Ctrl+N)", 42);
+    auto* btn_new = make_text_btn(UiText::tr("Novo"), UiText::tr("Novo Canvas (Ctrl+N)"), 42);
     connect(btn_new, &QPushButton::clicked, this, &QuickBarWidget::newRequested);
 
-    auto* btn_open = make_text_btn("Abrir", "Abrir Canvas (Ctrl+O)", 42);
+    auto* btn_open = make_text_btn(UiText::tr("Abrir"), UiText::tr("Abrir Canvas (Ctrl+O)"), 42);
     connect(btn_open, &QPushButton::clicked, this, &QuickBarWidget::openRequested);
 
-    auto* btn_save = make_text_btn("Salvar", "Salvar Canvas (Ctrl+S)", 46);
+    auto* btn_save = make_text_btn(UiText::tr("Salvar"), UiText::tr("Salvar Canvas (Ctrl+S)"), 46);
     connect(btn_save, &QPushButton::clicked, this, &QuickBarWidget::saveRequested);
 
     layout->addWidget(btn_new);
@@ -65,10 +66,10 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
     add_sep();
 
     // 1. Undo / Redo
-    auto* btn_undo = make_text_btn("Undo", "Desfazer (Ctrl+Z)", 42);
+    auto* btn_undo = make_text_btn(UiText::tr("Undo"), UiText::tr("Desfazer (Ctrl+Z)"), 42);
     connect(btn_undo, &QPushButton::clicked, this, &QuickBarWidget::undoRequested);
 
-    auto* btn_redo = make_text_btn("Redo", "Refazer (Ctrl+Y)", 42);
+    auto* btn_redo = make_text_btn(UiText::tr("Redo"), UiText::tr("Refazer (Ctrl+Y)"), 42);
     connect(btn_redo, &QPushButton::clicked, this, &QuickBarWidget::redoRequested);
 
     layout->addWidget(btn_undo);
@@ -76,17 +77,17 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
     add_sep();
 
     // 2. Zoom Controls
-    auto* btn_zoom_out = make_step_btn("-", "Reduzir Zoom");
+    auto* btn_zoom_out = make_step_btn("-", UiText::tr("Reduzir Zoom"));
     connect(btn_zoom_out, &QPushButton::clicked, this, &QuickBarWidget::zoomOutRequested);
 
     zoom_label_ = new QLabel("100%", this);
     zoom_label_->setMinimumWidth(40);
     zoom_label_->setAlignment(Qt::AlignCenter);
 
-    auto* btn_zoom_in = make_step_btn("+", "Aumentar Zoom");
+    auto* btn_zoom_in = make_step_btn("+", UiText::tr("Aumentar Zoom"));
     connect(btn_zoom_in, &QPushButton::clicked, this, &QuickBarWidget::zoomInRequested);
 
-    auto* btn_zoom_100 = make_text_btn("100%", "Resetar Zoom para 100%", 40);
+    auto* btn_zoom_100 = make_text_btn("100%", UiText::tr("Resetar Zoom para 100%"), 40);
     connect(btn_zoom_100, &QPushButton::clicked, this, &QuickBarWidget::zoomResetRequested);
 
     layout->addWidget(btn_zoom_out);
@@ -96,17 +97,17 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
     add_sep();
 
     // 3. Rotation Controls
-    auto* btn_rot_ccw = make_step_btn("<", "Rotacionar Anti-Horário");
+    auto* btn_rot_ccw = make_step_btn("<", UiText::tr("Rotacionar Anti-Horário"));
     connect(btn_rot_ccw, &QPushButton::clicked, this, &QuickBarWidget::rotateCcwRequested);
 
     rot_label_ = new QLabel("0.0°", this);
     rot_label_->setMinimumWidth(42);
     rot_label_->setAlignment(Qt::AlignCenter);
 
-    auto* btn_rot_cw = make_step_btn(">", "Rotacionar Horário");
+    auto* btn_rot_cw = make_step_btn(">", UiText::tr("Rotacionar Horário"));
     connect(btn_rot_cw, &QPushButton::clicked, this, &QuickBarWidget::rotateCwRequested);
 
-    auto* btn_rot_0 = make_text_btn("0°", "Resetar Rotação para 0°", 30);
+    auto* btn_rot_0 = make_text_btn("0°", UiText::tr("Resetar Rotação para 0°"), 30);
     connect(btn_rot_0, &QPushButton::clicked, this, &QuickBarWidget::rotateResetRequested);
 
     layout->addWidget(btn_rot_ccw);
@@ -116,12 +117,12 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
     add_sep();
 
     // 4. Flip View & Detach Canvas (F11)
-    auto* btn_flip = make_text_btn("Espelho", "Espelho da visualização horizontal", 82);
+    auto* btn_flip = make_text_btn(UiText::tr("Espelho"), UiText::tr("Espelho da visualização horizontal"), 82);
     btn_flip->setIcon(UiIcons::Swap());
     connect(btn_flip, &QPushButton::clicked, this, &QuickBarWidget::flipToggled);
     layout->addWidget(btn_flip);
 
-    btn_float_ = make_text_btn("Destacar", "Destacar ou reencaixar o canvas (Ctrl+Shift+F)", 92);
+    btn_float_ = make_text_btn(UiText::tr("Destacar"), UiText::tr("Destacar ou reencaixar o canvas (Ctrl+Shift+F)"), 92);
     btn_float_->setIcon(UiIcons::Detach());
     btn_float_->setCheckable(true);
     connect(btn_float_, &QPushButton::clicked, this, &QuickBarWidget::floatToggled);
@@ -129,7 +130,7 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
     add_sep();
 
     // 5. Suavização / Estabilizador
-    auto* stab_lbl = new QLabel("Suavização:", this);
+    auto* stab_lbl = new QLabel(UiText::tr("Suavização:"), this);
     stab_lbl->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::QuickBarStabilizerLabelStyle());
     stabilizer_combo_ = new QComboBox(this);
     stabilizer_combo_->setFixedHeight(24);
@@ -150,22 +151,22 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
     add_sep();
 
     // 6. Layout: perfis de workspace (F9b). O combo lista os perfis; os botoes pedem salvar/gerir.
-    auto* layout_lbl = new QLabel("Layout:", this);
+    auto* layout_lbl = new QLabel(UiText::tr("Layout:"), this);
     layout_lbl->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::QuickBarStabilizerLabelStyle());
     profile_combo_ = new QComboBox(this);
     profile_combo_->setFixedHeight(24);
     profile_combo_->setMinimumWidth(90);
-    profile_combo_->setToolTip("Perfil de layout (workspace)");
+    profile_combo_->setToolTip(UiText::tr("Perfil de layout (workspace)"));
     connect(profile_combo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
         if (idx >= 0) {
             emit profileSelected(idx);
         }
     });
 
-    auto* btn_save_layout = make_step_btn("+", "Salvar layout atual como novo perfil...");
+    auto* btn_save_layout = make_step_btn("+", UiText::tr("Salvar layout atual como novo perfil..."));
     connect(btn_save_layout, &QPushButton::clicked, this, &QuickBarWidget::saveProfileRequested);
 
-    auto* btn_manage_layout = make_step_btn("\u2699", "Gerenciar layouts (Preferências \u2192 Layouts)");
+    auto* btn_manage_layout = make_step_btn("\u2699", UiText::tr("Gerenciar layouts (Preferências \u2192 Layouts)"));
     connect(btn_manage_layout, &QPushButton::clicked, this, &QuickBarWidget::manageProfilesRequested);
 
     layout->addWidget(layout_lbl);
@@ -202,7 +203,7 @@ void QuickBarWidget::SetCanvasFloating(bool floating) {
         return;
     }
     btn_float_->setChecked(floating);
-    btn_float_->setText(floating ? "Reencaixar" : "Destacar");
+    btn_float_->setText(floating ? UiText::tr("Reencaixar") : UiText::tr("Destacar"));
 }
 
 void QuickBarWidget::SetProfileNames(const QStringList& names, int active_index) {

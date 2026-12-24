@@ -7,6 +7,7 @@
 
 #include "coop_host.hpp"
 #include "coop_auth.hpp"
+#include "net_text.hpp"
 
 #include <algorithm>
 
@@ -77,7 +78,7 @@ void CoopHost::FinalizePeerLeft(uint16_t peer_id, const QString& nick, bool anno
     Broadcast(MsgType::PeerLeft, Encode(PeerLeftMsg{peer_id}), peer_id, /*include_joining=*/true);
     if (announce_loss) {
         emit networkNotice(NetworkNoticeKind::Disconnected,
-                           QString("%1 perdeu a conexão.").arg(nick), -1);
+                           NetText::tr("%1 perdeu a conexão.").arg(nick), -1);
     }
     emit networkLatencyUpdated(MaxPeerRttMs(), -1);
     emit remotePeerLeft(peer_id);
@@ -103,7 +104,7 @@ void CoopHost::SuspendPeer(std::map<uint64_t, Peer>::iterator it) {
     }
     Broadcast(MsgType::PeerLink, Encode(PeerLinkMsg{peer_id, false}), peer_id, /*include_joining=*/true);
     emit networkNotice(NetworkNoticeKind::Reconnecting,
-                       QString("%1 caiu, reconectando...").arg(nick), -1);
+                       NetText::tr("%1 caiu, reconectando...").arg(nick), -1);
     emit networkLatencyUpdated(MaxPeerRttMs(), -1);
     emit remotePeerLink(peer_id, false);
 }
@@ -324,7 +325,7 @@ bool CoopHost::ResumeSession(uint64_t key, Peer& peer) {
     SendOfflinePeersTo(peer);
     Broadcast(MsgType::PeerLink, Encode(PeerLinkMsg{peer_id, true}), peer_id, /*include_joining=*/true);
     emit networkNotice(NetworkNoticeKind::Ok,
-                       QString("%1 reconectou.").arg(QString::fromStdString(peer.info.nick)), -1);
+                       NetText::tr("%1 reconectou.").arg(QString::fromStdString(peer.info.nick)), -1);
     emit remotePeerLink(peer_id, true);
     SendPingProbe(peer);
     return true;

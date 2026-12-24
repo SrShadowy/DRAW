@@ -96,7 +96,7 @@
    <item>
     <widget class="QLabel" name="labelAddresses">
      <property name="styleSheet">
-      <string>font-family: monospace;</string>
+      <string notr="true">font-family: monospace;</string>
      </property>
      <property name="textInteractionFlags">
       <set>Qt::TextSelectableByMouse</set>
@@ -106,7 +106,7 @@
    <item>
     <widget class="QLabel" name="labelFirewallNote">
      <property name="styleSheet">
-      <string>color: palette(mid);</string>
+      <string notr="true">color: palette(mid);</string>
      </property>
      <property name="wordWrap">
       <bool>true</bool>
@@ -116,7 +116,7 @@
    <item>
     <widget class="QLabel" name="labelScopeNote">
      <property name="styleSheet">
-      <string>color: palette(mid);</string>
+      <string notr="true">color: palette(mid);</string>
      </property>
      <property name="wordWrap">
       <bool>true</bool>
@@ -126,7 +126,7 @@
    <item>
     <widget class="QLabel" name="labelError">
      <property name="styleSheet">
-      <string>color: #e53935;</string>
+      <string notr="true">color: #e53935;</string>
      </property>
      <property name="wordWrap">
       <bool>true</bool>

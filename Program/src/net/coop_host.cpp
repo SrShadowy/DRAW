@@ -2,6 +2,7 @@
 #include "coop_auth.hpp"
 
 #include "../io/draw_io.hpp"
+#include "net_text.hpp"
 
 #include <QTcpSocket>
 #include <algorithm>
@@ -39,16 +40,16 @@ size_t CoopHost::PeerEncodeCount() const noexcept {
 
 bool CoopHost::Start(const HostConfig& config, QString& error) {
     if (!IsValidNick(config.nick)) {
-        error = "Apelido inválido (1 a 32 caracteres, sem quebras de linha).";
+        error = NetText::tr("Apelido inválido (1 a 32 caracteres, sem quebras de linha).");
         return false;
     }
     const bool loopback_only = config.bind_address.isLoopback();
     if (!loopback_only && config.password.empty()) {
-        error = "Defina uma senha: a sala ficará visível na rede.";
+        error = NetText::tr("Defina uma senha: a sala ficará visível na rede.");
         return false;
     }
     if (!config.snapshot_provider && !config.document) {
-        error = "Nenhum documento para compartilhar.";
+        error = NetText::tr("Nenhum documento para compartilhar.");
         return false;
     }
     config_ = config;
@@ -68,7 +69,7 @@ bool CoopHost::Start(const HostConfig& config, QString& error) {
     }
     config_.max_peers = std::clamp<size_t>(config.max_peers, 1, kMaxPeers);
     if (!server_.listen(config_.bind_address, config_.port)) {
-        error = "Não foi possível abrir a porta " + QString::number(config_.port) + ": " +
+        error = NetText::tr("Não foi possível abrir a porta ") + QString::number(config_.port) + ": " +
                 server_.errorString();
         return false;
     }
@@ -127,7 +128,7 @@ void CoopHost::Leave() {
         peer.conn->SendFrame(closing_frame);
         peer.conn->Close(config_.timeouts.close_grace_ms);
     }
-    emit ended("A sala foi encerrada.");
+    emit ended(NetText::tr("A sala foi encerrada."));
 }
 
 void CoopHost::OnNewConnection() {
@@ -325,7 +326,7 @@ void CoopHost::HandleReady(Peer& peer) {
         Broadcast(MsgType::PeerLink, Encode(PeerLinkMsg{peer.info.peer_id, true}), peer.info.peer_id,
                   /*include_joining=*/true);
         emit networkNotice(NetworkNoticeKind::Ok,
-                           QString("%1 reconectou.").arg(QString::fromStdString(peer.info.nick)), -1);
+                           NetText::tr("%1 reconectou.").arg(QString::fromStdString(peer.info.nick)), -1);
         emit remotePeerLink(peer.info.peer_id, true);
     }
     SendOfflinePeersTo(peer);

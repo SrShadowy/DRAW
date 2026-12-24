@@ -1,4 +1,5 @@
 #include "gradient_ramp.hpp"
+#include "../base/ui_text_mark.hpp"
 
 #include <algorithm>
 
@@ -33,14 +34,14 @@ bool HasName(const Presets& presets, const std::string& name) {
 
 const std::vector<GradientPreset>& FactoryGradients() {
     static const std::vector<GradientPreset> kFactory{
-        {"Principal → secundária", {FromPalette(0, kPrimary), FromPalette(1000, kSecondary)}},
-        {"Principal → transparente", {FromPalette(0, kPrimary), FromPalette(1000, kPrimary, 0)}},
-        {"Preto → branco", {Ink(0, 0, 0, 0), Ink(1000, 255, 255, 255)}},
-        {"Pôr do sol", {Ink(0, 43, 27, 84), Ink(350, 170, 48, 110), Ink(650, 242, 112, 74), Ink(1000, 255, 214, 120)}},
-        {"Céu", {Ink(0, 28, 84, 168), Ink(600, 112, 176, 232), Ink(1000, 226, 242, 252)}},
-        {"Arco-íris", {Ink(0, 255, 0, 0), Ink(167, 255, 255, 0), Ink(333, 0, 255, 0), Ink(500, 0, 255, 255),
+        {DRAW_UI_TEXT("Draw::UiText", "Principal → secundária"), {FromPalette(0, kPrimary), FromPalette(1000, kSecondary)}},
+        {DRAW_UI_TEXT("Draw::UiText", "Principal → transparente"), {FromPalette(0, kPrimary), FromPalette(1000, kPrimary, 0)}},
+        {DRAW_UI_TEXT("Draw::UiText", "Preto → branco"), {Ink(0, 0, 0, 0), Ink(1000, 255, 255, 255)}},
+        {DRAW_UI_TEXT("Draw::UiText", "Pôr do sol"), {Ink(0, 43, 27, 84), Ink(350, 170, 48, 110), Ink(650, 242, 112, 74), Ink(1000, 255, 214, 120)}},
+        {DRAW_UI_TEXT("Draw::UiText", "Céu"), {Ink(0, 28, 84, 168), Ink(600, 112, 176, 232), Ink(1000, 226, 242, 252)}},
+        {DRAW_UI_TEXT("Draw::UiText", "Arco-íris"), {Ink(0, 255, 0, 0), Ink(167, 255, 255, 0), Ink(333, 0, 255, 0), Ink(500, 0, 255, 255),
                        Ink(667, 0, 0, 255), Ink(833, 255, 0, 255), Ink(1000, 255, 0, 0)}},
-        {"Metal", {Ink(0, 92, 98, 108), Ink(300, 226, 231, 237), Ink(500, 134, 142, 153), Ink(700, 242, 245, 248),
+        {DRAW_UI_TEXT("Draw::UiText", "Metal"), {Ink(0, 92, 98, 108), Ink(300, 226, 231, 237), Ink(500, 134, 142, 153), Ink(700, 242, 245, 248),
                    Ink(1000, 104, 111, 122)}},
     };
     return kFactory;

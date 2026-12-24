@@ -1,6 +1,7 @@
 #include "recent_files_menu.hpp"
 #include "startmain.h"
 #include "../document/document_controller.hpp"
+#include <QCoreApplication>
 #include <QAction>
 #include <QDir>
 #include <QFileInfo>
@@ -23,8 +24,8 @@ QString EntryLabel(int position, const QString& path) {
 void OpenRecent(StartMain& window, const QString& path) {
     if (!QFileInfo::exists(path)) {
         window.SettingsStore().RemoveRecentFile(path);
-        QMessageBox::warning(&window, "Abrir recente",
-                             "O arquivo não está mais neste lugar e foi tirado da lista:\n" + path);
+        QMessageBox::warning(&window, QCoreApplication::translate("RecentFilesMenu", "Abrir recente"),
+                             QCoreApplication::translate("RecentFilesMenu", "O arquivo não está mais neste lugar e foi tirado da lista:\n") + path);
         return;
     }
     DocumentController::OpenFilePath(window, path);
@@ -43,7 +44,7 @@ void Rebuild(StartMain& window, QMenu& menu) {
         });
     }
     menu.addSeparator();
-    QAction* clear = menu.addAction("&Limpar lista");
+    QAction* clear = menu.addAction(QCoreApplication::translate("RecentFilesMenu", "&Limpar lista"));
     clear->setObjectName(kRecentFilesClearName);
     QObject::connect(clear, &QAction::triggered, &window, [&window]() {
         window.SettingsStore().ClearRecentFiles();
@@ -54,7 +55,7 @@ void Rebuild(StartMain& window, QMenu& menu) {
 } // namespace
 
 void RecentFilesMenu::Install(StartMain& window, QMenu& file_menu, QAction* before) {
-    auto* menu = new QMenu("Abrir &recente", &file_menu);
+    auto* menu = new QMenu(QCoreApplication::translate("RecentFilesMenu", "Abrir &recente"), &file_menu);
     menu->setObjectName(kRecentFilesMenuName);
     menu->setToolTipsVisible(true);
     file_menu.insertMenu(before, menu);

@@ -4,6 +4,8 @@
 #include "canvas_selection_handler.hpp"
 #include "canvas_stroke_handler.hpp"
 #include "../../core/base/types.hpp"
+#include "../common/ui_text.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 
 namespace Draw {
 
@@ -14,12 +16,12 @@ constexpr float kToolZoomInFactor = 1.25f;
 
 const char* SelectionHistoryDescription(ToolId tool_id) noexcept {
     switch (tool_id) {
-        case ToolId::SelectRect: return "Seleção: Retângulo";
-        case ToolId::SelectLasso: return "Seleção: Laço";
-        case ToolId::SelectWand: return "Seleção: Varinha";
-        case ToolId::SelectPen: return "Seleção: Caneta";
-        case ToolId::SelectEraser: return "Seleção: Borracha";
-        default: return "Seleção";
+        case ToolId::SelectRect: return DRAW_UI_TEXT("Draw::UiText", "Seleção: Retângulo");
+        case ToolId::SelectLasso: return DRAW_UI_TEXT("Draw::UiText", "Seleção: Laço");
+        case ToolId::SelectWand: return DRAW_UI_TEXT("Draw::UiText", "Seleção: Varinha");
+        case ToolId::SelectPen: return DRAW_UI_TEXT("Draw::UiText", "Seleção: Caneta");
+        case ToolId::SelectEraser: return DRAW_UI_TEXT("Draw::UiText", "Seleção: Borracha");
+        default: return DRAW_UI_TEXT("Draw::UiText", "Seleção");
     }
 }
 
@@ -30,7 +32,7 @@ bool CanvasToolDispatcher::ApplyBucketToolFill(CanvasWidget& w, Vec2 c_pos) {
         return true;
     }
 
-    auto tx = w.BeginTransaction("Balde de Tinta");
+    auto tx = w.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Balde de Tinta"));
     std::unordered_map<uint64_t, TilePtr> old_tiles;
     RectI dirty = BucketTool::Fill(
         *w.canvas_,
@@ -61,7 +63,7 @@ bool CanvasToolDispatcher::ApplyGradientToolFill(CanvasWidget& w) {
         return true;
     }
 
-    auto tx = w.BeginTransaction("Gradiente");
+    auto tx = w.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Gradiente"));
     std::unordered_map<uint64_t, TilePtr> old_tiles;
     RectI dirty = GradientTool::Apply(
         *w.canvas_,
@@ -201,7 +203,7 @@ bool CanvasToolDispatcher::DispatchToolPress(
     }
 
     if (w.active_tool_id_ == ToolId::Crop) {
-        if (w.CoopBlocksEdit("Recorte")) {
+        if (w.CoopBlocksEdit(UiText::tr("Recorte"))) {
             return true;
         }
         w.crop_tool_.BeginDrag(c_pos);

@@ -3,6 +3,8 @@
 #include "ui_reference_window.h"
 
 #include "../../io/zip_reader.hpp"
+#include "../../core/base/ui_text_mark.hpp"
+#include "../common/ui_text.hpp"
 #include <QClipboard>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -25,8 +27,8 @@ using Draw::ReferenceBoard;
 namespace {
 
 constexpr const char* kImageFilter =
-    "Imagens (*.png *.jpg *.jpeg *.bmp *.ppm *.webp *.gif *.kra *.ora);;"
-    "Todos os arquivos (*)";
+    DRAW_UI_TEXT("Draw::UiText", "Imagens (*.png *.jpg *.jpeg *.bmp *.ppm *.webp *.gif *.kra *.ora);;"
+    "Todos os arquivos (*)");
 
 } // namespace
 
@@ -192,7 +194,7 @@ void reference_window::ConnectButtons()
 void reference_window::OpenImages()
 {
     const QStringList paths = QFileDialog::getOpenFileNames(
-        this, QStringLiteral("Imagens de referência"), {}, QString::fromUtf8(kImageFilter));
+        this, Draw::UiText::tr("Imagens de referência"), {}, Draw::UiText::tr(kImageFilter));
     QList<QImage> images;
     for (const QString& path : paths) {
         const QImage image = ReferenceWindowIo::LoadImageFile(path);

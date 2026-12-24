@@ -3,6 +3,7 @@
 #include "canvas_key_handler.hpp"
 #include "canvas_pointer_handler.hpp"
 #include "canvas_widget.hpp"
+#include "../common/ui_text.hpp"
 #include <QFontMetrics>
 #include <QPainter>
 #include <algorithm>
@@ -34,7 +35,7 @@ int BeyondDeadZone(int delta) noexcept {
 
 QString ReadoutText(const BrushParams& params) {
     const int decimals = params.size < kReadoutDecimalBelowPx ? 1 : 0;
-    return QStringLiteral("%1 px · densidade %2%")
+    return UiText::tr("%1 px · densidade %2%")
         .arg(QString::number(params.size, 'f', decimals))
         .arg(static_cast<int>(std::lround(params.density * kPercentScale)));
 }

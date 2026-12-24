@@ -3,6 +3,7 @@
 // inteiro (inclusive o id provisorio do autor). Os tiles oficiais chegam no COMMIT seguinte.
 
 #include "coop_client.hpp"
+#include "net_text.hpp"
 
 namespace Draw::Coop {
 
@@ -26,7 +27,7 @@ void CoopClient::PublishLocalLineworkEdits(int32_t layer_id, const std::vector<L
 void CoopClient::HandleLineworkOp(const Frame& frame) {
     const auto op = DecodeLineworkOp(frame.payload);
     if (!op || !replica_->ApplyLineworkOp(*op)) {
-        Fail("A sala enviou uma edição inválida.");
+        Fail(NetText::tr("A sala enviou uma edição inválida."));
         return;
     }
     emit lineworkChanged(op->layer_id);

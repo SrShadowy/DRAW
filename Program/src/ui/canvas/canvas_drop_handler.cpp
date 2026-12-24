@@ -4,6 +4,7 @@
 #include "../theme/project/workspace_widgets_theme.hpp"
 #include "../main_window/startmain.h"
 #include "../document/document_controller.hpp"
+#include "../common/ui_text.hpp"
 #include <QFileInfo>
 #include <QUrl>
 #include <QMenu>
@@ -139,16 +140,16 @@ void CanvasDropHandler::HandleDrop(CanvasWidget& widget, QDropEvent* event) {
     menu.setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::CanvasDropMenuStyle());
 
     QString import_text = (image_files.size() > 1)
-        ? QString("Importar %1 Imagens como Novas Camadas").arg(image_files.size())
-        : QString("Importar como Nova Camada");
+        ? UiText::tr("Importar %1 Imagens como Novas Camadas").arg(image_files.size())
+        : UiText::tr("Importar como Nova Camada");
     QString open_text = (image_files.size() > 1)
-        ? QString("Abrir %1 Imagens em Novas Abas").arg(image_files.size())
-        : QString("Abrir como Novo Documento");
+        ? UiText::tr("Abrir %1 Imagens em Novas Abas").arg(image_files.size())
+        : UiText::tr("Abrir como Novo Documento");
 
     QAction* act_import = menu.addAction(import_text);
     QAction* act_open = menu.addAction(open_text);
     menu.addSeparator();
-    menu.addAction("Cancelar");
+    menu.addAction(UiText::tr("Cancelar"));
 
     QAction* chosen = menu.exec(QCursor::pos());
     if (chosen == act_import) {

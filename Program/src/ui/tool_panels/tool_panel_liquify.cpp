@@ -2,6 +2,7 @@
 #include "tool_panel_widget.hpp"
 #include "../theme/theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
+#include "../common/ui_text.hpp"
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -41,36 +42,36 @@ ToolPanelSections::LiquifyControls ToolPanelSections::BuildLiquifyOptions(
         panel_m.panel_margin_px);
     layout->setSpacing(panel_m.panel_spacing_px + 1);
 
-    auto* title = new QLabel("Propriedades [Liquify]", controls.container);
+    auto* title = new QLabel(UiText::tr("Propriedades [Liquify]"), controls.container);
     title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
     layout->addWidget(title);
 
     auto* mode_row = new QHBoxLayout();
-    mode_row->addWidget(new QLabel("Modo:", controls.container));
+    mode_row->addWidget(new QLabel(UiText::tr("Modo:"), controls.container));
     controls.mode = new QComboBox(controls.container);
-    controls.mode->addItem("Empurrar", static_cast<int>(LiquifyMode::Push));
-    controls.mode->addItem("Girar (horário)", static_cast<int>(LiquifyMode::TwirlCW));
-    controls.mode->addItem("Girar (anti-horário)", static_cast<int>(LiquifyMode::TwirlCCW));
-    controls.mode->addItem("Encolher", static_cast<int>(LiquifyMode::Pinch));
-    controls.mode->addItem("Inflar", static_cast<int>(LiquifyMode::Bloat));
-    controls.mode->addItem("Restaurar", static_cast<int>(LiquifyMode::Restore));
-    controls.mode->addItem("Suavizar", static_cast<int>(LiquifyMode::Smooth));
-    controls.mode->setToolTip("Empurrar arrasta o desenho. Girar, encolher e inflar seguem agindo com o\n"
-                              "ponteiro parado. Restaurar devolve o original; suavizar tira ondulações.");
+    controls.mode->addItem(UiText::tr("Empurrar"), static_cast<int>(LiquifyMode::Push));
+    controls.mode->addItem(UiText::tr("Girar (horário)"), static_cast<int>(LiquifyMode::TwirlCW));
+    controls.mode->addItem(UiText::tr("Girar (anti-horário)"), static_cast<int>(LiquifyMode::TwirlCCW));
+    controls.mode->addItem(UiText::tr("Encolher"), static_cast<int>(LiquifyMode::Pinch));
+    controls.mode->addItem(UiText::tr("Inflar"), static_cast<int>(LiquifyMode::Bloat));
+    controls.mode->addItem(UiText::tr("Restaurar"), static_cast<int>(LiquifyMode::Restore));
+    controls.mode->addItem(UiText::tr("Suavizar"), static_cast<int>(LiquifyMode::Smooth));
+    controls.mode->setToolTip(UiText::tr("Empurrar arrasta o desenho. Girar, encolher e inflar seguem agindo com o\n"
+                              "ponteiro parado. Restaurar devolve o original; suavizar tira ondulações."));
     mode_row->addWidget(controls.mode, 1);
     layout->addLayout(mode_row);
     QObject::connect(controls.mode, QOverload<int>::of(&QComboBox::currentIndexChanged), owner,
                      [on_changed](int) { on_changed(); });
 
     auto* targets_row = new QHBoxLayout();
-    targets_row->addWidget(new QLabel("Camadas:", controls.container));
+    targets_row->addWidget(new QLabel(UiText::tr("Camadas:"), controls.container));
     controls.targets = new QComboBox(controls.container);
-    controls.targets->addItem("Selecionada / grupo", static_cast<int>(LiquifyTargets::Selected));
-    controls.targets->addItem("Todas as visíveis", static_cast<int>(LiquifyTargets::Visible));
-    controls.targets->setToolTip("Selecionada / grupo: a camada ativa, as marcadas no painel de camadas e o que\n"
+    controls.targets->addItem(UiText::tr("Selecionada / grupo"), static_cast<int>(LiquifyTargets::Selected));
+    controls.targets->addItem(UiText::tr("Todas as visíveis"), static_cast<int>(LiquifyTargets::Visible));
+    controls.targets->setToolTip(UiText::tr("Selecionada / grupo: a camada ativa, as marcadas no painel de camadas e o que\n"
                                  "está dentro de uma pasta ativa. Todas as visíveis: tudo o que aparece no\n"
                                  "canvas deforma junto, seja qual for a camada ativa.\n"
-                                 "Camada bloqueada e Linework ficam sempre de fora.");
+                                 "Camada bloqueada e Linework ficam sempre de fora."));
     targets_row->addWidget(controls.targets, 1);
     layout->addLayout(targets_row);
     QComboBox* const targets_combo = controls.targets;
@@ -81,14 +82,14 @@ ToolPanelSections::LiquifyControls ToolPanelSections::BuildLiquifyOptions(
 
     const LiquifyBrush defaults;
     controls.strength = BuildSliderRow(
-        controls.container, layout, "Força:", kMinStrengthPercent, kPercentMax, ToPercent(defaults.strength),
+        controls.container, layout, UiText::tr("Força:"), kMinStrengthPercent, kPercentMax, ToPercent(defaults.strength),
         controls.strength_value, [on_changed](int) { on_changed(); });
     controls.hardness = BuildSliderRow(
-        controls.container, layout, "Dureza:", 0, kPercentMax, ToPercent(defaults.hardness),
+        controls.container, layout, UiText::tr("Dureza:"), 0, kPercentMax, ToPercent(defaults.hardness),
         controls.hardness_value, [on_changed](int) { on_changed(); });
-    controls.hardness->setToolTip("0 = o efeito cai suave do centro até a borda; 100 = igual no círculo todo");
+    controls.hardness->setToolTip(UiText::tr("0 = o efeito cai suave do centro até a borda; 100 = igual no círculo todo"));
 
-    controls.pressure = new QCheckBox("Pressão da caneta controla a força", controls.container);
+    controls.pressure = new QCheckBox(UiText::tr("Pressão da caneta controla a força"), controls.container);
     controls.pressure->setChecked(defaults.pressure_strength);
     layout->addWidget(controls.pressure);
     QObject::connect(controls.pressure, &QCheckBox::toggled, owner, [on_changed](bool) { on_changed(); });
@@ -101,20 +102,20 @@ ToolPanelSections::LiquifyControls ToolPanelSections::BuildLiquifyOptions(
         buttons->addWidget(button);
         return button;
     };
-    controls.apply = add_button("Aplicar", "Grava a deformação como um passo de desfazer [Enter]",
+    controls.apply = add_button(UiText::tr("Aplicar"), UiText::tr("Grava a deformação como um passo de desfazer [Enter]"),
                                 LiquifyCommand::Apply);
-    controls.cancel = add_button("Cancelar", "Devolve o desenho de antes [Esc]", LiquifyCommand::Cancel);
-    controls.restore = add_button("Restaurar tudo", "Zera a deformação e continua na ferramenta",
+    controls.cancel = add_button(UiText::tr("Cancelar"), UiText::tr("Devolve o desenho de antes [Esc]"), LiquifyCommand::Cancel);
+    controls.restore = add_button(UiText::tr("Restaurar tudo"), UiText::tr("Zera a deformação e continua na ferramenta"),
                                   LiquifyCommand::RestoreAll);
     layout->addLayout(buttons);
 
     auto* description = new QLabel(
-        "Arraste no canvas para deformar. Em \"Camadas\" escolha entre a camada ativa (com uma pasta "
+        UiText::tr("Arraste no canvas para deformar. Em \"Camadas\" escolha entre a camada ativa (com uma pasta "
         "ativa ou várias marcadas, todas juntas) e tudo o que está visível. O desenho é sempre "
         "recalculado do original, então passar várias vezes não borra. Enter (ou trocar de "
         "ferramenta) aplica, Esc cancela e Ctrl+Z volta o último gesto. Respeita a seleção e a "
         "transparência bloqueada.\n"
-        "Em sala do Draw Coop cada gesto é aplicado ao soltar.",
+        "Em sala do Draw Coop cada gesto é aplicado ao soltar."),
         controls.container);
     description->setWordWrap(true);
     description->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());

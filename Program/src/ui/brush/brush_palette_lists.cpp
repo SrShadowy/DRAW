@@ -4,6 +4,7 @@
 #include "brush_preset_drag.hpp"
 #include "../../brush/brush_manager.hpp"
 #include "../../io/user_settings_favorites_io.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QComboBox>
 #include <QLineEdit>
@@ -30,9 +31,9 @@ void BrushPaletteWidget::SetupLists(QVBoxLayout* layout) {
 
 // Logo depois de "Todas as tags": a posição de cada uma no combo é o valor do enum.
 void BrushPaletteWidget::AddListItems() {
-    combo_tag_->addItem(QStringLiteral("★ Favoritos"));
+    combo_tag_->addItem(UiText::tr("★ Favoritos"));
     combo_tag_->setItemData(static_cast<int>(List::Favorites), static_cast<int>(List::Favorites), kListRole);
-    combo_tag_->addItem(QStringLiteral("Recentes"));
+    combo_tag_->addItem(UiText::tr("Recentes"));
     combo_tag_->setItemData(static_cast<int>(List::Recent), static_cast<int>(List::Recent), kListRole);
 }
 
@@ -93,7 +94,7 @@ void BrushPaletteWidget::AddFavoriteAction(QMenu& menu, const BrushPreset& prese
     const QString id = BrushPresetKey(preset);
     const bool is_favorite = std::find(favorites.begin(), favorites.end(), id) != favorites.end();
     QAction* action = menu.addAction(
-        is_favorite ? QStringLiteral("Tirar dos Favoritos") : QStringLiteral("Pôr nos Favoritos (barra da esquerda)"),
+        is_favorite ? UiText::tr("Tirar dos Favoritos") : UiText::tr("Pôr nos Favoritos (barra da esquerda)"),
         this, [this, id, is_favorite]() { emit favoriteToggled(id, !is_favorite); });
     action->setEnabled(is_favorite || favorites.size() < kMaxFavoritePresets);
 }
@@ -105,12 +106,12 @@ void BrushPaletteWidget::UpdateEmptyListText() {
     const List list = ShownList();
     lbl_empty_list_->setVisible(list != List::Topic && shown_cells_ == 0);
     if (edit_search_ && !edit_search_->text().trimmed().isEmpty()) {
-        lbl_empty_list_->setText(QStringLiteral("Nenhum pincel desta lista tem esse nome."));
+        lbl_empty_list_->setText(UiText::tr("Nenhum pincel desta lista tem esse nome."));
     } else if (list == List::Favorites) {
         lbl_empty_list_->setText(
-            QStringLiteral("Nenhum favorito ainda: clique com o botão direito num pincel e escolha \"Pôr nos Favoritos\"."));
+            UiText::tr("Nenhum favorito ainda: clique com o botão direito num pincel e escolha \"Pôr nos Favoritos\"."));
     } else {
-        lbl_empty_list_->setText(QStringLiteral("Os pincéis que você usar aparecem aqui."));
+        lbl_empty_list_->setText(UiText::tr("Os pincéis que você usar aparecem aqui."));
     }
 }
 

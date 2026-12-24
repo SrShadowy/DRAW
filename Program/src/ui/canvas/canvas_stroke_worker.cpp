@@ -7,6 +7,7 @@
 #include "../../brush/dab_capabilities.hpp"
 #include "../../brush/stroke_route.hpp"
 #include "../../core/base/tool_category.hpp"
+#include "../common/ui_text.hpp"
 #include <QApplication>
 #include <QKeyEvent>
 #include <QSinglePointEvent>
@@ -94,7 +95,7 @@ bool CanvasStrokeHandler::TryBeginWorkerStroke(CanvasWidget& w, const StrokePoin
     if (!WorkerStrokeAllowed(w)) {
         return false;
     }
-    Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu, QStringLiteral("pincelada em segundo plano"));   // o HUD lê o mesmo veredito
+    Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu, UiText::tr("pincelada em segundo plano"));   // o HUD lê o mesmo veredito
     const BrushEngine& engine = w.brush_engine_;
     const int layer_id = w.canvas_->ActiveLayer()->Id();
     CanvasStrokeJob& job = CanvasStrokeJob::Of(w);

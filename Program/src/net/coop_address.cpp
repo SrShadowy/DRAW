@@ -1,5 +1,6 @@
 #include "coop_address.hpp"
 #include "coop_protocol.hpp"
+#include "net_text.hpp"
 
 #include <QNetworkInterface>
 #include <algorithm>
@@ -80,9 +81,9 @@ QString LabelFor(NetworkKind kind, const QString& human_name) {
         case NetworkKind::ZeroTier: return "ZeroTier";
         case NetworkKind::RadminVpn: return "Radmin VPN";
         case NetworkKind::Hamachi: return "Hamachi";
-        case NetworkKind::LocalNetwork: return "Rede local (" + human_name + ")";
+        case NetworkKind::LocalNetwork: return NetText::tr("Rede local (") + human_name + ")";
         case NetworkKind::Other: return human_name;
-        case NetworkKind::VirtualAdapter: return "Rede virtual (" + human_name + ")";
+        case NetworkKind::VirtualAdapter: return NetText::tr("Rede virtual (") + human_name + ")";
     }
     return human_name;
 }

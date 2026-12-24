@@ -1,5 +1,7 @@
 #include "coop_session.hpp"
+#include "net_text.hpp"
 
+#include <QCoreApplication>
 #include <algorithm>
 #include <array>
 
@@ -31,45 +33,45 @@ uint32_t PeerColorFor(uint16_t peer_id) noexcept {
 QString DescribeReject(RejectReason reason) {
     switch (reason) {
         case RejectReason::VersionMismatch:
-            return "Versão do DRAW incompatível com a da sala.";
+            return NetText::tr("Versão do DRAW incompatível com a da sala.");
         case RejectReason::WrongPassword:
-            return "Senha incorreta.";
+            return NetText::tr("Senha incorreta.");
         case RejectReason::RoomFull:
-            return "A sala está cheia.";
+            return NetText::tr("A sala está cheia.");
         case RejectReason::BadNickname:
-            return "Apelido inválido ou já em uso na sala.";
+            return NetText::tr("Apelido inválido ou já em uso na sala.");
         case RejectReason::ProtocolError:
-            return "Erro de comunicação com a sala.";
+            return NetText::tr("Erro de comunicação com a sala.");
         case RejectReason::Timeout:
-            return "Tempo de resposta esgotado.";
+            return NetText::tr("Tempo de resposta esgotado.");
         case RejectReason::HostClosed:
-            return "A sala foi encerrada pelo anfitrião.";
+            return NetText::tr("A sala foi encerrada pelo anfitrião.");
     }
-    return "A sala recusou a conexão.";
+    return NetText::tr("A sala recusou a conexão.");
 }
 
 QString DescribeRejected(RejectedReason reason) {
     switch (reason) {
         case RejectedReason::NotAllowed:
-            return "Você não tem permissão para editar esta camada.";
+            return NetText::tr("Você não tem permissão para editar esta camada.");
         case RejectedReason::NoSuchLayer:
-            return "A camada não existe mais na sala.";
+            return NetText::tr("A camada não existe mais na sala.");
         case RejectedReason::Invalid:
-            return "A sala recusou a edição.";
+            return NetText::tr("A sala recusou a edição.");
         case RejectedReason::Conflict:
-            return "Outro participante alterou essa área antes; sincronizando.";
+            return NetText::tr("Outro participante alterou essa área antes; sincronizando.");
     }
-    return "A sala recusou a edição.";
+    return NetText::tr("A sala recusou a edição.");
 }
 
 QString DescribeRoomMode(RoomMode mode) {
     switch (mode) {
         case RoomMode::PerLayer:
-            return "Cada um nas suas camadas";
+            return QCoreApplication::translate("Coop", "Cada um nas suas camadas");
         case RoomMode::Free:
-            return "Livre";
+            return QCoreApplication::translate("Coop", "Livre");
         case RoomMode::HostOnly:
-            return "Só o anfitrião pinta";
+            return QCoreApplication::translate("Coop", "Só o anfitrião pinta");
     }
     return QString();
 }

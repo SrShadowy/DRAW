@@ -296,6 +296,7 @@ target_sources(draw_ui PRIVATE
 target_sources(draw_ui PRIVATE
     common/app_appearance.cpp
     common/app_appearance.hpp
+    common/app_language.cpp
     common/ui_icons.cpp
     common/windows_ink_feedback.cpp
     common/window_system_flush.cpp

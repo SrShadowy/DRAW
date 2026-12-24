@@ -3,6 +3,7 @@
 #include "../layers/layer_tree.hpp"
 #include "../effects/blend_modes.hpp"
 #include "../linework/linework_rasterizer.hpp"
+#include "../base/ui_text_mark.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -39,7 +40,7 @@ int LookupLayerIndexConst(const std::vector<LayerPtr>& layers,
 
 Canvas::Canvas(int32_t width, int32_t height, double dpi)
     : width_(width), height_(height), dpi_(dpi) {
-    AddLayer("Camada 1");
+    AddLayer(TranslateUiText("Draw::UiText", "Camada 1"));
 }
 
 void Canvas::Resize(int32_t new_width, int32_t new_height) noexcept {
@@ -87,8 +88,8 @@ LayerPtr Canvas::AddLayer(const std::string& name, LayerType type) {
     std::string layer_name = name;
     if (layer_name.empty()) {
         layer_name = (type == LayerType::Folder)
-            ? "Pasta " + std::to_string(layers_.size() + 1)
-            : "Camada " + std::to_string(layers_.size() + 1);
+            ? TranslateUiText("Draw::UiText", "Pasta ") + std::to_string(layers_.size() + 1)
+            : TranslateUiText("Draw::UiText", "Camada ") + std::to_string(layers_.size() + 1);
     }
 
     auto layer = std::make_shared<Layer>(std::move(layer_name), type);

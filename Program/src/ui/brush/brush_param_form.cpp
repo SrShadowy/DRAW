@@ -1,4 +1,5 @@
 #include "brush_param_form.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QCheckBox>
 #include <QColorDialog>
@@ -56,8 +57,7 @@ BrushParamForm::BrushParamForm(QWidget* parent) : QWidget(parent) {
             }
         }
         if (!group) {
-            group = new QGroupBox(QString::fromUtf8(BrushParamGroupLabel(desc.group).data(),
-                                                    static_cast<int>(BrushParamGroupLabel(desc.group).size())), this);
+            group = new QGroupBox(UiText::FromEngine(BrushParamGroupLabel(desc.group)), this);
             group->setProperty("group", static_cast<int>(desc.group));
             new QGridLayout(group);
             groups_.push_back(group);
@@ -78,7 +78,7 @@ BrushParamForm::BrushParamForm(QWidget* parent) : QWidget(parent) {
 
 void BrushParamForm::BuildRow(Row& row, QGridLayout* grid, int line) {
     const BrushParamDesc& d = *row.desc;
-    const QString label = QString::fromUtf8(d.label.data(), static_cast<int>(d.label.size()));
+    const QString label = UiText::FromEngine(d.label);
     row.label = new QLabel(label + ":", row.group);
     grid->addWidget(row.label, line, 0);
     switch (d.kind) {
@@ -93,7 +93,7 @@ void BrushParamForm::BuildRow(Row& row, QGridLayout* grid, int line) {
             for (int v = static_cast<int>(d.min); v <= static_cast<int>(d.max); ++v) {
                 const size_t i = static_cast<size_t>(v - static_cast<int>(d.min));
                 combo->addItem(i < d.choices.size()
-                                   ? QString::fromUtf8(d.choices[i].data(), static_cast<int>(d.choices[i].size()))
+                                   ? UiText::FromEngine(d.choices[i])
                                    : QString::number(v),
                                v);
             }
@@ -105,13 +105,13 @@ void BrushParamForm::BuildRow(Row& row, QGridLayout* grid, int line) {
         case BrushParamKind::Color: {
             // A cor é um valor do pincel (salvo no preset e enviada no coop), não a cor ativa.
             auto* button = new QPushButton(row.group);
-            button->setToolTip("Escolha a cor do contorno do traço");
+            button->setToolTip(UiText::tr("Escolha a cor do contorno do traço"));
             connect(button, &QPushButton::clicked, this, [this, &row, button]() {
                 const Color32 current = std::bit_cast<Color32>(
                     static_cast<uint32_t>(row.desc->get(params_)));
                 const QColor chosen = QColorDialog::getColor(
                     QColor(current.r, current.g, current.b, current.a), this,
-                    QString::fromUtf8(row.desc->label.data(), static_cast<int>(row.desc->label.size())),
+                    UiText::FromEngine(row.desc->label),
                     QColorDialog::ShowAlphaChannel);
                 if (chosen.isValid()) {
                     const Color32 picked(static_cast<uint8_t>(chosen.red()),
@@ -177,7 +177,7 @@ void BrushParamForm::ShowValue(const Row& row) {
         button->setText(QString("#%1%2%3").arg(c.r, 2, 16, QLatin1Char('0'))
                             .arg(c.g, 2, 16, QLatin1Char('0'))
                             .arg(c.b, 2, 16, QLatin1Char('0')));
-        button->setStyleSheet(QString("background-color: rgb(%1,%2,%3);").arg(c.r).arg(c.g).arg(c.b));
+        button->setStyleSheet(QStringLiteral("background-color: rgb(%1,%2,%3);").arg(c.r).arg(c.g).arg(c.b));
     }
 }
 

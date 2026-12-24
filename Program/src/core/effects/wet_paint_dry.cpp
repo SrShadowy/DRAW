@@ -1,5 +1,6 @@
 #include "wet_paint_dry.hpp"
 #include "../history/document_transaction.hpp"
+#include "../base/ui_text_mark.hpp"
 
 #include <vector>
 
@@ -37,7 +38,7 @@ bool DryWetPaint(Canvas& canvas, HistoryManager& history, int layer_id) {
     if (layers.empty()) {
         return false;
     }
-    DocumentTransaction tx(canvas, history, "Secar Tinta");
+    DocumentTransaction tx(canvas, history, DRAW_UI_TEXT("Draw::UiText", "Secar Tinta"));
     for (Layer* layer : layers) {
         for (const auto& [key, tile] : layer->WetGrid().Tiles()) {
             tx.TouchWetTile(layer->Id(), key);

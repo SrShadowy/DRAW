@@ -5,6 +5,7 @@
 #include "../layers/layer_panel_widget.hpp"
 #include "../main_window/startmain.h"
 #include "../../net/coop_host.hpp"
+#include "../common/ui_text.hpp"
 #include <QStatusBar>
 
 namespace Draw {
@@ -47,7 +48,7 @@ LayerPanelWidget::CoopLayerHooks CoopController::BuildLayerPanelHooks() {
     layer_hooks.allow_edit = [this](int layer_id) { return AllowStroke(layer_id); };
     layer_hooks.mask_edited = [this](const HistoryItem& step) { SubmitMaskEdit(step); };
     layer_hooks.notify_blocked = [this](const QString& what) {
-        NotifyThrottled(QString("\"%1\" ainda não sincroniza na sala.").arg(what));
+        NotifyThrottled(UiText::tr("\"%1\" ainda não sincroniza na sala.").arg(what));
     };
     layer_hooks.owner_of = [this](int layer_id, QColor& color, QString& nick) {
         if (!session_) {
@@ -71,7 +72,7 @@ LayerPanelWidget::CoopLayerHooks CoopController::BuildLayerPanelHooks() {
         layer_hooks.transfer = [this](int layer_id, uint16_t peer_id) {
             if (auto* host = qobject_cast<Coop::CoopHost*>(session_.data())) {
                 host->TransferLayer(layer_id, peer_id);
-                window_.statusBar()->showMessage("Camada passada para " + NickOf(peer_id) + ".", kTransferNoticeMs);
+                window_.statusBar()->showMessage(UiText::tr("Camada passada para ") + NickOf(peer_id) + ".", kTransferNoticeMs);
             }
         };
     }

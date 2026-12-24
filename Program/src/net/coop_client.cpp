@@ -1,6 +1,6 @@
 #include "coop_client.hpp"
 #include "coop_auth.hpp"
-
+#include "net_text.hpp"
 #include "../io/draw_io.hpp"
 
 #include <QTcpSocket>
@@ -36,7 +36,7 @@ void CoopClient::Connect(const ClientConfig& config) {
         return;
     }
     if (!IsValidNick(config.nick)) {
-        Fail("Apelido inválido (1 a 32 caracteres, sem quebras de linha).");
+        Fail(NetText::tr("Apelido inválido (1 a 32 caracteres, sem quebras de linha)."));
         return;
     }
     config_ = config;
@@ -59,7 +59,7 @@ void CoopClient::Connect(const ClientConfig& config) {
     OpenConnection();
     heartbeat_.setInterval(config_.timeouts.ping_interval_ms);
     heartbeat_.start();
-    emit networkNotice(NetworkNoticeKind::Loading, "Conectando à sala...", -1);
+    emit networkNotice(NetworkNoticeKind::Loading, NetText::tr("Conectando à sala..."), -1);
 }
 
 void CoopClient::SendLocalCursor(const CursorMsg& cursor) {
@@ -79,7 +79,7 @@ void CoopClient::Leave() {
     if (conn_) {
         conn_->Send(MsgType::Bye);
     }
-    Fail("Você saiu da sala.");
+    Fail(NetText::tr("Você saiu da sala."));
 }
 
 void CoopClient::OnConnected() {
@@ -161,7 +161,7 @@ void CoopClient::OnFrame(const Frame& frame) {
             return;
         default:
             if (!HandleEditFrame(frame)) {
-                Fail("A sala enviou uma mensagem inválida.");
+                Fail(NetText::tr("A sala enviou uma mensagem inválida."));
             }
             return;
     }
@@ -170,7 +170,7 @@ void CoopClient::OnFrame(const Frame& frame) {
 void CoopClient::HandleChallenge(const Frame& frame) {
     const auto challenge = DecodeChallenge(frame.payload);
     if (stage_ != Stage::AwaitChallenge || !challenge) {
-        Fail("A sala enviou uma mensagem inválida.");
+        Fail(NetText::tr("A sala enviou uma mensagem inválida."));
         return;
     }
     room_name_ = challenge->room_name;
@@ -183,7 +183,7 @@ void CoopClient::HandleChallenge(const Frame& frame) {
 void CoopClient::HandleWelcome(const Frame& frame) {
     const auto welcome = DecodeWelcome(frame.payload);
     if (stage_ != Stage::AwaitWelcome || !welcome) {
-        Fail("A sala enviou uma mensagem inválida.");
+        Fail(NetText::tr("A sala enviou uma mensagem inválida."));
         return;
     }
     // Welcome numa volta = o Host não me reconheceu (prazo vencido): sou um participante novo. O
@@ -200,13 +200,13 @@ void CoopClient::HandleWelcome(const Frame& frame) {
     session_token_ = welcome->session_token;
     has_session_ = true;
     stage_ = Stage::AwaitSnapshot;
-    emit networkNotice(NetworkNoticeKind::Loading, "Aguardando documento da sala...", -1);
+    emit networkNotice(NetworkNoticeKind::Loading, NetText::tr("Aguardando documento da sala..."), -1);
 }
 
 void CoopClient::HandleSnapshotBegin(const Frame& frame) {
     const auto begin = DecodeSnapshotBegin(frame.payload);
     if (stage_ != Stage::AwaitSnapshot || !begin) {
-        Fail("A sala enviou um documento inválido.");
+        Fail(NetText::tr("A sala enviou um documento inválido."));
         return;
     }
     snapshot_expected_ = begin->total_bytes;
@@ -216,17 +216,17 @@ void CoopClient::HandleSnapshotBegin(const Frame& frame) {
     stage_ = Stage::Snapshot;
     last_snapshot_percent_ = 0;
     emit networkNotice(NetworkNoticeKind::Progress,
-                       FormatSnapshotProgress("Carregando sala", 0, snapshot_expected_), 0);
+                       FormatSnapshotProgress(NetText::tr("Carregando sala"), 0, snapshot_expected_), 0);
 }
 
 void CoopClient::HandleSnapshotChunk(const Frame& frame) {
     if (stage_ != Stage::Snapshot || snapshot_.size() + frame.payload.size() > snapshot_expected_) {
-        Fail("A sala enviou um documento inválido.");
+        Fail(NetText::tr("A sala enviou um documento inválido."));
         return;
     }
     snapshot_.insert(snapshot_.end(), frame.payload.begin(), frame.payload.end());
     int percent = 0;
-    const QString text = FormatSnapshotProgress("Carregando sala", snapshot_.size(),
+    const QString text = FormatSnapshotProgress(NetText::tr("Carregando sala"), snapshot_.size(),
                                                 snapshot_expected_, &percent);
     if (percent != last_snapshot_percent_ || snapshot_.size() == snapshot_expected_) {
         last_snapshot_percent_ = percent;
@@ -238,14 +238,14 @@ void CoopClient::HandleSnapshotEnd() {
     const uint32_t crc = static_cast<uint32_t>(
         crc32(0L, snapshot_.data(), static_cast<uInt>(snapshot_.size())));
     if (stage_ != Stage::Snapshot || snapshot_.size() != snapshot_expected_ || crc != snapshot_crc_) {
-        Fail("O documento da sala chegou corrompido.");
+        Fail(NetText::tr("O documento da sala chegou corrompido."));
         return;
     }
-    emit networkNotice(NetworkNoticeKind::Progress, "Abrindo documento... 100%", 100);
+    emit networkNotice(NetworkNoticeKind::Progress, NetText::tr("Abrindo documento... 100%"), 100);
     const bool reloading = (document_ != nullptr);
     const bool resized = document_replaced_;
     if (!LoadSnapshotIntoSession()) {
-        Fail("O documento da sala não pôde ser aberto (versões diferentes do DRAW?).");
+        Fail(NetText::tr("O documento da sala não pôde ser aberto (versões diferentes do DRAW?)."));
         return;
     }
     stage_ = Stage::Ready;
@@ -262,17 +262,17 @@ void CoopClient::HandleSnapshotEnd() {
     conn_->Send(MsgType::Ready);
     ResendPending();   // o que ficou na fila enquanto eu estava fora vai por cima do documento novo
     SendPingProbe();   // mede o RTT inicial logo ao entrar em vez de esperar 5 s
-    const QString done = resized     ? QString("O anfitrião mudou o canvas para %1 × %2 px.")
+    const QString done = resized     ? NetText::tr("O anfitrião mudou o canvas para %1 × %2 px.")
                                            .arg(document_->Width()).arg(document_->Height())
-                         : reloading ? QString("Reconectado à sala!")
-                                     : QString("Conectado à sala!");
+                         : reloading ? NetText::tr("Reconectado à sala!")
+                                     : NetText::tr("Conectado à sala!");
     emit networkNotice(NetworkNoticeKind::Ok, done, -1);
     emit peersChanged();
     if (reloading) {
         emit layersChanged(-1);
         emit ownersChanged();
         if (const size_t dropped = std::exchange(dropped_actions_, 0); dropped > 0) {
-            emit editRejected(done + QString(" %1 ação(ões) sua(s) não chegaram a tempo e podem ter se perdido.")
+            emit editRejected(done + NetText::tr(" %1 ação(ões) sua(s) não chegaram a tempo e podem ter se perdido.")
                                          .arg(dropped));
         }
         return;
@@ -310,7 +310,7 @@ void CoopClient::HandlePeerLeft(const Frame& frame) {
 
 void CoopClient::HandleReject(const Frame& frame) {
     const auto reject = DecodeReject(frame.payload);
-    Fail(reject ? DescribeReject(reject->reason) : QString("A sala recusou a conexão."));
+    Fail(reject ? DescribeReject(reject->reason) : NetText::tr("A sala recusou a conexão."));
 }
 
 void CoopClient::HandlePong(const Frame& frame) {
@@ -325,11 +325,11 @@ void CoopClient::HandlePong(const Frame& frame) {
     if (rtt >= config_.timeouts.slow_rtt_ms) {
         net_degraded_ = true;
         emit networkNotice(NetworkNoticeKind::Slow,
-                           QString("Conexão lenta (ping %1 ms)").arg(rtt), -1);
+                           NetText::tr("Conexão lenta (ping %1 ms)").arg(rtt), -1);
     } else if (net_degraded_) {
         net_degraded_ = false;
         emit networkNotice(NetworkNoticeKind::Ok,
-                           QString("Conexão normalizada (%1 ms)").arg(rtt), -1);
+                           NetText::tr("Conexão normalizada (%1 ms)").arg(rtt), -1);
     }
 }
 
@@ -357,7 +357,7 @@ void CoopClient::OnHeartbeat() {
         : conn_->MsSinceLastActivity() >
               (joining ? config_.timeouts.snapshot_ms : config_.timeouts.idle_ms);
     if (expired) {
-        OnLinkLost(handshaking ? "A sala não respondeu." : "A sala parou de responder.");
+        OnLinkLost(handshaking ? NetText::tr("A sala não respondeu.") : NetText::tr("A sala parou de responder."));
         return;
     }
     if (stage_ == Stage::Ready) {
@@ -368,10 +368,10 @@ void CoopClient::OnHeartbeat() {
             constexpr int kMsPerSec = 1000;
             const int secs = static_cast<int>(idle_ms / kMsPerSec);
             emit networkNotice(NetworkNoticeKind::Unstable,
-                               QString("Conexão instável (sem resposta há %1s)...").arg(secs), -1);
+                               NetText::tr("Conexão instável (sem resposta há %1s)...").arg(secs), -1);
         } else if (conn_->BytesToWrite() >= static_cast<qint64>(kBackpressureWarningBytes)) {
             net_degraded_ = true;
-            emit networkNotice(NetworkNoticeKind::Slow, "Rede lenta — sincronizando traços...", -1);
+            emit networkNotice(NetworkNoticeKind::Slow, NetText::tr("Rede lenta — sincronizando traços..."), -1);
         }
         SendPingProbe();
     }

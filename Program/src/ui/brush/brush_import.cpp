@@ -7,6 +7,7 @@
 #include "brush_texture_qt.hpp"
 #include "bundle_brush_import.hpp"
 #include "kpp_brush_import.hpp"
+#include "../common/ui_text.hpp"
 #include <QDateTime>
 #include <QFileInfo>
 #include <QRegularExpression>
@@ -156,7 +157,7 @@ BrushImportReport BuildDrawBrushPreset(const QString& path) {
     BrushImportReport report;
     BrushPreset preset;
     if (!LoadBrushFile(path.toStdString(), preset)) {
-        report.error = QStringLiteral("Arquivo .drawbrush inválido ou corrompido.");
+        report.error = UiText::tr("Arquivo .drawbrush inválido ou corrompido.");
         return report;
     }
     if (preset.name.empty()) {
@@ -173,7 +174,7 @@ BrushImportReport BuildDrawBrushPackPresets(const QString& path) {
     BrushImportReport report;
     BrushPackReadResult pack = LoadBrushPack(path.toStdString());
     if (!pack.ok) {
-        report.error = QStringLiteral("Pacote .drawbrushes inválido ou corrompido.");
+        report.error = UiText::tr("Pacote .drawbrushes inválido ou corrompido.");
         return report;
     }
     report.skipped_invalid = pack.skipped_invalid;
@@ -194,8 +195,7 @@ BrushImportReport BuildDrawBrushPackPresets(const QString& path) {
 } // namespace
 
 QString BrushImportFileFilter() {
-    return QStringLiteral(
-        "Pincéis (*.drawbrush *.drawbrushes *.abr *.gbr *.gih *.kpp *.bundle);;"
+    return UiText::tr("Pincéis (*.drawbrush *.drawbrushes *.abr *.gbr *.gih *.kpp *.bundle);;"
         "DRAW (*.drawbrush *.drawbrushes);;"
         "Photoshop (*.abr);;GIMP / Krita (*.gbr *.gih);;Krita (*.kpp *.bundle);;Todos os Arquivos (*.*)");
 }
@@ -221,7 +221,7 @@ BrushImportReport ImportBrushFile(const QString& path) {
         return BuildBundlePresets(path);
     }
     BrushImportReport report;
-    report.error = QStringLiteral("Formato não suportado: .%1 (aceitos: .drawbrush, .drawbrushes, .abr, .gbr, .gih, .kpp, .bundle).").arg(suffix);
+    report.error = UiText::tr("Formato não suportado: .%1 (aceitos: .drawbrush, .drawbrushes, .abr, .gbr, .gih, .kpp, .bundle).").arg(suffix);
     return report;
 }
 

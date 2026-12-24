@@ -1111,7 +1111,7 @@ fábrica). Arrastar mostra a prévia na espessura e na cor do pincel; soltar des
   desfazer; só ele = cor principal, junto do contorno = secundária. Na sala vai em ladrilhos, um gesto só.
 - **Cantos:** a curva do motor passava ~0,3 px do canto. Os últimos passos de cada lado caem pela metade
   (`tools/shape_tool.cpp`). A forma automática (F26) tem o mesmo ressalto e não foi mexida: mudaria os pixels.
-- Teste `ShapeUi`. Conferido na janela real (offscreen) e no Wine; com caneta de verdade, não.
+- Teste `ShapeUi`. Conferido na janela real (offscreen) e no Wine. Testado à mão em 2026-12-24.
 
 ## F42e/F42f — Exportar num diálogo só (2026-12-24)
 
@@ -1319,6 +1319,51 @@ subamostras na vertical); escrita por `WriteBucketCoverage`. Sem antisserrilhado
 pixels de laço + Preencher Seleção (hash). Um gesto = um passo; coop pelo delta do balde. Medição:
 forma de ~3800 px com 6000 pontos em 4000×4000, `-O2`, 192 → 37 ms com o índice por linha. Teste
 `BucketShape` (7 casos).
+
+## Testado à mão (2026-12-24)
+
+Testado por SrShadowy usando o programa, além dos testes automáticos:
+
+- [x] Máscara de camada, segunda versão, e máscara de pasta (F25)
+- [x] Linework: borracha por trecho, mover e Ctrl+T (F8)
+- [x] Conta-gotas único, com lupa, e quadro de referências guardado (F41a, F41b)
+- [x] Pincel pela placa de vídeo (F64)
+- [x] Tela acompanhando o pincel gigante
+- [x] Dica de cor e lupa do seletor (F43)
+- [x] Ctrl+Alt + arrastar para ajustar o pincel, no KDE/Wayland (F36c)
+- [x] `[` e `]` no teclado ABNT2 (F36b)
+- [x] Formas e degradê (F54, F55)
+- [x] Quadro de referências com muitas imagens (F60)
+
+Windows com mesa, placa NVIDIA e sala entre duas máquinas continuam no [`ROADMAP.md`](ROADMAP.md).
+
+## Interface em inglês, primeira parte (2026-12-24)
+- Sistema de tradução do Qt: o texto em português no código é a chave, `draw_en.ts` é a lista e
+  `draw_en.qm` vai embutido no programa. Os dois ficam no git, então compilar não exige o Linguist.
+- Feito: as 16 telas do Designer, os menus da janela, o menu da sala, o do clique direito no canvas e
+  os textos do próprio diálogo de Preferências. O resto aparece em português (lista no ROADMAP).
+- Idioma em Preferências → Geral, num anexo do `settings.bin` (só existe depois de escolher). Vale ao
+  reabrir. **Decisão:** sem escolha = português; seguir o sistema mostraria uma interface misturada.
+- "Restaurar padrões" mantém o idioma.
+- Segunda parte, no mesmo dia: barra de cima, painéis de ferramenta, pincel, cor, camadas e
+  histórico (menos os nomes dos passos), editor de pincel, barra da seleção e janela flutuante.
+- **Decisão:** texto que vira dado (nome do pincel, da categoria no histórico e na sala) fica em
+  português no dado e só é traduzido ao mostrar: numa sala, dois idiomas veem o mesmo documento. O
+  motor marca com `DRAW_UI_TEXT` (sem Qt) e a interface traduz com `UiText::FromEngine`.
+- Pincel do usuário nunca é traduzido, mesmo com nome igual ao de um de fábrica (`BrushDisplayName`).
+- Terceira parte, no mesmo dia: o que faltava. Preferências inteiras, diálogos, importar e exportar,
+  avisos de arquivo (`src/io`), sala (`src/net`, contexto `Coop`), avisos sobre o canvas, HUD e passos
+  do histórico (em português no dado, traduzidos na lista).
+- **Decisão:** nome novo no documento ("Camada 1", "Grupo 2", "(Cópia)", "Sem título") nasce no idioma
+  de quem criou e depois não muda. O motor traduz com `TranslateUiText`, que chama a função que a
+  interface instala; sem interface, sai em português.
+- **Decisão:** sem escolha, vale o idioma do sistema (`ResolveUiLanguage`): português se o sistema
+  estiver em português, senão inglês. O "beta" saiu da lista.
+- As comparações com texto de tela ("Sem título", "Vai gravar") viraram `IsUntitledTitle` e um campo.
+- O aviso da sala dizia que balde, gradiente, transformar, filtros e colar ficavam bloqueados: já
+  sincronizam. Agora os dois textos dizem o mesmo, e só recortar o canvas fica de fora.
+- O teste `UiTranslation` passou a acusar também texto em português sem acento e cobre Preferências,
+  exportar, novo canvas, sala, sobre, logs, referências e a lista do histórico.
 
 ## Desempenho e testes (dezembro de 2026)
 

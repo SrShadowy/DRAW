@@ -1,5 +1,6 @@
 #include "layer_panel_theme.hpp"
 #include "../fields/menu_field.hpp"
+#include "../../common/ui_text.hpp"
 
 namespace Draw::ThemeProject::LayerPanelTheme {
 
@@ -221,7 +222,7 @@ QString LayerSubtitleHtml(const QString& mode_str,
     QString subtitle = QString("<span style='color: %1;'>%2</span> %3%")
                            .arg(mode_color, mode_str, QString::number(opacity_pct));
     if (is_clipping) {
-        subtitle = QString("<span style='color: %1;'>Recorte</span> | ").arg(c.semantic.danger) + subtitle;
+        subtitle = QString("<span style='color: %1;'>%2</span> | ").arg(c.semantic.danger, UiText::tr("Recorte", "camada")) + subtitle;
     }
     return subtitle;
 }

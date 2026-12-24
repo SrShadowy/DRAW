@@ -56,7 +56,7 @@
    <item>
     <widget class="QLabel" name="labelHowToNote">
      <property name="styleSheet">
-      <string>color: palette(mid);</string>
+      <string notr="true">color: palette(mid);</string>
      </property>
      <property name="text">
       <string>Peça o endereço a quem criou a sala (menu Conexão → Endereços da sala). Vocês precisam estar na mesma rede ou VPN.</string>
@@ -69,7 +69,7 @@
    <item>
     <widget class="QLabel" name="labelScopeNote">
      <property name="styleSheet">
-      <string>color: palette(mid);</string>
+      <string notr="true">color: palette(mid);</string>
      </property>
      <property name="wordWrap">
       <bool>true</bool>
@@ -79,7 +79,7 @@
    <item>
     <widget class="QLabel" name="labelError">
      <property name="styleSheet">
-      <string>color: #e53935;</string>
+      <string notr="true">color: #e53935;</string>
      </property>
      <property name="wordWrap">
       <bool>true</bool>

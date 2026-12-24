@@ -101,6 +101,9 @@ draw_suite_member(test_suite_ui CoopPanelsUi CoopUi test_coop_ui.cpp)
 # F14/C2 — ganchos de edicao do Draw Coop na interface (CanvasWidget e painel de Camadas).
 draw_suite_member(test_suite_ui CoopPanelsUi CoopEditUi test_coop_edit_ui.cpp)
 
+# Tradução: todo texto do .ts traduzido e igual ao .qm embutido, telas do Designer cobertas.
+draw_suite_member(test_suite_ui DialogsUi UiTranslation test_ui_translation.cpp)
+
 # --- Entrada própria no CTest ---
 draw_suite_test(test_suite_ui TileComposite test_tile_composite.cpp)
 draw_suite_test(test_suite_ui PerfMonitor test_perf_monitor.cpp)

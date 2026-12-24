@@ -9,6 +9,8 @@
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../../brush/brush_manager.hpp"
 #include "../../io/user_settings_favorites_io.hpp"
+#include "../common/ui_text.hpp"
+#include "../brush/brush_display_name.hpp"
 
 #include <QAction>
 #include <QApplication>
@@ -57,7 +59,7 @@ void ToolStripWidget::RebuildFavoriteShortcuts() {
         if (!preset || !info.button) {
             continue;
         }
-        QString title = QString::fromStdString(preset->name);
+        QString title = BrushDisplayName(*preset);
         const QKeySequence sequence = BrushShortcutOf(*preset);
         if (!sequence.isEmpty()) {
             const QString keys = sequence.toString(QKeySequence::NativeText);
@@ -66,10 +68,10 @@ void ToolStripWidget::RebuildFavoriteShortcuts() {
                 shortcut_registry_ ? shortcut_registry_->Find(sequence) : std::nullopt;
             const bool repeated = std::find(used.begin(), used.end(), sequence) != used.end();
             if (action) {
-                title += QStringLiteral("\nAtalho %1 sem efeito: a tecla é de \"%2\".")
-                             .arg(keys, QString::fromUtf8(InfoOf(*action).label));
+                title += UiText::tr("\nAtalho %1 sem efeito: a tecla é de \"%2\".")
+                             .arg(keys, UiText::tr(InfoOf(*action).label));
             } else if (repeated) {
-                title += QStringLiteral("\nAtalho %1 sem efeito: outro pincel usa a tecla.").arg(keys);
+                title += UiText::tr("\nAtalho %1 sem efeito: outro pincel usa a tecla.").arg(keys);
             } else {
                 title += QStringLiteral(" (%1)").arg(keys);
                 used.push_back(sequence);
@@ -82,7 +84,7 @@ void ToolStripWidget::RebuildFavoriteShortcuts() {
             }
         }
         info.button->setToolTip(
-            title + QStringLiteral("\nClique para usar; arraste para reordenar; clique direito abre o menu."));
+            title + UiText::tr("\nClique para usar; arraste para reordenar; clique direito abre o menu."));
     }
 }
 
@@ -120,11 +122,11 @@ QMenu* ToolStripWidget::CreateFavoriteMenu(const QString& preset_id) {
     }
     auto* menu = new QMenu(this);
     menu->setStyleSheet(ThemeProject::ToolPanelTheme::ContextMenuStyle());
-    QAction* settings = menu->addAction(QStringLiteral("Configurações do Pincel..."));
+    QAction* settings = menu->addAction(UiText::tr("Configurações do Pincel..."));
     connect(settings, &QAction::triggered, this,
             [this, preset_id]() { emit editFavoriteRequested(preset_id); });
     menu->addSeparator();
-    QAction* remove = menu->addAction(QStringLiteral("Remover pincel da barra de ferramentas"));
+    QAction* remove = menu->addAction(UiText::tr("Remover pincel da barra de ferramentas"));
     connect(remove, &QAction::triggered, this, [this, preset_id]() { RemoveFavorite(preset_id); });
     return menu;
 }
@@ -277,7 +279,7 @@ void ToolStripWidget::ShowMoreFavorites() {
             continue;
         }
         QAction* action = menu.addAction(BrushIconFactory::GetPresetIcon(*preset),
-                                         QString::fromStdString(preset->name));
+                                         BrushDisplayName(*preset));
         const QString preset_id = info.entry.preset_id;
         connect(action, &QAction::triggered, this, [this, preset_id]() {
             emit favoriteSelected(preset_id);

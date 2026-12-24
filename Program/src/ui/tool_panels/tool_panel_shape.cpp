@@ -6,6 +6,8 @@
 #include "../theme/theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../../brush/brush_manager.hpp"
+#include "../common/ui_text.hpp"
+#include "../brush/brush_display_name.hpp"
 #include <QHBoxLayout>
 #include <QSpinBox>
 
@@ -22,24 +24,24 @@ ToolPanelSections::ShapeControls ToolPanelSections::BuildShapeOptions(
     layout->setContentsMargins(panel_m.size_preset_spacing_px, panel_m.panel_margin_px,
                                panel_m.size_preset_spacing_px, panel_m.panel_margin_px);
     layout->setSpacing(panel_m.panel_spacing_px + 1);
-    auto* title = new QLabel("Propriedades [Formas]", controls.container);
+    auto* title = new QLabel(UiText::tr("Propriedades [Formas]"), controls.container);
     title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
     layout->addWidget(title);
 
     const ShapeSettings defaults;
     auto* kind_row = new QHBoxLayout();
-    kind_row->addWidget(new QLabel("Forma:", controls.container));
+    kind_row->addWidget(new QLabel(UiText::tr("Forma:"), controls.container));
     controls.kind = new QComboBox(controls.container);
-    controls.kind->addItem("Linha", static_cast<int>(ShapeKind::Line));
-    controls.kind->addItem("Retângulo", static_cast<int>(ShapeKind::Rectangle));
-    controls.kind->addItem("Retângulo arredondado", static_cast<int>(ShapeKind::RoundedRectangle));
-    controls.kind->addItem("Elipse", static_cast<int>(ShapeKind::Ellipse));
-    controls.kind->addItem("Triângulo", static_cast<int>(ShapeKind::Triangle));
-    controls.kind->addItem("Losango", static_cast<int>(ShapeKind::Diamond));
-    controls.kind->addItem("Polígono", static_cast<int>(ShapeKind::Polygon));
-    controls.kind->addItem("Estrela", static_cast<int>(ShapeKind::Star));
-    controls.kind->addItem("Seta", static_cast<int>(ShapeKind::Arrow));
-    controls.kind->addItem("Coração", static_cast<int>(ShapeKind::Heart));
+    controls.kind->addItem(UiText::tr("Linha"), static_cast<int>(ShapeKind::Line));
+    controls.kind->addItem(UiText::tr("Retângulo"), static_cast<int>(ShapeKind::Rectangle));
+    controls.kind->addItem(UiText::tr("Retângulo arredondado"), static_cast<int>(ShapeKind::RoundedRectangle));
+    controls.kind->addItem(UiText::tr("Elipse"), static_cast<int>(ShapeKind::Ellipse));
+    controls.kind->addItem(UiText::tr("Triângulo"), static_cast<int>(ShapeKind::Triangle));
+    controls.kind->addItem(UiText::tr("Losango"), static_cast<int>(ShapeKind::Diamond));
+    controls.kind->addItem(UiText::tr("Polígono"), static_cast<int>(ShapeKind::Polygon));
+    controls.kind->addItem(UiText::tr("Estrela"), static_cast<int>(ShapeKind::Star));
+    controls.kind->addItem(UiText::tr("Seta"), static_cast<int>(ShapeKind::Arrow));
+    controls.kind->addItem(UiText::tr("Coração"), static_cast<int>(ShapeKind::Heart));
     controls.kind->setCurrentIndex(controls.kind->findData(static_cast<int>(defaults.kind)));
     kind_row->addWidget(controls.kind, 1);
     layout->addLayout(kind_row);
@@ -59,17 +61,17 @@ ToolPanelSections::ShapeControls ToolPanelSections::BuildShapeOptions(
     controls.paint_row = new QWidget(controls.container);
     auto* paint_layout = new QHBoxLayout(controls.paint_row);
     paint_layout->setContentsMargins(0, 0, 0, 0);
-    paint_layout->addWidget(new QLabel("Pintar:", controls.paint_row));
+    paint_layout->addWidget(new QLabel(UiText::tr("Pintar:"), controls.paint_row));
     controls.paint = new QComboBox(controls.paint_row);
-    controls.paint->addItem("Contorno", static_cast<int>(ShapePaint::Outline));
-    controls.paint->addItem("Preenchimento", static_cast<int>(ShapePaint::Fill));
-    controls.paint->addItem("Contorno e preenchimento", static_cast<int>(ShapePaint::Both));
-    controls.paint->setToolTip("O contorno usa o pincel e a cor principal. Só o preenchimento usa a cor\n"
-                               "principal; com os dois, o preenchimento usa a cor secundária.");
+    controls.paint->addItem(UiText::tr("Contorno"), static_cast<int>(ShapePaint::Outline));
+    controls.paint->addItem(UiText::tr("Preenchimento"), static_cast<int>(ShapePaint::Fill));
+    controls.paint->addItem(UiText::tr("Contorno e preenchimento"), static_cast<int>(ShapePaint::Both));
+    controls.paint->setToolTip(UiText::tr("O contorno usa o pincel e a cor principal. Só o preenchimento usa a cor\n"
+                               "principal; com os dois, o preenchimento usa a cor secundária."));
     paint_layout->addWidget(controls.paint, 1);
     layout->addWidget(controls.paint_row);
 
-    controls.from_center = new QCheckBox("Começar pelo centro", controls.container);
+    controls.from_center = new QCheckBox(UiText::tr("Começar pelo centro"), controls.container);
     layout->addWidget(controls.from_center);
 
     const ShapeControls shown = controls;
@@ -77,7 +79,7 @@ ToolPanelSections::ShapeControls ToolPanelSections::BuildShapeOptions(
         const ShapeKind kind = shown.Read().kind;
         shown.paint_row->setVisible(kind != ShapeKind::Line);   // linha não tem dentro
         shown.points_row->setVisible(ShapeUsesPoints(kind));
-        points_label->setText(kind == ShapeKind::Star ? "Pontas:" : "Lados:");
+        points_label->setText(kind == ShapeKind::Star ? UiText::tr("Pontas:") : UiText::tr("Lados:"));
         on_changed();
     };
     for (QComboBox* combo : {controls.kind, controls.paint}) {
@@ -90,8 +92,8 @@ ToolPanelSections::ShapeControls ToolPanelSections::BuildShapeOptions(
     controls.brush->setTextFormat(Qt::PlainText);
     layout->addWidget(controls.brush);
     auto* description = new QLabel(
-        "Arraste no canvas e solte para desenhar com o pincel acima, o último que você usou. A tecla de "
-        "manter a proporção (Shift) faz quadrado, círculo e forma regular, ou linha e seta de 15 em 15 graus. Esc cancela.",
+        UiText::tr("Arraste no canvas e solte para desenhar com o pincel acima, o último que você usou. A tecla de "
+        "manter a proporção (Shift) faz quadrado, círculo e forma regular, ou linha e seta de 15 em 15 graus. Esc cancela."),
         controls.container);
     description->setWordWrap(true);
     description->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
@@ -140,9 +142,9 @@ std::vector<BrushParamId> ToolPanelWidget::LoadShapeBrush() {
         ToolPanelStateSync::HydratePreset(*preset, palette_, state_store_, loaded_keys_);
         params_ = *palette_.FindPresetParams(active_preset_id_);
         hidden = preset->tool_panel_hidden;
-        name = QString::fromStdString(preset->name);
+        name = BrushDisplayName(*preset);
     }
-    shape_controls_.brush->setText("Pincel: " + name);
+    shape_controls_.brush->setText(UiText::tr("Pincel: ") + name);
     return hidden;
 }
 

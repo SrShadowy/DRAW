@@ -3,6 +3,8 @@
 #include "../theme/project/filter_modal_theme.hpp"
 #include "../main_window/startmain.h"
 #include "ui_hue_saturation_dialog.h"
+#include "../common/ui_text.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 
 namespace Draw {
 
@@ -117,8 +119,8 @@ void HueSaturationDialog::OnOkClicked() {
     const int v = slider_value_->value();
 
     if (h != 0 || s != 0 || v != 0) {
-        canvas_widget_->ShowBusyOverlay("Aplicando...");
-        auto tx = canvas_widget_->BeginTransaction("Filtro: Matiz/Saturação");
+        canvas_widget_->ShowBusyOverlay(UiText::tr("Aplicando..."));
+        auto tx = canvas_widget_->BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Filtro: Matiz/Saturação"));
         tx.CaptureOldTiles(layer_->Id(), base_tiles_);
         tx.Commit();
         canvas_widget_->CoopSubmitTransaction(tx);

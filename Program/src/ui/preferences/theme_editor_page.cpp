@@ -2,6 +2,8 @@
 #include "../theme/theme_storage.hpp"
 #include "theme_editor_support.hpp"
 #include "theme_preview_session.hpp"
+#include "../../core/base/ui_text_mark.hpp"
+#include "../common/ui_text.hpp"
 #include <QColorDialog>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
@@ -28,7 +30,7 @@ constexpr int kDecimalPlaces = 2;
 constexpr double kDecimalStep = 0.1;
 constexpr char kColorsSection[] = "colors";
 constexpr char kMetricsSection[] = "metrics";
-constexpr char kThemeFileFilter[] = "Tema DRAW (*.theme);;Todos os arquivos (*)";
+constexpr char kThemeFileFilter[] = DRAW_UI_TEXT("Draw::UiText", "Tema DRAW (*.theme);;Todos os arquivos (*)");
 
 using namespace ThemeEditorSupport;
 
@@ -39,21 +41,21 @@ ThemeEditorPage::ThemeEditorPage(const ThemeSpec& initial, QWidget* parent)
     auto* layout = new QVBoxLayout(this);
 
     auto* note = new QLabel(
-        "As mudanças aparecem na hora. OK grava no draw.theme; Cancelar volta ao tema anterior. "
+        UiText::tr("As mudanças aparecem na hora. OK grava no draw.theme; Cancelar volta ao tema anterior. "
         "Alguns painéis (linhas de camada, paleta de pincéis, QuickBar) só refletem tudo depois "
-        "de reiniciar o app.",
+        "de reiniciar o app."),
         this);
     note->setWordWrap(true);
     layout->addWidget(note);
 
     search_ = new QLineEdit(this);
-    search_->setPlaceholderText("Buscar campo (ex.: button, radius, text)...");
+    search_->setPlaceholderText(UiText::tr("Buscar campo (ex.: button, radius, text)..."));
     search_->setClearButtonEnabled(true);
     layout->addWidget(search_);
 
     tree_ = new QTreeWidget(this);
     tree_->setColumnCount(2);
-    tree_->setHeaderLabels({"Campo", "Valor"});
+    tree_->setHeaderLabels({UiText::tr("Campo"), UiText::tr("Valor")});
     tree_->setColumnWidth(kNameColumn, kNameColumnWidth);
     tree_->setSelectionMode(QAbstractItemView::NoSelection);
     layout->addWidget(tree_, 1);
@@ -67,9 +69,9 @@ ThemeEditorPage::ThemeEditorPage(const ThemeSpec& initial, QWidget* parent)
     layout->addWidget(error_label_);
 
     auto* buttons = new QHBoxLayout();
-    auto* btn_default = new QPushButton("Restaurar Soft Graphite", this);
-    auto* btn_import = new QPushButton("Importar...", this);
-    auto* btn_export = new QPushButton("Exportar...", this);
+    auto* btn_default = new QPushButton(UiText::tr("Restaurar Soft Graphite"), this);
+    auto* btn_import = new QPushButton(UiText::tr("Importar..."), this);
+    auto* btn_export = new QPushButton(UiText::tr("Exportar..."), this);
     buttons->addWidget(btn_default);
     buttons->addStretch(1);
     buttons->addWidget(btn_import);
@@ -80,15 +82,15 @@ ThemeEditorPage::ThemeEditorPage(const ThemeSpec& initial, QWidget* parent)
     connect(btn_default, &QPushButton::clicked, this,
             [this]() { SetSpec(ThemePresets::SoftGraphite()); });
     connect(btn_import, &QPushButton::clicked, this, [this]() {
-        const QString path = QFileDialog::getOpenFileName(this, "Importar tema", QString(),
-                                                          QString::fromLatin1(kThemeFileFilter));
+        const QString path = QFileDialog::getOpenFileName(this, UiText::tr("Importar tema"), QString(),
+                                                          UiText::tr(kThemeFileFilter));
         if (!path.isEmpty()) {
             ImportFrom(path);
         }
     });
     connect(btn_export, &QPushButton::clicked, this, [this]() {
-        const QString path = QFileDialog::getSaveFileName(this, "Exportar tema", "meu.theme",
-                                                          QString::fromLatin1(kThemeFileFilter));
+        const QString path = QFileDialog::getSaveFileName(this, UiText::tr("Exportar tema"), "meu.theme",
+                                                          UiText::tr(kThemeFileFilter));
         if (!path.isEmpty()) {
             ExportTo(path);
         }
@@ -141,14 +143,14 @@ void ThemeEditorPage::AddField(QTreeWidgetItem* parent, const QString& path, con
         if (field.kind == FieldKind::Color) {
             auto* swatch = new QToolButton(container);
             swatch->setFixedSize(kSwatchSizePx, kSwatchSizePx);
-            swatch->setToolTip("Escolher cor...");
+            swatch->setToolTip(UiText::tr("Escolher cor..."));
             row->addWidget(swatch);
             QLineEdit* line = field.line;
             connect(line, &QLineEdit::textChanged, swatch,
                     [swatch](const QString& text) { UpdateSwatch(swatch, text); });
             connect(swatch, &QToolButton::clicked, this, [this, line]() {
                 const QColor picked = QColorDialog::getColor(
-                    ParseThemeColor(line->text()), this, "Escolher cor",
+                    ParseThemeColor(line->text()), this, UiText::tr("Escolher cor"),
                     QColorDialog::ShowAlphaChannel);
                 if (picked.isValid()) {
                     const bool keep_rgba = line->text().trimmed().startsWith(QLatin1String("rgba"));

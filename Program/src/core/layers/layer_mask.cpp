@@ -1,5 +1,6 @@
 #include "layer_mask.hpp"
 #include "../canvas/canvas_grid_ops.hpp"
+#include "../base/ui_text_mark.hpp"
 #include <algorithm>
 #include <unordered_set>
 
@@ -177,7 +178,7 @@ bool SwitchActive(Canvas& canvas, HistoryManager& history, int layer_id, bool ac
     }
     HistoryItem item;
     item.type = HistoryType::TileChange;
-    item.description = active ? "Ativar Máscara" : "Desativar Máscara";
+    item.description = active ? DRAW_UI_TEXT("Draw::UiText", "Ativar Máscara") : DRAW_UI_TEXT("Draw::UiText", "Desativar Máscara");
     item.layer_id = layer_id;
     item.mask_active = HistoryItem::MaskToggle{!active, active};
     layer->SetMaskActive(active);
@@ -198,7 +199,7 @@ bool LayerMaskOps::Add(Canvas& canvas, HistoryManager& history, int layer_id) {
         return false;
     }
     layer->MaskGrid().Clear();
-    HistoryItem item = MaskItem(*layer, "Criar Máscara", false, true);
+    HistoryItem item = MaskItem(*layer, DRAW_UI_TEXT("Draw::UiText", "Criar Máscara"), false, true);
     EnableNewMask(*layer, item);
     history.Push(std::move(item));
     return true;
@@ -211,7 +212,7 @@ bool LayerMaskOps::AddHidingAll(Canvas& canvas, HistoryManager& history, int lay
     }
     layer->MaskGrid().Clear();
     HideRect(layer->MaskGrid(), RectI(0, 0, canvas.Width(), canvas.Height()));
-    HistoryItem item = MaskItem(*layer, "Criar Máscara Escondendo Tudo", false, true);
+    HistoryItem item = MaskItem(*layer, DRAW_UI_TEXT("Draw::UiText", "Criar Máscara Escondendo Tudo"), false, true);
     EnableNewMask(*layer, item);
     item.new_mask_tiles = ShareAllTiles(layer->MaskGrid());
     item.old_mask_tiles = EmptyFor(item.new_mask_tiles);
@@ -227,7 +228,7 @@ bool LayerMaskOps::AddFromSelection(Canvas& canvas, HistoryManager& history, int
     Selection outside = canvas.GetSelection();
     outside.Invert(canvas.Width(), canvas.Height());
     layer->MaskGrid() = outside.HasSelection() ? HiddenFrom(outside) : SparseGrid();
-    HistoryItem item = MaskItem(*layer, "Criar Máscara da Seleção", false, true);
+    HistoryItem item = MaskItem(*layer, DRAW_UI_TEXT("Draw::UiText", "Criar Máscara da Seleção"), false, true);
     EnableNewMask(*layer, item);
     item.new_mask_tiles = ShareAllTiles(layer->MaskGrid());
     item.old_mask_tiles = EmptyFor(item.new_mask_tiles);
@@ -248,16 +249,16 @@ bool LayerMaskOps::Invert(Canvas& canvas, HistoryManager& history, int layer_id)
     if (!Accepts(layer) || !layer->HasMask()) {
         return false;
     }
-    return EditMask(*layer, history, "Inverter Máscara",
+    return EditMask(*layer, history, DRAW_UI_TEXT("Draw::UiText", "Inverter Máscara"),
                     [&](SparseGrid& mask) { InvertHidden(mask, canvas.Width(), canvas.Height()); });
 }
 
 bool LayerMaskOps::HideSelection(Canvas& canvas, HistoryManager& history, int layer_id) {
-    return WriteSelection(canvas, history, layer_id, "Esconder Seleção na Máscara", kHidden);
+    return WriteSelection(canvas, history, layer_id, DRAW_UI_TEXT("Draw::UiText", "Esconder Seleção na Máscara"), kHidden);
 }
 
 bool LayerMaskOps::RevealSelection(Canvas& canvas, HistoryManager& history, int layer_id) {
-    return WriteSelection(canvas, history, layer_id, "Mostrar Seleção na Máscara", Color32::Transparent());
+    return WriteSelection(canvas, history, layer_id, DRAW_UI_TEXT("Draw::UiText", "Mostrar Seleção na Máscara"), Color32::Transparent());
 }
 
 Selection LayerMaskOps::ShownSelection(const Canvas& canvas, const Layer& layer) {
@@ -296,7 +297,7 @@ bool LayerMaskOps::Remove(Canvas& canvas, HistoryManager& history, int layer_id)
     if (!Accepts(layer) || !layer->HasMask()) {
         return false;
     }
-    HistoryItem item = MaskItem(*layer, "Excluir Máscara", true, false);
+    HistoryItem item = MaskItem(*layer, DRAW_UI_TEXT("Draw::UiText", "Excluir Máscara"), true, false);
     item.old_mask_tiles = ShareAllTiles(layer->MaskGrid());
     item.new_mask_tiles = EmptyFor(item.old_mask_tiles);
     layer->MaskGrid().Clear();
@@ -312,7 +313,7 @@ bool LayerMaskOps::Apply(Canvas& canvas, HistoryManager& history, int layer_id) 
     if (!Accepts(layer) || !layer->HasMask() || layer->Type() == LayerType::Folder) {
         return false;
     }
-    HistoryItem item = MaskItem(*layer, "Aplicar Máscara", true, false);
+    HistoryItem item = MaskItem(*layer, DRAW_UI_TEXT("Draw::UiText", "Aplicar Máscara"), true, false);
     item.old_mask_tiles = ShareAllTiles(layer->MaskGrid());
     item.new_mask_tiles = EmptyFor(item.old_mask_tiles);
 

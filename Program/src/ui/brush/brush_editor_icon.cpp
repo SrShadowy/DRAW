@@ -7,6 +7,7 @@
 #include "ui_brush_editor_dialog.h"
 #include "../shortcuts/shortcut_actions.hpp"
 #include "../shortcuts/shortcut_registry.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QFile>
 #include <QFileDialog>
@@ -100,7 +101,7 @@ bool BrushEditorDialog::ApplyToolbarShortcut() {
     if (const auto action = registry.Find(shortcut)) {
         QMessageBox::warning(this, tr("Atalho do pincel"),
                              tr("\"%1\" já é o atalho de \"%2\".")
-                                 .arg(typed, QString::fromUtf8(InfoOf(*action).label)));
+                                 .arg(typed, UiText::tr(InfoOf(*action).label)));
         return false;
     }
     const std::string own_id = preset_.id.empty() ? preset_.name : preset_.id;

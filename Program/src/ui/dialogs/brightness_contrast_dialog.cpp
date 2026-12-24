@@ -3,6 +3,8 @@
 #include "../theme/project/filter_modal_theme.hpp"
 #include "../main_window/startmain.h"
 #include "ui_brightness_contrast_dialog.h"
+#include "../common/ui_text.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 
 namespace Draw {
 
@@ -111,9 +113,9 @@ void BrightnessContrastDialog::OnOkClicked() {
     const int c = slider_contrast_->value();
 
     if (b != 0 || c != 0) {
-        canvas_widget_->ShowBusyOverlay("Aplicando...");
+        canvas_widget_->ShowBusyOverlay(UiText::tr("Aplicando..."));
         // Registra transação formal de histórico com snapshot prévio
-        auto tx = canvas_widget_->BeginTransaction("Filtro: Brilho/Contraste");
+        auto tx = canvas_widget_->BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Filtro: Brilho/Contraste"));
         tx.CaptureOldTiles(layer_->Id(), base_tiles_);
         tx.Commit();
         canvas_widget_->CoopSubmitTransaction(tx);

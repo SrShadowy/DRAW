@@ -4,6 +4,8 @@
 #include "../../net/coop_session.hpp"
 #include "ui_coop_host_dialog.h"
 #include "ui_coop_join_dialog.h"
+#include "../../core/base/ui_text_mark.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QApplication>
 #include <QClipboard>
@@ -23,11 +25,10 @@ namespace {
 constexpr int kMinPort = 1024;      // portas abaixo disso exigem administrador
 constexpr int kMaxPort = 65535;
 constexpr char kScopeNote[] =
-    "Sincronizam: pinceladas, camadas (novas, pastas, ordem, propriedades, mesclar e duplicar) "
-    "e Linework (traços vetoriais e suas ferramentas). Ainda não: balde, gradiente, transformar, "
-    "filtros e colar — ficam bloqueados durante a sala. Desfazer e refazer sincronizam.";
+    DRAW_UI_TEXT("Draw::UiText", "Sincronizam: pinceladas, balde, gradiente, transformar, liquify, filtros, colar, camadas, "
+    "Linework, desfazer e refazer. Ainda não: recortar o canvas.");
 constexpr char kFirewallNote[] =
-    "No Windows, permita o DRAW quando o Firewall perguntar, senão ninguém consegue entrar.";
+    DRAW_UI_TEXT("Draw::UiText", "No Windows, permita o DRAW quando o Firewall perguntar, senão ninguém consegue entrar.");
 
 // Corta por BYTES UTF-8 (limite do protocolo), sem partir um caractere ao meio.
 QString TruncateUtf8(QString text, size_t max_bytes) {
@@ -39,7 +40,7 @@ QString TruncateUtf8(QString text, size_t max_bytes) {
 
 QString ValidateNick(const QString& nick) {
     if (!Coop::IsValidNick(nick.toStdString())) {
-        return "Apelido inválido: use de 1 a 32 caracteres, sem quebras de linha.";
+        return UiText::tr("Apelido inválido: use de 1 a 32 caracteres, sem quebras de linha.");
     }
     return {};
 }
@@ -72,7 +73,7 @@ QString DefaultCoopNick() {
         nick = qEnvironmentVariable("USERNAME");
     }
     if (nick.isEmpty()) {
-        nick = "Artista";
+        nick = UiText::tr("Artista");
     }
     return TruncateUtf8(nick, Coop::kMaxNickBytes);
 }
@@ -83,23 +84,23 @@ QString DescribeRoomAddresses(uint16_t port) {
         lines << QString("%1   —   %2").arg(Coop::FormatHostPort(addr.ip, port), addr.label);
     }
     if (lines.isEmpty()) {
-        return "Nenhuma rede encontrada. Conecte-se à rede local ou a uma VPN (Tailscale, ZeroTier...).";
+        return UiText::tr("Nenhuma rede encontrada. Conecte-se à rede local ou a uma VPN (Tailscale, ZeroTier...).");
     }
     return lines.join('\n');
 }
 
 void ShowRoomAddressesDialog(QWidget* parent, uint16_t port) {
     QDialog dialog(parent);
-    dialog.setWindowTitle("Endereços da sala");
+    dialog.setWindowTitle(UiText::tr("Endereços da sala"));
     auto* layout = new QVBoxLayout(&dialog);
-    layout->addWidget(new QLabel("Passe um destes endereços para os amigos (use o da mesma rede/VPN):"));
+    layout->addWidget(new QLabel(UiText::tr("Passe um destes endereços para os amigos (use o da mesma rede/VPN):")));
     auto* list = new QLabel(DescribeRoomAddresses(port));
     list->setTextInteractionFlags(Qt::TextSelectableByMouse);
     list->setStyleSheet("font-family: monospace;");
     layout->addWidget(list);
     layout->addWidget(MakeNote(kFirewallNote));
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close);
-    auto* copy = buttons->addButton("Copiar o primeiro", QDialogButtonBox::ActionRole);
+    auto* copy = buttons->addButton(UiText::tr("Copiar o primeiro"), QDialogButtonBox::ActionRole);
     QObject::connect(copy, &QPushButton::clicked, [port]() {
         const auto addresses = Coop::DetectLocalAddresses();
         if (!addresses.empty()) {
@@ -119,7 +120,7 @@ CoopHostDialog::CoopHostDialog(const QString& default_nick, QWidget* parent)
     nick_ = ui_->editNick;
     nick_->setText(default_nick);
     room_ = ui_->editRoom;
-    room_->setText("Sala de " + default_nick);
+    room_->setText(UiText::tr("Sala de ") + default_nick);
     password_ = ui_->editPassword;
     port_ = ui_->spinPort;
     port_->setRange(kMinPort, kMaxPort);
@@ -133,12 +134,12 @@ CoopHostDialog::CoopHostDialog(const QString& default_nick, QWidget* parent)
     connect(port_, &QSpinBox::valueChanged, this, &CoopHostDialog::RefreshAddresses);
     RefreshAddresses();
 
-    ui_->labelFirewallNote->setText(kFirewallNote);
-    ui_->labelScopeNote->setText(kScopeNote);
+    ui_->labelFirewallNote->setText(UiText::tr(kFirewallNote));
+    ui_->labelScopeNote->setText(UiText::tr(kScopeNote));
     error_ = ui_->labelError;
     error_->hide();
 
-    ui_->buttonBox->button(QDialogButtonBox::Ok)->setText("Criar sala");
+    ui_->buttonBox->button(QDialogButtonBox::Ok)->setText(UiText::tr("Criar sala"));
     connect(ui_->buttonBox, &QDialogButtonBox::accepted, this, &CoopHostDialog::accept);
     connect(ui_->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 }
@@ -162,7 +163,7 @@ CoopHostRequest CoopHostDialog::Request() const {
 void CoopHostDialog::accept() {
     QString problem = ValidateNick(nick_->text().trimmed());
     if (problem.isEmpty() && password_->text().isEmpty()) {
-        problem = "Defina uma senha: a sala fica visível para toda a rede.";
+        problem = UiText::tr("Defina uma senha: a sala fica visível para toda a rede.");
     }
     ShowError(error_, problem);
     if (problem.isEmpty()) {
@@ -177,15 +178,15 @@ CoopJoinDialog::CoopJoinDialog(const QString& default_nick, const QString& last_
     address_ = ui_->editAddress;
     address_->setText(last_address);
     address_->setPlaceholderText(
-        QString("ex.: 100.101.102.103:%1 ou nome.ts.net").arg(Coop::kDefaultPort));
+        UiText::tr("ex.: 100.101.102.103:%1 ou nome.ts.net").arg(Coop::kDefaultPort));
     nick_ = ui_->editNick;
     nick_->setText(default_nick);
     password_ = ui_->editPassword;
-    ui_->labelScopeNote->setText(kScopeNote);
+    ui_->labelScopeNote->setText(UiText::tr(kScopeNote));
     error_ = ui_->labelError;
     error_->hide();
 
-    ui_->buttonBox->button(QDialogButtonBox::Ok)->setText("Entrar");
+    ui_->buttonBox->button(QDialogButtonBox::Ok)->setText(UiText::tr("Entrar"));
     connect(ui_->buttonBox, &QDialogButtonBox::accepted, this, &CoopJoinDialog::accept);
     connect(ui_->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 }
@@ -196,7 +197,7 @@ void CoopJoinDialog::accept() {
     CoopJoinRequest r;
     QString problem;
     if (!Coop::ParseHostPort(address_->text(), r.host, r.port)) {
-        problem = "Endereço inválido. Use IP, hostname ou IP:porta.";
+        problem = UiText::tr("Endereço inválido. Use IP, hostname ou IP:porta.");
     } else {
         problem = ValidateNick(nick_->text().trimmed());
     }

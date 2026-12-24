@@ -6,6 +6,7 @@
 // guarda o id do preset. Só interface e preferências: não muda pixels nem o coop.
 #include "../../core/base/tool_category.hpp"
 #include "../shortcuts/shortcut_actions.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QString>
 #include <array>
@@ -32,29 +33,29 @@ struct StripFixedTool {
 };
 
 inline constexpr StripFixedTool kStripFixedTools[] = {
-    {ToolCategory::Navigation, ToolId::Hand, "Navegação / Pan (Espaço)",
+    {ToolCategory::Navigation, ToolId::Hand, QT_TRANSLATE_NOOP("Draw::UiText", "Navegação / Pan (Espaço)"),
      {ShortcutAction::ToolHand}},
-    {ToolCategory::Move, ToolId::Move, "Mover Camada", {ShortcutAction::ToolMove}},
-    {ToolCategory::Selection, ToolId::SelectRect, "Seleção",
+    {ToolCategory::Move, ToolId::Move, QT_TRANSLATE_NOOP("Draw::UiText", "Mover Camada"), {ShortcutAction::ToolMove}},
+    {ToolCategory::Selection, ToolId::SelectRect, QT_TRANSLATE_NOOP("Draw::UiText", "Seleção"),
      {ShortcutAction::ToolSelectRect, ShortcutAction::ToolSelectLasso,
       ShortcutAction::ToolSelectWand}},
-    {ToolCategory::Eyedropper, ToolId::Eyedropper, "Conta-gotas",
+    {ToolCategory::Eyedropper, ToolId::Eyedropper, QT_TRANSLATE_NOOP("Draw::UiText", "Conta-gotas"),
      {ShortcutAction::ToolEyedropper}},
-    {ToolCategory::Pen, ToolId::Pen, "Caneta / Tinta", {ShortcutAction::ToolPen}},
-    {ToolCategory::Pencil, ToolId::Marker, "Lápis / Marcador", {ShortcutAction::ToolMarker}},
-    {ToolCategory::Brush, ToolId::Brush, "Pincel / Pintura", {ShortcutAction::ToolBrush}},
-    {ToolCategory::Airbrush, ToolId::Airbrush, "Aerógrafo", {ShortcutAction::ToolAirbrush}},
-    {ToolCategory::Blend, ToolId::Smudge, "Mistura / Borrão", {ShortcutAction::ToolSmudge}},
-    {ToolCategory::Eraser, ToolId::Eraser, "Borracha",
+    {ToolCategory::Pen, ToolId::Pen, QT_TRANSLATE_NOOP("Draw::UiText", "Caneta / Tinta"), {ShortcutAction::ToolPen}},
+    {ToolCategory::Pencil, ToolId::Marker, QT_TRANSLATE_NOOP("Draw::UiText", "Lápis / Marcador"), {ShortcutAction::ToolMarker}},
+    {ToolCategory::Brush, ToolId::Brush, QT_TRANSLATE_NOOP("Draw::UiText", "Pincel / Pintura"), {ShortcutAction::ToolBrush}},
+    {ToolCategory::Airbrush, ToolId::Airbrush, QT_TRANSLATE_NOOP("Draw::UiText", "Aerógrafo"), {ShortcutAction::ToolAirbrush}},
+    {ToolCategory::Blend, ToolId::Smudge, QT_TRANSLATE_NOOP("Draw::UiText", "Mistura / Borrão"), {ShortcutAction::ToolSmudge}},
+    {ToolCategory::Eraser, ToolId::Eraser, QT_TRANSLATE_NOOP("Draw::UiText", "Borracha"),
      {ShortcutAction::ToolEraser, ShortcutAction::ToggleEraser}},
-    {ToolCategory::Fill, ToolId::Bucket, "Balde / Preenchimento", {ShortcutAction::ToolBucket}},
-    {ToolCategory::Linework, ToolId::LineworkPen, "Linework (vetorial)",
+    {ToolCategory::Fill, ToolId::Bucket, QT_TRANSLATE_NOOP("Draw::UiText", "Balde / Preenchimento"), {ShortcutAction::ToolBucket}},
+    {ToolCategory::Linework, ToolId::LineworkPen, QT_TRANSLATE_NOOP("Draw::UiText", "Linework (vetorial)"),
      {ShortcutAction::ToolLineworkPen}},
-    {ToolCategory::Guide, ToolId::Ruler, "Régua / Guias de perspectiva",
+    {ToolCategory::Guide, ToolId::Ruler, QT_TRANSLATE_NOOP("Draw::UiText", "Régua / Guias de perspectiva"),
      {ShortcutAction::ToolRuler}},
-    {ToolCategory::Deform, ToolId::Liquify, "Liquify (deformar com o pincel)",
+    {ToolCategory::Deform, ToolId::Liquify, QT_TRANSLATE_NOOP("Draw::UiText", "Liquify (deformar com o pincel)"),
      {ShortcutAction::ToolLiquify}},
-    {ToolCategory::Shape, ToolId::Shape, "Formas (linha, retângulo, elipse)", {ShortcutAction::ToolShape}},
+    {ToolCategory::Shape, ToolId::Shape, QT_TRANSLATE_NOOP("Draw::UiText", "Formas (linha, retângulo, elipse)"), {ShortcutAction::ToolShape}},
 };
 
 // Dica completa: descrição + teclas ativas das ações acima, no idioma do teclado do usuário.

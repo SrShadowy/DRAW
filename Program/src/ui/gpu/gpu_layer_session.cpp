@@ -3,6 +3,7 @@
 #if QT_CONFIG(opengl)
 #include "gpu_stroke_view.hpp"
 #include "../../core/canvas/canvas.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QPainter>
 #include <algorithm>
@@ -43,29 +44,29 @@ bool LayerSession::MakeCurrent() { return context_ != nullptr && context_->MakeC
 QString LayerSession::Validate(const Canvas& canvas, int64_t tool_bytes, int64_t tool_side) const {
     Context* context = Context::Shared();
     if (!context) {
-        return QStringLiteral("sem aplicativo gráfico");
+        return UiText::tr("sem aplicativo gráfico");
     }
     if (!context->OnOwnThread()) {
-        return QStringLiteral("operação fora da thread da interface");
+        return UiText::tr("operação fora da thread da interface");
     }
     if (!context->MakeCurrent()) {
-        return QStringLiteral("OpenGL de mesa indisponível");
+        return UiText::tr("OpenGL de mesa indisponível");
     }
     const int32_t width = canvas.Width();
     const int32_t height = canvas.Height();
     const int max_side = context->MaxTextureSide();
     QString error;
     if (width <= 0 || height <= 0) {
-        error = QStringLiteral("folha sem área");
+        error = UiText::tr("folha sem área");
     } else if (width > max_side || height > max_side || tool_side > max_side) {
-        error = QStringLiteral("folha ou ferramenta acima do limite de textura da placa (%1 px)").arg(max_side);
+        error = UiText::tr("folha ou ferramenta acima do limite de textura da placa (%1 px)").arg(max_side);
     } else {
         const uint64_t view_bytes = Settings::TextureBytes(Front::View);
         const uint64_t bytes = static_cast<uint64_t>(width) * height * kBytesPerPixel +
                                static_cast<uint64_t>(tool_bytes) + view_bytes + stroke_view_->TextureBytes();
         const uint64_t budget = context->MemoryBudgetBytes();
         if (bytes > budget) {
-            error = QStringLiteral("a operação pede %1 MB de memória de vídeo (a vista já segura %2 MB), "
+            error = UiText::tr("a operação pede %1 MB de memória de vídeo (a vista já segura %2 MB), "
                                    "acima do teto único de %3 MB da placa")
                         .arg(bytes / kBytesPerMegabyte)
                         .arg(view_bytes / kBytesPerMegabyte)
@@ -82,7 +83,7 @@ QString LayerSession::Begin(const Canvas& canvas, SparseGrid& grid, int64_t tool
         return error;
     }
     if (!Attach()) {
-        return QStringLiteral("OpenGL de mesa indisponível");
+        return UiText::tr("OpenGL de mesa indisponível");
     }
     const int32_t width = canvas.Width();
     const int32_t height = canvas.Height();
@@ -91,7 +92,7 @@ QString LayerSession::Begin(const Canvas& canvas, SparseGrid& grid, int64_t tool
     sheet_h_ = height;
     if (!EnsureLayer()) {
         grid_ = nullptr;   // recusada: não há operação aberta (InSession)
-        return QStringLiteral("a placa recusou a textura da camada");
+        return UiText::tr("a placa recusou a textura da camada");
     }
     uploaded_.clear();
     before_ = grid.ShareTiles();

@@ -1,6 +1,7 @@
 #include "canvas_snapshot_view.hpp"
 #include "canvas_input_filter.hpp"
 #include "../theme/theme.hpp"
+#include "../common/ui_text.hpp"
 #include <QMouseEvent>
 #include <QPainter>
 #include <QTabletEvent>
@@ -11,7 +12,7 @@ CanvasSnapshotView::CanvasSnapshotView(QWidget* parent) : QWidget(parent) {
     setObjectName("CanvasSnapshotView");
     setCursor(Qt::PointingHandCursor);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    setToolTip("Clique para voltar a editar este documento");
+    setToolTip(UiText::tr("Clique para voltar a editar este documento"));
 }
 
 void CanvasSnapshotView::SetSnapshot(const QPixmap& snapshot) {

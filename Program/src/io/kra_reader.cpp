@@ -7,6 +7,7 @@
 #include "psd_layer_features.hpp"
 #include "zip_reader.hpp"
 #include "../core/base/logger.hpp"
+#include "../core/base/ui_text_mark.hpp"
 
 #include <algorithm>
 #include <fstream>
@@ -134,7 +135,7 @@ bool HasActiveStyles(const ZipArchive& zip) {
 
 void NoteStyle(const KraNode& node, bool styles_active, DrawLoadReport* report) {
     if (styles_active && report != nullptr && !AttrStr(node, "layerstyle").empty()) {
-        report->unsupported_items.push_back(AttrStr(node, "name", "sem nome") + " (estilo de camada)");
+        report->unsupported_items.push_back(AttrStr(node, "name", TranslateUiText("Draw::UiText", "sem nome").c_str()) + TranslateUiText("Draw::UiText", " (estilo de camada)"));
     }
 }
 
@@ -162,7 +163,7 @@ void ApplyTransparencyMask(const KraNode& node,
 
 void NoteUnsupported(const KraNode& node, const std::string& nodetype, DrawLoadReport* report) {
     if (report != nullptr) {
-        report->unsupported_items.push_back(AttrStr(node, "name", "sem nome") + " (" + KraNodeKindLabel(nodetype) + ")");
+        report->unsupported_items.push_back(AttrStr(node, "name", TranslateUiText("Draw::UiText", "sem nome").c_str()) + " (" + KraNodeKindLabel(nodetype) + ")");
     }
 }
 
@@ -207,7 +208,7 @@ void GatherClippingBase(Canvas& canvas, int parent_folder_id) {
     if (bases < 2) {
         return;
     }
-    auto folder = std::make_shared<Layer>("Base do recorte", LayerType::Folder);
+    auto folder = std::make_shared<Layer>(TranslateUiText("Draw::UiText", "Base do recorte"), LayerType::Folder);
     folder->SetId(canvas.NextLayerId());
     folder->SetParentFolderId(parent_folder_id);
     for (Layer* layer : below) {
@@ -234,7 +235,7 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
             if (const KraNode* child_layers = FindChildByTag(node, "layers")) {
                 ImportKraLayersBottomToTop(*child_layers, zip, doc_name, doc_cs, styles_active, folder_id, canvas, report);
             }
-            auto folder = std::make_shared<Layer>(AttrStr(node, "name", "Pasta"), LayerType::Folder);
+            auto folder = std::make_shared<Layer>(AttrStr(node, "name", TranslateUiText("Draw::UiText", "Pasta").c_str()), LayerType::Folder);
             folder->SetId(folder_id);
             folder->SetParentFolderId(parent_folder_id);
             folder->SetOpacity(static_cast<float>(AttrInt(node, "opacity", kMaxAlpha)) / static_cast<float>(kMaxAlpha));
@@ -263,7 +264,7 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
         if (InheritsAlpha(node)) {
             GatherClippingBase(canvas, parent_folder_id);
         }
-        LayerPtr layer = canvas.AddLayer(AttrStr(node, "name", "Camada"));
+        LayerPtr layer = canvas.AddLayer(AttrStr(node, "name", TranslateUiText("Draw::UiText", "Camada").c_str()));
         layer->SetParentFolderId(parent_folder_id);
         layer->SetOpacity(static_cast<float>(AttrInt(node, "opacity", kMaxAlpha)) / static_cast<float>(kMaxAlpha));
         layer->SetVisible(AttrInt(node, "visible", 1) != 0);
@@ -276,7 +277,7 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
         const KraColorSpace layer_cs = cs_name.empty() ? doc_cs : ParseKraColorSpace(cs_name);
         if (layer_cs == KraColorSpace::Unsupported) {
             if (report != nullptr) {
-                report->unsupported_items.push_back(layer->Name() + " (cores em um formato que o DRAW não lê)");
+                report->unsupported_items.push_back(layer->Name() + TranslateUiText("Draw::UiText", " (cores em um formato que o DRAW não lê)"));
             }
         } else if (!LoadKraPixels(node, zip, doc_name, layer_cs, false, canvas, layer->Grid())) {
             NoteDamaged(layer->Name(), "camada", report);
@@ -353,7 +354,7 @@ Status KraReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas,
                                    report);
     }
     if (out_canvas.LayerCount() == 0) {
-        out_canvas.AddLayer("Camada 1");
+        out_canvas.AddLayer(TranslateUiText("Draw::UiText", "Camada 1"));
     }
 
     out_canvas.SetActiveLayerIndex(out_canvas.LayerCount() - 1);

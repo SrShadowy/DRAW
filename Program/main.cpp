@@ -1,6 +1,7 @@
 #include "src/ui/main_window/startmain.h"
 #include "src/cli/app_cli_runner.hpp"
 #include "src/ui/common/app_appearance.hpp"
+#include "src/ui/common/app_language.hpp"
 #include "src/ui/gpu/gpu_surface_setup.hpp"
 #include "src/ui/document/document_controller.hpp"
 #include "src/ui/qt_bridge/qt_logger_bridge.hpp"
@@ -11,6 +12,7 @@
 #include "src/brush/brush_tip.hpp"
 #include "src/core/base/logger.hpp"
 #include "src/net/coop_protocol.hpp"
+#include "src/ui/common/ui_text.hpp"
 #include <QApplication>
 #include <QFile>
 #include <QMessageBox>
@@ -25,11 +27,10 @@ void NotifyThemeSyntaxWarningIfNeeded(StartMain& window, const Draw::ThemeLoadRe
         return;
     }
     QTimer::singleShot(0, &window, [&window, result]() {
-        const QString msg = QStringLiteral(
-            "Não foi possível carregar o arquivo de tema:\n%1\n\n%2\n\n"
+        const QString msg = Draw::UiText::tr("Não foi possível carregar o arquivo de tema:\n%1\n\n%2\n\n"
             "As alterações inválidas foram ignoradas e o tema padrão foi mantido.")
             .arg(result.file_path, result.FormattedSummary());
-        QMessageBox::warning(&window, QStringLiteral("Erro de Sintaxe no Tema (.theme)"), msg);
+        QMessageBox::warning(&window, Draw::UiText::tr("Erro de Sintaxe no Tema (.theme)"), msg);
     });
 }
 
@@ -54,6 +55,7 @@ int main(int argc, char *argv[])
     QApplication a(argc, argv);
     QApplication::setApplicationVersion(QString::fromLatin1(DRAW_APP_VERSION));
     Draw::InstallAppAppearance();
+    Draw::InstallSavedUiLanguage();
 
     Draw::QtLoggerBridge::Install();
     Draw::BrushManager::SetConfigDirectory(

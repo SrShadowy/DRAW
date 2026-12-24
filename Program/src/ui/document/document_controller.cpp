@@ -6,6 +6,8 @@
 #include "../../core/base/logger.hpp"
 #include "save_format_warnings.hpp"
 #include "open_warnings.hpp"
+#include "untitled_title.hpp"
+#include "../common/ui_text.hpp"
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QPushButton>
@@ -29,7 +31,7 @@ void DocumentController::NewFile(StartMain& window) {
     new_can->SetPaperColor(Color32(bg.red(), bg.green(), bg.blue(), bg.alpha()));
     new_can->SetModified(false);
 
-    QString title = QString("Sem título-%1.draw").arg(window.docs_.size() + 1);
+    QString title = UntitledTitle(window.docs_.size() + 1);
     window.docs_.push_back({new_can, title, "", false});
 
     int new_idx = window.doc_tabs_->addTab(title);
@@ -38,16 +40,16 @@ void DocumentController::NewFile(StartMain& window) {
 }
 
 void DocumentController::OpenFile(StartMain& window) {
-    QString filter = "Todos os Formatos Suportados (*.draw *.sai *.sai2 *.psd *.kra *.png *.jpg *.jpeg *.bmp *.webp);;"
+    QString filter = UiText::tr("Todos os Formatos Suportados (*.draw *.sai *.sai2 *.psd *.kra *.png *.jpg *.jpeg *.bmp *.webp);;"
                      "DRAW Nativo (*.draw);;"
                      "Adobe Photoshop (*.psd);;"
                      "Krita (*.kra);;"
                      "Paint Tool SAI 2 (*.sai2);;"
                      "Paint Tool SAI 1 (*.sai);;"
                      "Imagens Raster (*.png *.jpg *.jpeg *.bmp *.webp);;"
-                     "Todos os Arquivos (*.*)";
+                     "Todos os Arquivos (*.*)");
 
-    QString path = QFileDialog::getOpenFileName(&window, "Abrir Arquivo", "", filter);
+    QString path = QFileDialog::getOpenFileName(&window, UiText::tr("Abrir Arquivo"), "", filter);
     if (path.isEmpty()) {
         return;
     }
@@ -62,7 +64,7 @@ void DocumentController::OpenCanvasAsDocument(StartMain& window, std::shared_ptr
     // Uma aba "Sem titulo" vazia e intocada e substituida em vez de ficar sobrando.
     if (window.docs_.size() == 1 && window.docs_[0].file_path.isEmpty() &&
         !window.docs_[0].is_modified && window.docs_[0].canvas && !window.docs_[0].canvas->IsModified() &&
-        window.docs_[0].title.startsWith("Sem título")) {
+        IsUntitledTitle(window.docs_[0].title)) {
         FloatingCanvasController::ForgetDocument(window, 0);   // F11b: nao orfanar a janela dela
         window.docs_[0] = {canvas, title, path, false};
         window.OnTabChanged(0);
@@ -91,13 +93,13 @@ bool DocumentController::OpenFilePath(StartMain& window, const QString& path) {
     }
 
     LOG_ERROR("UI", "Falha ao abrir ou decodificar arquivo '{}'", path.toStdString());
-    QMessageBox::critical(&window, "Erro ao Abrir", "Não foi possível decodificar o arquivo:\n" + path);
+    QMessageBox::critical(&window, UiText::tr("Erro ao Abrir"), UiText::tr("Não foi possível decodificar o arquivo:\n") + path);
     return false;
 }
 
 void DocumentController::ImportImage(StartMain& window) {
-    QString filter = "Imagens Raster (*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff);;Todos (*.*)";
-    QString path = QFileDialog::getOpenFileName(&window, "Importar Imagem como Nova Camada", "", filter);
+    QString filter = UiText::tr("Imagens Raster (*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff);;Todos (*.*)");
+    QString path = QFileDialog::getOpenFileName(&window, UiText::tr("Importar Imagem como Nova Camada"), "", filter);
     if (path.isEmpty()) {
         return;
     }
@@ -113,7 +115,7 @@ bool DocumentController::ImportImageAsLayer(StartMain& window, const QString& pa
     }
     QImage img(path);
     if (img.isNull()) {
-        QMessageBox::warning(&window, "Importar Imagem", "Não foi possível carregar a imagem:\n" + path);
+        QMessageBox::warning(&window, UiText::tr("Importar Imagem"), UiText::tr("Não foi possível carregar a imagem:\n") + path);
         return false;
     }
 
@@ -177,7 +179,7 @@ bool DocumentController::SaveFile(StartMain& window, int doc_index) {
     }
 
     auto& doc = window.docs_[idx];
-    if (doc.file_path.isEmpty() || doc.title.startsWith("Sem título") || doc.title.startsWith("untitled")) {
+    if (doc.file_path.isEmpty() || IsUntitledTitle(doc.title)) {
         return SaveFileAs(window, idx);
     }
     // Aberto de um formato que o DRAW só lê (.kra, .sai, .webp): escolher onde salvar.
@@ -213,8 +215,8 @@ bool DocumentController::SaveFileAs(StartMain& window, int doc_index) {
     QString base = doc.file_path.isEmpty() ? doc.title.section(' ', 0, 0) : QFileInfo(doc.file_path).baseName();
     QString def_name = QFileInfo(base).baseName() + ".draw";
 
-    QString filter = "DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;SAI 2 Canvas (*.sai2);;Todos (*.*)";
-    QString path = QFileDialog::getSaveFileName(&window, "Salvar Como", def_name, filter);
+    QString filter = UiText::tr("DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;SAI 2 Canvas (*.sai2);;Todos (*.*)");
+    QString path = QFileDialog::getSaveFileName(&window, UiText::tr("Salvar Como"), def_name, filter);
     if (path.isEmpty()) {
         return false;
     }
@@ -236,7 +238,7 @@ bool DocumentController::SaveFileAs(StartMain& window, int doc_index) {
         return true;
     }
 
-    QMessageBox::critical(&window, "Erro ao Salvar", "Falha ao gravar arquivo.");
+    QMessageBox::critical(&window, UiText::tr("Erro ao Salvar"), UiText::tr("Falha ao gravar arquivo."));
     return false;
 }
 
@@ -263,17 +265,17 @@ bool DocumentController::PromptSaveIfModified(StartMain& window, int doc_index) 
 
     QString name = doc.title;
     if (name.isEmpty()) {
-        name = "Sem título";
+        name = UiText::tr("Sem título");
     }
 
     QMessageBox box(&window);
-    box.setWindowTitle("Salvar Alterações");
-    box.setText(QString("O documento \"%1\" foi alterado.\nDeseja salvar as alterações antes de fechar?").arg(name));
+    box.setWindowTitle(UiText::tr("Salvar Alterações"));
+    box.setText(UiText::tr("O documento \"%1\" foi alterado.\nDeseja salvar as alterações antes de fechar?").arg(name));
     box.setIcon(QMessageBox::Question);
 
-    QPushButton* btn_save = box.addButton("Salvar", QMessageBox::AcceptRole);
-    QPushButton* btn_discard = box.addButton("Não Salvar", QMessageBox::DestructiveRole);
-    QPushButton* btn_cancel = box.addButton("Cancelar", QMessageBox::RejectRole);
+    QPushButton* btn_save = box.addButton(UiText::tr("Salvar"), QMessageBox::AcceptRole);
+    QPushButton* btn_discard = box.addButton(UiText::tr("Não Salvar"), QMessageBox::DestructiveRole);
+    QPushButton* btn_cancel = box.addButton(UiText::tr("Cancelar"), QMessageBox::RejectRole);
     box.setDefaultButton(btn_save);
 
     box.exec();
@@ -312,8 +314,8 @@ void DocumentController::CheckRecoverySession(StartMain& window) {
         return;
     }
 
-    auto res = QMessageBox::question(&window, "Recuperação de Documentos",
-        QString("O DRAW detectou %1 documento(s) não salvo(s) de uma sessão anterior interrompida.\n\nDeseja recuperá-los agora?")
+    auto res = QMessageBox::question(&window, UiText::tr("Recuperação de Documentos"),
+        UiText::tr("O DRAW detectou %1 documento(s) não salvo(s) de uma sessão anterior interrompida.\n\nDeseja recuperá-los agora?")
             .arg(items.size()),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
 
@@ -322,7 +324,7 @@ void DocumentController::CheckRecoverySession(StartMain& window) {
             if (OpenFilePath(window, item.autosave_path)) {
                 if (!window.docs_.empty()) {
                     auto& doc = window.docs_.back();
-                    doc.title = "[Recuperado] " + item.title;
+                    doc.title = UiText::tr("[Recuperado] ") + item.title;
                     doc.file_path = item.original_path;
                     doc.is_modified = true;
                     if (doc.canvas) {

@@ -5,6 +5,8 @@
 #include "../main_window/startmain.h"
 #include "../dialogs/new_canvas_dialog.hpp"
 #include "../canvas/canvas_selection_handler.hpp"
+#include "../../core/base/ui_text_mark.hpp"
+#include "../common/ui_text.hpp"
 #include <QMessageBox>
 #include <QStatusBar>
 #include <QStringList>
@@ -26,8 +28,8 @@ void DocumentController::ResizeCanvas(StartMain& window) {
     }
     const bool in_room = canvas_widget->CoopInSession();
     if (in_room && !canvas_widget->CoopCanResize()) {
-        QMessageBox::information(&window, "Tamanho do Canvas",
-                                 "Na sala, só o anfitrião muda o tamanho do canvas.");
+        QMessageBox::information(&window, UiText::tr("Tamanho do Canvas"),
+                                 UiText::tr("Na sala, só o anfitrião muda o tamanho do canvas."));
         return;
     }
     // Um Ctrl+T aberto guarda a posição no canvas antigo: vira o passo dele antes da mudança.
@@ -47,15 +49,15 @@ void DocumentController::ResizeCanvas(StartMain& window) {
     const bool shrinking = new_width < canvas->Width() || new_height < canvas->Height();
     QStringList warnings;
     if (shrinking) {
-        warnings << "Diminuir o canvas descarta em definitivo o conteúdo que ficar fora dos novos limites.";
+        warnings << UiText::tr("Diminuir o canvas descarta em definitivo o conteúdo que ficar fora dos novos limites.");
     }
     if (in_room) {
-        warnings << "Todos na sala recebem o canvas novo. O desfazer de todos recomeça vazio, e a mudança não "
-                    "pode ser desfeita com Ctrl+Z.";
+        warnings << UiText::tr("Todos na sala recebem o canvas novo. O desfazer de todos recomeça vazio, e a mudança não "
+                    "pode ser desfeita com Ctrl+Z.");
     }
     if (!warnings.isEmpty()) {
         const auto answer = QMessageBox::warning(
-            &window, "Tamanho do Canvas", warnings.join("\n\n") + "\n\nContinuar?",
+            &window, UiText::tr("Tamanho do Canvas"), warnings.join("\n\n") + UiText::tr("\n\nContinuar?"),
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
         if (answer != QMessageBox::Yes) {
             return;
@@ -70,17 +72,17 @@ namespace {
 const char* OrientationName(CanvasOrientation op) {
     switch (op) {
     case CanvasOrientation::RotateCw:
-        return "Girar Canvas 90° Horário";
+        return DRAW_UI_TEXT("Draw::UiText", "Girar Canvas 90° Horário");
     case CanvasOrientation::RotateCcw:
-        return "Girar Canvas 90° Anti-horário";
+        return DRAW_UI_TEXT("Draw::UiText", "Girar Canvas 90° Anti-horário");
     case CanvasOrientation::Rotate180:
-        return "Girar Canvas 180°";
+        return DRAW_UI_TEXT("Draw::UiText", "Girar Canvas 180°");
     case CanvasOrientation::FlipHorizontal:
-        return "Espelhar Canvas na Horizontal";
+        return DRAW_UI_TEXT("Draw::UiText", "Espelhar Canvas na Horizontal");
     case CanvasOrientation::FlipVertical:
-        return "Espelhar Canvas na Vertical";
+        return DRAW_UI_TEXT("Draw::UiText", "Espelhar Canvas na Vertical");
     }
-    return "Girar Canvas";
+    return DRAW_UI_TEXT("Draw::UiText", "Girar Canvas");
 }
 
 // Quanto tempo o aviso "só na sua tela" fica na barra de status.
@@ -121,7 +123,7 @@ void DocumentController::ReorientCanvas(StartMain& window, CanvasOrientation op)
     // Na sala do coop: só na tela de quem aplicou (a vista), sem mudar a folha nem avisar a sala.
     if (canvas_widget->CoopInSession()) {
         ApplyAsLocalView(*canvas_widget, op);
-        window.statusBar()->showMessage(QString(OrientationName(op)) + " — na sala, só na sua tela.",
+        window.statusBar()->showMessage(UiText::tr(OrientationName(op)) + UiText::tr(" — na sala, só na sua tela."),
                                         kLocalViewNoticeMs);
         return;
     }

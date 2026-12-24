@@ -1,6 +1,7 @@
 #include "layer_mask_actions.hpp"
 #include "layer_panel_widget.hpp"
 #include "../../core/layers/layer_mask.hpp"
+#include "../common/ui_text.hpp"
 #include <QMenu>
 
 namespace Draw {
@@ -110,59 +111,59 @@ void LayerMaskActions::AddMenuActions(QMenu& menu, LayerPanelWidget& panel, Canv
         return;
     }
     menu.addSeparator();
-    QMenu* sub = menu.addMenu(layer->Type() == LayerType::Folder ? "Máscara de Pasta" : "Máscara de Camada");
+    QMenu* sub = menu.addMenu(layer->Type() == LayerType::Folder ? UiText::tr("Máscara de Pasta") : UiText::tr("Máscara de Camada"));
     const bool accepts = LayerMaskOps::Accepts(layer);
     const bool has_selection = canvas.GetSelection().HasSelection();
-    const auto add = [&](const char* text, bool enabled, auto action) {
+    const auto add = [&](const QString& text, bool enabled, auto action) {
         QAction* item = sub->addAction(text, &panel, std::move(action));
         item->setEnabled(enabled);
         return item;
     };
-    const auto add_operation = [&](const char* text, bool enabled, Operation operation) {
+    const auto add_operation = [&](const QString& text, bool enabled, Operation operation) {
         add(text, enabled, [&panel, &canvas, history, layer, operation]() {
             Run(panel, canvas, history, layer, operation);
         });
     };
 
     if (!layer->HasMask()) {
-        add("Criar Mostrando Tudo", accepts, [&panel, &canvas, history, layer]() { Add(panel, canvas, history, layer); });
-        add("Criar Escondendo Tudo", accepts,
+        add(UiText::tr("Criar Mostrando Tudo"), accepts, [&panel, &canvas, history, layer]() { Add(panel, canvas, history, layer); });
+        add(UiText::tr("Criar Escondendo Tudo"), accepts,
             [&panel, &canvas, history, layer]() { AddHidingAll(panel, canvas, history, layer); });
-        add_operation("Criar da Seleção", accepts && has_selection, &LayerMaskOps::AddFromSelection);
+        add_operation(UiText::tr("Criar da Seleção"), accepts && has_selection, &LayerMaskOps::AddFromSelection);
         return;
     }
 
-    const auto add_toggle = [&](const char* text, bool on, bool enabled, auto action) {
+    const auto add_toggle = [&](const QString& text, bool on, bool enabled, auto action) {
         QAction* item = add(text, enabled, std::move(action));
         item->setCheckable(true);
         item->setChecked(on);
     };
-    add_toggle("Pintar na Máscara", layer->PaintsOnMask(), true,
+    add_toggle(UiText::tr("Pintar na Máscara"), layer->PaintsOnMask(), true,
                [&panel, layer]() { SetPaintTarget(panel, layer, !layer->PaintsOnMask()); });
     if (const auto& is_on = panel.MaskHooks().is_view_on; is_on && canvas.ActiveLayer() == layer) {
         const bool painting = layer->PaintsOnMask();
-        for (const auto& [text, view] : {std::pair{"Mostrar em Vermelho no Desenho", MaskView::Tint},
-                                         std::pair{"Ver Só a Máscara", MaskView::OnlyMask}}) {
+        for (const auto& [text, view] : {std::pair{UiText::tr("Mostrar em Vermelho no Desenho"), MaskView::Tint},
+                                         std::pair{UiText::tr("Ver Só a Máscara"), MaskView::OnlyMask}}) {
             const bool shown = painting && is_on(view);
             add_toggle(text, shown, true, [&panel, layer, view, shown]() { SetView(panel, layer, view, !shown); });
         }
     }
     sub->addSeparator();
-    add_operation(layer->IsMaskActive() ? "Desativar" : "Ativar", accepts,
+    add_operation(layer->IsMaskActive() ? UiText::tr("Desativar") : UiText::tr("Ativar"), accepts,
                   layer->IsMaskActive() ? &LayerMaskOps::Deactivate : &LayerMaskOps::Activate);
-    add_operation("Inverter", accepts, &LayerMaskOps::Invert);
-    add_operation("Esconder a Seleção", accepts && has_selection, &LayerMaskOps::HideSelection);
-    add_operation("Mostrar a Seleção", accepts && has_selection, &LayerMaskOps::RevealSelection);
+    add_operation(UiText::tr("Inverter"), accepts, &LayerMaskOps::Invert);
+    add_operation(UiText::tr("Esconder a Seleção"), accepts && has_selection, &LayerMaskOps::HideSelection);
+    add_operation(UiText::tr("Mostrar a Seleção"), accepts && has_selection, &LayerMaskOps::RevealSelection);
     if (panel.MaskHooks().select) {
-        add("Selecionar o que Aparece", true, [&panel, &canvas, layer]() {
+        add(UiText::tr("Selecionar o que Aparece"), true, [&panel, &canvas, layer]() {
             panel.MaskHooks().select(LayerMaskOps::ShownSelection(canvas, *layer));
         });
     }
     sub->addSeparator();
     if (layer->Type() != LayerType::Folder) {   // pasta não tem pixels onde unir
-        add_operation("Aplicar (Unir à Camada)", accepts, &LayerMaskOps::Apply);
+        add_operation(UiText::tr("Aplicar (Unir à Camada)"), accepts, &LayerMaskOps::Apply);
     }
-    add_operation("Excluir", accepts, &LayerMaskOps::Remove);
+    add_operation(UiText::tr("Excluir"), accepts, &LayerMaskOps::Remove);
 }
 
 } // namespace Draw

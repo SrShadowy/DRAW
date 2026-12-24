@@ -1,6 +1,7 @@
 #include "coop_authority.hpp"
 
 #include "../core/tiles/sparse_grid.hpp"
+#include "../core/base/ui_text_mark.hpp"
 
 #include <algorithm>
 
@@ -288,7 +289,7 @@ std::optional<LayerOpMsg> CoopAuthority::AddLayer(uint16_t peer, const LayerOpRe
     const std::string name = request.name.empty()
         ? (request.layer_type == LayerType::VectorLinework
                ? "Linework " + std::to_string(canvas_.LayerCount() + 1)
-               : "Camada " + std::to_string(canvas_.LayerCount() + 1))
+               : TranslateUiText("Draw::UiText", "Camada ") + std::to_string(canvas_.LayerCount() + 1))
         : request.name;
     auto layer = std::make_shared<Layer>(name, request.layer_type);
     const int id = canvas_.NextLayerId();

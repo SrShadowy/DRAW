@@ -1,6 +1,7 @@
 // CoopHost: heartbeat, Ping/Pong e telemetria de RTT (F14). Separado de coop_host.cpp (teto G5).
 
 #include "coop_host.hpp"
+#include "net_text.hpp"
 
 namespace Draw::Coop {
 
@@ -18,11 +19,11 @@ void CoopHost::HandlePong(Peer& peer, const Frame& frame) {
     if (rtt >= config_.timeouts.slow_rtt_ms) {
         peer.net_degraded = true;
         emit networkNotice(NetworkNoticeKind::Slow,
-                           QString("Conexão lenta com %1 (%2 ms)").arg(nick).arg(rtt), -1);
+                           NetText::tr("Conexão lenta com %1 (%2 ms)").arg(nick).arg(rtt), -1);
     } else if (peer.net_degraded) {
         peer.net_degraded = false;
         emit networkNotice(NetworkNoticeKind::Ok,
-                           QString("Conexão com %1 normalizada (%2 ms)").arg(nick).arg(rtt), -1);
+                           NetText::tr("Conexão com %1 normalizada (%2 ms)").arg(nick).arg(rtt), -1);
     }
 }
 
@@ -78,11 +79,11 @@ void CoopHost::OnHeartbeat() {
                 constexpr int kMsPerSec = 1000;
                 const int secs = static_cast<int>(idle_ms / kMsPerSec);
                 emit networkNotice(NetworkNoticeKind::Unstable,
-                                   QString("Conexão de %1 instável (%2s)...").arg(nick).arg(secs), -1);
+                                   NetText::tr("Conexão de %1 instável (%2s)...").arg(nick).arg(secs), -1);
             } else if (peer.conn->BytesToWrite() >= static_cast<qint64>(kBackpressureWarningBytes)) {
                 peer.net_degraded = true;
                 emit networkNotice(NetworkNoticeKind::Slow,
-                                   QString("Envio lento para %1...").arg(nick), -1);
+                                   NetText::tr("Envio lento para %1...").arg(nick), -1);
             }
             SendPingProbe(peer);
         }

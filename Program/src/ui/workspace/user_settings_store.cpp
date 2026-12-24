@@ -323,6 +323,7 @@ void UserSettingsStore::UpdateCoopIdentity(const std::string& nick,
 void UserSettingsStore::ResetToDefaults() {
     const std::string nick = settings_.coop_nick;
     const std::string address = settings_.coop_last_address;
+    const UiLanguage language = settings_.language;
     const BucketSettings bucket = settings_.bucket;
     const BucketSettings wand = settings_.wand;
     PaletteData palette = std::move(settings_.palette);
@@ -340,6 +341,7 @@ void UserSettingsStore::ResetToDefaults() {
     settings_.recent_brushes = std::move(recent_brushes);   // F40b
     settings_.favorites = std::move(favorites);         // F34c: atalhos do usuário
     settings_.strip_order = std::move(strip_order);     // F34e: a barra como o usuário deixou
+    settings_.language = language;   // voltar aos padrões não pode trocar a língua de quem está lendo
     // Identidade do Coop nao e "preferencia de fabrica": preserva o que o usuario digitou.
     settings_.coop_nick = nick;
     settings_.coop_last_address = address;

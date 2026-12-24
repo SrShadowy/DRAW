@@ -3,6 +3,8 @@
 #include "../theme/project/filter_modal_theme.hpp"
 #include "../main_window/startmain.h"
 #include "ui_gaussian_blur_dialog.h"
+#include "../common/ui_text.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <QThreadPool>
 
 namespace Draw {
@@ -132,7 +134,7 @@ void GaussianBlurDialog::DispatchWorker(float radius) {
     worker_running_ = true;
     has_pending_radius_ = false;
     const uint64_t token = ++generation_counter_;
-    canvas_widget_->ShowBusyOverlay("Aplicando...");
+    canvas_widget_->ShowBusyOverlay(UiText::tr("Aplicando..."));
 
     auto canvas = canvas_;
     auto base_tiles = base_tiles_;
@@ -254,7 +256,7 @@ void GaussianBlurDialog::OnOkClicked() {
             canvas_widget_->update();
         }
 
-        auto tx = canvas_widget_->BeginTransaction("Filtro: Desfoque Gaussiano");
+        auto tx = canvas_widget_->BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Filtro: Desfoque Gaussiano"));
         tx.CaptureOldTiles(layer_->Id(), *base_tiles_);
         tx.Commit();
         canvas_widget_->CoopSubmitTransaction(tx);

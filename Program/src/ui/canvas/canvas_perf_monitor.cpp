@@ -3,6 +3,8 @@
 #include "../../core/layers/layer.hpp"
 #include "../gpu/gpu_memory_policy.hpp"
 #include "../gpu/gpu_status.hpp"
+#include "../../core/base/ui_text_mark.hpp"
+#include "../common/ui_text.hpp"
 #include <QPainter>
 #include <QFont>
 #include <QColor>
@@ -200,15 +202,15 @@ std::string CanvasPerfMonitor::DetectBottleneck() const {
     const double avg_comp = AvgCompositeMs();
 
     if (avg_dab > 5.0 && avg_dab >= avg_comp) {
-        return "Gargalo: Dab";
+        return DRAW_UI_TEXT("Draw::UiText", "Gargalo: Dab");
     }
     if (avg_comp > 8.0) {
-        return "Gargalo: Composite";
+        return DRAW_UI_TEXT("Draw::UiText", "Gargalo: Composite");
     }
     if (smoothed_fps_ > 0.1 && smoothed_fps_ < 45.0 && last_paint_ms_ > 12.0) {
-        return "Gargalo: Paint";
+        return DRAW_UI_TEXT("Draw::UiText", "Gargalo: Paint");
     }
-    return "OK (fluido)";
+    return DRAW_UI_TEXT("Draw::UiText", "OK (fluido)");
 }
 
 void CanvasPerfMonitor::DrawOverlay(QPainter& painter, int widget_w, int widget_h,
@@ -245,7 +247,7 @@ void CanvasPerfMonitor::DrawOverlay(QPainter& painter, int widget_w, int widget_
 
     painter.setPen(fps_color);
     if (fps <= 0.1) {
-        painter.drawText(text_x, text_y, "FPS: 0.0 (Repouso)");
+        painter.drawText(text_x, text_y, UiText::tr("FPS: 0.0 (Repouso)"));
     } else {
         painter.drawText(text_x, text_y, QString("FPS: %1").arg(fps, 0, 'f', 1));
     }
@@ -253,13 +255,13 @@ void CanvasPerfMonitor::DrawOverlay(QPainter& painter, int widget_w, int widget_
     text_y += kLineH;
     painter.setPen(QColor(220, 225, 235));
     painter.drawText(text_x, text_y,
-                     QString("Dab:  %1 ms (méd: %2)")
+                     UiText::tr("Dab:  %1 ms (méd: %2)")
                          .arg(last_dab_ms_, 0, 'f', 2)
                          .arg(AvgDabMs(), 0, 'f', 2));
 
     text_y += kLineH;
     painter.drawText(text_x, text_y,
-                     QString("Comp: %1 ms (%2 ladr.)")
+                     UiText::tr("Comp: %1 ms (%2 ladr.)")
                          .arg(last_composite_ms_, 0, 'f', 2)
                          .arg(last_dirty_tiles_));
 
@@ -285,7 +287,7 @@ void CanvasPerfMonitor::DrawOverlay(QPainter& painter, int widget_w, int widget_
 
     text_y += kLineH;
     painter.drawText(text_x, text_y,
-                     QString("env %1+%2 · lido %3 MB · vídeo %4 MB")
+                     UiText::tr("env %1+%2 · lido %3 MB · vídeo %4 MB")
                          .arg(gpu.view_tiles_uploaded)
                          .arg(gpu.stamp_tiles_uploaded)
                          .arg(gpu.readback_bytes / Gpu::kBytesPerMegabyte)
@@ -295,7 +297,7 @@ void CanvasPerfMonitor::DrawOverlay(QPainter& painter, int widget_w, int widget_
     const std::string bottleneck = DetectBottleneck();
     const QColor b_color = (bottleneck == "OK (fluido)") ? QColor(80, 220, 120) : QColor(255, 140, 60);
     painter.setPen(b_color);
-    painter.drawText(text_x, text_y, QString::fromStdString(bottleneck));
+    painter.drawText(text_x, text_y, UiText::FromEngine(bottleneck));
 
     text_y += kLineH;
     size_t active_tiles = 0;
@@ -324,19 +326,19 @@ void CanvasPerfMonitor::DrawOverlay(QPainter& painter, int widget_w, int widget_
         QString net_text;
         if (coop_stalled_) {
             net_color = QColor(240, 70, 70);
-            net_text = "Rede: instável (sem resp.)";
+            net_text = UiText::tr("Rede: instável (sem resp.)");
         } else if (coop_rtt_ms_ < 0) {
             net_text = (coop_peer_count_ <= 1)
-                ? QString("Rede: aguardando peer...")
-                : QString("Rede: medindo... (%1p)").arg(coop_peer_count_);
+                ? UiText::tr("Rede: aguardando peer...")
+                : UiText::tr("Rede: medindo... (%1p)").arg(coop_peer_count_);
         } else {
             net_color = (coop_rtt_ms_ < kNetGoodRttMs) ? QColor(70, 230, 110)
                       : (coop_rtt_ms_ < kNetSlowRttMs) ? QColor(240, 200, 60)
                                                        : QColor(240, 70, 70);
             if (coop_sync_ms_ >= 0) {
-                net_text = QString("Rede: %1ms · sync %2ms").arg(coop_rtt_ms_).arg(coop_sync_ms_);
+                net_text = UiText::tr("Rede: %1ms · sync %2ms").arg(coop_rtt_ms_).arg(coop_sync_ms_);
             } else {
-                net_text = QString("Rede: %1 ms · %2 %3")
+                net_text = UiText::tr("Rede: %1 ms · %2 %3")
                     .arg(coop_rtt_ms_)
                     .arg(coop_peer_count_)
                     .arg(coop_peer_count_ == 1 ? "peer" : "peers");
@@ -350,7 +352,7 @@ void CanvasPerfMonitor::DrawOverlay(QPainter& painter, int widget_w, int widget_
     painter.setPen(QColor(110, 120, 140));
     QFont small_font("Monospace", 8);
     painter.setFont(small_font);
-    painter.drawText(text_x, text_y, "[F9] Fechar HUD de Perf");
+    painter.drawText(text_x, text_y, UiText::tr("[F9] Fechar HUD de Perf"));
 
     painter.restore();
 }

@@ -7,19 +7,8 @@
 
 ## 1. Conferir em máquina de verdade
 
-Já está programado; falta alguém usar e dizer se está bom.
-
-**Com a caneta**
-- [ ] Máscara de camada, segunda versão, e máscara de pasta (F25)
-- [ ] Linework: borracha por trecho, mover e Ctrl+T (F8)
-- [ ] Conta-gotas único, com lupa, e quadro de referências guardado (F41a, F41b)
-- [ ] Pincel pela placa de vídeo (F64)
-- [ ] Tela acompanhando o pincel gigante
-- [ ] Dica de cor e lupa do seletor (F43)
-- [ ] Ctrl+Alt + arrastar para ajustar o pincel, no KDE/Wayland (F36c)
-- [ ] `[` e `]` no teclado ABNT2 (F36b)
-- [ ] Formas e degradê (F54, F55)
-- [ ] Quadro de referências com muitas imagens (F60)
+Já está programado; falta alguém usar e dizer se está bom. O que já foi testado à mão está em
+[`done.md`](done.md), "Testado à mão".
 
 **No Windows, com mesa digitalizadora**
 - [ ] Toque da mão não pinta (Windows Ink, F45)
@@ -75,6 +64,10 @@ Já está programado; falta alguém usar e dizer se está bom.
 - [ ] Extras dos favoritos: ícone desenhado à mão e atalhos "Favorito 1..N" (F34)
 - [ ] PSD: abrir PSB, gravar 16 bits e efeitos (F24)
 - [ ] `.sai2`: gravar a máscara (F25)
+
+**Interface em inglês** (feita; guia: `Program/resources/i18n/README.md`)
+- [ ] Alguém que fale inglês revisar os textos
+- [ ] Conferir a troca de idioma no Windows
 
 ## 4. Draw Coop
 

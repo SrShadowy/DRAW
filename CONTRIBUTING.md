@@ -104,4 +104,4 @@ Alguns testes gravam arquivos temporários em `/tmp/DRAW`; se a pasta não exist
 powershell -ExecutionPolicy Bypass -File Program\scripts\build_windows.ps1
 ```
 
-O script encontra o kit do Qt (MinGW ou MSVC), compila e gera o pacote portátil em `dist\`. As opções e o build manual estão no [`README.md`](README.md).
+O script encontra o kit do Qt (MinGW ou MSVC), compila e gera o pacote portátil em `dist\`. As opções e o build manual estão no [`README.pt-BR.md`](README.pt-BR.md).

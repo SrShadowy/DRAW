@@ -2,6 +2,8 @@
 #include "../theme/project/new_canvas_modal_theme.hpp"
 #include "../common/ui_icons.hpp"
 #include "ui_new_canvas_dialog.h"
+#include "../../core/base/ui_text_mark.hpp"
+#include "../common/ui_text.hpp"
 #include <QColorDialog>
 #include <QDialogButtonBox>
 #include <QSignalBlocker>
@@ -29,15 +31,15 @@ constexpr int kResizeDialogHeightPx = 500;
 } // namespace
 
 static const PresetDef kPresets[] = {
-    {"Personalizado", 0, 0, 0},
-    {"Full HD (1920 × 1080, 300 DPI)", 1920, 1080, 300},
-    {"4K UHD (3840 × 2160, 300 DPI)", 3840, 2160, 300},
-    {"A4 Ilustração (2480 × 3508, 300 DPI)", 2480, 3508, 300},
-    {"A5 Ilustração (1748 × 2480, 300 DPI)", 1748, 2480, 300},
-    {"B5 Mangá Oficial (2079 × 2953, 300 DPI)", 2079, 2953, 300},
-    {"Quadrado HD (2048 × 2048, 300 DPI)", 2048, 2048, 300},
-    {"Web Banner (1500 × 500, 72 DPI)", 1500, 500, 72},
-    {"Avatar / Ícone (512 × 512, 72 DPI)", 512, 512, 72}
+    {DRAW_UI_TEXT("Draw::UiText", "Personalizado"), 0, 0, 0},
+    {DRAW_UI_TEXT("Draw::UiText", "Full HD (1920 × 1080, 300 DPI)"), 1920, 1080, 300},
+    {DRAW_UI_TEXT("Draw::UiText", "4K UHD (3840 × 2160, 300 DPI)"), 3840, 2160, 300},
+    {DRAW_UI_TEXT("Draw::UiText", "A4 Ilustração (2480 × 3508, 300 DPI)"), 2480, 3508, 300},
+    {DRAW_UI_TEXT("Draw::UiText", "A5 Ilustração (1748 × 2480, 300 DPI)"), 1748, 2480, 300},
+    {DRAW_UI_TEXT("Draw::UiText", "B5 Mangá Oficial (2079 × 2953, 300 DPI)"), 2079, 2953, 300},
+    {DRAW_UI_TEXT("Draw::UiText", "Quadrado HD (2048 × 2048, 300 DPI)"), 2048, 2048, 300},
+    {DRAW_UI_TEXT("Draw::UiText", "Web Banner (1500 × 500, 72 DPI)"), 1500, 500, 72},
+    {DRAW_UI_TEXT("Draw::UiText", "Avatar / Ícone (512 × 512, 72 DPI)"), 512, 512, 72}
 };
 
 NewCanvasDialog::NewCanvasDialog(QWidget* parent)
@@ -55,7 +57,7 @@ void NewCanvasDialog::SetupUI() {
 
     combo_presets_ = ui_->comboPresets;
     for (const auto& p : kPresets) {
-        combo_presets_->addItem(p.name);
+        combo_presets_->addItem(UiText::tr(p.name));
     }
     combo_presets_->setCurrentIndex(1); // Default Full HD
     connect(combo_presets_, QOverload<int>::of(&QComboBox::currentIndexChanged),
@@ -139,8 +141,8 @@ void NewCanvasDialog::UpdatePreview() {
     }
     ui_->resizePreview->SetNewSize(QSize(CanvasWidth(), CanvasHeight()), SelectedAnchor());
     ui_->labelPreview->setText(ui_->resizePreview->LosesContent()
-                                   ? QStringLiteral("A parte tingida será descartada.")
-                                   : QStringLiteral("Nada do desenho é perdido."));
+                                   ? UiText::tr("A parte tingida será descartada.")
+                                   : UiText::tr("Nada do desenho é perdido."));
 }
 
 void NewCanvasDialog::OnBgColorChanged(int index) {
@@ -148,7 +150,7 @@ void NewCanvasDialog::OnBgColorChanged(int index) {
 }
 
 void NewCanvasDialog::OnPickCustomColor() {
-    QColor c = QColorDialog::getColor(custom_bg_color_, this, "Escolher Cor de Fundo");
+    QColor c = QColorDialog::getColor(custom_bg_color_, this, UiText::tr("Escolher Cor de Fundo"));
     if (c.isValid()) {
         custom_bg_color_ = c;
         btn_pick_color_->setStyleSheet(ThemeProject::NewCanvasModalTheme::ColorSwatchButtonStyle(c));
@@ -156,7 +158,7 @@ void NewCanvasDialog::OnPickCustomColor() {
 }
 
 void NewCanvasDialog::ConfigureForResize(int width, int height, double dpi) {
-    setWindowTitle("Tamanho do Canvas");
+    setWindowTitle(UiText::tr("Tamanho do Canvas"));
     combo_presets_->setCurrentIndex(0);   // Personalizado
 
     // O diálogo novo limita a 16 px para evitar canvas inútil; redimensionar aceita o mesmo
@@ -176,7 +178,7 @@ void NewCanvasDialog::ConfigureForResize(int width, int height, double dpi) {
     setFixedHeight(kResizeDialogHeightPx);
     ui_->groupBackground->setVisible(false);
     if (auto* ok = ui_->buttonBox->button(QDialogButtonBox::Ok)) {
-        ok->setText("Aplicar");
+        ok->setText(UiText::tr("Aplicar"));
     }
 }
 

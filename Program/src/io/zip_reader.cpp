@@ -1,4 +1,5 @@
 #include "zip_reader.hpp"
+#include "../core/base/ui_text_mark.hpp"
 #include <zlib.h>
 #include <algorithm>
 
@@ -76,7 +77,7 @@ bool ZipArchive::Load(std::vector<uint8_t> bytes, std::string& error) {
     entries_.clear();
     std::size_t eocd = 0;
     if (!FindEndOfCentralDir(bytes_, eocd)) {
-        error = "Não é um arquivo zip (fim do diretório central ausente).";
+        error = TranslateUiText("Draw::UiText", "Não é um arquivo zip (fim do diretório central ausente).");
         return false;
     }
     const uint8_t* e = bytes_.data() + eocd;
@@ -84,18 +85,18 @@ bool ZipArchive::Load(std::vector<uint8_t> bytes, std::string& error) {
     const uint32_t dir_size = Le32(e + kEocdDirSize);
     const uint32_t dir_offset = Le32(e + kEocdDirOffset);
     if (count == kZip64Count || dir_offset == kZip64Size) {
-        error = "Zip64 não é suportado.";
+        error = TranslateUiText("Draw::UiText", "Zip64 não é suportado.");
         return false;
     }
     if (count > kZipMaxEntries || std::size_t{dir_offset} + dir_size > eocd) {
-        error = "Diretório central do zip inválido.";
+        error = TranslateUiText("Draw::UiText", "Diretório central do zip inválido.");
         return false;
     }
     std::size_t pos = dir_offset;
     const std::size_t dir_end = std::size_t{dir_offset} + dir_size;
     for (uint16_t i = 0; i < count; ++i) {
         if (pos + kCentralHeaderBytes > dir_end || Le32(bytes_.data() + pos) != kCentralHeaderSignature) {
-            error = "Entrada do diretório central do zip corrompida.";
+            error = TranslateUiText("Draw::UiText", "Entrada do diretório central do zip corrompida.");
             return false;
         }
         const uint8_t* h = bytes_.data() + pos;
@@ -103,7 +104,7 @@ bool ZipArchive::Load(std::vector<uint8_t> bytes, std::string& error) {
         const std::size_t record = kCentralHeaderBytes + name_len + Le16(h + kCentralExtraLength) +
                                    Le16(h + kCentralCommentLength);
         if (pos + record > dir_end) {
-            error = "Entrada do diretório central do zip truncada.";
+            error = TranslateUiText("Draw::UiText", "Entrada do diretório central do zip truncada.");
             return false;
         }
         ZipEntry entry;
@@ -129,23 +130,23 @@ const ZipEntry* ZipArchive::Find(const std::string& name) const noexcept {
 
 bool ZipArchive::Extract(const ZipEntry& entry, std::vector<uint8_t>& out, std::string& error) const {
     if (entry.encrypted || (entry.method != kMethodStored && entry.method != kMethodDeflate)) {
-        error = "Entrada \"" + entry.name + "\" criptografada ou com compressão não suportada.";
+        error = TranslateUiText("Draw::UiText", "Entrada \"") + entry.name + TranslateUiText("Draw::UiText", "\" criptografada ou com compressão não suportada.");
         return false;
     }
     if (entry.uncompressed_size > kZipMaxEntryBytes || entry.compressed_size == kZip64Size) {
-        error = "Entrada \"" + entry.name + "\" grande demais.";
+        error = TranslateUiText("Draw::UiText", "Entrada \"") + entry.name + TranslateUiText("Draw::UiText", "\" grande demais.");
         return false;
     }
     const std::size_t local = entry.local_header_offset;
     if (local + kLocalHeaderBytes > bytes_.size() || Le32(bytes_.data() + local) != kLocalHeaderSignature) {
-        error = "Cabeçalho local de \"" + entry.name + "\" corrompido.";
+        error = TranslateUiText("Draw::UiText", "Cabeçalho local de \"") + entry.name + TranslateUiText("Draw::UiText", "\" corrompido.");
         return false;
     }
     const uint8_t* h = bytes_.data() + local;
     const std::size_t data_start =
         local + kLocalHeaderBytes + Le16(h + kLocalNameLength) + Le16(h + kLocalExtraLength);
     if (data_start > bytes_.size() || entry.compressed_size > bytes_.size() - data_start) {
-        error = "Dados de \"" + entry.name + "\" truncados.";
+        error = TranslateUiText("Draw::UiText", "Dados de \"") + entry.name + TranslateUiText("Draw::UiText", "\" truncados.");
         return false;
     }
     const uint8_t* data = bytes_.data() + data_start;
@@ -161,7 +162,7 @@ bool ZipArchive::Extract(const ZipEntry& entry, std::vector<uint8_t>& out, std::
     }
     const auto crc = static_cast<uint32_t>(crc32(0L, out.data(), static_cast<uInt>(out.size())));
     if (!decoded || crc != entry.crc32) {
-        error = "Dados de \"" + entry.name + "\" corrompidos (CRC ou compressão).";
+        error = TranslateUiText("Draw::UiText", "Dados de \"") + entry.name + TranslateUiText("Draw::UiText", "\" corrompidos (CRC ou compressão).");
         out.clear();
         return false;
     }

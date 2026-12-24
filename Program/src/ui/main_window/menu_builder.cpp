@@ -11,6 +11,7 @@
 #include "../dialogs/gaussian_blur_dialog.hpp"
 #include "../document/document_controller.hpp"
 #include "../../core/canvas/canvas.hpp"
+#include <QCoreApplication>
 #include <QMenuBar>
 #include <QMenu>
 #include <QAction>
@@ -65,15 +66,15 @@ void ConnectImageMenu(StartMain& window, Ui::StartMain* ui) {
         CanvasOrientation op;
     };
     const OrientationItem items[] = {
-        {"actionGirarCanvasHorario", "Girar 90° &Horário", CanvasOrientation::RotateCw},
-        {"actionGirarCanvasAntiHorario", "Girar 90° &Anti-horário", CanvasOrientation::RotateCcw},
-        {"actionGirarCanvas180", "Girar &180°", CanvasOrientation::Rotate180},
-        {"actionEspelharCanvasHorizontal", "Espelhar na Hori&zontal", CanvasOrientation::FlipHorizontal},
-        {"actionEspelharCanvasVertical", "Espelhar na &Vertical", CanvasOrientation::FlipVertical},
+        {"actionGirarCanvasHorario", QT_TRANSLATE_NOOP("MenuBuilder", "Girar 90° &Horário"), CanvasOrientation::RotateCw},
+        {"actionGirarCanvasAntiHorario", QT_TRANSLATE_NOOP("MenuBuilder", "Girar 90° &Anti-horário"), CanvasOrientation::RotateCcw},
+        {"actionGirarCanvas180", QT_TRANSLATE_NOOP("MenuBuilder", "Girar &180°"), CanvasOrientation::Rotate180},
+        {"actionEspelharCanvasHorizontal", QT_TRANSLATE_NOOP("MenuBuilder", "Espelhar na Hori&zontal"), CanvasOrientation::FlipHorizontal},
+        {"actionEspelharCanvasVertical", QT_TRANSLATE_NOOP("MenuBuilder", "Espelhar na &Vertical"), CanvasOrientation::FlipVertical},
     };
     ui->menuImagem->addSeparator();
     for (const OrientationItem& item : items) {
-        QAction* action = ui->menuImagem->addAction(QString::fromUtf8(item.text));
+        QAction* action = ui->menuImagem->addAction(QCoreApplication::translate("MenuBuilder", item.text));
         action->setObjectName(QString::fromLatin1(item.object_name));
         const CanvasOrientation op = item.op;
         QObject::connect(action, &QAction::triggered, &window, [&window, op]() {
@@ -162,7 +163,7 @@ void ConnectViewMenu(StartMain& window, Ui::StartMain* ui) {
 
     // Painéis: reabrir o que foi fechado e voltar ao arranjo de fábrica.
     ui->menuVisualizacao->addSeparator();
-    QMenu* panels = ui->menuVisualizacao->addMenu("&Painéis");
+    QMenu* panels = ui->menuVisualizacao->addMenu(QCoreApplication::translate("MenuBuilder", "&Painéis"));
     panels->setObjectName(QStringLiteral("menuPaineis"));
     if (QToolBar* icons = window.ToolIconsBar()) {
         panels->addAction(icons->toggleViewAction());
@@ -171,7 +172,7 @@ void ConnectViewMenu(StartMain& window, Ui::StartMain* ui) {
         panels->addAction(dock->toggleViewAction());
     }
     panels->addSeparator();
-    QAction* arrange = panels->addAction("Arrumar painéis como de fábrica");
+    QAction* arrange = panels->addAction(QCoreApplication::translate("MenuBuilder", "Arrumar painéis como de fábrica"));
     arrange->setObjectName(QStringLiteral("actionArrumarPaineis"));
     QObject::connect(arrange, &QAction::triggered, &window, &StartMain::ArrangeDocksAsFactory);
 }

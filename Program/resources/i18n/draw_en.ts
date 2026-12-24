@@ -1,0 +1,7243 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="en" sourcelanguage="pt_BR">
+<context>
+    <name>AboutDialog</name>
+    <message>
+        <source>Sobre o DRAW</source>
+        <translation>About DRAW</translation>
+    </message>
+    <message>
+        <source>DRAW - Digital Raster Art Workspace</source>
+        <translation>DRAW - Digital Raster Art Workspace</translation>
+    </message>
+    <message>
+        <source>Versão</source>
+        <translation>Version</translation>
+    </message>
+    <message>
+        <source>Descrição</source>
+        <translation>Description</translation>
+    </message>
+    <message>
+        <source>Sumi 墨 (すみ)</source>
+        <translation>Sumi 墨 (すみ)</translation>
+    </message>
+    <message>
+        <source>Your creative companion.</source>
+        <translation>Your creative companion.</translation>
+    </message>
+    <message>
+        <source>Biografia</source>
+        <translation>Biography</translation>
+    </message>
+    <message>
+        <source>Créditos &amp; Inspirações</source>
+        <translation>Credits &amp; Inspirations</translation>
+    </message>
+    <message>
+        <source>Créditos</source>
+        <translation>Credits</translation>
+    </message>
+    <message>
+        <source>Fechar</source>
+        <translation>Close</translation>
+    </message>
+</context>
+<context>
+    <name>BrightnessContrastDialog</name>
+    <message>
+        <source>Ajuste: Brilho e Contraste</source>
+        <translation>Adjustment: Brightness and Contrast</translation>
+    </message>
+    <message>
+        <source>Ajustes</source>
+        <translation>Adjustments</translation>
+    </message>
+    <message>
+        <source>Brilho:</source>
+        <translation>Brightness:</translation>
+    </message>
+    <message>
+        <source>Contraste:</source>
+        <translation>Contrast:</translation>
+    </message>
+    <message>
+        <source>Visualizar no Canvas</source>
+        <translation>Preview on Canvas</translation>
+    </message>
+    <message>
+        <source>Resetar</source>
+        <translation>Reset</translation>
+    </message>
+    <message>
+        <source>Cancelar</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+</context>
+<context>
+    <name>BrushEditorDialog</name>
+    <message>
+        <source>Editor de Pincel</source>
+        <translation>Brush Editor</translation>
+    </message>
+    <message>
+        <source>Nome:</source>
+        <translation>Name:</translation>
+    </message>
+    <message>
+        <source>Categoria:</source>
+        <translation>Category:</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta:</source>
+        <translation>Sub-tool:</translation>
+    </message>
+    <message>
+        <source>Tags:</source>
+        <translation>Tags:</translation>
+    </message>
+    <message>
+        <source>separadas por vírgula</source>
+        <translation>separated by commas</translation>
+    </message>
+    <message>
+        <source>Buscar parâmetro...</source>
+        <translation>Search parameter...</translation>
+    </message>
+    <message>
+        <source>Barra de ferramentas</source>
+        <translation>Toolbar</translation>
+    </message>
+    <message>
+        <source>Ícone:</source>
+        <translation>Icon:</translation>
+    </message>
+    <message>
+        <source>Identificação na paleta; vazio usa a amostra do traço</source>
+        <translation>Identifies it in the palette; empty uses the stroke sample</translation>
+    </message>
+    <message>
+        <source>Atalho:</source>
+        <translation>Shortcut:</translation>
+    </message>
+    <message>
+        <source>Atalho de teclado que escolhe este pincel; vazio = sem atalho</source>
+        <translation>Keyboard shortcut that picks this brush; empty = no shortcut</translation>
+    </message>
+    <message>
+        <source>O ícone aparece na paleta e nos atalhos. O atalho funciona enquanto o pincel estiver na barra da esquerda.</source>
+        <translation>The icon appears in the palette and in the pinned brushes. The shortcut works while the brush is in the left toolbar.</translation>
+    </message>
+    <message>
+        <source>Testar</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <source>Fundo:</source>
+        <translation>Background:</translation>
+    </message>
+    <message>
+        <source>Branco</source>
+        <translation>White</translation>
+    </message>
+    <message>
+        <source>Cinza médio</source>
+        <translation>Medium gray</translation>
+    </message>
+    <message>
+        <source>Faixas coloridas</source>
+        <translation>Color stripes</translation>
+    </message>
+    <message>
+        <source>Transparente</source>
+        <translation>Transparent</translation>
+    </message>
+    <message>
+        <source>Cor usada nos traços de teste</source>
+        <translation>Color used for the test strokes</translation>
+    </message>
+    <message>
+        <source>Cor da tinta...</source>
+        <translation>Paint color...</translation>
+    </message>
+    <message>
+        <source>Redesenha o último traço com os parâmetros salvos para comparar com os atuais</source>
+        <translation>Redraws the last stroke with the saved parameters, to compare with the current ones</translation>
+    </message>
+    <message>
+        <source>Ver original</source>
+        <translation>Show original</translation>
+    </message>
+    <message>
+        <source>Limpa e desenha de novo o último traço com os parâmetros atuais</source>
+        <translation>Clears and redraws the last stroke with the current parameters</translation>
+    </message>
+    <message>
+        <source>Repetir último traço</source>
+        <translation>Repeat last stroke</translation>
+    </message>
+    <message>
+        <source>Limpar</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>Pressão:</source>
+        <translation>Pressure:</translation>
+    </message>
+    <message>
+        <source>Pressão simulada para quem desenha com o mouse (a caneta usa a pressão real)</source>
+        <translation>Simulated pressure when drawing with the mouse (the pen uses its real pressure)</translation>
+    </message>
+    <message>
+        <source>100%</source>
+        <translation>100%</translation>
+    </message>
+    <message>
+        <source>Inclinação:</source>
+        <translation>Tilt:</translation>
+    </message>
+    <message>
+        <source>Inclinação simulada para quem desenha com o mouse (0° = em pé, 90° = deitada)</source>
+        <translation>Simulated tilt when drawing with the mouse (0° = upright, 90° = flat)</translation>
+    </message>
+    <message>
+        <source>0°</source>
+        <translation>0°</translation>
+    </message>
+    <message>
+        <source>Rabisque aqui: é o mesmo motor de pincel do canvas (mesmos pixels).</source>
+        <translation>Scribble here: it is the same brush engine as the canvas (same pixels).</translation>
+    </message>
+    <message>
+        <source>Ponta</source>
+        <translation>Tip</translation>
+    </message>
+    <message>
+        <source>Textura</source>
+        <translation>Texture</translation>
+    </message>
+    <message>
+        <source>Sensores</source>
+        <translation>Sensors</translation>
+    </message>
+    <message>
+        <source>Voltar ao pincel como estava ao abrir o editor</source>
+        <translation>Go back to the brush as it was when the editor opened</translation>
+    </message>
+    <message>
+        <source>Restaurar</source>
+        <translation>Revert</translation>
+    </message>
+    <message>
+        <source>Cria uma cópia deste pincel com outro nome em vez de salvar por cima</source>
+        <translation>Creates a copy of this brush under another name instead of overwriting it</translation>
+    </message>
+    <message>
+        <source>Duplicar</source>
+        <translation>Duplicate</translation>
+    </message>
+</context>
+<context>
+    <name>BrushMaskPanel</name>
+    <message>
+        <source>Pintar</source>
+        <translation>Paint</translation>
+    </message>
+    <message>
+        <source>Apagar</source>
+        <translation>Erase</translation>
+    </message>
+    <message>
+        <source>Tamanho:</source>
+        <translation>Size:</translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation> px</translation>
+    </message>
+    <message>
+        <source>Opacidade:</source>
+        <translation>Opacity:</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Espelha cada pincelada na horizontal</source>
+        <translation>Mirrors each stroke horizontally</translation>
+    </message>
+    <message>
+        <source>Simetria</source>
+        <translation>Symmetry</translation>
+    </message>
+    <message>
+        <source>Copia a seleção do canvas (ou a camada ativa inteira, sem seleção)</source>
+        <translation>Copies the canvas selection (or the whole active layer, with no selection)</translation>
+    </message>
+    <message>
+        <source>Da seleção</source>
+        <translation>From selection</translation>
+    </message>
+    <message>
+        <source>Começar uma máscara vazia do tamanho escolhido</source>
+        <translation>Start an empty mask of the chosen size</translation>
+    </message>
+    <message>
+        <source>Nova...</source>
+        <translation>New...</translation>
+    </message>
+    <message>
+        <source>Importar imagem...</source>
+        <translation>Import image...</translation>
+    </message>
+    <message>
+        <source>Inverter</source>
+        <translation>Invert</translation>
+    </message>
+    <message>
+        <source>Limpar</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>Remover</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>Quadros (ponta animada)</source>
+        <translation>Frames (animated tip)</translation>
+    </message>
+    <message>
+        <source>Novo quadro vazio do mesmo tamanho</source>
+        <translation>New empty frame of the same size</translation>
+    </message>
+    <message>
+        <source>+ Quadro</source>
+        <translation>+ Frame</translation>
+    </message>
+    <message>
+        <source>Copiar o quadro selecionado (para fazer variações)</source>
+        <translation>Copy the selected frame (to make variations)</translation>
+    </message>
+    <message>
+        <source>Duplicar</source>
+        <translation>Duplicate</translation>
+    </message>
+    <message>
+        <source>Uma imagem por quadro (seleção múltipla)</source>
+        <translation>One image per frame (multiple selection)</translation>
+    </message>
+    <message>
+        <source>Importar quadros...</source>
+        <translation>Import frames...</translation>
+    </message>
+    <message>
+        <source>Remover quadro</source>
+        <translation>Remove frame</translation>
+    </message>
+</context>
+<context>
+    <name>BrushSensorsForm</name>
+    <message>
+        <source>Cada linha: o que muda ← o que o comanda</source>
+        <translation>Each line: what changes ← what drives it</translation>
+    </message>
+    <message>
+        <source>Nova ligação (tamanho pela pressão; troque alvo e entrada ao lado)</source>
+        <translation>New link (size by pressure; change the target and input on the side)</translation>
+    </message>
+    <message>
+        <source>+ Sensor</source>
+        <translation>+ Sensor</translation>
+    </message>
+    <message>
+        <source>Remover</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>Ligação</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <source>Muda:</source>
+        <translation>Changes:</translation>
+    </message>
+    <message>
+        <source>Tamanho</source>
+        <translation>Size</translation>
+    </message>
+    <message>
+        <source>Opacidade</source>
+        <translation>Opacity</translation>
+    </message>
+    <message>
+        <source>Rotação</source>
+        <translation>Rotation</translation>
+    </message>
+    <message>
+        <source>Espalhamento</source>
+        <translation>Scatter</translation>
+    </message>
+    <message>
+        <source>Dureza</source>
+        <translation>Hardness</translation>
+    </message>
+    <message>
+        <source>Força da textura</source>
+        <translation>Texture strength</translation>
+    </message>
+    <message>
+        <source>Matiz</source>
+        <translation>Hue</translation>
+    </message>
+    <message>
+        <source>Pela:</source>
+        <translation>By:</translation>
+    </message>
+    <message>
+        <source>Pressão</source>
+        <translation>Pressure</translation>
+    </message>
+    <message>
+        <source>Inclinação</source>
+        <translation>Tilt</translation>
+    </message>
+    <message>
+        <source>Velocidade</source>
+        <translation>Speed</translation>
+    </message>
+    <message>
+        <source>Distância</source>
+        <translation>Distance</translation>
+    </message>
+    <message>
+        <source>Direção</source>
+        <translation>Direction</translation>
+    </message>
+    <message>
+        <source>Sorteio</source>
+        <translation>Random</translation>
+    </message>
+    <message>
+        <source>Arraste os pontos. Clique no vazio para criar um ponto; botão direito num ponto para apagar.</source>
+        <translation>Drag the points. Click an empty spot to add a point; right-click a point to delete it.</translation>
+    </message>
+    <message>
+        <source>Curva:</source>
+        <translation>Curve:</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Linear</translation>
+    </message>
+    <message>
+        <source>Invertida</source>
+        <translation>Inverted</translation>
+    </message>
+    <message>
+        <source>Suave</source>
+        <translation>Smooth</translation>
+    </message>
+    <message>
+        <source>Degrau</source>
+        <translation>Step</translation>
+    </message>
+</context>
+<context>
+    <name>BrushTextureRecipeForm</name>
+    <message>
+        <source>Gerar textura</source>
+        <translation>Generate Texture</translation>
+    </message>
+    <message>
+        <source>Fonte:</source>
+        <translation>Source:</translation>
+    </message>
+    <message>
+        <source>Fixa (desenhada ou importada)</source>
+        <translation>Fixed (drawn or imported)</translation>
+    </message>
+    <message>
+        <source>Imagem (ajustável)</source>
+        <translation>Image (adjustable)</translation>
+    </message>
+    <message>
+        <source>Ruído</source>
+        <translation>Noise</translation>
+    </message>
+    <message>
+        <source>Grão de papel</source>
+        <translation>Paper grain</translation>
+    </message>
+    <message>
+        <source>Tela (trama)</source>
+        <translation>Canvas (weave)</translation>
+    </message>
+    <message>
+        <source>Hachura</source>
+        <translation>Hatching</translation>
+    </message>
+    <message>
+        <source>Pontilhado</source>
+        <translation>Stippling</translation>
+    </message>
+    <message>
+        <source>Escolher imagem...</source>
+        <translation>Choose image...</translation>
+    </message>
+    <message>
+        <source>Tamanho:</source>
+        <translation>Size:</translation>
+    </message>
+    <message>
+        <source>128 px</source>
+        <translation>128 px</translation>
+    </message>
+    <message>
+        <source>256 px</source>
+        <translation>256 px</translation>
+    </message>
+    <message>
+        <source>512 px</source>
+        <translation>512 px</translation>
+    </message>
+    <message>
+        <source>Detalhe:</source>
+        <translation>Detail:</translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation> px</translation>
+    </message>
+    <message>
+        <source>Semente:</source>
+        <translation>Seed:</translation>
+    </message>
+    <message>
+        <source>Outra variação do mesmo padrão</source>
+        <translation>Another variation of the same pattern</translation>
+    </message>
+    <message>
+        <source>Sortear</source>
+        <translation>Randomize</translation>
+    </message>
+    <message>
+        <source>Escala:</source>
+        <translation>Scale:</translation>
+    </message>
+    <message>
+        <source> ×</source>
+        <translation> ×</translation>
+    </message>
+    <message>
+        <source>Brilho:</source>
+        <translation>Brightness:</translation>
+    </message>
+    <message>
+        <source>Inverter</source>
+        <translation>Invert</translation>
+    </message>
+    <message>
+        <source>Contraste:</source>
+        <translation>Contrast:</translation>
+    </message>
+    <message>
+        <source>Corte:</source>
+        <translation>Cutoff:</translation>
+    </message>
+    <message>
+        <source>Sem corte</source>
+        <translation>No cutoff</translation>
+    </message>
+    <message>
+        <source>Fora da faixa vira vazio</source>
+        <translation>Outside the range becomes empty</translation>
+    </message>
+    <message>
+        <source>Fora da faixa vira cheio</source>
+        <translation>Outside the range becomes full</translation>
+    </message>
+    <message>
+        <source>a</source>
+        <translation>to</translation>
+    </message>
+</context>
+<context>
+    <name>BrushTipRecipeForm</name>
+    <message>
+        <source>Gerar ponta</source>
+        <translation>Generate Tip</translation>
+    </message>
+    <message>
+        <source>Fonte:</source>
+        <translation>Source:</translation>
+    </message>
+    <message>
+        <source>Fixa (desenhada, importada ou redonda)</source>
+        <translation>Fixed (drawn, imported or round)</translation>
+    </message>
+    <message>
+        <source>Gerada (procedural)</source>
+        <translation>Generated (procedural)</translation>
+    </message>
+    <message>
+        <source>Forma:</source>
+        <translation>Shape:</translation>
+    </message>
+    <message>
+        <source>Círculo</source>
+        <translation>Circle</translation>
+    </message>
+    <message>
+        <source>Retângulo</source>
+        <translation>Rectangle</translation>
+    </message>
+    <message>
+        <source>Tamanho:</source>
+        <translation>Size:</translation>
+    </message>
+    <message>
+        <source>64 px</source>
+        <translation>64 px</translation>
+    </message>
+    <message>
+        <source>128 px</source>
+        <translation>128 px</translation>
+    </message>
+    <message>
+        <source>256 px</source>
+        <translation>256 px</translation>
+    </message>
+    <message>
+        <source>Proporção:</source>
+        <translation>Ratio:</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Pontas:</source>
+        <translation>Spikes:</translation>
+    </message>
+    <message>
+        <source>Dureza horiz.:</source>
+        <translation>Horiz. hardness:</translation>
+    </message>
+    <message>
+        <source>Dureza vert.:</source>
+        <translation>Vert. hardness:</translation>
+    </message>
+    <message>
+        <source>Quadros:</source>
+        <translation>Frames:</translation>
+    </message>
+    <message>
+        <source>Aleatoriedade:</source>
+        <translation>Randomness:</translation>
+    </message>
+    <message>
+        <source>Densidade:</source>
+        <translation>Density:</translation>
+    </message>
+    <message>
+        <source>Semente:</source>
+        <translation>Seed:</translation>
+    </message>
+    <message>
+        <source>Outra variação da mesma ponta</source>
+        <translation>Another variation of the same tip</translation>
+    </message>
+    <message>
+        <source>Sortear</source>
+        <translation>Randomize</translation>
+    </message>
+</context>
+<context>
+    <name>CanvasContextMenu</name>
+    <message>
+        <source>Espelhar na Horizontal</source>
+        <translation>Flip Horizontal</translation>
+    </message>
+    <message>
+        <source>Espelhar na Vertical</source>
+        <translation>Flip Vertical</translation>
+    </message>
+    <message>
+        <source>Girar 90° Anti-horário</source>
+        <translation>Rotate 90° Counterclockwise</translation>
+    </message>
+    <message>
+        <source>Girar 90° Horário</source>
+        <translation>Rotate 90° Clockwise</translation>
+    </message>
+    <message>
+        <source>Girar 180°</source>
+        <translation>Rotate 180°</translation>
+    </message>
+</context>
+<context>
+    <name>Coop</name>
+    <message>
+        <source>Versão do DRAW incompatível com a da sala.</source>
+        <translation>This DRAW version is not compatible with the room&apos;s.</translation>
+    </message>
+    <message>
+        <source>Senha incorreta.</source>
+        <translation>Wrong password.</translation>
+    </message>
+    <message>
+        <source>A sala está cheia.</source>
+        <translation>The room is full.</translation>
+    </message>
+    <message>
+        <source>Apelido inválido ou já em uso na sala.</source>
+        <translation>Invalid nickname, or already in use in the room.</translation>
+    </message>
+    <message>
+        <source>Erro de comunicação com a sala.</source>
+        <translation>Communication error with the room.</translation>
+    </message>
+    <message>
+        <source>Tempo de resposta esgotado.</source>
+        <translation>Response timed out.</translation>
+    </message>
+    <message>
+        <source>A sala foi encerrada pelo anfitrião.</source>
+        <translation>The host closed the room.</translation>
+    </message>
+    <message>
+        <source>Você não tem permissão para editar esta camada.</source>
+        <translation>You don&apos;t have permission to edit this layer.</translation>
+    </message>
+    <message>
+        <source>A camada não existe mais na sala.</source>
+        <translation>The layer no longer exists in the room.</translation>
+    </message>
+    <message>
+        <source>A sala recusou a edição.</source>
+        <translation>The room refused the edit.</translation>
+    </message>
+    <message>
+        <source>Outro participante alterou essa área antes; sincronizando.</source>
+        <translation>Another participant changed this area first; syncing.</translation>
+    </message>
+    <message>
+        <source>Cada um nas suas camadas</source>
+        <translation>Everyone on their own layers</translation>
+    </message>
+    <message>
+        <source>Livre</source>
+        <translation>Free for all</translation>
+    </message>
+    <message>
+        <source>Só o anfitrião pinta</source>
+        <translation>Only the host paints</translation>
+    </message>
+    <message>
+        <source>Rede local (</source>
+        <translation>Local network (</translation>
+    </message>
+    <message>
+        <source>Rede virtual (</source>
+        <translation>Virtual network (</translation>
+    </message>
+    <message>
+        <source>Apelido inválido (1 a 32 caracteres, sem quebras de linha).</source>
+        <translation>Invalid nickname (1 to 32 characters, no line breaks).</translation>
+    </message>
+    <message>
+        <source>Conectando à sala...</source>
+        <translation>Connecting to the room...</translation>
+    </message>
+    <message>
+        <source>Você saiu da sala.</source>
+        <translation>You left the room.</translation>
+    </message>
+    <message>
+        <source>A sala enviou uma mensagem inválida.</source>
+        <translation>The room sent an invalid message.</translation>
+    </message>
+    <message>
+        <source>Aguardando documento da sala...</source>
+        <translation>Waiting for the room&apos;s document...</translation>
+    </message>
+    <message>
+        <source>A sala enviou um documento inválido.</source>
+        <translation>The room sent an invalid document.</translation>
+    </message>
+    <message>
+        <source>Carregando sala</source>
+        <translation>Loading room</translation>
+    </message>
+    <message>
+        <source>O documento da sala chegou corrompido.</source>
+        <translation>The room&apos;s document arrived corrupted.</translation>
+    </message>
+    <message>
+        <source>Abrindo documento... 100%</source>
+        <translation>Opening document... 100%</translation>
+    </message>
+    <message>
+        <source>O documento da sala não pôde ser aberto (versões diferentes do DRAW?).</source>
+        <translation>The room&apos;s document could not be opened (different DRAW versions?).</translation>
+    </message>
+    <message>
+        <source>O anfitrião mudou o canvas para %1 × %2 px.</source>
+        <translation>The host changed the canvas to %1 × %2 px.</translation>
+    </message>
+    <message>
+        <source>Reconectado à sala!</source>
+        <translation>Reconnected to the room!</translation>
+    </message>
+    <message>
+        <source>Conectado à sala!</source>
+        <translation>Connected to the room!</translation>
+    </message>
+    <message>
+        <source> %1 ação(ões) sua(s) não chegaram a tempo e podem ter se perdido.</source>
+        <translation> %1 of your actions did not arrive in time and may have been lost.</translation>
+    </message>
+    <message>
+        <source>A sala recusou a conexão.</source>
+        <translation>The room refused the connection.</translation>
+    </message>
+    <message>
+        <source>Conexão lenta (ping %1 ms)</source>
+        <translation>Slow connection (ping %1 ms)</translation>
+    </message>
+    <message>
+        <source>Conexão normalizada (%1 ms)</source>
+        <translation>Connection back to normal (%1 ms)</translation>
+    </message>
+    <message>
+        <source>A sala não respondeu.</source>
+        <translation>The room did not respond.</translation>
+    </message>
+    <message>
+        <source>A sala parou de responder.</source>
+        <translation>The room stopped responding.</translation>
+    </message>
+    <message>
+        <source>Conexão instável (sem resposta há %1s)...</source>
+        <translation>Unstable connection (no response for %1s)...</translation>
+    </message>
+    <message>
+        <source>Rede lenta — sincronizando traços...</source>
+        <translation>Slow network — syncing strokes...</translation>
+    </message>
+    <message>
+        <source>A sala enviou uma edição inválida.</source>
+        <translation>The room sent an invalid edit.</translation>
+    </message>
+    <message>
+        <source>Reconectando à sala...</source>
+        <translation>Reconnecting to the room...</translation>
+    </message>
+    <message>
+        <source>Reconectando à sala... %1 ação(ões) na fila</source>
+        <translation>Reconnecting to the room... %1 action(s) queued</translation>
+    </message>
+    <message>
+        <source>A conexão com a sala caiu.</source>
+        <translation>The connection to the room dropped.</translation>
+    </message>
+    <message>
+        <source>Não foi possível conectar à sala.</source>
+        <translation>Could not connect to the room.</translation>
+    </message>
+    <message>
+        <source>Não foi possível retomar a sessão da sala.</source>
+        <translation>Could not resume the room session.</translation>
+    </message>
+    <message>
+        <source>O anfitrião mudou o tamanho do canvas. Recebendo...</source>
+        <translation>The host changed the canvas size. Receiving...</translation>
+    </message>
+    <message>
+        <source>Muitas ações acumuladas sem conexão: a sessão da sala foi encerrada.</source>
+        <translation>Too many actions piled up while offline: the room session was closed.</translation>
+    </message>
+    <message>
+        <source>Defina uma senha: a sala ficará visível na rede.</source>
+        <translation>Set a password: the room will be visible on the network.</translation>
+    </message>
+    <message>
+        <source>Nenhum documento para compartilhar.</source>
+        <translation>No document to share.</translation>
+    </message>
+    <message>
+        <source>Não foi possível abrir a porta </source>
+        <translation>Could not open port </translation>
+    </message>
+    <message>
+        <source>A sala foi encerrada.</source>
+        <translation>The room was closed.</translation>
+    </message>
+    <message>
+        <source>%1 reconectou.</source>
+        <translation>%1 reconnected.</translation>
+    </message>
+    <message>
+        <source>Conexão lenta com %1 (%2 ms)</source>
+        <translation>Slow connection with %1 (%2 ms)</translation>
+    </message>
+    <message>
+        <source>Conexão com %1 normalizada (%2 ms)</source>
+        <translation>Connection with %1 back to normal (%2 ms)</translation>
+    </message>
+    <message>
+        <source>Conexão de %1 instável (%2s)...</source>
+        <translation>Unstable connection with %1 (%2s)...</translation>
+    </message>
+    <message>
+        <source>Envio lento para %1...</source>
+        <translation>Slow upload to %1...</translation>
+    </message>
+    <message>
+        <source>%1 perdeu a conexão.</source>
+        <translation>%1 lost the connection.</translation>
+    </message>
+    <message>
+        <source>%1 caiu, reconectando...</source>
+        <translation>%1 dropped, reconnecting...</translation>
+    </message>
+    <message>
+        <source>Preparando sala para %1...</source>
+        <translation>Preparing the room for %1...</translation>
+    </message>
+    <message>
+        <source>Enviando para </source>
+        <translation>Sending to </translation>
+    </message>
+    <message>
+        <source>Sala enviada para %1!</source>
+        <translation>Room sent to %1!</translation>
+    </message>
+</context>
+<context>
+    <name>CoopHostDialog</name>
+    <message>
+        <source>Criar sala</source>
+        <translation>Create Room</translation>
+    </message>
+    <message>
+        <source>Seu apelido:</source>
+        <translation>Your nickname:</translation>
+    </message>
+    <message>
+        <source>Nome da sala:</source>
+        <translation>Room name:</translation>
+    </message>
+    <message>
+        <source>Senha:</source>
+        <translation>Password:</translation>
+    </message>
+    <message>
+        <source>obrigatória: a sala fica visível na rede</source>
+        <translation>required: the room is visible on the network</translation>
+    </message>
+    <message>
+        <source>Porta:</source>
+        <translation>Port:</translation>
+    </message>
+    <message>
+        <source>Permissões:</source>
+        <translation>Permissions:</translation>
+    </message>
+    <message>
+        <source>Quem pode pintar onde. Dá para mudar depois em Conexão → Modo da sala.</source>
+        <translation>Who can paint where. You can change it later in Connection → Room Mode.</translation>
+    </message>
+    <message>
+        <source>Os amigos entram com um destes endereços:</source>
+        <translation>Friends join using one of these addresses:</translation>
+    </message>
+</context>
+<context>
+    <name>CoopJoinDialog</name>
+    <message>
+        <source>Entrar em sala</source>
+        <translation>Join Room</translation>
+    </message>
+    <message>
+        <source>Endereço da sala:</source>
+        <translation>Room address:</translation>
+    </message>
+    <message>
+        <source>Seu apelido:</source>
+        <translation>Your nickname:</translation>
+    </message>
+    <message>
+        <source>Senha:</source>
+        <translation>Password:</translation>
+    </message>
+    <message>
+        <source>Peça o endereço a quem criou a sala (menu Conexão → Endereços da sala). Vocês precisam estar na mesma rede ou VPN.</source>
+        <translation>Ask whoever created the room for the address (Connection → Room Addresses menu). You need to be on the same network or VPN.</translation>
+    </message>
+</context>
+<context>
+    <name>Draw::BrushEditorDialog</name>
+    <message>
+        <source>Salvar Pincel</source>
+        <translation>Save Brush</translation>
+    </message>
+    <message>
+        <source>Sem ícone (amostra do traço)</source>
+        <translation>No icon (stroke sample)</translation>
+    </message>
+    <message>
+        <source>Importar imagem...</source>
+        <translation>Import image...</translation>
+    </message>
+    <message>
+        <source>Duplicar</source>
+        <translation>Duplicate</translation>
+    </message>
+    <message>
+        <source>Editor de Pincel - %1</source>
+        <translation>Brush Editor - %1</translation>
+    </message>
+    <message>
+        <source>Cor da tinta do teste</source>
+        <translation>Test paint color</translation>
+    </message>
+    <message>
+        <source>Duplicando...</source>
+        <translation>Duplicating...</translation>
+    </message>
+    <message>
+        <source>Controles visíveis no painel da ferramenta quando este pincel está ativo:</source>
+        <translation>Controls shown in the tool panel while this brush is active:</translation>
+    </message>
+    <message>
+        <source>Painel</source>
+        <translation>Panel</translation>
+    </message>
+    <message>
+        <source>Imagem importada</source>
+        <translation>Imported image</translation>
+    </message>
+    <message>
+        <source>Escolher ícone do pincel</source>
+        <translation>Choose Brush Icon</translation>
+    </message>
+    <message>
+        <source>Imagens (*.png *.jpg *.jpeg *.bmp *.gif *.svg)</source>
+        <translation>Images (*.png *.jpg *.jpeg *.bmp *.gif *.svg)</translation>
+    </message>
+    <message>
+        <source>Ícone do pincel</source>
+        <translation>Brush Icon</translation>
+    </message>
+    <message>
+        <source>Não foi possível ler a imagem, ou ela passa de %1 KB.</source>
+        <translation>The image could not be read, or it is larger than %1 KB.</translation>
+    </message>
+    <message>
+        <source>O arquivo escolhido não é uma imagem que o DRAW consiga desenhar.</source>
+        <translation>The chosen file is not an image DRAW can display.</translation>
+    </message>
+    <message>
+        <source>Atalho do pincel</source>
+        <translation>Brush Shortcut</translation>
+    </message>
+    <message>
+        <source>Tab e Espaço são reservados para navegar no documento.</source>
+        <translation>Tab and Space are reserved for navigating the document.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; já é o atalho de &quot;%2&quot;.</source>
+        <translation>&quot;%1&quot; is already the shortcut for &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; já é o atalho do pincel &quot;%2&quot;.</source>
+        <translation>&quot;%1&quot; is already the shortcut for the brush &quot;%2&quot;.</translation>
+    </message>
+</context>
+<context>
+    <name>Draw::BrushMaskEditor</name>
+    <message>
+        <source>Sem máscara. Use &quot;Nova...&quot; ou &quot;Importar imagem...&quot;.</source>
+        <translation>No mask. Use &quot;New...&quot; or &quot;Import image...&quot;.</translation>
+    </message>
+</context>
+<context>
+    <name>Draw::BrushMaskPanel</name>
+    <message>
+        <source>%1 × %2 px (fita)</source>
+        <translation>%1 × %2 px (ribbon)</translation>
+    </message>
+    <message>
+        <source>Sem textura</source>
+        <translation>No texture</translation>
+    </message>
+    <message>
+        <source>Ponta redonda</source>
+        <translation>Round tip</translation>
+    </message>
+    <message>
+        <source>Tirar a textura do pincel</source>
+        <translation>Remove the brush texture</translation>
+    </message>
+    <message>
+        <source>Voltar à ponta redonda padrão (sem imagem)</source>
+        <translation>Go back to the default round tip (no image)</translation>
+    </message>
+    <message>
+        <source>Importar quadros</source>
+        <translation>Import Frames</translation>
+    </message>
+    <message>
+        <source>Imagens (*.png *.jpg *.jpeg *.bmp);;Todos (*)</source>
+        <translation>Images (*.png *.jpg *.jpeg *.bmp);;All files (*)</translation>
+    </message>
+    <message>
+        <source>Importar imagem</source>
+        <translation>Import Image</translation>
+    </message>
+    <message>
+        <source>Não foi possível ler a imagem:
+</source>
+        <translation>Could not read the image:
+</translation>
+    </message>
+    <message>
+        <source>Sem textura.</source>
+        <translation>No texture.</translation>
+    </message>
+    <message>
+        <source>Ponta redonda padrão (sem imagem).</source>
+        <translation>Default round tip (no image).</translation>
+    </message>
+    <message>
+        <source> — quadro %1 de %2</source>
+        <translation> — frame %1 of %2</translation>
+    </message>
+    <message>
+        <source> — a textura se repete: pinte nas bordas para ver a emenda.</source>
+        <translation> — the texture repeats: paint on the edges to see the seam.</translation>
+    </message>
+</context>
+<context>
+    <name>Draw::BrushSensorsForm</name>
+    <message>
+        <source>%1 ← %2</source>
+        <translation>%1 ← %2</translation>
+    </message>
+    <message>
+        <source>Sem sensores: o pincel usa só os valores da esquerda.</source>
+        <translation>No sensors: the brush only uses the values on the left.</translation>
+    </message>
+</context>
+<context>
+    <name>Draw::BrushStrokeThumbnail</name>
+    <message>
+        <source>Tamanho real %1 px (miniatura em %2 px)</source>
+        <translation>Actual size %1 px (thumbnail at %2 px)</translation>
+    </message>
+    <message>
+        <source>Tamanho %1 px</source>
+        <translation>Size %1 px</translation>
+    </message>
+</context>
+<context>
+    <name>Draw::BrushTextureRecipeForm</name>
+    <message>
+        <source>Imagem da textura</source>
+        <translation>Texture Image</translation>
+    </message>
+    <message>
+        <source>Imagens (*.png *.jpg *.jpeg *.bmp);;Todos (*)</source>
+        <translation>Images (*.png *.jpg *.jpeg *.bmp);;All files (*)</translation>
+    </message>
+</context>
+<context>
+    <name>Draw::ColorSlidersWidget</name>
+    <message>
+        <source>Do verde ao magenta</source>
+        <translation>Green to magenta</translation>
+    </message>
+    <message>
+        <source>Do azul ao amarelo</source>
+        <translation>Blue to yellow</translation>
+    </message>
+    <message>
+        <source>Do preto ao branco</source>
+        <translation>Black to white</translation>
+    </message>
+</context>
+<context>
+    <name>Draw::CoopController</name>
+    <message>
+        <source>&amp;Conexão</source>
+        <translation>&amp;Connection</translation>
+    </message>
+    <message>
+        <source>&amp;Criar sala...</source>
+        <translation>&amp;Create Room...</translation>
+    </message>
+    <message>
+        <source>&amp;Entrar em sala...</source>
+        <translation>&amp;Join Room...</translation>
+    </message>
+    <message>
+        <source>&amp;Participantes</source>
+        <translation>&amp;Participants</translation>
+    </message>
+    <message>
+        <source>En&amp;dereços da sala...</source>
+        <translation>Room &amp;Addresses...</translation>
+    </message>
+    <message>
+        <source>&amp;Sair da sala</source>
+        <translation>&amp;Leave Room</translation>
+    </message>
+    <message>
+        <source>&amp;Modo da sala</source>
+        <translation>Room &amp;Mode</translation>
+    </message>
+    <message>
+        <source>(fora de sala)</source>
+        <translation>(not in a room)</translation>
+    </message>
+    <message>
+        <source>  (você)</source>
+        <translation>  (you)</translation>
+    </message>
+    <message>
+        <source>  — anfitrião</source>
+        <translation>  — host</translation>
+    </message>
+    <message>
+        <source>  [Espectador]</source>
+        <translation>  [Spectator]</translation>
+    </message>
+    <message>
+        <source>&amp;Encerrar sala</source>
+        <translation>&amp;Close Room</translation>
+    </message>
+</context>
+<context>
+    <name>Draw::PreferencesDialog</name>
+    <message>
+        <source>Verificando...</source>
+        <translation>Checking...</translation>
+    </message>
+    <message>
+        <source>Nova versão disponível: %1.</source>
+        <translation>New version available: %1.</translation>
+    </message>
+    <message>
+        <source>Você já está na última versão (%1).</source>
+        <translation>You already have the latest version (%1).</translation>
+    </message>
+    <message>
+        <source>Não foi possível verificar agora. Confira a conexão.</source>
+        <translation>Could not check right now. Please check your connection.</translation>
+    </message>
+    <message>
+        <source>Atalho não atribuído</source>
+        <translation>Shortcut Not Assigned</translation>
+    </message>
+    <message>
+        <source>Placa de vídeo</source>
+        <translation>Graphics Card</translation>
+    </message>
+    <message>
+        <source>Teclas e caneta</source>
+        <translation>Keys and Pen</translation>
+    </message>
+    <message>
+        <source>Tecla não atribuída</source>
+        <translation>Key Not Assigned</translation>
+    </message>
+    <message>
+        <source>Pressão da caneta</source>
+        <translation>Pen Pressure</translation>
+    </message>
+    <message>
+        <source>Salvar layout como</source>
+        <translation>Save Layout As</translation>
+    </message>
+    <message>
+        <source>Nome do perfil:</source>
+        <translation>Profile name:</translation>
+    </message>
+    <message>
+        <source>Perfil não criado</source>
+        <translation>Profile Not Created</translation>
+    </message>
+    <message>
+        <source>Nome vazio, já usado, ou limite de perfis atingido.</source>
+        <translation>The name is empty or already used, or the profile limit was reached.</translation>
+    </message>
+    <message>
+        <source>Renomear</source>
+        <translation>Rename</translation>
+    </message>
+    <message>
+        <source>O perfil Default não pode ser renomeado.</source>
+        <translation>The Default profile cannot be renamed.</translation>
+    </message>
+    <message>
+        <source>Renomear perfil</source>
+        <translation>Rename Profile</translation>
+    </message>
+    <message>
+        <source>Novo nome:</source>
+        <translation>New name:</translation>
+    </message>
+    <message>
+        <source>Nome inválido</source>
+        <translation>Invalid Name</translation>
+    </message>
+    <message>
+        <source>Nome vazio, reservado ou já usado.</source>
+        <translation>The name is empty, reserved or already used.</translation>
+    </message>
+    <message>
+        <source>Excluir</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>O perfil Default não pode ser excluído.</source>
+        <translation>The Default profile cannot be deleted.</translation>
+    </message>
+    <message>
+        <source>Restaurar padrões</source>
+        <translation>Restore Defaults</translation>
+    </message>
+    <message>
+        <source>Voltar todas as preferências para os padrões de fábrica?</source>
+        <translation>Reset all preferences to the factory defaults?</translation>
+    </message>
+    <message>
+        <source>Tema não salvo</source>
+        <translation>Theme Not Saved</translation>
+    </message>
+    <message>
+        <source>
+O tema anterior foi restaurado.</source>
+        <translation>
+The previous theme was restored.</translation>
+    </message>
+</context>
+<context>
+    <name>Draw::UiText</name>
+    <message>
+        <source>Caneta Tinta</source>
+        <translation>Ink Pen</translation>
+    </message>
+    <message>
+        <source>Aerógrafo</source>
+        <translation>Airbrush</translation>
+    </message>
+    <message>
+        <source>Pincel Óleo</source>
+        <translation>Oil Brush</translation>
+    </message>
+    <message>
+        <source>Pincel Chato</source>
+        <translation>Flat Brush</translation>
+    </message>
+    <message>
+        <source>Aquarela Suave</source>
+        <translation>Soft Watercolor</translation>
+    </message>
+    <message>
+        <source>Marcador</source>
+        <translation>Marker</translation>
+    </message>
+    <message>
+        <source>Lápis Sketch</source>
+        <translation>Sketch Pencil</translation>
+    </message>
+    <message>
+        <source>grafite</source>
+        <translation>graphite</translation>
+    </message>
+    <message>
+        <source>esboço</source>
+        <translation>sketch</translation>
+    </message>
+    <message>
+        <source>textura</source>
+        <translation>texture</translation>
+    </message>
+    <message>
+        <source>pressão</source>
+        <translation>pressure</translation>
+    </message>
+    <message>
+        <source>Borrão / Smudge</source>
+        <translation>Smudge Brush</translation>
+    </message>
+    <message>
+        <source>Desfoque</source>
+        <translation>Blur</translation>
+    </message>
+    <message>
+        <source>Borracha</source>
+        <translation>Eraser</translation>
+    </message>
+    <message>
+        <source>Óleo Real</source>
+        <translation>Real Oil</translation>
+    </message>
+    <message>
+        <source>Renda (Fita)</source>
+        <translation>Lace (Ribbon)</translation>
+    </message>
+    <message>
+        <source>Corrente</source>
+        <translation>Chain</translation>
+    </message>
+    <message>
+        <source>Borrão de Óleo</source>
+        <translation>Oil Smudge</translation>
+    </message>
+    <message>
+        <source>Pincel de Tinta</source>
+        <translation>Ink Brush</translation>
+    </message>
+    <message>
+        <source>Cerdas</source>
+        <translation>Bristles</translation>
+    </message>
+    <message>
+        <source>Cor Normal / Caneta</source>
+        <translation>Normal Color / Pen</translation>
+    </message>
+    <message>
+        <source>Pincel Misturador</source>
+        <translation>Mixer Brush</translation>
+    </message>
+    <message>
+        <source>Aquarela Úmida</source>
+        <translation>Wet Watercolor</translation>
+    </message>
+    <message>
+        <source>Marcador Translúcido</source>
+        <translation>Translucent Marker</translation>
+    </message>
+    <message>
+        <source>Linha Binária</source>
+        <translation>Binary Line</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normal</translation>
+    </message>
+    <message>
+        <source>Perceptual</source>
+        <translation>Perceptual</translation>
+    </message>
+    <message>
+        <source>Pigmento (tinta)</source>
+        <translation>Pigment (paint)</translation>
+    </message>
+    <message>
+        <source>Multiplicar</source>
+        <translation>Multiply</translation>
+    </message>
+    <message>
+        <source>Subtrair</source>
+        <translation>Subtract</translation>
+    </message>
+    <message>
+        <source>Aleatória</source>
+        <translation>Random</translation>
+    </message>
+    <message>
+        <source>Em sequência</source>
+        <translation>In sequence</translation>
+    </message>
+    <message>
+        <source>Modo</source>
+        <translation>Mode</translation>
+    </message>
+    <message>
+        <source>Tamanho</source>
+        <translation>Size</translation>
+    </message>
+    <message>
+        <source>Tamanho Mínimo</source>
+        <translation>Minimum Size</translation>
+    </message>
+    <message>
+        <source>Densidade / Tinta</source>
+        <translation>Density / Paint</translation>
+    </message>
+    <message>
+        <source>Densidade Mínima</source>
+        <translation>Minimum Density</translation>
+    </message>
+    <message>
+        <source>Dureza da Borda</source>
+        <translation>Edge Hardness</translation>
+    </message>
+    <message>
+        <source>Mistura de Cor</source>
+        <translation>Color Blending</translation>
+    </message>
+    <message>
+        <source>Diluição</source>
+        <translation>Dilution</translation>
+    </message>
+    <message>
+        <source>Persistência</source>
+        <translation>Persistence</translation>
+    </message>
+    <message>
+        <source>Tipo de Mistura</source>
+        <translation>Mixing Type</translation>
+    </message>
+    <message>
+        <source>Tinta Própria (Borrão)</source>
+        <translation>Own Paint (Smudge)</translation>
+    </message>
+    <message>
+        <source>Mistura na Ponta (Borrão)</source>
+        <translation>Mixing in the Tip (Smudge)</translation>
+    </message>
+    <message>
+        <source>Espaçamento</source>
+        <translation>Spacing</translation>
+    </message>
+    <message>
+        <source>Ângulo da Ponta</source>
+        <translation>Tip Angle</translation>
+    </message>
+    <message>
+        <source>Seguir Direção do Traço</source>
+        <translation>Follow Stroke Direction</translation>
+    </message>
+    <message>
+        <source>Achatamento</source>
+        <translation>Roundness</translation>
+    </message>
+    <message>
+        <source>Espalhamento</source>
+        <translation>Scatter</translation>
+    </message>
+    <message>
+        <source>Carimbos por Passo</source>
+        <translation>Dabs per Step</translation>
+    </message>
+    <message>
+        <source>Variação de Tamanho</source>
+        <translation>Size Jitter</translation>
+    </message>
+    <message>
+        <source>Variação de Opacidade</source>
+        <translation>Opacity Jitter</translation>
+    </message>
+    <message>
+        <source>Variação de Rotação</source>
+        <translation>Rotation Jitter</translation>
+    </message>
+    <message>
+        <source>Ligar aos Pontos Próximos</source>
+        <translation>Connect to Nearby Points</translation>
+    </message>
+    <message>
+        <source>Espessura da Linha</source>
+        <translation>Line Width</translation>
+    </message>
+    <message>
+        <source>Recuo das Pontas</source>
+        <translation>End Offset</translation>
+    </message>
+    <message>
+        <source>Densidade das Ligações</source>
+        <translation>Connection Density</translation>
+    </message>
+    <message>
+        <source>Ligar até o Ponto Antigo</source>
+        <translation>Connect All the Way to the Old Point</translation>
+    </message>
+    <message>
+        <source>Ligar ao Passo Anterior</source>
+        <translation>Connect to the Previous Step</translation>
+    </message>
+    <message>
+        <source>Modo da Textura</source>
+        <translation>Texture Mode</translation>
+    </message>
+    <message>
+        <source>Força da Textura</source>
+        <translation>Texture Strength</translation>
+    </message>
+    <message>
+        <source>Força sem Pressão</source>
+        <translation>Strength without Pressure</translation>
+    </message>
+    <message>
+        <source>Airbrush</source>
+        <translation>Airbrush</translation>
+    </message>
+    <message>
+        <source>Carimbos por Segundo</source>
+        <translation>Dabs per Second</translation>
+    </message>
+    <message>
+        <source>Ordem dos Quadros</source>
+        <translation>Frame Order</translation>
+    </message>
+    <message>
+        <source>Fita (imagem ao longo do traço)</source>
+        <translation>Ribbon (image along the stroke)</translation>
+    </message>
+    <message>
+        <source>Comprimento da Repetição</source>
+        <translation>Repeat Length</translation>
+    </message>
+    <message>
+        <source>Deslocamento da Textura X</source>
+        <translation>Texture Offset X</translation>
+    </message>
+    <message>
+        <source>Deslocamento da Textura Y</source>
+        <translation>Texture Offset Y</translation>
+    </message>
+    <message>
+        <source>Textura Presa ao Carimbo</source>
+        <translation>Texture Locked to Dab</translation>
+    </message>
+    <message>
+        <source>Variação de Matiz</source>
+        <translation>Hue Jitter</translation>
+    </message>
+    <message>
+        <source>Variação de Saturação</source>
+        <translation>Saturation Jitter</translation>
+    </message>
+    <message>
+        <source>Variação de Brilho</source>
+        <translation>Brightness Jitter</translation>
+    </message>
+    <message>
+        <source>Sortear uma Vez por Traço</source>
+        <translation>Randomize Once per Stroke</translation>
+    </message>
+    <message>
+        <source>Estabilizador</source>
+        <translation>Stabilizer</translation>
+    </message>
+    <message>
+        <source>Carregar Tinta (patch)</source>
+        <translation>Carry Paint (patch)</translation>
+    </message>
+    <message>
+        <source>Recarga da Tinta</source>
+        <translation>Paint Refill</translation>
+    </message>
+    <message>
+        <source>Cerdas (quantidade)</source>
+        <translation>Bristles (count)</translation>
+    </message>
+    <message>
+        <source>Abertura das Cerdas</source>
+        <translation>Bristle Spread</translation>
+    </message>
+    <message>
+        <source>Espessura das Cerdas</source>
+        <translation>Bristle Width</translation>
+    </message>
+    <message>
+        <source>Cerdas Seguem a Inclinação</source>
+        <translation>Bristles Follow Tilt</translation>
+    </message>
+    <message>
+        <source>Tinta Molhada</source>
+        <translation>Wet Paint</translation>
+    </message>
+    <message>
+        <source>Traços até Secar</source>
+        <translation>Strokes until Dry</translation>
+    </message>
+    <message>
+        <source>Pega da Tinta Seca</source>
+        <translation>Dry Paint Pickup</translation>
+    </message>
+    <message>
+        <source>Contorno do Traço</source>
+        <translation>Stroke Outline</translation>
+    </message>
+    <message>
+        <source>Cor do Contorno</source>
+        <translation>Outline Color</translation>
+    </message>
+    <message>
+        <source>Largura do Contorno</source>
+        <translation>Outline Width</translation>
+    </message>
+    <message>
+        <source>Dureza do Contorno</source>
+        <translation>Outline Hardness</translation>
+    </message>
+    <message>
+        <source>Opacidade do Contorno</source>
+        <translation>Outline Opacity</translation>
+    </message>
+    <message>
+        <source>Básico</source>
+        <translation>Basic</translation>
+    </message>
+    <message>
+        <source>Tamanho e Densidade</source>
+        <translation>Size and Density</translation>
+    </message>
+    <message>
+        <source>Ponta</source>
+        <translation>Tip</translation>
+    </message>
+    <message>
+        <source>Variação do Carimbo</source>
+        <translation>Dab Variation</translation>
+    </message>
+    <message>
+        <source>Ligações (Sketch)</source>
+        <translation>Connections (Sketch)</translation>
+    </message>
+    <message>
+        <source>Textura</source>
+        <translation>Texture</translation>
+    </message>
+    <message>
+        <source>Fita</source>
+        <translation>Ribbon</translation>
+    </message>
+    <message>
+        <source>Variação de Cor</source>
+        <translation>Color Variation</translation>
+    </message>
+    <message>
+        <source>Principal → secundária</source>
+        <translation>Primary → secondary</translation>
+    </message>
+    <message>
+        <source>Principal → transparente</source>
+        <translation>Primary → transparent</translation>
+    </message>
+    <message>
+        <source>Preto → branco</source>
+        <translation>Black → white</translation>
+    </message>
+    <message>
+        <source>Pôr do sol</source>
+        <translation>Sunset</translation>
+    </message>
+    <message>
+        <source>Céu</source>
+        <translation>Sky</translation>
+    </message>
+    <message>
+        <source>Arco-íris</source>
+        <translation>Rainbow</translation>
+    </message>
+    <message>
+        <source>Metal</source>
+        <translation>Metal</translation>
+    </message>
+    <message>
+        <source>Pincel</source>
+        <translation>Brush</translation>
+    </message>
+    <message>
+        <source>Caneta</source>
+        <translation>Pen</translation>
+    </message>
+    <message>
+        <source>Lápis</source>
+        <translation>Pencil</translation>
+    </message>
+    <message>
+        <source>Borrão</source>
+        <translation>Smudge</translation>
+    </message>
+    <message>
+        <source>Aquarela</source>
+        <translation>Watercolor</translation>
+    </message>
+    <message>
+        <source>Balde</source>
+        <translation>Bucket</translation>
+    </message>
+    <message>
+        <source>Varinha</source>
+        <translation>Magic Wand</translation>
+    </message>
+    <message>
+        <source>Liquify</source>
+        <translation>Liquify</translation>
+    </message>
+    <message>
+        <source>
+Tags: </source>
+        <translation>
+Tags: </translation>
+    </message>
+    <message>
+        <source>Buscar pincel ou tag...</source>
+        <translation>Search brush or tag...</translation>
+    </message>
+    <message>
+        <source>Favoritos, usados recentemente ou os pincéis que têm uma tag</source>
+        <translation>Favorites, recently used, or the brushes that have a tag</translation>
+    </message>
+    <message>
+        <source>Todas as tags</source>
+        <translation>All tags</translation>
+    </message>
+    <message>
+        <source>★ Favoritos</source>
+        <translation>★ Favorites</translation>
+    </message>
+    <message>
+        <source>Recentes</source>
+        <translation>Recent</translation>
+    </message>
+    <message>
+        <source>Tirar dos Favoritos</source>
+        <translation>Remove from Favorites</translation>
+    </message>
+    <message>
+        <source>Pôr nos Favoritos (barra da esquerda)</source>
+        <translation>Add to Favorites (left toolbar)</translation>
+    </message>
+    <message>
+        <source>Nenhum pincel desta lista tem esse nome.</source>
+        <translation>No brush in this list has that name.</translation>
+    </message>
+    <message>
+        <source>Nenhum favorito ainda: clique com o botão direito num pincel e escolha &quot;Pôr nos Favoritos&quot;.</source>
+        <translation>No favorites yet: right-click a brush and choose &quot;Add to Favorites&quot;.</translation>
+    </message>
+    <message>
+        <source>Os pincéis que você usar aparecem aqui.</source>
+        <translation>The brushes you use appear here.</translation>
+    </message>
+    <message>
+        <source>Caneta G</source>
+        <translation>G-Pen</translation>
+    </message>
+    <message>
+        <source>Água</source>
+        <translation>Water</translation>
+    </message>
+    <message>
+        <source>Binário</source>
+        <translation>Binary</translation>
+    </message>
+    <message>
+        <source>Gradiente</source>
+        <translation>Gradient</translation>
+    </message>
+    <message>
+        <source>Recorte</source>
+        <translation>Crop</translation>
+    </message>
+    <message>
+        <source>Conta-gotas</source>
+        <translation>Eyedropper</translation>
+    </message>
+    <message>
+        <source>Sel.Ret</source>
+        <translation>Rect Sel</translation>
+    </message>
+    <message>
+        <source>Laço</source>
+        <translation>Lasso</translation>
+    </message>
+    <message>
+        <source>Sel.Caneta</source>
+        <translation>Sel. Pen</translation>
+    </message>
+    <message>
+        <source>Sel.Borracha</source>
+        <translation>Sel. Eraser</translation>
+    </message>
+    <message>
+        <source>Mover</source>
+        <translation>Move</translation>
+    </message>
+    <message>
+        <source>Mão</source>
+        <translation>Hand</translation>
+    </message>
+    <message>
+        <source>Girar</source>
+        <translation>Rotate</translation>
+    </message>
+    <message>
+        <source>Pen</source>
+        <translation>Pen</translation>
+    </message>
+    <message>
+        <source>Eraser</source>
+        <translation>Eraser</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation>Weight</translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation>Color</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>Pressure</source>
+        <translation>Pressure</translation>
+    </message>
+    <message>
+        <source>Curve</source>
+        <translation>Curve</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>Line</translation>
+    </message>
+    <message>
+        <source>Régua</source>
+        <translation>Ruler</translation>
+    </message>
+    <message>
+        <source>Formas</source>
+        <translation>Shapes</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Navegação]</source>
+        <translation>Sub-tool [Navigation]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Mover]</source>
+        <translation>Sub-tool [Move]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Seleção]</source>
+        <translation>Sub-tool [Selection]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Gotas]</source>
+        <translation>Sub-tool [Eyedropper]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Caneta]</source>
+        <translation>Sub-tool [Pen]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Lápis]</source>
+        <translation>Sub-tool [Pencil]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Pincel]</source>
+        <translation>Sub-tool [Brush]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Aerógrafo]</source>
+        <translation>Sub-tool [Airbrush]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Borrão]</source>
+        <translation>Sub-tool [Smudge]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Borracha]</source>
+        <translation>Sub-tool [Eraser]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Preencher]</source>
+        <translation>Sub-tool [Fill]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Linework]</source>
+        <translation>Sub-tool [Linework]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Régua]</source>
+        <translation>Sub-tool [Ruler]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Liquify]</source>
+        <translation>Sub-tool [Liquify]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramenta [Formas]</source>
+        <translation>Sub-tool [Shapes]</translation>
+    </message>
+    <message>
+        <source>Sub-ferramentas [Todas]</source>
+        <translation>Sub-tools [All]</translation>
+    </message>
+    <message>
+        <source>%1 px · Densidade %2 · Dureza %3</source>
+        <translation>%1 px · Density %2 · Hardness %3</translation>
+    </message>
+    <message>
+        <source>Ocultar Prévia do Pincel</source>
+        <translation>Hide Brush Preview</translation>
+    </message>
+    <message>
+        <source>+ Pincel</source>
+        <translation>+ Brush</translation>
+    </message>
+    <message>
+        <source>Criar novo pincel com imagem de ponta personalizada</source>
+        <translation>Create a new brush with a custom tip image</translation>
+    </message>
+    <message>
+        <source>Importar</source>
+        <translation>Import</translation>
+    </message>
+    <message>
+        <source>Importar pincéis do Photoshop (.abr), GIMP/Krita (.gbr, .gih) e do Krita (.kpp, .bundle)</source>
+        <translation>Import brushes from Photoshop (.abr), GIMP/Krita (.gbr, .gih) and Krita (.kpp, .bundle)</translation>
+    </message>
+    <message>
+        <source>Favoritos</source>
+        <translation>Favorites</translation>
+    </message>
+    <message>
+        <source>Usados recentemente</source>
+        <translation>Recently Used</translation>
+    </message>
+    <message>
+        <source>Novo Pincel </source>
+        <translation>New Brush </translation>
+    </message>
+    <message>
+        <source>Importar Pincéis</source>
+        <translation>Import Brushes</translation>
+    </message>
+    <message>
+        <source>Nenhum pincel importado.
+</source>
+        <translation>No brushes imported.
+</translation>
+    </message>
+    <message>
+        <source>%1 pincel(is) importado(s).</source>
+        <translation>%1 brush(es) imported.</translation>
+    </message>
+    <message>
+        <source>
+%1 pincel(is) computado(s) ignorado(s): não têm ponta de imagem.</source>
+        <translation>
+%1 computed brush(es) skipped: they have no tip image.</translation>
+    </message>
+    <message>
+        <source>
+%1 ponta(s) corrompida(s) ignorada(s).</source>
+        <translation>
+%1 corrupted tip(s) skipped.</translation>
+    </message>
+    <message>
+        <source>
+%1 degradê(s) adicionado(s) à ferramenta Gradiente.</source>
+        <translation>
+%1 gradient(s) added to the Gradient tool.</translation>
+    </message>
+    <message>
+        <source>
+%1 pincel(is) sem o atalho de teclado: a tecla já está em uso.</source>
+        <translation>
+%1 brush(es) without their keyboard shortcut: the key is already in use.</translation>
+    </message>
+    <message>
+        <source>Novo Pincel...</source>
+        <translation>New Brush...</translation>
+    </message>
+    <message>
+        <source>Importar Pincéis (.drawbrush, .drawbrushes, .abr, .gbr, .gih, .kpp, .bundle)...</source>
+        <translation>Import Brushes (.drawbrush, .drawbrushes, .abr, .gbr, .gih, .kpp, .bundle)...</translation>
+    </message>
+    <message>
+        <source>Exportar Pincéis Personalizados (.drawbrushes)...</source>
+        <translation>Export Custom Brushes (.drawbrushes)...</translation>
+    </message>
+    <message>
+        <source>Mostrar Prévia do Pincel</source>
+        <translation>Show Brush Preview</translation>
+    </message>
+    <message>
+        <source>Configurações do Pincel...</source>
+        <translation>Brush Settings...</translation>
+    </message>
+    <message>
+        <source>Duplicar Pincel</source>
+        <translation>Duplicate Brush</translation>
+    </message>
+    <message>
+        <source>Exportar Pincel (.drawbrush)...</source>
+        <translation>Export Brush (.drawbrush)...</translation>
+    </message>
+    <message>
+        <source>Excluir Pincel</source>
+        <translation>Delete Brush</translation>
+    </message>
+    <message>
+        <source>Escolha a cor do contorno do traço</source>
+        <translation>Choose the stroke outline color</translation>
+    </message>
+    <message>
+        <source>Extrair paleta da imagem...</source>
+        <translation>Extract palette from image...</translation>
+    </message>
+    <message>
+        <source>Ler as cores dominantes de um arquivo de imagem</source>
+        <translation>Read the dominant colors of an image file</translation>
+    </message>
+    <message>
+        <source>Imagem para extrair a paleta</source>
+        <translation>Image to Extract the Palette From</translation>
+    </message>
+    <message>
+        <source>Imagens (*.png *.jpg *.jpeg *.bmp *.ppm);;Todos os arquivos (*)</source>
+        <translation>Images (*.png *.jpg *.jpeg *.bmp *.ppm);;All files (*)</translation>
+    </message>
+    <message>
+        <source>Paleta da imagem</source>
+        <translation>Image palette</translation>
+    </message>
+    <message>
+        <source>Anel e quadrado</source>
+        <translation>Ring and square</translation>
+    </message>
+    <message>
+        <source>Reta</source>
+        <translation>Line</translation>
+    </message>
+    <message>
+        <source>Círculo</source>
+        <translation>Circle</translation>
+    </message>
+    <message>
+        <source>Triângulo</source>
+        <translation>Triangle</translation>
+    </message>
+    <message>
+        <source>Quadrilátero</source>
+        <translation>Quadrilateral</translation>
+    </message>
+    <message>
+        <source>Identificando forma...</source>
+        <translation>Recognizing shape...</translation>
+    </message>
+    <message>
+        <source>Nenhuma forma reconhecida</source>
+        <translation>No shape recognized</translation>
+    </message>
+    <message>
+        <source> — solte para aplicar</source>
+        <translation> — release to apply</translation>
+    </message>
+    <message>
+        <source>Forma Automática</source>
+        <translation>Auto Shape</translation>
+    </message>
+    <message>
+        <source>Aplicado: </source>
+        <translation>Applied: </translation>
+    </message>
+    <message>
+        <source>Esfera cromática</source>
+        <translation>Color disc</translation>
+    </message>
+    <message>
+        <source>Quadrado</source>
+        <translation>Square</translation>
+    </message>
+    <message>
+        <source>Lupa ao escolher a cor</source>
+        <translation>Loupe while picking a color</translation>
+    </message>
+    <message>
+        <source>Formato do seletor de cor</source>
+        <translation>Color picker shape</translation>
+    </message>
+    <message>
+        <source>Clique na barra para pôr outra cor. Arraste um marcador para mudar a posição
+e dê dois cliques nele para escolher a cor.</source>
+        <translation>Click the bar to add another color. Drag a marker to change its position
+and double-click it to choose its color.</translation>
+    </message>
+    <message>
+        <source>Propriedades [Gradiente]</source>
+        <translation>Properties [Gradient]</translation>
+    </message>
+    <message>
+        <source>Formato:</source>
+        <translation>Shape:</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Linear</translation>
+    </message>
+    <message>
+        <source>Radial</source>
+        <translation>Radial</translation>
+    </message>
+    <message>
+        <source>Linear: do começo ao fim do arraste.
+Radial: em círculo, a partir de onde o arraste começa.</source>
+        <translation>Linear: from the start to the end of the drag.
+Radial: in a circle, from where the drag starts.</translation>
+    </message>
+    <message>
+        <source>Salvar…</source>
+        <translation>Save…</translation>
+    </message>
+    <message>
+        <source>Guarda o degradê em uso na lista.</source>
+        <translation>Stores the current gradient in the list.</translation>
+    </message>
+    <message>
+        <source>Apagar</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Atrás</source>
+        <translation>Behind</translation>
+    </message>
+    <message>
+        <source>Apagar tinta</source>
+        <translation>Erase</translation>
+    </message>
+    <message>
+        <source>Mistura sólida do Krita</source>
+        <translation>Krita&apos;s hard mix</translation>
+    </message>
+    <message>
+        <source>Subtração inversa</source>
+        <translation>Inverse subtract</translation>
+    </message>
+    <message>
+        <source> (modo </source>
+        <translation> (mode </translation>
+    </message>
+    <message>
+        <source>, abriu como Normal)</source>
+        <translation>, opened as Normal)</translation>
+    </message>
+    <message>
+        <source>Tira da lista o preset escolhido. Os de fábrica não saem.</source>
+        <translation>Removes the chosen preset from the list. Factory presets stay.</translation>
+    </message>
+    <message>
+        <source>Cor:</source>
+        <translation>Color:</translation>
+    </message>
+    <message>
+        <source>Própria</source>
+        <translation>Own</translation>
+    </message>
+    <message>
+        <source>Principal</source>
+        <translation>Primary</translation>
+    </message>
+    <message>
+        <source>Secundária</source>
+        <translation>Secondary</translation>
+    </message>
+    <message>
+        <source>Principal e Secundária acompanham as cores do seletor.</source>
+        <translation>Primary and Secondary follow the color picker.</translation>
+    </message>
+    <message>
+        <source>Escolher a cor deste ponto.</source>
+        <translation>Choose the color of this point.</translation>
+    </message>
+    <message>
+        <source>Posição:</source>
+        <translation>Position:</translation>
+    </message>
+    <message>
+        <source>Opacidade:</source>
+        <translation>Opacity:</translation>
+    </message>
+    <message>
+        <source>Remover esta cor</source>
+        <translation>Remove this color</translation>
+    </message>
+    <message>
+        <source>Arraste no canvas para pintar. Com todas as cores opacas, o degradê troca o que havia na área; com alguma translúcida, entra por cima da pintura.</source>
+        <translation>Drag on the canvas to paint. If all colors are opaque, the gradient replaces what was in the area; if any is translucent, it goes on top of the painting.</translation>
+    </message>
+    <message>
+        <source>Personalizado</source>
+        <translation>Custom</translation>
+    </message>
+    <message>
+        <source>Meu degradê</source>
+        <translation>My gradient</translation>
+    </message>
+    <message>
+        <source>Salvar Degradê</source>
+        <translation>Save Gradient</translation>
+    </message>
+    <message>
+        <source>Nome:</source>
+        <translation>Name:</translation>
+    </message>
+    <message>
+        <source>Já existe um degradê &quot;%1&quot;. Trocar pelo que está em uso?</source>
+        <translation>A gradient named &quot;%1&quot; already exists. Replace it with the current one?</translation>
+    </message>
+    <message>
+        <source>Esse nome é de um degradê de fábrica. Escolha outro.</source>
+        <translation>That name belongs to a factory gradient. Choose another one.</translation>
+    </message>
+    <message>
+        <source>A lista aceita até %1 degradês. Apague algum antes.</source>
+        <translation>The list holds up to %1 gradients. Delete one first.</translation>
+    </message>
+    <message>
+        <source>Cor do Degradê</source>
+        <translation>Gradient Color</translation>
+    </message>
+    <message>
+        <source>Camada Ativa para Edição</source>
+        <translation>Active Layer for Editing</translation>
+    </message>
+    <message>
+        <source>Clique para Ativar Camada</source>
+        <translation>Click to Activate Layer</translation>
+    </message>
+    <message>
+        <source>Máscara de Pasta</source>
+        <translation>Folder Mask</translation>
+    </message>
+    <message>
+        <source>Máscara de Camada</source>
+        <translation>Layer Mask</translation>
+    </message>
+    <message>
+        <source>Criar Mostrando Tudo</source>
+        <translation>Create Revealing All</translation>
+    </message>
+    <message>
+        <source>Criar Escondendo Tudo</source>
+        <translation>Create Hiding All</translation>
+    </message>
+    <message>
+        <source>Criar da Seleção</source>
+        <translation>Create from Selection</translation>
+    </message>
+    <message>
+        <source>Pintar na Máscara</source>
+        <translation>Paint on Mask</translation>
+    </message>
+    <message>
+        <source>Mostrar em Vermelho no Desenho</source>
+        <translation>Show in Red over the Drawing</translation>
+    </message>
+    <message>
+        <source>Ver Só a Máscara</source>
+        <translation>View Mask Only</translation>
+    </message>
+    <message>
+        <source>Desativar</source>
+        <translation>Disable</translation>
+    </message>
+    <message>
+        <source>Ativar</source>
+        <translation>Enable</translation>
+    </message>
+    <message>
+        <source>Transformar</source>
+        <translation>Transform</translation>
+    </message>
+    <message>
+        <source>Transformação Livre, Rotação e Inclinação (Ctrl+T)</source>
+        <translation>Free Transform, Rotate and Skew (Ctrl+T)</translation>
+    </message>
+    <message>
+        <source>Preencher seleção com cor ativa (Alt+Del)</source>
+        <translation>Fill selection with the active color (Alt+Del)</translation>
+    </message>
+    <message>
+        <source>Limpar</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>Apagar pixels na seleção (Del)</source>
+        <translation>Erase pixels in the selection (Del)</translation>
+    </message>
+    <message>
+        <source>Inverter</source>
+        <translation>Invert</translation>
+    </message>
+    <message>
+        <source>Inverter seleção (Ctrl+Shift+I)</source>
+        <translation>Invert selection (Ctrl+Shift+I)</translation>
+    </message>
+    <message>
+        <source>Recortar</source>
+        <translation>Crop</translation>
+    </message>
+    <message>
+        <source>Recortar tela pela seleção</source>
+        <translation>Crop canvas to the selection</translation>
+    </message>
+    <message>
+        <source>Selecionar Tudo</source>
+        <translation>Select All</translation>
+    </message>
+    <message>
+        <source>Desmarcar</source>
+        <translation>Deselect</translation>
+    </message>
+    <message>
+        <source>Desmarcar seleção (Ctrl+D)</source>
+        <translation>Clear the selection (Ctrl+D)</translation>
+    </message>
+    <message>
+        <source>Confirmar transformação (Enter)</source>
+        <translation>Confirm transform (Enter)</translation>
+    </message>
+    <message>
+        <source>Cancelar transformação (Esc)</source>
+        <translation>Cancel transform (Esc)</translation>
+    </message>
+    <message>
+        <source>Modo: Inclinar</source>
+        <translation>Mode: Skew</translation>
+    </message>
+    <message>
+        <source>Alterna modo entre Escalar/Girar e Inclinar (Skew/Shear)</source>
+        <translation>Switches between Scale/Rotate and Skew/Shear</translation>
+    </message>
+    <message>
+        <source>Girar 90°</source>
+        <translation>Rotate 90°</translation>
+    </message>
+    <message>
+        <source>Girar 90 graus no sentido horário</source>
+        <translation>Rotate 90 degrees clockwise</translation>
+    </message>
+    <message>
+        <source>Modo: Escalar</source>
+        <translation>Mode: Scale</translation>
+    </message>
+    <message>
+        <source>Esconder a Seleção</source>
+        <translation>Hide Selection</translation>
+    </message>
+    <message>
+        <source>Mostrar a Seleção</source>
+        <translation>Reveal Selection</translation>
+    </message>
+    <message>
+        <source>Selecionar o que Aparece</source>
+        <translation>Select What Is Visible</translation>
+    </message>
+    <message>
+        <source>Aplicar (Unir à Camada)</source>
+        <translation>Apply (Merge into Layer)</translation>
+    </message>
+    <message>
+        <source>Excluir</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Novo Grupo / Pasta (Ctrl+G)</source>
+        <translation>New Group / Folder (Ctrl+G)</translation>
+    </message>
+    <message>
+        <source>Nova Camada</source>
+        <translation>New Layer</translation>
+    </message>
+    <message>
+        <source>Opacidade da Camada</source>
+        <translation>Layer Opacity</translation>
+    </message>
+    <message>
+        <source>Modo de Mesclagem</source>
+        <translation>Blend Mode</translation>
+    </message>
+    <message>
+        <source>Visibilidade da Camada</source>
+        <translation>Layer Visibility</translation>
+    </message>
+    <message>
+        <source>Recorte da Camada (Clipping)</source>
+        <translation>Layer Clipping</translation>
+    </message>
+    <message>
+        <source>Trava de Transparência</source>
+        <translation>Lock Transparency</translation>
+    </message>
+    <message>
+        <source>Camada de Referência</source>
+        <translation>Reference Layer</translation>
+    </message>
+    <message>
+        <source>Alterar Cor da Camada</source>
+        <translation>Change Layer Color</translation>
+    </message>
+    <message>
+        <source>Cores de Efeito da Camada</source>
+        <translation>Layer Effect Colors</translation>
+    </message>
+    <message>
+        <source>Contorno do Grupo</source>
+        <translation>Group Outline</translation>
+    </message>
+    <message>
+        <source>Recortar Canvas</source>
+        <translation>Crop Canvas</translation>
+    </message>
+    <message>
+        <source>Nova Camada Linework (vetorial)</source>
+        <translation>New Linework Layer (vector)</translation>
+    </message>
+    <message>
+        <source>Agrupar ou Desagrupar</source>
+        <translation>Group or Ungroup</translation>
+    </message>
+    <message>
+        <source>Mover para Cima</source>
+        <translation>Move Up</translation>
+    </message>
+    <message>
+        <source>Mover para Baixo</source>
+        <translation>Move Down</translation>
+    </message>
+    <message>
+        <source>Mesclar Camada Abaixo</source>
+        <translation>Merge Down</translation>
+    </message>
+    <message>
+        <source>Excluir Camada</source>
+        <translation>Delete Layer</translation>
+    </message>
+    <message>
+        <source>Camadas</source>
+        <translation>Layers</translation>
+    </message>
+    <message>
+        <source>Buscar camadas...</source>
+        <translation>Search layers...</translation>
+    </message>
+    <message>
+        <source>Desagrupar (Tornar Raiz)</source>
+        <translation>Ungroup (Move to Root)</translation>
+    </message>
+    <message>
+        <source>Agrupar em Pasta</source>
+        <translation>Group into Folder</translation>
+    </message>
+    <message>
+        <source>Tela</source>
+        <translation>Screen</translation>
+    </message>
+    <message>
+        <source>Sobreposição</source>
+        <translation>Overlay</translation>
+    </message>
+    <message>
+        <source>Luminosidade (Adição)</source>
+        <translation>Add (Luminosity)</translation>
+    </message>
+    <message>
+        <source>Sombra</source>
+        <translation>Shade</translation>
+    </message>
+    <message>
+        <source>Cor</source>
+        <translation>Color</translation>
+    </message>
+    <message>
+        <source>Binário (1-bit)</source>
+        <translation>Binary (1-bit)</translation>
+    </message>
+    <message>
+        <source>Escurecer</source>
+        <translation>Darken</translation>
+    </message>
+    <message>
+        <source>Clarear</source>
+        <translation>Lighten</translation>
+    </message>
+    <message>
+        <source>Subexposição (Dodge)</source>
+        <translation>Color Dodge</translation>
+    </message>
+    <message>
+        <source>Superexposição (Burn)</source>
+        <translation>Color Burn</translation>
+    </message>
+    <message>
+        <source>Luz Direta</source>
+        <translation>Hard Light</translation>
+    </message>
+    <message>
+        <source>Luz Suave</source>
+        <translation>Soft Light</translation>
+    </message>
+    <message>
+        <source>Diferença</source>
+        <translation>Difference</translation>
+    </message>
+    <message>
+        <source>Luz Linear</source>
+        <translation>Linear Light</translation>
+    </message>
+    <message>
+        <source>Matiz</source>
+        <translation>Hue</translation>
+    </message>
+    <message>
+        <source>Saturação</source>
+        <translation>Saturation</translation>
+    </message>
+    <message>
+        <source>Luminância</source>
+        <translation>Luminosity</translation>
+    </message>
+    <message>
+        <source>Cor mais escura</source>
+        <translation>Darker Color</translation>
+    </message>
+    <message>
+        <source>Cor mais clara</source>
+        <translation>Lighter Color</translation>
+    </message>
+    <message>
+        <source>Exclusão</source>
+        <translation>Exclusion</translation>
+    </message>
+    <message>
+        <source>Luz brilhante</source>
+        <translation>Vivid Light</translation>
+    </message>
+    <message>
+        <source>Luz do pino</source>
+        <translation>Pin Light</translation>
+    </message>
+    <message>
+        <source>Mistura sólida</source>
+        <translation>Hard Mix</translation>
+    </message>
+    <message>
+        <source>Dividir</source>
+        <translation>Divide</translation>
+    </message>
+    <message>
+        <source>Dissolver</source>
+        <translation>Dissolve</translation>
+    </message>
+    <message>
+        <source>Opac:</source>
+        <translation>Opac:</translation>
+    </message>
+    <message>
+        <source>Travar Alfa</source>
+        <translation>Lock Alpha</translation>
+    </message>
+    <message>
+        <source>Bloqueia a transparência da camada</source>
+        <translation>Locks the layer transparency</translation>
+    </message>
+    <message>
+        <source>Corte</source>
+        <translation>Clip</translation>
+    </message>
+    <message>
+        <source>Recorta à camada de baixo</source>
+        <translation>Clips to the layer below</translation>
+    </message>
+    <message>
+        <source>Referência</source>
+        <translation>Reference</translation>
+    </message>
+    <message>
+        <source>O balde pode detectar a área a pintar olhando só as camadas de referência</source>
+        <translation>The bucket can detect the area to paint by looking only at reference layers</translation>
+    </message>
+    <message>
+        <source> Cor</source>
+        <translation> Color</translation>
+    </message>
+    <message>
+        <source>Alterar cor da camada (Efeito Clip Studio Paint)</source>
+        <translation>Change the layer color (Clip Studio Paint effect)</translation>
+    </message>
+    <message>
+        <source>Cor da Camada (Tons Escuros / Linhas)</source>
+        <translation>Layer Color (Dark Tones / Lines)</translation>
+    </message>
+    <message>
+        <source>Sub Cor (Tons Claros / Fundo)</source>
+        <translation>Sub Color (Light Tones / Background)</translation>
+    </message>
+    <message>
+        <source>Contorno</source>
+        <translation>Outline</translation>
+    </message>
+    <message>
+        <source>Contorno ao redor do que a camada desenha; numa pasta, do conjunto (efeito vivo)</source>
+        <translation>Outline around what the layer draws; on a folder, around the whole group (live effect)</translation>
+    </message>
+    <message>
+        <source>Cor da borda</source>
+        <translation>Outline color</translation>
+    </message>
+    <message>
+        <source>Largura da borda (px)</source>
+        <translation>Outline width (px)</translation>
+    </message>
+    <message>
+        <source>Dureza: 100 = contorno duro; 0 = borda suave</source>
+        <translation>Hardness: 100 = hard outline; 0 = soft edge</translation>
+    </message>
+    <message>
+        <source>Passar através</source>
+        <translation>Pass Through</translation>
+    </message>
+    <message>
+        <source>Passar através: as camadas da pasta misturam direto com o que está embaixo.
+Qualquer outro modo compõe a pasta sozinha e mistura o resultado.</source>
+        <translation>Pass Through: the layers in the folder blend directly with what is below.
+Any other mode composites the folder on its own and blends the result.</translation>
+    </message>
+    <message>
+        <source>Cor do Contorno do Grupo</source>
+        <translation>Group Outline Color</translation>
+    </message>
+    <message>
+        <source>Pintando na máscara: preto esconde, branco mostra.
+Clique: voltar a pintar na camada</source>
+        <translation>Painting on the mask: black hides, white reveals.
+Click: go back to painting on the layer</translation>
+    </message>
+    <message>
+        <source>Máscara de camada.
+Clique: pintar nela</source>
+        <translation>Layer mask.
+Click: paint on it</translation>
+    </message>
+    <message>
+        <source>
+Shift+clique: desativar</source>
+        <translation>
+Shift+click: disable</translation>
+    </message>
+    <message>
+        <source>
+Shift+clique: ativar (está desativada)</source>
+        <translation>
+Shift+click: enable (it is disabled)</translation>
+    </message>
+    <message>
+        <source>
+Alt+clique: ver só a máscara</source>
+        <translation>
+Alt+click: view the mask only</translation>
+    </message>
+    <message>
+        <source>Luminosidade</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>Subexposição</source>
+        <translation>Color Dodge</translation>
+    </message>
+    <message>
+        <source>Superexposição</source>
+        <translation>Color Burn</translation>
+    </message>
+    <message>
+        <source>Visibilidade</source>
+        <translation>Visibility</translation>
+    </message>
+    <message>
+        <source>Expandir Grupo</source>
+        <translation>Expand Group</translation>
+    </message>
+    <message>
+        <source>Recolher Grupo</source>
+        <translation>Collapse Group</translation>
+    </message>
+    <message>
+        <source>Máscara de Recorte</source>
+        <translation>Clipping Mask</translation>
+    </message>
+    <message>
+        <source>Etiqueta de Cor</source>
+        <translation>Color Tag</translation>
+    </message>
+    <message>
+        <source>Camada de </source>
+        <translation>Layer by </translation>
+    </message>
+    <message>
+        <source>Renomear Camada</source>
+        <translation>Rename Layer</translation>
+    </message>
+    <message>
+        <source>Novo nome da camada:</source>
+        <translation>New layer name:</translation>
+    </message>
+    <message>
+        <source>Agrupar / Desagrupar Selecionadas</source>
+        <translation>Group / Ungroup Selected</translation>
+    </message>
+    <message>
+        <source>Remover do Grupo (Tornar Raiz)</source>
+        <translation>Remove from Group (Move to Root)</translation>
+    </message>
+    <message>
+        <source>Mover para Novo Grupo</source>
+        <translation>Move to New Group</translation>
+    </message>
+    <message>
+        <source>Nenhuma</source>
+        <translation>None</translation>
+    </message>
+    <message>
+        <source>Vermelho</source>
+        <translation>Red</translation>
+    </message>
+    <message>
+        <source>Laranja</source>
+        <translation>Orange</translation>
+    </message>
+    <message>
+        <source>Amarelo</source>
+        <translation>Yellow</translation>
+    </message>
+    <message>
+        <source>Verde</source>
+        <translation>Green</translation>
+    </message>
+    <message>
+        <source>Azul</source>
+        <translation>Blue</translation>
+    </message>
+    <message>
+        <source>Roxo</source>
+        <translation>Purple</translation>
+    </message>
+    <message>
+        <source>Rosa</source>
+        <translation>Pink</translation>
+    </message>
+    <message>
+        <source>Cinza</source>
+        <translation>Gray</translation>
+    </message>
+    <message>
+        <source>Renomear Camada...</source>
+        <translation>Rename Layer...</translation>
+    </message>
+    <message>
+        <source>Etiqueta de Cor...</source>
+        <translation>Color Tag...</translation>
+    </message>
+    <message>
+        <source>Copiar Camada	Ctrl+C</source>
+        <translation>Copy Layer	Ctrl+C</translation>
+    </message>
+    <message>
+        <source>Duplicar Camadas (%1)</source>
+        <translation>Duplicate Layers (%1)</translation>
+    </message>
+    <message>
+        <source>Duplicar Camada</source>
+        <translation>Duplicate Layer</translation>
+    </message>
+    <message>
+        <source>Mesclar Abaixo</source>
+        <translation>Merge Down</translation>
+    </message>
+    <message>
+        <source>Excluir Camadas (%1)</source>
+        <translation>Delete Layers (%1)</translation>
+    </message>
+    <message>
+        <source>Secar Tinta da Camada</source>
+        <translation>Dry Paint on Layer</translation>
+    </message>
+    <message>
+        <source>Secar Tinta de Todas</source>
+        <translation>Dry Paint on All Layers</translation>
+    </message>
+    <message>
+        <source>Passar camada para</source>
+        <translation>Hand Layer Over to</translation>
+    </message>
+    <message>
+        <source>Novo</source>
+        <translation>New</translation>
+    </message>
+    <message>
+        <source>Novo Canvas (Ctrl+N)</source>
+        <translation>New Canvas (Ctrl+N)</translation>
+    </message>
+    <message>
+        <source>Pincel d&apos;Água</source>
+        <translation>Water Brush</translation>
+    </message>
+    <message>
+        <source>Borrão (Dedo)</source>
+        <translation>Smudge (Finger)</translation>
+    </message>
+    <message>
+        <source>Seleção Retangular</source>
+        <translation>Rectangular Selection</translation>
+    </message>
+    <message>
+        <source>Mão (Pan)</source>
+        <translation>Hand (Pan)</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>Zoom</translation>
+    </message>
+    <message>
+        <source>Rotacionar</source>
+        <translation>Rotate</translation>
+    </message>
+    <message>
+        <source>Caneta (Linework)</source>
+        <translation>Pen (Linework)</translation>
+    </message>
+    <message>
+        <source>Borracha (Linework)</source>
+        <translation>Eraser (Linework)</translation>
+    </message>
+    <message>
+        <source>Espessura do Traço (Linework)</source>
+        <translation>Stroke Weight (Linework)</translation>
+    </message>
+    <message>
+        <source>Cor do Traço (Linework)</source>
+        <translation>Stroke Color (Linework)</translation>
+    </message>
+    <message>
+        <source>Editar Nós (Linework)</source>
+        <translation>Edit Nodes (Linework)</translation>
+    </message>
+    <message>
+        <source>Pressão do Nó (Linework)</source>
+        <translation>Node Pressure (Linework)</translation>
+    </message>
+    <message>
+        <source>Curva (Linework)</source>
+        <translation>Curve (Linework)</translation>
+    </message>
+    <message>
+        <source>Linha (Linework)</source>
+        <translation>Line (Linework)</translation>
+    </message>
+    <message>
+        <source>Caneta de Seleção</source>
+        <translation>Selection Pen</translation>
+    </message>
+    <message>
+        <source>Borracha de Seleção</source>
+        <translation>Selection Eraser</translation>
+    </message>
+    <message>
+        <source>Régua / Perspectiva</source>
+        <translation>Ruler / Perspective</translation>
+    </message>
+    <message>
+        <source>Alternar borracha</source>
+        <translation>Toggle eraser</translation>
+    </message>
+    <message>
+        <source>Trocar cor principal/secundária</source>
+        <translation>Swap main/secondary color</translation>
+    </message>
+    <message>
+        <source>Alternar cor transparente</source>
+        <translation>Toggle transparent color</translation>
+    </message>
+    <message>
+        <source>Ligar/desligar guia do traço (régua, perspectiva)</source>
+        <translation>Turn stroke guide on/off (ruler, perspective)</translation>
+    </message>
+    <message>
+        <source>Ligar/desligar simetria do traço</source>
+        <translation>Turn stroke symmetry on/off</translation>
+    </message>
+    <message>
+        <source>Cor: diminuir matiz</source>
+        <translation>Color: decrease hue</translation>
+    </message>
+    <message>
+        <source>Cor: aumentar matiz</source>
+        <translation>Color: increase hue</translation>
+    </message>
+    <message>
+        <source>Cor: diminuir saturação</source>
+        <translation>Color: decrease saturation</translation>
+    </message>
+    <message>
+        <source>Cor: aumentar saturação</source>
+        <translation>Color: increase saturation</translation>
+    </message>
+    <message>
+        <source>Cor: diminuir brilho</source>
+        <translation>Color: decrease brightness</translation>
+    </message>
+    <message>
+        <source>Cor: aumentar brilho</source>
+        <translation>Color: increase brightness</translation>
+    </message>
+    <message>
+        <source>Diminuir tamanho do pincel</source>
+        <translation>Decrease brush size</translation>
+    </message>
+    <message>
+        <source>Aumentar tamanho do pincel</source>
+        <translation>Increase brush size</translation>
+    </message>
+    <message>
+        <source>Diminuir densidade do pincel</source>
+        <translation>Decrease brush density</translation>
+    </message>
+    <message>
+        <source>Aumentar densidade do pincel</source>
+        <translation>Increase brush density</translation>
+    </message>
+    <message>
+        <source>Diminuir dureza do pincel</source>
+        <translation>Decrease brush hardness</translation>
+    </message>
+    <message>
+        <source>Aumentar dureza do pincel</source>
+        <translation>Increase brush hardness</translation>
+    </message>
+    <message>
+        <source>Densidade do pincel 10%</source>
+        <translation>Brush density 10%</translation>
+    </message>
+    <message>
+        <source>Densidade do pincel 20%</source>
+        <translation>Brush density 20%</translation>
+    </message>
+    <message>
+        <source>Densidade do pincel 30%</source>
+        <translation>Brush density 30%</translation>
+    </message>
+    <message>
+        <source>Densidade do pincel 40%</source>
+        <translation>Brush density 40%</translation>
+    </message>
+    <message>
+        <source>Densidade do pincel 50%</source>
+        <translation>Brush density 50%</translation>
+    </message>
+    <message>
+        <source>Densidade do pincel 60%</source>
+        <translation>Brush density 60%</translation>
+    </message>
+    <message>
+        <source>Densidade do pincel 70%</source>
+        <translation>Brush density 70%</translation>
+    </message>
+    <message>
+        <source>Densidade do pincel 80%</source>
+        <translation>Brush density 80%</translation>
+    </message>
+    <message>
+        <source>Densidade do pincel 90%</source>
+        <translation>Brush density 90%</translation>
+    </message>
+    <message>
+        <source>Densidade do pincel 100%</source>
+        <translation>Brush density 100%</translation>
+    </message>
+    <message>
+        <source>Novo Canvas</source>
+        <translation>New Canvas</translation>
+    </message>
+    <message>
+        <source>Abrir</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>Fechar Aba</source>
+        <translation>Close Tab</translation>
+    </message>
+    <message>
+        <source>Importar Imagem como Camada</source>
+        <translation>Import Image as Layer</translation>
+    </message>
+    <message>
+        <source>Sair</source>
+        <translation>Quit</translation>
+    </message>
+    <message>
+        <source>Copiar</source>
+        <translation>Copy</translation>
+    </message>
+    <message>
+        <source>Agrupar / Desagrupar</source>
+        <translation>Group / Ungroup</translation>
+    </message>
+    <message>
+        <source>Mover 1 px para a esquerda</source>
+        <translation>Move 1 px left</translation>
+    </message>
+    <message>
+        <source>Mover 1 px para a direita</source>
+        <translation>Move 1 px right</translation>
+    </message>
+    <message>
+        <source>Mover 1 px para cima</source>
+        <translation>Move 1 px up</translation>
+    </message>
+    <message>
+        <source>Mover 1 px para baixo</source>
+        <translation>Move 1 px down</translation>
+    </message>
+    <message>
+        <source>Mover 10 px para a esquerda</source>
+        <translation>Move 10 px left</translation>
+    </message>
+    <message>
+        <source>Mover 10 px para a direita</source>
+        <translation>Move 10 px right</translation>
+    </message>
+    <message>
+        <source>Mover 10 px para cima</source>
+        <translation>Move 10 px up</translation>
+    </message>
+    <message>
+        <source>Mover 10 px para baixo</source>
+        <translation>Move 10 px down</translation>
+    </message>
+    <message>
+        <source>Limpar Conteúdo</source>
+        <translation>Clear Contents</translation>
+    </message>
+    <message>
+        <source>Recortar pela Seleção</source>
+        <translation>Crop to Selection</translation>
+    </message>
+    <message>
+        <source>Diminuir Zoom</source>
+        <translation>Zoom Out</translation>
+    </message>
+    <message>
+        <source>Resetar Vista (100%)</source>
+        <translation>Reset View (100%)</translation>
+    </message>
+    <message>
+        <source>Espelhar Horizontal</source>
+        <translation>Flip Horizontally</translation>
+    </message>
+    <message>
+        <source>Resetar Rotação</source>
+        <translation>Reset Rotation</translation>
+    </message>
+    <message>
+        <source>Girar 90° Horário</source>
+        <translation>Rotate 90° Clockwise</translation>
+    </message>
+    <message>
+        <source>Girar 90° Anti-horário</source>
+        <translation>Rotate 90° Counterclockwise</translation>
+    </message>
+    <message>
+        <source>Canvas Flutuante</source>
+        <translation>Floating Canvas</translation>
+    </message>
+    <message>
+        <source>Ver em Preto e Branco</source>
+        <translation>View in Black and White</translation>
+    </message>
+    <message>
+        <source>Máscara em Vermelho ao Pintar Nela</source>
+        <translation>Red Mask While Painting on It</translation>
+    </message>
+    <message>
+        <source>Novo Grupo</source>
+        <translation>New Group</translation>
+    </message>
+    <message>
+        <source>Mesclar Visíveis</source>
+        <translation>Merge Visible</translation>
+    </message>
+    <message>
+        <source>Achatar Imagem</source>
+        <translation>Flatten Image</translation>
+    </message>
+    <message>
+        <source>Alterar a cor da camada</source>
+        <translation>Change the layer&apos;s color</translation>
+    </message>
+    <message>
+        <source>Brilho e Contraste</source>
+        <translation>Brightness and Contrast</translation>
+    </message>
+    <message>
+        <source>Matiz e Saturação</source>
+        <translation>Hue and Saturation</translation>
+    </message>
+    <message>
+        <source>Desfoque Gaussiano</source>
+        <translation>Gaussian Blur</translation>
+    </message>
+    <message>
+        <source>Preferências</source>
+        <translation>Preferences</translation>
+    </message>
+    <message>
+        <source>Ver Logs do Sistema</source>
+        <translation>View System Logs</translation>
+    </message>
+    <message>
+        <source>Ferramentas</source>
+        <translation>Tools</translation>
+    </message>
+    <message>
+        <source>Pintura</source>
+        <translation>Painting</translation>
+    </message>
+    <message>
+        <source>Arquivo</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <source>Editar</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>Visualização</source>
+        <translation>View</translation>
+    </message>
+    <message>
+        <source>Filtros</source>
+        <translation>Filters</translation>
+    </message>
+    <message>
+        <source>Aplicativo</source>
+        <translation>Application</translation>
+    </message>
+    <message>
+        <source>Abrir Canvas (Ctrl+O)</source>
+        <translation>Open Canvas (Ctrl+O)</translation>
+    </message>
+    <message>
+        <source>Todos os Formatos Suportados (*.draw *.sai *.sai2 *.psd *.kra *.png *.jpg *.jpeg *.bmp *.webp);;DRAW Nativo (*.draw);;Adobe Photoshop (*.psd);;Krita (*.kra);;Paint Tool SAI 2 (*.sai2);;Paint Tool SAI 1 (*.sai);;Imagens Raster (*.png *.jpg *.jpeg *.bmp *.webp);;Todos os Arquivos (*.*)</source>
+        <translation>All Supported Formats (*.draw *.sai *.sai2 *.psd *.kra *.png *.jpg *.jpeg *.bmp *.webp);;DRAW Native (*.draw);;Adobe Photoshop (*.psd);;Krita (*.kra);;Paint Tool SAI 2 (*.sai2);;Paint Tool SAI 1 (*.sai);;Raster Images (*.png *.jpg *.jpeg *.bmp *.webp);;All Files (*.*)</translation>
+    </message>
+    <message>
+        <source>Abrir Arquivo</source>
+        <translation>Open File</translation>
+    </message>
+    <message>
+        <source>Erro ao Abrir</source>
+        <translation>Error Opening</translation>
+    </message>
+    <message>
+        <source>Não foi possível decodificar o arquivo:
+</source>
+        <translation>Could not decode the file:
+</translation>
+    </message>
+    <message>
+        <source>Imagens Raster (*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff);;Todos (*.*)</source>
+        <translation>Raster Images (*.png *.jpg *.jpeg *.bmp *.webp *.tif *.tiff);;All (*.*)</translation>
+    </message>
+    <message>
+        <source>Importar Imagem como Nova Camada</source>
+        <translation>Import Image as New Layer</translation>
+    </message>
+    <message>
+        <source>Importar Imagem</source>
+        <translation>Import Image</translation>
+    </message>
+    <message>
+        <source>Não foi possível carregar a imagem:
+</source>
+        <translation>Could not load the image:
+</translation>
+    </message>
+    <message>
+        <source>DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;SAI 2 Canvas (*.sai2);;Todos (*.*)</source>
+        <translation>DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;SAI 2 Canvas (*.sai2);;All (*.*)</translation>
+    </message>
+    <message>
+        <source>Salvar Como</source>
+        <translation>Save As</translation>
+    </message>
+    <message>
+        <source>Erro ao Salvar</source>
+        <translation>Error Saving</translation>
+    </message>
+    <message>
+        <source>Falha ao gravar arquivo.</source>
+        <translation>Failed to write the file.</translation>
+    </message>
+    <message>
+        <source>Sem título</source>
+        <translation>Untitled</translation>
+    </message>
+    <message>
+        <source>Salvar Alterações</source>
+        <translation>Save Changes</translation>
+    </message>
+    <message>
+        <source>O documento &quot;%1&quot; foi alterado.
+Deseja salvar as alterações antes de fechar?</source>
+        <translation>The document &quot;%1&quot; has been changed.
+Do you want to save the changes before closing?</translation>
+    </message>
+    <message>
+        <source>Salvar</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <source>Não Salvar</source>
+        <translation>Don&apos;t Save</translation>
+    </message>
+    <message>
+        <source>Recuperação de Documentos</source>
+        <translation>Document Recovery</translation>
+    </message>
+    <message>
+        <source>O DRAW detectou %1 documento(s) não salvo(s) de uma sessão anterior interrompida.
+
+Deseja recuperá-los agora?</source>
+        <translation>DRAW found %1 unsaved document(s) from a previous session that was interrupted.
+
+Do you want to recover them now?</translation>
+    </message>
+    <message>
+        <source>[Recuperado] </source>
+        <translation>[Recovered] </translation>
+    </message>
+    <message>
+        <source>Salvar Canvas (Ctrl+S)</source>
+        <translation>Save Canvas (Ctrl+S)</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Desfazer (Ctrl+Z)</source>
+        <translation>Undo (Ctrl+Z)</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Redo</translation>
+    </message>
+    <message>
+        <source>Refazer (Ctrl+Y)</source>
+        <translation>Redo (Ctrl+Y)</translation>
+    </message>
+    <message>
+        <source>Reduzir Zoom</source>
+        <translation>Zoom Out</translation>
+    </message>
+    <message>
+        <source>Aumentar Zoom</source>
+        <translation>Zoom In</translation>
+    </message>
+    <message>
+        <source>Resetar Zoom para 100%</source>
+        <translation>Reset Zoom to 100%</translation>
+    </message>
+    <message>
+        <source>Rotacionar Anti-Horário</source>
+        <translation>Rotate Counterclockwise</translation>
+    </message>
+    <message>
+        <source>Rotacionar Horário</source>
+        <translation>Rotate Clockwise</translation>
+    </message>
+    <message>
+        <source>Resetar Rotação para 0°</source>
+        <translation>Reset Rotation to 0°</translation>
+    </message>
+    <message>
+        <source>Espelho</source>
+        <translation>Flip</translation>
+    </message>
+    <message>
+        <source>Espelho da visualização horizontal</source>
+        <translation>Flip the view horizontally</translation>
+    </message>
+    <message>
+        <source>Destacar</source>
+        <translation>Detach</translation>
+    </message>
+    <message>
+        <source>Destacar ou reencaixar o canvas (Ctrl+Shift+F)</source>
+        <translation>Detach or dock the canvas (Ctrl+Shift+F)</translation>
+    </message>
+    <message>
+        <source>Suavização:</source>
+        <translation>Smoothing:</translation>
+    </message>
+    <message>
+        <source>Layout:</source>
+        <translation>Layout:</translation>
+    </message>
+    <message>
+        <source>Perfil de layout (workspace)</source>
+        <translation>Layout profile (workspace)</translation>
+    </message>
+    <message>
+        <source>Salvar layout atual como novo perfil...</source>
+        <translation>Save current layout as a new profile...</translation>
+    </message>
+    <message>
+        <source>Gerenciar layouts (Preferências → Layouts)</source>
+        <translation>Manage layouts (Preferences → Layouts)</translation>
+    </message>
+    <message>
+        <source>Reencaixar</source>
+        <translation>Dock</translation>
+    </message>
+    <message>
+        <source>Navegação</source>
+        <translation>Navigation</translation>
+    </message>
+    <message>
+        <source>Seleção: Retângulo</source>
+        <translation>Selection: Rectangle</translation>
+    </message>
+    <message>
+        <source>Seleção: Laço</source>
+        <translation>Selection: Lasso</translation>
+    </message>
+    <message>
+        <source>Seleção: Varinha</source>
+        <translation>Selection: Wand</translation>
+    </message>
+    <message>
+        <source>Seleção: Caneta</source>
+        <translation>Selection: Pen</translation>
+    </message>
+    <message>
+        <source>Seleção: Borracha</source>
+        <translation>Selection: Eraser</translation>
+    </message>
+    <message>
+        <source>Seleção</source>
+        <translation>Selection</translation>
+    </message>
+    <message>
+        <source>Gotas</source>
+        <translation>Eyedropper</translation>
+    </message>
+    <message>
+        <source>Preencher</source>
+        <translation>Fill</translation>
+    </message>
+    <message>
+        <source>Linework</source>
+        <translation>Linework</translation>
+    </message>
+    <message>
+        <source>Exportar Imagem</source>
+        <translation>Export Image</translation>
+    </message>
+    <message>
+        <source>Abrir pasta</source>
+        <translation>Open folder</translation>
+    </message>
+    <message>
+        <source>Fechar</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Exportar</source>
+        <translation>Export</translation>
+    </message>
+    <message>
+        <source>PSD (com as camadas)</source>
+        <translation>PSD (with layers)</translation>
+    </message>
+    <message>
+        <source>Formato:</source>
+        <comment>arquivo</comment>
+        <translation>Format:</translation>
+    </message>
+    <message>
+        <source>Qualidade:</source>
+        <translation>Quality:</translation>
+    </message>
+    <message>
+        <source>Fundo transparente (sem o papel)</source>
+        <translation>Transparent background (without the paper)</translation>
+    </message>
+    <message>
+        <source>O papel fica de fora e o que não foi pintado sai transparente. Só no PNG.</source>
+        <translation>The paper is left out and unpainted areas come out transparent. PNG only.</translation>
+    </message>
+    <message>
+        <source>Tamanho:</source>
+        <translation>Size:</translation>
+    </message>
+    <message>
+        <source>Resolução gravada no arquivo: define o tamanho ao imprimir, não muda os pixels.</source>
+        <translation>Resolution stored in the file: sets the print size, doesn&apos;t change the pixels.</translation>
+    </message>
+    <message>
+        <source>Impressão:</source>
+        <translation>Print:</translation>
+    </message>
+    <message>
+        <source>Imagem inteira (um arquivo)</source>
+        <translation>Whole image (one file)</translation>
+    </message>
+    <message>
+        <source>Camada por camada (um arquivo por camada)</source>
+        <translation>Layer by layer (one file per layer)</translation>
+    </message>
+    <message>
+        <source>Cada camada sozinha, com a opacidade e a máscara dela. Pastas viram prefixo no nome (&quot;Pasta - Camada&quot;); modo de mesclagem e recorte não saem.</source>
+        <translation>Each layer on its own, with its opacity and mask. Folders become a prefix in the name (&quot;Folder - Layer&quot;); blend mode and clipping are not exported.</translation>
+    </message>
+    <message>
+        <source>O que sai:</source>
+        <translation>What to export:</translation>
+    </message>
+    <message>
+        <source>Visíveis</source>
+        <translation>Visible</translation>
+    </message>
+    <message>
+        <source>Todas</source>
+        <translation>All</translation>
+    </message>
+    <message>
+        <source>Selecionadas no painel</source>
+        <translation>Selected in the panel</translation>
+    </message>
+    <message>
+        <source>Escolher…</source>
+        <translation>Choose…</translation>
+    </message>
+    <message>
+        <source>Pasta:</source>
+        <translation>Folder:</translation>
+    </message>
+    <message>
+        <source>Pasta da exportação</source>
+        <translation>Export folder</translation>
+    </message>
+    <message>
+        <source>Nenhuma camada para exportar com essa escolha.</source>
+        <translation>No layers to export with this choice.</translation>
+    </message>
+    <message>
+        <source>Escreva um nome para o arquivo.</source>
+        <translation>Type a name for the file.</translation>
+    </message>
+    <message>
+        <source>Escolha uma pasta que exista.</source>
+        <translation>Choose a folder that exists.</translation>
+    </message>
+    <message>
+        <source>Vai gravar: </source>
+        <translation>Will save: </translation>
+    </message>
+    <message>
+        <source>Vai gravar %1 arquivos: %2</source>
+        <translation>Will save %1 files: %2</translation>
+    </message>
+    <message>
+        <source>Propriedades [Balde]</source>
+        <translation>Properties [Bucket]</translation>
+    </message>
+    <message>
+        <source>Modo:</source>
+        <translation>Mode:</translation>
+    </message>
+    <message>
+        <source>Clique</source>
+        <translation>Click</translation>
+    </message>
+    <message>
+        <source>Arrastar (várias áreas)</source>
+        <translation>Drag (several areas)</translation>
+    </message>
+    <message>
+        <source>Laço (áreas fechadas dentro)</source>
+        <translation>Lasso (closed areas inside)</translation>
+    </message>
+    <message>
+        <source>Forma à mão (preenche o laço)</source>
+        <translation>Freehand shape (fills the lasso)</translation>
+    </message>
+    <message>
+        <source>Arrastar: cada área tocada é preenchida. Laço: preenche as áreas que
+cabem inteiras no laço. Forma à mão: o contorno desenhado sai preenchido,
+com borda suave. Um Ctrl+Z desfaz o gesto todo.</source>
+        <translation>Drag: every area touched is filled. Lasso: fills the areas that fit
+entirely inside the lasso. Freehand shape: the outline you draw is filled,
+with a soft edge. One Ctrl+Z undoes the whole gesture.</translation>
+    </message>
+    <message>
+        <source>Fechar formas abertas</source>
+        <translation>Close open shapes</translation>
+    </message>
+    <message>
+        <source>Só no modo Laço. Uma forma com uma abertura menor que &quot;Fechar vãos&quot; conta como fechada
+e é pintada junto. Ligar com &quot;Fechar vãos&quot; em 0 sugere um valor.</source>
+        <translation>Lasso mode only. A shape with an opening smaller than &quot;Close gaps&quot; counts as closed
+and is painted too. Turning it on with &quot;Close gaps&quot; at 0 suggests a value.</translation>
+    </message>
+    <message>
+        <source>Detectar em:</source>
+        <translation>Detect on:</translation>
+    </message>
+    <message>
+        <source>Camada atual</source>
+        <translation>Current layer</translation>
+    </message>
+    <message>
+        <source>Todas as visíveis</source>
+        <translation>All visible</translation>
+    </message>
+    <message>
+        <source>Camadas de referência</source>
+        <translation>Reference layers</translation>
+    </message>
+    <message>
+        <source>De onde o balde lê a área a pintar. Ele sempre pinta só na camada atual.
+Referência: marque a camada da linha em &quot;Referência&quot; no painel de camadas.</source>
+        <translation>Where the bucket reads the area to paint. It always paints only on the current layer.
+Reference: mark the line layer as &quot;Reference&quot; in the layers panel.</translation>
+    </message>
+    <message>
+        <source>Tolerância:</source>
+        <translation>Tolerance:</translation>
+    </message>
+    <message>
+        <source>Expandir / contrair (px):</source>
+        <translation>Expand / shrink (px):</translation>
+    </message>
+    <message>
+        <source>Fechar vãos (px):</source>
+        <translation>Close gaps (px):</translation>
+    </message>
+    <message>
+        <source>Aberturas na linha até este tamanho não deixam a tinta vazar (0 = desligado)</source>
+        <translation>Openings in the line up to this size do not let the paint leak (0 = off)</translation>
+    </message>
+    <message>
+        <source>Borda suave</source>
+        <translation>Soft edge</translation>
+    </message>
+    <message>
+        <source>Expandir passa por baixo da linha; contrair afasta dela.</source>
+        <translation>Expanding goes under the line; shrinking pulls away from it.</translation>
+    </message>
+    <message>
+        <source>Propriedades [Varinha]</source>
+        <translation>Properties [Magic Wand]</translation>
+    </message>
+    <message>
+        <source>De onde a varinha lê a área a selecionar. A seleção vale para o documento inteiro;
+só a pintura fica na camada ativa. Referência: marque a camada da linha em
+&quot;Referência&quot; no painel de camadas.</source>
+        <translation>Where the wand reads the area to select. The selection applies to the whole document;
+only painting stays on the active layer. Reference: mark the line layer as
+&quot;Reference&quot; in the layers panel.</translation>
+    </message>
+    <message>
+        <source>Propriedades [Régua]</source>
+        <translation>Properties [Ruler]</translation>
+    </message>
+    <message>
+        <source>Guia:</source>
+        <translation>Guide:</translation>
+    </message>
+    <message>
+        <source>Desligada</source>
+        <translation>Off</translation>
+    </message>
+    <message>
+        <source>Régua reta (traços paralelos)</source>
+        <translation>Straight ruler (parallel strokes)</translation>
+    </message>
+    <message>
+        <source>Régua livre (traço sobre ela)</source>
+        <translation>Free ruler (stroke along it)</translation>
+    </message>
+    <message>
+        <source>Perspectiva: 1 ponto</source>
+        <translation>Perspective: 1 point</translation>
+    </message>
+    <message>
+        <source>Perspectiva: 2 pontos</source>
+        <translation>Perspective: 2 points</translation>
+    </message>
+    <message>
+        <source>Perspectiva: 3 pontos</source>
+        <translation>Perspective: 3 points</translation>
+    </message>
+    <message>
+        <source>Com a guia ligada, os traços de pincel ficam presos a ela.
+A guia é só da tela: não entra no documento nem no desfazer.</source>
+        <translation>While the guide is on, brush strokes snap to it.
+The guide is only on screen: it is not part of the document or the undo history.</translation>
+    </message>
+    <message>
+        <source>Régua: arraste no canvas para desenhá-la. As pontas giram, o corpo move a régua inteira e Shift prende o ângulo de 15 em 15 graus. Na régua reta os traços correm paralelos a ela; na régua livre, em cima dela.
+Perspectiva: arraste os pontos de fuga; cada traço segue a linha mais próxima do seu movimento.</source>
+        <translation>Ruler: drag on the canvas to draw it. The ends rotate it, the body moves the whole ruler, and Shift snaps the angle to 15-degree steps. With the straight ruler, strokes run parallel to it; with the free ruler, along it.
+Perspective: drag the vanishing points; each stroke follows the line closest to its movement.</translation>
+    </message>
+    <message>
+        <source>Simetria:</source>
+        <translation>Symmetry:</translation>
+    </message>
+    <message>
+        <source>Espelho esquerda ↔ direita</source>
+        <translation>Mirror left ↔ right</translation>
+    </message>
+    <message>
+        <source>Espelho cima ↔ baixo</source>
+        <translation>Mirror top ↔ bottom</translation>
+    </message>
+    <message>
+        <source>Quatro cantos</source>
+        <translation>Four corners</translation>
+    </message>
+    <message>
+        <source>Espelho livre</source>
+        <translation>Free mirror</translation>
+    </message>
+    <message>
+        <source>Cada traço de pincel é repetido em volta do centro, num passo só de desfazer.
+Com a Régua, arraste o ponto do centro para mudá-lo de lugar. No espelho
+livre, arraste o anel para girar as linhas (Shift: de 15 em 15 graus).</source>
+        <translation>Each brush stroke is repeated around the center, as a single undo step.
+With the Ruler, drag the center point to move it. In the free mirror,
+drag the ring to rotate the lines (Shift: 15-degree steps).</translation>
+    </message>
+    <message>
+        <source>Traços:</source>
+        <translation>Strokes:</translation>
+    </message>
+    <message>
+        <source>Linhas:</source>
+        <translation>Lines:</translation>
+    </message>
+    <message>
+        <source>Ângulo:</source>
+        <translation>Angle:</translation>
+    </message>
+    <message>
+        <source>Propriedades [Liquify]</source>
+        <translation>Properties [Liquify]</translation>
+    </message>
+    <message>
+        <source>Empurrar</source>
+        <translation>Push</translation>
+    </message>
+    <message>
+        <source>Girar (horário)</source>
+        <translation>Twirl (clockwise)</translation>
+    </message>
+    <message>
+        <source>Girar (anti-horário)</source>
+        <translation>Twirl (counterclockwise)</translation>
+    </message>
+    <message>
+        <source>Encolher</source>
+        <translation>Pinch</translation>
+    </message>
+    <message>
+        <source>Inflar</source>
+        <translation>Bloat</translation>
+    </message>
+    <message>
+        <source>Restaurar</source>
+        <translation>Restore</translation>
+    </message>
+    <message>
+        <source>Suavizar</source>
+        <translation>Smooth</translation>
+    </message>
+    <message>
+        <source>Empurrar arrasta o desenho. Girar, encolher e inflar seguem agindo com o
+ponteiro parado. Restaurar devolve o original; suavizar tira ondulações.</source>
+        <translation>Push drags the drawing. Twirl, pinch and bloat keep acting while the
+pointer is still. Restore brings back the original; smooth removes ripples.</translation>
+    </message>
+    <message>
+        <source>Camadas:</source>
+        <translation>Layers:</translation>
+    </message>
+    <message>
+        <source>Selecionada / grupo</source>
+        <translation>Selected / group</translation>
+    </message>
+    <message>
+        <source>Selecionada / grupo: a camada ativa, as marcadas no painel de camadas e o que
+está dentro de uma pasta ativa. Todas as visíveis: tudo o que aparece no
+canvas deforma junto, seja qual for a camada ativa.
+Camada bloqueada e Linework ficam sempre de fora.</source>
+        <translation>Selected / group: the active layer, the ones marked in the layers panel and what
+is inside an active folder. All visible: everything shown on the canvas
+deforms together, whatever the active layer is.
+Locked layers and Linework are always left out.</translation>
+    </message>
+    <message>
+        <source>Força:</source>
+        <translation>Strength:</translation>
+    </message>
+    <message>
+        <source>Dureza:</source>
+        <translation>Hardness:</translation>
+    </message>
+    <message>
+        <source>0 = o efeito cai suave do centro até a borda; 100 = igual no círculo todo</source>
+        <translation>0 = the effect fades smoothly from the center to the edge; 100 = equal across the whole circle</translation>
+    </message>
+    <message>
+        <source>Pressão da caneta controla a força</source>
+        <translation>Pen pressure controls strength</translation>
+    </message>
+    <message>
+        <source>Aplicar</source>
+        <translation>Apply</translation>
+    </message>
+    <message>
+        <source>Grava a deformação como um passo de desfazer [Enter]</source>
+        <translation>Commits the deformation as one undo step [Enter]</translation>
+    </message>
+    <message>
+        <source>Importar %1 Imagens como Novas Camadas</source>
+        <translation>Import %1 Images as New Layers</translation>
+    </message>
+    <message>
+        <source>Importar como Nova Camada</source>
+        <translation>Import as New Layer</translation>
+    </message>
+    <message>
+        <source>Abrir %1 Imagens em Novas Abas</source>
+        <translation>Open %1 Images in New Tabs</translation>
+    </message>
+    <message>
+        <source>Abrir como Novo Documento</source>
+        <translation>Open as New Document</translation>
+    </message>
+    <message>
+        <source>Cancelar</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Devolve o desenho de antes [Esc]</source>
+        <translation>Brings back the previous drawing [Esc]</translation>
+    </message>
+    <message>
+        <source>Restaurar tudo</source>
+        <translation>Restore All</translation>
+    </message>
+    <message>
+        <source>Zera a deformação e continua na ferramenta</source>
+        <translation>Clears the deformation and stays in the tool</translation>
+    </message>
+    <message>
+        <source>Arraste no canvas para deformar. Em &quot;Camadas&quot; escolha entre a camada ativa (com uma pasta ativa ou várias marcadas, todas juntas) e tudo o que está visível. O desenho é sempre recalculado do original, então passar várias vezes não borra. Enter (ou trocar de ferramenta) aplica, Esc cancela e Ctrl+Z volta o último gesto. Respeita a seleção e a transparência bloqueada.
+Em sala do Draw Coop cada gesto é aplicado ao soltar.</source>
+        <translation>Drag on the canvas to deform. In &quot;Layers&quot;, choose between the active layer (with an active folder or several marked, all together) and everything visible. The drawing is always recalculated from the original, so going over it many times does not blur it. Enter (or switching tools) applies, Esc cancels and Ctrl+Z undoes the last gesture. It respects the selection and locked transparency.
+In a Draw Coop room, each gesture is applied on release.</translation>
+    </message>
+    <message>
+        <source>Tipo de Mistura:</source>
+        <translation>Mixing Type:</translation>
+    </message>
+    <message>
+        <source>Tinta Própria (%):</source>
+        <translation>Own Paint (%):</translation>
+    </message>
+    <message>
+        <source>Sem opções de pincel para esta ferramenta.</source>
+        <translation>No brush options for this tool.</translation>
+    </message>
+    <message>
+        <source>Tamanho (px):</source>
+        <translation>Size (px):</translation>
+    </message>
+    <message>
+        <source>Tam. Mínimo (%):</source>
+        <translation>Min. Size (%):</translation>
+    </message>
+    <message>
+        <source>Densidade (%):</source>
+        <translation>Density (%):</translation>
+    </message>
+    <message>
+        <source>Dens. Mínima (%):</source>
+        <translation>Min. Density (%):</translation>
+    </message>
+    <message>
+        <source>Dureza da Borda (%):</source>
+        <translation>Edge Hardness (%):</translation>
+    </message>
+    <message>
+        <source>Espaçamento (%):</source>
+        <translation>Spacing (%):</translation>
+    </message>
+    <message>
+        <source>Ângulo da Ponta (°):</source>
+        <translation>Tip Angle (°):</translation>
+    </message>
+    <message>
+        <source>Mistura de Cor (%):</source>
+        <translation>Color Blending (%):</translation>
+    </message>
+    <message>
+        <source>Diluição em Água (%):</source>
+        <translation>Water Dilution (%):</translation>
+    </message>
+    <message>
+        <source>Persistência (%):</source>
+        <translation>Persistence (%):</translation>
+    </message>
+    <message>
+        <source>Estabilizador:</source>
+        <translation>Stabilizer:</translation>
+    </message>
+    <message>
+        <source>0 (Desligado)</source>
+        <translation>0 (Off)</translation>
+    </message>
+    <message>
+        <source>S-%1 (Super)</source>
+        <translation>S-%1 (Super)</translation>
+    </message>
+    <message>
+        <source>Propriedades [Mover]</source>
+        <translation>Properties [Move]</translation>
+    </message>
+    <message>
+        <source>Arraste no canvas para mover a camada ativa livremente.
+Use Ctrl+Z para desfazer.</source>
+        <translation>Drag on the canvas to move the active layer freely.
+Use Ctrl+Z to undo.</translation>
+    </message>
+    <message>
+        <source>Ajuste Fino (Nudge 1px):</source>
+        <translation>Fine Adjustment (1px nudge):</translation>
+    </message>
+    <message>
+        <source>Propriedades [Linework]</source>
+        <translation>Properties [Linework]</translation>
+    </message>
+    <message>
+        <source>Espessura (px):</source>
+        <translation>Width (px):</translation>
+    </message>
+    <message>
+        <source>Borracha: só o trecho entre dois nós</source>
+        <translation>Eraser: only the segment between two nodes</translation>
+    </message>
+    <message>
+        <source>Desligado, a borracha apaga o traço inteiro.</source>
+        <translation>When off, the eraser deletes the whole stroke.</translation>
+    </message>
+    <message>
+        <source>Pen: à mão livre · Curve/Line: clique para nós, Enter ou duplo clique termina, Esc cancela · Edit: arraste o nó (Ctrl+clique apaga) · Pressure: arraste o nó na horizontal</source>
+        <translation>Pen: freehand · Curve/Line: click to add nodes, Enter or double-click to finish, Esc to cancel · Edit: drag the node (Ctrl+click deletes) · Pressure: drag the node horizontally</translation>
+    </message>
+    <message>
+        <source>Propriedades [Seleção]</source>
+        <translation>Properties [Selection]</translation>
+    </message>
+    <message>
+        <source>Exibição da seleção:</source>
+        <translation>Selection display:</translation>
+    </message>
+    <message>
+        <source>Transparente (só contorno)</source>
+        <translation>Transparent (outline only)</translation>
+    </message>
+    <message>
+        <source>Colorida</source>
+        <translation>Colored</translation>
+    </message>
+    <message>
+        <source>Borda da seleção:</source>
+        <translation>Selection border:</translation>
+    </message>
+    <message>
+        <source>Expandir…</source>
+        <translation>Expand…</translation>
+    </message>
+    <message>
+        <source>Encolher…</source>
+        <translation>Shrink…</translation>
+    </message>
+    <message>
+        <source>Cresce a borda em N pixels; pode arredondar o canto.</source>
+        <translation>Grows the border by N pixels; may round the corners.</translation>
+    </message>
+    <message>
+        <source>Encolhe a borda em N pixels; pode arredondar o canto.</source>
+        <translation>Shrinks the border by N pixels; may round the corners.</translation>
+    </message>
+    <message>
+        <source>Shift: adicionar · Ctrl: subtrair
+A varinha detecta por padrão nas camadas visíveis; mude em Propriedades [Varinha].</source>
+        <translation>Shift: add · Ctrl: subtract
+By default the wand detects on visible layers; change it in Properties [Magic Wand].</translation>
+    </message>
+    <message>
+        <source>Propriedades [Formas]</source>
+        <translation>Properties [Shapes]</translation>
+    </message>
+    <message>
+        <source>Forma:</source>
+        <translation>Shape:</translation>
+    </message>
+    <message>
+        <source>Linha</source>
+        <translation>Line</translation>
+    </message>
+    <message>
+        <source>Retângulo</source>
+        <translation>Rectangle</translation>
+    </message>
+    <message>
+        <source>Retângulo arredondado</source>
+        <translation>Rounded rectangle</translation>
+    </message>
+    <message>
+        <source>Elipse</source>
+        <translation>Ellipse</translation>
+    </message>
+    <message>
+        <source>Losango</source>
+        <translation>Diamond</translation>
+    </message>
+    <message>
+        <source>Polígono</source>
+        <translation>Polygon</translation>
+    </message>
+    <message>
+        <source>Estrela</source>
+        <translation>Star</translation>
+    </message>
+    <message>
+        <source>Seta</source>
+        <translation>Arrow</translation>
+    </message>
+    <message>
+        <source>Coração</source>
+        <translation>Heart</translation>
+    </message>
+    <message>
+        <source>Pintar:</source>
+        <translation>Paint:</translation>
+    </message>
+    <message>
+        <source>Preenchimento</source>
+        <translation>Fill</translation>
+    </message>
+    <message>
+        <source>Contorno e preenchimento</source>
+        <translation>Outline and fill</translation>
+    </message>
+    <message>
+        <source>O contorno usa o pincel e a cor principal. Só o preenchimento usa a cor
+principal; com os dois, o preenchimento usa a cor secundária.</source>
+        <translation>The outline uses the brush and the primary color. Fill alone uses the primary
+color; with both, the fill uses the secondary color.</translation>
+    </message>
+    <message>
+        <source>Começar pelo centro</source>
+        <translation>Start from the center</translation>
+    </message>
+    <message>
+        <source>Pontas:</source>
+        <translation>Points:</translation>
+    </message>
+    <message>
+        <source>Lados:</source>
+        <translation>Sides:</translation>
+    </message>
+    <message>
+        <source>Arraste no canvas e solte para desenhar com o pincel acima, o último que você usou. A tecla de manter a proporção (Shift) faz quadrado, círculo e forma regular, ou linha e seta de 15 em 15 graus. Esc cancela.</source>
+        <translation>Drag on the canvas and release to draw with the brush above, the last one you used. The keep-proportions key (Shift) makes squares, circles and regular shapes, or lines and arrows in 15-degree steps. Esc cancels.</translation>
+    </message>
+    <message>
+        <source>Pincel: </source>
+        <translation>Brush: </translation>
+    </message>
+    <message>
+        <source>
+Atalho %1 sem efeito: a tecla é de &quot;%2&quot;.</source>
+        <translation>
+Shortcut %1 has no effect: the key belongs to &quot;%2&quot;.</translation>
+    </message>
+    <message>
+        <source>
+Atalho %1 sem efeito: outro pincel usa a tecla.</source>
+        <translation>
+Shortcut %1 has no effect: another brush uses the key.</translation>
+    </message>
+    <message>
+        <source>
+Clique para usar; arraste para reordenar; clique direito abre o menu.</source>
+        <translation>
+Click to use; drag to reorder; right-click opens the menu.</translation>
+    </message>
+    <message>
+        <source>Remover pincel da barra de ferramentas</source>
+        <translation>Remove Brush from Toolbar</translation>
+    </message>
+    <message>
+        <source>Navegação / Pan (Espaço)</source>
+        <translation>Navigation / Pan (Space)</translation>
+    </message>
+    <message>
+        <source>Mover Camada</source>
+        <translation>Move Layer</translation>
+    </message>
+    <message>
+        <source>Caneta / Tinta</source>
+        <translation>Pen / Ink</translation>
+    </message>
+    <message>
+        <source>Lápis / Marcador</source>
+        <translation>Pencil / Marker</translation>
+    </message>
+    <message>
+        <source>Pincel / Pintura</source>
+        <translation>Brush / Painting</translation>
+    </message>
+    <message>
+        <source>Mistura / Borrão</source>
+        <translation>Blend / Smudge</translation>
+    </message>
+    <message>
+        <source>Balde / Preenchimento</source>
+        <translation>Bucket / Fill</translation>
+    </message>
+    <message>
+        <source>Linework (vetorial)</source>
+        <translation>Linework (vector)</translation>
+    </message>
+    <message>
+        <source>Régua / Guias de perspectiva</source>
+        <translation>Ruler / Perspective guides</translation>
+    </message>
+    <message>
+        <source>Liquify (deformar com o pincel)</source>
+        <translation>Liquify (deform with the brush)</translation>
+    </message>
+    <message>
+        <source>Formas (linha, retângulo, elipse)</source>
+        <translation>Shapes (line, rectangle, ellipse)</translation>
+    </message>
+    <message>
+        <source>Mais favoritos</source>
+        <translation>More favorites</translation>
+    </message>
+    <message>
+        <source>Tirar daqui: vira um painel que se move</source>
+        <translation>Take it out: becomes a movable panel</translation>
+    </message>
+    <message>
+        <source>Ajustar à Tela (100%)</source>
+        <translation>Fit to Screen (100%)</translation>
+    </message>
+    <message>
+        <source>Pixels ativos: %1 MB (%2 tiles)
+Histórico Undo/Redo: %3 / %4 MB</source>
+        <translation>Active pixels: %1 MB (%2 tiles)
+Undo/Redo history: %3 / %4 MB</translation>
+    </message>
+    <message>
+        <source>Salvando automaticamente...</source>
+        <translation>Autosaving...</translation>
+    </message>
+    <message>
+        <source>Selecionar pela Máscara</source>
+        <translation>Select from Mask</translation>
+    </message>
+    <message>
+        <source>Salvar layout como</source>
+        <translation>Save Layout As</translation>
+    </message>
+    <message>
+        <source>Nome do perfil:</source>
+        <translation>Profile name:</translation>
+    </message>
+    <message>
+        <source>Perfil não criado</source>
+        <translation>Profile Not Created</translation>
+    </message>
+    <message>
+        <source>Nome vazio, já usado, ou limite de perfis atingido.</source>
+        <translation>The name is empty or already used, or the profile limit was reached.</translation>
+    </message>
+    <message>
+        <source>Desfazer</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Refazer</source>
+        <translation>Redo</translation>
+    </message>
+    <message>
+        <source>Sala: só os seus passos · %1 feito(s), %2 desfeito(s)</source>
+        <translation>Room: only your steps · %1 done, %2 undone</translation>
+    </message>
+    <message>
+        <source>%1 de %2 passos · %3 de %4 MB</source>
+        <translation>%1 of %2 steps · %3 of %4 MB</translation>
+    </message>
+    <message>
+        <source>Início (passos mais antigos já saíram)</source>
+        <translation>Start (older steps were dropped)</translation>
+    </message>
+    <message>
+        <source>Início dos seus passos</source>
+        <translation>Start of your steps</translation>
+    </message>
+    <message>
+        <source>Início</source>
+        <translation>Start</translation>
+    </message>
+    <message>
+        <source>%1 px · densidade %2%</source>
+        <translation>%1 px · density %2%</translation>
+    </message>
+    <message>
+        <source>Clique para voltar a editar este documento</source>
+        <translation>Click to go back to editing this document</translation>
+    </message>
+    <message>
+        <source>Clique para editar os documentos encaixados</source>
+        <translation>Click to edit the docked documents</translation>
+    </message>
+    <message>
+        <source>Clique para editar «%1»</source>
+        <translation>Click to edit “%1”</translation>
+    </message>
+    <message>
+        <source>Canvas flutuante — DRAW</source>
+        <translation>Floating canvas — DRAW</translation>
+    </message>
+    <message>
+        <source>Canvas flutuante</source>
+        <translation>Floating canvas</translation>
+    </message>
+    <message>
+        <source>Reencaixar na janela principal (duplo clique na barra)</source>
+        <translation>Dock into the main window (double-click the bar)</translation>
+    </message>
+    <message>
+        <source>Fechar documento (Ctrl+W)</source>
+        <translation>Close document (Ctrl+W)</translation>
+    </message>
+    <message>
+        <source>Clique para editar este documento</source>
+        <translation>Click to edit this document</translation>
+    </message>
+    <message>
+        <source>Flip View (Espelho)</source>
+        <translation>Flip View</translation>
+    </message>
+    <message>
+        <source> (Cópia)</source>
+        <translation> (Copy)</translation>
+    </message>
+    <message>
+        <source>pincel no modo Cor</source>
+        <translation>brush in Color mode</translation>
+    </message>
+    <message>
+        <source>pincel no modo Pincel</source>
+        <translation>brush in Brush mode</translation>
+    </message>
+    <message>
+        <source>pincel no modo Aquarela</source>
+        <translation>brush in Watercolor mode</translation>
+    </message>
+    <message>
+        <source>pincel no modo Marcador</source>
+        <translation>brush in Marker mode</translation>
+    </message>
+    <message>
+        <source>caneta binária</source>
+        <translation>binary pen</translation>
+    </message>
+    <message>
+        <source>dedo sem mistura</source>
+        <translation>smudge without mixing</translation>
+    </message>
+    <message>
+        <source>dedo com mistura</source>
+        <translation>smudge with mixing</translation>
+    </message>
+    <message>
+        <source>mistura perceptual</source>
+        <translation>perceptual mixing</translation>
+    </message>
+    <message>
+        <source>mistura de pigmento</source>
+        <translation>pigment mixing</translation>
+    </message>
+    <message>
+        <source>ponta customizada</source>
+        <translation>custom tip</translation>
+    </message>
+    <message>
+        <source>ponta animada</source>
+        <translation>animated tip</translation>
+    </message>
+    <message>
+        <source>variação por carimbo</source>
+        <translation>per-stamp variation</translation>
+    </message>
+    <message>
+        <source>dedo com tinta própria</source>
+        <translation>smudge with its own paint</translation>
+    </message>
+    <message>
+        <source>mistura dentro da ponta</source>
+        <translation>mixing inside the tip</translation>
+    </message>
+    <message>
+        <source>pincel que carrega tinta</source>
+        <translation>brush that carries paint</translation>
+    </message>
+    <message>
+        <source>tinta molhada</source>
+        <translation>wet paint</translation>
+    </message>
+    <message>
+        <source>modo sketch</source>
+        <translation>sketch mode</translation>
+    </message>
+    <message>
+        <source>seleção ativa</source>
+        <translation>active selection</translation>
+    </message>
+    <message>
+        <source>transparência travada</source>
+        <translation>locked transparency</translation>
+    </message>
+    <message>
+        <source>pintando a máscara</source>
+        <translation>painting on the mask</translation>
+    </message>
+    <message>
+        <source>simetria ligada</source>
+        <translation>symmetry on</translation>
+    </message>
+    <message>
+        <source>dentro de uma sala</source>
+        <translation>inside a room</translation>
+    </message>
+    <message>
+        <source>placa de vídeo</source>
+        <translation>graphics card</translation>
+    </message>
+    <message>
+        <source>pincelada em segundo plano</source>
+        <translation>background stroke</translation>
+    </message>
+    <message>
+        <source>processador</source>
+        <translation>processor</translation>
+    </message>
+    <message>
+        <source>Camada 1</source>
+        <translation>Layer 1</translation>
+    </message>
+    <message>
+        <source>Pasta </source>
+        <translation>Folder </translation>
+    </message>
+    <message>
+        <source>Camada </source>
+        <translation>Layer </translation>
+    </message>
+    <message>
+        <source>Secar Tinta</source>
+        <translation>Dry Paint</translation>
+    </message>
+    <message>
+        <source>Redimensionar Canvas</source>
+        <translation>Resize Canvas</translation>
+    </message>
+    <message>
+        <source>Ativar Máscara</source>
+        <translation>Enable Mask</translation>
+    </message>
+    <message>
+        <source>Desativar Máscara</source>
+        <translation>Disable Mask</translation>
+    </message>
+    <message>
+        <source>Criar Máscara</source>
+        <translation>Create Mask</translation>
+    </message>
+    <message>
+        <source>Criar Máscara Escondendo Tudo</source>
+        <translation>Create Mask Hiding All</translation>
+    </message>
+    <message>
+        <source>Criar Máscara da Seleção</source>
+        <translation>Create Mask from Selection</translation>
+    </message>
+    <message>
+        <source>Inverter Máscara</source>
+        <translation>Invert Mask</translation>
+    </message>
+    <message>
+        <source>Esconder Seleção na Máscara</source>
+        <translation>Hide Selection in Mask</translation>
+    </message>
+    <message>
+        <source>Mostrar Seleção na Máscara</source>
+        <translation>Reveal Selection in Mask</translation>
+    </message>
+    <message>
+        <source>Excluir Máscara</source>
+        <translation>Delete Mask</translation>
+    </message>
+    <message>
+        <source>Aplicar Máscara</source>
+        <translation>Apply Mask</translation>
+    </message>
+    <message>
+        <source>Arquivo .abr truncado no registro </source>
+        <translation>.abr file truncated at record </translation>
+    </message>
+    <message>
+        <source>Arquivo .abr truncado no cabeçalho de seção.</source>
+        <translation>.abr file truncated in a section header.</translation>
+    </message>
+    <message>
+        <source>Seção sem assinatura 8BIM: arquivo .abr corrompido.</source>
+        <translation>Section without the 8BIM signature: corrupted .abr file.</translation>
+    </message>
+    <message>
+        <source>Arquivo .abr truncado dentro de uma seção.</source>
+        <translation>.abr file truncated inside a section.</translation>
+    </message>
+    <message>
+        <source>O arquivo .abr não tem seção de pontas amostradas (samp).</source>
+        <translation>The .abr file has no sampled tips section (samp).</translation>
+    </message>
+    <message>
+        <source>Seção samp truncada: lidas só as pontas completas.</source>
+        <translation>Truncated samp section: only the complete tips were read.</translation>
+    </message>
+    <message>
+        <source>Arquivo .abr vazio ou truncado no cabeçalho.</source>
+        <translation>.abr file is empty or truncated in the header.</translation>
+    </message>
+    <message>
+        <source>Versão de .abr não suportada: </source>
+        <translation>Unsupported .abr version: </translation>
+    </message>
+    <message>
+        <source> (subversão </source>
+        <translation> (subversion </translation>
+    </message>
+    <message>
+        <source>O arquivo só tem pincéis computados, que não têm ponta para importar.</source>
+        <translation>The file only has computed brushes, which have no tip to import.</translation>
+    </message>
+    <message>
+        <source>Nenhuma ponta válida no arquivo .abr.</source>
+        <translation>No valid tip in the .abr file.</translation>
+    </message>
+    <message>
+        <source>Imagem Importada</source>
+        <translation>Imported Image</translation>
+    </message>
+    <message>
+        <source>Arquivo de ponta truncado no cabeçalho.</source>
+        <translation>Tip file truncated in the header.</translation>
+    </message>
+    <message>
+        <source>Assinatura GIMP ausente: não é um .gbr.</source>
+        <translation>GIMP signature missing: not a .gbr file.</translation>
+    </message>
+    <message>
+        <source>Espaçamento acima de 1000%: arquivo corrompido.</source>
+        <translation>Spacing above 1000%: corrupted file.</translation>
+    </message>
+    <message>
+        <source>Versão de .gbr não suportada: </source>
+        <translation>Unsupported .gbr version: </translation>
+    </message>
+    <message>
+        <source>Cabeçalho de .gbr com tamanho inválido.</source>
+        <translation>.gbr header with an invalid size.</translation>
+    </message>
+    <message>
+        <source>Ponta .gbr com dimensões ou profundidade inválidas.</source>
+        <translation>.gbr tip with invalid dimensions or depth.</translation>
+    </message>
+    <message>
+        <source>Arquivo de ponta truncado nos pixels.</source>
+        <translation>Tip file truncated in the pixels.</translation>
+    </message>
+    <message>
+        <source>Cabeçalho de .gih ilegível.</source>
+        <translation>Unreadable .gih header.</translation>
+    </message>
+    <message>
+        <source>Número de quadros do .gih inválido.</source>
+        <translation>Invalid number of frames in the .gih.</translation>
+    </message>
+    <message>
+        <source>O .gih declara </source>
+        <translation>The .gih declares </translation>
+    </message>
+    <message>
+        <source> quadro(s), mas traz </source>
+        <translation> frame(s), but contains </translation>
+    </message>
+    <message>
+        <source>O .gih não traz nenhum quadro.</source>
+        <translation>The .gih contains no frames.</translation>
+    </message>
+    <message>
+        <source>Não foi possível abrir o arquivo.</source>
+        <translation>Could not open the file.</translation>
+    </message>
+    <message>
+        <source>Arquivo maior que o limite de importação.</source>
+        <translation>File larger than the import limit.</translation>
+    </message>
+    <message>
+        <source>Falha ao ler o arquivo.</source>
+        <translation>Failed to read the file.</translation>
+    </message>
+    <message>
+        <source>camada vetorial</source>
+        <translation>vector layer</translation>
+    </message>
+    <message>
+        <source>camada de filtro</source>
+        <translation>filter layer</translation>
+    </message>
+    <message>
+        <source>camada de preenchimento</source>
+        <translation>fill layer</translation>
+    </message>
+    <message>
+        <source>camada clone</source>
+        <translation>clone layer</translation>
+    </message>
+    <message>
+        <source>camada de arquivo</source>
+        <translation>file layer</translation>
+    </message>
+    <message>
+        <source>máscara de filtro</source>
+        <translation>filter mask</translation>
+    </message>
+    <message>
+        <source>máscara de transformação</source>
+        <translation>transform mask</translation>
+    </message>
+    <message>
+        <source>máscara de seleção</source>
+        <translation>selection mask</translation>
+    </message>
+    <message>
+        <source>máscara de colorização</source>
+        <translation>colorize mask</translation>
+    </message>
+    <message>
+        <source>segunda máscara de transparência</source>
+        <translation>second transparency mask</translation>
+    </message>
+    <message>
+        <source>sem nome</source>
+        <translation>unnamed</translation>
+    </message>
+    <message>
+        <source> (estilo de camada)</source>
+        <translation> (layer style)</translation>
+    </message>
+    <message>
+        <source>Base do recorte</source>
+        <translation>Clipping base</translation>
+    </message>
+    <message>
+        <source>Pasta</source>
+        <translation>Folder</translation>
+    </message>
+    <message>
+        <source>Camada</source>
+        <translation>Layer</translation>
+    </message>
+    <message>
+        <source> (cores em um formato que o DRAW não lê)</source>
+        <translation> (colors in a format DRAW can&apos;t read)</translation>
+    </message>
+    <message>
+        <source>camada de ajuste</source>
+        <translation>adjustment layer</translation>
+    </message>
+    <message>
+        <source>efeitos de camada</source>
+        <translation>layer effects</translation>
+    </message>
+    <message>
+        <source> (pixels)</source>
+        <translation> (pixels)</translation>
+    </message>
+    <message>
+        <source> (parte das cores)</source>
+        <translation> (some of the colors)</translation>
+    </message>
+    <message>
+        <source> (transparência)</source>
+        <translation> (transparency)</translation>
+    </message>
+    <message>
+        <source> (máscara)</source>
+        <translation> (mask)</translation>
+    </message>
+    <message>
+        <source>As camadas do arquivo (o desenho abriu numa camada só)</source>
+        <translation>The file&apos;s layers (the drawing opened as a single layer)</translation>
+    </message>
+    <message>
+        <source>O canvas passa de 30000 px de lado: o PSD não comporta (só o PSB, que o DRAW não grava).</source>
+        <translation>The canvas is over 30000 px on a side: PSD can&apos;t hold it (only PSB, which DRAW doesn&apos;t write).</translation>
+    </message>
+    <message>
+        <source>A cor do papel não vai no PSD: as áreas sem pintura ficam transparentes.</source>
+        <translation>The paper color isn&apos;t saved in the PSD: unpainted areas stay transparent.</translation>
+    </message>
+    <message>
+        <source>Camada &apos;</source>
+        <translation>Layer &apos;</translation>
+    </message>
+    <message>
+        <source>&apos;: Linework vai só como pixels; os traços vetoriais não ficam editáveis.</source>
+        <translation>&apos;: Linework is saved as pixels only; the vector strokes won&apos;t be editable.</translation>
+    </message>
+    <message>
+        <source>&apos;: o modo Binário (1-bit) não existe no PSD e vai como Normal.</source>
+        <translation>&apos;: Binary mode (1-bit) doesn&apos;t exist in PSD and is saved as Normal.</translation>
+    </message>
+    <message>
+        <source>&apos;: o efeito Cor da Camada não vai no PSD.</source>
+        <translation>&apos;: the Layer Color effect isn&apos;t saved in the PSD.</translation>
+    </message>
+    <message>
+        <source>Pasta &apos;</source>
+        <translation>Folder &apos;</translation>
+    </message>
+    <message>
+        <source>&apos;: Estrutura de pastas não é suportada na exportação .sai2.</source>
+        <translation>&apos;: Folder structure is not supported when exporting to .sai2.</translation>
+    </message>
+    <message>
+        <source>&apos;: Linework (traços vetoriais editáveis) não é representável no .sai2; a exportação manterá apenas os pixels achatados. Salve em .draw para preservar a edição vetorial.</source>
+        <translation>&apos;: Linework (editable vector strokes) can&apos;t be represented in .sai2; the export keeps only the flattened pixels. Save as .draw to preserve vector editing.</translation>
+    </message>
+    <message>
+        <source>&apos;: Grupo de recorte (Clipping Mask) não é suportado pelo formato .sai2.</source>
+        <translation>&apos;: Clipping groups (Clipping Mask) are not supported by the .sai2 format.</translation>
+    </message>
+    <message>
+        <source>&apos;: Máscara de camada não é suportada na exportação .sai2.</source>
+        <translation>&apos;: Layer masks are not supported when exporting to .sai2.</translation>
+    </message>
+    <message>
+        <source>&apos;: Modo de mesclagem diferente de Normal pode sofrer divergência ou perda de propriedades no .sai2.</source>
+        <translation>&apos;: Blend modes other than Normal may look different or lose properties in .sai2.</translation>
+    </message>
+    <message>
+        <source>Não é um arquivo zip (fim do diretório central ausente).</source>
+        <translation>Not a zip file (end of central directory missing).</translation>
+    </message>
+    <message>
+        <source>Zip64 não é suportado.</source>
+        <translation>Zip64 is not supported.</translation>
+    </message>
+    <message>
+        <source>Diretório central do zip inválido.</source>
+        <translation>Invalid zip central directory.</translation>
+    </message>
+    <message>
+        <source>Entrada do diretório central do zip corrompida.</source>
+        <translation>Corrupted entry in the zip central directory.</translation>
+    </message>
+    <message>
+        <source>Entrada do diretório central do zip truncada.</source>
+        <translation>Truncated entry in the zip central directory.</translation>
+    </message>
+    <message>
+        <source>Entrada &quot;</source>
+        <translation>Entry &quot;</translation>
+    </message>
+    <message>
+        <source>&quot; criptografada ou com compressão não suportada.</source>
+        <translation>&quot; is encrypted or uses unsupported compression.</translation>
+    </message>
+    <message>
+        <source>&quot; grande demais.</source>
+        <translation>&quot; is too large.</translation>
+    </message>
+    <message>
+        <source>Cabeçalho local de &quot;</source>
+        <translation>Local header of &quot;</translation>
+    </message>
+    <message>
+        <source>&quot; corrompido.</source>
+        <translation>&quot; is corrupted.</translation>
+    </message>
+    <message>
+        <source>Dados de &quot;</source>
+        <translation>Data of &quot;</translation>
+    </message>
+    <message>
+        <source>&quot; truncados.</source>
+        <translation>&quot; is truncated.</translation>
+    </message>
+    <message>
+        <source>&quot; corrompidos (CRC ou compressão).</source>
+        <translation>&quot; is corrupted (CRC or compression).</translation>
+    </message>
+    <message>
+        <source> (cópia)</source>
+        <translation> (copy)</translation>
+    </message>
+    <message>
+        <source>Traço</source>
+        <translation>Stroke</translation>
+    </message>
+    <message>
+        <source>Edição</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>Mover Camadas</source>
+        <translation>Move Layers</translation>
+    </message>
+    <message>
+        <source>Exportar Pincel</source>
+        <translation>Export Brush</translation>
+    </message>
+    <message>
+        <source>Pincel DRAW (*.drawbrush)</source>
+        <translation>DRAW Brush (*.drawbrush)</translation>
+    </message>
+    <message>
+        <source>Não foi possível gravar o arquivo .drawbrush.</source>
+        <translation>Could not write the .drawbrush file.</translation>
+    </message>
+    <message>
+        <source>Exportar Pincéis</source>
+        <translation>Export Brushes</translation>
+    </message>
+    <message>
+        <source>Não há pincéis personalizados para exportar.</source>
+        <translation>There are no custom brushes to export.</translation>
+    </message>
+    <message>
+        <source>O pacote aceita até %1 pincéis.</source>
+        <translation>The pack accepts up to %1 brushes.</translation>
+    </message>
+    <message>
+        <source>Meus Pincéis.drawbrushes</source>
+        <translation>My Brushes.drawbrushes</translation>
+    </message>
+    <message>
+        <source>Pacote de Pincéis DRAW (*.drawbrushes)</source>
+        <translation>DRAW Brush Pack (*.drawbrushes)</translation>
+    </message>
+    <message>
+        <source>Não foi possível gravar o arquivo .drawbrushes.</source>
+        <translation>Could not write the .drawbrushes file.</translation>
+    </message>
+    <message>
+        <source>%1 pincel(is) exportado(s).</source>
+        <translation>%1 brush(es) exported.</translation>
+    </message>
+    <message>
+        <source>
+%1 degradê(s) no mesmo arquivo.</source>
+        <translation>
+%1 gradient(s) in the same file.</translation>
+    </message>
+    <message>
+        <source>Arquivo .drawbrush inválido ou corrompido.</source>
+        <translation>Invalid or corrupted .drawbrush file.</translation>
+    </message>
+    <message>
+        <source>Pacote .drawbrushes inválido ou corrompido.</source>
+        <translation>Invalid or corrupted .drawbrushes pack.</translation>
+    </message>
+    <message>
+        <source>Pincéis (*.drawbrush *.drawbrushes *.abr *.gbr *.gih *.kpp *.bundle);;DRAW (*.drawbrush *.drawbrushes);;Photoshop (*.abr);;GIMP / Krita (*.gbr *.gih);;Krita (*.kpp *.bundle);;Todos os Arquivos (*.*)</source>
+        <translation>Brushes (*.drawbrush *.drawbrushes *.abr *.gbr *.gih *.kpp *.bundle);;DRAW (*.drawbrush *.drawbrushes);;Photoshop (*.abr);;GIMP / Krita (*.gbr *.gih);;Krita (*.kpp *.bundle);;All Files (*.*)</translation>
+    </message>
+    <message>
+        <source>Formato não suportado: .%1 (aceitos: .drawbrush, .drawbrushes, .abr, .gbr, .gih, .kpp, .bundle).</source>
+        <translation>Unsupported format: .%1 (accepted: .drawbrush, .drawbrushes, .abr, .gbr, .gih, .kpp, .bundle).</translation>
+    </message>
+    <message>
+        <source>PNG corrompido.</source>
+        <translation>Corrupted PNG.</translation>
+    </message>
+    <message>
+        <source>ponta .%1 não suportada</source>
+        <translation>.%1 tip not supported</translation>
+    </message>
+    <message>
+        <source>Não é um pacote de recursos do Krita (.bundle).</source>
+        <translation>Not a Krita resource bundle (.bundle).</translation>
+    </message>
+    <message>
+        <source>O .bundle não tem presets nem pontas de pincel.</source>
+        <translation>The .bundle has no presets or brush tips.</translation>
+    </message>
+    <message>
+        <source>A ponta PNG embutida está corrompida.</source>
+        <translation>The embedded PNG tip is corrupted.</translation>
+    </message>
+    <message>
+        <source>Ponta do tipo .%1 ainda não é suportada.</source>
+        <translation>Tips of type .%1 are not supported yet.</translation>
+    </message>
+    <message>
+        <source>Não é um preset do Krita (.kpp): falta o XML do preset.</source>
+        <translation>Not a Krita preset (.kpp): the preset XML is missing.</translation>
+    </message>
+    <message>
+        <source>O preset não tem ponta de pincel (brush_definition).</source>
+        <translation>The preset has no brush tip (brush_definition).</translation>
+    </message>
+    <message>
+        <source>A ponta &quot;%1&quot; não está embutida no preset nem ao lado dele.</source>
+        <translation>The tip &quot;%1&quot; is neither embedded in the preset nor next to it.</translation>
+    </message>
+    <message>
+        <source>Não foi possível abrir o preset (ou ele passa de 64 MiB).</source>
+        <translation>Could not open the preset (or it is over 64 MiB).</translation>
+    </message>
+    <message>
+        <source>Balde de Tinta</source>
+        <translation>Paint Bucket</translation>
+    </message>
+    <message>
+        <source>Preencher Forma</source>
+        <translation>Fill Shape</translation>
+    </message>
+    <message>
+        <source>Aplicando...</source>
+        <translation>Applying...</translation>
+    </message>
+    <message>
+        <source>imagem de destino em formato inesperado</source>
+        <translation>target image in an unexpected format</translation>
+    </message>
+    <message>
+        <source>OpenGL de mesa indisponível</source>
+        <translation>desktop OpenGL unavailable</translation>
+    </message>
+    <message>
+        <source>a vista não cabe no teto único de memória de vídeo da placa</source>
+        <translation>the view doesn&apos;t fit in the graphics card&apos;s shared video memory limit</translation>
+    </message>
+    <message>
+        <source>a placa recusou o alvo de desenho</source>
+        <translation>the graphics card refused the drawing target</translation>
+    </message>
+    <message>
+        <source>ladrilho composto em formato inesperado</source>
+        <translation>composited tile in an unexpected format</translation>
+    </message>
+    <message>
+        <source>zoom de 100% ou mais, sem giro</source>
+        <translation>zoom at 100% or more, no rotation</translation>
+    </message>
+    <message>
+        <source>desligada</source>
+        <translation>off</translation>
+    </message>
+    <message>
+        <source>vista em preto e branco</source>
+        <translation>black and white view</translation>
+    </message>
+    <message>
+        <source>papel transparente</source>
+        <translation>transparent paper</translation>
+    </message>
+    <message>
+        <source>ativa, direto na janela</source>
+        <translation>active, straight to the window</translation>
+    </message>
+    <message>
+        <source>ativa</source>
+        <translation>active</translation>
+    </message>
+    <message>
+        <source>Mover Seleção</source>
+        <translation>Move Selection</translation>
+    </message>
+    <message>
+        <source>Linework: Pen</source>
+        <translation>Linework: Pen</translation>
+    </message>
+    <message>
+        <source>Linework: Line</source>
+        <translation>Linework: Line</translation>
+    </message>
+    <message>
+        <source>Linework: Curve</source>
+        <translation>Linework: Curve</translation>
+    </message>
+    <message>
+        <source>Linework: Edit</source>
+        <translation>Linework: Edit</translation>
+    </message>
+    <message>
+        <source>Linework: Pressure</source>
+        <translation>Linework: Pressure</translation>
+    </message>
+    <message>
+        <source>Linework: apagar nó</source>
+        <translation>Linework: delete node</translation>
+    </message>
+    <message>
+        <source>Linework: Eraser</source>
+        <translation>Linework: Eraser</translation>
+    </message>
+    <message>
+        <source>Linework: Weight</source>
+        <translation>Linework: Weight</translation>
+    </message>
+    <message>
+        <source>Linework: Color</source>
+        <translation>Linework: Color</translation>
+    </message>
+    <message>
+        <source>Gargalo: Dab</source>
+        <translation>Bottleneck: Dab</translation>
+    </message>
+    <message>
+        <source>Gargalo: Composite</source>
+        <translation>Bottleneck: Composite</translation>
+    </message>
+    <message>
+        <source>Gargalo: Paint</source>
+        <translation>Bottleneck: Paint</translation>
+    </message>
+    <message>
+        <source>OK (fluido)</source>
+        <translation>OK (smooth)</translation>
+    </message>
+    <message>
+        <source>FPS: 0.0 (Repouso)</source>
+        <translation>FPS: 0.0 (Idle)</translation>
+    </message>
+    <message>
+        <source>Dab:  %1 ms (méd: %2)</source>
+        <translation>Dab:  %1 ms (avg: %2)</translation>
+    </message>
+    <message>
+        <source>Comp: %1 ms (%2 ladr.)</source>
+        <translation>Comp: %1 ms (%2 tiles)</translation>
+    </message>
+    <message>
+        <source>env %1+%2 · lido %3 MB · vídeo %4 MB</source>
+        <translation>sent %1+%2 · read %3 MB · video %4 MB</translation>
+    </message>
+    <message>
+        <source>Rede: instável (sem resp.)</source>
+        <translation>Net: unstable (no reply)</translation>
+    </message>
+    <message>
+        <source>Rede: aguardando peer...</source>
+        <translation>Net: waiting for peer...</translation>
+    </message>
+    <message>
+        <source>Rede: medindo... (%1p)</source>
+        <translation>Net: measuring... (%1p)</translation>
+    </message>
+    <message>
+        <source>Rede: %1ms · sync %2ms</source>
+        <translation>Net: %1ms · sync %2ms</translation>
+    </message>
+    <message>
+        <source>Rede: %1 ms · %2 %3</source>
+        <translation>Net: %1 ms · %2 %3</translation>
+    </message>
+    <message>
+        <source>[F9] Fechar HUD de Perf</source>
+        <translation>[F9] Close Perf HUD</translation>
+    </message>
+    <message>
+        <source>Inverter Seleção</source>
+        <translation>Invert Selection</translation>
+    </message>
+    <message>
+        <source>Limpar Seleção</source>
+        <translation>Clear Selection</translation>
+    </message>
+    <message>
+        <source>Preencher Seleção</source>
+        <translation>Fill Selection</translation>
+    </message>
+    <message>
+        <source>Transformação Livre</source>
+        <translation>Free Transform</translation>
+    </message>
+    <message>
+        <source>Expandir Seleção</source>
+        <translation>Expand Selection</translation>
+    </message>
+    <message>
+        <source>Encolher Seleção</source>
+        <translation>Shrink Selection</translation>
+    </message>
+    <message>
+        <source>Forma: Linha</source>
+        <translation>Shape: Line</translation>
+    </message>
+    <message>
+        <source>Forma: Retângulo</source>
+        <translation>Shape: Rectangle</translation>
+    </message>
+    <message>
+        <source>Forma: Elipse</source>
+        <translation>Shape: Ellipse</translation>
+    </message>
+    <message>
+        <source>Forma: Retângulo arredondado</source>
+        <translation>Shape: Rounded rectangle</translation>
+    </message>
+    <message>
+        <source>Forma: Triângulo</source>
+        <translation>Shape: Triangle</translation>
+    </message>
+    <message>
+        <source>Forma: Losango</source>
+        <translation>Shape: Diamond</translation>
+    </message>
+    <message>
+        <source>Forma: Polígono</source>
+        <translation>Shape: Polygon</translation>
+    </message>
+    <message>
+        <source>Forma: Estrela</source>
+        <translation>Shape: Star</translation>
+    </message>
+    <message>
+        <source>Forma: Seta</source>
+        <translation>Shape: Arrow</translation>
+    </message>
+    <message>
+        <source>Forma: Coração</source>
+        <translation>Shape: Heart</translation>
+    </message>
+    <message>
+        <source>Forma</source>
+        <translation>Shape</translation>
+    </message>
+    <message>
+        <source>Linha Reta</source>
+        <translation>Straight Line</translation>
+    </message>
+    <message>
+        <source>Aplicando pincelada…</source>
+        <translation>Applying stroke…</translation>
+    </message>
+    <message>
+        <source>Recortar o canvas</source>
+        <translation>Crop the canvas</translation>
+    </message>
+    <message>
+        <source>Colar</source>
+        <translation>Paste</translation>
+    </message>
+    <message>
+        <source>Esta ferramenta na camada atual</source>
+        <translation>This tool on the current layer</translation>
+    </message>
+    <message>
+        <source>Criar sala</source>
+        <translation>Create room</translation>
+    </message>
+    <message>
+        <source>Conectando a </source>
+        <translation>Connecting to </translation>
+    </message>
+    <message>
+        <source>Sala: </source>
+        <translation>Room: </translation>
+    </message>
+    <message>
+        <source> saiu da sala.</source>
+        <translation> left the room.</translation>
+    </message>
+    <message>
+        <source> entrou na sala.</source>
+        <translation> joined the room.</translation>
+    </message>
+    <message>
+        <source>Sala encerrada</source>
+        <translation>Room closed</translation>
+    </message>
+    <message>
+        <source>Não foi possível entrar na sala</source>
+        <translation>Could not join the room</translation>
+    </message>
+    <message>
+        <source>Coop: conectando...</source>
+        <translation>Coop: connecting...</translation>
+    </message>
+    <message>
+        <source>Coop: %1 · %2 participante(s) · %3%4</source>
+        <translation>Coop: %1 · %2 participant(s) · %3%4</translation>
+    </message>
+    <message>
+        <source> · porta %1</source>
+        <translation> · port %1</translation>
+    </message>
+    <message>
+        <source>Sincronizam: pinceladas, balde, gradiente, transformar, liquify, filtros, colar, camadas, Linework, desfazer e refazer. Ainda não: recortar o canvas.</source>
+        <translation>Synced: brush strokes, bucket, gradient, transform, liquify, filters, paste, layers, Linework, undo and redo. Not yet: cropping the canvas.</translation>
+    </message>
+    <message>
+        <source>Nesta sala só o anfitrião mexe nas camadas.</source>
+        <translation>In this room only the host changes the layers.</translation>
+    </message>
+    <message>
+        <source>Só quem pode editar a camada (ou a pasta) faz isso nesta sala.</source>
+        <translation>In this room, only someone who can edit the layer (or folder) can do this.</translation>
+    </message>
+    <message>
+        <source>Nada para desfazer seu (ou outro participante alterou a área).</source>
+        <translation>Nothing of yours to undo (or another participant changed the area).</translation>
+    </message>
+    <message>
+        <source>Nada para refazer (ou outro participante alterou a área).</source>
+        <translation>Nothing to redo (or another participant changed the area).</translation>
+    </message>
+    <message>
+        <source>Aguarde: o canvas da sala está chegando.</source>
+        <translation>Please wait: the room&apos;s canvas is on its way.</translation>
+    </message>
+    <message>
+        <source>Você está como espectador nesta sala.</source>
+        <translation>You are a spectator in this room.</translation>
+    </message>
+    <message>
+        <source>Nesta sala só o anfitrião pinta.</source>
+        <translation>Only the host paints in this room.</translation>
+    </message>
+    <message>
+        <source>Esta camada é de </source>
+        <translation>This layer belongs to </translation>
+    </message>
+    <message>
+        <source>. Pinte nas suas camadas (Nova camada no painel de Camadas).</source>
+        <translation>. Paint on your own layers (New layer in the Layers panel).</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; ainda não sincroniza na sala.</source>
+        <translation>&quot;%1&quot; doesn&apos;t sync in the room yet.</translation>
+    </message>
+    <message>
+        <source>anfitrião</source>
+        <translation>host</translation>
+    </message>
+    <message>
+        <source>Modo da sala: </source>
+        <translation>Room mode: </translation>
+    </message>
+    <message>
+        <source>Camada passada para </source>
+        <translation>Layer handed over to </translation>
+    </message>
+    <message>
+        <source>Na sala só é possível colar camadas de pintura.</source>
+        <translation>In a room you can only paste paint layers.</translation>
+    </message>
+    <message>
+        <source>Você não pode criar camadas nesta sala.</source>
+        <translation>You can&apos;t create layers in this room.</translation>
+    </message>
+    <message>
+        <source>Colar imagem</source>
+        <translation>Paste image</translation>
+    </message>
+    <message>
+        <source> reconectou.</source>
+        <translation> reconnected.</translation>
+    </message>
+    <message>
+        <source> caiu, reconectando...</source>
+        <translation> dropped, reconnecting...</translation>
+    </message>
+    <message>
+        <source>No Windows, permita o DRAW quando o Firewall perguntar, senão ninguém consegue entrar.</source>
+        <translation>On Windows, allow DRAW when the Firewall asks, otherwise nobody can join.</translation>
+    </message>
+    <message>
+        <source>Apelido inválido: use de 1 a 32 caracteres, sem quebras de linha.</source>
+        <translation>Invalid nickname: use 1 to 32 characters, no line breaks.</translation>
+    </message>
+    <message>
+        <source>Artista</source>
+        <translation>Artist</translation>
+    </message>
+    <message>
+        <source>Nenhuma rede encontrada. Conecte-se à rede local ou a uma VPN (Tailscale, ZeroTier...).</source>
+        <translation>No network found. Connect to the local network or to a VPN (Tailscale, ZeroTier...).</translation>
+    </message>
+    <message>
+        <source>Endereços da sala</source>
+        <translation>Room addresses</translation>
+    </message>
+    <message>
+        <source>Passe um destes endereços para os amigos (use o da mesma rede/VPN):</source>
+        <translation>Give one of these addresses to your friends (use the one on the same network/VPN):</translation>
+    </message>
+    <message>
+        <source>Copiar o primeiro</source>
+        <translation>Copy the first</translation>
+    </message>
+    <message>
+        <source>Sala de </source>
+        <translation>Room of </translation>
+    </message>
+    <message>
+        <source>Defina uma senha: a sala fica visível para toda a rede.</source>
+        <translation>Set a password: the room is visible to the whole network.</translation>
+    </message>
+    <message>
+        <source>ex.: 100.101.102.103:%1 ou nome.ts.net</source>
+        <translation>e.g. 100.101.102.103:%1 or name.ts.net</translation>
+    </message>
+    <message>
+        <source>Entrar</source>
+        <translation>Join</translation>
+    </message>
+    <message>
+        <source>Endereço inválido. Use IP, hostname ou IP:porta.</source>
+        <translation>Invalid address. Use an IP, hostname or IP:port.</translation>
+    </message>
+    <message>
+        <source>x86-64 Padrão</source>
+        <translation>x86-64 Default</translation>
+    </message>
+    <message>
+        <source> (Hardware: %1)</source>
+        <translation> (Hardware: %1)</translation>
+    </message>
+    <message>
+        <source> • OpenMP (%1 threads)</source>
+        <translation> • OpenMP (%1 threads)</translation>
+    </message>
+    <message>
+        <source> • %1 threads</source>
+        <translation> • %1 threads</translation>
+    </message>
+    <message>
+        <source>Sobre o DRAW</source>
+        <translation>About DRAW</translation>
+    </message>
+    <message>
+        <source>Versão %1 (64-bit • %2 • Qt %3)</source>
+        <translation>Version %1 (64-bit • %2 • Qt %3)</translation>
+    </message>
+    <message>
+        <source>Software de desenho e pintura digital projetado com foco em leveza, fluidez e estabilização precisa de traço.&lt;br&gt;&lt;br&gt;&lt;b&gt;Principais Características:&lt;/b&gt;&lt;br&gt;• &lt;b&gt;Motor C++20 Puro:&lt;/b&gt; Renderização SIMD %1%2.&lt;br&gt;• &lt;b&gt;Sparse Grid:&lt;/b&gt; Memória dinâmica sob demanda em blocos de 256x256.&lt;br&gt;• &lt;b&gt;Compatibilidade Total:&lt;/b&gt; Suporte nativo aos formatos .draw e .sai2.&lt;br&gt;• &lt;b&gt;Estabilizador de Traço:&lt;/b&gt; Suavização exponencial suave e responsiva.&lt;br&gt;• &lt;b&gt;Mascote Oficial:&lt;/b&gt; Sumi (墨).</source>
+        <translation>Digital drawing and painting software designed around lightness, fluidity and precise stroke stabilization.&lt;br&gt;&lt;br&gt;&lt;b&gt;Main Features:&lt;/b&gt;&lt;br&gt;• &lt;b&gt;Pure C++20 Engine:&lt;/b&gt; SIMD rendering %1%2.&lt;br&gt;• &lt;b&gt;Sparse Grid:&lt;/b&gt; Dynamic on-demand memory in 256x256 blocks.&lt;br&gt;• &lt;b&gt;Full Compatibility:&lt;/b&gt; Native support for the .draw and .sai2 formats.&lt;br&gt;• &lt;b&gt;Stroke Stabilizer:&lt;/b&gt; Soft, responsive exponential smoothing.&lt;br&gt;• &lt;b&gt;Official Mascot:&lt;/b&gt; Sumi (墨).</translation>
+    </message>
+    <message>
+        <source>Sobre a Sumi (Mascote Oficial)</source>
+        <translation>About Sumi (Official Mascot)</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Origem do Nome:&lt;/b&gt;&lt;br&gt;Em japonês, &lt;i&gt;Sumi&lt;/i&gt; (墨) significa &lt;b&gt;tinta nanquim tradicional&lt;/b&gt;, a raiz histórica da pintura &lt;i&gt;Sumi-ê&lt;/i&gt; (墨絵) e da caligrafia clássica.&lt;br&gt;&lt;br&gt;&lt;b&gt;Ficha Técnica Canônica:&lt;/b&gt;&lt;br&gt;• &lt;b&gt;Idade:&lt;/b&gt; 29 anos&lt;br&gt;• &lt;b&gt;Altura:&lt;/b&gt; 159 cm (silhueta compacta, feminina e curvilínea)&lt;br&gt;• &lt;b&gt;Profissão:&lt;/b&gt; Ilustradora &amp; Companheira Criativa Oficial do DRAW&lt;br&gt;• &lt;b&gt;Gosta de:&lt;/b&gt; Desenhar, café quentinho, artes, pinups, splash arts e doces.&lt;br&gt;• &lt;b&gt;Personalidade:&lt;/b&gt; Gentil, meiga, madura e espontânea — a presença carinhosa que apoia o artista dia e noite.&lt;br&gt;• &lt;b&gt;Estilo:&lt;/b&gt; Suéter de gola alta creme aconchegante, avental de pintura bege clássico, saia plissada e presilha de ponta de pena/nanquim.&lt;br&gt;&lt;br&gt;&lt;i&gt;&quot;Vamos criar algo incrível juntos?&quot;&lt;/i&gt;</source>
+        <translation>&lt;b&gt;Origin of the Name:&lt;/b&gt;&lt;br&gt;In Japanese, &lt;i&gt;Sumi&lt;/i&gt; (墨) means &lt;b&gt;traditional India ink&lt;/b&gt;, the historical root of &lt;i&gt;Sumi-e&lt;/i&gt; (墨絵) painting and classical calligraphy.&lt;br&gt;&lt;br&gt;&lt;b&gt;Canonical Profile:&lt;/b&gt;&lt;br&gt;• &lt;b&gt;Age:&lt;/b&gt; 29&lt;br&gt;• &lt;b&gt;Height:&lt;/b&gt; 159 cm (compact, feminine and curvy silhouette)&lt;br&gt;• &lt;b&gt;Occupation:&lt;/b&gt; Illustrator &amp; Official Creative Companion of DRAW&lt;br&gt;• &lt;b&gt;Likes:&lt;/b&gt; Drawing, warm coffee, art, pinups, splash art and sweets.&lt;br&gt;• &lt;b&gt;Personality:&lt;/b&gt; Kind, sweet, mature and spontaneous — the caring presence that supports the artist day and night.&lt;br&gt;• &lt;b&gt;Style:&lt;/b&gt; Cozy cream turtleneck sweater, classic beige painting apron, pleated skirt and a pen nib/ink hair clip.&lt;br&gt;&lt;br&gt;&lt;i&gt;&quot;Shall we create something amazing together?&quot;&lt;/i&gt;</translation>
+    </message>
+    <message>
+        <source>Créditos</source>
+        <translation>Credits</translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Desenvolvimento &amp; Engenharia:&lt;/b&gt;&lt;br&gt;Projeto DRAW Tiny Software? Talvez, mas definitivamente: SrShadowy.&lt;br&gt;&lt;br&gt;&lt;b&gt;Design da Mascote Sumi (墨):&lt;/b&gt;&lt;br&gt;SrShadowy.&lt;br&gt;&lt;br&gt;&lt;b&gt;Inspiração &amp; Filosofia de UX:&lt;/b&gt;&lt;br&gt;PaintTool SAI &amp; SAI 2 Epic Goat da epoca.&lt;br&gt;&lt;br&gt;&lt;b&gt;Tecnologias Utilizadas:&lt;/b&gt;&lt;br&gt;C++20 Puro, Qt %1, CMake e Ninja Build System.&lt;br&gt;Software livre sob a licença GPL-3.0.</source>
+        <translation>&lt;b&gt;Development &amp; Engineering:&lt;/b&gt;&lt;br&gt;DRAW Project Tiny Software? Maybe, but definitely: SrShadowy.&lt;br&gt;&lt;br&gt;&lt;b&gt;Sumi (墨) Mascot Design:&lt;/b&gt;&lt;br&gt;SrShadowy.&lt;br&gt;&lt;br&gt;&lt;b&gt;UX Inspiration &amp; Philosophy:&lt;/b&gt;&lt;br&gt;PaintTool SAI &amp; SAI 2, the Epic GOATs of their time.&lt;br&gt;&lt;br&gt;&lt;b&gt;Technologies Used:&lt;/b&gt;&lt;br&gt;Pure C++20, Qt %1, CMake and the Ninja Build System.&lt;br&gt;Free software under the GPL-3.0 license.</translation>
+    </message>
+    <message>
+        <source>Filtro: Brilho/Contraste</source>
+        <translation>Filter: Brightness/Contrast</translation>
+    </message>
+    <message>
+        <source> já existe nessa pasta. Substituir?</source>
+        <translation> already exists in this folder. Replace it?</translation>
+    </message>
+    <message>
+        <source>%1 arquivo(s) com o mesmo nome já existem nessa pasta. Substituir?</source>
+        <translation>%1 file(s) with the same name already exist in this folder. Replace them?</translation>
+    </message>
+    <message>
+        <source>Cancelando…</source>
+        <translation>Canceling…</translation>
+    </message>
+    <message>
+        <source>1 arquivo exportado</source>
+        <translation>1 file exported</translation>
+    </message>
+    <message>
+        <source>%1 arquivos exportados</source>
+        <translation>%1 files exported</translation>
+    </message>
+    <message>
+        <source>Exportação cancelada. Nada foi gravado.</source>
+        <translation>Export canceled. Nothing was saved.</translation>
+    </message>
+    <message>
+        <source>Exportação cancelada. </source>
+        <translation>Export canceled. </translation>
+    </message>
+    <message>
+        <source>Não deu para gravar:</source>
+        <translation>Could not save:</translation>
+    </message>
+    <message>
+        <source> Não deu para gravar:</source>
+        <translation> Could not save:</translation>
+    </message>
+    <message>
+        <source>
+e mais %1</source>
+        <translation>
+and %1 more</translation>
+    </message>
+    <message>
+        <source>Filtro: Desfoque Gaussiano</source>
+        <translation>Filter: Gaussian Blur</translation>
+    </message>
+    <message>
+        <source>Filtro: Matiz/Saturação</source>
+        <translation>Filter: Hue/Saturation</translation>
+    </message>
+    <message>
+        <source>Debug e Superior</source>
+        <translation>Debug and Above</translation>
+    </message>
+    <message>
+        <source>Info e Superior</source>
+        <translation>Info and Above</translation>
+    </message>
+    <message>
+        <source>Avisos e Erros</source>
+        <translation>Warnings and Errors</translation>
+    </message>
+    <message>
+        <source>Apenas Erros</source>
+        <translation>Errors Only</translation>
+    </message>
+    <message>
+        <source>Arquivo: %1 | Rotação cíclica a cada 5 MB (mantém 3 backups)</source>
+        <translation>File: %1 | Rotates every 5 MB (keeps 3 backups)</translation>
+    </message>
+    <message>
+        <source>Copiado!</source>
+        <translation>Copied!</translation>
+    </message>
+    <message>
+        <source>Copiar Logs</source>
+        <translation>Copy Logs</translation>
+    </message>
+    <message>
+        <source>Full HD (1920 × 1080, 300 DPI)</source>
+        <translation>Full HD (1920 × 1080, 300 DPI)</translation>
+    </message>
+    <message>
+        <source>4K UHD (3840 × 2160, 300 DPI)</source>
+        <translation>4K UHD (3840 × 2160, 300 DPI)</translation>
+    </message>
+    <message>
+        <source>A4 Ilustração (2480 × 3508, 300 DPI)</source>
+        <translation>A4 Illustration (2480 × 3508, 300 DPI)</translation>
+    </message>
+    <message>
+        <source>A5 Ilustração (1748 × 2480, 300 DPI)</source>
+        <translation>A5 Illustration (1748 × 2480, 300 DPI)</translation>
+    </message>
+    <message>
+        <source>B5 Mangá Oficial (2079 × 2953, 300 DPI)</source>
+        <translation>B5 Official Manga (2079 × 2953, 300 DPI)</translation>
+    </message>
+    <message>
+        <source>Quadrado HD (2048 × 2048, 300 DPI)</source>
+        <translation>HD Square (2048 × 2048, 300 DPI)</translation>
+    </message>
+    <message>
+        <source>Web Banner (1500 × 500, 72 DPI)</source>
+        <translation>Web Banner (1500 × 500, 72 DPI)</translation>
+    </message>
+    <message>
+        <source>Avatar / Ícone (512 × 512, 72 DPI)</source>
+        <translation>Avatar / Icon (512 × 512, 72 DPI)</translation>
+    </message>
+    <message>
+        <source>A parte tingida será descartada.</source>
+        <translation>The tinted part will be discarded.</translation>
+    </message>
+    <message>
+        <source>Nada do desenho é perdido.</source>
+        <translation>None of the drawing is lost.</translation>
+    </message>
+    <message>
+        <source>Escolher Cor de Fundo</source>
+        <translation>Choose Background Color</translation>
+    </message>
+    <message>
+        <source>Tamanho do Canvas</source>
+        <translation>Canvas Size</translation>
+    </message>
+    <message>
+        <source>Imagens (*.png *.jpg *.jpeg *.bmp *.ppm *.webp *.gif *.kra *.ora);;Todos os arquivos (*)</source>
+        <translation>Images (*.png *.jpg *.jpeg *.bmp *.ppm *.webp *.gif *.kra *.ora);;All files (*)</translation>
+    </message>
+    <message>
+        <source>Imagens de referência</source>
+        <translation>Reference images</translation>
+    </message>
+    <message>
+        <source>Arraste imagens (PNG/JPG/KRA) para cá ou use Abrir/Colar.
+Roda: zoom no cursor · Ctrl+roda: tamanho · Ctrl+Shift+roda: girar · Conta-gotas (ou Alt): pegar cor</source>
+        <translation>Drag images (PNG/JPG/KRA) here or use Open/Paste.
+Wheel: zoom at cursor · Ctrl+wheel: size · Ctrl+Shift+wheel: rotate · Eyedropper (or Alt): pick color</translation>
+    </message>
+    <message>
+        <source>Pixels:</source>
+        <translation>Pixels:</translation>
+    </message>
+    <message>
+        <source>Quantos pixels a borda cresce ou encolhe.</source>
+        <translation>How many pixels the edge grows or shrinks.</translation>
+    </message>
+    <message>
+        <source>Arredondar Canto.</source>
+        <translation>Round Corners.</translation>
+    </message>
+    <message>
+        <source>Cantos convexos viram arcos: retângulo redondo ou borda em disco.</source>
+        <translation>Convex corners become arcs: rounded rectangle or disc-shaped edge.</translation>
+    </message>
+    <message>
+        <source>Atualização disponível</source>
+        <translation>Update available</translation>
+    </message>
+    <message>
+        <source>A versão %1 do DRAW está disponível.
+Você está na %2.</source>
+        <translation>DRAW version %1 is available.
+You have %2.</translation>
+    </message>
+    <message>
+        <source>Nada foi baixado. Use &quot;Baixar&quot; para abrir a página da release no navegador.</source>
+        <translation>Nothing was downloaded. Use &quot;Download&quot; to open the release page in your browser.</translation>
+    </message>
+    <message>
+        <source>Baixar</source>
+        <translation>Download</translation>
+    </message>
+    <message>
+        <source>Depois</source>
+        <translation>Later</translation>
+    </message>
+    <message>
+        <source>Desacoplar a aba numa janela propria (Ctrl+Shift+F)</source>
+        <translation>Detach the tab into its own window (Ctrl+Shift+F)</translation>
+    </message>
+    <message>
+        <source>imagem</source>
+        <translation>image</translation>
+    </message>
+    <message>
+        <source>Na sala, só o anfitrião muda o tamanho do canvas.</source>
+        <translation>In a room, only the host changes the canvas size.</translation>
+    </message>
+    <message>
+        <source>Diminuir o canvas descarta em definitivo o conteúdo que ficar fora dos novos limites.</source>
+        <translation>Shrinking the canvas permanently discards whatever falls outside the new bounds.</translation>
+    </message>
+    <message>
+        <source>Todos na sala recebem o canvas novo. O desfazer de todos recomeça vazio, e a mudança não pode ser desfeita com Ctrl+Z.</source>
+        <translation>Everyone in the room receives the new canvas. Everyone&apos;s undo starts over empty, and the change can&apos;t be undone with Ctrl+Z.</translation>
+    </message>
+    <message>
+        <source>
+
+Continuar?</source>
+        <translation>
+
+Continue?</translation>
+    </message>
+    <message>
+        <source>Girar Canvas 90° Horário</source>
+        <translation>Rotate Canvas 90° Clockwise</translation>
+    </message>
+    <message>
+        <source>Girar Canvas 90° Anti-horário</source>
+        <translation>Rotate Canvas 90° Counterclockwise</translation>
+    </message>
+    <message>
+        <source>Girar Canvas 180°</source>
+        <translation>Rotate Canvas 180°</translation>
+    </message>
+    <message>
+        <source>Espelhar Canvas na Horizontal</source>
+        <translation>Flip Canvas Horizontally</translation>
+    </message>
+    <message>
+        <source>Espelhar Canvas na Vertical</source>
+        <translation>Flip Canvas Vertically</translation>
+    </message>
+    <message>
+        <source>Girar Canvas</source>
+        <translation>Rotate Canvas</translation>
+    </message>
+    <message>
+        <source> — na sala, só na sua tela.</source>
+        <translation> — in a room, only on your screen.</translation>
+    </message>
+    <message>
+        <source>O arquivo estava danificado: %1 bloco(s) de %2×%2 px não puderam ser lidos e ficaram em branco. O restante foi aberto normalmente.
+
+Para não sobrescrever o original, use &quot;Salvar como&quot; com outro nome.
+
+%3</source>
+        <translation>The file was damaged: %1 block(s) of %2×%2 px could not be read and were left blank. The rest opened normally.
+
+To avoid overwriting the original, use &quot;Save as&quot; with another name.
+
+%3</translation>
+    </message>
+    <message>
+        <source>Arquivo danificado</source>
+        <translation>Damaged file</translation>
+    </message>
+    <message>
+        <source>… e mais %1</source>
+        <translation>… and %1 more</translation>
+    </message>
+    <message>
+        <source>O arquivo estava danificado e isto não pôde ser lido por inteiro:
+
+%1
+
+O restante foi aberto normalmente. Para não sobrescrever o original, use &quot;Salvar como&quot; com outro nome.
+
+%2</source>
+        <translation>The file was damaged and this could not be fully read:
+
+%1
+
+The rest opened normally. To avoid overwriting the original, use &quot;Save as&quot; with another name.
+
+%2</translation>
+    </message>
+    <message>
+        <source>O DRAW não abre %1 item(ns) deste arquivo; eles ficaram de fora e o restante foi aberto normalmente:
+
+%2
+
+Para não perder esses itens, não salve por cima do original.
+
+%3</source>
+        <translation>DRAW can&apos;t open %1 item(s) in this file; they were left out and the rest opened normally:
+
+%2
+
+To avoid losing these items, don&apos;t save over the original.
+
+%3</translation>
+    </message>
+    <message>
+        <source>Arquivo aberto em parte</source>
+        <translation>File partially opened</translation>
+    </message>
+    <message>
+        <source>O arquivo abriu, mas as cores podem aparecer diferentes do original nestes itens, porque o DRAW não tem o mesmo tipo de mesclagem:
+
+%1
+
+Para guardar o original como está, use &quot;Salvar como&quot; com outro nome.
+
+%2</source>
+        <translation>The file opened, but colors may look different from the original in these items, because DRAW doesn&apos;t have the same kind of blending:
+
+%1
+
+To keep the original as it is, use &quot;Save as&quot; with another name.
+
+%2</translation>
+    </message>
+    <message>
+        <source>Mesclagem diferente do original</source>
+        <translation>Blending differs from the original</translation>
+    </message>
+    <message>
+        <source>O formato Paint Tool SAI 2 (.sai2) possui limitações e não preserva os seguintes recursos deste documento:
+
+</source>
+        <translation>The Paint Tool SAI 2 (.sai2) format has limitations and does not preserve the following features of this document:
+
+</translation>
+    </message>
+    <message>
+        <source>
+Salvar em .sai2 resultará em perda permanente dessas propriedades.
+Recomendamos salvar uma cópia no formato nativo (.draw).
+
+Deseja continuar e salvar em .sai2 mesmo assim?</source>
+        <translation>
+Saving as .sai2 will permanently lose these properties.
+We recommend saving a copy in the native format (.draw).
+
+Do you want to continue and save as .sai2 anyway?</translation>
+    </message>
+    <message>
+        <source>Aviso de Compatibilidade com SAI 2</source>
+        <translation>SAI 2 Compatibility Warning</translation>
+    </message>
+    <message>
+        <source>O Photoshop (.psd) não guarda tudo deste documento:
+
+</source>
+        <translation>Photoshop (.psd) does not keep everything in this document:
+
+</translation>
+    </message>
+    <message>
+        <source>Não dá para salvar em PSD</source>
+        <translation>Can&apos;t save as PSD</translation>
+    </message>
+    <message>
+        <source>
+Para não perder nada, salve também uma cópia em .draw.
+
+Salvar em .psd mesmo assim?</source>
+        <translation>
+To avoid losing anything, also save a copy as .draw.
+
+Save as .psd anyway?</translation>
+    </message>
+    <message>
+        <source>Aviso de compatibilidade com PSD</source>
+        <translation>PSD compatibility warning</translation>
+    </message>
+    <message>
+        <source>fora do acelerador: %1</source>
+        <translation>not accelerated: %1</translation>
+    </message>
+    <message>
+        <source>os programas da placa não compilaram (ver o log)</source>
+        <translation>the graphics card programs did not compile (see the log)</translation>
+    </message>
+    <message>
+        <source>a placa recusou a textura da seleção</source>
+        <translation>the graphics card refused the selection texture</translation>
+    </message>
+    <message>
+        <source>a placa recusou a memória do traço</source>
+        <translation>the graphics card refused the stroke memory</translation>
+    </message>
+    <message>
+        <source>ativo, camada na placa</source>
+        <translation>active, layer on the graphics card</translation>
+    </message>
+    <message>
+        <source>ativo</source>
+        <translation>active</translation>
+    </message>
+    <message>
+        <source>modo de pintura sem mistura de pigmento: o processador é mais rápido</source>
+        <translation>paint mode without pigment mixing: the processor is faster</translation>
+    </message>
+    <message>
+        <source>Placa</source>
+        <translation>Graphics card</translation>
+    </message>
+    <message>
+        <source>Alto desempenho, a placa dedicada (%1)</source>
+        <translation>High performance, the dedicated card (%1)</translation>
+    </message>
+    <message>
+        <source>Economia de energia, a placa integrada (%1)</source>
+        <translation>Power saving, the integrated card (%1)</translation>
+    </message>
+    <message>
+        <source>sem aplicativo gráfico</source>
+        <translation>no graphical application</translation>
+    </message>
+    <message>
+        <source>operação fora da thread da interface</source>
+        <translation>operation outside the interface thread</translation>
+    </message>
+    <message>
+        <source>folha sem área</source>
+        <translation>sheet with no area</translation>
+    </message>
+    <message>
+        <source>folha ou ferramenta acima do limite de textura da placa (%1 px)</source>
+        <translation>sheet or tool above the graphics card&apos;s texture limit (%1 px)</translation>
+    </message>
+    <message>
+        <source>a operação pede %1 MB de memória de vídeo (a vista já segura %2 MB), acima do teto único de %3 MB da placa</source>
+        <translation>the operation needs %1 MB of video memory (the view already holds %2 MB), above the graphics card&apos;s shared limit of %3 MB</translation>
+    </message>
+    <message>
+        <source>a placa recusou a textura da camada</source>
+        <translation>the graphics card refused the layer texture</translation>
+    </message>
+    <message>
+        <source>desligado</source>
+        <translation>off</translation>
+    </message>
+    <message>
+        <source>aguardando a vista</source>
+        <translation>waiting for the view</translation>
+    </message>
+    <message>
+        <source>aguardando o traço</source>
+        <translation>waiting for a stroke</translation>
+    </message>
+    <message>
+        <source>Grupo </source>
+        <translation>Group </translation>
+    </message>
+    <message>
+        <source>Recortar Seleção</source>
+        <translation>Cut Selection</translation>
+    </message>
+    <message>
+        <source> (Colada)</source>
+        <translation> (Pasted)</translation>
+    </message>
+    <message>
+        <source>Imagem Colada</source>
+        <translation>Pasted Image</translation>
+    </message>
+    <message>
+        <source>Placa usada pelo DRAW</source>
+        <translation>Graphics card used by DRAW</translation>
+    </message>
+    <message>
+        <source>Em notebook com placa integrada e dedicada, a escolha automática costuma cair na integrada. Escolha a dedicada aqui para o DRAW trabalhar nela.</source>
+        <translation>On laptops with integrated and dedicated graphics, the automatic choice usually lands on the integrated card. Choose the dedicated one here so DRAW runs on it.</translation>
+    </message>
+    <message>
+        <source>Placa:</source>
+        <translation>Card:</translation>
+    </message>
+    <message>
+        <source>O que a placa faz (BETA)</source>
+        <translation>What the graphics card does (BETA)</translation>
+    </message>
+    <message>
+        <source>Desenhar a tela pela placa de vídeo</source>
+        <translation>Draw the screen with the graphics card</translation>
+    </message>
+    <message>
+        <source>A placa desenha a tela direto na janela, em qualquer zoom. Ligar vale por inteiro ao reiniciar o DRAW; até lá ela só ajuda com o zoom abaixo de 100% ou a tela girada. O desenho gravado não muda.</source>
+        <translation>The graphics card draws the screen straight to the window, at any zoom. Turning it on takes full effect after restarting DRAW; until then it only helps with zoom below 100% or a rotated view. The saved drawing doesn&apos;t change.</translation>
+    </message>
+    <message>
+        <source>Usar a placa de vídeo na pincelada</source>
+        <translation>Use the graphics card for brush strokes</translation>
+    </message>
+    <message>
+        <source>A placa assume a pincelada quando o traço usa só o que ela já sabe fazer e quando a conta nela vale a pena (em geral, carimbos grandes); os demais traços continuam no processador, sem você precisar escolher. O resultado pode variar em poucos níveis por canal. O bloco &quot;Agora&quot;, abaixo, diz quem está fazendo cada coisa e por quê.</source>
+        <translation>The graphics card takes over the stroke when it only uses what the card already knows how to do and when it is worth it (usually large stamps); other strokes stay on the processor, without you having to choose. The result may vary by a few levels per channel. The &quot;Now&quot; section below says who is doing what, and why.</translation>
+    </message>
+    <message>
+        <source>Agora</source>
+        <translation>Now</translation>
+    </message>
+    <message>
+        <source>Automática (a que o sistema escolher)</source>
+        <translation>Automatic (whichever the system picks)</translation>
+    </message>
+    <message>
+        <source>%1 — a da tela</source>
+        <translation>%1 — drives the screen</translation>
+    </message>
+    <message>
+        <source>Placa não encontrada (%1)</source>
+        <translation>Card not found (%1)</translation>
+    </message>
+    <message>
+        <source>A placa ainda não foi usada nesta sessão.</source>
+        <translation>The graphics card hasn&apos;t been used in this session yet.</translation>
+    </message>
+    <message>
+        <source>Em uso nesta sessão: %1.</source>
+        <translation>In use in this session: %1.</translation>
+    </message>
+    <message>
+        <source> A troca de placa vale ao reiniciar o DRAW.</source>
+        <translation> Changing the card takes effect after restarting DRAW.</translation>
+    </message>
+    <message>
+        <source>Tela: %1 (%2)
+Pincelada: %3 (%4)
+Enviado à placa: %5 ladrilhos da tela e %6 da camada · lido de volta: %7 MB · memória de vídeo em uso: %8 MB</source>
+        <translation>Screen: %1 (%2)
+Brush stroke: %3 (%4)
+Sent to the card: %5 screen tiles and %6 layer tiles · read back: %7 MB · video memory in use: %8 MB</translation>
+    </message>
+    <message>
+        <source>Reta a partir do último ponto (pincel)</source>
+        <translation>Straight line from the last point (brush)</translation>
+    </message>
+    <message>
+        <source>Conta-gotas enquanto segura</source>
+        <translation>Eyedropper while held</translation>
+    </message>
+    <message>
+        <source>Mão (mover a tela) enquanto segura</source>
+        <translation>Hand (move the view) while held</translation>
+    </message>
+    <message>
+        <source>Zoom ao arrastar (com a tecla da mão)</source>
+        <translation>Zoom by dragging (with the hand key)</translation>
+    </message>
+    <message>
+        <source>Girar a vista ao arrastar (com a tecla da mão)</source>
+        <translation>Rotate the view by dragging (with the hand key)</translation>
+    </message>
+    <message>
+        <source>Transformar: manter proporção</source>
+        <translation>Transform: keep proportions</translation>
+    </message>
+    <message>
+        <source>Transformar: distorcer</source>
+        <translation>Transform: distort</translation>
+    </message>
+    <message>
+        <source>Seleção: somar</source>
+        <translation>Selection: add</translation>
+    </message>
+    <message>
+        <source>Seleção: subtrair</source>
+        <translation>Selection: subtract</translation>
+    </message>
+    <message>
+        <source>Shift</source>
+        <translation>Shift</translation>
+    </message>
+    <message>
+        <source>Ctrl</source>
+        <translation>Ctrl</translation>
+    </message>
+    <message>
+        <source>Alt</source>
+        <translation>Alt</translation>
+    </message>
+    <message>
+        <source>Espaço</source>
+        <translation>Space</translation>
+    </message>
+    <message>
+        <source>Nenhum</source>
+        <translation>None</translation>
+    </message>
+    <message>
+        <source>Mão (mover a tela)</source>
+        <translation>Hand (move the view)</translation>
+    </message>
+    <message>
+        <source>Borracha enquanto segura</source>
+        <translation>Eraser while held</translation>
+    </message>
+    <message>
+        <source>Zoom ao arrastar</source>
+        <translation>Zoom by dragging</translation>
+    </message>
+    <message>
+        <source>Girar a vista ao arrastar</source>
+        <translation>Rotate the view by dragging</translation>
+    </message>
+    <message>
+        <source>Atalho…</source>
+        <translation>Shortcut…</translation>
+    </message>
+    <message>
+        <source>Botão de baixo (clique direito)</source>
+        <translation>Lower button (right click)</translation>
+    </message>
+    <message>
+        <source>Botão de cima (clique do meio)</source>
+        <translation>Upper button (middle click)</translation>
+    </message>
+    <message>
+        <source>Teclas modificadoras</source>
+        <translation>Modifier keys</translation>
+    </message>
+    <message>
+        <source>Escolha a tecla de cada função, ou Nenhuma para desligar. A mesma tecla pode servir a funções que nunca valem juntas (ex.: Shift na reta do pincel e no somar da seleção).</source>
+        <translation>Choose the key for each function, or None to turn it off. The same key can serve functions that never apply together (e.g. Shift for the brush&apos;s straight line and for adding to the selection).</translation>
+    </message>
+    <message>
+        <source>Botões da caneta</source>
+        <translation>Pen buttons</translation>
+    </message>
+    <message>
+        <source>Para os botões laterais funcionarem aqui, deixe-os no driver da mesa como clique direito e clique do meio (o padrão da maioria das mesas). O botão lateral nunca pinta.</source>
+        <translation>For the side buttons to work here, leave them as right click and middle click in the tablet driver (the default on most tablets). A side button never paints.</translation>
+    </message>
+    <message>
+        <source>Usar WinTab (para mesas sem &quot;Enable Windows Ink&quot; no driver)</source>
+        <translation>Use WinTab (for tablets without &quot;Enable Windows Ink&quot; in the driver)</translation>
+    </message>
+    <message>
+        <source>Marque se a pressão da caneta não funciona com &quot;Enable Windows Ink&quot; desmarcado no driver da mesa. O Qt passa a ler a mesa por WinTab em vez de Windows Ink.</source>
+        <translation>Check this if pen pressure doesn&apos;t work with &quot;Enable Windows Ink&quot; unchecked in the tablet driver. Qt then reads the tablet through WinTab instead of Windows Ink.</translation>
+    </message>
+    <message>
+        <source>Restaurar teclas e botões padrão</source>
+        <translation>Restore default keys and buttons</translation>
+    </message>
+    <message>
+        <source>Em traço pesado, não prender o cursor nem a janela</source>
+        <translation>On heavy strokes, don&apos;t hold up the cursor or the window</translation>
+    </message>
+    <message>
+        <source>Com um pincel mais lento que a caneta, os movimentos ficam guardados e são pintados em seguida: o cursor acompanha a caneta e a janela continua respondendo, com o traço aparecendo um pouco atrasado. Desmarque para pintar cada movimento na hora: o cursor e a janela esperam o traço. O resultado do traço é o mesmo nos dois casos.</source>
+        <translation>With a brush slower than the pen, movements are stored and painted right after: the cursor follows the pen and the window keeps responding, with the stroke appearing slightly late. Uncheck to paint each movement immediately: the cursor and the window wait for the stroke. The resulting stroke is the same in both cases.</translation>
+    </message>
+    <message>
+        <source>Experimental: pincel de pigmento em segundo plano (silhueta na hora, tinta aos poucos)</source>
+        <translation>Experimental: pigment brush in the background (silhouette right away, paint gradually)</translation>
+    </message>
+    <message>
+        <source>Com o Óleo Real e os outros pincéis de pigmento, o traço é calculado em segundo plano: uma faixa cinza mostra o gesto na hora e a tinta de verdade vai entrando aos poucos. O cursor e a janela não esperam o pincel; dar zoom, mover a vista e riscar outro traço não travam. Teclas, cliques fora da folha e outras ferramentas esperam a pincelada terminar. É uma experiência: não vale em sala, com simetria, máscara, régua ou perspectiva. O resultado do traço é o mesmo.</source>
+        <translation>With Real Oil and the other pigment brushes, the stroke is calculated in the background: a gray band shows the gesture right away and the real paint comes in gradually. The cursor and the window don&apos;t wait for the brush; zooming, moving the view and drawing another stroke don&apos;t freeze. Keys, clicks outside the sheet and other tools wait for the stroke to finish. This is an experiment: it doesn&apos;t apply in rooms or with symmetry, masks, the ruler or perspective. The resulting stroke is the same.</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt + arrastar (pincel)</source>
+        <translation>Ctrl+Alt + drag (brush)</translation>
+    </message>
+    <message>
+        <source>Com uma ferramenta de pincel, segure Ctrl+Alt e arraste: a vertical muda o tamanho e a horizontal a densidade. Nada é pintado; soltar confirma.</source>
+        <translation>With a brush tool, hold Ctrl+Alt and drag: vertical changes the size and horizontal the density. Nothing is painted; releasing confirms.</translation>
+    </message>
+    <message>
+        <source>Para cima</source>
+        <translation>Up</translation>
+    </message>
+    <message>
+        <source>Para baixo</source>
+        <translation>Down</translation>
+    </message>
+    <message>
+        <source>O tamanho aumenta ao arrastar</source>
+        <translation>Size increases when dragging</translation>
+    </message>
+    <message>
+        <source>Para a direita</source>
+        <translation>Right</translation>
+    </message>
+    <message>
+        <source>Para a esquerda</source>
+        <translation>Left</translation>
+    </message>
+    <message>
+        <source>A densidade aumenta ao arrastar</source>
+        <translation>Density increases when dragging</translation>
+    </message>
+    <message>
+        <source>%1 já é usado por “%2”. Troque a tecla de lá primeiro (ou escolha Nenhuma).</source>
+        <translation>%1 is already used by “%2”. Change that key first (or choose None).</translation>
+    </message>
+    <message>
+        <source>Curva de pressão da caneta</source>
+        <translation>Pen pressure curve</translation>
+    </message>
+    <message>
+        <source>Vale para todos os pincéis e para qualquer mesa. Na horizontal, a força que você faz; na vertical, a pressão que o pincel recebe. Arraste os pontos, clique para criar um e use o botão direito para apagar. Os sensores de cada pincel continuam valendo por cima desta curva.</source>
+        <translation>Applies to every brush and any tablet. Horizontally, the force you apply; vertically, the pressure the brush receives. Drag the points, click to create one and right-click to delete. Each brush&apos;s sensors still apply on top of this curve.</translation>
+    </message>
+    <message>
+        <source>Linear (padrão)</source>
+        <translation>Linear (default)</translation>
+    </message>
+    <message>
+        <source>Suave</source>
+        <translation>Soft</translation>
+    </message>
+    <message>
+        <source>Firme</source>
+        <translation>Firm</translation>
+    </message>
+    <message>
+        <source>Pouca força já dá o traço cheio.</source>
+        <translation>A light touch already gives a full stroke.</translation>
+    </message>
+    <message>
+        <source>É preciso apertar mais para o traço engrossar.</source>
+        <translation>You need to press harder for the stroke to thicken.</translation>
+    </message>
+    <message>
+        <source>Testar</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <source>Risque com a caneta para ver a pressão.</source>
+        <translation>Draw with the pen to see the pressure.</translation>
+    </message>
+    <message>
+        <source>Força da caneta %1% → pressão do traço %2%</source>
+        <translation>Pen force %1% → stroke pressure %2%</translation>
+    </message>
+    <message>
+        <source>Risque aqui com a caneta para sentir a curva. Nada vai para o desenho.</source>
+        <translation>Draw here with the pen to feel the curve. Nothing goes to the drawing.</translation>
+    </message>
+    <message>
+        <source>Até 3 combinações por ação, todas valem ao mesmo tempo. Clique num campo e pressione a combinação; o botão de limpar remove só aquele campo. TAB (modo imersivo) e Espaço (mover a tela) são reservados.</source>
+        <translation>Up to 3 combinations per action, all active at the same time. Click a field and press the combination; the clear button removes only that field. TAB (immersive mode) and Space (move the view) are reserved.</translation>
+    </message>
+    <message>
+        <source>Buscar ação...</source>
+        <translation>Search action...</translation>
+    </message>
+    <message>
+        <source>Ação</source>
+        <translation>Action</translation>
+    </message>
+    <message>
+        <source>Atalho 1</source>
+        <translation>Shortcut 1</translation>
+    </message>
+    <message>
+        <source>Atalho 2</source>
+        <translation>Shortcut 2</translation>
+    </message>
+    <message>
+        <source>Atalho 3</source>
+        <translation>Shortcut 3</translation>
+    </message>
+    <message>
+        <source>Restaurar atalhos padrão</source>
+        <translation>Restore default shortcuts</translation>
+    </message>
+    <message>
+        <source>%1 já está em outro campo de %2.</source>
+        <translation>%1 is already in another field of %2.</translation>
+    </message>
+    <message>
+        <source>%1 já é usado por %2. O atalho anterior foi mantido.</source>
+        <translation>%1 is already used by %2. The previous shortcut was kept.</translation>
+    </message>
+    <message>
+        <source>%1 é reservado (TAB: modo imersivo; Espaço: mover a tela) e não pode ser atribuído.</source>
+        <translation>%1 is reserved (TAB: immersive mode; Space: move the view) and can&apos;t be assigned.</translation>
+    </message>
+    <message>
+        <source>Use uma única combinação de teclas (ex.: Ctrl+Shift+S).</source>
+        <translation>Use a single key combination (e.g. Ctrl+Shift+S).</translation>
+    </message>
+    <message>
+        <source>%1 já é o atalho do pincel “%2”. Troque-o no editor do pincel, aba Barra de ferramentas.</source>
+        <translation>%1 is already the shortcut for the brush “%2”. Change it in the brush editor, Toolbar tab.</translation>
+    </message>
+    <message>
+        <source>Tema DRAW (*.theme);;Todos os arquivos (*)</source>
+        <translation>DRAW Theme (*.theme);;All files (*)</translation>
+    </message>
+    <message>
+        <source>As mudanças aparecem na hora. OK grava no draw.theme; Cancelar volta ao tema anterior. Alguns painéis (linhas de camada, paleta de pincéis, QuickBar) só refletem tudo depois de reiniciar o app.</source>
+        <translation>Changes show right away. OK saves to draw.theme; Cancel goes back to the previous theme. Some panels (layer rows, brush palette, QuickBar) only fully reflect it after restarting the app.</translation>
+    </message>
+    <message>
+        <source>Buscar campo (ex.: button, radius, text)...</source>
+        <translation>Search field (e.g. button, radius, text)...</translation>
+    </message>
+    <message>
+        <source>Campo</source>
+        <translation>Field</translation>
+    </message>
+    <message>
+        <source>Valor</source>
+        <translation>Value</translation>
+    </message>
+    <message>
+        <source>Restaurar Soft Graphite</source>
+        <translation>Restore Soft Graphite</translation>
+    </message>
+    <message>
+        <source>Importar...</source>
+        <translation>Import...</translation>
+    </message>
+    <message>
+        <source>Exportar...</source>
+        <translation>Export...</translation>
+    </message>
+    <message>
+        <source>Importar tema</source>
+        <translation>Import theme</translation>
+    </message>
+    <message>
+        <source>Exportar tema</source>
+        <translation>Export theme</translation>
+    </message>
+    <message>
+        <source>Escolher cor...</source>
+        <translation>Choose color...</translation>
+    </message>
+    <message>
+        <source>Escolher cor</source>
+        <translation>Choose color</translation>
+    </message>
+    <message>
+        <source>Cores</source>
+        <translation>Colors</translation>
+    </message>
+    <message>
+        <source>Métricas</source>
+        <translation>Metrics</translation>
+    </message>
+    <message>
+        <source>Superfícies</source>
+        <translation>Surfaces</translation>
+    </message>
+    <message>
+        <source>Bordas</source>
+        <translation>Borders</translation>
+    </message>
+    <message>
+        <source>Texto</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Marca</source>
+        <translation>Brand</translation>
+    </message>
+    <message>
+        <source>Semântico</source>
+        <translation>Semantic</translation>
+    </message>
+    <message>
+        <source>Botões</source>
+        <translation>Buttons</translation>
+    </message>
+    <message>
+        <source>Painéis encaixados</source>
+        <translation>Docked panels</translation>
+    </message>
+    <message>
+        <source>Campos de entrada</source>
+        <translation>Input fields</translation>
+    </message>
+    <message>
+        <source>Listas</source>
+        <translation>Lists</translation>
+    </message>
+    <message>
+        <source>Menus</source>
+        <translation>Menus</translation>
+    </message>
+    <message>
+        <source>Diálogos</source>
+        <translation>Dialogs</translation>
+    </message>
+    <message>
+        <source>Painéis</source>
+        <translation>Panels</translation>
+    </message>
+    <message>
+        <source>Barras de rolagem</source>
+        <translation>Scroll bars</translation>
+    </message>
+    <message>
+        <source>Sliders</source>
+        <translation>Sliders</translation>
+    </message>
+    <message>
+        <source>Barra de status</source>
+        <translation>Status bar</translation>
+    </message>
+    <message>
+        <source>Abas</source>
+        <translation>Tabs</translation>
+    </message>
+    <message>
+        <source>Dicas</source>
+        <translation>Tooltips</translation>
+    </message>
+    <message>
+        <source>Tipografia</source>
+        <translation>Typography</translation>
+    </message>
+    <message>
+        <source>Chave desconhecida &apos;%1.%2&apos;. Verifique a grafia no arquivo .theme.</source>
+        <translation>Unknown key &apos;%1.%2&apos;. Check the spelling in the .theme file.</translation>
+    </message>
+    <message>
+        <source>Seção &apos;%1&apos; inválida: esperado um objeto JSON.</source>
+        <translation>Invalid section &apos;%1&apos;: expected a JSON object.</translation>
+    </message>
+    <message>
+        <source>Cor &apos;%1&apos; deve ser texto hexadecimal ou rgba(...).</source>
+        <translation>Color &apos;%1&apos; must be hexadecimal text or rgba(...).</translation>
+    </message>
+    <message>
+        <source>Cor inválida em &apos;%1&apos;: &apos;%2&apos; (use #RGB, #RRGGBB, #AARRGGBB ou rgba(r,g,b,a)).</source>
+        <translation>Invalid color in &apos;%1&apos;: &apos;%2&apos; (use #RGB, #RRGGBB, #AARRGGBB or rgba(r,g,b,a)).</translation>
+    </message>
+    <message>
+        <source>Campo &apos;%1&apos; deve ser uma string de texto válida.</source>
+        <translation>Field &apos;%1&apos; must be a valid text string.</translation>
+    </message>
+    <message>
+        <source>Texto inválido ou com caracteres proibidos ({ } ;) em &apos;%1&apos;.</source>
+        <translation>Invalid text or forbidden characters ({ } ;) in &apos;%1&apos;.</translation>
+    </message>
+    <message>
+        <source>Métrica inteira &apos;%1&apos; deve ser um número.</source>
+        <translation>Integer metric &apos;%1&apos; must be a number.</translation>
+    </message>
+    <message>
+        <source>Valor inválido em &apos;%1&apos;: esperado número inteiro entre %2 e %3.</source>
+        <translation>Invalid value in &apos;%1&apos;: expected an integer between %2 and %3.</translation>
+    </message>
+    <message>
+        <source>Métrica &apos;%1&apos; deve ser numérica.</source>
+        <translation>Metric &apos;%1&apos; must be numeric.</translation>
+    </message>
+    <message>
+        <source>Valor fora dos limites em &apos;%1&apos;: esperado entre %2 e %3.</source>
+        <translation>Value out of range in &apos;%1&apos;: expected between %2 and %3.</translation>
+    </message>
+    <message>
+        <source>Identificador &apos;meta.format&apos; inválido: esperado &apos;%1&apos;.</source>
+        <translation>Invalid &apos;meta.format&apos; identifier: expected &apos;%1&apos;.</translation>
+    </message>
+    <message>
+        <source>Caminho de tema não é um arquivo regular: &apos;%1&apos;.</source>
+        <translation>The theme path is not a regular file: &apos;%1&apos;.</translation>
+    </message>
+    <message>
+        <source>Arquivo .theme está vazio.</source>
+        <translation>The .theme file is empty.</translation>
+    </message>
+    <message>
+        <source>Arquivo .theme excede o limite de %1 bytes.</source>
+        <translation>The .theme file exceeds the %1 byte limit.</translation>
+    </message>
+    <message>
+        <source>Falha ao abrir arquivo .theme para leitura: %1</source>
+        <translation>Failed to open the .theme file for reading: %1</translation>
+    </message>
+    <message>
+        <source>Linha %1, coluna %2: %3</source>
+        <translation>Line %1, column %2: %3</translation>
+    </message>
+    <message>
+        <source>Conteúdo .theme vazio.</source>
+        <translation>Empty .theme content.</translation>
+    </message>
+    <message>
+        <source>Erro de sintaxe JSON: %1</source>
+        <translation>JSON syntax error: %1</translation>
+    </message>
+    <message>
+        <source>A raiz do arquivo .theme deve ser um objeto JSON &apos;{ ... }&apos;.</source>
+        <translation>The root of the .theme file must be a JSON object &apos;{ ... }&apos;.</translation>
+    </message>
+    <message>
+        <source>Caminho de destino vazio ao salvar .theme.</source>
+        <translation>Empty destination path when saving the .theme file.</translation>
+    </message>
+    <message>
+        <source>Não foi possível criar diretório para .theme: &apos;%1&apos;.</source>
+        <translation>Could not create the folder for the .theme file: &apos;%1&apos;.</translation>
+    </message>
+    <message>
+        <source>Falha ao abrir &apos;%1&apos; para escrita: %2</source>
+        <translation>Failed to open &apos;%1&apos; for writing: %2</translation>
+    </message>
+    <message>
+        <source>Falha ao escrever dados no arquivo .theme em &apos;%1&apos;: %2</source>
+        <translation>Failed to write data to the .theme file at &apos;%1&apos;: %2</translation>
+    </message>
+    <message>
+        <source>Falha ao confirmar gravação atômica de .theme em &apos;%1&apos;: %2</source>
+        <translation>Failed to confirm the atomic write of the .theme file at &apos;%1&apos;: %2</translation>
+    </message>
+    <message>
+        <source>Não foi possível carregar o arquivo de tema:
+%1
+
+%2
+
+As alterações inválidas foram ignoradas e o tema padrão foi mantido.</source>
+        <translation>Could not load the theme file:
+%1
+
+%2
+
+Invalid changes were ignored and the default theme was kept.</translation>
+    </message>
+    <message>
+        <source>Erro de Sintaxe no Tema (.theme)</source>
+        <translation>Theme Syntax Error (.theme)</translation>
+    </message>
+    <message>
+        <source>Mesclado</source>
+        <translation>Merged</translation>
+    </message>
+    <message>
+        <source>Achatado</source>
+        <translation>Flattened</translation>
+    </message>
+    <message>
+        <source>Recorte</source>
+        <comment>camada</comment>
+        <translation>Clipping</translation>
+    </message>
+</context>
+<context>
+    <name>FloatingCanvasHost</name>
+    <message>
+        <source>Destacar em janela</source>
+        <translation>Detach into a Window</translation>
+    </message>
+</context>
+<context>
+    <name>GaussianBlurDialog</name>
+    <message>
+        <source>Filtro: Desfoque Gaussiano</source>
+        <translation>Filter: Gaussian Blur</translation>
+    </message>
+    <message>
+        <source>Parâmetros do Desfoque</source>
+        <translation>Blur Settings</translation>
+    </message>
+    <message>
+        <source>Raio:</source>
+        <translation>Radius:</translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation> px</translation>
+    </message>
+    <message>
+        <source>Visualizar no Canvas</source>
+        <translation>Preview on Canvas</translation>
+    </message>
+    <message>
+        <source>Resetar</source>
+        <translation>Reset</translation>
+    </message>
+    <message>
+        <source>Cancelar</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+</context>
+<context>
+    <name>HueSaturationDialog</name>
+    <message>
+        <source>Ajuste: Matiz / Saturação</source>
+        <translation>Adjustment: Hue / Saturation</translation>
+    </message>
+    <message>
+        <source>Cores HSV</source>
+        <translation>HSV Colors</translation>
+    </message>
+    <message>
+        <source>Matiz:</source>
+        <translation>Hue:</translation>
+    </message>
+    <message>
+        <source>°</source>
+        <translation>°</translation>
+    </message>
+    <message>
+        <source>Saturação:</source>
+        <translation>Saturation:</translation>
+    </message>
+    <message>
+        <source>%</source>
+        <translation>%</translation>
+    </message>
+    <message>
+        <source>Luminosidade:</source>
+        <translation>Lightness:</translation>
+    </message>
+    <message>
+        <source>Visualizar no Canvas</source>
+        <translation>Preview on Canvas</translation>
+    </message>
+    <message>
+        <source>Resetar</source>
+        <translation>Reset</translation>
+    </message>
+    <message>
+        <source>Cancelar</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+</context>
+<context>
+    <name>LogViewerDialog</name>
+    <message>
+        <source>Logs de Execução do DRAW</source>
+        <translation>DRAW Runtime Logs</translation>
+    </message>
+    <message>
+        <source>Nível:</source>
+        <translation>Level:</translation>
+    </message>
+    <message>
+        <source>Filtrar logs por texto ou tag...</source>
+        <translation>Filter logs by text or tag...</translation>
+    </message>
+    <message>
+        <source>Copiar Logs</source>
+        <translation>Copy Logs</translation>
+    </message>
+    <message>
+        <source>Abrir Pasta</source>
+        <translation>Open Folder</translation>
+    </message>
+    <message>
+        <source>Limpar Tela</source>
+        <translation>Clear View</translation>
+    </message>
+</context>
+<context>
+    <name>MenuBuilder</name>
+    <message>
+        <source>Girar 90° &amp;Horário</source>
+        <translation>Rotate 90° &amp;Clockwise</translation>
+    </message>
+    <message>
+        <source>Girar 90° &amp;Anti-horário</source>
+        <translation>Rotate 90° C&amp;ounterclockwise</translation>
+    </message>
+    <message>
+        <source>Girar &amp;180°</source>
+        <translation>Rotate &amp;180°</translation>
+    </message>
+    <message>
+        <source>Espelhar na Hori&amp;zontal</source>
+        <translation>Flip &amp;Horizontal</translation>
+    </message>
+    <message>
+        <source>Espelhar na &amp;Vertical</source>
+        <translation>Flip &amp;Vertical</translation>
+    </message>
+    <message>
+        <source>&amp;Painéis</source>
+        <translation>&amp;Panels</translation>
+    </message>
+    <message>
+        <source>Arrumar painéis como de fábrica</source>
+        <translation>Restore Default Panel Layout</translation>
+    </message>
+</context>
+<context>
+    <name>NewCanvasDialog</name>
+    <message>
+        <source>Novo Canvas</source>
+        <translation>New Canvas</translation>
+    </message>
+    <message>
+        <source>Predefinição:</source>
+        <translation>Preset:</translation>
+    </message>
+    <message>
+        <source>Dimensões da Tela</source>
+        <translation>Canvas Dimensions</translation>
+    </message>
+    <message>
+        <source>Largura (px):</source>
+        <translation>Width (px):</translation>
+    </message>
+    <message>
+        <source>Inverter Largura e Altura (Retrato / Paisagem)</source>
+        <translation>Swap Width and Height (Portrait / Landscape)</translation>
+    </message>
+    <message>
+        <source>Inverter</source>
+        <translation>Swap</translation>
+    </message>
+    <message>
+        <source>Altura (px):</source>
+        <translation>Height (px):</translation>
+    </message>
+    <message>
+        <source>Mudar a largura muda a altura junto, e vice-versa</source>
+        <translation>Changing the width also changes the height, and vice versa</translation>
+    </message>
+    <message>
+        <source>Travar proporção</source>
+        <translation>Lock aspect ratio</translation>
+    </message>
+    <message>
+        <source>Resolução (DPI):</source>
+        <translation>Resolution (DPI):</translation>
+    </message>
+    <message>
+        <source>Âncora:</source>
+        <translation>Anchor:</translation>
+    </message>
+    <message>
+        <source>Superior Esquerdo</source>
+        <translation>Top Left</translation>
+    </message>
+    <message>
+        <source>Centro</source>
+        <translation>Center</translation>
+    </message>
+    <message>
+        <source>Prévia</source>
+        <translation>Preview</translation>
+    </message>
+    <message>
+        <source>Fundo Inicial</source>
+        <translation>Initial Background</translation>
+    </message>
+    <message>
+        <source>Branco (Papel)</source>
+        <translation>White (Paper)</translation>
+    </message>
+    <message>
+        <source>Transparente</source>
+        <translation>Transparent</translation>
+    </message>
+    <message>
+        <source>Cor Personalizada...</source>
+        <translation>Custom Color...</translation>
+    </message>
+</context>
+<context>
+    <name>PreferencesDialog</name>
+    <message>
+        <source>Preferências</source>
+        <translation>Preferences</translation>
+    </message>
+    <message>
+        <source>Geral</source>
+        <translation>General</translation>
+    </message>
+    <message>
+        <source>Salvar automaticamente (autosave)</source>
+        <translation>Save automatically (autosave)</translation>
+    </message>
+    <message>
+        <source>Intervalo do autosave:</source>
+        <translation>Autosave interval:</translation>
+    </message>
+    <message>
+        <source>Memória máxima do histórico:</source>
+        <translation>Maximum history memory:</translation>
+    </message>
+    <message>
+        <source>Passos máximos do histórico:</source>
+        <translation>Maximum history steps:</translation>
+    </message>
+    <message>
+        <source>Segurar a caneta parada no fim do traço troca o traço por reta, elipse, círculo, retângulo ou quadrado. Ctrl+Z volta o traço livre.</source>
+        <translation>Holding the pen still at the end of a stroke turns it into a line, ellipse, circle, rectangle or square. Ctrl+Z brings the freehand stroke back.</translation>
+    </message>
+    <message>
+        <source>Forma automática ao segurar a caneta no fim do traço</source>
+        <translation>Auto shape when holding the pen at the end of a stroke</translation>
+    </message>
+    <message>
+        <source>Tempo segurando:</source>
+        <translation>Hold time:</translation>
+    </message>
+    <message>
+        <source>Consulta a página de releases do DRAW no GitHub ao abrir. Nada é baixado ou instalado automaticamente.</source>
+        <translation>Checks DRAW&apos;s releases page on GitHub at startup. Nothing is downloaded or installed automatically.</translation>
+    </message>
+    <message>
+        <source>Verificar atualizações ao abrir</source>
+        <translation>Check for updates at startup</translation>
+    </message>
+    <message>
+        <source>Consulta agora, mesmo com a verificação ao abrir desligada. Nada é baixado ou instalado automaticamente.</source>
+        <translation>Checks now, even if the startup check is off. Nothing is downloaded or installed automatically.</translation>
+    </message>
+    <message>
+        <source>Verificar agora</source>
+        <translation>Check Now</translation>
+    </message>
+    <message>
+        <source>Idioma (Language):</source>
+        <translation>Language (Idioma):</translation>
+    </message>
+    <message>
+        <source>Vale ao abrir o DRAW de novo. Os nomes que já estão no desenho, como os das camadas, não mudam.</source>
+        <translation>Takes effect the next time DRAW opens. Names already in the drawing, such as layer names, don&apos;t change.</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Interface</translation>
+    </message>
+    <message>
+        <source>Layouts</source>
+        <translation>Layouts</translation>
+    </message>
+    <message>
+        <source>Perfil ativo:</source>
+        <translation>Active profile:</translation>
+    </message>
+    <message>
+        <source>Salvar atual como...</source>
+        <translation>Save Current As...</translation>
+    </message>
+    <message>
+        <source>Renomear...</source>
+        <translation>Rename...</translation>
+    </message>
+    <message>
+        <source>Excluir</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Restaurar Default</source>
+        <translation>Restore Default</translation>
+    </message>
+    <message>
+        <source>O perfil Default é somente-leitura: ele guarda a organização de fábrica e pode ser restaurado a qualquer momento. Salvar como cria um perfil novo a partir do layout atual.</source>
+        <translation>The Default profile is read-only: it keeps the factory layout and can be restored at any time. Save As creates a new profile from the current layout.</translation>
+    </message>
+    <message>
+        <source>Componentes visíveis neste perfil</source>
+        <translation>Components visible in this profile</translation>
+    </message>
+    <message>
+        <source>Barra de menus</source>
+        <translation>Menu bar</translation>
+    </message>
+    <message>
+        <source>QuickBar</source>
+        <translation>QuickBar</translation>
+    </message>
+    <message>
+        <source>Barra de status</source>
+        <translation>Status bar</translation>
+    </message>
+    <message>
+        <source>Abas de documentos</source>
+        <translation>Document tabs</translation>
+    </message>
+    <message>
+        <source>Painel Ferramentas</source>
+        <translation>Tools panel</translation>
+    </message>
+    <message>
+        <source>Painel Rascunho</source>
+        <translation>Scratchpad panel</translation>
+    </message>
+    <message>
+        <source>Painel Cor &amp; Navegador</source>
+        <translation>Color and Navigator panel</translation>
+    </message>
+    <message>
+        <source>Painel Camadas</source>
+        <translation>Layers panel</translation>
+    </message>
+    <message>
+        <source>Atalhos</source>
+        <translation>Shortcuts</translation>
+    </message>
+    <message>
+        <source>Canvas Flutuante</source>
+        <translation>Floating Canvas</translation>
+    </message>
+    <message>
+        <source>Manter a janela do canvas destacado acima da principal</source>
+        <translation>Keep the detached canvas window above the main one</translation>
+    </message>
+    <message>
+        <source>A posição e o tamanho do canvas destacado são gravados no perfil de layout ativo.</source>
+        <translation>The position and size of the detached canvas are saved in the active layout profile.</translation>
+    </message>
+    <message>
+        <source>Restaurar padrões</source>
+        <translation>Restore Defaults</translation>
+    </message>
+</context>
+<context>
+    <name>QObject</name>
+    <message>
+        <source>Rotação soma: o alto da curva é uma volta inteira (360°).</source>
+        <translation>Rotation adds up: the top of the curve is a full turn (360°).</translation>
+    </message>
+    <message>
+        <source>Matiz soma: o alto da curva dá a volta toda no círculo de cores (360°).</source>
+        <translation>Hue adds up: the top of the curve goes all the way around the color wheel (360°).</translation>
+    </message>
+    <message>
+        <source>Multiplica o valor do pincel: no alto da curva fica como está, embaixo some.</source>
+        <translation>Multiplies the brush value: at the top of the curve it is unchanged, at the bottom it disappears.</translation>
+    </message>
+</context>
+<context>
+    <name>RecentFilesMenu</name>
+    <message>
+        <source>Abrir recente</source>
+        <translation>Open Recent</translation>
+    </message>
+    <message>
+        <source>O arquivo não está mais neste lugar e foi tirado da lista:
+</source>
+        <translation>The file is no longer there and was removed from the list:
+</translation>
+    </message>
+    <message>
+        <source>&amp;Limpar lista</source>
+        <translation>&amp;Clear List</translation>
+    </message>
+    <message>
+        <source>Abrir &amp;recente</source>
+        <translation>Open &amp;Recent</translation>
+    </message>
+</context>
+<context>
+    <name>StartMain</name>
+    <message>
+        <source>DRAW - Digital Raster Art Workspace</source>
+        <translation>DRAW - Digital Raster Art Workspace</translation>
+    </message>
+    <message>
+        <source>O canvas está flutuando.
+Reencaixe pela janela dele ou pelo menu Visualização.</source>
+        <translation>The canvas is floating.
+Dock it again from its window or from the View menu.</translation>
+    </message>
+    <message>
+        <source>&amp;Arquivo</source>
+        <translation>&amp;File</translation>
+    </message>
+    <message>
+        <source>&amp;Editar</source>
+        <translation>&amp;Edit</translation>
+    </message>
+    <message>
+        <source>&amp;Imagem</source>
+        <translation>&amp;Image</translation>
+    </message>
+    <message>
+        <source>&amp;Seleção</source>
+        <translation>&amp;Select</translation>
+    </message>
+    <message>
+        <source>&amp;Visualização</source>
+        <translation>&amp;View</translation>
+    </message>
+    <message>
+        <source>&amp;Camadas</source>
+        <translation>&amp;Layers</translation>
+    </message>
+    <message>
+        <source>&amp;Sobre</source>
+        <translation>&amp;About</translation>
+    </message>
+    <message>
+        <source>&amp;Filtros</source>
+        <translation>Filte&amp;rs</translation>
+    </message>
+    <message>
+        <source>&amp;Ajustes</source>
+        <translation>Se&amp;ttings</translation>
+    </message>
+    <message>
+        <source>Ferramentas</source>
+        <translation>Tools</translation>
+    </message>
+    <message>
+        <source>Estabilizador</source>
+        <translation>Stabilizer</translation>
+    </message>
+    <message>
+        <source>Básico</source>
+        <translation>Basic</translation>
+    </message>
+    <message>
+        <source>Mais</source>
+        <translation>More</translation>
+    </message>
+    <message>
+        <source>Rascunho</source>
+        <translation>Scratchpad</translation>
+    </message>
+    <message>
+        <source>Cor &amp; Navegador</source>
+        <translation>Color and Navigator</translation>
+    </message>
+    <message>
+        <source>Roda</source>
+        <translation>Wheel</translation>
+    </message>
+    <message>
+        <source>Navegador</source>
+        <translation>Navigator</translation>
+    </message>
+    <message>
+        <source>Cores recentes</source>
+        <translation>Recent Colors</translation>
+    </message>
+    <message>
+        <source>Camadas</source>
+        <translation>Layers</translation>
+    </message>
+    <message>
+        <source>Histórico</source>
+        <translation>History</translation>
+    </message>
+    <message>
+        <source>&amp;Novo Canvas...</source>
+        <translation>&amp;New Canvas...</translation>
+    </message>
+    <message>
+        <source>Ctrl+N</source>
+        <translation>Ctrl+N</translation>
+    </message>
+    <message>
+        <source>&amp;Abrir...</source>
+        <translation>&amp;Open...</translation>
+    </message>
+    <message>
+        <source>Ctrl+O</source>
+        <translation>Ctrl+O</translation>
+    </message>
+    <message>
+        <source>&amp;Salvar</source>
+        <translation>&amp;Save</translation>
+    </message>
+    <message>
+        <source>Ctrl+S</source>
+        <translation>Ctrl+S</translation>
+    </message>
+    <message>
+        <source>Salvar &amp;Como...</source>
+        <translation>Save &amp;As...</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+S</source>
+        <translation>Ctrl+Shift+S</translation>
+    </message>
+    <message>
+        <source>&amp;Exportar Imagem...</source>
+        <translation>&amp;Export Image...</translation>
+    </message>
+    <message>
+        <source>Ctrl+E</source>
+        <translation>Ctrl+E</translation>
+    </message>
+    <message>
+        <source>&amp;Fechar Aba</source>
+        <translation>&amp;Close Tab</translation>
+    </message>
+    <message>
+        <source>Ctrl+W</source>
+        <translation>Ctrl+W</translation>
+    </message>
+    <message>
+        <source>&amp;Sair</source>
+        <translation>E&amp;xit</translation>
+    </message>
+    <message>
+        <source>Ctrl+Q</source>
+        <translation>Ctrl+Q</translation>
+    </message>
+    <message>
+        <source>&amp;Desfazer</source>
+        <translation>&amp;Undo</translation>
+    </message>
+    <message>
+        <source>Ctrl+Z</source>
+        <translation>Ctrl+Z</translation>
+    </message>
+    <message>
+        <source>&amp;Refazer</source>
+        <translation>&amp;Redo</translation>
+    </message>
+    <message>
+        <source>Ctrl+Y</source>
+        <translation>Ctrl+Y</translation>
+    </message>
+    <message>
+        <source>&amp;Transformação Livre</source>
+        <translation>&amp;Free Transform</translation>
+    </message>
+    <message>
+        <source>Ctrl+T</source>
+        <translation>Ctrl+T</translation>
+    </message>
+    <message>
+        <source>&amp;Agrupar / Desagrupar</source>
+        <translation>&amp;Group / Ungroup</translation>
+    </message>
+    <message>
+        <source>Ctrl+G</source>
+        <translation>Ctrl+G</translation>
+    </message>
+    <message>
+        <source>&amp;Selecionar Tudo</source>
+        <translation>Select &amp;All</translation>
+    </message>
+    <message>
+        <source>Ctrl+A</source>
+        <translation>Ctrl+A</translation>
+    </message>
+    <message>
+        <source>&amp;Desmarcar</source>
+        <translation>&amp;Deselect</translation>
+    </message>
+    <message>
+        <source>Ctrl+D</source>
+        <translation>Ctrl+D</translation>
+    </message>
+    <message>
+        <source>&amp;Inverter Seleção</source>
+        <translation>&amp;Invert Selection</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+I</source>
+        <translation>Ctrl+Shift+I</translation>
+    </message>
+    <message>
+        <source>&amp;Preencher Seleção</source>
+        <translation>&amp;Fill Selection</translation>
+    </message>
+    <message>
+        <source>Alt+Del</source>
+        <translation>Alt+Del</translation>
+    </message>
+    <message>
+        <source>&amp;Limpar Conteúdo</source>
+        <translation>&amp;Clear Contents</translation>
+    </message>
+    <message>
+        <source>Del</source>
+        <translation>Del</translation>
+    </message>
+    <message>
+        <source>&amp;Recortar pela Seleção</source>
+        <translation>C&amp;rop to Selection</translation>
+    </message>
+    <message>
+        <source>Tamanho do &amp;Canvas...</source>
+        <translation>Canvas &amp;Size...</translation>
+    </message>
+    <message>
+        <source>&amp;Espelhar Horizontal</source>
+        <translation>&amp;Flip Horizontal</translation>
+    </message>
+    <message>
+        <source>H</source>
+        <translation>H</translation>
+    </message>
+    <message>
+        <source>&amp;Resetar Vista (100%)</source>
+        <translation>&amp;Reset View (100%)</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Home</translation>
+    </message>
+    <message>
+        <source>&amp;Aumentar Zoom</source>
+        <translation>Zoom &amp;In</translation>
+    </message>
+    <message>
+        <source>Ctrl++</source>
+        <translation>Ctrl++</translation>
+    </message>
+    <message>
+        <source>&amp;Diminuir Zoom</source>
+        <translation>&amp;Zoom Out</translation>
+    </message>
+    <message>
+        <source>Ctrl+-</source>
+        <translation>Ctrl+-</translation>
+    </message>
+    <message>
+        <source>Resetar &amp;Rotação</source>
+        <translation>Reset Ro&amp;tation</translation>
+    </message>
+    <message>
+        <source>Girar 90° &amp;Horário</source>
+        <translation>Rotate 90° &amp;Clockwise</translation>
+    </message>
+    <message>
+        <source>Girar 90° &amp;Anti-horário</source>
+        <translation>Rotate 90° C&amp;ounterclockwise</translation>
+    </message>
+    <message>
+        <source>&amp;Nova Camada</source>
+        <translation>&amp;New Layer</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+N</source>
+        <translation>Ctrl+Shift+N</translation>
+    </message>
+    <message>
+        <source>Novo &amp;Grupo</source>
+        <translation>New &amp;Group</translation>
+    </message>
+    <message>
+        <source>&amp;Mesclar Camada Abaixo</source>
+        <translation>&amp;Merge Down</translation>
+    </message>
+    <message>
+        <source>Mesclar &amp;Visíveis</source>
+        <translation>Merge &amp;Visible</translation>
+    </message>
+    <message>
+        <source>&amp;Achatar Imagem</source>
+        <translation>&amp;Flatten Image</translation>
+    </message>
+    <message>
+        <source>&amp;Excluir Camada</source>
+        <translation>&amp;Delete Layer</translation>
+    </message>
+    <message>
+        <source>Sobre o &amp;Programa</source>
+        <translation>About the &amp;Program</translation>
+    </message>
+    <message>
+        <source>Sobre a &amp;Sumi</source>
+        <translation>About &amp;Sumi</translation>
+    </message>
+    <message>
+        <source>&amp;Créditos</source>
+        <translation>&amp;Credits</translation>
+    </message>
+    <message>
+        <source>&amp;Alterar a cor da camada</source>
+        <translation>&amp;Change Layer Color</translation>
+    </message>
+    <message>
+        <source>&amp;Preferências...</source>
+        <translation>&amp;Preferences...</translation>
+    </message>
+    <message>
+        <source>Ctrl+,</source>
+        <translation>Ctrl+,</translation>
+    </message>
+    <message>
+        <source>Importar Imagem como Camada...</source>
+        <translation>Import Image as Layer...</translation>
+    </message>
+    <message>
+        <source>&amp;Recortar</source>
+        <translation>Cu&amp;t</translation>
+    </message>
+    <message>
+        <source>&amp;Copiar</source>
+        <translation>&amp;Copy</translation>
+    </message>
+    <message>
+        <source>C&amp;olar</source>
+        <translation>&amp;Paste</translation>
+    </message>
+    <message>
+        <source>Ver em Preto e Branco</source>
+        <translation>View in Black and White</translation>
+    </message>
+    <message>
+        <source>Conferir valores em escala de cinza sem alterar a pintura (Ctrl+Shift+K)</source>
+        <translation>Check values in grayscale without changing the painting (Ctrl+Shift+K)</translation>
+    </message>
+    <message>
+        <source>Máscara em Vermelho ao Pintar Nela</source>
+        <translation>Show Mask in Red While Painting It</translation>
+    </message>
+    <message>
+        <source>Mostrar ou ocultar em vermelho o que a máscara esconde, enquanto o pincel pinta nela</source>
+        <translation>Show or hide in red what the mask conceals while the brush paints on it</translation>
+    </message>
+    <message>
+        <source>Ver Só a Máscara</source>
+        <translation>View Mask Only</translation>
+    </message>
+    <message>
+        <source>Trocar o desenho pela máscara da camada ativa: branco mostra, preto esconde</source>
+        <translation>Show the active layer&apos;s mask instead of the drawing: white reveals, black hides</translation>
+    </message>
+    <message>
+        <source>Referências</source>
+        <translation>References</translation>
+    </message>
+    <message>
+        <source>Abrir o quadro de referências: várias imagens, zoom, navegação e conta-gotas</source>
+        <translation>Open the reference board: several images, zoom, navigation and eyedropper</translation>
+    </message>
+    <message>
+        <source>Canvas Flutuante</source>
+        <translation>Floating Canvas</translation>
+    </message>
+    <message>
+        <source>Destacar a aba ativa numa janela propria (as outras abas continuam encaixadas)</source>
+        <translation>Detach the active tab into its own window (the other tabs stay docked)</translation>
+    </message>
+    <message>
+        <source>&amp;Brilho e Contraste...</source>
+        <translation>&amp;Brightness and Contrast...</translation>
+    </message>
+    <message>
+        <source>&amp;Matiz e Saturação...</source>
+        <translation>&amp;Hue and Saturation...</translation>
+    </message>
+    <message>
+        <source>Desfoque &amp;Gaussiano...</source>
+        <translation>&amp;Gaussian Blur...</translation>
+    </message>
+    <message>
+        <source>Ver &amp;Logs do Sistema...</source>
+        <translation>View System &amp;Logs...</translation>
+    </message>
+    <message>
+        <source>Abre a janela de logs do sistema</source>
+        <translation>Opens the system log window</translation>
+    </message>
+</context>
+<context>
+    <name>WindowLayoutBuilder</name>
+    <message>
+        <source>Ícones das ferramentas</source>
+        <translation>Tool Icons</translation>
+    </message>
+</context>
+<context>
+    <name>reference_window</name>
+    <message>
+        <source>Referências - DRAW</source>
+        <translation>References - DRAW</translation>
+    </message>
+    <message>
+        <source>Abrir</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>Abrir uma ou várias imagens de referência</source>
+        <translation>Open one or more reference images</translation>
+    </message>
+    <message>
+        <source>Colar</source>
+        <translation>Paste</translation>
+    </message>
+    <message>
+        <source>Colar uma imagem ou arquivos da área de transferência</source>
+        <translation>Paste an image or files from the clipboard</translation>
+    </message>
+    <message>
+        <source>Ajustar</source>
+        <translation>Fit</translation>
+    </message>
+    <message>
+        <source>Ver todas as imagens do quadro</source>
+        <translation>Show all images on the board</translation>
+    </message>
+    <message>
+        <source>100%</source>
+        <translation>100%</translation>
+    </message>
+    <message>
+        <source>Voltar ao tamanho real (zoom 100%)</source>
+        <translation>Back to actual size (100% zoom)</translation>
+    </message>
+    <message>
+        <source>-</source>
+        <translation>-</translation>
+    </message>
+    <message>
+        <source>Diminuir zoom</source>
+        <translation>Zoom out</translation>
+    </message>
+    <message>
+        <source>+</source>
+        <translation>+</translation>
+    </message>
+    <message>
+        <source>Aumentar zoom</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
+        <source>Girar -</source>
+        <translation>Rotate -</translation>
+    </message>
+    <message>
+        <source>Girar 15 graus no sentido anti-horário (a imagem selecionada, ou o quadro)</source>
+        <translation>Rotate 15 degrees counterclockwise (the selected image, or the board)</translation>
+    </message>
+    <message>
+        <source>Girar +</source>
+        <translation>Rotate +</translation>
+    </message>
+    <message>
+        <source>Girar 15 graus no sentido horário (a imagem selecionada, ou o quadro)</source>
+        <translation>Rotate 15 degrees clockwise (the selected image, or the board)</translation>
+    </message>
+    <message>
+        <source>Pegar cor</source>
+        <translation>Pick color</translation>
+    </message>
+    <message>
+        <source>O mesmo conta-gotas do canvas: clique ou arraste numa imagem para escolher a cor (ou segure a tecla do conta-gotas, Alt de fábrica)</source>
+        <translation>The same eyedropper as the canvas: click or drag on an image to pick the color (or hold the eyedropper key, Alt by default)</translation>
+    </message>
+    <message>
+        <source>Remover</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>Remover a imagem selecionada do quadro</source>
+        <translation>Remove the selected image from the board</translation>
+    </message>
+    <message>
+        <source>Fechar</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Ocultar a janela de referências</source>
+        <translation>Hide the reference window</translation>
+    </message>
+    <message>
+        <source>Arraste o fundo para navegar · Roda: zoom no cursor · Arraste uma imagem para mover · Ctrl+roda: tamanho · Ctrl+Shift+roda: girar · Alt+clique: pegar cor</source>
+        <translation>Drag the background to pan · Wheel: zoom at cursor · Drag an image to move it · Ctrl+wheel: size · Ctrl+Shift+wheel: rotate · Alt+click: pick color</translation>
+    </message>
+</context>
+</TS>

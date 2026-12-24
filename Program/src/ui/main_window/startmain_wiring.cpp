@@ -12,6 +12,8 @@
 #include "../brush/brush_selection_source.hpp"
 #include "../canvas/canvas_selection_handler.hpp"
 #include "../dialogs/selection_morph_dialog.hpp"
+#include "../common/ui_text.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <QInputDialog>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -138,7 +140,7 @@ void StartMain::ConnectCanvasAndBrushSignals() {
         .is_view_on = [this](Draw::MaskView view) { return Draw::CanvasMaskOverlay::IsOn(*canvas_widget_, view); },
         .set_view = [this](Draw::MaskView view, bool on) { SetMaskView(view, on); },
         .select = [this](const Draw::Selection& selection) {
-            Draw::CanvasSelectionHandler::ReplaceSelection(*canvas_widget_, selection, "Selecionar pela Máscara");
+            Draw::CanvasSelectionHandler::ReplaceSelection(*canvas_widget_, selection, DRAW_UI_TEXT("Draw::UiText", "Selecionar pela Máscara"));
         }});
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerAppearanceChanged, canvas_widget_, &Draw::CanvasWidget::RecompositeAppearance);
     // Pintou: a cor que estava sendo acertada fica nas recentes.
@@ -200,14 +202,14 @@ void StartMain::ConnectViewportAndMenuSignals() {
     connect(quick_bar_widget_, &Draw::QuickBarWidget::saveProfileRequested, this, [this]() {
         bool ok = false;
         const QString name = QInputDialog::getText(
-            this, "Salvar layout como", "Nome do perfil:", QLineEdit::Normal, QString(), &ok);
+            this, Draw::UiText::tr("Salvar layout como"), Draw::UiText::tr("Nome do perfil:"), QLineEdit::Normal, QString(), &ok);
         if (!ok || name.trimmed().isEmpty()) {
             return;
         }
         if (SaveCurrentAsProfile(name.trimmed().toStdString()) ==
             Draw::WorkspaceProfileIO::kNoProfile) {
-            QMessageBox::warning(this, "Perfil não criado",
-                                 "Nome vazio, já usado, ou limite de perfis atingido.");
+            QMessageBox::warning(this, Draw::UiText::tr("Perfil não criado"),
+                                 Draw::UiText::tr("Nome vazio, já usado, ou limite de perfis atingido."));
             return;
         }
         Draw::WorkspaceProfilesUi::RefreshProfileSelector(*this);

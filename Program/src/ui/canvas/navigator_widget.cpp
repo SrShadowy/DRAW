@@ -1,5 +1,6 @@
 #include "navigator_widget.hpp"
 #include "../../render/blend_modes.hpp"
+#include "../common/ui_text.hpp"
 #include <QPainter>
 #include <QMouseEvent>
 #include <QVBoxLayout>
@@ -25,7 +26,7 @@ NavigatorWidget::NavigatorWidget(QWidget* parent)
     auto* ctrl_layout = new QHBoxLayout();
     ctrl_layout->setSpacing(4);
 
-    const QString compact_btn_style = "QPushButton { padding: 1px 4px; }";
+    const QString compact_btn_style = QStringLiteral("QPushButton { padding: 1px 4px; }");
 
     auto* btn_zoom_out = new QPushButton("-", this);
     btn_zoom_out->setFixedSize(26, 22);
@@ -57,7 +58,7 @@ NavigatorWidget::NavigatorWidget(QWidget* parent)
     });
 
     auto* btn_flip = new QPushButton("<>", this);
-    btn_flip->setToolTip("Flip View (Espelho)");
+    btn_flip->setToolTip(UiText::tr("Flip View (Espelho)"));
     btn_flip->setFixedSize(30, 22);
     btn_flip->setStyleSheet(compact_btn_style);
     connect(btn_flip, &QPushButton::clicked, this, &NavigatorWidget::flipToggled);

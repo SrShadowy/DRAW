@@ -8,6 +8,7 @@
 #include "../../net/coop_plane.hpp"
 #include "../main_window/startmain.h"
 #include "../../net/coop_host.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QStatusBar>
 
@@ -33,9 +34,9 @@ constexpr qint64 kRepeatNoticeMs = 1500;   // mesmo aviso repetido (cada movimen
 
 QString DescribeLayerRefusal(Coop::RoomMode mode) {
     if (mode == Coop::RoomMode::HostOnly) {
-        return "Nesta sala só o anfitrião mexe nas camadas.";
+        return UiText::tr("Nesta sala só o anfitrião mexe nas camadas.");
     }
-    return "Só quem pode editar a camada (ou a pasta) faz isso nesta sala.";
+    return UiText::tr("Só quem pode editar a camada (ou a pasta) faz isso nesta sala.");
 }
 } // namespace
 
@@ -127,7 +128,7 @@ void CoopController::InstallEditHooks() {
             if (session_->CanUndoInSession()) {
                 session_->RequestUndo();
             } else {
-                NotifyThrottled("Nada para desfazer seu (ou outro participante alterou a área).");
+                NotifyThrottled(UiText::tr("Nada para desfazer seu (ou outro participante alterou a área)."));
             }
         }
     };
@@ -136,7 +137,7 @@ void CoopController::InstallEditHooks() {
             if (session_->CanRedoInSession()) {
                 session_->RequestRedo();
             } else {
-                NotifyThrottled("Nada para refazer (ou outro participante alterou a área).");
+                NotifyThrottled(UiText::tr("Nada para refazer (ou outro participante alterou a área)."));
             }
         }
     };
@@ -213,14 +214,14 @@ bool CoopController::AllowStroke(int layer_id) {
         return true;
     }
     if (joined_ && !session_->IsActive()) {
-        NotifyThrottled("Aguarde: o canvas da sala está chegando.");
+        NotifyThrottled(UiText::tr("Aguarde: o canvas da sala está chegando."));
     } else if (session_->IsSpectator()) {
-        NotifyThrottled("Você está como espectador nesta sala.");
+        NotifyThrottled(UiText::tr("Você está como espectador nesta sala."));
     } else if (session_->Mode() == Coop::RoomMode::HostOnly) {
-        NotifyThrottled("Nesta sala só o anfitrião pinta.");
+        NotifyThrottled(UiText::tr("Nesta sala só o anfitrião pinta."));
     } else {
-        NotifyThrottled("Esta camada é de " + NickOf(session_->OwnerOf(layer_id)) +
-                        ". Pinte nas suas camadas (Nova camada no painel de Camadas).");
+        NotifyThrottled(UiText::tr("Esta camada é de ") + NickOf(session_->OwnerOf(layer_id)) +
+                        UiText::tr(". Pinte nas suas camadas (Nova camada no painel de Camadas)."));
     }
     return false;
 }
@@ -229,7 +230,7 @@ bool CoopController::BlocksEdit(const QString& what) {
     if (!session_ || !joined_ || !ShowingSessionCanvas()) {
         return false;
     }
-    NotifyThrottled(QString("\"%1\" ainda não sincroniza na sala.").arg(what));
+    NotifyThrottled(UiText::tr("\"%1\" ainda não sincroniza na sala.").arg(what));
     return true;
 }
 
@@ -250,7 +251,7 @@ void CoopController::NotifyThrottled(const QString& message) {
 
 QString CoopController::NickOf(uint16_t peer_id) const {
     const auto it = peers_.find(peer_id);
-    return (it != peers_.end()) ? QString::fromStdString(it->second.nick) : QString("anfitrião");
+    return (it != peers_.end()) ? QString::fromStdString(it->second.nick) : UiText::tr("anfitrião");
 }
 
 void CoopController::OnTilesChanged(int layer_id, const Coop::TileList& tiles) {
@@ -295,7 +296,7 @@ void CoopController::OnOwnersChanged() {
 
 void CoopController::OnRoomModeChanged(int mode) {
     RefreshUi();
-    const QString msg = "Modo da sala: " + Coop::DescribeRoomMode(static_cast<Coop::RoomMode>(mode));
+    const QString msg = UiText::tr("Modo da sala: ") + Coop::DescribeRoomMode(static_cast<Coop::RoomMode>(mode));
     window_.statusBar()->showMessage(msg, kNoticeMs);
     OnNetworkNotice(Coop::NetworkNoticeKind::Ok, msg, -1);
 }

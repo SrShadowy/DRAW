@@ -1,6 +1,7 @@
 #include "gpu_devices.hpp"
 #include "gpu_context.hpp"
 #include "../../core/base/logger.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -74,7 +75,7 @@ QString VendorName(int vendor) {
             return QString::fromLatin1(known.name);
         }
     }
-    return QStringLiteral("Placa");
+    return UiText::tr("Placa");
 }
 
 // Nome do modelo na base pci.ids ("Navi 48 [Radeon RX 9070/9070 XT/9070 GRE]"), ou "" se não achar.
@@ -186,9 +187,9 @@ std::vector<Device> ListDevices() {
     // perfis que ele entende.
     const QString adapters = AdapterNames().join(QStringLiteral(", "));
     return {Device{QString::fromLatin1(kHighPerformanceId),
-                   QStringLiteral("Alto desempenho, a placa dedicada (%1)").arg(adapters), false},
+                   UiText::tr("Alto desempenho, a placa dedicada (%1)").arg(adapters), false},
             Device{QString::fromLatin1(kPowerSavingId),
-                   QStringLiteral("Economia de energia, a placa integrada (%1)").arg(adapters), true}};
+                   UiText::tr("Economia de energia, a placa integrada (%1)").arg(adapters), true}};
 #elif defined(Q_OS_LINUX)
     static const QString kPciIdPaths[] = {QStringLiteral("/usr/share/hwdata/pci.ids"),
                                           QStringLiteral("/usr/share/misc/pci.ids")};

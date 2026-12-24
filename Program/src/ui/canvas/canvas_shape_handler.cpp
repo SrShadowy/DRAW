@@ -3,6 +3,7 @@
 #include "canvas_stroke_handler.hpp"
 #include "canvas_symmetry_handler.hpp"
 #include "canvas_widget.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <QPainter>
 #include <QPolygonF>
 #include <algorithm>
@@ -19,18 +20,18 @@ constexpr QColor kPreviewLine{74, 144, 226};
 
 const char* HistoryName(ShapeKind kind) {
     switch (kind) {
-        case ShapeKind::Line: return "Forma: Linha";
-        case ShapeKind::Rectangle: return "Forma: Retângulo";
-        case ShapeKind::Ellipse: return "Forma: Elipse";
-        case ShapeKind::RoundedRectangle: return "Forma: Retângulo arredondado";
-        case ShapeKind::Triangle: return "Forma: Triângulo";
-        case ShapeKind::Diamond: return "Forma: Losango";
-        case ShapeKind::Polygon: return "Forma: Polígono";
-        case ShapeKind::Star: return "Forma: Estrela";
-        case ShapeKind::Arrow: return "Forma: Seta";
-        case ShapeKind::Heart: return "Forma: Coração";
+        case ShapeKind::Line: return DRAW_UI_TEXT("Draw::UiText", "Forma: Linha");
+        case ShapeKind::Rectangle: return DRAW_UI_TEXT("Draw::UiText", "Forma: Retângulo");
+        case ShapeKind::Ellipse: return DRAW_UI_TEXT("Draw::UiText", "Forma: Elipse");
+        case ShapeKind::RoundedRectangle: return DRAW_UI_TEXT("Draw::UiText", "Forma: Retângulo arredondado");
+        case ShapeKind::Triangle: return DRAW_UI_TEXT("Draw::UiText", "Forma: Triângulo");
+        case ShapeKind::Diamond: return DRAW_UI_TEXT("Draw::UiText", "Forma: Losango");
+        case ShapeKind::Polygon: return DRAW_UI_TEXT("Draw::UiText", "Forma: Polígono");
+        case ShapeKind::Star: return DRAW_UI_TEXT("Draw::UiText", "Forma: Estrela");
+        case ShapeKind::Arrow: return DRAW_UI_TEXT("Draw::UiText", "Forma: Seta");
+        case ShapeKind::Heart: return DRAW_UI_TEXT("Draw::UiText", "Forma: Coração");
     }
-    return "Forma";
+    return DRAW_UI_TEXT("Draw::UiText", "Forma");
 }
 
 // Cor transparente (borracha) aparece na prévia como branco.

@@ -2,6 +2,7 @@
 #include "gpu_dab_state.hpp"
 #include "../../core/canvas/canvas.hpp"
 #include "gpu_status.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QCoreApplication>
 #include <QPainter>
@@ -50,11 +51,11 @@ void GpuDabAccelerator::StrokeDeclined(DabFeatures missing, std::string_view rea
     QString text;
     if (missing != 0) {
         const std::string name = reason.empty() ? std::string(FirstFeatureName(missing)) : std::string(reason);
-        text = QStringLiteral("fora do acelerador: %1").arg(QString::fromUtf8(name.c_str(), static_cast<int>(name.size())));
+        text = UiText::tr("fora do acelerador: %1").arg(UiText::FromEngine(name));
     } else if (!reason.empty()) {
-        text = QString::fromUtf8(reason.data(), static_cast<int>(reason.size()));
+        text = UiText::FromEngine(reason);
     } else {
-        text = QStringLiteral("processador");
+        text = UiText::tr("processador");
     }
     Gpu::Settings::SetStampStatus(Gpu::Backend::Cpu, text);
 }
@@ -124,24 +125,24 @@ bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& can
     }
     if (!s.EnsurePrograms()) {
         s.session.End();   // recusado depois de aberto: o motor não chama EndStroke
-        return Refuse(QStringLiteral("os programas da placa não compilaram (ver o log)"));
+        return Refuse(UiText::tr("os programas da placa não compilaram (ver o log)"));
     }
     if (!s.selection.Prepare(*s.session.GlContext(), canvas.GetSelection(), canvas.Width(), canvas.Height())) {
         s.session.End();
-        return Refuse(QStringLiteral("a placa recusou a textura da seleção"));
+        return Refuse(UiText::tr("a placa recusou a textura da seleção"));
     }
     if (!s.ReserveStroke(params, box)) {
         s.session.End();
         s.DropPatch();
-        return Refuse(QStringLiteral("a placa recusou a memória do traço"));
+        return Refuse(UiText::tr("a placa recusou a memória do traço"));
     }
     s.tip_pull = 0;
     // A camada residente é pedida por traço e só vale se a placa também aceitar mostrá-la.
     const Layer* wanted = std::exchange(s.resident_layer, nullptr);
     const bool resident = wanted != nullptr && s.session.BeginResident(canvas, *wanted);
     s.ReportTextureBytes();
-    Gpu::Settings::SetStampStatus(Gpu::Backend::OpenGl, resident ? QStringLiteral("ativo, camada na placa")
-                                                                 : QStringLiteral("ativo"));
+    Gpu::Settings::SetStampStatus(Gpu::Backend::OpenGl, resident ? UiText::tr("ativo, camada na placa")
+                                                                 : UiText::tr("ativo"));
     return true;
 }
 

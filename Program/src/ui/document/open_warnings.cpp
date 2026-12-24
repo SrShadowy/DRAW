@@ -2,6 +2,7 @@
 // depois de a janela mostrar o documento (evento adiado), um aviso por assunto.
 #include "open_warnings.hpp"
 #include "../../core/tiles/tile.hpp"
+#include "../common/ui_text.hpp"
 #include <QMessageBox>
 #include <QPointer>
 #include <QStringList>
@@ -17,8 +18,7 @@ void WarnAboutDamagedTiles(QWidget& window, const QString& path, uint32_t droppe
         return;
     }
     QPointer<QWidget> guard(&window);
-    const QString message = QString(
-        "O arquivo estava danificado: %1 bloco(s) de %2×%2 px não puderam ser lidos e "
+    const QString message = UiText::tr("O arquivo estava danificado: %1 bloco(s) de %2×%2 px não puderam ser lidos e "
         "ficaram em branco. O restante foi aberto normalmente.\n\n"
         "Para não sobrescrever o original, use \"Salvar como\" com outro nome.\n\n%3")
         .arg(dropped_tiles)
@@ -26,7 +26,7 @@ void WarnAboutDamagedTiles(QWidget& window, const QString& path, uint32_t droppe
         .arg(path);
     QTimer::singleShot(0, &window, [guard, message]() {
         if (guard) {
-            QMessageBox::warning(guard, "Arquivo danificado", message);
+            QMessageBox::warning(guard, UiText::tr("Arquivo danificado"), message);
         }
     });
 }
@@ -37,7 +37,7 @@ QString BulletList(const std::vector<std::string>& items) {
     QStringList lines;
     for (const std::string& item : items) {
         if (lines.size() == kMaxListedItems) {
-            lines << QString("… e mais %1").arg(static_cast<qsizetype>(items.size()) - kMaxListedItems);
+            lines << UiText::tr("… e mais %1").arg(static_cast<qsizetype>(items.size()) - kMaxListedItems);
             break;
         }
         lines << "• " + QString::fromStdString(item);
@@ -51,14 +51,13 @@ void WarnAboutDamagedItems(QWidget& window, const QString& path, const std::vect
         return;
     }
     QPointer<QWidget> guard(&window);
-    const QString message = QString(
-        "O arquivo estava danificado e isto não pôde ser lido por inteiro:\n\n%1\n\n"
+    const QString message = UiText::tr("O arquivo estava danificado e isto não pôde ser lido por inteiro:\n\n%1\n\n"
         "O restante foi aberto normalmente. Para não sobrescrever o original, use \"Salvar como\" "
         "com outro nome.\n\n%2")
         .arg(BulletList(items), path);
     QTimer::singleShot(0, &window, [guard, message]() {
         if (guard) {
-            QMessageBox::warning(guard, "Arquivo danificado", message);
+            QMessageBox::warning(guard, UiText::tr("Arquivo danificado"), message);
         }
     });
 }
@@ -70,8 +69,7 @@ void WarnAboutUnsupportedItems(QWidget& window, const QString& path,
         return;
     }
     QPointer<QWidget> guard(&window);
-    const QString message = QString(
-        "O DRAW não abre %1 item(ns) deste arquivo; eles ficaram de fora e o restante foi aberto "
+    const QString message = UiText::tr("O DRAW não abre %1 item(ns) deste arquivo; eles ficaram de fora e o restante foi aberto "
         "normalmente:\n\n%2\n\n"
         "Para não perder esses itens, não salve por cima do original.\n\n%3")
         .arg(items.size())
@@ -79,7 +77,7 @@ void WarnAboutUnsupportedItems(QWidget& window, const QString& path,
         .arg(path);
     QTimer::singleShot(0, &window, [guard, message]() {
         if (guard) {
-            QMessageBox::warning(guard, "Arquivo aberto em parte", message);
+            QMessageBox::warning(guard, UiText::tr("Arquivo aberto em parte"), message);
         }
     });
 }
@@ -90,14 +88,13 @@ void WarnAboutChangedItems(QWidget& window, const QString& path, const std::vect
         return;
     }
     QPointer<QWidget> guard(&window);
-    const QString message = QString(
-        "O arquivo abriu, mas as cores podem aparecer diferentes do original nestes itens, "
+    const QString message = UiText::tr("O arquivo abriu, mas as cores podem aparecer diferentes do original nestes itens, "
         "porque o DRAW não tem o mesmo tipo de mesclagem:\n\n%1\n\n"
         "Para guardar o original como está, use \"Salvar como\" com outro nome.\n\n%2")
         .arg(BulletList(items), path);
     QTimer::singleShot(0, &window, [guard, message]() {
         if (guard) {
-            QMessageBox::warning(guard, "Mesclagem diferente do original", message);
+            QMessageBox::warning(guard, UiText::tr("Mesclagem diferente do original"), message);
         }
     });
 }

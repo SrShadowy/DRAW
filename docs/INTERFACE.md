@@ -81,6 +81,9 @@ PNG/JPG/BMP/WebP/GIF e extrai a imagem achatada de arquivos **.kra** e **.ora**)
 Os atalhos de teclado são personalizáveis em **Preferências** (Ctrl+,), que também reúne salvamento automático, histórico,
 perfis de layout e o editor de tema (ver [`THEME_SYSTEM.md`](THEME_SYSTEM.md)).
 
+O **Idioma** fica em Preferências → Geral: português ou inglês. Sem escolha, vale o do sistema. Vale ao abrir
+o DRAW de novo.
+
 ## Arquivos
 
 O formato nativo é o `.draw`. O DRAW também abre e salva `.sai2` (avisando o que o formato não

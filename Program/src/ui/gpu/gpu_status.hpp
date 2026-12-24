@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../common/ui_text.hpp"
+
 #include <QString>
 #include <cstdint>
 
@@ -25,8 +27,8 @@ inline constexpr float kChannelMax = 255;
 struct Status {
     Backend view = Backend::Cpu;
     Backend stamp = Backend::Cpu;
-    QString view_reason = QStringLiteral("desligada");
-    QString stamp_reason = QStringLiteral("desligado");
+    QString view_reason = UiText::tr("desligada");
+    QString stamp_reason = UiText::tr("desligado");
     uint64_t view_tiles_uploaded = 0;    // ladrilhos compostos enviados para a vista
     uint64_t stamp_tiles_uploaded = 0;   // ladrilhos da camada enviados para o carimbo
     uint64_t readback_bytes = 0;         // bytes trazidos de volta da placa (vista + carimbo)

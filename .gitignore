@@ -36,6 +36,8 @@ ui_*.h
 *.qmlc
 *.jsc
 *.qm
+# A tradução da interface vai embutida no programa: compilar não exige as ferramentas do Qt Linguist.
+!Program/resources/i18n/*.qm
 *.prl
 *.qmlls.ini
 *.qmake.cache

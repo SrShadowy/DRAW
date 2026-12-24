@@ -2,6 +2,7 @@
 #include "../gpu/gpu_context.hpp"
 #include "../gpu/gpu_devices.hpp"
 #include "../gpu/gpu_status.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -24,7 +25,7 @@ QLabel* Note(const QString& text, QWidget* parent) {
 }
 
 QString BackendName(Gpu::Backend backend) {
-    return backend == Gpu::Backend::OpenGl ? QStringLiteral("placa de vídeo") : QStringLiteral("processador");
+    return backend == Gpu::Backend::OpenGl ? UiText::tr("placa de vídeo") : UiText::tr("processador");
 }
 
 // O nome que o driver dá à placa em uso nesta sessão, ou "" se ela ainda não foi usada.
@@ -45,38 +46,35 @@ GpuPreferencesPage::GpuPreferencesPage(const DisplaySettings& display, const Gpu
     : QWidget(parent) {
     auto* layout = new QVBoxLayout(this);
 
-    auto* device_box = new QGroupBox(QStringLiteral("Placa usada pelo DRAW"), this);
+    auto* device_box = new QGroupBox(UiText::tr("Placa usada pelo DRAW"), this);
     auto* device_form = new QFormLayout(device_box);
     device_combo_ = new QComboBox(device_box);
     device_combo_->setObjectName(QStringLiteral("gpuDevice"));
-    device_combo_->setToolTip(QStringLiteral(
-        "Em notebook com placa integrada e dedicada, a escolha automática costuma cair na integrada. "
+    device_combo_->setToolTip(UiText::tr("Em notebook com placa integrada e dedicada, a escolha automática costuma cair na integrada. "
         "Escolha a dedicada aqui para o DRAW trabalhar nela."));
-    device_form->addRow(QStringLiteral("Placa:"), device_combo_);
+    device_form->addRow(UiText::tr("Placa:"), device_combo_);
     device_note_ = Note(QString(), device_box);
     device_note_->setObjectName(QStringLiteral("gpuDeviceNote"));
     device_form->addRow(device_note_);
     layout->addWidget(device_box);
 
-    auto* work_box = new QGroupBox(QStringLiteral("O que a placa faz (BETA)"), this);
+    auto* work_box = new QGroupBox(UiText::tr("O que a placa faz (BETA)"), this);
     auto* work_layout = new QVBoxLayout(work_box);
-    view_check_ = new QCheckBox(QStringLiteral("Desenhar a tela pela placa de vídeo"), work_box);
+    view_check_ = new QCheckBox(UiText::tr("Desenhar a tela pela placa de vídeo"), work_box);
     view_check_->setObjectName(QStringLiteral("gpuViewBeta"));
     work_layout->addWidget(view_check_);
-    work_layout->addWidget(Note(QStringLiteral(
-        "A placa desenha a tela direto na janela, em qualquer zoom. Ligar vale por inteiro ao reiniciar o "
+    work_layout->addWidget(Note(UiText::tr("A placa desenha a tela direto na janela, em qualquer zoom. Ligar vale por inteiro ao reiniciar o "
         "DRAW; até lá ela só ajuda com o zoom abaixo de 100% ou a tela girada. O desenho gravado não muda."), work_box));
-    stamp_check_ = new QCheckBox(QStringLiteral("Usar a placa de vídeo na pincelada"), work_box);
+    stamp_check_ = new QCheckBox(UiText::tr("Usar a placa de vídeo na pincelada"), work_box);
     stamp_check_->setObjectName(QStringLiteral("gpuStampBeta"));
     work_layout->addWidget(stamp_check_);
-    work_layout->addWidget(Note(QStringLiteral(
-        "A placa assume a pincelada quando o traço usa só o que ela já sabe fazer e quando a conta "
+    work_layout->addWidget(Note(UiText::tr("A placa assume a pincelada quando o traço usa só o que ela já sabe fazer e quando a conta "
         "nela vale a pena (em geral, carimbos grandes); os demais traços continuam no processador, "
         "sem você precisar escolher. O resultado pode variar em poucos níveis por canal. "
         "O bloco \"Agora\", abaixo, diz quem está fazendo cada coisa e por quê."), work_box));
     layout->addWidget(work_box);
 
-    auto* status_box = new QGroupBox(QStringLiteral("Agora"), this);
+    auto* status_box = new QGroupBox(UiText::tr("Agora"), this);
     auto* status_layout = new QVBoxLayout(status_box);
     status_label_ = new QLabel(status_box);
     status_label_->setObjectName(QStringLiteral("gpuStatus"));
@@ -95,17 +93,17 @@ GpuPreferencesPage::GpuPreferencesPage(const DisplaySettings& display, const Gpu
 void GpuPreferencesPage::FillDevices(const QString& selected_id) {
     const QSignalBlocker blocker(device_combo_);
     device_combo_->clear();
-    device_combo_->addItem(QStringLiteral("Automática (a que o sistema escolher)"), QString());
+    device_combo_->addItem(UiText::tr("Automática (a que o sistema escolher)"), QString());
     bool found = selected_id.isEmpty();
     for (const Gpu::Device& device : Gpu::ListDevices()) {
-        const QString label = device.primary ? QStringLiteral("%1 — a da tela").arg(device.name) : device.name;
+        const QString label = device.primary ? UiText::tr("%1 — a da tela").arg(device.name) : device.name;
         device_combo_->addItem(label, device.id);
         found = found || device.id == selected_id;
     }
     // Escolha gravada de uma placa que não está mais na máquina: continua na lista, para a pessoa
     // ver o que estava escolhido em vez de a preferência mudar sozinha.
     if (!found) {
-        device_combo_->addItem(QStringLiteral("Placa não encontrada (%1)").arg(selected_id), selected_id);
+        device_combo_->addItem(UiText::tr("Placa não encontrada (%1)").arg(selected_id), selected_id);
     }
     device_combo_->setCurrentIndex(std::max(0, device_combo_->findData(selected_id)));
 }
@@ -134,8 +132,8 @@ void GpuPreferencesPage::RefreshStatus() {
     const QString renderer = ActiveRenderer();
     const QString chosen = device_combo_->currentData().toString();
     QString note = renderer.isEmpty()
-        ? QStringLiteral("A placa ainda não foi usada nesta sessão.")
-        : QStringLiteral("Em uso nesta sessão: %1.").arg(renderer);
+        ? UiText::tr("A placa ainda não foi usada nesta sessão.")
+        : UiText::tr("Em uso nesta sessão: %1.").arg(renderer);
 #ifdef Q_OS_WIN
     // No Windows a placa do programa é decidida quando ele abre.
     const bool needs_restart = !chosen.isEmpty();
@@ -143,13 +141,13 @@ void GpuPreferencesPage::RefreshStatus() {
     const bool needs_restart = !renderer.isEmpty() && chosen != Gpu::AppliedDevicePreference();
 #endif
     if (needs_restart) {
-        note += QStringLiteral(" A troca de placa vale ao reiniciar o DRAW.");
+        note += UiText::tr(" A troca de placa vale ao reiniciar o DRAW.");
     }
     device_note_->setText(note);
 
     const Gpu::Status status = Gpu::Settings::CurrentStatus();
     status_label_->setText(
-        QStringLiteral("Tela: %1 (%2)\nPincelada: %3 (%4)\nEnviado à placa: %5 ladrilhos da tela e %6 da camada · "
+        UiText::tr("Tela: %1 (%2)\nPincelada: %3 (%4)\nEnviado à placa: %5 ladrilhos da tela e %6 da camada · "
                        "lido de volta: %7 MB · memória de vídeo em uso: %8 MB")
             .arg(BackendName(status.view), status.view_reason, BackendName(status.stamp), status.stamp_reason)
             .arg(status.view_tiles_uploaded)

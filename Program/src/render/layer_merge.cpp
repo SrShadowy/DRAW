@@ -137,7 +137,8 @@ bool MergeLayers(Canvas& canvas, HistoryManager* history, MergeScope scope) {
     }
 
     const std::vector<int> folders_in_use = FoldersWithChildren(canvas);
-    auto merged = std::make_shared<Layer>(flatten ? kFlattenedLayerName : kMergedLayerName, LayerType::Raster);
+    auto merged = std::make_shared<Layer>(
+        TranslateUiText("Draw::UiText", flatten ? kFlattenedLayerName : kMergedLayerName), LayerType::Raster);
     merged->SetId(canvas.NextLayerId());
     ComposeInto(canvas, shown_ids, *merged);
 
@@ -160,7 +161,8 @@ bool MergeLayers(Canvas& canvas, HistoryManager* history, MergeScope scope) {
     canvas.SetActiveLayerIndex(static_cast<size_t>(canvas.FindLayerIndexById(merged->Id())));
     canvas.SetModified(true);
     if (history) {
-        history->EndBatch(flatten ? "Achatar Imagem" : "Mesclar Visíveis");
+        history->EndBatch(flatten ? DRAW_UI_TEXT("Draw::UiText", "Achatar Imagem")
+                                  : DRAW_UI_TEXT("Draw::UiText", "Mesclar Visíveis"));
     }
     return true;
 }

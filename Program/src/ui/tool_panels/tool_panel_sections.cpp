@@ -2,6 +2,7 @@
 #include "slider_value_edit.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../common/ui_icons.hpp"
+#include "../common/ui_text.hpp"
 #include <QCheckBox>
 #include <QEvent>
 #include <QGridLayout>
@@ -60,17 +61,17 @@ QComboBox* ToolPanelSections::BuildStabilizerRow(
     int default_index,
     const std::function<void(int)>& on_changed) {
     auto* stab_box = new QHBoxLayout();
-    auto* lbl_stab = new QLabel("Estabilizador:", owner);
+    auto* lbl_stab = new QLabel(UiText::tr("Estabilizador:"), owner);
     lbl_stab->setStyleSheet(ThemeProject::ToolPanelTheme::StabilizerLabelStyle());
     stab_box->addWidget(lbl_stab);
 
     auto* combo = new QComboBox(owner);
-    combo->addItem("0 (Desligado)", 0);
+    combo->addItem(UiText::tr("0 (Desligado)"), 0);
     for (int i = 1; i <= 15; ++i) {
         combo->addItem(QString::number(i), i);
     }
     for (int s = 1; s <= 7; ++s) {
-        combo->addItem(QString("S-%1 (Super)").arg(s), 15 + s);
+        combo->addItem(UiText::tr("S-%1 (Super)").arg(s), 15 + s);
     }
     combo->setCurrentIndex(default_index);
     QObject::connect(combo, QOverload<int>::of(&QComboBox::currentIndexChanged),
@@ -194,18 +195,18 @@ QWidget* ToolPanelSections::BuildMoveOptions(
         panel_m.panel_margin_px);
     move_l->setSpacing(panel_m.panel_spacing_px + 2);
 
-    auto* lbl_title = new QLabel("Propriedades [Mover]", move_container);
+    auto* lbl_title = new QLabel(UiText::tr("Propriedades [Mover]"), move_container);
     lbl_title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
     move_l->addWidget(lbl_title);
 
     auto* lbl_desc = new QLabel(
-        "Arraste no canvas para mover a camada ativa livremente.\nUse Ctrl+Z para desfazer.",
+        UiText::tr("Arraste no canvas para mover a camada ativa livremente.\nUse Ctrl+Z para desfazer."),
         move_container);
     lbl_desc->setWordWrap(true);
     lbl_desc->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
     move_l->addWidget(lbl_desc);
 
-    auto* lbl_nudge = new QLabel("Ajuste Fino (Nudge 1px):", move_container);
+    auto* lbl_nudge = new QLabel(UiText::tr("Ajuste Fino (Nudge 1px):"), move_container);
     lbl_nudge->setStyleSheet(ThemeProject::ToolPanelTheme::NudgeHeadingStyle());
     move_l->addWidget(lbl_nudge);
 
@@ -257,27 +258,27 @@ QWidget* ToolPanelSections::BuildLineworkOptions(
         panel_m.panel_margin_px);
     layout->setSpacing(panel_m.panel_spacing_px + 1);
 
-    auto* lbl_title = new QLabel("Propriedades [Linework]", container);
+    auto* lbl_title = new QLabel(UiText::tr("Propriedades [Linework]"), container);
     lbl_title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
     layout->addWidget(lbl_title);
 
     QLineEdit* weight_value = nullptr;
     QSlider* weight_slider = BuildSliderRow(
-        container, layout, "Espessura (px):", kLineworkWeightSliderMin, kLineworkWeightSliderMax,
+        container, layout, UiText::tr("Espessura (px):"), kLineworkWeightSliderMin, kLineworkWeightSliderMax,
         initial_weight_px, weight_value, on_weight_changed);
     QObject::connect(weight_slider, &QSlider::valueChanged, weight_value, [weight_value](int v) {
         weight_value->setText(QString::number(v));
     });
 
-    auto* erase_segment = new QCheckBox("Borracha: só o trecho entre dois nós", container);
+    auto* erase_segment = new QCheckBox(UiText::tr("Borracha: só o trecho entre dois nós"), container);
     erase_segment->setObjectName("lineworkEraseSegment");
-    erase_segment->setToolTip("Desligado, a borracha apaga o traço inteiro.");
+    erase_segment->setToolTip(UiText::tr("Desligado, a borracha apaga o traço inteiro."));
     layout->addWidget(erase_segment);
     QObject::connect(erase_segment, &QCheckBox::toggled, owner, on_erase_segment_changed);
 
     auto* lbl_hint = new QLabel(
-        "Pen: à mão livre · Curve/Line: clique para nós, Enter ou duplo clique termina, Esc cancela · "
-        "Edit: arraste o nó (Ctrl+clique apaga) · Pressure: arraste o nó na horizontal",
+        UiText::tr("Pen: à mão livre · Curve/Line: clique para nós, Enter ou duplo clique termina, Esc cancela · "
+        "Edit: arraste o nó (Ctrl+clique apaga) · Pressure: arraste o nó na horizontal"),
         container);
     lbl_hint->setWordWrap(true);
     lbl_hint->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
@@ -304,16 +305,16 @@ QWidget* ToolPanelSections::BuildSelectionOptions(
         panel_m.panel_margin_px);
     layout->setSpacing(panel_m.panel_spacing_px + 1);
 
-    auto* lbl_title = new QLabel("Propriedades [Seleção]", container);
+    auto* lbl_title = new QLabel(UiText::tr("Propriedades [Seleção]"), container);
     lbl_title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
     layout->addWidget(lbl_title);
 
-    auto* lbl_display = new QLabel("Exibição da seleção:", container);
+    auto* lbl_display = new QLabel(UiText::tr("Exibição da seleção:"), container);
     lbl_display->setStyleSheet(ThemeProject::ToolPanelTheme::NudgeHeadingStyle());
     layout->addWidget(lbl_display);
 
-    auto* radio_outline = new QRadioButton("Transparente (só contorno)", container);
-    auto* radio_filled = new QRadioButton("Colorida", container);
+    auto* radio_outline = new QRadioButton(UiText::tr("Transparente (só contorno)"), container);
+    auto* radio_filled = new QRadioButton(UiText::tr("Colorida"), container);
     radio_outline->setChecked(!initial_filled);
     radio_filled->setChecked(initial_filled);
     layout->addWidget(radio_outline);
@@ -325,15 +326,15 @@ QWidget* ToolPanelSections::BuildSelectionOptions(
         }
     });
 
-    auto* lbl_border = new QLabel("Borda da seleção:", container);
+    auto* lbl_border = new QLabel(UiText::tr("Borda da seleção:"), container);
     lbl_border->setStyleSheet(ThemeProject::ToolPanelTheme::NudgeHeadingStyle());
     layout->addWidget(lbl_border);
 
     auto* morph_row = new QHBoxLayout();
-    auto* btn_expand = new QPushButton("Expandir…", container);
-    auto* btn_contract = new QPushButton("Encolher…", container);
-    btn_expand->setToolTip("Cresce a borda em N pixels; pode arredondar o canto.");
-    btn_contract->setToolTip("Encolhe a borda em N pixels; pode arredondar o canto.");
+    auto* btn_expand = new QPushButton(UiText::tr("Expandir…"), container);
+    auto* btn_contract = new QPushButton(UiText::tr("Encolher…"), container);
+    btn_expand->setToolTip(UiText::tr("Cresce a borda em N pixels; pode arredondar o canto."));
+    btn_contract->setToolTip(UiText::tr("Encolhe a borda em N pixels; pode arredondar o canto."));
     morph_row->addWidget(btn_expand);
     morph_row->addWidget(btn_contract);
     layout->addLayout(morph_row);
@@ -349,8 +350,8 @@ QWidget* ToolPanelSections::BuildSelectionOptions(
     });
 
     auto* lbl_hint = new QLabel(
-        "Shift: adicionar · Ctrl: subtrair\n"
-        "A varinha detecta por padrão nas camadas visíveis; mude em Propriedades [Varinha].",
+        UiText::tr("Shift: adicionar · Ctrl: subtrair\n"
+        "A varinha detecta por padrão nas camadas visíveis; mude em Propriedades [Varinha]."),
         container);
     lbl_hint->setWordWrap(true);
     lbl_hint->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());

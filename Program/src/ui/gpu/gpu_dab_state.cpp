@@ -6,6 +6,7 @@
 #include "gpu_dab_smudge_shader.hpp"
 #include "../../brush/brush_tip.hpp"
 #include "../../core/tiles/sparse_grid.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <algorithm>
 #include <string>
 
@@ -39,7 +40,7 @@ const char* GpuDabAccelerator::State::PaintComboReason(const BrushParams& params
     const Family family = FamilyOf(params);
     if ((family == Family::PaintInk || family == Family::PaintMarker) &&
         params.mix_mode == ColorMixMode::Regular) {
-        return "modo de pintura sem mistura de pigmento: o processador é mais rápido";
+        return DRAW_UI_TEXT("Draw::UiText", "modo de pintura sem mistura de pigmento: o processador é mais rápido");
     }
     return nullptr;
 }

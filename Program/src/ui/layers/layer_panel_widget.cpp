@@ -8,6 +8,7 @@
 #include "layer_list_scroll.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
 #include "../common/ui_icons.hpp"
+#include "../common/ui_text.hpp"
 #include <QApplication>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -53,12 +54,12 @@ void LayerPanelWidget::SetupHeaderAndList(QVBoxLayout* main_layout) {
     auto* head_l = new QHBoxLayout();
     head_l->setSpacing(panel_m.panel_spacing_px);
 
-    auto* lbl_title = new QLabel("Camadas", this);
+    auto* lbl_title = new QLabel(UiText::tr("Camadas"), this);
     lbl_title->setStyleSheet(ThemeProject::LayerPanelTheme::PanelTitleStyle());
     head_l->addWidget(lbl_title);
 
     search_edit_ = new QLineEdit(this);
-    search_edit_->setPlaceholderText("Buscar camadas...");
+    search_edit_->setPlaceholderText(UiText::tr("Buscar camadas..."));
     search_edit_->setStyleSheet(ThemeProject::LayerPanelTheme::SearchInputStyle());
     connect(search_edit_, &QLineEdit::textChanged, this, &LayerPanelWidget::OnSearchChanged);
     head_l->addWidget(search_edit_, 1);
@@ -193,7 +194,7 @@ void LayerPanelWidget::SyncActiveLayerControls(Layer* active) {
     emit activeLayerTypeChanged(active->Type());
 
     if (btn_group_) {
-        btn_group_->setToolTip(active->ParentFolderId() != 0 ? "Desagrupar (Tornar Raiz)" : "Agrupar em Pasta");
+        btn_group_->setToolTip(active->ParentFolderId() != 0 ? UiText::tr("Desagrupar (Tornar Raiz)") : UiText::tr("Agrupar em Pasta"));
     }
 }
 

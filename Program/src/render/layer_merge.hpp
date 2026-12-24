@@ -2,6 +2,7 @@
 
 #include "../core/canvas/canvas.hpp"
 #include "../core/history/history_manager.hpp"
+#include "../core/base/ui_text_mark.hpp"
 #include <vector>
 
 namespace Draw {
@@ -11,8 +12,8 @@ enum class MergeScope : uint8_t {
     Flatten    // Achatar imagem: junta o que aparece e descarta o resto; sobra uma camada só
 };
 
-inline constexpr char kMergedLayerName[] = "Mesclado";
-inline constexpr char kFlattenedLayerName[] = "Achatado";
+inline constexpr char kMergedLayerName[] = DRAW_UI_TEXT("Draw::UiText", "Mesclado");
+inline constexpr char kFlattenedLayerName[] = DRAW_UI_TEXT("Draw::UiText", "Achatado");
 
 // F52 — junta as camadas que aparecem (elas e todas as pastas acima visíveis) numa camada raster
 // nova, no topo da pilha, com os mesmos pixels que o compositor mostra para esse conjunto, sem o

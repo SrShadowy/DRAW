@@ -114,7 +114,7 @@ testes) está em [`done.md`](done.md), "F25".
 3. (2026-12-22) **A máscara tem de ser visível, dar para ocultar, unir à camada e desativar.**
    Entregue: ver "F25" em [`done.md`](done.md), "Segunda versão".
 
-**O que falta** (limites conhecidos; o usuário ainda não conferiu a segunda versão com a caneta):
+**O que falta** (limites conhecidos; a segunda versão foi testada à mão em 2026-12-24):
 - Na sala do Draw Coop a máscara vale desde 2026-12-22 (protocolo 11, ver [`done.md`](done.md)), mas
   só foi conferida por teste em 127.0.0.1: falta uma sala entre duas máquinas, com a caneta e com
   Windows de um dos lados.
@@ -138,9 +138,8 @@ Pedido do vakim em 2026-12-10, repassado pelo usuário. Só interface: não muda
 2026-12-12: ver [`done.md`](done.md), "F36".
 
 **Falta conferir:**
-- [ ] **F36b:** conferir `[`/`]` no teclado ABNT2 (onde ficam em outra posição) e no Wine.
-- [ ] **F36c:** testar no KDE/Wayland do usuário (alguns ambientes Linux tomam Ctrl+Alt+arrastar
-  para si) e no Windows/Wine.
+- [ ] **F36b:** conferir `[`/`]` no Wine. No teclado ABNT2, testado em 2026-12-24.
+- [ ] **F36c:** testar no Windows/Wine. No KDE/Wayland, testado em 2026-12-24.
 
 **Limites declarados:** Ctrl+Alt é **fixo** (a tabela de modificadoras da F48 guarda uma tecla por
 função e não expressa combinação); no Windows o AltGr chega como Ctrl+Alt e também ajusta o
@@ -415,7 +414,7 @@ liberado):
 
 ---
 
-## F43 — Seletor de cor: roda, quadrado, triângulo e elipse [ENTREGUE — falta conferir com a caneta]
+## F43 — Seletor de cor: roda, quadrado, triângulo e elipse [ENTREGUE — testado à mão em 2026-12-24]
 
 Pedido do usuário em 2026-12-12. Peso M. Só interface: não muda pixels (I8), não entra no desfazer
 (I2) nem no coop. F43a–F43d (formato plugável, quadrado SV, triângulo e esfera cromática) e a cor
@@ -681,7 +680,7 @@ instalado; funciona no Linux e no Windows.
 
 ---
 
-## F64 — Placa de vídeo (GPU), em BETA [EM ANDAMENTO — vista direto na janela, pincéis pesados e camada residente entregues; faltam as conferências com caneta, Windows e NVIDIA]
+## F64 — Placa de vídeo (GPU), em BETA [EM ANDAMENTO — vista direto na janela, pincéis pesados e camada residente entregues; testado à mão em 2026-12-24; faltam Windows e NVIDIA]
 
 Objetivo do usuário: tela mais leve e pincel pesado mais rápido, como opção marcada BETA e desligada
 de fábrica (Preferências → Placa de vídeo). Como funciona hoje: [`docs/GPU.md`](../docs/GPU.md).
@@ -712,8 +711,6 @@ de 1 a 4 px, sete vistas, nas duas placas AMD):
   da camada recusada que o traço seguinte tomava por pronta): `done.md`, §3.17.
 
 **Falta conferir:**
-- [ ] **Com a caneta, numa sessão real**, na janela do programa (o que foi feito acima é `offscreen`,
-  com eventos de mouse).
 - [ ] **Windows de verdade.** Os testes da placa passam no Wine (2026-12-24); falta uma máquina Windows.
 - [ ] **NVIDIA** com driver proprietário no Linux.
 - [ ] **Windows + NVIDIA, repetir o log** com a build nova: as travadas do Óleo Real gigante foram

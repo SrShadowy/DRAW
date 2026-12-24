@@ -5,6 +5,7 @@
 #include "layer_clipboard.hpp"
 #include "layer_mask_actions.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
+#include "../common/ui_text.hpp"
 #include <QMenu>
 #include <QPainter>
 #include <QPixmap>
@@ -20,17 +21,17 @@ void AddContextGroupingActions(
     Layer* layer,
     bool multi) {
     if (multi) {
-        menu.addAction("Agrupar / Desagrupar Selecionadas", &panel, [&panel]() {
+        menu.addAction(UiText::tr("Agrupar / Desagrupar Selecionadas"), &panel, [&panel]() {
             panel.OnGroupToggleClicked();
         });
     } else if (layer->ParentFolderId() != 0) {
-        menu.addAction("Remover do Grupo (Tornar Raiz)", &panel, [&panel, layer]() {
+        menu.addAction(UiText::tr("Remover do Grupo (Tornar Raiz)"), &panel, [&panel, layer]() {
             layer->SetParentFolderId(0);
             panel.RefreshList();
             emit panel.layerChanged();
         });
     } else if (layer->Type() != LayerType::Folder) {
-        menu.addAction("Mover para Novo Grupo", &panel, [&panel]() {
+        menu.addAction(UiText::tr("Mover para Novo Grupo"), &panel, [&panel]() {
             panel.OnGroupToggleClicked();
         });
     }
@@ -56,15 +57,15 @@ void LayerRowMenu::ShowColorTagMenu(
     };
 
     const TagOpt tags[] = {
-        {"Nenhuma", 0},
-        {"Vermelho", 0xFFE74C3C},
-        {"Laranja", 0xFFE67E22},
-        {"Amarelo", 0xFFF1C40F},
-        {"Verde", 0xFF2ECC71},
-        {"Azul", 0xFF3498DB},
-        {"Roxo", 0xFF9B59B6},
-        {"Rosa", 0xFFE91E63},
-        {"Cinza", 0xFF7F8C8D}
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Nenhuma"), 0},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Vermelho"), 0xFFE74C3C},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Laranja"), 0xFFE67E22},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Amarelo"), 0xFFF1C40F},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Verde"), 0xFF2ECC71},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Azul"), 0xFF3498DB},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Roxo"), 0xFF9B59B6},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Rosa"), 0xFFE91E63},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Cinza"), 0xFF7F8C8D}
     };
 
     for (const auto& t : tags) {
@@ -78,7 +79,7 @@ void LayerRowMenu::ShowColorTagMenu(
             sp.drawRect(0, 0, 11, 11);
         }
 
-        menu.addAction(QIcon(swatch), t.name, &panel, [&panel, &canvas, layer, c = t.color]() {
+        menu.addAction(QIcon(swatch), UiText::tr(t.name), &panel, [&panel, &canvas, layer, c = t.color]() {
             LayerBatchActions::ApplyColorTag(panel, canvas, layer, c);
         });
     }
@@ -113,22 +114,22 @@ void LayerRowMenu::ShowContextMenu(
     menu.setStyleSheet(ThemeProject::LayerPanelTheme::ContextMenuStyle());
 
     if (!multi) {
-        menu.addAction("Renomear Camada...", &panel, [&panel, layer]() {
+        menu.addAction(UiText::tr("Renomear Camada..."), &panel, [&panel, layer]() {
             panel.PromptRenameLayer(layer);
         });
     }
-    menu.addAction("Etiqueta de Cor...", &panel, [&panel, &canvas, layer]() {
+    menu.addAction(UiText::tr("Etiqueta de Cor..."), &panel, [&panel, &canvas, layer]() {
         ShowColorTagMenu(panel, canvas, layer, QCursor::pos());
     });
     menu.addSeparator();
 
     AddContextGroupingActions(menu, panel, layer, multi);
 
-    menu.addAction("Copiar Camada\tCtrl+C", &panel, [&canvas]() {
+    menu.addAction(UiText::tr("Copiar Camada\tCtrl+C"), &panel, [&canvas]() {
         LayerClipboard::Copy(canvas);
     });
     menu.addAction(
-        multi ? QString("Duplicar Camadas (%1)").arg(sel_count) : QString("Duplicar Camada"),
+        multi ? UiText::tr("Duplicar Camadas (%1)").arg(sel_count) : UiText::tr("Duplicar Camada"),
         &panel,
         [&panel, &canvas, history, layer]() {
             if (panel.CoopRequestsDuplicate(layer)) return;
@@ -136,12 +137,12 @@ void LayerRowMenu::ShowContextMenu(
         });
 
     if (!multi) {
-        menu.addAction("Mesclar Abaixo", &panel, [&panel]() {
+        menu.addAction(UiText::tr("Mesclar Abaixo"), &panel, [&panel]() {
             panel.OnMergeDownClicked();
         });
     }
     menu.addAction(
-        multi ? QString("Excluir Camadas (%1)").arg(sel_count) : QString("Excluir Camada"),
+        multi ? UiText::tr("Excluir Camadas (%1)").arg(sel_count) : UiText::tr("Excluir Camada"),
         &panel,
         [&panel]() {
             panel.OnDeleteLayerClicked();
@@ -169,9 +170,9 @@ void LayerRowMenu::AddDryPaintActions(QMenu& menu, LayerPanelWidget& panel, Canv
         }
     };
     menu.addSeparator();
-    QAction* dry_layer = menu.addAction("Secar Tinta da Camada", &panel, [dry, layer_id]() { dry(layer_id); });
+    QAction* dry_layer = menu.addAction(UiText::tr("Secar Tinta da Camada"), &panel, [dry, layer_id]() { dry(layer_id); });
     dry_layer->setEnabled(HasWetPaint(canvas, layer_id));
-    QAction* dry_all = menu.addAction("Secar Tinta de Todas", &panel, [dry]() { dry(kDryAllLayers); });
+    QAction* dry_all = menu.addAction(UiText::tr("Secar Tinta de Todas"), &panel, [dry]() { dry(kDryAllLayers); });
     dry_all->setEnabled(HasWetPaint(canvas, kDryAllLayers));
 }
 
@@ -186,7 +187,7 @@ void LayerRowMenu::AddCoopTransferMenu(QMenu& menu, LayerPanelWidget& panel, con
         return;
     }
     menu.addSeparator();
-    QMenu* sub = menu.addMenu("Passar camada para");
+    QMenu* sub = menu.addMenu(UiText::tr("Passar camada para"));
     const int layer_id = layer->Id();
     for (const auto& [peer_id, nick] : targets) {
         sub->addAction(nick, &panel, [&panel, layer_id, peer = peer_id]() {

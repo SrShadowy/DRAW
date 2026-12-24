@@ -4,6 +4,7 @@
 #include "theme_palette_codec.hpp"
 #include "theme_schema_validation.hpp"
 #include "../../core/base/logger.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -37,7 +38,7 @@ namespace {
     if (meta_obj.contains(QStringLiteral("format"))) {
         const QJsonValue fmt_val = meta_obj.value(QStringLiteral("format"));
         if (!fmt_val.isString() || fmt_val.toString() != QLatin1String(kThemeFileFormatId)) {
-            out_error = QStringLiteral("Identificador 'meta.format' inválido: esperado '%1'.")
+            out_error = UiText::tr("Identificador 'meta.format' inválido: esperado '%1'.")
                             .arg(QLatin1String(kThemeFileFormatId));
             return false;
         }
@@ -61,23 +62,23 @@ namespace {
     QString& out_error) {
     const QFileInfo info(path);
     if (!info.exists() || !info.isFile()) {
-        out_error = QStringLiteral("Caminho de tema não é um arquivo regular: '%1'.").arg(path);
+        out_error = UiText::tr("Caminho de tema não é um arquivo regular: '%1'.").arg(path);
         return false;
     }
 
     if (info.size() <= 0) {
-        out_error = QStringLiteral("Arquivo .theme está vazio.");
+        out_error = UiText::tr("Arquivo .theme está vazio.");
         return false;
     }
 
     if (info.size() > kMaxThemeFileBytes) {
-        out_error = QStringLiteral("Arquivo .theme excede o limite de %1 bytes.").arg(kMaxThemeFileBytes);
+        out_error = UiText::tr("Arquivo .theme excede o limite de %1 bytes.").arg(kMaxThemeFileBytes);
         return false;
     }
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        out_error = QStringLiteral("Falha ao abrir arquivo .theme para leitura: %1").arg(file.errorString());
+        out_error = UiText::tr("Falha ao abrir arquivo .theme para leitura: %1").arg(file.errorString());
         return false;
     }
 
@@ -92,7 +93,7 @@ QString ThemeLoadResult::FormattedSummary() const {
         return QStringLiteral("OK");
     }
     if (error_line > 0) {
-        return QStringLiteral("Linha %1, coluna %2: %3")
+        return UiText::tr("Linha %1, coluna %2: %3")
             .arg(error_line)
             .arg(error_column)
             .arg(error_message);
@@ -127,7 +128,7 @@ ThemeLoadResult ThemeStorage::Parse(
     const ThemeSpec& base_spec) {
     ThemeLoadResult res;
     if (bytes.trimmed().isEmpty()) {
-        res.error_message = QStringLiteral("Conteúdo .theme vazio.");
+        res.error_message = UiText::tr("Conteúdo .theme vazio.");
         return res;
     }
 
@@ -137,12 +138,12 @@ ThemeLoadResult ThemeStorage::Parse(
         const auto pos = ThemeSchema::ComputeLineColumn(bytes, json_err.offset);
         res.error_line = pos.line;
         res.error_column = pos.column;
-        res.error_message = QStringLiteral("Erro de sintaxe JSON: %1").arg(json_err.errorString());
+        res.error_message = UiText::tr("Erro de sintaxe JSON: %1").arg(json_err.errorString());
         return res;
     }
 
     if (!doc.isObject()) {
-        res.error_message = QStringLiteral("A raiz do arquivo .theme deve ser um objeto JSON '{ ... }'.");
+        res.error_message = UiText::tr("A raiz do arquivo .theme deve ser um objeto JSON '{ ... }'.");
         return res;
     }
 
@@ -203,7 +204,7 @@ bool ThemeStorage::SaveToFile(
     QString* out_error) {
     if (path.isEmpty()) {
         if (out_error) {
-            *out_error = QStringLiteral("Caminho de destino vazio ao salvar .theme.");
+            *out_error = UiText::tr("Caminho de destino vazio ao salvar .theme.");
         }
         return false;
     }
@@ -212,7 +213,7 @@ bool ThemeStorage::SaveToFile(
     const QDir parent_dir = info.dir();
     if (!parent_dir.exists() && !parent_dir.mkpath(QStringLiteral("."))) {
         if (out_error) {
-            *out_error = QStringLiteral("Não foi possível criar diretório para .theme: '%1'.")
+            *out_error = UiText::tr("Não foi possível criar diretório para .theme: '%1'.")
                              .arg(parent_dir.absolutePath());
         }
         return false;
@@ -221,7 +222,7 @@ bool ThemeStorage::SaveToFile(
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
         if (out_error) {
-            *out_error = QStringLiteral("Falha ao abrir '%1' para escrita: %2")
+            *out_error = UiText::tr("Falha ao abrir '%1' para escrita: %2")
                              .arg(path, file.errorString());
         }
         return false;
@@ -230,7 +231,7 @@ bool ThemeStorage::SaveToFile(
     const QByteArray payload = Serialize(spec);
     if (file.write(payload) != payload.size()) {
         if (out_error) {
-            *out_error = QStringLiteral("Falha ao escrever dados no arquivo .theme em '%1': %2")
+            *out_error = UiText::tr("Falha ao escrever dados no arquivo .theme em '%1': %2")
                              .arg(path, file.errorString());
         }
         file.cancelWriting();
@@ -239,7 +240,7 @@ bool ThemeStorage::SaveToFile(
 
     if (!file.commit()) {
         if (out_error) {
-            *out_error = QStringLiteral("Falha ao confirmar gravação atômica de .theme em '%1': %2")
+            *out_error = UiText::tr("Falha ao confirmar gravação atômica de .theme em '%1': %2")
                              .arg(path, file.errorString());
         }
         return false;

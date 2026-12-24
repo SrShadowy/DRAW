@@ -1,6 +1,7 @@
 #include "export_dialog.hpp"
 #include "export_preview.hpp"
 #include "../theme/project/filter_modal_theme.hpp"
+#include "../common/ui_text.hpp"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
@@ -54,7 +55,7 @@ QLabel* MakeNote(QWidget* parent, const char* name) {
 
 ExportDialog::ExportDialog(const ExportSettings& initial, Source source, QWidget* parent)
     : QDialog(parent), source_(std::move(source)) {
-    setWindowTitle("Exportar Imagem");
+    setWindowTitle(UiText::tr("Exportar Imagem"));
     ThemeProject::FilterModalTheme::Apply(this);
 
     const Color32 paper = source_.document->PaperColor();
@@ -76,12 +77,12 @@ ExportDialog::ExportDialog(const ExportSettings& initial, Source source, QWidget
     progress_->setObjectName("exportProgress");
     progress_->hide();
 
-    btn_open_folder_ = new QPushButton("Abrir pasta", this);
+    btn_open_folder_ = new QPushButton(UiText::tr("Abrir pasta"), this);
     btn_open_folder_->setObjectName("exportOpenFolder");
     btn_open_folder_->hide();
-    btn_close_ = new QPushButton("Fechar", this);
+    btn_close_ = new QPushButton(UiText::tr("Fechar"), this);
     btn_close_->setObjectName("cancelBtn");
-    btn_export_ = new QPushButton("Exportar", this);
+    btn_export_ = new QPushButton(UiText::tr("Exportar"), this);
     btn_export_->setObjectName("exportStart");
     btn_export_->setDefault(true);
     for (QPushButton* other : {btn_open_folder_, btn_close_}) {
@@ -116,16 +117,16 @@ void ExportDialog::BuildImageOptions(const ExportSettings& initial) {
     combo_format_->addItem("PNG", static_cast<int>(ExportFormat::Png));
     combo_format_->addItem("JPEG", static_cast<int>(ExportFormat::Jpeg));
     combo_format_->addItem("BMP", static_cast<int>(ExportFormat::Bmp));
-    combo_format_->addItem("PSD (com as camadas)", static_cast<int>(ExportFormat::Psd));
+    combo_format_->addItem(UiText::tr("PSD (com as camadas)"), static_cast<int>(ExportFormat::Psd));
     combo_format_->setCurrentIndex(std::max(0, combo_format_->findData(static_cast<int>(initial.format))));
-    form_->addRow("Formato:", combo_format_);
+    form_->addRow(UiText::tr("Formato:", "arquivo"), combo_format_);
 
     spin_quality_ = MakeSpin(options_, "exportQuality", 1, kPercent, initial.jpeg_quality, "%");
-    form_->addRow("Qualidade:", spin_quality_);
+    form_->addRow(UiText::tr("Qualidade:"), spin_quality_);
 
-    check_transparent_ = new QCheckBox("Fundo transparente (sem o papel)", options_);
+    check_transparent_ = new QCheckBox(UiText::tr("Fundo transparente (sem o papel)"), options_);
     check_transparent_->setObjectName("exportTransparent");
-    check_transparent_->setToolTip("O papel fica de fora e o que não foi pintado sai transparente. Só no PNG.");
+    check_transparent_->setToolTip(UiText::tr("O papel fica de fora e o que não foi pintado sai transparente. Só no PNG."));
     check_transparent_->setChecked(initial.transparent);
     form_->addRow(QString(), check_transparent_);
 
@@ -145,13 +146,13 @@ void ExportDialog::BuildImageOptions(const ExportSettings& initial) {
     size_row_->addWidget(spin_width_, 1);
     size_row_->addWidget(new QLabel("×", options_));
     size_row_->addWidget(spin_height_, 1);
-    form_->addRow("Tamanho:", size_row_);
+    form_->addRow(UiText::tr("Tamanho:"), size_row_);
     SyncSizeFrom(spin_percent_);
 
     spin_dpi_ = MakeSpin(options_, "exportDpi", 1, kMaxDpi,
                          static_cast<int>(std::lround(source_.document->DPI())), " DPI");
-    spin_dpi_->setToolTip("Resolução gravada no arquivo: define o tamanho ao imprimir, não muda os pixels.");
-    form_->addRow("Impressão:", spin_dpi_);
+    spin_dpi_->setToolTip(UiText::tr("Resolução gravada no arquivo: define o tamanho ao imprimir, não muda os pixels."));
+    form_->addRow(UiText::tr("Impressão:"), spin_dpi_);
 
     connect(combo_format_, &QComboBox::currentIndexChanged, this, [this]() { UpdateState(); });
     connect(check_transparent_, &QCheckBox::toggled, this, [this]() { UpdateState(); });
@@ -161,28 +162,28 @@ void ExportDialog::BuildImageOptions(const ExportSettings& initial) {
 }
 
 void ExportDialog::BuildLayerOptions(const ExportSettings& initial) {
-    radio_whole_ = new QRadioButton("Imagem inteira (um arquivo)", options_);
-    radio_layers_ = new QRadioButton("Camada por camada (um arquivo por camada)", options_);
+    radio_whole_ = new QRadioButton(UiText::tr("Imagem inteira (um arquivo)"), options_);
+    radio_layers_ = new QRadioButton(UiText::tr("Camada por camada (um arquivo por camada)"), options_);
     radio_whole_->setObjectName("exportWhole");
     radio_layers_->setObjectName("exportPerLayer");
-    radio_layers_->setToolTip("Cada camada sozinha, com a opacidade e a máscara dela. Pastas viram prefixo "
-                              "no nome (\"Pasta - Camada\"); modo de mesclagem e recorte não saem.");
+    radio_layers_->setToolTip(UiText::tr("Cada camada sozinha, com a opacidade e a máscara dela. Pastas viram prefixo "
+                              "no nome (\"Pasta - Camada\"); modo de mesclagem e recorte não saem."));
     (initial.per_layer ? radio_layers_ : radio_whole_)->setChecked(true);
-    form_->addRow("O que sai:", radio_whole_);
+    form_->addRow(UiText::tr("O que sai:"), radio_whole_);
     form_->addRow(QString(), radio_layers_);
 
     combo_scope_ = new QComboBox(options_);
     combo_scope_->setObjectName("exportScope");
-    combo_scope_->addItem("Visíveis", static_cast<int>(LayerExportScope::Visible));
-    combo_scope_->addItem("Todas", static_cast<int>(LayerExportScope::All));
-    combo_scope_->addItem("Selecionadas no painel", static_cast<int>(LayerExportScope::Selected));
+    combo_scope_->addItem(UiText::tr("Visíveis"), static_cast<int>(LayerExportScope::Visible));
+    combo_scope_->addItem(UiText::tr("Todas"), static_cast<int>(LayerExportScope::All));
+    combo_scope_->addItem(UiText::tr("Selecionadas no painel"), static_cast<int>(LayerExportScope::Selected));
     const bool scope_exists = initial.scope != LayerExportScope::Selected || !source_.selected_ids.empty();
     combo_scope_->setCurrentIndex(scope_exists ? combo_scope_->findData(static_cast<int>(initial.scope)) : 0);
     if (auto* model = qobject_cast<QStandardItemModel*>(combo_scope_->model())) {
         const int row = combo_scope_->findData(static_cast<int>(LayerExportScope::Selected));
         model->item(row)->setEnabled(!source_.selected_ids.empty());
     }
-    form_->addRow("Camadas:", combo_scope_);
+    form_->addRow(UiText::tr("Camadas:"), combo_scope_);
 
     connect(radio_layers_, &QRadioButton::toggled, this, [this]() { UpdateState(); });
     connect(combo_scope_, &QComboBox::currentIndexChanged, this, [this]() { UpdateState(); });
@@ -191,15 +192,15 @@ void ExportDialog::BuildLayerOptions(const ExportSettings& initial) {
 void ExportDialog::BuildDestination() {
     edit_name_ = new QLineEdit(source_.name, options_);
     edit_name_->setObjectName("exportName");
-    form_->addRow("Nome:", edit_name_);
+    form_->addRow(UiText::tr("Nome:"), edit_name_);
     edit_folder_ = new QLineEdit(QDir::toNativeSeparators(source_.folder), options_);
     edit_folder_->setObjectName("exportFolder");
-    auto* btn_choose = new QPushButton("Escolher…", options_);
+    auto* btn_choose = new QPushButton(UiText::tr("Escolher…"), options_);
     btn_choose->setAutoDefault(false);
     auto* folder_row = new QHBoxLayout();
     folder_row->addWidget(edit_folder_, 1);
     folder_row->addWidget(btn_choose);
-    form_->addRow("Pasta:", folder_row);
+    form_->addRow(UiText::tr("Pasta:"), folder_row);
 
     connect(btn_choose, &QPushButton::clicked, this, &ExportDialog::ChooseFolder);
     connect(edit_name_, &QLineEdit::textChanged, this, [this]() { UpdateState(); });
@@ -228,7 +229,7 @@ void ExportDialog::SyncSizeFrom(const QSpinBox* edited) {
 }
 
 void ExportDialog::ChooseFolder() {
-    const QString folder = QFileDialog::getExistingDirectory(this, "Pasta da exportação", edit_folder_->text());
+    const QString folder = QFileDialog::getExistingDirectory(this, UiText::tr("Pasta da exportação"), edit_folder_->text());
     if (!folder.isEmpty()) {
         edit_folder_->setText(QDir::toNativeSeparators(folder));
     }
@@ -290,23 +291,25 @@ void ExportDialog::UpdateState() {
     const ExportJob job = Job();
     const std::vector<std::string> paths = ExportJobPaths(job);
     QString files;
+    bool ready = false;
     if (paths.empty()) {
-        files = "Nenhuma camada para exportar com essa escolha.";
+        files = UiText::tr("Nenhuma camada para exportar com essa escolha.");
     } else if (job.name.empty() && !job.settings.per_layer) {
-        files = "Escreva um nome para o arquivo.";
+        files = UiText::tr("Escreva um nome para o arquivo.");
     } else if (job.folder.empty() || !QFileInfo(QString::fromStdString(job.folder)).isDir()) {
-        files = "Escolha uma pasta que exista.";
+        files = UiText::tr("Escolha uma pasta que exista.");
     } else {
         QStringList names;
         for (size_t i = 0; i < paths.size() && names.size() < kMaxListedFiles; ++i) {
             names << QFileInfo(QString::fromStdString(paths[i])).fileName();
         }
-        files = paths.size() == 1 ? "Vai gravar: " + names.front()
-                                  : QString("Vai gravar %1 arquivos: %2").arg(paths.size()).arg(names.join(", "));
+        ready = true;
+        files = paths.size() == 1 ? UiText::tr("Vai gravar: ") + names.front()
+                                  : UiText::tr("Vai gravar %1 arquivos: %2").arg(paths.size()).arg(names.join(", "));
         files += static_cast<int>(paths.size()) > kMaxListedFiles ? "…" : "";
     }
     label_files_->setText(files);
-    btn_export_->setEnabled(files.startsWith("Vai gravar"));
+    btn_export_->setEnabled(ready);
     GrowToFit();
 }
 

@@ -13,6 +13,7 @@
 #if QT_CONFIG(opengl)
 #include "../gpu/gpu_context.hpp"
 #include "../gpu/gpu_handles.hpp"
+#include "../common/ui_text.hpp"
 #include <QMatrix4x4>
 #include <algorithm>
 #include <vector>
@@ -207,7 +208,7 @@ bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& til
     const QSize physical_size = to.physical_size;
     if (to.image && (to.image->format() != QImage::Format_ARGB32_Premultiplied ||
                      to.image->bytesPerLine() != to.image->width() * Gpu::kBytesPerPixel)) {
-        return Refuse(QStringLiteral("imagem de destino em formato inesperado"));
+        return Refuse(UiText::tr("imagem de destino em formato inesperado"));
     }
     int32_t tx_min = 0;
     int32_t tx_max = 0;
@@ -216,7 +217,7 @@ bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& til
     CanvasOverlayRenderer::GetVisibleTileBounds(view, QSizeF(logical_size), canvas.Width(), canvas.Height(),
                                                 tx_min, tx_max, ty_min, ty_max);
     if (!EnsureReady()) {
-        return Refuse(QStringLiteral("OpenGL de mesa indisponível"));
+        return Refuse(UiText::tr("OpenGL de mesa indisponível"));
     }
     // Teto único de memória de vídeo: a vista não pode somar ao que o carimbo já segura acima do
     // que a placa tem. A conta usa as posições à vista que ainda não têm textura, o que a vista já
@@ -253,7 +254,7 @@ bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& til
         // Depois pede de volta o que o carimbo guardava para o próximo traço.
         Gpu::Context::ReclaimIdle();
         if (!context_->MakeCurrent()) {
-            return Refuse(QStringLiteral("OpenGL de mesa indisponível"));
+            return Refuse(UiText::tr("OpenGL de mesa indisponível"));
         }
     }
     if (needed_bytes() + Gpu::Settings::TextureBytes(Gpu::Front::Stamp) > budget) {
@@ -261,11 +262,11 @@ bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& til
         tiles_.DropAll();
         ReportTextureBytes();
         context_->DoneCurrent();
-        return Refuse(QStringLiteral("a vista não cabe no teto único de memória de vídeo da placa"));
+        return Refuse(UiText::tr("a vista não cabe no teto único de memória de vídeo da placa"));
     }
     if (to.surface ? !BindSurface(*to.surface) : !EnsureTarget(physical_size)) {
         context_->DoneCurrent();
-        return Refuse(QStringLiteral("a placa recusou o alvo de desenho"));
+        return Refuse(UiText::tr("a placa recusou o alvo de desenho"));
     }
 
     // A linha 0 do quadro da placa é a de baixo. Para a memória, a projeção põe o topo da janela
@@ -341,7 +342,7 @@ bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& til
     tiles_.DropStale();
     ReportTextureBytes();
     context_->DoneCurrent();
-    return drew_all || Refuse(QStringLiteral("ladrilho composto em formato inesperado"));
+    return drew_all || Refuse(UiText::tr("ladrilho composto em formato inesperado"));
 }
 
 GpuState* State() {

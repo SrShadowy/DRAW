@@ -1,5 +1,6 @@
 #include "gradient_bar.hpp"
 #include "../theme/theme.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QMouseEvent>
 #include <QPainter>
@@ -55,8 +56,8 @@ void PaintGradientRamp(QPainter& painter, const QRect& rect, const GradientRamp&
 
 GradientBar::GradientBar(QWidget* parent) : QWidget(parent), gradient_(FactoryGradients().front()) {
     setFixedHeight(kWidgetHeightPx);
-    setToolTip("Clique na barra para pôr outra cor. Arraste um marcador para mudar a posição\n"
-               "e dê dois cliques nele para escolher a cor.");
+    setToolTip(UiText::tr("Clique na barra para pôr outra cor. Arraste um marcador para mudar a posição\n"
+               "e dê dois cliques nele para escolher a cor."));
 }
 
 void GradientBar::SetGradient(const GradientPreset& gradient, int selected) {

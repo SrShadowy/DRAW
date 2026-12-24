@@ -3,6 +3,7 @@
 // canvas_widget_commands.cpp (teto G5).
 #include "canvas_widget.hpp"
 #include "../../net/coop_plane.hpp"
+#include "../common/ui_text.hpp"
 #include <algorithm>
 
 namespace Draw {
@@ -22,7 +23,7 @@ bool CanvasWidget::CoopCanEditActive() const {
     }
     const Layer* active = canvas_ ? canvas_->ActiveLayer() : nullptr;
     if (!active || !active->TakesPaint() || active->IsLinework()) {
-        return !CoopBlocksEdit("Esta ferramenta na camada atual");
+        return !CoopBlocksEdit(UiText::tr("Esta ferramenta na camada atual"));
     }
     return !coop_hooks_.allow_stroke || coop_hooks_.allow_stroke(active->Id());
 }

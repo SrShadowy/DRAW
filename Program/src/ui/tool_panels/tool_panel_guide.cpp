@@ -2,6 +2,7 @@
 #include "tool_panel_widget.hpp"
 #include "../theme/theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
+#include "../common/ui_text.hpp"
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QSignalBlocker>
@@ -34,30 +35,30 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
         panel_m.panel_margin_px);
     layout->setSpacing(panel_m.panel_spacing_px + 1);
 
-    auto* title = new QLabel("Propriedades [Régua]", controls.container);
+    auto* title = new QLabel(UiText::tr("Propriedades [Régua]"), controls.container);
     title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
     layout->addWidget(title);
 
     auto* kind_row = new QHBoxLayout();
-    kind_row->addWidget(new QLabel("Guia:", controls.container));
+    kind_row->addWidget(new QLabel(UiText::tr("Guia:"), controls.container));
     controls.kind = new QComboBox(controls.container);
-    controls.kind->addItem("Desligada", static_cast<int>(GuideKind::Off));
-    controls.kind->addItem("Régua reta (traços paralelos)", static_cast<int>(GuideKind::Ruler));
-    controls.kind->addItem("Régua livre (traço sobre ela)", static_cast<int>(GuideKind::RulerOnLine));
-    controls.kind->addItem("Perspectiva: 1 ponto", static_cast<int>(GuideKind::Perspective1));
-    controls.kind->addItem("Perspectiva: 2 pontos", static_cast<int>(GuideKind::Perspective2));
-    controls.kind->addItem("Perspectiva: 3 pontos", static_cast<int>(GuideKind::Perspective3));
-    controls.kind->setToolTip("Com a guia ligada, os traços de pincel ficam presos a ela.\n"
-                              "A guia é só da tela: não entra no documento nem no desfazer.");
+    controls.kind->addItem(UiText::tr("Desligada"), static_cast<int>(GuideKind::Off));
+    controls.kind->addItem(UiText::tr("Régua reta (traços paralelos)"), static_cast<int>(GuideKind::Ruler));
+    controls.kind->addItem(UiText::tr("Régua livre (traço sobre ela)"), static_cast<int>(GuideKind::RulerOnLine));
+    controls.kind->addItem(UiText::tr("Perspectiva: 1 ponto"), static_cast<int>(GuideKind::Perspective1));
+    controls.kind->addItem(UiText::tr("Perspectiva: 2 pontos"), static_cast<int>(GuideKind::Perspective2));
+    controls.kind->addItem(UiText::tr("Perspectiva: 3 pontos"), static_cast<int>(GuideKind::Perspective3));
+    controls.kind->setToolTip(UiText::tr("Com a guia ligada, os traços de pincel ficam presos a ela.\n"
+                              "A guia é só da tela: não entra no documento nem no desfazer."));
     kind_row->addWidget(controls.kind, 1);
     layout->addLayout(kind_row);
 
     auto* description = new QLabel(
-        "Régua: arraste no canvas para desenhá-la. As pontas giram, o corpo move a régua inteira "
+        UiText::tr("Régua: arraste no canvas para desenhá-la. As pontas giram, o corpo move a régua inteira "
         "e Shift prende o ângulo de 15 em 15 graus. Na régua reta os traços correm paralelos a ela; "
         "na régua livre, em cima dela.\n"
         "Perspectiva: arraste os pontos de fuga; cada traço segue a linha mais próxima do seu "
-        "movimento.",
+        "movimento."),
         controls.container);
     description->setWordWrap(true);
     description->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
@@ -69,25 +70,24 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     });
 
     auto* symmetry_row = new QHBoxLayout();
-    symmetry_row->addWidget(new QLabel("Simetria:", controls.container));
+    symmetry_row->addWidget(new QLabel(UiText::tr("Simetria:"), controls.container));
     controls.symmetry = new QComboBox(controls.container);
-    controls.symmetry->addItem("Desligada", static_cast<int>(SymmetryMode::Off));
-    controls.symmetry->addItem("Espelho esquerda ↔ direita", static_cast<int>(SymmetryMode::LeftRight));
-    controls.symmetry->addItem("Espelho cima ↔ baixo", static_cast<int>(SymmetryMode::TopBottom));
-    controls.symmetry->addItem("Quatro cantos", static_cast<int>(SymmetryMode::Quadrants));
-    controls.symmetry->addItem("Radial", static_cast<int>(SymmetryMode::Radial));
-    controls.symmetry->addItem("Espelho livre", static_cast<int>(SymmetryMode::FreeLines));
-    controls.symmetry->setToolTip("Cada traço de pincel é repetido em volta do centro, num passo só de desfazer.\n"
+    controls.symmetry->addItem(UiText::tr("Desligada"), static_cast<int>(SymmetryMode::Off));
+    controls.symmetry->addItem(UiText::tr("Espelho esquerda ↔ direita"), static_cast<int>(SymmetryMode::LeftRight));
+    controls.symmetry->addItem(UiText::tr("Espelho cima ↔ baixo"), static_cast<int>(SymmetryMode::TopBottom));
+    controls.symmetry->addItem(UiText::tr("Quatro cantos"), static_cast<int>(SymmetryMode::Quadrants));
+    controls.symmetry->addItem(UiText::tr("Radial"), static_cast<int>(SymmetryMode::Radial));
+    controls.symmetry->addItem(UiText::tr("Espelho livre"), static_cast<int>(SymmetryMode::FreeLines));
+    controls.symmetry->setToolTip(UiText::tr("Cada traço de pincel é repetido em volta do centro, num passo só de desfazer.\n"
                                   "Com a Régua, arraste o ponto do centro para mudá-lo de lugar. No espelho\n"
-                                  "livre, arraste o anel para girar as linhas (Shift: de 15 em 15 graus).\n"
-                                  "Em sala do Draw Coop a simetria não vale.");
+                                  "livre, arraste o anel para girar as linhas (Shift: de 15 em 15 graus)."));
     symmetry_row->addWidget(controls.symmetry, 1);
     layout->addLayout(symmetry_row);
 
     controls.radial_row = new QWidget(controls.container);
     auto* radial_layout = new QHBoxLayout(controls.radial_row);
     radial_layout->setContentsMargins(0, 0, 0, 0);
-    radial_layout->addWidget(new QLabel("Traços:", controls.radial_row));
+    radial_layout->addWidget(new QLabel(UiText::tr("Traços:"), controls.radial_row));
     controls.radial_count = new QSpinBox(controls.radial_row);
     controls.radial_count->setRange(kMinRadialCount, kMaxRadialCount);
     controls.radial_count->setValue(kDefaultRadialCount);
@@ -98,11 +98,11 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     controls.free_row = new QWidget(controls.container);
     auto* free_layout = new QHBoxLayout(controls.free_row);
     free_layout->setContentsMargins(0, 0, 0, 0);
-    free_layout->addWidget(new QLabel("Linhas:", controls.free_row));
+    free_layout->addWidget(new QLabel(UiText::tr("Linhas:"), controls.free_row));
     controls.line_count = new QSpinBox(controls.free_row);
     controls.line_count->setRange(kMinFreeLineCount, kMaxFreeLineCount);
     free_layout->addWidget(controls.line_count, 1);
-    free_layout->addWidget(new QLabel("Ângulo:", controls.free_row));
+    free_layout->addWidget(new QLabel(UiText::tr("Ângulo:"), controls.free_row));
     controls.axis_angle = new QDoubleSpinBox(controls.free_row);
     controls.axis_angle->setRange(0, kHalfTurnDeg);
     controls.axis_angle->setDecimals(1);

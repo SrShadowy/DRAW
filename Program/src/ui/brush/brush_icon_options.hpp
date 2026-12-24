@@ -3,6 +3,7 @@
 // F34b — ícones de identificação do preset. As chaves são estáveis e vão no META do `.drawbrush`;
 // trocar a arte de um SVG não troca a chave. Vazia = a amostra do traço de sempre.
 #include "../tool_panels/tool_palette.hpp"
+#include "../common/ui_text.hpp"
 
 #include <optional>
 #include <string>
@@ -16,16 +17,16 @@ struct BrushIconOption {
 };
 
 inline constexpr BrushIconOption kBrushIconOptions[] = {
-    {"brush", "Pincel", ToolId::Brush},
-    {"pen", "Caneta", ToolId::Pen},
-    {"pencil", "Lápis", ToolId::BinaryPen},
-    {"airbrush", "Aerógrafo", ToolId::Airbrush},
-    {"blend", "Borrão", ToolId::Smudge},
-    {"eraser", "Borracha", ToolId::Eraser},
-    {"water", "Aquarela", ToolId::Water},
-    {"bucket", "Balde", ToolId::Bucket},
-    {"wand", "Varinha", ToolId::SelectWand},
-    {"liquify", "Liquify", ToolId::Liquify},
+    {"brush", QT_TRANSLATE_NOOP("Draw::UiText", "Pincel"), ToolId::Brush},
+    {"pen", QT_TRANSLATE_NOOP("Draw::UiText", "Caneta"), ToolId::Pen},
+    {"pencil", QT_TRANSLATE_NOOP("Draw::UiText", "Lápis"), ToolId::BinaryPen},
+    {"airbrush", QT_TRANSLATE_NOOP("Draw::UiText", "Aerógrafo"), ToolId::Airbrush},
+    {"blend", QT_TRANSLATE_NOOP("Draw::UiText", "Borrão"), ToolId::Smudge},
+    {"eraser", QT_TRANSLATE_NOOP("Draw::UiText", "Borracha"), ToolId::Eraser},
+    {"water", QT_TRANSLATE_NOOP("Draw::UiText", "Aquarela"), ToolId::Water},
+    {"bucket", QT_TRANSLATE_NOOP("Draw::UiText", "Balde"), ToolId::Bucket},
+    {"wand", QT_TRANSLATE_NOOP("Draw::UiText", "Varinha"), ToolId::SelectWand},
+    {"liquify", QT_TRANSLATE_NOOP("Draw::UiText", "Liquify"), ToolId::Liquify},
 };
 
 // F34b: entradas especiais do combo "Ícone" (não são chaves do META; nunca vão para o preset).

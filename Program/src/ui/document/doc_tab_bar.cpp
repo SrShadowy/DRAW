@@ -1,6 +1,7 @@
 #include "doc_tab_bar.hpp"
 #include "../canvas/floating_canvas_host.hpp"
 #include "../common/ui_icons.hpp"
+#include "../common/ui_text.hpp"
 #include <QHBoxLayout>
 #include <QToolButton>
 
@@ -29,12 +30,12 @@ void DocTabBar::tabInserted(int index) {
     constexpr int kTabBtnSize = 18;
     constexpr int kTabIconSize = 12;
     auto* btn_float = FloatingCanvasHost::MakeTitleButton(
-        UiIcons::Detach(kTabIconSize), "Desacoplar a aba numa janela propria (Ctrl+Shift+F)", holder);
+        UiIcons::Detach(kTabIconSize), UiText::tr("Desacoplar a aba numa janela propria (Ctrl+Shift+F)"), holder);
     btn_float->setObjectName("DocTabFloatButton");
     btn_float->setFixedSize(kTabBtnSize, kTabBtnSize);
     btn_float->setIconSize(QSize(kTabIconSize, kTabIconSize));
     auto* btn_close = FloatingCanvasHost::MakeTitleButton(
-        UiIcons::Close(kTabIconSize), "Fechar documento (Ctrl+W)", holder);
+        UiIcons::Close(kTabIconSize), UiText::tr("Fechar documento (Ctrl+W)"), holder);
     btn_close->setObjectName("DocTabCloseButton");
     btn_close->setFixedSize(kTabBtnSize, kTabBtnSize);
     btn_close->setIconSize(QSize(kTabIconSize, kTabIconSize));

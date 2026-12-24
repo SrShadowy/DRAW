@@ -5,6 +5,7 @@
 
 #include "../core/tiles/sparse_grid.hpp"
 #include "../render/layer_merge.hpp"
+#include "../core/base/ui_text_mark.hpp"
 
 #include <utility>
 
@@ -91,7 +92,7 @@ std::optional<int32_t> CoopAuthority::Duplicate(uint16_t peer, int32_t layer_id,
     }
     std::shared_ptr<Layer> copy = source->Clone();
     copy->SetId(canvas_.NextLayerId());
-    copy->SetName(source->Name() + " (cópia)");
+    copy->SetName(source->Name() + TranslateUiText("Draw::UiText", " (cópia)"));
     const Layer* active = canvas_.ActiveLayer();
     const int active_id = active ? active->Id() : -1;
     canvas_.InsertLayer(static_cast<size_t>(idx) + 1, copy);

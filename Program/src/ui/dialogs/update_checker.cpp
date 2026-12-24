@@ -1,5 +1,6 @@
 #include "update_checker.hpp"
 #include "../../core/base/logger.hpp"
+#include "../common/ui_text.hpp"
 #include <QDesktopServices>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -196,15 +197,15 @@ void UpdateChecker::NotifyIfNewer(const QString& tag, const QString& release_url
 
     auto* box = new QMessageBox(dialog_parent_);
     box->setAttribute(Qt::WA_DeleteOnClose);
-    box->setWindowTitle(QStringLiteral("Atualização disponível"));
+    box->setWindowTitle(UiText::tr("Atualização disponível"));
     box->setIcon(QMessageBox::Information);
     box->setTextFormat(Qt::PlainText);
-    box->setText(QStringLiteral("A versão %1 do DRAW está disponível.\nVocê está na %2.")
+    box->setText(UiText::tr("A versão %1 do DRAW está disponível.\nVocê está na %2.")
                      .arg(NormalizeVersion(tag), NormalizeVersion(current_version_)));
     box->setInformativeText(
-        QStringLiteral("Nada foi baixado. Use \"Baixar\" para abrir a página da release no navegador."));
-    QPushButton* download = box->addButton(QStringLiteral("Baixar"), QMessageBox::AcceptRole);
-    box->addButton(QStringLiteral("Depois"), QMessageBox::RejectRole);
+        UiText::tr("Nada foi baixado. Use \"Baixar\" para abrir a página da release no navegador."));
+    QPushButton* download = box->addButton(UiText::tr("Baixar"), QMessageBox::AcceptRole);
+    box->addButton(UiText::tr("Depois"), QMessageBox::RejectRole);
     connect(download, &QPushButton::clicked, box, [release_url]() {
         QDesktopServices::openUrl(QUrl(release_url));
     });

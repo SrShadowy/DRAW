@@ -1,5 +1,6 @@
 #include "brush_manager.hpp"
 #include "brush_default_presets.hpp"
+#include "../core/base/ui_text_mark.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -103,7 +104,7 @@ size_t BrushManager::DuplicatePreset(size_t index) {
     }
     BrushPreset dup = presets_[index];
     dup.id = "user_brush_" + std::to_string(std::chrono::system_clock::now().time_since_epoch().count());
-    dup.name = dup.name + " (Cópia)";
+    dup.name = dup.name + TranslateUiText("Draw::UiText", " (Cópia)");
     dup.is_builtin = false;
     dup.toolbar_shortcut.clear();   // F34f: o atalho fica só com o original
     presets_.insert(presets_.begin() + static_cast<std::ptrdiff_t>(index + 1), dup);

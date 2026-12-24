@@ -1,5 +1,6 @@
 #include "theme_schema_validation.hpp"
 #include "theme_storage.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QRegularExpression>
 #include <algorithm>
@@ -114,7 +115,7 @@ bool IsValidSafeString(const QString& value) {
 }
 
 [[nodiscard]] QString FormatUnknownKeyError(std::string_view context_path, const QString& key) {
-    return QStringLiteral("Chave desconhecida '%1.%2'. Verifique a grafia no arquivo .theme.")
+    return UiText::tr("Chave desconhecida '%1.%2'. Verifique a grafia no arquivo .theme.")
         .arg(QString::fromUtf8(context_path.data(), static_cast<int>(context_path.size())), key);
 }
 
@@ -170,7 +171,7 @@ bool ReadSectionObject(
 
     const QJsonValue val = parent.value(key_str);
     if (!val.isObject()) {
-        out_error = QStringLiteral("Seção '%1' inválida: esperado um objeto JSON.")
+        out_error = UiText::tr("Seção '%1' inválida: esperado um objeto JSON.")
                         .arg(JoinFieldPath(context_path, key));
         return false;
     }
@@ -193,14 +194,14 @@ bool ReadColorField(
 
     const QJsonValue val = obj.value(key_str);
     if (!val.isString()) {
-        out_error = QStringLiteral("Cor '%1' deve ser texto hexadecimal ou rgba(...).")
+        out_error = UiText::tr("Cor '%1' deve ser texto hexadecimal ou rgba(...).")
                         .arg(JoinFieldPath(context_path, key));
         return false;
     }
 
     const QString color = val.toString();
     if (!IsValidThemeColor(color)) {
-        out_error = QStringLiteral("Cor inválida em '%1': '%2' (use #RGB, #RRGGBB, #AARRGGBB ou rgba(r,g,b,a)).")
+        out_error = UiText::tr("Cor inválida em '%1': '%2' (use #RGB, #RRGGBB, #AARRGGBB ou rgba(r,g,b,a)).")
                         .arg(JoinFieldPath(context_path, key), color);
         return false;
     }
@@ -222,14 +223,14 @@ bool ReadStringField(
 
     const QJsonValue val = obj.value(key_str);
     if (!val.isString()) {
-        out_error = QStringLiteral("Campo '%1' deve ser uma string de texto válida.")
+        out_error = UiText::tr("Campo '%1' deve ser uma string de texto válida.")
                         .arg(JoinFieldPath(context_path, key));
         return false;
     }
 
     const QString text = val.toString();
     if (!IsValidSafeString(text)) {
-        out_error = QStringLiteral("Texto inválido ou com caracteres proibidos ({ } ;) em '%1'.")
+        out_error = UiText::tr("Texto inválido ou com caracteres proibidos ({ } ;) em '%1'.")
                         .arg(JoinFieldPath(context_path, key));
         return false;
     }
@@ -253,7 +254,7 @@ bool ReadIntField(
 
     const QJsonValue val = obj.value(key_str);
     if (!val.isDouble()) {
-        out_error = QStringLiteral("Métrica inteira '%1' deve ser um número.")
+        out_error = UiText::tr("Métrica inteira '%1' deve ser um número.")
                         .arg(JoinFieldPath(context_path, key));
         return false;
     }
@@ -261,7 +262,7 @@ bool ReadIntField(
     const double num = val.toDouble();
     if (!std::isfinite(num) || std::trunc(num) != num ||
         num < static_cast<double>(min_val) || num > static_cast<double>(max_val)) {
-        out_error = QStringLiteral("Valor inválido em '%1': esperado número inteiro entre %2 e %3.")
+        out_error = UiText::tr("Valor inválido em '%1': esperado número inteiro entre %2 e %3.")
                         .arg(JoinFieldPath(context_path, key))
                         .arg(min_val)
                         .arg(max_val);
@@ -287,14 +288,14 @@ bool ReadDoubleField(
 
     const QJsonValue val = obj.value(key_str);
     if (!val.isDouble()) {
-        out_error = QStringLiteral("Métrica '%1' deve ser numérica.")
+        out_error = UiText::tr("Métrica '%1' deve ser numérica.")
                         .arg(JoinFieldPath(context_path, key));
         return false;
     }
 
     const double num = val.toDouble();
     if (!std::isfinite(num) || num < min_val || num > max_val) {
-        out_error = QStringLiteral("Valor fora dos limites em '%1': esperado entre %2 e %3.")
+        out_error = UiText::tr("Valor fora dos limites em '%1': esperado entre %2 e %3.")
                         .arg(JoinFieldPath(context_path, key))
                         .arg(min_val)
                         .arg(max_val);

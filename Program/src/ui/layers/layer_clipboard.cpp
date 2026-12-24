@@ -3,6 +3,7 @@
 #include "../../core/layers/layer.hpp"
 #include "../../core/history/history_manager.hpp"
 #include "../../core/base/logger.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <QGuiApplication>
 #include <QClipboard>
 #include <QMimeData>
@@ -34,7 +35,7 @@ bool LayerClipboard::Copy(Canvas& canvas) {
             return false;
         }
 
-        auto layer_clip = std::make_shared<Layer>(active->Name() + " (Cópia)", LayerType::Raster);
+        auto layer_clip = std::make_shared<Layer>(active->Name() + TranslateUiText("Draw::UiText", " (Cópia)"), LayerType::Raster);
         layer_clip->SetOpacity(active->Opacity());
         layer_clip->SetBlendMode(active->Mode());
         layer_clip->SetLayerColorEnabled(active->HasLayerColor());
@@ -172,7 +173,7 @@ bool LayerClipboard::Cut(Canvas& canvas, HistoryManager* history) {
             }
             HistoryItem item;
             item.type = HistoryType::TileChange;
-            item.description = "Recortar Seleção";
+            item.description = DRAW_UI_TEXT("Draw::UiText", "Recortar Seleção");
             item.layer_id = active->Id();
             item.old_tiles = std::move(old_vec);
             item.new_tiles = std::move(new_vec);
@@ -208,7 +209,7 @@ bool LayerClipboard::Paste(Canvas& canvas, HistoryManager* history) {
         auto pasted = copied_layer_->Clone();
         pasted->SetId(canvas.NextLayerId());
         pasted->BumpRevision();
-        pasted->SetName(copied_layer_->Name() + " (Colada)");
+        pasted->SetName(copied_layer_->Name() + TranslateUiText("Draw::UiText", " (Colada)"));
 
         size_t insert_idx = canvas.LayerCount();
         canvas.InsertLayer(insert_idx, pasted);
@@ -261,7 +262,7 @@ bool LayerClipboard::Paste(Canvas& canvas, HistoryManager* history) {
         oy = (canvas.Height() - img_h) / 2;
     }
 
-    auto pasted = std::make_shared<Layer>("Imagem Colada", LayerType::Raster);
+    auto pasted = std::make_shared<Layer>(TranslateUiText("Draw::UiText", "Imagem Colada"), LayerType::Raster);
     pasted->SetId(canvas.NextLayerId());
     pasted->BumpRevision();
 

@@ -1,5 +1,6 @@
 #include "layer_reorder_handler.hpp"
 #include "layer_panel_widget.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <algorithm>
 #include <unordered_set>
 
@@ -171,7 +172,7 @@ void ToggleGroupMultiSelection(LayerPanelWidget& panel, Canvas& canvas, HistoryM
         const size_t insert_idx =
             (top_idx >= 0) ? static_cast<size_t>(top_idx + 1) : canvas.LayerCount();
         auto folder = std::make_shared<Layer>(
-            "Grupo " + std::to_string(canvas.LayerCount() + 1), LayerType::Folder);
+            TranslateUiText("Draw::UiText", "Grupo ") + std::to_string(canvas.LayerCount() + 1), LayerType::Folder);
         folder->SetId(canvas.NextLayerId());
         canvas.InsertLayer(insert_idx, folder);
         if (history) {
@@ -259,7 +260,7 @@ void LayerReorderHandler::ToggleGroup(LayerPanelWidget& panel, Canvas& canvas, H
         if (!found) {
             const size_t act_idx = canvas.ActiveLayerIndex();
             auto folder = std::make_shared<Layer>(
-                "Grupo " + std::to_string(canvas.LayerCount() + 1), LayerType::Folder);
+                TranslateUiText("Draw::UiText", "Grupo ") + std::to_string(canvas.LayerCount() + 1), LayerType::Folder);
             folder->SetId(canvas.NextLayerId());
             canvas.InsertLayer(act_idx + 1, folder);
             if (history) {

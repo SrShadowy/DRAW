@@ -3,6 +3,8 @@
 #include "canvas_overlay_renderer.hpp"
 #include "../gpu/gpu_status.hpp"
 #include "../../core/canvas/canvas.hpp"
+#include "../common/ui_text.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 
 #include <QPainter>
 #include <QTransform>
@@ -52,18 +54,18 @@ const char* WhyNotGpu(const ViewState& view, const Canvas& canvas) noexcept {
     }
     const bool rotated = std::abs(view.rotation_rad) > CanvasOverlayRenderer::kRotationEpsilon;
     const bool zoomed_out = view.zoom < kExactZoom - CanvasOverlayRenderer::kExactZoomEpsilon;
-    return (rotated || zoomed_out) ? nullptr : "zoom de 100% ou mais, sem giro";
+    return (rotated || zoomed_out) ? nullptr : DRAW_UI_TEXT("Draw::UiText", "zoom de 100% ou mais, sem giro");
 }
 
 // A vista fica no processador por `why` (nullptr = a placa entra)? Registra o motivo. Quando a placa é tentada e recusa, quem registra
 // é a parte de OpenGL (canvas_gpu_state.cpp), que sabe qual limite estourou.
 bool StaysOnCpu(const char* why) {
     if (!CanvasGpuView::IsEnabled()) {
-        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QStringLiteral("desligada"));
+        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, UiText::tr("desligada"));
         return true;
     }
     if (why != nullptr) {
-        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, QString::fromUtf8(why));
+        Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, UiText::tr(why));
     }
     return why != nullptr;
 }
@@ -104,10 +106,10 @@ QTransform CanvasGpuView::SheetToWindow(const ViewState& view, const Canvas& can
 
 const char* CanvasGpuView::WhyDocumentNotGpu(const ViewState& view, const Canvas& canvas) noexcept {
     if (view.grayscale_view) {
-        return "vista em preto e branco";
+        return DRAW_UI_TEXT("Draw::UiText", "vista em preto e branco");
     }
     if (canvas.PaperColor().a != Gpu::kOpaqueAlpha) {
-        return "papel transparente";
+        return DRAW_UI_TEXT("Draw::UiText", "papel transparente");
     }
     return nullptr;
 }
@@ -147,7 +149,7 @@ bool CanvasGpuView::PaintSurface(const Gpu::SurfaceTarget& surface, const TileCa
                              SheetToWindow(view, canvas, logical_size, device_pixel_ratio))) {
         return false;
     }
-    Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, QStringLiteral("ativa, direto na janela"));
+    Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, UiText::tr("ativa, direto na janela"));
     return true;
 }
 
@@ -157,7 +159,7 @@ void CanvasGpuView::BuildViewportImage(QImage& image, const TileCache& tiles, co
         PaintWithPainter(image, tiles, canvas, view, logical_size);
         return;
     }
-    Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, QStringLiteral("ativa"));
+    Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, UiText::tr("ativa"));
 }
 
 void CanvasGpuView::PaintContent(QPainter& painter, const TileCache& tiles, const Canvas& canvas,
@@ -166,7 +168,7 @@ void CanvasGpuView::PaintContent(QPainter& painter, const TileCache& tiles, cons
         CanvasOverlayRenderer::PaintCanvasContent(painter, tiles, canvas, view, QSizeF(logical_size), screen_rect);
         return;
     }
-    Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, QStringLiteral("ativa"));
+    Gpu::Settings::SetViewStatus(Gpu::Backend::OpenGl, UiText::tr("ativa"));
 }
 
 } // namespace Draw

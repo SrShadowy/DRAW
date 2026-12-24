@@ -4,6 +4,7 @@
 #include "tool_panel_widget.hpp"
 #include "tool_panel_page.hpp"
 #include "tool_panel_sections.hpp"
+#include "../common/ui_text.hpp"
 #include <QSpacerItem>
 #include <QVBoxLayout>
 #include <cmath>
@@ -13,13 +14,13 @@ namespace Draw {
 namespace {
 
 constexpr int kDefaultStabilizerIndex = 5;
-constexpr const char* kNoBrushOptionsText = "Sem opções de pincel para esta ferramenta.";
+constexpr const char* kNoBrushOptionsText = QT_TRANSLATE_NOOP("Draw::UiText", "Sem opções de pincel para esta ferramenta.");
 
 } // namespace
 
 void ToolPanelWidget::SetupBrushControls(QVBoxLayout* main_layout) {
     for (auto& page : pages_) {
-        page = new ToolPanelPage(QString::fromUtf8(kNoBrushOptionsText), this);
+        page = new ToolPanelPage(UiText::tr(kNoBrushOptionsText), this);
         main_layout->addWidget(page);
     }
     QVBoxLayout* stabilizer_l = Page(ToolPanelPart::Stabilizer)->ContentLayout();
@@ -58,7 +59,7 @@ void ToolPanelWidget::SetupBrushControls(QVBoxLayout* main_layout) {
 void ToolPanelWidget::SetupBrushSliders(QVBoxLayout* basic_layout, QVBoxLayout* more_layout) {
     QWidget* size_row = nullptr;
     slider_size_ = ToolPanelSections::BuildSliderRow(
-        this, basic_layout, "Tamanho (px):", 0, 1000, BrushSizeToSlider(params_.size),
+        this, basic_layout, UiText::tr("Tamanho (px):"), 0, 1000, BrushSizeToSlider(params_.size),
         label_size_val_, [this](int v) { OnSizeChanged(v); }, &size_row,
         [this](const QString& text) { return OnSizeTyped(text); });
     tool_panel_rows_.push_back({BrushParamId::Size, size_row});
@@ -78,15 +79,15 @@ void ToolPanelWidget::SetupBrushSliders(QVBoxLayout* basic_layout, QVBoxLayout* 
     constexpr ToolPanelPart kBasic = ToolPanelPart::Basic;
     constexpr ToolPanelPart kMore = ToolPanelPart::More;
     const SliderSpec specs[] = {
-        {"Tam. Mínimo (%):", 0, 100, &BrushParams::min_size_ratio, 0.01, &slider_min_size_, &label_min_size_val_, BrushParamId::MinSize, kBasic},
-        {"Densidade (%):", 0, 100, &BrushParams::density, 0.01, &slider_density_, &label_density_val_, BrushParamId::Density, kBasic},
-        {"Dens. Mínima (%):", 0, 100, &BrushParams::min_density_ratio, 0.01, &slider_min_density_, &label_min_density_val_, BrushParamId::MinDensity, kBasic},
-        {"Dureza da Borda (%):", 0, 100, &BrushParams::hardness, 0.01, &slider_hardness_, &label_hardness_val_, BrushParamId::Hardness, kBasic},
-        {"Espaçamento (%):", 1, 200, &BrushParams::spacing, 0.01, &slider_spacing_, &label_spacing_val_, BrushParamId::Spacing, kMore},
-        {"Ângulo da Ponta (°):", 0, 360, &BrushParams::tip_angle_deg, 1.0, &slider_angle_, &label_angle_val_, BrushParamId::TipAngle, kMore},
-        {"Mistura de Cor (%):", 0, 100, &BrushParams::color_blending, 0.01, &slider_blend_, &label_blend_val_, BrushParamId::Blend, kMore},
-        {"Diluição em Água (%):", 0, 100, &BrushParams::dilution, 0.01, &slider_dilution_, &label_dilution_val_, BrushParamId::Dilution, kMore},
-        {"Persistência (%):", 0, 100, &BrushParams::persistence, 0.01, &slider_persistence_, &label_persistence_val_, BrushParamId::Persistence, kMore}
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Tam. Mínimo (%):"), 0, 100, &BrushParams::min_size_ratio, 0.01, &slider_min_size_, &label_min_size_val_, BrushParamId::MinSize, kBasic},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Densidade (%):"), 0, 100, &BrushParams::density, 0.01, &slider_density_, &label_density_val_, BrushParamId::Density, kBasic},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Dens. Mínima (%):"), 0, 100, &BrushParams::min_density_ratio, 0.01, &slider_min_density_, &label_min_density_val_, BrushParamId::MinDensity, kBasic},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Dureza da Borda (%):"), 0, 100, &BrushParams::hardness, 0.01, &slider_hardness_, &label_hardness_val_, BrushParamId::Hardness, kBasic},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Espaçamento (%):"), 1, 200, &BrushParams::spacing, 0.01, &slider_spacing_, &label_spacing_val_, BrushParamId::Spacing, kMore},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Ângulo da Ponta (°):"), 0, 360, &BrushParams::tip_angle_deg, 1.0, &slider_angle_, &label_angle_val_, BrushParamId::TipAngle, kMore},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Mistura de Cor (%):"), 0, 100, &BrushParams::color_blending, 0.01, &slider_blend_, &label_blend_val_, BrushParamId::Blend, kMore},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Diluição em Água (%):"), 0, 100, &BrushParams::dilution, 0.01, &slider_dilution_, &label_dilution_val_, BrushParamId::Dilution, kMore},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "Persistência (%):"), 0, 100, &BrushParams::persistence, 0.01, &slider_persistence_, &label_persistence_val_, BrushParamId::Persistence, kMore}
     };
 
     for (const auto& s : specs) {
@@ -95,7 +96,7 @@ void ToolPanelWidget::SetupBrushSliders(QVBoxLayout* basic_layout, QVBoxLayout* 
         *(s.slider_out) = ToolPanelSections::BuildSliderRow(
             this,
             s.part == kBasic ? basic_layout : more_layout,
-            s.title,
+            UiText::tr(s.title),
             s.min_v,
             s.max_v,
             initial_v,

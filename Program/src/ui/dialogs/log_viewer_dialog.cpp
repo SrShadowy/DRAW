@@ -1,6 +1,7 @@
 #include "log_viewer_dialog.hpp"
 #include "../theme/project/log_viewer_modal_theme.hpp"
 #include "ui_log_viewer_dialog.h"
+#include "../common/ui_text.hpp"
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QDesktopServices>
@@ -42,10 +43,10 @@ void LogViewerDialog::SetupUi() {
     ui_->topLayout->setSpacing(modal_m.log_spacing_px);
 
     level_combo_ = ui_->comboLevel;
-    level_combo_->addItem("Debug e Superior", static_cast<int>(LogLevel::Debug));
-    level_combo_->addItem("Info e Superior", static_cast<int>(LogLevel::Info));
-    level_combo_->addItem("Avisos e Erros", static_cast<int>(LogLevel::Warning));
-    level_combo_->addItem("Apenas Erros", static_cast<int>(LogLevel::Error));
+    level_combo_->addItem(UiText::tr("Debug e Superior"), static_cast<int>(LogLevel::Debug));
+    level_combo_->addItem(UiText::tr("Info e Superior"), static_cast<int>(LogLevel::Info));
+    level_combo_->addItem(UiText::tr("Avisos e Erros"), static_cast<int>(LogLevel::Warning));
+    level_combo_->addItem(UiText::tr("Apenas Erros"), static_cast<int>(LogLevel::Error));
     level_combo_->setCurrentIndex(0);
     connect(level_combo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &LogViewerDialog::OnFilterChanged);
 
@@ -62,7 +63,7 @@ void LogViewerDialog::SetupUi() {
 
     // Rodapé informativo
     std::string path = Logger::Instance().GetLogFilePath();
-    ui_->labelPath->setText(QString("Arquivo: %1 | Rotação cíclica a cada 5 MB (mantém 3 backups)").arg(QString::fromStdString(path)));
+    ui_->labelPath->setText(UiText::tr("Arquivo: %1 | Rotação cíclica a cada 5 MB (mantém 3 backups)").arg(QString::fromStdString(path)));
     ui_->labelPath->setStyleSheet(ThemeProject::LogViewerModalTheme::PathLabelStyle());
 }
 
@@ -149,10 +150,10 @@ void LogViewerDialog::OnFilterChanged() {
 
 void LogViewerDialog::CopyToClipboard() {
     QGuiApplication::clipboard()->setText(log_text_->toPlainText());
-    btn_copy_->setText("Copiado!");
+    btn_copy_->setText(UiText::tr("Copiado!"));
     QTimer::singleShot(1500, this, [this]() {
         if (btn_copy_) {
-            btn_copy_->setText("Copiar Logs");
+            btn_copy_->setText(UiText::tr("Copiar Logs"));
         }
     });
 }

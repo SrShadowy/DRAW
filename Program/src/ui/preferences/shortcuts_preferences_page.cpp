@@ -1,5 +1,6 @@
 #include "shortcuts_preferences_page.hpp"
 #include "../brush/brush_shortcuts.hpp"
+#include "../common/ui_text.hpp"
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeyEvent>
@@ -29,7 +30,7 @@ QString Quoted(const QKeySequence& sequence) {
 QString ActionName(ShortcutAction action) {
     const ShortcutActionInfo& info = InfoOf(action);
     return QStringLiteral("“%1” (%2)")
-        .arg(QString::fromUtf8(info.label), QString::fromUtf8(CategoryLabel(info.category)));
+        .arg(UiText::tr(info.label), UiText::tr(CategoryLabel(info.category)));
 }
 
 } // namespace
@@ -40,21 +41,21 @@ ShortcutsPreferencesPage::ShortcutsPreferencesPage(const ShortcutRegistry& curre
     auto* layout = new QVBoxLayout(this);
 
     auto* note = new QLabel(
-        "Até 3 combinações por ação, todas valem ao mesmo tempo. Clique num campo e pressione a "
+        UiText::tr("Até 3 combinações por ação, todas valem ao mesmo tempo. Clique num campo e pressione a "
         "combinação; o botão de limpar remove só aquele campo. TAB (modo imersivo) e Espaço "
-        "(mover a tela) são reservados.",
+        "(mover a tela) são reservados."),
         this);
     note->setWordWrap(true);
     layout->addWidget(note);
 
     search_ = new QLineEdit(this);
-    search_->setPlaceholderText("Buscar ação...");
+    search_->setPlaceholderText(UiText::tr("Buscar ação..."));
     search_->setClearButtonEnabled(true);
     layout->addWidget(search_);
 
     tree_ = new QTreeWidget(this);
     tree_->setColumnCount(kFirstSlotColumn + static_cast<int>(kShortcutSlotsPerAction));
-    tree_->setHeaderLabels({"Ação", "Atalho 1", "Atalho 2", "Atalho 3"});
+    tree_->setHeaderLabels({UiText::tr("Ação"), UiText::tr("Atalho 1"), UiText::tr("Atalho 2"), UiText::tr("Atalho 3")});
     tree_->setColumnWidth(kActionColumn, kActionColumnWidth);
     for (size_t slot = 0; slot < kShortcutSlotsPerAction; ++slot) {
         tree_->setColumnWidth(kFirstSlotColumn + static_cast<int>(slot), kSlotColumnWidth);
@@ -65,7 +66,7 @@ ShortcutsPreferencesPage::ShortcutsPreferencesPage(const ShortcutRegistry& curre
     BuildTree();
 
     auto* footer = new QHBoxLayout();
-    auto* reset = new QPushButton("Restaurar atalhos padrão", this);
+    auto* reset = new QPushButton(UiText::tr("Restaurar atalhos padrão"), this);
     footer->addWidget(reset);
     footer->addStretch(1);
     layout->addLayout(footer);
@@ -83,12 +84,12 @@ void ShortcutsPreferencesPage::BuildTree() {
         QTreeWidgetItem*& category = categories[info.category];
         if (!category) {
             category = new QTreeWidgetItem(tree_);
-            category->setText(kActionColumn, QString::fromUtf8(CategoryLabel(info.category)));
+            category->setText(kActionColumn, UiText::tr(CategoryLabel(info.category)));
             category->setFirstColumnSpanned(true);
             category->setExpanded(true);
         }
         auto* row = new QTreeWidgetItem(category);
-        row->setText(kActionColumn, QString::fromUtf8(info.label));
+        row->setText(kActionColumn, UiText::tr(info.label));
         rows_[static_cast<size_t>(info.action)] = row;
 
         for (size_t slot = 0; slot < kShortcutSlotsPerAction; ++slot) {
@@ -229,20 +230,20 @@ QString ShortcutsPreferencesPage::RefusalMessage(ShortcutAction action,
     switch (result.status) {
         case ShortcutAssignStatus::Conflict:
             if (result.occupant == action) {
-                return QStringLiteral("%1 já está em outro campo de %2.")
+                return UiText::tr("%1 já está em outro campo de %2.")
                     .arg(Quoted(sequence), ActionName(action));
             }
-            return QStringLiteral("%1 já é usado por %2. O atalho anterior foi mantido.")
+            return UiText::tr("%1 já é usado por %2. O atalho anterior foi mantido.")
                 .arg(Quoted(sequence), ActionName(*result.occupant));
         case ShortcutAssignStatus::Reserved:
-            return QStringLiteral("%1 é reservado (TAB: modo imersivo; Espaço: mover a tela) e "
+            return UiText::tr("%1 é reservado (TAB: modo imersivo; Espaço: mover a tela) e "
                                   "não pode ser atribuído.")
                 .arg(Quoted(sequence));
         case ShortcutAssignStatus::InvalidSequence:
-            return QStringLiteral("Use uma única combinação de teclas (ex.: Ctrl+Shift+S).");
+            return UiText::tr("Use uma única combinação de teclas (ex.: Ctrl+Shift+S).");
         case ShortcutAssignStatus::UsedByBrush: {
             const BrushPreset* brush = FindBrushByShortcut(sequence);
-            return QStringLiteral("%1 já é o atalho do pincel “%2”. Troque-o no editor do pincel, "
+            return UiText::tr("%1 já é o atalho do pincel “%2”. Troque-o no editor do pincel, "
                                   "aba Barra de ferramentas.")
                 .arg(Quoted(sequence),
                      brush ? QString::fromStdString(brush->name) : QString());

@@ -7,6 +7,7 @@
 #include "user_settings_update_io.hpp"
 #include "user_settings_display_io.hpp"
 #include "user_settings_gpu_io.hpp"
+#include "user_settings_language_io.hpp"
 #include "user_settings_input_io.hpp"
 #include "user_settings_color_io.hpp"
 #include "user_settings_recent_io.hpp"
@@ -106,6 +107,8 @@ struct UserSettings {
     RecentFilesData recent_brushes;
     // F55: degradê em uso e presets da pessoa (anexo próprio, ver gradient_io.hpp).
     GradientLibrary gradients;
+    // Idioma da interface (anexo próprio, ver user_settings_language_io.hpp).
+    UiLanguage language = UiLanguage::Unset;
 };
 
 class UserSettingsIO {

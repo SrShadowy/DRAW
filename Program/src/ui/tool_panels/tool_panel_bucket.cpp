@@ -2,6 +2,7 @@
 #include "tool_panel_widget.hpp"
 #include "../theme/theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
+#include "../common/ui_text.hpp"
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QSignalBlocker>
@@ -24,7 +25,7 @@ ToolPanelSections::BucketControls ToolPanelSections::BuildBucketOptions(
         panel_m.panel_margin_px);
     layout->setSpacing(panel_m.panel_spacing_px + 1);
 
-    controls.title = new QLabel("Propriedades [Balde]", controls.container);
+    controls.title = new QLabel(UiText::tr("Propriedades [Balde]"), controls.container);
     controls.title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
     layout->addWidget(controls.title);
 
@@ -32,25 +33,25 @@ ToolPanelSections::BucketControls ToolPanelSections::BuildBucketOptions(
     controls.gesture_row = new QWidget(controls.container);
     auto* gesture_layout = new QHBoxLayout(controls.gesture_row);
     gesture_layout->setContentsMargins(0, 0, 0, 0);
-    gesture_layout->addWidget(new QLabel("Modo:", controls.gesture_row));
+    gesture_layout->addWidget(new QLabel(UiText::tr("Modo:"), controls.gesture_row));
     controls.gesture = new QComboBox(controls.gesture_row);
-    controls.gesture->addItem("Clique", static_cast<int>(BucketGesture::Click));
-    controls.gesture->addItem("Arrastar (várias áreas)", static_cast<int>(BucketGesture::Drag));
-    controls.gesture->addItem("Laço (áreas fechadas dentro)", static_cast<int>(BucketGesture::Lasso));
-    controls.gesture->addItem("Forma à mão (preenche o laço)", static_cast<int>(BucketGesture::Shape));
-    controls.gesture->setToolTip("Arrastar: cada área tocada é preenchida. Laço: preenche as áreas que\n"
+    controls.gesture->addItem(UiText::tr("Clique"), static_cast<int>(BucketGesture::Click));
+    controls.gesture->addItem(UiText::tr("Arrastar (várias áreas)"), static_cast<int>(BucketGesture::Drag));
+    controls.gesture->addItem(UiText::tr("Laço (áreas fechadas dentro)"), static_cast<int>(BucketGesture::Lasso));
+    controls.gesture->addItem(UiText::tr("Forma à mão (preenche o laço)"), static_cast<int>(BucketGesture::Shape));
+    controls.gesture->setToolTip(UiText::tr("Arrastar: cada área tocada é preenchida. Laço: preenche as áreas que\n"
                                  "cabem inteiras no laço. Forma à mão: o contorno desenhado sai preenchido,\n"
-                                 "com borda suave. Um Ctrl+Z desfaz o gesto todo.");
+                                 "com borda suave. Um Ctrl+Z desfaz o gesto todo."));
     gesture_layout->addWidget(controls.gesture, 1);
     layout->addWidget(controls.gesture_row);
     QObject::connect(controls.gesture, QOverload<int>::of(&QComboBox::currentIndexChanged), owner,
                      [on_changed](int) { on_changed(); });
 
     // Laço: forma quase fechada conta como fechada (usa o "Fechar vãos" de baixo).
-    controls.lasso_close_gaps = new QCheckBox("Fechar formas abertas", controls.container);
+    controls.lasso_close_gaps = new QCheckBox(UiText::tr("Fechar formas abertas"), controls.container);
     controls.lasso_close_gaps->setToolTip(
-        "Só no modo Laço. Uma forma com uma abertura menor que \"Fechar vãos\" conta como fechada\n"
-        "e é pintada junto. Ligar com \"Fechar vãos\" em 0 sugere um valor.");
+        UiText::tr("Só no modo Laço. Uma forma com uma abertura menor que \"Fechar vãos\" conta como fechada\n"
+        "e é pintada junto. Ligar com \"Fechar vãos\" em 0 sugere um valor."));
     controls.lasso_close_gaps->setChecked(defaults.lasso_close_gaps);
     layout->addWidget(controls.lasso_close_gaps);
 
@@ -63,28 +64,28 @@ ToolPanelSections::BucketControls ToolPanelSections::BuildBucketOptions(
     layout->addWidget(detect);
 
     auto* source_row = new QHBoxLayout();
-    source_row->addWidget(new QLabel("Detectar em:", detect));
+    source_row->addWidget(new QLabel(UiText::tr("Detectar em:"), detect));
     controls.source = new QComboBox(detect);
-    controls.source->addItem("Camada atual", static_cast<int>(BucketSource::CurrentLayer));
-    controls.source->addItem("Todas as visíveis", static_cast<int>(BucketSource::AllVisible));
-    controls.source->addItem("Camadas de referência", static_cast<int>(BucketSource::ReferenceLayers));
-    controls.source->setToolTip("De onde o balde lê a área a pintar. Ele sempre pinta só na camada atual.\n"
-                                "Referência: marque a camada da linha em \"Referência\" no painel de camadas.");
+    controls.source->addItem(UiText::tr("Camada atual"), static_cast<int>(BucketSource::CurrentLayer));
+    controls.source->addItem(UiText::tr("Todas as visíveis"), static_cast<int>(BucketSource::AllVisible));
+    controls.source->addItem(UiText::tr("Camadas de referência"), static_cast<int>(BucketSource::ReferenceLayers));
+    controls.source->setToolTip(UiText::tr("De onde o balde lê a área a pintar. Ele sempre pinta só na camada atual.\n"
+                                "Referência: marque a camada da linha em \"Referência\" no painel de camadas."));
     source_row->addWidget(controls.source, 1);
     detect_layout->addLayout(source_row);
     QObject::connect(controls.source, QOverload<int>::of(&QComboBox::currentIndexChanged), owner,
                      [on_changed](int) { on_changed(); });
 
     controls.tolerance = BuildSliderRow(
-        detect, detect_layout, "Tolerância:", 0, kMaxBucketTolerance, defaults.tolerance,
+        detect, detect_layout, UiText::tr("Tolerância:"), 0, kMaxBucketTolerance, defaults.tolerance,
         controls.tolerance_value, [on_changed](int) { on_changed(); });
     controls.expand = BuildSliderRow(
-        detect, detect_layout, "Expandir / contrair (px):", -kMaxBucketExpandPx, kMaxBucketExpandPx,
+        detect, detect_layout, UiText::tr("Expandir / contrair (px):"), -kMaxBucketExpandPx, kMaxBucketExpandPx,
         defaults.expand_px, controls.expand_value, [on_changed](int) { on_changed(); });
     controls.gap = BuildSliderRow(
-        detect, detect_layout, "Fechar vãos (px):", 0, kMaxBucketGapPx, defaults.gap_close_px,
+        detect, detect_layout, UiText::tr("Fechar vãos (px):"), 0, kMaxBucketGapPx, defaults.gap_close_px,
         controls.gap_value, [on_changed](int) { on_changed(); });
-    controls.gap->setToolTip("Aberturas na linha até este tamanho não deixam a tinta vazar (0 = desligado)");
+    controls.gap->setToolTip(UiText::tr("Aberturas na linha até este tamanho não deixam a tinta vazar (0 = desligado)"));
     QSlider* const gap_slider = controls.gap;
     QObject::connect(controls.lasso_close_gaps, &QCheckBox::toggled, owner, [gap_slider, on_changed](bool on) {
         if (on && gap_slider->value() == 0) {
@@ -93,12 +94,12 @@ ToolPanelSections::BucketControls ToolPanelSections::BuildBucketOptions(
         }
         on_changed();
     });
-    controls.antialias = new QCheckBox("Borda suave", detect);
+    controls.antialias = new QCheckBox(UiText::tr("Borda suave"), detect);
     controls.antialias->setChecked(defaults.antialias);
     detect_layout->addWidget(controls.antialias);
     QObject::connect(controls.antialias, &QCheckBox::toggled, owner, [on_changed](bool) { on_changed(); });
 
-    auto* lbl_hint = new QLabel("Expandir passa por baixo da linha; contrair afasta dela.", detect);
+    auto* lbl_hint = new QLabel(UiText::tr("Expandir passa por baixo da linha; contrair afasta dela."), detect);
     lbl_hint->setWordWrap(true);
     lbl_hint->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
     detect_layout->addWidget(lbl_hint);
@@ -173,13 +174,13 @@ void ToolPanelWidget::ShowBucketSectionFor(ToolId id, bool is_preset) {
     }
     // A seleção do DRAW é binária: borda suave não vale para a varinha.
     bucket_section_for_wand_ = is_wand;
-    bucket_controls_.title->setText(is_wand ? "Propriedades [Varinha]" : "Propriedades [Balde]");
+    bucket_controls_.title->setText(is_wand ? UiText::tr("Propriedades [Varinha]") : UiText::tr("Propriedades [Balde]"));
     bucket_controls_.source->setToolTip(
-        is_wand ? "De onde a varinha lê a área a selecionar. A seleção vale para o documento inteiro;\n"
+        is_wand ? UiText::tr("De onde a varinha lê a área a selecionar. A seleção vale para o documento inteiro;\n"
                   "só a pintura fica na camada ativa. Referência: marque a camada da linha em\n"
-                  "\"Referência\" no painel de camadas."
-                : "De onde o balde lê a área a pintar. Ele sempre pinta só na camada atual.\n"
-                  "Referência: marque a camada da linha em \"Referência\" no painel de camadas.");
+                  "\"Referência\" no painel de camadas.")
+                : UiText::tr("De onde o balde lê a área a pintar. Ele sempre pinta só na camada atual.\n"
+                  "Referência: marque a camada da linha em \"Referência\" no painel de camadas."));
     bucket_controls_.antialias->setVisible(!is_wand);
     bucket_controls_.gesture_row->setVisible(!is_wand);
     bucket_controls_.Sync(is_wand ? wand_options_ : bucket_options_);

@@ -2,117 +2,118 @@
 // separados de brush_palette_widget.cpp para manter o arquivo dentro do teto de linhas.
 // Ferramentas Linework usam os nomes do SAI 2 (Pen, Edit, Pressure...), como o usuário as conhece.
 #include "brush_palette_widget.hpp"
+#include "../common/ui_text.hpp"
 
 namespace Draw {
 
 QString BrushPaletteWidget::GetToolShortName(ToolId id) {
     switch (id) {
     case ToolId::Pen:
-        return "Caneta G";
+        return UiText::tr("Caneta G");
     case ToolId::Airbrush:
-        return "Aerógrafo";
+        return UiText::tr("Aerógrafo");
     case ToolId::Brush:
-        return "Pincel";
+        return UiText::tr("Pincel");
     case ToolId::Water:
-        return "Água";
+        return UiText::tr("Água");
     case ToolId::Marker:
-        return "Marcador";
+        return UiText::tr("Marcador");
     case ToolId::Eraser:
-        return "Borracha";
+        return UiText::tr("Borracha");
     case ToolId::Blur:
-        return "Desfoque";
+        return UiText::tr("Desfoque");
     case ToolId::Smudge:
-        return "Borrão";
+        return UiText::tr("Borrão");
     case ToolId::BinaryPen:
-        return "Binário";
+        return UiText::tr("Binário");
     case ToolId::Bucket:
-        return "Balde";
+        return UiText::tr("Balde");
     case ToolId::Gradient:
-        return "Gradiente";
+        return UiText::tr("Gradiente");
     case ToolId::Crop:
-        return "Recorte";
+        return UiText::tr("Recorte");
     case ToolId::Eyedropper:
-        return "Conta-gotas";
+        return UiText::tr("Conta-gotas");
     case ToolId::SelectRect:
-        return "Sel.Ret";
+        return UiText::tr("Sel.Ret");
     case ToolId::SelectLasso:
-        return "Laço";
+        return UiText::tr("Laço");
     case ToolId::SelectWand:
-        return "Varinha";
+        return UiText::tr("Varinha");
     case ToolId::SelectPen:
-        return "Sel.Caneta";
+        return UiText::tr("Sel.Caneta");
     case ToolId::SelectEraser:
-        return "Sel.Borracha";
+        return UiText::tr("Sel.Borracha");
     case ToolId::Move:
-        return "Mover";
+        return UiText::tr("Mover");
     case ToolId::Hand:
-        return "Mão";
+        return UiText::tr("Mão");
     case ToolId::Zoom:
         return "Zoom";
     case ToolId::Rotate:
-        return "Girar";
+        return UiText::tr("Girar");
     case ToolId::LineworkPen:
-        return "Pen";
+        return UiText::tr("Pen");
     case ToolId::LineworkEraser:
-        return "Eraser";
+        return UiText::tr("Eraser");
     case ToolId::LineworkWeight:
-        return "Weight";
+        return UiText::tr("Weight");
     case ToolId::LineworkColor:
-        return "Color";
+        return UiText::tr("Color");
     case ToolId::LineworkEdit:
-        return "Edit";
+        return UiText::tr("Edit");
     case ToolId::LineworkPressure:
-        return "Pressure";
+        return UiText::tr("Pressure");
     case ToolId::LineworkCurve:
-        return "Curve";
+        return UiText::tr("Curve");
     case ToolId::LineworkLine:
-        return "Line";
+        return UiText::tr("Line");
     case ToolId::Ruler:
-        return "Régua";
+        return UiText::tr("Régua");
     case ToolId::Liquify:
-        return "Liquify";
+        return UiText::tr("Liquify");
     case ToolId::Shape:
-        return "Formas";
+        return UiText::tr("Formas");
     default:
-        return "Pincel";
+        return UiText::tr("Pincel");
     }
 }
 
 QString BrushPaletteWidget::GetCategoryTitle(ToolCategory cat) {
     switch (cat) {
     case ToolCategory::Navigation:
-        return "Sub-ferramenta [Navegação]";
+        return UiText::tr("Sub-ferramenta [Navegação]");
     case ToolCategory::Move:
-        return "Sub-ferramenta [Mover]";
+        return UiText::tr("Sub-ferramenta [Mover]");
     case ToolCategory::Selection:
-        return "Sub-ferramenta [Seleção]";
+        return UiText::tr("Sub-ferramenta [Seleção]");
     case ToolCategory::Eyedropper:
-        return "Sub-ferramenta [Gotas]";
+        return UiText::tr("Sub-ferramenta [Gotas]");
     case ToolCategory::Pen:
-        return "Sub-ferramenta [Caneta]";
+        return UiText::tr("Sub-ferramenta [Caneta]");
     case ToolCategory::Pencil:
-        return "Sub-ferramenta [Lápis]";
+        return UiText::tr("Sub-ferramenta [Lápis]");
     case ToolCategory::Brush:
-        return "Sub-ferramenta [Pincel]";
+        return UiText::tr("Sub-ferramenta [Pincel]");
     case ToolCategory::Airbrush:
-        return "Sub-ferramenta [Aerógrafo]";
+        return UiText::tr("Sub-ferramenta [Aerógrafo]");
     case ToolCategory::Blend:
-        return "Sub-ferramenta [Borrão]";
+        return UiText::tr("Sub-ferramenta [Borrão]");
     case ToolCategory::Eraser:
-        return "Sub-ferramenta [Borracha]";
+        return UiText::tr("Sub-ferramenta [Borracha]");
     case ToolCategory::Fill:
-        return "Sub-ferramenta [Preencher]";
+        return UiText::tr("Sub-ferramenta [Preencher]");
     case ToolCategory::Linework:
-        return "Sub-ferramenta [Linework]";
+        return UiText::tr("Sub-ferramenta [Linework]");
     case ToolCategory::Guide:
-        return "Sub-ferramenta [Régua]";
+        return UiText::tr("Sub-ferramenta [Régua]");
     case ToolCategory::Deform:
-        return "Sub-ferramenta [Liquify]";
+        return UiText::tr("Sub-ferramenta [Liquify]");
     case ToolCategory::Shape:
-        return "Sub-ferramenta [Formas]";
+        return UiText::tr("Sub-ferramenta [Formas]");
     case ToolCategory::All:
     default:
-        return "Sub-ferramentas [Todas]";
+        return UiText::tr("Sub-ferramentas [Todas]");
     }
 }
 

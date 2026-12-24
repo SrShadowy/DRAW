@@ -56,7 +56,7 @@ bool IsStripFixedCategory(ToolCategory cat) noexcept {
 
 QString FixedToolTooltip(const StripFixedTool& tool, const ShortcutRegistry* registry) {
     const ShortcutRegistry& active = registry ? *registry : DefaultRegistry();
-    QString text = QString::fromUtf8(tool.tooltip);
+    QString text = UiText::tr(tool.tooltip);
     QStringList keys;
     for (const std::optional<ShortcutAction>& hint : tool.shortcut_hints) {
         if (!hint) {

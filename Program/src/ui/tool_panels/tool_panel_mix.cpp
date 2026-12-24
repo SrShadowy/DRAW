@@ -1,4 +1,5 @@
 #include "tool_panel_sections.hpp"
+#include "../common/ui_text.hpp"
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QSignalBlocker>
@@ -14,9 +15,9 @@ constexpr int kPaintPercentMax = 100;
 } // namespace
 
 void ToolPanelSections::FillMixModes(QComboBox* combo) {
-    combo->addItem("Normal", static_cast<int>(ColorMixMode::Regular));
-    combo->addItem("Perceptual", static_cast<int>(ColorMixMode::Perceptual));
-    combo->addItem("Pigmento (tinta)", static_cast<int>(ColorMixMode::Pigment));
+    combo->addItem(UiText::tr("Normal"), static_cast<int>(ColorMixMode::Regular));
+    combo->addItem(UiText::tr("Perceptual"), static_cast<int>(ColorMixMode::Perceptual));
+    combo->addItem(UiText::tr("Pigmento (tinta)"), static_cast<int>(ColorMixMode::Pigment));
 }
 
 ToolPanelSections::MixControls ToolPanelSections::BuildMixOptions(
@@ -28,7 +29,7 @@ ToolPanelSections::MixControls ToolPanelSections::BuildMixOptions(
     column->setContentsMargins(0, 0, 0, 0);
 
     auto* row = new QHBoxLayout();
-    row->addWidget(new QLabel("Tipo de Mistura:", controls.container));
+    row->addWidget(new QLabel(UiText::tr("Tipo de Mistura:"), controls.container));
     controls.mix = new QComboBox(controls.container);
     FillMixModes(controls.mix);
     row->addWidget(controls.mix, 1);
@@ -41,7 +42,7 @@ ToolPanelSections::MixControls ToolPanelSections::BuildMixOptions(
     controls.paint_row = new QWidget(controls.container);
     auto* paint_column = new QVBoxLayout(controls.paint_row);
     paint_column->setContentsMargins(0, 0, 0, 0);
-    controls.paint = BuildSliderRow(parent, paint_column, "Tinta Própria (%):", 0, kPaintPercentMax, 0,
+    controls.paint = BuildSliderRow(parent, paint_column, UiText::tr("Tinta Própria (%):"), 0, kPaintPercentMax, 0,
                                     controls.paint_value, std::move(on_paint));
     column->addWidget(controls.paint_row);
     layout->addWidget(controls.container);

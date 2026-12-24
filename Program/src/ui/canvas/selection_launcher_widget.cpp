@@ -2,6 +2,7 @@
 #include "canvas_input_filter.hpp"
 #include <QMouseEvent>
 #include "../theme/project/workspace_widgets_theme.hpp"
+#include "../common/ui_text.hpp"
 #include <algorithm>
 #include <QApplication>
 #include <QMouseEvent>
@@ -22,46 +23,46 @@ SelectionLauncherWidget::SelectionLauncherWidget(QWidget* parent)
         panel_m.launcher_margin_v_px);
     layout->setSpacing(panel_m.launcher_spacing_px);
 
-    btn_transform_ = new QPushButton("Transformar", this);
-    btn_transform_->setToolTip("Transformação Livre, Rotação e Inclinação (Ctrl+T)");
+    btn_transform_ = new QPushButton(UiText::tr("Transformar"), this);
+    btn_transform_->setToolTip(UiText::tr("Transformação Livre, Rotação e Inclinação (Ctrl+T)"));
     connect(btn_transform_, &QPushButton::clicked, this, &SelectionLauncherWidget::transformRequested);
 
-    btn_fill_ = new QPushButton("Preencher", this);
-    btn_fill_->setToolTip("Preencher seleção com cor ativa (Alt+Del)");
+    btn_fill_ = new QPushButton(UiText::tr("Preencher"), this);
+    btn_fill_->setToolTip(UiText::tr("Preencher seleção com cor ativa (Alt+Del)"));
     connect(btn_fill_, &QPushButton::clicked, this, &SelectionLauncherWidget::fillRequested);
 
-    btn_clear_ = new QPushButton("Limpar", this);
-    btn_clear_->setToolTip("Apagar pixels na seleção (Del)");
+    btn_clear_ = new QPushButton(UiText::tr("Limpar"), this);
+    btn_clear_->setToolTip(UiText::tr("Apagar pixels na seleção (Del)"));
     connect(btn_clear_, &QPushButton::clicked, this, &SelectionLauncherWidget::clearRequested);
 
-    btn_invert_ = new QPushButton("Inverter", this);
-    btn_invert_->setToolTip("Inverter seleção (Ctrl+Shift+I)");
+    btn_invert_ = new QPushButton(UiText::tr("Inverter"), this);
+    btn_invert_->setToolTip(UiText::tr("Inverter seleção (Ctrl+Shift+I)"));
     connect(btn_invert_, &QPushButton::clicked, this, &SelectionLauncherWidget::invertRequested);
 
-    btn_crop_ = new QPushButton("Recortar", this);
-    btn_crop_->setToolTip("Recortar tela pela seleção");
+    btn_crop_ = new QPushButton(UiText::tr("Recortar"), this);
+    btn_crop_->setToolTip(UiText::tr("Recortar tela pela seleção"));
     connect(btn_crop_, &QPushButton::clicked, this, &SelectionLauncherWidget::cropRequested);
 
-    btn_desel_ = new QPushButton("Desmarcar", this);
-    btn_desel_->setToolTip("Desmarcar seleção (Ctrl+D)");
+    btn_desel_ = new QPushButton(UiText::tr("Desmarcar"), this);
+    btn_desel_->setToolTip(UiText::tr("Desmarcar seleção (Ctrl+D)"));
     connect(btn_desel_, &QPushButton::clicked, this, &SelectionLauncherWidget::deselectRequested);
 
     // Controles ativos durante Transformação Livre (Ctrl+T)
-    btn_confirm_ = new QPushButton("Aplicar", this);
-    btn_confirm_->setToolTip("Confirmar transformação (Enter)");
+    btn_confirm_ = new QPushButton(UiText::tr("Aplicar"), this);
+    btn_confirm_->setToolTip(UiText::tr("Confirmar transformação (Enter)"));
     btn_confirm_->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::LauncherConfirmButtonStyle());
     connect(btn_confirm_, &QPushButton::clicked, this, &SelectionLauncherWidget::confirmTransformRequested);
 
-    btn_cancel_ = new QPushButton("Cancelar", this);
-    btn_cancel_->setToolTip("Cancelar transformação (Esc)");
+    btn_cancel_ = new QPushButton(UiText::tr("Cancelar"), this);
+    btn_cancel_->setToolTip(UiText::tr("Cancelar transformação (Esc)"));
     connect(btn_cancel_, &QPushButton::clicked, this, &SelectionLauncherWidget::cancelTransformRequested);
 
-    btn_skew_ = new QPushButton("Modo: Inclinar", this);
-    btn_skew_->setToolTip("Alterna modo entre Escalar/Girar e Inclinar (Skew/Shear)");
+    btn_skew_ = new QPushButton(UiText::tr("Modo: Inclinar"), this);
+    btn_skew_->setToolTip(UiText::tr("Alterna modo entre Escalar/Girar e Inclinar (Skew/Shear)"));
     connect(btn_skew_, &QPushButton::clicked, this, &SelectionLauncherWidget::toggleSkewRequested);
 
-    btn_rot_ = new QPushButton("Girar 90°", this);
-    btn_rot_->setToolTip("Girar 90 graus no sentido horário");
+    btn_rot_ = new QPushButton(UiText::tr("Girar 90°"), this);
+    btn_rot_->setToolTip(UiText::tr("Girar 90 graus no sentido horário"));
     connect(btn_rot_, &QPushButton::clicked, this, &SelectionLauncherWidget::rotateCwRequested);
 
     layout->addWidget(btn_transform_);
@@ -99,7 +100,7 @@ void SelectionLauncherWidget::SetTransformActive(bool active, bool is_skew) {
     btn_skew_->setVisible(active);
     btn_rot_->setVisible(active);
     if (active) {
-        btn_skew_->setText(is_skew ? "Modo: Inclinar" : "Modo: Escalar");
+        btn_skew_->setText(is_skew ? UiText::tr("Modo: Inclinar") : UiText::tr("Modo: Escalar"));
         btn_skew_->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::LauncherSkewButtonStyle(is_skew));
     }
     adjustSize();

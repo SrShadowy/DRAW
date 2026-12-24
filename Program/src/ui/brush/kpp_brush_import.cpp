@@ -1,6 +1,7 @@
 #include "kpp_brush_import.hpp"
 #include "../../io/abr_reader.hpp"
 #include "kpp_dynamics.hpp"
+#include "../common/ui_text.hpp"
 #include <QBuffer>
 #include <QDir>
 #include <QFile>
@@ -137,10 +138,10 @@ bool DecodeTipImage(const QByteArray& bytes, const KppBrush& brush, ImportedTip&
     }
     if (suffix == u"png") {
         out.image = QImage::fromData(bytes, "PNG");
-        error = out.image.isNull() ? QStringLiteral("A ponta PNG embutida está corrompida.") : QString();
+        error = out.image.isNull() ? UiText::tr("A ponta PNG embutida está corrompida.") : QString();
         return !out.image.isNull();
     }
-    error = QStringLiteral("Ponta do tipo .%1 ainda não é suportada.").arg(suffix);
+    error = UiText::tr("Ponta do tipo .%1 ainda não é suportada.").arg(suffix);
     return false;
 }
 
@@ -184,11 +185,11 @@ bool ParseKppPreset(const QByteArray& file_bytes, const KppTipLookup& lookup, Im
     KppPreset preset;
     KppBrush brush;
     if (preset_xml.isEmpty() || !ParsePresetXml(preset_xml, preset)) {
-        error = QStringLiteral("Não é um preset do Krita (.kpp): falta o XML do preset.");
+        error = UiText::tr("Não é um preset do Krita (.kpp): falta o XML do preset.");
         return false;
     }
     if (preset.brush_definition.isEmpty() || !ParseBrushDefinition(preset.brush_definition, brush)) {
-        error = QStringLiteral("O preset não tem ponta de pincel (brush_definition).");
+        error = UiText::tr("O preset não tem ponta de pincel (brush_definition).");
         return false;
     }
     out.name = preset.name.toStdString();
@@ -200,7 +201,7 @@ bool ParseKppPreset(const QByteArray& file_bytes, const KppTipLookup& lookup, Im
     }
     const QByteArray tip_bytes = FindTipBytes(preset, brush, lookup);
     if (tip_bytes.isEmpty()) {
-        error = QStringLiteral("A ponta \"%1\" não está embutida no preset nem ao lado dele.")
+        error = UiText::tr("A ponta \"%1\" não está embutida no preset nem ao lado dele.")
                     .arg(brush.filename);
         return false;
     }
@@ -218,7 +219,7 @@ BrushImportReport BuildKppPresets(const QString& kpp_path) {
     BrushImportReport report;
     QFile file(kpp_path);
     if (file.size() > kKppMaxFileBytes || !file.open(QIODevice::ReadOnly)) {
-        report.error = QStringLiteral("Não foi possível abrir o preset (ou ele passa de 64 MiB).");
+        report.error = UiText::tr("Não foi possível abrir o preset (ou ele passa de 64 MiB).");
         return report;
     }
     ImportedTip tip;

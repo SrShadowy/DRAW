@@ -1,6 +1,7 @@
 #include "selection_morph_dialog.hpp"
 #include "../../core/selection/selection.hpp"
 #include "../theme/project/filter_modal_theme.hpp"
+#include "../common/ui_text.hpp"
 #include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
@@ -12,22 +13,22 @@
 namespace Draw {
 
 SelectionMorphDialog::SelectionMorphDialog(bool expand, QWidget* parent) : QDialog(parent) {
-    setWindowTitle(expand ? "Expandir Seleção" : "Encolher Seleção");
+    setWindowTitle(expand ? UiText::tr("Expandir Seleção") : UiText::tr("Encolher Seleção"));
     ThemeProject::FilterModalTheme::Apply(this);
 
     auto* layout = new QVBoxLayout(this);
 
     auto* row = new QHBoxLayout();
-    row->addWidget(new QLabel("Pixels:", this));
+    row->addWidget(new QLabel(UiText::tr("Pixels:"), this));
     spin_pixels_ = new QSpinBox(this);
     spin_pixels_->setRange(1, kMaxSelectionMorphPx);
     spin_pixels_->setValue(1);
-    spin_pixels_->setToolTip("Quantos pixels a borda cresce ou encolhe.");
+    spin_pixels_->setToolTip(UiText::tr("Quantos pixels a borda cresce ou encolhe."));
     row->addWidget(spin_pixels_, 1);
     layout->addLayout(row);
 
-    check_round_ = new QCheckBox("Arredondar Canto.", this);
-    check_round_->setToolTip("Cantos convexos viram arcos: retângulo redondo ou borda em disco.");
+    check_round_ = new QCheckBox(UiText::tr("Arredondar Canto."), this);
+    check_round_->setToolTip(UiText::tr("Cantos convexos viram arcos: retângulo redondo ou borda em disco."));
     layout->addWidget(check_round_);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);

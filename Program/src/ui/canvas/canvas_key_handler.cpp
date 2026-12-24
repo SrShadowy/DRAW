@@ -2,6 +2,7 @@
 #include "canvas_widget.hpp"
 #include "canvas_linework_handler.hpp"
 #include "../tool_panels/tool_palette.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -173,7 +174,7 @@ bool CanvasKeyHandler::NudgeSelection(CanvasWidget& w, int dx, int dy) {
     if (last && last->type == HistoryType::SelectionChange && last->selection_after->SameState(before)) {
         before = history.TakeOpenLast()->selection_before->SharedSnapshot();   // toques seguidos: um passo
     }
-    if (history.RecordSelection(std::move(before), selection.SharedSnapshot(), "Mover Seleção")) {
+    if (history.RecordSelection(std::move(before), selection.SharedSnapshot(), DRAW_UI_TEXT("Draw::UiText", "Mover Seleção"))) {
         history.KeepLastOpen();
     }
     emit w.historyChanged();   // também quando a volta ao começo desfez o passo

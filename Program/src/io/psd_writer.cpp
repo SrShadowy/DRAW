@@ -6,6 +6,7 @@
 #include "psd_layer_writer.hpp"
 #include "../core/layers/layer_tree.hpp"
 #include "../render/renderer.hpp"
+#include "../core/base/ui_text_mark.hpp"
 
 #include <array>
 #include <cmath>
@@ -117,26 +118,26 @@ PsdCompatibilityReport PsdWriter::CheckCompatibility(const Canvas& canvas) {
     if (!FitsPsd(canvas)) {
         report.is_fully_representable = false;
         report.too_large = true;
-        report.warnings.push_back("O canvas passa de 30000 px de lado: o PSD não comporta (só o PSB, que o DRAW não grava).");
+        report.warnings.push_back(TranslateUiText("Draw::UiText", "O canvas passa de 30000 px de lado: o PSD não comporta (só o PSB, que o DRAW não grava)."));
     }
     if (canvas.PaperColor() != kPaperWhite) {
         report.is_fully_representable = false;
-        report.warnings.push_back("A cor do papel não vai no PSD: as áreas sem pintura ficam transparentes.");
+        report.warnings.push_back(TranslateUiText("Draw::UiText", "A cor do papel não vai no PSD: as áreas sem pintura ficam transparentes."));
     }
     for (size_t i = 0; i < canvas.LayerCount(); ++i) {
         const Layer* layer = canvas.GetLayer(i);
         if (!layer) continue;
         if (layer->IsLinework()) {
             report.is_fully_representable = false;
-            report.warnings.push_back("Camada '" + layer->Name() + "': Linework vai só como pixels; os traços vetoriais não ficam editáveis.");
+            report.warnings.push_back(TranslateUiText("Draw::UiText", "Camada '") + layer->Name() + TranslateUiText("Draw::UiText", "': Linework vai só como pixels; os traços vetoriais não ficam editáveis."));
         }
         if (layer->Mode() == BlendMode::BinaryThreshold) {
             report.is_fully_representable = false;
-            report.warnings.push_back("Camada '" + layer->Name() + "': o modo Binário (1-bit) não existe no PSD e vai como Normal.");
+            report.warnings.push_back(TranslateUiText("Draw::UiText", "Camada '") + layer->Name() + TranslateUiText("Draw::UiText", "': o modo Binário (1-bit) não existe no PSD e vai como Normal."));
         }
         if (layer->HasLayerColor()) {
             report.is_fully_representable = false;
-            report.warnings.push_back("Camada '" + layer->Name() + "': o efeito Cor da Camada não vai no PSD.");
+            report.warnings.push_back(TranslateUiText("Draw::UiText", "Camada '") + layer->Name() + TranslateUiText("Draw::UiText", "': o efeito Cor da Camada não vai no PSD."));
         }
     }
     return report;

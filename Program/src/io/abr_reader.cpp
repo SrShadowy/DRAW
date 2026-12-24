@@ -2,6 +2,7 @@
 #include "big_endian_cursor.hpp"
 #include "gbr_reader.hpp"
 #include "utf16_text.hpp"
+#include "../core/base/ui_text_mark.hpp"
 #include <algorithm>
 #include <cstring>
 
@@ -180,7 +181,7 @@ void ReadV12(BigEndianCursor& c, uint16_t version, uint16_t count, AbrReadResult
         uint16_t type = 0;
         uint32_t size = 0;
         if (!c.U16(type) || !c.U32(size) || size > c.Remaining()) {
-            r.error = "Arquivo .abr truncado no registro " + std::to_string(i + 1) + ".";
+            r.error = TranslateUiText("Draw::UiText", "Arquivo .abr truncado no registro ") + std::to_string(i + 1) + ".";
             return;
         }
         BigEndianCursor body = c.Window(size);
@@ -207,11 +208,11 @@ bool FindSection(BigEndianCursor& c, const char* key, uint32_t& out_size, std::s
         uint32_t size = 0;
         if (!c.Bytes(reinterpret_cast<uint8_t*>(signature), kFourCcBytes) ||
             !c.Bytes(reinterpret_cast<uint8_t*>(name), kFourCcBytes) || !c.U32(size)) {
-            error = "Arquivo .abr truncado no cabeçalho de seção.";
+            error = TranslateUiText("Draw::UiText", "Arquivo .abr truncado no cabeçalho de seção.");
             return false;
         }
         if (std::memcmp(signature, kSectionSignature, kFourCcBytes) != 0) {
-            error = "Seção sem assinatura 8BIM: arquivo .abr corrompido.";
+            error = TranslateUiText("Draw::UiText", "Seção sem assinatura 8BIM: arquivo .abr corrompido.");
             return false;
         }
         if (std::memcmp(name, key, kFourCcBytes) == 0) {
@@ -219,11 +220,11 @@ bool FindSection(BigEndianCursor& c, const char* key, uint32_t& out_size, std::s
             return true;
         }
         if (!c.Skip(size)) {
-            error = "Arquivo .abr truncado dentro de uma seção.";
+            error = TranslateUiText("Draw::UiText", "Arquivo .abr truncado dentro de uma seção.");
             return false;
         }
     }
-    error = "O arquivo .abr não tem seção de pontas amostradas (samp).";
+    error = TranslateUiText("Draw::UiText", "O arquivo .abr não tem seção de pontas amostradas (samp).");
     return false;
 }
 
@@ -232,7 +233,7 @@ void ReadV6(BigEndianCursor& c, uint16_t subversion, AbrReadResult& r) {
     uint32_t section_size = 0;
     if (!FindSection(c, kSampleSectionKey, section_size, r.error)) return;
     if (section_size > c.Remaining()) {
-        r.error = "Seção samp truncada: lidas só as pontas completas.";
+        r.error = TranslateUiText("Draw::UiText", "Seção samp truncada: lidas só as pontas completas.");
         section_size = static_cast<uint32_t>(c.Remaining());
     }
     BigEndianCursor section = c.Window(section_size);
@@ -242,7 +243,7 @@ void ReadV6(BigEndianCursor& c, uint16_t subversion, AbrReadResult& r) {
     while (r.tips.size() < kAbrMaxTips && section.U32(sample_size)) {
         if (sample_size > section.Remaining()) {
             ++r.skipped_invalid;
-            r.error = "Seção samp truncada: lidas só as pontas completas.";
+            r.error = TranslateUiText("Draw::UiText", "Seção samp truncada: lidas só as pontas completas.");
             return;
         }
         BigEndianCursor sample = section.Window(sample_size);
@@ -270,11 +271,11 @@ AbrReadResult ReadAbr(const uint8_t* data, std::size_t size) {
     BigEndianCursor c(data, data ? size : 0);
     uint16_t second = 0;
     if (!c.U16(r.version) || !c.U16(second)) {
-        r.error = "Arquivo .abr vazio ou truncado no cabeçalho.";
+        r.error = TranslateUiText("Draw::UiText", "Arquivo .abr vazio ou truncado no cabeçalho.");
         return r;
     }
     if (!IsSupported(r.version, second)) {
-        r.error = "Versão de .abr não suportada: " + std::to_string(r.version) + " (subversão " +
+        r.error = TranslateUiText("Draw::UiText", "Versão de .abr não suportada: ") + std::to_string(r.version) + TranslateUiText("Draw::UiText", " (subversão ") +
                   std::to_string(second) + ").";
         return r;
     }
@@ -287,8 +288,8 @@ AbrReadResult ReadAbr(const uint8_t* data, std::size_t size) {
     r.ok = !r.tips.empty();
     if (!r.ok && r.error.empty()) {
         r.error = r.skipped_computed > 0
-                      ? "O arquivo só tem pincéis computados, que não têm ponta para importar."
-                      : "Nenhuma ponta válida no arquivo .abr.";
+                      ? TranslateUiText("Draw::UiText", "O arquivo só tem pincéis computados, que não têm ponta para importar.")
+                      : TranslateUiText("Draw::UiText", "Nenhuma ponta válida no arquivo .abr.");
     }
     return r;
 }

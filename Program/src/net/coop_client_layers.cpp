@@ -3,6 +3,7 @@
 // LAYER_TREE que volta e a verdade e substitui o que estiver aqui.
 
 #include "coop_client.hpp"
+#include "net_text.hpp"
 
 namespace Draw::Coop {
 
@@ -66,7 +67,7 @@ void CoopClient::HandleLayerTree(const Frame& frame) {
     // O que a UI mudou e ainda nao saiu vai ANTES: aplicar a arvore apagaria a mudanca.
     PublishLocalLayerEdits();
     if (!tree || !replica_->ApplyLayerTree(*tree)) {
-        Fail("A sala enviou uma edição inválida.");
+        Fail(NetText::tr("A sala enviou uma edição inválida."));
         return;
     }
     expected_tree_ = tree->nodes;

@@ -7,6 +7,7 @@
 #include "../core/canvas/canvas.hpp"
 #include "coop_linework_messages.hpp"
 #include "../core/tiles/tile.hpp"
+#include "../core/base/ui_text_mark.hpp"
 
 #include <QObject>
 #include <QString>
@@ -154,8 +155,8 @@ signals:
     void remoteStrokeCommitted(quint16 author, quint32 client_ref);
 
 protected:
-    static constexpr char kStrokeStepName[] = "Traço";
-    static constexpr char kEditStepName[] = "Edição";
+    static constexpr char kStrokeStepName[] = DRAW_UI_TEXT("Draw::UiText", "Traço");
+    static constexpr char kEditStepName[] = DRAW_UI_TEXT("Draw::UiText", "Edição");
     [[nodiscard]] std::string TakeEditName(const char* fallback) {
         std::string name = next_edit_name_.empty() ? std::string(fallback) : std::move(next_edit_name_);
         next_edit_name_.clear();

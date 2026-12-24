@@ -1,4 +1,5 @@
 #include "canvas_busy_overlay.hpp"
+#include "../common/ui_text.hpp"
 #include <QPainter>
 #include <QPaintEvent>
 #include <QFontMetrics>
@@ -64,7 +65,7 @@ CanvasBusyOverlay::CanvasBusyOverlay(QWidget* parent)
 void CanvasBusyOverlay::ApplyPresentation(const QString& text, BusyTone tone, bool animate_spinner,
                                           int progress_percent, int auto_hide_ms,
                                           BusySource source) {
-    text_ = text.isEmpty() ? "Aplicando..." : text;
+    text_ = text.isEmpty() ? UiText::tr("Aplicando...") : text;
     tone_ = tone;
     animate_spinner_ = animate_spinner;
     progress_percent_ = progress_percent;

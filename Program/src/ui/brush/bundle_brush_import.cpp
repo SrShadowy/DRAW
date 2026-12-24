@@ -2,6 +2,7 @@
 #include "../../io/gbr_reader.hpp"
 #include "../../io/zip_reader.hpp"
 #include "kpp_brush_import.hpp"
+#include "../common/ui_text.hpp"
 #include <QFileInfo>
 #include <QSet>
 #include <cstring>
@@ -36,10 +37,10 @@ bool DecodeLooseTip(const QString& file_name, const std::vector<uint8_t>& bytes,
     if (suffix == "png") {
         tip.image = QImage::fromData(ToQBytes(bytes), "PNG");
         tip.name = QFileInfo(file_name).completeBaseName().toStdString();
-        error = tip.image.isNull() ? QStringLiteral("PNG corrompido.") : QString();
+        error = tip.image.isNull() ? UiText::tr("PNG corrompido.") : QString();
         return !tip.image.isNull();
     }
-    error = QStringLiteral("ponta .%1 não suportada").arg(suffix);
+    error = UiText::tr("ponta .%1 não suportada").arg(suffix);
     return false;
 }
 
@@ -138,7 +139,7 @@ BrushImportReport BuildBundlePresets(const QString& bundle_path) {
         return report;
     }
     if (!IsKritaBundle(zip)) {
-        report.error = QStringLiteral("Não é um pacote de recursos do Krita (.bundle).");
+        report.error = UiText::tr("Não é um pacote de recursos do Krita (.bundle).");
         return report;
     }
     // Presets primeiro (anotam as pontas que usam); depois as pontas que sobraram.
@@ -147,7 +148,7 @@ BrushImportReport BuildBundlePresets(const QString& bundle_path) {
     CollectPresets(zip, BundleTipLookup(zip, used_tips), tips, report);
     CollectLooseTips(zip, used_tips, tips, report);
     if (tips.empty() && report.error.isEmpty()) {
-        report.error = QStringLiteral("O .bundle não tem presets nem pontas de pincel.");
+        report.error = UiText::tr("O .bundle não tem presets nem pontas de pincel.");
     }
     AppendTipPresets(tips, bundle_path, report);
     return report;

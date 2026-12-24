@@ -8,6 +8,7 @@
 
 #include "../core/canvas/canvas_snapshot.hpp"
 #include "../io/draw_io.hpp"
+#include "net_text.hpp"
 
 #include <QCoreApplication>
 #include <QPointer>
@@ -30,7 +31,7 @@ uint32_t SnapshotCrc32(const Bytes& bytes) {
 void CoopHost::StartSnapshot(uint64_t key, Peer& peer) {
     PrepareSnapshot(peer);
     emit networkNotice(NetworkNoticeKind::Loading,
-                       QString("Preparando sala para %1...")
+                       NetText::tr("Preparando sala para %1...")
                            .arg(QString::fromStdString(peer.info.nick)),
                        -1);
     SerializeSnapshot({{key, peer.snapshot->id}});
@@ -100,7 +101,7 @@ void CoopHost::OnSnapshotSerialized(uint64_t key, uint64_t snapshot_id, std::sha
     peer.snapshot->last_percent = 0;
     const QString nick = QString::fromStdString(peer.info.nick);
     emit networkNotice(NetworkNoticeKind::Progress,
-                       FormatSnapshotProgress("Enviando para " + nick, 0,
+                       FormatSnapshotProgress(NetText::tr("Enviando para ") + nick, 0,
                                               peer.snapshot->data->size()),
                        0);
     peer.conn->Send(MsgType::SnapshotBegin,
@@ -126,7 +127,7 @@ void CoopHost::PumpSnapshot(uint64_t key) {
     }
     int percent = 0;
     const QString text = FormatSnapshotProgress(
-        "Enviando para " + QString::fromStdString(peer.info.nick),
+        NetText::tr("Enviando para ") + QString::fromStdString(peer.info.nick),
         send.offset, data.size(), &percent);
     if (percent != send.last_percent || send.offset == data.size()) {
         send.last_percent = percent;
@@ -158,7 +159,7 @@ void CoopHost::FinishSnapshot(Peer& peer) {
         SendReliable(peer, frame);
     }
     emit networkNotice(NetworkNoticeKind::Ok,
-                       QString("Sala enviada para %1!").arg(nick), -1);
+                       NetText::tr("Sala enviada para %1!").arg(nick), -1);
 }
 
 } // namespace Draw::Coop

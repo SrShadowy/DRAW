@@ -6,6 +6,7 @@
 #include "canvas_navigation_handler.hpp"
 #include "canvas_render_handler.hpp"
 #include "../../core/base/types.hpp"
+#include "../common/ui_text.hpp"
 
 namespace Draw {
 
@@ -21,7 +22,7 @@ void CanvasWidget::UpdateCursorShape() {
 }
 
 void CanvasWidget::ExecuteCrop() {
-    if (CoopBlocksEdit("Recortar o canvas")) {
+    if (CoopBlocksEdit(UiText::tr("Recortar o canvas"))) {
         return;
     }
     CanvasSelectionHandler::ExecuteCrop(*this);
@@ -62,7 +63,7 @@ void CanvasWidget::StartTransform() {
 }
 
 void CanvasWidget::StartPastedTransform(int layer_id) {
-    if (CoopBlocksEdit("Colar")) {
+    if (CoopBlocksEdit(UiText::tr("Colar"))) {
         return;
     }
     CanvasSelectionHandler::StartPastedTransform(*this, layer_id);

@@ -1,5 +1,6 @@
 #include "layer_property_bar.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
+#include "../common/ui_text.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QColorDialog>
@@ -42,34 +43,34 @@ void LayerPropertyBar::SetupUI() {
 
     combo_blend_ = new QComboBox(this);
     combo_blend_->addItems({
-        "Normal",
-        "Multiplicar",
-        "Tela",
-        "Sobreposição",
-        "Luminosidade (Adição)",
-        "Sombra",
-        "Cor",
-        "Binário (1-bit)",
-        "Escurecer",
-        "Clarear",
-        "Subexposição (Dodge)",
-        "Superexposição (Burn)",
-        "Luz Direta",
-        "Luz Suave",
-        "Diferença",
-        "Luz Linear",
-        "Matiz",
-        "Saturação",
-        "Luminância",
-        "Cor mais escura",
-        "Cor mais clara",
-        "Exclusão",
-        "Luz brilhante",
-        "Luz do pino",
-        "Mistura sólida",
-        "Subtrair",
-        "Dividir",
-        "Dissolver"
+        UiText::tr("Normal"),
+        UiText::tr("Multiplicar"),
+        UiText::tr("Tela"),
+        UiText::tr("Sobreposição"),
+        UiText::tr("Luminosidade (Adição)"),
+        UiText::tr("Sombra"),
+        UiText::tr("Cor"),
+        UiText::tr("Binário (1-bit)"),
+        UiText::tr("Escurecer"),
+        UiText::tr("Clarear"),
+        UiText::tr("Subexposição (Dodge)"),
+        UiText::tr("Superexposição (Burn)"),
+        UiText::tr("Luz Direta"),
+        UiText::tr("Luz Suave"),
+        UiText::tr("Diferença"),
+        UiText::tr("Luz Linear"),
+        UiText::tr("Matiz"),
+        UiText::tr("Saturação"),
+        UiText::tr("Luminância"),
+        UiText::tr("Cor mais escura"),
+        UiText::tr("Cor mais clara"),
+        UiText::tr("Exclusão"),
+        UiText::tr("Luz brilhante"),
+        UiText::tr("Luz do pino"),
+        UiText::tr("Mistura sólida"),
+        UiText::tr("Subtrair"),
+        UiText::tr("Dividir"),
+        UiText::tr("Dissolver")
     });
     for (int mode = 0; mode < combo_blend_->count(); ++mode) {
         combo_blend_->setItemData(mode, mode);   // a posição muda quando entra "Passar através"
@@ -79,7 +80,7 @@ void LayerPropertyBar::SetupUI() {
     connect(combo_blend_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &LayerPropertyBar::OnBlendIndexChanged);
     blend_row->addWidget(combo_blend_, 1);
 
-    auto* lbl_op = new QLabel("Opac:", this);
+    auto* lbl_op = new QLabel(UiText::tr("Opac:"), this);
     lbl_op->setStyleSheet(ThemeProject::LayerPanelTheme::OpacityLabelStyle());
     blend_row->addWidget(lbl_op);
 
@@ -102,20 +103,20 @@ void LayerPropertyBar::SetupUI() {
     auto* lock_row = new QHBoxLayout();
     lock_row->setSpacing(panel_m.panel_spacing_px);
 
-    check_lock_alpha_ = new QCheckBox("Travar Alfa", this);
-    check_lock_alpha_->setToolTip("Bloqueia a transparência da camada");
+    check_lock_alpha_ = new QCheckBox(UiText::tr("Travar Alfa"), this);
+    check_lock_alpha_->setToolTip(UiText::tr("Bloqueia a transparência da camada"));
     check_lock_alpha_->setStyleSheet(ThemeProject::LayerPanelTheme::LockAlphaCheckStyle());
     connect(check_lock_alpha_, &QCheckBox::toggled, this, &LayerPropertyBar::OnLockAlphaBoxToggled);
     lock_row->addWidget(check_lock_alpha_);
 
-    check_clipping_ = new QCheckBox("Corte", this);
-    check_clipping_->setToolTip("Recorta à camada de baixo");
+    check_clipping_ = new QCheckBox(UiText::tr("Corte"), this);
+    check_clipping_->setToolTip(UiText::tr("Recorta à camada de baixo"));
     check_clipping_->setStyleSheet(ThemeProject::LayerPanelTheme::ClippingCheckStyle());
     connect(check_clipping_, &QCheckBox::toggled, this, &LayerPropertyBar::OnClippingBoxToggled);
     lock_row->addWidget(check_clipping_);
 
-    check_reference_ = new QCheckBox("Referência", this);
-    check_reference_->setToolTip("O balde pode detectar a área a pintar olhando só as camadas de referência");
+    check_reference_ = new QCheckBox(UiText::tr("Referência"), this);
+    check_reference_->setToolTip(UiText::tr("O balde pode detectar a área a pintar olhando só as camadas de referência"));
     check_reference_->setStyleSheet(ThemeProject::LayerPanelTheme::ClippingCheckStyle());
     connect(check_reference_, &QCheckBox::toggled, this, &LayerPropertyBar::OnReferenceBoxToggled);
     lock_row->addWidget(check_reference_);
@@ -123,22 +124,22 @@ void LayerPropertyBar::SetupUI() {
 
     btn_layer_color_ = new QToolButton(this);
     btn_layer_color_->setCheckable(true);
-    btn_layer_color_->setText(" Cor");
-    btn_layer_color_->setToolTip("Alterar cor da camada (Efeito Clip Studio Paint)");
+    btn_layer_color_->setText(UiText::tr(" Cor"));
+    btn_layer_color_->setToolTip(UiText::tr("Alterar cor da camada (Efeito Clip Studio Paint)"));
     btn_layer_color_->setStyleSheet(ThemeProject::LayerPanelTheme::LayerColorToggleStyle());
     connect(btn_layer_color_, &QToolButton::toggled, this, &LayerPropertyBar::OnLayerColorToggled);
     lock_row->addWidget(btn_layer_color_);
 
     swatch_main_color_ = new QPushButton(this);
     swatch_main_color_->setFixedSize(18, 18);
-    swatch_main_color_->setToolTip("Cor da Camada (Tons Escuros / Linhas)");
+    swatch_main_color_->setToolTip(UiText::tr("Cor da Camada (Tons Escuros / Linhas)"));
     swatch_main_color_->setCursor(Qt::PointingHandCursor);
     connect(swatch_main_color_, &QPushButton::clicked, this, &LayerPropertyBar::OnPickMainColor);
     lock_row->addWidget(swatch_main_color_);
 
     swatch_sub_color_ = new QPushButton(this);
     swatch_sub_color_->setFixedSize(18, 18);
-    swatch_sub_color_->setToolTip("Sub Cor (Tons Claros / Fundo)");
+    swatch_sub_color_->setToolTip(UiText::tr("Sub Cor (Tons Claros / Fundo)"));
     swatch_sub_color_->setCursor(Qt::PointingHandCursor);
     connect(swatch_sub_color_, &QPushButton::clicked, this, &LayerPropertyBar::OnPickSubColor);
     lock_row->addWidget(swatch_sub_color_);
@@ -149,14 +150,14 @@ void LayerPropertyBar::SetupUI() {
     // Linha 3: efeito de contorno da pasta. Aplica ao grupo inteiro, sem tocar nos pixels.
     auto* border_row = new QHBoxLayout();
     border_row->setSpacing(panel_m.panel_spacing_px);
-    check_border_ = new QCheckBox("Contorno", this);
-    check_border_->setToolTip("Contorno ao redor do que a camada desenha; numa pasta, do conjunto (efeito vivo)");
+    check_border_ = new QCheckBox(UiText::tr("Contorno"), this);
+    check_border_->setToolTip(UiText::tr("Contorno ao redor do que a camada desenha; numa pasta, do conjunto (efeito vivo)"));
     connect(check_border_, &QCheckBox::toggled, this, &LayerPropertyBar::OnBorderToggled);
     border_row->addWidget(check_border_);
 
     swatch_border_color_ = new QPushButton(this);
     swatch_border_color_->setFixedSize(18, 18);
-    swatch_border_color_->setToolTip("Cor da borda");
+    swatch_border_color_->setToolTip(UiText::tr("Cor da borda"));
     swatch_border_color_->setCursor(Qt::PointingHandCursor);
     connect(swatch_border_color_, &QPushButton::clicked, this, &LayerPropertyBar::OnPickBorderColor);
     border_row->addWidget(swatch_border_color_);
@@ -164,13 +165,13 @@ void LayerPropertyBar::SetupUI() {
     slider_border_width_ = new QSlider(Qt::Horizontal, this);
     slider_border_width_->setRange(static_cast<int>(std::ceil(kMinBorderWidthPx)),
                                    static_cast<int>(std::ceil(kMaxBorderWidthPx)));
-    slider_border_width_->setToolTip("Largura da borda (px)");
+    slider_border_width_->setToolTip(UiText::tr("Largura da borda (px)"));
     connect(slider_border_width_, &QSlider::valueChanged, this, &LayerPropertyBar::OnBorderWidthChanged);
     border_row->addWidget(slider_border_width_, 1);
 
     slider_border_hardness_ = new QSlider(Qt::Horizontal, this);
     slider_border_hardness_->setRange(0, 100);
-    slider_border_hardness_->setToolTip("Dureza: 100 = contorno duro; 0 = borda suave");
+    slider_border_hardness_->setToolTip(UiText::tr("Dureza: 100 = contorno duro; 0 = borda suave"));
     connect(slider_border_hardness_, &QSlider::valueChanged, this, &LayerPropertyBar::OnBorderHardnessChanged);
     border_row->addWidget(slider_border_hardness_, 1);
     main_layout->addLayout(border_row);
@@ -199,12 +200,12 @@ void LayerPropertyBar::SyncBlendCombo(const Layer& active) {
     const bool is_folder = active.Type() == LayerType::Folder;
     const int pass_through_at = combo_blend_->findData(kPassThroughFolder);
     if (is_folder && pass_through_at < 0) {
-        combo_blend_->insertItem(0, "Passar através", kPassThroughFolder);
+        combo_blend_->insertItem(0, UiText::tr("Passar através"), kPassThroughFolder);
     } else if (!is_folder && pass_through_at >= 0) {
         combo_blend_->removeItem(pass_through_at);
     }
-    combo_blend_->setToolTip(is_folder ? "Passar através: as camadas da pasta misturam direto com o que está embaixo.\n"
-                                         "Qualquer outro modo compõe a pasta sozinha e mistura o resultado."
+    combo_blend_->setToolTip(is_folder ? UiText::tr("Passar através: as camadas da pasta misturam direto com o que está embaixo.\n"
+                                         "Qualquer outro modo compõe a pasta sozinha e mistura o resultado.")
                                        : QString());
     const bool passes_through = is_folder && !active.IsolatesContent();
     combo_blend_->setCurrentIndex(
@@ -268,7 +269,7 @@ void LayerPropertyBar::SyncActiveLayer(const Layer* active) {
     if (swatch_border_color_) {
         swatch_border_color_->setEnabled(can_outline);
         swatch_border_color_->setStyleSheet(
-            QString("background-color: rgb(%1,%2,%3);")
+            QStringLiteral("background-color: rgb(%1,%2,%3);")
                 .arg(cur_border_color_.r).arg(cur_border_color_.g).arg(cur_border_color_.b));
     }
 }
@@ -301,7 +302,7 @@ void LayerPropertyBar::OnLayerColorToggled(bool checked) {
 
 void LayerPropertyBar::OnPickMainColor() {
     QColor cur(cur_main_color_.r, cur_main_color_.g, cur_main_color_.b);
-    QColor chosen = QColorDialog::getColor(cur, this, "Cor da Camada (Tons Escuros / Linhas)");
+    QColor chosen = QColorDialog::getColor(cur, this, UiText::tr("Cor da Camada (Tons Escuros / Linhas)"));
     if (chosen.isValid()) {
         cur_main_color_ = Color32(chosen.red(), chosen.green(), chosen.blue(), 255);
         UpdateColorSwatches();
@@ -311,7 +312,7 @@ void LayerPropertyBar::OnPickMainColor() {
 
 void LayerPropertyBar::OnPickSubColor() {
     QColor cur(cur_sub_color_.r, cur_sub_color_.g, cur_sub_color_.b);
-    QColor chosen = QColorDialog::getColor(cur, this, "Sub Cor (Tons Claros / Fundo)");
+    QColor chosen = QColorDialog::getColor(cur, this, UiText::tr("Sub Cor (Tons Claros / Fundo)"));
     if (chosen.isValid()) {
         cur_sub_color_ = Color32(chosen.red(), chosen.green(), chosen.blue(), 255);
         UpdateColorSwatches();
@@ -325,7 +326,7 @@ void LayerPropertyBar::OnBorderToggled(bool checked) {
 
 void LayerPropertyBar::OnPickBorderColor() {
     const QColor cur(cur_border_color_.r, cur_border_color_.g, cur_border_color_.b, cur_border_color_.a);
-    const QColor chosen = QColorDialog::getColor(cur, this, "Cor do Contorno do Grupo",
+    const QColor chosen = QColorDialog::getColor(cur, this, UiText::tr("Cor do Contorno do Grupo"),
                                                  QColorDialog::ShowAlphaChannel);
     if (!chosen.isValid()) {
         return;
@@ -335,7 +336,7 @@ void LayerPropertyBar::OnPickBorderColor() {
                                 static_cast<uint8_t>(chosen.blue()),
                                 static_cast<uint8_t>(chosen.alpha()));
     swatch_border_color_->setStyleSheet(
-        QString("background-color: rgb(%1,%2,%3);")
+        QStringLiteral("background-color: rgb(%1,%2,%3);")
             .arg(cur_border_color_.r).arg(cur_border_color_.g).arg(cur_border_color_.b));
     emit borderColorChanged(cur_border_color_);
 }

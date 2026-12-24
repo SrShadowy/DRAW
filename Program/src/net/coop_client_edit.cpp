@@ -4,6 +4,7 @@
 #include "coop_authority.hpp"
 #include "coop_c4_messages.hpp"
 #include "coop_tiles.hpp"
+#include "net_text.hpp"
 
 namespace Draw::Coop {
 
@@ -250,7 +251,7 @@ void CoopClient::HandleCommit(const Frame& frame) {
     const auto commit = DecodeCommit(frame.payload);
     std::optional<AppliedCommit> applied;
     if (!commit || !replica_->BeginCommit(*commit, applied)) {
-        Fail("A sala enviou uma edição inválida.");
+        Fail(NetText::tr("A sala enviou uma edição inválida."));
         return;
     }
     if (applied) {
@@ -262,7 +263,7 @@ void CoopClient::HandleCommitTile(const Frame& frame) {
     const auto tile = DecodeCommitTile(frame.payload);
     std::optional<AppliedCommit> applied;
     if (!tile || !replica_->AddCommitTile(*tile, applied)) {
-        Fail("A sala enviou uma edição inválida.");
+        Fail(NetText::tr("A sala enviou uma edição inválida."));
         return;
     }
     if (applied) {
@@ -273,7 +274,7 @@ void CoopClient::HandleCommitTile(const Frame& frame) {
 void CoopClient::HandleLayerOp(const Frame& frame) {
     const auto op = DecodeLayerOp(frame.payload);
     if (!op || !replica_->ApplyLayerOp(*op)) {
-        Fail("A sala enviou uma edição inválida.");
+        Fail(NetText::tr("A sala enviou uma edição inválida."));
         return;
     }
     emit layersChanged(op->author == my_id_ ? op->layer_id : -1);

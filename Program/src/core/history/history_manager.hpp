@@ -2,6 +2,7 @@
 
 #include "../canvas/canvas.hpp"
 #include "../linework/linework_history.hpp"
+#include "../base/ui_text_mark.hpp"
 #include <chrono>
 #include <vector>
 #include <functional>
@@ -204,7 +205,7 @@ public:
     void RecordCrop(std::shared_ptr<CropCanvasData> crop_data);
     // Também serve ao giro/espelho do documento (F51): o mesmo retrato antes/depois, outro nome.
     void RecordCanvasResize(std::shared_ptr<CropCanvasData> resize_data,
-                            std::string description = "Redimensionar Canvas");
+                            std::string description = DRAW_UI_TEXT("Draw::UiText", "Redimensionar Canvas"));
     // Seleção pura: um passo próprio. Sem mudança de estado, não empilha nada e devolve false.
     bool RecordSelection(Selection before, Selection after, std::string description);
     // Anexa a seleção ao último item (mover/transformar/recortar/redimensionar): o undo daquele

@@ -7,6 +7,7 @@
 #include "layer_thumbnail_service.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
 #include "../common/ui_icons.hpp"
+#include "../common/ui_text.hpp"
 #include <QVBoxLayout>
 #include <iterator>
 #include <QLabel>
@@ -24,10 +25,10 @@ constexpr int kMaskChipSizePx = 26;
 
 QString MaskChipToolTip(const Layer& layer) {
     QString text = layer.PaintsOnMask()
-                       ? QStringLiteral("Pintando na máscara: preto esconde, branco mostra.\nClique: voltar a pintar na camada")
-                       : QStringLiteral("Máscara de camada.\nClique: pintar nela");
-    text += layer.IsMaskActive() ? QStringLiteral("\nShift+clique: desativar") : QStringLiteral("\nShift+clique: ativar (está desativada)");
-    return text + QStringLiteral("\nAlt+clique: ver só a máscara");
+                       ? UiText::tr("Pintando na máscara: preto esconde, branco mostra.\nClique: voltar a pintar na camada")
+                       : UiText::tr("Máscara de camada.\nClique: pintar nela");
+    text += layer.IsMaskActive() ? UiText::tr("\nShift+clique: desativar") : UiText::tr("\nShift+clique: ativar (está desativada)");
+    return text + UiText::tr("\nAlt+clique: ver só a máscara");
 }
 
 int ComputeFolderDepth(const Canvas& canvas, const Layer* layer) {
@@ -43,17 +44,17 @@ int ComputeFolderDepth(const Canvas& canvas, const Layer* layer) {
 
 QString FormatBlendModeName(BlendMode mode) {
     static const char* kModes[] = {
-        "Normal", "Multiplicar", "Tela", "Sobreposição",
-        "Luminosidade", "Sombra", "Cor", "Binário",
-        "Escurecer", "Clarear", "Subexposição", "Superexposição",
-        "Luz Direta", "Luz Suave", "Diferença", "Luz Linear", "Matiz",
-        "Saturação", "Luminância", "Cor mais escura", "Cor mais clara",
-        "Exclusão", "Luz brilhante", "Luz do pino", "Mistura sólida",
-        "Subtrair", "Dividir", "Dissolver"
+        QT_TRANSLATE_NOOP("Draw::UiText", "Normal"), QT_TRANSLATE_NOOP("Draw::UiText", "Multiplicar"), QT_TRANSLATE_NOOP("Draw::UiText", "Tela"), QT_TRANSLATE_NOOP("Draw::UiText", "Sobreposição"),
+        QT_TRANSLATE_NOOP("Draw::UiText", "Luminosidade"), QT_TRANSLATE_NOOP("Draw::UiText", "Sombra"), QT_TRANSLATE_NOOP("Draw::UiText", "Cor"), QT_TRANSLATE_NOOP("Draw::UiText", "Binário"),
+        QT_TRANSLATE_NOOP("Draw::UiText", "Escurecer"), QT_TRANSLATE_NOOP("Draw::UiText", "Clarear"), QT_TRANSLATE_NOOP("Draw::UiText", "Subexposição"), QT_TRANSLATE_NOOP("Draw::UiText", "Superexposição"),
+        QT_TRANSLATE_NOOP("Draw::UiText", "Luz Direta"), QT_TRANSLATE_NOOP("Draw::UiText", "Luz Suave"), QT_TRANSLATE_NOOP("Draw::UiText", "Diferença"), QT_TRANSLATE_NOOP("Draw::UiText", "Luz Linear"), QT_TRANSLATE_NOOP("Draw::UiText", "Matiz"),
+        QT_TRANSLATE_NOOP("Draw::UiText", "Saturação"), QT_TRANSLATE_NOOP("Draw::UiText", "Luminância"), QT_TRANSLATE_NOOP("Draw::UiText", "Cor mais escura"), QT_TRANSLATE_NOOP("Draw::UiText", "Cor mais clara"),
+        QT_TRANSLATE_NOOP("Draw::UiText", "Exclusão"), QT_TRANSLATE_NOOP("Draw::UiText", "Luz brilhante"), QT_TRANSLATE_NOOP("Draw::UiText", "Luz do pino"), QT_TRANSLATE_NOOP("Draw::UiText", "Mistura sólida"),
+        QT_TRANSLATE_NOOP("Draw::UiText", "Subtrair"), QT_TRANSLATE_NOOP("Draw::UiText", "Dividir"), QT_TRANSLATE_NOOP("Draw::UiText", "Dissolver")
     };
     static_assert(std::size(kModes) == static_cast<size_t>(kLastBlendMode) + 1);
     const int mode_idx = static_cast<int>(mode);
-    return (mode_idx >= 0 && mode_idx < static_cast<int>(std::size(kModes))) ? kModes[mode_idx] : "Normal";
+    return (mode_idx >= 0 && mode_idx < static_cast<int>(std::size(kModes))) ? UiText::tr(kModes[mode_idx]) : QString();
 }
 
 } // namespace
@@ -136,7 +137,7 @@ void LayerRowBuilder::BuildLeftButtonsColumn(
     btn_vis->setFixedSize(list_m.layer_btn_w_px, list_m.layer_btn_h_px);
     btn_vis->setIcon(UiIcons::Eye(layer->IsVisible(), 14));
     btn_vis->setIconSize(QSize(14, 14));
-    btn_vis->setToolTip("Visibilidade");
+    btn_vis->setToolTip(UiText::tr("Visibilidade"));
     btn_vis->setStyleSheet(ThemeProject::LayerPanelTheme::MiniIconButtonStyle(true));
     btn_vis->setContextMenuPolicy(Qt::CustomContextMenu);
 
@@ -154,9 +155,9 @@ void LayerRowBuilder::BuildLeftButtonsColumn(
     if (is_active) {
         btn_pen->setIcon(UiIcons::PenNib(14));
         btn_pen->setIconSize(QSize(14, 14));
-        btn_pen->setToolTip("Camada Ativa para Edição");
+        btn_pen->setToolTip(UiText::tr("Camada Ativa para Edição"));
     } else {
-        btn_pen->setToolTip("Clique para Ativar Camada");
+        btn_pen->setToolTip(UiText::tr("Clique para Ativar Camada"));
     }
     btn_pen->setStyleSheet(ThemeProject::LayerPanelTheme::MiniIconButtonStyle(false));
     typed_row->pen_btn = btn_pen;
@@ -201,7 +202,7 @@ void LayerRowBuilder::BuildCenterPreviewColumn(
         btn_fold->setFixedSize(20, list_m.layer_tag_height_px);
         btn_fold->setIcon(UiIcons::FolderArrow(!layer->IsCollapsed(), 14));
         btn_fold->setIconSize(QSize(14, 14));
-        btn_fold->setToolTip(layer->IsCollapsed() ? "Expandir Grupo" : "Recolher Grupo");
+        btn_fold->setToolTip(layer->IsCollapsed() ? UiText::tr("Expandir Grupo") : UiText::tr("Recolher Grupo"));
         btn_fold->setStyleSheet(ThemeProject::LayerPanelTheme::FoldButtonStyle());
         QObject::connect(btn_fold, &QPushButton::clicked, &panel, [&panel, layer]() {
             layer->SetCollapsed(!layer->IsCollapsed());
@@ -217,7 +218,7 @@ void LayerRowBuilder::BuildCenterPreviewColumn(
         btn_clip->setFixedSize(14, list_m.layer_thumb_size_px);
         btn_clip->setIcon(UiIcons::Clipping(true, 14));
         btn_clip->setIconSize(QSize(14, 14));
-        btn_clip->setToolTip("Máscara de Recorte");
+        btn_clip->setToolTip(UiText::tr("Máscara de Recorte"));
         btn_clip->setStyleSheet(ThemeProject::LayerPanelTheme::ClipButtonStyle());
         QObject::connect(btn_clip, &QPushButton::clicked, &panel, [&panel, layer]() {
             layer->SetClippingGroup(!layer->IsClippingGroup());
@@ -252,7 +253,7 @@ void LayerRowBuilder::BuildTextInfoColumn(const Layer* layer, QWidget* row_w, QH
 
     const bool passes_through = layer->Type() == LayerType::Folder && !layer->IsolatesContent();
     const QString subtitle = ThemeProject::LayerPanelTheme::LayerSubtitleHtml(
-        passes_through ? QStringLiteral("Passar através") : FormatBlendModeName(layer->Mode()),
+        passes_through ? UiText::tr("Passar através") : FormatBlendModeName(layer->Mode()),
         static_cast<int>(layer->Opacity() * 100),
         layer->Type() == LayerType::Folder,
         layer->IsClippingGroup()) + owner_html;
@@ -313,7 +314,7 @@ QWidget* LayerRowBuilder::BuildRowWidget(
     tag_bar->setFixedHeight(list_m.layer_tag_height_px);
     tag_bar->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     tag_bar->setStyleSheet(ThemeProject::LayerPanelTheme::ColorTagStyle(col_hex));
-    tag_bar->setToolTip("Etiqueta de Cor");
+    tag_bar->setToolTip(UiText::tr("Etiqueta de Cor"));
     hl->addWidget(tag_bar);
 
     // Draw Coop (§6b): faixa na cor do dono + apelido no subtitulo.
@@ -328,7 +329,7 @@ QWidget* LayerRowBuilder::BuildRowWidget(
         owner_bar->setFixedHeight(list_m.layer_tag_height_px);
         owner_bar->setAttribute(Qt::WA_TransparentForMouseEvents, true);
         owner_bar->setStyleSheet(ThemeProject::LayerPanelTheme::ColorTagStyle(owner_color.name()));
-        owner_bar->setToolTip("Camada de " + owner_nick);
+        owner_bar->setToolTip(UiText::tr("Camada de ") + owner_nick);
         hl->addWidget(owner_bar);
         owner_html = QString(" · <span style='color:%1'><b>%2</b></span>")
                          .arg(owner_color.name(), owner_nick.toHtmlEscaped());
@@ -347,7 +348,7 @@ void LayerRowBuilder::PromptRenameLayer(LayerPanelWidget& panel, Layer* layer) {
     bool ok = false;
     const QString cur = QString::fromStdString(layer->Name());
     const QString name = QInputDialog::getText(
-        &panel, "Renomear Camada", "Novo nome da camada:", QLineEdit::Normal, cur, &ok);
+        &panel, UiText::tr("Renomear Camada"), UiText::tr("Novo nome da camada:"), QLineEdit::Normal, cur, &ok);
     if (ok && !name.trimmed().isEmpty()) {
         const std::string old_name = layer->Name();
         const std::string new_name = name.trimmed().toStdString();

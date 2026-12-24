@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../common/ui_text.hpp"
 #include <QWidget>
 #include <QString>
 #include <QTimer>
@@ -18,7 +19,7 @@ public:
     explicit CanvasBusyOverlay(QWidget* parent = nullptr);
     ~CanvasBusyOverlay() override = default;
 
-    void ShowBusy(const QString& text = "Aplicando...",
+    void ShowBusy(const QString& text = UiText::tr("Aplicando..."),
                   BusySource source = BusySource::General);
     void ShowProgress(const QString& text, int percent,
                       BusyTone tone = BusyTone::Info,
@@ -51,7 +52,7 @@ private:
     int progress_percent_ = -1;
     BusyTone tone_ = BusyTone::Info;
     BusySource source_ = BusySource::General;
-    QString text_ = "Aplicando...";
+    QString text_ = UiText::tr("Aplicando...");
     int angle_deg_ = 0;
     QTimer timer_;
     QTimer auto_hide_timer_;

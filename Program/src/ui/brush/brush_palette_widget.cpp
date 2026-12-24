@@ -7,6 +7,8 @@
 #include "brush_editor_dialog.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../../brush/brush_manager.hpp"
+#include "../common/ui_text.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QDir>
@@ -37,18 +39,18 @@ void BrushPaletteWidget::SetupUI() {
     head_l->addWidget(lbl_title_);
     head_l->addStretch();
 
-    btn_create_brush_ = new QPushButton("+ Pincel", this);
+    btn_create_brush_ = new QPushButton(UiText::tr("+ Pincel"), this);
     btn_create_brush_->setFixedHeight(18);
-    btn_create_brush_->setToolTip("Criar novo pincel com imagem de ponta personalizada");
+    btn_create_brush_->setToolTip(UiText::tr("Criar novo pincel com imagem de ponta personalizada"));
     btn_create_brush_->setStyleSheet(ThemeProject::ToolPanelTheme::CreateBrushButtonStyle());
     connect(btn_create_brush_, &QPushButton::clicked, this, &BrushPaletteWidget::OnCreateBrushClicked);
     head_l->addWidget(btn_create_brush_);
 
-    btn_import_brushes_ = new QPushButton("Importar", this);
+    btn_import_brushes_ = new QPushButton(UiText::tr("Importar"), this);
     btn_import_brushes_->setObjectName(QStringLiteral("brushPaletteImportBrushes"));
     btn_import_brushes_->setFixedHeight(btn_create_brush_->maximumHeight());
     btn_import_brushes_->setToolTip(
-        "Importar pincéis do Photoshop (.abr), GIMP/Krita (.gbr, .gih) e do Krita (.kpp, .bundle)");
+        UiText::tr("Importar pincéis do Photoshop (.abr), GIMP/Krita (.gbr, .gih) e do Krita (.kpp, .bundle)"));
     btn_import_brushes_->setStyleSheet(ThemeProject::ToolPanelTheme::CreateBrushButtonStyle());
     connect(btn_import_brushes_, &QPushButton::clicked, this, &BrushPaletteWidget::OnImportBrushesClicked);
     head_l->addWidget(btn_import_brushes_);
@@ -97,8 +99,8 @@ void BrushPaletteWidget::SetGridStretch(bool stretch) {
 void BrushPaletteWidget::UpdateHeaderTitle() {
     if (lbl_title_) {
         const List list = ShownList();
-        lbl_title_->setText(list == List::Favorites ? QStringLiteral("Favoritos")
-                            : list == List::Recent  ? QStringLiteral("Usados recentemente")
+        lbl_title_->setText(list == List::Favorites ? UiText::tr("Favoritos")
+                            : list == List::Recent  ? UiText::tr("Usados recentemente")
                                                     : GetCategoryTitle(current_category_));
     }
     if (btn_create_brush_) {
@@ -236,7 +238,7 @@ void BrushPaletteWidget::OnCreateBrushClicked() {
     const size_t next_idx = BrushManager::Instance().PresetCount() + 1;
     new_preset.id = "user_brush_" + std::to_string(next_idx) + "_" +
                     std::to_string(std::chrono::system_clock::now().time_since_epoch().count());
-    new_preset.name = "Novo Pincel " + std::to_string(next_idx);
+    new_preset.name = TranslateUiText("Draw::UiText", "Novo Pincel ") + std::to_string(next_idx);
     // F40: o pincel novo nasce na sub-ferramenta que o usuário está vendo.
     if (IsPresetPlatformCategory(current_category_)) {
         new_preset.tool_category = current_category_;
@@ -259,12 +261,12 @@ void BrushPaletteWidget::OnCreateBrushClicked() {
 // SPEC-005/006: pontas de .abr, .gbr, .gih, .kpp e .bundle viram presets "Custom" (a ponta fica no pincel).
 void BrushPaletteWidget::OnImportBrushesClicked() {
     const QString path = QFileDialog::getOpenFileName(
-        this, "Importar Pincéis", "", BrushImportFileFilter());
+        this, UiText::tr("Importar Pincéis"), "", BrushImportFileFilter());
     if (path.isEmpty()) return;
 
     BrushImportReport report = ImportBrushFile(path);
     if (!report.ok) {
-        QMessageBox::warning(this, "Importar Pincéis", "Nenhum pincel importado.\n" + report.error);
+        QMessageBox::warning(this, UiText::tr("Importar Pincéis"), UiText::tr("Nenhum pincel importado.\n") + report.error);
         return;
     }
 
@@ -276,26 +278,26 @@ void BrushPaletteWidget::OnImportBrushesClicked() {
     SelectPreset(static_cast<int>(first_new));   // importados ficam em Brush, como antes
     emit presetsChanged();
 
-    QString summary = QString("%1 pincel(is) importado(s).").arg(report.presets.size());
+    QString summary = UiText::tr("%1 pincel(is) importado(s).").arg(report.presets.size());
     if (report.skipped_computed > 0) {
-        summary += QString("\n%1 pincel(is) computado(s) ignorado(s): não têm ponta de imagem.")
+        summary += UiText::tr("\n%1 pincel(is) computado(s) ignorado(s): não têm ponta de imagem.")
                        .arg(report.skipped_computed);
     }
     if (report.skipped_invalid > 0) {
-        summary += QString("\n%1 ponta(s) corrompida(s) ignorada(s).").arg(report.skipped_invalid);
+        summary += UiText::tr("\n%1 ponta(s) corrompida(s) ignorada(s).").arg(report.skipped_invalid);
     }
     const int gradients = add_gradients_ ? add_gradients_(report.gradients) : 0;   // F55
     if (gradients > 0) {
-        summary += QString("\n%1 degradê(s) adicionado(s) à ferramenta Gradiente.").arg(gradients);
+        summary += UiText::tr("\n%1 degradê(s) adicionado(s) à ferramenta Gradiente.").arg(gradients);
     }
     if (lost_shortcuts > 0) {
-        summary += QString("\n%1 pincel(is) sem o atalho de teclado: a tecla já está em uso.")
+        summary += UiText::tr("\n%1 pincel(is) sem o atalho de teclado: a tecla já está em uso.")
                        .arg(lost_shortcuts);
     }
     if (!report.error.isEmpty()) {
         summary += "\n" + report.error;
     }
-    QMessageBox::information(this, "Importar Pincéis", summary);
+    QMessageBox::information(this, UiText::tr("Importar Pincéis"), summary);
 }
 
 // F34f: um só caminho para editar um preset existente (menu da paleta e menu do atalho da barra).
@@ -332,15 +334,15 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
     QMenu menu(this);
     menu.setStyleSheet(ThemeProject::ToolPanelTheme::ContextMenuStyle());
 
-    menu.addAction("Novo Pincel...", this, &BrushPaletteWidget::OnCreateBrushClicked);
-    menu.addAction("Importar Pincéis (.drawbrush, .drawbrushes, .abr, .gbr, .gih, .kpp, .bundle)...", this,
+    menu.addAction(UiText::tr("Novo Pincel..."), this, &BrushPaletteWidget::OnCreateBrushClicked);
+    menu.addAction(UiText::tr("Importar Pincéis (.drawbrush, .drawbrushes, .abr, .gbr, .gih, .kpp, .bundle)..."), this,
                    &BrushPaletteWidget::OnImportBrushesClicked);
-    menu.addAction("Exportar Pincéis Personalizados (.drawbrushes)...", this,
+    menu.addAction(UiText::tr("Exportar Pincéis Personalizados (.drawbrushes)..."), this,
                    [this]() {
                        ExportCustomBrushPackInteractive(this, own_gradients_ ? own_gradients_() : std::vector<GradientPreset>{});
                    });
 
-    QAction* show_preview = menu.addAction("Mostrar Prévia do Pincel", this, &BrushPaletteWidget::SetPreviewShown);
+    QAction* show_preview = menu.addAction(UiText::tr("Mostrar Prévia do Pincel"), this, &BrushPaletteWidget::SetPreviewShown);
     show_preview->setCheckable(true);
     show_preview->setChecked(preview_shown_);
 
@@ -348,10 +350,10 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
         const auto* preset = BrushManager::Instance().GetPreset(preset_idx);
         if (preset) {
             menu.addSeparator();
-            menu.addAction("Configurações do Pincel...", this,
+            menu.addAction(UiText::tr("Configurações do Pincel..."), this,
                            [this, preset_idx]() { OpenPresetEditor(preset_idx); });
 
-            menu.addAction("Duplicar Pincel", this, [this, preset_idx]() {
+            menu.addAction(UiText::tr("Duplicar Pincel"), this, [this, preset_idx]() {
                 const size_t new_idx =
                     BrushManager::Instance().DuplicatePreset(static_cast<size_t>(preset_idx));
                 SelectPreset(static_cast<int>(new_idx));
@@ -360,10 +362,10 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
 
             AddFavoriteAction(menu, *preset);
 
-            menu.addAction("Exportar Pincel (.drawbrush)...", this,
+            menu.addAction(UiText::tr("Exportar Pincel (.drawbrush)..."), this,
                            [this, preset]() { ExportBrushFileInteractive(this, *preset); });
 
-            menu.addAction("Excluir Pincel", this, [this, preset_idx]() {
+            menu.addAction(UiText::tr("Excluir Pincel"), this, [this, preset_idx]() {
                 const int active_before = active_preset_idx_;
                 BrushManager::Instance().RemovePreset(preset_idx);
                 if (active_before == preset_idx) {

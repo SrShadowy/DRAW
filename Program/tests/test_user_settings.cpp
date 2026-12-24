@@ -74,6 +74,8 @@ void TestRoundTrip() {
     in.color_picker.loupe = false;
     in.input.use_wintab = true;   // F59: opção de leitura da mesa
     in.input.stroke_queue = false;   // fila do traço pesado desligada (o padrão é ligada)
+    in.language = UiLanguage::English;
+    in.gradients.presets.push_back(in.gradients.active);   // o idioma fica depois deste bloco
     in.input.stroke_worker = true;   // pincelada em segundo plano (experimental; o padrão é desligada)
     assert(UserSettingsIO::Save(path, in));
 
@@ -97,6 +99,15 @@ void TestRoundTrip() {
     assert(out.input.use_wintab == in.input.use_wintab);
     assert(out.input.stroke_queue == in.input.stroke_queue);
     assert(out.input.stroke_worker == in.input.stroke_worker);
+    assert(out.language == in.language);
+    assert(out.gradients == in.gradients);
+
+    // Sem degradê guardado, o bloco dele não existe e o idioma ainda é achado.
+    in.gradients = GradientLibrary{};
+    assert(UserSettingsIO::Save(path, in));
+    UserSettings alone;
+    assert(UserSettingsIO::Load(path, alone));
+    assert(alone.language == UiLanguage::English);
 }
 
 // Teste 2 — arquivo ausente => padroes de fabrica (Load false, sem tocar no out).
@@ -120,6 +131,7 @@ void TestDefaultsWhenMissing() {
     assert(defaults.gpu_device.device_id.empty());
     assert(defaults.color_picker.wheel_shape == kDefaultColorWheelShape);
     assert(defaults.color_picker.loupe);
+    assert(defaults.language == UiLanguage::Unset);
 }
 
 // Teste 3 — Sanitize traz para a faixa (nao descarta o arquivo) e trunca textos.

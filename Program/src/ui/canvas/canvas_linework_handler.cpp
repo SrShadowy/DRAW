@@ -1,6 +1,7 @@
 #include "canvas_linework_handler.hpp"
 #include "canvas_render_handler.hpp"
 #include "canvas_widget.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <algorithm>
 #include <optional>
 #include <utility>
@@ -100,7 +101,7 @@ public:
         auto nodes = BuildNodesFromFreehand(st.freehand, st.weight_px, w.brush_engine_.ActiveColor(),
                                             ScreenToCanvasDistance(w, kFreehandSimplifyPx));
         st.freehand.clear();
-        CommitNewStroke(w, std::move(nodes), LineworkInterpolation::Smooth, "Linework: Pen");
+        CommitNewStroke(w, std::move(nodes), LineworkInterpolation::Smooth, DRAW_UI_TEXT("Draw::UiText", "Linework: Pen"));
     }
 
     // ---- Curve / Line ----
@@ -125,7 +126,7 @@ public:
             const bool line = (w.active_tool_id_ == ToolId::LineworkLine);
             CommitNewStroke(w, std::move(nodes),
                             line ? LineworkInterpolation::Linear : LineworkInterpolation::Smooth,
-                            line ? "Linework: Line" : "Linework: Curve");
+                            line ? DRAW_UI_TEXT("Draw::UiText", "Linework: Line") : DRAW_UI_TEXT("Draw::UiText", "Linework: Curve"));
         }
         w.update();
         return true;
@@ -144,7 +145,7 @@ public:
             return;
         }
         st.drag_tx = std::make_unique<DocumentTransaction>(
-            w.BeginTransaction(w.active_tool_id_ == ToolId::LineworkEdit ? "Linework: Edit" : "Linework: Pressure"));
+            w.BeginTransaction(w.active_tool_id_ == ToolId::LineworkEdit ? DRAW_UI_TEXT("Draw::UiText", "Linework: Edit") : DRAW_UI_TEXT("Draw::UiText", "Linework: Pressure")));
         st.drag_stroke = hit->stroke;
         st.drag_node = hit->node;
         st.drag_start_screen_x = ev.screen_pos.x;
@@ -154,7 +155,7 @@ public:
     static void DeleteNode(CanvasWidget& w, Layer& layer, const NodeHit& hit) {
         LineworkStroke stroke = *layer.Linework()->FindStroke(hit.stroke);
         stroke.nodes.erase(stroke.nodes.begin() + static_cast<std::ptrdiff_t>(hit.node));
-        auto tx = w.BeginTransaction("Linework: apagar nó");
+        auto tx = w.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Linework: apagar nó"));
         const RectI dirty = (stroke.nodes.size() < kMinNodesForStroke)
             ? tx.RemoveLineworkStroke(layer.Id(), hit.stroke)
             : tx.ReplaceLineworkStroke(layer.Id(), hit.stroke, std::move(stroke));
@@ -230,9 +231,9 @@ public:
 
     static const char* StrokeBrushDescription(ToolId tool) {
         if (tool == ToolId::LineworkEraser) {
-            return "Linework: Eraser";
+            return DRAW_UI_TEXT("Draw::UiText", "Linework: Eraser");
         }
-        return (tool == ToolId::LineworkWeight) ? "Linework: Weight" : "Linework: Color";
+        return (tool == ToolId::LineworkWeight) ? DRAW_UI_TEXT("Draw::UiText", "Linework: Weight") : DRAW_UI_TEXT("Draw::UiText", "Linework: Color");
     }
 
     static void EndDrag(CanvasWidget& w) {

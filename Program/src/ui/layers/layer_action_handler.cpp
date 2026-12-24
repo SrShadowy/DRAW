@@ -1,6 +1,7 @@
 #include "layer_action_handler.hpp"
 #include "layer_panel_widget.hpp"
 #include "../../render/layer_merge.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 
 namespace Draw {
 
@@ -20,7 +21,7 @@ void LayerActionHandler::NewLayer(LayerPanelWidget& panel, Canvas& canvas, Histo
         }
     }
 
-    const std::string prefix = (type == LayerType::VectorLinework) ? "Linework " : "Camada ";
+    const std::string prefix = (type == LayerType::VectorLinework) ? "Linework " : TranslateUiText("Draw::UiText", "Camada ");
     auto layer = std::make_shared<Layer>(prefix + std::to_string(canvas.LayerCount() + 1), type);
     layer->SetId(canvas.NextLayerId());
     if (parent_id != 0) {
@@ -42,7 +43,7 @@ void LayerActionHandler::AddFolder(LayerPanelWidget& panel, Canvas& canvas, Hist
         insert_idx = canvas.LayerCount();
     }
     auto folder = std::make_shared<Layer>(
-        "Grupo " + std::to_string(canvas.LayerCount() + 1), LayerType::Folder);
+        TranslateUiText("Draw::UiText", "Grupo ") + std::to_string(canvas.LayerCount() + 1), LayerType::Folder);
     folder->SetId(canvas.NextLayerId());
     canvas.InsertLayer(insert_idx, folder);
     if (history) {

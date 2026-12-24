@@ -2,6 +2,7 @@
 #include "canvas_busy_overlay.hpp"
 #include "canvas_stroke_handler.hpp"
 #include "canvas_widget.hpp"
+#include "../common/ui_text.hpp"
 #include <QApplication>
 #include <QKeyEvent>
 #include <QSinglePointEvent>
@@ -67,7 +68,7 @@ CanvasStrokeJob::CanvasStrokeJob(CanvasWidget& widget) : QObject(&widget), widge
     notice_timer.callOnTimeout(this, [this]() {
         CanvasBusyOverlay* overlay = widget_.BusyOverlay();
         if (worker.HasPending() && !worker.StrokeOpen() && overlay && !overlay->IsBusy()) {
-            overlay->ShowBusy(QStringLiteral("Aplicando pincelada…"), BusySource::Stroke);
+            overlay->ShowBusy(UiText::tr("Aplicando pincelada…"), BusySource::Stroke);
         }
     });
     reveal_timer.setInterval(kRevealIntervalMs);

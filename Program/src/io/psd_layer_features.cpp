@@ -1,5 +1,6 @@
 #include "psd_layer_features.hpp"
 #include "psd_layer_parser.hpp"
+#include "../core/base/ui_text_mark.hpp"
 #include <algorithm>
 #include <string_view>
 
@@ -40,13 +41,13 @@ bool HasEnabledEffect(BigEndianCursor block) noexcept {
 
 const char* PsdUnsupportedFeature(const uint8_t key[4], BigEndianCursor block) noexcept {
     if (IsOneOf(key, kAdjustmentKeys)) {
-        return "camada de ajuste";
+        return DRAW_UI_TEXT("Draw::UiText", "camada de ajuste");
     }
     if (IsOneOf(key, kFillKeys)) {
-        return "camada de preenchimento";
+        return DRAW_UI_TEXT("Draw::UiText", "camada de preenchimento");
     }
     if ((PsdTagEquals(key, "lfx2") || PsdTagEquals(key, "lmfx")) && HasActiveEffects(block)) {
-        return "efeitos de camada";
+        return DRAW_UI_TEXT("Draw::UiText", "efeitos de camada");
     }
     return nullptr;
 }

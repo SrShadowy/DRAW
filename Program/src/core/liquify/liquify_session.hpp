@@ -5,6 +5,7 @@
 #include "liquify_warp.hpp"
 #include "../canvas/canvas.hpp"
 #include "../history/history_manager.hpp"
+#include "../base/ui_text_mark.hpp"
 #include <cstddef>
 #include <unordered_map>
 #include <unordered_set>
@@ -13,7 +14,7 @@
 
 namespace Draw {
 
-inline constexpr char kLiquifyHistoryName[] = "Liquify";
+inline constexpr char kLiquifyHistoryName[] = DRAW_UI_TEXT("Draw::UiText", "Liquify");
 // Quantos gestos a sessão consegue desfazer um a um (guarda o campo de antes de cada um).
 inline constexpr size_t kLiquifyGestureUndoLimit = 32;
 

@@ -1,6 +1,7 @@
 #include "about_dialog.hpp"
 #include "ui_about_dialog.h"
 #include "../theme/project/about_modal_theme.hpp"
+#include "../common/ui_text.hpp"
 #include <QGuiApplication>
 #include <QPushButton>
 #include <QStackedWidget>
@@ -45,7 +46,7 @@ QString DetectSimdInfo() {
 #elif defined(__ARM_NEON)
     active_simd = "ARM NEON";
 #else
-    active_simd = "x86-64 Padrão";
+    active_simd = UiText::tr("x86-64 Padrão");
 #endif
 
 #if (defined(__i386__) || defined(__x86_64__)) && (defined(__GNUC__) || defined(__clang__))
@@ -61,7 +62,7 @@ QString DetectSimdInfo() {
     }
 
     if (!hw_simd.isEmpty() && hw_simd != active_simd && active_simd != "AVX2" && active_simd != "AVX-512") {
-        active_simd += QString(" (Hardware: %1)").arg(hw_simd);
+        active_simd += UiText::tr(" (Hardware: %1)").arg(hw_simd);
     }
 #endif
 
@@ -70,10 +71,10 @@ QString DetectSimdInfo() {
 
 QString DetectThreadInfo() {
 #ifdef _OPENMP
-    return QString(" • OpenMP (%1 threads)").arg(omp_get_max_threads());
+    return UiText::tr(" • OpenMP (%1 threads)").arg(omp_get_max_threads());
 #else
     const unsigned int hw = std::thread::hardware_concurrency();
-    return QString(" • %1 threads").arg(hw > 0 ? static_cast<int>(hw) : 1);
+    return UiText::tr(" • %1 threads").arg(hw > 0 ? static_cast<int>(hw) : 1);
 #endif
 }
 
@@ -105,7 +106,7 @@ AboutDialog::~AboutDialog() {
 }
 
 void AboutDialog::SetupProgramUi() {
-    setWindowTitle("Sobre o DRAW");
+    setWindowTitle(UiText::tr("Sobre o DRAW"));
     setFixedSize(500, 360);
 
     const auto& m = Theme::Active().metrics.modal;
@@ -119,11 +120,11 @@ void AboutDialog::SetupProgramUi() {
     ui->lblDescription->setStyleSheet(ThemeProject::AboutModalTheme::BodyLabelStyle());
 
     const QString platform_name = QGuiApplication::platformName();
-    ui->lblVersion->setText(QString("Versão %1 (64-bit • %2 • Qt %3)")
+    ui->lblVersion->setText(UiText::tr("Versão %1 (64-bit • %2 • Qt %3)")
                                 .arg(QString::fromLatin1(DRAW_APP_VERSION),
                                      platform_name.isEmpty() ? "Desktop" : platform_name,
                                      qVersion()));
-    ui->lblDescription->setText(QString(
+    ui->lblDescription->setText(UiText::tr(
         "Software de desenho e pintura digital projetado com foco em leveza, "
         "fluidez e estabilização precisa de traço.<br><br>"
         "<b>Principais Características:</b><br>"
@@ -137,7 +138,7 @@ void AboutDialog::SetupProgramUi() {
 }
 
 void AboutDialog::SetupSumiUi() {
-    setWindowTitle("Sobre a Sumi (Mascote Oficial)");
+    setWindowTitle(UiText::tr("Sobre a Sumi (Mascote Oficial)"));
     resize(kSumiDialogWidth, kSumiDialogHeight);
 
     const auto& m = Theme::Active().metrics.modal;
@@ -152,7 +153,7 @@ void AboutDialog::SetupSumiUi() {
     ui->lblSubtitle->setStyleSheet(ThemeProject::AboutModalTheme::SubtitleLabelStyle());
     ui->lblBio->setStyleSheet(ThemeProject::AboutModalTheme::BioLabelStyle());
     ui->lblBio->setText(
-        "<b>Origem do Nome:</b><br>"
+        UiText::tr("<b>Origem do Nome:</b><br>"
         "Em japonês, <i>Sumi</i> (墨) significa <b>tinta nanquim tradicional</b>, "
         "a raiz histórica da pintura <i>Sumi-ê</i> (墨絵) e da caligrafia clássica.<br><br>"
         "<b>Ficha Técnica Canônica:</b><br>"
@@ -162,12 +163,12 @@ void AboutDialog::SetupSumiUi() {
         "• <b>Gosta de:</b> Desenhar, café quentinho, artes, pinups, splash arts e doces.<br>"
         "• <b>Personalidade:</b> Gentil, meiga, madura e espontânea — a presença carinhosa que apoia o artista dia e noite.<br>"
         "• <b>Estilo:</b> Suéter de gola alta creme aconchegante, avental de pintura bege clássico, saia plissada e presilha de ponta de pena/nanquim.<br><br>"
-        "<i>\"Vamos criar algo incrível juntos?\"</i>");
+        "<i>\"Vamos criar algo incrível juntos?\"</i>"));
     ui->pages->setCurrentWidget(ui->sumiPage);
 }
 
 void AboutDialog::SetupCreditsUi() {
-    setWindowTitle("Créditos");
+    setWindowTitle(UiText::tr("Créditos"));
     setFixedSize(440, 350);
 
     const auto& m = Theme::Active().metrics.modal;
@@ -178,8 +179,7 @@ void AboutDialog::SetupCreditsUi() {
 
     ui->lblCreditsTitle->setStyleSheet(ThemeProject::AboutModalTheme::TitleLabelStyle());
     ui->lblCredits->setStyleSheet(ThemeProject::AboutModalTheme::CreditsLabelStyle());
-    ui->lblCredits->setText(QString(
-        "<b>Desenvolvimento & Engenharia:</b><br>"
+    ui->lblCredits->setText(UiText::tr("<b>Desenvolvimento & Engenharia:</b><br>"
         "Projeto DRAW Tiny Software? Talvez, mas definitivamente: SrShadowy.<br><br>"
         "<b>Design da Mascote Sumi (墨):</b><br>"
         "SrShadowy.<br><br>"

@@ -1,6 +1,7 @@
 #include "layer_batch_actions.hpp"
 #include "layer_panel_widget.hpp"
 #include "layer_property_bar.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <cmath>
 
 namespace Draw {
@@ -279,7 +280,7 @@ void LayerBatchActions::DuplicateLayers(LayerPanelWidget& panel, Canvas& canvas,
         }
 
         auto clone = src->Clone();
-        clone->SetName(src->Name() + " (cópia)");
+        clone->SetName(src->Name() + TranslateUiText("Draw::UiText", " (cópia)"));
         clone->SetId(canvas.NextLayerId());
         size_t insert_idx = static_cast<size_t>(cur_idx) + 1;
         canvas.InsertLayer(insert_idx, clone);

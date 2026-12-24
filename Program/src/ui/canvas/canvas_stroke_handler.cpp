@@ -7,6 +7,7 @@
 #include "canvas_widget.hpp"
 #include "../tool_panels/tool_palette.hpp"
 #include "../../core/base/tool_category.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <cmath>
 #include <algorithm>
 #include <chrono>
@@ -190,7 +191,7 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
         const double t = static_cast<double>(i) / steps;
         path.push_back(Vec2(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t));
     }
-    DrawPath(w, path, "Linha Reta");
+    DrawPath(w, path, DRAW_UI_TEXT("Draw::UiText", "Linha Reta"));
 }
 
 void CanvasStrokeHandler::DrawPath(CanvasWidget& w, std::span<const Vec2> path, const char* name,

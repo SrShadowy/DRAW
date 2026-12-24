@@ -6,6 +6,8 @@
 #include "brush_preset_drag.hpp"
 #include "../theme/theme.hpp"
 #include "../../brush/brush_manager.hpp"
+#include "../common/ui_text.hpp"
+#include "brush_display_name.hpp"
 
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -27,9 +29,13 @@ constexpr int kTagFilterMinChars = 8;   // tag longa não alarga o painel inteir
 
 // F40: dica com o nome inteiro e as tags (o rótulo da célula pode ser cortado pela largura).
 QString PresetTooltip(const BrushPreset& preset) {
-    QString text = QString::fromStdString(preset.name);
+    QString text = BrushDisplayName(preset);
     if (!preset.tags.empty()) {
-        text += "\nTags: " + QString::fromStdString(JoinBrushTags(preset.tags));
+        QStringList tags;
+        for (const std::string& tag : preset.tags) {
+            tags << UiText::FromEngine(tag);
+        }
+        text += UiText::tr("\nTags: ") + tags.join(", ");
     }
     return text;
 }
@@ -44,7 +50,7 @@ void BrushPaletteWidget::SetupFilterBar(QVBoxLayout* layout) {
 
     edit_search_ = new QLineEdit(this);
     edit_search_->setObjectName(QStringLiteral("brushPaletteSearch"));
-    edit_search_->setPlaceholderText(QStringLiteral("Buscar pincel ou tag..."));
+    edit_search_->setPlaceholderText(UiText::tr("Buscar pincel ou tag..."));
     edit_search_->setClearButtonEnabled(true);
     // Mínimo, não altura fixa: o tema define fonte e preenchimento vertical, e a altura fixa de
     // 18 px cortava o texto da busca. Assim o campo cresce até o tamanho natural do tema.
@@ -56,7 +62,7 @@ void BrushPaletteWidget::SetupFilterBar(QVBoxLayout* layout) {
     combo_tag_->setMinimumHeight(kMinFilterBarHeightPx);
     combo_tag_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     combo_tag_->setMinimumContentsLength(kTagFilterMinChars);
-    combo_tag_->setToolTip(QStringLiteral("Favoritos, usados recentemente ou os pincéis que têm uma tag"));
+    combo_tag_->setToolTip(UiText::tr("Favoritos, usados recentemente ou os pincéis que têm uma tag"));
     row->addWidget(combo_tag_);
 
     layout->addLayout(row);
@@ -89,10 +95,10 @@ void BrushPaletteWidget::RefreshTagList() {
     const List list = ShownList();
     const QSignalBlocker blocker(combo_tag_);
     combo_tag_->clear();
-    combo_tag_->addItem(QStringLiteral("Todas as tags"), QString());
+    combo_tag_->addItem(UiText::tr("Todas as tags"), QString());
     AddListItems();
     for (const QString& tag : tags) {
-        combo_tag_->addItem(tag, tag);
+        combo_tag_->addItem(UiText::FromEngine(tag.toStdString()), tag);
     }
     const int index = list != List::Topic ? static_cast<int>(list) : combo_tag_->findData(current);
     combo_tag_->setCurrentIndex(index >= 0 ? index : 0);
@@ -109,7 +115,7 @@ BrushCellWidget::Content PresetContent(const BrushPreset& preset, int index) {
     BrushCellWidget::Content content;
     content.tool_id = ToolId::Brush;
     content.preset_idx = index;
-    content.display_name = QString::fromStdString(preset.name);
+    content.display_name = BrushDisplayName(preset);
     content.icon = BrushIconFactory::GetPresetIcon(preset);
     content.preset_id = BrushPresetKey(preset);
     content.tooltip = PresetTooltip(preset);

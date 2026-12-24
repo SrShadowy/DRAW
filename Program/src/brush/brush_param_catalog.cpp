@@ -1,4 +1,5 @@
 #include "brush_param_catalog.hpp"
+#include "../core/base/ui_text_mark.hpp"
 
 #include <algorithm>
 #include <array>
@@ -125,11 +126,11 @@ constexpr double kMaxTextureOffset = kMaxTextureDimension - 1;   // a textura re
 
 // Nomes das escolhas (os mesmos que o painel e o diálogo antigo mostravam).
 constexpr std::array<std::string_view, 8> kModeNames = {
-    "Cor Normal / Caneta", "Pincel Misturador", "Aquarela Úmida", "Marcador Translúcido",
-    "Linha Binária", "Borracha", "Desfoque", "Borrão / Smudge"};
-constexpr std::array<std::string_view, 3> kMixNames = {"Normal", "Perceptual", "Pigmento (tinta)"};
-constexpr std::array<std::string_view, 2> kTextureModeNames = {"Multiplicar", "Subtrair"};
-constexpr std::array<std::string_view, 2> kFrameOrderNames = {"Aleatória", "Em sequência"};
+    DRAW_UI_TEXT("Draw::UiText", "Cor Normal / Caneta"), DRAW_UI_TEXT("Draw::UiText", "Pincel Misturador"), DRAW_UI_TEXT("Draw::UiText", "Aquarela Úmida"), DRAW_UI_TEXT("Draw::UiText", "Marcador Translúcido"),
+    DRAW_UI_TEXT("Draw::UiText", "Linha Binária"), DRAW_UI_TEXT("Draw::UiText", "Borracha"), DRAW_UI_TEXT("Draw::UiText", "Desfoque"), DRAW_UI_TEXT("Draw::UiText", "Borrão / Smudge")};
+constexpr std::array<std::string_view, 3> kMixNames = {DRAW_UI_TEXT("Draw::UiText", "Normal"), DRAW_UI_TEXT("Draw::UiText", "Perceptual"), DRAW_UI_TEXT("Draw::UiText", "Pigmento (tinta)")};
+constexpr std::array<std::string_view, 2> kTextureModeNames = {DRAW_UI_TEXT("Draw::UiText", "Multiplicar"), DRAW_UI_TEXT("Draw::UiText", "Subtrair")};
+constexpr std::array<std::string_view, 2> kFrameOrderNames = {DRAW_UI_TEXT("Draw::UiText", "Aleatória"), DRAW_UI_TEXT("Draw::UiText", "Em sequência")};
 static_assert(kModeNames.size() == static_cast<size_t>(BrushPaintMode::Smudge) + 1);
 static_assert(kMixNames.size() == static_cast<size_t>(ColorMixMode::Pigment) + 1);
 static_assert(kTextureModeNames.size() == static_cast<size_t>(BrushTextureMode::Subtract) + 1);
@@ -166,134 +167,134 @@ using BP = BrushParams;
 // Fonte única. As chaves `id` são as do JSON antigo (algumas diferem do nome do campo: "min_size",
 // "blend", "tip_angle", "rotation_jitter", "texture_min_strength").
 constexpr std::array<Entry, kBrushParamCount> kEntries = {{
-    {P::Mode, "mode", "Modo", G::Basic, K::Choice, 0, kMaxPaintMode, kAllBrushModes, kStoreAll,
+    {P::Mode, "mode", DRAW_UI_TEXT("Draw::UiText", "Modo"), G::Basic, K::Choice, 0, kMaxPaintMode, kAllBrushModes, kStoreAll,
      &GetChoice<BrushPaintMode, &BP::mode>, &SetChoice<BrushPaintMode, &BP::mode>},
-    {P::Size, "size", "Tamanho", G::Pressure, K::Real, kMinBrushSizePx, kMaxBrushSizePx, kAllBrushModes,
+    {P::Size, "size", DRAW_UI_TEXT("Draw::UiText", "Tamanho"), G::Pressure, K::Real, kMinBrushSizePx, kMaxBrushSizePx, kAllBrushModes,
      kStoreAll, &GetReal<&BP::size>, &SetReal<&BP::size>},
-    {P::MinSize, "min_size", "Tamanho Mínimo", G::Pressure, K::Real, kUnitMin, kUnitMax, kAllBrushModes,
+    {P::MinSize, "min_size", DRAW_UI_TEXT("Draw::UiText", "Tamanho Mínimo"), G::Pressure, K::Real, kUnitMin, kUnitMax, kAllBrushModes,
      kStoreAll, &GetReal<&BP::min_size_ratio>, &SetReal<&BP::min_size_ratio>},
-    {P::Density, "density", "Densidade / Tinta", G::Pressure, K::Real, kUnitMin, kUnitMax, kAllBrushModes,
+    {P::Density, "density", DRAW_UI_TEXT("Draw::UiText", "Densidade / Tinta"), G::Pressure, K::Real, kUnitMin, kUnitMax, kAllBrushModes,
      kStoreAll, &GetReal<&BP::density>, &SetReal<&BP::density>},
-    {P::MinDensity, "min_density", "Densidade Mínima", G::Pressure, K::Real, kUnitMin, kUnitMax,
+    {P::MinDensity, "min_density", DRAW_UI_TEXT("Draw::UiText", "Densidade Mínima"), G::Pressure, K::Real, kUnitMin, kUnitMax,
      kAllBrushModes, kStoreAll, &GetReal<&BP::min_density_ratio>, &SetReal<&BP::min_density_ratio>},
-    {P::Hardness, "hardness", "Dureza da Borda", G::Tip, K::Real, kUnitMin, kUnitMax, kAllBrushModes,
+    {P::Hardness, "hardness", DRAW_UI_TEXT("Draw::UiText", "Dureza da Borda"), G::Tip, K::Real, kUnitMin, kUnitMax, kAllBrushModes,
      kStoreAll, &GetReal<&BP::hardness>, &SetReal<&BP::hardness>},
-    {P::Blend, "blend", "Mistura de Cor", G::Mixing, K::Real, kUnitMin, kUnitMax, kWetModes, kStoreAll,
+    {P::Blend, "blend", DRAW_UI_TEXT("Draw::UiText", "Mistura de Cor"), G::Mixing, K::Real, kUnitMin, kUnitMax, kWetModes, kStoreAll,
      &GetReal<&BP::color_blending>, &SetReal<&BP::color_blending>},
-    {P::Dilution, "dilution", "Diluição", G::Mixing, K::Real, kUnitMin, kUnitMax, kWetModes, kStoreAll,
+    {P::Dilution, "dilution", DRAW_UI_TEXT("Draw::UiText", "Diluição"), G::Mixing, K::Real, kUnitMin, kUnitMax, kWetModes, kStoreAll,
      &GetReal<&BP::dilution>, &SetReal<&BP::dilution>},
-    {P::Persistence, "persistence", "Persistência", G::Mixing, K::Real, kUnitMin, kUnitMax,
+    {P::Persistence, "persistence", DRAW_UI_TEXT("Draw::UiText", "Persistência"), G::Mixing, K::Real, kUnitMin, kUnitMax,
      kPersistenceModes, kStoreAll, &GetReal<&BP::persistence>, &SetReal<&BP::persistence>},
-    {P::MixMode, "mix_mode", "Tipo de Mistura", G::Mixing, K::Choice, 0, kMaxMixMode, kMixModes, kStoreAll,
+    {P::MixMode, "mix_mode", DRAW_UI_TEXT("Draw::UiText", "Tipo de Mistura"), G::Mixing, K::Choice, 0, kMaxMixMode, kMixModes, kStoreAll,
      &GetChoice<ColorMixMode, &BP::mix_mode>, &SetChoice<ColorMixMode, &BP::mix_mode>},
-    {P::SmudgePaint, "smudge_paint", "Tinta Própria (Borrão)", G::Mixing, K::Real, kUnitMin, kUnitMax,
+    {P::SmudgePaint, "smudge_paint", DRAW_UI_TEXT("Draw::UiText", "Tinta Própria (Borrão)"), G::Mixing, K::Real, kUnitMin, kUnitMax,
      kSmudgeOnly, kStoreAll, &GetReal<&BP::smudge_paint>, &SetReal<&BP::smudge_paint>},
-    {P::SmudgeTipMix, "smudge_tip_mix", "Mistura na Ponta (Borrão)", G::Mixing, K::Real, kUnitMin,
+    {P::SmudgeTipMix, "smudge_tip_mix", DRAW_UI_TEXT("Draw::UiText", "Mistura na Ponta (Borrão)"), G::Mixing, K::Real, kUnitMin,
      kUnitMax, kSmudgeOnly, kStoreShared, &GetReal<&BP::smudge_tip_mix>, &SetReal<&BP::smudge_tip_mix>},
-    {P::Spacing, "spacing", "Espaçamento", G::Tip, K::Real, kMinBrushSpacing, kMaxBrushSpacing,
+    {P::Spacing, "spacing", DRAW_UI_TEXT("Draw::UiText", "Espaçamento"), G::Tip, K::Real, kMinBrushSpacing, kMaxBrushSpacing,
      kAllBrushModes, kStoreAll, &GetReal<&BP::spacing>, &SetReal<&BP::spacing>},
-    {P::TipAngle, "tip_angle", "Ângulo da Ponta", G::Tip, K::Real, 0, kMaxTipAngleDeg, kAllBrushModes,
+    {P::TipAngle, "tip_angle", DRAW_UI_TEXT("Draw::UiText", "Ângulo da Ponta"), G::Tip, K::Real, 0, kMaxTipAngleDeg, kAllBrushModes,
      kStoreAll, &GetReal<&BP::tip_angle_deg>, &SetReal<&BP::tip_angle_deg>},
-    {P::FollowDirection, "follow_direction", "Seguir Direção do Traço", G::Tip, K::Toggle, 0, 1,
+    {P::FollowDirection, "follow_direction", DRAW_UI_TEXT("Draw::UiText", "Seguir Direção do Traço"), G::Tip, K::Toggle, 0, 1,
      kAllBrushModes, kStoreAll, &GetToggle<&BP::follow_direction>, &SetToggle<&BP::follow_direction>},
-    {P::Roundness, "roundness", "Achatamento", G::Tip, K::Real, kMinBrushRoundness, kUnitMax,
+    {P::Roundness, "roundness", DRAW_UI_TEXT("Draw::UiText", "Achatamento"), G::Tip, K::Real, kMinBrushRoundness, kUnitMax,
      kAllBrushModes, kStoreAll, &GetReal<&BP::roundness>, &SetReal<&BP::roundness>},
-    {P::Scatter, "scatter", "Espalhamento", G::Variation, K::Real, 0, kMaxScatterDiameters,
+    {P::Scatter, "scatter", DRAW_UI_TEXT("Draw::UiText", "Espalhamento"), G::Variation, K::Real, 0, kMaxScatterDiameters,
      kAllBrushModes, kStoreShared, &GetReal<&BP::scatter>, &SetReal<&BP::scatter>},
-    {P::DabCount, "dab_count", "Carimbos por Passo", G::Variation, K::Integer, 1, kMaxDabCount,
+    {P::DabCount, "dab_count", DRAW_UI_TEXT("Draw::UiText", "Carimbos por Passo"), G::Variation, K::Integer, 1, kMaxDabCount,
      kAllBrushModes, kStoreShared, &GetInt<&BP::dab_count>, &SetInt<&BP::dab_count>},
-    {P::SizeJitter, "size_jitter", "Variação de Tamanho", G::Variation, K::Real, kUnitMin, kUnitMax,
+    {P::SizeJitter, "size_jitter", DRAW_UI_TEXT("Draw::UiText", "Variação de Tamanho"), G::Variation, K::Real, kUnitMin, kUnitMax,
      kAllBrushModes, kStoreShared, &GetReal<&BP::size_jitter>, &SetReal<&BP::size_jitter>},
-    {P::OpacityJitter, "opacity_jitter", "Variação de Opacidade", G::Variation, K::Real, kUnitMin,
+    {P::OpacityJitter, "opacity_jitter", DRAW_UI_TEXT("Draw::UiText", "Variação de Opacidade"), G::Variation, K::Real, kUnitMin,
      kUnitMax, kAllBrushModes, kStoreShared, &GetReal<&BP::opacity_jitter>, &SetReal<&BP::opacity_jitter>},
-    {P::RotationJitter, "rotation_jitter", "Variação de Rotação", G::Variation, K::Real, 0,
+    {P::RotationJitter, "rotation_jitter", DRAW_UI_TEXT("Draw::UiText", "Variação de Rotação"), G::Variation, K::Real, 0,
      kMaxRotationJitterDeg, kAllBrushModes, kStoreShared, &GetReal<&BP::rotation_jitter_deg>,
      &SetReal<&BP::rotation_jitter_deg>},
-    {P::Sketch, "sketch", "Ligar aos Pontos Próximos", G::Sketch, K::Toggle, 0, 1, kAllBrushModes,
+    {P::Sketch, "sketch", DRAW_UI_TEXT("Draw::UiText", "Ligar aos Pontos Próximos"), G::Sketch, K::Toggle, 0, 1, kAllBrushModes,
      kStoreShared, &GetToggle<&BP::sketch>, &SetToggle<&BP::sketch>},
-    {P::SketchLineWidth, "sketch_line_width", "Espessura da Linha", G::Sketch, K::Real, 1,
+    {P::SketchLineWidth, "sketch_line_width", DRAW_UI_TEXT("Draw::UiText", "Espessura da Linha"), G::Sketch, K::Real, 1,
      kMaxSketchLineWidthPx, kAllBrushModes, kStoreShared, &GetReal<&BP::sketch_line_width>,
      &SetReal<&BP::sketch_line_width>},
-    {P::SketchOffset, "sketch_offset", "Recuo das Pontas", G::Sketch, K::Real, kUnitMin, kUnitMax,
+    {P::SketchOffset, "sketch_offset", DRAW_UI_TEXT("Draw::UiText", "Recuo das Pontas"), G::Sketch, K::Real, kUnitMin, kUnitMax,
      kAllBrushModes, kStoreShared, &GetReal<&BP::sketch_offset>, &SetReal<&BP::sketch_offset>},
-    {P::SketchDensity, "sketch_density", "Densidade das Ligações", G::Sketch, K::Real, kUnitMin, kUnitMax,
+    {P::SketchDensity, "sketch_density", DRAW_UI_TEXT("Draw::UiText", "Densidade das Ligações"), G::Sketch, K::Real, kUnitMin, kUnitMax,
      kAllBrushModes, kStoreShared, &GetReal<&BP::sketch_density>, &SetReal<&BP::sketch_density>},
-    {P::SketchMagnetify, "sketch_magnetify", "Ligar até o Ponto Antigo", G::Sketch, K::Toggle, 0, 1,
+    {P::SketchMagnetify, "sketch_magnetify", DRAW_UI_TEXT("Draw::UiText", "Ligar até o Ponto Antigo"), G::Sketch, K::Toggle, 0, 1,
      kAllBrushModes, kStoreShared, &GetToggle<&BP::sketch_magnetify>, &SetToggle<&BP::sketch_magnetify>},
-    {P::SketchLinkPrevious, "sketch_link_previous", "Ligar ao Passo Anterior", G::Sketch, K::Toggle, 0, 1,
+    {P::SketchLinkPrevious, "sketch_link_previous", DRAW_UI_TEXT("Draw::UiText", "Ligar ao Passo Anterior"), G::Sketch, K::Toggle, 0, 1,
      kAllBrushModes, kStoreShared, &GetToggle<&BP::sketch_link_previous>,
      &SetToggle<&BP::sketch_link_previous>},
-    {P::TextureMode, "texture_mode", "Modo da Textura", G::Texture, K::Choice, 0, kMaxTextureMode,
+    {P::TextureMode, "texture_mode", DRAW_UI_TEXT("Draw::UiText", "Modo da Textura"), G::Texture, K::Choice, 0, kMaxTextureMode,
      kAllBrushModes, kStoreShared, &GetChoice<BrushTextureMode, &BP::texture_mode>,
      &SetChoice<BrushTextureMode, &BP::texture_mode>},
-    {P::TextureStrength, "texture_strength", "Força da Textura", G::Texture, K::Real, kUnitMin, kUnitMax,
+    {P::TextureStrength, "texture_strength", DRAW_UI_TEXT("Draw::UiText", "Força da Textura"), G::Texture, K::Real, kUnitMin, kUnitMax,
      kAllBrushModes, kStoreAll, &GetReal<&BP::texture_strength>, &SetReal<&BP::texture_strength>},
-    {P::TextureMinStrength, "texture_min_strength", "Força sem Pressão", G::Texture, K::Real, kUnitMin,
+    {P::TextureMinStrength, "texture_min_strength", DRAW_UI_TEXT("Draw::UiText", "Força sem Pressão"), G::Texture, K::Real, kUnitMin,
      kUnitMax, kAllBrushModes, kStoreShared, &GetReal<&BP::texture_min_strength_ratio>,
      &SetReal<&BP::texture_min_strength_ratio>},
-    {P::Airbrush, "airbrush", "Airbrush", G::Airbrush, K::Toggle, 0, 1, kAllBrushModes, kStoreShared,
+    {P::Airbrush, "airbrush", DRAW_UI_TEXT("Draw::UiText", "Airbrush"), G::Airbrush, K::Toggle, 0, 1, kAllBrushModes, kStoreShared,
      &GetToggle<&BP::airbrush>, &SetToggle<&BP::airbrush>},
-    {P::AirbrushRate, "airbrush_rate", "Carimbos por Segundo", G::Airbrush, K::Real, 1, kMaxAirbrushRate,
+    {P::AirbrushRate, "airbrush_rate", DRAW_UI_TEXT("Draw::UiText", "Carimbos por Segundo"), G::Airbrush, K::Real, 1, kMaxAirbrushRate,
      kAllBrushModes, kStoreShared, &GetReal<&BP::airbrush_rate>, &SetReal<&BP::airbrush_rate>},
     // Fora do JSON dos presets: o estabilizador é da ferramenta, não do pincel salvo.
-    {P::TipFrameOrder, "tip_frame_order", "Ordem dos Quadros", G::Tip, K::Choice, 0, kMaxTipFrameOrder,
+    {P::TipFrameOrder, "tip_frame_order", DRAW_UI_TEXT("Draw::UiText", "Ordem dos Quadros"), G::Tip, K::Choice, 0, kMaxTipFrameOrder,
      kAllBrushModes, kStoreShared, &GetChoice<TipFrameOrder, &BP::tip_frame_order>,
      &SetChoice<TipFrameOrder, &BP::tip_frame_order>},
-    {P::Ribbon, "ribbon", "Fita (imagem ao longo do traço)", G::Ribbon, K::Toggle, 0, 1, kRibbonModes,
+    {P::Ribbon, "ribbon", DRAW_UI_TEXT("Draw::UiText", "Fita (imagem ao longo do traço)"), G::Ribbon, K::Toggle, 0, 1, kRibbonModes,
      kStoreShared, &GetToggle<&BP::ribbon>, &SetToggle<&BP::ribbon>},
-    {P::RibbonScale, "ribbon_scale", "Comprimento da Repetição", G::Ribbon, K::Real, kMinRibbonScale,
+    {P::RibbonScale, "ribbon_scale", DRAW_UI_TEXT("Draw::UiText", "Comprimento da Repetição"), G::Ribbon, K::Real, kMinRibbonScale,
      kMaxRibbonScale, kRibbonModes, kStoreShared, &GetReal<&BP::ribbon_scale>, &SetReal<&BP::ribbon_scale>},
-    {P::TextureOffsetX, "texture_offset_x", "Deslocamento da Textura X", G::Texture, K::Integer, 0,
+    {P::TextureOffsetX, "texture_offset_x", DRAW_UI_TEXT("Draw::UiText", "Deslocamento da Textura X"), G::Texture, K::Integer, 0,
      kMaxTextureOffset, kAllBrushModes, kStoreShared, &GetInt<&BP::texture_offset_x>, &SetInt<&BP::texture_offset_x>},
-    {P::TextureOffsetY, "texture_offset_y", "Deslocamento da Textura Y", G::Texture, K::Integer, 0,
+    {P::TextureOffsetY, "texture_offset_y", DRAW_UI_TEXT("Draw::UiText", "Deslocamento da Textura Y"), G::Texture, K::Integer, 0,
      kMaxTextureOffset, kAllBrushModes, kStoreShared, &GetInt<&BP::texture_offset_y>, &SetInt<&BP::texture_offset_y>},
-    {P::TexturePerDab, "texture_per_dab", "Textura Presa ao Carimbo", G::Texture, K::Toggle, 0, 1, kAllBrushModes,
+    {P::TexturePerDab, "texture_per_dab", DRAW_UI_TEXT("Draw::UiText", "Textura Presa ao Carimbo"), G::Texture, K::Toggle, 0, 1, kAllBrushModes,
      kStoreShared, &GetToggle<&BP::texture_per_dab>, &SetToggle<&BP::texture_per_dab>},
-    {P::ColorHueJitter, "color_hue_jitter", "Variação de Matiz", G::Color, K::Real, 0, kMaxHueJitterDeg,
+    {P::ColorHueJitter, "color_hue_jitter", DRAW_UI_TEXT("Draw::UiText", "Variação de Matiz"), G::Color, K::Real, 0, kMaxHueJitterDeg,
      kColorJitterModes, kStoreShared, &GetReal<&BP::color_hue_jitter_deg>, &SetReal<&BP::color_hue_jitter_deg>},
-    {P::ColorSaturationJitter, "color_saturation_jitter", "Variação de Saturação", G::Color, K::Real, kUnitMin,
+    {P::ColorSaturationJitter, "color_saturation_jitter", DRAW_UI_TEXT("Draw::UiText", "Variação de Saturação"), G::Color, K::Real, kUnitMin,
      kUnitMax, kColorJitterModes, kStoreShared, &GetReal<&BP::color_saturation_jitter>,
      &SetReal<&BP::color_saturation_jitter>},
-    {P::ColorValueJitter, "color_value_jitter", "Variação de Brilho", G::Color, K::Real, kUnitMin, kUnitMax,
+    {P::ColorValueJitter, "color_value_jitter", DRAW_UI_TEXT("Draw::UiText", "Variação de Brilho"), G::Color, K::Real, kUnitMin, kUnitMax,
      kColorJitterModes, kStoreShared, &GetReal<&BP::color_value_jitter>, &SetReal<&BP::color_value_jitter>},
-    {P::ColorJitterPerStroke, "color_jitter_per_stroke", "Sortear uma Vez por Traço", G::Color, K::Toggle, 0, 1,
+    {P::ColorJitterPerStroke, "color_jitter_per_stroke", DRAW_UI_TEXT("Draw::UiText", "Sortear uma Vez por Traço"), G::Color, K::Toggle, 0, 1,
      kColorJitterModes, kStoreShared, &GetToggle<&BP::color_jitter_per_stroke>,
      &SetToggle<&BP::color_jitter_per_stroke>},
-    {P::Stabilizer, "stabilizer", "Estabilizador", G::Basic, K::Choice, 0, kMaxStabilizer, kAllBrushModes,
+    {P::Stabilizer, "stabilizer", DRAW_UI_TEXT("Draw::UiText", "Estabilizador"), G::Basic, K::Choice, 0, kMaxStabilizer, kAllBrushModes,
      kStoreCoop | kStoreToolState, &GetChoice<StabilizerLevel, &BP::stabilizer>,
      &SetChoice<StabilizerLevel, &BP::stabilizer>},
     // F21f: patch de tinta na ponta. Fica no JSON/coop (o painel da ferramenta não os mostra).
-    {P::CarryInk, "carry_ink", "Carregar Tinta (patch)", G::Mixing, K::Toggle, 0, 1, kInkCarryModes,
+    {P::CarryInk, "carry_ink", DRAW_UI_TEXT("Draw::UiText", "Carregar Tinta (patch)"), G::Mixing, K::Toggle, 0, 1, kInkCarryModes,
      kStoreShared, &GetToggle<&BP::carry_ink>, &SetToggle<&BP::carry_ink>},
-    {P::InkCharge, "ink_charge", "Recarga da Tinta", G::Mixing, K::Real, kUnitMin, kUnitMax, kInkCarryModes,
+    {P::InkCharge, "ink_charge", DRAW_UI_TEXT("Draw::UiText", "Recarga da Tinta"), G::Mixing, K::Real, kUnitMin, kUnitMax, kInkCarryModes,
      kStoreShared, &GetReal<&BP::ink_charge>, &SetReal<&BP::ink_charge>},
     // F21g: cerdas — sub-carimbos com cor e carga próprias. 0 cerdas = o carimbo de antes.
-    {P::BristleCount, "bristle_count", "Cerdas (quantidade)", G::Bristles, K::Integer, 0, kMaxBristles,
+    {P::BristleCount, "bristle_count", DRAW_UI_TEXT("Draw::UiText", "Cerdas (quantidade)"), G::Bristles, K::Integer, 0, kMaxBristles,
      kBristleModes, kStoreShared, &GetInt<&BP::bristle_count>, &SetInt<&BP::bristle_count>},
-    {P::BristleSpread, "bristle_spread", "Abertura das Cerdas", G::Bristles, K::Real, kUnitMin, kUnitMax,
+    {P::BristleSpread, "bristle_spread", DRAW_UI_TEXT("Draw::UiText", "Abertura das Cerdas"), G::Bristles, K::Real, kUnitMin, kUnitMax,
      kBristleModes, kStoreShared, &GetReal<&BP::bristle_spread>, &SetReal<&BP::bristle_spread>},
-    {P::BristleWidth, "bristle_width", "Espessura das Cerdas", G::Bristles, K::Real, kMinBristleWidth,
+    {P::BristleWidth, "bristle_width", DRAW_UI_TEXT("Draw::UiText", "Espessura das Cerdas"), G::Bristles, K::Real, kMinBristleWidth,
      kMaxBristleWidth, kBristleModes, kStoreShared, &GetReal<&BP::bristle_width>,
      &SetReal<&BP::bristle_width>},
-    {P::BristleTilt, "bristle_tilt", "Cerdas Seguem a Inclinação", G::Bristles, K::Real, kUnitMin, kUnitMax,
+    {P::BristleTilt, "bristle_tilt", DRAW_UI_TEXT("Draw::UiText", "Cerdas Seguem a Inclinação"), G::Bristles, K::Real, kUnitMin, kUnitMax,
      kBristleModes, kStoreShared, &GetReal<&BP::bristle_tilt>, &SetReal<&BP::bristle_tilt>},
     // F21h — tinta molhada entre traços (mesmos modos do patch de tinta).
-    {P::WetPaint, "wet_paint", "Tinta Molhada", G::Mixing, K::Toggle, 0, 1, kInkCarryModes,
+    {P::WetPaint, "wet_paint", DRAW_UI_TEXT("Draw::UiText", "Tinta Molhada"), G::Mixing, K::Toggle, 0, 1, kInkCarryModes,
      kStoreShared, &GetToggle<&BP::wet_paint>, &SetToggle<&BP::wet_paint>},
-    {P::WetStrokes, "wet_strokes", "Traços até Secar", G::Mixing, K::Integer, kMinWetStrokes, kMaxWetStrokes,
+    {P::WetStrokes, "wet_strokes", DRAW_UI_TEXT("Draw::UiText", "Traços até Secar"), G::Mixing, K::Integer, kMinWetStrokes, kMaxWetStrokes,
      kInkCarryModes, kStoreShared, &GetInt<&BP::wet_strokes>, &SetInt<&BP::wet_strokes>},
-    {P::DryPickup, "dry_pickup", "Pega da Tinta Seca", G::Mixing, K::Real, kUnitMin, kUnitMax, kInkCarryModes,
+    {P::DryPickup, "dry_pickup", DRAW_UI_TEXT("Draw::UiText", "Pega da Tinta Seca"), G::Mixing, K::Real, kUnitMin, kUnitMax, kInkCarryModes,
      kStoreShared, &GetReal<&BP::dry_pickup>, &SetReal<&BP::dry_pickup>},
     // Contorno do traço: cor própria, largura e dureza (a mesma classe do efeito de grupo).
-    {P::BorderEnabled, "border_enabled", "Contorno do Traço", G::Border, K::Toggle, 0, 1, kBorderModes,
+    {P::BorderEnabled, "border_enabled", DRAW_UI_TEXT("Draw::UiText", "Contorno do Traço"), G::Border, K::Toggle, 0, 1, kBorderModes,
      kStoreShared, &GetBorderEnabled, &SetBorderEnabled},
-    {P::BorderColor, "border_color", "Cor do Contorno", G::Border, K::Color, 0, kMaxPackedColor, kBorderModes,
+    {P::BorderColor, "border_color", DRAW_UI_TEXT("Draw::UiText", "Cor do Contorno"), G::Border, K::Color, 0, kMaxPackedColor, kBorderModes,
      kStoreShared, &GetBorderColor, &SetBorderColor},
-    {P::BorderWidth, "border_width", "Largura do Contorno", G::Border, K::Real, kMinBorderWidthPx,
+    {P::BorderWidth, "border_width", DRAW_UI_TEXT("Draw::UiText", "Largura do Contorno"), G::Border, K::Real, kMinBorderWidthPx,
      kMaxBorderWidthPx, kBorderModes, kStoreShared, &GetBorderWidth, &SetBorderWidth},
-    {P::BorderHardness, "border_hardness", "Dureza do Contorno", G::Border, K::Real, kUnitMin, kUnitMax,
+    {P::BorderHardness, "border_hardness", DRAW_UI_TEXT("Draw::UiText", "Dureza do Contorno"), G::Border, K::Real, kUnitMin, kUnitMax,
      kBorderModes, kStoreShared, &GetBorderHardness, &SetBorderHardness},
-    {P::BorderOpacity, "border_opacity", "Opacidade do Contorno", G::Border, K::Real, kUnitMin, kUnitMax,
+    {P::BorderOpacity, "border_opacity", DRAW_UI_TEXT("Draw::UiText", "Opacidade do Contorno"), G::Border, K::Real, kUnitMin, kUnitMax,
      kBorderModes, kStoreShared, &GetBorderOpacity, &SetBorderOpacity},
 }};
 
@@ -323,18 +324,18 @@ std::array<BrushParamDesc, kBrushParamCount> BuildCatalog() {
 
 std::string_view BrushParamGroupLabel(BrushParamGroup group) noexcept {
     switch (group) {
-        case BrushParamGroup::Basic: return "Básico";
-        case BrushParamGroup::Pressure: return "Tamanho e Densidade";
-        case BrushParamGroup::Tip: return "Ponta";
-        case BrushParamGroup::Mixing: return "Mistura de Cor";
-        case BrushParamGroup::Variation: return "Variação do Carimbo";
-        case BrushParamGroup::Sketch: return "Ligações (Sketch)";
-        case BrushParamGroup::Texture: return "Textura";
-        case BrushParamGroup::Airbrush: return "Airbrush";
-        case BrushParamGroup::Ribbon: return "Fita";
-        case BrushParamGroup::Color: return "Variação de Cor";
-        case BrushParamGroup::Bristles: return "Cerdas";
-        case BrushParamGroup::Border: return "Contorno do Traço";
+        case BrushParamGroup::Basic: return DRAW_UI_TEXT("Draw::UiText", "Básico");
+        case BrushParamGroup::Pressure: return DRAW_UI_TEXT("Draw::UiText", "Tamanho e Densidade");
+        case BrushParamGroup::Tip: return DRAW_UI_TEXT("Draw::UiText", "Ponta");
+        case BrushParamGroup::Mixing: return DRAW_UI_TEXT("Draw::UiText", "Mistura de Cor");
+        case BrushParamGroup::Variation: return DRAW_UI_TEXT("Draw::UiText", "Variação do Carimbo");
+        case BrushParamGroup::Sketch: return DRAW_UI_TEXT("Draw::UiText", "Ligações (Sketch)");
+        case BrushParamGroup::Texture: return DRAW_UI_TEXT("Draw::UiText", "Textura");
+        case BrushParamGroup::Airbrush: return DRAW_UI_TEXT("Draw::UiText", "Airbrush");
+        case BrushParamGroup::Ribbon: return DRAW_UI_TEXT("Draw::UiText", "Fita");
+        case BrushParamGroup::Color: return DRAW_UI_TEXT("Draw::UiText", "Variação de Cor");
+        case BrushParamGroup::Bristles: return DRAW_UI_TEXT("Draw::UiText", "Cerdas");
+        case BrushParamGroup::Border: return DRAW_UI_TEXT("Draw::UiText", "Contorno do Traço");
     }
     return {};
 }

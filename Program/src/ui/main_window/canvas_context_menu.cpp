@@ -7,6 +7,7 @@
 #include "../document/document_controller.hpp"
 #include "../theme/theme.hpp"
 #include "../theme/fields/menu_field.hpp"
+#include <QCoreApplication>
 #include <QMenu>
 #include <iterator>
 
@@ -19,20 +20,20 @@ struct ContextItem {
 
 // Espelhar primeiro: é o uso mais comum no meio do traço (conferir a composição).
 constexpr ContextItem kFlipItems[] = {
-    {"Espelhar na Horizontal", Draw::CanvasOrientation::FlipHorizontal},
-    {"Espelhar na Vertical", Draw::CanvasOrientation::FlipVertical},
+    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Espelhar na Horizontal"), Draw::CanvasOrientation::FlipHorizontal},
+    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Espelhar na Vertical"), Draw::CanvasOrientation::FlipVertical},
 };
 
 constexpr ContextItem kRotateItems[] = {
-    {"Girar 90° Anti-horário", Draw::CanvasOrientation::RotateCcw},
-    {"Girar 90° Horário", Draw::CanvasOrientation::RotateCw},
-    {"Girar 180°", Draw::CanvasOrientation::Rotate180},
+    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Girar 90° Anti-horário"), Draw::CanvasOrientation::RotateCcw},
+    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Girar 90° Horário"), Draw::CanvasOrientation::RotateCw},
+    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Girar 180°"), Draw::CanvasOrientation::Rotate180},
 };
 
 void AppendItems(QMenu& menu, StartMain& window, const ContextItem* items, size_t count) {
     for (size_t i = 0; i < count; ++i) {
         const Draw::CanvasOrientation op = items[i].op;
-        QAction* action = menu.addAction(QString::fromUtf8(items[i].text));
+        QAction* action = menu.addAction(QCoreApplication::translate("CanvasContextMenu", items[i].text));
         QObject::connect(action, &QAction::triggered, &window, [&window, op]() {
             Draw::DocumentController::ReorientCanvas(window, op);
         });

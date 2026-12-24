@@ -1,6 +1,7 @@
 #include "layer_export.hpp"
 #include "image_exporter.hpp"
 #include "../core/layers/layer_tree.hpp"
+#include "../core/base/ui_text_mark.hpp"
 #include <algorithm>
 #include <set>
 
@@ -9,7 +10,6 @@ namespace Draw {
 namespace {
 
 constexpr char kFolderSeparator[] = " - ";
-constexpr char kDefaultStem[] = "Camada";
 constexpr unsigned char kFirstPrintable = 0x20;
 
 // "Pasta - Subpasta - Camada", da pasta mais de fora para dentro.
@@ -55,7 +55,7 @@ std::string SanitizeFileStem(const std::string& name) {
     while (!out.empty() && (out.back() == '.' || out.back() == ' ')) {
         out.pop_back();
     }
-    return out.empty() ? std::string(kDefaultStem) : out;
+    return out.empty() ? TranslateUiText("Draw::UiText", "Camada") : out;
 }
 
 std::vector<LayerExportEntry> PlanLayerExport(const Canvas& canvas, LayerExportScope scope,

@@ -13,6 +13,8 @@
 #include "../tool_panels/tool_palette.hpp"
 #include "../../brush/brush_tip_generators.hpp"
 #include "../../brush/brush_manager.hpp"
+#include "../common/ui_text.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 
 #include <QColorDialog>
 #include <QDateTime>
@@ -52,7 +54,7 @@ BrushEditorDialog::BrushEditorDialog(const BrushPreset& preset, QWidget* parent)
     // F40: sub-ferramenta (tópico) e tags. Só as categorias que hospedam presets na paleta.
     for (ToolCategory cat : {ToolCategory::Pen, ToolCategory::Pencil, ToolCategory::Brush,
                              ToolCategory::Airbrush, ToolCategory::Blend, ToolCategory::Eraser}) {
-        ui_->comboToolCategory->addItem(tr(ToolCategoryShortName(cat)), static_cast<int>(cat));
+        ui_->comboToolCategory->addItem(UiText::tr(ToolCategoryShortName(cat)), static_cast<int>(cat));
     }
     connect(ui_->comboToolCategory, &QComboBox::currentIndexChanged, this, [this](int) {
         preset_.tool_category = static_cast<ToolCategory>(ui_->comboToolCategory->currentData().toInt());
@@ -66,7 +68,7 @@ BrushEditorDialog::BrushEditorDialog(const BrushPreset& preset, QWidget* parent)
     ui_->comboIcon->addItem(tr("Sem ícone (amostra do traço)"), QString());
     for (const auto& option : kBrushIconOptions) {
         ui_->comboIcon->addItem(BrushIconFactory::GetIcon(option.tool, kIconComboPx),
-                                QString::fromUtf8(option.label), QString::fromLatin1(option.key));
+                                UiText::tr(option.label), QString::fromLatin1(option.key));
     }
     ui_->comboIcon->addItem(tr("Importar imagem..."), QString::fromLatin1(kBrushIconPickData));
     connect(ui_->comboIcon, &QComboBox::currentIndexChanged, this,
@@ -253,7 +255,7 @@ void BrushEditorDialog::OnDuplicate() {
     duplicated_ = true;
     const std::string base = preset_.id.empty() ? original_.id : preset_.id;
     preset_.id = base + "_copia_" + std::to_string(QDateTime::currentMSecsSinceEpoch());
-    preset_.name += " (Cópia)";
+    preset_.name += TranslateUiText("Draw::UiText", " (Cópia)");
     preset_.is_builtin = false;
     // F34f: a cópia não herda o atalho (dois pincéis com a mesma combinação ficariam ambíguos).
     preset_.toolbar_shortcut.clear();
@@ -283,7 +285,7 @@ void BrushEditorDialog::BuildPanelTab() {
     layout->addWidget(hint);
 
     for (BrushParamId pid : ToolPanelParamIds()) {
-        auto* check = new QCheckBox(QString::fromStdString(std::string(BrushParam(pid).label)), tab);
+        auto* check = new QCheckBox(UiText::FromEngine(BrushParam(pid).label), tab);
         check->setObjectName(QStringLiteral("panelCheck_%1").arg(static_cast<int>(pid)));
         const auto hidden_it =
             std::find(preset_.tool_panel_hidden.begin(), preset_.tool_panel_hidden.end(), pid);

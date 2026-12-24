@@ -22,6 +22,8 @@ public:
     static void Append(std::vector<uint8_t>& out, const GradientLibrary& library);
     // Ausente, de outra versão, truncado, com CRC errado ou valor inválido = false, sem tocar em `out`.
     [[nodiscard]] static bool Read(const uint8_t* data, size_t size, GradientLibrary& out);
+    // Bytes do bloco que começa em `data` (0 se não houver), para achar o seguinte.
+    [[nodiscard]] static size_t ChunkBytes(const uint8_t* data, size_t size) noexcept;
 };
 
 } // namespace Draw

@@ -1,5 +1,6 @@
 #include "history_panel_widget.hpp"
 #include "../canvas/canvas_widget.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -43,8 +44,8 @@ HistoryPanelWidget::HistoryPanelWidget(CanvasWidget& canvas, QWidget* parent) : 
     layout->addWidget(list_, 1);
 
     auto* buttons = new QHBoxLayout();
-    undo_ = new QPushButton("Desfazer", this);
-    redo_ = new QPushButton("Refazer", this);
+    undo_ = new QPushButton(UiText::tr("Desfazer"), this);
+    redo_ = new QPushButton(UiText::tr("Refazer"), this);
     for (QPushButton* button : {undo_, redo_}) {
         button->setFocusPolicy(Qt::NoFocus);
         buttons->addWidget(button);
@@ -104,7 +105,8 @@ HistoryPanelWidget::Steps HistoryPanelWidget::ReadSteps() const {
 QString HistoryPanelWidget::RowText(const Step& step) const {
     const auto canvas = canvas_.GetCanvas();
     const Layer* layer = canvas && step.layer_id >= 0 ? canvas->FindLayerById(step.layer_id) : nullptr;
-    return layer ? QString("%1 — %2").arg(step.name, QString::fromStdString(layer->Name())) : step.name;
+    const QString name = UiText::FromEngine(step.name.toStdString());
+    return layer ? QString("%1 — %2").arg(name, QString::fromStdString(layer->Name())) : name;
 }
 
 void HistoryPanelWidget::Refresh() {
@@ -123,14 +125,14 @@ void HistoryPanelWidget::Refresh() {
     undo_->setEnabled(!shown_.done.empty());
     redo_->setEnabled(!shown_.undone.empty());
     if (shown_.in_room) {
-        summary_->setText(QString("Sala: só os seus passos · %1 feito(s), %2 desfeito(s)")
+        summary_->setText(UiText::tr("Sala: só os seus passos · %1 feito(s), %2 desfeito(s)")
                               .arg(shown_.done.size())
                               .arg(shown_.undone.size()));
         return;
     }
     const HistoryManager& history = std::as_const(canvas_).History();
     constexpr size_t kBytesPerMb = 1024 * 1024;
-    summary_->setText(QString("%1 de %2 passos · %3 de %4 MB")
+    summary_->setText(UiText::tr("%1 de %2 passos · %3 de %4 MB")
                           .arg(shown_.done.size() + shown_.undone.size())
                           .arg(history.MaxSteps())
                           .arg((history.CurrentMemoryBytes() + kBytesPerMb - 1) / kBytesPerMb)
@@ -178,9 +180,9 @@ void HistoryPanelWidget::Rebuild() {
     built_ = true;
     const QSignalBlocker blocker(list_);   // remontar não é abrir nem fechar grupo
     list_->clear();
-    const QString start = shown_.old_steps_dropped ? "Início (passos mais antigos já saíram)"
-                          : shown_.in_room         ? "Início dos seus passos"
-                                                   : "Início";
+    const QString start = shown_.old_steps_dropped ? UiText::tr("Início (passos mais antigos já saíram)")
+                          : shown_.in_room         ? UiText::tr("Início dos seus passos")
+                                                   : UiText::tr("Início");
     list_->addTopLevelItem(MakeRow(start, 0, false));
     AddRows(shown_.done, 1, false);
     const int current_row = list_->topLevelItemCount() - 1;

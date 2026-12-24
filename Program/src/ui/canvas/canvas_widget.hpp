@@ -155,7 +155,7 @@ public:
     [[nodiscard]] CanvasPerfMonitor& PerfMonitor() noexcept { return perf_monitor_; }
     [[nodiscard]] const CanvasPerfMonitor& PerfMonitor() const noexcept { return perf_monitor_; }
 
-    void ShowBusyOverlay(const QString& text = "Aplicando...");
+    void ShowBusyOverlay(const QString& text = {});
     void HideBusyOverlay();
     [[nodiscard]] bool IsBusy() const noexcept;
     [[nodiscard]] CanvasBusyOverlay* BusyOverlay() noexcept { return busy_overlay_; }

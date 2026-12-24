@@ -83,6 +83,14 @@ void GradientIO::Append(std::vector<uint8_t>& out, const GradientLibrary& librar
     out.insert(out.end(), content.begin(), content.end());
 }
 
+size_t GradientIO::ChunkBytes(const uint8_t* data, size_t size) noexcept {
+    if (!data || size < kHeaderBytes || std::memcmp(data, kGradientChunkMagic, sizeof(kGradientChunkMagic)) != 0) {
+        return 0;
+    }
+    const size_t content_bytes = GetU32(data + sizeof(kGradientChunkMagic) + kU32Bytes);
+    return content_bytes > size - kHeaderBytes ? 0 : kHeaderBytes + content_bytes;
+}
+
 bool GradientIO::Read(const uint8_t* data, size_t size, GradientLibrary& out) {
     if (!data || size < kHeaderBytes || std::memcmp(data, kGradientChunkMagic, sizeof(kGradientChunkMagic)) != 0) {
         return false;

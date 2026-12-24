@@ -3,6 +3,7 @@
 #include "../../brush/brush_params.hpp"
 #include "../../core/base/tool_category.hpp"
 #include "../../core/base/tool_id.hpp"
+#include "../common/ui_text.hpp"
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -68,43 +69,44 @@ inline bool IsPresetPlatformCategory(ToolCategory cat) {
     return IsPresetToolCategory(cat);
 }
 
-// Rótulo curto da categoria (faixa/paleta/editor). Estável na UI, não vai para o disco.
+// Rótulo curto da categoria: também é o nome do traço no histórico e na sala, então fica em português
+// no dado e só é traduzido ao mostrar (UiText::tr).
 inline const char* ToolCategoryShortName(ToolCategory cat) {
     switch (cat) {
     case ToolCategory::Navigation:
-        return "Navegação";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Navegação");
     case ToolCategory::Move:
-        return "Mover";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Mover");
     case ToolCategory::Selection:
-        return "Seleção";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Seleção");
     case ToolCategory::Eyedropper:
-        return "Gotas";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Gotas");
     case ToolCategory::Pen:
-        return "Caneta";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Caneta");
     case ToolCategory::Pencil:
-        return "Lápis";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Lápis");
     case ToolCategory::Brush:
-        return "Pincel";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Pincel");
     case ToolCategory::Airbrush:
-        return "Aerógrafo";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Aerógrafo");
     case ToolCategory::Blend:
-        return "Borrão";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Borrão");
     case ToolCategory::Eraser:
-        return "Borracha";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Borracha");
     case ToolCategory::Fill:
-        return "Preencher";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Preencher");
     case ToolCategory::Linework:
-        return "Linework";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Linework");
     case ToolCategory::Guide:
-        return "Régua";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Régua");
     case ToolCategory::Deform:
-        return "Liquify";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Liquify");
     case ToolCategory::Shape:
-        return "Formas";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Formas");
     case ToolCategory::All:
-        return "Todas";
+        return QT_TRANSLATE_NOOP("Draw::UiText", "Todas");
     }
-    return "Pincel";
+    return QT_TRANSLATE_NOOP("Draw::UiText", "Pincel");
 }
 
 struct ToolItem {

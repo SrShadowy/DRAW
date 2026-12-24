@@ -20,6 +20,7 @@
 #include "../common/ui_icons.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
 #include "../../core/canvas/canvas.hpp"
+#include "../common/ui_text.hpp"
 
 namespace Draw {
 
@@ -42,7 +43,7 @@ public:
         setStyleSheet(ThemeProject::LayerPanelTheme::RowStyle(is_active, is_selected, is_folder));
         if (pen_btn) {
             pen_btn->setIcon(is_active ? UiIcons::PenNib(14) : QIcon());
-            pen_btn->setToolTip(is_active ? "Camada Ativa para Edição" : "Clique para Ativar Camada");
+            pen_btn->setToolTip(is_active ? UiText::tr("Camada Ativa para Edição") : UiText::tr("Clique para Ativar Camada"));
         }
     }
 

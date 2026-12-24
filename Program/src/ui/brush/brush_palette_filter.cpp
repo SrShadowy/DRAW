@@ -1,6 +1,7 @@
 // F40 — filtro da paleta por sub-ferramenta, nome e tag. Separado da grade para ser testável sem
 // widgets e para brush_palette_widget.cpp continuar dentro do teto de linhas.
 #include "brush_palette_filter.hpp"
+#include "brush_display_name.hpp"
 
 namespace Draw {
 
@@ -52,7 +53,7 @@ bool PresetMatchesFilter(const BrushPreset& preset, const BrushPresetFilter& fil
     if (filter.needle.isEmpty()) {
         return true;
     }
-    if (BrushSearchFold(QString::fromStdString(preset.name)).contains(filter.needle)) {
+    if (BrushSearchFold(BrushDisplayName(preset)).contains(filter.needle)) {
         return true;
     }
     for (const std::string& preset_tag : preset.tags) {

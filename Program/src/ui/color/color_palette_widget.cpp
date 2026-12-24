@@ -1,6 +1,7 @@
 #include "color_palette_widget.hpp"
 
 #include "../../io/user_settings_palette_io.hpp"
+#include "../common/ui_text.hpp"
 #include <QMetaObject>
 #include <QColor>
 #include <QEvent>
@@ -64,12 +65,12 @@ void ColorPaletteWidget::BuildUi() {
     layout->setContentsMargins(kPanelMargin, kPanelMargin, kPanelMargin, kPanelMargin);
     layout->setSpacing(kPanelMargin);
 
-    auto* extract = new QPushButton(QStringLiteral("Extrair paleta da imagem..."), this);
-    extract->setToolTip(QStringLiteral("Ler as cores dominantes de um arquivo de imagem"));
+    auto* extract = new QPushButton(UiText::tr("Extrair paleta da imagem..."), this);
+    extract->setToolTip(UiText::tr("Ler as cores dominantes de um arquivo de imagem"));
     connect(extract, &QPushButton::clicked, this, [this]() {
         const QString path = QFileDialog::getOpenFileName(
-            this, QStringLiteral("Imagem para extrair a paleta"), {},
-            QStringLiteral("Imagens (*.png *.jpg *.jpeg *.bmp *.ppm);;Todos os arquivos (*)"));
+            this, UiText::tr("Imagem para extrair a paleta"), {},
+            UiText::tr("Imagens (*.png *.jpg *.jpeg *.bmp *.ppm);;Todos os arquivos (*)"));
         if (path.isEmpty()) {
             return;
         }
@@ -88,7 +89,7 @@ void ColorPaletteWidget::BuildUi() {
     recent_grid_->setSpacing(kSwatchSpacing);
     recent_grid_->setAlignment(Qt::AlignLeft);
     layout->addLayout(recent_grid_);
-    layout->addWidget(new QLabel(QStringLiteral("Paleta da imagem"), this));
+    layout->addWidget(new QLabel(UiText::tr("Paleta da imagem"), this));
     palette_grid_ = new QGridLayout();
     palette_grid_->setSpacing(kSwatchSpacing);
     palette_grid_->setAlignment(Qt::AlignLeft);

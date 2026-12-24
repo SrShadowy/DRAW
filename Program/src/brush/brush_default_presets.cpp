@@ -1,6 +1,7 @@
 #include "brush_default_presets.hpp"
 #include "brush_builtin_tips.hpp"
 #include "brush_pattern_generators.hpp"
+#include "../core/base/ui_text_mark.hpp"
 
 namespace Draw {
 
@@ -16,7 +17,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // 1. Caneta Tinta
     BrushPreset pen;
     pen.id = "builtin_pen";
-    pen.name = "Caneta Tinta";
+    pen.name = DRAW_UI_TEXT("Draw::UiText", "Caneta Tinta");
     pen.category = "Caneta";
     pen.tool_category = ToolCategory::Pen;
     pen.is_builtin = true;
@@ -31,7 +32,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // 2. Aerógrafo
     BrushPreset air;
     air.id = "builtin_airbrush";
-    air.name = "Aerógrafo";
+    air.name = DRAW_UI_TEXT("Draw::UiText", "Aerógrafo");
     air.category = "Caneta";
     air.tool_category = ToolCategory::Airbrush;
     air.is_builtin = true;
@@ -45,7 +46,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // 3. Pincel de Óleo
     BrushPreset oil;
     oil.id = "builtin_oil";
-    oil.name = "Pincel Óleo";
+    oil.name = DRAW_UI_TEXT("Draw::UiText", "Pincel Óleo");
     oil.category = "Pintura";
     oil.is_builtin = true;
     oil.params.mode = BrushPaintMode::Brush;
@@ -60,7 +61,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // 4. Pincel Chato (Caligrafia/Fita)
     BrushPreset flat;
     flat.id = "builtin_flat";
-    flat.name = "Pincel Chato";
+    flat.name = DRAW_UI_TEXT("Draw::UiText", "Pincel Chato");
     flat.category = "Pintura";
     flat.is_builtin = true;
     flat.params.mode = BrushPaintMode::Color;
@@ -74,7 +75,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // 5. Aquarela Suave
     BrushPreset water;
     water.id = "builtin_water";
-    water.name = "Aquarela Suave";
+    water.name = DRAW_UI_TEXT("Draw::UiText", "Aquarela Suave");
     water.category = "Pintura";
     water.is_builtin = true;
     water.params.mode = BrushPaintMode::WaterColor;
@@ -88,7 +89,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // 6. Marcador
     BrushPreset marker;
     marker.id = "builtin_marker";
-    marker.name = "Marcador";
+    marker.name = DRAW_UI_TEXT("Draw::UiText", "Marcador");
     marker.category = "Pintura";
     marker.tool_category = ToolCategory::Pencil;
     marker.is_builtin = true;
@@ -105,11 +106,11 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // do papel procedural no modo Subtrair e da variação de tamanho/opacidade por carimbo.
     BrushPreset pencil;
     pencil.id = "builtin_pencil_sketch";
-    pencil.name = "Lápis Sketch";
+    pencil.name = DRAW_UI_TEXT("Draw::UiText", "Lápis Sketch");
     pencil.category = "Lápis";
     pencil.tool_category = ToolCategory::Pencil;
     pencil.is_builtin = true;
-    pencil.tags = {"grafite", "esboço", "textura", "pressão"};
+    pencil.tags = {DRAW_UI_TEXT("Draw::UiText", "grafite"), DRAW_UI_TEXT("Draw::UiText", "esboço"), DRAW_UI_TEXT("Draw::UiText", "textura"), DRAW_UI_TEXT("Draw::UiText", "pressão")};
     pencil.texture_path = kPaperTexturePath;
     pencil.texture_recipe.source = TextureSource::Paper;
     pencil.texture_recipe.size = kPaperTextureSide;
@@ -140,7 +141,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // 7. Borrão
     BrushPreset smudge;
     smudge.id = "builtin_smudge";
-    smudge.name = "Borrão / Smudge";
+    smudge.name = DRAW_UI_TEXT("Draw::UiText", "Borrão / Smudge");
     smudge.category = "Pintura";
     smudge.tool_category = ToolCategory::Blend;
     smudge.is_builtin = true;
@@ -153,7 +154,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // 8. Desfoque
     BrushPreset blur;
     blur.id = "builtin_blur";
-    blur.name = "Desfoque";
+    blur.name = DRAW_UI_TEXT("Draw::UiText", "Desfoque");
     blur.category = "Pintura";
     blur.tool_category = ToolCategory::Blend;
     blur.is_builtin = true;
@@ -166,7 +167,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // 9. Borracha Macia
     BrushPreset eraser;
     eraser.id = "builtin_eraser";
-    eraser.name = "Borracha";
+    eraser.name = DRAW_UI_TEXT("Draw::UiText", "Borracha");
     eraser.category = "Caneta";
     eraser.tool_category = ToolCategory::Eraser;
     eraser.is_builtin = true;
@@ -179,7 +180,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // 11. Óleo semi-realista: dedo com tinta própria, mistura de pigmento, cerdas e tela.
     BrushPreset real;
     real.id = "builtin_oil_pigment";
-    real.name = "Óleo Real";
+    real.name = DRAW_UI_TEXT("Draw::UiText", "Óleo Real");
     real.category = "Pintura";
     real.is_builtin = true;
     real.tip_image_path = kBristleTipPath;
@@ -204,7 +205,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // caminho liso (cada passo do traço é um segmento da fita).
     BrushPreset lace;
     lace.id = "builtin_lace_ribbon";
-    lace.name = "Renda (Fita)";
+    lace.name = DRAW_UI_TEXT("Draw::UiText", "Renda (Fita)");
     lace.category = "Decoração";
     lace.is_builtin = true;
     lace.params.mode = BrushPaintMode::Color;
@@ -218,7 +219,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // espaçamento menor que o elo faz a barra de um elo passar por dentro do anel do outro.
     BrushPreset chain;
     chain.id = "builtin_chain";
-    chain.name = "Corrente";
+    chain.name = DRAW_UI_TEXT("Draw::UiText", "Corrente");
     chain.category = "Decoração";
     chain.is_builtin = true;
     chain.params.mode = BrushPaintMode::Color;
@@ -238,7 +239,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // continua sendo o último preset padrão.
     BrushPreset oil_smudge = real;
     oil_smudge.id = "builtin_oil_smudge";
-    oil_smudge.name = "Borrão de Óleo";
+    oil_smudge.name = DRAW_UI_TEXT("Draw::UiText", "Borrão de Óleo");
     oil_smudge.tool_category = ToolCategory::Blend;
     oil_smudge.params.smudge_paint = 0;
     oil_smudge.params.persistence = 0.90;
@@ -250,7 +251,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // virar verde. Fica antes do Óleo Real, que continua sendo o último preset padrão.
     BrushPreset ink;
     ink.id = "builtin_ink_brush";
-    ink.name = "Pincel de Tinta";
+    ink.name = DRAW_UI_TEXT("Draw::UiText", "Pincel de Tinta");
     ink.category = "Pintura";
     ink.is_builtin = true;
     ink.params.mode = BrushPaintMode::Color;
@@ -270,7 +271,7 @@ void AppendDefaultBrushPresets(std::vector<BrushPreset>& out_presets) {
     // Óleo Real, que continua sendo o último preset padrão.
     BrushPreset bristles;
     bristles.id = "builtin_bristle_brush";
-    bristles.name = "Cerdas";
+    bristles.name = DRAW_UI_TEXT("Draw::UiText", "Cerdas");
     bristles.category = "Pintura";
     bristles.is_builtin = true;
     bristles.params.mode = BrushPaintMode::Color;

@@ -6,7 +6,7 @@ Um guia curto para se achar em `Program/` e nos **87 testes automatizados** (CTe
 
 ## 1. Onde fica cada coisa
 
-O mapa das pastas está no [`README.md`](../README.md) e o papel de cada módulo em
+O mapa das pastas está no [`README.pt-BR.md`](../README.pt-BR.md) e o papel de cada módulo em
 [`ARCHITECTURE.md`](ARCHITECTURE.md). Alguns pontos que ajudam a se achar:
 
 - **Entrada:** `Program/main.cpp` abre a interface; `cli/app_cli_runner` cuida dos modos sem tela

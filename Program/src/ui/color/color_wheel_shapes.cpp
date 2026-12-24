@@ -3,6 +3,7 @@
 // (teto G5).
 #include "color_wheel_widget.hpp"
 #include "../common/ui_icons.hpp"
+#include "../common/ui_text.hpp"
 #include <QActionGroup>
 #include <QContextMenuEvent>
 #include <QHelpEvent>
@@ -23,10 +24,10 @@ struct ShapeEntry {
 };
 
 constexpr std::array<ShapeEntry, kColorWheelShapeCount> kShapeEntries = {{
-    {ColorWheelShape::RingSquare, "Anel e quadrado"},
-    {ColorWheelShape::Triangle, "Triângulo"},
-    {ColorWheelShape::Disc, "Esfera cromática"},
-    {ColorWheelShape::Square, "Quadrado"},
+    {ColorWheelShape::RingSquare, QT_TRANSLATE_NOOP("Draw::UiText", "Anel e quadrado")},
+    {ColorWheelShape::Triangle, QT_TRANSLATE_NOOP("Draw::UiText", "Triângulo")},
+    {ColorWheelShape::Disc, QT_TRANSLATE_NOOP("Draw::UiText", "Esfera cromática")},
+    {ColorWheelShape::Square, QT_TRANSLATE_NOOP("Draw::UiText", "Quadrado")},
 }};
 
 // Caixa hexadecimal, no canto direito do cabeçalho.
@@ -55,7 +56,7 @@ void ColorWheelWidget::SetupShapeMenu() {
     auto* group = new QActionGroup(shape_menu_);
     group->setExclusive(true);
     for (const ShapeEntry& entry : kShapeEntries) {
-        QAction* action = shape_menu_->addAction(QString::fromUtf8(entry.label));
+        QAction* action = shape_menu_->addAction(UiText::tr(entry.label));
         action->setCheckable(true);
         action->setData(static_cast<int>(entry.shape));
         group->addAction(action);
@@ -65,7 +66,7 @@ void ColorWheelWidget::SetupShapeMenu() {
     }
 
     shape_menu_->addSeparator();
-    loupe_action_ = shape_menu_->addAction(QStringLiteral("Lupa ao escolher a cor"));
+    loupe_action_ = shape_menu_->addAction(UiText::tr("Lupa ao escolher a cor"));
     loupe_action_->setCheckable(true);
     loupe_action_->setChecked(loupe_enabled_);
     connect(loupe_action_, &QAction::toggled, this, &ColorWheelWidget::SetLoupeEnabled);
@@ -74,7 +75,7 @@ void ColorWheelWidget::SetupShapeMenu() {
     shape_button_->setIcon(UiIcons::Triangle(Qt::DownArrow, kShapeButtonIconPx));
     shape_button_->setAutoRaise(true);
     shape_button_->setFocusPolicy(Qt::NoFocus);
-    shape_button_->setToolTip("Formato do seletor de cor");
+    shape_button_->setToolTip(UiText::tr("Formato do seletor de cor"));
     connect(shape_button_, &QToolButton::clicked, this, [this]() {
         shape_menu_->popup(shape_button_->mapToGlobal(QPoint(0, shape_button_->height())));
     });

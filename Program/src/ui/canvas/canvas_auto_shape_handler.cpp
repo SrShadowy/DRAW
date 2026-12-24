@@ -3,6 +3,8 @@
 #include "canvas_stroke_present.hpp"
 #include "canvas_widget.hpp"
 #include "../../brush/stroke_auto_shape.hpp"
+#include "../common/ui_text.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 
 #include <algorithm>
 #include <vector>
@@ -20,13 +22,13 @@ constexpr int kAppliedNoticeMs = 1500;
 
 QString ShapeName(AutoShapeKind kind) {
     switch (kind) {
-        case AutoShapeKind::Line: return QStringLiteral("Reta");
-        case AutoShapeKind::Ellipse: return QStringLiteral("Elipse");
-        case AutoShapeKind::Circle: return QStringLiteral("Círculo");
-        case AutoShapeKind::Rectangle: return QStringLiteral("Retângulo");
-        case AutoShapeKind::Square: return QStringLiteral("Quadrado");
-        case AutoShapeKind::Triangle: return QStringLiteral("Triângulo");
-        case AutoShapeKind::Quadrilateral: return QStringLiteral("Quadrilátero");
+        case AutoShapeKind::Line: return UiText::tr("Reta");
+        case AutoShapeKind::Ellipse: return UiText::tr("Elipse");
+        case AutoShapeKind::Circle: return UiText::tr("Círculo");
+        case AutoShapeKind::Rectangle: return UiText::tr("Retângulo");
+        case AutoShapeKind::Square: return UiText::tr("Quadrado");
+        case AutoShapeKind::Triangle: return UiText::tr("Triângulo");
+        case AutoShapeKind::Quadrilateral: return UiText::tr("Quadrilátero");
         case AutoShapeKind::None: break;
     }
     return {};
@@ -150,7 +152,7 @@ void CanvasAutoShapeHandler::OnHintTimer(CanvasWidget& w) {
     CanvasBusyOverlay* overlay = FreeOverlay(w);
     if (hint.phase == 0) {
         if (overlay) {
-            overlay->ShowBusy(QStringLiteral("Identificando forma..."), BusySource::AutoShape);
+            overlay->ShowBusy(UiText::tr("Identificando forma..."), BusySource::AutoShape);
         }
         hint.phase = 1;
         hint.timer.start(w.auto_shape_.hold_ms - w.auto_shape_.hold_ms / 2);
@@ -161,10 +163,10 @@ void CanvasAutoShapeHandler::OnHintTimer(CanvasWidget& w) {
     const AutoShape shape = RecognizeAutoShape(PathBeforeTail(w.auto_shape_points_, tail.begin));
     if (overlay) {
         if (shape.kind == AutoShapeKind::None) {
-            overlay->ShowNotice(QStringLiteral("Nenhuma forma reconhecida"), BusyTone::Warning, 0,
+            overlay->ShowNotice(UiText::tr("Nenhuma forma reconhecida"), BusyTone::Warning, 0,
                                 BusySource::AutoShape);
         } else {
-            overlay->ShowNotice(ShapeName(shape.kind) + QStringLiteral(" — solte para aplicar"), BusyTone::Info, 0,
+            overlay->ShowNotice(ShapeName(shape.kind) + UiText::tr(" — solte para aplicar"), BusyTone::Info, 0,
                                 BusySource::AutoShape);
         }
     }
@@ -217,7 +219,7 @@ bool CanvasAutoShapeHandler::TryApply(CanvasWidget& w, double release_ms, const 
     }
     w.brush_engine_.ClearStrokeOldTiles();
 
-    DocumentTransaction tx = w.BeginTransaction("Forma Automática");
+    DocumentTransaction tx = w.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Forma Automática"));
     tx.AdoptOldTiles(layer->Id(), shape_old);
     tx.Commit();
     w.CoopSubmitTransaction(tx);
@@ -226,7 +228,7 @@ bool CanvasAutoShapeHandler::TryApply(CanvasWidget& w, double release_ms, const 
     w.viewport_cache_.Invalidate();
     emit w.historyChanged();
     if (CanvasBusyOverlay* overlay = FreeOverlay(w)) {
-        overlay->ShowNotice(QStringLiteral("Aplicado: ") + ShapeName(shape.kind), BusyTone::Info, kAppliedNoticeMs,
+        overlay->ShowNotice(UiText::tr("Aplicado: ") + ShapeName(shape.kind), BusyTone::Info, kAppliedNoticeMs,
                             BusySource::AutoShape);
     }
     return true;

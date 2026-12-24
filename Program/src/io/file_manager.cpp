@@ -4,6 +4,7 @@
 #include "psd_writer.hpp"
 #include "raster_image_codec.hpp"
 #include "../core/base/logger.hpp"
+#include "../core/base/ui_text_mark.hpp"
 
 #include <cctype>
 #include <chrono>
@@ -90,7 +91,7 @@ Status FileManager::OpenDocument(const std::string& filepath, Canvas& out_canvas
             out_canvas = Canvas(img.width, img.height, kImportedImageDpi);
             Layer* layer = out_canvas.ActiveLayer();
             if (layer) {
-                layer->SetName("Imagem Importada");
+                layer->SetName(TranslateUiText("Draw::UiText", "Imagem Importada"));
                 for (int32_t y = 0; y < img.height; ++y) {
                     const uint8_t* row = img.rgba8888.data()
                         + static_cast<size_t>(y) * static_cast<size_t>(img.width) * kRgbaChannels;

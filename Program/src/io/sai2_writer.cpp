@@ -3,6 +3,7 @@
 #include "sai2_dpcm_codec.hpp"
 #include "chunk_tags.hpp"
 #include "atomic_file.hpp"
+#include "../core/base/ui_text_mark.hpp"
 #include <algorithm>
 #include <cstring>
 #include <fstream>
@@ -52,7 +53,7 @@ void WriteLayerMetadataChunk(
     lh.flags = (layer && layer->IsVisible()) ? Sai2Codec::kSaiVisibleFlagHigh : 0u;
     file.write(reinterpret_cast<const char*>(&lh), sizeof(lh));
 
-    const std::string name = layer ? layer->Name() : ("Camada " + std::to_string(canvas_layer_idx + 1));
+    const std::string name = layer ? layer->Name() : (TranslateUiText("Draw::UiText", "Camada ") + std::to_string(canvas_layer_idx + 1));
     const uint16_t wlen = static_cast<uint16_t>(name.size());
     const uint32_t sub_fcc = FourCC::NAME;
     const uint32_t sub_len = 2 + static_cast<uint32_t>(wlen) * 2;
@@ -213,23 +214,23 @@ Sai2CompatibilityReport Sai2Writer::CheckCompatibility(const Canvas& canvas) {
 
         if (layer->Type() == LayerType::Folder) {
             report.is_fully_representable = false;
-            report.warnings.push_back("Pasta '" + layer->Name() + "': Estrutura de pastas não é suportada na exportação .sai2.");
+            report.warnings.push_back(TranslateUiText("Draw::UiText", "Pasta '") + layer->Name() + TranslateUiText("Draw::UiText", "': Estrutura de pastas não é suportada na exportação .sai2."));
         }
         if (layer->IsLinework()) {
             report.is_fully_representable = false;
-            report.warnings.push_back("Camada '" + layer->Name() + "': Linework (traços vetoriais editáveis) não é representável no .sai2; a exportação manterá apenas os pixels achatados. Salve em .draw para preservar a edição vetorial.");
+            report.warnings.push_back(TranslateUiText("Draw::UiText", "Camada '") + layer->Name() + TranslateUiText("Draw::UiText", "': Linework (traços vetoriais editáveis) não é representável no .sai2; a exportação manterá apenas os pixels achatados. Salve em .draw para preservar a edição vetorial."));
         }
         if (layer->IsClippingGroup()) {
             report.is_fully_representable = false;
-            report.warnings.push_back("Camada '" + layer->Name() + "': Grupo de recorte (Clipping Mask) não é suportado pelo formato .sai2.");
+            report.warnings.push_back(TranslateUiText("Draw::UiText", "Camada '") + layer->Name() + TranslateUiText("Draw::UiText", "': Grupo de recorte (Clipping Mask) não é suportado pelo formato .sai2."));
         }
         if (layer->HasMask()) {
             report.is_fully_representable = false;
-            report.warnings.push_back("Camada '" + layer->Name() + "': Máscara de camada não é suportada na exportação .sai2.");
+            report.warnings.push_back(TranslateUiText("Draw::UiText", "Camada '") + layer->Name() + TranslateUiText("Draw::UiText", "': Máscara de camada não é suportada na exportação .sai2."));
         }
         if (layer->Mode() != BlendMode::Normal) {
             report.is_fully_representable = false;
-            report.warnings.push_back("Camada '" + layer->Name() + "': Modo de mesclagem diferente de Normal pode sofrer divergência ou perda de propriedades no .sai2.");
+            report.warnings.push_back(TranslateUiText("Draw::UiText", "Camada '") + layer->Name() + TranslateUiText("Draw::UiText", "': Modo de mesclagem diferente de Normal pode sofrer divergência ou perda de propriedades no .sai2."));
         }
     }
     return report;

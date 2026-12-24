@@ -7,6 +7,7 @@
 #include "../layers/layer_panel_widget.hpp"
 #include "../main_window/startmain.h"
 #include "../../core/canvas/canvas_snapshot.hpp"
+#include "../common/ui_text.hpp"
 #include <QFileInfo>
 #include <QStandardPaths>
 
@@ -30,7 +31,7 @@ QString SuggestedFolder(const ExportSettings& last, const QString& document_path
 // O nome inteiro do arquivo, com espaços e pontos; sem arquivo, o título da aba.
 QString SuggestedName(const QString& title, const QString& document_path) {
     const QString name = QFileInfo(document_path.isEmpty() ? title : document_path).completeBaseName();
-    return name.isEmpty() ? QString("imagem") : name;
+    return name.isEmpty() ? UiText::tr("imagem") : name;
 }
 
 } // namespace
@@ -53,7 +54,7 @@ void DocumentController::ExportImage(StartMain& window) {
     source.thumbnail = window.GetCanvasWidget()->GetThumbnailImage(kPreviewThumbnailPx, kPreviewThumbnailPx);
     source.selected_ids = panel ? panel->SelectionState().SelectedIds() : std::vector<int>{};
     source.name = known ? SuggestedName(window.docs_[doc_index].title, window.docs_[doc_index].file_path)
-                        : QString("imagem");
+                        : UiText::tr("imagem");
     source.folder = SuggestedFolder(last, known ? window.docs_[doc_index].file_path : QString());
 
     ExportDialog dialog(last, std::move(source), &window);

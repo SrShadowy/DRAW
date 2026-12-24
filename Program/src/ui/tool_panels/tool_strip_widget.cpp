@@ -3,6 +3,7 @@
 #include "../brush/brush_preset_drag.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../../brush/brush_manager.hpp"
+#include "../common/ui_text.hpp"
 #include <QVBoxLayout>
 #include <QKeySequence>
 #include <QVariant>
@@ -154,7 +155,7 @@ void ToolStripWidget::RebuildStrip() {
         more_button_ = new QToolButton(this);
         more_button_->setFixedSize(panel_m.strip_button_size_px, panel_m.strip_button_size_px);
         more_button_->setText(QStringLiteral("…"));
-        more_button_->setToolTip(QStringLiteral("Mais favoritos"));
+        more_button_->setToolTip(UiText::tr("Mais favoritos"));
         more_button_->setAutoRaise(true);
         connect(more_button_, &QToolButton::clicked, this, &ToolStripWidget::ShowMoreFavorites);
         layout_->addWidget(more_button_);

@@ -1,6 +1,7 @@
 #include "dab_capabilities.hpp"
 #include "brush_dab_variation.hpp"
 #include "../core/canvas/canvas.hpp"
+#include "../core/base/ui_text_mark.hpp"
 #include <array>
 
 namespace Draw {
@@ -30,34 +31,34 @@ DabFeature ModeFeature(const BrushParams& params) noexcept {
 static_assert(static_cast<uint64_t>(DabFeature::RoomSession) == (uint64_t{1} << (kDabFeatureCount - 1)),
               "Atualize kDabFeatureCount e kFeatureNames ao acrescentar um DabFeature");
 constexpr std::array<const char*, kDabFeatureCount> kFeatureNames = {
-    "pincel no modo Cor",
-    "pincel no modo Pincel",
-    "pincel no modo Aquarela",
-    "pincel no modo Marcador",
-    "caneta binária",
+    DRAW_UI_TEXT("Draw::UiText", "pincel no modo Cor"),
+    DRAW_UI_TEXT("Draw::UiText", "pincel no modo Pincel"),
+    DRAW_UI_TEXT("Draw::UiText", "pincel no modo Aquarela"),
+    DRAW_UI_TEXT("Draw::UiText", "pincel no modo Marcador"),
+    DRAW_UI_TEXT("Draw::UiText", "caneta binária"),
     "borracha",
     "desfoque",
-    "dedo sem mistura",
-    "dedo com mistura",
-    "mistura perceptual",
-    "mistura de pigmento",
-    "ponta customizada",
-    "ponta animada",
+    DRAW_UI_TEXT("Draw::UiText", "dedo sem mistura"),
+    DRAW_UI_TEXT("Draw::UiText", "dedo com mistura"),
+    DRAW_UI_TEXT("Draw::UiText", "mistura perceptual"),
+    DRAW_UI_TEXT("Draw::UiText", "mistura de pigmento"),
+    DRAW_UI_TEXT("Draw::UiText", "ponta customizada"),
+    DRAW_UI_TEXT("Draw::UiText", "ponta animada"),
     "textura",
-    "variação por carimbo",
-    "dedo com tinta própria",
-    "mistura dentro da ponta",
-    "pincel que carrega tinta",
-    "tinta molhada",
+    DRAW_UI_TEXT("Draw::UiText", "variação por carimbo"),
+    DRAW_UI_TEXT("Draw::UiText", "dedo com tinta própria"),
+    DRAW_UI_TEXT("Draw::UiText", "mistura dentro da ponta"),
+    DRAW_UI_TEXT("Draw::UiText", "pincel que carrega tinta"),
+    DRAW_UI_TEXT("Draw::UiText", "tinta molhada"),
     "cerdas",
     "fita",
     "contorno",
-    "modo sketch",
-    "seleção ativa",
-    "transparência travada",
-    "pintando a máscara",
-    "simetria ligada",
-    "dentro de uma sala",
+    DRAW_UI_TEXT("Draw::UiText", "modo sketch"),
+    DRAW_UI_TEXT("Draw::UiText", "seleção ativa"),
+    DRAW_UI_TEXT("Draw::UiText", "transparência travada"),
+    DRAW_UI_TEXT("Draw::UiText", "pintando a máscara"),
+    DRAW_UI_TEXT("Draw::UiText", "simetria ligada"),
+    DRAW_UI_TEXT("Draw::UiText", "dentro de uma sala"),
 };
 
 constexpr bool AllFeatureNamesPresent() noexcept {

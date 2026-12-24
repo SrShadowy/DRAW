@@ -5,6 +5,7 @@
 #include "psd_channel_decoder.hpp"
 #include "psd_layer_parser.hpp"
 #include "../core/base/logger.hpp"
+#include "../core/base/ui_text_mark.hpp"
 
 #include <cstdlib>
 #include <string>
@@ -65,14 +66,14 @@ bool NoteDamagedChannels(const PsdLayerRecord& rec, uint16_t color_mode, const P
             lost_mask = !read;
         }
     }
-    const std::string name = rec.name.empty() ? "Camada" : rec.name;
+    const std::string name = rec.name.empty() ? TranslateUiText("Draw::UiText", "Camada") : rec.name;
     if (lost_colors > 0) {
-        report.damaged_items.push_back(name + (read_colors == 0 ? " (pixels)" : " (parte das cores)"));
+        report.damaged_items.push_back(name + (read_colors == 0 ? TranslateUiText("Draw::UiText", " (pixels)") : TranslateUiText("Draw::UiText", " (parte das cores)")));
     } else if (lost_alpha) {
-        report.damaged_items.push_back(name + " (transparência)");
+        report.damaged_items.push_back(name + TranslateUiText("Draw::UiText", " (transparência)"));
     }
     if (lost_mask) {
-        report.damaged_items.push_back(name + " (máscara)");
+        report.damaged_items.push_back(name + TranslateUiText("Draw::UiText", " (máscara)"));
     }
     return lost_colors == 0 || read_colors > 0;
 }
@@ -129,7 +130,7 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
         }
 
         if (rec.section_type == kLsctBoundingDivider) {
-            auto folder = std::make_shared<Layer>("Pasta", LayerType::Folder);
+            auto folder = std::make_shared<Layer>(TranslateUiText("Draw::UiText", "Pasta"), LayerType::Folder);
             folder->SetId(out_canvas.NextLayerId());
             folder_stack.push_back(std::move(folder));
             continue;
@@ -143,7 +144,7 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
             } else {
                 folder->SetId(out_canvas.NextLayerId());
             }
-            folder->SetName(rec.name.empty() ? "Pasta" : rec.name);
+            folder->SetName(rec.name.empty() ? TranslateUiText("Draw::UiText", "Pasta") : rec.name);
             folder->SetOpacity(PsdEffectiveOpacity(rec));
             folder->SetVisible(rec.visible);
             const bool isolated = rec.blend_key != "pass";   // "passar através" não tem modo próprio
@@ -159,7 +160,7 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
             continue;
         }
 
-        LayerPtr layer = out_canvas.AddLayer(rec.name.empty() ? "Camada" : rec.name);
+        LayerPtr layer = out_canvas.AddLayer(rec.name.empty() ? TranslateUiText("Draw::UiText", "Camada") : rec.name);
         layer->SetOpacity(PsdEffectiveOpacity(rec));
         layer->SetVisible(rec.visible);
         layer->SetBlendMode(MapPsdBlendMode(rec.blend_key).value_or(BlendMode::Normal));
@@ -170,7 +171,7 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
             NoteMissingBlendMode(layer->Name(), rec.blend_key, report);
         }
         if (rec.unsupported != nullptr) {
-            report.unsupported_items.push_back(layer->Name() + " (" + rec.unsupported + ")");
+            report.unsupported_items.push_back(layer->Name() + " (" + TranslateUiText("Draw::UiText", rec.unsupported) + ")");
         }
         if (NoteDamagedChannels(rec, color_mode, decoded, report)) {
             WritePsdLayerPixels(*layer, rec, color_mode, decoded, palette,
@@ -294,7 +295,7 @@ Status PsdReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas, 
         LOG_WARN("IO", "PSD: seção de camadas corrompida; abrindo a imagem achatada");
         out_canvas.ClearLayers();
         found = {};
-        found.damaged_items.push_back("As camadas do arquivo (o desenho abriu numa camada só)");
+        found.damaged_items.push_back(TranslateUiText("Draw::UiText", "As camadas do arquivo (o desenho abriu numa camada só)"));
     }
 
     if (out_canvas.LayerCount() == 0) {
@@ -303,7 +304,7 @@ Status PsdReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas, 
                                      channels, depth, merged)) {
             return Status::CorruptedData;
         }
-        LayerPtr layer = out_canvas.AddLayer("Camada 1");
+        LayerPtr layer = out_canvas.AddLayer(TranslateUiText("Draw::UiText", "Camada 1"));
         WritePsdMergedPixels(*layer, color_mode, merged, palette,
                              static_cast<int32_t>(width), static_cast<int32_t>(height));
     }

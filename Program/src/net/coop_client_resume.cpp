@@ -9,6 +9,7 @@
 #include "coop_client.hpp"
 
 #include "../io/draw_io.hpp"
+#include "net_text.hpp"
 
 #include <QTcpSocket>
 #include <algorithm>
@@ -22,9 +23,9 @@ constexpr int kMaxBackoffDoublings = 8;
 
 QString QueueNotice(size_t queued_actions) {
     if (queued_actions == 0) {
-        return QString("Reconectando à sala...");
+        return NetText::tr("Reconectando à sala...");
     }
-    return QString("Reconectando à sala... %1 ação(ões) na fila").arg(queued_actions);
+    return NetText::tr("Reconectando à sala... %1 ação(ões) na fila").arg(queued_actions);
 }
 
 } // namespace
@@ -48,7 +49,7 @@ void CoopClient::OpenConnection() {
         [this](const Frame& frame) { OnFrame(frame); },
         [this]() {
             const bool had_session = (stage_ == Stage::Ready || resuming_);
-            OnLinkLost(had_session ? "A conexão com a sala caiu." : "Não foi possível conectar à sala.");
+            OnLinkLost(had_session ? NetText::tr("A conexão com a sala caiu.") : NetText::tr("Não foi possível conectar à sala."));
         });
     conn_->SetUrgentPolicy(&IsUrgentFromGuest);
     connect(socket, &QTcpSocket::connected, this, &CoopClient::OnConnected);
@@ -104,7 +105,7 @@ void CoopClient::HandleResumed(const Frame& frame) {
     }
     if (stage_ != Stage::AwaitWelcome || !resuming_ || !resumed ||
         !outbox_.CanResendAfter(resumed->received) || !outbox_.Acknowledge(resumed->received)) {
-        Fail("Não foi possível retomar a sessão da sala.");
+        Fail(NetText::tr("Não foi possível retomar a sessão da sala."));
         return;
     }
     while (!action_marks_.empty() && action_marks_.front() <= resumed->received) {
@@ -120,21 +121,21 @@ void CoopClient::HandleResumed(const Frame& frame) {
         // O Host não tem mais o que perdi: vem o documento inteiro e o fluxo dele recomeça.
         ResetIncomingStream();
         stage_ = Stage::AwaitSnapshot;
-        emit networkNotice(NetworkNoticeKind::Loading, "Aguardando documento da sala...", -1);
+        emit networkNotice(NetworkNoticeKind::Loading, NetText::tr("Aguardando documento da sala..."), -1);
         return;
     }
     stage_ = Stage::Ready;
     resuming_ = false;
     ResendPending();
     SendPingProbe();
-    emit networkNotice(NetworkNoticeKind::Ok, "Reconectado à sala!", -1);
+    emit networkNotice(NetworkNoticeKind::Ok, NetText::tr("Reconectado à sala!"), -1);
     emit peersChanged();
     emit ownersChanged();
 }
 
 void CoopClient::HandleDocumentReset() {
     if (stage_ != Stage::Ready && stage_ != Stage::AwaitSnapshot && stage_ != Stage::Snapshot) {
-        Fail("A sala enviou uma mensagem inválida.");
+        Fail(NetText::tr("A sala enviou uma mensagem inválida."));
         return;
     }
     DropReplacedDocument();
@@ -143,7 +144,7 @@ void CoopClient::HandleDocumentReset() {
     }
     snapshot_.clear();
     stage_ = Stage::AwaitSnapshot;
-    emit networkNotice(NetworkNoticeKind::Loading, "O anfitrião mudou o tamanho do canvas. Recebendo...", -1);
+    emit networkNotice(NetworkNoticeKind::Loading, NetText::tr("O anfitrião mudou o tamanho do canvas. Recebendo..."), -1);
 }
 
 void CoopClient::DropReplacedDocument() {
@@ -166,7 +167,7 @@ void CoopClient::DropReplacedDocument() {
 void CoopClient::HandleAck(const Frame& frame) {
     const auto ack = DecodeAck(frame.payload);
     if (stage_ != Stage::Ready || !ack || !outbox_.Acknowledge(ack->received)) {
-        Fail("A sala enviou uma mensagem inválida.");
+        Fail(NetText::tr("A sala enviou uma mensagem inválida."));
         return;
     }
     while (!action_marks_.empty() && action_marks_.front() <= ack->received) {
@@ -187,7 +188,7 @@ void CoopClient::SendReliable(MsgType type, const Bytes& payload) {
     const bool online = (conn_ != nullptr && stage_ == Stage::Ready);
     if (!outbox_.Push(frame) && !online) {
         // Sem conexão e sem onde guardar: as ações não teriam como chegar ao Host em ordem.
-        Fail("Muitas ações acumuladas sem conexão: a sessão da sala foi encerrada.");
+        Fail(NetText::tr("Muitas ações acumuladas sem conexão: a sessão da sala foi encerrada."));
         return;
     }
     if (online) {

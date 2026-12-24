@@ -1,6 +1,7 @@
 #include "reference_window.h"
 #include "reference_window_io.hpp"
 #include "ui_reference_window.h"
+#include "../common/ui_text.hpp"
 
 #include <QCloseEvent>
 #include <QColor>
@@ -21,7 +22,7 @@ void reference_window::PaintBoard(QPainter &painter, const QRect &area)
     if (board_.Empty()) {
         painter.setPen(QColor(180, 180, 180));
         painter.drawText(area, Qt::AlignCenter | Qt::TextWordWrap,
-                         QStringLiteral("Arraste imagens (PNG/JPG/KRA) para cá ou use Abrir/Colar.\n"
+                         Draw::UiText::tr("Arraste imagens (PNG/JPG/KRA) para cá ou use Abrir/Colar.\n"
                                         "Roda: zoom no cursor · Ctrl+roda: tamanho · "
                                         "Ctrl+Shift+roda: girar · Conta-gotas (ou Alt): pegar cor"));
         return;

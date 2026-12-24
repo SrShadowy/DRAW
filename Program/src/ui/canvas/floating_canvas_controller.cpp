@@ -3,6 +3,7 @@
 #include "canvas_snapshot_view.hpp"
 #include "canvas_widget.hpp"
 #include "../main_window/startmain.h"
+#include "../common/ui_text.hpp"
 #include <QSignalBlocker>
 #include <QTabBar>
 #include <QVBoxLayout>
@@ -150,11 +151,11 @@ void FloatingCanvasController::UpdateMainArea(StartMain& window) {
     if (main_index < 0 || window.docs_[main_index].floating) {
         // O retrato antigo e de um documento que ja nao mora aqui.
         window.canvas_main_snapshot_->ClearSnapshot();
-        window.canvas_main_snapshot_->SetHint("Clique para editar os documentos encaixados");
+        window.canvas_main_snapshot_->SetHint(UiText::tr("Clique para editar os documentos encaixados"));
         return;
     }
     window.canvas_main_snapshot_->SetHint(
-        QString("Clique para editar «%1»").arg(window.docs_[main_index].title));
+        UiText::tr("Clique para editar «%1»").arg(window.docs_[main_index].title));
 }
 
 void FloatingCanvasController::NotifyChanged(StartMain& window) {

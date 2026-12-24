@@ -1,6 +1,7 @@
 #include "sai2_reader.hpp"
 #include "sai2_tile_decoder.hpp"
 #include "chunk_tags.hpp"
+#include "../core/base/ui_text_mark.hpp"
 #include <algorithm>
 #include <vector>
 
@@ -32,7 +33,7 @@ BlendMode MapFourCCToBlendMode(uint32_t blend_fcc) noexcept {
 }
 
 std::string ReadLayerSubchunks(std::ifstream& file, uint32_t layer_id) {
-    std::string layer_name = "Camada " + std::to_string(layer_id);
+    std::string layer_name = TranslateUiText("Draw::UiText", "Camada ") + std::to_string(layer_id);
     uint32_t sub_fcc = 0;
     uint32_t sub_len = 0;
 

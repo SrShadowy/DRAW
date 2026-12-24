@@ -1,6 +1,7 @@
 #include "canvas_bucket_handler.hpp"
 #include "canvas_overlay_renderer.hpp"
 #include "canvas_widget.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -12,8 +13,8 @@ namespace {
 constexpr double kDragSampleStepPx = 2;
 // Laço: distância mínima entre pontos guardados.
 constexpr double kLassoMinStepPx = 2;
-constexpr char kBucketHistoryName[] = "Balde de Tinta";
-constexpr char kShapeHistoryName[] = "Preencher Forma";
+constexpr char kBucketHistoryName[] = DRAW_UI_TEXT("Draw::UiText", "Balde de Tinta");
+constexpr char kShapeHistoryName[] = DRAW_UI_TEXT("Draw::UiText", "Preencher Forma");
 
 double Distance(Vec2 a, Vec2 b) noexcept {
     return std::hypot(b.x - a.x, b.y - a.y);

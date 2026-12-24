@@ -1,5 +1,6 @@
 #include "move_tool_step.hpp"
 #include "../core/linework/linework_mapping.hpp"
+#include "../core/base/ui_text_mark.hpp"
 #include <memory>
 #include <utility>
 
@@ -9,7 +10,7 @@ namespace {
 
 using MovedLayer = MoveTool::MovedLayer;
 
-constexpr char kMoveDescription[] = "Mover Camada";
+constexpr char kMoveDescription[] = DRAW_UI_TEXT("Draw::UiText", "Mover Camada");
 
 // F25/F21h: a máscara e a umidade andam com a camada, então o mesmo passo de desfazer precisa
 // devolvê-las. Entram os ladrilhos de antes e de depois do deslocamento.

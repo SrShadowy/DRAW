@@ -10,6 +10,8 @@
 #include "../document/history_panel_widget.hpp"
 #include "../main_window/startmain.h"
 #include "ui_startmain.h"
+#include "../common/ui_text.hpp"
+#include <QCoreApplication>
 #include <QDockWidget>
 #include <QTabWidget>
 #include <QStatusBar>
@@ -157,9 +159,9 @@ void WindowLayoutBuilder::PlaceRecentColors(StartMain& window) {
         return;
     }
     dock->setWidget(nullptr);
-    const int index = tabs->addTab(palette, "Recentes");
+    const int index = tabs->addTab(palette, UiText::tr("Recentes"));
     QToolButton* detach = FloatingCanvasHost::MakeTitleButton(
-        UiIcons::Detach(kTabIconSize), "Tirar daqui: vira um painel que se move", tabs->tabBar());
+        UiIcons::Detach(kTabIconSize), UiText::tr("Tirar daqui: vira um painel que se move"), tabs->tabBar());
     detach->setObjectName(QStringLiteral("RecentColorsDetachButton"));
     QObject::connect(detach, &QToolButton::clicked, dock, [&window, dock]() {
         dock->show();
@@ -209,7 +211,7 @@ void WindowLayoutBuilder::SetupBrushPartDocks(StartMain& window) {
     Ui::StartMain* ui = window.ui;
     // Ícones das ferramentas numa barra vertical da altura da janela (como era dentro do painel),
     // fora da coluna de painéis: assim eles não disputam altura com as partes do pincel.
-    window.tool_bar_ = new QToolBar("Ícones das ferramentas", &window);
+    window.tool_bar_ = new QToolBar(QCoreApplication::translate("WindowLayoutBuilder", "Ícones das ferramentas"), &window);
     window.tool_bar_->setObjectName(QStringLiteral("ToolBarTools"));
     window.tool_bar_->setAllowedAreas(Qt::LeftToolBarArea | Qt::RightToolBarArea);
     window.tool_bar_->setOrientation(Qt::Vertical);
@@ -251,7 +253,7 @@ void WindowLayoutBuilder::SetupStatusBar(StartMain& window) {
 
     auto* btn_fit = new QPushButton("[ ]", &window);
     btn_fit->setFixedSize(kFitButtonWidth, kFitButtonHeight);
-    btn_fit->setToolTip("Ajustar à Tela (100%)");
+    btn_fit->setToolTip(UiText::tr("Ajustar à Tela (100%)"));
 
     QObject::connect(btn_fit, &QPushButton::clicked, window.canvas_widget_, &CanvasWidget::ZoomReset);
 
@@ -296,7 +298,7 @@ void WindowLayoutBuilder::UpdateMemoryStatus(StartMain& window) {
         hist_max = window.canvas_widget_->History().MaxMemoryBytes();
     }
     window.status_mem_label_->setToolTip(
-        QString("Pixels ativos: %1 MB (%2 tiles)\nHistórico Undo/Redo: %3 / %4 MB")
+        UiText::tr("Pixels ativos: %1 MB (%2 tiles)\nHistórico Undo/Redo: %3 / %4 MB")
             .arg(static_cast<double>(pixel_bytes) / kMb, 0, 'f', 2)
             .arg(active_tiles)
             .arg(static_cast<double>(hist_bytes) / kMb, 0, 'f', 2)

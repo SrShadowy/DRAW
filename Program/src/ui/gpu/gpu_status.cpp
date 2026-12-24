@@ -1,6 +1,7 @@
 #include "gpu_status.hpp"
 
 #include "../../core/base/logger.hpp"
+#include "../common/ui_text.hpp"
 #include <atomic>
 #include <mutex>
 
@@ -50,14 +51,14 @@ bool Decide(Backend& backend_slot, QString& reason_slot, Backend backend, const 
 void Settings::SetViewEnabled(bool enabled) {
     view_enabled = enabled;
     if (!ViewEnabled()) {
-        SetViewStatus(Backend::Cpu, QStringLiteral("desligada"));
+        SetViewStatus(Backend::Cpu, UiText::tr("desligada"));
     }
 }
 
 void Settings::SetStampEnabled(bool enabled) {
     stamp_enabled = enabled;
     if (!StampEnabled()) {
-        SetStampStatus(Backend::Cpu, QStringLiteral("desligado"));
+        SetStampStatus(Backend::Cpu, UiText::tr("desligado"));
     }
 }
 
@@ -68,14 +69,14 @@ void Settings::Configure(bool view, bool stamp) {
     // Reabrir as Preferências com a frente já ativa não pode derrubar o estado para "aguardando":
     // o motivo e o backend atuais continuam valendo até a próxima escolha de verdade.
     if (!ViewEnabled()) {
-        SetViewStatus(Backend::Cpu, QStringLiteral("desligada"));
+        SetViewStatus(Backend::Cpu, UiText::tr("desligada"));
     } else if (now.view != Backend::OpenGl) {
-        SetViewStatus(Backend::Cpu, QStringLiteral("aguardando a vista"));
+        SetViewStatus(Backend::Cpu, UiText::tr("aguardando a vista"));
     }
     if (!StampEnabled()) {
-        SetStampStatus(Backend::Cpu, QStringLiteral("desligado"));
+        SetStampStatus(Backend::Cpu, UiText::tr("desligado"));
     } else if (now.stamp != Backend::OpenGl) {
-        SetStampStatus(Backend::Cpu, QStringLiteral("aguardando o traço"));
+        SetStampStatus(Backend::Cpu, UiText::tr("aguardando o traço"));
     }
 }
 

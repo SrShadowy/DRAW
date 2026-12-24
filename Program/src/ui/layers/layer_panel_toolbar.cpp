@@ -4,6 +4,7 @@
 #include "layer_action_handler.hpp"
 #include "../theme/theme.hpp"
 #include "../common/ui_icons.hpp"
+#include "../common/ui_text.hpp"
 #include <QHBoxLayout>
 #include <QPushButton>
 
@@ -27,22 +28,22 @@ void LayerPanelWidget::SetupActionToolbar(QVBoxLayout* main_layout) {
         return b;
     };
 
-    btn_l->addWidget(make_icon_btn(UiIcons::NewFolder(16), "Novo Grupo / Pasta (Ctrl+G)", &LayerPanelWidget::OnAddFolderClicked));
-    btn_l->addWidget(make_icon_btn(UiIcons::NewLayer(16), "Nova Camada", &LayerPanelWidget::OnNewLayerClicked));
-    btn_l->addWidget(make_icon_btn(UiIcons::NewLineworkLayer(16), "Nova Camada Linework (vetorial)",
+    btn_l->addWidget(make_icon_btn(UiIcons::NewFolder(16), UiText::tr("Novo Grupo / Pasta (Ctrl+G)"), &LayerPanelWidget::OnAddFolderClicked));
+    btn_l->addWidget(make_icon_btn(UiIcons::NewLayer(16), UiText::tr("Nova Camada"), &LayerPanelWidget::OnNewLayerClicked));
+    btn_l->addWidget(make_icon_btn(UiIcons::NewLineworkLayer(16), UiText::tr("Nova Camada Linework (vetorial)"),
                                    &LayerPanelWidget::OnNewLineworkLayerClicked));
 
-    btn_group_ = make_icon_btn(UiIcons::GroupToggle(16), "Agrupar ou Desagrupar", &LayerPanelWidget::OnGroupToggleClicked);
+    btn_group_ = make_icon_btn(UiIcons::GroupToggle(16), UiText::tr("Agrupar ou Desagrupar"), &LayerPanelWidget::OnGroupToggleClicked);
     btn_l->addWidget(btn_group_);
 
-    btn_move_up_ = make_icon_btn(UiIcons::ArrowUp(14), "Mover para Cima", &LayerPanelWidget::OnMoveLayerUpClicked, 22);
+    btn_move_up_ = make_icon_btn(UiIcons::ArrowUp(14), UiText::tr("Mover para Cima"), &LayerPanelWidget::OnMoveLayerUpClicked, 22);
     btn_l->addWidget(btn_move_up_);
 
-    btn_move_down_ = make_icon_btn(UiIcons::ArrowDown(14), "Mover para Baixo", &LayerPanelWidget::OnMoveLayerDownClicked, 22);
+    btn_move_down_ = make_icon_btn(UiIcons::ArrowDown(14), UiText::tr("Mover para Baixo"), &LayerPanelWidget::OnMoveLayerDownClicked, 22);
     btn_l->addWidget(btn_move_down_);
 
-    btn_l->addWidget(make_icon_btn(UiIcons::MergeDown(16), "Mesclar Camada Abaixo", &LayerPanelWidget::OnMergeDownClicked, 24));
-    btn_l->addWidget(make_icon_btn(UiIcons::Trash(16), "Excluir Camada", &LayerPanelWidget::OnDeleteLayerClicked, 24));
+    btn_l->addWidget(make_icon_btn(UiIcons::MergeDown(16), UiText::tr("Mesclar Camada Abaixo"), &LayerPanelWidget::OnMergeDownClicked, 24));
+    btn_l->addWidget(make_icon_btn(UiIcons::Trash(16), UiText::tr("Excluir Camada"), &LayerPanelWidget::OnDeleteLayerClicked, 24));
     main_layout->addLayout(btn_l);
 }
 

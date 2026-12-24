@@ -1,5 +1,6 @@
 #include "stroke_session.hpp"
 #include "brush_engine.hpp"
+#include "../core/base/ui_text_mark.hpp"
 #include <fstream>
 #include <cstring>
 
@@ -154,7 +155,7 @@ bool ReplayStrokeSession(const StrokeSession& session, Canvas& canvas, BrushEngi
     canvas.SetPaperColor(session.paper_color);
 
     if (canvas.LayerCount() == 0) {
-        canvas.AddLayer("Camada 1", LayerType::Raster);
+        canvas.AddLayer(TranslateUiText("Draw::UiText", "Camada 1"), LayerType::Raster);
     }
 
     for (const auto& stroke : session.strokes) {

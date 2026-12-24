@@ -14,6 +14,7 @@
 #include "../workspace/workspace_profiles_ui.hpp"
 #include "../theme/project/filter_modal_theme.hpp"
 #include "../main_window/startmain.h"
+#include "../common/app_language.hpp"
 #include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QInputDialog>
@@ -67,6 +68,11 @@ void PreferencesDialog::SetupGeneral() {
     // F26 — forma automática.
     ui->autoShapeHold->setRange(kMinAutoShapeHoldMs, kMaxAutoShapeHoldMs);
     ui->autoShapeHold->setSuffix(QStringLiteral(" ms"));
+    // Cada língua no próprio nome: quem não lê a atual acha a sua.
+    ui->language->addItem(QStringLiteral("Português (Brasil)"), static_cast<int>(UiLanguage::PortugueseBrazil));
+    ui->language->addItem(QStringLiteral("English"), static_cast<int>(UiLanguage::English));
+    ui->language->setCurrentIndex(ResolveUiLanguage(settings_.language) == UiLanguage::English ? 1 : 0);
+
     LoadAutoShape();
     connect(ui->autoShapeEnabled, &QCheckBox::toggled, ui->autoShapeHold, &QSpinBox::setEnabled);
 }
@@ -76,7 +82,7 @@ void PreferencesDialog::CheckUpdatesNow() {
         update_checker_ = new UpdateChecker(this);
     }
     ui->checkUpdatesNow->setEnabled(false);
-    ui->updateCheckStatus->setText(QStringLiteral("Verificando..."));
+    ui->updateCheckStatus->setText(tr("Verificando..."));
 
     update_checker_->CheckNow(this, QString::fromLatin1(DRAW_APP_VERSION),
                               [this](UpdateChecker::CheckResult result, const QString& tag) {
@@ -84,16 +90,16 @@ void PreferencesDialog::CheckUpdatesNow() {
         switch (result) {
         case UpdateChecker::CheckResult::Newer:
             ui->updateCheckStatus->setText(
-                QStringLiteral("Nova versão disponível: %1.").arg(NormalizeVersion(tag)));
+                tr("Nova versão disponível: %1.").arg(NormalizeVersion(tag)));
             break;
         case UpdateChecker::CheckResult::UpToDate:
             ui->updateCheckStatus->setText(
-                QStringLiteral("Você já está na última versão (%1).")
+                tr("Você já está na última versão (%1).")
                     .arg(QString::fromLatin1(DRAW_APP_VERSION)));
             break;
         case UpdateChecker::CheckResult::Failed:
             ui->updateCheckStatus->setText(
-                QStringLiteral("Não foi possível verificar agora. Confira a conexão."));
+                tr("Não foi possível verificar agora. Confira a conexão."));
             break;
         }
     });
@@ -124,25 +130,25 @@ void PreferencesDialog::SetupPages() {
     ui->shortcutsLayout->addWidget(shortcuts_page_);
     connect(shortcuts_page_, &ShortcutsPreferencesPage::assignmentRefused, this,
             [this](const QString& message) {
-                QMessageBox::warning(this, QStringLiteral("Atalho não atribuído"), message);
+                QMessageBox::warning(this, tr("Atalho não atribuído"), message);
             });
 
     // F64 — tudo que é de placa de vídeo numa aba só, depois da de Interface.
     gpu_page_ = new GpuPreferencesPage(settings_.display, settings_.gpu_device, ui->tabs);
-    ui->tabs->insertTab(ui->tabs->indexOf(ui->interfaceTab) + 1, gpu_page_, QStringLiteral("Placa de vídeo"));
+    ui->tabs->insertTab(ui->tabs->indexOf(ui->interfaceTab) + 1, gpu_page_, tr("Placa de vídeo"));
 
     // F48 — teclas modificadoras e botões da caneta, ao lado dos atalhos.
     input_page_ = new InputPreferencesPage(settings_.input, ui->tabs);
     ui->tabs->insertTab(ui->tabs->indexOf(ui->shortcutsTab) + 1, input_page_,
-                        QStringLiteral("Teclas e caneta"));
+                        tr("Teclas e caneta"));
     connect(input_page_, &InputPreferencesPage::assignmentRefused, this,
             [this](const QString& message) {
-                QMessageBox::warning(this, QStringLiteral("Tecla não atribuída"), message);
+                QMessageBox::warning(this, tr("Tecla não atribuída"), message);
             });
     // F49 — curva de pressão da mesa, logo depois de Teclas e caneta.
     pressure_page_ = new PressurePreferencesPage(settings_.input.pressure_curve, ui->tabs);
     ui->tabs->insertTab(ui->tabs->indexOf(input_page_) + 1, pressure_page_,
-                        QStringLiteral("Pressão da caneta"));
+                        tr("Pressão da caneta"));
 }
 
 void PreferencesDialog::SetupLayouts() {
@@ -190,15 +196,15 @@ void PreferencesDialog::SetupLayouts() {
     connect(ui->btnSaveAs, &QPushButton::clicked, this, [this]() {
         bool ok = false;
         const QString name = QInputDialog::getText(
-            this, QStringLiteral("Salvar layout como"), QStringLiteral("Nome do perfil:"),
+            this, tr("Salvar layout como"), tr("Nome do perfil:"),
             QLineEdit::Normal, QString(), &ok);
         if (!ok || name.trimmed().isEmpty()) {
             return;
         }
         const uint32_t index = window_.SaveCurrentAsProfile(name.trimmed().toStdString());
         if (index == WorkspaceProfileIO::kNoProfile) {
-            QMessageBox::warning(this, QStringLiteral("Perfil não criado"),
-                                 QStringLiteral("Nome vazio, já usado, ou limite de perfis atingido."));
+            QMessageBox::warning(this, tr("Perfil não criado"),
+                                 tr("Nome vazio, já usado, ou limite de perfis atingido."));
             return;
         }
         ui->profiles->addItem(QString::fromStdString(
@@ -210,21 +216,21 @@ void PreferencesDialog::SetupLayouts() {
     connect(ui->btnRename, &QPushButton::clicked, this, [this]() {
         const int index = ui->profiles->currentIndex();
         if (index <= 0) {
-            QMessageBox::information(this, QStringLiteral("Renomear"),
-                                     QStringLiteral("O perfil Default não pode ser renomeado."));
+            QMessageBox::information(this, tr("Renomear"),
+                                     tr("O perfil Default não pode ser renomeado."));
             return;
         }
         bool ok = false;
-        const QString name = QInputDialog::getText(this, QStringLiteral("Renomear perfil"),
-                                                   QStringLiteral("Novo nome:"), QLineEdit::Normal,
+        const QString name = QInputDialog::getText(this, tr("Renomear perfil"),
+                                                   tr("Novo nome:"), QLineEdit::Normal,
                                                    ui->profiles->currentText(), &ok);
         if (!ok || name.trimmed().isEmpty()) {
             return;
         }
         if (!window_.ProfileStore().RenameProfile(static_cast<uint32_t>(index),
                                                   name.trimmed().toStdString())) {
-            QMessageBox::warning(this, QStringLiteral("Nome inválido"),
-                                 QStringLiteral("Nome vazio, reservado ou já usado."));
+            QMessageBox::warning(this, tr("Nome inválido"),
+                                 tr("Nome vazio, reservado ou já usado."));
             return;
         }
         ui->profiles->setItemText(index, name.trimmed());
@@ -234,8 +240,8 @@ void PreferencesDialog::SetupLayouts() {
     connect(ui->btnDelete, &QPushButton::clicked, this, [this]() {
         const int index = ui->profiles->currentIndex();
         if (index <= 0) {
-            QMessageBox::information(this, QStringLiteral("Excluir"),
-                                     QStringLiteral("O perfil Default não pode ser excluído."));
+            QMessageBox::information(this, tr("Excluir"),
+                                     tr("O perfil Default não pode ser excluído."));
             return;
         }
         if (!window_.ProfileStore().DeleteProfile(static_cast<uint32_t>(index))) {
@@ -283,8 +289,8 @@ void PreferencesDialog::SetupFooter() {
 }
 
 void PreferencesDialog::ResetToDefaults() {
-    if (QMessageBox::question(this, QStringLiteral("Restaurar padrões"),
-                              QStringLiteral("Voltar todas as preferências para os padrões de fábrica?")) !=
+    if (QMessageBox::question(this, tr("Restaurar padrões"),
+                              tr("Voltar todas as preferências para os padrões de fábrica?")) !=
         QMessageBox::Yes) {
         return;
     }
@@ -314,6 +320,7 @@ void PreferencesDialog::CommitChanges() {
     settings_.history_max_steps = static_cast<uint32_t>(ui->historySteps->value());
     settings_.floating_always_on_top = ui->alwaysOnTop->isChecked();
     settings_.updates.check_on_startup = ui->checkUpdatesOnStartup->isChecked();
+    settings_.language = static_cast<UiLanguage>(ui->language->currentData().toInt());
     // F25/F40c: o vermelho da máscara e a prévia do pincel são de outros menus, não desta página.
     const DisplaySettings before = settings_.display;
     settings_.display = gpu_page_->EditedDisplay();
@@ -329,8 +336,8 @@ void PreferencesDialog::CommitChanges() {
 
     QString theme_error;
     if (!theme_session_->Commit(ThemeStorage::DefaultFilePath(), &theme_error)) {
-        QMessageBox::warning(&window_, QStringLiteral("Tema não salvo"),
-                             theme_error + QStringLiteral("\nO tema anterior foi restaurado."));
+        QMessageBox::warning(&window_, tr("Tema não salvo"),
+                             theme_error + tr("\nO tema anterior foi restaurado."));
     }
     WorkspaceProfilesUi::ApplyFloatingAlwaysOnTop(window_);
 }

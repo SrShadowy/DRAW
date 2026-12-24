@@ -13,6 +13,7 @@
 #include "../document/document_controller.hpp"
 #include "../canvas/canvas_drop_handler.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
+#include "../document/untitled_title.hpp"
 #include <cmath>
 #include <algorithm>
 
@@ -26,7 +27,7 @@ StartMain::StartMain(QWidget *parent)
         Draw::WindowLayoutBuilder::kDefaultCanvasHeight,
         Draw::WindowLayoutBuilder::kDefaultCanvasDpi);
     canvas_->SetModified(false);
-    docs_.push_back({canvas_, "Sem título-1.draw", "", false});
+    docs_.push_back({canvas_, Draw::UntitledTitle(1), "", false});
     canvas_widget_ = new Draw::CanvasWidget(canvas_, brush_engine_, renderer_, this);
     canvas_widget_->SetCanvas(canvas_, docs_[0].history);
 

@@ -11,6 +11,8 @@
 #include "../layers/layer_thumbnail_service.hpp"
 #include "../workspace/window_layout_builder.hpp"
 #include "../document/history_panel_widget.hpp"
+#include "../common/ui_text.hpp"
+#include "../document/untitled_title.hpp"
 
 namespace {
 
@@ -71,7 +73,7 @@ void StartMain::OnTabCloseRequested(int index) {
             Draw::WindowLayoutBuilder::kDefaultCanvasHeight,
             Draw::WindowLayoutBuilder::kDefaultCanvasDpi);
         docs_[0].canvas->SetModified(false);
-        docs_[0].title = "Sem título-1.draw";
+        docs_[0].title = Draw::UntitledTitle(1);
         docs_[0].file_path = "";
         docs_[0].is_modified = false;
         docs_[0].history = std::make_shared<Draw::HistoryManager>();
@@ -150,7 +152,7 @@ void StartMain::RunAutosave() {
         return;
     }
 
-    canvas_widget_->ShowBusyOverlay("Salvando automaticamente...");
+    canvas_widget_->ShowBusyOverlay(Draw::UiText::tr("Salvando automaticamente..."));
     // repaint() garante que a notificacao apareca mesmo se um worker terminar antes do primeiro
     // ciclo de paint (canvas pequeno). Desenha so este widget, sem abrir o event loop.
     if (Draw::CanvasBusyOverlay* overlay = canvas_widget_->BusyOverlay()) {

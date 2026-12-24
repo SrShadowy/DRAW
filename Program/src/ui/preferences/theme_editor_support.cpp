@@ -1,6 +1,7 @@
 #include "theme_editor_support.hpp"
 #include "../theme/theme_metrics_codec.hpp"
 #include "../theme/theme_storage.hpp"
+#include "../common/ui_text.hpp"
 #include <QHash>
 #include <QJsonDocument>
 #include <QRegularExpression>
@@ -17,28 +18,28 @@ constexpr int kOpaqueAlpha = 255;
 } // namespace
 
 QString GroupLabel(const QString& key) {
-    static const QHash<QString, QString> kLabels = {
-        {"colors", "Cores"},
-        {"metrics", "Métricas"},
-        {"surface", "Superfícies"},
-        {"border", "Bordas"},
-        {"text", "Texto"},
-        {"brand", "Marca"},
-        {"semantic", "Semântico"},
-        {"button", "Botões"},
-        {"dock", "Painéis encaixados"},
-        {"input", "Campos de entrada"},
-        {"list", "Listas"},
-        {"menu", "Menus"},
-        {"modal", "Diálogos"},
-        {"panel", "Painéis"},
-        {"scrollbar", "Barras de rolagem"},
-        {"shape", "Formas"},
-        {"slider", "Sliders"},
-        {"statusbar", "Barra de status"},
-        {"tab", "Abas"},
-        {"tooltip", "Dicas"},
-        {"typography", "Tipografia"},
+    const QHash<QString, QString> kLabels = {
+        {"colors", UiText::tr("Cores")},
+        {"metrics", UiText::tr("Métricas")},
+        {"surface", UiText::tr("Superfícies")},
+        {"border", UiText::tr("Bordas")},
+        {"text", UiText::tr("Texto")},
+        {"brand", UiText::tr("Marca")},
+        {"semantic", UiText::tr("Semântico")},
+        {"button", UiText::tr("Botões")},
+        {"dock", UiText::tr("Painéis encaixados")},
+        {"input", UiText::tr("Campos de entrada")},
+        {"list", UiText::tr("Listas")},
+        {"menu", UiText::tr("Menus")},
+        {"modal", UiText::tr("Diálogos")},
+        {"panel", UiText::tr("Painéis")},
+        {"scrollbar", UiText::tr("Barras de rolagem")},
+        {"shape", UiText::tr("Formas")},
+        {"slider", UiText::tr("Sliders")},
+        {"statusbar", UiText::tr("Barra de status")},
+        {"tab", UiText::tr("Abas")},
+        {"tooltip", UiText::tr("Dicas")},
+        {"typography", UiText::tr("Tipografia")},
     };
     return kLabels.value(key, key);
 }

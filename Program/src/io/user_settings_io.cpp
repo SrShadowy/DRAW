@@ -153,6 +153,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
         writer.Stream().write(reinterpret_cast<const char*>(gradients.data()),
                               static_cast<std::streamsize>(gradients.size()));
     }
+    UserSettingsLanguageIO::Write(writer.Stream(), sane.language);
     return writer.Commit() == Status::Success;
 }
 
@@ -287,6 +288,10 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     if (!GradientIO::Read(bytes.data() + gradients_at, bytes.size() - gradients_at, s.gradients)) {
         s.gradients = GradientLibrary{};
     }
+    // Idioma: depois dos degradês. Ausente/corrompido = sem escolha.
+    const size_t language_at = gradients_at + GradientIO::ChunkBytes(bytes.data() + gradients_at,
+                                                                     bytes.size() - gradients_at);
+    UserSettingsLanguageIO::Read(bytes.data() + language_at, bytes.size() - language_at, s.language);
     Sanitize(s);
     out = std::move(s);
     return true;

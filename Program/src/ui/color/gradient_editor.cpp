@@ -2,6 +2,7 @@
 #include "gradient_bar.hpp"
 #include "../theme/theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QColorDialog>
 #include <QComboBox>
@@ -55,17 +56,17 @@ GradientEditor::GradientEditor(QWidget* parent) : QWidget(parent) {
     layout->setContentsMargins(panel_m.size_preset_spacing_px, panel_m.panel_margin_px,
                                panel_m.size_preset_spacing_px, panel_m.panel_margin_px);
     layout->setSpacing(panel_m.panel_spacing_px + 1);
-    auto* title = new QLabel("Propriedades [Gradiente]", this);
+    auto* title = new QLabel(UiText::tr("Propriedades [Gradiente]"), this);
     title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
     layout->addWidget(title);
 
     auto* type_row = new QHBoxLayout();
-    type_row->addWidget(new QLabel("Formato:", this));
+    type_row->addWidget(new QLabel(UiText::tr("Formato:"), this));
     type_ = new QComboBox(this);
-    type_->addItem("Linear", static_cast<int>(GradientType::Linear));
-    type_->addItem("Radial", static_cast<int>(GradientType::Radial));
-    type_->setToolTip("Linear: do começo ao fim do arraste.\n"
-                      "Radial: em círculo, a partir de onde o arraste começa.");
+    type_->addItem(UiText::tr("Linear"), static_cast<int>(GradientType::Linear));
+    type_->addItem(UiText::tr("Radial"), static_cast<int>(GradientType::Radial));
+    type_->setToolTip(UiText::tr("Linear: do começo ao fim do arraste.\n"
+                      "Radial: em círculo, a partir de onde o arraste começa."));
     type_row->addWidget(type_, 1);
     layout->addLayout(type_row);
 
@@ -74,10 +75,10 @@ GradientEditor::GradientEditor(QWidget* parent) : QWidget(parent) {
     presets_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     layout->addWidget(presets_);
     auto* preset_row = new QHBoxLayout();
-    auto* save = new QPushButton("Salvar…", this);
-    save->setToolTip("Guarda o degradê em uso na lista.");
-    delete_ = new QPushButton("Apagar", this);
-    delete_->setToolTip("Tira da lista o preset escolhido. Os de fábrica não saem.");
+    auto* save = new QPushButton(UiText::tr("Salvar…"), this);
+    save->setToolTip(UiText::tr("Guarda o degradê em uso na lista."));
+    delete_ = new QPushButton(UiText::tr("Apagar"), this);
+    delete_->setToolTip(UiText::tr("Tira da lista o preset escolhido. Os de fábrica não saem."));
     preset_row->addWidget(save);
     preset_row->addWidget(delete_);
     layout->addLayout(preset_row);
@@ -86,27 +87,27 @@ GradientEditor::GradientEditor(QWidget* parent) : QWidget(parent) {
     layout->addWidget(bar_);
 
     auto* grid = new QGridLayout();
-    grid->addWidget(new QLabel("Cor:", this), 0, 0);
+    grid->addWidget(new QLabel(UiText::tr("Cor:"), this), 0, 0);
     auto* color_row = new QHBoxLayout();
     source_ = new QComboBox(this);
-    source_->addItem("Própria", static_cast<int>(GradientColorSource::Fixed));
-    source_->addItem("Principal", static_cast<int>(GradientColorSource::Primary));
-    source_->addItem("Secundária", static_cast<int>(GradientColorSource::Secondary));
-    source_->setToolTip("Principal e Secundária acompanham as cores do seletor.");
+    source_->addItem(UiText::tr("Própria"), static_cast<int>(GradientColorSource::Fixed));
+    source_->addItem(UiText::tr("Principal"), static_cast<int>(GradientColorSource::Primary));
+    source_->addItem(UiText::tr("Secundária"), static_cast<int>(GradientColorSource::Secondary));
+    source_->setToolTip(UiText::tr("Principal e Secundária acompanham as cores do seletor."));
     color_ = new QPushButton(this);
     color_->setIconSize(kColorIconSize);
-    color_->setToolTip("Escolher a cor deste ponto.");
+    color_->setToolTip(UiText::tr("Escolher a cor deste ponto."));
     color_row->addWidget(source_, 1);
     color_row->addWidget(color_);
     grid->addLayout(color_row, 0, 1);
-    grid->addWidget(new QLabel("Posição:", this), 1, 0);
+    grid->addWidget(new QLabel(UiText::tr("Posição:"), this), 1, 0);
     position_ = new QDoubleSpinBox(this);
     position_->setRange(0, kPercent);
     position_->setDecimals(1);
     position_->setSuffix(" %");
     position_->setKeyboardTracking(false);   // "50" não passa por 5: a parada pularia para trás das outras
     grid->addWidget(position_, 1, 1);
-    grid->addWidget(new QLabel("Opacidade:", this), 2, 0);
+    grid->addWidget(new QLabel(UiText::tr("Opacidade:"), this), 2, 0);
     opacity_ = new QSpinBox(this);
     opacity_->setRange(0, kPercent);
     opacity_->setSuffix(" %");
@@ -114,12 +115,12 @@ GradientEditor::GradientEditor(QWidget* parent) : QWidget(parent) {
     grid->addWidget(opacity_, 2, 1);
     grid->setColumnStretch(1, 1);
     layout->addLayout(grid);
-    remove_ = new QPushButton("Remover esta cor", this);
+    remove_ = new QPushButton(UiText::tr("Remover esta cor"), this);
     layout->addWidget(remove_);
 
     auto* description = new QLabel(
-        "Arraste no canvas para pintar. Com todas as cores opacas, o degradê troca o que havia na área; "
-        "com alguma translúcida, entra por cima da pintura.", this);
+        UiText::tr("Arraste no canvas para pintar. Com todas as cores opacas, o degradê troca o que havia na área; "
+        "com alguma translúcida, entra por cima da pintura."), this);
     description->setWordWrap(true);
     description->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
     layout->addWidget(description);
@@ -217,10 +218,10 @@ void GradientEditor::SyncPresets() {
     const int in_user = ActivePresetOfUser();
     const bool custom = in_factory < 0 && in_user < 0;
     if (custom) {
-        add("Personalizado", library_.active);
+        add(UiText::tr("Personalizado"), library_.active);
     }
     for (const GradientPreset& preset : factory) {
-        add(QString::fromStdString(preset.name), preset);
+        add(UiText::FromEngine(preset.name), preset);
     }
     for (const GradientPreset& preset : library_.presets) {
         add(QString::fromStdString(preset.name), preset);
@@ -260,23 +261,23 @@ void GradientEditor::AskName() {
     bool accepted = false;
     const int mine = ActivePresetOfUser();
     const QString suggested = mine >= 0 || IndexOfName(library_.presets, library_.active.name) >= 0
-                                  ? QString::fromStdString(library_.active.name) : QString("Meu degradê");
-    const QString name = QInputDialog::getText(this, "Salvar Degradê", "Nome:", QLineEdit::Normal, suggested, &accepted);
+                                  ? QString::fromStdString(library_.active.name) : UiText::tr("Meu degradê");
+    const QString name = QInputDialog::getText(this, UiText::tr("Salvar Degradê"), UiText::tr("Nome:"), QLineEdit::Normal, suggested, &accepted);
     const std::string fits = NameThatFits(name);
     if (!accepted || fits.empty()) {
         return;
     }
     if (IndexOfName(library_.presets, fits) >= 0 &&
-        QMessageBox::question(this, "Salvar Degradê",
-                              QString("Já existe um degradê \"%1\". Trocar pelo que está em uso?")
+        QMessageBox::question(this, UiText::tr("Salvar Degradê"),
+                              UiText::tr("Já existe um degradê \"%1\". Trocar pelo que está em uso?")
                                   .arg(QString::fromStdString(fits))) != QMessageBox::Yes) {
         return;
     }
     if (!SaveAs(name)) {
-        QMessageBox::warning(this, "Salvar Degradê",
+        QMessageBox::warning(this, UiText::tr("Salvar Degradê"),
                              IndexOfName(FactoryGradients(), fits) >= 0
-                                 ? QString("Esse nome é de um degradê de fábrica. Escolha outro.")
-                                 : QString("A lista aceita até %1 degradês. Apague algum antes.").arg(kMaxGradientPresets));
+                                 ? UiText::tr("Esse nome é de um degradê de fábrica. Escolha outro.")
+                                 : UiText::tr("A lista aceita até %1 degradês. Apague algum antes.").arg(kMaxGradientPresets));
     }
 }
 
@@ -334,7 +335,7 @@ void GradientEditor::SetSelectedColor(Color32 color) {
 void GradientEditor::AskColor() {
     const Color32 now =
         ResolveGradient(library_.active, primary_, secondary_)[static_cast<size_t>(bar_->Selected())].color;
-    const QColor chosen = QColorDialog::getColor(QColor(now.r, now.g, now.b), this, "Cor do Degradê");
+    const QColor chosen = QColorDialog::getColor(QColor(now.r, now.g, now.b), this, UiText::tr("Cor do Degradê"));
     if (chosen.isValid()) {
         SetSelectedColor(Color32(static_cast<uint8_t>(chosen.red()), static_cast<uint8_t>(chosen.green()),
                                  static_cast<uint8_t>(chosen.blue())));

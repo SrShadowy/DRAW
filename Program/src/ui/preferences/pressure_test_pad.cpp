@@ -1,5 +1,6 @@
 #include "pressure_test_pad.hpp"
 #include "../../brush/pressure_curve.hpp"
+#include "../common/ui_text.hpp"
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -27,7 +28,7 @@ PressureTestPad::PressureTestPad(QWidget* parent)
     setAttribute(Qt::WA_TabletTracking, false);
     setMinimumHeight(kHintHeightPx);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    setToolTip("Risque aqui com a caneta para sentir a curva. Nada vai para o desenho.");
+    setToolTip(UiText::tr("Risque aqui com a caneta para sentir a curva. Nada vai para o desenho."));
 }
 
 QSize PressureTestPad::sizeHint() const {

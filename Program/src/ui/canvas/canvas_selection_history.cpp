@@ -2,6 +2,7 @@
 // separado porque canvas_selection_handler.cpp e canvas_widget_commands.cpp já estão no teto (G5).
 
 #include "canvas_widget.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 
 namespace Draw {
 
@@ -21,7 +22,7 @@ void CanvasWidget::SelectAll() {
     }
     const Selection before = canvas_->GetSelection().SharedSnapshot();
     canvas_->GetSelection().SelectAll(canvas_->Width(), canvas_->Height());
-    RecordSelectionHistory(before, "Selecionar Tudo");
+    RecordSelectionHistory(before, DRAW_UI_TEXT("Draw::UiText", "Selecionar Tudo"));
     UpdateSelectionLauncher();
     update();
 }
@@ -32,7 +33,7 @@ void CanvasWidget::Deselect() {
     }
     const Selection before = canvas_->GetSelection().SharedSnapshot();
     canvas_->GetSelection().Clear();
-    RecordSelectionHistory(before, "Desmarcar");
+    RecordSelectionHistory(before, DRAW_UI_TEXT("Draw::UiText", "Desmarcar"));
     UpdateSelectionLauncher();
     update();
 }

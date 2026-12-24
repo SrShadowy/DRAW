@@ -13,6 +13,7 @@
 #include "../layers/layer_panel_widget.hpp"
 #include "../layers/layer_thumbnail_service.hpp"
 #include "../canvas/navigator_widget.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QStatusBar>
 
@@ -31,7 +32,7 @@ void CoopController::AttachResumeSession(Coop::CoopSession* session) {
 
 void CoopController::OnPeerLink(quint16 peer_id, bool online) {
     const QString nick = NickOf(peer_id);
-    window_.statusBar()->showMessage(online ? nick + " reconectou." : nick + " caiu, reconectando...",
+    window_.statusBar()->showMessage(online ? nick + UiText::tr(" reconectou.") : nick + UiText::tr(" caiu, reconectando..."),
                                      kPeerLinkMessageMs);
     if (!online) {
         // Ele continua na sala (mesmas camadas); só o cursor e a prévia do traço dele somem.

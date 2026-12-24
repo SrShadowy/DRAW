@@ -7,6 +7,7 @@
 #include "draw_io_border.hpp"
 #include "draw_io_mask.hpp"
 #include "draw_io_isolated.hpp"
+#include "../core/base/ui_text_mark.hpp"
 #include <algorithm>
 #include <cstring>
 #include <fstream>
@@ -134,7 +135,7 @@ Status ReadLayerRecord(std::istream& file, uint32_t layer_index, Canvas& out_can
         }
         layer_name.assign(name_buf.data(), layer_hdr.name_length);
     } else {
-        layer_name = "Camada " + std::to_string(layer_index + 1);
+        layer_name = TranslateUiText("Draw::UiText", "Camada ") + std::to_string(layer_index + 1);
     }
 
     // layer_type == 1 NÃO promove sozinho: a F8c já gravava 1 com tiles achatados e SEM apêndice.

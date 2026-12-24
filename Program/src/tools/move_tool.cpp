@@ -1,5 +1,6 @@
 #include "move_tool.hpp"
 #include "move_tool_step.hpp"
+#include "../core/base/ui_text_mark.hpp"
 #include <unordered_set>
 #include <cmath>
 #include <optional>
@@ -12,7 +13,7 @@ namespace {
 using TileCoords = std::vector<std::pair<int32_t, int32_t>>;
 using MovedLayer = MoveTool::MovedLayer;
 
-constexpr char kMoveManyDescription[] = "Mover Camadas";
+constexpr char kMoveManyDescription[] = DRAW_UI_TEXT("Draw::UiText", "Mover Camadas");
 
 void KeysToCoords(const std::unordered_set<uint64_t>& keys, TileCoords& out) {
     out.clear();

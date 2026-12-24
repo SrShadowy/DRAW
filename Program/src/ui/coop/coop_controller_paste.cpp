@@ -10,6 +10,8 @@
 #include "../../core/layers/layer.hpp"
 #include "../../net/coop_edit_messages.hpp"
 #include "../../net/coop_session.hpp"
+#include "../common/ui_text.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include <utility>
 
 namespace Draw {
@@ -35,12 +37,12 @@ void CoopController::PasteLayer(const std::shared_ptr<Layer>& content) {
         return;
     }
     if (content->Type() != LayerType::Raster || content->IsLinework()) {
-        NotifyThrottled("Na sala só é possível colar camadas de pintura.");
+        NotifyThrottled(UiText::tr("Na sala só é possível colar camadas de pintura."));
         return;
     }
     if (session_->IsSpectator() ||
         (!session_->IsHost() && session_->Mode() == Coop::RoomMode::HostOnly)) {
-        NotifyThrottled("Você não pode criar camadas nesta sala.");
+        NotifyThrottled(UiText::tr("Você não pode criar camadas nesta sala."));
         return;
     }
     const std::string name = FitLayerName(content->Name());
@@ -78,7 +80,7 @@ void CoopController::FillPastedLayer(int layer_id) {
     }
     layer->BumpRevision();
     CanvasWidget* canvas = window_.GetCanvasWidget();
-    auto tx = canvas->BeginTransaction("Colar imagem");
+    auto tx = canvas->BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Colar imagem"));
     tx.CaptureOldTiles(layer_id, old_tiles);
     tx.Commit();
     canvas->CoopSubmitTransaction(tx);

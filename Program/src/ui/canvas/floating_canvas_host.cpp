@@ -3,6 +3,8 @@
 #include "canvas_snapshot_view.hpp"
 #include "../common/ui_icons.hpp"
 #include "../main_window/startmain.h"
+#include "../common/ui_text.hpp"
+#include <QCoreApplication>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QHBoxLayout>
@@ -56,7 +58,7 @@ protected:
                     break;
                 }
                 QMenu menu(tabs_);
-                QAction* act_float = menu.addAction("Destacar em janela");
+                QAction* act_float = menu.addAction(QCoreApplication::translate("FloatingCanvasHost", "Destacar em janela"));
                 if (menu.exec(ctx->globalPos()) == act_float) {
                     owner_->FloatDocument(index);
                 }
@@ -83,7 +85,7 @@ private:
 FloatingCanvasHost::FloatingCanvasHost(StartMain* owner, QWidget* parent)
     : QWidget(parent, Qt::Window  | Qt::FramelessWindowHint), owner_(owner) {
     setObjectName("FloatingCanvasHost");
-    setWindowTitle("Canvas flutuante — DRAW");
+    setWindowTitle(UiText::tr("Canvas flutuante — DRAW"));
     // Sem WA_DeleteOnClose: o host sobrevive a fechar/abrir para nao perder o canvas.
     setAttribute(Qt::WA_DeleteOnClose, false);
     setFocusPolicy(Qt::StrongFocus);
@@ -148,16 +150,16 @@ void FloatingCanvasHost::BuildHeader() {
     row->setContentsMargins(8, 0, 4, 0);
     row->setSpacing(6);
 
-    title_label_ = new QLabel("Canvas flutuante", header_);
+    title_label_ = new QLabel(UiText::tr("Canvas flutuante"), header_);
     row->addWidget(title_label_);
     row->addStretch(1);
 
     auto* btn_dock = MakeTitleButton(UiIcons::Detach(),
-                                     "Reencaixar na janela principal (duplo clique na barra)", header_);
+                                     UiText::tr("Reencaixar na janela principal (duplo clique na barra)"), header_);
     btn_dock->setObjectName("FloatingCanvasDockButton");
     connect(btn_dock, &QToolButton::clicked, this, &FloatingCanvasHost::dockRequested);
 
-    auto* btn_close = MakeTitleButton(UiIcons::Close(), "Fechar documento (Ctrl+W)", header_);
+    auto* btn_close = MakeTitleButton(UiIcons::Close(), UiText::tr("Fechar documento (Ctrl+W)"), header_);
     btn_close->setObjectName("FloatingCanvasCloseButton");
     connect(btn_close, &QToolButton::clicked, this, &FloatingCanvasHost::closeRequested);
 
@@ -201,7 +203,7 @@ void FloatingCanvasHost::DetachCanvas() {
 void FloatingCanvasHost::ShowSnapshot(const QPixmap& snapshot) {
     attached_canvas_ = nullptr;
     snapshot_->SetSnapshot(snapshot);
-    snapshot_->SetHint(snapshot.isNull() ? QString("Clique para editar este documento") : QString());
+    snapshot_->SetHint(snapshot.isNull() ? UiText::tr("Clique para editar este documento") : QString());
     snapshot_->show();
 }
 

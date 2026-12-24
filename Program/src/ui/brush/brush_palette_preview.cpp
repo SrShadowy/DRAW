@@ -4,6 +4,7 @@
 #include "brush_stroke_thumbnail.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../../brush/brush_manager.hpp"
+#include "../common/ui_text.hpp"
 
 #include <QMenu>
 #include <QVBoxLayout>
@@ -21,7 +22,7 @@ QString Percent(double ratio) {
 }
 
 QString DescribeParams(const BrushParams& params) {
-    return QStringLiteral("%1 px · Densidade %2 · Dureza %3")
+    return UiText::tr("%1 px · Densidade %2 · Dureza %3")
         .arg(QString::number(params.size, 'f', params.size < kFineSizePx ? 1 : 0), Percent(params.density),
              Percent(params.hardness));
 }
@@ -36,7 +37,7 @@ void BrushPaletteWidget::SetupPreview(QVBoxLayout* layout) {
     connect(preview_, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
         QMenu menu(this);
         menu.setStyleSheet(ThemeProject::ToolPanelTheme::ContextMenuStyle());
-        menu.addAction(QStringLiteral("Ocultar Prévia do Pincel"), this, [this]() { SetPreviewShown(false); });
+        menu.addAction(UiText::tr("Ocultar Prévia do Pincel"), this, [this]() { SetPreviewShown(false); });
         menu.exec(preview_->mapToGlobal(pos));
     });
     layout->addWidget(preview_);
