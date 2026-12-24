@@ -5,6 +5,8 @@
 // ao de sempre. Sem OpenGL na plataforma o teste confere só essa última parte.
 #include "../src/brush/brush_engine.hpp"
 #include "../src/brush/brush_ink_dynamics.hpp"
+#include "../src/core/history/document_transaction.hpp"
+#include "../src/core/history/history_manager.hpp"
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/ui/gpu/gpu_context.hpp"
 #include "../src/ui/gpu/gpu_dab_accelerator.hpp"
@@ -494,7 +496,7 @@ void TestEmptySheet(Harness& h) {
 
     // A regra, sem a placa: ladrilho já tocado e com a memória vazia só é "vazio" se a memória estiver em dia.
     SparseGrid grid;
-    grid.GetOrCreateTile(0, 0);
+    (void)grid.GetOrCreateTile(0, 0);
     std::unordered_map<uint64_t, TilePtr> touched{{SparseGrid::MakeKey(0, 0), nullptr}};
     for (const bool behind : {false, true}) {
         std::vector<TileWorkItem> work;
@@ -503,6 +505,56 @@ void TestEmptySheet(Harness& h) {
         assert(work.size() == (behind ? 1u : 0u) && (work.empty() || !work[0].was_empty));
     }
     std::cout << "Teste folha vazia: residente igual ao que devolve a cada passo. OK\n";
+}
+
+// O que ficou na placa do traço anterior não é reenviado, e o que mudou por fora (processador, desfazer,
+// outra camada) é. A referência devolve tudo antes de cada traço: envia sempre.
+void TestTilesHeldBetweenStrokes(Harness& h) {
+    const auto run = [&](bool forget, std::vector<uint64_t>& uploads) {
+        const std::shared_ptr<Canvas> canvas = MakeSheet();
+        HistoryManager history;
+        h.gpu.ReleaseIdleMemory();
+        const auto stroke = [&] {
+            if (forget) {
+                h.gpu.ReleaseIdleMemory();
+            }
+            const uint64_t before = Gpu::Settings::CurrentStatus().stamp_tiles_uploaded;
+            h.gpu.PrepareResident(canvas->ActiveLayer());
+            BrushEngine engine;
+            engine.SetStabilizerLevel(0);
+            engine.SetParams(OilReal(420));
+            engine.SetActiveColor(Color32(220, 60, 30, 255));
+            engine.SetDabAccelerator(&h.gpu);
+            engine.BeginStroke(*canvas, PointAt(0));
+            assert(h.gpu.IsResident());
+            for (int i = 1; i <= kStrokePoints; ++i) {
+                engine.UpdateStroke(*canvas, PointAt(i));
+            }
+            engine.EndStroke(*canvas);
+            DocumentTransaction tx(*canvas, history, "Traço");
+            tx.AdoptOldTiles(canvas->ActiveLayer()->Id(), engine.StrokeOldTiles());
+            tx.Commit();
+            uploads.push_back(Gpu::Settings::CurrentStatus().stamp_tiles_uploaded - before);
+        };
+        stroke();
+        stroke();   // nada mudou por fora
+        const Vec2 at = PointAt(0).pos;
+        canvas->ActiveLayer()->Grid().SetPixel(static_cast<int>(at.x), static_cast<int>(at.y), Color32(0, 0, 255, 255));
+        stroke();   // um ladrilho mudou pelo processador
+        assert(history.Undo(*canvas) && history.Undo(*canvas));
+        stroke();   // os ladrilhos voltaram pelo desfazer
+        canvas->AddLayer("Outra");
+        canvas->SetActiveLayerIndex(canvas->LayerCount() - 1);
+        stroke();   // outra camada na mesma textura
+        return Flatten(*canvas);
+    };
+    std::vector<uint64_t> kept;
+    std::vector<uint64_t> fresh;
+    assert(run(false, kept) == run(true, fresh));
+    assert(fresh[1] > 0 && kept[0] == fresh[0] && kept[1] == 0 && kept[2] == 1);
+    assert(kept[3] > 1 && kept[4] == fresh[4]);
+    std::cout << "Teste ladrilhos guardados entre tracos: reenvia " << kept[1] << " de " << fresh[1]
+              << ", e o que mudou por fora vai de novo. OK\n";
 }
 
 void TestIdleMemory(Harness& h) {
@@ -658,6 +710,7 @@ int main(int argc, char** argv) {
     TestSelectionEdited(h);
     TestBlurEdge(h);
     TestEmptySheet(h);
+    TestTilesHeldBetweenStrokes(h);
     TestIdleMemory(h);
     TestWarmUp();
     TestLongReadback(h);

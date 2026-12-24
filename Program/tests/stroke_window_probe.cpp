@@ -18,8 +18,9 @@
 // `superficie`: "carimbo e vista" desenha direto na janela (F64b), sem voltar para a memória.
 // `placa`: mede só "carimbo e vista", para repetir sem esperar o processador.
 // `vazia`: a folha começa sem nada pintado, como num desenho novo.
+// `repete`: mede o segundo traço, por cima de um igual (o que já ficou pronto do anterior conta).
 // `frio`: não compila os programas da placa antes, como o DRAW faz ao abrir; mostra o 1º traço sem isso.
-// Uso: stroke_window_probe [lado_da_folha] [eventos] [pilha] [superficie] [placa] [frio] [vazia]   (padrão 9999 e 12; a folha 9999² pede ~2 GB)
+// Uso: stroke_window_probe [lado_da_folha] [eventos] [pilha] [superficie] [placa] [frio] [vazia] [repete]   (padrão 9999 e 12; a folha 9999² pede ~2 GB)
 #include "../src/brush/brush_engine.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
@@ -170,7 +171,7 @@ void AddStack(Canvas& canvas) {
     canvas.SetActiveLayerIndex(painted_index);
 }
 
-EventTimes Paint(int side, double size, int events, double zoom, bool stack, bool empty) {
+EventTimes Paint(int side, double size, int events, double zoom, bool stack, bool empty, bool again) {
     const std::shared_ptr<Canvas> canvas = MakeSheet(side, empty);
     if (stack) {
         AddStack(*canvas);
@@ -195,6 +196,17 @@ EventTimes Paint(int side, double size, int events, double zoom, bool stack, boo
 
     const double step_px = size * kEventStepRatio * zoom;   // em pixels de tela
     const QPointF start(kWindowW / 2.0 - step_px * events / 2.0, kWindowH / 2.0);
+    const auto position = [&](int i) { return QPointF(start.x() + i * step_px, start.y() + 4.0 * std::sin(i * 0.9)); };
+    if (again) {
+        Send(widget, QEvent::MouseButtonPress, start, Qt::LeftButton);
+        for (int i = 1; i <= events; ++i) {
+            Send(widget, QEvent::MouseMove, position(i), Qt::LeftButton);
+            QApplication::processEvents();
+        }
+        Send(widget, QEvent::MouseButtonRelease, start, Qt::NoButton);
+        QApplication::processEvents();
+        FinishGpu();
+    }
     EventTimes times;
     for (int i = 1; i <= kPanSteps; ++i) {
         const auto t0 = Clock::now();
@@ -213,7 +225,7 @@ EventTimes Paint(int side, double size, int events, double zoom, bool stack, boo
     times.press_ms = Ms(press0, Clock::now());
     for (int i = 1; i <= events; ++i) {
         widget.ResetCounters();
-        const QPointF pos(start.x() + i * step_px, start.y() + 4.0 * std::sin(i * 0.9));
+        const QPointF pos = position(i);
         const auto t0 = Clock::now();
         Send(widget, QEvent::MouseMove, pos, Qt::LeftButton);
         QApplication::processEvents();
@@ -271,6 +283,7 @@ int main(int argc, char** argv) {
     const int events = argc > 2 ? std::atoi(argv[2]) : kDefaultEvents;
     const bool stack = asked("pilha");
     const bool empty = asked("vazia");
+    const bool again = asked("repete");
     const double fit = std::min(kWindowW / static_cast<double>(side), kWindowH / static_cast<double>(side)) * kFitMargin;
     std::printf("Oleo Real na tela %dx%d, folha %d x %d %s (%s), %d eventos, mediana por evento\n", kWindowW,
                 kWindowH, side, side, empty ? "vazia" : "cheia", stack ? "mascara e Multiplicar acima" : "1 camada", events);
@@ -280,15 +293,15 @@ int main(int argc, char** argv) {
             std::printf("  %4.0f px, zoom %.0f%%\n", size, zoom * 100);
             if (!asked("placa")) {
                 Gpu::Settings::Configure(false, false);
-                Report("tudo no processador", Paint(side, size, events, zoom, stack, empty));
+                Report("tudo no processador", Paint(side, size, events, zoom, stack, empty, again));
                 Gpu::Settings::Configure(false, true);
-                Report("carimbo pela placa", Paint(side, size, events, zoom, stack, empty));
+                Report("carimbo pela placa", Paint(side, size, events, zoom, stack, empty, again));
             }
             Gpu::Settings::Configure(true, true);
             if (GpuDabAccelerator* accelerator = asked("frio") ? nullptr : GpuDabAccelerator::Shared()) {
                 accelerator->WarmUp();
             }
-            Report("carimbo e vista", Paint(side, size, events, zoom, stack, empty));
+            Report("carimbo e vista", Paint(side, size, events, zoom, stack, empty, again));
         }
     }
     Gpu::Settings::Configure(false, false);

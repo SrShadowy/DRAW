@@ -31,10 +31,20 @@ public:
 
     // Começa um quadro: "usada neste quadro" passa a valer do zero.
     void BeginFrame() noexcept { ++frame_; }
-    // A posição já tem textura? Se tem, fica marcada como usada neste quadro.
-    [[nodiscard]] bool Touch(uint64_t place);
-    // Textura da posição, com `tile_image` dentro: enviada só quando a imagem mudou.
-    [[nodiscard]] GLuint TextureFor(uint64_t place, const QImage& tile_image);
+    // A posição já tem textura que serve em `reduction` (tile_reduction.hpp)? A que existe fica
+    // marcada como usada neste quadro, servindo ou não. Uma menos reduzida serve sempre.
+    [[nodiscard]] bool Touch(uint64_t place, int reduction);
+    // Textura da posição, com `tile_image` dentro: enviada, já reduzida, só quando a imagem mudou ou o
+    // que está lá é pequeno demais.
+    [[nodiscard]] GLuint TextureFor(uint64_t place, const QImage& tile_image, int reduction);
+
+    // Os ladrilhos à vista de uma vez: reduz em paralelo e envia os que mudaram. Sem redução não faz
+    // nada (o envio é um a um, em TextureFor; em blocos pela memória da placa não ganhou: done.md §3.25).
+    struct VisibleTile {
+        uint64_t place = 0;
+        const QImage* image = nullptr;
+    };
+    void UploadReduced(const std::vector<VisibleTile>& tiles, int reduction);
 
     // Solta as que não foram usadas neste quadro e a reserva: fica só o que está à vista.
     void DropUnused();
@@ -44,19 +54,23 @@ public:
     void DropStale();
 
     // Memória de vídeo, com os níveis reduzidos, das texturas que existem mais `missing` que ainda
-    // seriam criadas (a reserva cobre parte delas).
-    [[nodiscard]] uint64_t Bytes(size_t missing = 0) const noexcept;
+    // seriam criadas em `reduction` (a reserva cobre parte delas).
+    [[nodiscard]] uint64_t Bytes(size_t missing = 0, int reduction = 0) const noexcept;
 
 private:
+    static constexpr int kNoStorage = -1;
     struct TileTexture {
         Gpu::Texture id;
         qint64 image_key = 0;      // QImage::cacheKey() do que está na textura
         uint64_t last_frame = 0;
+        int reduction = kNoStorage;   // o tamanho reservado na placa
     };
+    [[nodiscard]] bool IsCurrent(uint64_t place, const QImage& tile_image, int reduction) const;
+    void Upload(uint64_t place, const QImage& tile_image, int reduction, const void* pixels);
 
     QOpenGLExtraFunctions* gl_ = nullptr;
     std::unordered_map<uint64_t, TileTexture> textures_;   // chave: PlaceKey
-    std::vector<Gpu::Texture> spare_;
+    std::vector<TileTexture> spare_;
     uint64_t frame_ = 0;
 };
 

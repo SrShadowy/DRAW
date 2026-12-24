@@ -194,6 +194,8 @@ traço:
   ladrilhos no meio do traço chama `BrushEngine::FlushAcceleratedPixels()` antes. O motor também não pergunta à
   memória se um ladrilho já riscado está vazio (`tiles_behind` em `CollectDabTileWorkItems`).
 - Ao soltar, `EndStroke` faz `Flush()` e devolve tudo aos ladrilhos; a tela é recomposta.
+- Entre traços a textura da camada fica, e `LayerSession` guarda (dividido) o ladrilho que cada pedaço dela
+  representa: no traço seguinte só vai de novo o que mudou (`done.md` §3.24).
 
 ---
 
@@ -225,6 +227,9 @@ Opção desligada: nenhuma filha é criada e o caminho é o de sempre.
   que evita o vazamento de texturas por repintura; textura sem uso volta para a reserva e é
   solta quando a vista é recusada por memória.
 - O alvo de desenho e os ladrilhos têm os níveis reduzidos contados no orçamento.
+- Com a folha a 50% ou menos, o ladrilho vai para a placa já reduzido (1/2 do lado; 1/4 a partir de 25%), porque
+  ela só leria os níveis pequenos (`tile_reduction.hpp`, `done.md` §3.25). Uma textura menos reduzida serve
+  sempre; ao aproximar, o ladrilho à vista vai de novo, maior.
 - A vista nunca compartilha o compositor com a placa: ela recebe `TileCache` já composto pelo
   processador.
 

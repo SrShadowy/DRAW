@@ -10,6 +10,7 @@
 #include "../../core/layers/layer.hpp"
 #include "../../net/coop_edit_messages.hpp"
 #include "../../net/coop_session.hpp"
+#include <utility>
 
 namespace Draw {
 
@@ -62,7 +63,7 @@ void CoopController::FillPastedLayer(int layer_id) {
     std::unordered_map<uint64_t, TilePtr> old_tiles;
     for (int32_t ty = 0; ty < rows; ++ty) {
         for (int32_t tx = 0; tx < cols; ++tx) {
-            const Tile* source = content->Grid().GetTile(tx, ty);
+            const Tile* source = std::as_const(content->Grid()).GetTile(tx, ty);
             if (!source || source->IsCompletelyTransparent()) {
                 continue;
             }

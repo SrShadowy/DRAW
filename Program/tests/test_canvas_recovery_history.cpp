@@ -11,7 +11,7 @@ using namespace Draw;
 
 namespace {
 
-// Um traço que toca mais ladrilhos que o limite da cópia em paralelo do "depois" (128): cada um volta
+// Um traço que toca muitos ladrilhos: cada um volta
 // e refaz com o próprio valor, inclusive o que nasceu e o que sumiu no traço.
 void TestLargeStrokeHistory() {
     constexpr int kSide = 13;   // 169 ladrilhos
@@ -67,11 +67,47 @@ void TestLargeStrokeHistory() {
     std::cout << "[0] Traço de " << kSide * kSide << " ladrilhos desfaz e refaz igual" << std::endl;
 }
 
+// O histórico divide os ladrilhos com a camada em vez de copiá-los: pintar por cima não pode mudar os
+// passos guardados, e o retrato de um ladrilho já dividido não é uma cópia nova.
+void TestHistorySharesTiles() {
+    constexpr int kSteps = 3;
+    Canvas canvas(Tile::SIZE, Tile::SIZE, 300.0);
+    Layer& layer = *canvas.GetLayer(0);
+    HistoryManager history;
+    const uint64_t key = SparseGrid::MakeKey(0, 0);
+    const auto shade = [](int step) { return Color32(static_cast<uint8_t>(step * 50), 10, 20, 255); };
+    layer.Grid().GetOrCreateTile(0, 0)->Clear(shade(0));
+    for (int step = 1; step <= kSteps; ++step) {
+        DocumentTransaction tx(canvas, history, "Passo");
+        tx.TouchTile(layer.Id(), key);
+        layer.Grid().GetOrCreateTile(0, 0)->Clear(shade(step));
+        tx.Commit();
+        const HistoryItem& item = history.UndoItems().back();
+        assert(item.new_tiles[0].second == layer.Grid().SharedTile(key));   // dividido, não copiado
+        assert(layer.Grid().SnapshotTile(key) == item.new_tiles[0].second);
+        if (step > 1) {   // o antes deste passo é o depois do anterior
+            assert(item.old_tiles[0].second == history.UndoItems()[static_cast<size_t>(step) - 2].new_tiles[0].second);
+        }
+    }
+    const auto now = [&] { return layer.Grid().GetPixel(5, 5); };
+    for (int step = kSteps; step > 0; --step) {
+        assert(now() == shade(step) && history.Undo(canvas) && now() == shade(step - 1));
+    }
+    for (int step = 1; step <= kSteps; ++step) {
+        assert(history.Redo(canvas) && now() == shade(step));
+    }
+    // Fora do histórico também: a escrita direta copia, e desfazer e refazer devolvem o passo guardado.
+    layer.Grid().SetPixel(5, 5, Color32(1, 2, 3, 255));
+    assert(history.Undo(canvas) && history.Redo(canvas) && now() == shade(kSteps));
+    std::cout << "[0b] Histórico divide os ladrilhos e pintar depois não muda os passos" << std::endl;
+}
+
 } // namespace
 
 int main(int, char**) {
     std::cout << "=== Teste de Recuperação de Sessão e Histórico (Desfazer/Refazer) ===" << std::endl;
     TestLargeStrokeHistory();
+    TestHistorySharesTiles();
 
     std::string temp_path = "test_recovery_session_temp.draw";
 

@@ -163,6 +163,11 @@ private:
     int32_t layer_w_ = 0;
     int32_t layer_h_ = 0;
     std::unordered_set<uint64_t> uploaded_;   // ladrilhos da camada já na placa nesta sessão
+    // O que a textura da camada segura de um traço para o outro: o ladrilho (dividido, ver
+    // SparseGrid::ShareTiles) que tem os mesmos pixels. Enquanto ele está aqui
+    // ninguém escreve nele sem copiar antes, então o mesmo ponteiro quer dizer os mesmos pixels.
+    std::unordered_map<uint64_t, TilePtr> held_;
+    SparseGrid before_;   // os ladrilhos no começo da operação, divididos: com quem comparar held_
     Texture box_copy_;
     Framebuffer box_target_;
     int32_t box_side_ = 0;

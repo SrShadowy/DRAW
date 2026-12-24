@@ -129,10 +129,11 @@ bool BrushTileStamper::StampTile_Blur(const DabContext& ctx, TileWorkItem& work)
     const bool has_selection = ctx.selection->HasSelection();
     const bool is_custom_tip = (ctx.params->custom_tip != nullptr);
 
-    const Tile* t_top = (work.ty > 0) ? ctx.grid->GetTile(work.tx, work.ty - 1) : nullptr;
-    const Tile* t_bot = ctx.grid->GetTile(work.tx, work.ty + 1);
-    const Tile* t_lft = (work.tx > 0) ? ctx.grid->GetTile(work.tx - 1, work.ty) : nullptr;
-    const Tile* t_rgt = ctx.grid->GetTile(work.tx + 1, work.ty);
+    const SparseGrid& grid = *ctx.grid;   // só leitura: isto roda dentro do laço paralelo
+    const Tile* t_top = (work.ty > 0) ? grid.GetTile(work.tx, work.ty - 1) : nullptr;
+    const Tile* t_bot = grid.GetTile(work.tx, work.ty + 1);
+    const Tile* t_lft = (work.tx > 0) ? grid.GetTile(work.tx - 1, work.ty) : nullptr;
+    const Tile* t_rgt = grid.GetTile(work.tx + 1, work.ty);
     const Color32* top_p = t_top ? t_top->Data() : nullptr;
     const Color32* bot_p = t_bot ? t_bot->Data() : nullptr;
     const Color32* lft_p = t_lft ? t_lft->Data() : nullptr;

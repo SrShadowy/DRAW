@@ -2127,6 +2127,68 @@ RX 9070 XT, `stroke_window_probe 9999 12 placa vazia`, Óleo Real de 5000 px, du
 
 O ganho na NVIDIA não foi medido. Teste: `GpuDab`, "folha vazia".
 
+### 3.24 Soltar e começo do traço: ladrilhos divididos com o histórico (2026-12-23)
+
+**Medido por dentro (5000 px, folha 9999², zoom de 10%):** soltar custava ~92 ms: 28 na volta dos pixels, 21
+copiando o "depois" para o histórico, 11 recompondo e ~31 reenviando para a tela. O começo: 11 enviando ladrilhos
+e 5 copiando o "antes".
+
+**O que mudou:**
+- O `Commit` guarda o **próprio ladrilho da camada**, dividido (`SparseGrid::SharedTile`), em vez de copiá-lo. Quem
+  escreve depois copia antes, como já era no mover, no liquify e ao desfazer. A cópia em paralelo de §3.21 saiu.
+- O "antes" (`SparseGrid::SnapshotTile`) é o próprio ladrilho quando ele já é dividido, e aí a cópia vai para a
+  camada. Uma cópia por ladrilho no traço, em vez de duas; no gigante são ~200 MB a menos.
+- `LayerSession` guarda (dividido) o ladrilho que cada pedaço da textura representa. No traço seguinte, mesmo
+  ponteiro = mesmos pixels, e não reenvia. Não depende de número de revisão. Ladrilho podado sempre vai de novo.
+- Leitura em grade não-const passou a `std::as_const`: pela versão de escrita ela copiaria à toa, e nos vizinhos do
+  Desfoque (laço paralelo) seria corrida de dados. Os usos foram listados pelo compilador (`[[deprecated]]`
+  temporário), não por busca de texto.
+
+RX 9070 XT, `stroke_window_probe 9999 12 placa superficie`, mediana, versões alternadas:
+
+| | começo (2º traço por cima) | soltar (2º traço) | soltar (1º, folha vazia) |
+|---|---|---|---|
+| 600 px, 10% / 100% | 2,8 → 2,3 / 2,0 → 1,2 ms | 4,3 → 2,6 / 3,5 → 1,9 | 4,9 → 3,4 / 4,2 → 2,5 |
+| 1500 px | 5,4 → 3,6 / 3,7 → 2,0 | 15,6 → 8,9 / 12,0 → 7,2 | 18,1 → 11,4 / 13,3 → 8,1 |
+| 5000 px | 24,2 → 14,5 / 17,2 → 7,5 | 87,5 → 65,3 / 54,5 → 30,2 | 91,5 → 74,6 / 55,5 → 37,5 |
+
+O evento do traço não mudou, nem o começo do primeiro traço. No processador (600 e 1500 px, 7 rodadas) a diferença
+ficou no ruído. `HistoryItem::Bytes` segue contando cada lado inteiro: o limite do histórico é o mesmo e a memória
+real, menor. Testes: `CanvasRecoveryHistory` (0b) e `GpuDab` ("ladrilhos guardados entre traços").
+
+**O que sobra em soltar com a folha inteira à vista:** volta dos pixels (~28), recompor (~11) e reenviar para a tela
+(~26).
+
+### 3.25 Ladrilhos reduzidos na vista pela placa (2026-12-23)
+
+**O problema:** soltar um traço de 5000 px com a folha inteira à vista reenviava ~800 ladrilhos inteiros (256 KB
+cada), e em 10% a placa só lê os níveis pequenos da textura.
+
+**O que mudou:** com a escala física em até 50%, `GpuTileTextures::UploadReduced` faz a média de 2×2 no processador
+(SSE2, em paralelo) e envia o ladrilho com 1/2 do lado, ou 1/4 a partir de 25%. É a conta dos níveis da placa. Em
+100% nada muda. A vista também segura menos memória de vídeo.
+
+**Soltar 5000 px em 10%** (`stroke_window_probe 9999 6 placa superficie repete`, RX 9070 XT, mediana de 3 rodadas
+alternadas), e o que custa aproximar o zoom com a folha inteira pintada, em ms:
+
+| redução máxima | soltar | cruzar 12,5% | cruzar 25% | cruzar 50% |
+|---|---|---|---|---|
+| nenhuma (antes) | 62,7 | ~1 | ~0,5 | ~0,3 |
+| 1/2 | 47,0 | 1,0 | 0,6 | 6,2 |
+| **1/4 (escolhido)** | **40,7** | 1,1 | 14 | 6,5 |
+| 1/8 | 41,6 | 24 | 14 | 6,3 |
+
+- **O preço:** cruzar 25% ou 50% aproximando reenvia o que está à vista, uma vez (de novo só o que for repintado).
+- **Sem ganho** em 100%, e nos pincéis de 600 e 1500 px a diferença é de até ~2 ms.
+- **Tentativa descartada:** enviar os ladrilhos inteiros em blocos por memória mapeada da placa (dois buffers de
+  32 MB). A CPU ganhava ~6 ms e a placa devolvia ~7.
+- **Imagem:** ruído com linhas finas, seis escalas, com e sem giro: no máximo 2 níveis de 255 de diferença, nas duas
+  placas AMD; e ao aproximar a imagem é idêntica à de antes (`GpuView`).
+- `GpuResidentUi` (teste 8): o teto de memória do teste foi de 70 para 55 MB, porque a vista passou a segurar menos
+  e a pilha coube em 65.
+
+**O que sobra em soltar:** volta dos pixels (~28) e recompor (~11).
+
 ### P0 — Extrair `GpuContext` comum
 
 Criar `Program/src/ui/gpu/gpu_context.{hpp,cpp}`. Mover para lá: criação do contexto 3.3, surface,

@@ -6,6 +6,7 @@
 
 #include "../core/tiles/sparse_grid.hpp"
 
+#include <utility>
 #include <algorithm>
 #include <iterator>
 #include <unordered_set>
@@ -243,7 +244,7 @@ std::optional<CommitResult> CoopAuthority::ApplyUndoRequest(
     redo.undone = *it;
     redo.tiles.reserve(it->tiles.size());
     for (const UndoTile& t : it->tiles) {
-        const Tile* current = grid.GetTile(t.tx, t.ty);
+        const Tile* current = std::as_const(grid).GetTile(t.tx, t.ty);
         redo.tiles.push_back({t.tx, t.ty, current ? CloneTileData(*current) : nullptr, 0});
     }
     ApplyMaskState(*layer, mask.after);

@@ -27,14 +27,6 @@ void KeysToCoords(const std::unordered_set<uint64_t>& keys, TileCoords& out) {
     }
 }
 
-// O ladrilho `key` de `grid`, DIVIDIDO com ela (nullptr se não existe). O histórico guarda o mesmo
-// ladrilho em vez de uma cópia de 256 KB: quem escrever nele depois copia antes (ver
-// SparseGrid::ShareTiles).
-[[nodiscard]] TilePtr SharedTile(const SparseGrid& grid, uint64_t key) {
-    const auto it = grid.Tiles().find(key);
-    return it == grid.Tiles().end() ? nullptr : it->second;
-}
-
 // F25: a máscara anda com a camada, então o mesmo passo de desfazer precisa devolvê-la. Entram os
 // ladrilhos da máscara de antes e de depois do deslocamento.
 void AppendMaskTiles(const SparseGrid& before, const SparseGrid& after, HistoryItem& item) {
@@ -42,8 +34,8 @@ void AppendMaskTiles(const SparseGrid& before, const SparseGrid& after, HistoryI
     CollectKeys(before, keys);
     CollectKeys(after, keys);
     for (uint64_t k : keys) {
-        item.old_mask_tiles.emplace_back(k, SharedTile(before, k));
-        item.new_mask_tiles.emplace_back(k, SharedTile(after, k));
+        item.old_mask_tiles.emplace_back(k, before.SharedTile(k));
+        item.new_mask_tiles.emplace_back(k, after.SharedTile(k));
     }
 }
 
@@ -140,8 +132,8 @@ void ApplyOffset(Canvas& canvas, const std::vector<MovedLayer>& layers, int32_t 
     CollectKeys(moved.orig_grid, keys);
     CollectKeys(layer.Grid(), keys);
     for (uint64_t k : keys) {
-        item.old_tiles.emplace_back(k, SharedTile(moved.orig_grid, k));
-        item.new_tiles.emplace_back(k, SharedTile(layer.Grid(), k));
+        item.old_tiles.emplace_back(k, moved.orig_grid.SharedTile(k));
+        item.new_tiles.emplace_back(k, layer.Grid().SharedTile(k));
     }
     if (moved.has_mask) {
         AppendMaskTiles(moved.orig_mask_grid, layer.MaskGrid(), item);

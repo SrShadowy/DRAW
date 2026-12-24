@@ -49,7 +49,7 @@ std::vector<uint64_t> KeysOf(const StrokeWorker::TileMap& tiles) {
 
 // Os ladrilhos de `keys` na geração privada, como PONTEIROS: o resultado divide o ladrilho com ela
 // em vez de copiar os pixels. Quem escrever em qualquer das duas grades copia antes (cópia na
-// escrita), como manda o ShareTiles; o retrato de antes continua sendo uma cópia privada do motor.
+// escrita), como manda o ShareTiles; o mesmo vale para o retrato de antes (SparseGrid::SnapshotTile).
 StrokeWorker::TileMap ShareTilesOf(const SparseGrid& grid, const std::vector<uint64_t>& keys) {
     const auto& tiles = grid.Tiles();
     StrokeWorker::TileMap out;

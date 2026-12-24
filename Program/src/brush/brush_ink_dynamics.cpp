@@ -1,6 +1,7 @@
 #include "brush_ink_dynamics.hpp"
 #include "color_mix.hpp"
 #include "brush_tile_stamper_math.hpp"
+#include <utility>
 #include <algorithm>
 #include <cmath>
 
@@ -160,14 +161,18 @@ namespace {
 // depois do laço e é repartido entre threads; abaixo disso segue tudo na hora, como sempre.
 constexpr size_t kDeferredTileMemoryMinTiles = 64;
 constexpr int kMaxTileMemoryThreads = 12;
+// Donos de um ladrilho só da grade, com o ponteiro que a coleta segura: a grade e ela.
+constexpr long kOwnersOfPrivateTile = 2;
 
-// Um ladrilho cujo trabalho de memória ficou para depois: copiar `orig` (o estado de antes do
+// Um ladrilho cujo trabalho de memória ficou para depois: guardar `orig` (o estado de antes do
 // traço) e/ou alocar o ladrilho novo. `item_index` é a posição do item em out_work_list.
 struct DeferredTileMemory {
     size_t item_index = 0;
     uint64_t key = 0;
     const Tile* orig = nullptr;
     bool needs_snapshot = false;
+    // Preenchido na coleta quando `orig` já é dividido (com o histórico): ele mesmo é o retrato, e a
+    // cópia vai para a grade. Senão a cópia é o retrato, e a escrita vai no lugar.
     TilePtr snapshot;
     TilePtr created;
 };
@@ -184,20 +189,21 @@ void ResolveDeferredTileMemory(std::vector<DeferredTileMemory>& deferred, Sparse
 #endif
     for (int i = 0; i < count; ++i) {
         DeferredTileMemory& job = deferred[static_cast<size_t>(i)];
-        if (job.needs_snapshot && job.orig) {
-            job.snapshot = std::make_shared<Tile>(*job.orig);
-        }
         if (!job.orig) {
             job.created = std::make_shared<Tile>();
+        } else if (job.snapshot) {
+            job.created = std::make_shared<Tile>(*job.orig);
+        } else {
+            job.snapshot = std::make_shared<Tile>(*job.orig);
         }
     }
     for (DeferredTileMemory& job : deferred) {
         if (job.needs_snapshot) {
             stroke_old_tiles[job.key] = std::move(job.snapshot);
         }
-        if (!job.orig) {
+        if (job.created) {
             TileWorkItem& item = work_list[job.item_index];
-            item.tile = grid.InsertTile(item.tx, item.ty, std::move(job.created));
+            item.tile = grid.SetTile(item.tx, item.ty, std::move(job.created));
         }
     }
 }
@@ -250,7 +256,7 @@ void CollectDabTileWorkItems(const BrushParams& params,
         if (tiles_behind && stroke_old_tiles.contains(SparseGrid::MakeKey(tx, ty))) {
             return false;
         }
-        const Tile* tile = grid.GetTile(tx, ty);
+        const Tile* tile = std::as_const(grid).GetTile(tx, ty);
         return tile == nullptr || tile->IsCompletelyTransparent();
     };
 
@@ -271,7 +277,7 @@ void CollectDabTileWorkItems(const BrushParams& params,
             }
 
             const uint64_t k = SparseGrid::MakeKey(tx, ty);
-            const Tile* orig = grid.GetTile(tx, ty);
+            const Tile* orig = std::as_const(grid).GetTile(tx, ty);
             // Uma consulta por ladrilho: num ladrilho alocado e vazio ela lê os 256 KB.
             const bool was_empty = is_empty(tx, ty);
             if (was_empty && StampCannotChangeEmptyTile(params, is_empty, tx, ty, deposits_nothing)) {
@@ -285,11 +291,16 @@ void CollectDabTileWorkItems(const BrushParams& params,
                 job.key = k;
                 job.orig = orig;
                 job.needs_snapshot = needs_snapshot;
+                TilePtr shared = grid.SharedTile(k);
+                if (shared.use_count() > kOwnersOfPrivateTile) {
+                    job.snapshot = std::move(shared);   // o da grade entra em ResolveDeferredTileMemory
+                } else {
+                    tile = shared.get();   // só desta grade (ou nulo: o novo também entra lá)
+                }
                 deferred.push_back(std::move(job));
-                tile = orig ? grid.GetOrCreateTile(tx, ty) : nullptr;   // o novo entra em ResolveDeferredTileMemory
             } else {
                 if (needs_snapshot) {
-                    stroke_old_tiles[k] = orig ? std::make_shared<Tile>(*orig) : nullptr;
+                    stroke_old_tiles[k] = grid.SnapshotTile(k);
                 }
                 tile = grid.GetOrCreateTile(tx, ty);
             }

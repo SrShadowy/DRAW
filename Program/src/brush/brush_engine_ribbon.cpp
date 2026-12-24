@@ -187,8 +187,7 @@ void BrushEngine::RibbonStep(Canvas& canvas, const StrokePoint& dab) {
         for (int32_t tx = bounds.x0 / Tile::SIZE; tx <= bounds.x1 / Tile::SIZE; ++tx) {
             const uint64_t key = SparseGrid::MakeKey(tx, ty);
             if (!stroke_old_tiles_.contains(key)) {
-                const Tile* orig = grid.GetTile(tx, ty);
-                stroke_old_tiles_[key] = orig ? std::make_shared<Tile>(*orig) : nullptr;
+                stroke_old_tiles_[key] = grid.SnapshotTile(key);
             }
             const Tile* before = stroke_old_tiles_[key].get();
             Tile* tile = nullptr;

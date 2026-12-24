@@ -171,6 +171,25 @@ Tile* SparseGrid::InsertTile(int32_t tx, int32_t ty, TilePtr tile) {
     return inserted ? it->second.get() : WritableTile(it->second);
 }
 
+Tile* SparseGrid::SetTile(int32_t tx, int32_t ty, TilePtr tile) {
+    TilePtr& slot = tiles_[MakeKey(tx, ty)];
+    slot = std::move(tile);
+    return slot.get();
+}
+
+TilePtr SparseGrid::SharedTile(uint64_t key) const noexcept {
+    const auto it = tiles_.find(key);
+    return it != tiles_.end() ? it->second : nullptr;
+}
+
+TilePtr SparseGrid::SnapshotTile(uint64_t key) const {
+    const auto it = tiles_.find(key);
+    if (it == tiles_.end() || !it->second) {
+        return nullptr;
+    }
+    return it->second.use_count() > 1 ? it->second : std::make_shared<Tile>(*it->second);
+}
+
 void SparseGrid::RemoveTile(int32_t tx, int32_t ty) noexcept {
     tiles_.erase(MakeKey(tx, ty));
 }

@@ -789,8 +789,8 @@ de 1 a 4 px, sete vistas, nas duas placas AMD):
 - [ ] **Windows + NVIDIA, repetir o log** com a build nova: as travadas do Óleo Real gigante foram
   atacadas (`done.md` §3.22 e §3.23), mas o ganho nessas placas não foi medido.
 - [ ] **Simetria e sala pela placa.** Hoje são recusadas. A cópia da camada na placa precisa saber
-  quando o processador escreveu num ladrilho durante o traço: `UploadTiles` guarda só quais já
-  foram enviados, não a revisão (`Tile` já tem número de revisão).
+  quando o processador escreveu num ladrilho **durante** o traço: entre traços ela já sabe, pelo
+  ladrilho dividido (`done.md` §3.24).
 - [x] **Residente em mais casos (2026-12-22):** máscara, recorte, cor de camada e modo de mesclagem, na
   camada riscada ou acima dela (`done.md`, §3.19). Só o contorno (da camada ou de pasta em volta) e mais
   de seis passos de mesclagem acima ainda devolvem os pixels a cada evento.

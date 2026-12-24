@@ -1,4 +1,5 @@
 #include "bucket_fill_writer.hpp"
+#include <utility>
 #include <algorithm>
 #include <memory>
 
@@ -112,7 +113,7 @@ public:
 
 private:
     [[nodiscard]] Color32 Read(int32_t x, int32_t y) noexcept {
-        const Tile* tile = grid_.GetTile(x >> 8, y >> 8);
+        const Tile* tile = std::as_const(grid_).GetTile(x >> 8, y >> 8);
         return tile ? tile->GetPixel(x & 255, y & 255) : Color32::Transparent();
     }
 
@@ -124,8 +125,7 @@ private:
             if (out_old_tiles_) {
                 const uint64_t key = SparseGrid::MakeKey(tx, ty);
                 if (out_old_tiles_->find(key) == out_old_tiles_->end()) {
-                    Tile* orig = grid_.GetTile(tx, ty);
-                    (*out_old_tiles_)[key] = orig ? std::make_shared<Tile>(*orig) : nullptr;
+                    (*out_old_tiles_)[key] = grid_.SnapshotTile(key);
                 }
             }
             tile_ = grid_.GetOrCreateTile(tx, ty);

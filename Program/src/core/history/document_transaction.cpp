@@ -73,10 +73,7 @@ void DocumentTransaction::TouchTile(int layer_id, uint64_t key) {
     auto& layer_map = captured_tiles_[layer_id];
     if (layer_map.find(key) == layer_map.end()) {
         Layer* l = canvas_.FindLayerById(layer_id);
-        const Tile* orig = l
-            ? l->Grid().GetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key))
-            : nullptr;
-        layer_map[key] = orig ? std::make_shared<Tile>(*orig) : nullptr;
+        layer_map[key] = l ? l->Grid().SnapshotTile(key) : nullptr;
     }
 }
 

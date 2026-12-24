@@ -5,13 +5,16 @@
 #include "../src/render/tile_projection_cache.hpp"
 #include "../src/ui/canvas/canvas_gpu_view.hpp"
 #include "../src/ui/canvas/canvas_overlay_renderer.hpp"
+#include "../src/ui/canvas/tile_reduction.hpp"
 
 #include <QApplication>
 #include <QPainter>
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <vector>
 
 using namespace Draw;
 
@@ -132,6 +135,126 @@ void TestBuildAlwaysDraws() {
     assert(MeanChannelDiff(PaintedBySoftware(tiles, canvas, view), built) < kMaxMeanChannelDiff);
 }
 
+int MaxChannelDiff(const QImage& a, const QImage& b) {
+    int worst = 0;
+    for (int y = 0; y < a.height(); ++y) {
+        const auto* row_a = reinterpret_cast<const QRgb*>(a.constScanLine(y));
+        const auto* row_b = reinterpret_cast<const QRgb*>(b.constScanLine(y));
+        for (int x = 0; x < a.width(); ++x) {
+            worst = std::max({worst, std::abs(qRed(row_a[x]) - qRed(row_b[x])),
+                              std::abs(qGreen(row_a[x]) - qGreen(row_b[x])),
+                              std::abs(qBlue(row_a[x]) - qBlue(row_b[x]))});
+        }
+    }
+    return worst;
+}
+
+uint32_t NextNoise(uint32_t& state) {
+    state = state * 1664525u + 1013904223u;
+    return state >> 8;
+}
+
+// Manchas e linhas finas com transparência: o pior caso para trocar de nível sem ninguém notar.
+CanvasGpuView::TileCache MakeBusyTiles() {
+    CanvasGpuView::TileCache tiles = MakeTiles();
+    uint32_t state = 7;
+    for (auto& [key, image] : tiles) {
+        for (int y = 0; y < Tile::SIZE; ++y) {
+            auto* row = reinterpret_cast<QRgb*>(image.scanLine(y));
+            for (int x = 0; x < Tile::SIZE; ++x) {
+                const uint32_t noise = NextNoise(state);
+                const bool line = (x + 2 * y) % 23 == 0;
+                row[x] = line ? qRgba(0, 0, 0, 0xFF)
+                              : qPremultiply(qRgba(noise & 0xFF, (noise >> 8) & 0xFF, x % 256, noise >> 16));
+            }
+        }
+    }
+    return tiles;
+}
+
+void TestReduceTile() {
+    assert(TileReductionForScale(1.0) == 0 && TileReductionForScale(0.51) == 0);
+    assert(TileReductionForScale(0.5) == 1 && TileReductionForScale(0.26) == 1);
+    assert(TileReductionForScale(0.25) == 2);
+    assert(TileReductionForScale(0.01) == kMaxTileReduction);
+
+    constexpr int kSide = 32;
+    std::vector<uint32_t> level(kSide * kSide);
+    uint32_t state = 3;
+    for (uint32_t& pixel : level) {
+        pixel = NextNoise(state) ^ (NextNoise(state) << 16);
+    }
+    const std::vector<uint32_t> source = level;
+    int side = kSide;
+    for (int reduction = 1; reduction <= kMaxTileReduction; ++reduction) {
+        const int half = side / 2;
+        std::vector<uint32_t> expected(static_cast<size_t>(half) * half);
+        for (int y = 0; y < half; ++y) {
+            for (int x = 0; x < half; ++x) {
+                uint32_t mean = 0;
+                for (int shift = 0; shift < 32; shift += 8) {
+                    uint32_t sum = 2;   // arredonda
+                    for (const int at : {2 * y * side + 2 * x, 2 * y * side + 2 * x + 1, (2 * y + 1) * side + 2 * x,
+                                         (2 * y + 1) * side + 2 * x + 1}) {
+                        sum += (level[at] >> shift) & 0xFF;
+                    }
+                    mean |= (sum / 4) << shift;
+                }
+                expected[y * half + x] = mean;
+            }
+        }
+        std::vector<uint32_t> reduced(expected.size());
+        ReduceTile(source.data(), kSide, reduction, reduced.data());
+        assert(reduced == expected);
+        level = expected;
+        side = half;
+    }
+}
+
+// A mesma vista com os ladrilhos inteiros na placa e com eles já reduzidos; e, ao aproximar depois, a
+// textura pequena não pode continuar em uso (sairia borrado).
+void TestReducedTilesLookTheSame() {
+    // Medido (RX 9070 XT e Radeon integrada): máxima 2, média até 0,16, com e sem giro. Girada, a placa
+    // pode escolher um nível vizinho: ali vale a média.
+    constexpr int kMaxLevelDiff = 3;
+    constexpr double kMaxTiltedMean = 1.0;
+    const CanvasGpuView::TileCache whole = MakeBusyTiles();
+    const Canvas canvas(kSheetW, kSheetH, 300.0);
+    const auto render = [&](const CanvasGpuView::TileCache& tiles, float zoom, double rotation, QImage& out) {
+        ViewState view;
+        view.SetZoom(zoom);
+        view.rotation_rad = rotation;
+        out = QImage(kWindow, QImage::Format_ARGB32_Premultiplied);
+        return CanvasGpuView::RenderWithGpu(out, tiles, canvas, view, kWindow);
+    };
+    for (const double rotation : {0.0, kTiltRad}) {
+        for (const float zoom : {0.5f, 0.4f, 0.25f, 0.2f, 0.125f, 0.1f}) {
+            QImage from_whole;
+            QImage close_up;
+            // Fora da escala reduzida e com a folha inteira à vista: todas as texturas ficam inteiras.
+            if (!render(whole, 0.55f, rotation, close_up) || !render(whole, zoom, rotation, from_whole)) {
+                std::cout << "  sem OpenGL nesta plataforma: ladrilhos reduzidos pulados\n";
+                return;
+            }
+            CanvasGpuView::TileCache repainted;   // mesmos pixels, imagens novas: a placa recebe de novo
+            for (const auto& [key, image] : whole) {
+                repainted.emplace(key, image.copy());
+            }
+            QImage from_reduced;
+            QImage close_up_again;
+            const bool drew = render(repainted, zoom, rotation, from_reduced) &&
+                              render(repainted, 0.55f, rotation, close_up_again);
+            assert(drew);
+            const double mean = MeanChannelDiff(from_whole, from_reduced);
+            const int worst = MaxChannelDiff(from_whole, from_reduced);
+            std::cout << "  reduzido, zoom " << zoom << ", giro " << rotation << ": media " << mean << ", maxima "
+                      << worst << "\n";
+            assert(rotation == 0.0 ? worst <= kMaxLevelDiff : mean < kMaxTiltedMean);
+            assert(close_up == close_up_again);
+        }
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -139,6 +262,8 @@ int main(int argc, char** argv) {
     TestWhenTheGpuEnters();
     TestImageCloseToSoftware();
     TestBuildAlwaysDraws();
+    TestReduceTile();
+    TestReducedTilesLookTheSame();
     std::cout << "GpuView: OK\n";
     return 0;
 }

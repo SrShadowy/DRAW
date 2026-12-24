@@ -40,9 +40,9 @@ public:
     // BrushEngine copia no primeiro toque do traço). Nunca passe tiles vivos do SparseGrid.
     void AdoptOldTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& snapshots);
     // O "depois" já pronto (ex.: os ladrilhos da geração privada da pincelada em segundo plano)
-    // para o Commit não copiar a grade viva. O histórico e a grade passam a dividir o ladrilho; a
+    // para o Commit usar no lugar do da grade. O histórico e a grade passam a dividir o ladrilho; a
     // próxima escrita em qualquer uma copia antes (SparseGrid::ShareTiles). Só vale para a
-    // transação em que a grade já tem esse conteúdo; chave sem "depois" cai na cópia da grade.
+    // transação em que a grade já tem esse conteúdo; chave sem "depois" fica com o ladrilho da grade, dividido do mesmo jeito.
     void AdoptNewTiles(int layer_id, const std::unordered_map<uint64_t, TilePtr>& snapshots);
     // F21h: o mesmo para o plano de umidade (Layer::WetGrid).
     void TouchWetTile(int layer_id, uint64_t key);
@@ -112,7 +112,7 @@ private:
     std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> captured_wet_tiles_;
     // F25: layer_id -> (tile_key -> ladrilho de máscara antigo).
     std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> captured_mask_tiles_;
-    // layer_id -> (tile_key -> ladrilho "depois" já pronto), para o Commit não copiar a grade.
+    // layer_id -> (tile_key -> ladrilho "depois" já pronto), no lugar do da grade.
     std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> adopted_new_tiles_;
     std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>> adopted_new_wet_tiles_;
 

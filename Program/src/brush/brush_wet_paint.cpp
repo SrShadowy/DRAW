@@ -81,8 +81,7 @@ void DepositWetDab(const DabContext& ctx,
         const TileWorkItem& work = work_list[i];
         const uint64_t key = SparseGrid::MakeKey(work.tx, work.ty);
         if (old_wet_tiles.find(key) == old_wet_tiles.end()) {
-            const Tile* orig = wet_grid.GetTile(work.tx, work.ty);
-            old_wet_tiles[key] = orig ? std::make_shared<Tile>(*orig) : nullptr;
+            old_wet_tiles[key] = wet_grid.SnapshotTile(key);
         }
         tiles[i] = wet_grid.GetOrCreateTile(work.tx, work.ty);
     }

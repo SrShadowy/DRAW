@@ -156,8 +156,7 @@ bool LayerClipboard::Cut(Canvas& canvas, HistoryManager* history) {
                     int32_t ty = y / Tile::SIZE;
                     uint64_t k = SparseGrid::MakeKey(tx, ty);
                     if (history && old_tiles.find(k) == old_tiles.end()) {
-                        const Tile* orig = active->Grid().GetTile(tx, ty);
-                        old_tiles[k] = orig ? std::make_shared<Tile>(*orig) : nullptr;
+                        old_tiles[k] = active->Grid().SnapshotTile(k);
                     }
                     active->Grid().SetPixel(x, y, Color32::Transparent());
                 }
@@ -168,11 +167,8 @@ bool LayerClipboard::Cut(Canvas& canvas, HistoryManager* history) {
             std::vector<std::pair<uint64_t, TilePtr>> old_vec;
             std::vector<std::pair<uint64_t, TilePtr>> new_vec;
             for (const auto& [k, old_t] : old_tiles) {
-                int32_t tx = SparseGrid::KeyToTileX(k);
-                int32_t ty = SparseGrid::KeyToTileY(k);
-                const Tile* cur = active->Grid().GetTile(tx, ty);
                 old_vec.emplace_back(k, old_t);
-                new_vec.emplace_back(k, cur ? std::make_shared<Tile>(*cur) : nullptr);
+                new_vec.emplace_back(k, active->Grid().SharedTile(k));
             }
             HistoryItem item;
             item.type = HistoryType::TileChange;

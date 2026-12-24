@@ -2,6 +2,7 @@
 
 #include "../base/types.hpp"
 #include "tile.hpp"
+#include <utility>
 #include <unordered_map>
 #include <vector>
 #include <functional>
@@ -41,7 +42,9 @@ public:
     }
 
     // Obter ladrilho existente (retorna nullptr se vazio). O não-const entrega o ladrilho para
-    // escrita: se ele está dividido com um snapshot (ShareTiles), é copiado antes.
+    // escrita: se ele está dividido com um snapshot (ShareTiles) ou com o histórico, é copiado antes.
+    // Só para ler numa grade não-const, use std::as_const: senão a cópia é à toa e, em laço paralelo,
+    // duas threads mexeriam no mapa ao mesmo tempo.
     [[nodiscard]] Tile* GetTile(int32_t tx, int32_t ty);
     [[nodiscard]] const Tile* GetTile(int32_t tx, int32_t ty) const noexcept;
 
@@ -50,6 +53,16 @@ public:
     // Põe na grade um ladrilho já alocado por quem chama (ex.: vários criados em paralelo). Só para
     // posição que ainda não tem ladrilho; se já houver, o existente fica e é devolvido.
     Tile* InsertTile(int32_t tx, int32_t ty, TilePtr tile);
+
+    // Troca (ou cria) o ladrilho da posição por um já pronto. Devolve o que ficou na grade.
+    Tile* SetTile(int32_t tx, int32_t ty, TilePtr tile);
+
+    // O ladrilho `key` DIVIDIDO com esta grade (nullptr se não existe), sem copiar: ver ShareTiles.
+    [[nodiscard]] TilePtr SharedTile(uint64_t key) const noexcept;
+    // Retrato de `key` antes de escrever nele (o "antes" do desfazer; nullptr se não existe). Já
+    // dividido, é o próprio ladrilho, e a escrita copia; só desta grade, é uma cópia, e a escrita vai no
+    // lugar. De um jeito ou de outro, uma cópia por ladrilho. Peça ANTES do ladrilho de escrita.
+    [[nodiscard]] TilePtr SnapshotTile(uint64_t key) const;
 
     // Remoção e liberação de ladrilho
     void RemoveTile(int32_t tx, int32_t ty) noexcept;

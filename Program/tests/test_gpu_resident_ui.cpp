@@ -454,8 +454,9 @@ void TestStacksWithBlending() {
 
     // Placa em que a camada cabe, mas não as texturas da pilha para a folha inteira: o traço continua
     // na placa, só que devolvendo os pixels a cada passo.
-    // Medido: a camada e a cópia de trecho seguram 39 MB; os seis passos na folha inteira pedem mais 45.
-    constexpr uint64_t kTightBudget = 70 * Gpu::kBytesPerMegabyte;
+    // Medido: a camada, a cópia de trecho e a vista seguram 20 MB; os seis passos na folha inteira pedem
+    // mais 45. (A vista segurava mais: o teto era 70 até ela enviar ladrilhos reduzidos.)
+    constexpr uint64_t kTightBudget = 55 * Gpu::kBytesPerMegabyte;
     const auto many_steps = [&]() {
         const std::shared_ptr<Canvas> document = everything();
         while (ResolveLayerSandwich(*document, *document->GetLayer(2)).above.size() < kMaxSandwichSteps) {

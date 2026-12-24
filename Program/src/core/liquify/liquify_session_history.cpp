@@ -9,11 +9,6 @@ namespace Draw {
 
 namespace {
 
-[[nodiscard]] TilePtr SharedTileOf(const SparseGrid& grid, uint64_t key) {
-    const auto it = grid.Tiles().find(key);
-    return (it == grid.Tiles().end()) ? nullptr : it->second;
-}
-
 [[nodiscard]] bool SamePixels(const Tile& a, const Tile& b) noexcept {
     return std::memcmp(a.Data(), b.Data(), Tile::BYTE_SIZE) == 0;
 }
@@ -43,7 +38,7 @@ namespace {
 void LiquifySession::AppendPlane(const Target& target, Plane plane, Layer* live, uint64_t key,
                                  HistoryItem& item) const {
     const SparseGrid& original = OriginalOf(target, plane);
-    const TilePtr before = SharedTileOf(original, key);
+    const TilePtr before = original.SharedTile(key);
     TilePtr after;
     if (live) {
         after = TakeLiveTile(LiveOf(*live, plane), key);

@@ -1,5 +1,6 @@
 #include "canvas_gpu_state.hpp"
 #include "gpu_tile_textures.hpp"
+#include "tile_reduction.hpp"
 #include "../gpu/gpu_status.hpp"
 #include "canvas_overlay_renderer.hpp"
 #include "../../core/canvas/canvas.hpp"
@@ -41,6 +42,11 @@ const char* const kFragmentShader =
     "in vec2 uv;\n"
     "out vec4 color;\n"
     "void main() { color = use_flat ? flat_color : texture(tile, uv); }\n";
+
+[[nodiscard]] bool IsTileImage(const QImage& image) {
+    return image.format() == QImage::Format_ARGB32_Premultiplied && image.width() == Tile::SIZE &&
+           image.height() == Tile::SIZE;
+}
 
 // Para onde a vista vai: uma imagem na memória (a placa desenha num alvo próprio e o trecho volta) ou
 // a superfície da janela.
@@ -216,13 +222,22 @@ bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& til
     // que a placa tem. A conta usa as posições à vista que ainda não têm textura, o que a vista já
     // segura (inclusive a reserva) e o alvo desta leitura.
     tiles_.BeginFrame();
+    const int reduction = TileReductionForScale(view.zoom * physical_size.width() / logical_size.width());
+    std::vector<GpuTileTextures::VisibleTile> visible;
     size_t missing_textures = 0;
     for (int32_t ty = ty_min; ty <= ty_max; ++ty) {
         for (int32_t tx = tx_min; tx <= tx_max; ++tx) {
+            const auto it = tiles.find(MakeTileKey(tx, ty));
+            if (it == tiles.end()) {
+                continue;
+            }
+            const uint64_t place = GpuTileTextures::PlaceKey(canvas, tx, ty);
             // O que já tem textura fica marcado como à vista: não sai na limpeza abaixo.
-            if (tiles.find(MakeTileKey(tx, ty)) != tiles.end() &&
-                !tiles_.Touch(GpuTileTextures::PlaceKey(canvas, tx, ty))) {
+            if (!tiles_.Touch(place, reduction)) {
                 ++missing_textures;
+            }
+            if (IsTileImage(it->second)) {
+                visible.push_back({place, &it->second});
             }
         }
     }
@@ -230,17 +245,18 @@ bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& til
         static_cast<uint64_t>(physical_size.width()) * physical_size.height() * Gpu::kBytesPerPixel;
     const uint64_t stamp_bytes = Gpu::Settings::TextureBytes(Gpu::Front::Stamp);
     const uint64_t budget = context_->MemoryBudgetBytes();
-    if (tiles_.Bytes(missing_textures) + target_bytes + stamp_bytes > budget) {
+    const auto needed_bytes = [&] { return tiles_.Bytes(missing_textures, reduction) + target_bytes; };
+    if (needed_bytes() + stamp_bytes > budget) {
         tiles_.DropUnused();   // primeiro abre espaço: o que não está à vista sai
     }
-    if (tiles_.Bytes(missing_textures) + target_bytes + Gpu::Settings::TextureBytes(Gpu::Front::Stamp) > budget) {
+    if (needed_bytes() + Gpu::Settings::TextureBytes(Gpu::Front::Stamp) > budget) {
         // Depois pede de volta o que o carimbo guardava para o próximo traço.
         Gpu::Context::ReclaimIdle();
         if (!context_->MakeCurrent()) {
             return Refuse(QStringLiteral("OpenGL de mesa indisponível"));
         }
     }
-    if (tiles_.Bytes(missing_textures) + target_bytes + Gpu::Settings::TextureBytes(Gpu::Front::Stamp) > budget) {
+    if (needed_bytes() + Gpu::Settings::TextureBytes(Gpu::Front::Stamp) > budget) {
         // Nem só com o que está à vista cabe: a vista não desenha e devolve tudo que segurava.
         tiles_.DropAll();
         ReportTextureBytes();
@@ -286,6 +302,7 @@ bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& til
     DrawQuad(0, 0, static_cast<float>(canvas.Width()), static_cast<float>(canvas.Height()));
 
     gl_->glUniform1i(use_flat_at_, 0);
+    tiles_.UploadReduced(visible, reduction);
     // Ampliação grande mostra os pixels da folha inteiros, como o caminho de sempre.
     const GLint magnify = CanvasOverlayRenderer::NeedsSmoothFilter(view) ? GL_LINEAR : GL_NEAREST;
     bool drew_all = true;
@@ -296,8 +313,7 @@ bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& til
                 continue;
             }
             const QImage& tile_image = it->second;
-            if (tile_image.format() != QImage::Format_ARGB32_Premultiplied ||
-                tile_image.width() != Tile::SIZE || tile_image.height() != Tile::SIZE) {
+            if (!IsTileImage(tile_image)) {
                 drew_all = false;
                 break;
             }
@@ -306,7 +322,8 @@ bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& til
             const int32_t y = ty * Tile::SIZE;
             const int32_t width = std::min<int32_t>(Tile::SIZE, canvas.Width() - x);
             const int32_t height = std::min<int32_t>(Tile::SIZE, canvas.Height() - y);
-            gl_->glBindTexture(GL_TEXTURE_2D, tiles_.TextureFor(GpuTileTextures::PlaceKey(canvas, tx, ty), tile_image));
+            const uint64_t place = GpuTileTextures::PlaceKey(canvas, tx, ty);
+            gl_->glBindTexture(GL_TEXTURE_2D, tiles_.TextureFor(place, tile_image, reduction));
             gl_->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, magnify);
             DrawQuad(static_cast<float>(x), static_cast<float>(y), static_cast<float>(width),
                      static_cast<float>(height));

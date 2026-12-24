@@ -94,6 +94,7 @@ QString LayerSession::Begin(const Canvas& canvas, SparseGrid& grid, int64_t tool
         return QStringLiteral("a placa recusou a textura da camada");
     }
     uploaded_.clear();
+    before_ = grid.ShareTiles();
     ahead_.clear();
     pending_ = Box{};
     resident_ = false;
@@ -104,6 +105,7 @@ bool LayerSession::EnsureLayer() {
     if (layer_target_ && layer_w_ == sheet_w_ && layer_h_ == sheet_h_) {
         return true;
     }
+    held_.clear();
     layer_target_.Reset();
     layer_.Reset();
     layer_.Reset(gl_, context_->MakeTexture(GL_RGBA8, sheet_w_, sheet_h_, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, false));
@@ -129,6 +131,11 @@ void LayerSession::UploadTiles(const Box& box) {
         for (int32_t tx = box.x0 / Tile::SIZE; tx * Tile::SIZE < box.x1; ++tx) {
             if (!uploaded_.insert(TileKey(tx, ty)).second) {
                 continue;
+            }
+            const uint64_t key = SparseGrid::MakeKey(tx, ty);
+            const auto held = held_.find(key);
+            if (held != held_.end() && held->second == before_.SharedTile(key)) {
+                continue;   // ficou na placa desde o traço anterior e ninguém mexeu
             }
             const Tile* tile = source.GetTile(tx, ty);
             const void* pixels = tile ? static_cast<const void*>(tile->Data()) : kEmptyTile.data();
@@ -270,6 +277,15 @@ void LayerSession::End() {
         stroke_view_->End();
         resident_ = false;
     }
+    before_.Clear();
+    for (const uint64_t key : uploaded_) {
+        // Ladrilho que não existe na grade fica de fora: podado, a textura dele pode ter cor sob alfa 0.
+        if (TilePtr tile = grid_ ? grid_->SharedTile(key) : nullptr) {
+            held_[key] = std::move(tile);
+        } else {
+            held_.erase(key);
+        }
+    }
     uploaded_.clear();
     grid_ = nullptr;
 }
@@ -286,6 +302,7 @@ void LayerSession::ReleaseIdle() {
     box_copy_.Reset();
     pixel_copy_.Reset();
     readback_.Reset();
+    held_.clear();
     layer_w_ = layer_h_ = 0;
     box_side_ = 0;
 }

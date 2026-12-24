@@ -168,6 +168,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_surface_painter.cpp
     canvas/canvas_gpu_surface.hpp
     canvas/gpu_tile_textures.cpp
+    canvas/tile_reduction.cpp
     gpu/gpu_context.cpp
     gpu/gpu_devices.cpp
     gpu/gpu_layer_session.cpp

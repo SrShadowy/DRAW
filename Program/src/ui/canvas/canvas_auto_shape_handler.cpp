@@ -69,8 +69,7 @@ CanvasAutoShapeHandler::OldTiles RestoreFreehand(SparseGrid& grid,
     for (const auto& [key, before] : freehand_old) {
         const int32_t tx = SparseGrid::KeyToTileX(key);
         const int32_t ty = SparseGrid::KeyToTileY(key);
-        const Tile* now = grid.GetTile(tx, ty);
-        current.emplace(key, now ? std::make_shared<Tile>(*now) : nullptr);
+        current.emplace(key, grid.SnapshotTile(key));
         if (!before) {
             grid.RemoveTile(tx, ty);
         } else if (Tile* dst = grid.GetOrCreateTile(tx, ty)) {

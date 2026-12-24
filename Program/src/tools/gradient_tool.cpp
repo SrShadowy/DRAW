@@ -112,8 +112,7 @@ RectI GradientTool::Apply(Canvas& canvas, Vec2 start, Vec2 end,
             if (out_old_tiles) {
                 uint64_t k = SparseGrid::MakeKey(tx, ty);
                 if (out_old_tiles->find(k) == out_old_tiles->end()) {
-                    Tile* orig = grid.GetTile(tx, ty);
-                    (*out_old_tiles)[k] = orig ? std::make_shared<Tile>(*orig) : nullptr;
+                    (*out_old_tiles)[k] = grid.SnapshotTile(k);
                 }
             }
 

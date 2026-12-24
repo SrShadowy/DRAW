@@ -3,6 +3,7 @@
 #include "bucket_tool.hpp"
 #include "../core/selection/selection_stroke.hpp"
 #include "../core/base/tool_category.hpp"
+#include <utility>
 #include <algorithm>
 
 
@@ -40,7 +41,7 @@ RectI ApplySelectionPixelWrite(const Canvas& canvas,
             const int32_t start_x = std::max(x0, tile_left);
             const int32_t end_x = std::min(x1 - 1, tile_left + Tile::SIZE - 1);
 
-            Tile* existing = grid.GetTile(tx, ty);
+            const Tile* existing = std::as_const(grid).GetTile(tx, ty);
             if (!create_missing_tiles && !existing) {
                 continue;
             }
@@ -48,11 +49,11 @@ RectI ApplySelectionPixelWrite(const Canvas& canvas,
             if (out_old_tiles) {
                 const uint64_t k = SparseGrid::MakeKey(tx, ty);
                 if (out_old_tiles->find(k) == out_old_tiles->end()) {
-                    (*out_old_tiles)[k] = existing ? std::make_shared<Tile>(*existing) : nullptr;
+                    (*out_old_tiles)[k] = grid.SnapshotTile(k);
                 }
             }
 
-            Tile* tile = create_missing_tiles ? grid.GetOrCreateTile(tx, ty) : existing;
+            Tile* tile = grid.GetOrCreateTile(tx, ty);
             Color32* data = tile->Data();
 
             for (int32_t y = start_y; y <= end_y; ++y) {
