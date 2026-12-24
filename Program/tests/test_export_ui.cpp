@@ -4,8 +4,13 @@
 
 #include "canvas_pixel_hash.hpp"
 #include "core/canvas/canvas.hpp"
+#include "core/canvas/canvas_snapshot.hpp"
+#include "event_wait.hpp"
+#include "io/export_job.hpp"
 #include "io/image_exporter.hpp"
+#include "io/image_scale.hpp"
 #include "io/layer_export.hpp"
+#include "io/psd_reader.hpp"
 #include "io/user_settings_io.hpp"
 #include "ui/dialogs/export_dialog.hpp"
 #include "ui/qt_bridge/qt_raster_codec.hpp"
@@ -14,10 +19,16 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QRadioButton>
+#include <QSpinBox>
 #include <QStandardItemModel>
 #include <QTemporaryDir>
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -135,36 +146,119 @@ void TestLayersRecomposeTheImage() {
     assert(HashCanvasPixels(doc.canvas) == before);
 }
 
+ExportJob LayersJob(const Doc& doc, const std::string& folder) {
+    ExportJob job;
+    job.settings = {ExportFormat::Png, true, true, LayerExportScope::All};
+    job.width = kW;
+    job.height = kH;
+    job.folder = folder;
+    job.layers = PlanLayerExport(doc.canvas, LayerExportScope::All, {});
+    return job;
+}
+
+QStringList FilesIn(const QString& folder) {
+    return QDir(folder).entryList(QDir::Files | QDir::Hidden, QDir::Name);
+}
+
 void TestFilesOnDisk() {
     std::cout << "[5] Um PNG por camada na pasta, com prefixo; pasta inexistente falha sem parar\n";
     Doc doc;
     QTemporaryDir dir;
     assert(dir.isValid());
-    const auto entries = PlanLayerExport(doc.canvas, LayerExportScope::All, {});
     const std::string folder = dir.path().toStdString();
-    const LayerExportResult result = ExportLayersToFolder(doc.canvas, entries, folder, "desenho", ExportFormat::Png, true);
-    assert(result.written == 3 && result.failed.empty());
-    const QStringList files = QDir(dir.path()).entryList({"*.png"}, QDir::Files, QDir::Name);
-    assert(files == QStringList({"desenho_Fundo.png", "desenho_Grupo - Tinta.png", "desenho_Topo.png"}));
+    ExportJob job = LayersJob(doc, folder);
+    job.name = "desenho";
+    ExportControl control;
+    const ExportOutcome result = RunExportJob(doc.canvas, job, control);
+    assert(result.written == 3 && result.failed.empty() && !result.cancelled && control.done == 3);
+    assert(FilesIn(dir.path()) == QStringList({"desenho_Fundo.png", "desenho_Grupo - Tinta.png", "desenho_Topo.png"}));
     RasterImageBuffer read;
     assert(DecodeRasterImageFile(folder + "/desenho_Grupo - Tinta.png", read));
     assert(read.rgba8888 == RenderLayerToRgba(doc.canvas, doc.ink->Id(), false).rgba8888);
-    const LayerExportResult missing =
-        ExportLayersToFolder(doc.canvas, entries, folder + "/nao/existe", "", ExportFormat::Png, true);
-    assert(missing.written == 0 && missing.failed.size() == 3);
+
+    ExportControl missing_control;
+    const ExportOutcome missing = RunExportJob(doc.canvas, LayersJob(doc, folder + "/nao/existe"), missing_control);
+    assert(missing.written == 0 && missing.failed.size() == 3 && missing_control.done == 3);
+
+    ExportControl stopped;
+    stopped.cancel = true;
+    QTemporaryDir empty;
+    const ExportOutcome none = RunExportJob(doc.canvas, LayersJob(doc, empty.path().toStdString()), stopped);
+    assert(none.cancelled && none.written == 0 && none.failed.empty() && FilesIn(empty.path()).isEmpty());
+}
+
+void TestScaledFile() {
+    std::cout << "[6] Tamanho e DPI no arquivo; a cor não vaza para a borda transparente; PSD leva as camadas\n";
+    Doc doc;
+    QTemporaryDir dir;
+    ExportJob job;
+    job.settings.transparent = true;
+    job.width = kW / 2;
+    job.height = kH / 2;
+    job.dpi = 150;
+    job.folder = dir.path().toStdString();
+    job.name = "metade";
+    ExportControl control;
+    assert(RunExportJob(doc.canvas, job, control).written == 1);
+    const QImage half(dir.path() + "/metade.png");
+    assert(half.size() == QSize(kW / 2, kH / 2));
+    assert(std::lround(half.dotsPerMeterX() * 0.0254) == 150);
+    assert(half.pixelColor(2, 2) == QColor(30, 60, 200, 255));
+    assert(qAlpha(half.pixel(45, 30)) == 0);
+
+    // Disco de uma cor só sobre transparente, ampliado e reduzido: a cor continua a mesma na borda.
+    RasterImageBuffer disc;
+    disc.width = kW;
+    disc.height = kH;
+    disc.rgba8888.assign(static_cast<size_t>(kW) * kH * kChannels, 0);
+    for (int y = 0; y < kH; ++y) {
+        for (int x = 0; x < kW; ++x) {
+            if ((x - 40) * (x - 40) + (y - 30) * (y - 30) < 400) {
+                const uint8_t rgba[] = {200, 100, 50, 255};
+                std::copy_n(rgba, kChannels, &disc.rgba8888[At(x, y)]);
+            }
+        }
+    }
+    constexpr int kFaintAlpha = 8;   // abaixo disso o arredondamento do alfa muda a cor
+    for (const auto& [w, h] : {std::pair{37, 25}, std::pair{250, 170}}) {
+        const RasterImageBuffer scaled = ScaleRgba(disc, w, h);
+        assert(scaled.width == w && scaled.height == h);
+        int opaque = 0;
+        for (size_t i = 0; i < scaled.rgba8888.size(); i += kChannels) {
+            const uint8_t* p = &scaled.rgba8888[i];
+            opaque += p[kAlpha] == 255;
+            if (p[kAlpha] >= kFaintAlpha) {
+                assert(std::abs(p[0] - 200) <= 1 && std::abs(p[1] - 100) <= 1 && std::abs(p[2] - 50) <= 1);
+            }
+        }
+        assert(opaque > 0);
+    }
+    assert(ScaleRgba(disc, kW, kH).rgba8888 == disc.rgba8888);
+
+    job.settings.format = ExportFormat::Psd;
+    ExportControl psd_control;
+    assert(RunExportJob(doc.canvas, job, psd_control).written == 1);
+    Canvas reopened(1, 1, 300.0);
+    assert(IsOk(PsdReader::LoadFromFile(job.folder + "/metade.psd", reopened)));
+    assert(reopened.Width() == kW && reopened.LayerCount() == doc.canvas.LayerCount());
 }
 
 void TestSettingsRoundTrip() {
-    std::cout << "[6] A escolha do diálogo volta do settings.bin; padrão não grava nada\n";
+    std::cout << "[7] A escolha do diálogo volta do settings.bin; padrão não grava nada\n";
     QTemporaryDir dir;
     const std::string path = dir.path().toStdString() + "/settings.bin";
     UserSettings settings;
     settings.export_options = {ExportFormat::Png, true, true, LayerExportScope::Selected};
+    settings.export_options.scale_percent = 150;
+    settings.export_options.jpeg_quality = 80;
+    settings.export_options.folder = "/tmp/Saída";
+    settings.recent_brushes.paths = {"pincel"};   // o apêndice logo antes do da pasta
     settings.input.pressure_curve = {{0, 0}, {0.3, 0.6}, {1, 1}};   // o apêndice anterior presente
     assert(UserSettingsIO::Save(path, settings));
     UserSettings loaded;
     assert(UserSettingsIO::Load(path, loaded));
     assert(loaded.export_options == settings.export_options);
+    assert(loaded.recent_brushes == settings.recent_brushes);
     UserSettings plain;
     assert(UserSettingsIO::Save(path, plain));
     UserSettings plain_loaded;
@@ -173,20 +267,94 @@ void TestSettingsRoundTrip() {
     assert(plain_loaded.export_options == ExportSettings{});
 }
 
+ExportDialog::Source SourceOf(const Doc& doc, const QString& folder) {
+    ExportDialog::Source source;
+    source.document = ShareCanvasSnapshot(doc.canvas);
+    source.name = "desenho";
+    source.folder = folder;
+    source.thumbnail = QImage(kW, kH, QImage::Format_ARGB32_Premultiplied);
+    source.thumbnail.fill(Qt::transparent);
+    return source;
+}
+
 void TestDialog() {
-    std::cout << "[7] Diálogo: começa na última escolha; JPEG desliga a transparência\n";
-    const ExportSettings initial{ExportFormat::Png, true, true, LayerExportScope::All};
-    ExportDialog dialog(initial, false);
+    std::cout << "[8] Diálogo: começa na última escolha; cada formato liga só o que usa; tamanho proporcional\n";
+    Doc doc;
+    QTemporaryDir dir;
+    ExportSettings initial{ExportFormat::Png, true, true, LayerExportScope::All};
+    initial.scale_percent = 50;
+    initial.folder = dir.path().toStdString();
+    ExportDialog dialog(initial, SourceOf(doc, dir.path()));
     assert(dialog.Settings() == initial);
     auto* format = dialog.findChild<QComboBox*>("exportFormat");
-    auto* transparent = dialog.findChild<QCheckBox*>("exportTransparent");
     auto* scope = dialog.findChild<QComboBox*>("exportScope");
-    format->setCurrentIndex(format->findData(static_cast<int>(ExportFormat::Jpeg)));
-    assert(!transparent->isEnabled());
+    auto* width = dialog.findChild<QSpinBox*>("exportWidth");
+    auto* height = dialog.findChild<QSpinBox*>("exportHeight");
+    auto* files = dialog.findChild<QLabel*>("exportFiles");
+    auto* start = dialog.findChild<QPushButton*>("exportStart");
+    const auto choose = [format](ExportFormat f) { format->setCurrentIndex(format->findData(static_cast<int>(f))); };
+    assert(files->text().startsWith("Vai gravar 3 arquivos: desenho_Fundo.png"));
+    assert(width->value() == kW / 2 && height->value() == kH / 2);
+    width->setValue(kW * 2);
+    assert(height->value() == kH * 2 && dialog.findChild<QSpinBox*>("exportScale")->value() == 200);
+    assert(dialog.Job().width == kW * 2 && dialog.Job().height == kH * 2);
+
+    choose(ExportFormat::Jpeg);
+    assert(dialog.findChild<QCheckBox*>("exportTransparent")->isHidden());
+    assert(!dialog.findChild<QSpinBox*>("exportQuality")->isHidden());
+    choose(ExportFormat::Psd);
+    assert(width->isHidden() && scope->isHidden() && !dialog.Job().settings.per_layer);
+    assert(dialog.Job().width == kW && files->text() == "Vai gravar: desenho.psd");
+    choose(ExportFormat::Png);
     auto* model = qobject_cast<QStandardItemModel*>(scope->model());
     assert(!model->item(scope->findData(static_cast<int>(LayerExportScope::Selected)))->isEnabled());
     dialog.findChild<QRadioButton*>("exportWhole")->setChecked(true);
-    assert(!scope->isEnabled() && !dialog.Settings().per_layer);
+    assert(scope->isHidden() && !dialog.Settings().per_layer);
+
+    auto* name = dialog.findChild<QLineEdit*>("exportName");
+    name->setText("capa.PNG");
+    assert(files->text() == "Vai gravar: capa.png");
+    name->clear();
+    assert(!start->isEnabled());
+    name->setText("capa");
+    dialog.findChild<QLineEdit*>("exportFolder")->setText(dir.path() + "/nada");
+    assert(!start->isEnabled());
+}
+
+void TestDialogExports() {
+    std::cout << "[9] Exportar pelo diálogo: em segundo plano, com o documento de quando ele abriu\n";
+    constexpr int kWaitMs = 20000;
+    Doc doc;
+    QTemporaryDir dir;
+    const RasterImageBuffer expected = ImageExporter::RenderToRgba(doc.canvas, true);
+    ExportDialog dialog(ExportSettings{}, SourceOf(doc, dir.path()));
+    FillRect(doc.back->Grid(), 0, 0, kW, kH, Color32(1, 2, 3, 255));   // alguém pinta com o diálogo aberto
+    auto* result = dialog.findChild<QLabel*>("exportResult");
+    dialog.show();
+    if (qEnvironmentVariableIsSet("DRAW_EXPORT_UI_SNAPSHOT")) {
+        dialog.grab().save(qEnvironmentVariable("DRAW_EXPORT_UI_SNAPSHOT"));
+    }
+    dialog.StartExport();
+    assert(dialog.IsExporting() && dialog.HasExported());
+    dialog.StartExport();   // clique repetido não começa outra
+    const bool finished = DrawTest::WaitFor([&]() { return !dialog.IsExporting(); }, kWaitMs);
+    assert(finished && result->text().startsWith("1 arquivo exportado"));
+    assert(dialog.isVisible() && FilesIn(dir.path()) == QStringList({"desenho.png"}));
+    RasterImageBuffer read;
+    assert(DecodeRasterImageFile(dir.path().toStdString() + "/desenho.png", read));
+    assert(read.rgba8888 == expected.rgba8888);
+
+    // Fechar no meio só cancela; o diálogo fica para dizer o que houve, e o segundo pedido fecha.
+    dialog.findChild<QLineEdit*>("exportName")->setText("outro");
+    assert(result->isHidden());   // mudou a escolha: o resultado de antes sai da tela
+    dialog.StartExport();
+    dialog.reject();
+    assert(dialog.isVisible());
+    const bool stopped = DrawTest::WaitFor([&]() { return !dialog.IsExporting(); }, kWaitMs);
+    const bool wrote = FilesIn(dir.path()).contains("outro.png");   // pode já ter passado do ponto
+    assert(stopped && result->text().startsWith(wrote ? "1 arquivo" : "Exportação cancelada"));
+    dialog.reject();
+    assert(!dialog.isVisible());
 }
 
 } // namespace
@@ -199,8 +367,10 @@ int main(int argc, char** argv) {
     TestLayerFileIsTheLayerAlone();
     TestLayersRecomposeTheImage();
     TestFilesOnDisk();
+    TestScaledFile();
     TestSettingsRoundTrip();
     TestDialog();
+    TestDialogExports();
     std::cout << "ExportUi: todos os testes passaram." << std::endl;
     return 0;
 }

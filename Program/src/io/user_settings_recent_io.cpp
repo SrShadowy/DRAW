@@ -126,9 +126,10 @@ bool UserSettingsRecentIO::Read(const uint8_t* data, size_t size, RecentFilesDat
     return true;
 }
 
-size_t UserSettingsRecentIO::ChunkBytes(const uint8_t* data, size_t size) noexcept {
+size_t UserSettingsRecentIO::ChunkBytes(const uint8_t* data, size_t size,
+                                        const char (&magic)[8]) noexcept {
     if (!data || size < sizeof(RecentChunkV1) ||
-        std::memcmp(data, kRecentChunkMagic, sizeof(kRecentChunkMagic)) != 0) {
+        std::memcmp(data, magic, sizeof(magic)) != 0) {
         return 0;
     }
     RecentChunkV1 chunk{};

@@ -7,6 +7,7 @@
 #include "../../core/liquify/liquify_brush.hpp"
 #include "../../core/liquify/liquify_targets.hpp"
 #include "../../io/user_settings_bucket_io.hpp"
+#include "../../tools/shape_tool.hpp"
 #include "../../tools/stroke_guide.hpp"
 #include "../../tools/stroke_symmetry.hpp"
 #include <QLabel>
@@ -157,6 +158,21 @@ public:
         const std::function<void()>& on_changed,
         const std::function<void(LiquifyTargets)>& on_targets,
         const std::function<void(LiquifyCommand)>& on_command);
+
+    // F54 — opções das formas (tool_panel_shape.cpp). O dado de cada item é o ShapeKind ou ShapePaint.
+    struct ShapeControls {
+        QWidget* container = nullptr;
+        QComboBox* kind = nullptr;
+        QComboBox* paint = nullptr;
+        QWidget* paint_row = nullptr;   // a linha não tem dentro
+        QCheckBox* from_center = nullptr;
+        QLabel* brush = nullptr;        // com qual pincel a forma sai
+        [[nodiscard]] ShapeSettings Read() const;
+    };
+    static ShapeControls BuildShapeOptions(
+        QWidget* owner,
+        QVBoxLayout* parent_layout,
+        const std::function<void()>& on_changed);
 
     // Exibição da seleção: transparente (só contorno, estilo SAI) ou colorida (contorno + preenchimento)
     static QWidget* BuildSelectionOptions(

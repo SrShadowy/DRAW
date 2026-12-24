@@ -152,7 +152,7 @@ void CanvasPointerHandler::ProcessPointerPress(CanvasWidget& w, const CanvasPoin
     if (CanvasLineworkHandler::HandlePress(w, ev)) {
         return;
     }
-    if (CanvasLiquifyHandler::HandlePointer(w, ev)) return;   // F22
+    if (CanvasLiquifyHandler::HandlePointer(w, ev) || CanvasShapeHandler::HandlePointer(w, ev)) return;   // F22, F54
     if (CanvasToolDispatcher::DispatchToolPress(w, ev.canvas_pos, ev.screen_pt, ev.modifiers)) {
         return;
     }
@@ -178,7 +178,7 @@ void CanvasPointerHandler::ProcessPointerMove(CanvasWidget& w, const CanvasPoint
     if (CanvasLineworkHandler::HandleMove(w, ev)) {
         return;
     }
-    if (CanvasLiquifyHandler::HandlePointer(w, ev)) return;
+    if (CanvasLiquifyHandler::HandlePointer(w, ev) || CanvasShapeHandler::HandlePointer(w, ev)) return;
     const bool is_active_drag = ev.is_tablet ? (ev.pressure > 0.0) : w.is_mouse_drawing_;
     if (CanvasToolDispatcher::DispatchToolMove(w, ev.canvas_pos, is_active_drag)) {
         return;
@@ -214,7 +214,7 @@ void CanvasPointerHandler::ProcessPointerRelease(CanvasWidget& w, const CanvasPo
     if (CanvasLineworkHandler::HandleRelease(w, ev)) {
         return;
     }
-    if (CanvasLiquifyHandler::HandlePointer(w, ev)) return;
+    if (CanvasLiquifyHandler::HandlePointer(w, ev) || CanvasShapeHandler::HandlePointer(w, ev)) return;
     if (CanvasToolDispatcher::DispatchToolRelease(w, ev.canvas_pos)) {
         return;
     }

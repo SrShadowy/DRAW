@@ -1,7 +1,7 @@
 #pragma once
 
 // Interno da forma automática (F26): auxiliares e tolerâncias compartilhados entre
-// stroke_auto_shape.cpp e stroke_auto_shape_triangle.cpp. Não incluir fora deles.
+// stroke_auto_shape.cpp, stroke_auto_shape_polygon.cpp e a ferramenta Formas (tools/shape_tool.cpp, F54).
 #include "stroke_auto_shape.hpp"
 #include <algorithm>
 #include <array>
@@ -16,6 +16,7 @@ inline constexpr double kPercent = 100;
 inline constexpr double kAxisSnapDeg = 4;          // inclinação até isto do eixo encaixa no eixo
 inline constexpr double kAutoShapeStepPx = 2;      // passo dos pontos do caminho desenhado
 inline constexpr double kDegPerHalfTurn = 180;
+inline constexpr int kMinEllipseSegments = 24;
 
 [[nodiscard]] inline double Ratio(double percent) noexcept {
     return percent / kPercent;
@@ -46,6 +47,12 @@ inline void AppendSegment(std::vector<Vec2>& out, Vec2 a, Vec2 b) {
     for (int i = 1; i <= steps; ++i) {
         out.push_back(a + (b - a) * (static_cast<double>(i) / steps));
     }
+}
+
+// Em quantos trechos dividir a elipse de raios `a` e `b` para o passo ficar em ~kAutoShapeStepPx.
+[[nodiscard]] inline int EllipseSegments(double a, double b) noexcept {
+    const double perimeter = std::numbers::pi * (a + b);
+    return std::max(kMinEllipseSegments, static_cast<int>(std::ceil(perimeter / kAutoShapeStepPx)));
 }
 
 // Polígono fechado como caminho: começa no canto mais perto de `start`, no sentido do traço.

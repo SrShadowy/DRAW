@@ -5,11 +5,13 @@ namespace Draw {
 
 bool ToolPanelStateSync::IsBrushLikeTool(ToolId id) noexcept {
     const ToolCategory cat = GetToolCategory(id);
+    // As formas (F54) mostram os controles do pincel com que desenham.
     // A caneta e a borracha de seleção e o liquify também têm tamanho no painel, guardado como o
     // dos pincéis.
     return cat == ToolCategory::Pen || cat == ToolCategory::Pencil ||
            cat == ToolCategory::Brush || cat == ToolCategory::Airbrush ||
-           cat == ToolCategory::Blend || cat == ToolCategory::Eraser || UsesBrushSizeOnly(id);
+           cat == ToolCategory::Blend || cat == ToolCategory::Eraser ||
+           cat == ToolCategory::Shape || UsesBrushSizeOnly(id);
 }
 
 std::string ToolPanelStateSync::ResolvePresetKeyId(const BrushPreset& preset) {

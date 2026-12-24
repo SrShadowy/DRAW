@@ -41,6 +41,7 @@ public:
         return current_category_;
     }
     [[nodiscard]] std::string ActivePresetId() const;
+    [[nodiscard]] static QString GetToolShortName(ToolId id);   // brush_palette_names.cpp
 
     void SelectTool(ToolId id);
     void SelectPreset(int preset_idx);
@@ -156,7 +157,6 @@ private:
     void UpdateSelectionStyles();
     void UpdateHeaderTitle();
     [[nodiscard]] bool CategoryShowsTool(ToolId id) const;
-    static QString GetToolShortName(ToolId id);     // brush_palette_names.cpp
     static QString GetCategoryTitle(ToolCategory cat);
 };
 

@@ -71,6 +71,8 @@ QString BrushPaletteWidget::GetToolShortName(ToolId id) {
         return "Régua";
     case ToolId::Liquify:
         return "Liquify";
+    case ToolId::Shape:
+        return "Formas";
     default:
         return "Pincel";
     }
@@ -106,6 +108,8 @@ QString BrushPaletteWidget::GetCategoryTitle(ToolCategory cat) {
         return "Sub-ferramenta [Régua]";
     case ToolCategory::Deform:
         return "Sub-ferramenta [Liquify]";
+    case ToolCategory::Shape:
+        return "Sub-ferramenta [Formas]";
     case ToolCategory::All:
     default:
         return "Sub-ferramentas [Todas]";

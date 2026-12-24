@@ -138,6 +138,7 @@ void CanvasWidget::SetActiveTool(ToolId id) noexcept {
     if (id != ToolId::Liquify) {
         CanvasLiquifyHandler::Apply(*this);   // F22: sair da ferramenta aplica a sessão
     }
+    CanvasShapeHandler::Cancel(*this);
     active_tool_id_ = id;
     crop_tool_.Clear();
     selection_tool_.Clear();
@@ -165,6 +166,7 @@ void CanvasWidget::focusOutEvent(QFocusEvent* ev) {
     // de soltar pode não voltar para este widget. Encerra pelo caminho normal de fim de traço.
     CanvasPointerHandler::EndStrokeNow(*this);
     CanvasLiquifyHandler::EndGesture(*this);
+    CanvasShapeHandler::Cancel(*this);
     is_space_held_ = false;
     is_shift_held_ = false;
     is_ctrl_held_ = false;

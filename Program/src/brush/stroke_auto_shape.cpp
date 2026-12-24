@@ -28,7 +28,6 @@ constexpr double kMinShapeLengthPx = 12;        // caminho mais curto que isto n
 constexpr double kMinShapeRadiusPx = 3;         // forma fechada mais fina que isto não vira forma
 constexpr int kResampleCount = 128;             // pontos por caminho na análise
 constexpr int kBoxAngleSteps = 90;              // caixa de menor área: 1 grau por passo
-constexpr int kMinEllipseSegments = 24;
 
 double PathLength(std::span<const Vec2> path) noexcept {
     double length = 0;
@@ -206,8 +205,7 @@ AutoShape MakeEllipse(const Box& box, Vec2 start, bool counter_clockwise) {
     }
     const Vec2 s = Local(fitted, start);
     const double t0 = std::atan2(s.y / fitted.b, s.x / fitted.a);
-    const double perimeter = std::numbers::pi * (fitted.a + fitted.b);
-    const int segments = std::max(kMinEllipseSegments, static_cast<int>(std::ceil(perimeter / kAutoShapeStepPx)));
+    const int segments = EllipseSegments(fitted.a, fitted.b);
     const double dir = counter_clockwise ? 1 : -1;
     for (int i = 0; i <= segments; ++i) {
         const double t = t0 + dir * 2 * std::numbers::pi * i / segments;

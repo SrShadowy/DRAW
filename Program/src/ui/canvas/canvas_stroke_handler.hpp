@@ -2,8 +2,13 @@
 
 #include "../../brush/stroke_worker.hpp"
 #include "../../core/base/types.hpp"
+#include "../../core/tiles/tile.hpp"
 #include <QRect>
 #include <QPoint>
+#include <cstdint>
+#include <functional>
+#include <span>
+#include <unordered_map>
 
 class QPainter;
 
@@ -24,6 +29,13 @@ public:
                                    double pressure, double tilt, double azimuth,
                                    double timestamp = 0.0);
     static void DrawStraightLine(CanvasWidget& widget, Vec2 p0, Vec2 p1);
+    // Pinta algo por baixo do traço, no mesmo passo de desfazer, e devolve os ladrilhos de antes.
+    using PathUnderlay = std::function<std::unordered_map<uint64_t, TilePtr>()>;
+    // Um traço inteiro do pincel ativo por `path` (pressão cheia, sem estabilizador), com simetria e
+    // sala, como um passo de desfazer chamado `name`. Com `underlay` a sala recebe o resultado pronto
+    // (ladrilhos) em vez dos pontos; com `path` vazio, só ele é pintado.
+    static void DrawPath(CanvasWidget& widget, std::span<const Vec2> path, const char* name,
+                         const PathUnderlay& underlay = {});
     // Shift-Linha (reta do último ponto até o clique) só vale para ferramenta de pincel, sem
     // transformação, mover ou pan em curso. Decide a guia desenhada e o clique.
     [[nodiscard]] static bool StraightLineShiftAvailable(const CanvasWidget& widget);
@@ -94,6 +106,8 @@ public:
     [[nodiscard]] static bool WorkerStrokePending(const CanvasWidget& widget);
 
 private:
+    // Os pontos de DrawPath no motor. `live_in_room`: manda cada um para a sala.
+    static void StampPath(CanvasWidget& widget, std::span<const Vec2> path, int layer_id, bool live_in_room);
     [[nodiscard]] static bool WorkerStrokeAllowed(const CanvasWidget& widget);
     static void AddWorkerPreview(CanvasWidget& widget, CanvasStrokeJob& job, const StrokePoint& point,
                                  QPoint cursor_pt, bool force);

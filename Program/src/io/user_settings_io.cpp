@@ -144,6 +144,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsDisplayIO::Write(writer.Stream(), sane.display);             // tela pela placa (BETA)
     UserSettingsGpuIO::Write(writer.Stream(), sane.gpu_device);                // placa escolhida
     UserSettingsRecentIO::Write(writer.Stream(), sane.recent_brushes, kRecentBrushesChunkMagic);   // F40b
+    UserSettingsExportIO::WriteExtras(writer.Stream(), sane.export_options);   // F42f
     return writer.Commit() == Status::Success;
 }
 
@@ -267,6 +268,11 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
                                                                             bytes.size() - gpu_device_at);
     UserSettingsRecentIO::Read(bytes.data() + brushes_at, bytes.size() - brushes_at, s.recent_brushes,
                                kRecentBrushesChunkMagic);
+    // F42f: depois dos pincéis recentes. Ausente/corrompido = 100%, qualidade padrão e sem pasta.
+    const size_t extras_at = brushes_at + UserSettingsRecentIO::ChunkBytes(bytes.data() + brushes_at,
+                                                                          bytes.size() - brushes_at,
+                                                                          kRecentBrushesChunkMagic);
+    UserSettingsExportIO::ReadExtras(bytes.data() + extras_at, bytes.size() - extras_at, s.export_options);
     Sanitize(s);
     out = std::move(s);
     return true;

@@ -205,6 +205,9 @@ bool CanvasKeyHandler::HandleConfirmOrCancelKey(CanvasWidget& w, int key) {
         return false;
     }
 
+    if (CanvasShapeHandler::Cancel(w)) {
+        return true;   // F54: larga a forma sem desenhar
+    }
     if (w.transform_tool_.IsActive()) {
         w.CancelTransform();
         return true;

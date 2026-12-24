@@ -105,6 +105,8 @@ const char* ExportExtension(ExportFormat format) noexcept {
         return ".jpg";
     case ExportFormat::Bmp:
         return ".bmp";
+    case ExportFormat::Psd:
+        return ".psd";
     case ExportFormat::Png:
         break;
     }
@@ -125,23 +127,6 @@ std::vector<std::string> LayerExportPaths(const std::vector<LayerExportEntry>& e
         paths.push_back(base + "/" + lead + entry.name + ExportExtension(format));
     }
     return paths;
-}
-
-LayerExportResult ExportLayersToFolder(const Canvas& canvas, const std::vector<LayerExportEntry>& entries,
-                                       const std::string& folder, const std::string& prefix, ExportFormat format,
-                                       bool transparent) {
-    LayerExportResult result;
-    const bool with_paper = !(transparent && FormatKeepsAlpha(format));
-    const std::vector<std::string> paths = LayerExportPaths(entries, folder, prefix, format);
-    for (size_t i = 0; i < entries.size(); ++i) {
-        const RasterImageBuffer image = RenderLayerToRgba(canvas, entries[i].layer_id, with_paper);
-        if (EncodeRasterImageFile(paths[i], image)) {
-            ++result.written;
-        } else {
-            result.failed.push_back(paths[i]);
-        }
-    }
-    return result;
 }
 
 } // namespace Draw

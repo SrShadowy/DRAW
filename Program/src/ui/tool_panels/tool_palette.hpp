@@ -54,6 +54,8 @@ inline ToolId GetDefaultToolForCategory(ToolCategory cat) {
         return ToolId::Ruler;
     case ToolCategory::Deform:
         return ToolId::Liquify;
+    case ToolCategory::Shape:
+        return ToolId::Shape;
     case ToolCategory::All:
     default:
         return ToolId::Pen;
@@ -97,6 +99,8 @@ inline const char* ToolCategoryShortName(ToolCategory cat) {
         return "Régua";
     case ToolCategory::Deform:
         return "Liquify";
+    case ToolCategory::Shape:
+        return "Formas";
     case ToolCategory::All:
         return "Todas";
     }

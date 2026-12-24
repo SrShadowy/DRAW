@@ -6,6 +6,7 @@
 #include "canvas_brush_drag_handler.hpp"
 #include "canvas_guide_handler.hpp"
 #include "canvas_liquify_handler.hpp"
+#include "canvas_shape_handler.hpp"
 #include <QWidget>
 #include <functional>
 #include <QTabletEvent>
@@ -76,6 +77,7 @@ class CanvasWidget : public QWidget {
     friend class CanvasGuideHandler;
     friend class CanvasSymmetryHandler;
     friend class CanvasLiquifyHandler;
+    friend class CanvasShapeHandler;
     friend class CanvasMaskOverlay;
     friend class LineworkOps;
 
@@ -397,6 +399,7 @@ private:
     BrushDragState brush_drag_;    // F36c: Ctrl+Alt + arrastar (NavMode::BrushAdjust)
     CanvasGuideState guide_state_; // F41c/F41d: régua e perspectiva (da vista, I7)
     MaskViewState mask_view_;      // F25: como a máscara aparece na tela (da vista, I7)
+    CanvasShapeState shape_;       // F54: arraste e opções das formas
     CanvasLiquifyState liquify_;   // F22: sessão de liquify e opções do pincel
     bool is_ctrl_held_ = false;
 

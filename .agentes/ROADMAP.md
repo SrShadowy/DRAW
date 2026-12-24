@@ -82,7 +82,7 @@ Escopo aceito pelo usuário em 2026-12-09. Não há dependência obrigatória en
 sub-fases e gate de saída antes de começar cada uma. Pesos medidos no código em 2026-12-09
 (P < M < G): F25 M/G, F32 G; F33 é só uma ideia para o futuro.
 
-Já entregues (ver [`done.md`](done.md)): F24 (PSD, abrir e salvar), F27 (simetria, pela F41e), F31
+Já entregues (ver [`done.md`](done.md)): F54 (formas), F24 (PSD, abrir e salvar), F27 (simetria, pela F41e), F31
 (réguas de perspectiva, pela F41c) e F34 (organizar pincéis e favoritos, F34a–F34f). O que sobrou
 da F24 e da F34 está nas pendências, no fim deste arquivo.
 
@@ -392,20 +392,19 @@ sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17.
 
 ---
 
-## F42 — Exportação sem drama [EM ANDAMENTO — F42a e F42b entregues em 2026-12-16]
+## F42 — Exportação sem drama [EM ANDAMENTO — restam PDF (F42c) e SVG (F42d)]
 
 Pedido do usuário em 2026-12-11: "Exportação sem drama. PSD, PNG com transparência, PDF, SVG, e
 'exportar camada por camada' que funcione." Peso G. Não muda o documento, o undo nem o coop: é só
 leitura (snapshot quando preciso). PSD aproveita a F24.
 
 **Já entregue** (ver [`done.md`](done.md), "F42"): PNG com transparência (F42a) e exportar camada
-por camada (F42b). Limite declarado da F42b: no arquivo por camada, modo de mesclagem e recorte
-não saem. Ficou da F42a para a F42f: prévia com xadrez e escala/DPI.
+por camada (F42b); em 2026-12-24, o diálogo único, com prévia, tamanho, DPI, PSD, progresso e cancelar
+(F42e e F42f). Limite declarado da F42b: no arquivo por camada, modo de mesclagem e recorte não saem.
 
-**Ponto de partida do que falta** (conferido no código em 2026-12-11): não há PDF nem SVG; o
-`Renderer` compõe o documento inteiro (`Renderer::CompositeRect`, I6); o autosave já usa snapshot
-em worker (F8), e exportar de um documento em edição precisa da mesma ideia para não pegar um
-estado pela metade.
+**Ponto de partida do que falta:** não há PDF nem SVG. Formato novo entra em `ExportFormat` e em
+`RunExportJob` (`io/export_job.cpp`), que já roda em segundo plano sobre um `ShareCanvasSnapshot`; o diálogo
+esconde as opções que não valem para o formato (`ExportDialog::UpdateState`).
 
 **Sub-fases** (nesta ordem):
 - [ ] **F42c — PDF.** PDF raster (uma página por documento, ou uma por camada/página escolhida), com
@@ -416,12 +415,9 @@ estado pela metade.
   `<image>` embutida (base64 PNG) ou ficam de fora, à escolha. Declarar que modos de mesclagem e
   texturas podem não bater em todos os visualizadores. Gate: abre no navegador e no Inkscape; traço
   vetorial comparado com o raster do app dentro da tolerância acordada.
-- [ ] **F42e — PSD.** Usa o escritor da F24 (desbloqueada: o gravador existe e hoje sai pelo
-  "Salvar como", com o aviso do que se perde). Falta entrar no diálogo único da F42f. Sem segundo
-  caminho de escrita.
-- [ ] **F42f — Um diálogo só.** Formato, escala/DPI, transparência, camada por arquivo, destino e
-  padrão de nome num diálogo; progresso e cancelar; erro por arquivo sem parar os outros. Exportar
-  de um snapshot em worker quando o documento estiver em edição/coop.
+- [x] **F42e — PSD** no mesmo diálogo, pelo gravador da F24 (2026-12-24, ver `done.md`).
+- [x] **F42f — Um diálogo só** (2026-12-24, ver `done.md`). Falta conferir no Wine. Não entrou: ampliar sem
+  suavizar (pixel art).
 
 **Gate de saída:**
 - PNG transparente e por camada conferidos por hash; PDF/SVG abrem fora do app; PSD segue o gate da
@@ -550,7 +546,7 @@ Pedido de usuário em 2026-12-12 (mesa Huion H430P). Peso M. Não muda pixels do
 
 ---
 
-## F49–F58 — Frentes novas registradas em 2026-12-12 [restam F54–F58]
+## F49–F58 — Frentes novas registradas em 2026-12-12 [restam F55–F58]
 
 Sugestões do agente depois de ler o roadmap e conferir o código; o usuário pediu para registrar
 todas em 2026-12-12. Nenhuma tem dependência obrigatória das outras. **Detalhar sub-fases e
@@ -563,22 +559,10 @@ laço do balde. O que sobrou delas está nas pendências.
 
 | Fase | Recurso | Peso | O que entrega | Cuidado |
 |---|---|---|---|---|
-| [ ] F54 | **Formas** (retângulo, elipse, linha) | M | Arrastar para desenhar a forma com o pincel ativo | Passa pelo motor de pincel (I8), sem segundo rasterizador |
 | [ ] F55 | **Presets de degradê** | P/M | Guardar e escolher degradês; mais de duas cores | Formato versionado; padrão = degradê de hoje |
 | [ ] F56 | **Texto** | G | Escrever no canvas com as fontes do sistema | Fonte é do sistema: o mesmo texto pode sair diferente em outra máquina e no Wine |
 | [ ] F57 | **Modo sem costura** (padrão repetido) | G | Pintar numa folha que se repete, para texturas e estampas | Mexe no carimbo do motor: goldens e medição |
 | [ ] F58 | **Reamostrador próprio para o Ctrl+T** | M | Escalar/girar/distorcer sem depender do `QImage` | Muda os pixels do Ctrl+T de hoje (classe 3): antes/depois declarados |
-
-### F54 — Formas (retângulo, elipse, linha)
-
-**Ponto de partida:** existem a forma automática (F26, `brush/stroke_auto_shape.hpp`, reconhece
-depois do traço), a reta com Shift (`CanvasStrokeHandler::DrawStraightLine`) e as ferramentas
-Linha/Curva do Linework (vetor). Não há ferramenta raster de forma.
-
-**Entrega:** arrastar define a forma; ao soltar, o **pincel ativo** percorre o contorno (como a
-F26 e a reta com Shift fazem), com opção de preencher. Shift = proporção. **Gate:** o contorno é
-um traço do motor (mesmos pixels de alimentar os mesmos pontos, I8); um item de desfazer; coop
-pelos mesmos caminhos do traço. Reaproveitar a geometria da F26 em vez de duplicar.
 
 ### F55 — Presets de degradê
 

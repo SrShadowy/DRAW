@@ -1,4 +1,4 @@
-# Ferramentas: balde, gradiente, recorte, seleção, transformar, mover, régua e simetria.
+# Ferramentas: balde, gradiente, recorte, seleção, transformar, mover, formas, régua e simetria.
 
 target_sources(draw_ui PRIVATE
     bucket_tool.cpp
@@ -16,6 +16,7 @@ target_sources(draw_ui PRIVATE
     transform_tool.cpp
     transform_tool_group.cpp
     move_tool.cpp
+    shape_tool.cpp
     stroke_guide.cpp
     stroke_symmetry.cpp
 )

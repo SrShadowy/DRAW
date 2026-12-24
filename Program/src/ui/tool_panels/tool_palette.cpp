@@ -60,7 +60,8 @@ ToolPalette::ToolPalette() {
         { ToolId::Ruler,            "Régua / Perspectiva", BrushParams{} },
         { ToolId::SelectPen,    "Caneta de Seleção",   SelectionBrushParams("Caneta de Seleção") },
         { ToolId::SelectEraser, "Borracha de Seleção", SelectionBrushParams("Borracha de Seleção") },
-        { ToolId::Liquify,      "Liquify",             LiquifyBrushParams() }
+        { ToolId::Liquify,      "Liquify",             LiquifyBrushParams() },
+        { ToolId::Shape,        "Formas",              BrushParams{} }
     };
 
     for (const auto& item : tools_) {

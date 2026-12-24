@@ -54,6 +54,7 @@ inline constexpr StripFixedTool kStripFixedTools[] = {
      {ShortcutAction::ToolRuler}},
     {ToolCategory::Deform, ToolId::Liquify, "Liquify (deformar com o pincel)",
      {ShortcutAction::ToolLiquify}},
+    {ToolCategory::Shape, ToolId::Shape, "Formas (linha, retângulo, elipse)", {ShortcutAction::ToolShape}},
 };
 
 // Dica completa: descrição + teclas ativas das ações acima, no idioma do teclado do usuário.

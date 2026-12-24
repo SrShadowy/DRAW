@@ -24,7 +24,8 @@ enum class ToolCategory : uint8_t {
     All,
     Linework,  // depois de All: o valor é persistido no layout (active_category)
     Guide,     // F41c/F41d: régua e guias de perspectiva (sempre no fim, pelo mesmo motivo)
-    Deform     // F22: liquify (também no fim)
+    Deform,    // F22: liquify (também no fim)
+    Shape      // F54: formas (também no fim)
 };
 
 inline ToolCategory GetToolCategory(ToolId id) {
@@ -75,6 +76,8 @@ inline ToolCategory GetToolCategory(ToolId id) {
         return ToolCategory::Guide;
     case ToolId::Liquify:
         return ToolCategory::Deform;
+    case ToolId::Shape:
+        return ToolCategory::Shape;
     default:
         return ToolCategory::Brush;
     }
@@ -131,6 +134,8 @@ inline constexpr const char* ToolCategoryStorageId(ToolCategory cat) noexcept {
         return "guide";
     case ToolCategory::Deform:
         return "deform";
+    case ToolCategory::Shape:
+        return "shape";
     }
     return "brush";
 }
@@ -151,6 +156,7 @@ inline ToolCategory ParseToolCategoryStorageId(std::string_view id) noexcept {
     if (id == "linework") return ToolCategory::Linework;
     if (id == "guide") return ToolCategory::Guide;
     if (id == "deform") return ToolCategory::Deform;
+    if (id == "shape") return ToolCategory::Shape;
     return ToolCategory::Brush;
 }
 

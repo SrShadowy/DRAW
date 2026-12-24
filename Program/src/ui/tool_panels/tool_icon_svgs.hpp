@@ -103,6 +103,12 @@ inline constexpr const char* kLiquify = R"svg(
 <path d="M6 13c2-5 4 3 6 0s4-5 6 0" stroke="#38BDF8"/>
 )svg";
 
+// F54: formas, um retângulo e uma elipse.
+inline constexpr const char* kShape = R"svg(
+<rect x="3" y="3.500" width="12" height="10" rx="1" fill="#1B1F2A"/>
+<circle cx="15.500" cy="15" r="5.500" fill="#1B1F2A" stroke="#38BDF8"/>
+)svg";
+
 // ---- Pintura -------------------------------------------------------------------------------
 
 inline constexpr const char* kPenNib = R"svg(

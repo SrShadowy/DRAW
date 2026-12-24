@@ -1060,6 +1060,42 @@ documento antigo abre idêntico.
 
 Testes: `IsolatedFolder`, `IsolatedFolderUi`, `CoopBorder` [3], `KraReader`, `PsdReader`. Wine não rodado.
 
+## F54 — Formas: linha, retângulo e elipse (2026-12-24)
+
+Ferramenta nova na barra da esquerda (`ToolId::Shape`, categoria própria; atalho em Preferências, sem tecla de
+fábrica). Arrastar mostra a prévia na espessura e na cor do pincel; soltar desenha.
+
+- **Pincel:** o último usado (ferramenta ou preset); borracha não conta, porque o E liga e desliga no meio do
+  trabalho. Os controles do painel são os desse pincel, e mexer neles vale para ele. O layout guarda o preset;
+  sem preset, ao reabrir o programa ela começa com a Caneta. Forma e preenchimento escolhidos valem até fechar.
+- **Contorno pelo motor (I8):** `CanvasStrokeHandler::DrawPath`, tirado da reta com Shift, que passou a usá-lo.
+  Pressão cheia, sem estabilizador; simetria, máscara, seleção e placa como na reta. Na sala vai como traço.
+- **Preenchimento:** o da forma à mão do balde (`BucketTool::FillShape`), por baixo do contorno, no mesmo passo de
+  desfazer; só ele = cor principal, junto do contorno = secundária. Na sala vai em ladrilhos, um gesto só.
+- **Cantos:** a curva do motor passava ~0,3 px do canto. Os últimos passos de cada lado caem pela metade
+  (`tools/shape_tool.cpp`). A forma automática (F26) tem o mesmo ressalto e não foi mexida: mudaria os pixels.
+- Teste `ShapeUi`. Conferido na janela real (offscreen). Wine e caneta de verdade não.
+
+## F42e/F42f — Exportar num diálogo só (2026-12-24)
+
+Formato (PNG, JPEG, BMP, PSD), qualidade do JPEG, fundo transparente, tamanho (porcentagem, largura e altura
+ligadas), DPI, imagem inteira ou camada por camada, nome e pasta numa janela, com prévia (xadrez quando o fundo
+sai transparente) e a lista do que vai gravar. Só aparece o que vale para o formato.
+
+- **Motor** `io/export_job` (`RunExportJob`): só lê, roda no `QThreadPool` sobre um `ShareCanvasSnapshot` tirado
+  quando o diálogo abre, então pintura que chega da sala não entra pela metade. Cancelar vale entre arquivos
+  e antes de gravar o atual; a gravação em si não é interrompida. Falha num arquivo não para os outros.
+- **Arquivo inteiro ou nada**: o codificador do Qt passou a gravar por `QSaveFile` (vale para toda exportação
+  de imagem). O PSD usa a escrita atômica do `PsdWriter`.
+- **Redimensionar** (`io/image_scale`): cúbica pré-multiplicada, com janela proporcional ao reduzir; a memória
+  extra são algumas linhas por thread. 4000² → 2000²: 10 ms; → 6000²: 32 ms (build de desenvolvimento). A
+  primeira versão clareava a cor junto da borda por cortar o alfa antes da divisão; o teste [6] pegou.
+- **PSD**: no tamanho e DPI do documento, com o aviso de compatibilidade de sempre.
+- **Lembrado**: escala, qualidade e pasta num anexo novo no fim do `settings.bin` (`DRAWEXPX`); o antigo não
+  mudou de tamanho, e um build anterior continua achando os favoritos depois dele.
+- `ExportLayersToFolder` saiu: um caminho só de gravação. Teste `ExportUi` [5] a [9]. Conferido na janela real
+  (offscreen) com um `.kra` de 16 camadas visíveis. Wine não rodado.
+
 ## Onze modos de mesclagem (2026-12-24)
 
 Saturação, Luminância (a "Luminosidade" do Krita e do Photoshop; aqui esse nome já era da Adição), Cor mais

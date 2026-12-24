@@ -10,6 +10,7 @@ struct RasterImageBuffer {
     int32_t width = 0;
     int32_t height = 0;
     std::vector<uint8_t> rgba8888;
+    double dpi = 0;   // resolução gravada no arquivo; 0 = a de fábrica do formato
 };
 
 using RasterEncodeFn = bool (*)(const std::string& filepath, const RasterImageBuffer& image, int quality);

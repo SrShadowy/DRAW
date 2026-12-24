@@ -33,7 +33,8 @@ public:
                      const char (&magic)[8] = kRecentChunkMagic);
     // Bytes do apêndice que começa em `data` (0 se não for um apêndice de recentes inteiro): o da
     // curva de pressão (F49) vem logo depois.
-    [[nodiscard]] static size_t ChunkBytes(const uint8_t* data, size_t size) noexcept;
+    [[nodiscard]] static size_t ChunkBytes(const uint8_t* data, size_t size,
+                                           const char (&magic)[8] = kRecentChunkMagic) noexcept;
     // Tira vazios, longos demais e repetidos (fica o primeiro) e corta no teto. Idempotente.
     static void Sanitize(RecentFilesData& recent) noexcept;
     // Põe `path` no topo, sem repetir, e corta no teto. Vazio ou longo demais não entra.

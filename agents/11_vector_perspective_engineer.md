@@ -53,3 +53,13 @@ gesto inteiro é um passo de desfazer.
 - A reta com `Shift` (do último ponto até o clique) também sai em todas as cópias; a reta e as
   cópias dela são um passo de desfazer, "Linha Reta" (pedido de 2026-12-17; antes só a original
   saía).
+
+## Formas (F54)
+
+- Ferramenta **Formas** na barra da esquerda: linha, retângulo ou elipse. Arrastar mostra a prévia e soltar
+  desenha com o **último pincel usado** (a borracha não conta); um passo de desfazer. Clique sem arrastar não
+  desenha; Esc ou trocar de ferramenta larga o arraste.
+- **Pintar**: contorno; preenchimento (cor principal); ou os dois, com o preenchimento na cor secundária.
+- A tecla de manter a proporção (Shift) faz quadrado, círculo ou linha de 15 em 15 graus. "Começar pelo
+  centro" fica no painel.
+- Vale com simetria, seleção, máscara e na sala do Draw Coop. Camada Linework e pasta não recebem formas.

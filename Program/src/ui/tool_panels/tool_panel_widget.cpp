@@ -121,6 +121,10 @@ void ToolPanelWidget::SetupUI() {
         [this](LiquifyTargets targets) { emit liquifyTargetsChanged(targets); },
         [this](LiquifyCommand command) { emit liquifyCommandRequested(command); });
 
+    shape_controls_ = ToolPanelSections::BuildShapeOptions(
+        this, options_layout, [this]() { emit shapeSettingsChanged(shape_controls_.Read()); });
+    options_layout->insertWidget(0, shape_controls_.container);   // acima dos controles do pincel, que seguem à vista
+
     trailing_stretch_ = new QSpacerItem(0, 0, QSizePolicy::Minimum, QSizePolicy::Expanding);
     main_layout->addItem(trailing_stretch_);
     scroll_area->setWidget(content_widget);
@@ -164,6 +168,11 @@ void ToolPanelWidget::SetBrushStateStore(BrushStateStore* store) {
 }
 
 bool ToolPanelWidget::RestoreSelection(ToolId id, const std::string& preset_id) {
+    if (id == ToolId::Shape) {   // F54: o preset guardado é o pincel com que ela desenha
+        shape_brush_.preset_id = preset_id;
+        SelectToolExact(id);
+        return true;
+    }
     if (!preset_id.empty() && brush_palette_ && brush_palette_->SelectPresetById(preset_id)) {
         return true;
     }
@@ -259,13 +268,19 @@ void ToolPanelWidget::OnToolSelected(ToolId id) {
     if (IsLineworkTool(id)) {
         last_linework_tool_ = id;
     }
-    ToolPanelStateSync::HydrateTool(id, palette_, state_store_, loaded_keys_);
-    palette_.SelectTool(id);
-    params_ = palette_.ActiveBrushParams();
+    std::vector<BrushParamId> hidden = HiddenRowsOfFixedTool(id);
+    if (id == ToolId::Shape) {
+        hidden = LoadShapeBrush();   // F54: desenha com o último pincel
+    } else {
+        ToolPanelStateSync::HydrateTool(id, palette_, state_store_, loaded_keys_);
+        palette_.SelectTool(id);
+        params_ = palette_.ActiveBrushParams();
+        RememberShapeBrush(id, {});
+    }
     params_.stabilizer = static_cast<StabilizerLevel>(combo_stabilizer_->currentIndex());
     SyncAllSlidersToParams();
     UpdateContainerVisibility(id, false);
-    ApplyToolPanelVisibility(HiddenRowsOfFixedTool(id));
+    ApplyToolPanelVisibility(hidden);
     RememberCategorySelection(id, -1);
 
     emit toolChanged(id);
@@ -276,6 +291,7 @@ void ToolPanelWidget::OnPresetSelected(const BrushPreset& preset) {
     const ToolCategory topic = preset.tool_category;
     const ToolId topic_tool = GetDefaultToolForCategory(topic);
     active_preset_id_ = ToolPanelStateSync::ResolvePresetKeyId(preset);
+    RememberShapeBrush(topic_tool, active_preset_id_);
     // Preset de borracha não vira "último traço": o E deve voltar ao pincel/caneta anterior.
     if (topic != ToolCategory::Eraser) {
         last_drawing_tool_id_ = topic_tool;

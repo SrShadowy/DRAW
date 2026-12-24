@@ -1,0 +1,124 @@
+// F54 — Propriedades [Formas] e o pincel que a ferramenta usa: o último escolhido (ferramenta de pincel
+// ou preset). As linhas do pincel no painel continuam sendo as dele.
+#include "tool_panel_sections.hpp"
+#include "tool_panel_state_sync.hpp"
+#include "tool_panel_widget.hpp"
+#include "../theme/theme.hpp"
+#include "../theme/project/tool_panel_theme.hpp"
+#include "../../brush/brush_manager.hpp"
+#include <QHBoxLayout>
+
+namespace Draw {
+
+ToolPanelSections::ShapeControls ToolPanelSections::BuildShapeOptions(
+    QWidget* owner,
+    QVBoxLayout* parent_layout,
+    const std::function<void()>& on_changed) {
+    const auto& panel_m = Theme::Active().metrics.panel;
+    ShapeControls controls;
+    controls.container = new QWidget(owner);
+    auto* layout = new QVBoxLayout(controls.container);
+    layout->setContentsMargins(panel_m.size_preset_spacing_px, panel_m.panel_margin_px,
+                               panel_m.size_preset_spacing_px, panel_m.panel_margin_px);
+    layout->setSpacing(panel_m.panel_spacing_px + 1);
+    auto* title = new QLabel("Propriedades [Formas]", controls.container);
+    title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
+    layout->addWidget(title);
+
+    const ShapeSettings defaults;
+    auto* kind_row = new QHBoxLayout();
+    kind_row->addWidget(new QLabel("Forma:", controls.container));
+    controls.kind = new QComboBox(controls.container);
+    controls.kind->addItem("Linha", static_cast<int>(ShapeKind::Line));
+    controls.kind->addItem("Retângulo", static_cast<int>(ShapeKind::Rectangle));
+    controls.kind->addItem("Elipse", static_cast<int>(ShapeKind::Ellipse));
+    controls.kind->setCurrentIndex(controls.kind->findData(static_cast<int>(defaults.kind)));
+    kind_row->addWidget(controls.kind, 1);
+    layout->addLayout(kind_row);
+
+    controls.paint_row = new QWidget(controls.container);
+    auto* paint_layout = new QHBoxLayout(controls.paint_row);
+    paint_layout->setContentsMargins(0, 0, 0, 0);
+    paint_layout->addWidget(new QLabel("Pintar:", controls.paint_row));
+    controls.paint = new QComboBox(controls.paint_row);
+    controls.paint->addItem("Contorno", static_cast<int>(ShapePaint::Outline));
+    controls.paint->addItem("Preenchimento", static_cast<int>(ShapePaint::Fill));
+    controls.paint->addItem("Contorno e preenchimento", static_cast<int>(ShapePaint::Both));
+    controls.paint->setToolTip("O contorno usa o pincel e a cor principal. Só o preenchimento usa a cor\n"
+                               "principal; com os dois, o preenchimento usa a cor secundária.");
+    paint_layout->addWidget(controls.paint, 1);
+    layout->addWidget(controls.paint_row);
+
+    controls.from_center = new QCheckBox("Começar pelo centro", controls.container);
+    layout->addWidget(controls.from_center);
+
+    const ShapeControls shown = controls;
+    const auto changed = [shown, on_changed]() {
+        shown.paint_row->setVisible(shown.Read().kind != ShapeKind::Line);   // linha não tem dentro
+        on_changed();
+    };
+    for (QComboBox* combo : {controls.kind, controls.paint}) {
+        QObject::connect(combo, &QComboBox::currentIndexChanged, owner, changed);
+    }
+    QObject::connect(controls.from_center, &QCheckBox::toggled, owner, changed);
+
+    controls.brush = new QLabel(controls.container);
+    controls.brush->setTextFormat(Qt::PlainText);
+    layout->addWidget(controls.brush);
+    auto* description = new QLabel(
+        "Arraste no canvas e solte para desenhar com o pincel acima, o último que você usou. A tecla de "
+        "manter a proporção (Shift) faz quadrado, círculo ou linha de 15 em 15 graus. Esc cancela.",
+        controls.container);
+    description->setWordWrap(true);
+    description->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
+    layout->addWidget(description);
+
+    parent_layout->addWidget(controls.container);
+    controls.container->setVisible(false);
+    return controls;
+}
+
+ShapeSettings ToolPanelSections::ShapeControls::Read() const {
+    ShapeSettings settings;
+    settings.kind = static_cast<ShapeKind>(kind->currentData().toInt());
+    settings.paint = static_cast<ShapePaint>(paint->currentData().toInt());
+    settings.from_center = from_center->isChecked();
+    return settings;
+}
+
+// A borracha não vira o pincel das formas: o E liga e desliga no meio do trabalho. Para apagar com uma
+// forma há a cor transparente.
+void ToolPanelWidget::RememberShapeBrush(ToolId tool, const std::string& preset_id) {
+    const ToolCategory category = GetToolCategory(tool);
+    if (IsPresetToolCategory(category) && category != ToolCategory::Eraser) {
+        shape_brush_ = {tool, preset_id};
+    }
+}
+
+std::vector<BrushParamId> ToolPanelWidget::LoadShapeBrush() {
+    std::vector<BrushParamId> hidden;
+    QString name = BrushPaletteWidget::GetToolShortName(shape_brush_.tool);
+    const BrushPreset* preset = nullptr;
+    for (size_t i = 0; i < BrushManager::Instance().PresetCount() && !shape_brush_.preset_id.empty(); ++i) {
+        const BrushPreset* candidate = BrushManager::Instance().GetPreset(i);
+        if (candidate && ToolPanelStateSync::ResolvePresetKeyId(*candidate) == shape_brush_.preset_id) {
+            preset = candidate;
+            break;
+        }
+    }
+    active_preset_id_.clear();
+    ToolPanelStateSync::HydrateTool(shape_brush_.tool, palette_, state_store_, loaded_keys_);
+    palette_.SelectTool(shape_brush_.tool);   // mexer no tamanho aqui vale para o próprio pincel
+    params_ = palette_.ActiveBrushParams();
+    if (preset) {   // pincel apagado: fica a ferramenta dele
+        active_preset_id_ = shape_brush_.preset_id;
+        ToolPanelStateSync::HydratePreset(*preset, palette_, state_store_, loaded_keys_);
+        params_ = *palette_.FindPresetParams(active_preset_id_);
+        hidden = preset->tool_panel_hidden;
+        name = QString::fromStdString(preset->name);
+    }
+    shape_controls_.brush->setText("Pincel: " + name);
+    return hidden;
+}
+
+} // namespace Draw

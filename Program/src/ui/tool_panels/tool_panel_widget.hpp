@@ -93,6 +93,7 @@ public:
     [[nodiscard]] const ToolPanelSections::LiquifyControls& LiquifyOptions() const noexcept {
         return liquify_controls_;
     }
+    [[nodiscard]] const ToolPanelSections::ShapeControls& ShapeOptions() const noexcept { return shape_controls_; }
     [[nodiscard]] bool IsVectorMode() const noexcept { return vector_mode_; }
     // F21c: esconde no painel os controles listados no pincel ativo (lista vazia = todos aparecem).
     void ApplyToolPanelVisibility(const std::vector<BrushParamId>& hidden);
@@ -127,6 +128,7 @@ signals:
     void liquifyBrushChanged(const LiquifyBrush& brush);        // F22
     void liquifyCommandRequested(LiquifyCommand command);       // F22
     void liquifyTargetsChanged(LiquifyTargets targets);         // F22
+    void shapeSettingsChanged(const ShapeSettings& settings);   // F54
 
 private slots:
     void OnToolSelected(ToolId id);
@@ -149,7 +151,7 @@ private:
         bool valid = false;
     };
     static constexpr std::size_t kCategoryMemorySlots =
-        static_cast<std::size_t>(ToolCategory::Deform) + 1;
+        static_cast<std::size_t>(ToolCategory::Shape) + 1;
     void SelectToolExact(ToolId id);   // tool_panel_selection_memory.cpp
     // F40: `category` All = a categoria da ferramenta; preset usa a categoria do próprio tópico.
     void RememberCategorySelection(ToolId id, int preset_idx, ToolCategory category = ToolCategory::All);
@@ -182,6 +184,16 @@ private:
     QWidget* linework_controls_container_ = nullptr;
     ToolPanelSections::GuideControls guide_controls_;       // F41c/F41d
     ToolPanelSections::LiquifyControls liquify_controls_;   // F22
+    ToolPanelSections::ShapeControls shape_controls_;       // F54
+    // F54: o pincel das formas, o último escolhido que não é borracha (tool_panel_shape.cpp).
+    struct ShapeBrush {
+        ToolId tool = ToolId::Pen;
+        std::string preset_id;   // vazio = a própria ferramenta
+    };
+    ShapeBrush shape_brush_;
+    void RememberShapeBrush(ToolId tool, const std::string& preset_id);
+    // Põe esse pincel nos parâmetros do painel e devolve as linhas que ele esconde.
+    std::vector<BrushParamId> LoadShapeBrush();
 
     bool vector_mode_ = false;
     ToolId last_linework_tool_ = ToolId::LineworkPen;

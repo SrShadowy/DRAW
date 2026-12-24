@@ -45,6 +45,7 @@ constexpr ShortcutActionInfo kActions[] = {
     {A::ToolSelectEraser, "tool.select_eraser", "Borracha de Seleção", C::Tools, {}},
     {A::ToolRuler, "tool.ruler", "Régua / Perspectiva", C::Tools, {}},
     {A::ToolLiquify, "tool.liquify", "Liquify", C::Tools, {}},
+    {A::ToolShape, "tool.shape", "Formas", C::Tools, {}},
 
     {A::ToggleEraser, "paint.toggle_eraser", "Alternar borracha", C::Painting, {"E", nullptr, nullptr}},
     {A::SwapColors, "paint.swap_colors", "Trocar cor principal/secundária", C::Painting, {"X", nullptr, nullptr}},
@@ -189,6 +190,7 @@ constexpr ToolActionPair kToolActions[] = {
     {A::ToolSelectEraser, ToolId::SelectEraser},
     {A::ToolRuler, ToolId::Ruler},
     {A::ToolLiquify, ToolId::Liquify},
+    {A::ToolShape, ToolId::Shape},
 };
 
 } // namespace

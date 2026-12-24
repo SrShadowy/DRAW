@@ -90,6 +90,10 @@ void StartMain::ConnectCanvasAndBrushSignals() {
                         break;
                 }
             });
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::shapeSettingsChanged, canvas_widget_,
+            [this](const Draw::ShapeSettings& settings) {
+                Draw::CanvasShapeHandler::SetSettings(*canvas_widget_, settings);   // F54
+            });
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::bucketOptionsChanged, this,
             [this](const Draw::BucketSettings& options) {
                 canvas_widget_->SetBucketOptions(options);

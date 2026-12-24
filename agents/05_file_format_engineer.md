@@ -19,6 +19,10 @@
   que está dentro). Cada arquivo é a camada sozinha como aparece: opacidade dela e das pastas acima
   e máscara aplicadas. Modo de mesclagem e recorte não saem. Pergunta antes de sobrescrever; arquivo
   que falha não para os outros. Vale também numa sala do Draw Coop (exporta a sua cópia).
+  O mesmo diálogo grava **PSD** (com as camadas, no tamanho do documento) e escolhe tamanho (sempre
+  na proporção), DPI, qualidade do JPEG, nome e pasta, com prévia. Exporta o desenho de quando o
+  diálogo abriu, em segundo plano, com progresso e cancelar: cancelar mantém os arquivos já
+  gravados e não deixa arquivo pela metade.
 - No `.draw`, o alfa da máscara de camada é **quanto esconde** (0 = nada, 255 = tudo; sem ladrilho
   = tudo à mostra). Máscara desativada vai num apêndice opcional no fim do arquivo; um build antigo
   o ignora e a mostra ativa.

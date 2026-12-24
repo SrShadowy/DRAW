@@ -181,6 +181,20 @@ bool CanvasStrokeHandler::StraightLineShiftAvailable(const CanvasWidget& w) {
 }
 
 void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
+    const double dist = std::hypot(p1.x - p0.x, p1.y - p0.y);
+    const int steps = std::max(2, static_cast<int>(dist / 2.0));
+    std::vector<Vec2> path;
+    path.reserve(static_cast<size_t>(steps) + 1);
+    path.push_back(p0);
+    for (int i = 1; i <= steps; ++i) {
+        const double t = static_cast<double>(i) / steps;
+        path.push_back(Vec2(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t));
+    }
+    DrawPath(w, path, "Linha Reta");
+}
+
+void CanvasStrokeHandler::DrawPath(CanvasWidget& w, std::span<const Vec2> path, const char* name,
+                                   const PathUnderlay& underlay) {
     if (!w.canvas_) {
         return;
     }
@@ -189,62 +203,48 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
     if (w.coop_hooks_.allow_stroke && !w.coop_hooks_.allow_stroke(layer_id)) {
         return;
     }
-    SettlePendingStroke(w);   // a reta é pintada direto no documento: nada pode estar pendente
-    if (!PrepareStrokeTarget(w) || w.stroke_tx_) {
-        return;   // com um traço aberto, a reta não começa por cima dele
+    SettlePendingStroke(w);   // pintado direto no documento: nada pode estar pendente
+    if (w.stroke_tx_) {
+        return;   // com um traço aberto, este não começa por cima dele
     }
-    // A transação fica em stroke_tx_ enquanto a reta é pintada: é onde as cópias da simetria
-    // (F41e) entregam os retratos delas, para a reta e as cópias serem um passo de desfazer só.
-    w.stroke_tx_ = std::make_unique<DocumentTransaction>(*w.canvas_, w.History(), "Linha Reta");
-    int prev_stab = w.brush_engine_.StabilizerLevel();
-    w.brush_engine_.SetStabilizerLevel(0);
+    // A transação fica em stroke_tx_ enquanto o caminho é pintado: é onde as cópias da simetria
+    // (F41e) entregam os retratos delas, para o traço e as cópias serem um passo de desfazer só.
+    w.stroke_tx_ = std::make_unique<DocumentTransaction>(*w.canvas_, w.History(), name);
+    const std::unordered_map<uint64_t, TilePtr> under_tiles =
+        underlay ? underlay() : std::unordered_map<uint64_t, TilePtr>{};
+    if (cur && !under_tiles.empty()) {
+        w.stroke_tx_->CaptureWrittenTiles(*cur, under_tiles);
+    }
+    // Só depois do que vai por baixo: a camada residente na placa é copiada aqui (F64).
+    if (!path.empty() && PrepareStrokeTarget(w)) {
+        StampPath(w, path, layer_id, /*live_in_room=*/!underlay);
+    }
 
-    double dist = std::hypot(p1.x - p0.x, p1.y - p0.y);
-    int steps = std::max(2, static_cast<int>(dist / 2.0));
-    const StrokePoint first(p0, 1.0, 0.0, 0.0);
-    const StrokePresentScope present(w, w.brush_engine_);   // a reta inteira é um passo só
-    w.brush_engine_.BeginStroke(*w.canvas_, first);
-    CanvasSymmetryHandler::BeginStroke(w, first);   // as cópias saem com o estabilizador da reta (0)
-    if (w.coop_hooks_.stroke_begin) {
-        w.coop_hooks_.stroke_begin(layer_id, EffectiveParams(w.brush_engine_), w.brush_engine_.ActiveColor(), first);
-    }
-    for (int i = 1; i <= steps; ++i) {
-        double t = static_cast<double>(i) / steps;
-        const StrokePoint pt(Vec2(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t), 1.0, 0.0, 0.0);
-        w.brush_engine_.UpdateStroke(*w.canvas_, pt);
-        // A reta inteira é pintada aqui dentro: cada passo deixa marcado o que pintou, para a
-        // repintura do meio (traço pesado) mostrar tudo e não só o último carimbo.
-        w.pending_dirty_tiles_.MarkRects(w.brush_engine_.LastDirtyTiles(), w.brush_engine_.LastDirtyTileRects());
-        CanvasSymmetryHandler::UpdateStroke(w, pt);
-        if (w.coop_hooks_.stroke_point) {
-            w.coop_hooks_.stroke_point(pt);
+    const bool changed = cur && (!path.empty() || !under_tiles.empty());
+    if (changed) {
+        if (!path.empty()) {
+            AdoptStrokeOldTiles(*w.stroke_tx_, w.brush_engine_, cur->Id());
         }
-    }
-    w.brush_engine_.EndStroke(*w.canvas_);
-    CanvasSymmetryHandler::EndStroke(w);
-    w.brush_engine_.SetStabilizerLevel(prev_stab);
-    if (w.coop_hooks_.stroke_end) {
-        w.coop_hooks_.stroke_end(layer_id, w.LiveStrokeOldTiles());
-    }
-    CanvasSymmetryHandler::ReleaseRoomTiles(w);
-
-    if (cur) {
-        AdoptStrokeOldTiles(*w.stroke_tx_, w.brush_engine_, cur->Id());
         w.stroke_tx_->Commit();
+        if (underlay) {
+            w.CoopSubmitTransaction(*w.stroke_tx_);
+        }
         emit w.historyChanged();
     }
     w.stroke_tx_.reset();   // sem camada ativa, desfaz o que tiver sido pintado
     std::vector<std::pair<int32_t, int32_t>> all_modified_tiles;
-    const auto& old_tiles = w.brush_engine_.StrokeOldTiles();
-    all_modified_tiles.reserve(old_tiles.size() + w.brush_engine_.LastDirtyTiles().size());
-    for (const auto& [key, _] : old_tiles) {
-        all_modified_tiles.emplace_back(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
+    if (!path.empty()) {
+        const auto& old_tiles = w.brush_engine_.StrokeOldTiles();
+        all_modified_tiles.reserve(old_tiles.size() + w.brush_engine_.LastDirtyTiles().size());
+        for (const auto& [key, _] : old_tiles) {
+            all_modified_tiles.emplace_back(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
+        }
+        for (const auto& pt : w.brush_engine_.LastDirtyTiles()) {
+            all_modified_tiles.push_back(pt);
+        }
+        std::sort(all_modified_tiles.begin(), all_modified_tiles.end());
+        all_modified_tiles.erase(std::unique(all_modified_tiles.begin(), all_modified_tiles.end()), all_modified_tiles.end());
     }
-    for (const auto& pt : w.brush_engine_.LastDirtyTiles()) {
-        all_modified_tiles.push_back(pt);
-    }
-    std::sort(all_modified_tiles.begin(), all_modified_tiles.end());
-    all_modified_tiles.erase(std::unique(all_modified_tiles.begin(), all_modified_tiles.end()), all_modified_tiles.end());
 
     w.UpdateCompositeTiles(all_modified_tiles);
     w.FlushPendingDirtyTiles();   // os ladrilhos das cópias
@@ -252,8 +252,42 @@ void CanvasStrokeHandler::DrawStraightLine(CanvasWidget& w, Vec2 p0, Vec2 p1) {
     w.brush_engine_.ClearStrokeOldWetTiles();
     w.viewport_cache_.Invalidate();
     w.update();
+    if (!changed) {
+        return;
+    }
     emit w.strokeUpdated();
     emit w.strokeFinished();
+}
+
+void CanvasStrokeHandler::StampPath(CanvasWidget& w, std::span<const Vec2> path, int layer_id, bool live_in_room) {
+    const int prev_stab = w.brush_engine_.StabilizerLevel();
+    w.brush_engine_.SetStabilizerLevel(0);
+    const auto at = [&path](size_t i) { return StrokePoint(path[i], 1.0, 0.0, 0.0); };
+    const StrokePoint first = at(0);
+    const StrokePresentScope present(w, w.brush_engine_);   // o caminho inteiro é um passo só
+    w.brush_engine_.BeginStroke(*w.canvas_, first);
+    CanvasSymmetryHandler::BeginStroke(w, first);   // as cópias saem com o estabilizador daqui (0)
+    if (live_in_room && w.coop_hooks_.stroke_begin) {
+        w.coop_hooks_.stroke_begin(layer_id, EffectiveParams(w.brush_engine_), w.brush_engine_.ActiveColor(), first);
+    }
+    for (size_t i = 1; i < path.size(); ++i) {
+        const StrokePoint pt = at(i);
+        w.brush_engine_.UpdateStroke(*w.canvas_, pt);
+        // Tudo é pintado aqui dentro: cada passo deixa marcado o que pintou, para a repintura do
+        // meio (traço pesado) mostrar tudo e não só o último carimbo.
+        w.pending_dirty_tiles_.MarkRects(w.brush_engine_.LastDirtyTiles(), w.brush_engine_.LastDirtyTileRects());
+        CanvasSymmetryHandler::UpdateStroke(w, pt);
+        if (live_in_room && w.coop_hooks_.stroke_point) {
+            w.coop_hooks_.stroke_point(pt);
+        }
+    }
+    w.brush_engine_.EndStroke(*w.canvas_);
+    CanvasSymmetryHandler::EndStroke(w);
+    w.brush_engine_.SetStabilizerLevel(prev_stab);
+    if (live_in_room && w.coop_hooks_.stroke_end) {
+        w.coop_hooks_.stroke_end(layer_id, w.LiveStrokeOldTiles());
+    }
+    CanvasSymmetryHandler::ReleaseRoomTiles(w);
 }
 
 void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, double pressure, double tilt, double azimuth, double timestamp) {

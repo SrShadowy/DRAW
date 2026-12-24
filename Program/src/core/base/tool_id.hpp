@@ -43,7 +43,9 @@ enum class ToolId : uint8_t {
     SelectPen,
     SelectEraser,
     // F22: liquify. Deforma os pixels com um pincel (campo de deslocamento); também no fim.
-    Liquify
+    Liquify,
+    // F54: formas (linha, retângulo, elipse) com o último pincel usado; também no fim.
+    Shape
 };
 
 } // namespace Draw

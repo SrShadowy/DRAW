@@ -47,6 +47,8 @@ target_sources(draw_engine PRIVATE
     user_settings_palette_io.cpp
     user_settings_shape_io.cpp
     user_settings_export_io.cpp
+    export_job.cpp
+    image_scale.cpp
     user_settings_update_io.cpp
     user_settings_input_io.cpp
     user_settings_color_io.cpp

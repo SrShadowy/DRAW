@@ -8,9 +8,10 @@
 
 namespace Draw {
 
-// F42 — formato de arquivo da exportação. Só PNG guarda transparência.
-enum class ExportFormat : uint8_t { Png = 0, Jpeg = 1, Bmp = 2 };
-inline constexpr ExportFormat kMaxExportFormat = ExportFormat::Bmp;
+// F42 — formato de arquivo da exportação. Só PNG guarda transparência; o PSD leva as
+// camadas (PsdWriter) e fica de fora do camada por camada.
+enum class ExportFormat : uint8_t { Png = 0, Jpeg = 1, Bmp = 2, Psd = 3 };
+inline constexpr ExportFormat kMaxExportFormat = ExportFormat::Psd;
 
 [[nodiscard]] constexpr bool FormatKeepsAlpha(ExportFormat format) noexcept {
     return format == ExportFormat::Png;
@@ -38,17 +39,7 @@ struct LayerExportEntry {
 // A camada sozinha, no tamanho do documento. `with_paper` = sobre a cor do papel (formatos sem alfa).
 [[nodiscard]] RasterImageBuffer RenderLayerToRgba(const Canvas& canvas, int layer_id, bool with_paper);
 
-struct LayerExportResult {
-    int written = 0;
-    std::vector<std::string> failed;   // nomes de arquivo que não gravaram (os outros seguem)
-};
-
-// Grava cada entrada como `<pasta>/<prefixo>_<nome><extensão>` (sem prefixo, só o nome). Sem papel
-// quando `transparent` e o formato guarda alfa; senão, sobre a cor do papel.
-[[nodiscard]] LayerExportResult ExportLayersToFolder(const Canvas& canvas, const std::vector<LayerExportEntry>& entries,
-                                                     const std::string& folder, const std::string& prefix,
-                                                     ExportFormat format, bool transparent);
-// Caminhos que ExportLayersToFolder gravaria (para perguntar antes de sobrescrever).
+// `<pasta>/<prefixo>_<nome><extensão>` de cada entrada (sem prefixo, só o nome).
 [[nodiscard]] std::vector<std::string> LayerExportPaths(const std::vector<LayerExportEntry>& entries,
                                                         const std::string& folder, const std::string& prefix,
                                                         ExportFormat format);

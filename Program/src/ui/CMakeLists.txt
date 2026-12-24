@@ -85,6 +85,7 @@ target_sources(draw_ui PRIVATE
     tool_panels/tool_panel_bucket.cpp
     tool_panels/tool_panel_guide.cpp
     tool_panels/tool_panel_liquify.cpp
+    tool_panels/tool_panel_shape.cpp
     tool_panels/tool_panel_visibility.cpp
     tool_panels/tool_panel_sections.cpp
     tool_panels/tool_panel_page.cpp
@@ -205,6 +206,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_guide_handler.cpp
     canvas/canvas_mask_overlay.cpp
     canvas/canvas_liquify_handler.cpp
+    canvas/canvas_shape_handler.cpp
     canvas/canvas_symmetry_handler.cpp
     canvas/canvas_navigation_handler.cpp
     canvas/selection_cursor.cpp
@@ -266,6 +268,8 @@ target_sources(draw_ui PRIVATE
     dialogs/canvas_resize_preview.cpp
     dialogs/selection_morph_dialog.cpp
     dialogs/export_dialog.cpp
+    dialogs/export_dialog_run.cpp
+    dialogs/export_preview.cpp
     dialogs/about_dialog.cpp
     dialogs/update_checker.cpp
     dialogs/update_checker.hpp

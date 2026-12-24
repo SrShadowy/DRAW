@@ -319,6 +319,7 @@ void CanvasRenderHandler::DrawOverlays(CanvasWidget& w, QPainter& painter) {
     }
     // 2b. Laço do balde (F23e)
     CanvasBucketHandler::DrawOverlay(painter, w);
+    CanvasShapeHandler::DrawOverlay(painter, w);   // F54
     // 3. Seleção Avançada
     CanvasOverlayRenderer::DrawSelection(painter, *w.canvas_, w.selection_tool_, w.active_tool_id_, w.selection_filled_);
     CanvasLineworkHandler::DrawOverlay(painter, w);
