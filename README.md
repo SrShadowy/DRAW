@@ -151,13 +151,25 @@ The code comments and most technical documents, such as the [architecture](docs/
 
 I started DRAW around the middle of 2026. It was a mix of things: I wanted to make a cool drawing program, to have something like SAI on Linux, and to test my own skills.
 
-At first it wasn't even on GitHub. It was a folder on my machine and a huge list of names, all of them puns: RIP (*Raster Illustrator Program*), POP (*Paint On Pixel*), DOT (*Draw On Tablet*), PAL (*Painting & Art Layers*), TIP (*Tablet Inking Program*)... I only pushed it to a private repository once the list was down to about three. DRAW won: *Digital Raster Art Workspace*.
+At first it wasn't even on GitHub. It was a folder on my machine and a huge list of names, all of them puns: RIP (*Raster Illustrator Program*), POP (*Paint On Pixel*), DOT (*Draw On Tablet*), PAL (*Painting & Art Layers*), TIP (*Tablet Inking Program*)... I only pushed it to a private repository once the list was down to about three. DRAW (*Digital Raster Art Workspace*) was only the working title. It stuck.
 
-Coop was Vavakin's idea. On December 1st he asked, just out of curiosity, whether it would be very hard for two people to draw at the same time. I said it depended: both would need the same brushes, so custom brushes might be left out. The first version was done that same day, and custom brushes made it in later.
+<div align="center">
+<img src="docs/prints/historia_gato.png" alt="An early version of DRAW on Windows, with a winking cat and the word Work!! in red" width="760" />
+<p><em>DRAW in its early days, running on Windows. Vavakin asked for a build, so I switched to my Windows partition, compiled it, made a few fixes and tried it with my tablet. Work!! It used 48.7 MB of RAM, and layer grouping was still garbage.</em></p>
+</div>
+
+<div align="center">
+<img src="docs/prints/historia_sumi.png" alt="Sketch of Sumi in an early version of DRAW, with the light sketch under the line art" width="760" />
+<p><em>A sketch of Sumi, the mascot, from around that time, made in DRAW itself: the rough on a layer at 13% and the line art on top.</em></p>
+</div>
+
+One of my favorite bugs: you could pan away from the canvas forever. I only found out when I changed the zoom, it broke, threw me far away and I couldn't find my drawing anymore. Today at least 10% of the canvas always stays in view.
+
+Coop was Vavakin's idea. He asked, just out of curiosity, whether it would be very hard for two people to draw at the same time. I said it depended: both would need the same brushes, so custom brushes might be left out. The first version was done that same day, and custom brushes made it in later.
 
 The code was messy and full of my jokes in the comments. In December I cleaned it all up and opened this repository from scratch, which is why the history looks short.
 
-I wrote parts of it by hand, such as coop, and I use AI a lot for programming. I decide what goes in, review it and test it. What still needs testing is in the [roadmap](.agentes/ROADMAP.md) (in Portuguese).
+I use AI a lot for programming, and there are whole functions in here written by it. What goes in and how it has to work is my call. I test by drawing, and so do my friends, over hours of voice calls. What still needs testing is in the [roadmap](.agentes/ROADMAP.md) (in Portuguese), and if something breaks for you, tell me and I'll fix it.
 
 ## 🤝 Contributing
 
@@ -169,7 +181,7 @@ DRAW is its own program, not a copy of PaintTool SAI. No proprietary or decompil
 
 ## 🙏 Thanks
 
-**To my guinea pigs**, who used DRAW when it still broke all the time: Caio Carmo, Vavakin (who also came up with coop), Ana / Maktolina, SmoLL_iCe, Gabi, Tony / Bolonha and Flam. 🐀
+**To my guinea pigs**, who used DRAW when it still broke all the time: Caio Carmo, Vavakin (who also came up with coop and founded Tiny Software, a company that may or may not exist), Ana / Maktolina, SmoLL_iCe, Gabi, Tony / Bolonha and Flam. 🐀 And to the "Work!!" cat, who was selected, stretched and skewed without ever complaining. 🐈
 
 DRAW exists because other programs showed the way. None of them is affiliated with this project, and their names belong to their owners.
 

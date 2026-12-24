@@ -322,7 +322,7 @@ Para rodar um só: `ctest --test-dir build/Desktop_Debug -R Nome`.
 
 ## 🙏 Agradecimentos e Inspirações
 
-**Às minhas cobaias**, que usaram o DRAW quando ele ainda quebrava toda hora: Caio Carmo, Vavakin (que também teve a ideia do coop), Ana / Maktolina, SmoLL_iCe, Gabi, Tony / Bolonha e Flam. 🐀
+**Às minhas cobaias**, que usaram o DRAW quando ele ainda quebrava toda hora: Caio Carmo, Vavakin (que também teve a ideia do coop e fundou a Tiny Software, empresa que talvez exista), Ana / Maktolina, SmoLL_iCe, Gabi, Tony / Bolonha e Flam. 🐀 E ao gato do "Work!!", que foi selecionado, esticado e entortado sem nunca reclamar. 🐈
 
 O DRAW só existe porque outros programas mostraram o caminho. Nenhum deles tem vínculo com este projeto, e os nomes pertencem aos seus donos; fica aqui o agradecimento e o registro do que aprendemos com cada um.
 
@@ -347,13 +347,25 @@ A todos que fazem e mantêm esses programas, e a quem desenha com eles: obrigado
 
 Comecei o DRAW lá pelo meio de 2026. Foi uma mistura de vontades: fazer um programa de desenho maneiro, ter algo como o SAI no Linux e testar o meu nível.
 
-No começo ele nem estava no GitHub. Era uma pasta na minha máquina e uma lista enorme de nomes, tudo trocadilho: RIP (*Raster Illustrator Program*), POP (*Paint On Pixel*), DOT (*Draw On Tablet*), PAL (*Painting & Art Layers*), TIP (*Tablet Inking Program*)... Só subi para um repositório, privado, quando a lista já tinha caído para uns três. Ganhou DRAW: *Digital Raster Art Workspace*.
+No começo ele nem estava no GitHub. Era uma pasta na minha máquina e uma lista enorme de nomes, tudo trocadilho: RIP (*Raster Illustrator Program*), POP (*Paint On Pixel*), DOT (*Draw On Tablet*), PAL (*Painting & Art Layers*), TIP (*Tablet Inking Program*)... Só subi para um repositório, privado, quando a lista já tinha caído para uns três. DRAW (*Digital Raster Art Workspace*) era só o nome piloto. Ficou.
 
-O coop foi ideia do Vavakin. Em 1º de dezembro ele perguntou, só de curiosidade, se seria muito difícil duas pessoas desenharem ao mesmo tempo. Eu disse que dependia: os dois precisariam ter os mesmos pincéis, então pincel personalizado talvez ficasse de fora. A primeira versão saiu no mesmo dia, e o pincel personalizado acabou entrando depois.
+<div align="center">
+<img src="docs/prints/historia_gato.png" alt="Versão antiga do DRAW no Windows, com um gato piscando e a palavra Work!! em vermelho" width="760" />
+<p><em>O DRAW bem no começo, rodando no Windows. O Vavakin pediu uma build, então fui para a partição do Windows, compilei, fiz uns ajustes e testei com a minha mesa. Work!! Usava 48,7 MB de RAM, e o agrupamento de camadas ainda era um lixo.</em></p>
+</div>
+
+<div align="center">
+<img src="docs/prints/historia_sumi.png" alt="Rascunho da Sumi numa versão antiga do DRAW, com o esboço claro por baixo do traço" width="760" />
+<p><em>Um rascunho da Sumi, a mascote, daquela época, feito no próprio DRAW: o esboço numa camada a 13% e o traço por cima.</em></p>
+</div>
+
+Um dos meus bugs favoritos: dava para navegar para fora da folha até o infinito. Só descobri quando mexi no zoom, ele bugou, me jogou longe e eu não achava mais o desenho. Hoje pelo menos 10% da folha fica sempre à vista.
+
+O coop foi ideia do Vavakin. Ele perguntou, só de curiosidade, se seria muito difícil duas pessoas desenharem ao mesmo tempo. Eu disse que dependia: os dois precisariam ter os mesmos pincéis, então pincel personalizado talvez ficasse de fora. A primeira versão saiu no mesmo dia, e o pincel personalizado acabou entrando depois.
 
 O código era sujo e cheio de piada minha nos comentários. Em dezembro limpei tudo e abri este repositório do zero, por isso o histórico parece curto.
 
-Escrevi partes dele à mão, como o coop, e uso bastante IA para programar. Eu decido o que entra, reviso e testo. O que ainda falta testar está no [roadmap](.agentes/ROADMAP.md).
+Uso bastante IA para programar, e tem função inteira aqui escrita por ela. O que entra e como tem que funcionar, quem decide sou eu. Eu testo desenhando, e meus amigos também, em horas de call. O que ainda falta testar está no [roadmap](.agentes/ROADMAP.md), e se algo quebrar aí, me conta que eu arrumo.
 
 ---
 
