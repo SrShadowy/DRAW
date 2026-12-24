@@ -50,6 +50,7 @@ void CanvasPointerHandler::UpdatePointerCursorAndEmit(
     const CanvasPointerEvent& ev,
     bool update_cursor_preview) {
     w.cursor_canvas_pos_ = ev.canvas_pos;
+    CanvasEyedropperHandler::PointerAt(w, QPointF(ev.screen_pos.x, ev.screen_pos.y));
     if (update_cursor_preview && !w.brush_engine_.IsInStroke()) {
         w.UpdateCursorAt(ev.screen_pt);
     }
@@ -137,7 +138,7 @@ void CanvasPointerHandler::ProcessPointerPress(CanvasWidget& w, const CanvasPoin
     }
 
     if (temp_eyedropper && w.active_tool_id_ != ToolId::Eyedropper) {
-        BeginTempEyedropper(w, ev);
+        CanvasEyedropperHandler::Begin(w, ev.canvas_pos);
         return;
     }
 
@@ -235,16 +236,6 @@ void CanvasPointerHandler::ProcessPointer(CanvasWidget& w, const CanvasPointerEv
     }
 }
 
-void CanvasPointerHandler::BeginTempEyedropper(CanvasWidget& w, const CanvasPointerEvent& ev) {
-    w.active_nav_mode_ = CanvasWidget::NavMode::Eyedropper;
-    if (w.canvas_) {
-        w.nav_picked_color_ = w.canvas_->SampleCompositedPixel(static_cast<int32_t>(ev.canvas_pos.x),
-                                                               static_cast<int32_t>(ev.canvas_pos.y));
-        emit w.colorPreviewed(w.nav_picked_color_);
-    }
-    w.setCursor(Qt::CrossCursor);
-}
-
 bool CanvasPointerHandler::HandlePenButton(CanvasWidget& w, const CanvasPointerEvent& ev,
                                            Qt::MouseButtons buttons) {
     using Gesture = CanvasWidget::PenButtonGesture;
@@ -295,7 +286,7 @@ bool CanvasPointerHandler::HandlePenButton(CanvasWidget& w, const CanvasPointerE
             return true;
         case PenButtonAction::Eyedropper:
             w.pen_button_gesture_ = Gesture::Navigation;
-            BeginTempEyedropper(w, ev);
+            CanvasEyedropperHandler::Begin(w, ev.canvas_pos);
             return true;
         case PenButtonAction::EraserHold:
             w.pen_button_gesture_ = Gesture::Eraser;

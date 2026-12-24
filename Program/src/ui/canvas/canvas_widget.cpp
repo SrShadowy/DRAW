@@ -157,6 +157,7 @@ void CanvasWidget::enterEvent(QEnterEvent* ev) {
 
 void CanvasWidget::leaveEvent(QEvent* ev) {
     unsetCursor();
+    CanvasEyedropperHandler::PointerLeft(*this);
     update();
     QWidget::leaveEvent(ev);
 }

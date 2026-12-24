@@ -2,11 +2,13 @@
 #define REFERENCE_WINDOW_H
 
 #include "../../core/base/types.hpp"
+#include "../color/eyedropper_loupe.hpp"
 #include "reference_board.hpp"
 #include "reference_board_store.hpp"
 #include <QImage>
 #include <QList>
 #include <QPointF>
+#include <QPointer>
 #include <QTimer>
 #include <QWidget>
 #include <functional>
@@ -82,6 +84,9 @@ public:
     [[nodiscard]] bool IsPickMode() const noexcept { return pick_mode_; }
     // Diz se a tecla do conta-gotas temporário está segurada; sem isto, vale o Alt.
     void SetPickKeyProbe(std::function<bool(Qt::KeyboardModifiers)> probe) { pick_key_held_ = std::move(probe); }
+    // A cor em uso, para a metade de baixo da lupa; sem isto, a lupa mostra só a cor nova.
+    void SetCurrentColorProbe(std::function<Draw::Color32()> probe) { current_color_ = std::move(probe); }
+    void SetLoupeEnabled(bool enabled);
     // Retangulo da area de imagem dentro da janela (coordenadas da propria janela).
     [[nodiscard]] QRect ImageArea() const noexcept;
 
@@ -114,6 +119,8 @@ private:
     [[nodiscard]] bool PickKeyHeld(Qt::KeyboardModifiers modifiers) const;
     [[nodiscard]] std::optional<Draw::Color32> ColorUnder(const QPointF &view_pos) const;
     void PreviewColorAt(const QPointF &view_pos);
+    void ShowLoupeAt(const QPointF &view_pos);
+    void HideLoupe();
     void OpenImages();
     void PasteFromClipboard();
     void DropMimeData(const QMimeData *mime, const QPointF &view_pos);
@@ -134,6 +141,10 @@ private:
     bool picking_ = false;                        // conta-gotas apertado
     std::optional<Draw::Color32> picking_color_;   // última cor por onde ele passou
     std::function<bool(Qt::KeyboardModifiers)> pick_key_held_;
+    std::function<Draw::Color32()> current_color_;
+    std::optional<Draw::Color32> color_before_pick_;   // a cor em uso quando o conta-gotas apertou
+    bool loupe_enabled_ = true;
+    QPointer<Draw::EyedropperLoupe> loupe_;   // filha desta janela
     std::optional<Draw::ReferenceBoardStore> store_;
     QTimer save_timer_;
     QPointF last_screen_pos_;

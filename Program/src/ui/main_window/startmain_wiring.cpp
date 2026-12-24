@@ -29,6 +29,8 @@ void StartMain::ConnectCanvasAndBrushSignals() {
             &Draw::UserSettingsStore::UpdateColorWheelShape);
     connect(color_wheel_widget_, &Draw::ColorWheelWidget::loupeEnabledChanged, &settings_store_,
             &Draw::UserSettingsStore::UpdateColorLoupe);
+    connect(color_wheel_widget_, &Draw::ColorWheelWidget::loupeEnabledChanged, canvas_widget_,
+            [canvas = canvas_widget_](bool on) { Draw::CanvasEyedropperHandler::SetLoupeEnabled(*canvas, on); });
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::brushPreviewShownChanged, &settings_store_,
             &Draw::UserSettingsStore::UpdateBrushPreview);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::presetUsed, &settings_store_,

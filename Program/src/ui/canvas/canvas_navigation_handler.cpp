@@ -37,6 +37,7 @@ bool CanvasNavigationHandler::HandlePress(CanvasWidget& w, QPoint pos, bool drag
         w.last_pan_pos_ = pos;
         w.setCursor(Qt::ClosedHandCursor);
     }
+    CanvasEyedropperHandler::RefreshLoupe(w);   // some enquanto a vista anda; volta ao soltar
     return true;
 }
 
@@ -74,11 +75,7 @@ bool CanvasNavigationHandler::HandleMove(CanvasWidget& w, QPoint pos, Vec2 c_pos
         double a1 = std::atan2(pos.y() - ctr.y(), pos.x() - ctr.x());
         w.SetRotationDegrees(static_cast<float>(RadToDeg(w.nav_start_val_ + (a1 - a0))));
     } else if (w.active_nav_mode_ == CanvasWidget::NavMode::Eyedropper) {
-        if (w.canvas_) {
-            w.nav_picked_color_ = w.canvas_->SampleCompositedPixel(static_cast<int32_t>(c_pos.x),
-                                                                   static_cast<int32_t>(c_pos.y));
-            emit w.colorPreviewed(w.nav_picked_color_);
-        }
+        CanvasEyedropperHandler::Drag(w, c_pos);
     } else if (w.active_nav_mode_ == CanvasWidget::NavMode::BrushAdjust) {
         CanvasBrushDragHandler::Drag(w, pos);
     }
@@ -90,8 +87,8 @@ bool CanvasNavigationHandler::HandleRelease(CanvasWidget& w) {
     if (w.active_nav_mode_ == CanvasWidget::NavMode::None) {
         return false;
     }
-    if (w.active_nav_mode_ == CanvasWidget::NavMode::Eyedropper && w.canvas_) {
-        emit w.colorPicked(w.nav_picked_color_);   // só a cor final entra nas recentes
+    if (w.active_nav_mode_ == CanvasWidget::NavMode::Eyedropper) {
+        CanvasEyedropperHandler::End(w);
     }
     if (w.active_nav_mode_ == CanvasWidget::NavMode::BrushAdjust) {
         w.update();   // F36c: o indicador some e o anel volta para o cursor

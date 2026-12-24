@@ -69,6 +69,7 @@ target_sources(draw_ui PRIVATE
     color/color_wheel_paint.cpp
     color/color_wheel_shapes.cpp
     color/color_loupe.cpp
+    color/eyedropper_loupe.cpp
     color/color_bar_slider.cpp
     color/color_lab.cpp
     color/color_sliders_widget.cpp
@@ -205,6 +206,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_bucket_handler.cpp
     canvas/canvas_auto_shape_handler.cpp
     canvas/canvas_brush_drag_handler.cpp
+    canvas/canvas_eyedropper_handler.cpp
     canvas/canvas_guide_handler.cpp
     canvas/canvas_mask_overlay.cpp
     canvas/canvas_liquify_handler.cpp

@@ -1284,6 +1284,9 @@ desfazer cooperativo. Testes `LayerMerge`, `GroupGesturesUi` [7], `CoopMergeSess
   em perspectiva a prévia é a imagem esticada; a curva final sai dos nós e pode diferir um pouco.
 - **Lista de camadas**: refazer as linhas (ocultar, recolher pasta) não rola mais até a camada ativa
   (`layer_list_scroll.hpp`); só vai até ela se mudou ou já estava à vista. Teste `LayerListScroll`.
+- **Lupa do conta-gotas**: `EyedropperLoupe` (desenho) e `CanvasEyedropperHandler` (gesto), no canvas e no quadro de
+  referências. A ferramenta passou a fazer o gesto da tecla temporária: escolhe ao soltar, não ao apertar. Teste
+  `EyedropperLoupeUi`.
 - **Formas (F54)**: retângulo arredondado, triângulo, losango, polígono e estrela (3 a 24 lados ou pontas), seta e
   coração.
 

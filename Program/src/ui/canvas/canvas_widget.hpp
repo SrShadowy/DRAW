@@ -46,6 +46,7 @@
 #include "canvas_dirty_tiles.hpp"
 #include "canvas_perf_monitor.hpp"
 #include "canvas_linework_state.hpp"
+#include "canvas_eyedropper_handler.hpp"
 #include "canvas_mask_overlay.hpp"
 
 namespace Draw {
@@ -78,6 +79,7 @@ class CanvasWidget : public QWidget {
     friend class CanvasSymmetryHandler;
     friend class CanvasLiquifyHandler;
     friend class CanvasShapeHandler;
+    friend class CanvasEyedropperHandler;
     friend class CanvasMaskOverlay;
     friend class LineworkOps;
 
@@ -301,7 +303,7 @@ signals:
     void viewportChanged(float zoom, float rotation, const QPointF& center, const QSizeF& view_size, bool flipped);
     void cursorMoved(int x, int y, float pressure);
     void colorPicked(Color32 color);
-    // Conta-gotas com Alt arrastando: a cor ao vivo. Só ao soltar sai o colorPicked (a cor escolhida).
+    // Conta-gotas arrastando: a cor ao vivo. Só ao soltar sai o colorPicked (a cor escolhida).
     void colorPreviewed(Color32 color);
     void canvasCropped();
     void historyChanged();
@@ -406,7 +408,7 @@ private:
     QPoint nav_start_pos_;
     double nav_start_val_ = 0.0;
     Vec2 nav_start_pan_{0.0, 0.0};
-    Color32 nav_picked_color_{};   // última cor do conta-gotas com Alt (vira o colorPicked ao soltar)
+    CanvasEyedropperState eyedropper_;   // conta-gotas em andamento e a lupa dele
     BrushDragState brush_drag_;    // F36c: Ctrl+Alt + arrastar (NavMode::BrushAdjust)
     CanvasGuideState guide_state_; // F41c/F41d: régua e perspectiva (da vista, I7)
     MaskViewState mask_view_;      // F25: como a máscara aparece na tela (da vista, I7)

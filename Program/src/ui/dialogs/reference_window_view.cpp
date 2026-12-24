@@ -130,6 +130,9 @@ QRect reference_window::ImageArea() const noexcept
 void reference_window::SetPickMode(bool on) noexcept
 {
     pick_mode_ = on;
+    if (!on) {
+        HideLoupe();
+    }
     if (ui->btnPick->isChecked() != on) {
         const QSignalBlocker block(ui->btnPick);
         ui->btnPick->setChecked(on);
@@ -156,7 +159,44 @@ void reference_window::PreviewColorAt(const QPointF &view_pos)
 {
     if (const auto color = ColorUnder(view_pos)) {
         picking_color_ = color;
+        ShowLoupeAt(view_pos);
         emit colorPreviewed(*color);
+    }
+}
+
+void reference_window::ShowLoupeAt(const QPointF &view_pos)
+{
+    const auto now = ColorUnder(view_pos);
+    if (!loupe_enabled_ || !now) {
+        HideLoupe();
+        return;
+    }
+    if (!loupe_) {
+        loupe_ = new Draw::EyedropperLoupe();
+    }
+    const QPointF at = BoardPointAt(view_pos);
+    const double image_pixel = board_.At(static_cast<size_t>(board_.HitTest(at))).scale;
+    Draw::EyedropperLoupe::Reading reading;
+    reading.pixels = Draw::EyedropperLoupe::ReadGrid(
+        at, BoardPointAt(view_pos + QPointF(1, 0)), BoardPointAt(view_pos + QPointF(0, 1)), image_pixel,
+        [this](const QPointF &point) { return board_.ColorAt(point); });
+    reading.now = *now;
+    reading.current = color_before_pick_ ? *color_before_pick_ : (current_color_ ? current_color_() : *now);
+    loupe_->ShowFor(*ui->imageView, view_pos, std::move(reading));
+}
+
+void reference_window::HideLoupe()
+{
+    if (loupe_) {
+        loupe_->hide();
+    }
+}
+
+void reference_window::SetLoupeEnabled(bool enabled)
+{
+    loupe_enabled_ = enabled;
+    if (!enabled) {
+        HideLoupe();
     }
 }
 

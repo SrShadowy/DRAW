@@ -91,6 +91,7 @@ void reference_window::HandleMousePress(QMouseEvent *mouse)
 {
     const QPointF pos = mouse->position();
     if (mouse->button() == Qt::MiddleButton) {
+        HideLoupe();   // volta no próximo movimento depois de soltar
         panning_ = true;
         last_screen_pos_ = pos;
         ui->imageView->setCursor(Qt::ClosedHandCursor);
@@ -102,6 +103,9 @@ void reference_window::HandleMousePress(QMouseEvent *mouse)
     if (pick_mode_ || PickKeyHeld(mouse->modifiers())) {
         picking_ = true;
         picking_color_.reset();
+        if (current_color_) {
+            color_before_pick_ = current_color_();
+        }
         PreviewColorAt(pos);
         return;
     }
@@ -138,6 +142,11 @@ void reference_window::HandleMouseMove(QMouseEvent *mouse)
         BoardChanged();
         return;
     }
+    if (pick_mode_ || PickKeyHeld(mouse->modifiers())) {
+        ShowLoupeAt(mouse->position());
+    } else {
+        HideLoupe();
+    }
     UpdateHoverCursor();
 }
 
@@ -148,6 +157,7 @@ void reference_window::HandleMouseRelease(QMouseEvent *mouse)
             emit colorPicked(*picking_color_);   // só a cor final entra nas recentes
         }
         picking_ = false;
+        color_before_pick_.reset();
         dragging_item_ = false;
         panning_ = false;
     } else if (mouse->button() == Qt::MiddleButton) {
@@ -228,6 +238,7 @@ bool reference_window::eventFilter(QObject *watched, QEvent *event)
         break;
     }
     case QEvent::Leave:
+        HideLoupe();
         UpdateHoverCursor();
         break;
     default:
@@ -258,6 +269,7 @@ void reference_window::dropEvent(QDropEvent *event)
 void reference_window::closeEvent(QCloseEvent *event)
 {
     SetPickMode(false);
+    HideLoupe();
     emit windowClosed();
     QWidget::closeEvent(event);
 }

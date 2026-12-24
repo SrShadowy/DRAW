@@ -17,6 +17,7 @@ constexpr float kCanvasRotateStepDegrees = 15.0f;
 
 void CanvasWidget::UpdateCursorShape() {
     CanvasNavigationHandler::UpdateCursorShape(*this);
+    CanvasEyedropperHandler::RefreshLoupe(*this);
 }
 
 void CanvasWidget::ExecuteCrop() {

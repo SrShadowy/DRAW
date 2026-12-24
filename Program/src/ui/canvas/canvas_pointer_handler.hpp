@@ -49,7 +49,6 @@ private:
     static void ProcessPointer(CanvasWidget& w, const CanvasPointerEvent& ev);
     // F48: botão lateral da caneta. true = o evento já foi tratado (não segue para o traço).
     static bool HandlePenButton(CanvasWidget& w, const CanvasPointerEvent& ev, Qt::MouseButtons buttons);
-    static void BeginTempEyedropper(CanvasWidget& w, const CanvasPointerEvent& ev);
     static void ProcessPointerPress(CanvasWidget& w, const CanvasPointerEvent& ev);
     static void ProcessPointerMove(CanvasWidget& w, const CanvasPointerEvent& ev);
     static void ProcessPointerRelease(CanvasWidget& w, const CanvasPointerEvent& ev);

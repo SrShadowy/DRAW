@@ -119,6 +119,10 @@ void StartMain::ShareEyedropperWithReferences() {
     reference_window_->SetPickKeyProbe([this](Qt::KeyboardModifiers modifiers) {
         return canvas_widget_->ModifierHeld(Draw::ModifierFunction::TempEyedropper, modifiers);
     });
+    reference_window_->SetCurrentColorProbe([this] { return brush_engine_.ActiveColor(); });
+    reference_window_->SetLoupeEnabled(color_wheel_widget_->LoupeEnabled());
+    connect(color_wheel_widget_, &Draw::ColorWheelWidget::loupeEnabledChanged,
+            reference_window_, &reference_window::SetLoupeEnabled);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::toolChanged, reference_window_, [this](Draw::ToolId id) {
         reference_window_->SetPickMode(id == Draw::ToolId::Eyedropper);
     });

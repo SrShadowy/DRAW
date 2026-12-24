@@ -12,7 +12,7 @@ Já está programado; falta alguém usar e dizer se está bom.
 **Com a caneta**
 - [ ] Máscara de camada, segunda versão, e máscara de pasta (F25)
 - [ ] Linework: borracha por trecho, mover e Ctrl+T (F8)
-- [ ] Conta-gotas único e quadro de referências guardado (F41a, F41b)
+- [ ] Conta-gotas único, com lupa, e quadro de referências guardado (F41a, F41b)
 - [ ] Pincel pela placa de vídeo (F64)
 - [ ] Tela acompanhando o pincel gigante
 - [ ] Dica de cor e lupa do seletor (F43)

@@ -174,10 +174,7 @@ bool CanvasToolDispatcher::DispatchToolPress(
     QPoint screen_pt,
     Qt::KeyboardModifiers mods) {
     if (w.active_tool_id_ == ToolId::Eyedropper) {
-        if (w.canvas_) {
-            emit w.colorPicked(w.canvas_->SampleCompositedPixel(
-                static_cast<int32_t>(c_pos.x), static_cast<int32_t>(c_pos.y)));
-        }
+        CanvasEyedropperHandler::Begin(w, c_pos);   // mesmo gesto da tecla temporária
         return true;
     }
 

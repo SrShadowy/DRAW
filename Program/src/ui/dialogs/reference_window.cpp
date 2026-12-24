@@ -122,6 +122,7 @@ reference_window::reference_window(QWidget *parent)
     setWindowFlag(Qt::Window, true);
     setAcceptDrops(true);
     ui->imageView->setAcceptDrops(true);
+    ui->imageView->setMouseTracking(true);   // a lupa e o cursor acompanham sem botão apertado
     ui->imageView->installEventFilter(this);
     save_timer_.setSingleShot(true);
     save_timer_.setInterval(kSaveDelayMs);
