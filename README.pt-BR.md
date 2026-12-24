@@ -30,7 +30,12 @@ O motor de pintura é próprio, escrito em **C++20** e separado da interface em 
 
 ## 🖼️ O programa em imagens
 
-A ilustração dos prints foi pintada pelo próprio motor de pincéis do DRAW (aerógrafo, óleo, marcador e caneta, em dez camadas). As imagens ficam em [`docs/prints/`](docs/prints/).
+<div align="center">
+<img src="docs/prints/pintura_em_rede.png" alt="Duas pessoas pintando no mesmo canvas pelo Draw Coop" width="760" />
+<p><em>Eu e o Vavakin rabiscando na mesma folha, quando terminei as primeiras etapas do coop. A menina de cabelo azul é dos dois: eu desenhei e fiz a cor base, ele pintou os detalhes, como os da camisa.</em></p>
+</div>
+
+A ilustração dos prints abaixo foi pintada pelo próprio motor de pincéis do DRAW (aerógrafo, óleo, marcador e caneta, em dez camadas). As imagens ficam em [`docs/prints/`](docs/prints/).
 
 | Vista ampliada e girada, com o navegador | Vista em preto e branco para conferir valores |
 |---|---|
@@ -42,10 +47,8 @@ A ilustração dos prints foi pintada pelo próprio motor de pincéis do DRAW (a
 </div>
 
 <div align="center">
-<img src="docs/prints/pintura_em_rede.png" alt="Duas pessoas pintando no mesmo canvas pelo Draw Coop" width="760" />
-<p><em>Pintando junto, em rede.</em></p>
 <img src="docs/prints/pintura_em_rede_2.png" alt="Canvas pintado em rede, com uma personagem de asas, rabiscos e a Sumi" width="760" />
-<p><em>Rabisco entre amigos (e fan art da Morrigan, de Darkstalkers).</em></p>
+<p><em>Outro dia, com a Ana: ela fez a Morrigan, de Darkstalkers, e eu pintei a Sumi, a mascote do DRAW. A cara da Morrigan fui eu que zoei.</em></p>
 </div>
 
 ---
@@ -319,6 +322,8 @@ Para rodar um só: `ctest --test-dir build/Desktop_Debug -R Nome`.
 
 ## 🙏 Agradecimentos e Inspirações
 
+**Às minhas cobaias**, que usaram o DRAW quando ele ainda quebrava toda hora: Caio Carmo, Vavakin (que também teve a ideia do coop), Ana / Maktolina, SmoLL_iCe, Gabi, Tony / Bolonha e Flam. 🐀
+
 O DRAW só existe porque outros programas mostraram o caminho. Nenhum deles tem vínculo com este projeto, e os nomes pertencem aos seus donos; fica aqui o agradecimento e o registro do que aprendemos com cada um.
 
 | A quem | O que nos inspirou |
@@ -335,6 +340,20 @@ O DRAW só existe porque outros programas mostraram o caminho. Nenhum deles tem 
 As referências de algoritmo foram só de leitura: o código do DRAW é próprio ([`docs/CLEANROOM_POLICY.md`](docs/CLEANROOM_POLICY.md)).
 
 A todos que fazem e mantêm esses programas, e a quem desenha com eles: obrigado.
+
+---
+
+## 📖 Como o DRAW nasceu
+
+Comecei o DRAW lá pelo meio de 2026. Foi uma mistura de vontades: fazer um programa de desenho maneiro, ter algo como o SAI no Linux e testar o meu nível.
+
+No começo ele nem estava no GitHub. Era uma pasta na minha máquina e uma lista enorme de nomes, tudo trocadilho: RIP (*Raster Illustrator Program*), POP (*Paint On Pixel*), DOT (*Draw On Tablet*), PAL (*Painting & Art Layers*), TIP (*Tablet Inking Program*)... Só subi para um repositório, privado, quando a lista já tinha caído para uns três. Ganhou DRAW: *Digital Raster Art Workspace*.
+
+O coop foi ideia do Vavakin. Em 1º de dezembro ele perguntou, só de curiosidade, se seria muito difícil duas pessoas desenharem ao mesmo tempo. Eu disse que dependia: os dois precisariam ter os mesmos pincéis, então pincel personalizado talvez ficasse de fora. A primeira versão saiu no mesmo dia, e o pincel personalizado acabou entrando depois.
+
+O código era sujo e cheio de piada minha nos comentários. Em dezembro limpei tudo e abri este repositório do zero, por isso o histórico parece curto.
+
+Escrevi partes dele à mão, como o coop, e uso bastante IA para programar. Eu decido o que entra, reviso e testo. O que ainda falta testar está no [roadmap](.agentes/ROADMAP.md).
 
 ---
 

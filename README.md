@@ -27,6 +27,11 @@ DRAW started because there is no SAI for Linux. It aims for the same feeling: op
 - **Brings your work along.** Opens and saves `.sai2` and `.psd`, opens `.sai` and `.kra`, and imports brushes from Photoshop, GIMP and Krita.
 - **Paint together.** Several people on the same canvas, over a local network or VPN.
 
+<div align="center">
+<img src="docs/prints/pintura_em_rede.png" alt="Two people painting on the same canvas with Draw Coop" width="760" />
+<p><em>Vavakin and me doodling on the same canvas, back when I finished the first stages of coop. The blue-haired girl is by both of us: I drew her and laid down the flat colors, he painted the details, like the shirt.</em></p>
+</div>
+
 > [!NOTE]
 > DRAW is in beta, and **its interface is available in English and Brazilian Portuguese** (it follows your system; change it in Preferences → General → Language and restart). This page describes the current source code, so the newest features may not be in the latest download yet. Keep backups of important work, and please [report what breaks](https://github.com/SrShadowy/DRAW/issues), in English or Portuguese.
 
@@ -52,8 +57,8 @@ The illustration below was painted by DRAW's own brush engine (airbrush, oil, ma
 <div align="center">
 <img src="docs/prints/editor_pincel.png" alt="Brush editor with its test area" width="760" />
 <p><em>Brush editor: the test area uses the same engine as the canvas.</em></p>
-<img src="docs/prints/pintura_em_rede.png" alt="Two people painting on the same canvas with Draw Coop" width="760" />
-<p><em>Painting together over the network.</em></p>
+<img src="docs/prints/pintura_em_rede_2.png" alt="Canvas painted over the network, with a winged character, doodles and Sumi" width="760" />
+<p><em>Another day, with Ana: she made Morrigan, from Darkstalkers, and I painted Sumi, DRAW's mascot. Morrigan's silly face is my fault.</em></p>
 </div>
 
 ## ✨ Features
@@ -142,6 +147,18 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir build/Desktop_Debug
 
 The code comments and most technical documents, such as the [architecture](docs/ARCHITECTURE.md) and the [roadmap](.agentes/ROADMAP.md), are in Portuguese.
 
+## 📖 How DRAW came to be
+
+I started DRAW around the middle of 2026. It was a mix of things: I wanted to make a cool drawing program, to have something like SAI on Linux, and to test my own skills.
+
+At first it wasn't even on GitHub. It was a folder on my machine and a huge list of names, all of them puns: RIP (*Raster Illustrator Program*), POP (*Paint On Pixel*), DOT (*Draw On Tablet*), PAL (*Painting & Art Layers*), TIP (*Tablet Inking Program*)... I only pushed it to a private repository once the list was down to about three. DRAW won: *Digital Raster Art Workspace*.
+
+Coop was Vavakin's idea. On December 1st he asked, just out of curiosity, whether it would be very hard for two people to draw at the same time. I said it depended: both would need the same brushes, so custom brushes might be left out. The first version was done that same day, and custom brushes made it in later.
+
+The code was messy and full of my jokes in the comments. In December I cleaned it all up and opened this repository from scratch, which is why the history looks short.
+
+I wrote parts of it by hand, such as coop, and I use AI a lot for programming. I decide what goes in, review it and test it. What still needs testing is in the [roadmap](.agentes/ROADMAP.md) (in Portuguese).
+
 ## 🤝 Contributing
 
 Bug reports, ideas and drawings made with DRAW are all welcome in the [issues](https://github.com/SrShadowy/DRAW/issues) and [discussions](https://github.com/SrShadowy/DRAW/discussions), in English or Portuguese. When reporting a bug, include your system, graphics card and tablet model. For code, read the [contribution guide](CONTRIBUTING.md) (in Portuguese) first.
@@ -151,6 +168,8 @@ Bug reports, ideas and drawings made with DRAW are all welcome in the [issues](h
 DRAW is its own program, not a copy of PaintTool SAI. No proprietary or decompiled code enters the repository; behavior is defined by the project's own [specifications](specs/) and tests. `.sai` and `.sai2` support exists so artists keep access to their own work. See the [clean-room policy](docs/CLEANROOM_POLICY.md) (in Portuguese).
 
 ## 🙏 Thanks
+
+**To my guinea pigs**, who used DRAW when it still broke all the time: Caio Carmo, Vavakin (who also came up with coop), Ana / Maktolina, SmoLL_iCe, Gabi, Tony / Bolonha and Flam. 🐀
 
 DRAW exists because other programs showed the way. None of them is affiliated with this project, and their names belong to their owners.
 

@@ -12,7 +12,7 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 
 **No Windows, com mesa digitalizadora**
 - [ ] Toque da mão não pinta (Windows Ink, F45)
-- [ ] Cursor que demora a aparecer ao trocar de painel (F45, causa não confirmada)
+- [ ] Cursor que demora a aparecer ao trocar de painel (F45, causa não confirmada acredito ser o windows ink)
 - [ ] Pressão com o Windows Ink desligado (WinTab, F59)
 - [ ] Botões da caneta Huion H430P (F48)
 - [ ] Óleo Real gigante com placa NVIDIA: pedir um log novo (F64)
@@ -66,8 +66,8 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 - [ ] `.sai2`: gravar a máscara (F25)
 
 **Interface em inglês** (feita; guia: `Program/resources/i18n/README.md`)
-- [ ] Alguém que fale inglês revisar os textos
-- [ ] Conferir a troca de idioma no Windows
+- [ ] Alguém que fale inglês perfeitamente revisar os textos
+- [x] Conferir a troca de idioma no Windows
 
 ## 4. Draw Coop
 
@@ -102,7 +102,7 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 
 ## 7. Guardado para depois
 
-- Timelapse (F33)
+- Timelapse (F33 e vai ficar aqui até um futuro bem futuroso)
 - Transformação que não altera os pixels, como o Smart Object
 - Escala da imagem inteira, além do tamanho do canvas (F44e)
 

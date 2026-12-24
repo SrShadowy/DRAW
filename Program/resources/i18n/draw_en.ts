@@ -5281,6 +5281,10 @@ Undo/Redo history: %3 / %4 MB</translation>
         <translation>&lt;b&gt;Origin of the Name:&lt;/b&gt;&lt;br&gt;In Japanese, &lt;i&gt;Sumi&lt;/i&gt; (墨) means &lt;b&gt;traditional India ink&lt;/b&gt;, the historical root of &lt;i&gt;Sumi-e&lt;/i&gt; (墨絵) painting and classical calligraphy.&lt;br&gt;&lt;br&gt;&lt;b&gt;Canonical Profile:&lt;/b&gt;&lt;br&gt;• &lt;b&gt;Age:&lt;/b&gt; 29&lt;br&gt;• &lt;b&gt;Height:&lt;/b&gt; 159 cm (compact, feminine and curvy silhouette)&lt;br&gt;• &lt;b&gt;Occupation:&lt;/b&gt; Illustrator &amp; Official Creative Companion of DRAW&lt;br&gt;• &lt;b&gt;Likes:&lt;/b&gt; Drawing, warm coffee, art, pinups, splash art and sweets.&lt;br&gt;• &lt;b&gt;Personality:&lt;/b&gt; Kind, sweet, mature and spontaneous — the caring presence that supports the artist day and night.&lt;br&gt;• &lt;b&gt;Style:&lt;/b&gt; Cozy cream turtleneck sweater, classic beige painting apron, pleated skirt and a pen nib/ink hair clip.&lt;br&gt;&lt;br&gt;&lt;i&gt;&quot;Shall we create something amazing together?&quot;&lt;/i&gt;</translation>
     </message>
     <message>
+        <source>O DRAW quase se chamou %1: %2</source>
+        <translation>DRAW was almost called %1: %2</translation>
+    </message>
+    <message>
         <source>Créditos</source>
         <translation>Credits</translation>
     </message>

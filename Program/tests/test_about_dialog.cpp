@@ -1,10 +1,25 @@
 #include "../src/ui/dialogs/about_dialog.hpp"
 #include <QApplication>
 #include <QLabel>
+#include <QMouseEvent>
 #include <cassert>
 #include <iostream>
 
 using namespace Draw;
+
+namespace {
+
+void Click(QWidget& widget) {
+    const QPointF at = widget.rect().center();
+    for (const QEvent::Type type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+        const bool pressed = type == QEvent::MouseButtonPress;
+        QMouseEvent event(type, at, widget.mapToGlobal(at), Qt::LeftButton,
+                          pressed ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(&widget, &event);
+    }
+}
+
+} // namespace
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
@@ -35,6 +50,20 @@ int main(int argc, char* argv[]) {
         AboutDialog dlg(AboutDialog::DialogType::Sumi);
         auto labels = dlg.findChildren<QLabel*>();
         assert(!labels.isEmpty());
+        // Os nomes rejeitados: só a partir do quinto clique na Sumi, um por clique, em roda.
+        auto* doodle = dlg.findChild<QLabel*>("lblDoodle");
+        auto* subtitle = dlg.findChild<QLabel*>("lblSubtitle");
+        assert(doodle && subtitle);
+        const QString before = subtitle->text();
+        for (int click = 0; click < 4; ++click) {
+            Click(*doodle);
+        }
+        assert(subtitle->text() == before);
+        Click(*doodle);
+        const QString first = subtitle->text();
+        assert(first.contains("RIP") && first.contains("Raster Illustrator Program"));
+        Click(*doodle);
+        assert(subtitle->text() != first && subtitle->text() != before);
         std::cout << "  -> Sumi OK!" << std::endl;
     }
 

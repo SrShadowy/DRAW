@@ -25,13 +25,18 @@ public:
     static void ShowSumiAbout(QWidget* parent = nullptr);
     static void ShowCredits(QWidget* parent = nullptr);
 
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;   // cliques na Sumi
+
 private:
+    void OnSumiClicked();
     void SetupProgramUi();
     void SetupSumiUi();
     void SetupCreditsUi();
     static QString ResolveMascotPath(const QString& filename);
 
     Ui::AboutDialog* ui;
+    int sumi_clicks_ = 0;
 };
 
 } // namespace Draw

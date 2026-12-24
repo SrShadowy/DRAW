@@ -3,12 +3,14 @@
 #include "../theme/project/about_modal_theme.hpp"
 #include "../common/ui_text.hpp"
 #include <QGuiApplication>
+#include <QMouseEvent>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QVBoxLayout>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
+#include <array>
 #include <thread>
 
 namespace Draw {
@@ -18,6 +20,20 @@ namespace {
 constexpr int kSumiDialogWidth = 820;
 constexpr int kSumiDialogHeight = 680;
 constexpr int kSumiDoodleHeight = 130;
+
+// A lista de nomes que o DRAW quase teve :D fique de lembrança.
+struct RejectedName {
+    const char* acronym;
+    const char* meaning;
+};
+constexpr std::array kRejectedNames = {
+    RejectedName{"RIP", "Raster Illustrator Program"},
+    RejectedName{"POP", "Paint On Pixel"},
+    RejectedName{"DOT", "Draw On Tablet"},
+    RejectedName{"PAL", "Painting & Art Layers"},
+    RejectedName{"TIP", "Tablet Inking Program"},
+};
+constexpr int kClicksToReveal = 5;
 
 QPixmap RenderSumiDoodle(qreal dpr) {
     QPixmap pixmap = QPixmap(QStringLiteral(":/mascot/sumi-chibi.png"))
@@ -148,6 +164,7 @@ void AboutDialog::SetupSumiUi() {
     ui->sumiLayout->setSpacing(m.sumi_spacing_px);
     ui->sumiLayout->setStretch(ui->sumiLayout->indexOf(ui->lblBio), 1);
     ui->lblDoodle->setPixmap(RenderSumiDoodle(devicePixelRatioF()));
+    ui->lblDoodle->installEventFilter(this);
 
     ui->lblName->setStyleSheet(ThemeProject::AboutModalTheme::HeroNameLabelStyle());
     ui->lblSubtitle->setStyleSheet(ThemeProject::AboutModalTheme::SubtitleLabelStyle());
@@ -165,6 +182,26 @@ void AboutDialog::SetupSumiUi() {
         "• <b>Estilo:</b> Suéter de gola alta creme aconchegante, avental de pintura bege clássico, saia plissada e presilha de ponta de pena/nanquim.<br><br>"
         "<i>\"Vamos criar algo incrível juntos?\"</i>"));
     ui->pages->setCurrentWidget(ui->sumiPage);
+}
+
+bool AboutDialog::eventFilter(QObject* watched, QEvent* event) {
+    // Soltar, e não apertar: no clique rápido o segundo "apertar" chega como duplo clique.
+    if (watched == ui->lblDoodle && event->type() == QEvent::MouseButtonRelease &&
+        static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton) {
+        OnSumiClicked();
+    }
+    return QDialog::eventFilter(watched, event);
+}
+
+// Do quinto clique em diante, um nome por clique, em roda.
+void AboutDialog::OnSumiClicked() {
+    ++sumi_clicks_;
+    if (sumi_clicks_ < kClicksToReveal) {
+        return;
+    }
+    const RejectedName& name = kRejectedNames[static_cast<size_t>(sumi_clicks_ - kClicksToReveal) % kRejectedNames.size()];
+    ui->lblSubtitle->setText(UiText::tr("O DRAW quase se chamou %1: %2")
+                                 .arg(QString::fromLatin1(name.acronym), QString::fromLatin1(name.meaning)));
 }
 
 void AboutDialog::SetupCreditsUi() {
