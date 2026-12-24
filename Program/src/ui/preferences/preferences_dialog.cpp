@@ -314,9 +314,11 @@ void PreferencesDialog::CommitChanges() {
     settings_.history_max_steps = static_cast<uint32_t>(ui->historySteps->value());
     settings_.floating_always_on_top = ui->alwaysOnTop->isChecked();
     settings_.updates.check_on_startup = ui->checkUpdatesOnStartup->isChecked();
-    const bool mask_tint = settings_.display.mask_tint;   // F25: é do menu Visualização, não desta página
+    // F25/F40c: o vermelho da máscara e a prévia do pincel são de outros menus, não desta página.
+    const DisplaySettings before = settings_.display;
     settings_.display = gpu_page_->EditedDisplay();
-    settings_.display.mask_tint = mask_tint;
+    settings_.display.mask_tint = before.mask_tint;
+    settings_.display.brush_preview = before.brush_preview;
     settings_.gpu_device = gpu_page_->EditedDevice();
     settings_.auto_shape.enabled = ui->autoShapeEnabled->isChecked();
     settings_.auto_shape.hold_ms = ui->autoShapeHold->value();

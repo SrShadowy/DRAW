@@ -64,28 +64,22 @@ QStringList BrushCellLabelLines(const QFontMetrics& metrics,
     return {name.left(split).trimmed(), metrics.elidedText(rest, Qt::ElideRight, second_width)};
 }
 
-BrushCellWidget::BrushCellWidget(ToolId tool_id,
-                                 int preset_idx,
-                                 const QString& display_name,
-                                 const QIcon& icon,
-                                 bool is_selection_tool,
-                                 bool is_selected,
-                                 QWidget* parent,
-                                 const QString& preset_id)
-    : QWidget(parent),
-      tool_id_(tool_id),
-      preset_idx_(preset_idx),
-      display_name_(display_name),
-      icon_(icon),
-      preset_id_(preset_id),
-      is_selection_tool_(is_selection_tool),
-      is_selected_(is_selected) {
+BrushCellWidget::BrushCellWidget(QWidget* parent) : QWidget(parent) {
     setFixedHeight(Theme::Active().metrics.panel.brush_cell_height_px);
     setMinimumWidth(40);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setAttribute(Qt::WA_Hover, true);
     setCursor(Qt::PointingHandCursor);
     setAcceptDrops(true);   // F34a: alvo do arraste de outro preset para reordenar
+}
+
+void BrushCellWidget::SetContent(const Content& content) {
+    if (content.preset_id != content_.preset_id) {
+        drag_start_ = QPoint();   // o arraste começado aqui era do pincel que saiu da célula
+    }
+    content_ = content;
+    setToolTip(content.tooltip);
+    update();
 }
 
 void BrushCellWidget::SetSelected(bool sel) {
@@ -104,7 +98,7 @@ void BrushCellWidget::paintEvent(QPaintEvent* event) {
     const auto& sh = spec.metrics.shape;
     const ThemeProject::ToolPanelTheme::BrushCellColors cell_colors =
         ThemeProject::ToolPanelTheme::CellPaintColors(
-            is_selected_, underMouse(), is_selection_tool_, spec);
+            is_selected_, underMouse(), content_.is_selection_tool, spec);
 
     const int w = width();
     const int h = height();
@@ -124,7 +118,7 @@ void BrushCellWidget::paintEvent(QPaintEvent* event) {
     p.setPen(cell_colors.label_text);
     // F34d: nome inteiro quando cabe, em até 2 linhas, "…" só no que não couber (dica tem o nome).
     const QFontMetrics metrics = p.fontMetrics();
-    const QStringList lines = BrushCellLabelLines(metrics, display_name_, w, h);
+    const QStringList lines = BrushCellLabelLines(metrics, content_.display_name, w, h);
     int line_top = kLabelTopPx;
     for (const QString& line : lines) {
         p.drawText(QRect(kLabelSidePx, line_top, w - 2 * kLabelSidePx, metrics.height()),
@@ -133,21 +127,31 @@ void BrushCellWidget::paintEvent(QPaintEvent* event) {
     }
 
     // 3. Ícone no Canto Inferior Direito (Compacto 14x14)
-    if (!icon_.isNull()) {
-        icon_.paint(&p, w - kIconInsetPx, h - kIconInsetPx, kIconSizePx, kIconSizePx);
+    if (!content_.icon.isNull()) {
+        content_.icon.paint(&p, w - kIconInsetPx, h - kIconInsetPx, kIconSizePx, kIconSizePx);
     }
+}
+
+void BrushCellWidget::enterEvent(QEnterEvent* event) {
+    QWidget::enterEvent(event);
+    emit presetHovered(content_.preset_idx);
+}
+
+void BrushCellWidget::leaveEvent(QEvent* event) {
+    QWidget::leaveEvent(event);
+    emit presetHovered(-1);
 }
 
 void BrushCellWidget::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) {
         drag_start_ = event->position().toPoint();
-        emit cellClicked(tool_id_, preset_idx_);
+        emit cellClicked(content_.tool_id, content_.preset_idx);
     }
     QWidget::mousePressEvent(event);
 }
 
 void BrushCellWidget::mouseMoveEvent(QMouseEvent* event) {
-    if (preset_idx_ < 0 || preset_id_.isEmpty() || drag_start_.isNull() ||
+    if (content_.preset_idx < 0 || content_.preset_id.isEmpty() || drag_start_.isNull() ||
         !(event->buttons() & Qt::LeftButton)) {
         QWidget::mouseMoveEvent(event);
         return;
@@ -158,9 +162,9 @@ void BrushCellWidget::mouseMoveEvent(QMouseEvent* event) {
     }
 
     QDrag drag(this);
-    drag.setMimeData(MakeBrushPresetIdMime(preset_id_));
-    if (!icon_.isNull()) {
-        drag.setPixmap(icon_.pixmap(kIconSizePx, kIconSizePx));
+    drag.setMimeData(MakeBrushPresetIdMime(content_.preset_id));
+    if (!content_.icon.isNull()) {
+        drag.setPixmap(content_.icon.pixmap(kIconSizePx, kIconSizePx));
     }
     drag.exec(Qt::MoveAction);
     drag_start_ = QPoint();
@@ -168,7 +172,7 @@ void BrushCellWidget::mouseMoveEvent(QMouseEvent* event) {
 
 void BrushCellWidget::dragEnterEvent(QDragEnterEvent* event) {
     const QString id = BrushPresetIdFromMime(event->mimeData());
-    if (preset_idx_ < 0 || id.isEmpty() || id == preset_id_) {
+    if (content_.preset_idx < 0 || id.isEmpty() || id == content_.preset_id) {
         event->ignore();
         return;
     }
@@ -177,17 +181,17 @@ void BrushCellWidget::dragEnterEvent(QDragEnterEvent* event) {
 
 void BrushCellWidget::dropEvent(QDropEvent* event) {
     const QString id = BrushPresetIdFromMime(event->mimeData());
-    if (preset_idx_ < 0 || id.isEmpty() || id == preset_id_) {
+    if (content_.preset_idx < 0 || id.isEmpty() || id == content_.preset_id) {
         event->ignore();
         return;
     }
     const bool insert_before = event->position().toPoint().x() < width() / 2;
-    emit presetDropped(id, preset_idx_, insert_before);
+    emit presetDropped(id, content_.preset_idx, insert_before);
     event->acceptProposedAction();
 }
 
 void BrushCellWidget::contextMenuEvent(QContextMenuEvent* event) {
-    emit cellContextMenu(event->globalPos(), tool_id_, preset_idx_);
+    emit cellContextMenu(event->globalPos(), content_.tool_id, content_.preset_idx);
     event->accept();
 }
 

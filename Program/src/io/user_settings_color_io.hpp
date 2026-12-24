@@ -25,6 +25,7 @@ inline constexpr uint32_t kColorChunkVersion = 1;
 
 struct ColorPickerSettings {
     ColorWheelShape wheel_shape = kDefaultColorWheelShape;
+    bool loupe = true;   // F43e: lupa ao arrastar na roda
 
     bool operator==(const ColorPickerSettings&) const = default;
 };

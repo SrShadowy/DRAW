@@ -149,15 +149,21 @@ TransformTool::Placement TransformTool::ComputePlacement() const {
 QImage TransformTool::Reshape(const QImage& image, const Placement& place) {
     const int dw = std::max(1, place.bounds.width());
     const int dh = std::max(1, place.bounds.height());
+    if (!place.has_quad && image.size() == QSize(dw, dh)) {
+        return image;   // só mudou de lugar: os mesmos bytes
+    }
+    // Reamostra pré-multiplicado (a cor do vizinho transparente não entra) e em 16 bits por canal: em 8,
+    // a cor dos pixels quase transparentes se perderia na ida e volta.
+    const QImage source = image.convertToFormat(QImage::Format_RGBA64_Premultiplied);
     if (place.has_quad) {
-        const QImage quad = image.transformed(place.xf, Qt::SmoothTransformation);
+        const QImage quad = source.transformed(place.xf, Qt::SmoothTransformation);
         if (!quad.isNull()) {
-            return quad;
+            return quad.convertToFormat(kCaptureFormat);
         }
         // Quadro exatamente degenerado (a alça parou em cima da âncora): a matriz é singular e o
         // Qt devolve imagem nula. Cai no `scaled`, que mantém o resto de conteúdo como 1 px.
     }
-    return image.scaled(dw, dh, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    return source.scaled(dw, dh, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(kCaptureFormat);
 }
 
 RectI TransformTool::FinishConfirm(Canvas& canvas, const Placement& place) {

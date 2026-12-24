@@ -46,6 +46,7 @@ public:
     void SetImagePalette(const std::vector<Draw::Color32>& palette);
     // F43: formato do seletor de cor. Mesma regra: vale na hora, grava depois, sem settingsChanged.
     void UpdateColorWheelShape(ColorWheelShape shape);
+    void UpdateColorLoupe(bool enabled);   // F43e
     // F50: arquivos abertos por último ("Abrir recente"). Valem na hora e gravam depois, como as
     // cores recentes. Avisam por recentFilesChanged, não por settingsChanged.
     void AddRecentFile(const QString& path);
@@ -55,6 +56,8 @@ public:
     void UpdateExportOptions(const ExportSettings& options);
     // F25: vermelho da máscara no canvas, à mostra ou oculto. Mesma regra.
     void UpdateMaskTint(bool shown);
+    void AddRecentBrush(const QString& preset_id);   // F40b. Mesma regra.
+    void UpdateBrushPreview(bool shown);   // F40c: prévia embaixo da paleta. Mesma regra.
     // F34c: atalhos de pincel da barra da esquerda. Mesma regra de debounce.
     void SetFavoritePresets(const FavoritePresetsData& favorites);
     // F34e: ordem única da barra (fixas e atalhos). Mesma regra de debounce.

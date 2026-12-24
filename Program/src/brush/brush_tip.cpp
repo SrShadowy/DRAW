@@ -61,7 +61,8 @@ BrushTip::BrushTip(int width, int height, std::string name)
 }
 
 double BrushTip::Sample(double u, double v) const noexcept {
-    if (width_ <= 0 || height_ <= 0 || mask_.empty()) {
+    const std::vector<uint8_t>& mask = Mask();
+    if (width_ <= 0 || height_ <= 0 || mask.empty()) {
         return 0.0;
     }
 
@@ -80,10 +81,10 @@ double BrushTip::Sample(double u, double v) const noexcept {
     const double wx = fx - x0;
     const double wy = fy - y0;
 
-    const double v00 = mask_[static_cast<size_t>(y0) * static_cast<size_t>(width_) + static_cast<size_t>(x0)];
-    const double v10 = mask_[static_cast<size_t>(y0) * static_cast<size_t>(width_) + static_cast<size_t>(x1)];
-    const double v01 = mask_[static_cast<size_t>(y1) * static_cast<size_t>(width_) + static_cast<size_t>(x0)];
-    const double v11 = mask_[static_cast<size_t>(y1) * static_cast<size_t>(width_) + static_cast<size_t>(x1)];
+    const double v00 = mask[static_cast<size_t>(y0) * static_cast<size_t>(width_) + static_cast<size_t>(x0)];
+    const double v10 = mask[static_cast<size_t>(y0) * static_cast<size_t>(width_) + static_cast<size_t>(x1)];
+    const double v01 = mask[static_cast<size_t>(y1) * static_cast<size_t>(width_) + static_cast<size_t>(x0)];
+    const double v11 = mask[static_cast<size_t>(y1) * static_cast<size_t>(width_) + static_cast<size_t>(x1)];
 
     const double top = v00 + wx * (v10 - v00);
     const double bot = v01 + wx * (v11 - v01);
@@ -106,6 +107,33 @@ std::shared_ptr<BrushTip> BrushTip::FromMask(int width, int height, std::vector<
     auto tip = std::make_shared<BrushTip>(width, height, std::move(name));
     tip->mask_ = std::move(mask);
     return tip;
+}
+
+std::shared_ptr<BrushTip> BrushTip::FromDeferred(int width, int height, uint64_t content_key, OpenMaskFn open) {
+    if (width <= 0 || height <= 0 || !open) {
+        return nullptr;
+    }
+    auto tip = std::make_shared<BrushTip>(0, 0);   // sem reservar a máscara
+    tip->width_ = width;
+    tip->height_ = height;
+    tip->content_key_ = content_key;
+    tip->open_ = std::move(open);
+    tip->deferred_.store(true, std::memory_order_release);
+    return tip;
+}
+
+void BrushTip::OpenDeferred() const noexcept {
+    const std::lock_guard<std::mutex> lock(open_mutex_);
+    if (!deferred_.load(std::memory_order_acquire)) {
+        return;   // outra thread abriu enquanto esta esperava
+    }
+    mask_ = open_();
+    if (mask_.size() != MemoryBytes()) {
+        mask_.assign(MemoryBytes(), 0);
+        failed_.store(true, std::memory_order_release);
+    }
+    open_ = nullptr;
+    deferred_.store(false, std::memory_order_release);
 }
 
 std::shared_ptr<BrushTip> BrushTip::FromRgba8(

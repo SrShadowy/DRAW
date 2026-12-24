@@ -777,6 +777,111 @@ E. Teste `test_brush_organization`. O resto da F40 está no ROADMAP.
   `ExportLayersToFolder`). A pilha dos arquivos recompõe a imagem com diferença ≤ 2 por canal.
   Teste `ExportUi`.
 
+## F58 (parte) — A borda não escurece mais no Ctrl+T (2026-12-24)
+
+A captura do Ctrl+T guarda a cor como a camada (não pré-multiplicada), mas o `QImage` dizia ser pré-multiplicado.
+Ao escalar ou girar, o Qt misturava a borda com o preto do pixel transparente vizinho; na prévia, tinta
+semitransparente saía com a cor errada.
+
+Maior desvio de cor na borda de um disco de uma cor só (0 a 255):
+
+| | antes | depois |
+|---|---|---|
+| borda dura (ampliar, reduzir, girar) | 224 a 230 | 0 a 2 |
+| borda macia | 186 a 210 | 1 a 4, só em alfa 1 ou 2 |
+| prévia | 141 | 1 |
+
+- `kCaptureFormat` (`transform_capture.hpp`) diz o formato verdadeiro da captura. `Reshape` reamostra
+  pré-multiplicado em 16 bits por canal e volta ao formato da camada.
+- Só mover (sem escalar nem girar) devolve os mesmos bytes, como antes.
+- O arquivo não muda de formato, mas desenhos já transformados com a borda escura continuam como estão.
+- **Medido em 4000×4000** (só as chamadas do Qt, fora do DRAW, `-O2`, mediana de 3): confirmar giro de 30° 26 → 60 ms;
+  escala para 2000 px 2 → 15; para 5200 px 8 → 34. Prévia em 1920×1080, por quadro: 0,4 → 0,7 ms (zoom 25%),
+  2,1 → 2,6 (25% girada), 0,2 → 0,2 (100%), 1,0 → 2,1 (100% girada).
+- **Memória, calculada e não medida:** no giro de 30° as duas imagens temporárias de 16 bits somam cerca de 370 MB
+  (128 da origem e 239 do resultado), soltas ao terminar.
+
+Teste: `TransformEdge` (conjunto `ToolsUi`), também com o gesto em grupo.
+
+## Mover — desfazer devolve a tinta molhada (2026-12-24)
+
+O Mover levava a umidade junto, mas o passo de desfazer só guardava pixels e máscara: ao desfazer, a tinta voltava e a
+umidade ficava no lugar novo, então o próximo traço molhado pegava tinta onde não havia. `BuildMoveItem` agora guarda
+também os ladrilhos de umidade (divididos com a camada, sem copiar). Vale para o arraste, as setas e várias camadas.
+Camada seca não guarda nada a mais. Teste: `WetPaint` (7), que falhava antes. Na sala, desfazer segue sem devolver a
+umidade (ADR 002 §6).
+
+## F40b — Favoritos e usados recentemente na paleta (2026-12-24)
+
+O seletor de tags da paleta ganhou **★ Favoritos** e **Recentes**, que juntam pincéis de qualquer sub-ferramenta
+(`brush_palette_lists.cpp`). A busca vale dentro delas.
+
+- **Favorito é o atalho da barra da esquerda (F34c)**, não um segundo conceito: o botão direito no pincel põe ou tira, e
+  o que muda num lugar muda no outro. Teto de 32, o da barra.
+- **Recentes:** os 10 últimos escolhidos, o mais novo na frente. Escolher um dentro da lista não a reordena na hora: as
+  células não trocam de lugar debaixo do ponteiro.
+- Escolher uma ferramenta ou um botão da barra volta aos pincéis da sub-ferramenta; um pincel fora da lista também.
+- Lista vazia explica como enchê-la. Arrastar dentro delas não reordena a paleta.
+- Gravação: apêndice novo no fim do `settings.bin` (`DRAWRBR1`, no formato dos arquivos recentes); um build anterior
+  ignora. Só o id usado é avisado, e a preferência soma à lista dela: escolher um pincel ao abrir não apaga a salva.
+
+Testes: `BrushOrganization` (14, com clique e menu de verdade) e `UserSettings`.
+
+## F40c — Prévia do pincel e paleta que reaproveita as células (2026-12-24)
+
+`RebuildGridCells` apagava e recriava um widget por pincel a cada letra digitada na busca, troca de tag ou edição.
+Agora cada posição da grade fica com o mesmo widget e só troca de conteúdo (`BrushCellWidget::SetContent`); as que
+sobram ficam escondidas e soltam o ícone e a ponta que mostravam.
+
+Medido com `brush_library_probe abrir` (416 pincéis, build Debug, um núcleo, mediana de 3 execuções de 11 rodadas):
+
+| | antes | depois |
+|---|---|---|
+| atualizar a paleta | 31,2 ms | 0,8 ms |
+| digitar uma letra na busca | 30,8 ms | 0,9 ms |
+| estreitar a busca e limpar | 33,3 ms | 9,0 ms |
+| ir a outro tópico e voltar | 33,1 ms | 9,0 ms |
+
+Abrir a janela não mudou (~66 ms). Teste: `BrushOrganization` (12), que compara cada célula, pixel a pixel, com a de
+uma paleta montada do zero.
+
+**Prévia.** Embaixo da grade: carimbo, traço em S e parâmetros (`brush_palette_preview.cpp`), com a mesma miniatura do
+editor (`BrushStrokeThumbnail`, motor de verdade).
+
+- Mostra o pincel em uso e acompanha os sliders. Com o ponteiro sobre outro pincel, mostra como ele viria se fosse
+  escolhido, com os ajustes guardados (`ToolPanelStateSync::PeekPreset`, que não guarda nem escolhe nada).
+- Some nas ferramentas que não pintam. O botão direito oculta ou mostra; a escolha vai no apêndice `DRAWDSP1`, num byte
+  que sempre foi gravado zerado (arquivo antigo = à mostra).
+- **Custo:** desenha em metade do tamanho (`SetCompact`), 40 ms depois do último ajuste, e só se estiver visível.
+  Pincéis de fábrica, um núcleo: mediana 2,0 → 1,0 ms; o mais caro, 60 → 6,4 ms.
+- A tinta é sempre escura sobre branco: seguir a cor atual redesenharia a cada movimento na roda de cores.
+
+Teste: `BrushOrganization` (13) e `UserSettings`.
+
+## F40a — Pincéis abertos só quando usados (2026-12-23)
+
+**Medido** (`brush_library_probe`, novo: 400 pincéis com ponta de 512 px e textura de 256, 79 MB no disco já em
+cache, mediana de 3):
+
+| | antes | depois |
+|---|---|---|
+| carregar os pincéis | 241 ms | 55 ms |
+| memória dos pincéis | 132 MB | 79 MB |
+| 1ª gravação depois de abrir (mudar um pincel) | **1.363 ms** | 8 ms |
+
+- `BrushTip::FromDeferred`: a ponta sabe o tamanho e guarda os bytes comprimidos; `Mask()`/`Sample()` abrem na
+  primeira vez, de qualquer thread, e soltam os comprimidos. Motor, coop e editor não mudaram.
+- A 1ª gravação recomprimia todos para comparar com o disco. Agora o carimbo de cada arquivo é anotado ao ler, com
+  um hash dos bytes comprimidos (`BrushTip::ContentKey`).
+- O ícone da paleta (`TipIconEngine`) só é feito quando a célula é desenhada: o que está fora da rolagem não abre.
+- **Arquivo estragado:** a estrutura segue conferida na leitura. Se só os pixels estiverem estragados, isso aparece no
+  uso: a máscara vem do `.bak`; sem `.bak`, fica vazia e o DRAW se recusa a gravar por cima do original.
+- **Por que os comprimidos ficam na memória:** ler do arquivo na hora do uso gastaria menos, mas o arquivo pode ter
+  sido trocado ou apagado (pela própria paleta ou por outro DRAW aberto) e o pincel perderia a ponta.
+- Importar (`.drawbrush`, pacote) continua abrindo e conferindo tudo na hora.
+
+Testes: `BrushStore` (11 a 14), `BrushOrganization` (11) e a sonda em `ProbesSmoke`.
+
 ## F43 — Seletor de cor em vários formatos (F43a–F43d, 2026-12-13)
 
 `ColorWheelShape` no apêndice `DRAWCLR1` (`io/user_settings_color_io.*`). Geometria sem estado em
@@ -804,6 +909,12 @@ uma barra só, de 0 a 255; numa cor ele mostra a luminosidade (`BlendMath::Luma`
 cinza. A linha a mais do CMYK só tira altura da roda com a aba dele aberta (`ColorModelTabs`). A aba em que a
 pessoa mexe não é recalculada; as outras acompanham. Teste: `ColorWheelShapes`, caso 11.
 
+**Dica de cor e lupa (F43e, 2026-12-23).** Parar o ponteiro na roda mostra hex, RGB e HSV da cor que o clique
+daria ali, sem escolher. Ao arrastar, a lupa (`ui/color/color_loupe`) mostra a cor antiga ao lado da nova, acima da
+mão; o botão direito desliga, e a escolha fica no `DRAWCLR1`, num byte que sempre foi gravado zerado (arquivo antigo =
+ligada). Dica e clique usam a mesma conta (`HsvAt`). A lupa é filha da janela, não uma janela: no Wayland uma janela
+solta não pode seguir a caneta. Teste: `ColorWheelShapes`, caso 12. Falta uma caneta de verdade.
+
 ## F44 — Redimensionar o canvas: primeira versão (2026-12-12)
 
 `Canvas::ResizeCanvas`, `Canvas::SetDPI`, `CanvasAnchor` (`core/canvas_resize.cpp`); retrato em
@@ -812,6 +923,12 @@ pessoa mexe não é recalculada; as outras acompanham. Teste: `ColorWheelShapes`
 `ui/document/document_resize.cpp` e a ação **Imagem → Tamanho do Canvas...** (`NewCanvasDialog`
 reusado). Crescer revela área transparente; diminuir recorta raster, máscara e umidade no pixel;
 Linework é re-rasterizado. Bloqueado em sala. Testes `CanvasResize` (14 casos) e `UiInteractions`.
+
+**Prévia e proporção travada (F44c, 2026-12-23).** O diálogo mostra a miniatura do desenho com a folha nova por cima:
+o que sai fica tingido, o que entra aparece como papel, e a âncora vale na hora. Fica no diálogo, não sobre a tela:
+o diálogo taparia a folha, e uma folha maior sairia da vista. A conta da âncora é uma só (`CanvasResizeShift`), usada
+pelo motor e pela prévia. A trava guarda a proporção de quando foi ligada (ir e voltar não acumula arredondamento);
+inverter ou escolher predefinição passa a valer a proporção nova. Teste: `UiInteractions` (1b).
 
 ## F45, F48 e F59 — Entrada da caneta (2026-12-12 e 2026-12-14)
 
@@ -911,6 +1028,10 @@ arquivos, colar e arrastar (PNG/JPG/BMP/WebP/GIF, e a imagem achatada de `.kra` 
 Arrastar o fundo move o quadro; roda dá zoom no cursor; **Ajustar** e **100%**; Ctrl+roda muda o
 tamanho da imagem, Ctrl+Shift+roda gira; **Pegar cor** e Alt+clique. Sem atalho de teclado novo. O
 menu Visualização chama **Referências**. Teste `ReferenceImage`.
+
+**Arrastar (2026-12-24).** A imagem solta entra com o centro no ponteiro (antes, sempre no lugar padrão). Quando o
+programa de origem anuncia uma imagem e a manda vazia, valem os arquivos que vieram junto; antes nada acontecia.
+Teste: `ReferenceImage` (7), com os eventos de arrastar.
 
 ## F62 — Painéis do pincel separados (2026-12-15)
 

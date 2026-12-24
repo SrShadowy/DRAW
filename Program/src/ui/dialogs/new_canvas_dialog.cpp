@@ -4,6 +4,9 @@
 #include "ui_new_canvas_dialog.h"
 #include <QColorDialog>
 #include <QDialogButtonBox>
+#include <QSignalBlocker>
+#include <algorithm>
+#include <cmath>
 
 namespace Draw {
 
@@ -13,6 +16,17 @@ struct PresetDef {
     int h;
     int dpi;
 };
+
+namespace {
+
+// Altura do diálogo com a prévia (o de Novo Canvas é fixo, no .ui).
+constexpr int kResizeDialogHeightPx = 500;
+
+[[nodiscard]] int Proportional(int value, int numerator, int denominator) {
+    return static_cast<int>(std::lround(static_cast<double>(value) * numerator / denominator));
+}
+
+} // namespace
 
 static const PresetDef kPresets[] = {
     {"Personalizado", 0, 0, 0},
@@ -52,6 +66,12 @@ void NewCanvasDialog::SetupUI() {
     spin_dpi_ = ui_->spinDpi;
     ui_->labelAnchor->setVisible(false);
     ui_->comboAnchor->setVisible(false);
+    ui_->checkLockRatio->setVisible(false);
+    ui_->groupPreview->setVisible(false);
+    connect(spin_width_, &QSpinBox::valueChanged, this, &NewCanvasDialog::OnWidthChanged);
+    connect(spin_height_, &QSpinBox::valueChanged, this, &NewCanvasDialog::OnHeightChanged);
+    connect(ui_->checkLockRatio, &QCheckBox::toggled, this, &NewCanvasDialog::OnLockRatioToggled);
+    connect(ui_->comboAnchor, &QComboBox::currentIndexChanged, this, &NewCanvasDialog::UpdatePreview);
     ui_->btnSwap->setIcon(UiIcons::Swap());
     connect(ui_->btnSwap, &QPushButton::clicked, this, &NewCanvasDialog::OnSwapDimensions);
 
@@ -69,17 +89,58 @@ void NewCanvasDialog::SetupUI() {
 
 void NewCanvasDialog::OnPresetChanged(int index) {
     if (index > 0 && index < static_cast<int>(sizeof(kPresets) / sizeof(kPresets[0]))) {
-        spin_width_->setValue(kPresets[index].w);
-        spin_height_->setValue(kPresets[index].h);
+        SetDimensions(kPresets[index].w, kPresets[index].h);
         spin_dpi_->setValue(kPresets[index].dpi);
     }
 }
 
 void NewCanvasDialog::OnSwapDimensions() {
-    int w = spin_width_->value();
-    int h = spin_height_->value();
-    spin_width_->setValue(h);
-    spin_height_->setValue(w);
+    SetDimensions(spin_height_->value(), spin_width_->value());
+}
+
+void NewCanvasDialog::SetDimensions(int width, int height) {
+    {
+        const QSignalBlocker width_blocker(spin_width_);
+        const QSignalBlocker height_blocker(spin_height_);
+        spin_width_->setValue(width);
+        spin_height_->setValue(height);
+    }
+    OnLockRatioToggled(ui_->checkLockRatio->isChecked());   // a trava segue a proporção nova
+    UpdatePreview();
+}
+
+void NewCanvasDialog::OnLockRatioToggled(bool locked) {
+    ratio_ = locked ? QSize(spin_width_->value(), spin_height_->value()) : QSize();
+}
+
+void NewCanvasDialog::OnWidthChanged(int width) {
+    if (!ratio_.isEmpty()) {
+        const QSignalBlocker blocker(spin_height_);
+        spin_height_->setValue(Proportional(width, ratio_.height(), ratio_.width()));
+    }
+    UpdatePreview();
+}
+
+void NewCanvasDialog::OnHeightChanged(int height) {
+    if (!ratio_.isEmpty()) {
+        const QSignalBlocker blocker(spin_width_);
+        spin_width_->setValue(Proportional(height, ratio_.width(), ratio_.height()));
+    }
+    UpdatePreview();
+}
+
+void NewCanvasDialog::SetPreviewDocument(const QImage& thumbnail, const QColor& paper) {
+    ui_->resizePreview->SetDocument(thumbnail, original_size_, paper);
+}
+
+void NewCanvasDialog::UpdatePreview() {
+    if (original_size_.isEmpty()) {
+        return;   // Novo Canvas: não há desenho para comparar
+    }
+    ui_->resizePreview->SetNewSize(QSize(CanvasWidth(), CanvasHeight()), SelectedAnchor());
+    ui_->labelPreview->setText(ui_->resizePreview->LosesContent()
+                                   ? QStringLiteral("A parte tingida será descartada.")
+                                   : QStringLiteral("Nada do desenho é perdido."));
 }
 
 void NewCanvasDialog::OnBgColorChanged(int index) {
@@ -103,12 +164,16 @@ void NewCanvasDialog::ConfigureForResize(int width, int height, double dpi) {
     spin_width_->setRange(kMinCanvasDimensionPx, kMaxCanvasDimensionPx);
     spin_height_->setRange(kMinCanvasDimensionPx, kMaxCanvasDimensionPx);
     spin_dpi_->setRange(kMinCanvasDpi, kMaxCanvasDpi);
-    spin_width_->setValue(width);
-    spin_height_->setValue(height);
+    original_size_ = QSize(width, height);
+    ui_->resizePreview->SetDocument(QImage(), original_size_, Qt::white);
+    SetDimensions(width, height);
     spin_dpi_->setValue(static_cast<int>(dpi));
 
     ui_->labelAnchor->setVisible(true);
     ui_->comboAnchor->setVisible(true);
+    ui_->checkLockRatio->setVisible(true);
+    ui_->groupPreview->setVisible(true);
+    setFixedHeight(kResizeDialogHeightPx);
     ui_->groupBackground->setVisible(false);
     if (auto* ok = ui_->buttonBox->button(QDialogButtonBox::Ok)) {
         ok->setText("Aplicar");

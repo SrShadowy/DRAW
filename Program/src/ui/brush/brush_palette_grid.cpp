@@ -22,6 +22,7 @@ namespace {
 constexpr int kMinFilterBarHeightPx = 25;
 constexpr int kFilterBarSpacingPx = 4;
 constexpr int kPresetGridColumns = 2;
+constexpr int kToolIconPx = 14;
 constexpr int kTagFilterMinChars = 8;   // tag longa não alarga o painel inteiro
 
 // F40: dica com o nome inteiro e as tags (o rótulo da célula pode ser cortado pela largura).
@@ -55,13 +56,16 @@ void BrushPaletteWidget::SetupFilterBar(QVBoxLayout* layout) {
     combo_tag_->setMinimumHeight(kMinFilterBarHeightPx);
     combo_tag_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     combo_tag_->setMinimumContentsLength(kTagFilterMinChars);
-    combo_tag_->setToolTip(QStringLiteral("Filtrar pelos pincéis que têm esta tag"));
+    combo_tag_->setToolTip(QStringLiteral("Favoritos, usados recentemente ou os pincéis que têm uma tag"));
     row->addWidget(combo_tag_);
 
     layout->addLayout(row);
     // Buscar ou trocar a tag não muda os presets: só refaz as células, sem remontar a lista de tags.
     connect(edit_search_, &QLineEdit::textChanged, this, [this](const QString&) { RebuildGridCells(); });
-    connect(combo_tag_, &QComboBox::currentIndexChanged, this, [this](int) { RebuildGridCells(); });
+    connect(combo_tag_, &QComboBox::currentIndexChanged, this, [this](int) {
+        UpdateHeaderTitle();
+        RebuildGridCells();
+    });
 }
 
 void BrushPaletteWidget::RefreshTagList() {
@@ -82,13 +86,15 @@ void BrushPaletteWidget::RefreshTagList() {
     });
 
     const QString current = combo_tag_->currentData().toString();
+    const List list = ShownList();
     const QSignalBlocker blocker(combo_tag_);
     combo_tag_->clear();
     combo_tag_->addItem(QStringLiteral("Todas as tags"), QString());
+    AddListItems();
     for (const QString& tag : tags) {
         combo_tag_->addItem(tag, tag);
     }
-    const int index = combo_tag_->findData(current);
+    const int index = list != List::Topic ? static_cast<int>(list) : combo_tag_->findData(current);
     combo_tag_->setCurrentIndex(index >= 0 ? index : 0);
 }
 
@@ -97,78 +103,88 @@ void BrushPaletteWidget::BuildToolGrid() {
     RebuildGridCells();
 }
 
-void BrushPaletteWidget::RebuildGridCells() {
-    while (QLayoutItem* item = grid_layout_->takeAt(0)) {
-        if (item->widget()) {
-            delete item->widget();
-        }
-        delete item;
-    }
-    cells_.clear();
+namespace {
 
+BrushCellWidget::Content PresetContent(const BrushPreset& preset, int index) {
+    BrushCellWidget::Content content;
+    content.tool_id = ToolId::Brush;
+    content.preset_idx = index;
+    content.display_name = QString::fromStdString(preset.name);
+    content.icon = BrushIconFactory::GetPresetIcon(preset);
+    content.preset_id = BrushPresetKey(preset);
+    content.tooltip = PresetTooltip(preset);
+    return content;
+}
+
+} // namespace
+
+std::vector<BrushCellWidget::Content> BrushPaletteWidget::GridContents() const {
+    std::vector<BrushCellWidget::Content> contents;
+    const auto& presets = BrushManager::Instance().Presets();
     const QString query = edit_search_ ? edit_search_->text() : QString();
-    const QString tag = combo_tag_ ? combo_tag_->currentData().toString() : QString();
-    const BrushPresetFilter filter = MakeBrushPresetFilter(current_category_, query, tag);
-
-    int row = 0;
-    int col = 0;
+    if (ShownList() != List::Topic) {
+        const BrushPresetFilter filter = MakeBrushPresetFilter(ToolCategory::All, query, QString());
+        for (int index : ListedPresets()) {
+            const BrushPreset& preset = presets[static_cast<size_t>(index)];
+            if (PresetMatchesFilter(preset, filter)) {
+                contents.push_back(PresetContent(preset, index));
+            }
+        }
+        return contents;
+    }
 
     for (const auto& item : palette_.Tools()) {
         if (!CategoryShowsTool(item.id)) {
             continue;
         }
-
-        const bool is_sel = IsSelectionTool(item.id);
-        const bool is_active = (item.id == active_tool_id_ && active_preset_idx_ < 0);
-        QIcon icon = BrushIconFactory::GetIcon(item.id, 14);
-        QString short_name = GetToolShortName(item.id);
-
-        auto* cell = new BrushCellWidget(item.id, -1, short_name, icon, is_sel, is_active, grid_container_);
-        connect(cell, &BrushCellWidget::cellClicked, this, &BrushPaletteWidget::OnCellClicked);
-        connect(cell, &BrushCellWidget::cellContextMenu, this, &BrushPaletteWidget::OnCellContextMenu);
-
-        cells_.push_back(cell);
-        grid_layout_->addWidget(cell, row, col);
-
-        ++col;
-        if (col >= kPresetGridColumns) {
-            col = 0;
-            ++row;
-        }
+        BrushCellWidget::Content content;
+        content.tool_id = item.id;
+        content.display_name = GetToolShortName(item.id);
+        content.icon = BrushIconFactory::GetIcon(item.id, kToolIconPx);
+        content.is_selection_tool = IsSelectionTool(item.id);
+        contents.push_back(content);
+    }
+    if (current_category_ != ToolCategory::All && !IsPresetPlatformCategory(current_category_)) {
+        return contents;
     }
 
-    if (current_category_ == ToolCategory::All || IsPresetPlatformCategory(current_category_)) {
-        auto& bm = BrushManager::Instance();
-        for (size_t i = 0; i < bm.PresetCount(); ++i) {
-            const auto* preset = bm.GetPreset(i);
-            if (!preset || !PresetMatchesFilter(*preset, filter)) {
-                continue;
-            }
-
-            const int preset_idx = static_cast<int>(i);
-            const bool is_active = (active_preset_idx_ == preset_idx);
-            QIcon icon = BrushIconFactory::GetPresetIcon(*preset);
-            const QString full_name = QString::fromStdString(preset->name);
-
-            auto* cell = new BrushCellWidget(ToolId::Brush, preset_idx, full_name, icon, false, is_active,
-                                             grid_container_, BrushPresetKey(*preset));
-            cell->setToolTip(PresetTooltip(*preset));
-            connect(cell, &BrushCellWidget::cellClicked, this, &BrushPaletteWidget::OnCellClicked);
-            connect(cell, &BrushCellWidget::cellContextMenu, this, &BrushPaletteWidget::OnCellContextMenu);
-            connect(cell, &BrushCellWidget::presetDropped, this, &BrushPaletteWidget::OnPresetDropped);
-
-            cells_.push_back(cell);
-            grid_layout_->addWidget(cell, row, col);
-
-            ++col;
-            if (col >= kPresetGridColumns) {
-                col = 0;
-                ++row;
-            }
+    const QString tag = combo_tag_ ? combo_tag_->currentData().toString() : QString();
+    const BrushPresetFilter filter = MakeBrushPresetFilter(current_category_, query, tag);
+    for (size_t i = 0; i < presets.size(); ++i) {
+        if (PresetMatchesFilter(presets[i], filter)) {
+            contents.push_back(PresetContent(presets[i], static_cast<int>(i)));
         }
     }
+    return contents;
+}
 
+// A posição na grade fica com o mesmo widget; só o conteúdo muda. Recriar todos custava dezenas de
+// milissegundos por letra digitada na busca com centenas de pincéis.
+void BrushPaletteWidget::RebuildGridCells() {
+    const std::vector<BrushCellWidget::Content> contents = GridContents();
+    while (cells_.size() < contents.size()) {
+        AddGridCell();
+    }
+    for (size_t i = 0; i < cells_.size(); ++i) {
+        const bool used = i < contents.size();
+        // Escondida, a célula solta o ícone (e a ponta do pincel) que mostrava.
+        cells_[i]->SetContent(used ? contents[i] : BrushCellWidget::Content());
+        cells_[i]->setVisible(used);
+    }
+    shown_cells_ = contents.size();
+    UpdateEmptyListText();
     UpdateSelectionStyles();
+}
+
+void BrushPaletteWidget::AddGridCell() {
+    auto* cell = new BrushCellWidget(grid_container_);
+    connect(cell, &BrushCellWidget::cellClicked, this, &BrushPaletteWidget::OnCellClicked);
+    connect(cell, &BrushCellWidget::cellContextMenu, this, &BrushPaletteWidget::OnCellContextMenu);
+    connect(cell, &BrushCellWidget::presetHovered, this, &BrushPaletteWidget::OnPresetHovered);
+    connect(cell, &BrushCellWidget::presetDropped, this, &BrushPaletteWidget::OnPresetDropped);
+    const int position = static_cast<int>(cells_.size());
+    grid_layout_->addWidget(cell, position / kPresetGridColumns, position % kPresetGridColumns);
+    cells_.push_back(cell);
 }
 
 bool BrushPaletteWidget::CategoryShowsTool(ToolId id) const {
@@ -180,10 +196,8 @@ bool BrushPaletteWidget::CategoryShowsTool(ToolId id) const {
 }
 
 void BrushPaletteWidget::UpdateSelectionStyles() {
-    for (auto* cell : cells_) {
-        if (!cell) {
-            continue;
-        }
+    for (size_t i = 0; i < shown_cells_; ++i) {
+        BrushCellWidget* cell = cells_[i];
         if (active_preset_idx_ >= 0) {
             cell->SetSelected(cell->GetPresetIdx() == active_preset_idx_);
         } else {

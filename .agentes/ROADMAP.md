@@ -271,21 +271,16 @@ anterior a essas entregas; o que ele diz sobre carga e reconstrução da grade c
   miniaturas em disco.
 
 **Sub-fases** (nesta ordem):
-- [ ] **F40a — Índice leve e carga sob demanda.** Um índice por recurso (id, nome, tags,
-  categoria/sub-ferramenta, miniatura, tamanho/hash da máscara, mtime) que abre sem descomprimir as
-  máscaras; ponta, quadros e textura carregam quando o pincel é selecionado ou a prévia aparece. O
-  `.drawbrush` continua sendo a fonte de verdade; gravação, `.bak` e `.corrupt` seguem a F21i. O
-  hash da máscara permite guardar uma cópia só de ponta/textura idêntica repetida entre pincéis
-  (limitação da F21i: a janela do zlib não deduplica). Medir abertura a frio e pico de RAM com 400
-  pincéis antes/depois; o pincel selecionado tem de pintar bit a bit igual.
-- [ ] **F40b — Tags, busca e favoritos.** Lista de tags e favorito no preset e no índice (campo novo
-  no `META` do `.drawbrush`; ausente = comportamento de hoje). Barra de busca por nome/tag (sem
-  diferenciar maiúsculas nem acentos), chips de tag, ordenação (nome, recente, favorito) e "usados
-  recentemente". Persistir em `<config>/brushes/` (índice e preferências), nunca no `.draw`.
-- [ ] **F40c — Prévia e grade escalável.** Miniatura própria (ponta e traço) gerada uma vez e
-  guardada no índice; grade virtualizada ou paginada para não criar 400 widgets e 400 ícones de uma
-  vez; atualizar só a célula alterada; painel de prévia do item selecionado (ponta, traço,
-  parâmetros).
+- [x] **F40a — Carga sob demanda** (2026-12-23, `done.md` "F40a"). As máscaras só são abertas quando o
+  pincel é usado ou desenhado. Ficou sem arquivo de índice: ler o `META` de 400 pincéis custa ~55 ms,
+  e um índice seria mais um arquivo para dessincronizar. Resta, se fizer falta: tirar da memória os
+  bytes comprimidos e guardar uma cópia só da ponta repetida entre pincéis.
+- [x] **F40b — Tags, busca e favoritos** (2026-12-24, `done.md` "F40b"). Tags e busca já existiam; entraram
+  as listas "Favoritos" (os atalhos da barra) e "Recentes" (os 10 últimos). Ficou de fora ordenar por
+  nome: a ordem é a que o usuário arrasta; só se alguém pedir.
+- [x] **F40c — Prévia e grade** (2026-12-24, `done.md` "F40c"): prévia do pincel em uso e do que está sob
+  o ponteiro; a grade reaproveita as células. Grade virtualizada só se justifica com milhares de
+  pincéis (com 416, o pior caso medido é 9 ms).
 - [ ] **F40d — Texturas e paletas na mesma biblioteca.** Textura compartilhada com nome, tags,
   miniatura e id estável, referenciada pelo pincel (o `.drawbrush` pode embutir uma cópia se o id
   sumir, como hoje); paletas nomeadas (criar, renomear, importar, exportar, tags), mantendo as cores
@@ -308,11 +303,7 @@ anterior a essas entregas; o que ele diz sobre carga e reconstrução da grade c
   G6 = 1, G7 sem crescimento.
 - Teste de UI por eventos de mouse, como os de hoje; duas larguras de painel.
 
-**Decisões em aberto (responder antes da F40a):**
-1. O índice fica num arquivo só (`palette_index.json`) ou dentro de cada `.drawbrush` como metadado
-   leve? Proposta: arquivo só, regravado atômico, com o `.drawbrush` como fonte de verdade.
-2. A carga sob demanda entra por uma fachada nova (`BrushLibrary`) ou muda o `BrushManager`?
-   Proposta: fachada, para o motor e os testes atuais não sentirem.
+**Decisões em aberto** (1 e 2 resolvidas na F40a: sem índice, e a carga adiada mora no `BrushTip`):
 3. Pacote da biblioteca: estender `.drawbrushes` ou criar um formato irmão? Proposta: irmão
    (`.drawassets`), mantendo `.drawbrushes` compatível.
 4. Referência: caminho só, caminho + miniatura, ou cópia embutida? Proposta: caminho + miniatura
@@ -340,8 +331,8 @@ sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17.
 
 **Sub-fases:**
 - [ ] **F41a — Board de referências.** Várias imagens numa janela só (miniaturas/abas, arrastar
-  para reordenar, fechar), cada uma com zoom e giro próprios; arrastar arquivo para dentro
-  (pendência da F29) e escolher uma imagem para o conta-gotas. Layout do board nas preferências do
+  para reordenar, fechar), cada uma com zoom e giro próprios, e escolher uma imagem para o
+  conta-gotas. A F60 já entregou várias imagens, arrastar arquivos para dentro e pegar cor. Layout do board nas preferências do
   usuário, nunca no `.draw`.
 - [ ] **F41b — Conta-gotas de imagem integrado.** Um só atalho/modo pega cor da referência ativa (ou
   da imagem sob o cursor, no board) e do canvas; a origem aparece no cursor/selo. O `Alt` do canvas
@@ -452,17 +443,15 @@ liberado):
 
 ---
 
-## F43 — Seletor de cor: roda, quadrado, triângulo e elipse [EM ANDAMENTO — formatos entregues; falta a F43e]
+## F43 — Seletor de cor: roda, quadrado, triângulo e elipse [ENTREGUE — falta conferir com a caneta]
 
 Pedido do usuário em 2026-12-12. Peso M. Só interface: não muda pixels (I8), não entra no desfazer
 (I2) nem no coop. F43a–F43d (formato plugável, quadrado SV, triângulo e esfera cromática) e a cor
 pelo teclado entregues em 2026-12-13: ver [`done.md`](done.md), "F43".
 
-- [ ] **F43e — Integração e acessibilidade (parcial).** Faltam a **dica de cor** e a **lupa
-  opcional**, funcionando com caneta, com o mesmo `colorChanged`/Hex para todos os formatos. O
-  teclado entrou como seis ações de atalho editáveis (`paint.color_hue_up/down` etc.), em vez de
-  setas/Home/End com foco na roda: dar foco de teclado à roda tiraria do canvas as teclas
-  seguradas (Shift da reta, Alt do conta-gotas). "Trocar formato" já está no botão direito.
+- [x] **F43e — Integração e acessibilidade.** Dica de cor e lupa entregues em 2026-12-23 (`done.md`,
+  "F43"). O teclado entrou como seis ações de atalho editáveis. **Falta** só conferir a dica e a
+  lupa com uma caneta de verdade.
 
 **Gate de saída:**
 - A mesma cor (mesmo hex) escolhida em qualquer formato produz o mesmo `Color32` e o mesmo
@@ -489,14 +478,12 @@ Motor (F44a), desfazer num passo (F44b) e a ação **Imagem → Tamanho do Canva
 2026-12-12: ver [`done.md`](done.md), "F44".
 
 **Falta:**
-- [ ] **F44c — Diálogo e menu (parcial).** Falta a **prévia do retângulo novo** sobre o documento
-  e a **proporção travada**. Largura, altura, DPI, trocar dimensões, presets, âncora e aviso ao
-  diminuir já estão no diálogo.
+- [x] **F44c — Diálogo e menu.** Prévia e proporção travada entregues em 2026-12-23 (`done.md`, "F44").
 - [ ] **Coop (resto da F44d):** hoje redimensionar fica **bloqueado** em sala, com aviso. Liberar
   exige mensagem com as novas dimensões e a réplica recusando ladrilhos fora dos limites.
 - [ ] **Wine:** gate "mesmo resultado no Linux e no Wine" ainda não conferido.
 
-**Gate de saída do que falta:** prévia e proporção com teste de UI por eventos; nos dois lados do
+**Gate de saída do que falta:** nos dois lados do
 coop o canvas termina igual; GoldenReplay sem regenerar; G1/G1c/G2/G3/G3b/G4 vazios, G5 vazio,
 G6 = 1, G7 sem crescimento.
 
@@ -630,15 +617,16 @@ lista.
 ### F58 — Reamostrador próprio para o Ctrl+T
 
 **Ponto de partida:** o confirmar do Ctrl+T captura a região num `QImage` e reamostra com
-`QImage::scaled`/`transformed` (`tools/transform_tool.cpp:149-150`). A captura guarda cor **não**
-pré-multiplicada num formato marcado como pré-multiplicado (`tools/transform_capture.cpp:62`).
+`QImage::scaled`/`transformed` (`TransformTool::Reshape`). A borda escurecida já foi corrigida em
+2026-12-24 (`done.md`, "F58"); o que resta aqui é não depender do reamostrador do Qt. Tempo em
+4000×4000 medido (giro de 30°: 26 → 60 ms); **falta medir** o pico de memória dentro do programa.
 
 **Entrega:** reamostragem própria, determinística, por ladrilho de destino (mapeamento inverso),
 com pré-multiplicação correta e servindo também à máscara. **Gate:** identidade = mesmos pixels;
 escala e giro comparados com o de hoje, com a diferença medida e declarada; mesmo resultado no
 Linux e no Wine (hash); tempo e pico de RAM medidos numa camada de 4000×4000. **Por que importa:**
 é a base da F39c (várias camadas com a mesma geometria, uma por vez) e do nó não destrutivo
-adiado, e é o candidato a resolver a borda escurecida registrada nas pendências.
+adiado.
 
 ---
 
@@ -857,14 +845,12 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [ ] **F23**: teste de sala (coop) de ponta a ponta para o balde.
 - [ ] **Ctrl+T e Mover** (achados na análise da F39 em 2026-12-12; os três primeiros foram
   corrigidos, ver `done.md`). Sobra:
-  - a **umidade** continua fora do item de desfazer do Mover;
+  - [x] a **umidade** ficava fora do item de desfazer do Mover (corrigido em 2026-12-24, `done.md`);
   - no Ctrl+T a tinta molhada do trecho seca (o plano de umidade guarda relógio, não cor); não há
     teste próprio para isso;
-  - a borda provavelmente escurece ao escalar ou girar, porque a reamostragem do Qt mistura cor não
-    pré-multiplicada com vizinho transparente (inferência por leitura do código; medir antes de
-    afirmar — ver F58). Primeiro passo: um teste que reproduza; só então corrigir.
-- [ ] **F29**: arrastar um arquivo para dentro da janela de referência (hoje só "Abrir..."); entra
-  na F41a.
+  - [x] a borda escurecia ao escalar ou girar: confirmado e corrigido em 2026-12-24 (`done.md`, "F58").
+- [x] **F29**: arrastar um arquivo para dentro da janela de referência: já funcionava desde a F60; em
+  2026-12-24 a imagem passou a entrar onde é solta (`done.md`, "F60").
 
 ### Draw Coop
 
@@ -964,30 +950,10 @@ de 2026)".
 Candidatos a medir, com a regra de sempre (antes/depois, mesma máquina, mesmos pixels). Os três
 primeiros são o mesmo problema da F40 visto pelo lado do desempenho.
 
-- [ ] **Gravar um pincel recomprime todos os pincéis.** `SaveBrushStore` percorre todos os presets e
-  `SaveOneBrush` monta `BrushFileBytes` (zlib de todas as máscaras) antes de comparar com o arquivo
-  (`io/brush_store.cpp:114-129, 200-212`). Com 400 pincéis, criar/editar/excluir um paga O(N)
-  compressões. Candidato: marca de "sujo" no gerenciador (ou índice com mtime + hash) e comprimir só
-  o alterado; comparar primeiro um metadado leve. Gate: mudar 1 de 400 → só 1 arquivo recomprimido;
-  gravação medida antes/depois; `BrushStore` bit a bit sem mudar.
-  *Conferido em 2026-12-21:* dentro de uma sessão isso **já não acontece** — `BrushStampCache`
-  (`io/brush_store.cpp:178-246`) guarda hash de conteúdo + tamanho + mtime e `SaveOneBrush` sai antes
-  de montar os bytes quando bate. O que sobra é a **abertura a frio**, com o cache vazio; é isso que
-  um índice persistente (F40a) resolve.
-- [ ] **Abrir o app decompõe todas as máscaras.** `BrushManager()` → `LoadBrushStore` →
-  `LoadOneBrush` descomprime ponta, quadros e textura de todos os pincéis (`brush_manager.cpp:58-61`,
-  `io/brush_store.cpp:225-249`, `io/brush_file.cpp:150-237`). Candidato: índice leve + carga sob
-  demanda (F40a). Gate: tempo de abertura e pico de RSS com 400 pincéis antes/depois; pincel
-  selecionado pinta igual (hash).
-- [ ] **A paleta reconstrói tudo a cada mudança** (parcial em 2026-12-12). `BuildToolGrid` recria
-  um widget por pincel (`ui/brush/brush_palette_grid.cpp`). **Feito:** a miniatura da ponta fica em
-  cache por ponta (`CachedTipThumb` em `ui/brush/brush_preset_icon.cpp`; `BrushTip` é imutável e o
-  `weak_ptr` invalida a entrada quando a ponta é liberada): 300 ícones com ponta de 512 px,
-  38 ms → 1,3 ms (lib em Debug). A busca e a tag são normalizadas uma vez por montagem
-  (`MakeBrushPresetFilter`): 300 presets, 0,33 → 0,26 ms. Digitar na busca ou trocar a tag não
-  remonta mais a lista de tags (`RebuildGridCells`). **Falta:** atualizar só a célula alterada em
-  vez de recriar todas, e a grade virtualizada na F40c. Gate: 400 pincéis, reconstrução medida
-  antes/depois; teste de UI por evento; nenhum pixel muda.
+- [x] **Gravar um pincel recomprime todos** e **abrir o app decompõe todas as máscaras** (2026-12-23):
+  resolvidos pela F40a (`done.md`).
+- [x] **A paleta reconstrói tudo a cada mudança** (2026-12-24): as células são reaproveitadas; 416 pincéis,
+  31 → 0,8 ms por atualização (`done.md`, "F40c").
 - [ ] **Carga de tinta a 64 px** (já no `done.md`): o custo está em `ApplyMixPixel`/
   `StampTile_SmudgeMix` e no `LoadCell` por célula do patch. Candidatos a medir, bit a bit:
   `DecodeMix` em lote/SIMD (ver a pendência "Mistura de cor"); `EncodeMemo` de 256 para 512/1024

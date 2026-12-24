@@ -61,12 +61,7 @@ Status Canvas::ResizeCanvas(int32_t new_width, int32_t new_height, CanvasAnchor 
 
     // TopLeft preserva as coordenadas. Center desloca o conteúdo metade da diferença; o offset é o
     // inverso do deslocamento (mesma convenção de CropGridToCanvas).
-    int32_t shift_x = 0;
-    int32_t shift_y = 0;
-    if (anchor == CanvasAnchor::Center) {
-        shift_x = (new_width - old_width) / 2;
-        shift_y = (new_height - old_height) / 2;
-    }
+    const auto [shift_x, shift_y] = CanvasResizeShift(old_width, old_height, new_width, new_height, anchor);
     const int32_t off_x = -shift_x;
     const int32_t off_y = -shift_y;
 

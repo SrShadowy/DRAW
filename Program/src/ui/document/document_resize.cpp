@@ -10,6 +10,13 @@
 
 namespace Draw {
 
+namespace {
+
+// Lado maior da miniatura da prévia: o dobro do espaço dela, para telas de alta densidade.
+constexpr int kPreviewThumbnailPx = 640;
+
+} // namespace
+
 void DocumentController::ResizeCanvas(StartMain& window) {
     auto canvas = window.ActiveCanvas();
     auto* canvas_widget = window.GetCanvasWidget();
@@ -25,6 +32,9 @@ void DocumentController::ResizeCanvas(StartMain& window) {
 
     NewCanvasDialog dlg(&window);
     dlg.ConfigureForResize(canvas->Width(), canvas->Height(), canvas->DPI());
+    const Color32 paper = canvas->PaperColor();
+    dlg.SetPreviewDocument(canvas_widget->GetThumbnailImage(kPreviewThumbnailPx, kPreviewThumbnailPx),
+                           paper.a == 0 ? QColor(Qt::white) : QColor(paper.r, paper.g, paper.b));
     if (dlg.exec() != QDialog::Accepted) {
         return;
     }

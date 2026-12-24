@@ -17,6 +17,8 @@ draw_suite_member(test_suite_ui ToolsUi BucketShape test_bucket_shape.cpp)
 draw_suite_member(test_suite_ui ToolsUi TransformFrameZoom test_transform_frame_zoom.cpp)
 # F51c: alça cruzando a borda oposta no Ctrl+T espelha (prévia e pixels confirmados).
 draw_suite_member(test_suite_ui ToolsUi TransformMirror test_transform_mirror.cpp)
+# F58: escalar e girar no Ctrl+T não mudam a cor da borda; só mover não muda byte nenhum.
+draw_suite_member(test_suite_ui ToolsUi TransformEdge test_transform_edge.cpp)
 # F45: toque e cópia da caneta (Windows Ink) não pintam.
 draw_suite_member(test_suite_ui ToolsUi InputFilter test_input_filter.cpp)
 # F51b: clique direito no canvas abre o menu da folha (espelhar/girar com desfazer).

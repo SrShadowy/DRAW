@@ -6,6 +6,8 @@
 #include <QPushButton>
 #include <QLabel>
 #include <QColor>
+#include <QImage>
+#include <QSize>
 #include <memory>
 #include "../../core/canvas/canvas.hpp"
 
@@ -23,8 +25,10 @@ public:
     ~NewCanvasDialog() override;
 
     // F44: reusa este formulário para "Tamanho do Canvas": preenche o tamanho atual, esconde o
-    // fundo inicial e mostra a âncora. Sem reamostragem do desenho.
+    // fundo inicial e mostra a âncora, a trava de proporção e a prévia (F44c). Sem reamostragem.
     void ConfigureForResize(int width, int height, double dpi);
+    // O desenho que aparece na prévia (sem ele, só as folhas).
+    void SetPreviewDocument(const QImage& thumbnail, const QColor& paper);
 
     [[nodiscard]] int CanvasWidth() const noexcept;
     [[nodiscard]] int CanvasHeight() const noexcept;
@@ -49,7 +53,15 @@ private:
 
     QColor custom_bg_color_{255, 255, 255};
 
+    QSize original_size_;   // só ao redimensionar
+    QSize ratio_;           // largura : altura presas; vazio = trava desligada
+
     void SetupUI();
+    void SetDimensions(int width, int height);   // as duas de uma vez, sem a trava mexer
+    void OnWidthChanged(int width);
+    void OnHeightChanged(int height);
+    void OnLockRatioToggled(bool locked);
+    void UpdatePreview();
 };
 
 } // namespace Draw

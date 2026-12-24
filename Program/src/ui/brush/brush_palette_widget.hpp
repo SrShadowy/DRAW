@@ -5,18 +5,23 @@
 #include <QGridLayout>
 #include <QScrollArea>
 #include <QLabel>
+#include <functional>
 #include <utility>
 #include <vector>
 #include "../tool_panels/tool_palette.hpp"
 #include "brush_cell_widget.hpp"
 #include "brush_selection_source.hpp"
 #include "../../brush/brush_preset.hpp"
+#include "../../io/user_settings_recent_io.hpp"
 
 class QComboBox;
+class QMenu;
 class QLineEdit;
 class QVBoxLayout;
 
 namespace Draw {
+
+class BrushStrokeThumbnail;
 
 class BrushPaletteWidget : public QWidget {
     Q_OBJECT
@@ -47,8 +52,8 @@ public:
     void MovePresetToCategory(const QString& preset_id, ToolCategory cat);
     // F40: a grade atual mostra este preset (sub-ferramenta + busca/tag)? Usado pelos testes.
     [[nodiscard]] bool IsPresetVisible(int preset_idx) const noexcept {
-        for (const auto* cell : cells_) {
-            if (cell && cell->GetPresetIdx() == preset_idx) {
+        for (size_t i = 0; i < shown_cells_; ++i) {
+            if (cells_[i]->GetPresetIdx() == preset_idx) {
                 return true;
             }
         }
@@ -60,7 +65,28 @@ public:
     // vira o mínimo); sem isso, fica na altura fixa do tema.
     void SetGridStretch(bool stretch);
 
+    // F40b: além dos pincéis da sub-ferramenta, a grade mostra duas listas de qualquer sub-ferramenta:
+    // os favoritos (os atalhos da barra da esquerda, na ordem dela) e os usados por último.
+    enum class List { Topic, Favorites, Recent };
+    using FavoriteIdsSource = std::function<std::vector<QString>()>;
+    void SetFavoriteIdsSource(FavoriteIdsSource source) { favorite_ids_of_ = std::move(source); }
+    void OnFavoritesChanged();
+    void SetRecentPresets(const RecentFilesData& recent) { recent_presets_ = recent; }
+    [[nodiscard]] List ShownList() const;
+
+    // F40c: prévia embaixo da grade. Mostra o pincel em uso, com os ajustes dos sliders, ou o que está
+    // sob o ponteiro (`params_of` diz com que parâmetros ele seria usado se fosse escolhido).
+    using PresetParamsSource = std::function<BrushParams(const BrushPreset&)>;
+    void SetPresetParamsSource(PresetParamsSource params_of) { params_of_ = std::move(params_of); }
+    void SetPreviewParams(const BrushParams& params);
+    void SetPreviewAvailable(bool available);   // a ferramenta ativa pinta?
+    void SetPreviewShown(bool shown);           // a escolha do usuário
+    [[nodiscard]] bool IsPreviewShown() const noexcept { return preview_shown_; }
+
 signals:
+    void previewShownChanged(bool shown);
+    void presetUsed(const QString& preset_id);   // F40b: escolhido; entra nos recentes
+    void favoriteToggled(const QString& preset_id, bool favorite);
     void toolSelected(ToolId id);
     void brushPresetSelected(const BrushPreset& preset);
     void brushPresetModified(const BrushPreset& preset);
@@ -90,14 +116,39 @@ private:
     QScrollArea* scroll_area_ = nullptr;
     QWidget* grid_container_ = nullptr;
     QGridLayout* grid_layout_ = nullptr;
-    std::vector<BrushCellWidget*> cells_;
+    std::vector<BrushCellWidget*> cells_;   // uma por posição; as que sobram ficam escondidas
+    size_t shown_cells_ = 0;
     BrushSelectionSource selection_source_;   // F21d
 
+    FavoriteIdsSource favorite_ids_of_;
+    RecentFilesData recent_presets_;
+    QLabel* lbl_empty_list_ = nullptr;
+
+    void SetupLists(QVBoxLayout* layout);           // brush_palette_lists.cpp
+    void AddListItems();
+    [[nodiscard]] std::vector<int> ListedPresets() const;
+    void LeaveList();                               // volta aos pincéis da sub-ferramenta
+    void AddFavoriteAction(QMenu& menu, const BrushPreset& preset);
+    void UpdateEmptyListText();
+    void NotePresetUsed(const BrushPreset& preset);
+
+    BrushStrokeThumbnail* preview_ = nullptr;
+    BrushParams preview_params_;
+    PresetParamsSource params_of_;
+    int hovered_preset_ = -1;
+    bool preview_shown_ = true;
+    bool preview_available_ = false;
+
+    void SetupPreview(QVBoxLayout* layout);         // brush_palette_preview.cpp
+    void OnPresetHovered(int preset_idx);
+    void UpdatePreview();
     void SetupUI();
     void SetupFilterBar(QVBoxLayout* layout);       // brush_palette_grid.cpp
     void RefreshTagList();                          // brush_palette_grid.cpp
     void BuildToolGrid();                           // brush_palette_grid.cpp
     void RebuildGridCells();                        // brush_palette_grid.cpp
+    [[nodiscard]] std::vector<BrushCellWidget::Content> GridContents() const;
+    void AddGridCell();
     void UpdateSelectionStyles();
     void UpdateHeaderTitle();
     [[nodiscard]] bool CategoryShowsTool(ToolId id) const;

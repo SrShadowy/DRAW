@@ -27,10 +27,20 @@ inline constexpr std::size_t kBrushFileMaxBytes = 64u << 20;   // teto de leitur
 
 [[nodiscard]] bool SaveBrushFile(const std::string& file_path, const BrushPreset& preset);
 
+// Quando as máscaras são abertas. `WhenUsed` (a biblioteca, na abertura do programa) confere só a
+// estrutura do arquivo e guarda a máscara comprimida; se ela não abrir na hora do uso, vem de
+// `backup_path` (o .bak, lido só então) ou fica vazia (BrushTip::FailedToOpen).
+struct BrushMaskLoading {
+    enum class When { Now, WhenUsed } when = When::Now;
+    std::string backup_path = {};
+};
+
 // Carrega um pincel em `out_preset`, com as máscaras em params.custom_tip/tip_frames/texture e os
 // caminhos locais vazios (quem chama grava os PNGs). false = cabeçalho, chunk ou META inválido.
-[[nodiscard]] bool LoadBrushFile(const std::string& file_path, BrushPreset& out_preset);
+[[nodiscard]] bool LoadBrushFile(const std::string& file_path, BrushPreset& out_preset,
+                                 const BrushMaskLoading& masks = {});
 // O mesmo, a partir dos bytes já em memória (entrada do pacote .drawbrushes).
-[[nodiscard]] bool ParseBrushFileBytes(const uint8_t* data, std::size_t size, BrushPreset& out_preset);
+[[nodiscard]] bool ParseBrushFileBytes(const uint8_t* data, std::size_t size, BrushPreset& out_preset,
+                                       const BrushMaskLoading& masks = {});
 
 } // namespace Draw

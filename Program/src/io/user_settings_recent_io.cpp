@@ -64,7 +64,7 @@ void UserSettingsRecentIO::Remove(RecentFilesData& recent, const std::string& pa
     std::erase(recent.paths, path);
 }
 
-void UserSettingsRecentIO::Write(std::ostream& out, const RecentFilesData& recent) {
+void UserSettingsRecentIO::Write(std::ostream& out, const RecentFilesData& recent, const char (&magic)[8]) {
     RecentFilesData sane = recent;
     Sanitize(sane);
     if (sane.paths.empty()) {
@@ -79,7 +79,7 @@ void UserSettingsRecentIO::Write(std::ostream& out, const RecentFilesData& recen
     }
 
     RecentChunkV1 chunk{};
-    std::memcpy(chunk.magic, kRecentChunkMagic, sizeof(kRecentChunkMagic));
+    std::memcpy(chunk.magic, magic, sizeof(magic));
     chunk.count = static_cast<uint32_t>(sane.paths.size());
     chunk.payload_bytes = static_cast<uint32_t>(payload.size());
     chunk.crc32 = ChunkCrc(chunk, payload.data());
@@ -87,13 +87,13 @@ void UserSettingsRecentIO::Write(std::ostream& out, const RecentFilesData& recen
     out.write(reinterpret_cast<const char*>(payload.data()), static_cast<std::streamsize>(payload.size()));
 }
 
-bool UserSettingsRecentIO::Read(const uint8_t* data, size_t size, RecentFilesData& out) {
+bool UserSettingsRecentIO::Read(const uint8_t* data, size_t size, RecentFilesData& out, const char (&magic)[8]) {
     if (!data || size < sizeof(RecentChunkV1)) {
         return false;
     }
     RecentChunkV1 chunk{};
     std::memcpy(&chunk, data, sizeof(chunk));
-    if (std::memcmp(chunk.magic, kRecentChunkMagic, sizeof(kRecentChunkMagic)) != 0 ||
+    if (std::memcmp(chunk.magic, magic, sizeof(magic)) != 0 ||
         chunk.version != kRecentChunkVersion || chunk.count > kMaxRecentFiles) {
         return false;
     }

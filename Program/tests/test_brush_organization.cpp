@@ -3,6 +3,7 @@
 #include "../src/brush/brush_default_presets.hpp"
 #include "../src/brush/brush_manager.hpp"
 #include "../src/brush/brush_preset_json.hpp"
+#include "../src/brush/brush_tip.hpp"
 #include "../src/io/brush_file.hpp"
 #include "../src/ui/brush/brush_cell_widget.hpp"
 #include "../src/ui/brush/brush_editor_dialog.hpp"
@@ -10,7 +11,9 @@
 #include "../src/ui/brush/brush_icon_options.hpp"
 #include "../src/ui/brush/brush_palette_filter.hpp"
 #include "../src/ui/brush/brush_palette_widget.hpp"
+#include "../src/ui/brush/brush_stroke_thumbnail.hpp"
 #include "../src/ui/theme/theme.hpp"
+#include "event_wait.hpp"
 #include "../src/ui/brush/brush_preset_drag.hpp"
 #include "../src/ui/tool_panels/tool_panel_widget.hpp"
 #include "../src/ui/tool_panels/tool_strip_widget.hpp"
@@ -18,18 +21,28 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QComboBox>
+#include <QContextMenuEvent>
 #include <QDragEnterEvent>
 #include <QDropEvent>
+#include <QEnterEvent>
 #include <QToolButton>
 #include <QFont>
 #include <QFontMetrics>
 #include <QDialogButtonBox>
+#include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QImage>
 #include <QMimeData>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QScrollBar>
 #include <QTemporaryDir>
+#include <QTimer>
+#include <algorithm>
 #include <cassert>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -496,6 +509,337 @@ void TestReorderInSubTool() {
     palette.hide();
 }
 
+// A biblioteca abre sem descomprimir as pontas: o ícone da paleta abre só a que é desenhada.
+void TestPaletteOpensOnlyVisibleTips() {
+    std::cout << "[11] F40a: a paleta so abre a ponta dos pinceis a vista, e o icone e o mesmo\n";
+    constexpr int kTips = 60;
+    constexpr int kSide = 40;
+    std::vector<BrushPreset> many;
+    for (int i = 0; i < kTips; ++i) {
+        BrushPreset p;
+        p.id = "user_lazy_" + std::to_string(i);
+        p.name = "Lazy " + std::to_string(i);
+        p.is_builtin = false;
+        p.tool_category = ToolCategory::Brush;
+        std::vector<uint8_t> mask(kSide * kSide);
+        for (int at = 0; at < kSide * kSide; ++at) {
+            mask[at] = static_cast<uint8_t>((at * (i + 3)) % 256);
+        }
+        p.params.custom_tip = BrushTip::FromMask(kSide, kSide, std::move(mask));
+        many.push_back(p);
+    }
+    auto& manager = BrushManager::Instance();
+    manager.AddPresets(many);
+    BrushManager reopened;   // como ao abrir o programa: vem do disco
+    const auto deferred = [](const BrushManager& from) {
+        return std::count_if(from.Presets().begin(), from.Presets().end(), [](const BrushPreset& p) {
+            return p.id.starts_with("user_lazy_") && p.params.custom_tip->IsDeferred();
+        });
+    };
+    assert(deferred(reopened) == kTips);
+    manager = reopened;
+
+    BrushPaletteWidget palette;
+    palette.SetCategoryFilter(ToolCategory::Brush);
+    palette.resize(240, 400);
+    palette.show();
+    QApplication::processEvents();
+    const auto closed = deferred(manager);
+    std::cout << "  pontas fechadas com a paleta aberta: " << closed << " de " << kTips << "\n";
+    assert(closed > kTips / 2);
+    const int last = PresetIndex("user_lazy_" + std::to_string(kTips - 1));
+    assert(manager.GetPreset(last)->params.custom_tip->IsDeferred());
+    for (QScrollBar* bar : palette.findChildren<QScrollBar*>()) {
+        bar->setValue(bar->maximum());
+    }
+    QApplication::processEvents();
+    assert(!manager.GetPreset(last)->params.custom_tip->IsDeferred());   // rolou até ela: abriu
+
+    // O ícone preguiçoso desenha igual ao da ponta já aberta.
+    const auto draw = [](const BrushPreset& preset) {
+        QImage image(60, 40, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        const QIcon icon = BrushIconFactory::GetPresetIcon(preset);
+        assert(!icon.isNull() && icon.actualSize(QSize(14, 14)) == QSize(14, 7));
+        icon.paint(&painter, 2, 2, 14, 14);
+        painter.drawPixmap(20, 2, icon.pixmap(QSize(36, 20)));
+        return image;
+    };
+    assert(draw(many.back()) == draw(*manager.GetPreset(last)));
+    palette.hide();
+}
+
+// As células são reaproveitadas: o que aparece tem de ser igual ao de uma paleta montada do zero.
+void TestCellsAreReused() {
+    std::cout << "[12] a paleta reaproveita as células, sem resto do que mostravam antes\n";
+    auto& manager = BrushManager::Instance();
+    const auto prepare = [](BrushPaletteWidget& palette) {
+        Theme::Apply(&palette);
+        palette.resize(240, 400);
+        palette.show();
+        QApplication::processEvents();
+    };
+    const auto search_of = [](BrushPaletteWidget& palette) {
+        return palette.findChild<QLineEdit*>(QStringLiteral("brushPaletteSearch"));
+    };
+    const auto visible_cells = [](BrushPaletteWidget& palette) {
+        std::vector<BrushCellWidget*> cells;
+        for (auto* cell : palette.findChildren<BrushCellWidget*>()) {
+            if (cell->isVisible()) {
+                cells.push_back(cell);
+            }
+        }
+        return cells;
+    };
+    BrushPaletteWidget palette;
+    palette.SelectPreset(PresetIndex("builtin_oil"));
+    prepare(palette);
+    const auto first_cells = visible_cells(palette);
+    assert(first_cells.size() > 10);
+
+    const auto matches_fresh = [&](ToolCategory topic, const QString& query) {
+        palette.SetCategoryFilter(topic);
+        search_of(palette)->setText(query);
+        QApplication::processEvents();
+        BrushPaletteWidget fresh;
+        if (palette.ActivePresetIdx() >= 0) {
+            fresh.SelectPreset(palette.ActivePresetIdx());
+        } else {
+            fresh.SelectTool(palette.ActiveToolId());
+        }
+        fresh.SetCategoryFilter(topic);
+        search_of(fresh)->setText(query);
+        prepare(fresh);
+        const auto reused = visible_cells(palette);
+        const auto created = visible_cells(fresh);
+        assert(reused.size() == created.size());
+        for (size_t i = 0; i < reused.size(); ++i) {
+            assert(reused[i]->geometry() == created[i]->geometry());
+            assert(reused[i]->toolTip() == created[i]->toolTip());
+            assert(reused[i]->IsSelected() == created[i]->IsSelected());
+            assert(reused[i]->grab().toImage() == created[i]->grab().toImage());
+        }
+        return reused.size();
+    };
+    const size_t all = matches_fresh(ToolCategory::Brush, "");
+    const size_t some = matches_fresh(ToolCategory::Brush, "lazy 5");
+    assert(some > 0 && some < all);
+    (void)matches_fresh(ToolCategory::Pen, "");
+    (void)matches_fresh(ToolCategory::Linework, "");
+    (void)matches_fresh(ToolCategory::Eraser, "");
+    assert(matches_fresh(ToolCategory::Brush, "") == all);
+    assert(visible_cells(palette) == first_cells);   // os mesmos widgets, na mesma ordem
+
+    // O clique na célula reaproveitada escolhe o pincel que ela mostra agora.
+    BrushCellWidget* cell = first_cells.back();
+    const auto mouse = [&](QEvent::Type type, const QPointF& at) {
+        QMouseEvent event(type, at, cell->mapToGlobal(at), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(cell, &event);
+    };
+    int clicked = -1;
+    const auto link = QObject::connect(cell, &BrushCellWidget::cellClicked, [&](ToolId, int idx) { clicked = idx; });
+    mouse(QEvent::MouseButtonPress, QPointF(4, 4));
+    assert(clicked == cell->GetPresetIdx() && palette.ActivePresetIdx() == clicked);
+
+    // Apagar um pincel: as células seguintes andam, e a célula que sobra solta a ponta dele.
+    const int doomed = PresetIndex("user_lazy_0");
+    const std::weak_ptr<const BrushTip> tip = manager.GetPreset(doomed)->params.custom_tip;
+    const int moved_from = cell->GetPresetIdx();
+    manager.RemovePreset(doomed);
+    palette.SelectTool(ToolId::Brush);
+    palette.RefreshPresets();
+    QApplication::processEvents();
+    assert(!cell->isVisible() && cell->GetPresetIdx() == -1 && moved_from > doomed);
+    assert(visible_cells(palette).size() == all - 1);
+    assert(tip.expired());
+    assert(matches_fresh(ToolCategory::Brush, "") == all - 1);
+    QObject::disconnect(link);
+}
+
+// F40c: a prévia embaixo da grade mostra o pincel em uso, com os ajustes, e o que está sob o ponteiro.
+void TestPreviewStrip() {
+    std::cout << "[13] F40c: prévia do pincel em uso e do que está sob o ponteiro\n";
+    ToolPanelWidget panel;
+    Theme::Apply(&panel);
+    panel.resize(260, 700);
+    panel.show();
+    auto* preview = panel.findChild<BrushStrokeThumbnail*>(QStringLiteral("brushPalettePreview"));
+    auto* palette = panel.findChild<BrushPaletteWidget*>();
+    assert(preview && palette);
+    constexpr int kPreviewTimeoutMs = 5000;
+    const auto wait = [&](auto&& condition) { return DrawTest::WaitFor(condition, kPreviewTimeoutMs); };
+    const auto inked = [](const QImage& image) {
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                if (image.pixelColor(x, y) != QColor(Qt::white)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    palette->SelectPreset(PresetIndex("builtin_oil"));
+    assert(wait([&]() { return !preview->StripImage().isNull(); }));
+    assert(preview->isVisible() && preview->StripImage().width() == BrushStrokeThumbnail::kStripWidth / 2);
+    assert(inked(preview->StripImage()));
+
+    // Mudar o tamanho no painel muda a prévia e o texto.
+    BrushParams params = panel.CurrentParams();
+    params.size = 12;
+    panel.SetBrushParams(params);
+    assert(wait([&]() { return preview->ShownSize() == 12; }));
+    const QImage in_use = preview->StripImage();
+    assert(preview->toolTip().startsWith("12 px"));
+
+    // Sobre outro pincel: mostra o dele, sem escolher; ao sair, volta ao que está em uso.
+    BrushCellWidget* other = nullptr;
+    for (auto* cell : palette->findChildren<BrushCellWidget*>()) {
+        if (cell->isVisible() && cell->GetPresetIdx() >= 0 && cell->GetPresetIdx() != palette->ActivePresetIdx()) {
+            other = cell;
+            break;
+        }
+    }
+    assert(other);
+    const int chosen = palette->ActivePresetIdx();
+    QEnterEvent enter(QPointF(4, 4), QPointF(4, 4), other->mapToGlobal(QPointF(4, 4)));
+    QApplication::sendEvent(other, &enter);
+    assert(wait([&]() { return preview->StripImage() != in_use; }));
+    assert(palette->ActivePresetIdx() == chosen);
+    assert(panel.CurrentParams().size == 12);
+    QEvent leave(QEvent::Leave);
+    QApplication::sendEvent(other, &leave);
+    assert(wait([&]() { return preview->StripImage() == in_use; }));
+
+    // Ferramenta que não pinta não tem prévia; ocultar vale até mandar mostrar, e avisa uma vez.
+    panel.SelectTool(ToolId::Move);
+    assert(!preview->isVisible());
+    palette->SelectPreset(chosen);
+    assert(preview->isVisible());
+    int told = 0;
+    QObject::connect(&panel, &ToolPanelWidget::brushPreviewShownChanged, [&](bool) { ++told; });
+    panel.SetBrushPreviewShown(false);
+    panel.SetBrushPreviewShown(false);
+    assert(!preview->isVisible() && told == 1);
+    // Mudou enquanto escondida: ao voltar, mostra o valor novo.
+    params.size = 20;
+    panel.SetBrushParams(params);
+    panel.SetBrushPreviewShown(true);
+    assert(wait([&]() { return preview->ShownSize() == 20; }) && preview->isVisible());
+}
+
+// F40b: favoritos (os atalhos da barra) e recentes juntam pincéis de qualquer sub-ferramenta.
+void TestFavoritesAndRecents() {
+    std::cout << "[14] F40b: favoritos e usados recentemente na lista de pincéis\n";
+    using List = BrushPaletteWidget::List;
+    ToolPanelWidget panel;
+    panel.resize(260, 700);
+    panel.show();
+    auto* palette = panel.findChild<BrushPaletteWidget*>();
+    auto* combo = panel.findChild<QComboBox*>(QStringLiteral("brushPaletteTagFilter"));
+    auto* search = panel.findChild<QLineEdit*>(QStringLiteral("brushPaletteSearch"));
+    auto* empty = panel.findChild<QLabel*>(QStringLiteral("brushPaletteEmptyList"));
+    assert(palette && combo && search && empty);
+    const int oil = PresetIndex("builtin_oil");
+    const int pen = PresetIndex("builtin_pen");
+    const auto shown = [&]() {
+        std::vector<int> ids;
+        for (auto* cell : palette->findChildren<BrushCellWidget*>()) {
+            if (cell->isVisible()) {
+                ids.push_back(cell->GetPresetIdx());
+            }
+        }
+        return ids;
+    };
+    const auto cell_of = [&](int preset) {
+        for (auto* cell : palette->findChildren<BrushCellWidget*>()) {
+            if (cell->isVisible() && cell->GetPresetIdx() == preset) {
+                return cell;
+            }
+        }
+        return static_cast<BrushCellWidget*>(nullptr);
+    };
+    // Botão direito na célula e clique no item do menu, como o usuário.
+    const auto choose_in_menu = [&](int preset, const QString& start) {
+        bool found = false;
+        QTimer::singleShot(0, [&]() {
+            auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+            assert(menu);
+            for (QAction* action : menu->actions()) {
+                if (action->text().startsWith(start) && action->isEnabled()) {
+                    found = true;
+                    action->trigger();
+                }
+            }
+            menu->close();
+        });
+        BrushCellWidget* cell = cell_of(preset);
+        assert(cell);
+        QContextMenuEvent event(QContextMenuEvent::Mouse, QPoint(4, 4), cell->mapToGlobal(QPoint(4, 4)));
+        QApplication::sendEvent(cell, &event);
+        return found;
+    };
+
+    palette->SelectPreset(pen);
+    palette->SelectPreset(oil);
+    combo->setCurrentIndex(static_cast<int>(List::Recent));
+    assert((shown() == std::vector<int>{oil, pen}));   // o último usado na frente, de tópicos diferentes
+
+    // Escolher na lista não a reordena; muda a sub-ferramenta e o pincel.
+    QMouseEvent press(QEvent::MouseButtonPress, QPointF(4, 4), cell_of(pen)->mapToGlobal(QPointF(4, 4)),
+                      Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(cell_of(pen), &press);
+    assert(palette->ActivePresetIdx() == pen && palette->CurrentCategory() == ToolCategory::Pen);
+    assert((shown() == std::vector<int>{oil, pen}) && cell_of(pen)->IsSelected() && !cell_of(oil)->IsSelected());
+    combo->setCurrentIndex(0);
+    assert(palette->ShownList() == List::Topic && cell_of(pen) && !cell_of(oil));
+    combo->setCurrentIndex(static_cast<int>(List::Recent));
+    assert((shown() == std::vector<int>{pen, oil}));
+
+    // Favoritos: vazio explica como marcar; marcar põe o atalho na barra, e tirar de lá tira daqui.
+    combo->setCurrentIndex(static_cast<int>(List::Favorites));
+    assert(shown().empty() && empty->isVisible());
+    combo->setCurrentIndex(static_cast<int>(List::Recent));
+    assert(!empty->isVisible());
+    assert(choose_in_menu(oil, QStringLiteral("Pôr nos Favoritos")));
+    assert(choose_in_menu(pen, QStringLiteral("Pôr nos Favoritos")));
+    assert(panel.GetToolStrip()->Favorites().size() == 2);
+    combo->setCurrentIndex(static_cast<int>(List::Favorites));
+    assert((shown() == std::vector<int>{oil, pen}));
+    search->setText(QStringLiteral("oleo"));
+    assert(shown() == std::vector<int>{oil});
+    search->clear();
+    const bool removed = panel.GetToolStrip()->RemoveFavorite(QStringLiteral("builtin_pen"));
+    assert(removed && shown() == std::vector<int>{oil});
+    assert(choose_in_menu(oil, QStringLiteral("Tirar dos Favoritos")));
+    assert(shown().empty() && panel.GetToolStrip()->Favorites().empty());
+
+    // O botão da barra e uma ferramenta voltam para a sub-ferramenta, mesmo que seja a mesma.
+    palette->SetCategoryFilter(palette->CurrentCategory());
+    assert(palette->ShownList() == List::Topic && !shown().empty());
+    combo->setCurrentIndex(static_cast<int>(List::Recent));
+    panel.SelectTool(ToolId::Eraser);
+    assert(palette->ShownList() == List::Topic && palette->CurrentCategory() == ToolCategory::Eraser);
+    // Pincel que não está na lista à mostra: a paleta vai até ele.
+    combo->setCurrentIndex(static_cast<int>(List::Favorites));
+    palette->SelectPreset(oil);
+    assert(palette->ShownList() == List::Topic && palette->IsPresetVisible(oil));
+
+    // Apagado, some dos recentes.
+    BrushPreset gone;
+    gone.id = "user_gone_test";
+    gone.name = "Vai sumir";
+    BrushManager::Instance().AddPreset(gone);
+    const int gone_idx = PresetIndex("user_gone_test");
+    palette->RefreshPresets();
+    palette->SelectPreset(gone_idx);
+    combo->setCurrentIndex(static_cast<int>(List::Recent));
+    assert(shown().front() == gone_idx);
+    BrushManager::Instance().RemovePreset(static_cast<size_t>(gone_idx));
+    palette->RefreshPresets();
+    assert(palette->ShownList() == List::Recent && shown().front() == oil);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -521,6 +865,10 @@ int main(int argc, char** argv) {
     TestCellLabelLines();
     TestDropOnToolStrip();
     TestReorderInSubTool();
+    TestPaletteOpensOnlyVisibleTips();
+    TestCellsAreReused();
+    TestPreviewStrip();
+    TestFavoritesAndRecents();
 
     std::cout << "Organização de pincéis (tópico + tags): todos os testes passaram." << std::endl;
     return 0;

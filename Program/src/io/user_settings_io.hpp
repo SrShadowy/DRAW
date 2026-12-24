@@ -101,6 +101,8 @@ struct UserSettings {
     DisplaySettings display;
     // Placa de vídeo escolhida para o trabalho de GPU (anexo próprio, ver user_settings_gpu_io.hpp).
     GpuDeviceSettings gpu_device;
+    // F40b: ids dos pincéis usados por último (mesmo formato dos arquivos recentes, outro anexo).
+    RecentFilesData recent_brushes;
 };
 
 class UserSettingsIO {

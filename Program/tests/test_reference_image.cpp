@@ -8,6 +8,8 @@
 #include <QBuffer>
 #include <QByteArray>
 #include <QColor>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QFile>
 #include <QImage>
 #include <QList>
@@ -398,6 +400,67 @@ void TestDragInsideBoard() {
     assert(NearlyEqual(moved, QPointF(40.0, 25.0)));
 }
 
+void TestDropFiles() {
+    std::cout << "[7] arrastar arquivos para dentro: entram onde foram soltos..." << std::endl;
+    QTemporaryDir dir;
+    assert(dir.isValid());
+    const QString first = dir.filePath(QStringLiteral("um.png"));
+    const QString second = dir.filePath(QStringLiteral("dois.PNG"));
+    const QString text = dir.filePath(QStringLiteral("notas.txt"));
+    assert(SolidImage(24, 24, QColor(70, 140, 200, 255)).save(first, "PNG"));
+    assert(SolidImage(30, 20, QColor(200, 40, 40, 255)).save(second, "PNG"));
+    QFile notes(text);
+    assert(notes.open(QIODevice::WriteOnly) && notes.write("nada") == 4);
+    notes.close();
+
+    reference_window window;
+    window.resize(400, 320);
+    window.show();
+    QApplication::processEvents();
+    QWidget* view = window.findChild<QWidget*>(QStringLiteral("imageView"));
+    assert(view);
+    // Como o Qt entrega: entra, anda e solta. Devolve se o soltar foi aceito.
+    const auto drop = [](QWidget* target, const QMimeData& mime, const QPoint& pos) {
+        QDragEnterEvent enter(pos, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+        enter.ignore();
+        QApplication::sendEvent(target, &enter);
+        if (!enter.isAccepted()) {
+            return false;
+        }
+        QDropEvent event(pos, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(target, &event);
+        return event.isAccepted();
+    };
+
+    QMimeData only_text;
+    only_text.setUrls({QUrl::fromLocalFile(text)});
+    assert(!drop(view, only_text, QPoint(50, 50)) && window.ImageCount() == 0);
+
+    QMimeData one;
+    one.setUrls({QUrl::fromLocalFile(first)});
+    const QPoint spot(90, 70);
+    assert(drop(view, one, spot) && window.ImageCount() == 1);
+    assert(NearlyEqual(window.ViewPointOf(window.Board().At(0).center), QPointF(spot)));
+
+    // Na moldura da janela (fora da área da imagem) também vale, no ponto do ponteiro.
+    const QPoint in_window = view->mapTo(&window, QPoint(200, 150));
+    assert(drop(&window, one, in_window) && window.ImageCount() == 2);
+    assert(NearlyEqual(window.ViewPointOf(window.Board().At(1).center), QPointF(200, 150)));
+
+    // Anuncia uma imagem vazia junto com o arquivo: vale o arquivo.
+    QMimeData hollow;
+    hollow.setImageData(QImage());
+    hollow.setUrls({QUrl::fromLocalFile(second)});
+    assert(hollow.hasImage());
+    assert(drop(view, hollow, spot) && window.ImageCount() == 3);
+    assert(window.Board().At(2).image.size() == QSize(30, 20));
+
+    // Vários de uma vez, com um arquivo que não é imagem no meio.
+    QMimeData many;
+    many.setUrls({QUrl::fromLocalFile(first), QUrl::fromLocalFile(text), QUrl::fromLocalFile(second)});
+    assert(drop(view, many, spot) && window.ImageCount() == 5);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -409,6 +472,7 @@ int main(int argc, char** argv) {
     TestNavigation();
     TestArchiveFormats();
     TestDragInsideBoard();
-    std::cout << "[PASS] ReferenceImage: all 6 checks passed." << std::endl;
+    TestDropFiles();
+    std::cout << "[PASS] ReferenceImage: all 7 checks passed." << std::endl;
     return 0;
 }

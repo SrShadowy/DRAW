@@ -6,6 +6,7 @@
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/canvas/canvas_key_handler.hpp"
 #include "../src/ui/document/document_controller.hpp"
+#include "../src/ui/dialogs/canvas_resize_preview.hpp"
 #include "../src/ui/dialogs/new_canvas_dialog.hpp"
 #include "../src/ui/layers/layer_action_handler.hpp"
 #include "../src/ui/layers/layer_batch_actions.hpp"
@@ -25,14 +26,19 @@
 #include <QElapsedTimer>
 #include <QMouseEvent>
 #include <QTabBar>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QGroupBox>
+#include <QImage>
+#include <QLabel>
+#include <QPushButton>
 #include <QSpinBox>
 #include <QAction>
 #include <QTimer>
 #include <QTemporaryDir>
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <iostream>
 
 using namespace Draw;
@@ -463,6 +469,81 @@ void TestCanvasResizeUi() {
     auto* bg_group = dlg.findChild<QGroupBox*>("groupBackground");
     assert(bg_group != nullptr && !bg_group->isVisibleTo(&dlg));
 
+    // 1b. F44c: trava de proporção (nos dois campos, no inverter e na predefinição) e prévia.
+    dlg.show();
+    QApplication::processEvents();
+    auto* lock = dlg.findChild<QCheckBox*>("checkLockRatio");
+    auto* preview = dlg.findChild<CanvasResizePreview*>("resizePreview");
+    auto* legend = dlg.findChild<QLabel*>("labelPreview");
+    auto* width_box = dlg.findChild<QSpinBox*>("spinWidth");
+    auto* height_box = dlg.findChild<QSpinBox*>("spinHeight");
+    assert(lock && lock->isVisible() && !lock->isChecked() && preview && preview->isVisible() && legend);
+    const auto click = [](QWidget& target) {
+        const QPointF at(8, target.height() / 2.0);
+        for (const auto type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event(type, at, target.mapToGlobal(at), Qt::LeftButton,
+                              type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+            QApplication::sendEvent(&target, &event);
+        }
+    };
+    const auto sized = [&](int w, int h) { return dlg.CanvasWidth() == w && dlg.CanvasHeight() == h; };
+    width_box->setValue(1000);
+    assert(sized(1000, 600));   // sem a trava, um não mexe no outro
+    width_box->setValue(800);
+    click(*lock);
+    assert(lock->isChecked());
+    width_box->setValue(1600);
+    assert(sized(1600, 1200));
+    height_box->setValue(300);
+    assert(sized(400, 300));
+    width_box->setValue(401);   // ida e volta não acumula arredondamento
+    width_box->setValue(1600);
+    assert(sized(1600, 1200));
+    click(*dlg.findChild<QPushButton*>("btnSwap"));
+    assert(sized(1200, 1600));
+    width_box->setValue(600);
+    assert(sized(600, 800));
+    dlg.findChild<QComboBox*>("comboPresets")->setCurrentIndex(1);
+    assert(sized(1920, 1080));
+    width_box->setValue(960);
+    assert(sized(960, 540));
+    click(*lock);
+
+    const auto inside = [&](const CanvasResizePreview::Sheets& s) {
+        return QRectF(preview->rect()).contains(s.now) && QRectF(preview->rect()).contains(s.resized);
+    };
+    QImage drawing(80, 60, QImage::Format_ARGB32_Premultiplied);
+    drawing.fill(Qt::green);
+    dlg.SetPreviewDocument(drawing, Qt::white);
+    width_box->setValue(400);
+    height_box->setValue(600);
+    anchor->setCurrentIndex(0);   // canto: perde a metade direita
+    CanvasResizePreview::Sheets sheets = preview->SheetRects();
+    assert(inside(sheets) && preview->LosesContent() && legend->text().contains("descartada"));
+    assert(std::abs(sheets.resized.width() * 2 - sheets.now.width()) < 0.01);
+    assert(std::abs(sheets.resized.left() - sheets.now.left()) < 0.01);
+    QImage shot = preview->grab().toImage();
+    const auto color_at = [&](double x, double y) { return shot.pixelColor(QPointF(x, y).toPoint()); };
+    const double middle = sheets.now.center().y();
+    assert(color_at(sheets.now.left() + sheets.now.width() / 4, middle) == QColor(Qt::green));
+    assert(color_at(sheets.now.right() - sheets.now.width() / 4, middle) != QColor(Qt::green));
+    anchor->setCurrentIndex(1);   // centro: perde um quarto de cada lado
+    sheets = preview->SheetRects();
+    assert(inside(sheets) && std::abs(sheets.resized.center().x() - sheets.now.center().x()) < 0.01);
+    width_box->setValue(1600);
+    height_box->setValue(1200);
+    sheets = preview->SheetRects();
+    assert(inside(sheets) && !preview->LosesContent() && sheets.resized.contains(sheets.now));
+    shot = preview->grab().toImage();
+    assert(color_at(sheets.now.center().x(), middle) == QColor(Qt::green));
+    assert(color_at(sheets.resized.left() + 6, middle) == QColor(Qt::white));   // papel novo
+    dlg.hide();
+    NewCanvasDialog fresh;   // o de Novo Canvas não mudou
+    fresh.show();
+    assert(!fresh.findChild<QCheckBox*>("checkLockRatio")->isVisible());
+    assert(!fresh.findChild<QGroupBox*>("groupPreview")->isVisible() && fresh.height() == 320);
+    fresh.hide();
+
     // 2. CanvasWidget::ResizeCanvas registra um passo de desfazer e preserva o conteúdo.
     auto canvas = std::make_shared<Canvas>(100, 100, 72.0);
     BrushEngine engine;
@@ -516,6 +597,7 @@ void TestCanvasResizeUi() {
         auto* spin_h = dialog->findChild<QSpinBox*>("spinHeight");
         assert(spin_w && spin_h);
         assert(spin_w->value() == old_w && spin_h->value() == old_h);
+        assert(dialog->findChild<CanvasResizePreview*>()->isVisible());
         spin_w->setValue(old_w + 64);
         spin_h->setValue(old_h + 48);
         dialog->accept();

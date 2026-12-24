@@ -3,6 +3,7 @@
 #include "../../brush/brush_params.hpp"
 #include "../../core/base/types.hpp"
 #include <QImage>
+#include <QString>
 #include <QTimer>
 #include <QWidget>
 
@@ -22,6 +23,9 @@ public:
 
     explicit BrushStrokeThumbnail(QWidget* parent = nullptr);
 
+    // Metade do tamanho (paleta de pincéis): desenhar custa cerca de um quarto. Chamar antes de mostrar.
+    void SetCompact();
+    void SetCaption(const QString& caption);     // no lugar de "Tamanho N px"
     void SetParams(const BrushParams& params);   // refaz depois da espera
     void SetInkColor(Color32 color);
     void RenderNow();                            // refaz já (testes e primeira exibição)
@@ -34,8 +38,16 @@ public:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void showEvent(QShowEvent* event) override;
 
 private:
+    [[nodiscard]] int StripWidth() const noexcept { return kStripWidth / reduction_; }
+    [[nodiscard]] int StripHeight() const noexcept { return kStripHeight / reduction_; }
+    [[nodiscard]] int DabSide() const noexcept { return kDabSide / reduction_; }
+
+    int reduction_ = 1;
+    bool stale_ = false;   // mudou enquanto estava escondida: desenha ao aparecer
+    QString caption_;
     BrushParams params_;
     Color32 ink_{20, 20, 20, 255};
     QImage dab_;

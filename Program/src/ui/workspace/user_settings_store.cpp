@@ -42,10 +42,13 @@ void UserSettingsStore::CopyDelayedFields(const UserSettings& from, UserSettings
     to.palette = from.palette;
     to.color_picker = from.color_picker;
     to.recent_files = from.recent_files;
+    to.recent_brushes = from.recent_brushes;   // F40b
     to.export_options = from.export_options;
     to.favorites = from.favorites;   // F34c
     to.strip_order = from.strip_order;   // F34e
-    to.display.mask_tint = from.display.mask_tint;   // F25: só este; o resto da exibição é do diálogo
+    // F25/F40c: só estes; o resto da exibição é do diálogo.
+    to.display.mask_tint = from.display.mask_tint;
+    to.display.brush_preview = from.display.brush_preview;
 }
 
 void UserSettingsStore::SaveDelayedFields() {
@@ -122,13 +125,21 @@ void UserSettingsStore::RemoveRecentColor(Color32 color) {
 }
 
 void UserSettingsStore::UpdateColorWheelShape(ColorWheelShape shape) {
-    ColorPickerSettings sane;
+    ColorPickerSettings sane = settings_.color_picker;
     sane.wheel_shape = shape;
     UserSettingsColorIO::Sanitize(sane);
     if (sane == settings_.color_picker) {
         return;
     }
     settings_.color_picker = sane;
+    bucket_save_timer_.start();
+}
+
+void UserSettingsStore::UpdateColorLoupe(bool enabled) {
+    if (settings_.color_picker.loupe == enabled) {
+        return;
+    }
+    settings_.color_picker.loupe = enabled;
     bucket_save_timer_.start();
 }
 
@@ -145,6 +156,19 @@ void UserSettingsStore::UpdateMaskTint(bool shown) {
         return;
     }
     settings_.display.mask_tint = shown;
+    bucket_save_timer_.start();
+}
+
+void UserSettingsStore::AddRecentBrush(const QString& preset_id) {
+    UserSettingsRecentIO::Add(settings_.recent_brushes, preset_id.toStdString());
+    bucket_save_timer_.start();
+}
+
+void UserSettingsStore::UpdateBrushPreview(bool shown) {
+    if (shown == settings_.display.brush_preview) {
+        return;
+    }
+    settings_.display.brush_preview = shown;
     bucket_save_timer_.start();
 }
 
@@ -294,6 +318,7 @@ void UserSettingsStore::ResetToDefaults() {
     const BucketSettings wand = settings_.wand;
     PaletteData palette = std::move(settings_.palette);
     RecentFilesData recent_files = std::move(settings_.recent_files);
+    RecentFilesData recent_brushes = std::move(settings_.recent_brushes);
     FavoritePresetsData favorites = std::move(settings_.favorites);
     ToolStripOrderData strip_order = std::move(settings_.strip_order);
     settings_ = UserSettings{};
@@ -303,6 +328,7 @@ void UserSettingsStore::ResetToDefaults() {
     settings_.wand = wand;
     settings_.palette = std::move(palette);
     settings_.recent_files = std::move(recent_files);   // F50: histórico do usuário, como as cores
+    settings_.recent_brushes = std::move(recent_brushes);   // F40b
     settings_.favorites = std::move(favorites);         // F34c: atalhos do usuário
     settings_.strip_order = std::move(strip_order);     // F34e: a barra como o usuário deixou
     // Identidade do Coop nao e "preferencia de fabrica": preserva o que o usuario digitou.

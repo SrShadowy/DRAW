@@ -23,6 +23,8 @@ struct DisplaySettings {
     bool gpu_stamp = (kDefaultGpuStamp != 0);
     // F25: mostrar em vermelho no canvas o que a máscara esconde, enquanto se pinta nela.
     bool mask_tint = true;
+    // F40c: prévia do pincel embaixo da paleta.
+    bool brush_preview = true;
 
     bool operator==(const DisplaySettings&) const = default;
 };

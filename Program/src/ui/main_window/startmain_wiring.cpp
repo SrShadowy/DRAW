@@ -27,6 +27,12 @@ void StartMain::ConnectCanvasAndBrushSignals() {
     // F43: o formato escolhido na roda vai para o settings.bin.
     connect(color_wheel_widget_, &Draw::ColorWheelWidget::shapeChanged, &settings_store_,
             &Draw::UserSettingsStore::UpdateColorWheelShape);
+    connect(color_wheel_widget_, &Draw::ColorWheelWidget::loupeEnabledChanged, &settings_store_,
+            &Draw::UserSettingsStore::UpdateColorLoupe);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::brushPreviewShownChanged, &settings_store_,
+            &Draw::UserSettingsStore::UpdateBrushPreview);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::presetUsed, &settings_store_,
+            &Draw::UserSettingsStore::AddRecentBrush);
     connect(scratchpad_widget_, &Draw::ScratchpadWidget::colorSampled, this, &StartMain::OnColorAdjusted);
 
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::toolChanged, canvas_widget_, &Draw::CanvasWidget::SetActiveTool);

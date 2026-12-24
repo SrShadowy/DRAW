@@ -35,6 +35,7 @@ std::vector<BrushParamId> ToolPanelWidget::HiddenRowsOfFixedTool(ToolId id) cons
 void ToolPanelWidget::UpdateContainerVisibility(ToolId id, bool is_preset) {
     const bool is_move = (!is_preset && GetToolCategory(id) == ToolCategory::Move);
     const bool is_brush = is_preset || ToolPanelStateSync::IsBrushLikeTool(id);
+    brush_palette_->SetPreviewAvailable(is_preset || (is_brush && !UsesBrushSizeOnly(id)));
     if (move_controls_container_) {
         move_controls_container_->setVisible(is_move);
     }

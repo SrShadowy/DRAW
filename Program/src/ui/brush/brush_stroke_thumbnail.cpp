@@ -13,6 +13,7 @@ namespace Draw {
 namespace {
 
 constexpr int kDebounceMs = 40;
+constexpr int kCompactReduction = 2;
 constexpr double kThumbDpi = 72;
 constexpr double kMinShownSize = 3;
 constexpr int kStripMargin = 24;      // a fita não encosta nas bordas
@@ -72,12 +73,35 @@ QImage Render(const BrushParams& params, Color32 ink, int width, int height, con
 BrushStrokeThumbnail::BrushStrokeThumbnail(QWidget* parent) : QWidget(parent) {
     debounce_.setSingleShot(true);
     debounce_.setInterval(kDebounceMs);
-    connect(&debounce_, &QTimer::timeout, this, &BrushStrokeThumbnail::RenderNow);
+    connect(&debounce_, &QTimer::timeout, this, [this]() {
+        if (reduction_ > 1 && !isVisible()) {
+            stale_ = true;   // a da paleta segue todo ajuste do pincel: escondida, não gasta nada
+            return;
+        }
+        RenderNow();
+    });
     setMinimumHeight(kStripHeight + kLabelHeight);
 }
 
 QSize BrushStrokeThumbnail::sizeHint() const {
-    return QSize(kDabSide + kGap + kStripWidth, kStripHeight + kLabelHeight);
+    return QSize(DabSide() + kGap + StripWidth(), StripHeight() + kLabelHeight);
+}
+
+void BrushStrokeThumbnail::SetCompact() {
+    reduction_ = kCompactReduction;
+    setFixedHeight(StripHeight() + kLabelHeight);
+}
+
+void BrushStrokeThumbnail::SetCaption(const QString& caption) {
+    caption_ = caption;
+    update();
+}
+
+void BrushStrokeThumbnail::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+    if (stale_) {
+        debounce_.start();
+    }
 }
 
 void BrushStrokeThumbnail::SetParams(const BrushParams& params) {
@@ -92,42 +116,44 @@ void BrushStrokeThumbnail::SetInkColor(Color32 color) {
 
 void BrushStrokeThumbnail::RenderNow() {
     debounce_.stop();
+    stale_ = false;
+    const int margin = kStripMargin / reduction_;
     BrushParams shown = params_;
-    // Tamanho que cabe na miniatura (a fita tem altura kStripHeight; o carimbo, kDabSide).
-    shown_size_ = std::clamp(params_.size, kMinShownSize, static_cast<double>(kStripHeight - kStripMargin));
+    // Tamanho que cabe na miniatura (a fita tem altura StripHeight(); o carimbo, DabSide()).
+    shown_size_ = std::clamp(params_.size, kMinShownSize, static_cast<double>(StripHeight() - margin));
     shown.size = shown_size_;
     shown.airbrush = false;   // a miniatura não tem tempo parado
 
-    const double c = static_cast<double>(kDabSide) / 2;
+    const double c = static_cast<double>(DabSide()) / 2;
     if (UsesRibbon(shown)) {
         // Fita: um ponto não desenha nada; um trecho reto com pressão cheia mostra a tira.
-        dab_ = Render(shown, ink_, kDabSide, kDabSide,
-                      {StrokePoint(Vec2(0, c), 1, 0, 0, 1), StrokePoint(Vec2(kDabSide, c), 1, 0, 0, 1 + kPointIntervalMs)});
+        dab_ = Render(shown, ink_, DabSide(), DabSide(),
+                      {StrokePoint(Vec2(0, c), 1, 0, 0, 1), StrokePoint(Vec2(DabSide(), c), 1, 0, 0, 1 + kPointIntervalMs)});
     } else {
-        dab_ = Render(shown, ink_, kDabSide, kDabSide, {StrokePoint(Vec2(c, c), 1, 0, 0, 1)});
+        dab_ = Render(shown, ink_, DabSide(), DabSide(), {StrokePoint(Vec2(c, c), 1, 0, 0, 1)});
     }
 
     std::vector<StrokePoint> path;
     for (int i = 0; i <= kStripPoints; ++i) {
         const double t = static_cast<double>(i) / kStripPoints;
-        const double x = kStripMargin + t * (kStripWidth - 2 * kStripMargin);
-        const double mid = static_cast<double>(kStripHeight) / 2;
-        const double y = mid + (mid - kStripMargin) * std::sin(t * kStripWave * std::numbers::pi);
+        const double x = margin + t * (StripWidth() - 2 * margin);
+        const double mid = static_cast<double>(StripHeight()) / 2;
+        const double y = mid + (mid - margin) * std::sin(t * kStripWave * std::numbers::pi);
         const double pressure = std::max(kPressureFloor, std::sin(t * std::numbers::pi));   // 0 → 1 → 0
         path.emplace_back(Vec2(x, y), pressure, 0, 0, 1 + i * kPointIntervalMs);
     }
-    strip_ = Render(shown, ink_, kStripWidth, kStripHeight, path);
+    strip_ = Render(shown, ink_, StripWidth(), StripHeight(), path);
     update();
 }
 
 void BrushStrokeThumbnail::paintEvent(QPaintEvent*) {
     QPainter p(this);
     const int h = height() - kLabelHeight;
-    const double dab_scale = std::min<double>(1, static_cast<double>(h) / kDabSide);
-    const QRectF dab_rect(0, 0, kDabSide * dab_scale, kDabSide * dab_scale);
+    const double dab_scale = std::min<double>(1, static_cast<double>(h) / DabSide());
+    const QRectF dab_rect(0, 0, DabSide() * dab_scale, DabSide() * dab_scale);
     const double strip_w = std::max<double>(0, width() - dab_rect.width() - kGap);
-    const double strip_scale = std::min(strip_w / kStripWidth, static_cast<double>(h) / kStripHeight);
-    const QRectF strip_rect(dab_rect.right() + kGap, 0, kStripWidth * strip_scale, kStripHeight * strip_scale);
+    const double strip_scale = std::min(strip_w / StripWidth(), static_cast<double>(h) / StripHeight());
+    const QRectF strip_rect(dab_rect.right() + kGap, 0, StripWidth() * strip_scale, StripHeight() * strip_scale);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     p.drawImage(dab_rect, dab_);
     p.drawImage(strip_rect, strip_);
@@ -135,10 +161,11 @@ void BrushStrokeThumbnail::paintEvent(QPaintEvent*) {
     p.drawRect(dab_rect);
     p.drawRect(strip_rect);
     p.setPen(kText);
-    const QString note = (shown_size_ < params_.size)
+    const QString note = !caption_.isEmpty() ? caption_ : (shown_size_ < params_.size)
         ? tr("Tamanho real %1 px (miniatura em %2 px)").arg(params_.size, 0, 'f', 0).arg(shown_size_, 0, 'f', 0)
         : tr("Tamanho %1 px").arg(params_.size, 0, 'f', 0);
-    p.drawText(QRectF(0, h, width(), kLabelHeight), Qt::AlignLeft | Qt::AlignVCenter, note);
+    p.drawText(QRectF(0, h, width(), kLabelHeight), Qt::AlignLeft | Qt::AlignVCenter,
+               p.fontMetrics().elidedText(note, Qt::ElideRight, width()));
 }
 
 } // namespace Draw

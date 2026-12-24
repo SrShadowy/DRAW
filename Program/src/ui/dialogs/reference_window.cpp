@@ -93,8 +93,9 @@ QList<QImage> ImagesFromMime(const QMimeData* mime) {
         const QImage image = qvariant_cast<QImage>(mime->imageData());
         if (!image.isNull()) {
             images.append(image);
+            return images;
         }
-        return images;
+        // Anunciou imagem e não entregou (alguns programas de origem): valem os arquivos, se vieram.
     }
     if (mime->hasUrls()) {
         for (const QUrl& url : mime->urls()) {
@@ -168,9 +169,9 @@ void reference_window::PasteFromClipboard()
     AddImages(ImagesFromMime(QGuiApplication::clipboard()->mimeData()));
 }
 
-void reference_window::DropMimeData(const QMimeData *mime)
+void reference_window::DropMimeData(const QMimeData *mime, const QPointF &view_pos)
 {
-    AddImages(ImagesFromMime(mime));
+    AddImages(ImagesFromMime(mime), BoardPointAt(view_pos));
 }
 
 void reference_window::SetImage(const QImage &image)
@@ -190,12 +191,12 @@ void reference_window::SetImage(const QImage &image)
     update();
 }
 
-void reference_window::AddImage(const QImage &image)
+void reference_window::AddImage(const QImage &image, std::optional<QPointF> at)
 {
     if (image.isNull()) {
         return;
     }
-    const auto index = board_.Add(image, PlacementForNewImage());
+    const auto index = board_.Add(image, at ? *at : PlacementForNewImage());
     if (!index) {
         return;
     }
@@ -204,7 +205,7 @@ void reference_window::AddImage(const QImage &image)
     update();
 }
 
-void reference_window::AddImages(const QList<QImage> &images)
+void reference_window::AddImages(const QList<QImage> &images, std::optional<QPointF> at)
 {
     QList<QImage> valid;
     for (const QImage& image : images) {
@@ -216,7 +217,7 @@ void reference_window::AddImages(const QList<QImage> &images)
         return;
     }
     if (valid.size() == 1) {
-        AddImage(valid.first());
+        AddImage(valid.first(), at);
         return;
     }
 
@@ -225,7 +226,7 @@ void reference_window::AddImages(const QList<QImage> &images)
     for (const QImage& image : valid) {
         total += static_cast<double>(image.width()) + kImageGap;
     }
-    const QPointF center = BoardPointAt(ViewCenter());
+    const QPointF center = at ? *at : BoardPointAt(ViewCenter());
     double x = center.x() - total / 2;
     int last = -1;
     for (const QImage& image : valid) {

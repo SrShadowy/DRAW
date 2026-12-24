@@ -9,6 +9,8 @@
 #include "../src/brush/brush_preset_json.hpp"
 #include "../src/brush/brush_tip.hpp"
 
+#include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -16,6 +18,7 @@
 #include <iostream>
 #include <random>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace Draw;
@@ -263,6 +266,91 @@ void TestMigration() {
     fs::remove_all(broken);
 }
 
+// Posição, dentro do arquivo, do primeiro byte comprimido da ponta (depois da tag e do cabeçalho).
+std::size_t TipPayloadAt(const std::vector<uint8_t>& bytes) {
+    const std::string tag = "TIP0";
+    const auto at = std::search(bytes.begin(), bytes.end(), tag.begin(), tag.end());
+    assert(at != bytes.end());
+    return static_cast<std::size_t>(at - bytes.begin()) + 16;
+}
+
+void BreakTipPixels(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    const std::size_t at = TipPayloadAt(bytes);
+    for (std::size_t i = 0; i < 6; ++i) {
+        bytes[at + i] ^= 0xFF;
+    }
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+}
+
+void TestMasksOpenOnlyWhenUsed() {
+    std::cout << "[11] abrir a biblioteca nao abre as mascaras; usar abre, com os mesmos pixels\n";
+    const fs::path store = TempDir("draw_store_lazy") / kBrushStoreFolder;
+    const std::vector<BrushPreset> set = SampleSet();
+    assert(SaveBrushStore(store.string(), set));
+    std::vector<BrushPreset> loaded;
+    LoadBrushStore(store.string(), loaded);
+    const auto deferred = [&](const BrushPreset& p) {
+        return p.params.custom_tip->IsDeferred() && p.params.texture->IsDeferred() &&
+               p.params.tip_frames[1]->IsDeferred();
+    };
+    for (const BrushPreset& p : loaded) {
+        assert(deferred(p) && p.params.custom_tip->Width() == 5 && p.params.custom_tip->Height() == 7);
+        assert(p.params.custom_tip->MemoryBytes() == 35);
+    }
+
+    std::cout << "[12] gravar logo depois de abrir nao reescreve nem abre nada; mudar um grava so ele\n";
+    BrushStoreReport report;
+    assert(SaveBrushStore(store.string(), loaded, &report));
+    assert(report.written == 0 && report.unchanged == 3);
+    loaded[0].params.size += 1;
+    assert(SaveBrushStore(store.string(), loaded, &report));
+    assert(report.written == 1 && report.unchanged == 2);
+    assert(deferred(loaded[1]) && deferred(loaded[2]));
+    std::vector<BrushPreset> expected = set;
+    expected[1].params.size += 1;
+    AssertSameAsSaved(expected, loaded);   // abre todas
+
+    std::cout << "[13] varias threads na primeira vez veem a mesma mascara\n";
+    std::vector<BrushPreset> shared;
+    LoadBrushStore(store.string(), shared);
+    std::vector<std::thread> threads;
+    std::atomic<int> right{0};
+    for (int t = 0; t < 8; ++t) {
+        threads.emplace_back([&] {
+            const std::vector<uint8_t>& mask = shared[1].params.custom_tip->Mask();
+            right += mask.size() == 35 && mask[0] == 150 && shared[1].params.custom_tip->Sample(0, 0) > 0.5 ? 1 : 0;
+        });
+    }
+    for (std::thread& thread : threads) {
+        thread.join();
+    }
+    assert(right == 8);
+
+    std::cout << "[14] pixels estragados: vem do .bak; sem .bak fica vazia e nao grava por cima\n";
+    const fs::path with_backup = store / "user_a.drawbrush";   // mudou no [12]: tem .bak
+    const fs::path alone = store / "user_a_2.drawbrush";
+    assert(fs::exists(with_backup.string() + kBrushBackupSuffix));
+    fs::remove(alone.string() + kBrushBackupSuffix);
+    BreakTipPixels(with_backup);
+    BreakTipPixels(alone);
+    std::vector<BrushPreset> broken;
+    LoadBrushStore(store.string(), broken, &report);
+    assert(broken.size() == 3);
+    assert(broken[0].params.custom_tip->Mask() == set[1].params.custom_tip->Mask());
+    assert(!broken[0].params.custom_tip->FailedToOpen());
+    assert(broken[2].params.custom_tip->Mask() == std::vector<uint8_t>(35, 0));
+    assert(broken[2].params.custom_tip->FailedToOpen());
+    const auto size_before = fs::file_size(alone);
+    broken[2].params.size += 1;
+    assert(!SaveBrushStore(store.string(), broken, &report) && report.failed == 1);
+    assert(fs::file_size(alone) == size_before);
+    fs::remove_all(store.parent_path());
+}
+
 } // namespace
 
 int main(int /*argc*/, char** /*argv*/) {
@@ -270,6 +358,7 @@ int main(int /*argc*/, char** /*argv*/) {
     TestCorruptAndCrash();
     TestOrderIsUntrusted();
     TestMigration();
+    TestMasksOpenOnlyWhenUsed();
     std::cout << "BrushStore: OK\n";
     return 0;
 }

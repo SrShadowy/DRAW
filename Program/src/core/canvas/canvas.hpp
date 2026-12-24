@@ -7,6 +7,7 @@
 #include <vector>
 #include <memory>
 #include <unordered_map>
+#include <utility>
 
 namespace Draw {
 
@@ -16,6 +17,16 @@ enum class CanvasAnchor : uint8_t {
     TopLeft = 0,
     Center
 };
+
+// Quanto o desenho anda (x, y) quando a folha muda de tamanho com esta âncora.
+[[nodiscard]] constexpr std::pair<int32_t, int32_t> CanvasResizeShift(int32_t old_width, int32_t old_height,
+                                                                      int32_t new_width, int32_t new_height,
+                                                                      CanvasAnchor anchor) noexcept {
+    if (anchor != CanvasAnchor::Center) {
+        return {0, 0};
+    }
+    return {(new_width - old_width) / 2, (new_height - old_height) / 2};
+}
 
 // Giro ou espelho do documento inteiro (F51). Não é a vista: os pixels mudam de lugar.
 enum class CanvasOrientation : uint8_t {

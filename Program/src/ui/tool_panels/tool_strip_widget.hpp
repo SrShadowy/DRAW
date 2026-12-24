@@ -59,6 +59,8 @@ public:
     void RefreshFavorites();
     // Botão direito ou arrastar para fora. Devolve false se o id não era favorito.
     bool RemoveFavorite(const QString& preset_id);
+    // Põe o atalho na posição da lista (fim quando `insert_at` < 0). false = nada mudou.
+    bool PlaceFavorite(const QString& preset_id, int insert_at);
     // Marca o atalho do pincel escolhido (o mesmo destaque do botão da categoria).
     void SetActivePresetId(const QString& preset_id);
 
@@ -129,8 +131,6 @@ private:
     [[nodiscard]] int InsertionIndexAt(const QPoint& pos) const noexcept;
     [[nodiscard]] int EntryIndex(const ToolStripEntry& entry) const noexcept;
     bool MoveEntry(int from, int to);
-    // Põe o atalho na posição da lista (fim quando `insert_at` < 0). false = nada mudou.
-    bool PlaceFavorite(const QString& preset_id, int insert_at);
     void AfterEntriesChanged();
 };
 

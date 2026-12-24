@@ -171,6 +171,8 @@ void StartMain::ApplyUserSettings() {
     // F23b: opcoes do balde salvas valem no painel e no canvas desde a abertura.
     tool_panel_widget_->SetBucketOptions(s.bucket);
     tool_panel_widget_->SetWandOptions(s.wand);   // F23f
+    tool_panel_widget_->SetBrushPreviewShown(s.display.brush_preview);   // F40c
+    tool_panel_widget_->SetRecentPresets(s.recent_brushes);               // F40b
     if (canvas_widget_) {
         canvas_widget_->SetBucketOptions(s.bucket);
         canvas_widget_->SetWandOptions(s.wand);
@@ -180,6 +182,7 @@ void StartMain::ApplyUserSettings() {
         emit maskViewChanged(Draw::MaskView::Tint, s.display.mask_tint);
     }
     color_wheel_widget_->SetShape(s.color_picker.wheel_shape);   // F43
+    color_wheel_widget_->SetLoupeEnabled(s.color_picker.loupe);
 }
 
 void StartMain::BindMenuShortcut(Draw::ShortcutAction action, QAction* qaction) {

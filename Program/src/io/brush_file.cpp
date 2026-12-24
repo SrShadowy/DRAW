@@ -3,9 +3,12 @@
 #include "chunk_tags.hpp"
 #include "../brush/brush_preset_json.hpp"
 #include "../brush/brush_tip.hpp"
+#include "../core/base/content_hash.hpp"
+#include "../core/base/logger.hpp"
 
 #include <zlib.h>
 #include <cstring>
+#include <functional>
 #include <fstream>
 #include <utility>
 #include <vector>
@@ -53,6 +56,10 @@ bool AppendMaskChunk(std::vector<uint8_t>& out, uint32_t tag, const BrushTip& ti
     if (width > kBrushFileMaxMaskSide || height > kBrushFileMaxMaskSide) {
         return false;
     }
+    const std::vector<uint8_t>& mask = tip.Mask();
+    if (tip.FailedToOpen()) {
+        return false;   // o arquivo de onde ela veio é melhor que uma máscara vazia
+    }
     const uLong raw_bytes = static_cast<uLong>(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
     const uLong bound_bytes = compressBound(raw_bytes);
     std::vector<uint8_t> payload;
@@ -63,7 +70,7 @@ bool AppendMaskChunk(std::vector<uint8_t>& out, uint32_t tag, const BrushTip& ti
 
     uLongf comp_len = bound_bytes;
     const int z_res = compress2(payload.data() + kMaskHeaderBytes, &comp_len,
-                                reinterpret_cast<const Bytef*>(tip.Mask().data()), raw_bytes,
+                                reinterpret_cast<const Bytef*>(mask.data()), raw_bytes,
                                 zlib_level);
     if (z_res != Z_OK) {
         return false;
@@ -73,8 +80,45 @@ bool AppendMaskChunk(std::vector<uint8_t>& out, uint32_t tag, const BrushTip& ti
     return true;
 }
 
-// Payload do chunk -> máscara. Nulo = chunk corrompido (o arquivo inteiro é recusado).
-std::shared_ptr<BrushTip> ReadMaskChunk(const std::vector<uint8_t>& payload) {
+// Os pixels da máscara, ou vazio se a compressão está estragada. O cabeçalho já foi conferido.
+std::vector<uint8_t> InflateMask(const std::vector<uint8_t>& payload, std::size_t raw) {
+    std::vector<uint8_t> mask(raw);
+    uLongf out_len = static_cast<uLongf>(raw);
+    const int z_res = uncompress(mask.data(), &out_len, payload.data() + kMaskHeaderBytes,
+                                 static_cast<uLong>(payload.size() - kMaskHeaderBytes));
+    if (z_res != Z_OK || out_len != raw) {
+        return {};
+    }
+    return mask;
+}
+
+// A mesma máscara (a ponta, a textura ou o quadro `frame`) num pincel já lido.
+std::shared_ptr<BrushTip> MaskOf(const BrushPreset& preset, uint32_t tag, std::size_t frame) {
+    if (tag == kTipChunk) {
+        return preset.params.custom_tip;
+    }
+    if (tag == kTextureChunk) {
+        return preset.params.texture;
+    }
+    return frame < preset.params.tip_frames.size() ? preset.params.tip_frames[frame] : nullptr;
+}
+
+std::vector<uint8_t> MaskFromBackup(const std::string& backup_path, uint32_t tag, std::size_t frame) {
+    BrushPreset backup;
+    if (!backup_path.empty() && LoadBrushFile(backup_path, backup)) {
+        if (const std::shared_ptr<BrushTip> mask = MaskOf(backup, tag, frame)) {
+            LOG_WARN("BrushFile", "Máscara de pincel ilegível; usada a de {}", backup_path);
+            return mask->Mask();
+        }
+    }
+    LOG_WARN("BrushFile", "Máscara de pincel ilegível e sem cópia ({})", backup_path);
+    return {};
+}
+
+// Payload do chunk -> máscara. Nulo = chunk corrompido (o arquivo inteiro é recusado). `frame` é o
+// número do quadro, para achar o mesmo no .bak.
+std::shared_ptr<BrushTip> ReadMaskChunk(std::vector<uint8_t> payload, const BrushMaskLoading& masks, uint32_t tag,
+                                        std::size_t frame) {
     if (payload.size() <= kMaskHeaderBytes) {
         return nullptr;
     }
@@ -84,11 +128,18 @@ std::shared_ptr<BrushTip> ReadMaskChunk(const std::vector<uint8_t>& payload) {
         return nullptr;
     }
     const std::size_t raw = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
-    std::vector<uint8_t> mask(raw);
-    uLongf out_len = static_cast<uLongf>(raw);
-    const int z_res = uncompress(mask.data(), &out_len, payload.data() + kMaskHeaderBytes,
-                                 static_cast<uLong>(payload.size() - kMaskHeaderBytes));
-    if (z_res != Z_OK || out_len != raw) {
+    if (masks.when == BrushMaskLoading::When::WhenUsed) {
+        uint64_t key = kContentHashStart;
+        HashContent(key, payload.data(), payload.size());
+        return BrushTip::FromDeferred(
+            static_cast<int>(width), static_cast<int>(height), key,
+            [payload = std::move(payload), raw, tag, frame, backup = masks.backup_path] {
+                std::vector<uint8_t> mask = InflateMask(payload, raw);
+                return mask.empty() ? MaskFromBackup(backup, tag, frame) : mask;
+            });
+    }
+    std::vector<uint8_t> mask = InflateMask(payload, raw);
+    if (mask.empty()) {
         return nullptr;
     }
     return BrushTip::FromMask(static_cast<int>(width), static_cast<int>(height), std::move(mask));
@@ -155,7 +206,7 @@ bool SaveBrushFile(const std::string& file_path, const BrushPreset& preset) {
     return BrushFileBytes(preset, bytes) && WriteBrushFileBytes(file_path, bytes);
 }
 
-bool LoadBrushFile(const std::string& file_path, BrushPreset& out_preset) {
+bool LoadBrushFile(const std::string& file_path, BrushPreset& out_preset, const BrushMaskLoading& masks) {
     std::ifstream in(file_path, std::ios::binary | std::ios::ate);
     if (!in.is_open()) {
         return false;
@@ -169,10 +220,11 @@ bool LoadBrushFile(const std::string& file_path, BrushPreset& out_preset) {
     if (!in.read(reinterpret_cast<char*>(bytes.data()), size)) {
         return false;
     }
-    return ParseBrushFileBytes(bytes.data(), bytes.size(), out_preset);
+    return ParseBrushFileBytes(bytes.data(), bytes.size(), out_preset, masks);
 }
 
-bool ParseBrushFileBytes(const uint8_t* data, std::size_t size, BrushPreset& out_preset) {
+bool ParseBrushFileBytes(const uint8_t* data, std::size_t size, BrushPreset& out_preset,
+                         const BrushMaskLoading& masks) {
     constexpr std::size_t kHeaderBytes = sizeof(kBrushFileMagic) + sizeof(uint32_t);
     if (data == nullptr || size < kHeaderBytes ||
         std::memcmp(data, kBrushFileMagic, sizeof(kBrushFileMagic)) != 0) {
@@ -200,7 +252,7 @@ bool ParseBrushFileBytes(const uint8_t* data, std::size_t size, BrushPreset& out
         if (chunk_size > kMaxChunkBytes || chunk_size > size - pos) {
             return false;
         }
-        const std::vector<uint8_t> payload(data + pos, data + pos + chunk_size);
+        std::vector<uint8_t> payload(data + pos, data + pos + chunk_size);
         pos += chunk_size;
 
         if (tag == kMetaChunk) {
@@ -211,7 +263,7 @@ bool ParseBrushFileBytes(const uint8_t* data, std::size_t size, BrushPreset& out
                 icon_image = payload;   // acima do teto num arquivo não confiável: ignorada
             }
         } else if (tag == kTipChunk || tag == kFrameChunk || tag == kTextureChunk) {
-            std::shared_ptr<BrushTip> mask = ReadMaskChunk(payload);
+            std::shared_ptr<BrushTip> mask = ReadMaskChunk(std::move(payload), masks, tag, frames.size());
             if (!mask) {
                 return false;
             }

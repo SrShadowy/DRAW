@@ -22,6 +22,10 @@ ColorWheelWidget::ColorWheelWidget(QWidget* parent)
     SetColor(primary_color_);
 }
 
+ColorWheelWidget::~ColorWheelWidget() {
+    delete loupe_;
+}
+
 void ColorWheelWidget::resizeEvent(QResizeEvent* event) {
     QWidget::resizeEvent(event);
     PlaceHeaderWidgets();
@@ -32,10 +36,7 @@ void ColorWheelWidget::SyncHexDisplay() {
         return;
     }
     Color32 c = CurrentColor();
-    hex_input_->setText(QString("#%1%2%3")
-        .arg(c.r, 2, 16, QChar('0'))
-        .arg(c.g, 2, 16, QChar('0'))
-        .arg(c.b, 2, 16, QChar('0')).toUpper());
+    hex_input_->setText(ColorHexText(c));
 }
 
 void ColorWheelWidget::OnHexEdited(const QString& text) {
@@ -173,6 +174,7 @@ void ColorWheelWidget::mousePressEvent(QMouseEvent* event) {
     }
 
     drag_target_ = HitTest(pos);
+    color_before_drag_ = is_secondary_active_ ? secondary_color_ : primary_color_;
     UpdateFromMouse(pos);
 }
 
@@ -183,20 +185,8 @@ void ColorWheelWidget::mouseMoveEvent(QMouseEvent* event) {
 void ColorWheelWidget::mouseReleaseEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) {
         drag_target_ = ColorWheelDragTarget::None;
+        HideLoupe();
     }
-}
-
-void ColorWheelWidget::UpdateHueFromMouse(const QPointF& pos) {
-    hue_ = static_cast<float>(ColorWheelGeometry::AngleDeg(ShapeLayout().center, pos));
-    RegenerateSvCache();
-    UpdateCurrentColor();
-}
-
-void ColorWheelWidget::UpdateSvFromMouse(const QPointF& pos) {
-    QRectF sv_rect = ShapeLayout().sv_rect;
-    sat_ = std::clamp(static_cast<float>((pos.x() - sv_rect.left()) / sv_rect.width()), 0.0f, 1.0f);
-    val_ = std::clamp(static_cast<float>(1.0f - (pos.y() - sv_rect.top()) / sv_rect.height()), 0.0f, 1.0f);
-    UpdateCurrentColor();
 }
 
 void ColorWheelWidget::UpdateCurrentColor() {

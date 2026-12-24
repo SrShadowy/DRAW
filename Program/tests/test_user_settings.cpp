@@ -66,8 +66,12 @@ void TestRoundTrip() {
     in.display.gpu_view = true;
     in.display.gpu_stamp = true;
     in.display.mask_tint = false;
+    in.display.brush_preview = false;
     in.gpu_device.device_id = "pci-0000_03_00_0";
+    in.recent_brushes.paths = {"builtin_oil", "meu_pincel"};
+    in.recent_files.paths = {"/a/desenho.draw"};   // mesmo formato, outro anexo: não se misturam
     in.color_picker.wheel_shape = ColorWheelShape::Disc;
+    in.color_picker.loupe = false;
     in.input.use_wintab = true;   // F59: opção de leitura da mesa
     in.input.stroke_queue = false;   // fila do traço pesado desligada (o padrão é ligada)
     in.input.stroke_worker = true;   // pincelada em segundo plano (experimental; o padrão é desligada)
@@ -86,7 +90,9 @@ void TestRoundTrip() {
     assert(out.display.gpu_view == in.display.gpu_view);
     assert(out.display.gpu_stamp == in.display.gpu_stamp);
     assert(out.display.mask_tint == in.display.mask_tint);
+    assert(out.display.brush_preview == in.display.brush_preview);
     assert(out.gpu_device.device_id == in.gpu_device.device_id);
+    assert(out.recent_brushes == in.recent_brushes && out.recent_files == in.recent_files);
     assert(out.color_picker == in.color_picker);
     assert(out.input.use_wintab == in.input.use_wintab);
     assert(out.input.stroke_queue == in.input.stroke_queue);
@@ -113,6 +119,7 @@ void TestDefaultsWhenMissing() {
     assert(defaults.display.gpu_stamp == (kDefaultGpuStamp != 0));
     assert(defaults.gpu_device.device_id.empty());
     assert(defaults.color_picker.wheel_shape == kDefaultColorWheelShape);
+    assert(defaults.color_picker.loupe);
 }
 
 // Teste 3 — Sanitize traz para a faixa (nao descarta o arquivo) e trunca textos.

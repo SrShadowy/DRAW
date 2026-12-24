@@ -4,10 +4,10 @@
 #include "../brush/brush_preset_json.hpp"
 #include "../brush/brush_tip.hpp"
 #include "../brush/mini_json.hpp"
+#include "../core/base/content_hash.hpp"
 #include "../core/base/logger.hpp"
 
 #include <algorithm>
-#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -114,36 +114,23 @@ std::vector<std::string> ReadOrderFile(const fs::path& store) {
     return names;
 }
 
-constexpr uint64_t kFnvOffsetBasis = 14695981039346656037ULL;
-constexpr uint64_t kFnvPrime = 1099511628211ULL;
 constexpr std::size_t kMaxCachedBrushStamps = 2048;
-
-void HashBytes(uint64_t& h, const void* data, std::size_t len) noexcept {
-    const auto* p = static_cast<const uint8_t*>(data);
-    std::size_t i = 0;
-    for (; i + sizeof(uint64_t) <= len; i += sizeof(uint64_t)) {
-        uint64_t word = 0;
-        std::memcpy(&word, p + i, sizeof(uint64_t));
-        h ^= word;
-        h *= kFnvPrime;
-    }
-    for (; i < len; ++i) {
-        h ^= p[i];
-        h *= kFnvPrime;
-    }
-}
 
 void HashTip(uint64_t& h, const std::shared_ptr<BrushTip>& tip) noexcept {
     if (!tip) {
         const uint8_t absent = 0;
-        HashBytes(h, &absent, 1);
+        HashContent(h, &absent, 1);
         return;
     }
     const int dims[2] = {tip->Width(), tip->Height()};
-    HashBytes(h, dims, sizeof(dims));
+    HashContent(h, dims, sizeof(dims));
+    if (const uint64_t key = tip->ContentKey(); key != 0) {
+        HashContent(h, &key, sizeof(key));   // sem abrir a máscara
+        return;
+    }
     const auto& mask = tip->Mask();
     if (!mask.empty()) {
-        HashBytes(h, mask.data(), mask.size());
+        HashContent(h, mask.data(), mask.size());
     }
 }
 
@@ -155,13 +142,13 @@ uint64_t ComputePresetContentHash(const BrushPreset& preset) {
     copy.texture_path.clear();
 
     const std::string meta = BrushPresetsJson({copy});
-    uint64_t h = kFnvOffsetBasis;
-    HashBytes(h, meta.data(), meta.size());
+    uint64_t h = kContentHashStart;
+    HashContent(h, meta.data(), meta.size());
     // F34b: a imagem do ícone não vai no META, mas mudá-la precisa regravar o `.drawbrush`.
-    HashBytes(h, copy.icon_image.data(), copy.icon_image.size());
+    HashContent(h, copy.icon_image.data(), copy.icon_image.size());
     HashTip(h, copy.params.custom_tip);
     const std::size_t frame_count = std::min<std::size_t>(copy.params.tip_frames.size(), kBrushFileMaxFrames);
-    HashBytes(h, &frame_count, sizeof(frame_count));
+    HashContent(h, &frame_count, sizeof(frame_count));
     for (std::size_t i = 0; i < frame_count; ++i) {
         HashTip(h, copy.params.tip_frames[i]);
     }
@@ -261,12 +248,14 @@ void RemoveDroppedBrushes(const fs::path& store, const std::set<std::string>& ke
     }
 }
 
-// Lê um pincel; ilegível -> tenta o .bak; sem cura -> renomeia para .corrupt.
+// Lê um pincel, sem abrir as máscaras (só quando ele for usado ou desenhado); ilegível -> tenta o .bak; sem cura -> renomeia para .corrupt.
 bool LoadOneBrush(const fs::path& path, BrushPreset& out) {
-    if (LoadBrushFile(path.string(), out)) {
+    const std::string backup = path.string() + kBrushBackupSuffix;
+    if (LoadBrushFile(path.string(), out, {BrushMaskLoading::When::WhenUsed, backup})) {
+        // O disco já tem exatamente isto: a primeira gravação não precisa montar o pincel para saber.
+        UpdateCachedBrushStamp(path, ComputePresetContentHash(out));
         return true;
     }
-    const std::string backup = path.string() + kBrushBackupSuffix;
     if (LoadBrushFile(backup, out)) {
         LOG_WARN("BrushStore", "Pincel {} ilegível; usado o .bak", path.filename().string());
         return true;

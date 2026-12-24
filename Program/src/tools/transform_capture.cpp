@@ -75,7 +75,7 @@ QImage CaptureAndClearGridRegion(SparseGrid& grid,
     const int32_t rx1 = rx0 + sw;
     const int32_t ry1 = ry0 + sh;
 
-    QImage captured(sw, sh, QImage::Format_ARGB32_Premultiplied);
+    QImage captured(sw, sh, kCaptureFormat);
     captured.fill(Qt::transparent);
 
     const bool has_selection = (selection != nullptr && selection->HasSelection());
@@ -208,7 +208,7 @@ QImage ComposeLayersPreview(const Canvas& canvas,
     const int32_t rx1 = rx0 + sw;
     const int32_t ry1 = ry0 + sh;
 
-    QImage preview(sw, sh, QImage::Format_ARGB32_Premultiplied);
+    QImage preview(sw, sh, kCaptureFormat);
     preview.fill(Qt::transparent);
 
     const bool has_selection = (selection != nullptr && selection->HasSelection());

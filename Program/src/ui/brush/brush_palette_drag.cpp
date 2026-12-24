@@ -55,7 +55,8 @@ void BrushPaletteWidget::MovePresetToCategory(const QString& preset_id, ToolCate
 void BrushPaletteWidget::OnPresetDropped(const QString& preset_id,
                                          int target_idx,
                                          bool insert_before) {
-    if (preset_id.isEmpty() || target_idx < 0) {
+    // Nas listas (favoritos, recentes) a ordem não é a da paleta: soltar não reordena.
+    if (preset_id.isEmpty() || target_idx < 0 || ShownList() != List::Topic) {
         return;
     }
     auto& manager = BrushManager::Instance();

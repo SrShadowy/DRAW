@@ -5,8 +5,10 @@
 #include "../common/ui_icons.hpp"
 #include <QActionGroup>
 #include <QContextMenuEvent>
+#include <QHelpEvent>
 #include <QMenu>
 #include <QToolButton>
+#include <QToolTip>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -38,6 +40,9 @@ constexpr int kShapeButtonIconPx = 10;
 // Folga para pegar o anel e as outras partes com a caneta.
 constexpr double kRingGrabSlackPx = 3;
 constexpr double kAreaGrabSlackPx = 2;
+// Dica de cor: vale a até esta distância do ponto.
+constexpr int kHintReachPx = 3;
+constexpr double kPercent = 100;
 
 [[nodiscard]] double Distance(const QPointF& a, const QPointF& b) noexcept {
     return std::hypot(a.x() - b.x(), a.y() - b.y());
@@ -59,6 +64,12 @@ void ColorWheelWidget::SetupShapeMenu() {
         });
     }
 
+    shape_menu_->addSeparator();
+    loupe_action_ = shape_menu_->addAction(QStringLiteral("Lupa ao escolher a cor"));
+    loupe_action_->setCheckable(true);
+    loupe_action_->setChecked(loupe_enabled_);
+    connect(loupe_action_, &QAction::toggled, this, &ColorWheelWidget::SetLoupeEnabled);
+
     shape_button_ = new QToolButton(this);
     shape_button_->setIcon(UiIcons::Triangle(Qt::DownArrow, kShapeButtonIconPx));
     shape_button_->setAutoRaise(true);
@@ -72,7 +83,9 @@ void ColorWheelWidget::SetupShapeMenu() {
 
 void ColorWheelWidget::SyncShapeMenu() {
     for (QAction* action : shape_menu_->actions()) {
-        action->setChecked(action->data().toInt() == static_cast<int>(shape_));
+        if (action->data().isValid()) {   // a lupa e o separador não são formatos
+            action->setChecked(action->data().toInt() == static_cast<int>(shape_));
+        }
     }
 }
 
@@ -98,6 +111,7 @@ void ColorWheelWidget::SetShape(ColorWheelShape shape) {
     }
     shape_ = shape;
     drag_target_ = ColorWheelDragTarget::None;
+    HideLoupe();
     SyncShapeMenu();
     update();
     emit shapeChanged(shape_);
@@ -155,56 +169,113 @@ ColorWheelDragTarget ColorWheelWidget::HitTest(const QPointF& pos) const noexcep
     return ColorWheelDragTarget::None;
 }
 
-void ColorWheelWidget::UpdateFromMouse(const QPointF& pos) {
-    switch (drag_target_) {
+ColorWheelGeometry::Hsv ColorWheelWidget::HsvAt(ColorWheelDragTarget target, const QPointF& pos) const noexcept {
+    const ColorWheelGeometry::Layout layout = ShapeLayout();
+    ColorWheelGeometry::Hsv at = CurrentHsv();
+    switch (target) {
         case ColorWheelDragTarget::None:
             break;
         case ColorWheelDragTarget::HueRing:
-            UpdateHueFromMouse(pos);
+            at.hue_deg = ColorWheelGeometry::AngleDeg(layout.center, pos);
             break;
-        case ColorWheelDragTarget::SvSquare:
-            UpdateSvFromMouse(pos);
+        case ColorWheelDragTarget::SvSquare: {
+            const QRectF& area = layout.sv_rect;
+            at.sat = std::clamp((pos.x() - area.left()) / area.width(), double{0}, double{1});
+            at.val = std::clamp(1 - (pos.y() - area.top()) / area.height(), double{0}, double{1});
             break;
+        }
         case ColorWheelDragTarget::Triangle:
-            UpdateTriangleFromMouse(pos);
+            ColorWheelGeometry::TriangleSatVal(layout.triangle, pos, sat_, at.sat, at.val);
             break;
         case ColorWheelDragTarget::Disc:
-            UpdateDiscFromMouse(pos);
+            ColorWheelGeometry::DiscHueSat(layout.disc_center, layout.disc_radius, pos, hue_, at.hue_deg, at.sat);
             break;
-        case ColorWheelDragTarget::SideBar:
-            UpdateSideBarFromMouse(pos);
+        case ColorWheelDragTarget::SideBar: {
+            const double fraction = ColorWheelGeometry::BarFraction(layout.side_bar, pos);
+            if (shape_ == ColorWheelShape::Square) {
+                at.hue_deg = ColorWheelGeometry::HueFromFraction(fraction);
+            } else {
+                at.val = 1 - fraction;
+            }
             break;
+        }
     }
+    return at;
 }
 
-void ColorWheelWidget::UpdateTriangleFromMouse(const QPointF& pos) {
-    double sat = sat_;
-    double val = val_;
-    ColorWheelGeometry::TriangleSatVal(ShapeLayout().triangle, pos, sat_, sat, val);
-    sat_ = static_cast<float>(sat);
-    val_ = static_cast<float>(val);
+void ColorWheelWidget::UpdateFromMouse(const QPointF& pos) {
+    if (drag_target_ == ColorWheelDragTarget::None) {
+        return;
+    }
+    const ColorWheelGeometry::Hsv at = HsvAt(drag_target_, pos);
+    hue_ = static_cast<float>(at.hue_deg);
+    sat_ = static_cast<float>(at.sat);
+    val_ = static_cast<float>(at.val);
     UpdateCurrentColor();
+    if (!loupe_enabled_) {
+        return;
+    }
+    if (!loupe_) {
+        loupe_ = new ColorLoupe();
+    }
+    loupe_->ShowFor(*this, pos, color_before_drag_, CurrentColor());
 }
 
-void ColorWheelWidget::UpdateDiscFromMouse(const QPointF& pos) {
-    const ColorWheelGeometry::Layout layout = ShapeLayout();
-    double hue = hue_;
-    double sat = sat_;
-    ColorWheelGeometry::DiscHueSat(layout.disc_center, layout.disc_radius, pos, hue_, hue, sat);
-    hue_ = static_cast<float>(hue);
-    sat_ = static_cast<float>(sat);
-    UpdateCurrentColor();
+QString ColorWheelWidget::ColorHintAt(const QPointF& pos) const {
+    const ColorWheelDragTarget target = HitTest(pos);
+    if (target == ColorWheelDragTarget::None) {
+        return {};
+    }
+    const ColorWheelGeometry::Hsv at = HsvAt(target, pos);
+    const QColor color = QColor::fromHsvF(static_cast<float>(at.hue_deg / ColorWheelGeometry::kFullTurnDeg),
+                                          static_cast<float>(at.sat), static_cast<float>(at.val));
+    return QStringLiteral("%1\nR %2  G %3  B %4\nH %5°  S %6%  V %7%")
+        .arg(color.name().toUpper())
+        .arg(color.red())
+        .arg(color.green())
+        .arg(color.blue())
+        .arg(std::lround(at.hue_deg))
+        .arg(std::lround(at.sat * kPercent))
+        .arg(std::lround(at.val * kPercent));
 }
 
-void ColorWheelWidget::UpdateSideBarFromMouse(const QPointF& pos) {
-    const double fraction = ColorWheelGeometry::BarFraction(ShapeLayout().side_bar, pos);
-    if (shape_ == ColorWheelShape::Square) {
-        hue_ = static_cast<float>(ColorWheelGeometry::HueFromFraction(fraction));
-        RegenerateSvCache();
+bool ColorWheelWidget::event(QEvent* event) {
+    if (event->type() != QEvent::ToolTip) {
+        return QWidget::event(event);
+    }
+    const auto* help = static_cast<QHelpEvent*>(event);
+    const QString hint = drag_target_ == ColorWheelDragTarget::None ? ColorHintAt(help->pos()) : QString();
+    if (hint.isEmpty()) {
+        QToolTip::hideText();
+        event->ignore();
     } else {
-        val_ = static_cast<float>(1 - fraction);
+        // Vale só em volta do ponto: andar com o ponteiro fecha a dica, que renasce com a outra cor.
+        const QRect around(help->pos() - QPoint(kHintReachPx, kHintReachPx),
+                           QSize(2 * kHintReachPx, 2 * kHintReachPx));
+        QToolTip::showText(help->globalPos(), hint, this, around);
     }
-    UpdateCurrentColor();
+    return true;
+}
+
+void ColorWheelWidget::hideEvent(QHideEvent* event) {
+    HideLoupe();   // a janela pode continuar aberta sem a roda (outra aba do painel)
+    QWidget::hideEvent(event);
+}
+
+void ColorWheelWidget::HideLoupe() {
+    if (loupe_) {
+        loupe_->hide();
+    }
+}
+
+void ColorWheelWidget::SetLoupeEnabled(bool enabled) {
+    loupe_action_->setChecked(enabled);
+    if (enabled == loupe_enabled_) {
+        return;
+    }
+    loupe_enabled_ = enabled;
+    HideLoupe();
+    emit loupeEnabledChanged(enabled);
 }
 
 } // namespace Draw

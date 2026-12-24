@@ -27,6 +27,10 @@ public:
         BrushStateStore* store,
         std::unordered_set<uint64_t>& loaded_keys);
 
+    // Os parâmetros com que este pincel viria se fosse escolhido, sem escolher nem guardar nada (F40c).
+    [[nodiscard]] static BrushParams PeekPreset(const BrushPreset& preset, const ToolPalette& palette,
+                                                const BrushStateStore* store);
+
     static void Persist(
         ToolPalette& palette,
         const std::string& active_preset_id,

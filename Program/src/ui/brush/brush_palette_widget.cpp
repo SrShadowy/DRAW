@@ -73,6 +73,8 @@ void BrushPaletteWidget::SetupUI() {
     SetupFilterBar(main_layout);
     scroll_area_->setWidget(grid_container_);
     main_layout->addWidget(scroll_area_);
+    SetupLists(main_layout);
+    SetupPreview(main_layout);
 
     BuildToolGrid();
 }
@@ -92,7 +94,10 @@ void BrushPaletteWidget::SetGridStretch(bool stretch) {
 
 void BrushPaletteWidget::UpdateHeaderTitle() {
     if (lbl_title_) {
-        lbl_title_->setText(GetCategoryTitle(current_category_));
+        const List list = ShownList();
+        lbl_title_->setText(list == List::Favorites ? QStringLiteral("Favoritos")
+                            : list == List::Recent  ? QStringLiteral("Usados recentemente")
+                                                    : GetCategoryTitle(current_category_));
     }
     if (btn_create_brush_) {
         btn_create_brush_->setVisible(current_category_ == ToolCategory::All ||
@@ -101,6 +106,7 @@ void BrushPaletteWidget::UpdateHeaderTitle() {
 }
 
 void BrushPaletteWidget::SetCategoryFilter(ToolCategory cat) {
+    LeaveList();   // o botão da barra mostra a sub-ferramenta dele
     if (current_category_ != cat) {
         current_category_ = cat;
         UpdateHeaderTitle();
@@ -126,6 +132,7 @@ void BrushPaletteWidget::SetCategoryFilter(ToolCategory cat) {
 void BrushPaletteWidget::SelectTool(ToolId id) {
     active_tool_id_ = id;
     active_preset_idx_ = -1;
+    LeaveList();
 
     ToolCategory cat = GetToolCategory(id);
     if (current_category_ != ToolCategory::All && current_category_ != cat) {
@@ -150,6 +157,14 @@ void BrushPaletteWidget::SelectPreset(int preset_idx) {
     active_tool_id_ = GetDefaultToolForCategory(preset->tool_category);
 
     const ToolCategory topic = preset->tool_category;
+    if (IsPresetVisible(preset_idx) && ShownList() != List::Topic) {
+        current_category_ = topic;   // a lista fica como está: não muda de ordem debaixo do ponteiro
+        UpdateSelectionStyles();
+        NotePresetUsed(*preset);
+        emit brushPresetSelected(*preset);
+        return;
+    }
+    LeaveList();
     if (current_category_ != ToolCategory::All && current_category_ != topic) {
         current_category_ = topic;
         UpdateHeaderTitle();
@@ -158,6 +173,7 @@ void BrushPaletteWidget::SelectPreset(int preset_idx) {
         UpdateSelectionStyles();
     }
 
+    NotePresetUsed(*preset);
     emit brushPresetSelected(*preset);
 }
 
@@ -308,6 +324,10 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
     menu.addAction("Exportar Pincéis Personalizados (.drawbrushes)...", this,
                    [this]() { ExportCustomBrushPackInteractive(this); });
 
+    QAction* show_preview = menu.addAction("Mostrar Prévia do Pincel", this, &BrushPaletteWidget::SetPreviewShown);
+    show_preview->setCheckable(true);
+    show_preview->setChecked(preview_shown_);
+
     if (preset_idx >= 0) {
         const auto* preset = BrushManager::Instance().GetPreset(preset_idx);
         if (preset) {
@@ -321,6 +341,8 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
                 SelectPreset(static_cast<int>(new_idx));
                 emit presetsChanged();
             });
+
+            AddFavoriteAction(menu, *preset);
 
             menu.addAction("Exportar Pincel (.drawbrush)...", this,
                            [this, preset]() { ExportBrushFileInteractive(this, *preset); });

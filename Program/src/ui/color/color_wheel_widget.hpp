@@ -4,9 +4,12 @@
 #include <QMouseEvent>
 #include <QImage>
 #include <QLineEdit>
+#include <QPointer>
 #include "../../core/base/types.hpp"
+#include "color_loupe.hpp"
 #include "color_wheel_geometry.hpp"
 
+class QAction;
 class QMenu;
 class QPainter;
 class QToolButton;
@@ -28,7 +31,7 @@ class ColorWheelWidget : public QWidget {
 
 public:
     explicit ColorWheelWidget(QWidget* parent = nullptr);
-    ~ColorWheelWidget() override = default;
+    ~ColorWheelWidget() override;
 
     [[nodiscard]] Color32 PrimaryColor() const noexcept { return primary_color_; }
     [[nodiscard]] Color32 SecondaryColor() const noexcept { return secondary_color_; }
@@ -56,11 +59,20 @@ public:
     // Onde as partes do formato atual ficam neste tamanho de widget.
     [[nodiscard]] ColorWheelGeometry::Layout ShapeLayout() const noexcept;
 
+    // F43e: lupa com a cor antiga e a nova ao arrastar. Ligada de fábrica; o botão direito desliga.
+    [[nodiscard]] bool LoupeEnabled() const noexcept { return loupe_enabled_; }
+    void SetLoupeEnabled(bool enabled);
+    // A dica de cor de um ponto: a cor que o clique ali daria ("" fora do formato).
+    [[nodiscard]] QString ColorHintAt(const QPointF& pos) const;
+
 signals:
     void colorChanged(Color32 new_color);
+    void loupeEnabledChanged(bool enabled);
     void shapeChanged(Draw::ColorWheelShape shape);
 
 protected:
+    bool event(QEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
@@ -95,15 +107,22 @@ private:
     ColorWheelShape shape_cache_shape_ = kDefaultColorWheelShape;
     float shape_cache_key_ = -1;
 
+    // F43e (color_wheel_shapes.cpp): dica e lupa.
+    bool loupe_enabled_ = true;
+    QAction* loupe_action_ = nullptr;
+    QPointer<ColorLoupe> loupe_;   // filha da janela: pode morrer antes da roda
+    Color32 color_before_drag_{};
+
+    void HideLoupe();
+
     void SetupShapeMenu();
     void SyncShapeMenu();
     void PlaceHeaderWidgets();
     [[nodiscard]] ColorWheelGeometry::Hsv CurrentHsv() const noexcept;
     [[nodiscard]] ColorWheelDragTarget HitTest(const QPointF& pos) const noexcept;
+    // A cor que `pos` dá na parte `target` do formato (as outras componentes ficam como estão).
+    [[nodiscard]] ColorWheelGeometry::Hsv HsvAt(ColorWheelDragTarget target, const QPointF& pos) const noexcept;
     void UpdateFromMouse(const QPointF& pos);
-    void UpdateTriangleFromMouse(const QPointF& pos);
-    void UpdateDiscFromMouse(const QPointF& pos);
-    void UpdateSideBarFromMouse(const QPointF& pos);
     void RegenerateShapeCache();
     void PaintIndicator(QPainter& painter, const QPointF& at, double radius);
     void PaintTriangle(QPainter& painter);
@@ -119,8 +138,6 @@ private:
     void PaintColorChips(QPainter& painter);
     void PaintHueRing(QPainter& painter);
     void PaintSvSquare(QPainter& painter);
-    void UpdateSvFromMouse(const QPointF& pos);
-    void UpdateHueFromMouse(const QPointF& pos);
     void UpdateCurrentColor();
     void SyncHexDisplay();
     void OnHexEdited(const QString& text);

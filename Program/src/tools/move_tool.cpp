@@ -27,15 +27,17 @@ void KeysToCoords(const std::unordered_set<uint64_t>& keys, TileCoords& out) {
     }
 }
 
-// F25: a máscara anda com a camada, então o mesmo passo de desfazer precisa devolvê-la. Entram os
-// ladrilhos da máscara de antes e de depois do deslocamento.
-void AppendMaskTiles(const SparseGrid& before, const SparseGrid& after, HistoryItem& item) {
+// F25/F21h: a máscara e a umidade andam com a camada, então o mesmo passo de desfazer precisa
+// devolvê-las. Entram os ladrilhos de antes e de depois do deslocamento.
+void AppendGridTiles(const SparseGrid& before, const SparseGrid& after,
+                     std::vector<std::pair<uint64_t, TilePtr>>& old_tiles,
+                     std::vector<std::pair<uint64_t, TilePtr>>& new_tiles) {
     std::unordered_set<uint64_t> keys;
     CollectKeys(before, keys);
     CollectKeys(after, keys);
     for (uint64_t k : keys) {
-        item.old_mask_tiles.emplace_back(k, before.SharedTile(k));
-        item.new_mask_tiles.emplace_back(k, after.SharedTile(k));
+        old_tiles.emplace_back(k, before.SharedTile(k));
+        new_tiles.emplace_back(k, after.SharedTile(k));
     }
 }
 
@@ -120,7 +122,7 @@ void ApplyOffset(Canvas& canvas, const std::vector<MovedLayer>& layers, int32_t 
     }
 }
 
-// Um item de histórico por camada: ladrilhos de antes e de depois, e os da máscara.
+// Um item de histórico por camada: ladrilhos de antes e de depois, com os da máscara e da umidade.
 [[nodiscard]] HistoryItem BuildMoveItem(const MovedLayer& moved, const Layer& layer,
                                         std::unordered_set<uint64_t>& dirty_keys) {
     HistoryItem item;
@@ -136,8 +138,9 @@ void ApplyOffset(Canvas& canvas, const std::vector<MovedLayer>& layers, int32_t 
         item.new_tiles.emplace_back(k, layer.Grid().SharedTile(k));
     }
     if (moved.has_mask) {
-        AppendMaskTiles(moved.orig_mask_grid, layer.MaskGrid(), item);
+        AppendGridTiles(moved.orig_mask_grid, layer.MaskGrid(), item.old_mask_tiles, item.new_mask_tiles);
     }
+    AppendGridTiles(moved.orig_wet_grid, layer.WetGrid(), item.old_wet_tiles, item.new_wet_tiles);
     dirty_keys.insert(keys.begin(), keys.end());
     return item;
 }

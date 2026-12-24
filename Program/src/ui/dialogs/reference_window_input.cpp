@@ -210,7 +210,7 @@ bool reference_window::eventFilter(QObject *watched, QEvent *event)
     case QEvent::Drop: {
         auto *drop = static_cast<QDropEvent *>(event);
         if (ReferenceWindowIo::CanAccept(drop->mimeData())) {
-            DropMimeData(drop->mimeData());
+            DropMimeData(drop->mimeData(), drop->position());
             drop->acceptProposedAction();
             return true;
         }
@@ -237,7 +237,7 @@ void reference_window::dragEnterEvent(QDragEnterEvent *event)
 void reference_window::dropEvent(QDropEvent *event)
 {
     if (ReferenceWindowIo::CanAccept(event->mimeData())) {
-        DropMimeData(event->mimeData());
+        DropMimeData(event->mimeData(), ui->imageView->mapFrom(this, event->position()));
         event->acceptProposedAction();
         return;
     }

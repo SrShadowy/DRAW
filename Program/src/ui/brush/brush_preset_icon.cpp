@@ -3,6 +3,7 @@
 #include "../qt_bridge/brush_tip_qt_adapter.hpp"
 #include "../../brush/brush_preset.hpp"
 
+#include <QIconEngine>
 #include <QPainter>
 #include <QPainterPath>
 #include <QSvgRenderer>
@@ -11,6 +12,7 @@
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
+#include <utility>
 
 namespace Draw {
 
@@ -133,6 +135,53 @@ QImage CachedTipThumb(const std::shared_ptr<BrushTip>& tip) {
     return thumb;
 }
 
+QPixmap TipIconPixmap(const std::shared_ptr<BrushTip>& tip) {
+    QPixmap pix(kPresetIconWidth, kPresetIconHeight);
+    pix.fill(Qt::transparent);
+    const QImage scaled = CachedTipThumb(tip);
+    if (!scaled.isNull()) {
+        QPainter p(&pix);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.drawImage(kPresetTipLeftX, kPresetTipY, scaled);
+        p.drawImage(kPresetTipRightX, kPresetTipY, scaled);
+    }
+    return pix;
+}
+
+// Ícone com a amostra da ponta feita só quando é desenhado: a paleta cria uma célula por pincel, e
+// abrir a máscara de centenas que estão fora da vista era boa parte da abertura do programa.
+class TipIconEngine : public QIconEngine {
+public:
+    explicit TipIconEngine(std::shared_ptr<BrushTip> tip) : tip_(std::move(tip)) {}
+
+    void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State state) override {
+        Ready().paint(painter, rect, Qt::AlignCenter, mode, state);
+    }
+    QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State state) override {
+        return Ready().pixmap(size, mode, state);
+    }
+    QPixmap scaledPixmap(const QSize& size, QIcon::Mode mode, QIcon::State state, qreal scale) override {
+        return Ready().pixmap(size / scale, scale, mode, state);
+    }
+    QSize actualSize(const QSize& size, QIcon::Mode, QIcon::State) override {
+        const QSize full(kPresetIconWidth, kPresetIconHeight);
+        return full.width() <= size.width() && full.height() <= size.height() ? full
+                                                                            : full.scaled(size, Qt::KeepAspectRatio);
+    }
+    QIconEngine* clone() const override { return new TipIconEngine(tip_); }
+
+private:
+    const QIcon& Ready() {
+        if (icon_.isNull()) {
+            icon_ = QIcon(TipIconPixmap(tip_));
+        }
+        return icon_;
+    }
+
+    std::shared_ptr<BrushTip> tip_;
+    QIcon icon_;
+};
+
 } // namespace
 
 QIcon BrushIconFactory::GetPresetIcon(const BrushPreset& preset) {
@@ -145,20 +194,15 @@ QIcon BrushIconFactory::GetPresetIcon(const BrushPreset& preset) {
         return BrushIconFactory::GetCustomPresetIcon(preset.icon_image);
     }
 
+    if (preset.params.custom_tip && preset.params.custom_tip->Width() > 0) {
+        return QIcon(new TipIconEngine(preset.params.custom_tip));
+    }
+
     QPixmap pix(kPresetIconWidth, kPresetIconHeight);
     pix.fill(Qt::transparent);
 
     QPainter p(&pix);
     p.setRenderHint(QPainter::Antialiasing, true);
-
-    if (preset.params.custom_tip) {
-        const QImage scaled = CachedTipThumb(preset.params.custom_tip);
-        if (!scaled.isNull()) {
-            p.drawImage(kPresetTipLeftX, kPresetTipY, scaled);
-            p.drawImage(kPresetTipRightX, kPresetTipY, scaled);
-            return QIcon(pix);
-        }
-    }
 
     QPainterPath path;
     path.moveTo(kStrokeStartX, kStrokeStartY);

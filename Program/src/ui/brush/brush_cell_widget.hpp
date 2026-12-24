@@ -26,28 +26,37 @@ namespace Draw {
 class BrushCellWidget : public QWidget {
     Q_OBJECT
 public:
-    BrushCellWidget(ToolId tool_id,
-                    int preset_idx,
-                    const QString& display_name,
-                    const QIcon& icon,
-                    bool is_selection_tool,
-                    bool is_selected,
-                    QWidget* parent = nullptr,
-                    const QString& preset_id = QString());
+    // O que a célula mostra. A paleta troca o conteúdo e reaproveita o widget.
+    struct Content {
+        ToolId tool_id = ToolId::Pen;
+        int preset_idx = -1;
+        QString display_name;
+        QIcon icon;
+        bool is_selection_tool = false;
+        QString preset_id;
+        QString tooltip;
+    };
 
+    explicit BrushCellWidget(QWidget* parent = nullptr);
+
+    void SetContent(const Content& content);
     void SetSelected(bool sel);
     [[nodiscard]] bool IsSelected() const noexcept { return is_selected_; }
-    [[nodiscard]] ToolId GetToolId() const noexcept { return tool_id_; }
-    [[nodiscard]] int GetPresetIdx() const noexcept { return preset_idx_; }
+    [[nodiscard]] ToolId GetToolId() const noexcept { return content_.tool_id; }
+    [[nodiscard]] int GetPresetIdx() const noexcept { return content_.preset_idx; }
 
 signals:
     void cellClicked(ToolId id, int preset_idx);
     void cellContextMenu(const QPoint& global_pos, ToolId id, int preset_idx);
+    // O ponteiro entrou na célula (índice do pincel) ou saiu dela (-1).
+    void presetHovered(int preset_idx);
     // F34a: soltar outro pincel sobre esta célula reordena a paleta.
     void presetDropped(const QString& preset_id, int target_idx, bool insert_before);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void enterEvent(QEnterEvent* event) override;
+    void leaveEvent(QEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void dragEnterEvent(QDragEnterEvent* event) override;
@@ -55,13 +64,8 @@ protected:
     void contextMenuEvent(QContextMenuEvent* event) override;
 
 private:
-    ToolId tool_id_;
-    int preset_idx_ = -1;
-    QString display_name_;
-    QIcon icon_;
-    QString preset_id_;
+    Content content_;
     QPoint drag_start_;
-    bool is_selection_tool_ = false;
     bool is_selected_ = false;
 };
 

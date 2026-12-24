@@ -7,6 +7,7 @@
 #include <QList>
 #include <QPointF>
 #include <QWidget>
+#include <optional>
 
 class QDragEnterEvent;
 class QDropEvent;
@@ -40,8 +41,9 @@ public:
 
     // SetImage troca o quadro inteiro por uma imagem centralizada (compatível com a F29).
     void SetImage(const QImage &image);
-    void AddImage(const QImage &image);
-    void AddImages(const QList<QImage> &images);
+    // `at` = centro no quadro (onde a imagem foi solta); ausente = o lugar padrão de uma imagem nova.
+    void AddImage(const QImage &image, std::optional<QPointF> at = std::nullopt);
+    void AddImages(const QList<QImage> &images, std::optional<QPointF> at = std::nullopt);
 
     [[nodiscard]] bool HasImage() const noexcept { return !board_.Empty(); }
     [[nodiscard]] size_t ImageCount() const noexcept { return board_.Count(); }
@@ -96,7 +98,7 @@ private:
     void UpdateHoverCursor();
     void OpenImages();
     void PasteFromClipboard();
-    void DropMimeData(const QMimeData *mime);
+    void DropMimeData(const QMimeData *mime, const QPointF &view_pos);
     void RotateSelectedOrBoard(double degrees);
     void RefreshRemoveButton();
     [[nodiscard]] QPointF ViewCenter() const noexcept;

@@ -8,6 +8,10 @@
 
 namespace Draw {
 
+// As imagens capturadas guardam a cor como a camada: NÃO pré-multiplicada. O formato tem de dizer isso,
+// ou o Qt mistura a borda com o preto do pixel transparente ao reamostrar e ao pintar a prévia.
+inline constexpr QImage::Format kCaptureFormat = QImage::Format_ARGB32;
+
 // Determina o retângulo fonte para início da transformação:
 // seleção ativa (quando solicitada), conteúdo da camada ou 50% central.
 RectI ResolveTransformSourceRect(const Canvas& canvas, Layer& layer, bool respect_selection);

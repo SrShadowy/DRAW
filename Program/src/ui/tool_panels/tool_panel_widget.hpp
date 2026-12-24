@@ -69,6 +69,8 @@ public:
     void ToggleEraser();
     void SetStabilizerLevel(int level);
     void SetBrushParams(const BrushParams& params);
+    void SetRecentPresets(const RecentFilesData& recent) { brush_palette_->SetRecentPresets(recent); }   // F40b
+    void SetBrushPreviewShown(bool shown) { brush_palette_->SetPreviewShown(shown); }   // F40c
     void SetColors(Color32 primary, Color32 secondary, bool transparent = false);
     // Camada ativa mudou de tipo: Linework troca a paleta para as ferramentas vetoriais e volta
     // para a ferramenta raster anterior ao sair (tool_panel_linework_mode.cpp).
@@ -106,6 +108,8 @@ public:
 signals:
     void paramsChanged(const BrushParams& params);
     void stabilizerChanged(int level);
+    void brushPreviewShownChanged(bool shown);
+    void presetUsed(const QString& preset_id);
     void toolChanged(ToolId id);
     void swapColorsRequested();
     void transparentToggled();

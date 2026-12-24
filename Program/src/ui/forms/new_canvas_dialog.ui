@@ -99,6 +99,16 @@
         </property>
        </widget>
       </item>
+      <item row="1" column="2">
+       <widget class="QCheckBox" name="checkLockRatio">
+        <property name="toolTip">
+         <string>Mudar a largura muda a altura junto, e vice-versa</string>
+        </property>
+        <property name="text">
+         <string>Travar proporção</string>
+        </property>
+       </widget>
+      </item>
       <item row="2" column="0">
        <widget class="QLabel" name="labelDpi">
         <property name="text">
@@ -138,6 +148,25 @@
           <string>Centro</string>
          </property>
         </item>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="groupPreview">
+     <property name="title">
+      <string>Prévia</string>
+     </property>
+     <layout class="QVBoxLayout" name="previewLayout" stretch="1,0">
+      <item>
+       <widget class="Draw::CanvasResizePreview" name="resizePreview"/>
+      </item>
+      <item>
+       <widget class="QLabel" name="labelPreview">
+        <property name="text">
+         <string/>
+        </property>
        </widget>
       </item>
      </layout>
@@ -199,6 +228,13 @@
    </item>
   </layout>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>Draw::CanvasResizePreview</class>
+   <extends>QWidget</extends>
+   <header>src/ui/dialogs/canvas_resize_preview.hpp</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>

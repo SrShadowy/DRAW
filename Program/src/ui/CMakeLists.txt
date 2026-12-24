@@ -68,6 +68,7 @@ target_sources(draw_ui PRIVATE
     color/color_wheel_geometry.cpp
     color/color_wheel_paint.cpp
     color/color_wheel_shapes.cpp
+    color/color_loupe.cpp
     color/color_bar_slider.cpp
     color/color_lab.cpp
     color/color_sliders_widget.cpp
@@ -107,6 +108,8 @@ target_sources(draw_ui PRIVATE
     brush/brush_palette_widget.cpp
     brush/brush_palette_filter.cpp
     brush/brush_palette_grid.cpp
+    brush/brush_palette_preview.cpp
+    brush/brush_palette_lists.cpp
     brush/brush_palette_drag.cpp
     brush/brush_export.cpp
     brush/brush_palette_names.cpp
@@ -259,6 +262,7 @@ target_sources(draw_ui PRIVATE
 # dialogs/
 target_sources(draw_ui PRIVATE
     dialogs/new_canvas_dialog.cpp
+    dialogs/canvas_resize_preview.cpp
     dialogs/selection_morph_dialog.cpp
     dialogs/export_dialog.cpp
     dialogs/about_dialog.cpp

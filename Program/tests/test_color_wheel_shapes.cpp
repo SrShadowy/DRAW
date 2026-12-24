@@ -5,13 +5,17 @@
 #include "../src/ui/color/color_sliders_widget.hpp"
 #include "../src/ui/color/color_wheel_widget.hpp"
 #include "../src/ui/main_window/startmain.h"
+#include <QAction>
 #include <QApplication>
 #include <QColor>
 #include <QLineF>
+#include <QHelpEvent>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QSlider>
 #include <QStandardPaths>
 #include <QTabWidget>
+#include <QToolTip>
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
@@ -464,6 +468,85 @@ void TestCmykAndGrayTabs() {
     assert(height_of("B/W") == rgb_height && height_of("LAB") == rgb_height);
 }
 
+// F43e: a dica diz a cor que o clique daria, e a lupa acompanha o arraste sem mudar a cor escolhida.
+void TestHintAndLoupe() {
+    std::cout << "[12] dica de cor e lupa, nos quatro formatos e nas duas larguras..." << std::endl;
+    for (const QSize& size : kPanelSizes) {
+        for (const ColorWheelShape shape : kAllShapes) {
+            QWidget window;
+            window.resize(600, 500);
+            ColorWheelWidget wheel(&window);
+            wheel.setGeometry(100, 120, size.width(), size.height());
+            window.show();
+            wheel.SetShape(shape);
+            wheel.SetColor(kTargets[0]);
+            const Color32 before = wheel.PrimaryColor();
+            const Geo::Layout layout = wheel.ShapeLayout();
+            assert(wheel.ColorHintAt(QPointF(1, size.height() - 1)).isEmpty());   // canto: fora do formato
+
+            const Geo::Hsv wanted = ToHsv(kTargets[1]);
+            const QPointF main = Geo::MainIndicator(layout, shape, wanted);
+            const QPointF side = Geo::SecondaryIndicator(layout, shape, wanted);
+            for (const QPointF& at : {main, side}) {
+                const QString hint = wheel.ColorHintAt(at);
+                assert(hint.contains("H ") && wheel.PrimaryColor() == wheel.CurrentColor());
+                int changes = 0;
+                const auto link = QObject::connect(&wheel, &ColorWheelWidget::colorChanged, [&](Color32) { ++changes; });
+                QHelpEvent help(QEvent::ToolTip, at.toPoint(), wheel.mapToGlobal(at.toPoint()));
+                QApplication::sendEvent(&wheel, &help);
+                assert(changes == 0 && QToolTip::text() == wheel.ColorHintAt(at.toPoint()));   // só olhar não escolhe
+                assert(window.findChild<ColorLoupe*>() == nullptr || !window.findChild<ColorLoupe*>()->isVisible());
+
+                const Color32 start = wheel.CurrentColor();
+                SendMouse(wheel, QEvent::MouseButtonPress, at);
+                assert(changes == 1);
+                assert(hint.startsWith(ColorHexText(wheel.CurrentColor())));   // a dica acertou
+                auto* loupe = window.findChild<ColorLoupe*>();
+                assert(loupe && loupe->isVisible() && loupe->parentWidget() == &window);
+                assert(loupe->Before() == start && loupe->Now() == wheel.CurrentColor());
+                assert(window.rect().contains(loupe->geometry()));
+                assert(!loupe->geometry().contains(wheel.mapTo(&window, at.toPoint())));   // não cobre a ponta
+                SendMouse(wheel, QEvent::MouseMove, at + QPointF(3, 2));
+                assert(loupe->Before() == start && loupe->Now() == wheel.CurrentColor());
+                SendMouse(wheel, QEvent::MouseButtonRelease, at + QPointF(3, 2));
+                assert(!loupe->isVisible());
+                QObject::disconnect(link);
+            }
+
+            QAction* toggle = nullptr;
+            for (QAction* action : wheel.findChild<QMenu*>()->actions()) {
+                toggle = action->text().startsWith("Lupa") ? action : toggle;
+            }
+            assert(toggle && toggle->isChecked());
+            toggle->trigger();
+            assert(!wheel.LoupeEnabled() && wheel.Shape() == shape);
+            SendMouse(wheel, QEvent::MouseButtonPress, main);
+            assert(!window.findChild<ColorLoupe*>()->isVisible());
+            SendMouse(wheel, QEvent::MouseButtonRelease, main);
+            wheel.SetColor(before);
+        }
+    }
+    QToolTip::hideText();
+
+    // A escolha volta na próxima abertura, sem mexer no formato.
+    {
+        StartMain window;
+        window.SettingsStore().ResetToDefaults();
+        QApplication::processEvents();
+        ColorWheelWidget& wheel = *FindColorDock(window).wheel;
+        assert(wheel.LoupeEnabled());
+        wheel.SetShape(ColorWheelShape::Disc);
+        wheel.SetLoupeEnabled(false);
+        wheel.SetShape(ColorWheelShape::Triangle);
+    }
+    StartMain window;
+    assert(!FindColorDock(window).wheel->LoupeEnabled());
+    assert(FindColorDock(window).wheel->Shape() == ColorWheelShape::Triangle);
+    window.SettingsStore().ResetToDefaults();
+    QApplication::processEvents();
+    assert(FindColorDock(window).wheel->LoupeEnabled());
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -482,7 +565,8 @@ int main(int argc, char** argv) {
     TestBarsShowTheColorTheyGive();
     TestLabTab();
     TestCmykAndGrayTabs();
+    TestHintAndLoupe();
 
-    std::cout << "[PASS] ColorWheelShapes: all 11 checks passed." << std::endl;
+    std::cout << "[PASS] ColorWheelShapes: all 12 checks passed." << std::endl;
     return 0;
 }

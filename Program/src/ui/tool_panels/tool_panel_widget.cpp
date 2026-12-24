@@ -47,6 +47,24 @@ void ToolPanelWidget::SetupUI() {
     connect(brush_palette_, &BrushPaletteWidget::brushPresetSelected, this, &ToolPanelWidget::OnPresetSelected);
     connect(brush_palette_, &BrushPaletteWidget::brushPresetModified, this, &ToolPanelWidget::OnPresetModified);
     main_layout->addWidget(brush_palette_);
+    // F40b: os favoritos da paleta são os atalhos da barra; marcar num lugar marca no outro.
+    brush_palette_->SetFavoriteIdsSource([this]() { return tool_strip_->Favorites(); });
+    connect(tool_strip_, &ToolStripWidget::favoritesChanged, brush_palette_, &BrushPaletteWidget::OnFavoritesChanged);
+    connect(brush_palette_, &BrushPaletteWidget::favoriteToggled, this, [this](const QString& id, bool favorite) {
+        if (favorite) {
+            tool_strip_->PlaceFavorite(id, /*insert_at=*/-1);
+        } else {
+            tool_strip_->RemoveFavorite(id);
+        }
+    });
+    connect(brush_palette_, &BrushPaletteWidget::presetUsed, this, &ToolPanelWidget::presetUsed);
+    // F40c: a prévia da paleta acompanha os sliders; sobre outro pincel, mostra como ele viria.
+    connect(this, &ToolPanelWidget::paramsChanged, brush_palette_, &BrushPaletteWidget::SetPreviewParams);
+    connect(brush_palette_, &BrushPaletteWidget::previewShownChanged, this,
+            &ToolPanelWidget::brushPreviewShownChanged);
+    brush_palette_->SetPresetParamsSource([this](const BrushPreset& preset) {
+        return ToolPanelStateSync::PeekPreset(preset, palette_, state_store_);
+    });
 
     connect(tool_strip_, &ToolStripWidget::categorySelected, brush_palette_, &BrushPaletteWidget::SetCategoryFilter);
     // Pelo SelectTool: o botão da faixa volta ao último item da categoria (memória de seleção).
@@ -193,6 +211,7 @@ void ToolPanelWidget::PersistActiveParams() {
 
 void ToolPanelWidget::SetBrushParams(const BrushParams& p) {
     params_ = p;
+    brush_palette_->SetPreviewParams(params_);
     SyncAllSlidersToParams();
     PersistActiveParams();
 }

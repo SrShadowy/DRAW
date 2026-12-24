@@ -77,6 +77,7 @@ void UserSettingsIO::Sanitize(UserSettings& s) noexcept {
     }
     UserSettingsColorIO::Sanitize(s.color_picker);
     UserSettingsRecentIO::Sanitize(s.recent_files);
+    UserSettingsRecentIO::Sanitize(s.recent_brushes);    // F40b
     UserSettingsFavoritesIO::Sanitize(s.favorites);      // F34c
     UserSettingsStripIO::Sanitize(s.strip_order);        // F34e
 }
@@ -142,6 +143,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsStripIO::Write(writer.Stream(), sane.strip_order);           // F34e
     UserSettingsDisplayIO::Write(writer.Stream(), sane.display);             // tela pela placa (BETA)
     UserSettingsGpuIO::Write(writer.Stream(), sane.gpu_device);                // placa escolhida
+    UserSettingsRecentIO::Write(writer.Stream(), sane.recent_brushes, kRecentBrushesChunkMagic);   // F40b
     return writer.Commit() == Status::Success;
 }
 
@@ -260,6 +262,11 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     const size_t gpu_device_at = display_at + UserSettingsDisplayIO::ChunkBytes(bytes.data() + display_at,
                                                                                 bytes.size() - display_at);
     UserSettingsGpuIO::Read(bytes.data() + gpu_device_at, bytes.size() - gpu_device_at, s.gpu_device);
+    // F40b: depois da placa. Ausente/corrompido = nenhum pincel recente.
+    const size_t brushes_at = gpu_device_at + UserSettingsGpuIO::ChunkBytes(bytes.data() + gpu_device_at,
+                                                                            bytes.size() - gpu_device_at);
+    UserSettingsRecentIO::Read(bytes.data() + brushes_at, bytes.size() - brushes_at, s.recent_brushes,
+                               kRecentBrushesChunkMagic);
     Sanitize(s);
     out = std::move(s);
     return true;

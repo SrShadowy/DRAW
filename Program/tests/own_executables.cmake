@@ -170,6 +170,12 @@ target_include_directories(brush_cost_probe PRIVATE ${DRAW_SRC})
 target_link_libraries(brush_cost_probe PRIVATE draw_ui)
 set_target_properties(brush_cost_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 
+# Sonda de medição da biblioteca de pincéis (não é teste do CTest): abrir o programa com centenas deles.
+add_executable(brush_library_probe brush_library_probe.cpp)
+target_include_directories(brush_library_probe PRIVATE ${DRAW_SRC})
+target_link_libraries(brush_library_probe PRIVATE draw_ui)
+set_target_properties(brush_library_probe PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+
 # Fumaça das sondas de medição (F64, docs/GPU.md §8): uma entrada só no CTest que executa cada
 # sonda num cenário mínimo e falha se alguma deixou de abrir, de aceitar os argumentos ou de sair
 # com 0. O número medido (e as rodadas longas) continua fora da suíte.
@@ -183,6 +189,7 @@ add_test(NAME ProbesSmoke COMMAND ${CMAKE_COMMAND}
     -DPROBE_MOVE_WINDOW=$<TARGET_FILE:move_window_probe>
     -DPROBE_GESTURE_WINDOW=$<TARGET_FILE:gesture_window_probe>
     -DPROBE_COLOR_CHANGE=$<TARGET_FILE:color_change_probe>
+    -DPROBE_BRUSH_LIBRARY=$<TARGET_FILE:brush_library_probe>
     -DPROBE_LIQUIFY_BENCH=$<TARGET_FILE:liquify_bench_probe>
     -DPROBE_COOP_COMMIT_SIZE=$<TARGET_FILE:coop_commit_size_probe>
     -DPROBE_COOP_DETERMINISM=$<TARGET_FILE:coop_determinism_probe>

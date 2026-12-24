@@ -248,6 +248,29 @@ void TestMoveAndCloneCarryWet() {
     assert(MoveTool::Nudge(canvas, history, 0, 50, dirty));
     assert(canvas.ActiveLayer()->WetGrid().GetPixel(160, 150).a == 255);
     assert(canvas.ActiveLayer()->WetGrid().GetPixel(160, 100).a == 0);
+
+    // O mesmo passo de desfazer leva a tinta e a umidade: pelas setas e pelo arraste.
+    const auto hashes = [&canvas]() {
+        const Layer& layer = *canvas.ActiveLayer();
+        return std::pair(GridPixelHash(layer.Grid()), GridPixelHash(layer.WetGrid()));
+    };
+    const auto original = std::pair(GridPixelHash(copy->Grid()), GridPixelHash(copy->WetGrid()));
+    const auto nudged = hashes();
+    assert(history.Undo(canvas));
+    assert(hashes() == original);
+    assert(history.Redo(canvas));
+    assert(hashes() == nudged);
+
+    MoveTool tool;
+    assert(tool.MousePress(canvas, Vec2(100, 100)));
+    assert(tool.MouseMove(canvas, Vec2(37, 81), dirty));
+    assert(tool.MouseRelease(canvas, history, dirty));
+    const auto dragged = hashes();
+    assert(dragged.second != nudged.second);
+    assert(history.Undo(canvas));
+    assert(hashes() == nudged);
+    assert(history.Redo(canvas));
+    assert(hashes() == dragged);
 }
 
 void TestFileRoundTrip() {

@@ -12,7 +12,9 @@ struct ColorChunkV1 {
     char magic[8]{};
     uint32_t version = kColorChunkVersion;
     uint8_t wheel_shape = static_cast<uint8_t>(kDefaultColorWheelShape);
-    uint8_t pad[3]{};
+    // F43e: usa um byte que sempre foi gravado zerado, então 0 (arquivo de antes) = lupa ligada.
+    uint8_t loupe_off = 0;
+    uint8_t pad[2]{};
     uint32_t crc32 = 0;
 };
 
@@ -41,6 +43,7 @@ void UserSettingsColorIO::Write(std::ostream& out, const ColorPickerSettings& se
     ColorChunkV1 chunk{};
     std::memcpy(chunk.magic, kColorChunkMagic, sizeof(kColorChunkMagic));
     chunk.wheel_shape = static_cast<uint8_t>(settings.wheel_shape);
+    chunk.loupe_off = settings.loupe ? 0 : 1;
     chunk.crc32 = ChunkCrc(chunk);
     out.write(reinterpret_cast<const char*>(&chunk), sizeof(chunk));
 }
@@ -68,6 +71,7 @@ bool UserSettingsColorIO::Read(const uint8_t* data, size_t size, ColorPickerSett
     }
     ColorPickerSettings settings;
     settings.wheel_shape = static_cast<ColorWheelShape>(chunk.wheel_shape);
+    settings.loupe = chunk.loupe_off == 0;
     out = settings;
     return true;
 }
