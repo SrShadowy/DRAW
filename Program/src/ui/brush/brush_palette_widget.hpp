@@ -12,6 +12,7 @@
 #include "brush_cell_widget.hpp"
 #include "brush_selection_source.hpp"
 #include "../../brush/brush_preset.hpp"
+#include "../../core/effects/gradient_ramp.hpp"
 #include "../../io/user_settings_recent_io.hpp"
 
 class QComboBox;
@@ -65,6 +66,14 @@ public:
     }
     // F21d: "Da seleção" no editor de pincel.
     void SetSelectionSource(BrushSelectionSource source) { selection_source_ = std::move(source); }
+    // F55: os degradês da pessoa vão no pacote exportado; os de um pacote importado entram na lista dela
+    // (`add` devolve quantos eram novos).
+    using OwnGradients = std::function<std::vector<GradientPreset>()>;
+    using AddGradients = std::function<int(const std::vector<GradientPreset>&)>;
+    void SetGradientExchange(OwnGradients own, AddGradients add) {
+        own_gradients_ = std::move(own);
+        add_gradients_ = std::move(add);
+    }
     // Com a lista num painel próprio, a grade de pincéis estica com o painel (a altura do tema
     // vira o mínimo); sem isso, fica na altura fixa do tema.
     void SetGridStretch(bool stretch);
@@ -123,6 +132,8 @@ private:
     std::vector<BrushCellWidget*> cells_;   // uma por posição; as que sobram ficam escondidas
     size_t shown_cells_ = 0;
     BrushSelectionSource selection_source_;   // F21d
+    OwnGradients own_gradients_;              // F55
+    AddGradients add_gradients_;
     const ShortcutRegistry* shortcut_registry_ = nullptr;
 
     FavoriteIdsSource favorite_ids_of_;

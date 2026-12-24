@@ -12,6 +12,7 @@
 #include "user_settings_recent_io.hpp"
 #include "user_settings_favorites_io.hpp"
 #include "user_settings_strip_io.hpp"
+#include "../core/effects/gradient_ramp.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -103,6 +104,8 @@ struct UserSettings {
     GpuDeviceSettings gpu_device;
     // F40b: ids dos pincéis usados por último (mesmo formato dos arquivos recentes, outro anexo).
     RecentFilesData recent_brushes;
+    // F55: degradê em uso e presets da pessoa (anexo próprio, ver gradient_io.hpp).
+    GradientLibrary gradients;
 };
 
 class UserSettingsIO {

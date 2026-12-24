@@ -284,6 +284,10 @@ void BrushPaletteWidget::OnImportBrushesClicked() {
     if (report.skipped_invalid > 0) {
         summary += QString("\n%1 ponta(s) corrompida(s) ignorada(s).").arg(report.skipped_invalid);
     }
+    const int gradients = add_gradients_ ? add_gradients_(report.gradients) : 0;   // F55
+    if (gradients > 0) {
+        summary += QString("\n%1 degradê(s) adicionado(s) à ferramenta Gradiente.").arg(gradients);
+    }
     if (lost_shortcuts > 0) {
         summary += QString("\n%1 pincel(is) sem o atalho de teclado: a tecla já está em uso.")
                        .arg(lost_shortcuts);
@@ -332,7 +336,9 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
     menu.addAction("Importar Pincéis (.drawbrush, .drawbrushes, .abr, .gbr, .gih, .kpp, .bundle)...", this,
                    &BrushPaletteWidget::OnImportBrushesClicked);
     menu.addAction("Exportar Pincéis Personalizados (.drawbrushes)...", this,
-                   [this]() { ExportCustomBrushPackInteractive(this); });
+                   [this]() {
+                       ExportCustomBrushPackInteractive(this, own_gradients_ ? own_gradients_() : std::vector<GradientPreset>{});
+                   });
 
     QAction* show_preview = menu.addAction("Mostrar Prévia do Pincel", this, &BrushPaletteWidget::SetPreviewShown);
     show_preview->setCheckable(true);

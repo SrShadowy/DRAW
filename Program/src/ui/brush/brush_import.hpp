@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../brush/brush_preset.hpp"
+#include "../../core/effects/gradient_ramp.hpp"
 #include <QImage>
 #include <QString>
 #include <QStringList>
@@ -25,6 +26,7 @@ struct BrushImportReport {
     bool ok = false;
     QString error;                     // motivo da recusa, ou aviso quando ok (ex.: arquivo truncado)
     std::vector<BrushPreset> presets;  // prontos para BrushManager::AddPresets
+    std::vector<GradientPreset> gradients;   // F55: os do pacote .drawbrushes
     int skipped_computed = 0;          // pincéis paramétricos sem ponta (.abr tipo 1)
     int skipped_invalid = 0;           // pontas corrompidas, ausentes ou em formato não suportado
 };

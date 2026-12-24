@@ -226,6 +226,7 @@ public slots:
     void SetSecondaryColor(Color32 color) noexcept {
         secondary_color_ = color;
     }
+    void SetGradient(const GradientPreset& gradient) { gradient_ = gradient; }   // F55
     void SetSelectionFilled(bool filled) {
         selection_filled_ = filled;
         update();
@@ -380,6 +381,7 @@ private:
     Vec2 gradient_start_{0, 0};
     Vec2 gradient_end_{0, 0};
     bool is_gradient_dragging_ = false;
+    GradientPreset gradient_ = FactoryGradients().front();   // F55
 
     bool is_mouse_drawing_ = false;
     bool is_panning_ = false;

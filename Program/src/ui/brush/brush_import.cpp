@@ -177,6 +177,7 @@ BrushImportReport BuildDrawBrushPackPresets(const QString& path) {
         return report;
     }
     report.skipped_invalid = pack.skipped_invalid;
+    report.gradients = std::move(pack.gradients);
     const QString stamp = QString::number(QDateTime::currentMSecsSinceEpoch());
     for (std::size_t i = 0; i < pack.presets.size(); ++i) {
         BrushPreset& preset = pack.presets[i];

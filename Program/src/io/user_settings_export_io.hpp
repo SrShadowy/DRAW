@@ -45,6 +45,7 @@ public:
     // igual para um build anterior seguir achando os favoritos depois dele.
     static void WriteExtras(std::ostream& out, const ExportSettings& settings);
     static bool ReadExtras(const uint8_t* data, size_t size, ExportSettings& out);
+    [[nodiscard]] static size_t ExtrasBytes(const uint8_t* data, size_t size) noexcept;   // os degradês vêm depois
 };
 
 } // namespace Draw

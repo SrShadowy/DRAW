@@ -56,6 +56,9 @@ void ToolPanelWidget::UpdateContainerVisibility(ToolId id, bool is_preset) {
     if (shape_controls_.container) {
         shape_controls_.container->setVisible(!is_preset && id == ToolId::Shape);
     }
+    if (gradient_editor_) {
+        gradient_editor_->setVisible(!is_preset && id == ToolId::Gradient);
+    }
     // Estabilizador e Mais são só do pincel. O Básico mostra o pincel ou as opções da ferramenta;
     // sem nenhum dos dois (mão, zoom, conta-gotas...), mostra o aviso.
     if (brush_basic_box_) {
@@ -64,7 +67,7 @@ void ToolPanelWidget::UpdateContainerVisibility(ToolId id, bool is_preset) {
     const QWidget* option_boxes[] = {move_controls_container_, selection_controls_container_,
                                      linework_controls_container_, bucket_controls_.container,
                                      guide_controls_.container, liquify_controls_.container,
-                                     shape_controls_.container};
+                                     shape_controls_.container, gradient_editor_};
     bool has_tool_options = false;
     for (const QWidget* box : option_boxes) {
         has_tool_options = has_tool_options || (box && !box->isHidden());

@@ -2,6 +2,7 @@
 #include "user_settings_shortcuts_io.hpp"
 #include "user_settings_bucket_io.hpp"
 #include "user_settings_pressure_io.hpp"
+#include "gradient_io.hpp"
 #include "atomic_file.hpp"
 #include "state_crc32.hpp"
 #include <algorithm>
@@ -80,6 +81,7 @@ void UserSettingsIO::Sanitize(UserSettings& s) noexcept {
     UserSettingsRecentIO::Sanitize(s.recent_brushes);    // F40b
     UserSettingsFavoritesIO::Sanitize(s.favorites);      // F34c
     UserSettingsStripIO::Sanitize(s.strip_order);        // F34e
+    SanitizeGradients(s.gradients);                      // F55
 }
 
 bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings) {
@@ -145,6 +147,12 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsGpuIO::Write(writer.Stream(), sane.gpu_device);                // placa escolhida
     UserSettingsRecentIO::Write(writer.Stream(), sane.recent_brushes, kRecentBrushesChunkMagic);   // F40b
     UserSettingsExportIO::WriteExtras(writer.Stream(), sane.export_options);   // F42f
+    if (sane.gradients != GradientLibrary{}) {                                 // F55
+        std::vector<uint8_t> gradients;
+        GradientIO::Append(gradients, sane.gradients);
+        writer.Stream().write(reinterpret_cast<const char*>(gradients.data()),
+                              static_cast<std::streamsize>(gradients.size()));
+    }
     return writer.Commit() == Status::Success;
 }
 
@@ -273,6 +281,12 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
                                                                           bytes.size() - brushes_at,
                                                                           kRecentBrushesChunkMagic);
     UserSettingsExportIO::ReadExtras(bytes.data() + extras_at, bytes.size() - extras_at, s.export_options);
+    // F55: depois dele. Ausente/corrompido = degradê de sempre e nenhum preset.
+    const size_t gradients_at = extras_at + UserSettingsExportIO::ExtrasBytes(bytes.data() + extras_at,
+                                                                              bytes.size() - extras_at);
+    if (!GradientIO::Read(bytes.data() + gradients_at, bytes.size() - gradients_at, s.gradients)) {
+        s.gradients = GradientLibrary{};
+    }
     Sanitize(s);
     out = std::move(s);
     return true;

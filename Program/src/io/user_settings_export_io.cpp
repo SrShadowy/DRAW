@@ -95,6 +95,17 @@ bool UserSettingsExportIO::ReadExtras(const uint8_t* data, size_t size, ExportSe
     return true;
 }
 
+size_t UserSettingsExportIO::ExtrasBytes(const uint8_t* data, size_t size) noexcept {
+    if (!data || size < sizeof(ExportExtrasV1) ||
+        std::memcmp(data, kExportExtrasMagic, sizeof(kExportExtrasMagic)) != 0) {
+        return 0;
+    }
+    ExportExtrasV1 chunk{};
+    std::memcpy(&chunk, data, sizeof(chunk));
+    const bool whole = chunk.version == kExportExtrasVersion && chunk.folder_bytes <= size - sizeof(chunk);
+    return whole ? sizeof(chunk) + chunk.folder_bytes : 0;
+}
+
 void UserSettingsExportIO::Write(std::ostream& out, const ExportSettings& settings) {
     ExportSettings basic = settings;   // o que este anexo não guarda não conta (WriteExtras)
     CopyExtras(ExportSettings{}, basic);

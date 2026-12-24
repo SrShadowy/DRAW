@@ -125,6 +125,12 @@ void ToolPanelWidget::SetupUI() {
         this, options_layout, [this]() { emit shapeSettingsChanged(shape_controls_.Read()); });
     options_layout->insertWidget(0, shape_controls_.container);   // acima dos controles do pincel, que seguem à vista
 
+    gradient_editor_ = new GradientEditor(this);
+    options_layout->addWidget(gradient_editor_);
+    brush_palette_->SetGradientExchange(
+        [this]() { return gradient_editor_->Library().presets; },
+        [this](const std::vector<GradientPreset>& presets) { return gradient_editor_->AddPresets(presets); });
+
     trailing_stretch_ = new QSpacerItem(0, 0, QSizePolicy::Minimum, QSizePolicy::Expanding);
     main_layout->addItem(trailing_stretch_);
     scroll_area->setWidget(content_widget);
@@ -229,6 +235,7 @@ void ToolPanelWidget::SetColors(Color32 primary, Color32 secondary, bool transpa
     if (tool_strip_) {
         tool_strip_->SetColors(primary, secondary, transparent);
     }
+    gradient_editor_->SetColors(transparent ? Color32(primary.r, primary.g, primary.b, 0) : primary, secondary);
 }
 
 void ToolPanelWidget::ToggleEraser() {

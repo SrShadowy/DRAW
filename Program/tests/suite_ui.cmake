@@ -6,6 +6,8 @@ draw_suite_member(test_suite_ui ToolsUi LineworkUi test_linework_ui.cpp)
 # Caneta e borracha de seleção no canvas real e no painel de ferramentas.
 draw_suite_member(test_suite_ui ToolsUi SelectionBrushUi test_selection_brush_ui.cpp)
 draw_suite_member(test_suite_ui ToolsUi ToolsSuite test_tools_suite.cpp)
+# F55: degradê com várias paradas, presets no settings.bin e no pacote de pincéis.
+draw_suite_member(test_suite_ui ToolsUi Gradient test_gradient.cpp)
 # F15 — rolar o painel com o cursor sobre um slider nao pode mexer no pincel (Caneta G "sem riscar").
 draw_suite_member(test_suite_ui ToolsUi ToolPanelWheel test_tool_panel_wheel.cpp)
 # Atalhos B/P/E e botões da faixa voltam ao último item usado na categoria (pincel/preset).
@@ -150,6 +152,8 @@ draw_suite_test(test_suite_ui GuideUi test_guide_ui.cpp)
 draw_suite_test(test_suite_ui LiquifyUi test_liquify_ui.cpp)
 # F54: ferramenta Formas na janela real (contorno, preenchimento, gesto, pincel, simetria, sala).
 draw_suite_test(test_suite_ui ShapeUi test_shape_ui.cpp)
+# F55: o editor de degradê e a ferramenta na janela real.
+draw_suite_test(test_suite_ui GradientUi test_gradient_ui.cpp)
 # F41e: simetria do traço (espelho, quatro cantos, radial) contra os traços feitos um a um.
 draw_suite_test(test_suite_ui SymmetryUi test_symmetry_ui.cpp)
 # F25: máscara de camada na janela real (pintar nela, mover, simetria, aplicar).

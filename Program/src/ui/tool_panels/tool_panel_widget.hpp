@@ -17,6 +17,7 @@
 #include "../../core/layers/layer.hpp"
 #include "../brush/brush_palette_widget.hpp"
 #include "../brush/brush_selection_source.hpp"
+#include "../color/gradient_editor.hpp"
 #include "tool_strip_widget.hpp"
 #include <utility>
 
@@ -94,6 +95,7 @@ public:
         return liquify_controls_;
     }
     [[nodiscard]] const ToolPanelSections::ShapeControls& ShapeOptions() const noexcept { return shape_controls_; }
+    [[nodiscard]] GradientEditor* GradientOptions() const noexcept { return gradient_editor_; }   // F55
     [[nodiscard]] bool IsVectorMode() const noexcept { return vector_mode_; }
     // F21c: esconde no painel os controles listados no pincel ativo (lista vazia = todos aparecem).
     void ApplyToolPanelVisibility(const std::vector<BrushParamId>& hidden);
@@ -185,6 +187,7 @@ private:
     ToolPanelSections::GuideControls guide_controls_;       // F41c/F41d
     ToolPanelSections::LiquifyControls liquify_controls_;   // F22
     ToolPanelSections::ShapeControls shape_controls_;       // F54
+    GradientEditor* gradient_editor_ = nullptr;             // F55
     // F54: o pincel das formas, o último escolhido que não é borracha (tool_panel_shape.cpp).
     struct ShapeBrush {
         ToolId tool = ToolId::Pen;

@@ -1,5 +1,6 @@
 #include "brush_pack.hpp"
 #include "brush_file.hpp"
+#include "gradient_io.hpp"
 
 #include <zlib.h>
 #include <cstring>
@@ -44,7 +45,8 @@ bool BuildRawStream(const std::vector<BrushPreset>& presets, std::vector<uint8_t
 
 } // namespace
 
-bool BrushPackBytes(const std::vector<BrushPreset>& presets, std::vector<uint8_t>& out_bytes) {
+bool BrushPackBytes(const std::vector<BrushPreset>& presets, std::vector<uint8_t>& out_bytes,
+                    const std::vector<GradientPreset>& gradients) {
     if (presets.empty() || presets.size() > kBrushPackMaxBrushes) {
         return false;
     }
@@ -65,13 +67,19 @@ bool BrushPackBytes(const std::vector<BrushPreset>& presets, std::vector<uint8_t
         return false;
     }
     bytes.resize(kPackHeaderBytes + comp_len);
+    if (!gradients.empty()) {
+        GradientLibrary library;
+        library.presets = gradients;
+        GradientIO::Append(bytes, library);
+    }
     out_bytes = std::move(bytes);
     return true;
 }
 
-bool SaveBrushPack(const std::string& file_path, const std::vector<BrushPreset>& presets) {
+bool SaveBrushPack(const std::string& file_path, const std::vector<BrushPreset>& presets,
+                   const std::vector<GradientPreset>& gradients) {
     std::vector<uint8_t> bytes;
-    return BrushPackBytes(presets, bytes) && WriteBrushFileBytes(file_path, bytes);
+    return BrushPackBytes(presets, bytes, gradients) && WriteBrushFileBytes(file_path, bytes);
 }
 
 BrushPackReadResult ParseBrushPackBytes(const uint8_t* data, std::size_t size) {
@@ -91,8 +99,8 @@ BrushPackReadResult ParseBrushPackBytes(const uint8_t* data, std::size_t size) {
 
     std::vector<uint8_t> raw(raw_size);
     uLongf out_len = static_cast<uLongf>(raw_size);
-    const int z_res = uncompress(raw.data(), &out_len, data + kPackHeaderBytes,
-                                 static_cast<uLong>(size - kPackHeaderBytes));
+    uLong stream_bytes = static_cast<uLong>(size - kPackHeaderBytes);   // na volta, só o que o fluxo ocupa
+    const int z_res = uncompress2(raw.data(), &out_len, data + kPackHeaderBytes, &stream_bytes);
     if (z_res != Z_OK || out_len != raw_size) {
         return result;
     }
@@ -118,6 +126,12 @@ BrushPackReadResult ParseBrushPackBytes(const uint8_t* data, std::size_t size) {
     result.ok = pos == raw.size();
     if (!result.ok) {
         result.presets.clear();
+        return result;
+    }
+    const std::size_t gradients_at = kPackHeaderBytes + stream_bytes;
+    GradientLibrary library;
+    if (GradientIO::Read(data + gradients_at, size - gradients_at, library)) {
+        result.gradients = std::move(library.presets);
     }
     return result;
 }

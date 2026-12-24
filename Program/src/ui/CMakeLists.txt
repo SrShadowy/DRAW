@@ -75,6 +75,8 @@ target_sources(draw_ui PRIVATE
     color/scratchpad_widget.cpp
     color/color_palette_widget.cpp
     color/recent_color_tracker.cpp
+    color/gradient_bar.cpp
+    color/gradient_editor.cpp
 )
 
 # tool_panels/

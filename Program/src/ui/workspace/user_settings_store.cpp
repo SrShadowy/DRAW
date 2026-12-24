@@ -44,6 +44,7 @@ void UserSettingsStore::CopyDelayedFields(const UserSettings& from, UserSettings
     to.recent_files = from.recent_files;
     to.recent_brushes = from.recent_brushes;   // F40b
     to.export_options = from.export_options;
+    to.gradients = from.gradients;   // F55
     to.favorites = from.favorites;   // F34c
     to.strip_order = from.strip_order;   // F34e
     // F25/F40c: só estes; o resto da exibição é do diálogo.
@@ -148,6 +149,14 @@ void UserSettingsStore::UpdateExportOptions(const ExportSettings& options) {
         return;
     }
     settings_.export_options = options;
+    bucket_save_timer_.start();
+}
+
+void UserSettingsStore::UpdateGradients(const GradientLibrary& gradients) {
+    if (gradients == settings_.gradients) {
+        return;
+    }
+    settings_.gradients = gradients;
     bucket_save_timer_.start();
 }
 

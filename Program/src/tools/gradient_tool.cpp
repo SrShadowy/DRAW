@@ -7,11 +7,26 @@ namespace Draw {
 
 namespace {
 
+// Alfa reto: a cor do destino só conta na medida do que ainda aparece dele.
+void BlendOver(Color32& dst, Color32 color, double opacity) {
+    const double src_a = color.a / kChannelMax * opacity;
+    const double under_a = dst.a / kChannelMax * (1.0 - src_a);
+    const double out_a = src_a + under_a;
+    if (out_a <= 0) {
+        return;
+    }
+    const auto mix = [&](uint8_t src, uint8_t under) {
+        return static_cast<uint8_t>((src * src_a + under * under_a) / out_a + kHalfUnit);
+    };
+    dst = Color32(mix(color.r, dst.r), mix(color.g, dst.g), mix(color.b, dst.b),
+                  static_cast<uint8_t>(out_a * kChannelMax + kHalfUnit));
+}
+
 void FillGradientTile(Tile& tile, const Selection& sel, bool lock_alpha,
                       int32_t tile_left, int32_t tile_top,
                       int32_t start_x, int32_t end_x, int32_t start_y, int32_t end_y,
                       Vec2 start, double dx, double dy, double len_sq, double radius,
-                      Color32 start_color, Color32 end_color, GradientType type) {
+                      const GradientRamp& ramp, bool translucent, bool is_mask, GradientType type) {
     Color32* tile_data = tile.Data();
     for (int32_t y = start_y; y <= end_y; ++y) {
         size_t row_off = static_cast<size_t>(y - tile_top) * Tile::SIZE;
@@ -29,15 +44,19 @@ void FillGradientTile(Tile& tile, const Selection& sel, bool lock_alpha,
             }
             t = std::clamp(t, 0.0, 1.0);
 
-            double inv_t = 1.0 - t;
-            uint8_t cr = static_cast<uint8_t>(start_color.r * inv_t + end_color.r * t);
-            uint8_t cg = static_cast<uint8_t>(start_color.g * inv_t + end_color.g * t);
-            uint8_t cb = static_cast<uint8_t>(start_color.b * inv_t + end_color.b * t);
-            uint8_t ca = static_cast<uint8_t>(start_color.a * inv_t + end_color.a * t);
+            const auto [color, opacity] = SampleGradient(ramp, t);
+            const uint8_t cr = color.r;
+            const uint8_t cg = color.g;
+            const uint8_t cb = color.b;
+            const uint8_t ca = color.a;
 
             Color32& dst = tile_data[row_off + (x - tile_left)];
-            if (lock_alpha) {
-                double src_a = ca / 255.0 * (dst.a / 255.0);
+            if (translucent && is_mask) {
+                dst.a = static_cast<uint8_t>(ca * opacity + dst.a * (1.0 - opacity) + kHalfUnit);
+            } else if (translucent && !lock_alpha) {
+                BlendOver(dst, color, opacity);
+            } else if (lock_alpha) {
+                double src_a = ca / 255.0 * opacity * (dst.a / 255.0);
                 double inv_a = 1.0 - src_a;
                 dst.r = static_cast<uint8_t>(cr * src_a + dst.r * inv_a);
                 dst.g = static_cast<uint8_t>(cg * src_a + dst.g * inv_a);
@@ -55,6 +74,11 @@ void FillGradientTile(Tile& tile, const Selection& sel, bool lock_alpha,
 RectI GradientTool::Apply(Canvas& canvas, Vec2 start, Vec2 end,
                           Color32 start_color, Color32 end_color,
                           GradientType type,
+                          std::unordered_map<uint64_t, TilePtr>* out_old_tiles) {
+    return Apply(canvas, start, end, GradientRamp{{0, start_color, 1}, {1, end_color, 1}}, type, out_old_tiles);
+}
+
+RectI GradientTool::Apply(Canvas& canvas, Vec2 start, Vec2 end, GradientRamp ramp, GradientType type,
                           std::unordered_map<uint64_t, TilePtr>* out_old_tiles) {
     Layer* layer = canvas.ActiveLayer();
     if (!layer || !layer->IsVisible() || layer->IsLocked() || layer->IsLinework()) {
@@ -78,8 +102,11 @@ RectI GradientTool::Apply(Canvas& canvas, Vec2 start, Vec2 end,
     const WriteTarget target = WriteTarget::Of(*layer);
     SparseGrid& grid = target.grid;
     const bool lock_alpha = target.lock_alpha;
-    start_color = target.Ink(start_color);
-    end_color = target.Ink(end_color);
+    bool translucent = false;
+    for (ResolvedGradientStop& stop : ramp) {
+        stop.color = target.Ink(stop.color);
+        translucent = translucent || stop.opacity < 1;
+    }
     const Selection& sel = canvas.GetSelection();
 
     RectI apply_bounds(0, 0, w, h);
@@ -119,10 +146,10 @@ RectI GradientTool::Apply(Canvas& canvas, Vec2 start, Vec2 end,
             Tile* tile = grid.GetOrCreateTile(tx, ty);
             FillGradientTile(*tile, sel, lock_alpha, tile_left, tile_top,
                              start_x, end_x, start_y, end_y,
-                             start, dx, dy, len_sq, radius, start_color, end_color, type);
+                             start, dx, dy, len_sq, radius, ramp, translucent, target.is_mask, type);
         }
     }
-    if (target.is_mask) {
+    if (target.is_mask || translucent) {   // a ponta transparente não deixa ladrilhos vazios
         grid.PruneEmptyTiles();
     }
 

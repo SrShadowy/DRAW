@@ -34,7 +34,7 @@ void ExportBrushFileInteractive(QWidget* parent, const BrushPreset& preset) {
     }
 }
 
-void ExportCustomBrushPackInteractive(QWidget* parent) {
+void ExportCustomBrushPackInteractive(QWidget* parent, const std::vector<GradientPreset>& gradients) {
     std::vector<BrushPreset> custom;
     for (const BrushPreset& preset : BrushManager::Instance().Presets()) {
         if (!preset.is_builtin) {
@@ -55,12 +55,15 @@ void ExportCustomBrushPackInteractive(QWidget* parent) {
     if (path.isEmpty()) {
         return;
     }
-    if (!SaveBrushPack(path.toStdString(), custom)) {
+    if (!SaveBrushPack(path.toStdString(), custom, gradients)) {
         QMessageBox::warning(parent, "Exportar Pincéis", "Não foi possível gravar o arquivo .drawbrushes.");
         return;
     }
-    QMessageBox::information(parent, "Exportar Pincéis",
-                             QString("%1 pincel(is) exportado(s).").arg(custom.size()));
+    QString summary = QString("%1 pincel(is) exportado(s).").arg(custom.size());
+    if (!gradients.empty()) {
+        summary += QString("\n%1 degradê(s) no mesmo arquivo.").arg(gradients.size());
+    }
+    QMessageBox::information(parent, "Exportar Pincéis", summary);
 }
 
 } // namespace Draw

@@ -54,6 +54,7 @@ public:
     void ClearRecentFiles();
     // F42: última escolha do diálogo de exportação. Vale na hora, grava depois, sem settingsChanged.
     void UpdateExportOptions(const ExportSettings& options);
+    void UpdateGradients(const GradientLibrary& gradients);   // F55. Mesma regra.
     // F25: vermelho da máscara no canvas, à mostra ou oculto. Mesma regra.
     void UpdateMaskTint(bool shown);
     void AddRecentBrush(const QString& preset_id);   // F40b. Mesma regra.
