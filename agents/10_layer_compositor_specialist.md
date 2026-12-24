@@ -13,6 +13,9 @@
   está embaixo dela). Escolher qualquer outro modo, Normal inclusive, **isola** a pasta: ela é composta
   sozinha e o resultado entra com o modo e a opacidade dela, então um Multiplicar dentro não alcança o
   que está fora. Cada escolha é um passo de desfazer e vale na sala.
+- **Recorte (Corte)**: a camada só aparece onde a base tem pintura. A base é a camada não recortada logo
+  abaixo, na mesma pasta; se logo abaixo há uma pasta com camadas, a base é o conjunto dela. As recortadas
+  mantêm a transparência da base: opacidade e máscara da base valem para todas elas.
 - **Contorno** (barra de propriedades da camada): efeito vivo, os pixels não mudam. Numa camada,
   contorna o que ela desenha (com máscara e corte já aplicados); numa pasta, contorna o conjunto,
   então traços que se cruzam viram uma forma só com uma borda por fora. Largura, cor, dureza e

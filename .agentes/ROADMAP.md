@@ -836,11 +836,8 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [x] **Pasta isolada e pasta com modo de mesclagem** (2026-12-24, ver `done.md`). Falta: conferir no
   Wine; riscar dentro de uma pasta isolada segue pelo processador (a camada residente na placa, §3.2 de
   `docs/GPU.md`, não vale ali, como já não valia em pasta com contorno).
-- [ ] **Recorte sobre pasta ou sobre várias camadas** (visto em 2026-12-24 em `.kra` reais): a camada
-  recortada usa como base uma camada só, a primeira não recortada abaixo dela, mesmo quando logo abaixo
-  há uma pasta. No Krita, "herdar alfa" recorta por tudo o que está abaixo no grupo. No `lucario.kra` a
-  sombra em Sobreposição acima da pasta some quase toda. A causa foi lida na estrutura dos arquivos,
-  falta provar com um arquivo gerado.
+- [x] **Recorte sobre pasta ou sobre várias camadas** (2026-12-24, ver `done.md`).
+- [x] **Recorte sobre base semitransparente** (2026-12-24, ver `done.md`, "Conjunto de recorte").
 - [ ] **Modos de mesclagem que faltam** (só avisa ao abrir): Saturação, Luminosidade, Exclusão, Luz
   brilhante, Luz do pino, Mistura sólida, Subtrair, Dividir, Cor mais clara/escura, Dissolver.
 - [ ] **F51 e F63 (entregues):** conferir no Wine.

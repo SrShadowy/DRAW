@@ -176,6 +176,27 @@ void TestBlendDifferencesAreReported() {
             Lines{"G (modo Luz do pino, abriu como Normal)"}));
 }
 
+struct Sample {
+    int32_t x, y;
+    int rgb[3];
+};
+
+// A imagem composta confere com as cores que o Krita gravou.
+void ExpectPixels(const Canvas& canvas, int32_t side, const std::vector<Sample>& samples) {
+    constexpr int kTolerance = 1;
+    assert(canvas.Width() == side && canvas.Height() == side);
+    std::vector<uint8_t> pixels(static_cast<size_t>(side * side * 4));
+    TileSurface target{pixels.data(), side * 4, side, side, false};
+    Renderer renderer(1);
+    renderer.CompositeRect(canvas, target, RectI(0, 0, side, side));
+    for (const Sample& s : samples) {
+        const uint8_t* px = &pixels[static_cast<size_t>((s.y * side + s.x) * 4)];
+        for (int c = 0; c < 3; ++c) {
+            assert(std::abs(px[c] - s.rgb[c]) <= kTolerance);
+        }
+    }
+}
+
 // Arquivo gravado pelo Krita 6.0.5, com máscara de transparência; os valores são os da imagem que ele
 // mesmo compôs. O resto do teste monta os arquivos à mão e poderia repetir um engano do leitor.
 void TestRealKritaFile() {
@@ -187,25 +208,36 @@ void TestRealKritaFile() {
     assert(report.damaged_items.empty() && report.unsupported_items.empty());
     assert(report.changed_items.size() == 1);   // o modo sem par, numa camada oculta
 
-    constexpr int32_t kSide = 64;
-    constexpr int kTolerance = 1;
-    assert(canvas.Width() == kSide && canvas.Height() == kSide);
-    std::vector<uint8_t> pixels(static_cast<size_t>(kSide * kSide * 4));
-    TileSurface target{pixels.data(), kSide * 4, kSide, kSide, false};
-    Renderer renderer(1);
-    renderer.CompositeRect(canvas, target, RectI(0, 0, kSide, kSide));
-    struct Sample { int32_t x, y; int rgb[3]; };
-    for (const Sample& s : {Sample{0, 0, {0, 255, 0}},
-                            Sample{10, 20, {51, 216, 143}},
-                            Sample{30, 5, {125, 168, 238}},
-                            Sample{45, 60, {230, 187, 240}},
-                            Sample{55, 33, {228, 42, 234}},
-                            Sample{63, 63, {253, 32, 119}}}) {
-        const uint8_t* px = &pixels[static_cast<size_t>((s.y * kSide + s.x) * 4)];
-        for (int c = 0; c < 3; ++c) {
-            assert(std::abs(px[c] - s.rgb[c]) <= kTolerance);
-        }
+    ExpectPixels(canvas, 64, {{0, 0, {0, 255, 0}},
+                              {10, 20, {51, 216, 143}},
+                              {30, 5, {125, 168, 238}},
+                              {45, 60, {230, 187, 240}},
+                              {55, 33, {228, 42, 234}},
+                              {63, 63, {253, 32, 119}}});
+}
+
+// "Herdar alfa" sobre várias camadas, duas vezes no mesmo grupo: no DRAW as de baixo viram uma pasta,
+// a base do recorte. A primeira recortada multiplica duas camadas; a segunda cobre também uma terceira.
+void TestInheritAlphaOverSeveralLayers() {
+    std::cout << "[8] herdar alfa sobre várias camadas (arquivo do Krita)..." << std::endl;
+    Canvas canvas;
+    DrawLoadReport report;
+    assert(IsOk(KraReader::LoadFromFile(std::string(DRAW_TEST_GOLDEN_DIR) + "/krita_clip.kra", canvas, &report)));
+    assert(report.changed_items.empty() && report.unsupported_items.empty());
+    int bases = 0;
+    for (size_t i = 0; i < canvas.LayerCount(); ++i) {
+        const Layer& layer = *canvas.GetLayer(i);
+        bases += layer.Name() == "Base do recorte" ? 1 : 0;
+        assert(layer.Name() != "Base do recorte" || !layer.IsolatesContent());
     }
+    assert(bases == 2);
+    ExpectPixels(canvas, 128, {{8, 8, {49, 91, 23}},
+                               {24, 40, {50, 88, 49}},
+                               {56, 24, {114, 103, 136}},
+                               {72, 72, {165, 59, 129}},
+                               {88, 120, {96, 141, 13}},
+                               {104, 56, {64, 163, 110}},
+                               {120, 8, {253, 224, 113}}});
 }
 
 } // namespace
@@ -291,5 +323,6 @@ int main(int, char**) {
     TestHostileFiles();
     TestBlendDifferencesAreReported();
     TestRealKritaFile();
+    TestInheritAlphaOverSeveralLayers();
     return 0;
 }

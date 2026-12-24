@@ -1060,6 +1060,46 @@ documento antigo abre idêntico.
 
 Testes: `IsolatedFolder`, `IsolatedFolderUi`, `CoopBorder` [3], `KraReader`, `PsdReader`. Wine não rodado.
 
+## Conjunto de recorte: a base manda na transparência (2026-12-24)
+
+A base e as recortadas por cima dela são um conjunto (`render/renderer_clip.cpp`, `TileRef::clipped`): as
+recortadas pintam sobre a base como se ela fosse opaca, e o resultado entra na pilha com a cobertura da
+base (alfa, opacidade e máscara dela). Antes cada recortada somava transparência, e a opacidade e a máscara
+da camada-base não contavam. Onde a base é opaca a imagem é a mesma; onde é translúcida, documentos com
+recorte mudam (decidido com o usuário).
+
+- **Fora do conjunto** (só o alfa da pintura da base, como antes): base oculta, camada-base com contorno,
+  recortada com contorno e as de cima dela, base de outra pasta, e composição parcial sem a base inteira.
+- Pasta **acima** da recortada (agrupar camadas não vizinhas) não serve de base.
+- **Placa**: mesma conta em `gpu_stack_shader.hpp`; a textura `clip_base` leva a base, `below` para antes dela.
+- **Contra o Krita 6.0.5**: os doze arquivos de recorte, com base opaca ou translúcida, têm diferença
+  máxima de 1 (antes, até 51). Erro médio nos reais: `launcher` 0,07 → 0,03 (máxima 1), `desein 2`
+  1,64 → 1,06, `temp` 1,73 → 1,37, `aaaa` 0,90 → 0,72. Os três `banner` e o `modelo` subiram 0,01 a 0,03: o que
+  falta neles é estilo de camada e vetor.
+- **Custo**, folha de 2048², base translúcida em toda parte: camada-base, toque de 48 px 0,009 → 0,026 ms, de
+  600 px 0,21 → 0,78; pasta-base com 6 camadas, 600 px 0,99 → 1,31. `ScratchTile` evita alocar e zerar ladrilho.
+
+Testes: `ClipToFolder` [5] e [6], `LayerSandwich`, `GpuResidentUi` (dois casos novos no Teste 7). Wine não rodado.
+
+## Recorte pela pasta inteira (2026-12-24)
+
+A base do recorte é a primeira camada não recortada abaixo, **na mesma pasta**; se o que está abaixo é uma
+pasta com camadas, é o conjunto dela (`FindClippingBaseLayer`, `ClipToFolder`, `TileRef::clip_content`,
+composto só no trecho, como a pasta isolada). Antes valia só a camada de cima da pasta. Muda a imagem de
+documento que já tinha recorte logo acima de pasta. Pasta sem camada não serve de base; pasta oculta esconde
+a recortada.
+
+- **`.kra`**: "herdar alfa" recorta por tudo o que está abaixo no grupo. Com mais de uma camada abaixo, o
+  leitor as põe numa pasta comum, "Base do recorte" (`GatherClippingBase`), que não muda a imagem. É o caso
+  comum: 12 vezes nos 21 arquivos reais, contra 1 de pasta.
+- **Placa**: a camada recortada por pasta pode ser residente; riscar dentro da pasta que serve de base, não.
+- **Contra o Krita 6.0.5**, bases opacas: diferença máxima de 1 (só não com a pasta-base translúcida, ver
+  ROADMAP). Erro médio nos reais: `lucario` 0,67 → 0,31 (o resto é luz linear), `launcher` 0,19 → 0,07,
+  `desein 2` 1,83 → 1,64, `war` 1,12 → 1,08, `Ui_marvel_interface` 3,84 → 3,78.
+- **Custo** com 6 camadas na base, folha de 2048²: toque de 48 px 0,010 → 0,042 ms; de 600 px 0,20 → 0,90 ms.
+
+Testes: `ClipToFolder`, `KraReader` [8] (`tests/golden/krita_clip.kra`). Wine não rodado.
+
 ## F47 — Digitar o valor nos sliders do pincel (2026-12-13)
 
 `SliderValueEdit` (`ui/tool_panels/slider_value_edit.*`): caixa de 58 px no lugar do rótulo, em

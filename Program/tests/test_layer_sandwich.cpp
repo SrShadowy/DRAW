@@ -159,7 +159,7 @@ void TestWhenItDoesNotApply() {
         assert(sandwich.valid && !sandwich.simple && sandwich.above.size() == 2);
         assert(sandwich.above[0].clipped_to_layer && !sandwich.above[1].clipped_to_layer);
         stack.above_a->SetBlendMode(BlendMode::BinaryThreshold);
-        assert(WhyNot(stack, *stack.middle) == "camada de limiar recortada por esta");
+        assert(WhyNot(stack, *stack.middle).empty());   // o limiar é decidido antes do recorte
         // A mesma camada recortada não atrapalha quem está mais abaixo da base dela.
         assert(WhyNot(stack, *stack.multiply).empty());
     }

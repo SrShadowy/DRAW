@@ -15,7 +15,7 @@ namespace Draw {
 
 // A pilha da camada residente quando ela não é só Normal (gpu_stack_shader.hpp): o programa e, por
 // ladrilho riscado, as texturas do que não muda durante o traço — as camadas de baixo, a cobertura
-// da camada (máscara e recorte) e cada passo de cima. Toda chamada pede o contexto corrente.
+// da camada (máscara), a base do recorte dela e cada passo de cima. Toda chamada pede o contexto corrente.
 class GpuStackTiles {
 public:
     [[nodiscard]] bool Begin(Gpu::Context& context, const Canvas& canvas, const LayerSandwich& sandwich);
@@ -37,6 +37,7 @@ private:
     struct Parts {
         Gpu::Texture below;
         Gpu::Texture cover;
+        Gpu::Texture clip_base;
         std::array<Gpu::Texture, kMaxSandwichSteps> steps;
     };
     [[nodiscard]] Parts& PartsOf(const Canvas& canvas, const LayerSandwich& sandwich, int32_t tx, int32_t ty);
@@ -48,6 +49,7 @@ private:
     bool program_tried_ = false;
     Gpu::Uniforms uniforms_;
     GLint has_below_at_ = -1;
+    GLint has_clip_base_at_ = -1;
     std::array<GLint, kMaxSandwichSteps> has_step_at_{};
     LayerFilter below_filter_;
     std::vector<LayerFilter> step_filters_;

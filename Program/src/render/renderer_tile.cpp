@@ -133,7 +133,7 @@ void Renderer::CompositeSingleTile(
     if (num_layers == 1 && surface.premultiplied) {
         const TileRef& only = scratch.refs[0];
         if (only.pixels != nullptr && only.mode == BlendMode::Normal && only.opacity >= 1.0f &&
-            !only.has_layer_color && !only.mask_pixels && !only.clip_pixels) {
+            !only.has_layer_color && !only.mask_pixels && !only.clip_pixels && !only.clip_content) {
             WriteTileSurfaceRegion(tx, ty, tile_left + span.x0, tile_left + span.x1,
                                    tile_top + span.y0, tile_top + span.y1,
                                    only.pixels, surface, is_tile_local);

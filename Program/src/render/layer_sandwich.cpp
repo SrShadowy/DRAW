@@ -65,18 +65,35 @@ bool ClippedBy(const Canvas& canvas, size_t index, const Layer& base) noexcept {
            RendererDetail::FindClippingBaseLayer(canvas, index) == &base;
 }
 
+// Recortada por uma pasta que contém `inner`: riscar `inner` muda o recorte dela.
+bool ClippedByFolderOf(const Canvas& canvas, size_t index, const Layer& inner) noexcept {
+    const Layer* layer = canvas.GetLayer(index);
+    if (!layer || layer->Type() == LayerType::Folder || !layer->IsClippingGroup()) {
+        return false;
+    }
+    const Layer* base = RendererDetail::FindClippingBaseLayer(canvas, index);
+    return base && base->Type() == LayerType::Folder && IsInsideFolder(canvas, inner, base->Id());
+}
+
+// As duas camadas são do mesmo conjunto de recorte: `middle` é a base, ou outra recortada por ela.
+bool SharesClipGroup(const Canvas& canvas, size_t index, const Layer& middle, size_t middle_index) noexcept {
+    const Layer* base = RendererDetail::ClipGroupBase(canvas, index);
+    return base && (base == &middle || base == RendererDetail::ClipGroupBase(canvas, middle_index));
+}
+
 // Junta a camada de cima aos passos. nullptr = coube; senão, por que não.
 const char* AddAbove(const Canvas& canvas, const Layer& above, size_t index, const Layer& middle,
                      LayerSandwich& sandwich) {
+    if (ClippedByFolderOf(canvas, index, middle)) {
+        return "camada recortada pela pasta desta";
+    }
     SandwichStep step;
     step.mode = StepMode(above);
-    step.clipped_to_layer = ClippedBy(canvas, index, middle);
+    step.clipped_to_layer = SharesClipGroup(canvas, index, middle, sandwich.layer_index);
     step.clipped_index = index;
-    if (step.clipped_to_layer && above.HasBorder()) {
-        return "camada com contorno recortada por esta";   // o recorte entra antes do contorno
-    }
-    if (step.clipped_to_layer && above.Mode() == BlendMode::BinaryThreshold) {
-        return "camada de limiar recortada por esta";   // o limiar é decidido depois do recorte
+    if (!step.clipped_to_layer && ClippedBy(canvas, index, middle)) {
+        return above.HasBorder() ? "camada com contorno recortada por esta"   // o recorte entra antes do contorno
+                                 : "camada recortada por esta fora do conjunto";
     }
     const bool plain = step.mode == BlendMode::Normal && !step.clipped_to_layer;
     std::vector<SandwichStep>& steps = sandwich.above;
@@ -131,8 +148,20 @@ LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer) {
     }
     sandwich.layer_opacity = effective.opacity;
     sandwich.layer_mode = layer.Mode();
-    sandwich.layer_covered = layer.MaskHides() || layer.IsClippingGroup();
-    sandwich.simple = layer.Mode() == BlendMode::Normal && !sandwich.layer_covered && !layer.HasLayerColor();
+    if (const Layer* base = RendererDetail::ClipGroupBase(canvas, sandwich.layer_index)) {
+        sandwich.in_clip_group = true;
+        sandwich.layer_opacity = layer.Opacity();   // a das pastas em volta já está no alfa da base
+        for (size_t i = 0; i < sandwich.layer_index; ++i) {
+            const Layer* other = canvas.GetLayer(i);
+            if (other == base || RendererDetail::ClipGroupBase(canvas, i) == base ||
+                (base->Type() == LayerType::Folder && IsInsideFolder(canvas, *other, base->Id()))) {
+                sandwich.clip_group_below.push_back(other);
+            }
+        }
+    }
+    sandwich.layer_covered = layer.MaskHides() || (layer.IsClippingGroup() && !sandwich.in_clip_group);
+    sandwich.simple = layer.Mode() == BlendMode::Normal && !sandwich.layer_covered && !sandwich.in_clip_group &&
+                      !layer.HasLayerColor();
     for (size_t i = 0; i < canvas.LayerCount(); ++i) {
         const Layer* other = canvas.GetLayer(i);
         if (!other || other == &layer || !Shows(canvas, *other)) {
@@ -164,6 +193,9 @@ LayerFilter SandwichBelowFilter(const Canvas& canvas, const LayerSandwich& sandw
         if (const Layer* layer = canvas.GetLayer(i)) {
             accepted.insert(layer);
         }
+    }
+    for (const Layer* layer : sandwich.clip_group_below) {
+        accepted.erase(layer);
     }
     return FilterFor(std::move(accepted));
 }
@@ -202,12 +234,49 @@ bool ComposeSandwichStep(const Canvas& canvas, const SandwichStep& step, const L
     }
     std::fill_n(out, Tile::PIXEL_COUNT, Color32::Transparent());
     TileRef ref{};
-    if (!RendererDetail::MakeUnclippedLayerRef(canvas, tx, ty, step.clipped_index, *step.layers.front(), nullptr,
-                                               ref)) {
+    if (!RendererDetail::MakeClipGroupMemberRef(canvas, tx, ty, step.clipped_index, ref)) {
         return false;
     }
     for (int32_t row = 0; row < Tile::SIZE; ++row) {
         BlendLayerRow(ref, out, static_cast<size_t>(row) * Tile::SIZE);
+    }
+    return true;
+}
+
+bool ComposeSandwichClipBase(const Canvas& canvas, const LayerSandwich& sandwich, int32_t tx, int32_t ty,
+                             std::vector<TileRef>& scratch_refs, Color32* out) {
+    std::vector<Color32> behind(Tile::PIXEL_COUNT);
+    if (!ComposeSandwichBelow(canvas, sandwich, tx, ty, scratch_refs, behind.data())) {
+        std::fill(behind.begin(), behind.end(), Color32::Transparent());
+    }
+    const LayerFilter group_only =
+        FilterFor(std::unordered_set<const Layer*>(sandwich.clip_group_below.begin(), sandwich.clip_group_below.end()));
+    Renderer::ResolveTileLayers(canvas, tx, ty, scratch_refs, &group_only);
+    if (scratch_refs.empty()) {
+        return false;
+    }
+    const bool has_clipped = scratch_refs.back().clipped != nullptr;
+    std::vector<Color32> flat(Tile::PIXEL_COUNT);
+    const std::vector<TileRef> base =
+        RendererDetail::FlattenClipBase(has_clipped ? *scratch_refs.back().content : scratch_refs, flat.data(), {});
+    std::vector<Color32> result = behind;
+    for (const TileRef& ref : base) {
+        RendererDetail::BlendTileRef(ref, result.data());
+    }
+    RendererDetail::ComposeClipBase(base, behind.data(), result.data(), out, {});
+    if (!has_clipped) {
+        return true;
+    }
+    std::vector<uint8_t> coverage(Tile::PIXEL_COUNT);
+    for (size_t i = 0; i < Tile::PIXEL_COUNT; ++i) {
+        coverage[i] = out[i].a;
+        out[i].a = static_cast<uint8_t>(kOpaque);
+    }
+    for (const TileRef& ref : *scratch_refs.back().clipped) {
+        RendererDetail::BlendTileRef(ref, out);
+    }
+    for (size_t i = 0; i < Tile::PIXEL_COUNT; ++i) {
+        out[i].a = coverage[i];
     }
     return true;
 }
@@ -222,16 +291,28 @@ void ComposeSandwichCover(const Canvas& canvas, const LayerSandwich& sandwich, i
             out[i] = static_cast<uint8_t>(kOpaque - hidden[i].a);
         }
     }
-    if (!layer.IsClippingGroup()) {
+    if (!layer.IsClippingGroup() || sandwich.in_clip_group) {
         return;
     }
     const Layer* base = RendererDetail::FindClippingBaseLayer(canvas, sandwich.layer_index);
-    const Tile* base_tile = base ? base->Grid().GetTile(tx, ty) : nullptr;
-    if (!base_tile) {   // sem base no ladrilho a camada recortada não aparece
+    const Color32* clip = nullptr;
+    std::vector<Color32> folder_pixels;
+    if (base && base->Type() == LayerType::Folder) {
+        TileRef by_folder{};
+        if (RendererDetail::ClipToFolder(canvas, tx, ty, *base, by_folder)) {
+            folder_pixels.assign(Tile::PIXEL_COUNT, Color32::Transparent());
+            for (const TileRef& ref : *by_folder.clip_content) {
+                RendererDetail::BlendTileRef(ref, folder_pixels.data());
+            }
+            clip = folder_pixels.data();
+        }
+    } else if (const Tile* base_tile = base ? base->Grid().GetTile(tx, ty) : nullptr) {
+        clip = base_tile->Data();
+    }
+    if (!clip) {   // sem base no ladrilho a camada recortada não aparece
         std::fill_n(out, Tile::PIXEL_COUNT, uint8_t{});
         return;
     }
-    const Color32* clip = base_tile->Data();
     for (size_t i = 0; i < Tile::PIXEL_COUNT; ++i) {
         out[i] = static_cast<uint8_t>(static_cast<uint32_t>(out[i]) * clip[i].a / kOpaque);
     }

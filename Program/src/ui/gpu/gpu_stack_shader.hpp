@@ -20,6 +20,7 @@ inline constexpr int kStackLayerUnit = 0;
 inline constexpr int kStackBelowUnit = 1;
 inline constexpr int kStackCoverUnit = 2;
 inline constexpr int kStackFirstStepUnit = 4;
+inline constexpr int kStackClipBaseUnit = kStackFirstStepUnit + static_cast<int>(kMaxSandwichSteps);
 
 inline std::string ModeGlsl(BlendMode mode) { return std::to_string(static_cast<int>(mode)); }
 
@@ -28,6 +29,9 @@ inline std::string StackFragment() {
 uniform sampler2D layer;
 uniform sampler2D below;
 uniform sampler2D cover;
+uniform sampler2D clip_base;      // a base do recorte da camada: cor como se fosse opaca, alfa = cobertura
+uniform bool in_clip_group;
+uniform bool has_clip_base;
 uniform bool has_below;
 uniform bool has_cover;
 uniform int layer_mode;
@@ -135,14 +139,29 @@ void main() {
     ivec2 on_sheet = clamp(ivec2(floor(sheet_px)), ivec2(0), textureSize(layer, 0) - 1);
     vec4 sum = has_below ? Bytes(texelFetch(below, in_tile, 0)) : vec4(0);
     vec4 painted = Bytes(texelFetch(layer, on_sheet, 0));
-    float raw_alpha = painted.a;   // o recorte usa o alfa da camada antes de máscara e opacidade
     if (has_layer_color) {
         float y = floor((dot(painted.rgb, vec3(299, 587, 114)) + 0.5) / 1000);
         painted.rgb = IntDiv(layer_color * (255 - y) + sub_color * y + 127, vec3(255));
     }
     if (has_cover) painted.a = floor((painted.a * Bytes(texelFetch(cover, in_tile, 0)).r + 0.5) / 255);
-    sum = Blend(sum, painted, layer_mode, layer_opacity);
+    // Conjunto de recorte (renderer_clip.cpp): as recortadas pintam em `group`, a base como se fosse
+    // opaca, e o conjunto entra sobre `behind` com a cobertura da base, `coverage`.
+    vec4 behind = sum;
+    vec4 group;
+    float coverage;
+    bool group_open = in_clip_group;
+    if (in_clip_group) {
+        vec4 base = has_clip_base ? Bytes(texelFetch(clip_base, in_tile, 0)) : vec4(0);
+        group = Blend(vec4(base.rgb, 255), painted, layer_mode, layer_opacity);
+        coverage = base.a;
+    } else {
+        vec4 base = Blend(vec4(0), painted, layer_mode, layer_opacity);
+        group = Blend(sum, vec4(base.rgb, 255), layer_mode, 1);
+        coverage = base.a;
+        sum = Blend(sum, painted, layer_mode, layer_opacity);
+    }
 $StepBlends
+    if (group_open && coverage > 0) sum = Blend(behind, vec4(group.rgb, coverage), $Normal, 1);
     vec3 c = outline_width > 0 ? mix(paper, outline, OutlineCoverage()) : paper;
     color = vec4(mix(c, sum.rgb / 255, sum.a / 255), 1);
 }
@@ -155,9 +174,10 @@ $StepBlends
         uniforms += "uniform sampler2D step" + n + ";\nuniform bool has_step" + n + ";\nuniform int step_mode" + n +
                     ";\nuniform bool step_clipped" + n + ";\n";
         blends += "    if (has_step" + n + ") {\n        vec4 s = Bytes(texelFetch(step" + n +
-                  ", in_tile, 0));\n        if (step_clipped" + n +
-                  ") s.a = floor((s.a * raw_alpha + 0.5) / 255);\n        sum = Blend(sum, s, step_mode" + n +
-                  ", 1);\n    }\n";
+                  ", in_tile, 0));\n        if (step_clipped" + n + ") {\n            group = Blend(group, s, step_mode" + n +
+                  ", 1);\n            group_open = true;\n        } else {\n            if (group_open && coverage > 0) "
+                  "sum = Blend(behind, vec4(group.rgb, coverage), $Normal, 1);\n            group_open = false;\n"
+                  "            sum = Blend(sum, s, step_mode" + n + ", 1);\n        }\n    }\n";
     }
     Detail::ReplaceAll(glsl, "$StepUniforms", uniforms);
     Detail::ReplaceAll(glsl, "$StepBlends", blends);

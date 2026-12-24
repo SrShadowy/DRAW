@@ -419,6 +419,25 @@ void TestStacksWithBlending() {
     clipped_above.document->GetLayer(3)->SetClippingGroup(true);
     clipped_above.document->GetLayer(4)->SetClippingGroup(true);
     cases.push_back(clipped_above);
+    // Conjunto de recorte com a camada riscada no meio dele, sobre base translúcida com modo próprio.
+    Case middle_of_group{"no meio do conjunto de recorte", MakeDocument(BlendMode::Multiply)};
+    for (const size_t i : {size_t{2}, size_t{3}}) {
+        middle_of_group.document->GetLayer(i)->SetClippingGroup(true);
+    }
+    middle_of_group.document->GetLayer(1)->SetOpacity(0.6f);
+    middle_of_group.document->GetLayer(1)->SetBlendMode(BlendMode::Overlay);
+    cases.push_back(middle_of_group);
+    Case group_on_folder{"recortada por pasta", MakeDocument(BlendMode::Screen)};
+    const auto folder_layer = std::make_shared<Layer>("pasta", LayerType::Folder);
+    Layer& folder = *folder_layer;
+    folder.SetId(group_on_folder.document->NextLayerId());
+    group_on_folder.document->GetLayer(1)->SetParentFolderId(folder.Id());
+    group_on_folder.document->InsertLayer(2, folder_layer);
+    folder.SetIsolated(true);
+    folder.SetOpacity(0.7f);
+    group_on_folder.document->GetLayer(3)->SetClippingGroup(true);
+    group_on_folder.document->SetActiveLayerIndex(3);
+    cases.push_back(group_on_folder);
     cases.push_back({"tudo junto", everything()});
     cases.push_back({"tudo junto, 50%", everything(), 0.5f});
     cases.push_back({"tudo junto, 200%", everything(), 2.0f});

@@ -32,6 +32,11 @@ struct TileRef {
     // Pasta isolada: as referências do conteúdo dela, no lugar de `pixels` (nulo). São compostas na
     // hora de misturar, só no trecho pedido; com a base no cache, nem isso.
     std::shared_ptr<const std::vector<TileRef>> content;
+    // Recorte por uma pasta: o alfa do conteúdo dela, no lugar de `clip_pixels`, composto como `content`.
+    std::shared_ptr<const std::vector<TileRef>> clip_content;
+    // Conjunto de recorte: `content` é a base, misturada direto na pilha, e estas são as recortadas por
+    // ela, que mantêm a transparência da base (renderer_clip.cpp).
+    std::shared_ptr<std::vector<TileRef>> clipped;
 };
 
 // Camadas aceitas numa composição parcial (F23c). Vale além das regras de sempre (visível, opacidade).

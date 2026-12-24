@@ -18,7 +18,7 @@ namespace Draw {
 // ou recortada pela camada do meio, é um passo sozinha.
 struct SandwichStep {
     BlendMode mode = BlendMode::Normal;
-    bool clipped_to_layer = false;   // o alfa é multiplicado pelo da camada do meio, que muda no traço
+    bool clipped_to_layer = false;   // do mesmo conjunto de recorte que a camada do meio (base ou recortada)
     size_t clipped_index = 0;        // posição da camada, quando recortada
     std::vector<const Layer*> layers;
 };
@@ -35,6 +35,9 @@ struct LayerSandwich {
     bool simple = true;             // abaixo ⊕ camada ⊕ acima, tudo em Normal
     BlendMode layer_mode = BlendMode::Normal;
     bool layer_covered = false;     // máscara ou recorte: ver ComposeSandwichCover
+    // A camada do meio é recortada: `below` para antes da base dela, e ComposeSandwichClipBase dá a base.
+    bool in_clip_group = false;
+    std::vector<const Layer*> clip_group_below;   // a base (com o que há dentro) e as recortadas de baixo
     std::vector<SandwichStep> above;
 };
 
@@ -60,8 +63,13 @@ struct LayerSandwich {
 [[nodiscard]] bool ComposeSandwichStep(const Canvas& canvas, const SandwichStep& step, const LayerFilter& filter,
                                        int32_t tx, int32_t ty, std::vector<TileRef>& scratch_refs, Color32* out);
 
-// Quanto da camada do meio aparece em cada pixel do ladrilho (0..255), pela máscara dela e pela base
-// de recorte: os dois fatores que o compositor aplica ao alfa, e que não mudam durante o traço.
+// A base do conjunto de recorte da camada do meio, já com as recortadas que ficam abaixo dela: a cor
+// como se a base fosse opaca e, no alfa, quanto ela cobre. false = nada no ladrilho.
+[[nodiscard]] bool ComposeSandwichClipBase(const Canvas& canvas, const LayerSandwich& sandwich, int32_t tx,
+                                           int32_t ty, std::vector<TileRef>& scratch_refs, Color32* out);
+
+// Quanto da camada do meio aparece em cada pixel do ladrilho (0..255), pela máscara dela e, fora de
+// um conjunto de recorte, pela base: o que o compositor aplica ao alfa e não muda durante o traço.
 void ComposeSandwichCover(const Canvas& canvas, const LayerSandwich& sandwich, int32_t tx, int32_t ty, uint8_t* out);
 
 } // namespace Draw

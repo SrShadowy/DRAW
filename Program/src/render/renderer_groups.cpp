@@ -1,6 +1,8 @@
 #include "renderer_layer_ref.hpp"
 #include "blend_row.hpp"
+#include "scratch_tile.hpp"
 #include "../core/layers/layer_tree.hpp"
+#include <algorithm>
 #include <bit>
 #include <memory>
 
@@ -20,15 +22,35 @@ constexpr uint32_t kRevisionGolden = 2654435761u;
 
 namespace RendererDetail {
 
+void ComposeContent(const std::vector<TileRef>& content, Color32* out, const TileSpan& span) {
+    for (int32_t row = span.y0; row < span.y1; ++row) {
+        std::fill_n(out + span.RowStart(row), span.Width(), Color32::Transparent());
+    }
+    for (const TileRef& inner : content) {
+        BlendTileRef(inner, out, span);
+    }
+}
+
 void BlendTileRef(const TileRef& ref, Color32* accum, const TileSpan& span) {
+    if (ref.clipped) {
+        BlendClipGroup(ref, accum, span);
+        return;
+    }
     if (ref.content) {
-        std::vector<Color32> composed(Tile::PIXEL_COUNT, Color32::Transparent());
-        for (const TileRef& inner : *ref.content) {
-            BlendTileRef(inner, composed.data(), span);
-        }
+        ScratchTile composed;
+        ComposeContent(*ref.content, composed.Data(), span);
         TileRef flat = ref;
         flat.content = nullptr;
-        flat.pixels = composed.data();
+        flat.pixels = composed.Data();
+        BlendTileRef(flat, accum, span);
+        return;
+    }
+    if (ref.clip_content) {
+        ScratchTile clip;
+        ComposeContent(*ref.clip_content, clip.Data(), span);
+        TileRef flat = ref;
+        flat.clip_content = nullptr;
+        flat.clip_pixels = clip.Data();
         BlendTileRef(flat, accum, span);
         return;
     }
@@ -45,11 +67,14 @@ uint32_t MixContentRevision(uint32_t revision, const TileRef& ref) noexcept {
 }
 
 void CollectScopeRefs(const Canvas& canvas, int32_t tx, int32_t ty, const Layer* scope,
-                      const LayerFilter* accept, std::vector<TileRef>& out_refs) {
+                      const LayerFilter* accept, std::vector<TileRef>& out_refs, const Layer* only_inside) {
     for (size_t i = 0; i < canvas.LayerCount(); ++i) {
         const Layer* layer = canvas.GetLayer(i);
         if (!layer || !layer->IsVisible() || NearestComposedFolder(canvas, *layer) != scope) {
             continue;   // o que está dentro de outra pasta composta à parte entra na referência dela
+        }
+        if (only_inside && !IsInsideFolder(canvas, *layer, only_inside->Id())) {
+            continue;
         }
         if (layer->Type() == LayerType::Folder) {
             if (layer->HasBorder()) {
@@ -66,10 +91,39 @@ void CollectScopeRefs(const Canvas& canvas, int32_t tx, int32_t ty, const Layer*
             Renderer::AddOutlinedRef(canvas, tx, ty, *layer, accept, out_refs);
             continue;
         }
+        const Layer* base = ClipGroupBase(canvas, i);
+        if (base && ClipGroupAccepted(canvas, *base, accept)) {
+            if (TileRef member{}; MakeClipGroupMemberRef(canvas, tx, ty, i, member)) {
+                AddToClipGroup(canvas, *base, member, out_refs);
+            }
+            continue;
+        }
         if (TileRef ref{}; MakeLeafLayerRef(canvas, tx, ty, i, *layer, accept, ref)) {
             out_refs.push_back(ref);
         }
     }
+}
+
+bool ClipToFolder(const Canvas& canvas, int32_t tx, int32_t ty, const Layer& folder, TileRef& out) {
+    auto content = std::make_shared<std::vector<TileRef>>();
+    if (!folder.IsVisible()) {
+        return false;
+    }
+    if (folder.HasBorder()) {
+        Renderer::AddOutlinedRef(canvas, tx, ty, folder, nullptr, *content);
+    } else if (folder.IsolatesContent()) {
+        AddIsolatedRef(canvas, tx, ty, folder, nullptr, *content);
+    } else {
+        CollectScopeRefs(canvas, tx, ty, NearestComposedFolder(canvas, folder), nullptr, *content, &folder);
+    }
+    if (content->empty()) {
+        return false;
+    }
+    for (const TileRef& inner : *content) {
+        out.tile_revision = MixContentRevision(out.tile_revision, inner);
+    }
+    out.clip_content = std::move(content);
+    return true;
 }
 
 void AddIsolatedRef(const Canvas& canvas, int32_t tx, int32_t ty, const Layer& folder,

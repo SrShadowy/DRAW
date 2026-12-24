@@ -37,16 +37,6 @@ namespace {
 
 namespace RendererDetail {
 
-const Layer* FindClippingBaseLayer(const Canvas& canvas, size_t layer_idx) noexcept {
-    for (size_t b = layer_idx; b > 0; --b) {
-        const Layer* cand = canvas.GetLayer(b - 1);
-        if (cand && !cand->IsClippingGroup() && cand->Type() != LayerType::Folder) {
-            return cand;
-        }
-    }
-    return nullptr;
-}
-
 // Referência de uma camada de pixels. Usada tanto pela pilha normal quanto pela composição do
 // conteúdo de uma pasta com contorno.
 bool MakeUnclippedLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t layer_idx,
@@ -91,12 +81,15 @@ bool MakeUnclippedLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t 
 }
 
 bool MakeLeafLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t layer_idx,
-                      const Layer& layer, const LayerFilter* accept, TileRef& out) noexcept {
+                      const Layer& layer, const LayerFilter* accept, TileRef& out) {
     if (!MakeUnclippedLayerRef(canvas, tx, ty, layer_idx, layer, accept, out)) {
         return false;
     }
     if (layer.IsClippingGroup()) {
         const Layer* base = FindClippingBaseLayer(canvas, layer_idx);
+        if (base && base->Type() == LayerType::Folder) {
+            return ClipToFolder(canvas, tx, ty, *base, out);
+        }
         const Tile* base_tile = base ? base->Grid().GetTile(tx, ty) : nullptr;
         if (!base_tile) {
             return false;

@@ -181,6 +181,30 @@ BlendMode ImportedBlendMode(const KraNode& node, const std::string& layer_name, 
     return mode.value_or(BlendMode::Normal);
 }
 
+// "Herdar alfa" recorta por tudo o que está abaixo no mesmo grupo; a camada de recorte daqui, por uma
+// base só. Com mais de uma camada abaixo, elas vão para uma pasta comum, que vira a base e não muda a imagem.
+void GatherClippingBase(Canvas& canvas, int parent_folder_id) {
+    std::vector<Layer*> below;
+    size_t bases = 0;
+    for (size_t i = 0; i < canvas.LayerCount(); ++i) {
+        Layer* layer = canvas.GetLayer(i);
+        if (layer->ParentFolderId() == parent_folder_id) {
+            below.push_back(layer);
+            bases += layer->IsClippingGroup() ? 0 : 1;
+        }
+    }
+    if (bases < 2) {
+        return;
+    }
+    auto folder = std::make_shared<Layer>("Base do recorte", LayerType::Folder);
+    folder->SetId(canvas.NextLayerId());
+    folder->SetParentFolderId(parent_folder_id);
+    for (Layer* layer : below) {
+        layer->SetParentFolderId(folder->Id());
+    }
+    canvas.InsertLayer(canvas.LayerCount(), folder);
+}
+
 void ImportKraLayersBottomToTop(const KraNode& layers_node,
                                 const ZipArchive& zip,
                                 const std::string& doc_name,
@@ -222,6 +246,9 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
         }
 
         NoteStyle(node, styles_active, report);
+        if (InheritsAlpha(node)) {
+            GatherClippingBase(canvas, parent_folder_id);
+        }
         LayerPtr layer = canvas.AddLayer(AttrStr(node, "name", "Camada"));
         layer->SetParentFolderId(parent_folder_id);
         layer->SetOpacity(static_cast<float>(AttrInt(node, "opacity", kMaxAlpha)) / static_cast<float>(kMaxAlpha));

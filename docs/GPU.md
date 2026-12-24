@@ -169,13 +169,13 @@ traço:
 
 - `GpuStrokeView::WhyNot` exige papel opaco, vista em cores e um `LayerSandwich` válido:
   `ResolveLayerSandwich` recusa camada oculta, com contorno (dela ou de pasta em volta), dentro de pasta isolada, pintura na
-  máscara, camada de limiar ou com contorno recortada por ela, e mais de `kMaxSandwichSteps` passos
+  máscara, camada com contorno recortada por ela, pasta que é base de recorte de outra, e mais de `kMaxSandwichSteps` passos
   acima. Modo de mesclagem **abaixo** não atrapalha.
 - **Dois programas.** Tudo em Normal (`LayerSandwich::simple`): três partes, `gpu_stroke_shaders.hpp`.
   Com máscara, recorte, cor de camada ou modo de mesclagem na camada ou acima dela:
   `gpu_stack_shader.hpp`, a conta de `BlendMath` por pixel, com uma textura por passo de cima
-  (`GpuStackTiles`; normais seguidas viram um passo) e outra com quanto a camada aparece (máscara ×
-  base de recorte). **Modo de mesclagem novo entra também ali**; o `GpuResidentUi` (teste 7) percorre
+  (`GpuStackTiles`; normais seguidas viram um passo) e outra com quanto a camada aparece (máscara; a base
+  do conjunto de recorte vem na textura `clip_base`). **Modo de mesclagem novo entra também ali**; o `GpuResidentUi` (teste 7) percorre
   todos. Nesse programa o ladrilho é sempre composto antes de filtrar, nas duas vistas.
 - As texturas da pilha para a folha inteira têm de caber no teto; senão o traço segue na placa, sem
   ficar residente.
