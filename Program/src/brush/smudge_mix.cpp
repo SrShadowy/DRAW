@@ -1,4 +1,5 @@
 #include "smudge_mix.hpp"
+#include "smudge_mix_simd.hpp"
 #include "brush_tile_stamper.hpp"
 #include "brush_tile_stamper_math.hpp"
 #include <algorithm>
@@ -152,7 +153,7 @@ void SmudgeMixPatch::Update(const SparseGrid& grid, Vec2 center, int32_t extent,
         wet_row.resize(static_cast<size_t>(size_));
     }
 #if defined(_OPENMP)
-    #pragma omp for schedule(static)
+    #pragma omp for schedule(dynamic, kSmudgeFineRowChunk)
 #endif
     for (int32_t j = 0; j < size_; ++j) {
         const int32_t py = std::clamp(y0_ + j, 0, canvas_h - 1);
@@ -174,17 +175,15 @@ void SmudgeMixPatch::Update(const SparseGrid& grid, Vec2 center, int32_t extent,
             if (wet.Active()) {
                 weight *= static_cast<float>(wet.FactorFor(wet_row[i]));
             }
-            acc.a = acc.a * k + weight;
             if (weight <= 0.0f) {
+                acc.a = acc.a * k + weight;
                 for (float& c : acc.c) {
                     c *= k;
                 }
             } else {
                 const MixVector& value =
                     cache_row ? CachedEncode(cache_row[slot], under, memo) : memo.Get(under);
-                for (int b = 0; b < kMixBands; ++b) {
-                    acc.c[b] = acc.c[b] * k + value[b] * weight;
-                }
+                KeepAndAddWeighted(acc, k, value, weight);
             }
             if (load.active) {
                 LoadCell(acc, load);
@@ -242,7 +241,7 @@ void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, const SmudgeTileVi
                 wet_view->CopyClampedRow(py, x0_, size_, canvas_w, wet_pixels.data());
             }
             for (int32_t ci = 0; ci < n; ci = outside.Next(ci, n)) {
-                MixInk& sum = sums[static_cast<size_t>(ci)];
+                MixInkSum sum(sums[static_cast<size_t>(ci)]);
                 const Color32* block = pixels.data() + static_cast<size_t>(ci) * step;
                 for (int32_t c = 0; c < step; ++c) {
                     const Color32 under = block[c];
@@ -254,12 +253,9 @@ void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, const SmudgeTileVi
                         const size_t at = static_cast<size_t>(ci) * step + c;
                         alpha *= static_cast<float>(wet.FactorFor(wet_pixels[at]));
                     }
-                    const MixVector& value = memo.Get(under);
-                    sum.a += alpha;
-                    for (int b = 0; b < kMixBands; ++b) {
-                        sum.c[b] += value[b] * alpha;
-                    }
+                    sum.Add(memo.Get(under), alpha);
                 }
+                sum.Store(sums[static_cast<size_t>(ci)]);
             }
         }
         if (!same_as_previous) {
@@ -269,10 +265,7 @@ void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, const SmudgeTileVi
         for (int32_t ci = 0; ci < n; ++ci) {
             const MixInk& sum = sums[static_cast<size_t>(ci)];
             MixInk& acc = row[ci];
-            acc.a = acc.a * k + (sum.a / area) * fresh;
-            for (int b = 0; b < kMixBands; ++b) {
-                acc.c[b] = acc.c[b] * k + (sum.c[b] / area) * fresh;
-            }
+            KeepAndAddMean(acc, k, sum, area, fresh);
             if (load.active) {
                 LoadCell(acc, load);
             }
@@ -283,16 +276,7 @@ void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, const SmudgeTileVi
 
 MixInk SmudgeMixPatch::SampleWithRow(int32_t x, const BilinearRow& row) const noexcept {
     const BilinearTap tap = BilinearTap::ColAt(x - x0_, row, grid_.step, grid_.cells);
-    const MixInk& c00 = cells_[tap.i00];
-    const MixInk& c01 = cells_[tap.i01];
-    const MixInk& c10 = cells_[tap.i10];
-    const MixInk& c11 = cells_[tap.i11];
-    MixInk out;
-    out.a = Bilerp(tap, c00.a, c01.a, c10.a, c11.a);
-    for (int b = 0; b < kMixBands; ++b) {
-        out.c[b] = Bilerp(tap, c00.c[b], c01.c[b], c10.c[b], c11.c[b]);
-    }
-    return out;
+    return BilerpInk(tap, cells_[tap.i00], cells_[tap.i01], cells_[tap.i10], cells_[tap.i11]);
 }
 
 MixInk SmudgeMixPatch::Sample(int32_t x, int32_t y) const noexcept {

@@ -84,8 +84,10 @@ struct Room {
     Guest bia;
     int32_t layer = 0;
     int32_t mask = 0;
+    int32_t folder = 0;   // só com `with_folder`; a camada fica dentro
 
-    explicit Room(RoomMode mode = RoomMode::Free, int checksum_ms = kNoChecksumMs) {
+    explicit Room(RoomMode mode = RoomMode::Free, int checksum_ms = kNoChecksumMs,
+                  bool with_folder = false) {
         for (int y = 20; y < 380; ++y) {
             for (int x = 20; x < 580; ++x) {
                 doc->ActiveLayer()->Grid().SetPixel(x, y, kBlue);
@@ -93,6 +95,10 @@ struct Room {
         }
         layer = doc->ActiveLayer()->Id();
         mask = MaskPlaneOf(layer);
+        if (with_folder) {
+            folder = doc->AddFolder("Pasta")->Id();
+            doc->FindLayerById(layer)->SetParentFolderId(folder);
+        }
         HostConfig cfg;
         cfg.room_name = "Sala";
         cfg.nick = "Anfitriao";
@@ -213,10 +219,14 @@ void RedoAndWait(const Room& room, CoopSession& who, uint64_t expected) {
 }
 
 // Criar (só o estado), pintar escondendo e mostrando, desligar; tudo desfeito e refeito em ordem.
-void TestLifecycle(bool by_host) {
+void TestLifecycle(bool by_host, bool on_folder = false) {
     std::cout << (by_host ? "[anfitrião]" : "[convidado]") << " criar, pintar, desligar, desfazer e refazer\n";
-    Room room;
+    Room room(RoomMode::Free, kNoChecksumMs, on_folder);
     CoopSession& who = by_host ? static_cast<CoopSession&>(room.host) : *room.ana.client;
+    if (on_folder) {   // a máscara é a da pasta: as mesmas mensagens, com o id dela
+        room.layer = room.folder;
+        room.mask = MaskPlaneOf(room.folder);
+    }
     const uint64_t plain = HashRoom(*room.doc);
     assert(room.Same());
 
@@ -458,6 +468,8 @@ int main(int argc, char* argv[]) {
     TestMalformed();
     TestLifecycle(/*by_host=*/false);
     TestLifecycle(/*by_host=*/true);
+    TestLifecycle(/*by_host=*/false, /*on_folder=*/true);
+    TestLifecycle(/*by_host=*/true, /*on_folder=*/true);
     TestApplyAndRemove(/*by_host=*/false);
     TestApplyAndRemove(/*by_host=*/true);
     TestSimultaneous();

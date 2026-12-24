@@ -101,6 +101,14 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
         }
     }
 
+    const auto read_mask = [width, height](Layer& layer, const PsdLayerRecord& rec, const PsdDecodedChannels& decoded) {
+        if (rec.has_mask) {
+            const auto it_m = decoded.find(kPsdChannelMask);
+            const std::vector<uint8_t> empty_mask;
+            WritePsdLayerMask(layer, rec, it_m != decoded.end() ? it_m->second : empty_mask,
+                              static_cast<int32_t>(width), static_cast<int32_t>(height));
+        }
+    };
     std::vector<LayerPtr> folder_stack;
     for (const PsdLayerRecord& rec : records) {
         PsdDecodedChannels decoded;
@@ -145,6 +153,7 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
                 NoteMissingBlendMode(folder->Name(), rec.blend_key, report);
             }
             folder->SetCollapsed(rec.section_type == kLsctClosedFolder);
+            read_mask(*folder, rec, decoded);
             folder->SetParentFolderId(folder_stack.empty() ? 0 : folder_stack.back()->Id());
             out_canvas.InsertLayer(out_canvas.LayerCount(), folder);
             continue;
@@ -167,12 +176,7 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
             WritePsdLayerPixels(*layer, rec, color_mode, decoded, palette,
                                 static_cast<int32_t>(width), static_cast<int32_t>(height));
         }
-        if (rec.has_mask) {
-            auto it_m = decoded.find(kPsdChannelMask);
-            const std::vector<uint8_t> empty_mask;
-            WritePsdLayerMask(*layer, rec, it_m != decoded.end() ? it_m->second : empty_mask,
-                              static_cast<int32_t>(width), static_cast<int32_t>(height));
-        }
+        read_mask(*layer, rec, decoded);
     }
     return true;
 }

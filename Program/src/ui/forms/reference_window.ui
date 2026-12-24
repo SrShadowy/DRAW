@@ -141,7 +141,7 @@
         <bool>true</bool>
        </property>
        <property name="toolTip">
-        <string>Clicar numa imagem para escolher a cor ativa (ou Alt+clique)</string>
+        <string>O mesmo conta-gotas do canvas: clique ou arraste numa imagem para escolher a cor (ou segure a tecla do conta-gotas, Alt de fábrica)</string>
        </property>
       </widget>
      </item>

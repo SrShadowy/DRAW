@@ -17,6 +17,7 @@ void CoopClient::PublishLocalLineworkEdits(int32_t layer_id, const std::vector<L
         request.kind = d.kind;
         request.stroke_id = d.stroke_id;   // definitivo em Replace/Remove, provisorio em Add
         request.stroke = d.stroke;
+        request.more_follow = (&d != &deltas.back());
         MarkAction();
         SendReliable(MsgType::LineworkOpRequest, Encode(request));
     }

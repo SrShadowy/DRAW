@@ -1,6 +1,7 @@
 // F29/F60 — janela de referencias: quadro com varias imagens, navegacao, zoom/giro e conta-gotas.
 // Nao ha Canvas envolvido: abrir/fechar a janela nao pode mudar camadas, historico ou exportacao.
 #include "../src/core/base/types.hpp"
+#include "../src/io/background_save.hpp"
 #include "../src/ui/dialogs/reference_board.hpp"
 #include "../src/ui/dialogs/reference_window.h"
 #include "../src/ui/dialogs/reference_window_io.hpp"
@@ -8,6 +9,7 @@
 #include <QBuffer>
 #include <QByteArray>
 #include <QColor>
+#include <QDir>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFile>
@@ -24,6 +26,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iostream>
+#include <vector>
 #include <zlib.h>
 
 using namespace Draw;
@@ -461,6 +464,86 @@ void TestDropFiles() {
     assert(drop(view, many, spot) && window.ImageCount() == 5);
 }
 
+// O quadro volta igual numa janela nova; imagem fechada sai do disco; imagem sumida não derruba o resto.
+void TestBoardIsKept() {
+    std::cout << "[8] o quadro guardado volta: lugar, escala, giro, vista e pixels..." << std::endl;
+    QTemporaryDir dir;
+    assert(dir.isValid());
+    const QString folder = dir.filePath("references");
+    const auto png_count = [&folder] { return QDir(folder).entryList({"*.png"}).size(); };
+    const QImage first = SolidImage(20, 10, QColor(200, 30, 40, 255));
+    const QImage second = SolidImage(12, 16, QColor(10, 90, 220, 128));
+    {
+        reference_window window;
+        window.KeepBoardIn(folder);
+        assert(!window.HasImage());
+        window.AddImage(first, QPointF(-30, 5));
+        window.AddImage(second, QPointF(44, -7));
+        window.ScaleImage(1, 2.5);
+        window.RotateImage(0, 35);
+        window.SetZoom(3);
+        window.SetRotationDegrees(-20);
+        window.SetPan(QPointF(11, 13));
+    }   // fechar com a gravação ainda na espera também guarda
+    {
+        reference_window window;
+        window.KeepBoardIn(folder);
+        assert(window.ImageCount() == 2);
+        const auto& back = window.Board();
+        assert(NearlyEqual(back.At(0).center, QPointF(-30, 5)) && NearlyEqual(back.At(1).center, QPointF(44, -7)));
+        assert(NearlyEqual(back.At(1).scale, 2.5) && NearlyEqual(back.At(0).rotation_deg, 35));
+        assert(NearlyEqual(window.Zoom(), 3) && NearlyEqual(window.RotationDegrees(), -20));
+        assert(NearlyEqual(window.Pan(), QPointF(11, 13)));
+        assert(back.At(0).image.pixelColor(3, 3) == first.pixelColor(3, 3));
+        assert(back.At(1).image.pixelColor(3, 3) == second.pixelColor(3, 3));
+        BackgroundSave::Shared().Wait();
+        assert(png_count() == 2);
+        window.SelectImage(0);   // vem para a frente
+        window.RemoveSelectedImage();
+        window.SaveNow();
+        BackgroundSave::Shared().Wait();
+        assert(png_count() == 1);
+        window.AddImage(first, QPointF());
+    }
+    BackgroundSave::Shared().Wait();
+    const QStringList files = QDir(folder).entryList({"*.png"});
+    assert(files.size() == 2);
+    assert(QFile::remove(QDir(folder).filePath(files.first())));
+    reference_window window;
+    window.KeepBoardIn(folder);
+    assert(window.ImageCount() == 1);
+}
+
+// Como no canvas: a cor aparece enquanto arrasta e só a última é escolhida.
+void TestPickWhileDragging() {
+    std::cout << "[9] conta-gotas arrastando: mostra ao vivo e escolhe ao soltar..." << std::endl;
+    reference_window window;
+    window.resize(400, 300);
+    window.show();
+    QApplication::processEvents();
+    window.AddImage(SolidImage(40, 40, QColor(255, 0, 0)), QPointF(-30, 0));
+    window.AddImage(SolidImage(40, 40, QColor(0, 0, 255)), QPointF(30, 0));
+    window.SetPickMode(true);
+    int previews = 0;
+    std::vector<Color32> picked;
+    QObject::connect(&window, &reference_window::colorPreviewed, &window, [&](Color32) { ++previews; });
+    QObject::connect(&window, &reference_window::colorPicked, &window, [&](Color32 c) { picked.push_back(c); });
+    auto* view = window.findChild<QWidget*>(QStringLiteral("imageView"));
+    const auto send = [&](QEvent::Type type, QPointF board, Qt::MouseButton button, Qt::MouseButtons buttons) {
+        const QPointF pos = window.ViewPointOf(board);
+        QMouseEvent event(type, pos, view->mapToGlobal(pos), button, buttons, Qt::NoModifier);
+        QApplication::sendEvent(view, &event);
+    };
+    const QPointF left = window.Board().At(0).center;
+    send(QEvent::MouseButtonPress, QPointF(-30, 0), Qt::LeftButton, Qt::LeftButton);
+    assert(previews == 1 && picked.empty());
+    send(QEvent::MouseMove, QPointF(30, 0), Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseMove, QPointF(0, 100), Qt::NoButton, Qt::LeftButton);   // fora: fica a última
+    send(QEvent::MouseButtonRelease, QPointF(0, 100), Qt::LeftButton, Qt::NoButton);
+    assert(previews == 2 && picked.size() == 1 && picked[0] == Color32(0, 0, 255, 255));
+    assert(NearlyEqual(window.Board().At(0).center, left));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -473,6 +556,8 @@ int main(int argc, char** argv) {
     TestArchiveFormats();
     TestDragInsideBoard();
     TestDropFiles();
-    std::cout << "[PASS] ReferenceImage: all 7 checks passed." << std::endl;
+    TestBoardIsKept();
+    TestPickWhileDragging();
+    std::cout << "[PASS] ReferenceImage: all 9 checks passed." << std::endl;
     return 0;
 }

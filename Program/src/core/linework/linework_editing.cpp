@@ -91,26 +91,79 @@ std::optional<NodeHit> FindNearestNode(const LineworkModel& model, Vec2 pos, dou
     return best;
 }
 
-std::optional<LineworkStrokeId> FindStrokeAt(const LineworkModel& model, Vec2 pos, double tolerance) {
+std::optional<SegmentHit> FindSegmentAt(const LineworkModel& model, Vec2 pos, double tolerance) {
     const auto& strokes = model.Strokes();
     for (auto it = strokes.rbegin(); it != strokes.rend(); ++it) {
         const RectI& b = it->bounds;
         const bool near_bounds = pos.x >= b.x0 - tolerance && pos.x <= b.x1 + tolerance &&
                                  pos.y >= b.y0 - tolerance && pos.y <= b.y1 + tolerance;
-        if (!near_bounds) {
+        if (!near_bounds || it->nodes.empty()) {
             continue;
         }
-        const std::vector<LineworkSample> samples = SampleStroke(*it);
-        for (size_t i = 0; i < samples.size(); ++i) {
-            const LineworkSample& a = samples[i];
-            const LineworkSample& b2 = samples[(i + 1 < samples.size()) ? i + 1 : i];
-            const double reach = std::max(a.radius, b2.radius) + tolerance;
-            if (DistanceToSegment(pos, a.position, b2.position) <= reach) {
-                return it->id;
+        const size_t segments = SegmentCount(*it);
+        LineworkSample last;
+        last.position = it->nodes[0].position;
+        last.radius = EffectiveWidth(it->nodes[0]) / 2;
+        if (segments == 0) {
+            if ((pos - last.position).Length() <= last.radius + tolerance) {
+                return SegmentHit{it->id, 0};
             }
+            continue;
+        }
+        // Folga até a borda: o menor valor é o trecho mais perto do cursor.
+        double best = tolerance;
+        std::optional<SegmentHit> hit;
+        for (size_t segment = 0; segment < segments; ++segment) {
+            for (const LineworkSample& sample : SampleSegment(*it, segment)) {
+                const double gap = DistanceToSegment(pos, last.position, sample.position) -
+                                   std::max(last.radius, sample.radius);
+                last = sample;
+                if (gap < best || (!hit && gap <= tolerance)) {
+                    best = gap;
+                    hit = SegmentHit{it->id, segment};
+                }
+            }
+        }
+        if (hit) {
+            return hit;
         }
     }
     return std::nullopt;
+}
+
+std::vector<LineworkStroke> EraseSegment(const LineworkStroke& stroke, size_t segment) {
+    constexpr size_t kMinNodesToKeep = 2;
+    const size_t segments = SegmentCount(stroke);
+    if (segment >= segments) {
+        return {};
+    }
+    const auto& nodes = stroke.nodes;
+    const auto cut = nodes.begin() + static_cast<std::ptrdiff_t>(segment) + 1;   // primeiro nó depois do corte
+    std::vector<std::vector<ControlNode>> pieces;
+    if (segments == nodes.size()) {   // fechado: abre no corte, começando pelo nó seguinte
+        std::vector<ControlNode> opened(cut, nodes.end());
+        opened.insert(opened.end(), nodes.begin(), cut);
+        pieces.push_back(std::move(opened));
+    } else {
+        pieces.emplace_back(nodes.begin(), cut);
+        pieces.emplace_back(cut, nodes.end());
+    }
+    std::vector<LineworkStroke> kept;
+    for (std::vector<ControlNode>& piece : pieces) {
+        if (piece.size() < kMinNodesToKeep) {
+            continue;
+        }
+        LineworkStroke part;
+        part.nodes = std::move(piece);
+        part.interpolation = stroke.interpolation;
+        kept.push_back(std::move(part));
+    }
+    return kept;
+}
+
+std::optional<LineworkStrokeId> FindStrokeAt(const LineworkModel& model, Vec2 pos, double tolerance) {
+    const auto hit = FindSegmentAt(model, pos, tolerance);
+    return hit ? std::optional<LineworkStrokeId>(hit->stroke) : std::nullopt;
 }
 
 } // namespace Draw

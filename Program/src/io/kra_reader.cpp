@@ -248,6 +248,9 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
             }
             canvas.InsertLayer(canvas.LayerCount(), folder);
             NoteStyle(node, styles_active, report);
+            if (const KraNode* masks = FindChildByTag(node, "masks")) {
+                ImportKraMasks(*masks, zip, doc_name, canvas, *folder, report);
+            }
             continue;
         }
 

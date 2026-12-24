@@ -10,7 +10,9 @@
 Já está programado; falta alguém usar e dizer se está bom.
 
 **Com a caneta**
-- [ ] Máscara de camada, segunda versão (F25)
+- [ ] Máscara de camada, segunda versão, e máscara de pasta (F25)
+- [ ] Linework: borracha por trecho, mover e Ctrl+T (F8)
+- [ ] Conta-gotas único e quadro de referências guardado (F41a, F41b)
 - [ ] Pincel pela placa de vídeo (F64)
 - [ ] Tela acompanhando o pincel gigante
 - [ ] Dica de cor e lupa do seletor (F43)
@@ -51,8 +53,6 @@ Já está programado; falta alguém usar e dizer se está bom.
 - [ ] Biblioteca de texturas e de paletas com nome (F40d)
 - [ ] Biblioteca de imagens de referência (F40e)
 - [ ] Exportar a biblioteca inteira (F40f)
-- [ ] Guardar o quadro de referências entre aberturas (F41a)
-- [ ] Um conta-gotas só para canvas e referência (F41b)
 
 **Réguas e simetria**
 - [ ] Régua em elipse e em curva (F41d)
@@ -60,14 +60,13 @@ Já está programado; falta alguém usar e dizer se está bom.
 - [ ] Gravação de replay com simetria (F41e, F41f)
 
 **Máscara (F25)**
-- [ ] Máscara em pasta e em Linework
-- [ ] Prévia do Ctrl+T já com a máscara
+- [ ] Máscara em Linework
 - [ ] Forma automática e balde de borda suave pintando na máscara
 - [ ] Roda de cores em cinza ao pintar na máscara
 
 **Linework (F8)**
-- [ ] Borracha por segmento
-- [ ] Mover e transformar
+- [ ] Cortar em qualquer ponto do traço, não só entre dois nós
+- [ ] Manter a ordem de pintura do segundo pedaço ao cortar
 
 **Outros**
 - [ ] Reamostrador próprio no Ctrl+T, sem depender do Qt (F58, M)
@@ -90,9 +89,8 @@ Já está programado; falta alguém usar e dizer se está bom.
 
 ## 5. Desempenho
 
-- [ ] Óleo Real de 5000 px: ainda trava (~43 ms por carimbo)
+- [ ] Óleo Real de 5000 px: ainda trava (~9% mais rápido em 2026-12-24)
 - [ ] Óleo Real médio: absorção da tinta
-- [ ] Mistura de pigmento em lote (SIMD)
 - [ ] Borda esfumada: contas que ainda são por pixel
 - [ ] Mover 3 camadas cheias de 4096² (~30 ms por quadro)
 - [ ] Criar ladrilho novo e compor gastando menos memória

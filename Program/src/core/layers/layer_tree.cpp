@@ -82,6 +82,22 @@ const Layer* NearestComposedFolder(const Canvas& canvas, const Layer& layer) noe
     return nullptr;
 }
 
+std::vector<const Layer*> MaskingFolders(const Canvas& canvas, const Layer& layer) {
+    std::vector<const Layer*> masking;
+    if (layer.ParentFolderId() == 0) {
+        return masking;
+    }
+    for (const Layer* folder : FolderChain(canvas, layer)) {
+        if (folder->ComposesApart()) {
+            break;
+        }
+        if (folder->MaskHides()) {
+            masking.push_back(folder);
+        }
+    }
+    return masking;
+}
+
 bool IsLayerEffectivelyVisible(const Canvas& canvas, const Layer& layer) noexcept {
     return ResolveEffectiveLayerState(canvas, layer).visible;
 }
@@ -107,7 +123,10 @@ std::vector<int> CollectGestureTargets(const Canvas& canvas, const std::vector<i
     std::vector<int> targets;
     for (size_t index = 0; index < canvas.LayerCount(); ++index) {
         const Layer* layer = canvas.GetLayer(index);
-        if (!layer || layer->Type() != LayerType::Raster || layer->IsLocked()) {
+        // Pasta só entra pela máscara dela, que acompanha o que está dentro.
+        const bool has_plane = layer && (layer->Type() == LayerType::Raster || layer->IsLinework() ||
+                                         (layer->Type() == LayerType::Folder && layer->HasMask()));
+        if (!has_plane || layer->IsLocked()) {
             continue;
         }
         bool reached = ContainsId(roots, layer->Id());

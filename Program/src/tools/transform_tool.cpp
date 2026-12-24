@@ -49,7 +49,11 @@ void TransformTool::Begin(Canvas& canvas) {
         return;
     }
     Layer* layer = canvas.ActiveLayer();
-    if (!layer || layer->IsLocked() || layer->Type() == LayerType::Folder || layer->IsLinework()) {
+    if (!layer || layer->IsLocked() || layer->Type() == LayerType::Folder) {
+        return;
+    }
+    if (layer->IsLinework()) {
+        BeginGroup(canvas, {layer->Id()});   // o caminho das várias camadas já sabe levar traços
         return;
     }
 
@@ -65,6 +69,7 @@ void TransformTool::Begin(Canvas& canvas) {
     captured_image_ = CaptureAndClearLayerRegion(*layer, src_rect_, sel_ptr);
     target_layer_id_ = layer->Id();
     captured_mask_ = CaptureLayerPlanes(*layer, src_rect_, sel_ptr, planes_);
+    masked_preview_ = layer->MaskHides() ? HiddenByMask(captured_image_, captured_mask_) : QImage();
 
     ResetFrameToSource();
 }
@@ -96,6 +101,7 @@ void TransformTool::BeginPastedLayer(Canvas& canvas, int layer_id) {
     captured_image_ = CaptureAndClearLayerRegion(*layer, src_rect_, /*selection=*/nullptr);
     target_layer_id_ = layer_id;
     captured_mask_ = QImage();
+    masked_preview_ = QImage();
     planes_ = TransformPlanes();
 
     dst_rect_ = ComputePastedInitialRect(canvas.Width(),
@@ -210,6 +216,7 @@ RectI TransformTool::Confirm(Canvas& canvas) {
         layer->BumpRevision();
     }
     captured_mask_ = QImage();
+    masked_preview_ = QImage();
     return FinishConfirm(canvas, place);
 }
 
@@ -239,6 +246,7 @@ RectI TransformTool::Cancel(Canvas& canvas) {
         }
     }
     captured_mask_ = QImage();
+    masked_preview_ = QImage();
     planes_ = TransformPlanes();
 
     const RectI result = src_rect_;
@@ -312,7 +320,8 @@ void TransformTool::DrawOverlay(QPainter& painter, const Canvas&) {
     auto handle_fn = [this](TransformHandle h) {
         return GetHandleRect(h);
     };
-    TransformOverlay::Draw(painter, is_active_, captured_image_, corners_, dst_rect_, is_distorted_, handle_fn);
+    const QImage& shown = masked_preview_.isNull() ? captured_image_ : masked_preview_;
+    TransformOverlay::Draw(painter, is_active_, shown, corners_, dst_rect_, is_distorted_, handle_fn);
 }
 
 Qt::CursorShape TransformTool::GetCursor(Vec2 canvas_pos) const {

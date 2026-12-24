@@ -15,6 +15,7 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QStandardPaths>
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -30,6 +31,10 @@ constexpr int kWindowHeight = 700;
 constexpr double kPenSizePx = 6;
 constexpr Color32 kInk{200, 30, 40, 255};
 constexpr Color32 kSecond{20, 160, 60, 255};
+
+constexpr ShapeKind kAllKinds[] = {ShapeKind::Line,    ShapeKind::Rectangle, ShapeKind::Ellipse, ShapeKind::RoundedRectangle,
+                                   ShapeKind::Triangle, ShapeKind::Diamond,  ShapeKind::Polygon, ShapeKind::Star,
+                                   ShapeKind::Arrow,    ShapeKind::Heart};
 
 bool Same(Vec2 a, Vec2 b) { return a.x == b.x && a.y == b.y; }
 
@@ -47,7 +52,7 @@ void TestGeometry() {
     e = ShapeEndsFromDrag(s, {0, 0}, {100, 4}, true);
     assert(std::abs(e.b.y) < 1e-9 && e.b.x > 99);
 
-    for (ShapeKind kind : {ShapeKind::Line, ShapeKind::Rectangle, ShapeKind::Ellipse}) {
+    for (ShapeKind kind : kAllKinds) {
         const std::vector<Vec2> path = ShapePath(kind, {{10, 20}, {110, 80}});
         const bool closed = kind != ShapeKind::Line;
         assert(closed == Same(path.front(), path.back()));
@@ -55,12 +60,40 @@ void TestGeometry() {
             assert((path[i] - path[i - 1]).Length() <= 3.0);
         }
         for (const Vec2 p : path) {
+            if (kind == ShapeKind::Arrow) {
+                break;   // vai de ponta a ponta: não cabe na caixa
+            }
             assert(p.x > 9.99 && p.x < 110.01 && p.y > 19.99 && p.y < 80.01);
             const double u = (p.x - 60) / 50;
             const double v = (p.y - 50) / 30;
             assert(kind != ShapeKind::Ellipse || std::abs(u * u + v * v - 1) < 1e-9);
         }
     }
+    // As que ocupam a caixa inteira encostam nos quatro lados.
+    for (ShapeKind kind : {ShapeKind::RoundedRectangle, ShapeKind::Triangle, ShapeKind::Diamond, ShapeKind::Heart}) {
+        Vec2 lo(1e9, 1e9);
+        Vec2 hi(-1e9, -1e9);
+        for (const Vec2 p : ShapePath(kind, {{10, 20}, {110, 80}})) {
+            lo = Vec2(std::min(lo.x, p.x), std::min(lo.y, p.y));
+            hi = Vec2(std::max(hi.x, p.x), std::max(hi.y, p.y));
+        }
+        assert(lo.x < 10.1 && lo.y < 20.1 && hi.x > 109.9 && hi.y > 79.9);
+    }
+    // Polígono: `points` vértices no círculo; estrela: o mesmo número de pontas, com os vãos para dentro.
+    for (const int count : {3, 6, 9}) {
+        for (const ShapeKind kind : {ShapeKind::Polygon, ShapeKind::Star}) {
+            int tips = 0;
+            for (const Vec2 p : ShapePath(kind, {{0, 0}, {100, 100}}, count)) {
+                tips += std::abs((p - Vec2(50, 50)).Length() - 50) < 1e-9 ? 1 : 0;
+            }
+            assert(tips == count + 1);   // a primeira ponta fecha a forma
+        }
+    }
+    assert(Same(ShapePath(ShapeKind::Triangle, {{0, 100}, {100, 0}}).front(), {50, 100}));   // para cima: de cabeça para baixo
+    s = {ShapeKind::Arrow, ShapePaint::Both, false};
+    assert(s.Fills() && s.Strokes());
+    e = ShapeEndsFromDrag(s, {0, 0}, {100, 4}, true);
+    assert(std::abs(e.b.y) < 1e-9);
     const std::vector<Vec2> flat = ShapePath(ShapeKind::Ellipse, {{0, 5}, {50, 5}});   // sem altura
     assert(flat.size() > 2 && std::isfinite(flat[1].x) && std::isfinite(flat[1].y));
 }
@@ -132,9 +165,10 @@ const QPoint kOnLeft(-80, 0);   // no lado esquerdo do retângulo
 
 void TestOutlineIsAStroke() {
     std::cout << "[2] contorno = traço do motor com os mesmos pontos; um passo de desfazer" << std::endl;
-    for (ShapeKind kind : {ShapeKind::Line, ShapeKind::Rectangle, ShapeKind::Ellipse}) {
+    for (ShapeKind kind : kAllKinds) {
         Window w;
         w.Choose(kind, ShapePaint::Outline);
+        assert(w.panel.ShapeOptions().points_row->isHidden() == !ShapeUsesPoints(kind));
         const uint64_t blank = w.Hash();
         const size_t steps = w.Steps();
         w.Drag(kFrom, kTo);

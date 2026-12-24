@@ -144,10 +144,11 @@ void TestOperationsAreUndoable() {
     history.Redo(canvas);
     assert(!layer->HasMask() && ShownHash(canvas) == masked);
 
-    // Camada bloqueada e pasta não aceitam.
+    // Camada bloqueada não aceita.
     layer->SetLocked(true);
     assert(!LayerMaskOps::Add(canvas, history, id));
-    assert(!LayerMaskOps::Add(canvas, history, canvas.AddFolder("Pasta")->Id()));
+    // Linework não tem máscara (pasta tem, ver test_folder_mask.cpp).
+    assert(!LayerMaskOps::Add(canvas, history, canvas.AddLayer("Linhas", LayerType::VectorLinework)->Id()));
 }
 
 void Stroke(BrushEngine& engine, Canvas& canvas, double y) {

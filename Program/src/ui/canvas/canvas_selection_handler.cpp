@@ -222,9 +222,16 @@ void CanvasSelectionHandler::ConfirmTransform(CanvasWidget& widget) {
                 }
                 tx.AdoptOldMaskTiles(target.layer_id, target.planes.orig_mask_tiles);
                 tx.AdoptOldWetTiles(target.layer_id, target.planes.orig_wet_tiles);
+                tx.AdoptLineworkChanges(target.layer_id, target.linework_changes);
             }
             tx.Commit();
             widget.CoopSubmitTransaction(tx);   // F39d: todas as camadas, um gesto na sala
+            const auto& targets = widget.transform_tool_.GroupTargets();
+            if (std::any_of(targets.begin(), targets.end(), [](const TransformTool::GroupTarget& target) {
+                    return !target.linework_changes.Empty();
+                })) {
+                widget.CoopSubmitLineworkOfLastStep();
+            }
             widget.transform_tool_.ResetGroupState();
             emit widget.historyChanged();
         } else {
@@ -289,6 +296,7 @@ void CanvasSelectionHandler::MoveActiveLayer(CanvasWidget& widget, int32_t dx, i
     const auto before = CoopGridsBefore(widget, targets);
     if (MoveTool::Nudge(*widget.canvas_, widget.History(), dx, dy, dirty, targets)) {
         widget.CoopSubmitMoves(before);
+        widget.CoopSubmitLineworkOfLastStep();
         widget.MarkTilesDirty(dirty);
         widget.update();
         emit widget.historyChanged();

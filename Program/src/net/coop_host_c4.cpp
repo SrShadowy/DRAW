@@ -41,11 +41,14 @@ void CoopHost::PublishLayerChecksums() {
         const Layer* layer = config_.document->GetLayer(idx);
         // Com um traço aberto na camada, o documento daqui tem tinta que ninguém recebeu ainda: o
         // checksum não bateria em ninguém e todos pediriam a camada inteira.
-        if (layer && layer->Type() == LayerType::Raster && !layer->IsLinework() &&
-            !authority_->HasOpenStroke(layer->Id())) {
+        const bool pixels = layer && HoldsTiles(*layer, layer->Id());
+        const bool masked_folder = layer && layer->Type() == LayerType::Folder && layer->HasMask();
+        if ((pixels || masked_folder) && !authority_->HasOpenStroke(layer->Id())) {
             next_checksum_layer_ = (idx + 1) % count;
-            const uint32_t crc = ComputeLayerCrc32(*layer);
-            Broadcast(MsgType::LayerChecksum, Encode(LayerChecksumMsg{layer->Id(), crc}), kHostPeerId);
+            if (pixels) {
+                const uint32_t crc = ComputeLayerCrc32(*layer);
+                Broadcast(MsgType::LayerChecksum, Encode(LayerChecksumMsg{layer->Id(), crc}), kHostPeerId);
+            }
             const int32_t mask = MaskPlaneOf(layer->Id());
             if (layer->HasMask() && !authority_->HasOpenStroke(mask)) {
                 Broadcast(MsgType::LayerChecksum, Encode(LayerChecksumMsg{mask, ComputePlaneCrc32(*layer, mask)}),
@@ -296,7 +299,7 @@ void CoopHost::HandleResyncRequest(Peer& peer, const Frame& frame) {
     if (!msg->tiles.empty()) {
         // Só os ladrilhos que não fecharam: pedido pequeno, sem o intervalo mínimo da camada inteira.
         const Layer* asked = FindPlaneLayer(std::as_const(*config_.document), msg->layer_id);
-        if (asked && asked->Type() == LayerType::Raster) {
+        if (asked && HoldsTiles(*asked, msg->layer_id)) {
             SendTileSubsetToPeer(peer, msg->layer_id, msg->tiles);
         }
         return;
@@ -306,7 +309,7 @@ void CoopHost::HandleResyncRequest(Peer& peer, const Frame& frame) {
     }
     peer.last_resync.restart();
     const Layer* layer = FindPlaneLayer(std::as_const(*config_.document), msg->layer_id);
-    if (!layer || layer->Type() != LayerType::Raster) {
+    if (!layer || !HoldsTiles(*layer, msg->layer_id)) {
         return;
     }
     // Todas as posicoes do canvas, inclusive as vazias aqui: elas apagam sobras na replica.

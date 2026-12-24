@@ -345,8 +345,23 @@ Color32 Canvas::SampleScopePixel(const Layer* scope, int32_t x, int32_t y, Color
         if (!effective.visible) {
             continue;
         }
+        // F25: o que a máscara (da camada ou das pastas em volta) esconde não entra na cor lida.
+        const auto hide = [x, y](Color32& p, const Layer& masked) {
+            constexpr uint32_t kOpaqueAlpha = 255;
+            const uint32_t shown = kOpaqueAlpha - masked.MaskGrid().GetPixel(x, y).a;
+            p.a = static_cast<uint8_t>((static_cast<uint32_t>(p.a) * shown) / kOpaqueAlpha);
+        };
+        const auto hide_all = [&](Color32& p) {
+            if (p.a > 0 && l->MaskHides()) {
+                hide(p, *l);
+            }
+            for (const Layer* folder : MaskingFolders(*this, *l)) {
+                hide(p, *folder);
+            }
+        };
         if (l->Type() == LayerType::Folder) {
-            const Color32 content = SampleScopePixel(l.get(), x, y, Color32::Transparent());
+            Color32 content = SampleScopePixel(l.get(), x, y, Color32::Transparent());
+            hide_all(content);
             if (content.a > 0) {
                 result = BlendMath::BlendAt(result, content, isolated ? l->Mode() : BlendMode::Normal,
                                             isolated ? effective.opacity : 1.0f, in_tile);
@@ -354,12 +369,7 @@ Color32 Canvas::SampleScopePixel(const Layer* scope, int32_t x, int32_t y, Color
             continue;
         }
         Color32 p = l->Grid().GetPixel(x, y);
-        if (p.a > 0 && l->MaskHides()) {
-            // F25: o que a máscara esconde não entra na cor lida (conta-gotas).
-            constexpr uint32_t kOpaqueAlpha = 255;
-            const uint32_t shown = kOpaqueAlpha - l->MaskGrid().GetPixel(x, y).a;
-            p.a = static_cast<uint8_t>((static_cast<uint32_t>(p.a) * shown) / kOpaqueAlpha);
-        }
+        hide_all(p);
         if (p.a > 0) {
             result = BlendMath::BlendAt(result, p, l->Mode(), effective.opacity, in_tile);
         }

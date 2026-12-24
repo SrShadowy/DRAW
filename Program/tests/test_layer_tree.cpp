@@ -129,23 +129,24 @@ void TestGestureTargets() {
     t.canvas.SetActiveLayerIndex(index_of(loose));
     assert(CollectGestureTargets(t.canvas, {}) == std::vector<int>{loose->Id()});
 
-    // Grupo ativo: tudo o que é raster lá dentro, subgrupo incluído, de baixo para cima.
+    // Grupo ativo: tudo o que tem desenho lá dentro (Linework também), subgrupo incluído, de baixo para cima.
     t.canvas.SetActiveLayerIndex(index_of(t.a));
-    assert((CollectGestureTargets(t.canvas, {}) == std::vector<int>{t.c->Id(), d->Id()}));
+    assert((CollectGestureTargets(t.canvas, {}) == std::vector<int>{t.c->Id(), d->Id(), lines->Id()}));
 
     // Seleção do painel soma com o grupo, sem repetir quem já entrou pelo grupo.
     const std::vector<int> selected = {base->Id(), t.c->Id(), t.a->Id()};
-    assert((CollectGestureTargets(t.canvas, selected) == std::vector<int>{base->Id(), t.c->Id(), d->Id()}));
+    assert((CollectGestureTargets(t.canvas, selected) == std::vector<int>{base->Id(), t.c->Id(), d->Id(), lines->Id()}));
 
     // Oculta viaja junto; bloqueada fica; grupo bloqueado protege o que está dentro.
     d->SetVisible(false);
-    assert((CollectGestureTargets(t.canvas, {}) == std::vector<int>{t.c->Id(), d->Id()}));
+    assert((CollectGestureTargets(t.canvas, {}) == std::vector<int>{t.c->Id(), d->Id(), lines->Id()}));
+    lines->SetLocked(true);
     d->SetLocked(true);
     assert(CollectGestureTargets(t.canvas, {}) == std::vector<int>{t.c->Id()});
     t.b->SetLocked(true);
     assert(CollectGestureTargets(t.canvas, {}).empty());
 
-    // Pasta vazia ou só com Linework: nada a mover.
+    // Bloqueada sozinha: nada a mover.
     t.canvas.SetActiveLayerIndex(index_of(lines));
     assert(CollectGestureTargets(t.canvas, {}).empty());
 }

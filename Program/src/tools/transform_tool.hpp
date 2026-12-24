@@ -2,6 +2,7 @@
 
 #include "../core/base/types.hpp"
 #include "../core/canvas/canvas.hpp"
+#include "../core/linework/linework_history.hpp"
 #include "transform_capture.hpp"
 #include <QPainter>
 #include <QImage>
@@ -98,6 +99,9 @@ public:
         int layer_id = 0;
         std::unordered_map<uint64_t, TilePtr> orig_tiles;
         TransformPlanes planes;
+        // Camada Linework: os traços do gesto e, depois de confirmar, o que mudou neles.
+        std::vector<LineworkStrokeId> strokes;
+        LineworkChangeLog linework_changes;
     };
     [[nodiscard]] bool IsGroup() const noexcept {
         return !group_targets_.empty();
@@ -140,6 +144,8 @@ private:
         QRect bounds;
     };
     [[nodiscard]] Placement ComputePlacement() const;
+    // Linework: leva os nós pelo mesmo caminho da imagem; a espessura segue a escala no lugar do nó.
+    [[nodiscard]] RectI TransformStrokes(Layer& layer, GroupTarget& target, const Placement& place) const;
     [[nodiscard]] static QImage Reshape(const QImage& image, const Placement& place);
     // Ajusta a seleção, desliga a ferramenta e devolve a área a recompor.
     RectI FinishConfirm(Canvas& canvas, const Placement& place);
@@ -164,6 +170,7 @@ private:
 
     QImage captured_image_;
     QImage captured_mask_;   // máscara do trecho, capturada junto (nula se a camada não tem)
+    QImage masked_preview_;  // o que a prévia mostra quando a máscara esconde algo (nula = captured_image_)
     int target_layer_id_ = 0;
     TransformPlanes planes_;
     std::unordered_map<uint64_t, TilePtr> orig_tiles_;

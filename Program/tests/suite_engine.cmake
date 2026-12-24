@@ -16,6 +16,7 @@ draw_suite_member(test_suite_engine CanvasEngine CanvasSnapshot test_canvas_snap
 # --- LayersEngine ---
 # F25 — máscara de camada: compositor, criar/excluir/aplicar, desfazer e .draw.
 draw_suite_member(test_suite_engine LayersEngine LayerMask test_layer_mask.cpp)
+draw_suite_member(test_suite_engine LayersEngine FolderMask test_folder_mask.cpp)
 draw_suite_member(test_suite_engine LayersEngine LayerSandwich test_layer_sandwich.cpp)
 # F38/F39a — grupos aninhados (visibilidade e opacidade pela cadeia) e alvos de mover/transformar.
 draw_suite_member(test_suite_engine LayersEngine LayerTree test_layer_tree.cpp)

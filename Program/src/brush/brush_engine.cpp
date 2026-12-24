@@ -96,7 +96,7 @@ bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVa
                              std::vector<TileWorkItem>& work) {
     stroke_dab_count_++;
     Layer* layer = ResolveTargetLayer(canvas);
-    if (!layer || !layer->IsVisible() || layer->Type() == LayerType::Folder || layer->IsLocked() ||
+    if (!layer || !layer->IsVisible() || (layer->Type() == LayerType::Folder && !paints_mask_) || layer->IsLocked() ||
         layer->IsLinework()) {
         return false;
     }

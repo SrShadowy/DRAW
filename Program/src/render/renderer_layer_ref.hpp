@@ -69,6 +69,12 @@ void CollectScopeRefs(const Canvas& canvas, int32_t tx, int32_t ty, const Layer*
 void AddIsolatedRef(const Canvas& canvas, int32_t tx, int32_t ty, const Layer& folder,
                     const LayerFilter* accept, std::vector<TileRef>& out_refs);
 
+// Junta a `out` as máscaras das pastas em volta de `layer` (MaskingFolders) no ladrilho.
+void AddFolderMasks(const Canvas& canvas, int32_t tx, int32_t ty, const Layer& layer, TileRef& out);
+
+// Esconde de `pixels` (um ladrilho) o que a máscara da pasta composta à parte `folder` esconde.
+void HideByOwnMask(const Layer& folder, int32_t tx, int32_t ty, Color32* pixels);
+
 // Assinatura do conteúdo de uma pasta: pintar ou mudar uma camada de dentro invalida a projeção.
 [[nodiscard]] uint32_t MixContentRevision(uint32_t revision, const TileRef& ref) noexcept;
 

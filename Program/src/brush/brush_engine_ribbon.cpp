@@ -128,7 +128,7 @@ void BrushEngine::ResetRibbon() noexcept {
 void BrushEngine::RibbonStep(Canvas& canvas, const StrokePoint& dab) {
     stroke_dab_count_++;
     Layer* layer = ResolveTargetLayer(canvas);
-    if (!layer || !layer->IsVisible() || layer->Type() == LayerType::Folder || layer->IsLocked() ||
+    if (!layer || !layer->IsVisible() || (layer->Type() == LayerType::Folder && !paints_mask_) || layer->IsLocked() ||
         layer->IsLinework()) {
         return;
     }

@@ -25,6 +25,8 @@ struct PsdLayerEntry {
     RectI rect;        // pixels, já dentro do canvas (vazio = sem pixels)
     RectI mask_rect;   // máscara, já dentro do canvas
     std::vector<std::streamoff> length_at;
+
+    [[nodiscard]] bool HasMask() const noexcept { return kind != PsdEntryKind::FolderEnd && layer->HasMask(); }
 };
 
 // Chave de 4 letras do modo no PSD. O Limiar 1-bit não tem par e sai como Normal.

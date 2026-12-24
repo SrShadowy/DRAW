@@ -3,6 +3,7 @@
 // canvas_widget_commands.cpp (teto G5).
 #include "canvas_widget.hpp"
 #include "../../net/coop_plane.hpp"
+#include <algorithm>
 
 namespace Draw {
 
@@ -20,10 +21,35 @@ bool CanvasWidget::CoopCanEditActive() const {
         return true;
     }
     const Layer* active = canvas_ ? canvas_->ActiveLayer() : nullptr;
-    if (!active || active->Type() != LayerType::Raster || active->IsLinework()) {
+    if (!active || !active->TakesPaint() || active->IsLinework()) {
         return !CoopBlocksEdit("Esta ferramenta na camada atual");
     }
     return !coop_hooks_.allow_stroke || coop_hooks_.allow_stroke(active->Id());
+}
+
+bool CanvasWidget::CoopCanMoveActive() const {
+    const Layer* active = canvas_ ? canvas_->ActiveLayer() : nullptr;
+    if (!CoopInSession() || !active || !active->IsLinework()) {
+        return CoopCanEditActive();
+    }
+    return !coop_hooks_.allow_stroke || coop_hooks_.allow_stroke(active->Id());
+}
+
+void CanvasWidget::CoopSubmitLineworkOfLastStep() const {
+    const auto& steps = History().UndoItems();
+    if (!CoopInSession() || !coop_hooks_.linework_changed || steps.empty()) {
+        return;
+    }
+    const auto send = [this](const HistoryItem& item) {
+        if (item.linework_change) {
+            coop_hooks_.linework_changed(item.layer_id, *item.linework_change);
+        }
+    };
+    const HistoryItem& last = steps.back();
+    send(last);
+    if (last.parts) {
+        std::for_each(last.parts->begin(), last.parts->end(), send);
+    }
 }
 
 void CanvasWidget::CoopPasteLayer(const std::shared_ptr<Layer>& content) const {

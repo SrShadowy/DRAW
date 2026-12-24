@@ -258,6 +258,12 @@ RectI DocumentTransaction::ReplaceLineworkStroke(int layer_id, LineworkStrokeId 
     return *dirty;
 }
 
+void DocumentTransaction::AdoptLineworkChanges(int layer_id, LineworkChangeLog changes) {
+    if (!changes.Empty()) {
+        linework_logs_[layer_id].Append(std::move(changes));
+    }
+}
+
 void DocumentTransaction::CommitLineworkLogs() {
     for (auto& [layer_id, log] : linework_logs_) {
         if (log.Empty()) {

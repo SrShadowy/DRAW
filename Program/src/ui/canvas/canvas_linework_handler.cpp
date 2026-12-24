@@ -187,6 +187,10 @@ public:
         if (!st.drag_tx) {
             return;
         }
+        if (w.active_tool_id_ == ToolId::LineworkEraser && st.erase_segment) {
+            EraseSegmentAt(w, layer, pos);
+            return;
+        }
         const auto hit = FindStrokeAt(*layer.Linework(), pos, ScreenToCanvasDistance(w, kHitTolerancePx));
         if (!hit || std::find(st.touched.begin(), st.touched.end(), *hit) != st.touched.end()) {
             return;
@@ -205,6 +209,23 @@ public:
             }
         }
         CanvasRenderHandler::MarkRectDirty(w, st.drag_tx->ReplaceLineworkStroke(layer.Id(), *hit, std::move(updated)));
+    }
+
+    // O primeiro pedaço que sobra fica no lugar do traço; o segundo entra como traço novo, por cima.
+    static void EraseSegmentAt(CanvasWidget& w, Layer& layer, Vec2 pos) {
+        DocumentTransaction& tx = *w.linework_state_.drag_tx;
+        const auto hit = FindSegmentAt(*layer.Linework(), pos, ScreenToCanvasDistance(w, kHitTolerancePx));
+        if (!hit) {
+            return;
+        }
+        std::vector<LineworkStroke> kept = EraseSegment(*layer.Linework()->FindStroke(hit->stroke), hit->segment);
+        const RectI dirty = kept.empty()
+            ? tx.RemoveLineworkStroke(layer.Id(), hit->stroke)
+            : tx.ReplaceLineworkStroke(layer.Id(), hit->stroke, std::move(kept.front()));
+        CanvasRenderHandler::MarkRectDirty(w, dirty);
+        if (kept.size() > 1) {
+            tx.AddLineworkStroke(layer.Id(), std::move(kept.back()));   // cabe na área do traço inteiro
+        }
     }
 
     static const char* StrokeBrushDescription(ToolId tool) {

@@ -159,7 +159,7 @@ void WritePsdLayerRecord(BigEndianWriter& out, PsdLayerEntry& entry) {
     out.I32(entry.rect.x1);
 
     std::vector<int16_t> channel_ids = {kPsdChannelAlpha, kPsdChannelRed, kPsdChannelGreen, kPsdChannelBlue};
-    if (pixels && layer.HasMask()) {
+    if (entry.HasMask()) {
         channel_ids.push_back(kPsdChannelMask);
     }
     out.U16(static_cast<uint16_t>(channel_ids.size()));
@@ -187,7 +187,7 @@ void WritePsdLayerRecord(BigEndianWriter& out, PsdLayerEntry& entry) {
 
     const std::streamoff extra_at = out.Tell();
     out.U32(0);
-    if (pixels && layer.HasMask()) {
+    if (entry.HasMask()) {
         WriteMaskRecord(out, entry.mask_rect, layer.IsMaskActive());
     } else {
         out.U32(0);

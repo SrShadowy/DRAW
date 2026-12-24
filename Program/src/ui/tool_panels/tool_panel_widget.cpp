@@ -103,7 +103,8 @@ void ToolPanelWidget::SetupUI() {
     linework_controls_container_ = ToolPanelSections::BuildLineworkOptions(
         this, options_layout, kLineworkDefaultWeightSliderPx, [this](int weight_px) {
             emit lineworkWeightChanged(weight_px);
-        });
+        },
+        [this](bool on) { emit lineworkEraseSegmentChanged(on); });
 
     selection_controls_container_ = ToolPanelSections::BuildSelectionOptions(
         this, options_layout, /*initial_filled=*/false,

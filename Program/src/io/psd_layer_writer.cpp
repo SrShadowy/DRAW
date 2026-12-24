@@ -227,9 +227,10 @@ bool WritePsdLayerSection(BigEndianWriter& out, const Canvas& canvas) {
         return false;
     }
     for (auto& entry : entries) {
-        if (entry.kind != PsdEntryKind::Pixels) continue;
-        entry.rect = ClipToCanvas(entry.layer->Grid().ContentBounds(), canvas.Width(), canvas.Height());
-        if (entry.layer->HasMask()) {
+        if (entry.kind == PsdEntryKind::Pixels) {
+            entry.rect = ClipToCanvas(entry.layer->Grid().ContentBounds(), canvas.Width(), canvas.Height());
+        }
+        if (entry.HasMask()) {
             entry.mask_rect = ClipToCanvas(entry.layer->MaskGrid().ContentBounds(), canvas.Width(), canvas.Height());
         }
     }

@@ -14,6 +14,8 @@ inline constexpr float kLineworkDefaultToolWeightPx = 4;
 struct LineworkToolState {
     float weight_px = kLineworkDefaultToolWeightPx;   // espessura base dos traços novos e da Weight
 
+    bool erase_segment = false;                       // Eraser: só o trecho entre dois nós, não o traço
+
     std::vector<FreehandPoint> freehand;      // Pen: pontos do traço em andamento
     std::vector<ControlNode> pending_nodes;   // Curve/Line: nós já clicados
     Vec2 hover{0, 0};                         // última posição do cursor (prévia e destaque)

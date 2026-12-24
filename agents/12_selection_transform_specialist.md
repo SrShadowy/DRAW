@@ -44,13 +44,13 @@
   dentro dele (subgrupos incluídos); com várias camadas marcadas no painel, agem em todas elas. As
   camadas continuam separadas (não achata) e recebem a mesma transformação; o gesto inteiro é um
   passo de desfazer. Sem seleção de pixels, o quadro do Ctrl+T cobre a união do conteúdo.
-  Camada oculta dentro do alvo viaja junto; bloqueada (ou dentro de grupo bloqueado) e Linework
-  ficam de fora. Numa sala do Draw Coop vale igual, se todas as camadas do gesto são
+  Camada oculta dentro do alvo viaja junto; bloqueada (ou dentro de grupo bloqueado) fica de
+  fora. Linework vai junto, pelos nós. Numa sala do Draw Coop vale igual, se todas as camadas do gesto são
   suas (a máscara vai junto); um Ctrl+Z na sala desfaz o gesto inteiro.
 - **Liquify** (ferramenta própria na faixa, F22): deforma a camada ativa com um pincel; com uma
   pasta ativa ou várias camadas marcadas no painel, deforma todas juntas, com a mesma deformação
-  (linha, cor e sombra continuam alinhadas) e um passo de desfazer só. Vale a mesma regra de Mover
-  e Ctrl+T em grupo: bloqueada e Linework ficam de fora, oculta dentro do alvo vai junto. Em
+  (linha, cor e sombra continuam alinhadas) e um passo de desfazer só. Bloqueada e Linework
+  ficam de fora, oculta dentro do alvo vai junto. Em
   **Camadas**, na seção da ferramenta, dá para trocar "Selecionada / grupo" por "Todas as
   visíveis": aí tudo o que aparece no canvas deforma junto, seja qual for a camada ativa (oculta,
   bloqueada e Linework de fora). Modos:

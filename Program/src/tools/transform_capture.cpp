@@ -161,6 +161,20 @@ QImage CaptureLayerPlanes(Layer& layer, const RectI& src_rect, const Selection* 
     return CaptureAndClearGridRegion(layer.MaskGrid(), src_rect, selection);
 }
 
+QImage HiddenByMask(const QImage& image, const QImage& mask) {
+    constexpr int kOpaque = 255;
+    QImage out = image;
+    for (int y = 0; y < out.height(); ++y) {
+        QRgb* row = reinterpret_cast<QRgb*>(out.scanLine(y));
+        const QRgb* hidden = reinterpret_cast<const QRgb*>(mask.constScanLine(y));
+        for (int x = 0; x < out.width(); ++x) {
+            const int alpha = qAlpha(row[x]) * (kOpaque - qAlpha(hidden[x])) / kOpaque;
+            row[x] = qRgba(qRed(row[x]), qGreen(row[x]), qBlue(row[x]), alpha);
+        }
+    }
+    return out;
+}
+
 void PlaceLayerMask(Layer& layer, const QImage& reshaped_mask, const RectI& destination,
                     TransformPlanes& planes) {
     if (reshaped_mask.isNull() || !layer.HasMask()) {

@@ -31,6 +31,9 @@ struct LineworkOpRequestMsg {
     int32_t layer_id = -1;
     LineworkOpKind kind = LineworkOpKind::Add;
     uint32_t stroke_id = 0;
+    // Protocolo 14: seguem outras operações do mesmo gesto. O Host aplica cada uma e só difunde o
+    // estado na última (mover 200 traços não manda o modelo inteiro 200 vezes).
+    bool more_follow = false;
     LineworkStroke stroke;
 };
 

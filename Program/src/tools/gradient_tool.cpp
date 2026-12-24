@@ -81,7 +81,7 @@ RectI GradientTool::Apply(Canvas& canvas, Vec2 start, Vec2 end,
 RectI GradientTool::Apply(Canvas& canvas, Vec2 start, Vec2 end, GradientRamp ramp, GradientType type,
                           std::unordered_map<uint64_t, TilePtr>* out_old_tiles) {
     Layer* layer = canvas.ActiveLayer();
-    if (!layer || !layer->IsVisible() || layer->IsLocked() || layer->IsLinework()) {
+    if (!layer || !layer->IsVisible() || layer->IsLocked() || layer->IsLinework() || !layer->TakesPaint()) {
         return RectI();
     }
 

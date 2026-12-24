@@ -118,9 +118,9 @@ testes) está em [`done.md`](done.md), "F25".
 - Na sala do Draw Coop a máscara vale desde 2026-12-22 (protocolo 11, ver [`done.md`](done.md)), mas
   só foi conferida por teste em 127.0.0.1: falta uma sala entre duas máquinas, com a caneta e com
   Windows de um dos lados.
-- Durante o gesto do Ctrl+T a prévia mostra os pixels sem a máscara; só ao confirmar ela volta.
+- Ctrl+T em uma camada só: a prévia aplica a máscara dela (2026-12-24), mas não a da pasta em volta.
 - A roda de cores não vira tons de cinza ao pintar na máscara.
-- Sem máscara em pasta ou em Linework.
+- Sem máscara em Linework (em pasta vale desde 2026-12-24, ver `done.md`).
 - Ao pintar na máscara não há forma automática (F26).
 - Balde com borda suave na máscara: branco revela com borda dura, e cinza sobre área toda escondida
   deixa um contorno de 1 px.
@@ -315,12 +315,8 @@ sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17.
 **Sub-fases:**
 - [ ] **F41a — Board de referências.** Várias imagens numa janela só (miniaturas/abas, arrastar
   para reordenar, fechar), cada uma com zoom e giro próprios, e escolher uma imagem para o
-  conta-gotas. A F60 já entregou várias imagens, arrastar arquivos para dentro e pegar cor. Layout do board nas preferências do
-  usuário, nunca no `.draw`.
-- [ ] **F41b — Conta-gotas de imagem integrado.** Um só atalho/modo pega cor da referência ativa (ou
-  da imagem sob o cursor, no board) e do canvas; a origem aparece no cursor/selo. O `Alt` do canvas
-  continua pegando do documento; o da referência não pinta nem cria histórico. Reaproveitar
-  `reference_window::PickColorAt` e o mesmo sinal `colorPicked` das F29/F30.
+  conta-gotas. A F60 já entregou várias imagens, arrastar arquivos para dentro e pegar cor. O quadro fica
+  guardado entre aberturas desde 2026-12-24 (`<AppData>/references/`), nunca no `.draw`.
 - [ ] **F41d — Régua (restam elipse/círculo e curva).** O traço segue a guia como se fosse uma
   máscara, sem mudar o motor; encaixe antes de `StrokePoint`. O estabilizador fica dentro do motor
   e puxa o traço em linha reta até o alvo, o que cortaria uma curva por dentro: a saída sem mexer
@@ -773,7 +769,9 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [ ] **F46 (`.kra`, entregue; leitura de arquivos reais corrigida em 2026-12-24, ver `done.md`):**
   mistura em luz linear não existe no DRAW. A máscara de transparência foi conferida contra o Krita 6
   em 2026-12-24 (0 de diferença).
-- [ ] **F8**: Eraser por segmento, mover/transformar Linework.
+- [ ] **F8**: borracha por trecho, mover e transformar entregues em 2026-12-24 (ver `done.md`). Sobra:
+  ao cortar, o trecho vizinho muda um pouco de curva (a Catmull-Rom perde o nó do outro lado) e o segundo
+  pedaço passa para cima dos outros traços da camada; o corte é sempre entre dois nós.
 - [ ] **F12**: atalhos fixos do canvas fora do registry (Espaço para pan etc.).
 - [ ] **Ctrl+T e Mover** (achados na análise da F39 em 2026-12-12; os três primeiros foram
   corrigidos, ver `done.md`). Sobra:
@@ -812,15 +810,14 @@ de 2026)".
   valores), sem mexer na precisão. O laço do dedo comum (`smudge_source.cpp`) ainda usa fatias
   fixas e não foi medido. Já recusados (ver `done.md`): cantos do patch, espera ativa, desligar
   o cache por posição e quantizar as bandas em `int16`.
-- [ ] **Mistura de cor**: o dedo pigmento ainda custa ~1,8× o Normal. Próximo: `DecodeMix` em lote
-  (SIMD), bit a bit. **Tentativa recusada em 2026-12-09**: memo exato de `DecodeMix` teve ~28% de
+- [ ] **Mistura de cor**: o dedo pigmento custava ~1,8× o Normal (não medido de novo depois de
+  2026-12-24, quando a conta passou a SSE2 bit a bit). **Tentativa recusada em 2026-12-09**: memo exato de `DecodeMix` teve ~28% de
   acerto, e o custo de montar a chave comeu o ganho.
 - [ ] **Dedo gigante lento**: riscar de ponta a ponta uma folha 3840×2160 com o Óleo Real de
-  5000 px leva 1751 ms (`--bench sweep_oil_real`, 2026-12-18; eram 3225 ms). **Ainda trava**:
+  5000 px leva 1238 ms (`--bench sweep_oil_real`, 2026-12-24; eram 1363 ms antes do SSE2 e 3225 ms no começo). **Ainda trava**:
   sobram 41 carimbos de folha inteira, ~43 ms cada, e o tempo agora é a conta de pigmento por
   pixel. A tela já acompanha o traço e a janela não fica mais presa (ver `done.md`, "Traço pesado").
-  Caminho que sobra para a velocidade: fazer a volta para cor em 4 pixels por vez em SSE2 com a
-  mesma ordem de contas (laço delicado, ganho estimado e não medido de até ~14% do traço). Já
+  A conta em SSE2 foi feita em 2026-12-24 (−9%) e o perfil ficou espalhado, sem um ponto quente só. Já
   recusados (ver `done.md`): mais threads, cache de cores maior, `DecodeMix` em linha, espaçar
   mais os carimbos. **O que ainda falta:**
   - *O alvo de 50 ms não foi atingido no pincel de 5000 px*: o intervalo entre repinturas é um

@@ -159,7 +159,8 @@ LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer) {
             }
         }
     }
-    sandwich.layer_covered = layer.MaskHides() || (layer.IsClippingGroup() && !sandwich.in_clip_group);
+    const bool folders_hide = !sandwich.in_clip_group && !MaskingFolders(canvas, layer).empty();
+    sandwich.layer_covered = layer.MaskHides() || folders_hide || (layer.IsClippingGroup() && !sandwich.in_clip_group);
     sandwich.simple = layer.Mode() == BlendMode::Normal && !sandwich.layer_covered && !sandwich.in_clip_group &&
                       !layer.HasLayerColor();
     for (size_t i = 0; i < canvas.LayerCount(); ++i) {
@@ -284,11 +285,18 @@ bool ComposeSandwichClipBase(const Canvas& canvas, const LayerSandwich& sandwich
 void ComposeSandwichCover(const Canvas& canvas, const LayerSandwich& sandwich, int32_t tx, int32_t ty, uint8_t* out) {
     std::fill_n(out, Tile::PIXEL_COUNT, static_cast<uint8_t>(kOpaque));
     const Layer& layer = *canvas.GetLayer(sandwich.layer_index);
-    const Tile* mask = layer.MaskHides() ? layer.MaskGrid().GetTile(tx, ty) : nullptr;
-    if (mask) {
-        const Color32* hidden = mask->Data();
-        for (size_t i = 0; i < Tile::PIXEL_COUNT; ++i) {
-            out[i] = static_cast<uint8_t>(kOpaque - hidden[i].a);
+    const auto hide = [&](const Layer& masked) {
+        const Tile* mask = masked.MaskGrid().GetTile(tx, ty);
+        for (size_t i = 0; mask && i < Tile::PIXEL_COUNT; ++i) {
+            out[i] = static_cast<uint8_t>(static_cast<uint32_t>(out[i]) * (kOpaque - mask->Data()[i].a) / kOpaque);
+        }
+    };
+    if (layer.MaskHides()) {
+        hide(layer);
+    }
+    if (!sandwich.in_clip_group) {   // no conjunto, a das pastas em volta já está no alfa da base
+        for (const Layer* folder : MaskingFolders(canvas, layer)) {
+            hide(*folder);
         }
     }
     if (!layer.IsClippingGroup() || sandwich.in_clip_group) {

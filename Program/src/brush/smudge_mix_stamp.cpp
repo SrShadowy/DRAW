@@ -1,4 +1,5 @@
 #include "smudge_mix.hpp"
+#include "smudge_mix_simd.hpp"
 #include "brush_tile_stamper.hpp"
 #include "brush_tile_stamper_math.hpp"
 #include <algorithm>
@@ -10,6 +11,32 @@
 namespace Draw {
 
 namespace {
+
+// QuantizeChannel dos três canais com o mesmo dither.
+Color32 QuantizeRgb(const MixRgb& rgb, uint8_t alpha, double dither_u) noexcept {
+#if defined(DRAW_MIX_INK_SSE2)
+    const __m128d dither = _mm_set1_pd(dither_u);
+    const auto quantize = [dither](__m128d value) {   // dois canais nos 64 bits de baixo
+        const __m128d clamped = _mm_min_pd(_mm_max_pd(value, _mm_setzero_pd()), _mm_set1_pd(kChannelMax));
+        const __m128i nearest = _mm_cvttpd_epi32(_mm_add_pd(clamped, _mm_set1_pd(kHalfUnit)));
+        const __m128d apart = _mm_andnot_pd(_mm_set1_pd(-0.0), _mm_sub_pd(clamped, _mm_cvtepi32_pd(nearest)));
+        const __m128i exact64 = _mm_castpd_si128(_mm_cmplt_pd(apart, _mm_set1_pd(kQuantizeExactEpsilon)));
+        const __m128i exact = _mm_shuffle_epi32(exact64, _MM_SHUFFLE(3, 3, 2, 0));
+        const __m128i dithered = _mm_cvttpd_epi32(_mm_add_pd(clamped, dither));
+        return _mm_or_si128(_mm_and_si128(exact, nearest), _mm_andnot_si128(exact, dithered));
+    };
+    const __m128 all = _mm_load_ps(rgb.data());
+    const __m128i rg = quantize(_mm_cvtps_pd(all));
+    const __m128i b = quantize(_mm_cvtps_pd(_mm_movehl_ps(all, all)));
+    const __m128i words = _mm_packs_epi32(_mm_unpacklo_epi64(rg, b), _mm_setzero_si128());
+    const uint32_t bytes = static_cast<uint32_t>(_mm_cvtsi128_si32(_mm_packus_epi16(words, words)));   // satura em 255
+    return Color32(static_cast<uint8_t>(bytes), static_cast<uint8_t>(bytes >> 8), static_cast<uint8_t>(bytes >> 16),
+                   alpha);
+#else
+    return Color32(QuantizeChannel(rgb[0], dither_u), QuantizeChannel(rgb[1], dither_u),
+                   QuantizeChannel(rgb[2], dither_u), alpha);
+#endif
+}
 
 // Deposita a tinta do patch em `dst` com taxa `rate`, incluindo alfa (mesma regra do dedo normal),
 // interpolando a cor no espaço de mistura.
@@ -61,12 +88,9 @@ bool ApplyMixPixel(const DabContext& ctx, float rate, const MixInk& ink,
             mixed[i] = under[i] * dst_scale + ink.c[i] * ink_scale;
         }
     }
-    std::array<double, 3> rgb{};
+    MixRgb rgb;
     DecodeMix(memo.mode, mixed, rgb);
-    dst.r = QuantizeChannel(rgb[0], dither_u);
-    dst.g = QuantizeChannel(rgb[1], dither_u);
-    dst.b = QuantizeChannel(rgb[2], dither_u);
-    dst.a = out_a;
+    dst = QuantizeRgb(rgb, out_a, dither_u);
     return dst != old_dst;
 }
 
@@ -86,6 +110,14 @@ bool BrushTileStamper::StampTile_SmudgeMix(const DabContext& ctx, TileWorkItem& 
     const bool is_custom_tip = (ctx.params->custom_tip != nullptr);
     const bool coarse = patch->Step() > 1;
     EncodeMemo& memo = ThreadEncodeMemo(patch->Mode());
+    const MixInk* const cells = patch->Cells();
+    std::array<BilinearTap, Tile::SIZE> columns;
+    if (coarse) {
+        const int32_t last = std::min(work.end_x, patch->X0() + patch->Size() - 1);
+        for (int32_t x = std::max(work.start_x, patch->X0()); x <= last; ++x) {
+            columns[static_cast<size_t>(x - work.tile_left)] = patch->SampleColumn(x);
+        }
+    }
 
     for (int32_t y = y_begin; y <= y_end; ++y) {
         const double dy = (static_cast<double>(y) + kHalfUnit) - ctx.pos.y;
@@ -122,7 +154,15 @@ bool BrushTileStamper::StampTile_SmudgeMix(const DabContext& ctx, TileWorkItem& 
             if (ctx.lock_alpha && dst.a == 0) {
                 continue;
             }
-            const MixInk ink = coarse ? patch->SampleWithRow(x, brow) : patch->At(x, y);
+            MixInk ink;
+            if (coarse) {
+                BilinearTap tap = columns[static_cast<size_t>(x - work.tile_left)];
+                tap.ty = brow.ty;
+                ink = BilerpInk(tap, cells[brow.row0_offset + tap.i00], cells[brow.row0_offset + tap.i01],
+                                cells[brow.row1_offset + tap.i10], cells[brow.row1_offset + tap.i11]);
+            } else {
+                ink = patch->At(x, y);
+            }
             const double dither_u = DabDitherUnitWithRowSeed(x, row_seed);
             if (ApplyMixPixel(ctx, static_cast<float>(rate), ink, cached, memo, dither_u, dst)) {
                 modified = true;

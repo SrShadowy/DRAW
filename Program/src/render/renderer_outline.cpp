@@ -74,6 +74,7 @@ void Renderer::AddOutlinedRef(const Canvas& canvas, int32_t tx, int32_t ty,
             } else if (TileRef own{}; MakeLeafLayerRef(canvas, tx2, ty2, outlined_index, outlined, accept, own)) {
                 own.mode = BlendMode::Normal;
                 own.opacity = kFullOpacity;
+                own.folder_masks = nullptr;   // vale por cima da borda, na referência sintética
                 content_refs.push_back(own);
             }
             if (content_refs.empty()) {
@@ -82,6 +83,9 @@ void Renderer::AddOutlinedRef(const Canvas& canvas, int32_t tx, int32_t ty,
             for (const TileRef& child_ref : content_refs) {
                 content_revision = MixContentRevision(content_revision, child_ref);
                 BlendTileRef(child_ref, tile_buf.data());
+            }
+            if (is_folder) {   // como na camada comum: a borda segue o que a máscara deixa à mostra
+                RendererDetail::HideByOwnMask(outlined, tx2, ty2, tile_buf.data());
             }
             const int32_t cx0 = std::max(rx0, tx2 * Tile::SIZE);
             const int32_t cy0 = std::max(ry0, ty2 * Tile::SIZE);
@@ -112,6 +116,7 @@ void Renderer::AddOutlinedRef(const Canvas& canvas, int32_t tx, int32_t ty,
     ref.layer_id = outlined.Id();
     ref.canvas_layer_idx = outlined_index;
     ref.layer_revision = content_revision;
+    RendererDetail::AddFolderMasks(canvas, tx, ty, outlined, ref);
     out_refs.push_back(std::move(ref));
 }
 

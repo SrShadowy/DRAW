@@ -205,6 +205,10 @@ public:
     }
     [[nodiscard]] bool CoopCanResize() const { return static_cast<bool>(coop_hooks_.resize_canvas); }
     [[nodiscard]] bool CoopCanEditActive() const;
+    // Mover e transformar valem também na camada Linework.
+    [[nodiscard]] bool CoopCanMoveActive() const;
+    // Depois de gravar o passo: manda à sala os traços que ele mudou.
+    void CoopSubmitLineworkOfLastStep() const;
     void CoopSubmitTransaction(const DocumentTransaction& tx) const;
     // Envia tiles alterados (antes -> agora). O que saiu do canvas e descartado nos dois lados,
     // porque o Host recusaria o delta inteiro. join_previous (F39d): mesmo gesto do envio anterior.
@@ -237,6 +241,7 @@ public slots:
     void SetLineworkWeight(int weight_px) noexcept {
         linework_state_.weight_px = static_cast<float>(weight_px);
     }
+    void SetLineworkEraseSegment(bool on) noexcept { linework_state_.erase_segment = on; }
     void SetBucketOptions(const BucketSettings& options) noexcept { bucket_options_ = options; }
     void SetWandOptions(const BucketSettings& options) noexcept { wand_options_ = options; }
     void SetAutoShapeSettings(const AutoShapeSettings& settings) noexcept { auto_shape_ = settings; }   // F26

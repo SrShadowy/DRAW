@@ -17,11 +17,11 @@ inline bool IsLineworkTool(ToolId id) {
     return GetToolCategory(id) == ToolCategory::Linework;
 }
 
-// Ferramentas que não escrevem pixels e por isso valem também na camada Linework.
+// Ferramentas que não pintam pixels e por isso valem também na camada Linework (Mover leva os nós).
 inline bool IsLayerNeutralTool(ToolId id) {
     const ToolCategory cat = GetToolCategory(id);
     return cat == ToolCategory::Navigation || cat == ToolCategory::Eyedropper ||
-           cat == ToolCategory::Guide;
+           cat == ToolCategory::Guide || cat == ToolCategory::Move || cat == ToolCategory::Selection;
 }
 
 inline ToolId GetDefaultToolForCategory(ToolCategory cat) {

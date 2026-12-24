@@ -123,6 +123,7 @@ signals:
     // "Expandir…"/"Encolher…" nas Propriedades [Seleção]; true = expandir.
     void selectionMorphRequested(bool expand);
     void lineworkWeightChanged(int weight_px);
+    void lineworkEraseSegmentChanged(bool only_segment);
     void bucketOptionsChanged(const BucketSettings& options);   // F23b
     void wandOptionsChanged(const BucketSettings& options);     // F23f
     void guideKindChanged(GuideKind kind);                      // F41c/F41d

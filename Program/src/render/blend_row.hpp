@@ -32,7 +32,7 @@ inline void BlendLayerRow(const TileRef& ref, Color32* accum, size_t row_offset,
         BlendLayerRowReference(ref, accum, row_offset - first, first, count);
         return;
     }
-    if (!ref.has_layer_color && !ref.mask_pixels && !ref.clip_pixels) {
+    if (!ref.has_layer_color && !ref.mask_pixels && !ref.folder_masks && !ref.clip_pixels) {
         BlendRowForMode(ref, dst, src, count);
         return;
     }

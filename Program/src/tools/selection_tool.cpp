@@ -204,7 +204,7 @@ void SelectionTool::Clear() noexcept {
 RectI SelectionTool::ClearSelectedPixels(Canvas& canvas,
                                          std::unordered_map<uint64_t, TilePtr>* out_old_tiles) {
     Layer* layer = canvas.ActiveLayer();
-    if (!layer || !layer->IsVisible() || layer->IsLocked() || layer->Type() == LayerType::Folder ||
+    if (!layer || !layer->IsVisible() || layer->IsLocked() || !layer->TakesPaint() ||
         layer->IsLinework()) {
         return RectI();
     }
@@ -232,7 +232,7 @@ RectI SelectionTool::FillSelection(Canvas& canvas,
                                    Color32 color,
                                    std::unordered_map<uint64_t, TilePtr>* out_old_tiles) {
     Layer* layer = canvas.ActiveLayer();
-    if (!layer || !layer->IsVisible() || layer->IsLocked() || layer->Type() == LayerType::Folder ||
+    if (!layer || !layer->IsVisible() || layer->IsLocked() || !layer->TakesPaint() ||
         layer->IsLinework()) {
         return RectI();
     }

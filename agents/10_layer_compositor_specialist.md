@@ -29,7 +29,7 @@
   estavam; Achatar as descarta e sobra uma camada só. Um passo de desfazer devolve tudo. Numa sala
   do Draw Coop o anfitrião faz a operação para todos, se quem pediu pode editar todas as camadas
   que sairiam (a camada nova é dela); fora isso, recusa. Na sala não entra no desfazer.
-- **Máscara de camada** (só camada raster): esconde partes da camada sem apagar os pixels. A
+- **Máscara de camada** (camada raster e pasta): esconde partes da camada sem apagar os pixels. A
   máscara guarda quanto esconde; camada sem nada pintado na máscara aparece inteira.
   - Pelo menu de contexto da camada, em "Máscara de Camada": criar mostrando tudo, escondendo tudo
     ou da seleção (esconde o que está fora dela); desativar e ativar; inverter; esconder ou mostrar
@@ -48,11 +48,13 @@
     `.psd`; mesclar abaixo ignora a máscara desativada.
   - Mover leva a máscara junto; mesclar abaixo leva as máscaras em conta; o conta-gotas não lê o
     que está escondido. Cada operação é um passo de desfazer.
-  - O Ctrl+T leva a máscara junto (a prévia do gesto a mostra só ao confirmar).
+  - O Ctrl+T leva a máscara junto, e a prévia já esconde o que ela esconde.
+  - A máscara de uma **pasta** esconde tudo o que está dentro. Numa pasta isolada ou com contorno, a borda segue o
+    que sobrou à mostra. Mover ou transformar a pasta leva a máscara dela; pasta não tem "unir".
   - Numa sala do Draw Coop vale tudo isso, para quem pode editar a camada, e todos veem o resultado.
     Pintar na camada ou na máscara, o vermelho e "só a máscara" são de cada um. Excluir ou unir a
     máscara que outro acabou de pintar é recusado. Todos precisam da mesma versão.
-  - Ainda não: máscara em pasta ou Linework.
+  - Ainda não: máscara em Linework.
 - **Modos de mesclagem** (`BlendMode` em `core/layers/layer.hpp`): Normal, Multiplicar, Tela, Sobrepor,
   Luminosidade (adição), Sombra, Cor, Limiar 1 bit, Escurecer, Clarear, Subexposição de cor,
   Superexposição de cor, Luz direta, Luz suave, Diferença, Luz linear, Matiz, Saturação, Luminância (só o

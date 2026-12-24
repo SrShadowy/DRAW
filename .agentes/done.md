@@ -1265,6 +1265,26 @@ desfazer cooperativo. Testes `LayerMerge`, `GroupGesturesUi` [7], `CoopMergeSess
 - Apêndice `DRAW_BORDER_1` no `.draw`; um passo de desfazer por pasta; coop `kEditBorder`.
 - Testes `BorderStroke`, `GroupBorder`, `CoopBorder`, `GroupOutlineRepaint`.
 
+## Polimento do que já existia (2026-12-24)
+
+- **Óleo Real (processador)**: mistura de pigmento em SSE2 sem mudar um pixel (md5 do `--dump-canvas`
+  igual em 4 cenários). Medianas intercaladas, Ryzen 9 7900, Release: `sweep_oil_real` 1363 → 1238 ms (−9%),
+  `sweep_oil_real_mid_tex` 649 → 571 (−12%), `oil_real_large` 69,9 → 59,5 (−15%), `oil_real` 27,4 → 26,3 (perto
+  do ruído). Lição: gravar em faixas que se sobrepõem custava 43% do carimbo (leitura à espera da escrita).
+- **Quadro de referências guardado (F41a)**: `ReferenceBoardStore`, em `<AppData>/references/` (`board.json` e um
+  PNG por imagem). Imagem que não abre é pulada e o arquivo dela não é tocado.
+- **Conta-gotas único (F41b)**: a ferramenta, a tecla temporária e "Pegar cor" do quadro são o mesmo modo.
+  Arrastar mostra a cor ao vivo e escolhe ao soltar. Teste `ReferenceEyedropperUi`.
+- **Máscara de pasta (F25)**: na pasta comum vale por camada, como a opacidade dela; na isolada ou com contorno,
+  no conjunto (a borda segue o que sobrou). Vai em `.draw`, `.psd` e na sala; vem do `.kra`. Protocolo 14. A prévia do
+  Ctrl+T não mostra o que a máscara da camada esconde. Teste `FolderMask`.
+- **Linework (F8)**: borracha por trecho (opção na ferramenta), Mover, setas e Ctrl+T agem nos nós
+  (`linework_mapping`); a espessura segue a escala. Vale junto com raster numa pasta. Na sala, um gesto em N traços
+  é difundido uma vez só (`more_follow`). Com seleção, vai inteiro o traço que tem nó dentro dela. Na distorção
+  em perspectiva a prévia é a imagem esticada; a curva final sai dos nós e pode diferir um pouco.
+- **Formas (F54)**: retângulo arredondado, triângulo, losango, polígono e estrela (3 a 24 lados ou pontas), seta e
+  coração.
+
 ## F60 — Quadro de referências estilo PureRef (2026-12-14)
 
 `ui/dialogs/reference_board`: itens com imagem, centro, escala e giro próprios. Abrir vários
@@ -1440,6 +1460,7 @@ Teste `StrokeWorkerUi` (9 casos; resultado byte a byte igual ao do motor sozinho
 
 ### Óleo Real médio: divisão dinâmica das linhas na absorção (2026-12-18)
 
+(Nota de 2026-12-24: a troca abaixo estava descrita, mas não estava no código; entrou nesta data.)
 No patch de passo 1, `schedule(static)` virou `schedule(dynamic, kSmudgeFineRowChunk)` (a thread
 mais lenta levava 1,43 ms por carimbo contra 0,83 de média). Cenário `--bench sweep_oil_real_mid`.
 

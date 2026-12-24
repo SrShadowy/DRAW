@@ -72,6 +72,12 @@ public:
         return BilinearTap::RowAt(y - y0_, grid_.step, grid_.cells);
     }
     [[nodiscard]] MixInk SampleWithRow(int32_t x, const BilinearRow& row) const noexcept;
+    // A parte da amostra que só depende de x (tem uma divisão inteira): quem percorre um ladrilho calcula
+    // uma vez por coluna, com a linha vazia, e soma os deslocamentos de cada linha (smudge_mix_stamp.cpp).
+    [[nodiscard]] BilinearTap SampleColumn(int32_t x) const noexcept {
+        return BilinearTap::ColAt(x - x0_, BilinearRow{}, grid_.step, grid_.cells);
+    }
+    [[nodiscard]] const MixInk* Cells() const noexcept { return cells_.data(); }
 
     // Cache de codificação indexado pela posição no canvas módulo o lado do patch: dentro da janela
     // do patch cada pixel tem a sua entrada. Entre carimbos o patch anda poucos pixels e só o que o

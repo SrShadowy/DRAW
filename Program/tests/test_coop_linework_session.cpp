@@ -287,6 +287,36 @@ int main(int argc, char* argv[]) {
     assert(WaitUntil([&]() { return all_same(layer); }));
     std::cout << "  recusado pelo Host, documentos convergentes" << std::endl;
 
+    std::cout << "[8] Gesto em varios tracos (mover a camada): uma difusao so, e uma recusa so..." << std::endl;
+    int broadcasts = 0;
+    QObject::connect(ana.client.get(), &CoopSession::lineworkChanged, [&broadcasts](int) { ++broadcasts; });
+    const auto move_all = [&](CoopSession& session) {
+        Layer* mine = session.Document()->FindLayerById(layer);
+        std::vector<LineworkDelta> deltas;
+        const auto strokes = mine->Linework()->Strokes();
+        for (LineworkStroke stroke : strokes) {
+            for (ControlNode& node : stroke.nodes) {
+                node.position = node.position + Vec2(0, 260);
+            }
+            const auto dirty = mine->Linework()->ReplaceStroke(stroke.id, stroke);
+            RasterizeLineworkArea(*mine, *dirty);
+            deltas.push_back({LineworkOpKind::Replace, stroke.id, *mine->Linework()->FindStroke(stroke.id), *dirty});
+        }
+        session.PublishLocalLineworkEdits(layer, deltas);
+        return strokes[0].nodes[0].position.y;
+    };
+    const auto first_y = [&]() { return doc->FindLayerById(layer)->Linework()->Strokes()[0].nodes[0].position.y; };
+    const int refused = bia.rejections;
+    double y = move_all(*bia.client);
+    assert(WaitUntil([&]() { return bia.rejections > refused && broadcasts > 0 && all_same(layer); }));
+    assert(bia.rejections == refused + 1 && broadcasts == 1 && first_y() == y);
+    host.SetRoomMode(RoomMode::Free);
+    assert(WaitUntil([&]() { return bia.client->Mode() == RoomMode::Free; }));
+    broadcasts = 0;
+    y = move_all(*bia.client);
+    assert(WaitUntil([&]() { return first_y() == y + 260 && broadcasts > 0 && all_same(layer); }));
+    assert(broadcasts == 1);
+
     host.Leave();
     std::cout << "CoopLineworkSession: todos os testes passaram." << std::endl;
     return 0;

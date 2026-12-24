@@ -6,6 +6,8 @@
 
 #include "../core/linework/linework_model.hpp"
 
+#include <utility>
+
 namespace Draw::Coop {
 
 void CoopHost::BroadcastLineworkState(int32_t layer_id, uint16_t author, uint32_t client_ref) {
@@ -50,19 +52,28 @@ void CoopHost::HandleLineworkOpRequest(Peer& peer, const Frame& frame) {
     }
     std::optional<RejectedReason> rejection;
     const auto dirty = authority_->ApplyLineworkOp(peer.info.peer_id, *request, rejection);
-    if (!dirty) {
-        SendRejected(peer, request->client_ref, rejection.value_or(RejectedReason::Invalid));
-        // O convidado ja mostrou a previa: reenvia o estado oficial para desfaze-la.
-        BroadcastLineworkState(request->layer_id, peer.info.peer_id, request->client_ref);
+    LinkState& link = peer.link;
+    if (dirty) {
+        link.linework_dirty = UnionRect(link.linework_dirty, *dirty);
+    } else {
         // Previa recusada: cobre a folha inteira para limpar qualquer tile que ela tenha criado.
         const RectI whole(0, 0, config_.document->Width(), config_.document->Height());
-        BroadcastCommit(authority_->CommitLineworkArea(peer.info.peer_id, request->client_ref,
-                                                        request->layer_id, whole));
+        link.linework_dirty = UnionRect(link.linework_dirty, whole);
+        if (!link.linework_rejection) {
+            link.linework_rejection = rejection.value_or(RejectedReason::Invalid);
+        }
+    }
+    if (request->more_follow) {
         return;
+    }
+    const RectI area = std::exchange(link.linework_dirty, RectI());
+    if (const auto refused = std::exchange(link.linework_rejection, std::nullopt)) {
+        // O convidado ja mostrou a previa: o estado oficial, a seguir, a desfaz.
+        SendRejected(peer, request->client_ref, *refused);
     }
     BroadcastLineworkState(request->layer_id, peer.info.peer_id, request->client_ref);
     BroadcastCommit(authority_->CommitLineworkArea(peer.info.peer_id, request->client_ref,
-                                                    request->layer_id, *dirty));
+                                                    request->layer_id, area));
 }
 
 } // namespace Draw::Coop

@@ -97,7 +97,45 @@ static void TestLinearInterpolationIsStraight() {
     assert(left_axis);
 }
 
+static LineworkStroke LineOf(int nodes) {
+    LineworkStroke stroke;
+    for (int i = 0; i < nodes; ++i) {
+        ControlNode node;
+        node.position = Vec2(20.0 + 40.0 * i, 50);
+        stroke.nodes.push_back(node);
+    }
+    return stroke;
+}
+
+static void TestEraseSegment() {
+    std::cout << "[Trecho] achar e apagar o trecho entre dois nós..." << std::endl;
+    LineworkModel model;
+    const LineworkStrokeId id = model.AddStroke(LineOf(5));   // nós em x = 20, 60, 100, 140, 180
+    const auto hit = FindSegmentAt(model, Vec2(118, 52), 6);
+    assert(hit && hit->stroke == id && hit->segment == 2);
+    assert(FindStrokeAt(model, Vec2(118, 52), 6) == id);
+    assert(!FindSegmentAt(model, Vec2(118, 70), 6));
+    const LineworkStroke& line = *model.FindStroke(id);
+
+    const auto middle = EraseSegment(line, 1);
+    assert(middle.size() == 2 && middle[0].nodes.size() == 2 && middle[1].nodes.size() == 3);
+    assert(middle[0].nodes.back().position.x == 60 && middle[1].nodes.front().position.x == 100);
+    const auto tip = EraseSegment(line, 0);   // o nó que sobra sozinho some
+    assert(tip.size() == 1 && tip[0].nodes.size() == 4);
+    assert(EraseSegment(LineOf(2), 0).empty());
+    assert(EraseSegment(line, 4).empty());
+
+    LineworkStroke ring = LineOf(4);
+    ring.is_closed = true;
+    const auto opened = EraseSegment(ring, 1);
+    assert(opened.size() == 1 && !opened[0].is_closed && opened[0].nodes.size() == 4);
+    assert(opened[0].nodes.front().position.x == 100 && opened[0].nodes.back().position.x == 60);
+    const auto seam = EraseSegment(ring, 3);   // o trecho que fecha
+    assert(seam.size() == 1 && seam[0].nodes.front().position.x == 20 && seam[0].nodes.back().position.x == 140);
+}
+
 int main(int, char**) {
+    TestEraseSegment();
     TestRdpKeepsCornersDropsNoise();
     TestRdpKeepsPressureAndClamps();
     TestFindNearestNodePrefersTopStroke();

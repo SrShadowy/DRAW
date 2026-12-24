@@ -14,7 +14,7 @@ void CoopController::OnLocalLineworkEdit(int layer_id, const LineworkChangeLog& 
         return;
     }
     std::vector<Coop::LineworkDelta> deltas;
-    for (const LineworkStrokeChange& change : log.Changes()) {
+    for (const LineworkStrokeChange& change : log.NetChanges()) {
         RectI dirty;
         if (change.before) {
             dirty = UnionRect(dirty, change.before->bounds);

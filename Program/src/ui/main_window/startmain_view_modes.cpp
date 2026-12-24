@@ -8,8 +8,10 @@
 #include "../canvas/floating_canvas_controller.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
 #include "../workspace/window_layout_builder.hpp"
+#include <QDir>
 #include <QMenuBar>
 #include <QScrollArea>
+#include <QStandardPaths>
 #include <QStatusBar>
 #include <algorithm>
 
@@ -91,19 +93,42 @@ void StartMain::ToggleReferenceWindow() {
         reference_window_ = new reference_window(this);
         connect(reference_window_, &reference_window::colorPicked,
                 this, &StartMain::OnUserColorPicked);
+        connect(reference_window_, &reference_window::colorPreviewed, this, &StartMain::OnColorChanged);
         connect(reference_window_, &reference_window::windowClosed, this, [this]() {
             emit referenceWindowChanged(false);
         });
+        ShareEyedropperWithReferences();
+        const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+        reference_window_->KeepBoardIn(data.filePath(QStringLiteral("references")));
     }
     if (reference_window_->isVisible()) {
         reference_window_->hide();
         emit referenceWindowChanged(false);
     } else {
+        reference_window_->SetPickMode(canvas_widget_->ActiveToolId() == Draw::ToolId::Eyedropper);
         reference_window_->show();
         reference_window_->raise();
         reference_window_->activateWindow();
         emit referenceWindowChanged(true);
     }
+}
+
+// F41b — um conta-gotas só: a ferramenta e a tecla temporária valem no canvas e nas referências, e o
+// botão "Pegar cor" da janela escolhe a mesma ferramenta (desligar volta à anterior).
+void StartMain::ShareEyedropperWithReferences() {
+    reference_window_->SetPickKeyProbe([this](Qt::KeyboardModifiers modifiers) {
+        return canvas_widget_->ModifierHeld(Draw::ModifierFunction::TempEyedropper, modifiers);
+    });
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::toolChanged, reference_window_, [this](Draw::ToolId id) {
+        reference_window_->SetPickMode(id == Draw::ToolId::Eyedropper);
+    });
+    connect(reference_window_, &reference_window::pickModeChosen, this,
+            [this, before = Draw::ToolId::Pen](bool on) mutable {
+        if (on) {
+            before = canvas_widget_->ActiveToolId();
+        }
+        tool_panel_widget_->SelectTool(on ? Draw::ToolId::Eyedropper : before);
+    });
 }
 
 bool StartMain::IsReferenceWindowVisible() const noexcept {

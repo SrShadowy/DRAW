@@ -115,6 +115,7 @@ bool MakeClipGroupMemberRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t
         return false;
     }
     out.opacity = layer.Opacity();   // a das pastas em volta já está no alfa da base, irmã dela
+    out.folder_masks = nullptr;      // e a máscara delas também
     return true;
 }
 

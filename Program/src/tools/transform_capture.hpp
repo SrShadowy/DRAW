@@ -67,6 +67,8 @@ struct TransformPlanes {
 // Devolve a imagem da máscara capturada (nula se a camada não tem máscara).
 QImage CaptureLayerPlanes(Layer& layer, const RectI& src_rect, const Selection* selection,
                           TransformPlanes& planes);
+// `image` sem o que a máscara capturada junto esconde: é o que a prévia do gesto mostra.
+[[nodiscard]] QImage HiddenByMask(const QImage& image, const QImage& mask);
 // Ao confirmar: grava a máscara já transformada em `destination` (canto em x0, y0).
 void PlaceLayerMask(Layer& layer, const QImage& reshaped_mask, const RectI& destination,
                     TransformPlanes& planes);

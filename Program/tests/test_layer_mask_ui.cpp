@@ -574,6 +574,68 @@ void TestTintChoiceIsRemembered() {
     assert(tint_in(shown_again));
 }
 
+// Teste 11 — a prévia do Ctrl+T não mostra o que a máscara esconde.
+void TestTransformPreviewIsMasked() {
+    std::cout << "[11] previa do Ctrl+T: o que a mascara esconde continua escondido..." << std::endl;
+    constexpr int kShiftDown = 60;
+    Window w;
+    w.Line(-50, 0);
+    LayerMaskActions::Add(w.layers, w.Doc(), w.History(), w.Active());
+    QApplication::processEvents();
+    w.engine.SetActiveColor(kMaskBlack);
+    w.Drag({w.center + Vec2(-10, -40), w.center + Vec2(-10, 40)});
+    LayerMaskActions::SetPaintTarget(w.layers, w.Active(), false);   // sem o vermelho por cima
+    const QColor paper = OnScreen(w, Vec2(-10, 0));
+    const QColor ink = OnScreen(w, Vec2(30, 0));
+    assert(paper != ink);
+    w.canvas.StartTransform();
+    CanvasKeyHandler::Nudge(w.canvas, 0, kShiftDown);
+    assert(OnScreen(w, Vec2(-10, kShiftDown)) == paper && OnScreen(w, Vec2(30, kShiftDown)) == ink);
+    w.canvas.ConfirmTransform();
+    assert(OnScreen(w, Vec2(-10, kShiftDown)) == paper && OnScreen(w, Vec2(30, kShiftDown)) == ink);
+}
+
+// Teste 12 — máscara de pasta pela janela: o pincel pinta nela sem trocar de camada, e mover ou
+// transformar a pasta a leva junto.
+void TestFolderMask() {
+    std::cout << "[12] mascara de pasta: pintar, miniatura, Ctrl+T e desfazer..." << std::endl;
+    constexpr int kShiftDown = 60;
+    Window w;
+    w.Line(-50, 0);
+    Layer* folder = w.Doc().AddFolder("Pasta").get();
+    for (size_t i = 0; i < w.Doc().LayerCount(); ++i) {
+        if (w.Doc().GetLayer(i)->Grid().ActiveTileCount() > 0) {
+            w.Doc().GetLayer(i)->SetParentFolderId(folder->Id());
+        }
+    }
+    w.Doc().SetActiveLayerIndex(static_cast<size_t>(w.Doc().FindLayerIndexById(folder->Id())));
+    LayerMaskActions::Add(w.layers, w.Doc(), w.History(), folder);
+    QApplication::processEvents();
+    assert(w.MaskButton() && folder->PaintsOnMask());
+    const uint64_t pixels = w.Pixels();
+    w.engine.SetActiveColor(kMaskBlack);
+    w.Drag({w.center + Vec2(0, -40), w.center + Vec2(0, 0), w.center + Vec2(0, 40)});
+    assert(w.Active() == folder && w.Pixels() == pixels);
+    assert(w.MaskHide(Vec2(0, 0)) == 255 && w.SeesPaper(Vec2(0, 0)) && !w.SeesPaper(Vec2(30, 0)));
+    const uint64_t mask = w.Mask();
+
+    w.canvas.StartTransform();
+    assert(w.canvas.IsTransformActive());
+    CanvasKeyHandler::Nudge(w.canvas, 0, kShiftDown);
+    w.canvas.ConfirmTransform();
+    QApplication::processEvents();
+    assert(w.SeesPaper(Vec2(0, kShiftDown)) && !w.SeesPaper(Vec2(30, kShiftDown)));
+    w.canvas.Undo();
+    assert(w.Pixels() == pixels && w.Mask() == mask);
+
+    w.Select(ToolId::Move);
+    w.Drag({w.center, w.center + Vec2(0, kShiftDown)});
+    assert(w.SeesPaper(Vec2(0, kShiftDown)) && !w.SeesPaper(Vec2(30, kShiftDown)));
+    assert(w.MaskHide(Vec2(0, kShiftDown + 30)) == 255 && w.MaskHide(Vec2(0, -30)) == 0);
+    w.canvas.Undo();
+    assert(w.Pixels() == pixels && w.Mask() == mask);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -591,7 +653,9 @@ int main(int argc, char** argv) {
     TestChipAndActions();
     TestToolsWriteOnMask();
     TestTintChoiceIsRemembered();
+    TestTransformPreviewIsMasked();
+    TestFolderMask();
 
-    std::cout << "[PASS] LayerMaskUi: all 10 checks passed." << std::endl;
+    std::cout << "[PASS] LayerMaskUi: all 12 checks passed." << std::endl;
     return 0;
 }

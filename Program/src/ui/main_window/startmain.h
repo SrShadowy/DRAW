@@ -154,6 +154,7 @@ public:
     void SetMaskView(Draw::MaskView view, bool on);
     // F29: janela de referencia (imagem solta, fora do documento).
     void ToggleReferenceWindow();
+    [[nodiscard]] reference_window* GetReferenceWindow() const noexcept { return reference_window_; }   // testes
     [[nodiscard]] bool IsReferenceWindowVisible() const noexcept;
 
     // F51 no clique direito: espelhar/girar a folha (o mesmo caminho do menu Imagem, com desfazer).
@@ -210,6 +211,8 @@ private slots:
 
 private:
     Ui::StartMain *ui = nullptr;
+
+    void ShareEyedropperWithReferences();   // F41b
 
     struct DocInfo {
         std::shared_ptr<Draw::Canvas> canvas;

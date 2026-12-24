@@ -32,6 +32,14 @@ public:
     // Junta o registro de uma transação filha (aninhada) ao final deste.
     void Append(LineworkChangeLog&& child);
 
+    // O modelo ainda está como este registro o deixou, e ele cobre todos os traços? (F36a: o toque
+    // de seta seguinte pode continuar o mesmo passo.)
+    [[nodiscard]] bool LeadsTo(const LineworkModel& model) const noexcept;
+    // Emenda com o passo anterior sobre os mesmos traços: o "antes" passa a ser o de lá.
+    void ContinueFrom(const LineworkChangeLog& previous);
+    // Uma mudança por traço, do primeiro "antes" ao último "depois" (é o que a sala recebe).
+    [[nodiscard]] std::vector<LineworkStrokeChange> NetChanges() const;
+
     // Desfazer: aplica as mudanças ao contrário. Refazer: aplica em ordem. Devolvem a área suja.
     RectI Revert(LineworkModel& model) const;
     RectI Reapply(LineworkModel& model) const;

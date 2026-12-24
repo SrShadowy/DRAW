@@ -114,8 +114,8 @@ const Table& SrgbByteTable() noexcept {
 }
 
 #if !defined(DRAW_COLOR_MIX_SSE2)
-double ToSrgbByte(float linear) noexcept {
-    return static_cast<double>(SrgbByteTable()(linear));
+float ToSrgbByte(float linear) noexcept {
+    return SrgbByteTable()(linear);
 }
 #endif
 
@@ -175,6 +175,37 @@ const BandsToRgb& PseudoInverse() noexcept {
     return inverse;
 }
 
+#if defined(DRAW_COLOR_MIX_SSE2)
+// As mesmas matrizes, arrumadas para ler quatro valores de uma vez (o que sobra é zero).
+struct BandColumns {
+    alignas(16) std::array<float, 8> r{};
+    alignas(16) std::array<float, 8> g{};
+    alignas(16) std::array<float, 8> b{};
+};
+
+BandColumns ColumnsOf(const std::array<std::array<float, 3>, kMixBands>& weights) noexcept {
+    BandColumns out;
+    for (size_t band = 0; band < kMixBands; ++band) {
+        out.r[band] = weights[band][0];
+        out.g[band] = weights[band][1];
+        out.b[band] = weights[band][2];
+    }
+    return out;
+}
+
+struct alignas(16) BandRows : std::array<float, kMixBands * 4> {};
+
+BandRows RowsOf(const BandsToRgb& inverse) noexcept {
+    BandRows out{};
+    for (size_t band = 0; band < kMixBands; ++band) {
+        for (size_t c = 0; c < 3; ++c) {
+            out[band * 4 + c] = inverse[c][band];
+        }
+    }
+    return out;
+}
+#endif
+
 } // namespace
 
 const MixSpaceConstants& MixSpace() noexcept {
@@ -200,19 +231,41 @@ MixVector EncodeMix(ColorMixMode mode, Color32 color) noexcept {
         return out;
     }
     const Table& log_table = LogReflectance();
+#if defined(DRAW_COLOR_MIX_SSE2)
+    // Quatro faixas por vez, com as contas do laço abaixo na mesma ordem.
+    static const BandColumns weights = ColumnsOf(kBandWeights);
+    const __m128 r = _mm_set1_ps(linear[0]);
+    const __m128 g = _mm_set1_ps(linear[1]);
+    const __m128 b = _mm_set1_ps(linear[2]);
+    const __m128 floor = _mm_set1_ps(kReflectanceFloor);
+    const __m128 range = _mm_set1_ps(1.0f - kReflectanceFloor);
+    const auto log_of = [&](size_t at) {
+        const __m128 reflectance = _mm_add_ps(_mm_add_ps(_mm_mul_ps(_mm_load_ps(&weights.r[at]), r),
+                                                         _mm_mul_ps(_mm_load_ps(&weights.g[at]), g)),
+                                              _mm_mul_ps(_mm_load_ps(&weights.b[at]), b));
+        return log_table.Lookup4(_mm_add_ps(floor, _mm_mul_ps(range, reflectance)));
+    };
+    _mm_storeu_ps(out.data(), log_of(0));
+    _mm_storel_pi(reinterpret_cast<__m64*>(out.data() + 4), log_of(4));
+#else
     for (int band = 0; band < kMixBands; ++band) {
         const auto& w = kBandWeights[band];
         const float reflectance = w[0] * linear[0] + w[1] * linear[1] + w[2] * linear[2];
         out[band] = log_table(kReflectanceFloor + (1.0f - kReflectanceFloor) * reflectance);
     }
+#endif
     return out;
 }
 
 void DecodeMix(ColorMixMode mode, const MixVector& value, std::array<double, 3>& out) noexcept {
+    MixRgb rgb;
+    DecodeMix(mode, value, rgb);
+    out = {rgb[0], rgb[1], rgb[2]};
+}
+
+void DecodeMix(ColorMixMode mode, const MixVector& value, MixRgb& out) noexcept {
     if (mode == ColorMixMode::Regular) {
-        for (size_t i = 0; i < 3; ++i) {
-            out[i] = value[i];
-        }
+        std::copy_n(value.begin(), 3, out.begin());
         return;
     }
     std::array<float, 3> linear{};
@@ -231,12 +284,14 @@ void DecodeMix(ColorMixMode mode, const MixVector& value, std::array<double, 3>&
         alignas(16) float refl[8];
         _mm_store_ps(refl, exp_table.Lookup4(v0));
         _mm_store_ps(refl + 4, exp_table.Lookup4(v1));
-        for (int band = 0; band < kMixBands; ++band) {
-            const float reflectance = refl[band];
-            for (size_t c = 0; c < 3; ++c) {
-                linear[c] += inverse[c][band] * reflectance;
-            }
+        // As três cores somam juntas, faixa a faixa, na ordem do laço de baixo.
+        static const BandRows rows = RowsOf(inverse);
+        __m128 sum = _mm_setzero_ps();
+        for (size_t band = 0; band < kMixBands; ++band) {
+            sum = _mm_add_ps(sum, _mm_mul_ps(_mm_load_ps(&rows[band * 4]), _mm_set1_ps(refl[band])));
         }
+        _mm_store_ps(out.data(), SrgbByteTable().Lookup4(sum));
+        return;
 #else
         for (int band = 0; band < kMixBands; ++band) {
             const float reflectance = exp_table(value[band]);
@@ -248,11 +303,7 @@ void DecodeMix(ColorMixMode mode, const MixVector& value, std::array<double, 3>&
     }
 #if defined(DRAW_COLOR_MIX_SSE2)
     const __m128 lin_v = _mm_set_ps(0.0f, linear[2], linear[1], linear[0]);
-    alignas(16) float srgb[4];
-    _mm_store_ps(srgb, SrgbByteTable().Lookup4(lin_v));
-    out[0] = static_cast<double>(srgb[0]);
-    out[1] = static_cast<double>(srgb[1]);
-    out[2] = static_cast<double>(srgb[2]);
+    _mm_store_ps(out.data(), SrgbByteTable().Lookup4(lin_v));
 #else
     for (size_t i = 0; i < 3; ++i) {
         out[i] = ToSrgbByte(linear[i]);

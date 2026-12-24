@@ -75,6 +75,8 @@ public:
     [[nodiscard]] const std::map<int, LineworkChangeLog>& LineworkLogs() const noexcept {
         return linework_logs_;
     }
+    // Traços já mudados e rasterizados fora daqui (transformar, linework_mapping.hpp): só registra.
+    void AdoptLineworkChanges(int layer_id, LineworkChangeLog changes);
     // Draw Coop (C4): tiles capturados (layer_id -> (tile_key -> old_tile)).
     [[nodiscard]] const std::unordered_map<int, std::unordered_map<uint64_t, TilePtr>>&
     CapturedTiles() const noexcept {

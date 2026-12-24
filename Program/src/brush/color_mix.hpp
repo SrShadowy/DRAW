@@ -20,6 +20,11 @@ using MixVector = std::array<float, kMixBands>;   // canais não usados pelo esp
 // out = {r, g, b} em sRGB [0, 255], sem quantizar.
 void DecodeMix(ColorMixMode mode, const MixVector& value, std::array<double, 3>& out) noexcept;
 
+// A mesma volta em float (é a precisão da conta; a versão acima só converte), com uma quarta posição livre:
+// cabe num registrador de quatro.
+struct alignas(16) MixRgb : std::array<float, 4> {};
+void DecodeMix(ColorMixMode mode, const MixVector& value, MixRgb& out) noexcept;
+
 // As constantes dos espaços de mistura, para quem refaz a conta fora daqui (o carimbo pela placa
 // de vídeo, F64d): peso de (R, G, B) linear em cada faixa do pigmento, a volta das faixas para RGB,
 // a reflectância mínima e as matrizes RGB linear <-> cones LMS do espaço perceptual (por linhas).

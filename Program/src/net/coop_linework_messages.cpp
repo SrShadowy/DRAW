@@ -74,6 +74,7 @@ Bytes Encode(const LineworkOpRequestMsg& m) {
     w.I32(m.layer_id);
     w.U8(static_cast<uint8_t>(m.kind));
     w.U32(m.stroke_id);
+    w.U8(m.more_follow ? 1 : 0);
     if (m.kind != LineworkOpKind::Remove) {
         WriteNodes(w, m.stroke);
     }
@@ -101,8 +102,10 @@ std::optional<LineworkOpRequestMsg> DecodeLineworkOpRequest(const Bytes& p) {
     m.layer_id = r.I32();
     const uint8_t raw_kind = r.U8();
     m.stroke_id = r.U32();
+    const uint8_t raw_more = r.U8();
+    m.more_follow = raw_more == 1;
     m.kind = static_cast<LineworkOpKind>(raw_kind);
-    bool ok = r.Ok() && raw_kind >= static_cast<uint8_t>(LineworkOpKind::Add) &&
+    bool ok = r.Ok() && raw_more <= 1 && raw_kind >= static_cast<uint8_t>(LineworkOpKind::Add) &&
               raw_kind <= kMaxLineworkOpKind;
     if (ok && m.kind != LineworkOpKind::Remove) {
         ok = ReadNodes(r, m.stroke);

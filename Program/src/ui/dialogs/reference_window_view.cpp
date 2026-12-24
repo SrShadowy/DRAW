@@ -26,7 +26,7 @@ void reference_window::ZoomAt(const QPointF &view_pos, double factor)
     const QPointF board_point = BoardPointAt(view_pos);
     zoom_ = next;
     pan_ = view_pos - ViewCenter() - RotateReferencePoint(rotation_deg_, board_point * zoom_);
-    update();
+    BoardChanged();
 }
 
 void reference_window::SetRotationDegrees(double degrees)
@@ -35,13 +35,13 @@ void reference_window::SetRotationDegrees(double degrees)
     const double delta = normalized - rotation_deg_;
     rotation_deg_ = normalized;
     pan_ = RotateReferencePoint(delta, pan_);
-    update();
+    BoardChanged();
 }
 
 void reference_window::SetPan(const QPointF &pan)
 {
     pan_ = pan;
-    update();
+    BoardChanged();
 }
 
 void reference_window::FitToView()
@@ -49,7 +49,7 @@ void reference_window::FitToView()
     if (board_.Empty()) {
         zoom_ = 1;
         pan_ = QPointF();
-        update();
+        BoardChanged();
         return;
     }
     const QRectF bounds = board_.Bounds();
@@ -84,7 +84,7 @@ void reference_window::FitToView()
                        kMinZoom, kMaxZoom);
     const QPointF rotated_center((min_x + max_x) / 2, (min_y + max_y) / 2);
     pan_ = -rotated_center * zoom_;
-    update();
+    BoardChanged();
 }
 
 void reference_window::ResetViewToActualSize()
@@ -92,7 +92,7 @@ void reference_window::ResetViewToActualSize()
     zoom_ = 1;
     pan_ = board_.Empty() ? QPointF()
                           : -RotateReferencePoint(rotation_deg_, board_.Bounds().center());
-    update();
+    BoardChanged();
 }
 
 QPointF reference_window::ViewCenter() const noexcept
@@ -137,17 +137,32 @@ void reference_window::SetPickMode(bool on) noexcept
     UpdateHoverCursor();
 }
 
-void reference_window::PickColorAt(const QPointF &view_pos)
+bool reference_window::PickKeyHeld(Qt::KeyboardModifiers modifiers) const
 {
-    if (board_.Empty()) {
-        return;
-    }
+    return pick_key_held_ ? pick_key_held_(modifiers) : modifiers.testFlag(Qt::AltModifier);
+}
+
+std::optional<Draw::Color32> reference_window::ColorUnder(const QPointF &view_pos) const
+{
     const QColor color = board_.ColorAt(BoardPointAt(view_pos));
     if (!color.isValid()) {
-        return;
+        return std::nullopt;
     }
-    emit colorPicked(Draw::Color32(static_cast<uint8_t>(color.red()),
-                                   static_cast<uint8_t>(color.green()),
-                                   static_cast<uint8_t>(color.blue()),
-                                   static_cast<uint8_t>(color.alpha())));
+    return Draw::Color32(static_cast<uint8_t>(color.red()), static_cast<uint8_t>(color.green()),
+                         static_cast<uint8_t>(color.blue()), static_cast<uint8_t>(color.alpha()));
+}
+
+void reference_window::PreviewColorAt(const QPointF &view_pos)
+{
+    if (const auto color = ColorUnder(view_pos)) {
+        picking_color_ = color;
+        emit colorPreviewed(*color);
+    }
+}
+
+void reference_window::PickColorAt(const QPointF &view_pos)
+{
+    if (const auto color = ColorUnder(view_pos)) {
+        emit colorPicked(*color);
+    }
 }

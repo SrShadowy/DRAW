@@ -3,10 +3,13 @@
 
 #include "../../core/base/types.hpp"
 #include "reference_board.hpp"
+#include "reference_board_store.hpp"
 #include <QImage>
 #include <QList>
 #include <QPointF>
+#include <QTimer>
 #include <QWidget>
+#include <functional>
 #include <optional>
 
 class QDragEnterEvent;
@@ -35,9 +38,14 @@ public:
     static constexpr double kFitMargin = 0.92;
     static constexpr double kImageGap = 24;
     static constexpr double kSelectionPenWidth = 2;
+    static constexpr int kSaveDelayMs = 800;
 
     explicit reference_window(QWidget *parent = nullptr);
     ~reference_window() override;
+
+    // Traz o quadro guardado em `folder` e passa a guardar lá toda mudança. Sem isto, nada é gravado.
+    void KeepBoardIn(const QString &folder);
+    void SaveNow();
 
     // SetImage troca o quadro inteiro por uma imagem centralizada (compatível com a F29).
     void SetImage(const QImage &image);
@@ -72,14 +80,20 @@ public:
 
     void SetPickMode(bool on) noexcept;
     [[nodiscard]] bool IsPickMode() const noexcept { return pick_mode_; }
+    // Diz se a tecla do conta-gotas temporário está segurada; sem isto, vale o Alt.
+    void SetPickKeyProbe(std::function<bool(Qt::KeyboardModifiers)> probe) { pick_key_held_ = std::move(probe); }
     // Retangulo da area de imagem dentro da janela (coordenadas da propria janela).
     [[nodiscard]] QRect ImageArea() const noexcept;
 
-    // Mesmo caminho do clique do mouse; a posicao e relativa a ImageArea().
+    // Mesmo caminho de soltar o conta-gotas do mouse; a posicao e relativa a ImageArea().
     void PickColorAt(const QPointF &view_pos);
 
 signals:
     void colorPicked(Draw::Color32 color);
+    // A cor sob o ponteiro enquanto o conta-gotas é arrastado, como no canvas; ao soltar sai o colorPicked.
+    void colorPreviewed(Draw::Color32 color);
+    // O usuário ligou ou desligou o botão "Pegar cor" (SetPickMode não emite).
+    void pickModeChosen(bool on);
     void windowClosed();
 
 protected:
@@ -96,6 +110,10 @@ private:
     void HandleMouseMove(QMouseEvent *mouse);
     void HandleMouseRelease(QMouseEvent *mouse);
     void UpdateHoverCursor();
+    void BoardChanged();
+    [[nodiscard]] bool PickKeyHeld(Qt::KeyboardModifiers modifiers) const;
+    [[nodiscard]] std::optional<Draw::Color32> ColorUnder(const QPointF &view_pos) const;
+    void PreviewColorAt(const QPointF &view_pos);
     void OpenImages();
     void PasteFromClipboard();
     void DropMimeData(const QMimeData *mime, const QPointF &view_pos);
@@ -113,6 +131,11 @@ private:
     bool pick_mode_ = false;
     bool panning_ = false;
     bool dragging_item_ = false;
+    bool picking_ = false;                        // conta-gotas apertado
+    std::optional<Draw::Color32> picking_color_;   // última cor por onde ele passou
+    std::function<bool(Qt::KeyboardModifiers)> pick_key_held_;
+    std::optional<Draw::ReferenceBoardStore> store_;
+    QTimer save_timer_;
     QPointF last_screen_pos_;
     QPointF last_board_pos_;
 };

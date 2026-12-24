@@ -7,6 +7,7 @@
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../../brush/brush_manager.hpp"
 #include <QHBoxLayout>
+#include <QSpinBox>
 
 namespace Draw {
 
@@ -31,10 +32,29 @@ ToolPanelSections::ShapeControls ToolPanelSections::BuildShapeOptions(
     controls.kind = new QComboBox(controls.container);
     controls.kind->addItem("Linha", static_cast<int>(ShapeKind::Line));
     controls.kind->addItem("Retângulo", static_cast<int>(ShapeKind::Rectangle));
+    controls.kind->addItem("Retângulo arredondado", static_cast<int>(ShapeKind::RoundedRectangle));
     controls.kind->addItem("Elipse", static_cast<int>(ShapeKind::Ellipse));
+    controls.kind->addItem("Triângulo", static_cast<int>(ShapeKind::Triangle));
+    controls.kind->addItem("Losango", static_cast<int>(ShapeKind::Diamond));
+    controls.kind->addItem("Polígono", static_cast<int>(ShapeKind::Polygon));
+    controls.kind->addItem("Estrela", static_cast<int>(ShapeKind::Star));
+    controls.kind->addItem("Seta", static_cast<int>(ShapeKind::Arrow));
+    controls.kind->addItem("Coração", static_cast<int>(ShapeKind::Heart));
     controls.kind->setCurrentIndex(controls.kind->findData(static_cast<int>(defaults.kind)));
     kind_row->addWidget(controls.kind, 1);
     layout->addLayout(kind_row);
+
+    controls.points_row = new QWidget(controls.container);
+    auto* points_layout = new QHBoxLayout(controls.points_row);
+    points_layout->setContentsMargins(0, 0, 0, 0);
+    auto* points_label = new QLabel(controls.points_row);
+    points_layout->addWidget(points_label);
+    controls.points = new QSpinBox(controls.points_row);
+    controls.points->setRange(kMinShapePoints, kMaxShapePoints);
+    controls.points->setValue(defaults.points);
+    points_layout->addWidget(controls.points, 1);
+    controls.points_row->setVisible(ShapeUsesPoints(defaults.kind));
+    layout->addWidget(controls.points_row);
 
     controls.paint_row = new QWidget(controls.container);
     auto* paint_layout = new QHBoxLayout(controls.paint_row);
@@ -53,13 +73,17 @@ ToolPanelSections::ShapeControls ToolPanelSections::BuildShapeOptions(
     layout->addWidget(controls.from_center);
 
     const ShapeControls shown = controls;
-    const auto changed = [shown, on_changed]() {
-        shown.paint_row->setVisible(shown.Read().kind != ShapeKind::Line);   // linha não tem dentro
+    const auto changed = [shown, points_label, on_changed]() {
+        const ShapeKind kind = shown.Read().kind;
+        shown.paint_row->setVisible(kind != ShapeKind::Line);   // linha não tem dentro
+        shown.points_row->setVisible(ShapeUsesPoints(kind));
+        points_label->setText(kind == ShapeKind::Star ? "Pontas:" : "Lados:");
         on_changed();
     };
     for (QComboBox* combo : {controls.kind, controls.paint}) {
         QObject::connect(combo, &QComboBox::currentIndexChanged, owner, changed);
     }
+    QObject::connect(controls.points, &QSpinBox::valueChanged, owner, changed);
     QObject::connect(controls.from_center, &QCheckBox::toggled, owner, changed);
 
     controls.brush = new QLabel(controls.container);
@@ -67,7 +91,7 @@ ToolPanelSections::ShapeControls ToolPanelSections::BuildShapeOptions(
     layout->addWidget(controls.brush);
     auto* description = new QLabel(
         "Arraste no canvas e solte para desenhar com o pincel acima, o último que você usou. A tecla de "
-        "manter a proporção (Shift) faz quadrado, círculo ou linha de 15 em 15 graus. Esc cancela.",
+        "manter a proporção (Shift) faz quadrado, círculo e forma regular, ou linha e seta de 15 em 15 graus. Esc cancela.",
         controls.container);
     description->setWordWrap(true);
     description->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
@@ -82,6 +106,7 @@ ShapeSettings ToolPanelSections::ShapeControls::Read() const {
     ShapeSettings settings;
     settings.kind = static_cast<ShapeKind>(kind->currentData().toInt());
     settings.paint = static_cast<ShapePaint>(paint->currentData().toInt());
+    settings.points = points->value();
     settings.from_center = from_center->isChecked();
     return settings;
 }

@@ -50,7 +50,7 @@ std::vector<std::pair<int, SparseGrid>> CanvasSelectionHandler::CoopGridsBefore(
         return grids;
     }
     const auto add = [&grids](const Layer* layer) {
-        if (!layer) {
+        if (!layer || layer->IsLinework()) {   // Linework vai pelos traços (CoopSubmitLineworkOfLastStep)
             return;
         }
         grids.emplace_back(layer->Id(), layer->Grid());

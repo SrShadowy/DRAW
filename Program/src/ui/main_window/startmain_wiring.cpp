@@ -57,6 +57,7 @@ void StartMain::ConnectCanvasAndBrushSignals() {
             });
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::activeLayerTypeChanged, tool_panel_widget_, &Draw::ToolPanelWidget::SetLayerMode);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::lineworkWeightChanged, canvas_widget_, &Draw::CanvasWidget::SetLineworkWeight);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::lineworkEraseSegmentChanged, canvas_widget_, &Draw::CanvasWidget::SetLineworkEraseSegment);
     // F41c/F41d: o painel escolhe o tipo da guia; o canvas avisa quando a Régua ou o atalho o mudam.
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::guideKindChanged, canvas_widget_,
             [this](Draw::GuideKind kind) { Draw::CanvasGuideHandler::SetKind(*canvas_widget_, kind); });

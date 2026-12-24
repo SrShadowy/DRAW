@@ -6,6 +6,10 @@ Na camada Linework, o traço continua editável depois de desenhado.
 - A curva passa pelos nós (Catmull-Rom) ou os liga por retas.
 - **Ferramentas**: caneta, curva, linha, editar nós, pressão, espessura, cor e borracha.
 - Os pixels da camada são gerados a partir do modelo; ferramentas raster não pintam nela.
+- **Borracha**: apaga o traço inteiro ou, com "só o trecho entre dois nós" ligado, só o pedaço sob o cursor (o
+  destaque vermelho mostra qual). O traço cortado no meio vira dois.
+- **Mover, setas e Ctrl+T** levam os nós, sem borrar; a espessura acompanha a escala. Com seleção, o Ctrl+T leva
+  inteiros os traços que têm algum nó dentro dela.
 - **Desfazer**: cada traço, edição de nó ou passada de borracha é um passo. Com uma curva ou
   linha em andamento (nós clicados, antes do Enter), o desfazer tira o último nó clicado e não
   mexe no que já foi desenhado; sem nós pendentes, volta a desfazer o documento.
@@ -56,10 +60,12 @@ gesto inteiro é um passo de desfazer.
 
 ## Formas (F54)
 
-- Ferramenta **Formas** na barra da esquerda: linha, retângulo ou elipse. Arrastar mostra a prévia e soltar
+- Ferramenta **Formas** na barra da esquerda: linha, retângulo, retângulo arredondado, elipse, triângulo,
+  losango, polígono, estrela (3 a 24 lados ou pontas), seta e coração. Arrastar mostra a prévia e soltar
   desenha com o **último pincel usado** (a borracha não conta); um passo de desfazer. Clique sem arrastar não
   desenha; Esc ou trocar de ferramenta larga o arraste.
 - **Pintar**: contorno; preenchimento (cor principal); ou os dois, com o preenchimento na cor secundária.
-- A tecla de manter a proporção (Shift) faz quadrado, círculo ou linha de 15 em 15 graus. "Começar pelo
+- A tecla de manter a proporção (Shift) faz quadrado, círculo e forma regular, ou linha e seta de 15 em 15 graus.
+  Arrastar para cima deixa triângulo, polígono, estrela e coração de cabeça para baixo. "Começar pelo
   centro" fica no painel.
-- Vale com simetria, seleção, máscara e na sala do Draw Coop. Camada Linework e pasta não recebem formas.
+- Vale com simetria, seleção, máscara e na sala do Draw Coop. Camada Linework não recebe formas; pasta, só na máscara dela.

@@ -28,6 +28,9 @@ namespace {
         return CollectVisibleRasterTargets(canvas);
     }
     std::vector<int> group = CanvasSelectionHandler::GestureTargets(w);
+    group.erase(std::remove_if(group.begin(), group.end(),
+                               [&canvas](int id) { return !LiquifySession::Accepts(canvas.FindLayerById(id)); }),
+                group.end());
     if (!group.empty()) {
         return group;
     }

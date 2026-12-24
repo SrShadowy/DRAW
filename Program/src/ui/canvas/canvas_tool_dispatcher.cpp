@@ -89,7 +89,7 @@ bool CanvasToolDispatcher::ApplyGradientToolFill(CanvasWidget& w) {
 
 bool CanvasToolDispatcher::DispatchMoveAndSelectionPress(CanvasWidget& w, Vec2 c_pos, Qt::KeyboardModifiers mods) {
     if (w.active_tool_id_ == ToolId::Move) {
-        if (!w.canvas_ || !w.CoopCanEditActive()) {
+        if (!w.canvas_ || !w.CoopCanMoveActive()) {
             return true;
         }
         const std::vector<int> targets = CanvasSelectionHandler::GestureTargets(w);
@@ -300,6 +300,7 @@ bool CanvasToolDispatcher::DispatchToolRelease(CanvasWidget& w, Vec2 c_pos) {
         std::vector<std::pair<int32_t, int32_t>> dirty;
         if (w.move_tool_.MouseRelease(*w.canvas_, w.History(), dirty)) {
             w.CoopSubmitMoves(w.coop_move_before_);
+            w.CoopSubmitLineworkOfLastStep();
             w.coop_move_before_.clear();
             w.MarkTilesDirty(dirty);
             emit w.historyChanged();

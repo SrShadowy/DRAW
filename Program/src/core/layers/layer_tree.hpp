@@ -26,6 +26,10 @@ struct EffectiveLayerState {
 [[nodiscard]] EffectiveLayerState ResolveCompositeLayerState(const Canvas& canvas, const Layer& layer) noexcept;
 
 // A camada aparece no canvas? (ela e todas as pastas acima visíveis)
+// F25 — as pastas em volta cuja máscara vale nesta camada: até a primeira composta à parte, que aplica a
+// dela (e a das de fora) ao conjunto. Como a opacidade, a máscara de uma pasta comum vale camada por camada.
+[[nodiscard]] std::vector<const Layer*> MaskingFolders(const Canvas& canvas, const Layer& layer);
+
 [[nodiscard]] bool IsLayerEffectivelyVisible(const Canvas& canvas, const Layer& layer) noexcept;
 
 // `layer` está dentro da pasta `folder_id`, em qualquer profundidade?

@@ -20,6 +20,7 @@ target_sources(draw_engine PRIVATE
     linework/linework_rasterizer.cpp
     linework/linework_history.cpp
     linework/linework_editing.cpp
+    linework/linework_mapping.cpp
     history/history_operations.cpp
     history/history_manager.cpp
     history/history_open_step.cpp

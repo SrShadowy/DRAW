@@ -77,6 +77,7 @@ bool MakeUnclippedLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t 
             out.mask_pixels = mask_tile->Data();
         }
     }
+    AddFolderMasks(canvas, tx, ty, layer, out);
     return true;
 }
 

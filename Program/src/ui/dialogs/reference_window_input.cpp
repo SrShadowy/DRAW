@@ -8,6 +8,7 @@
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
+#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QWheelEvent>
@@ -22,7 +23,7 @@ void reference_window::PaintBoard(QPainter &painter, const QRect &area)
         painter.drawText(area, Qt::AlignCenter | Qt::TextWordWrap,
                          QStringLiteral("Arraste imagens (PNG/JPG/KRA) para cá ou use Abrir/Colar.\n"
                                         "Roda: zoom no cursor · Ctrl+roda: tamanho · "
-                                        "Ctrl+Shift+roda: girar · Alt+clique: pegar cor"));
+                                        "Ctrl+Shift+roda: girar · Conta-gotas (ou Alt): pegar cor"));
         return;
     }
 
@@ -79,7 +80,7 @@ void reference_window::HandleWheel(QWheelEvent *wheel)
             } else {
                 board_.Scale(index, board_.At(index).scale * step, BoardPointAt(pos));
             }
-            update();
+            BoardChanged();
             return;
         }
     }
@@ -98,8 +99,10 @@ void reference_window::HandleMousePress(QMouseEvent *mouse)
     if (mouse->button() != Qt::LeftButton) {
         return;
     }
-    if (pick_mode_ || (mouse->modifiers() & Qt::AltModifier)) {
-        PickColorAt(pos);
+    if (pick_mode_ || PickKeyHeld(mouse->modifiers())) {
+        picking_ = true;
+        picking_color_.reset();
+        PreviewColorAt(pos);
         return;
     }
     const int hit = board_.HitTest(BoardPointAt(pos));
@@ -118,17 +121,21 @@ void reference_window::HandleMousePress(QMouseEvent *mouse)
 
 void reference_window::HandleMouseMove(QMouseEvent *mouse)
 {
+    if (picking_) {
+        PreviewColorAt(mouse->position());
+        return;
+    }
     if (dragging_item_ && selected_ >= 0) {
         const QPointF now = BoardPointAt(mouse->position());
         board_.Move(static_cast<size_t>(selected_), now - last_board_pos_);
         last_board_pos_ = now;
-        update();
+        BoardChanged();
         return;
     }
     if (panning_) {
         pan_ += mouse->position() - last_screen_pos_;
         last_screen_pos_ = mouse->position();
-        update();
+        BoardChanged();
         return;
     }
     UpdateHoverCursor();
@@ -137,6 +144,10 @@ void reference_window::HandleMouseMove(QMouseEvent *mouse)
 void reference_window::HandleMouseRelease(QMouseEvent *mouse)
 {
     if (mouse->button() == Qt::LeftButton) {
+        if (picking_ && picking_color_) {
+            emit colorPicked(*picking_color_);   // só a cor final entra nas recentes
+        }
+        picking_ = false;
         dragging_item_ = false;
         panning_ = false;
     } else if (mouse->button() == Qt::MiddleButton) {
@@ -147,7 +158,7 @@ void reference_window::HandleMouseRelease(QMouseEvent *mouse)
 
 void reference_window::UpdateHoverCursor()
 {
-    if (pick_mode_) {
+    if (pick_mode_ || PickKeyHeld(QGuiApplication::queryKeyboardModifiers())) {
         ui->imageView->setCursor(Qt::CrossCursor);
         return;
     }
@@ -162,7 +173,7 @@ void reference_window::RotateSelectedOrBoard(double degrees)
     if (selected_ >= 0) {
         const auto index = static_cast<size_t>(selected_);
         board_.Rotate(index, board_.At(index).rotation_deg + degrees);
-        update();
+        BoardChanged();
         return;
     }
     SetRotationDegrees(rotation_deg_ + degrees);

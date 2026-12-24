@@ -1,8 +1,10 @@
 #include "renderer_layer_ref.hpp"
 #include "blend_row.hpp"
+#include "blend_row_source.hpp"
 #include "scratch_tile.hpp"
 #include "../core/layers/layer_tree.hpp"
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <memory>
 
@@ -64,6 +66,37 @@ uint32_t MixContentRevision(uint32_t revision, const TileRef& ref) noexcept {
     const uint32_t look = std::bit_cast<uint32_t>(ref.opacity) ^ static_cast<uint32_t>(ref.mode);
     revision = revision * kRevisionMixPrime ^ static_cast<uint32_t>(ref.layer_id) ^ (look * kRevisionGolden);
     return revision * kRevisionMixPrime ^ ref.layer_revision ^ (ref.tile_revision * kRevisionGolden);
+}
+
+void AddFolderMasks(const Canvas& canvas, int32_t tx, int32_t ty, const Layer& layer, TileRef& out) {
+    std::shared_ptr<std::vector<const Color32*>> masks;
+    for (const Layer* folder : MaskingFolders(canvas, layer)) {
+        // A camada não sabe que a máscara em volta mudou: a assinatura dela leva a da pasta.
+        out.layer_revision = out.layer_revision * kRevisionMixPrime ^ folder->Revision();
+        if (const Tile* mask = folder->MaskGrid().GetTile(tx, ty)) {
+            out.tile_revision = out.tile_revision * kRevisionMixPrime ^ mask->Revision();
+            if (!masks) {
+                masks = std::make_shared<std::vector<const Color32*>>();
+            }
+            masks->push_back(mask->Data());
+        }
+    }
+    out.folder_masks = std::move(masks);
+}
+
+void HideByOwnMask(const Layer& folder, int32_t tx, int32_t ty, Color32* pixels) {
+    const Tile* mask = folder.MaskHides() ? folder.MaskGrid().GetTile(tx, ty) : nullptr;
+    if (!mask) {
+        return;
+    }
+    std::array<Color32, Tile::SIZE> line;
+    TileRef ref{};
+    ref.pixels = pixels;
+    ref.mask_pixels = mask->Data();
+    for (size_t row = 0; row < Tile::SIZE; ++row) {
+        PrepareLayerRow(ref, row * Tile::SIZE, Tile::SIZE, line.data());
+        std::copy(line.begin(), line.end(), pixels + row * Tile::SIZE);
+    }
 }
 
 void CollectScopeRefs(const Canvas& canvas, int32_t tx, int32_t ty, const Layer* scope,
@@ -148,6 +181,11 @@ void AddIsolatedRef(const Canvas& canvas, int32_t tx, int32_t ty, const Layer& f
     ref.layer_id = folder.Id();
     ref.canvas_layer_idx = static_cast<size_t>(canvas.FindLayerIndexById(folder.Id()));
     ref.layer_revision = revision;
+    if (const Tile* mask = folder.MaskHides() ? folder.MaskGrid().GetTile(tx, ty) : nullptr) {
+        ref.mask_pixels = mask->Data();
+        ref.tile_revision = mask->Revision();
+    }
+    AddFolderMasks(canvas, tx, ty, folder, ref);
     out_refs.push_back(std::move(ref));
 }
 

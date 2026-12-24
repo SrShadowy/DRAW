@@ -2,6 +2,7 @@
 #include "slider_value_edit.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../common/ui_icons.hpp"
+#include <QCheckBox>
 #include <QEvent>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -244,7 +245,8 @@ QWidget* ToolPanelSections::BuildLineworkOptions(
     QWidget* owner,
     QVBoxLayout* parent_layout,
     int initial_weight_px,
-    const std::function<void(int)>& on_weight_changed) {
+    const std::function<void(int)>& on_weight_changed,
+    const std::function<void(bool)>& on_erase_segment_changed) {
     const auto& panel_m = Theme::Active().metrics.panel;
     auto* container = new QWidget(owner);
     auto* layout = new QVBoxLayout(container);
@@ -266,6 +268,12 @@ QWidget* ToolPanelSections::BuildLineworkOptions(
     QObject::connect(weight_slider, &QSlider::valueChanged, weight_value, [weight_value](int v) {
         weight_value->setText(QString::number(v));
     });
+
+    auto* erase_segment = new QCheckBox("Borracha: só o trecho entre dois nós", container);
+    erase_segment->setObjectName("lineworkEraseSegment");
+    erase_segment->setToolTip("Desligado, a borracha apaga o traço inteiro.");
+    layout->addWidget(erase_segment);
+    QObject::connect(erase_segment, &QCheckBox::toggled, owner, on_erase_segment_changed);
 
     auto* lbl_hint = new QLabel(
         "Pen: à mão livre · Curve/Line: clique para nós, Enter ou duplo clique termina, Esc cancela · "

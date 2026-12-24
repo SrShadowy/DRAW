@@ -3,6 +3,7 @@
 #include "../core/canvas/canvas.hpp"
 #include "../core/base/types.hpp"
 #include "../core/history/history_manager.hpp"
+#include <memory>
 #include <vector>
 #include <utility>
 
@@ -17,7 +18,7 @@ public:
 
     // Inicia a movimentação na posição canvas_pos. `target_ids` = camadas que andam juntas (F39:
     // seleção do painel ou conteúdo de um grupo, ver CollectGestureTargets); vazio = só a camada
-    // ativa, com as guardas de sempre (visível, desbloqueada, raster, com conteúdo).
+    // ativa, com as guardas de sempre (visível, desbloqueada, com conteúdo).
     bool MousePress(Canvas& canvas, Vec2 canvas_pos, const std::vector<int>& target_ids = {});
 
     // Desloca a camada ativa para a posição atual canvas_pos
@@ -47,6 +48,8 @@ public:
         SparseGrid orig_grid;
         bool has_mask = false;
         SparseGrid orig_mask_grid;
+        // Linework: o passo de seta que este continua (nulo = passo novo).
+        std::shared_ptr<LineworkChangeLog> continued_linework;
         SparseGrid orig_wet_grid;   // F21h: a umidade anda com a tinta
     };
 

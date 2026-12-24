@@ -82,7 +82,8 @@ public:
         QWidget* owner,
         QVBoxLayout* parent_layout,
         int initial_weight_px,
-        const std::function<void(int)>& on_weight_changed);
+        const std::function<void(int)>& on_weight_changed,
+        const std::function<void(bool)>& on_erase_segment_changed);
 
     // F23b — opções do balde (tool_panel_bucket.cpp). Read() devolve o que está na tela; Sync() mostra
     // `settings` sem disparar `on_changed`.
@@ -167,6 +168,8 @@ public:
         QWidget* paint_row = nullptr;   // a linha não tem dentro
         QCheckBox* from_center = nullptr;
         QLabel* brush = nullptr;        // com qual pincel a forma sai
+        QWidget* points_row = nullptr;   // só polígono e estrela
+        QSpinBox* points = nullptr;
         [[nodiscard]] ShapeSettings Read() const;
     };
     static ShapeControls BuildShapeOptions(

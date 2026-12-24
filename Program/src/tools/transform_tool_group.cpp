@@ -3,6 +3,11 @@
 // e gravada de volta nela mesma. Separado de transform_tool.cpp (teto G5).
 #include "transform_tool.hpp"
 #include "transform_capture.hpp"
+#include "../core/linework/linework_mapping.hpp"
+#include "../core/linework/linework_rasterizer.hpp"
+#include <algorithm>
+#include <cmath>
+#include <utility>
 
 namespace Draw {
 
@@ -10,6 +15,31 @@ namespace {
 
 [[nodiscard]] const Selection* ActiveSelection(const Canvas& canvas) noexcept {
     return canvas.GetSelection().HasSelection() ? &canvas.GetSelection() : nullptr;
+}
+
+// Os traços que o gesto leva: todos ou, com seleção, os que têm algum nó dentro dela (inteiros: um
+// traço não se parte no meio).
+[[nodiscard]] std::vector<LineworkStrokeId> StrokesOfGesture(const LineworkModel& model, const Selection* selection) {
+    if (!selection) {
+        return AllStrokeIds(model);
+    }
+    std::vector<LineworkStrokeId> ids;
+    for (const LineworkStroke& stroke : model.Strokes()) {
+        const bool inside = std::any_of(stroke.nodes.begin(), stroke.nodes.end(), [selection](const ControlNode& n) {
+            return selection->IsSelected(static_cast<int32_t>(std::floor(n.position.x)),
+                                         static_cast<int32_t>(std::floor(n.position.y)));
+        });
+        if (inside) {
+            ids.push_back(stroke.id);
+        }
+    }
+    return ids;
+}
+
+// Pixels da camada só com os traços `ids` (keep) ou sem eles. O modelo não muda durante o gesto.
+void ShowStrokes(Layer& layer, const std::vector<LineworkStrokeId>& ids, bool keep) {
+    RasterizeAllLinework(FilterStrokes(*layer.Linework(), ids, keep), layer.Grid());
+    layer.BumpRevision();
 }
 
 } // namespace
@@ -20,14 +50,33 @@ void TransformTool::BeginGroup(Canvas& canvas, const std::vector<int>& layer_ids
     }
     std::vector<Layer*> layers;
     std::vector<int> ids;
+    std::vector<int> vector_ids;
+    std::vector<std::vector<LineworkStrokeId>> strokes;   // por camada; vazio nas que não são Linework
+    RectI stroke_bounds;
+    const Selection* selection = ActiveSelection(canvas);
     for (int id : layer_ids) {
         Layer* layer = canvas.FindLayerById(id);
-        if (layer && layer->Type() == LayerType::Raster && !layer->IsLocked()) {
+        const bool masked_folder = layer && layer->Type() == LayerType::Folder && layer->HasMask();
+        if (layer && (layer->Type() == LayerType::Raster || masked_folder) && !layer->IsLocked()) {
             layers.push_back(layer);
             ids.push_back(id);
+            strokes.emplace_back();
+        } else if (layer && layer->Linework() && !layer->IsLocked()) {
+            std::vector<LineworkStrokeId> picked = StrokesOfGesture(*layer->Linework(), selection);
+            if (picked.empty()) {
+                continue;
+            }
+            stroke_bounds = UnionRect(stroke_bounds, BoundsOfStrokes(*layer->Linework(), picked));
+            ShowStrokes(*layer, picked, /*keep=*/true);   // para a prévia, logo abaixo
+            layers.push_back(layer);
+            (selection ? vector_ids : ids).push_back(id);
+            strokes.push_back(std::move(picked));
         }
     }
-    const RectI source = ResolveGroupSourceRect(canvas, layers);
+    RectI source = ResolveGroupSourceRect(canvas, layers);
+    if (selection) {   // o traço escolhido vai inteiro, mesmo saindo da seleção
+        source = layers.size() == vector_ids.size() ? stroke_bounds : UnionRect(source, stroke_bounds);
+    }
     if (layers.empty() || source.IsEmpty()) {
         return;
     }
@@ -36,6 +85,7 @@ void TransformTool::BeginGroup(Canvas& canvas, const std::vector<int>& layer_ids
     pasted_layer_id_ = 0;
     target_layer_id_ = 0;
     captured_mask_ = QImage();
+    masked_preview_ = QImage();
     planes_ = TransformPlanes();
     orig_tiles_.clear();
     src_rect_ = source;
@@ -43,13 +93,22 @@ void TransformTool::BeginGroup(Canvas& canvas, const std::vector<int>& layer_ids
     // A prévia do gizmo é a composição dos alvos, tirada antes de limpar as camadas. A imagem de
     // cada camada não fica guardada: é refeita no Confirm a partir dos ladrilhos de antes, uma por
     // vez, para o gesto não segurar uma imagem inteira por camada na memória.
-    const Selection* selection = ActiveSelection(canvas);
     captured_image_ = ComposeLayersPreview(canvas, ids, src_rect_, selection);
+    if (!vector_ids.empty()) {
+        QPainter(&captured_image_).drawImage(0, 0, ComposeLayersPreview(canvas, vector_ids, src_rect_, nullptr));
+    }
 
     group_targets_.clear();
-    for (Layer* layer : layers) {
+    for (size_t i = 0; i < layers.size(); ++i) {
+        Layer* layer = layers[i];
         GroupTarget target;
         target.layer_id = layer->Id();
+        if (!strokes[i].empty()) {
+            ShowStrokes(*layer, strokes[i], /*keep=*/false);
+            target.strokes = std::move(strokes[i]);
+            group_targets_.push_back(std::move(target));
+            continue;
+        }
         SnapshotTileRegion(layer, src_rect_, target.orig_tiles, /*only_missing=*/false);
         (void)CaptureAndClearLayerRegion(*layer, src_rect_, selection);
         (void)CaptureLayerPlanes(*layer, src_rect_, selection, target.planes);
@@ -59,6 +118,31 @@ void TransformTool::BeginGroup(Canvas& canvas, const std::vector<int>& layer_ids
     ResetFrameToSource();
 }
 
+RectI TransformTool::TransformStrokes(Layer& layer, GroupTarget& target, const Placement& place) const {
+    QTransform to_canvas = place.xf;
+    if (!place.has_quad) {
+        to_canvas = QTransform::fromTranslate(dst_rect_.x(), dst_rect_.y());
+        to_canvas.scale(dst_rect_.width() / captured_image_.width(), dst_rect_.height() / captured_image_.height());
+    }
+    if (!to_canvas.isInvertible()) {
+        ShowStrokes(layer, {}, /*keep=*/false);   // quadro achatado numa linha: os traços voltam ao lugar
+        return src_rect_;
+    }
+    const double determinant = to_canvas.determinant();
+    const QPointF origin(src_rect_.x0, src_rect_.y0);
+    RectI dirty;
+    target.linework_changes = MapLineworkStrokes(layer, target.strokes, [&](ControlNode& node) {
+        const QPointF local = QPointF(node.position.x, node.position.y) - origin;
+        const QPointF moved = to_canvas.map(local);
+        // Quanto a área cresce em volta do nó (na perspectiva muda de ponto a ponto).
+        const double w = to_canvas.m13() * local.x() + to_canvas.m23() * local.y() + to_canvas.m33();
+        const double scale = std::sqrt(std::abs(determinant / (w * w * w)));
+        node.position = Vec2(moved.x(), moved.y());
+        node.weight = static_cast<float>(std::min<double>(node.weight * scale, kLineworkMaxWeightPx));
+    }, &dirty);
+    return dirty;
+}
+
 RectI TransformTool::ConfirmGroup(Canvas& canvas) {
     const Placement place = ComputePlacement();
     const int dx0 = place.bounds.left();
@@ -66,9 +150,17 @@ RectI TransformTool::ConfirmGroup(Canvas& canvas) {
     const RectI destination(dx0, dy0, place.bounds.right(), place.bounds.bottom());
     const Selection* selection = ActiveSelection(canvas);
 
+    RectI stroke_area;   // a curva pode passar um pouco do quadro
+
     for (GroupTarget& target : group_targets_) {
         Layer* layer = canvas.FindLayerById(target.layer_id);
         if (!layer) {
+            continue;
+        }
+        if (!target.strokes.empty()) {
+            if (layer->Linework()) {
+                stroke_area = UnionRect(stroke_area, TransformStrokes(*layer, target, place));
+            }
             continue;
         }
         // Volta a camada ao estado do Begin e repete nela o caminho da transformação de uma camada
@@ -87,12 +179,15 @@ RectI TransformTool::ConfirmGroup(Canvas& canvas) {
         }
         layer->BumpRevision();
     }
-    return FinishConfirm(canvas, place);
+    return UnionRect(FinishConfirm(canvas, place), stroke_area);
 }
 
 RectI TransformTool::CancelGroup(Canvas& canvas) {
     for (const GroupTarget& target : group_targets_) {
-        if (Layer* layer = canvas.FindLayerById(target.layer_id)) {
+        Layer* layer = canvas.FindLayerById(target.layer_id);
+        if (layer && layer->Linework()) {
+            ShowStrokes(*layer, {}, /*keep=*/false);
+        } else if (layer) {
             RestoreTileSnapshot(*layer, target.orig_tiles);
             layer->Grid().PruneEmptyTiles();
             RestoreLayerPlanes(*layer, target.planes);

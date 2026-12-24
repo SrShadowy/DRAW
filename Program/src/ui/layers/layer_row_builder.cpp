@@ -167,6 +167,27 @@ void LayerRowBuilder::BuildLeftButtonsColumn(
     hl->addLayout(left_box);
 }
 
+void LayerRowBuilder::BuildMaskChip(LayerPanelWidget& panel, Canvas& canvas, Layer* layer, QHBoxLayout* hl,
+                                    LayerRowWidget* row) {
+    if (!layer->HasMask()) {
+        return;
+    }
+    const auto& list_m = Theme::Active().metrics.list;
+    // F25: miniatura da máscara, que também é o botão de pintar nela.
+    auto* btn_mask = new QPushButton(row);
+    btn_mask->setFixedSize(kMaskChipSizePx, list_m.layer_thumb_size_px);
+    btn_mask->setIcon(LayerMaskActions::ChipIcon(canvas, *layer, kMaskChipSizePx));
+    btn_mask->setIconSize(QSize(kMaskChipSizePx, kMaskChipSizePx));
+    btn_mask->setToolTip(MaskChipToolTip(*layer));
+    btn_mask->setStyleSheet(ThemeProject::LayerPanelTheme::ClipButtonStyle());
+    btn_mask->setObjectName(QStringLiteral("layerMaskButton"));
+    row->mask_btn = btn_mask;
+    QObject::connect(btn_mask, &QPushButton::clicked, &panel, [&panel, &canvas, layer]() {
+        LayerMaskActions::OnChipClicked(panel, canvas, panel.history_, layer, QApplication::keyboardModifiers());
+    });
+    hl->addWidget(btn_mask);
+}
+
 void LayerRowBuilder::BuildCenterPreviewColumn(
     LayerPanelWidget& panel,
     Canvas& canvas,
@@ -187,6 +208,7 @@ void LayerRowBuilder::BuildCenterPreviewColumn(
             panel.RefreshList();
         });
         hl->addWidget(btn_fold);
+        BuildMaskChip(panel, canvas, layer, hl, typed_row);
         return;
     }
 
@@ -213,21 +235,7 @@ void LayerRowBuilder::BuildCenterPreviewColumn(
     LayerThumbnailService::UpdateThumbnailAsync(lbl_thumb, &canvas, layer);
     hl->addWidget(lbl_thumb);
 
-    if (layer->HasMask()) {
-        // F25: miniatura da máscara, que também é o botão de pintar nela.
-        auto* btn_mask = new QPushButton(row_w);
-        btn_mask->setFixedSize(kMaskChipSizePx, list_m.layer_thumb_size_px);
-        btn_mask->setIcon(LayerMaskActions::ChipIcon(canvas, *layer, kMaskChipSizePx));
-        btn_mask->setIconSize(QSize(kMaskChipSizePx, kMaskChipSizePx));
-        btn_mask->setToolTip(MaskChipToolTip(*layer));
-        btn_mask->setStyleSheet(ThemeProject::LayerPanelTheme::ClipButtonStyle());
-        btn_mask->setObjectName(QStringLiteral("layerMaskButton"));
-        typed_row->mask_btn = btn_mask;
-        QObject::connect(btn_mask, &QPushButton::clicked, &panel, [&panel, &canvas, layer]() {
-            LayerMaskActions::OnChipClicked(panel, canvas, panel.history_, layer, QApplication::keyboardModifiers());
-        });
-        hl->addWidget(btn_mask);
-    }
+    BuildMaskChip(panel, canvas, layer, hl, typed_row);
 }
 
 void LayerRowBuilder::BuildTextInfoColumn(const Layer* layer, QWidget* row_w, QHBoxLayout* hl,
@@ -362,13 +370,15 @@ void LayerRowBuilder::UpdateListThumbnails(QListWidget& list_layers, const Canva
         }
         const size_t idx = static_cast<size_t>(item->data(Qt::UserRole).toInt());
         auto* row_w = dynamic_cast<LayerRowWidget*>(list_layers.itemWidget(item));
-        if (row_w && row_w->thumb_label) {
-            if (const Layer* layer = canvas.GetLayer(idx)) {
-                LayerThumbnailService::UpdateThumbnailAsync(row_w->thumb_label, &canvas, layer);
-                if (row_w->mask_btn && layer->HasMask()) {
-                    row_w->mask_btn->setIcon(LayerMaskActions::ChipIcon(canvas, *layer, kMaskChipSizePx));
-                }
-            }
+        const Layer* layer = canvas.GetLayer(idx);
+        if (!row_w || !layer) {
+            continue;
+        }
+        if (row_w->thumb_label) {
+            LayerThumbnailService::UpdateThumbnailAsync(row_w->thumb_label, &canvas, layer);
+        }
+        if (row_w->mask_btn && layer->HasMask()) {
+            row_w->mask_btn->setIcon(LayerMaskActions::ChipIcon(canvas, *layer, kMaskChipSizePx));
         }
     }
 }

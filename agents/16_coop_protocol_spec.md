@@ -37,7 +37,7 @@ Cabeçalho fixo de **12 bytes**, seguido de `payload_len` bytes:
 | Campo | Tipo | Valor |
 |---|---|---|
 | `magic` | `u32` | `0x504F4344` (`"DCOP"`) |
-| `version` | `u16` | `13` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
+| `version` | `u16` | `14` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
 | `type` | `u16` | tabela §5 |
 | `payload_len` | `u32` | `≤ kMaxFramePayload` |
 
@@ -97,7 +97,7 @@ se aumenta o limite.
 | 42 | `REJECTED` | H→C | `client_ref`, motivo | C2 |
 | 50–51 | `LAYER_OP_REQUEST` / `LAYER_OP` | C→H / H→* | `Add` (C2, com `layer_type` desde C3b); `MergeDown` e `Duplicate` (C3a: o Host responde com `LAYER_TREE` + `COMMIT` dos tiles) | C2/C3a/C3b |
 | 52 | `LINEWORK_OP` | H→* | `seq u64`, `author u16`, `client_ref u32`, `layer_id i32`, **`n × LineworkStroke` com id definitivo** — estado completo do modelo vetorial, não diferença (§6d) | C3b |
-| 57 | `LINEWORK_OP_REQUEST` | C→H | `client_ref`, `layer_id`, `kind` (Add/Remove/Replace), `stroke_id`, `LineworkStroke` (nós, cor, flags) | C3b |
+| 57 | `LINEWORK_OP_REQUEST` | C→H | `client_ref`, `layer_id`, `kind` (Add/Remove/Replace), `stroke_id`, `more_follow u8` (protocolo 14: há mais operações do mesmo gesto; o Host só difunde na última), `LineworkStroke` (nós, cor, flags) | C3b |
 | 60 | `DELTA_SUBMIT` | C→H | `client_ref`, `layer_id`, tiles com `base_version` | C4 |
 | 61 | `UNDO_REQUEST` | C→H | `seq` do próprio commit | C4 |
 | 62–63 | `LAYER_CHECKSUM` / `RESYNC_REQUEST` | H→* / C→H | `layer_id`, `crc32` | C4 |
@@ -207,7 +207,7 @@ como **uma** atualização atômica.
   que as versões dos tiles ainda batam (CAS). O UNDO guarda o tile retirado para o REDO poder
   devolvê-lo; um commit novo nos mesmos tiles descarta os REDOs pendentes.
 
-### 6g. Máscara de camada (F25, protocolo 11)
+### 6g. Máscara de camada (F25, protocolo 11; de pasta, protocolo 14)
 
 A máscara é um segundo **plano** da camada (`net/coop_plane.hpp`). O campo `layer_id` de traço,
 `COMMIT`/`COMMIT_TILE`, `DELTA_SUBMIT`, `TILE_VERSIONS`, `LAYER_CHECKSUM` e `RESYNC_REQUEST` endereça

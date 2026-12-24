@@ -112,6 +112,11 @@ void PrepareWith(const TileRef& ref, size_t row_offset, size_t count, Color32* o
     if (ref.mask_pixels) {
         hide(out, ref.mask_pixels + row_offset, count);
     }
+    if (ref.folder_masks) {
+        for (const Color32* mask : *ref.folder_masks) {
+            hide(out, mask + row_offset, count);
+        }
+    }
     if (ref.clip_pixels) {
         scale(out, ref.clip_pixels + row_offset, count);
     }
@@ -142,6 +147,14 @@ void BlendLayerRowReference(const TileRef& ref, Color32* accum, size_t row_offse
         }
         if (ref.mask_pixels) {
             s.a = ScaleAlpha(s.a, static_cast<uint8_t>(kOpaqueAlpha - ref.mask_pixels[row_offset + i].a));
+            if (s.a == 0) {
+                continue;
+            }
+        }
+        if (ref.folder_masks) {
+            for (const Color32* mask : *ref.folder_masks) {
+                s.a = ScaleAlpha(s.a, static_cast<uint8_t>(kOpaqueAlpha - mask[row_offset + i].a));
+            }
             if (s.a == 0) {
                 continue;
             }

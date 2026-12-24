@@ -106,11 +106,11 @@ void LayerMaskActions::OnChipClicked(LayerPanelWidget& panel, Canvas& canvas, Hi
 
 void LayerMaskActions::AddMenuActions(QMenu& menu, LayerPanelWidget& panel, Canvas& canvas,
                                       HistoryManager* history, Layer* layer) {
-    if (!history || !layer || layer->Type() != LayerType::Raster || layer->IsLinework()) {
+    if (!history || !layer || layer->IsLinework()) {
         return;
     }
     menu.addSeparator();
-    QMenu* sub = menu.addMenu("Máscara de Camada");
+    QMenu* sub = menu.addMenu(layer->Type() == LayerType::Folder ? "Máscara de Pasta" : "Máscara de Camada");
     const bool accepts = LayerMaskOps::Accepts(layer);
     const bool has_selection = canvas.GetSelection().HasSelection();
     const auto add = [&](const char* text, bool enabled, auto action) {
@@ -159,7 +159,9 @@ void LayerMaskActions::AddMenuActions(QMenu& menu, LayerPanelWidget& panel, Canv
         });
     }
     sub->addSeparator();
-    add_operation("Aplicar (Unir à Camada)", accepts, &LayerMaskOps::Apply);
+    if (layer->Type() != LayerType::Folder) {   // pasta não tem pixels onde unir
+        add_operation("Aplicar (Unir à Camada)", accepts, &LayerMaskOps::Apply);
+    }
     add_operation("Excluir", accepts, &LayerMaskOps::Remove);
 }
 

@@ -1,6 +1,7 @@
 #include "linework_history.hpp"
 #include "../layers/layer.hpp"
 #include "linework_rasterizer.hpp"
+#include <algorithm>
 
 namespace Draw {
 
@@ -16,6 +17,14 @@ size_t StrokeBytes(const std::optional<LineworkStroke>& stroke) noexcept {
 
 RectI BoundsOf(const std::optional<LineworkStroke>& stroke) noexcept {
     return stroke ? stroke->bounds : RectI();
+}
+
+bool SameNodes(const LineworkStroke& a, const LineworkStroke& b) noexcept {
+    return std::equal(a.nodes.begin(), a.nodes.end(), b.nodes.begin(), b.nodes.end(),
+                      [](const ControlNode& p, const ControlNode& q) {
+                          return p.position.x == q.position.x && p.position.y == q.position.y &&
+                                 p.pressure == q.pressure && p.weight == q.weight && p.color == q.color;
+                      });
 }
 
 } // namespace
@@ -80,6 +89,46 @@ void LineworkChangeLog::Append(LineworkChangeLog&& child) {
         changes_.push_back(std::move(change));
     }
     child.changes_.clear();
+}
+
+bool LineworkChangeLog::LeadsTo(const LineworkModel& model) const noexcept {
+    const auto& strokes = model.Strokes();
+    return std::equal(changes_.begin(), changes_.end(), strokes.begin(), strokes.end(),
+                      [](const LineworkStrokeChange& change, const LineworkStroke& stroke) {
+                          return change.id == stroke.id && change.before && change.after &&
+                                 SameNodes(*change.after, stroke);
+                      });
+}
+
+void LineworkChangeLog::ContinueFrom(const LineworkChangeLog& previous) {
+    for (LineworkStrokeChange& change : changes_) {
+        for (const LineworkStrokeChange& earlier : previous.changes_) {
+            if (earlier.id == change.id && earlier.before) {
+                change.before = earlier.before;
+                change.before_index = earlier.before_index;
+                break;
+            }
+        }
+    }
+}
+
+std::vector<LineworkStrokeChange> LineworkChangeLog::NetChanges() const {
+    std::vector<LineworkStrokeChange> net;
+    for (const LineworkStrokeChange& change : changes_) {
+        const auto same = std::find_if(net.begin(), net.end(),
+                                       [&change](const LineworkStrokeChange& c) { return c.id == change.id; });
+        if (same == net.end()) {
+            net.push_back(change);
+        } else {
+            same->after = change.after;
+            same->after_index = change.after_index;
+        }
+    }
+    // Criado e apagado no mesmo gesto: ninguém mais precisa saber.
+    net.erase(std::remove_if(net.begin(), net.end(),
+                             [](const LineworkStrokeChange& c) { return !c.before && !c.after; }),
+              net.end());
+    return net;
 }
 
 RectI LineworkChangeLog::Revert(LineworkModel& model) const {

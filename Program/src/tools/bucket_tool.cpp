@@ -19,7 +19,7 @@ constexpr size_t kMinLassoPoints = 3;
 // Camada onde o balde pode escrever (visível, desbloqueada, raster), ou nullptr.
 Layer* PaintableLayer(Canvas& canvas) noexcept {
     Layer* layer = canvas.ActiveLayer();
-    if (!layer || !layer->IsVisible() || layer->IsLocked() || layer->IsLinework()) {
+    if (!layer || !layer->IsVisible() || layer->IsLocked() || layer->IsLinework() || !layer->TakesPaint()) {
         return nullptr;
     }
     return layer;

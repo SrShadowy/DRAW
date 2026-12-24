@@ -10,8 +10,7 @@ namespace Draw::Coop {
 
 bool CoopAuthority::LayerEditable(int32_t plane, bool changes_mask) const {
     const Layer* layer = FindPlaneLayer(canvas_, plane);
-    const bool raster = layer && layer->Type() == LayerType::Raster && !layer->IsLinework();
-    return raster && (!IsMaskPlane(plane) || layer->HasMask() || changes_mask);
+    return layer && HoldsTiles(*layer, plane) && (!IsMaskPlane(plane) || layer->HasMask() || changes_mask);
 }
 
 // A camada está como quem pediu a viu? Tirar a máscara exige ainda que o pedido cubra tudo o que ela

@@ -281,6 +281,8 @@ target_sources(draw_ui PRIVATE
     dialogs/gaussian_blur_dialog.cpp
     dialogs/reference_board.hpp
     dialogs/reference_board.cpp
+    dialogs/reference_board_store.hpp
+    dialogs/reference_board_store.cpp
     dialogs/reference_window.h
     dialogs/reference_window.cpp
     dialogs/reference_window_view.cpp

@@ -22,6 +22,13 @@ const char* HistoryName(ShapeKind kind) {
         case ShapeKind::Line: return "Forma: Linha";
         case ShapeKind::Rectangle: return "Forma: Retângulo";
         case ShapeKind::Ellipse: return "Forma: Elipse";
+        case ShapeKind::RoundedRectangle: return "Forma: Retângulo arredondado";
+        case ShapeKind::Triangle: return "Forma: Triângulo";
+        case ShapeKind::Diamond: return "Forma: Losango";
+        case ShapeKind::Polygon: return "Forma: Polígono";
+        case ShapeKind::Star: return "Forma: Estrela";
+        case ShapeKind::Arrow: return "Forma: Seta";
+        case ShapeKind::Heart: return "Forma: Coração";
     }
     return "Forma";
 }
@@ -45,7 +52,7 @@ bool CanvasShapeHandler::HandlePointer(CanvasWidget& w, const CanvasPointerEvent
     }
     if (ev.action == Action::Press) {
         const Layer* layer = w.canvas_ ? w.canvas_->ActiveLayer() : nullptr;
-        if (!layer || layer->Type() != LayerType::Raster || layer->IsLinework() || !w.CoopCanEditActive()) {
+        if (!layer || !layer->TakesPaint() || layer->IsLinework() || !w.CoopCanEditActive()) {
             return true;
         }
         state.dragging = true;
@@ -90,7 +97,8 @@ void CanvasShapeHandler::Finish(CanvasWidget& w) {
     }
     const ShapeSettings settings = state.settings;
     const std::vector<Vec2> path =
-        ShapePath(settings.kind, ShapeEndsFromDrag(settings, state.start, state.cursor, state.keep_proportion));
+        ShapePath(settings.kind, ShapeEndsFromDrag(settings, state.start, state.cursor, state.keep_proportion),
+                  settings.points);
 
     CanvasStrokeHandler::PathUnderlay fill;
     if (settings.Fills()) {
@@ -127,7 +135,7 @@ void CanvasShapeHandler::DrawOverlay(QPainter& painter, const CanvasWidget& w) {
     const ShapeSettings& settings = state.settings;
     const ShapeEnds ends = ShapeEndsFromDrag(settings, state.start, state.cursor, state.keep_proportion);
     QPolygonF outline;
-    for (const Vec2 p : ShapePath(settings.kind, ends)) {
+    for (const Vec2 p : ShapePath(settings.kind, ends, settings.points)) {
         outline << QPointF(p.x, p.y);
     }
     painter.save();

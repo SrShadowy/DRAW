@@ -16,9 +16,8 @@ const QColor kHandleEdge(56, 189, 248);
 const QColor kHandleHot(250, 204, 21);
 const QColor kEraserHot(248, 113, 113);
 
-QPainterPath SamplePath(const LineworkStroke& stroke) {
+QPainterPath PathThrough(const std::vector<LineworkSample>& samples) {
     QPainterPath path;
-    const auto samples = SampleStroke(stroke);
     if (samples.empty()) {
         return path;
     }
@@ -27,6 +26,21 @@ QPainterPath SamplePath(const LineworkStroke& stroke) {
         path.lineTo(samples[i].position.x, samples[i].position.y);
     }
     return path;
+}
+
+QPainterPath SamplePath(const LineworkStroke& stroke) {
+    return PathThrough(SampleStroke(stroke));
+}
+
+QPainterPath SegmentPath(const LineworkStroke& stroke, size_t segment) {
+    std::vector<LineworkSample> samples = SampleSegment(stroke, segment);
+    if (samples.empty()) {
+        return SamplePath(stroke);   // pingo
+    }
+    LineworkSample start = samples.front();
+    start.position = stroke.nodes[segment].position;
+    samples.insert(samples.begin(), start);
+    return PathThrough(samples);
 }
 
 QPen InkPen(Color32 color, double width) {
@@ -50,7 +64,7 @@ void DrawHandle(QPainter& p, Vec2 pos, double inv_zoom, bool hot) {
 
 void CanvasLineworkHandler::DrawOverlay(QPainter& painter, CanvasWidget& w) {
     const ToolId tool = w.active_tool_id_;
-    if (!IsLineworkTool(tool) || !w.canvas_) {
+    if (!IsLineworkTool(tool) || !w.canvas_ || w.transform_tool_.IsActive()) {   // no Ctrl+T vale o quadro dele
         return;
     }
     const Layer* layer = w.canvas_->ActiveLayer();
@@ -106,7 +120,13 @@ void CanvasLineworkHandler::DrawOverlay(QPainter& painter, CanvasWidget& w) {
     }
 
     // Weight/Color/Eraser: destaca o traço que será afetado.
-    if (tool == ToolId::LineworkWeight || tool == ToolId::LineworkColor || tool == ToolId::LineworkEraser) {
+    const bool one_segment = (tool == ToolId::LineworkEraser) && st.erase_segment;
+    if (one_segment) {
+        if (const auto hit = FindSegmentAt(model, st.hover, kHoverHitPx * inv_zoom)) {
+            painter.setPen(CosmeticPen(kEraserHot, 2));
+            painter.drawPath(SegmentPath(*model.FindStroke(hit->stroke), hit->segment));
+        }
+    } else if (tool == ToolId::LineworkWeight || tool == ToolId::LineworkColor || tool == ToolId::LineworkEraser) {
         if (const auto hit = FindStrokeAt(model, st.hover, kHoverHitPx * inv_zoom)) {
             painter.setPen(CosmeticPen(tool == ToolId::LineworkEraser ? kEraserHot : kHandleHot, 2));
             painter.drawPath(SamplePath(*model.FindStroke(*hit)));

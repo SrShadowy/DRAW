@@ -12,6 +12,7 @@
 #include <QPushButton>
 #include <QStringList>
 #include <QUrl>
+#include <algorithm>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -122,12 +123,46 @@ reference_window::reference_window(QWidget *parent)
     setAcceptDrops(true);
     ui->imageView->setAcceptDrops(true);
     ui->imageView->installEventFilter(this);
+    save_timer_.setSingleShot(true);
+    save_timer_.setInterval(kSaveDelayMs);
+    connect(&save_timer_, &QTimer::timeout, this, &reference_window::SaveNow);
     ConnectButtons();
     RefreshRemoveButton();
 }
 
+void reference_window::KeepBoardIn(const QString &folder)
+{
+    store_.emplace(folder);
+    Draw::ReferenceView view;
+    if (store_->Load(board_, view)) {
+        zoom_ = std::clamp(view.zoom, kMinZoom, kMaxZoom);
+        rotation_deg_ = Draw::NormalizeReferenceAngle(view.rotation_deg);
+        pan_ = view.pan;
+    }
+    update();
+}
+
+void reference_window::BoardChanged()
+{
+    if (store_) {
+        save_timer_.start();
+    }
+    update();
+}
+
+void reference_window::SaveNow()
+{
+    save_timer_.stop();
+    if (store_) {
+        store_->Post(board_, Draw::ReferenceView{zoom_, rotation_deg_, pan_});
+    }
+}
+
 reference_window::~reference_window()
 {
+    if (save_timer_.isActive()) {
+        SaveNow();
+    }
     delete ui;
 }
 
@@ -145,7 +180,10 @@ void reference_window::ConnectButtons()
             [this]() { RotateSelectedOrBoard(-kRotationStepDeg); });
     connect(ui->btnRotateCw, &QPushButton::clicked, this,
             [this]() { RotateSelectedOrBoard(kRotationStepDeg); });
-    connect(ui->btnPick, &QPushButton::toggled, this, &reference_window::SetPickMode);
+    connect(ui->btnPick, &QPushButton::toggled, this, [this](bool on) {
+        SetPickMode(on);
+        emit pickModeChosen(on);
+    });
     connect(ui->btnRemove, &QPushButton::clicked, this, &reference_window::RemoveSelectedImage);
     connect(ui->btnClose, &QPushButton::clicked, this, &QWidget::close);
 }
@@ -188,7 +226,7 @@ void reference_window::SetImage(const QImage &image)
         }
     }
     RefreshRemoveButton();
-    update();
+    BoardChanged();
 }
 
 void reference_window::AddImage(const QImage &image, std::optional<QPointF> at)
@@ -202,7 +240,7 @@ void reference_window::AddImage(const QImage &image, std::optional<QPointF> at)
     }
     selected_ = static_cast<int>(*index);
     RefreshRemoveButton();
-    update();
+    BoardChanged();
 }
 
 void reference_window::AddImages(const QList<QImage> &images, std::optional<QPointF> at)
@@ -256,13 +294,13 @@ void reference_window::SelectImage(int index)
         selected_ = -1;
     }
     RefreshRemoveButton();
-    update();
+    BoardChanged();
 }
 
 void reference_window::MoveImage(size_t index, const QPointF &delta_board)
 {
     board_.Move(index, delta_board);
-    update();
+    BoardChanged();
 }
 
 void reference_window::ScaleImage(size_t index, double scale)
@@ -271,13 +309,13 @@ void reference_window::ScaleImage(size_t index, double scale)
         return;
     }
     board_.Scale(index, scale, board_.At(index).center);
-    update();
+    BoardChanged();
 }
 
 void reference_window::RotateImage(size_t index, double degrees)
 {
     board_.Rotate(index, degrees);
-    update();
+    BoardChanged();
 }
 
 void reference_window::RemoveSelectedImage()
@@ -288,7 +326,7 @@ void reference_window::RemoveSelectedImage()
     board_.Remove(static_cast<size_t>(selected_));
     selected_ = -1;
     RefreshRemoveButton();
-    update();
+    BoardChanged();
 }
 
 void reference_window::RefreshRemoveButton()

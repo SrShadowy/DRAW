@@ -17,6 +17,8 @@ struct TileRef {
     const Color32* pixels = nullptr;
     const Color32* mask_pixels = nullptr;
     const Color32* clip_pixels = nullptr;
+    // Máscaras das pastas comuns em volta (F25), aplicadas depois da da camada. Nulo = nenhuma no ladrilho.
+    std::shared_ptr<const std::vector<const Color32*>> folder_masks;
     BlendMode mode = BlendMode::Normal;
     float opacity = 1.0f;
     bool has_layer_color = false;

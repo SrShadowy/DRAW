@@ -155,6 +155,9 @@ private:
         // Ponteiro, nao optional inline: o GCC/MinGW em -O3 nao prova que o vector dentro de um
         // optional engajado no Peer esta construido (-Wmaybe-uninitialized no move do delta).
         std::unique_ptr<DeltaSubmitMsg> partial_delta;   // partes ja recebidas de um delta grande
+        // Gesto de Linework em várias operações: a área suja e a primeira recusa até a última chegar.
+        RectI linework_dirty;
+        std::optional<RejectedReason> linework_rejection;
         bool ack_due = false;
         bool document_replaced = false;   // F44d: ele ainda não confirmou o documento redimensionado
     };

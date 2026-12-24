@@ -8,7 +8,7 @@ namespace Draw {
 // F25 — máscara de camada: esconder e devolver partes da camada sem apagar pixels.
 // A grade da máscara guarda QUANTO ESCONDE (ver Layer::MaskGrid). Cada operação aqui é UM item de
 // desfazer (I2). Devolvem false quando não há o que fazer: camada inexistente, bloqueada ou que não
-// é raster, máscara que já existe (ou que não existe), seleção ausente.
+// é raster nem pasta, máscara que já existe (ou que não existe), seleção ausente.
 class LayerMaskOps {
 public:
     // Máscara nova com tudo à mostra.
@@ -29,10 +29,10 @@ public:
     [[nodiscard]] static Selection ShownSelection(const Canvas& canvas, const Layer& layer);
     // Joga a máscara fora: a camada volta a aparecer inteira.
     static bool Remove(Canvas& canvas, HistoryManager& history, int layer_id);
-    // Grava a máscara nos pixels (o que ela esconde é apagado de verdade) e a remove.
+    // Grava a máscara nos pixels (o que ela esconde é apagado de verdade) e a remove. Pasta não tem pixels: false.
     static bool Apply(Canvas& canvas, HistoryManager& history, int layer_id);
 
-    // A camada pode ter máscara criada, excluída ou aplicada (existe, é raster e não está bloqueada).
+    // A camada pode ter máscara criada, excluída ou editada (existe, é raster ou pasta e não está bloqueada).
     [[nodiscard]] static bool Accepts(const Layer* layer) noexcept;
 };
 

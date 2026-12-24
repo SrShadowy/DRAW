@@ -65,7 +65,7 @@ void CoopClient::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldT
         return;
     }
     const Layer* layer = FindPlaneLayer(std::as_const(*doc), layer_id);
-    if (!layer || layer->Type() != LayerType::Raster) {
+    if (!layer || !HoldsTiles(*layer, layer_id)) {
         return;
     }
     DeltaSubmitMsg msg;
@@ -106,7 +106,7 @@ void CoopClient::HandleLayerChecksum(const Frame& frame) {
         return;
     }
     const Layer* layer = FindPlaneLayer(std::as_const(*doc), msg->layer_id);
-    if (!layer || layer->Type() != LayerType::Raster || layer->IsLinework()) {
+    if (!layer || !HoldsTiles(*layer, msg->layer_id)) {
         return;
     }
     if (replica_->HasPendingOn(msg->layer_id)) {

@@ -199,6 +199,8 @@ public:
     // O que as ferramentas de pincel pintam nesta camada: os pixels ou a máscara. É escolha de
     // quem edita (painel de camadas), não entra no arquivo nem no desfazer. Só vale com máscara.
     [[nodiscard]] bool PaintsOnMask() const noexcept { return has_mask_ && mask_is_paint_target_; }
+    // Há onde pintar: pasta não tem pixels, só a máscara dela (quando é o alvo).
+    [[nodiscard]] bool TakesPaint() const noexcept { return type_ != LayerType::Folder || PaintsOnMask(); }
     void SetMaskPaintTarget(bool on) noexcept { mask_is_paint_target_ = on; }
     [[nodiscard]] SparseGrid& MaskGrid() noexcept { return mask_grid_; }
     [[nodiscard]] const SparseGrid& MaskGrid() const noexcept { return mask_grid_; }

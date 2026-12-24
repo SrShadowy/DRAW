@@ -250,6 +250,149 @@ static void TestWeightColorEraser() {
     assert(r.Model().FindStroke(lower) != nullptr);
 }
 
+// Duas retas de 4 nós cada (y = 80 e y = 180), nós em x = 40, 90, 140, 190.
+static void DrawTwoLines(Rig& r) {
+    r.widget->SetActiveTool(ToolId::LineworkLine);
+    for (const double y : {80.0, 180.0}) {
+        for (const double x : {40.0, 90.0, 140.0, 190.0}) {
+            r.Click(x, y);
+        }
+        r.Key(Qt::Key_Return);
+    }
+    assert(r.Model().Strokes().size() == 2);
+}
+
+// Pixels da camada = o que o modelo dela dá.
+static bool PixelsMatchModel(const Rig& r) {
+    SparseGrid expected;
+    RasterizeAllLinework(r.Model(), expected);
+    return SameGrid(r.linework->Grid(), expected);
+}
+
+static void TestEraserBySegment() {
+    std::cout << "[Teste 5b] Borracha por trecho: corta o traço clicado em dois; desfazer junta..." << std::endl;
+    Rig r;
+    DrawTwoLines(r);
+    const SparseGrid before = r.linework->Grid();
+    r.widget->SetLineworkEraseSegment(true);
+    r.widget->SetActiveTool(ToolId::LineworkEraser);
+    r.Click(115, 80);
+    assert(r.Model().Strokes().size() == 3);
+    const auto& grid = r.linework->Grid();
+    assert(grid.GetPixel(115, 80).a == 0 && grid.GetPixel(60, 80).a > 0 && grid.GetPixel(170, 80).a > 0);
+    assert(PixelsMatchModel(r));
+    r.widget->Undo();
+    assert(r.Model().Strokes().size() == 2 && SameGrid(r.linework->Grid(), before));
+    r.widget->Redo();
+    assert(r.Model().Strokes().size() == 3);
+    r.Drag(Vec2(50, 80), Vec2(180, 80), 40);   // varrer apaga o resto da linha, num passo só
+    assert(r.Model().Strokes().size() == 1);
+    r.widget->Undo();
+    assert(r.Model().Strokes().size() == 3 && PixelsMatchModel(r));
+}
+
+static void TestMoveLinework() {
+    std::cout << "[Teste 5c] Mover e setas levam os nós; um passo de desfazer; pixels = modelo..." << std::endl;
+    Rig r;
+    DrawTwoLines(r);
+    const SparseGrid before = r.linework->Grid();
+    const LineworkStrokeId first = r.Model().Strokes()[0].id;
+    const auto node = [&]() { return r.Model().FindStroke(first)->nodes[0].position; };
+    const Vec2 start = node();
+    r.widget->SetActiveTool(ToolId::Move);
+    r.Drag(Vec2(100, 100), Vec2(120, 130));
+    const Vec2 moved = node();
+    assert(std::abs(moved.x - start.x - 20) < 1.5 && std::abs(moved.y - start.y - 30) < 1.5);
+    assert(r.Model().FindStroke(first)->nodes[0].weight == kLineworkDefaultToolWeightPx);
+    assert(PixelsMatchModel(r));
+    const size_t steps = r.widget->History().UndoSteps();
+    r.widget->MoveActiveLayer(1, 0);
+    r.widget->MoveActiveLayer(1, 0);
+    r.widget->MoveActiveLayer(0, 1);
+    assert(std::abs(node().x - moved.x - 2) < 1e-9 && std::abs(node().y - moved.y - 1) < 1e-9);
+    assert(r.widget->History().UndoSteps() == steps + 1);   // toques seguidos: um passo
+    r.widget->Undo();
+    assert(std::abs(node().x - moved.x) < 1e-9 && std::abs(node().y - moved.y) < 1e-9 && PixelsMatchModel(r));
+    r.widget->Undo();
+    assert(node().x == start.x && SameGrid(r.linework->Grid(), before));
+    r.widget->Redo();
+    assert(node().x == moved.x && PixelsMatchModel(r));
+
+    // Esc no meio do arraste: nada mudou.
+    const SparseGrid placed = r.linework->Grid();
+    r.Mouse(QEvent::MouseButtonPress, r.Screen(100, 100), Qt::LeftButton);
+    r.Mouse(QEvent::MouseMove, r.Screen(140, 100), Qt::LeftButton);
+    QApplication::processEvents();
+    r.Key(Qt::Key_Escape);
+    assert(node().x == moved.x && SameGrid(r.linework->Grid(), placed));
+}
+
+static void TestTransformLinework() {
+    std::cout << "[Teste 5d] Ctrl+T: nós e espessura seguem o quadro; seleção escolhe os traços..." << std::endl;
+    Rig r;
+    DrawTwoLines(r);
+    const SparseGrid before = r.linework->Grid();
+    const LineworkStrokeId upper = r.Model().Strokes()[0].id;
+    const LineworkStrokeId lower = r.Model().Strokes()[1].id;
+    r.widget->SetActiveTool(ToolId::LineworkEdit);   // com a ferramenta de nó na mão também vale
+    r.widget->StartTransform();
+    assert(r.widget->IsTransformActive() && r.linework->Grid().ActiveTileCount() == 0);
+    r.widget->CancelTransform();
+    assert(SameGrid(r.linework->Grid(), before));
+
+    // Dobra o tamanho arrastando o canto (Shift = proporção): a espessura dobra junto.
+    r.widget->StartTransform();
+    const RectI box = before.ContentBounds();
+    const QPointF corner = r.Screen(box.x1, box.y1);
+    const QPointF target = r.Screen(box.x1 + box.Width(), box.y1 + box.Height());
+    r.Mouse(QEvent::MouseButtonPress, corner, Qt::LeftButton, Qt::ShiftModifier);
+    r.Mouse(QEvent::MouseMove, target, Qt::LeftButton, Qt::ShiftModifier);
+    r.Mouse(QEvent::MouseButtonRelease, target, Qt::NoButton, Qt::ShiftModifier);
+    r.widget->ConfirmTransform();
+    const ControlNode& grown = r.Model().FindStroke(lower)->nodes[3];
+    assert(std::abs(grown.weight - 2 * kLineworkDefaultToolWeightPx) < 0.2);
+    assert(std::abs(grown.position.x - (box.x0 + 2 * (190 - box.x0))) < 3);
+    assert(PixelsMatchModel(r));
+    r.widget->Undo();
+    assert(SameGrid(r.linework->Grid(), before) && r.Model().FindStroke(lower)->nodes[3].weight == kLineworkDefaultToolWeightPx);
+
+    // Com seleção: só o traço que tem nó dentro dela, inteiro; o outro fica.
+    r.canvas->GetSelection().SelectRect(RectI(30, 60, 60, 100));
+    r.widget->StartTransform();
+    assert(r.linework->Grid().GetPixel(115, 80).a == 0 && r.linework->Grid().GetPixel(115, 180).a > 0);
+    r.Key(Qt::Key_Down);
+    r.widget->ConfirmTransform();
+    assert(std::abs(r.Model().FindStroke(upper)->nodes[3].position.y - 81) < 1.5);
+    assert(r.Model().FindStroke(lower)->nodes[3].position.y < 181.5 && PixelsMatchModel(r));
+    r.widget->Undo();
+    assert(SameGrid(r.linework->Grid(), before));
+}
+
+static void TestFolderCarriesLinework() {
+    std::cout << "[Teste 5e] Mover e transformar a pasta leva raster e Linework juntos..." << std::endl;
+    Rig r;
+    DrawTwoLines(r);
+    Layer* paint = r.canvas->GetLayer(0);
+    paint->Grid().SetPixel(60, 120, Color32(10, 20, 30, 255));
+    Layer* folder = r.canvas->AddFolder("Pasta").get();
+    paint->SetParentFolderId(folder->Id());
+    r.linework->SetParentFolderId(folder->Id());
+    r.canvas->SetActiveLayerIndex(static_cast<size_t>(r.canvas->FindLayerIndexById(folder->Id())));
+    const SparseGrid before = r.linework->Grid();
+    const double y = r.Model().Strokes()[0].nodes[0].position.y;
+    r.widget->MoveActiveLayer(0, 5);
+    assert(paint->Grid().GetPixel(60, 125).a == 255);
+    assert(r.Model().Strokes()[0].nodes[0].position.y == y + 5 && PixelsMatchModel(r));
+    r.widget->Undo();
+    r.widget->StartTransform();
+    r.widget->SetActiveTool(ToolId::Move);   // trocar de ferramenta confirma, sem ter mexido
+    assert(!r.widget->IsTransformActive());
+    assert(std::abs(r.Model().Strokes()[0].nodes[0].position.y - y) < 1e-6);
+    assert(paint->Grid().GetPixel(60, 120).a == 255 && PixelsMatchModel(r));
+    r.widget->Undo();
+    assert(SameGrid(r.linework->Grid(), before));
+}
+
 static void TestCropTranslatesNodesAndUndoRestoresModel() {
     std::cout << "[Teste 6] Crop traduz os nós; Undo/Redo restauram modelo E pixels..." << std::endl;
     Rig r;
@@ -349,6 +492,10 @@ int main(int argc, char* argv[]) {
     TestUndoDuringCurveRemovesLastNode();
     TestEditAndPressure();
     TestWeightColorEraser();
+    TestEraserBySegment();
+    TestMoveLinework();
+    TestTransformLinework();
+    TestFolderCarriesLinework();
     TestCropTranslatesNodesAndUndoRestoresModel();
     TestToolPanelModeSwitch();
     TestLayerPanelSignalsActiveType();

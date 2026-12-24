@@ -54,7 +54,7 @@ void CanvasWidget::FillSelection() {
 }
 
 void CanvasWidget::StartTransform() {
-    if (!CoopCanEditActive()) {
+    if (!CoopCanMoveActive()) {
         return;
     }
     CanvasSelectionHandler::StartTransform(*this);
@@ -76,7 +76,7 @@ void CanvasWidget::CancelTransform() {
 }
 
 void CanvasWidget::MoveActiveLayer(int32_t dx, int32_t dy) {
-    if (!CoopCanEditActive()) {
+    if (!CoopCanMoveActive()) {
         return;
     }
     CanvasSelectionHandler::MoveActiveLayer(*this, dx, dy);

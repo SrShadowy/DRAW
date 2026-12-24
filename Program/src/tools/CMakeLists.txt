@@ -16,6 +16,7 @@ target_sources(draw_ui PRIVATE
     transform_tool.cpp
     transform_tool_group.cpp
     move_tool.cpp
+    move_tool_step.cpp
     shape_tool.cpp
     stroke_guide.cpp
     stroke_symmetry.cpp

@@ -44,3 +44,8 @@
   opacidade. Com algum ponto translúcido o degradê entra por cima da pintura; sem nenhum, troca a área.
 - **Salvar…** guarda na lista; salvar com o mesmo nome troca o preset. Os de fábrica não se apagam.
 - Os presets da pessoa vão no pacote exportado de pincéis (`.drawbrushes`) e voltam ao importar.
+
+## Conta-gotas
+
+- É um só: com ele na mão (ou com a tecla temporária), clicar no canvas ou numa imagem do quadro de
+  **Referências** pega a cor. Arrastar mostra a cor ao vivo; soltar escolhe. O quadro volta como estava ao reabrir o programa.

@@ -76,6 +76,9 @@ private:
         QWidget* row_w,
         QHBoxLayout* hl,
         LayerRowWidget* typed_row);
+    // F25: a miniatura da máscara, de camada ou de pasta (sem máscara, nada).
+    static void BuildMaskChip(LayerPanelWidget& panel, Canvas& canvas, Layer* layer, QHBoxLayout* hl,
+                              LayerRowWidget* row);
     static void BuildTextInfoColumn(const Layer* layer, QWidget* row_w, QHBoxLayout* hl,
                                     const QString& owner_html = QString());
 };

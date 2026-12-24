@@ -37,7 +37,8 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 //     e Resumed diz se isso aconteceu enquanto o participante estava fora.
 // 13: a pasta isolada viaja no estado da camada, junto do modo de mesclagem dela; modos de mesclagem
 //     novos (de Saturação a Dissolver).
-inline constexpr uint16_t kProtocolVersion = 13;
+// 14: máscara de pasta (as mesmas mensagens da 11, com o id de uma pasta) e gesto de Linework em lote.
+inline constexpr uint16_t kProtocolVersion = 14;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
 // valer tambem em sondas, testes e usos programaticos.

@@ -295,7 +295,7 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
         return;
     }
     Layer* active = w.canvas_->ActiveLayer();
-    if (active && active->Type() == LayerType::Folder) {
+    if (active && !active->TakesPaint()) {
         for (size_t i = 0; i < w.canvas_->LayerCount(); ++i) {
             if (w.canvas_->GetLayer(i)->Type() == LayerType::Raster) {
                 w.canvas_->SetActiveLayerIndex(i);
