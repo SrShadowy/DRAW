@@ -3,6 +3,9 @@
 #include "../src/io/draw_io.hpp"
 #include "../src/io/sai2_reader.hpp"
 #include "../src/io/sai2_writer.hpp"
+#include "../src/io/sai2_header.hpp"
+#include "../src/io/sai2_dpcm_codec.hpp"
+#include "../src/io/chunk_tags.hpp"
 #include "../src/ui/workspace/workspace_layout_store.hpp"
 
 #include <QApplication>
@@ -10,13 +13,71 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <cassert>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <vector>
 
 using namespace Draw;
 
 namespace {
+
+struct TestChunk {
+    uint32_t fourcc = 0;
+    uint32_t layer_id = 0;
+    std::vector<uint8_t> body;
+};
+
+template <typename T>
+void AppendBytes(std::vector<uint8_t>& out, const T& value) {
+    const uint8_t* bytes = reinterpret_cast<const uint8_t*>(&value);
+    out.insert(out.end(), bytes, bytes + sizeof(T));
+}
+
+void WriteSai2TestFile(const std::string& path, int32_t width, int32_t height,
+                       uint32_t active_layer_id, const std::vector<TestChunk>& chunks) {
+    Sai2FileHeader header{};
+    std::memcpy(header.magic, "SAI-CANVAS-TYPE0", 16);
+    header.width = static_cast<uint32_t>(width);
+    header.height = static_cast<uint32_t>(height);
+    header.chunk_count = static_cast<uint32_t>(chunks.size());
+    header.active_layer_id = active_layer_id;
+    header.bg_color = 0xFF808080u;
+    header.bg_mode = FourCC::NORM;
+
+    uint64_t offset = sizeof(Sai2FileHeader) + chunks.size() * sizeof(Sai2IndexEntry);
+    std::vector<Sai2IndexEntry> index;
+    for (const TestChunk& chunk : chunks) {
+        index.push_back({chunk.fourcc, chunk.layer_id, offset});
+        offset += chunk.body.size();
+    }
+
+    std::ofstream file(path, std::ios::binary);
+    assert(file.is_open());
+    file.write(reinterpret_cast<const char*>(&header), sizeof(header));
+    file.write(reinterpret_cast<const char*>(index.data()),
+               static_cast<std::streamsize>(index.size() * sizeof(Sai2IndexEntry)));
+    for (const TestChunk& chunk : chunks) {
+        file.write(reinterpret_cast<const char*>(chunk.body.data()),
+                   static_cast<std::streamsize>(chunk.body.size()));
+    }
+}
+
+std::vector<uint8_t> TestLayerBody(int32_t tile_w, int32_t tile_h) {
+    Sai2LayerHeader lh{};
+    lh.fourcc = FourCC::LAYR;
+    lh.layer_id = 2;
+    lh.layer_type = FourCC::NORM;
+    lh.tile_w = tile_w;
+    lh.tile_h = tile_h;
+    lh.blend_mode = FourCC::NORM;
+    lh.opacity = 100;
+    lh.flags = Sai2Codec::kSaiVisibleFlagHigh;
+    std::vector<uint8_t> body(sizeof(lh) + 4, 0);
+    std::memcpy(body.data(), &lh, sizeof(lh));
+    return body;
+}
 
 Canvas BuildMultiLayerTestCanvas() {
     Canvas canvas(320, 300, 300.0);
@@ -133,6 +194,61 @@ void TestSai2RoundTrip(const std::string& dir_path) {
     assert(!IsOk(reader.LoadFromFile(corrupt_sai, bad)));
 }
 
+void TestSai2RejectsHugeCountsAndSkipsFpixTiles(const std::string& dir_path) {
+    std::cout << "[Teste 4] Testando limites de contagem e ladrilhos FPIX invalidos no Sai2Reader..." << std::endl;
+    constexpr int32_t kCanvasSide = 32;
+    constexpr uint32_t kLayerId = 2;
+    constexpr int32_t kHugeTileHeight = 2000000000;
+    constexpr uint32_t kHugeRowSize = 4000000000u;
+    constexpr uint32_t kFpixTileCount = 4;
+    constexpr uint32_t kFpixCompSizeOne = 1;
+    Sai2Reader reader;
+
+    {
+        const std::string path = dir_path + "/huge_height.sai2";
+        std::vector<uint8_t> lpix;
+        AppendBytes(lpix, FourCC::DPCM);
+        WriteSai2TestFile(path, kCanvasSide, kCanvasSide, kLayerId,
+                          {{FourCC::LAYR, kLayerId, TestLayerBody(1, kHugeTileHeight)},
+                           {FourCC::LPIX, kLayerId, lpix}});
+        Canvas canvas(1, 1);
+        assert(IsOk(reader.LoadFromFile(path, canvas)));
+    }
+
+    {
+        const std::string path = dir_path + "/huge_row.sai2";
+        std::vector<uint8_t> lpix;
+        AppendBytes(lpix, FourCC::DPCM);
+        AppendBytes(lpix, kHugeRowSize);
+        WriteSai2TestFile(path, kCanvasSide, kCanvasSide, kLayerId,
+                          {{FourCC::LAYR, kLayerId, TestLayerBody(1, 1)},
+                           {FourCC::LPIX, kLayerId, lpix}});
+        Canvas canvas(1, 1);
+        assert(IsOk(reader.LoadFromFile(path, canvas)));
+    }
+
+    {
+        const std::string path = dir_path + "/fpix_skip.sai2";
+        std::vector<uint8_t> fpix;
+        AppendBytes(fpix, kFpixTileCount);
+        for (uint32_t i = 0; i < kFpixTileCount; ++i) {
+            AppendBytes(fpix, static_cast<int32_t>(i));
+            AppendBytes(fpix, static_cast<int32_t>(i));
+            AppendBytes(fpix, kFpixCompSizeOne);
+            fpix.push_back(0);
+        }
+        WriteSai2TestFile(path, kCanvasSide, kCanvasSide, kLayerId,
+                          {{FourCC::LAYR, kLayerId, TestLayerBody(1, 1)},
+                           {FourCC::FPIX, kLayerId, fpix}});
+        Canvas canvas(1, 1);
+        assert(IsOk(reader.LoadFromFile(path, canvas)));
+        assert(canvas.LayerCount() == 1);
+        const Layer* layer = canvas.GetLayer(0);
+        assert(layer != nullptr);
+        assert(layer->Grid().ActiveTileCount() == 0);
+    }
+}
+
 void TestAtomicFileAndLayoutStore(const QString& dir_path) {
     std::cout << "[Teste 3] Testando AtomicFileWriter e WorkspaceLayoutStore..." << std::endl;
     const std::string target = dir_path.toStdString() + "/atomic_sample.bin";
@@ -189,6 +305,7 @@ int main(int argc, char* argv[]) {
     TestDrawRoundTrip(temp_dir.path().toStdString());
     TestSai2RoundTrip(temp_dir.path().toStdString());
     TestAtomicFileAndLayoutStore(temp_dir.path());
+    TestSai2RejectsHugeCountsAndSkipsFpixTiles(temp_dir.path().toStdString());
 
     std::cout << "Todos os testes de IOFormats passaram com sucesso!" << std::endl;
     return 0;

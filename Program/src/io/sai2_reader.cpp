@@ -15,6 +15,15 @@ constexpr uint32_t kMaxFpixTileBytes = 0x80000u;
 constexpr double kSaiDpiFixedScale = 65536.0;
 constexpr double kSaiDefaultDpi = 300.0;
 
+// Bytes entre a posição atual e o fim do arquivo: o que o arquivo declara não pode passar disso.
+uint64_t BytesLeft(std::ifstream& file) {
+    const std::streamoff here = file.tellg();
+    file.seekg(0, std::ios::end);
+    const std::streamoff end = file.tellg();
+    file.seekg(here, std::ios::beg);
+    return (here < 0 || end < here) ? 0 : static_cast<uint64_t>(end - here);
+}
+
 BlendMode MapFourCCToBlendMode(uint32_t blend_fcc) noexcept {
     switch (blend_fcc) {
         case FourCC::MULT:
@@ -162,17 +171,25 @@ Status Sai2Reader::ProcessLpixChunk(
         return Status::CorruptedData;
     }
 
+    if (static_cast<uint64_t>(meta.th) * 4 > BytesLeft(file)) {
+        return Status::CorruptedData;
+    }
     std::vector<uint32_t> row_sizes(static_cast<size_t>(meta.th), 0);
     file.read(reinterpret_cast<char*>(row_sizes.data()), static_cast<std::streamsize>(meta.th) * 4);
     if (!file.good()) {
         return Status::CorruptedData;
     }
 
+    uint64_t bytes_left = BytesLeft(file);
     for (int ry = 0; ry < meta.th; ++ry) {
         const uint32_t rsz = row_sizes[static_cast<size_t>(ry)];
         if (rsz == 0) {
             continue;
         }
+        if (rsz > bytes_left) {
+            return Status::CorruptedData;
+        }
+        bytes_left -= rsz;
 
         std::vector<uint8_t> rdata(rsz);
         file.read(reinterpret_cast<char*>(rdata.data()), rsz);
@@ -218,13 +235,13 @@ Status Sai2Reader::ProcessFpixChunk(std::ifstream& file, const Sai2IndexEntry& c
             continue;
         }
 
-        Tile* tile = layer.Grid().GetOrCreateTile(tx, ty);
         if (comp_size == Tile::BYTE_SIZE) {
+            Tile* tile = layer.Grid().GetOrCreateTile(tx, ty);
             file.read(reinterpret_cast<char*>(tile->Data()), Tile::BYTE_SIZE);
+            tile->MarkDirty();
         } else {
             file.seekg(comp_size, std::ios::cur);
         }
-        tile->MarkDirty();
     }
 
     return Status::Success;
