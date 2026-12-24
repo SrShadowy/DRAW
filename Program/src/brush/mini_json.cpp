@@ -27,6 +27,15 @@ public:
 private:
     const std::string& src_;
     size_t pos_ = 0;
+    int depth_ = 0;
+
+    struct DepthGuard {
+        explicit DepthGuard(int& depth) : depth_(depth) { ++depth_; }
+        ~DepthGuard() { --depth_; }
+        DepthGuard(const DepthGuard&) = delete;
+        DepthGuard& operator=(const DepthGuard&) = delete;
+        int& depth_;
+    };
 
     void SkipWhitespace() noexcept {
         while (pos_ < src_.size() && std::isspace(static_cast<unsigned char>(src_[pos_]))) {
@@ -145,6 +154,10 @@ private:
     }
 
     bool ParseArray(JsonValue& out) {
+        if (depth_ >= kMaxJsonDepth) {
+            return false;
+        }
+        DepthGuard guard(depth_);
         ++pos_; // '['
         JsonArray arr;
         SkipWhitespace();
@@ -173,6 +186,10 @@ private:
     }
 
     bool ParseObject(JsonValue& out) {
+        if (depth_ >= kMaxJsonDepth) {
+            return false;
+        }
+        DepthGuard guard(depth_);
         ++pos_; // '{'
         JsonObject obj;
         SkipWhitespace();

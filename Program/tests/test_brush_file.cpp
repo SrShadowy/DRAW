@@ -5,6 +5,7 @@
 #include "../src/brush/brush_param_catalog.hpp"
 #include "../src/brush/brush_preset_json.hpp"
 #include "../src/brush/brush_tip.hpp"
+#include "../src/brush/mini_json.hpp"
 #include "../src/io/chunk_tags.hpp"
 
 #include <cassert>
@@ -188,6 +189,21 @@ void TestRejectsCorrupt() {
     std::filesystem::remove(good);
 }
 
+void TestRejectsDeepNesting() {
+    std::cout << "[5] JSON aninhado acima do teto e recusado sem estourar a pilha\n";
+    MiniJson::JsonValue value;
+    const std::string at_limit = std::string(MiniJson::kMaxJsonDepth, '[') +
+                                 std::string(MiniJson::kMaxJsonDepth, ']');
+    assert(MiniJson::ParseJson(at_limit, value));
+    const std::string past_limit = std::string(MiniJson::kMaxJsonDepth + 1, '[') +
+                                   std::string(MiniJson::kMaxJsonDepth + 1, ']');
+    assert(!MiniJson::ParseJson(past_limit, value));
+    const std::string runaway(1000000, '[');
+    assert(!MiniJson::ParseJson(runaway, value));
+    std::vector<BrushPreset> presets;
+    assert(!ParseBrushPresetsJson(runaway, presets));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -197,6 +213,7 @@ int main(int argc, char** argv) {
     TestRoundTrip();
     TestUnknownChunkSkipped();
     TestRejectsCorrupt();
+    TestRejectsDeepNesting();
     std::cout << "OK\n";
     return 0;
 }

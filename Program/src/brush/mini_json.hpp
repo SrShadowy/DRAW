@@ -18,6 +18,10 @@ struct JsonValue {
     std::variant<std::nullptr_t, bool, double, std::string, JsonArray, JsonObject> data{nullptr};
 };
 
+// Teto de aninhamento aceito pelo parser: o JSON de pincel é raso, e um arquivo hostil com
+// milhões de '[' não pode derrubar a pilha do DRAW.
+inline constexpr int kMaxJsonDepth = 64;
+
 void AppendEscapedJsonString(std::string& out, const std::string& text);
 [[nodiscard]] bool ParseJson(const std::string& src, JsonValue& out);
 
