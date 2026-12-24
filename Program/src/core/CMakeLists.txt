@@ -22,6 +22,7 @@ target_sources(draw_engine PRIVATE
     linework/linework_editing.cpp
     history/history_operations.cpp
     history/history_manager.cpp
+    history/history_open_step.cpp
     history/document_transaction.cpp
     history/document_transaction_mask.cpp
     history/document_transaction_tile_snapshots.cpp

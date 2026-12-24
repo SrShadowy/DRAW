@@ -242,9 +242,8 @@ void TestNudgeSelectedLayers() {
     assert(SameGrid(r.outside->Grid(), outside_before.Translated(2, 0)));
     assert(SameGrid(r.l2->Grid(), l2_before));
     assert(SameGrid(r.l3->Grid(), l3_before));                  // não selecionada
-    assert(r.widget->History().UndoSteps() == steps_before + 2);   // um passo por toque na seta
+    assert(r.widget->History().UndoSteps() == steps_before + 1);   // toques seguidos: um passo (F36a)
 
-    r.widget->Undo();
     r.widget->Undo();
     assert(SameGrid(r.l1->Grid(), l1_before));
     assert(SameGrid(r.outside->Grid(), outside_before));

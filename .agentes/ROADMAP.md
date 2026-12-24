@@ -140,11 +140,8 @@ Pedido do vakim em 2026-12-10, repassado pelo usuário. Só interface: não muda
 2026-12-12: ver [`done.md`](done.md), "F36".
 
 **Falta conferir:**
-- [ ] **F36a:** medir se segurar a seta com Mover enche o histórico (I3; na conferência de
-  2026-12-12 cada toque era um item que copiava os ladrilhos da camada) e, se encher, juntar
-  toques seguidos num item só.
-- [ ] **F36a:** o teste do Ctrl+T confere a caixa, não os pixels depois de confirmar (gate: N
-  toques = arrastar N px, mesmos pixels).
+- [x] **F36a** (2026-12-24, `done.md` "F36"): segurar a seta enchia o histórico; toques seguidos viraram um
+  passo só, e o Ctrl+T por setas é conferido pixel a pixel. Na sala, segue um passo por toque.
 - [ ] **F36b:** conferir `[`/`]` no teclado ABNT2 (onde ficam em outra posição) e no Wine.
 - [ ] **F36c:** testar no KDE/Wayland do usuário (alguns ambientes Linux tomam Ctrl+Alt+arrastar
   para si) e no Windows/Wine.

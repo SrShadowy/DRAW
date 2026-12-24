@@ -4,7 +4,9 @@
 #include "../src/core/selection/selection.hpp"
 #include "../src/tools/move_tool.hpp"
 #include <cassert>
+#include <chrono>
 #include <iostream>
+#include <thread>
 
 using namespace Draw;
 
@@ -195,6 +197,72 @@ void TestMoveToolNudge() {
     std::cout << "  -> OK!" << std::endl;
 }
 
+// F36a — toques seguidos são um passo só; o que acontece no meio fecha o passo.
+void TestNudgeRunIsOneStep() {
+    std::cout << "[Teste 5b] Toques seguidos de seta: um passo de desfazer..." << std::endl;
+    constexpr int kTouches = 300;   // três vezes o limite de passos
+    const Color32 ink(200, 100, 50, 255);
+    Canvas canvas(700, 300);
+    Layer* a = canvas.ActiveLayer();
+    a->Grid().SetPixel(50, 50, ink);
+    a->EnableMask();
+    a->MaskGrid().SetPixel(52, 50, Color32(0, 0, 0, 90));
+    a->WetGrid().SetPixel(50, 50, Color32(1, 2, 3, 200));
+    Layer* b = canvas.AddLayer("B", LayerType::Raster).get();
+    b->Grid().SetPixel(10, 250, ink);
+    const std::vector<int> both = {a->Id(), b->Id()};
+    canvas.GetSelection().SelectRect(RectI(40, 40, 70, 70));
+
+    HistoryManager history;
+    history.RecordOpacity(a->Id(), 1.0f, 1.0f);   // faz as vezes da pintura anterior
+    std::vector<std::pair<int32_t, int32_t>> dirty;
+    for (int i = 0; i < kTouches; ++i) {
+        const bool moved = MoveTool::Nudge(canvas, history, 1, 0, dirty, both);
+        assert(moved);
+    }
+    const auto at_shift = [&](int dx) {
+        return a->Grid().GetPixel(50 + dx, 50) == ink && b->Grid().GetPixel(10 + dx, 250) == ink &&
+               a->MaskGrid().GetPixel(52 + dx, 50).a == 90 && a->WetGrid().GetPixel(50 + dx, 50).a == 200 &&
+               canvas.GetSelection().Bounds().x0 == 40 + dx;
+    };
+    const auto step_bytes = [&]() { return history.CurrentMemoryBytes(); };
+    assert(at_shift(kTouches) && history.UndoSteps() == 2 && !history.DroppedOldSteps());
+    assert(history.Undo(canvas) && at_shift(0) && a->Grid().GetPixel(50 + kTouches, 50).a == 0);
+    // Os ladrilhos pelos quais só se passou não ficam nem na camada nem no passo.
+    assert(a->Grid().ActiveTileCount() == 1);
+    assert(history.Redo(canvas) && at_shift(kTouches));
+    const size_t bytes = step_bytes();
+    MoveTool::Nudge(canvas, history, -1, 0, dirty, both);
+    assert(history.UndoSteps() == 2 && step_bytes() == bytes);   // a conta de memória não acumula
+
+    // Desfez: o toque seguinte é passo novo, e não mexe no que ainda dá para refazer antes dele.
+    assert(history.Undo(canvas) && at_shift(0));
+    MoveTool::Nudge(canvas, history, 5, 0, dirty, both);
+    assert(history.UndoSteps() == 2 && !history.CanRedo());
+    assert(history.Undo(canvas) && at_shift(0));
+
+    // Pixel mudado no meio sem passar pelo histórico (como na sala): passo novo.
+    MoveTool::Nudge(canvas, history, 1, 0, dirty, both);
+    a->Grid().SetPixel(80, 80, ink);
+    MoveTool::Nudge(canvas, history, 1, 0, dirty, both);
+    assert(history.UndoSteps() == 3);
+    // Outras camadas: passo novo. Arraste não é continuado pela seta.
+    MoveTool::Nudge(canvas, history, 1, 0, dirty, {b->Id()});
+    assert(history.UndoSteps() == 4);
+    MoveTool tool;
+    const bool pressed = tool.MousePress(canvas, Vec2(0, 0), {b->Id()});
+    assert(pressed);
+    tool.MouseMove(canvas, Vec2(4, 0), dirty);
+    tool.MouseRelease(canvas, history, dirty);
+    MoveTool::Nudge(canvas, history, 1, 0, dirty, {b->Id()});
+    assert(history.UndoSteps() == 6);
+    // Depois da pausa, passo novo.
+    std::this_thread::sleep_for(kOpenStepWindow + std::chrono::milliseconds(50));
+    MoveTool::Nudge(canvas, history, 1, 0, dirty, {b->Id()});
+    assert(history.UndoSteps() == 7);
+    std::cout << "  -> OK!" << std::endl;
+}
+
 void TestMoveSelectionUndoRedo() {
     std::cout << "[Teste 6] Mover camada + seleção volta tudo no mesmo passo..." << std::endl;
     Canvas canvas(300, 300);
@@ -246,8 +314,9 @@ int main(int, char**) {
     TestSparseGridNegativeCoordinates();
     TestMoveToolInteractiveUndoRedo();
     TestMoveToolNudge();
+    TestNudgeRunIsOneStep();
     TestMoveSelectionUndoRedo();
     TestSelectionTranslate();
-    std::cout << "=== Todos os 9 testes da Ferramenta de Mover PASSARAM com sucesso! ===" << std::endl;
+    std::cout << "=== Todos os 10 testes da Ferramenta de Mover PASSARAM com sucesso! ===" << std::endl;
     return 0;
 }

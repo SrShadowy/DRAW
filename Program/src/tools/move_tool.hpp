@@ -36,7 +36,7 @@ public:
     void Cancel(Canvas& canvas, std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles);
 
     // Executa um deslocamento direto (usado por atalhos e botões de nudge 1px). `target_ids` como
-    // em MousePress. Várias camadas viram um passo de desfazer só.
+    // em MousePress. Várias camadas viram um passo de desfazer só, e toques seguidos também (F36a).
     static bool Nudge(Canvas& canvas, HistoryManager& history, int32_t dx, int32_t dy,
                       std::vector<std::pair<int32_t, int32_t>>& out_dirty_tiles,
                       const std::vector<int>& target_ids = {});

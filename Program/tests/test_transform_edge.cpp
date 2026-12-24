@@ -159,8 +159,10 @@ void TestPlainMoveIsExact() {
     constexpr int kStep = 7;
     TransformTool tool;
     tool.Begin(canvas);
-    const bool nudged = tool.Nudge(kStep, 0);
-    assert(nudged);
+    for (int i = 0; i < kStep; ++i) {   // N toques de seta = N px, com os mesmos pixels (F36a)
+        const bool nudged = tool.Nudge(1, 0);
+        assert(nudged);
+    }
     (void)tool.Confirm(canvas);
     for (int y = 0; y < kCanvasSide; ++y) {
         for (int x = kStep; x < kCanvasSide; ++x) {

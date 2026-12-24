@@ -1,6 +1,7 @@
 #include "move_tool.hpp"
 #include <unordered_set>
 #include <cmath>
+#include <optional>
 #include <utility>
 
 namespace Draw {
@@ -163,6 +164,63 @@ bool RecordMove(Canvas& canvas, HistoryManager& history, const std::vector<Moved
     return true;
 }
 
+using TileList = std::vector<std::pair<uint64_t, TilePtr>>;
+
+// A grade ainda é a que o passo deixou? Compara os ladrilhos divididos, não os pixels: quem escreve
+// num ladrilho dividido com o histórico recebe uma cópia, então mudança sempre troca o ponteiro.
+[[nodiscard]] bool GridIsStill(const SparseGrid& grid, const TileList& tiles) {
+    size_t present = 0;
+    for (const auto& [key, tile] : tiles) {
+        if (grid.SharedTile(key) != tile) {
+            return false;
+        }
+        present += tile ? 1 : 0;
+    }
+    return present == grid.ActiveTileCount();
+}
+
+[[nodiscard]] SparseGrid GridFromTiles(const TileList& tiles) {
+    SparseGrid grid;
+    for (const auto& [key, tile] : tiles) {
+        if (tile) {
+            grid.SetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key), tile);
+        }
+    }
+    return grid;
+}
+
+// F36a: o último passo foi um toque de seta nas mesmas camadas, há pouco, e nada mudou nelas desde
+// então: o toque novo continua aquele passo.
+[[nodiscard]] bool ContinuesLastNudge(const HistoryManager& history, const std::vector<MovedLayer>& layers) {
+    const HistoryItem* last = history.OpenLast();
+    if (!last || (last->type != HistoryType::TileChange && !last->parts)) {
+        return false;
+    }
+    const HistoryItem* parts = last->parts ? last->parts->data() : last;
+    if ((last->parts ? last->parts->size() : 1) != layers.size()) {
+        return false;
+    }
+    for (size_t i = 0; i < layers.size(); ++i) {
+        const MovedLayer& moved = layers[i];
+        if (parts[i].layer_id != moved.id || !GridIsStill(moved.orig_grid, parts[i].new_tiles) ||
+            !GridIsStill(moved.orig_mask_grid, parts[i].new_mask_tiles) ||
+            !GridIsStill(moved.orig_wet_grid, parts[i].new_wet_tiles)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Troca o "antes" de cada camada pelo do passo que está sendo continuado.
+void RestoreFirstState(const HistoryItem& step, std::vector<MovedLayer>& layers) {
+    const HistoryItem* parts = step.parts ? step.parts->data() : &step;
+    for (size_t i = 0; i < layers.size(); ++i) {
+        layers[i].orig_grid = GridFromTiles(parts[i].old_tiles);
+        layers[i].orig_mask_grid = GridFromTiles(parts[i].old_mask_tiles);
+        layers[i].orig_wet_grid = GridFromTiles(parts[i].old_wet_tiles);
+    }
+}
+
 } // namespace
 
 bool MoveTool::MousePress(Canvas& canvas, Vec2 canvas_pos, const std::vector<int>& target_ids) {
@@ -270,7 +328,7 @@ bool MoveTool::Nudge(Canvas& canvas, HistoryManager& history, int32_t dx, int32_
     if (dx == 0 && dy == 0) {
         return false;
     }
-    const std::vector<MovedLayer> layers = CaptureLayers(canvas, target_ids);
+    std::vector<MovedLayer> layers = CaptureLayers(canvas, target_ids);
     if (layers.empty()) {
         return false;
     }
@@ -285,11 +343,19 @@ bool MoveTool::Nudge(Canvas& canvas, HistoryManager& history, int32_t dx, int32_
     if (canvas.GetSelection().HasSelection()) {
         canvas.GetSelection().Translate(dx, dy);
     }
+    KeysToCoords(dirty_keys, out_dirty_tiles);   // só o que este toque mudou, não desde o primeiro
 
+    if (ContinuesLastNudge(history, layers)) {
+        const std::optional<HistoryItem> first = history.TakeOpenLast();
+        RestoreFirstState(*first, layers);
+        if (first->selection_before) {
+            selection_before = first->selection_before->SharedSnapshot();
+        }
+    }
     if (!RecordMove(canvas, history, layers, selection_before, dirty_keys)) {
         return false;
     }
-    KeysToCoords(dirty_keys, out_dirty_tiles);
+    history.KeepLastOpen();
     return true;
 }
 

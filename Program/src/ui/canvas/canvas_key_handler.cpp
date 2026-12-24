@@ -166,9 +166,17 @@ bool CanvasKeyHandler::NudgeSelection(CanvasWidget& w, int dx, int dy) {
     if (w.selection_tool_.IsActive()) {
         return true;   // laço ou retângulo em andamento: a seta não briga com o arraste
     }
-    const Selection before = selection.SharedSnapshot();
+    Selection before = selection.SharedSnapshot();
     selection.Translate(dx, dy);
-    w.RecordSelectionHistory(before, "Mover Seleção");
+    HistoryManager& history = w.History();
+    const HistoryItem* last = history.OpenLast();
+    if (last && last->type == HistoryType::SelectionChange && last->selection_after->SameState(before)) {
+        before = history.TakeOpenLast()->selection_before->SharedSnapshot();   // toques seguidos: um passo
+    }
+    if (history.RecordSelection(std::move(before), selection.SharedSnapshot(), "Mover Seleção")) {
+        history.KeepLastOpen();
+    }
+    emit w.historyChanged();   // também quando a volta ao começo desfez o passo
     w.UpdateSelectionLauncher();
     w.update();
     return true;

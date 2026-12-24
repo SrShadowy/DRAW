@@ -98,5 +98,17 @@ int main(int argc, char** argv) {
               << " mover_livre_ms=" << free_ms << " mover_256_ms=" << aligned_ms << " soltar_ms=" << release_ms
               << " desfazer_ms=" << undo_ms << " rss_inicio_mb=" << rss_start << " rss_pico_mb=" << PeakRssMb()
               << " hash_movido=" << moved << " hash_desfeito=" << undone << std::endl;
+
+    // F36a: segurar a seta do Mover, a 30 repetições por segundo, durante 4 s.
+    constexpr int kArrowTouches = 120;
+    HistoryManager arrow_history;
+    const auto arrow_start = std::chrono::steady_clock::now();
+    for (int i = 0; i < kArrowTouches; ++i) {
+        std::vector<std::pair<int32_t, int32_t>> arrow_dirty;
+        MoveTool::Nudge(canvas, arrow_history, 1, 0, arrow_dirty, ids);
+    }
+    std::cout << "seta segurada: " << kArrowTouches << " toques, " << Ms(arrow_start) / kArrowTouches
+              << " ms por toque, " << arrow_history.UndoSteps() << " passo(s) de desfazer, "
+              << arrow_history.CurrentMemoryBytes() / (1024 * 1024) << " MB no historico" << std::endl;
     return 0;
 }

@@ -2,6 +2,7 @@
 
 #include "../canvas/canvas.hpp"
 #include "../linework/linework_history.hpp"
+#include <chrono>
 #include <vector>
 #include <functional>
 #include <memory>
@@ -83,6 +84,10 @@ struct CropCanvasData {
     [[nodiscard]] size_t Bytes() const noexcept;
 };
 
+// Pausa máxima entre dois toques de seta para continuarem o mesmo passo de desfazer. Maior que a
+// espera do sistema até a tecla segurada começar a repetir (até 660 ms em alguns ambientes).
+inline constexpr std::chrono::milliseconds kOpenStepWindow{1000};
+
 struct HistoryItem {
     HistoryType type = HistoryType::TileChange;
     std::string description;
@@ -123,6 +128,9 @@ struct HistoryItem {
     // desfazer os aplica de trás para a frente. A seleção do gesto fica no item de fora.
     std::shared_ptr<std::vector<HistoryItem>> parts;
 
+    // F36a: até quando o próximo toque de seta pode continuar este passo. Vazio = passo fechado.
+    std::optional<std::chrono::steady_clock::time_point> open_until;
+
     [[nodiscard]] size_t Bytes() const noexcept;
 };
 
@@ -140,6 +148,13 @@ public:
     // os empilha como um passo só (PushCompound). Aninhado, só o par de fora empilha.
     void BeginBatch() noexcept;
     void EndBatch(std::string description);
+
+    // F36a: o último passo, se ainda aceita continuação (nullptr = o próximo é um passo novo). Quem
+    // continua confere se nada mudou desde ele, tira-o com TakeOpenLast e empilha um no lugar, com o
+    // "antes" do que saiu.
+    [[nodiscard]] const HistoryItem* OpenLast() const noexcept;
+    [[nodiscard]] std::optional<HistoryItem> TakeOpenLast();
+    void KeepLastOpen();
     [[nodiscard]] bool CanUndo() const noexcept { return !undo_stack_.empty(); }
     [[nodiscard]] bool CanRedo() const noexcept { return !redo_stack_.empty(); }
 

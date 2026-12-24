@@ -417,14 +417,13 @@ void TestNudgeBrushKeysAndShiftLine() {
     SendKey(canvas, Qt::Key_Right);
     assert(TestHash::HashCanvasPixels(doc) == painted);
 
-    // Mover: 1 px, Shift = 10 px; cada toque é um passo de desfazer.
+    // Mover: 1 px, Shift = 10 px; toques seguidos são um passo de desfazer só (F36a).
     panel.SelectTool(ToolId::Move);
     assert(!CanvasStrokeHandler::StraightLineShiftAvailable(canvas));
     const uint64_t expected = HashTranslated(doc, 11);
     SendKey(canvas, Qt::Key_Right);
     SendKey(canvas, Qt::Key_Right, Qt::ShiftModifier);
     assert(TestHash::HashCanvasPixels(doc) == expected);
-    canvas.Undo();
     canvas.Undo();
     assert(TestHash::HashCanvasPixels(doc) == painted);
 
@@ -450,8 +449,16 @@ void TestNudgeBrushKeysAndShiftLine() {
     SendKey(canvas, Qt::Key_Down);
     assert(doc.GetSelection().Bounds().y0 == sel0.y0 + kNudgeStepPx);
     assert(TestHash::HashCanvasPixels(doc) == painted);
+    const size_t selection_steps = canvas.History().UndoSteps();
+    SendKey(canvas, Qt::Key_Down);
+    SendKey(canvas, Qt::Key_Right, Qt::ShiftModifier);
+    assert(canvas.History().UndoSteps() == selection_steps);   // continua o mesmo passo
+    assert(doc.GetSelection().Bounds().x0 == sel0.x0 + kNudgeLargeStepPx);
     canvas.Undo();
-    assert(doc.GetSelection().Bounds().y0 == sel0.y0);
+    assert(doc.GetSelection().Bounds().y0 == sel0.y0 && doc.GetSelection().Bounds().x0 == sel0.x0);
+    SendKey(canvas, Qt::Key_Down);
+    SendKey(canvas, Qt::Key_Up);   // voltou ao começo: não sobra passo nenhum
+    assert(canvas.History().UndoSteps() == selection_steps - 1);
     window.SettingsStore().ResetToDefaults();
 }
 

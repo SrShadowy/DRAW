@@ -703,6 +703,23 @@ janelas, a lista é a da última que gravou.
   4 px por eixo. Sentido de cada eixo em Preferências → Teclas e caneta (anexo de entrada do
   `settings.bin`, v2). Teste `BrushDragUi`.
 
+**Segurar a seta não apaga mais o desfazer (F36a, 2026-12-24).** Cada toque era um passo com os ladrilhos da camada
+inteira de antes e de depois. Medido com `move_bench_probe`, 120 toques (4 s de tecla segurada), limites padrão
+(100 passos, 512 MB):
+
+| Camada cheia | Antes | Depois |
+|---|---|---|
+| 4096² | sobram 3 passos, 408 MB (o resto do histórico se perde) | 1 passo, 132 MB |
+| 1024² | sobram 51 passos, 510 MB | 1 passo, 9 MB |
+
+- O passo fica **em aberto** por 1 s (`kOpenStepWindow`, `history/history_open_step.cpp`); o toque seguinte o substitui
+  guardando o "antes" do primeiro. Vale para Mover (uma ou várias camadas, com máscara, umidade e seleção) e para o
+  contorno da seleção. Continua editável por atalho, e os botões do painel seguem a mesma regra.
+- Passo novo quando: passou de 1 s, houve desfazer, outra ação, outras camadas, ou algum ladrilho mudou por fora
+  (compara os ponteiros divididos, não os pixels).
+- **Limite:** na sala, o desfazer é do anfitrião e segue um por toque (64 por pessoa).
+- Testes: `MoveTool` (5b), `ShortcutsUi`, `GroupGesturesUi`; `TransformEdge` confere N toques no Ctrl+T = N px, mesmos bytes.
+
 ## F38 — Visibilidade em grupos aninhados (2026-12-13)
 
 Ocultar o grupo de cima não ocultava o que estava dentro. `ResolveEffectiveLayerState`
