@@ -105,6 +105,7 @@ size_t BrushManager::DuplicatePreset(size_t index) {
     dup.id = "user_brush_" + std::to_string(std::chrono::system_clock::now().time_since_epoch().count());
     dup.name = dup.name + " (Cópia)";
     dup.is_builtin = false;
+    dup.toolbar_shortcut.clear();   // F34f: o atalho fica só com o original
     presets_.insert(presets_.begin() + static_cast<std::ptrdiff_t>(index + 1), dup);
     SaveToDisk();
     return index + 1;

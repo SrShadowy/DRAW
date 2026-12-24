@@ -4,6 +4,8 @@
 #include "tool_strip_widget.hpp"
 #include "../brush/brush_icon_factory.hpp"
 #include "../brush/brush_preset_drag.hpp"
+#include "../brush/brush_shortcuts.hpp"
+#include "../shortcuts/shortcut_registry.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../../brush/brush_manager.hpp"
 #include "../../io/user_settings_favorites_io.hpp"
@@ -15,6 +17,7 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QResizeEvent>
+#include <QShortcut>
 #include <QShowEvent>
 #include <QLayoutItem>
 #include <algorithm>
@@ -39,6 +42,48 @@ const BrushPreset* FindPresetByKey(const QString& key) {
 
 void ToolStripWidget::SetFavorites(const std::vector<QString>& preset_ids) {
     SetOrder(EntriesWithFavorites(preset_ids));
+}
+
+void ToolStripWidget::RebuildFavoriteShortcuts() {
+    for (QShortcut* shortcut : shortcuts_) {
+        delete shortcut;
+    }
+    shortcuts_.clear();
+
+    std::vector<QKeySequence> used;
+    for (const StripButtonInfo& info : buttons_) {
+        const BrushPreset* preset =
+            info.entry.is_favorite ? FindPresetByKey(info.entry.preset_id) : nullptr;
+        if (!preset || !info.button) {
+            continue;
+        }
+        QString title = QString::fromStdString(preset->name);
+        const QKeySequence sequence = BrushShortcutOf(*preset);
+        if (!sequence.isEmpty()) {
+            const QString keys = sequence.toString(QKeySequence::NativeText);
+            // Duas ligações na mesma tecla são ambíguas para o Qt, e nenhuma das duas dispara.
+            const auto action =
+                shortcut_registry_ ? shortcut_registry_->Find(sequence) : std::nullopt;
+            const bool repeated = std::find(used.begin(), used.end(), sequence) != used.end();
+            if (action) {
+                title += QStringLiteral("\nAtalho %1 sem efeito: a tecla é de \"%2\".")
+                             .arg(keys, QString::fromUtf8(InfoOf(*action).label));
+            } else if (repeated) {
+                title += QStringLiteral("\nAtalho %1 sem efeito: outro pincel usa a tecla.").arg(keys);
+            } else {
+                title += QStringLiteral(" (%1)").arg(keys);
+                used.push_back(sequence);
+                auto* shortcut = new QShortcut(sequence, this);
+                shortcut->setContext(Qt::WindowShortcut);
+                const QString preset_id = info.entry.preset_id;
+                connect(shortcut, &QShortcut::activated, this,
+                        [this, preset_id]() { emit favoriteSelected(preset_id); });
+                shortcuts_.push_back(shortcut);
+            }
+        }
+        info.button->setToolTip(
+            title + QStringLiteral("\nClique para usar; arraste para reordenar; clique direito abre o menu."));
+    }
 }
 
 void ToolStripWidget::RefreshFavorites() {

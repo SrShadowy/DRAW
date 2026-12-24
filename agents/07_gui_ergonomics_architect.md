@@ -11,6 +11,10 @@ A interface deve sumir durante o trabalho: quem desenha pensa no desenho, não n
 - Todo atalho de teclado novo entra no registro editável (Preferências → Atalhos), nunca fixo no
   código. Pincel no estilo Photoshop: `[`/`]` tamanho, `Shift+[`/`Shift+]` dureza, `1`…`0`
   densidade de 10% a 100%; aumentar/diminuir densidade existem sem tecla de fábrica.
+- Uma tecla tem um dono só: o editor do pincel recusa a que o programa ou outro pincel usa, e
+  Preferências → Atalhos recusa a que um pincel usa. Se o conflito já existe (padrões restaurados),
+  a tecla fica com o programa e a dica do pincel na barra avisa. Cópia e pincel importado com tecla
+  ocupada ficam sem atalho.
 - `Ctrl+Alt` + arrastar com ferramenta de pincel: a vertical muda o tamanho e a horizontal a
   densidade, sem pintar; o anel fica no ponto inicial e mostra os dois valores; soltar confirma.
   O sentido de cada eixo se escolhe em Preferências → Teclas e caneta. Tem prioridade sobre o

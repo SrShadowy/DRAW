@@ -155,6 +155,7 @@ void StartMain::ApplyUserSettings() {
     shortcut_binder_.ApplyAll(shortcuts_);
     // F12: a dica das ferramentas fixas na faixa mostra as teclas agora vigentes.
     tool_panel_widget_->GetToolStrip()->SetShortcutRegistry(shortcuts_);
+    tool_panel_widget_->SetBrushShortcutRegistry(shortcuts_);
     if (canvas_widget_) {
         ApplyHistoryLimits(canvas_widget_->History());
     }

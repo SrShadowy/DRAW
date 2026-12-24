@@ -2,6 +2,7 @@
 // registry; 3 combinacoes por acao; persistencia entre aberturas; e a pagina Preferencias -> Atalhos
 // (conflito recusado nomeando o ocupante, TAB nao capturavel, busca, restaurar padroes).
 // O nivel puro (tabela + apendice do settings.bin) fica em test_shortcut_registry.cpp.
+#include "../src/brush/brush_manager.hpp"
 #include "../src/ui/preferences/preferences_dialog.hpp"
 #include "../src/ui/shortcuts/shortcut_registry.hpp"
 #include "../src/ui/preferences/shortcuts_preferences_page.hpp"
@@ -21,6 +22,7 @@
 #include <QKeySequenceEdit>
 #include <QPushButton>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <QToolButton>
 #include <cassert>
@@ -247,6 +249,20 @@ void TestPreferencesPage() {
            ShortcutAssignStatus::InvalidSequence);
     assert(page.TryAssign(ShortcutAction::ToolPen, 2, QKeySequence(Qt::Key_Super_L)).status ==
            ShortcutAssignStatus::InvalidSequence);
+
+    // F34f: a tecla de um pincel também é recusada, nomeando o pincel.
+    BrushPreset owner;
+    owner.id = "user_shortcut_owner";
+    owner.name = "Dono da Tecla";
+    owner.toolbar_shortcut = "Ctrl+Alt+4";
+    const size_t owner_index = BrushManager::Instance().AddPreset(owner);
+    const ShortcutRegistry before_brush = page.Edited();
+    assert(page.TryAssign(ShortcutAction::ToolPen, 2, Seq("Ctrl+Alt+4")).status ==
+           ShortcutAssignStatus::UsedByBrush);
+    assert(page.Edited() == before_brush && refusals.back().contains("Dono da Tecla"));
+    assert(BrushManager::Instance().RemovePreset(owner_index));
+    assert(page.TryAssign(ShortcutAction::ToolPen, 2, Seq("Ctrl+Alt+4")).Ok());
+    page.TryAssign(ShortcutAction::ToolPen, 2, QKeySequence());
     refusals.clear();
 
     // Limpar um campo nao afeta os outros dois.
@@ -545,6 +561,10 @@ void TestStripTooltipsFollowRegistry() {
 int main(int argc, char** argv) {
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QStandardPaths::setTestModeEnabled(true);
+    // A biblioteca de pincéis não segue o modo de teste do Qt: sem isto, o teste gravaria na real.
+    QTemporaryDir brush_dir;
+    assert(brush_dir.isValid());
+    BrushManager::SetConfigDirectory(brush_dir.path().toStdString());
     QApplication app(argc, argv);
 
     TestDefaultsOnRealWindow();

@@ -9,6 +9,8 @@
 #include "../src/io/user_settings_strip_io.hpp"
 #include "../src/ui/brush/brush_editor_dialog.hpp"
 #include "../src/ui/brush/brush_preset_drag.hpp"
+#include "../src/ui/brush/brush_shortcuts.hpp"
+#include "../src/ui/shortcuts/shortcut_registry.hpp"
 #include "../src/ui/tool_panels/tool_panel_widget.hpp"
 #include "../src/ui/tool_panels/tool_strip_order.hpp"
 #include "../src/ui/tool_panels/tool_strip_widget.hpp"
@@ -23,7 +25,9 @@
 #include <QKeySequenceEdit>
 #include <QMenu>
 #include <QMimeData>
+#include <QMessageBox>
 #include <QShortcut>
+#include <QTimer>
 #include <QTemporaryDir>
 #include <QToolButton>
 #include <algorithm>
@@ -577,6 +581,76 @@ void TestToolbarShortcut() {
     assert(manager.UpdatePreset(static_cast<std::size_t>(oil_idx), oil));
 }
 
+// Fecha a caixa de aviso que o editor abre ao recusar e guarda o texto dela.
+void DismissWarning(QString& text) {
+    QTimer::singleShot(0, [&text]() {
+        if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+            text = box->text();
+            box->accept();
+        }
+    });
+}
+
+// [14] F34f: conflito com as teclas vigentes do programa (não as de fábrica) e entre pincéis.
+void TestShortcutConflicts() {
+    std::cout << "[14] atalho do pincel: conflito com tecla remapeada, cópia e importação\n";
+    const QKeySequence freed(QStringLiteral("B"));       // era do Pincel
+    const QKeySequence taken(QStringLiteral("Ctrl+Alt+6"));   // livre de fábrica, agora do Pincel
+    ShortcutRegistry registry;
+    const auto brush_action = registry.Find(freed);
+    assert(brush_action);
+    assert(registry.Assign(*brush_action, 0, taken).Ok());
+
+    BrushPreset preset;
+    preset.id = "user_conflict_brush";
+    preset.name = "Pincel em Conflito";
+    TestableEditor dlg(preset);
+    dlg.SetShortcutRegistry(&registry);
+    auto* edit = dlg.findChild<QKeySequenceEdit*>(QStringLiteral("editShortcut"));
+    assert(edit);
+    edit->setKeySequence(taken);
+    QString warning;
+    DismissWarning(warning);
+    dlg.accept();
+    assert(dlg.GetPreset().toolbar_shortcut.empty());
+    assert(warning.contains(QStringLiteral("Ctrl+Alt+6")));
+    edit->setKeySequence(freed);   // a tecla que o usuário liberou agora serve para o pincel
+    dlg.accept();
+    assert(dlg.GetPreset().toolbar_shortcut == "B");
+
+    // Duplicar não copia o atalho: duas ligações na mesma tecla não disparam.
+    auto& manager = BrushManager::Instance();
+    preset.toolbar_shortcut = "Ctrl+Alt+6";
+    const std::size_t index = manager.AddPreset(preset);
+    const std::size_t copy = manager.DuplicatePreset(index);
+    assert(manager.GetPreset(copy)->toolbar_shortcut.empty());
+    assert(manager.GetPreset(index)->toolbar_shortcut == "Ctrl+Alt+6");
+    assert(manager.RemovePreset(copy));
+
+    // A faixa entrega a tecla ao programa enquanto ele a usa, e a devolve ao pincel depois.
+    ToolStripWidget strip;
+    strip.SetShortcutRegistry(registry);
+    const QString id = QString::fromStdString(preset.id);
+    strip.SetFavorites({id});
+    assert(strip.findChildren<QShortcut*>().isEmpty());
+    assert(strip.FavoriteButton(id)->toolTip().contains(QStringLiteral("sem efeito")));
+    registry.ResetToDefaults();
+    strip.SetShortcutRegistry(registry);
+    assert(strip.findChildren<QShortcut*>().size() == 1);
+    assert(!strip.FavoriteButton(id)->toolTip().contains(QStringLiteral("sem efeito")));
+
+    // Importar: perde o atalho quem repete o programa, a biblioteca ou outro da mesma leva.
+    std::vector<BrushPreset> incoming(4, preset);
+    incoming[0].toolbar_shortcut = "B";
+    incoming[1].toolbar_shortcut = "Ctrl+Alt+6";
+    incoming[2].toolbar_shortcut = "Ctrl+Alt+5";
+    incoming[3].toolbar_shortcut = "Ctrl+Alt+5";
+    assert(DropTakenBrushShortcuts(incoming, registry) == 3);
+    assert(incoming[2].toolbar_shortcut == "Ctrl+Alt+5");
+    assert(incoming[3].toolbar_shortcut.empty());
+    assert(manager.RemovePreset(index));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -603,6 +677,7 @@ int main(int argc, char** argv) {
     TestFavoritesUpgradeUsesFactoryOrder();
     TestStripOrderNormalize();
     TestToolbarShortcut();
+    TestShortcutConflicts();
 
     std::cout << "Favoritos, ordem e atalho da barra (F34c/F34e/F34f): todos os testes passaram." << std::endl;
     return 0;

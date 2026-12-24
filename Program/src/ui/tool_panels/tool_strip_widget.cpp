@@ -5,8 +5,6 @@
 #include "../../brush/brush_manager.hpp"
 #include <QVBoxLayout>
 #include <QKeySequence>
-#include <QSet>
-#include <QShortcut>
 #include <QVariant>
 #include <algorithm>
 
@@ -115,13 +113,8 @@ void ToolStripWidget::RebuildStrip() {
     buttons_.clear();
     more_button_ = nullptr;
     favorite_ids_.clear();
-    for (QShortcut* shortcut : shortcuts_) {
-        delete shortcut;
-    }
-    shortcuts_.clear();
 
     const auto& panel_m = Theme::Active().metrics.panel;
-    QSet<QString> shortcut_keys;
     for (const ToolStripEntry& entry : entries_) {
         QString tooltip;
         QIcon icon;
@@ -130,23 +123,8 @@ void ToolStripWidget::RebuildStrip() {
             if (!preset) {
                 continue;   // apagado: RefreshFavorites tira da lista
             }
-            tooltip = QStringLiteral("%1\nClique para usar; arraste para reordenar; clique direito abre o menu.")
-                          .arg(QString::fromStdString(preset->name));
             icon = BrushIconFactory::GetPresetIcon(*preset);
             favorite_ids_.push_back(entry.preset_id);
-            // F34f: o atalho configurado no editor escolhe o pincel de qualquer lugar da janela.
-            const QKeySequence sequence = QKeySequence::fromString(
-                QString::fromStdString(preset->toolbar_shortcut), QKeySequence::PortableText);
-            const QString sequence_key = sequence.toString();
-            if (!sequence.isEmpty() && !shortcut_keys.contains(sequence_key)) {
-                shortcut_keys.insert(sequence_key);
-                auto* shortcut = new QShortcut(sequence, this);
-                shortcut->setContext(Qt::WindowShortcut);
-                const QString preset_id = entry.preset_id;
-                connect(shortcut, &QShortcut::activated, this,
-                        [this, preset_id]() { emit favoriteSelected(preset_id); });
-                shortcuts_.push_back(shortcut);
-            }
         } else {
             const StripFixedTool* fixed = FixedToolFor(entry.category);
             if (!fixed) {
@@ -183,6 +161,7 @@ void ToolStripWidget::RebuildStrip() {
     }
 
     layout_->addStretch();
+    RebuildFavoriteShortcuts();
     UpdateStripVisibility();
     UpdateButtonStyles();
     UpdateActiveFavoriteStyle();
@@ -236,6 +215,7 @@ void ToolStripWidget::SetActiveTool(ToolId id) {
 
 void ToolStripWidget::SetShortcutRegistry(const ShortcutRegistry& registry) {
     shortcut_registry_ = &registry;
+    RebuildFavoriteShortcuts();
     RefreshShortcutTooltips();
 }
 

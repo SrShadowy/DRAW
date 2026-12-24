@@ -118,6 +118,7 @@ target_sources(draw_ui PRIVATE
     brush/brush_settings_dialog_extras.cpp
     brush/brush_editor_dialog.cpp
     brush/brush_editor_icon.cpp
+    brush/brush_shortcuts.cpp
     brush/brush_param_form.cpp
     brush/brush_preview_canvas.cpp
     brush/brush_stroke_thumbnail.cpp

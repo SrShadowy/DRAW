@@ -19,7 +19,8 @@ enum class ShortcutAssignStatus : uint8_t {
     Ok,
     Conflict,          // a combinacao ja pertence a outra acao (ou a outro slot desta)
     Reserved,          // TAB / Shift+TAB (F10) e Espaco (pan) nunca sao editaveis
-    InvalidSequence    // mais de uma combinacao em sequencia (ex.: "Ctrl+K, Ctrl+C")
+    InvalidSequence,   // mais de uma combinacao em sequencia (ex.: "Ctrl+K, Ctrl+C")
+    UsedByBrush        // F34f: atalho de um pincel (so a pagina de Preferencias devolve este)
 };
 
 struct ShortcutAssignResult {

@@ -70,6 +70,7 @@ public:
     void SetStabilizerLevel(int level);
     void SetBrushParams(const BrushParams& params);
     void SetRecentPresets(const RecentFilesData& recent) { brush_palette_->SetRecentPresets(recent); }   // F40b
+    void SetBrushShortcutRegistry(const ShortcutRegistry& registry) { brush_palette_->SetShortcutRegistry(registry); }   // F34f
     void SetBrushPreviewShown(bool shown) { brush_palette_->SetPreviewShown(shown); }   // F40c
     void SetColors(Color32 primary, Color32 secondary, bool transparent = false);
     // Camada ativa mudou de tipo: Linework troca a paleta para as ferramentas vetoriais e volta

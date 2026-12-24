@@ -469,6 +469,12 @@ Pedido do usuário em 2026-12-09. Só interface e preferências: não muda pixel
 - **F34f — Menu do atalho e aba "Barra de ferramentas"** (2026-12-20): botão direito abre o menu;
   atalho de teclado por pincel (`toolbar_shortcut` no META), recusado se for Tab/Espaço, de uma
   ação de fábrica do app ou de outro pincel. Vale enquanto o pincel estiver na barra.
+  **Conflito de atalho (2026-12-24):** o editor comparava só com as teclas de fábrica (recusava a que
+  o usuário liberou e aceitava a que ele já usava), as Preferências não olhavam os pincéis, e
+  "Duplicar Pincel" e a importação criavam dois donos para a mesma tecla. A regra ficou num lugar só
+  (`ui/brush/brush_shortcuts`), usada pelo editor, pelas Preferências, pela importação e pela barra;
+  em conflito que já existe, a tecla fica com o programa e a dica do pincel avisa. Testes:
+  `BrushFavorites` [14] e `ShortcutsUi` [4].
 - Testes: `BrushOrganization` [2]/[3]/[9]/[10]/[11] e `TestCellLabelLines`; `BrushFavorites` (13
   verificações). GoldenReplay sem regenerar.
 - Limites: o gesto real do `QDrag` não é automatizado (o teste manda o MIME e o drop); presets

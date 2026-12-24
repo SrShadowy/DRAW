@@ -120,6 +120,8 @@ private:
     void SetupUI();
     void RebuildStrip();
     void RefreshShortcutTooltips();
+    // F34f: teclas dos favoritos e a dica deles. Tecla que o programa usa fica com o programa.
+    void RebuildFavoriteShortcuts();
     void UpdateButtonStyles();
     // Modo vetorial, folga de altura ("mais") e destaque do atalho ativo.
     void UpdateStripVisibility();

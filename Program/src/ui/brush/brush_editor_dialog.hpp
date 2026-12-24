@@ -16,6 +16,7 @@ namespace Draw {
 
 class BrushParamForm;
 class BrushPreviewCanvas;
+class ShortcutRegistry;
 
 // F21c — editor de pincel (layout em brush_editor_dialog.ui). Parâmetros gerados do catálogo (F21a),
 // área de teste com o motor real (F21b) e desenho da ponta e da textura (F21d). Mesma interface do
@@ -36,6 +37,8 @@ public:
     [[nodiscard]] BrushPreviewCanvas* Preview() const noexcept;   // testes
     // F21d: "Da seleção" nas abas Ponta/Textura (vazio = botão desabilitado).
     void SetSelectionSource(BrushSelectionSource source);
+    // F34f: atalhos vigentes do programa, para recusar conflito (nullptr = os de fábrica).
+    void SetShortcutRegistry(const ShortcutRegistry* registry) noexcept { shortcut_registry_ = registry; }
     // F21c: controles escolhidos para NÃO aparecer no painel da ferramenta neste pincel.
     [[nodiscard]] std::vector<BrushParamId> ToolPanelHidden() const { return preset_.tool_panel_hidden; }
 
@@ -68,6 +71,7 @@ private:
     BrushPreset original_;
     BrushPreset preset_;
     BrushParamForm* form_ = nullptr;
+    const ShortcutRegistry* shortcut_registry_ = nullptr;
     bool applying_recipe_ = false;   // a textura muda por causa da receita (não é edição à mão)
     bool applying_tip_recipe_ = false;   // idem, a ponta
     bool duplicated_ = false;   // F21c: salvar como novo (AddPreset)

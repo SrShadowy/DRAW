@@ -1,4 +1,6 @@
 #include "brush_palette_widget.hpp"
+#include "brush_shortcuts.hpp"
+#include "../shortcuts/shortcut_registry.hpp"
 #include "brush_import.hpp"
 #include "brush_export.hpp"
 #include "brush_icon_factory.hpp"
@@ -242,6 +244,7 @@ void BrushPaletteWidget::OnCreateBrushClicked() {
 
     BrushEditorDialog dlg(new_preset, this);
     dlg.SetSelectionSource(selection_source_);
+    dlg.SetShortcutRegistry(shortcut_registry_);
     if (dlg.exec() == QDialog::Accepted) {
         BrushPreset created = dlg.GetPreset();
         if (created.id.empty()) {
@@ -259,7 +262,7 @@ void BrushPaletteWidget::OnImportBrushesClicked() {
         this, "Importar Pincéis", "", BrushImportFileFilter());
     if (path.isEmpty()) return;
 
-    const BrushImportReport report = ImportBrushFile(path);
+    BrushImportReport report = ImportBrushFile(path);
     if (!report.ok) {
         QMessageBox::warning(this, "Importar Pincéis", "Nenhum pincel importado.\n" + report.error);
         return;
@@ -267,6 +270,8 @@ void BrushPaletteWidget::OnImportBrushesClicked() {
 
     auto& manager = BrushManager::Instance();
     const size_t first_new = manager.PresetCount();
+    const int lost_shortcuts = DropTakenBrushShortcuts(
+        report.presets, shortcut_registry_ ? *shortcut_registry_ : ShortcutRegistry());
     manager.AddPresets(report.presets);
     SelectPreset(static_cast<int>(first_new));   // importados ficam em Brush, como antes
     emit presetsChanged();
@@ -278,6 +283,10 @@ void BrushPaletteWidget::OnImportBrushesClicked() {
     }
     if (report.skipped_invalid > 0) {
         summary += QString("\n%1 ponta(s) corrompida(s) ignorada(s).").arg(report.skipped_invalid);
+    }
+    if (lost_shortcuts > 0) {
+        summary += QString("\n%1 pincel(is) sem o atalho de teclado: a tecla já está em uso.")
+                       .arg(lost_shortcuts);
     }
     if (!report.error.isEmpty()) {
         summary += "\n" + report.error;
@@ -294,6 +303,7 @@ void BrushPaletteWidget::OpenPresetEditor(int preset_idx) {
     const ToolCategory old_topic = preset->tool_category;
     BrushEditorDialog dlg(*preset, this);
     dlg.SetSelectionSource(selection_source_);
+    dlg.SetShortcutRegistry(shortcut_registry_);
     if (dlg.exec() != QDialog::Accepted) {
         return;
     }

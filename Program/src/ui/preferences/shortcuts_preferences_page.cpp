@@ -1,4 +1,5 @@
 #include "shortcuts_preferences_page.hpp"
+#include "../brush/brush_shortcuts.hpp"
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeyEvent>
@@ -138,7 +139,14 @@ void ShortcutsPreferencesPage::SetRegistry(const ShortcutRegistry& registry) {
 
 ShortcutAssignResult ShortcutsPreferencesPage::TryAssign(ShortcutAction action, size_t slot,
                                                          const QKeySequence& sequence) {
-    const ShortcutAssignResult result = edited_.Assign(action, slot, sequence);
+    ShortcutRegistry attempt = edited_;
+    ShortcutAssignResult result = attempt.Assign(action, slot, sequence);
+    if (result.Ok() && FindBrushByShortcut(sequence)) {
+        result.status = ShortcutAssignStatus::UsedByBrush;   // F34f
+    }
+    if (result.Ok()) {
+        edited_ = attempt;
+    }
     RefreshEditor(action, slot);
     if (!result.Ok()) {
         emit assignmentRefused(RefusalMessage(action, sequence, result));
@@ -232,6 +240,13 @@ QString ShortcutsPreferencesPage::RefusalMessage(ShortcutAction action,
                 .arg(Quoted(sequence));
         case ShortcutAssignStatus::InvalidSequence:
             return QStringLiteral("Use uma única combinação de teclas (ex.: Ctrl+Shift+S).");
+        case ShortcutAssignStatus::UsedByBrush: {
+            const BrushPreset* brush = FindBrushByShortcut(sequence);
+            return QStringLiteral("%1 já é o atalho do pincel “%2”. Troque-o no editor do pincel, "
+                                  "aba Barra de ferramentas.")
+                .arg(Quoted(sequence),
+                     brush ? QString::fromStdString(brush->name) : QString());
+        }
         case ShortcutAssignStatus::Ok:
             break;
     }

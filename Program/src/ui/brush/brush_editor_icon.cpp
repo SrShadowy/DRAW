@@ -3,10 +3,10 @@
 #include "brush_editor_dialog.hpp"
 #include "brush_icon_factory.hpp"
 #include "brush_icon_options.hpp"
+#include "brush_shortcuts.hpp"
 #include "ui_brush_editor_dialog.h"
 #include "../shortcuts/shortcut_actions.hpp"
 #include "../shortcuts/shortcut_registry.hpp"
-#include "../../brush/brush_manager.hpp"
 
 #include <QFile>
 #include <QFileDialog>
@@ -81,8 +81,8 @@ void BrushEditorDialog::PickIconImage() {
     SyncIconCombo();
 }
 
-// F34f: o atalho do pincel precisa ser único: combinação reservada, ação do app (padrões de
-// fábrica) ou atalho de outro pincel recusam o OK, em vez de virar uma tecla ambígua e morta.
+// F34f: o atalho do pincel precisa ser único: combinação reservada, ação do app (as teclas
+// vigentes, já com as trocas das Preferências) ou atalho de outro pincel recusam o OK, em vez de virar uma tecla ambígua e morta.
 bool BrushEditorDialog::ApplyToolbarShortcut() {
     const QKeySequence shortcut = ui_->editShortcut->keySequence();
     if (shortcut.isEmpty()) {
@@ -94,29 +94,21 @@ bool BrushEditorDialog::ApplyToolbarShortcut() {
                              tr("Tab e Espaço são reservados para navegar no documento."));
         return false;
     }
+    const QString typed = shortcut.toString(QKeySequence::NativeText);
     const ShortcutRegistry defaults;
-    if (const auto action = defaults.Find(shortcut)) {
+    const ShortcutRegistry& registry = shortcut_registry_ ? *shortcut_registry_ : defaults;
+    if (const auto action = registry.Find(shortcut)) {
         QMessageBox::warning(this, tr("Atalho do pincel"),
                              tr("\"%1\" já é o atalho de \"%2\".")
-                                 .arg(shortcut.toString(QKeySequence::NativeText),
-                                      QString::fromUtf8(InfoOf(*action).label)));
+                                 .arg(typed, QString::fromUtf8(InfoOf(*action).label)));
         return false;
     }
-    const std::string key = preset_.id.empty() ? preset_.name : preset_.id;
-    for (const BrushPreset& other : BrushManager::Instance().Presets()) {
-        const std::string other_key = other.id.empty() ? other.name : other.id;
-        if (other_key == key || other.toolbar_shortcut.empty()) {
-            continue;
-        }
-        const QKeySequence other_shortcut = QKeySequence::fromString(
-            QString::fromStdString(other.toolbar_shortcut), QKeySequence::PortableText);
-        if (other_shortcut == shortcut) {
-            QMessageBox::warning(this, tr("Atalho do pincel"),
-                                 tr("\"%1\" já é o atalho do pincel \"%2\".")
-                                     .arg(shortcut.toString(QKeySequence::NativeText),
-                                          QString::fromStdString(other.name)));
-            return false;
-        }
+    const std::string own_id = preset_.id.empty() ? preset_.name : preset_.id;
+    if (const BrushPreset* other = FindBrushByShortcut(shortcut, own_id)) {
+        QMessageBox::warning(this, tr("Atalho do pincel"),
+                             tr("\"%1\" já é o atalho do pincel \"%2\".")
+                                 .arg(typed, QString::fromStdString(other->name)));
+        return false;
     }
     preset_.toolbar_shortcut = shortcut.toString(QKeySequence::PortableText).toStdString();
     return true;

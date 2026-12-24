@@ -827,8 +827,8 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
   Normal sem aviso; o gravador não grava 16 bits, efeitos nem a cor do papel.
 - [ ] **F34 (entregue), extras opcionais:** desenhar o ícone no mini-canvas do editor e a
   preferência "ao lado / no lugar" da amostra; atalhos de teclado "Favorito 1..N" (o registry da
-  F12 não tem ação por posição); conflito do atalho de um pincel com um atalho do app remapeado
-  nas Preferências não é detectado (só os padrões de fábrica).
+  F12 não tem ação por posição). O conflito de atalho entre pincel e programa foi corrigido em
+  2026-12-24, ver `done.md`.
 - [ ] **F39 (entregue):** o pico de memória de um gesto grande em várias camadas não foi medido;
   Windows/Wine não rodado.
 - [ ] **F46 (`.kra`, entregue; leitura de arquivos reais corrigida em 2026-12-24, ver `done.md`):**

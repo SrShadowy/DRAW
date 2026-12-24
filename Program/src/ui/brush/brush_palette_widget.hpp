@@ -22,6 +22,7 @@ class QVBoxLayout;
 namespace Draw {
 
 class BrushStrokeThumbnail;
+class ShortcutRegistry;
 
 class BrushPaletteWidget : public QWidget {
     Q_OBJECT
@@ -46,6 +47,8 @@ public:
     bool SelectPresetById(const std::string& preset_id);
     // F34f: abre o editor deste preset (menu do atalho da barra e menu da paleta).
     bool EditPresetById(const std::string& preset_id);
+    // F34f: atalhos vigentes do programa (editor e importação recusam conflito com eles).
+    void SetShortcutRegistry(const ShortcutRegistry& registry) noexcept { shortcut_registry_ = &registry; }
     void SetCategoryFilter(ToolCategory cat);
     void RefreshPresets();
     // F34a: soltar um preset sobre um botão da faixa muda a sub-ferramenta dele.
@@ -119,6 +122,7 @@ private:
     std::vector<BrushCellWidget*> cells_;   // uma por posição; as que sobram ficam escondidas
     size_t shown_cells_ = 0;
     BrushSelectionSource selection_source_;   // F21d
+    const ShortcutRegistry* shortcut_registry_ = nullptr;
 
     FavoriteIdsSource favorite_ids_of_;
     RecentFilesData recent_presets_;
