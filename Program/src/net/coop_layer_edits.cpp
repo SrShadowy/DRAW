@@ -212,7 +212,10 @@ std::vector<int32_t> ApplyLayerEdits(Canvas& canvas, const LayerEditRequestMsg& 
         w.parent = (e.fields & (kEditParent | kEditNewFolder)) ? resolve(v.parent) : w.parent;
         w.name = (e.fields & kEditName) ? v.name : w.name;
         w.opacity = (e.fields & kEditOpacity) ? v.opacity : w.opacity;
-        w.blend = (e.fields & kEditBlend) ? v.blend : w.blend;
+        if (e.fields & kEditBlend) {
+            w.blend = v.blend;
+            w.isolated = v.isolated && w.type == LayerType::Folder;
+        }
         w.visible = (e.fields & kEditVisible) ? v.visible : w.visible;
         w.clipping = (e.fields & kEditClipping) ? v.clipping : w.clipping;
         w.lock_alpha = (e.fields & kEditLockAlpha) ? v.lock_alpha : w.lock_alpha;

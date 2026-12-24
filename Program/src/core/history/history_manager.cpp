@@ -228,10 +228,13 @@ void HistoryManager::RecordOpacity(int layer_id, float old_op, float new_op) {
     Push(std::move(item));
 }
 
-void HistoryManager::RecordBlendMode(int layer_id, BlendMode old_b, BlendMode new_b) {
+void HistoryManager::RecordBlendMode(int layer_id, BlendMode old_b, BlendMode new_b, bool old_isolated,
+                                     bool new_isolated) {
     HistoryItem item = MakePropertyHistoryItem(layer_id, "Modo de Mesclagem", LayerPropertyType::BlendMode);
     item.property_change.old_blend = old_b;
     item.property_change.new_blend = new_b;
+    item.property_change.old_bool = old_isolated;
+    item.property_change.new_bool = new_isolated;
     Push(std::move(item));
 }
 

@@ -33,6 +33,7 @@ struct LayerRowState {
     bool paints_mask = false;       // F25: o pincel pinta na máscara desta camada
     LayerType type = LayerType::Raster;
     BlendMode mode = BlendMode::Normal;
+    bool isolates = false;          // pasta isolada: a linha mostra o modo dela
     float opacity{};
     uint32_t color_tag = 0;
     std::string name;

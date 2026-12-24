@@ -27,6 +27,7 @@ draw_suite_member(test_suite_ui ToolsUi CanvasContextMenu test_canvas_context_me
 # --- LayersUi ---
 # F38/F39 — grupos no canvas real: olho do grupo de cima, mover e Ctrl+T no conteúdo do grupo.
 draw_suite_member(test_suite_ui LayersUi GroupGesturesUi test_group_gestures_ui.cpp)
+draw_suite_member(test_suite_ui LayersUi IsolatedFolderUi test_isolated_folder_ui.cpp)
 draw_suite_member(test_suite_ui LayersUi LayerClipboard test_layer_clipboard.cpp)
 draw_suite_member(test_suite_ui LayersUi LayerThumbnail test_layer_thumbnail.cpp)
 draw_suite_member(test_suite_ui LayersUi LayerSelection test_layer_selection.cpp)

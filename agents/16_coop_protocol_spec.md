@@ -37,7 +37,7 @@ Cabeçalho fixo de **12 bytes**, seguido de `payload_len` bytes:
 | Campo | Tipo | Valor |
 |---|---|---|
 | `magic` | `u32` | `0x504F4344` (`"DCOP"`) |
-| `version` | `u16` | `12` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
+| `version` | `u16` | `13` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
 | `type` | `u16` | tabela §5 |
 | `payload_len` | `u32` | `≤ kMaxFramePayload` |
 

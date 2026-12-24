@@ -46,6 +46,12 @@ constexpr uint32_t DRAW_BORDER_MAX_LAYERS = 100000;
 constexpr char DRAW_MASK_OFF_MAGIC[16] = "DRAW_MASKOFF_1";
 constexpr uint32_t DRAW_MASK_OFF_VERSION = 1;
 
+// Apêndice opcional das pastas isoladas. Vem DEPOIS do das máscaras desativadas (vazio, se não
+// houver nenhuma). Um build antigo abre a pasta como "passar através", com os pixels idênticos. O
+// modo da pasta já vai no registro da camada; sem o id dela aqui, ele não vale.
+constexpr char DRAW_ISOLATED_MAGIC[16] = "DRAW_ISOLATED_1";
+constexpr uint32_t DRAW_ISOLATED_VERSION = 1;
+
 #pragma pack(push, 1)
 
 // Cabeçalho principal do arquivo de projeto .draw
@@ -160,6 +166,13 @@ struct DrawMaskOffChunkHeader {
     char magic[16];           // DRAW_MASK_OFF_MAGIC
     uint32_t version;
     uint32_t layer_count;     // seguido de um int32_t (id da camada, I1) por máscara desativada
+    uint32_t reserved;
+};
+
+struct DrawIsolatedChunkHeader {
+    char magic[16];           // DRAW_ISOLATED_MAGIC
+    uint32_t version;
+    uint32_t folder_count;    // seguido de um int32_t (id da pasta, I1) por pasta isolada
     uint32_t reserved;
 };
 

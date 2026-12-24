@@ -175,7 +175,7 @@ void TestWhenItDoesNotApply() {
         BorderEffect border;
         border.SetEnabled(true);
         stack.middle->SetBorder(border);
-        assert(WhyNot(stack, *stack.middle) == "camada ou pasta com contorno");
+        assert(WhyNot(stack, *stack.middle) == "camada com contorno");
     }
     {
         Stack stack;

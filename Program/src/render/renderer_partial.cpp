@@ -1,5 +1,5 @@
 #include "renderer.hpp"
-#include "blend_row.hpp"
+#include "renderer_layer_ref.hpp"
 #include <algorithm>
 
 // F23c — composição parcial (só algumas camadas) para leitura pontual, fora do caminho da tela.
@@ -14,9 +14,7 @@ bool Renderer::ComposeTileStraight(const Canvas& canvas, int32_t tx, int32_t ty,
         return false;
     }
     for (const TileRef& ref : scratch_refs) {
-        for (int32_t row = 0; row < Tile::SIZE; ++row) {
-            BlendLayerRow(ref, out, static_cast<size_t>(row) * Tile::SIZE);
-        }
+        RendererDetail::BlendTileRef(ref, out);
     }
     return true;
 }

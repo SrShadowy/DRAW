@@ -21,6 +21,7 @@ constexpr uint8_t kFlagLocked = 1u << 3;
 constexpr uint8_t kFlagColorEnabled = 1u << 4;
 constexpr uint8_t kFlagReference = 1u << 5;
 constexpr uint8_t kFlagBorder = 1u << 6;
+constexpr uint8_t kFlagIsolated = 1u << 7;
 
 void WriteColor(Writer& w, Color32 c) {
     w.U8(c.r);
@@ -53,6 +54,7 @@ void WriteNode(Writer& w, const LayerNode& n) {
     flags |= n.color_enabled ? kFlagColorEnabled : 0;
     flags |= n.reference ? kFlagReference : 0;
     flags |= n.border.Enabled() ? kFlagBorder : 0;
+    flags |= n.isolated ? kFlagIsolated : 0;
     w.U8(flags);
     WriteColor(w, n.color);
     WriteColor(w, n.sub_color);
@@ -92,6 +94,7 @@ bool ReadNode(Reader& r, LayerNode& n) {
     n.locked = (flags & kFlagLocked) != 0;
     n.color_enabled = (flags & kFlagColorEnabled) != 0;
     n.reference = (flags & kFlagReference) != 0;
+    n.isolated = (flags & kFlagIsolated) != 0;
     return type <= kMaxLayerType && blend <= kMaxBlendMode && std::isfinite(opacity) &&
            opacity >= 0.0 && opacity <= 1.0 &&
            n.border.WidthPx() >= kMinBorderWidthPx && n.border.WidthPx() <= kMaxBorderWidthPx &&

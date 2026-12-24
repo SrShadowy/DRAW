@@ -38,8 +38,11 @@ const char* WhyLayerDoesNotFit(const Canvas& canvas, const Layer& layer) noexcep
     if (layer.PaintsOnMask()) {   // o traço não é nos pixels da camada
         return "pintando a máscara";
     }
-    if (layer.HasBorder() || RendererDetail::HasOutlinedFolderAncestor(canvas, layer)) {
-        return "camada ou pasta com contorno";
+    if (layer.HasBorder()) {
+        return "camada com contorno";
+    }
+    if (NearestComposedFolder(canvas, layer) != nullptr) {
+        return "dentro de pasta isolada ou com contorno";
     }
     return nullptr;
 }
@@ -49,7 +52,8 @@ constexpr uint32_t kOpaque = 255;
 // O modo com que o passo entra na pilha depois de composto sozinho. O limiar de 1 bit já foi
 // decidido ali (não olha para baixo): o que sobra é uma imagem comum.
 BlendMode StepMode(const Layer& layer) noexcept {
-    if (layer.Type() == LayerType::Folder || layer.Mode() == BlendMode::BinaryThreshold) {
+    const bool plain_folder = layer.Type() == LayerType::Folder && !layer.IsolatesContent();
+    if (plain_folder || layer.Mode() == BlendMode::BinaryThreshold) {
         return BlendMode::Normal;
     }
     return layer.Mode();
@@ -86,12 +90,12 @@ const char* AddAbove(const Canvas& canvas, const Layer& above, size_t index, con
     }
     std::vector<const Layer*>& layers = steps.back().layers;
     layers.push_back(&above);
-    if (above.Type() == LayerType::Folder) {   // a pasta com contorno compõe os filhos dentro dela
+    if (above.Type() == LayerType::Folder) {   // só chega aqui a composta à parte, com os filhos dentro dela
         for (size_t i = 0; i < canvas.LayerCount(); ++i) {
             const Layer* child = canvas.GetLayer(i);
             if (child && IsInsideFolder(canvas, *child, above.Id())) {
                 if (ClippedBy(canvas, i, middle)) {
-                    return "pasta com contorno recortada por esta";
+                    return "pasta composta à parte recortada por esta";
                 }
                 layers.push_back(child);
             }
@@ -134,9 +138,9 @@ LayerSandwich ResolveLayerSandwich(const Canvas& canvas, const Layer& layer) {
         if (!other || other == &layer || !Shows(canvas, *other)) {
             continue;
         }
-        // Pasta sem contorno não desenha nada por si: só os filhos contam, cada um na sua vez.
-        const bool draws = other->Type() != LayerType::Folder || other->HasBorder();
-        if (!draws || RendererDetail::HasOutlinedFolderAncestor(canvas, *other)) {   // vem na pasta dela
+        // Pasta comum não desenha nada por si: só os filhos contam, cada um na sua vez.
+        const bool draws = other->Type() != LayerType::Folder || other->ComposesApart();
+        if (!draws || NearestComposedFolder(canvas, *other) != nullptr) {   // vem na pasta dela
             continue;
         }
         if (i < sandwich.layer_index) {

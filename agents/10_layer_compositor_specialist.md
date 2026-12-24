@@ -7,8 +7,12 @@
 - **Grupos (pastas)**: ocultar um grupo esconde tudo o que está dentro dele, em qualquer
   profundidade (grupo dentro de grupo), no canvas, na exportação e no conta-gotas. O olho de cada
   camada de dentro não muda: mostrar o grupo devolve tudo como estava. A opacidade vale em cadeia:
-  a da camada multiplicada pela de cada grupo acima dela.
+  a da camada multiplicada pela de cada grupo acima dela (o grupo isolado aplica a dele ao conjunto).
 - Com a transparência travada, a pintura muda a cor, mas não o alfa.
+- **Modo da pasta**: a pasta nasce em **Passar através** (as camadas de dentro misturam direto com o que
+  está embaixo dela). Escolher qualquer outro modo, Normal inclusive, **isola** a pasta: ela é composta
+  sozinha e o resultado entra com o modo e a opacidade dela, então um Multiplicar dentro não alcança o
+  que está fora. Cada escolha é um passo de desfazer e vale na sala.
 - **Contorno** (barra de propriedades da camada): efeito vivo, os pixels não mudam. Numa camada,
   contorna o que ela desenha (com máscara e corte já aplicados); numa pasta, contorna o conjunto,
   então traços que se cruzam viram uma forma só com uma borda por fora. Largura, cor, dureza e

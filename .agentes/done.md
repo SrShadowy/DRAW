@@ -1034,6 +1034,32 @@ pelo Krita na suíte: `tests/golden/krita_real.kra`. Testes: `KraReader` [6] e [
 `RecentFilesUi` [4]. Gerar outros: `kritarunner -s <script>` com `QT_QPA_PLATFORM=offscreen`, sem
 `DISPLAY`/`WAYLAND_DISPLAY`, dentro de `dbus-run-session`, e `HOME`/`XDG_*` numa pasta temporária.
 
+## Pasta isolada e modo de mesclagem da pasta (2026-12-24)
+
+`Layer::IsolatesContent()`: a pasta isolada é composta sozinha e só então misturada, com o modo e a
+opacidade dela. Sem a marca a pasta é "passar através", como sempre foi, e o modo gravado nela não vale:
+documento antigo abre idêntico.
+
+- **Compositor** (`render/renderer_groups.cpp`): `CollectScopeRefs` monta a pilha pasta a pasta; a pasta
+  isolada vira uma `TileRef` com `content` (as referências de dentro), composta em `BlendTileRef` só no
+  trecho pedido. Compor o ladrilho inteiro na montagem custava 0,55 ms por toque de 48 px com 6 camadas na
+  pasta; assim custa 0,05 ms (pasta comum: 0,013). Toque de 600 px: 1,0 ms contra 0,31. Com 15 camadas:
+  0,10 e 2,1 ms. Folha de 2048², build de desenvolvimento, medianas de 60.
+- **Opacidade**: `ResolveCompositeLayerState` para na primeira pasta isolada; `ResolveEffectiveLayerState`
+  (cadeia inteira) continua para exportar camada e para saber se algo aparece.
+- **Placa**: dentro da pasta a camada residente não vale; acima da camada riscada, a pasta entra como um
+  passo com o modo dela.
+- **Arquivos**: `.draw` num apêndice opcional (`DRAW_ISOLATED_1`, `io/draw_io_isolated.*`; build antigo abre
+  como "passar através"); `.psd` lê e grava a chave da pasta; `.kra` lê `passthrough` e o modo. Os avisos de
+  pasta ao abrir saíram; fica o de modo sem par.
+- **Sala**: protocolo 13, a marca viaja nas flags da camada e muda com `kEditBlend`.
+- **Conferido contra o Krita 6.0.5**: dez arquivos gerados (modos, opacidade, aninhadas, "passar
+  através"), diferença máxima de 2 em 255. Nos três arquivos reais com
+  pastas isoladas: `Ui_marvel_interface` foi de 4,20 para 3,84 de erro médio (o que sobra é vetor, texto e
+  estilo); `launcher` (0,19) e `lucario` (0,67) não mudaram, a diferença deles é o recorte (ver ROADMAP).
+
+Testes: `IsolatedFolder`, `IsolatedFolderUi`, `CoopBorder` [3], `KraReader`, `PsdReader`. Wine não rodado.
+
 ## F47 — Digitar o valor nos sliders do pincel (2026-12-13)
 
 `SliderValueEdit` (`ui/tool_panels/slider_value_edit.*`): caixa de 58 px no lugar do rótulo, em

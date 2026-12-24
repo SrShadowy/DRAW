@@ -16,13 +16,16 @@ class LayerPropertyBar : public QWidget {
     Q_OBJECT
 
 public:
+    // Escolha a mais no seletor de modo quando a camada ativa é uma pasta: ela não isola o conteúdo.
+    static constexpr int kPassThroughFolder = -1;
+
     explicit LayerPropertyBar(QWidget* parent = nullptr);
     ~LayerPropertyBar() override = default;
 
     void SyncActiveLayer(const Layer* active);
 
 signals:
-    void blendModeChanged(int mode_idx);
+    void blendModeChanged(int mode);   // BlendMode, ou kPassThroughFolder
     void opacityChanged(int value);
     void lockAlphaToggled(bool checked);
     void clippingToggled(bool checked);
@@ -69,6 +72,7 @@ private:
 
     void SetupUI();
     void UpdateColorSwatches();
+    void SyncBlendCombo(const Layer& active);
 };
 
 } // namespace Draw

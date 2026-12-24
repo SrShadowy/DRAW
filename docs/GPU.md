@@ -168,7 +168,7 @@ jeito. Cada `State::Program` guarda `{GLuint id; Gpu::Uniforms uniforms;}`.
 traço:
 
 - `GpuStrokeView::WhyNot` exige papel opaco, vista em cores e um `LayerSandwich` válido:
-  `ResolveLayerSandwich` recusa camada oculta, com contorno (dela ou de pasta em volta), pintura na
+  `ResolveLayerSandwich` recusa camada oculta, com contorno (dela ou de pasta em volta), dentro de pasta isolada, pintura na
   máscara, camada de limiar ou com contorno recortada por ela, e mais de `kMaxSandwichSteps` passos
   acima. Modo de mesclagem **abaixo** não atrapalha.
 - **Dois programas.** Tudo em Normal (`LayerSandwich::simple`): três partes, `gpu_stroke_shaders.hpp`.

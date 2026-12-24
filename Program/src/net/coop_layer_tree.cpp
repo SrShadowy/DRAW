@@ -59,6 +59,9 @@ bool UpdateLayer(Layer& layer, const LayerNode& n) {
     if (current.blend != n.blend) {
         layer.SetBlendMode(n.blend);
     }
+    if (current.isolated != n.isolated) {
+        layer.SetIsolated(n.isolated);
+    }
     if (current.visible != n.visible) {
         layer.SetVisible(n.visible);
     }
@@ -137,7 +140,7 @@ uint16_t ChangedFields(const LayerNode& a, const LayerNode& b) {
     f |= (a.parent != b.parent) ? kEditParent : 0;
     f |= (a.name != b.name) ? kEditName : 0;
     f |= (a.opacity != b.opacity) ? kEditOpacity : 0;
-    f |= (a.blend != b.blend) ? kEditBlend : 0;
+    f |= (a.blend != b.blend || a.isolated != b.isolated) ? kEditBlend : 0;
     f |= (a.visible != b.visible) ? kEditVisible : 0;
     f |= (a.clipping != b.clipping) ? kEditClipping : 0;
     f |= (a.lock_alpha != b.lock_alpha) ? kEditLockAlpha : 0;
@@ -161,6 +164,7 @@ LayerNode CaptureNode(const Layer& layer) {
     n.name = layer.Name();
     n.opacity = layer.Opacity();
     n.blend = layer.Mode();
+    n.isolated = layer.IsolatesContent();
     n.visible = layer.IsVisible();
     n.clipping = layer.IsClippingGroup();
     n.lock_alpha = layer.IsLockTransparency();

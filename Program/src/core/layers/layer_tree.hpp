@@ -18,6 +18,13 @@ struct EffectiveLayerState {
 // Sobe por ParentFolderId() até a raiz. Chamar fora de laço de pixel (uma vez por camada).
 [[nodiscard]] EffectiveLayerState ResolveEffectiveLayerState(const Canvas& canvas, const Layer& layer) noexcept;
 
+// A pasta composta à parte (Layer::ComposesApart) mais próxima em volta da camada, ou nullptr.
+[[nodiscard]] const Layer* NearestComposedFolder(const Canvas& canvas, const Layer& layer) noexcept;
+
+// Como ResolveEffectiveLayerState, para compor: a opacidade para na primeira pasta isolada, que
+// aplica a dela (e a das pastas em volta) uma vez só, ao conteúdo já composto.
+[[nodiscard]] EffectiveLayerState ResolveCompositeLayerState(const Canvas& canvas, const Layer& layer) noexcept;
+
 // A camada aparece no canvas? (ela e todas as pastas acima visíveis)
 [[nodiscard]] bool IsLayerEffectivelyVisible(const Canvas& canvas, const Layer& layer) noexcept;
 

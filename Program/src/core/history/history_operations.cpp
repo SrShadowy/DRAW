@@ -65,6 +65,7 @@ void ApplyLayerPropertyTransition(Layer& layer,
         }
         case LayerPropertyType::BlendMode: {
             layer.SetBlendMode(revert ? change.old_blend : change.new_blend);
+            layer.SetIsolated(revert ? change.old_bool : change.new_bool);
             break;
         }
         case LayerPropertyType::Visibility: {

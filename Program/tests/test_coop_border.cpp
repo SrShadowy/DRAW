@@ -59,6 +59,20 @@ int main(int, char**) {
     }
     assert(sent);
 
+    std::cout << "[3] Pasta isolada e o modo dela vão no estado e no pedido de edição\n";
+    before = Coop::CaptureTree(canvas);
+    canvas.GetLayer(0)->SetIsolated(true);
+    canvas.GetLayer(0)->SetBlendMode(BlendMode::Multiply);
+    const auto state = Coop::DecodeLayerTree(Coop::Encode(Coop::LayerTreeMsg{2, Coop::CaptureTree(canvas)}));
+    assert(state && Coop::ApplyTree(replica, state->nodes) && replica.GetLayer(0)->IsolatesContent());
+    const auto edit = Coop::DecodeLayerEditRequest(
+        Coop::Encode(Coop::DiffTree(before, Coop::CaptureTree(canvas), [](int32_t) { return true; })));
+    assert(edit && edit->edits.size() == 1 && edit->edits.front().fields == Coop::kEditBlend);
+    Canvas host = MakeCanvas();
+    Coop::ApplyLayerEdits(host, *edit, []() { return 0; });
+    assert(host.GetLayer(0)->IsolatesContent() && host.GetLayer(0)->Mode() == BlendMode::Multiply);
+    assert(!host.GetLayer(1)->IsolatesContent());
+
     std::cout << "CoopBorder: todos os testes passaram.\n";
     return 0;
 }

@@ -14,7 +14,11 @@ public:
     static void ApplyVisibility(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history,
                                 Layer* clicked_layer, bool new_visible);
     static void ApplyOpacity(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, int value);
+    // A escolha do seletor de modo: um BlendMode ou LayerPropertyBar::kPassThroughFolder.
+    static void ApplyBlendChoice(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, int choice);
     static void ApplyBlendMode(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, BlendMode new_mode);
+    // As pastas escolhidas deixam de isolar o conteúdo ("Passar através").
+    static void ApplyPassThrough(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history);
     static void ApplyClipping(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, bool checked);
     static void ApplyLockAlpha(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, bool checked);
     // F23c: marca/desmarca as camadas selecionadas como referência do balde (pastas ficam de fora).

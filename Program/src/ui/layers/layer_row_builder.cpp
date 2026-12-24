@@ -97,6 +97,7 @@ std::vector<LayerRowState> LayerRowBuilder::CaptureRowStates(const LayerPanelWid
         state.paints_mask = layer->PaintsOnMask();
         state.type = layer->Type();
         state.mode = layer->Mode();
+        state.isolates = layer->IsolatesContent();
         state.opacity = layer->Opacity();
         state.color_tag = layer->ColorTag();
         state.name = layer->Name();
@@ -237,8 +238,9 @@ void LayerRowBuilder::BuildTextInfoColumn(const Layer* layer, QWidget* row_w, QH
     lbl_name->setStyleSheet(ThemeProject::LayerPanelTheme::LayerNameStyle());
     text_vbox->addWidget(lbl_name);
 
+    const bool passes_through = layer->Type() == LayerType::Folder && !layer->IsolatesContent();
     const QString subtitle = ThemeProject::LayerPanelTheme::LayerSubtitleHtml(
-        FormatBlendModeName(layer->Mode()),
+        passes_through ? QStringLiteral("Passar através") : FormatBlendModeName(layer->Mode()),
         static_cast<int>(layer->Opacity() * 100),
         layer->Type() == LayerType::Folder,
         layer->IsClippingGroup()) + owner_html;

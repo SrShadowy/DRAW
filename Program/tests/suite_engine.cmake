@@ -21,6 +21,7 @@ draw_suite_member(test_suite_engine LayersEngine LayerSandwich test_layer_sandwi
 draw_suite_member(test_suite_engine LayersEngine LayerTree test_layer_tree.cpp)
 # Contorno de grupo: efeito vivo no compositor, desfazer, .draw e coop.
 draw_suite_member(test_suite_engine LayersEngine GroupBorder test_group_border.cpp)
+draw_suite_member(test_suite_engine LayersEngine IsolatedFolder test_isolated_folder.cpp)
 # F52 — Mesclar visíveis e Achatar imagem (mesma imagem do compositor, um passo de desfazer).
 draw_suite_member(test_suite_engine LayersEngine LayerMerge test_layer_merge.cpp)
 # F22a — liquify (núcleo): campo de deslocamento, pincel, reamostragem e a sessão em uma ou mais

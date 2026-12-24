@@ -133,6 +133,12 @@ bool PsdUsesFillOpacity(BlendMode mode) noexcept {
         || mode == BlendMode::ColorDodge || mode == BlendMode::LinearLight;
 }
 
+// Pasta isolada leva o modo dela; a comum é "passar através": as camadas de dentro misturam com o que
+// está embaixo.
+static const char* PsdFolderKey(const Layer& folder) noexcept {
+    return folder.IsolatesContent() ? PsdBlendKey(folder.Mode()) : kPsdPassThroughKey;
+}
+
 void WritePsdLayerRecord(BigEndianWriter& out, PsdLayerEntry& entry) {
     const Layer& layer = *entry.layer;
     const bool pixels = entry.kind == PsdEntryKind::Pixels;
@@ -156,7 +162,7 @@ void WritePsdLayerRecord(BigEndianWriter& out, PsdLayerEntry& entry) {
     const uint8_t layer_opacity = OpacityByte(layer.Opacity());
     out.Tag("8BIM");
     if (entry.kind == PsdEntryKind::Folder) {
-        out.Tag(kPsdPassThroughKey);   // pasta do DRAW não isola: as filhas misturam com o que está embaixo
+        out.Tag(PsdFolderKey(layer));
     } else if (entry.kind == PsdEntryKind::FolderEnd) {
         out.Tag(kPsdNormalKey);
     } else {
@@ -188,7 +194,7 @@ void WritePsdLayerRecord(BigEndianWriter& out, PsdLayerEntry& entry) {
         WriteBlockHeader(out, "lsct", kPsdLsctFolderBytes);
         out.U32(layer.IsCollapsed() ? kLsctClosedFolder : kLsctOpenFolder);
         out.Tag("8BIM");
-        out.Tag(kPsdPassThroughKey);
+        out.Tag(PsdFolderKey(layer));
     } else if (entry.kind == PsdEntryKind::FolderEnd) {
         WriteBlockHeader(out, "lsct", kPsdLsctDividerBytes);
         out.U32(kLsctBoundingDivider);

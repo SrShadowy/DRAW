@@ -461,9 +461,10 @@ void TestReportsWhatIsMissing() {
 void TestReportsBlendDifferences() {
     using namespace std::string_literals;
     using Lines = std::vector<std::string>;
-    const auto changed = [](const SingleLayerPsd& o) {
+    Canvas opened;
+    const auto changed = [&opened](const SingleLayerPsd& o) {
         DrawLoadReport report;
-        LoadPsdBytes(BuildSingleLayerPsd(o), "draw_test_psd_blend.psd", &report);
+        opened = LoadPsdBytes(BuildSingleLayerPsd(o), "draw_test_psd_blend.psd", &report);
         assert(report.unsupported_items.empty() && report.damaged_items.empty());
         return report.changed_items;
     };
@@ -475,11 +476,13 @@ void TestReportsBlendDifferences() {
     SingleLayerPsd folder;
     folder.block_key = "lsct";
     folder.block_data = "\0\0\0\1" "8BIMpass"s;
-    assert(changed(folder).empty());
+    assert(changed(folder).empty() && !opened.GetLayer(0)->IsolatesContent());
     folder.block_data = "\0\0\0\1" "8BIMnorm"s;
-    assert(changed(folder).empty());   // isolada, mas sem modo especial dentro: sai igual
+    assert(changed(folder).empty() && opened.GetLayer(0)->IsolatesContent());
     folder.block_data = "\0\0\0\1" "8BIMmul "s;
-    assert((changed(folder) == Lines{"Solid (modo de mesclagem da pasta)"}));
+    assert(changed(folder).empty() && opened.GetLayer(0)->Mode() == BlendMode::Multiply);
+    folder.block_data = "\0\0\0\1" "8BIMpLit"s;
+    assert((changed(folder) == Lines{"Solid (modo Luz do pino, abriu como Normal)"}));
 }
 } // namespace
 

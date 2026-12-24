@@ -1,5 +1,6 @@
 #include "layer_batch_actions.hpp"
 #include "layer_panel_widget.hpp"
+#include "layer_property_bar.hpp"
 #include <cmath>
 
 namespace Draw {
@@ -67,6 +68,14 @@ void LayerBatchActions::ApplyOpacity(LayerPanelWidget& panel, Canvas& canvas, Hi
     }
 }
 
+void LayerBatchActions::ApplyBlendChoice(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, int choice) {
+    if (choice == LayerPropertyBar::kPassThroughFolder) {
+        ApplyPassThrough(panel, canvas, history);
+        return;
+    }
+    ApplyBlendMode(panel, canvas, history, static_cast<BlendMode>(choice));
+}
+
 void LayerBatchActions::ApplyBlendMode(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, BlendMode new_mode) {
     Layer* active = canvas.ActiveLayer();
     if (!active) {
@@ -75,13 +84,33 @@ void LayerBatchActions::ApplyBlendMode(LayerPanelWidget& panel, Canvas& canvas, 
 
     bool changed = false;
     for (Layer* l : ResolveTargetLayers(panel, canvas, active)) {
-        if (l->Mode() != new_mode) {
+        const bool isolates = l->Type() == LayerType::Folder;   // escolher um modo isola a pasta
+        if (l->Mode() != new_mode || l->IsolatesContent() != isolates) {
             if (history) {
-                history->RecordBlendMode(l->Id(), l->Mode(), new_mode);
+                history->RecordBlendMode(l->Id(), l->Mode(), new_mode, l->IsolatesContent(), isolates);
             }
             l->SetBlendMode(new_mode);
+            l->SetIsolated(isolates);
             changed = true;
         }
+    }
+    if (changed) {
+        emit panel.layerAppearanceChanged();
+    }
+}
+
+void LayerBatchActions::ApplyPassThrough(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history) {
+    bool changed = false;
+    for (Layer* l : ResolveTargetLayers(panel, canvas, canvas.ActiveLayer())) {
+        if (!l->IsolatesContent()) {
+            continue;
+        }
+        if (history) {
+            history->RecordBlendMode(l->Id(), l->Mode(), BlendMode::Normal, true, false);
+        }
+        l->SetBlendMode(BlendMode::Normal);
+        l->SetIsolated(false);
+        changed = true;
     }
     if (changed) {
         emit panel.layerAppearanceChanged();

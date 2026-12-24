@@ -26,6 +26,7 @@ struct LayerNode {
     std::string name;
     float opacity = 1.0f;
     BlendMode blend = BlendMode::Normal;
+    bool isolated = false;         // pasta isolada; muda junto do modo (kEditBlend)
     bool visible = true;
     bool clipping = false;
     bool lock_alpha = false;

@@ -7,6 +7,7 @@ target_sources(draw_engine PRIVATE
     layer_merge.cpp
     group_outline.cpp
     renderer_outline.cpp
+    renderer_groups.cpp
     renderer_partial.cpp
     layer_sandwich.cpp
     renderer_tile.cpp

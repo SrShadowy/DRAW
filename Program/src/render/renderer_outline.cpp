@@ -1,5 +1,4 @@
 #include "renderer_layer_ref.hpp"
-#include "blend_row.hpp"
 #include "group_outline.hpp"
 #include "../core/layers/layer_tree.hpp"
 #include <algorithm>
@@ -12,9 +11,6 @@ namespace Draw {
 
 namespace {
 
-// Mistura de revisões para a assinatura do conteúdo de uma pasta contornada (FNV + golden ratio).
-constexpr uint32_t kRevisionMixPrime = 16777619u;
-constexpr uint32_t kRevisionGolden = 2654435761u;
 constexpr float kFullOpacity = 1;   // conteúdo já com opacidade aplicada: colar sem mudar
 
 [[nodiscard]] bool FolderHasAcceptedContent(const Canvas& canvas, const Layer& folder,
@@ -34,7 +30,10 @@ constexpr float kFullOpacity = 1;   // conteúdo já com opacidade aplicada: col
 
 } // namespace
 
+using RendererDetail::BlendTileRef;
+using RendererDetail::CollectScopeRefs;
 using RendererDetail::MakeLeafLayerRef;
+using RendererDetail::MixContentRevision;
 
 void Renderer::AddOutlinedRef(const Canvas& canvas, int32_t tx, int32_t ty,
                               const Layer& outlined, const LayerFilter* accept,
@@ -62,53 +61,27 @@ void Renderer::AddOutlinedRef(const Canvas& canvas, int32_t tx, int32_t ty,
     std::vector<Color32> tile_buf(Tile::PIXEL_COUNT, Color32::Transparent());
     uint32_t content_revision = outlined.Revision();
 
-    // Os filhos entram direto: o pulo de "camada dentro de pasta contornada" vale só para a pilha
-    // de fora, não para a composição do próprio conteúdo da pasta.
     // Camada comum contornada: o "conteúdo" é ela mesma, sem o modo e a opacidade (que valem na
     // referência sintética, por cima da borda).
     const bool is_folder = outlined.Type() == LayerType::Folder;
-    const LayerFilter inner = [&canvas, &outlined, is_folder, accept](const Layer& layer) {
-        const bool inside = is_folder ? IsInsideFolder(canvas, layer, outlined.Id()) : (&layer == &outlined);
-        return inside && (!accept || (*accept)(layer));
-    };
+    const size_t outlined_index = static_cast<size_t>(canvas.FindLayerIndexById(outlined.Id()));
     for (int32_t ty2 = ry0 / Tile::SIZE; ty2 <= (ry1 - 1) / Tile::SIZE; ++ty2) {
         for (int32_t tx2 = rx0 / Tile::SIZE; tx2 <= (rx1 - 1) / Tile::SIZE; ++tx2) {
             std::fill(tile_buf.begin(), tile_buf.end(), Color32::Transparent());
             std::vector<TileRef> content_refs;
-            for (size_t i = 0; i < canvas.LayerCount(); ++i) {
-                const Layer* child = canvas.GetLayer(i);
-                if (!child || !inner(*child)) {
-                    continue;
-                }
-                if (child->Type() == LayerType::Folder) {
-                    if (child->HasBorder()) {
-                        AddOutlinedRef(canvas, tx2, ty2, *child, &inner, content_refs);
-                    }
-                    continue;
-                }
-                if (child != &outlined && child->HasBorder()) {   // camada contornada dentro da pasta
-                    AddOutlinedRef(canvas, tx2, ty2, *child, &inner, content_refs);
-                    continue;
-                }
-                TileRef child_ref{};
-                if (MakeLeafLayerRef(canvas, tx2, ty2, i, *child, &inner, child_ref)) {
-                    if (!is_folder) {
-                        child_ref.mode = BlendMode::Normal;
-                        child_ref.opacity = kFullOpacity;
-                    }
-                    content_refs.push_back(child_ref);
-                }
+            if (is_folder) {
+                CollectScopeRefs(canvas, tx2, ty2, &outlined, accept, content_refs);
+            } else if (TileRef own{}; MakeLeafLayerRef(canvas, tx2, ty2, outlined_index, outlined, accept, own)) {
+                own.mode = BlendMode::Normal;
+                own.opacity = kFullOpacity;
+                content_refs.push_back(own);
             }
             if (content_refs.empty()) {
                 continue;
             }
             for (const TileRef& child_ref : content_refs) {
-                // A revisão do efeito depende do conteúdo: pintar uma filha INVALIDA a projeção.
-                content_revision = content_revision * kRevisionMixPrime ^ child_ref.layer_revision ^
-                                   (child_ref.tile_revision * kRevisionGolden);
-                for (int32_t row = 0; row < Tile::SIZE; ++row) {
-                    BlendLayerRow(child_ref, tile_buf.data(), static_cast<size_t>(row) * Tile::SIZE);
-                }
+                content_revision = MixContentRevision(content_revision, child_ref);
+                BlendTileRef(child_ref, tile_buf.data());
             }
             const int32_t cx0 = std::max(rx0, tx2 * Tile::SIZE);
             const int32_t cy0 = std::max(ry0, ty2 * Tile::SIZE);
@@ -131,12 +104,13 @@ void Renderer::AddOutlinedRef(const Canvas& canvas, int32_t tx, int32_t ty,
     TileRef ref;
     ref.pixels = owned->data();
     ref.owned_pixels = std::move(owned);
-    // A opacidade e os modos dos filhos JÁ foram aplicados ao compor a pasta. A referência
-    // sintética só cola o resultado (com a borda) na pilha: nada é aplicado duas vezes.
-    ref.opacity = is_folder ? kFullOpacity : ResolveEffectiveLayerState(canvas, outlined).opacity;
-    ref.mode = is_folder ? BlendMode::Normal : outlined.Mode();
+    // Pasta só com contorno: a opacidade dela JÁ foi aplicada às camadas de dentro, a referência só
+    // cola o resultado. Pasta isolada e camada comum: o modo e a opacidade entram aqui, uma vez.
+    const bool applies_own_look = !is_folder || outlined.IsolatesContent();
+    ref.opacity = applies_own_look ? ResolveCompositeLayerState(canvas, outlined).opacity : kFullOpacity;
+    ref.mode = applies_own_look ? outlined.Mode() : BlendMode::Normal;
     ref.layer_id = outlined.Id();
-    ref.canvas_layer_idx = static_cast<size_t>(canvas.FindLayerIndexById(outlined.Id()));
+    ref.canvas_layer_idx = outlined_index;
     ref.layer_revision = content_revision;
     out_refs.push_back(std::move(ref));
 }

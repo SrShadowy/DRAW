@@ -151,6 +151,10 @@ public:
     [[nodiscard]] Color32 SampleCompositedPixel(int32_t x, int32_t y) const noexcept;
 
 private:
+    // A cor do ponto só com o que pertence a `scope` (pasta composta à parte; nullptr = documento),
+    // por cima de `result`.
+    [[nodiscard]] Color32 SampleScopePixel(const Layer* scope, int32_t x, int32_t y, Color32 result) const noexcept;
+
     int32_t width_ = 1920;
     int32_t height_ = 1080;
     double dpi_ = 300.0;

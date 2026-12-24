@@ -6,6 +6,7 @@
 #include "draw_io_wet.hpp"
 #include "draw_io_border.hpp"
 #include "draw_io_mask.hpp"
+#include "draw_io_isolated.hpp"
 #include <algorithm>
 #include <cstring>
 #include <fstream>
@@ -207,13 +208,17 @@ Status WriteCanvas(std::ostream& file, const Canvas& canvas) {
     if (!IsOk(wet_status)) {
         return wet_status;
     }
-    const Status border_status = WriteBorderChunk(file, canvas, HasInactiveMask(canvas));
+    const Status border_status = WriteBorderChunk(file, canvas, HasInactiveMask(canvas) || HasIsolatedFolder(canvas));
     if (!IsOk(border_status)) {
         return border_status;
     }
-    const Status mask_status = WriteMaskOffChunk(file, canvas);
+    const Status mask_status = WriteMaskOffChunk(file, canvas, HasIsolatedFolder(canvas));
     if (!IsOk(mask_status)) {
         return mask_status;
+    }
+    const Status isolated_status = WriteIsolatedChunk(file, canvas);
+    if (!IsOk(isolated_status)) {
+        return isolated_status;
     }
     return file.good() ? Status::Success : Status::IOError;
 }
@@ -257,6 +262,10 @@ Status ReadCanvas(std::istream& file, Canvas& out_canvas, DrawLoadReport* report
     const Status mask_status = ReadMaskOffChunk(file, out_canvas);
     if (!IsOk(mask_status)) {
         return mask_status;
+    }
+    const Status isolated_status = ReadIsolatedChunk(file, out_canvas);
+    if (!IsOk(isolated_status)) {
+        return isolated_status;
     }
     if (header.active_layer < out_canvas.LayerCount()) {
         out_canvas.SetActiveLayerIndex(header.active_layer);

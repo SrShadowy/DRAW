@@ -54,6 +54,34 @@ EffectiveLayerState ResolveEffectiveLayerState(const Canvas& canvas, const Layer
     return state;
 }
 
+EffectiveLayerState ResolveCompositeLayerState(const Canvas& canvas, const Layer& layer) noexcept {
+    EffectiveLayerState state;
+    state.visible = layer.IsVisible();
+    state.opacity = layer.Opacity();
+    if (layer.ParentFolderId() == 0) {
+        return state;
+    }
+    bool inside_isolated = false;
+    for (const Layer* folder : FolderChain(canvas, layer)) {
+        state.visible = state.visible && folder->IsVisible();
+        inside_isolated = inside_isolated || folder->IsolatesContent();
+        state.opacity *= inside_isolated ? 1.0f : folder->Opacity();
+    }
+    return state;
+}
+
+const Layer* NearestComposedFolder(const Canvas& canvas, const Layer& layer) noexcept {
+    if (layer.ParentFolderId() == 0) {
+        return nullptr;
+    }
+    for (const Layer* folder : FolderChain(canvas, layer)) {
+        if (folder->ComposesApart()) {
+            return folder;
+        }
+    }
+    return nullptr;
+}
+
 bool IsLayerEffectivelyVisible(const Canvas& canvas, const Layer& layer) noexcept {
     return ResolveEffectiveLayerState(canvas, layer).visible;
 }

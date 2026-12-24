@@ -27,6 +27,7 @@ target_sources(draw_engine PRIVATE
     draw_io_wet.cpp
     draw_io_border.cpp
     draw_io_mask.cpp
+    draw_io_isolated.cpp
     sai2_writer.cpp
     raster_image_codec.cpp
     image_exporter.cpp

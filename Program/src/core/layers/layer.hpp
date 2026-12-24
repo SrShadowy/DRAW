@@ -87,6 +87,18 @@ public:
         BumpRevision();
     }
 
+    // Pasta isolada: o conteúdo é composto sozinho e só então misturado, com o modo e a opacidade da
+    // pasta. Sem isto a pasta só organiza ("passar através") e o modo dela não vale.
+    [[nodiscard]] bool IsolatesContent() const noexcept { return isolated_ && type_ == LayerType::Folder; }
+    void SetIsolated(bool isolated) noexcept {
+        isolated_ = isolated;
+        BumpRevision();
+    }
+    // Pasta que entra na pilha como uma imagem só: isolada ou com contorno.
+    [[nodiscard]] bool ComposesApart() const noexcept {
+        return type_ == LayerType::Folder && (isolated_ || border_.Enabled());
+    }
+
     [[nodiscard]] bool IsVisible() const noexcept { return visible_; }
     void SetVisible(bool vis) noexcept { 
         visible_ = vis; 
@@ -194,6 +206,7 @@ private:
         auto clone = std::make_shared<Layer>(name_, type_);
         clone->opacity_ = opacity_;
         clone->blend_mode_ = blend_mode_;
+        clone->isolated_ = isolated_;
         clone->visible_ = visible_;
         clone->is_locked_ = is_locked_;
         clone->clipping_group_ = clipping_group_;
@@ -247,6 +260,7 @@ private:
     LayerType type_ = LayerType::Raster;
     float opacity_ = 1.0f;
     BlendMode blend_mode_ = BlendMode::Normal;
+    bool isolated_ = false;
     bool visible_ = true;
     bool is_locked_ = false;
     bool clipping_group_ = false;

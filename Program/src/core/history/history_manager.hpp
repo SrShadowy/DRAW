@@ -190,7 +190,9 @@ public:
 
     // Registradores de propriedades de camada
     void RecordOpacity(int layer_id, float old_op, float new_op);
-    void RecordBlendMode(int layer_id, BlendMode old_b, BlendMode new_b);
+    // A pasta isolada muda no mesmo passo do modo dela (numa camada, os dois últimos ficam falsos).
+    void RecordBlendMode(int layer_id, BlendMode old_b, BlendMode new_b, bool old_isolated = false,
+                         bool new_isolated = false);
     void RecordVisibility(int layer_id, bool old_v, bool new_v);
     void RecordClipping(int layer_id, bool old_c, bool new_c);
     void RecordLockAlpha(int layer_id, bool old_l, bool new_l);

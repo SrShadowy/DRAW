@@ -833,11 +833,14 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [ ] **F46 (`.kra`, entregue; leitura de arquivos reais corrigida em 2026-12-24, ver `done.md`):**
   mistura em luz linear não existe no DRAW. A máscara de transparência foi conferida contra o Krita 6
   em 2026-12-24 (0 de diferença).
-- [ ] **Pasta isolada e pasta com modo de mesclagem** (medido em 2026-12-24): o compositor sempre
-  mistura as camadas de dentro direto com o que está embaixo ("passar através") e ignora o modo da
-  pasta. No Krita a pasta nasce isolada, e no Photoshop pode ser: com Multiplicar dentro, o erro médio
-  contra o Krita é 57 de 255; em 21 arquivos reais, 3 têm o caso. Hoje só avisa ao abrir. Fazer de
-  verdade mexe no compositor (CPU e placa), no `.draw`, na sala e no gravador de `.psd`.
+- [x] **Pasta isolada e pasta com modo de mesclagem** (2026-12-24, ver `done.md`). Falta: conferir no
+  Wine; riscar dentro de uma pasta isolada segue pelo processador (a camada residente na placa, §3.2 de
+  `docs/GPU.md`, não vale ali, como já não valia em pasta com contorno).
+- [ ] **Recorte sobre pasta ou sobre várias camadas** (visto em 2026-12-24 em `.kra` reais): a camada
+  recortada usa como base uma camada só, a primeira não recortada abaixo dela, mesmo quando logo abaixo
+  há uma pasta. No Krita, "herdar alfa" recorta por tudo o que está abaixo no grupo. No `lucario.kra` a
+  sombra em Sobreposição acima da pasta some quase toda. A causa foi lida na estrutura dos arquivos,
+  falta provar com um arquivo gerado.
 - [ ] **Modos de mesclagem que faltam** (só avisa ao abrir): Saturação, Luminosidade, Exclusão, Luz
   brilhante, Luz do pino, Mistura sólida, Subtrair, Dividir, Cor mais clara/escura, Dissolver.
 - [ ] **F51 e F63 (entregues):** conferir no Wine.

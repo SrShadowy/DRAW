@@ -30,9 +30,9 @@ bool HasInactiveMask(const Canvas& canvas) noexcept {
     return false;
 }
 
-Status WriteMaskOffChunk(std::ostream& file, const Canvas& canvas) {
+Status WriteMaskOffChunk(std::ostream& file, const Canvas& canvas, bool even_if_empty) {
     const std::vector<int32_t> ids = InactiveMaskIds(canvas);
-    if (ids.empty()) {
+    if (ids.empty() && !even_if_empty) {
         return Status::Success;
     }
     DrawMaskOffChunkHeader hdr{};

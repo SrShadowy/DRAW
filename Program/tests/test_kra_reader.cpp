@@ -164,12 +164,16 @@ void TestBlendDifferencesAreReported() {
 
     const auto group = [&paint](const std::string& attributes, const std::string& inner_op) {
         return Open(Document("<layer name=\"G\" nodetype=\"grouplayer\" " + attributes + "><layers>" + kPaint +
-                             "compositeop=\"" + inner_op + "\"/></layers></layer>", paint)).report.changed_items;
+                             "compositeop=\"" + inner_op + "\"/></layers></layer>", paint));
     };
-    assert(group("compositeop=\"normal\"", "normal").empty());
-    assert(group("compositeop=\"normal\" passthrough=\"1\"", "multiply").empty());
-    assert(group("compositeop=\"normal\"", "multiply").size() == 1);
-    assert((group("compositeop=\"screen\"", "normal") == Lines{"G (modo de mesclagem da pasta)"}));
+    const Opened isolated = group("compositeop=\"normal\"", "multiply");
+    assert(isolated.report.changed_items.empty() && isolated.canvas.GetLayer(1)->IsolatesContent());
+    const Opened pass = group("compositeop=\"screen\" passthrough=\"1\"", "multiply");
+    assert(pass.report.changed_items.empty() && !pass.canvas.GetLayer(1)->IsolatesContent());
+    const Opened screen = group("compositeop=\"screen\"", "normal");
+    assert(screen.report.changed_items.empty() && screen.canvas.GetLayer(1)->Mode() == BlendMode::Screen);
+    assert((group("compositeop=\"pin_light\"", "normal").report.changed_items ==
+            Lines{"G (modo Luz do pino, abriu como Normal)"}));
 }
 
 // Arquivo gravado pelo Krita 6.0.5, com máscara de transparência; os valores são os da imagem que ele
@@ -181,7 +185,7 @@ void TestRealKritaFile() {
     const std::string path = std::string(DRAW_TEST_GOLDEN_DIR) + "/krita_real.kra";
     assert(IsOk(KraReader::LoadFromFile(path, canvas, &report)));
     assert(report.damaged_items.empty() && report.unsupported_items.empty());
-    assert(report.changed_items.size() == 2);   // o modo sem par e a pasta isolada (as duas ocultas)
+    assert(report.changed_items.size() == 1);   // o modo sem par, numa camada oculta
 
     constexpr int32_t kSide = 64;
     constexpr int kTolerance = 1;

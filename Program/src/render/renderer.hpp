@@ -29,6 +29,9 @@ struct TileRef {
     // Efeito de grupo: o ladrilho é composto num buffer próprio (com a borda aplicada) e vive
     // enquanto a referência viver. Fora disso, pixels aponta direto para o ladrilho da camada.
     std::shared_ptr<std::vector<Color32>> owned_pixels;
+    // Pasta isolada: as referências do conteúdo dela, no lugar de `pixels` (nulo). São compostas na
+    // hora de misturar, só no trecho pedido; com a base no cache, nem isso.
+    std::shared_ptr<const std::vector<TileRef>> content;
 };
 
 // Camadas aceitas numa composição parcial (F23c). Vale além das regras de sempre (visível, opacidade).

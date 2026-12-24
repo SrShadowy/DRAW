@@ -188,7 +188,6 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
                                 bool styles_active,
                                 int parent_folder_id,
                                 Canvas& canvas,
-                                std::vector<int>& isolated_folders,
                                 DrawLoadReport* report) {
     for (auto it = layers_node.children.rbegin(); it != layers_node.children.rend(); ++it) {
         const KraNode& node = *it;
@@ -198,7 +197,7 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
         if (nodetype == "grouplayer") {
             const int folder_id = canvas.NextLayerId();
             if (const KraNode* child_layers = FindChildByTag(node, "layers")) {
-                ImportKraLayersBottomToTop(*child_layers, zip, doc_name, doc_cs, styles_active, folder_id, canvas, isolated_folders, report);
+                ImportKraLayersBottomToTop(*child_layers, zip, doc_name, doc_cs, styles_active, folder_id, canvas, report);
             }
             auto folder = std::make_shared<Layer>(AttrStr(node, "name", "Pasta"), LayerType::Folder);
             folder->SetId(folder_id);
@@ -207,16 +206,12 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
             folder->SetVisible(AttrInt(node, "visible", 1) != 0);
             folder->SetLocked(AttrInt(node, "locked", 0) != 0);
             folder->SetCollapsed(AttrInt(node, "collapsed", 0) != 0);
-            const std::string folder_op = AttrStr(node, "compositeop", "normal");
-            folder->SetBlendMode(MapKraBlendMode(folder_op).value_or(BlendMode::Normal));
-            canvas.InsertLayer(canvas.LayerCount(), folder);
-            if (AttrInt(node, "passthrough", 0) == 0) {   // "passar através" é como o DRAW mistura
-                if (folder_op == "normal") {
-                    isolated_folders.push_back(folder_id);
-                } else if (report != nullptr) {
-                    NoteFolderBlendMode(folder->Name(), *report);
-                }
+            const bool isolated = AttrInt(node, "passthrough", 0) == 0;
+            folder->SetIsolated(isolated);
+            if (isolated) {   // "passar através": o modo não vale, nem no Krita
+                folder->SetBlendMode(ImportedBlendMode(node, folder->Name(), report));
             }
+            canvas.InsertLayer(canvas.LayerCount(), folder);
             NoteStyle(node, styles_active, report);
             continue;
         }
@@ -313,12 +308,8 @@ Status KraReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas,
     out_canvas.ClearLayers();
 
     if (const KraNode* layers_node = FindChildByTag(*image_node, "layers")) {
-        std::vector<int> isolated_folders;
         ImportKraLayersBottomToTop(*layers_node, zip, doc_name, doc_cs, HasActiveStyles(zip), 0, out_canvas,
-                                   isolated_folders, report);
-        if (report != nullptr) {
-            NoteIsolatedFolders(out_canvas, isolated_folders, *report);
-        }
+                                   report);
     }
     if (out_canvas.LayerCount() == 0) {
         out_canvas.AddLayer("Camada 1");

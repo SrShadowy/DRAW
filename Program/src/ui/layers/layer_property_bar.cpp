@@ -60,6 +60,10 @@ void LayerPropertyBar::SetupUI() {
         "Luz Linear",
         "Matiz"
     });
+    for (int mode = 0; mode < combo_blend_->count(); ++mode) {
+        combo_blend_->setItemData(mode, mode);   // a posição muda quando entra "Passar através"
+    }
+    combo_blend_->setObjectName("comboLayerBlend");
     combo_blend_->setStyleSheet(ThemeProject::LayerPanelTheme::BlendComboStyle());
     connect(combo_blend_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &LayerPropertyBar::OnBlendIndexChanged);
     blend_row->addWidget(combo_blend_, 1);
@@ -178,6 +182,24 @@ void LayerPropertyBar::UpdateColorSwatches() {
     }
 }
 
+// Pasta comum mostra "Passar através"; escolher um modo (Normal também) isola a pasta.
+void LayerPropertyBar::SyncBlendCombo(const Layer& active) {
+    const QSignalBlocker block(combo_blend_);
+    const bool is_folder = active.Type() == LayerType::Folder;
+    const int pass_through_at = combo_blend_->findData(kPassThroughFolder);
+    if (is_folder && pass_through_at < 0) {
+        combo_blend_->insertItem(0, "Passar através", kPassThroughFolder);
+    } else if (!is_folder && pass_through_at >= 0) {
+        combo_blend_->removeItem(pass_through_at);
+    }
+    combo_blend_->setToolTip(is_folder ? "Passar através: as camadas da pasta misturam direto com o que está embaixo.\n"
+                                         "Qualquer outro modo compõe a pasta sozinha e mistura o resultado."
+                                       : QString());
+    const bool passes_through = is_folder && !active.IsolatesContent();
+    combo_blend_->setCurrentIndex(
+        combo_blend_->findData(passes_through ? kPassThroughFolder : static_cast<int>(active.Mode())));
+}
+
 void LayerPropertyBar::SyncActiveLayer(const Layer* active) {
     if (!active) {
         setEnabled(false);
@@ -191,9 +213,7 @@ void LayerPropertyBar::SyncActiveLayer(const Layer* active) {
 
     label_opacity_val_->setText(QString("%1%").arg(static_cast<int>(active->Opacity() * 100)));
 
-    combo_blend_->blockSignals(true);
-    combo_blend_->setCurrentIndex(static_cast<int>(active->Mode()));
-    combo_blend_->blockSignals(false);
+    SyncBlendCombo(*active);
 
     check_clipping_->blockSignals(true);
     check_clipping_->setChecked(active->IsClippingGroup());
@@ -243,7 +263,7 @@ void LayerPropertyBar::SyncActiveLayer(const Layer* active) {
 }
 
 void LayerPropertyBar::OnBlendIndexChanged(int index) {
-    emit blendModeChanged(index);
+    emit blendModeChanged(combo_blend_->itemData(index).toInt());
 }
 
 void LayerPropertyBar::OnOpacitySliderChanged(int value) {

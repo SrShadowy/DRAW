@@ -327,14 +327,29 @@ Color32 Canvas::SampleCompositedPixel(int32_t x, int32_t y) const noexcept {
         return paper_color_;
     }
 
-    Color32 result = paper_color_;
+    return SampleScopePixel(nullptr, x, y, paper_color_);
+}
+
+Color32 Canvas::SampleScopePixel(const Layer* scope, int32_t x, int32_t y, Color32 result) const noexcept {
     for (const auto& l : layers_) {
-        if (!l || l->Type() != LayerType::Raster) {
+        if (!l || l->IsLinework() || NearestComposedFolder(*this, *l) != scope) {
+            continue;
+        }
+        const bool isolated = l->IsolatesContent();
+        if (l->Type() == LayerType::Folder && !l->ComposesApart()) {
             continue;
         }
         // F38: o que um grupo oculto esconde não entra na cor lida, e a opacidade dos grupos conta.
-        const EffectiveLayerState effective = ResolveEffectiveLayerState(*this, *l);
+        const EffectiveLayerState effective = ResolveCompositeLayerState(*this, *l);
         if (!effective.visible) {
+            continue;
+        }
+        if (l->Type() == LayerType::Folder) {
+            const Color32 content = SampleScopePixel(l.get(), x, y, Color32::Transparent());
+            if (content.a > 0) {
+                result = BlendMath::Blend(result, content, isolated ? l->Mode() : BlendMode::Normal,
+                                          isolated ? effective.opacity : 1.0f);
+            }
             continue;
         }
         Color32 p = l->Grid().GetPixel(x, y);

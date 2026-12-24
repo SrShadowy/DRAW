@@ -47,26 +47,8 @@ const Layer* FindClippingBaseLayer(const Canvas& canvas, size_t layer_idx) noexc
     return nullptr;
 }
 
-// Uma pasta com contorno aparece na pilha como UMA referência com o conteúdo já composto e
-// contornado; as camadas de dentro não entram duas vezes.
-bool HasOutlinedFolderAncestor(const Canvas& canvas, const Layer& layer) noexcept {
-    int parent_id = layer.ParentFolderId();
-    for (int depth = 0; depth < kMaxFolderDepth && parent_id != 0; ++depth) {
-        const Layer* parent = canvas.FindLayerById(parent_id);
-        if (!parent) {
-            break;
-        }
-        if (parent->HasBorder()) {
-            return true;
-        }
-        parent_id = parent->ParentFolderId();
-    }
-    return false;
-}
-
-
 // Referência de uma camada de pixels. Usada tanto pela pilha normal quanto pela composição do
-// conteúdo de uma pasta com contorno — nesse caso o chamador não aplica o "pulo" de pasta contornada.
+// conteúdo de uma pasta com contorno.
 bool MakeUnclippedLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t layer_idx,
                            const Layer& layer, const LayerFilter* accept, TileRef& out) noexcept {
     if (!layer.IsVisible()) {
@@ -77,7 +59,7 @@ bool MakeUnclippedLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t 
     }
     // F38: visibilidade e opacidade valem pela cadeia inteira de pastas, resolvida uma vez por
     // camada, antes do laço de pixel. Camada na raiz não percorre nada.
-    const EffectiveLayerState effective = ResolveEffectiveLayerState(canvas, layer);
+    const EffectiveLayerState effective = ResolveCompositeLayerState(canvas, layer);
     if (!effective.visible || effective.opacity <= 0.0f) {
         return false;
     }
@@ -125,46 +107,6 @@ bool MakeLeafLayerRef(const Canvas& canvas, int32_t tx, int32_t ty, size_t layer
 }
 
 } // namespace RendererDetail
-
-using RendererDetail::FindClippingBaseLayer;
-using RendererDetail::HasOutlinedFolderAncestor;
-using RendererDetail::MakeLeafLayerRef;
-
-void Renderer::ResolveTileLayers(const Canvas& canvas, int32_t tx, int32_t ty, std::vector<TileRef>& out_refs,
-                                 const LayerFilter* accept) {
-    out_refs.clear();
-    const size_t layer_count = canvas.LayerCount();
-
-    for (size_t l = 0; l < layer_count; ++l) {
-        const Layer* layer = canvas.GetLayer(l);
-        if (!layer || !layer->IsVisible()) {
-            continue;
-        }
-        if (layer->Type() == LayerType::Folder) {
-            // Com um filtro, a pasta só entra se o próprio chamador a aceitar: ao compor os
-            // filhos de uma pasta, o filtro exclui a pasta de fora e não há recursão infinita.
-            if (layer->HasBorder() && (!accept || (*accept)(*layer))) {
-                AddOutlinedRef(canvas, tx, ty, *layer, accept, out_refs);
-            }
-            continue;
-        }
-        // As camadas dentro de uma pasta com contorno já entram na referência sintética dela.
-        if (HasOutlinedFolderAncestor(canvas, *layer)) {
-            continue;
-        }
-        if (accept && !(*accept)(*layer)) {
-            continue;
-        }
-        if (layer->HasBorder()) {
-            AddOutlinedRef(canvas, tx, ty, *layer, accept, out_refs);
-            continue;
-        }
-
-        if (TileRef ref{}; MakeLeafLayerRef(canvas, tx, ty, l, *layer, accept, ref)) {
-            out_refs.push_back(ref);
-        }
-    }
-}
 
 Renderer::Renderer(size_t worker_count)
     : pool_(worker_count == 0 ? DefaultWorkerCount() : std::clamp<size_t>(worker_count, 1, kMaxCompositorWorkers)) {

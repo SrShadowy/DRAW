@@ -294,7 +294,7 @@ void LayerPanelWidget::OnOpacityChanged(int value) {
 
 void LayerPanelWidget::OnBlendModeChanged(int idx) {
     if (canvas_) {
-        LayerBatchActions::ApplyBlendMode(*this, *canvas_, history_, static_cast<BlendMode>(idx));
+        LayerBatchActions::ApplyBlendChoice(*this, *canvas_, history_, idx);
     }
 }
 
