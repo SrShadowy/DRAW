@@ -5,6 +5,7 @@
 #include "layer_reorder_handler.hpp"
 #include "layer_batch_actions.hpp"
 #include "layer_list_widgets.hpp"
+#include "layer_list_scroll.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
 #include "../common/ui_icons.hpp"
 #include <QApplication>
@@ -14,6 +15,7 @@
 #include <QPushButton>
 #include <QLineEdit>
 #include <QInputDialog>
+#include <algorithm>
 
 namespace Draw {
 
@@ -107,6 +109,10 @@ void LayerPanelWidget::AppendLayerItem(const LayerRowState& state, int& selected
 }
 
 void LayerPanelWidget::RefreshList() {
+    LayerListScroll scroll(*list_layers_);
+    const auto is_active = [](const LayerRowState& state) { return state.is_active; };
+    const auto shown = std::find_if(row_states_.begin(), row_states_.end(), is_active);
+    const Layer* shown_active = shown != row_states_.end() ? shown->layer : nullptr;   // só para comparar
     list_layers_->blockSignals(true);
     list_layers_->clear();
     row_states_.clear();
@@ -135,6 +141,7 @@ void LayerPanelWidget::RefreshList() {
     if (search_edit_ && !search_edit_->text().trimmed().isEmpty()) {
         OnSearchChanged(search_edit_->text());
     }
+    scroll.Restore(active != shown_active);
     SyncActiveLayerControls(canvas_->ActiveLayer());
 }
 
