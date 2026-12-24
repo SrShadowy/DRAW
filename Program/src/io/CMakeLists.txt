@@ -9,6 +9,7 @@ target_sources(draw_engine PRIVATE
     psd_channel_decoder.cpp
     psd_layer_parser.cpp
     psd_layer_features.cpp
+    blend_notes.cpp
     psd_reader.cpp
     psd_writer.cpp
     psd_layer_writer.cpp

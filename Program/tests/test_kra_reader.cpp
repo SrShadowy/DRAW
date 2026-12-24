@@ -1,10 +1,12 @@
 #include "../src/io/file_manager.hpp"
 #include "../src/io/kra_reader.hpp"
 #include "../src/io/sample16.hpp"
+#include "../src/render/renderer.hpp"
 #include "kra_fixture.hpp"
 #include <cassert>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -147,6 +149,61 @@ void TestHostileFiles() {
     assert(IsOk(up.status) && (up.report.damaged_items == Lines{"Sobe (camada)"}));
 }
 
+// Modo que o DRAW não tem abre como Normal, com aviso; pasta isolada só avisa se tiver dentro um modo
+// que faça diferença, e "passar através" nunca avisa (é como o DRAW mistura).
+void TestBlendDifferencesAreReported() {
+    std::cout << "[6] modos de mesclagem sem par e pastas isoladas..." << std::endl;
+    const Files paint = {{"proj/layers/layer1", RawTile({1, 2, 3, 255})}};
+    const auto mode = [&paint](const std::string& op) {
+        return Open(Document(kPaint + "compositeop=\"" + op + "\"/>", paint));
+    };
+    assert(mode("linear_dodge").canvas.GetLayer(0)->Mode() == BlendMode::Luminosity);
+    const Opened luminize = mode("luminize");   // só o brilho; abria como Adição
+    assert(luminize.canvas.GetLayer(0)->Mode() == BlendMode::Normal);
+    assert((luminize.report.changed_items == Lines{"Tinta (modo Luminosidade, abriu como Normal)"}));
+
+    const auto group = [&paint](const std::string& attributes, const std::string& inner_op) {
+        return Open(Document("<layer name=\"G\" nodetype=\"grouplayer\" " + attributes + "><layers>" + kPaint +
+                             "compositeop=\"" + inner_op + "\"/></layers></layer>", paint)).report.changed_items;
+    };
+    assert(group("compositeop=\"normal\"", "normal").empty());
+    assert(group("compositeop=\"normal\" passthrough=\"1\"", "multiply").empty());
+    assert(group("compositeop=\"normal\"", "multiply").size() == 1);
+    assert((group("compositeop=\"screen\"", "normal") == Lines{"G (modo de mesclagem da pasta)"}));
+}
+
+// Arquivo gravado pelo Krita 6.0.5, com máscara de transparência; os valores são os da imagem que ele
+// mesmo compôs. O resto do teste monta os arquivos à mão e poderia repetir um engano do leitor.
+void TestRealKritaFile() {
+    std::cout << "[7] arquivo gravado pelo Krita..." << std::endl;
+    Canvas canvas;
+    DrawLoadReport report;
+    const std::string path = std::string(DRAW_TEST_GOLDEN_DIR) + "/krita_real.kra";
+    assert(IsOk(KraReader::LoadFromFile(path, canvas, &report)));
+    assert(report.damaged_items.empty() && report.unsupported_items.empty());
+    assert(report.changed_items.size() == 2);   // o modo sem par e a pasta isolada (as duas ocultas)
+
+    constexpr int32_t kSide = 64;
+    constexpr int kTolerance = 1;
+    assert(canvas.Width() == kSide && canvas.Height() == kSide);
+    std::vector<uint8_t> pixels(static_cast<size_t>(kSide * kSide * 4));
+    TileSurface target{pixels.data(), kSide * 4, kSide, kSide, false};
+    Renderer renderer(1);
+    renderer.CompositeRect(canvas, target, RectI(0, 0, kSide, kSide));
+    struct Sample { int32_t x, y; int rgb[3]; };
+    for (const Sample& s : {Sample{0, 0, {0, 255, 0}},
+                            Sample{10, 20, {51, 216, 143}},
+                            Sample{30, 5, {125, 168, 238}},
+                            Sample{45, 60, {230, 187, 240}},
+                            Sample{55, 33, {228, 42, 234}},
+                            Sample{63, 63, {253, 32, 119}}}) {
+        const uint8_t* px = &pixels[static_cast<size_t>((s.y * kSide + s.x) * 4)];
+        for (int c = 0; c < 3; ++c) {
+            assert(std::abs(px[c] - s.rgb[c]) <= kTolerance);
+        }
+    }
+}
+
 } // namespace
 
 int main(int, char**) {
@@ -228,5 +285,7 @@ int main(int, char**) {
     TestDefaultPixelClipAndMask();
     TestDamageIsReported();
     TestHostileFiles();
+    TestBlendDifferencesAreReported();
+    TestRealKritaFile();
     return 0;
 }

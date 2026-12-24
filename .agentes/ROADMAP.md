@@ -823,8 +823,7 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
   mapear parâmetros sem documentação aberta.
 - [ ] **F24 (PSD, entregue):** PSB (versão 2) é recusado como versão não suportada; recorte em cima
   de pasta (o "Sylvanas" fica com erro médio 1,8); efeitos de camada e camadas de ajuste não existem
-  (desde 2026-12-24 avisa ao abrir, como dos canais ilegíveis); modo de mesclagem sem par abre como
-  Normal sem aviso; o gravador não grava 16 bits, efeitos nem a cor do papel.
+  (desde 2026-12-24 avisa ao abrir, como dos canais ilegíveis e dos modos de mesclagem sem par); o gravador não grava 16 bits, efeitos nem a cor do papel.
 - [ ] **F34 (entregue), extras opcionais:** desenhar o ícone no mini-canvas do editor e a
   preferência "ao lado / no lugar" da amostra; atalhos de teclado "Favorito 1..N" (o registry da
   F12 não tem ação por posição). O conflito de atalho entre pincel e programa foi corrigido em
@@ -832,15 +831,23 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [ ] **F39 (entregue):** o pico de memória de um gesto grande em várias camadas não foi medido;
   Windows/Wine não rodado.
 - [ ] **F46 (`.kra`, entregue; leitura de arquivos reais corrigida em 2026-12-24, ver `done.md`):**
-  conferir com um arquivo real que tenha máscara de transparência; modo de mesclagem sem par abre como
-  Normal sem aviso; mistura em luz linear não existe no DRAW.
+  mistura em luz linear não existe no DRAW. A máscara de transparência foi conferida contra o Krita 6
+  em 2026-12-24 (0 de diferença).
+- [ ] **Pasta isolada e pasta com modo de mesclagem** (medido em 2026-12-24): o compositor sempre
+  mistura as camadas de dentro direto com o que está embaixo ("passar através") e ignora o modo da
+  pasta. No Krita a pasta nasce isolada, e no Photoshop pode ser: com Multiplicar dentro, o erro médio
+  contra o Krita é 57 de 255; em 21 arquivos reais, 3 têm o caso. Hoje só avisa ao abrir. Fazer de
+  verdade mexe no compositor (CPU e placa), no `.draw`, na sala e no gravador de `.psd`.
+- [ ] **Modos de mesclagem que faltam** (só avisa ao abrir): Saturação, Luminosidade, Exclusão, Luz
+  brilhante, Luz do pino, Mistura sólida, Subtrair, Dividir, Cor mais clara/escura, Dissolver.
 - [ ] **F51 e F63 (entregues):** conferir no Wine.
 - [x] **F8**: editar 1 nó com área suja ampla (2026-12-23, ver `done.md`, "Liquify, Linework e setas"):
   linha de 40 px, ~177 → ~20 ms com a folha 4096² à vista. Cachear as amostras por traço não foi feito;
   só voltar se medir que a amostragem pesa.
 - [ ] **F8**: Eraser por segmento, mover/transformar Linework.
 - [ ] **F12**: atalhos fixos do canvas fora do registry (Espaço para pan etc.).
-- [ ] **F23**: teste de sala (coop) de ponta a ponta para o balde.
+- [x] **F23**: teste de sala (coop) de ponta a ponta para o balde: já existe em `CoopE2EUi` (balde do
+  convidado chega ao anfitrião e desfaz nos dois); conferido em 2026-12-24.
 - [ ] **Ctrl+T e Mover** (achados na análise da F39 em 2026-12-12; os três primeiros foram
   corrigidos, ver `done.md`). Sobra:
   - [x] a **umidade** ficava fora do item de desfazer do Mover (corrigido em 2026-12-24, `done.md`);

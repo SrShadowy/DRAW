@@ -41,6 +41,9 @@
   faz (camada vetorial, de ajuste ou de preenchimento, efeitos e estilos de camada). O resto abre.
 - No `.kra`, "herdar alfa" vira camada de recorte e cores em luz linear (o padrão do Krita em 16 bits)
   são convertidas para sRGB; transparências suaves podem ficar um pouco mais escuras que no Krita.
+- Um terceiro aviso lista o que abriu mas aparece diferente: camada com modo de mesclagem que o DRAW
+  não tem (abre como Normal), pasta com modo próprio e pasta isolada com modos especiais dentro (o
+  DRAW mistura toda pasta como "passar através").
 
 Detalhes binários em [`specs/03_SAI2_BINARY_FORMAT.md`](../specs/03_SAI2_BINARY_FORMAT.md) e
 [`specs/04_SAI1_LEGACY_FORMAT.md`](../specs/04_SAI1_LEGACY_FORMAT.md).

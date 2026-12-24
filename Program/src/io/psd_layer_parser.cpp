@@ -16,28 +16,6 @@ constexpr double kPsdDefaultDpi = 300;
 constexpr size_t kIndexedPaletteEntries = 256;
 constexpr Color32 kPsdMaskHidden(0, 0, 0, kPsdMaxAlpha);
 
-BlendMode MapPsdBlendMode(const uint8_t key[4]) noexcept {
-    if (PsdTagEquals(key, "mul ")) return BlendMode::Multiply;
-    if (PsdTagEquals(key, "scrn")) return BlendMode::Screen;
-    if (PsdTagEquals(key, "over")) return BlendMode::Overlay;
-    if (PsdTagEquals(key, "dark")) return BlendMode::Darken;
-    if (PsdTagEquals(key, "lite")) return BlendMode::Lighten;
-    if (PsdTagEquals(key, "div ")) return BlendMode::ColorDodge;
-    if (PsdTagEquals(key, "idiv")) return BlendMode::ColorBurn;
-    if (PsdTagEquals(key, "hLit")) return BlendMode::HardLight;
-    if (PsdTagEquals(key, "sLit")) return BlendMode::SoftLight;
-    if (PsdTagEquals(key, "diff")) return BlendMode::Difference;
-    if (PsdTagEquals(key, "colr")) return BlendMode::Color;
-    // O `Luminosity` do DRAW é Adição (d + s): é a Subexposição linear ("lddg") do Photoshop. A
-    // Luminosidade do Photoshop ("lumi") troca só o brilho e não tem par aqui; somar estouraria a
-    // camada, então ela abre como Normal (cai no fim).
-    if (PsdTagEquals(key, "lddg")) return BlendMode::Luminosity;
-    if (PsdTagEquals(key, "lbrn")) return BlendMode::Shade;
-    if (PsdTagEquals(key, "lLit")) return BlendMode::LinearLight;
-    if (PsdTagEquals(key, "hue ")) return BlendMode::Hue;
-    return BlendMode::Normal;
-}
-
 void ParseAdditionalLayerInfo(BigEndianCursor& extra, PsdLayerRecord& rec) {
     while (extra.Remaining() >= 12) {
         uint8_t sig[4]{};
@@ -66,7 +44,12 @@ void ParseAdditionalLayerInfo(BigEndianCursor& extra, PsdLayerRecord& rec) {
                 }
             }
         } else if ((PsdTagEquals(key, "lsct") || PsdTagEquals(key, "lsdk")) && len >= 4) {
-            block.U32(rec.section_type);
+            uint8_t folder_sig[4]{};
+            uint8_t folder_key[4]{};
+            if (block.U32(rec.section_type) && block.Bytes(folder_sig, 4) && PsdTagEquals(folder_sig, "8BIM")
+                && block.Bytes(folder_key, 4)) {
+                rec.blend_key.assign(folder_key, folder_key + 4);   // o modo que vale para a pasta
+            }
         } else if (PsdTagEquals(key, "iOpa") && len >= 1) {
             block.U8(rec.fill_opacity);
         } else if (const char* feature = PsdUnsupportedFeature(key, block)) {
@@ -94,6 +77,29 @@ void ParseAdditionalLayerInfo(BigEndianCursor& extra, PsdLayerRecord& rec) {
 }
 
 } // namespace
+
+std::optional<BlendMode> MapPsdBlendMode(std::string_view key) noexcept {
+    if (key == "norm" || key == "pass") return BlendMode::Normal;
+    if (key == "mul ") return BlendMode::Multiply;
+    if (key == "scrn") return BlendMode::Screen;
+    if (key == "over") return BlendMode::Overlay;
+    if (key == "dark") return BlendMode::Darken;
+    if (key == "lite") return BlendMode::Lighten;
+    if (key == "div ") return BlendMode::ColorDodge;
+    if (key == "idiv") return BlendMode::ColorBurn;
+    if (key == "hLit") return BlendMode::HardLight;
+    if (key == "sLit") return BlendMode::SoftLight;
+    if (key == "diff") return BlendMode::Difference;
+    if (key == "colr") return BlendMode::Color;
+    // O `Luminosity` do DRAW é Adição (d + s): é a Subexposição linear ("lddg") do Photoshop. A
+    // Luminosidade do Photoshop ("lum ") troca só o brilho e não tem par aqui; somar estouraria a
+    // camada, então ela abre como Normal, com aviso.
+    if (key == "lddg") return BlendMode::Luminosity;
+    if (key == "lbrn") return BlendMode::Shade;
+    if (key == "lLit") return BlendMode::LinearLight;
+    if (key == "hue ") return BlendMode::Hue;
+    return std::nullopt;
+}
 
 bool PsdTagEquals(const uint8_t tag[4], const char* lit) noexcept {
     return std::memcmp(tag, lit, 4) == 0;
@@ -161,7 +167,7 @@ bool ParsePsdLayerRecord(BigEndianCursor& cur, PsdLayerRecord& rec) {
         || !cur.U32(extra_len) || extra_len > cur.Remaining()) {
         return false;
     }
-    rec.blend_mode = MapPsdBlendMode(blend_key);
+    rec.blend_key.assign(blend_key, blend_key + 4);
     rec.clipping = (clipping != 0);
     rec.visible = (flags & kPsdFlagHidden) == 0;
     rec.lock_transparency = (flags & kPsdFlagTransparencyProtected) != 0;

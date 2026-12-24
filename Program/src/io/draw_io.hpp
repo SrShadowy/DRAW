@@ -18,6 +18,8 @@ struct DrawLoadReport {
     std::vector<std::string> unsupported_items;
     // O que o DRAW abriria mas estava ilegível no arquivo (.kra e .psd), por exemplo "Rosto (máscara)".
     std::vector<std::string> damaged_items;
+    // O que abriu, mas aparece diferente do original (.kra e .psd): modos de mesclagem sem par.
+    std::vector<std::string> changed_items;
 };
 
 // Serializador e Desserializador de alta performance do formato nativo .draw

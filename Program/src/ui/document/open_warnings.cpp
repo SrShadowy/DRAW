@@ -84,12 +84,31 @@ void WarnAboutUnsupportedItems(QWidget& window, const QString& path,
     });
 }
 
+// O que abriu, mas aparece diferente: modos de mesclagem que o DRAW não tem.
+void WarnAboutChangedItems(QWidget& window, const QString& path, const std::vector<std::string>& items) {
+    if (items.empty()) {
+        return;
+    }
+    QPointer<QWidget> guard(&window);
+    const QString message = QString(
+        "O arquivo abriu, mas as cores podem aparecer diferentes do original nestes itens, "
+        "porque o DRAW não tem o mesmo tipo de mesclagem:\n\n%1\n\n"
+        "Para guardar o original como está, use \"Salvar como\" com outro nome.\n\n%2")
+        .arg(BulletList(items), path);
+    QTimer::singleShot(0, &window, [guard, message]() {
+        if (guard) {
+            QMessageBox::warning(guard, "Mesclagem diferente do original", message);
+        }
+    });
+}
+
 } // namespace
 
 void WarnAboutOpenedFile(QWidget& window, const QString& path, const DrawLoadReport& report) {
     WarnAboutDamagedTiles(window, path, report.dropped_tiles);
     WarnAboutDamagedItems(window, path, report.damaged_items);
     WarnAboutUnsupportedItems(window, path, report.unsupported_items);
+    WarnAboutChangedItems(window, path, report.changed_items);
 }
 
 } // namespace Draw

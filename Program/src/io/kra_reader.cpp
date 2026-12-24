@@ -1,4 +1,5 @@
 #include "kra_reader.hpp"
+#include "blend_notes.hpp"
 #include "icc_linear.hpp"
 #include "kra_node_labels.hpp"
 #include "kra_tile_decoder.hpp"
@@ -9,6 +10,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <utility>
 #include <string_view>
@@ -28,7 +30,10 @@ bool InheritsAlpha(const KraNode& node) {
     return !flags.empty() && flags.back() == '0';
 }
 
-BlendMode MapKraBlendMode(std::string_view op) noexcept {
+// nullopt = o DRAW não tem o modo. Os pares foram conferidos contra a imagem que o Krita 6 compõe
+// (2026-12-24): "luminize" troca só o brilho, não é a Adição daqui (`Luminosity`).
+std::optional<BlendMode> MapKraBlendMode(std::string_view op) noexcept {
+    if (op == "normal") return BlendMode::Normal;
     if (op == "multiply") return BlendMode::Multiply;
     if (op == "screen") return BlendMode::Screen;
     if (op == "overlay") return BlendMode::Overlay;
@@ -40,11 +45,11 @@ BlendMode MapKraBlendMode(std::string_view op) noexcept {
     if (op == "soft_light" || op == "soft_light_svg") return BlendMode::SoftLight;
     if (op == "diff") return BlendMode::Difference;
     if (op == "color") return BlendMode::Color;
-    if (op == "luminize" || op == "addition" || op == "add") return BlendMode::Luminosity;
+    if (op == "add" || op == "linear_dodge") return BlendMode::Luminosity;
     if (op == "linear_burn") return BlendMode::Shade;
     if (op == "linear light") return BlendMode::LinearLight;
     if (op == "hue") return BlendMode::Hue;
-    return BlendMode::Normal;
+    return std::nullopt;
 }
 
 const ZipEntry* FindKraLayerEntry(const ZipArchive& zip,
@@ -166,6 +171,16 @@ void ImportKraMasks(const KraNode& masks, const ZipArchive& zip, const std::stri
     }
 }
 
+// O modo da camada; o que não tem par abre como Normal e entra no aviso.
+BlendMode ImportedBlendMode(const KraNode& node, const std::string& layer_name, DrawLoadReport* report) {
+    const std::string op = AttrStr(node, "compositeop", "normal");
+    const std::optional<BlendMode> mode = MapKraBlendMode(op);
+    if (!mode && report != nullptr) {
+        NoteMissingBlendMode(layer_name, op, *report);
+    }
+    return mode.value_or(BlendMode::Normal);
+}
+
 void ImportKraLayersBottomToTop(const KraNode& layers_node,
                                 const ZipArchive& zip,
                                 const std::string& doc_name,
@@ -173,6 +188,7 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
                                 bool styles_active,
                                 int parent_folder_id,
                                 Canvas& canvas,
+                                std::vector<int>& isolated_folders,
                                 DrawLoadReport* report) {
     for (auto it = layers_node.children.rbegin(); it != layers_node.children.rend(); ++it) {
         const KraNode& node = *it;
@@ -182,7 +198,7 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
         if (nodetype == "grouplayer") {
             const int folder_id = canvas.NextLayerId();
             if (const KraNode* child_layers = FindChildByTag(node, "layers")) {
-                ImportKraLayersBottomToTop(*child_layers, zip, doc_name, doc_cs, styles_active, folder_id, canvas, report);
+                ImportKraLayersBottomToTop(*child_layers, zip, doc_name, doc_cs, styles_active, folder_id, canvas, isolated_folders, report);
             }
             auto folder = std::make_shared<Layer>(AttrStr(node, "name", "Pasta"), LayerType::Folder);
             folder->SetId(folder_id);
@@ -191,8 +207,16 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
             folder->SetVisible(AttrInt(node, "visible", 1) != 0);
             folder->SetLocked(AttrInt(node, "locked", 0) != 0);
             folder->SetCollapsed(AttrInt(node, "collapsed", 0) != 0);
-            folder->SetBlendMode(MapKraBlendMode(AttrStr(node, "compositeop", "normal")));
+            const std::string folder_op = AttrStr(node, "compositeop", "normal");
+            folder->SetBlendMode(MapKraBlendMode(folder_op).value_or(BlendMode::Normal));
             canvas.InsertLayer(canvas.LayerCount(), folder);
+            if (AttrInt(node, "passthrough", 0) == 0) {   // "passar através" é como o DRAW mistura
+                if (folder_op == "normal") {
+                    isolated_folders.push_back(folder_id);
+                } else if (report != nullptr) {
+                    NoteFolderBlendMode(folder->Name(), *report);
+                }
+            }
             NoteStyle(node, styles_active, report);
             continue;
         }
@@ -210,7 +234,7 @@ void ImportKraLayersBottomToTop(const KraNode& layers_node,
         layer->SetLocked(AttrInt(node, "locked", 0) != 0);
         layer->SetLockTransparency(AttrInt(node, "alphalock", 0) != 0);
         layer->SetClippingGroup(InheritsAlpha(node));
-        layer->SetBlendMode(MapKraBlendMode(AttrStr(node, "compositeop", "normal")));
+        layer->SetBlendMode(ImportedBlendMode(node, layer->Name(), report));
 
         const std::string cs_name = AttrStr(node, "colorspacename");
         const KraColorSpace layer_cs = cs_name.empty() ? doc_cs : ParseKraColorSpace(cs_name);
@@ -289,7 +313,12 @@ Status KraReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas,
     out_canvas.ClearLayers();
 
     if (const KraNode* layers_node = FindChildByTag(*image_node, "layers")) {
-        ImportKraLayersBottomToTop(*layers_node, zip, doc_name, doc_cs, HasActiveStyles(zip), 0, out_canvas, report);
+        std::vector<int> isolated_folders;
+        ImportKraLayersBottomToTop(*layers_node, zip, doc_name, doc_cs, HasActiveStyles(zip), 0, out_canvas,
+                                   isolated_folders, report);
+        if (report != nullptr) {
+            NoteIsolatedFolders(out_canvas, isolated_folders, *report);
+        }
     }
     if (out_canvas.LayerCount() == 0) {
         out_canvas.AddLayer("Camada 1");

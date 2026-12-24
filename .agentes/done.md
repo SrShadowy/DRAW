@@ -1024,6 +1024,16 @@ teto (antes, leitura fora da memória e estouro de pilha). Rodado com AddressSan
 Testes: `KraReader`, `PsdReader`, `RecentFilesUi` [4] (os avisos na janela), `CoopResize` [5] (`.kra` → sala → pintar →
 `.draw`). `tests/kra_fixture.hpp` monta o formato verdadeiro.
 
+**Modos de mesclagem conferidos contra o Krita (2026-12-24).** 34 arquivos gerados pelo Krita 6.0.5
+(um por modo, máscara e pastas), cada um comparado com todos os modos do DRAW. `luminize` abria como
+Adição (erro médio 94) e é só o brilho, sem par aqui; `linear_dodge` caía em Normal (84) e é a Adição
+(3,0; o resto é a opacidade antes do corte, como no SAI). A máscara de transparência bate em todos os
+pixels. O que não tem par (modo, pasta com modo próprio, pasta isolada com modos dentro) passou a ser
+avisado, também no `.psd` (`io/blend_notes`; o modo da pasta vem do bloco `lsct`). Gabarito gravado
+pelo Krita na suíte: `tests/golden/krita_real.kra`. Testes: `KraReader` [6] e [7], `PsdReader`,
+`RecentFilesUi` [4]. Gerar outros: `kritarunner -s <script>` com `QT_QPA_PLATFORM=offscreen`, sem
+`DISPLAY`/`WAYLAND_DISPLAY`, dentro de `dbus-run-session`, e `HOME`/`XDG_*` numa pasta temporária.
+
 ## F47 — Digitar o valor nos sliders do pincel (2026-12-13)
 
 `SliderValueEdit` (`ui/tool_panels/slider_value_edit.*`): caixa de 58 px no lugar do rótulo, em

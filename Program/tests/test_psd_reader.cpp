@@ -358,14 +358,14 @@ void TestSixteenBitLayersFromLr16() {
     assert(SameRgb(canvas.GetLayer(0)->Grid().GetPixel(1, 1), 10, 220, 130));
 }
 
-// "lddg" (Subexposição linear) é a Adição do DRAW; "lumi" (Luminosidade) não tem par e abre Normal.
+// "lddg" (Subexposição linear) é a Adição do DRAW; "lum " (Luminosidade) não tem par e abre Normal.
 void TestBlendKeysLinearDodgeAndLuminosity() {
     SingleLayerPsd add;
     add.blend_key = "lddg";
     assert(LoadPsdBytes(BuildSingleLayerPsd(add), "draw_test_psd_lddg.psd").GetLayer(0)->Mode()
            == BlendMode::Luminosity);
     SingleLayerPsd lumi;
-    lumi.blend_key = "lumi";
+    lumi.blend_key = "lum ";
     assert(LoadPsdBytes(BuildSingleLayerPsd(lumi), "draw_test_psd_lumi.psd").GetLayer(0)->Mode()
            == BlendMode::Normal);
     SingleLayerPsd hue;
@@ -455,6 +455,32 @@ void TestReportsWhatIsMissing() {
     assert(feature("lfx2", "masterFXSwitchbool\0 enabbool\1"s).empty());   // olho dos efeitos fechado
     assert(feature("lfx2", "masterFXSwitchbool\1 enabbool\0"s).empty());
 }
+
+// Modo que o DRAW não tem abre como Normal e pasta com mesclagem própria mistura diferente: os dois
+// avisam. O modo da pasta vem do bloco "lsct"; "pass" (passar através) é como o DRAW já mistura.
+void TestReportsBlendDifferences() {
+    using namespace std::string_literals;
+    using Lines = std::vector<std::string>;
+    const auto changed = [](const SingleLayerPsd& o) {
+        DrawLoadReport report;
+        LoadPsdBytes(BuildSingleLayerPsd(o), "draw_test_psd_blend.psd", &report);
+        assert(report.unsupported_items.empty() && report.damaged_items.empty());
+        return report.changed_items;
+    };
+    SingleLayerPsd layer;
+    assert(changed(layer).empty());
+    layer.blend_key = "pLit";
+    assert((changed(layer) == Lines{"Solid (modo Luz do pino, abriu como Normal)"}));
+
+    SingleLayerPsd folder;
+    folder.block_key = "lsct";
+    folder.block_data = "\0\0\0\1" "8BIMpass"s;
+    assert(changed(folder).empty());
+    folder.block_data = "\0\0\0\1" "8BIMnorm"s;
+    assert(changed(folder).empty());   // isolada, mas sem modo especial dentro: sai igual
+    folder.block_data = "\0\0\0\1" "8BIMmul "s;
+    assert((changed(folder) == Lines{"Solid (modo de mesclagem da pasta)"}));
+}
 } // namespace
 
 int main(int, char**) {
@@ -507,5 +533,6 @@ int main(int, char**) {
     TestCorruptedLayerSectionOpensMergedImage();
     TestLinearLightWithFillOpacity();
     TestReportsWhatIsMissing();
+    TestReportsBlendDifferences();
     return 0;
 }

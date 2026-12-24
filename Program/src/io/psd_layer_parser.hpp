@@ -3,7 +3,9 @@
 #include "../core/canvas/canvas.hpp"
 #include "big_endian_cursor.hpp"
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -28,7 +30,7 @@ struct PsdLayerRecord {
     int32_t bottom = 0;
     int32_t right = 0;
     std::vector<PsdChannelRef> channels;
-    BlendMode blend_mode = BlendMode::Normal;
+    std::string blend_key;       // a chave do arquivo ("norm", "pass"); a da pasta vem do "lsct"
     uint8_t opacity = kPsdMaxAlpha;
     // Opacidade de preenchimento (bloco "iOpa"). O SAI grava a opacidade da camada aqui e deixa a
     // de cima em 100%; o DRAW tem uma só, o produto das duas.
@@ -49,6 +51,8 @@ struct PsdLayerRecord {
 };
 
 [[nodiscard]] bool PsdTagEquals(const uint8_t tag[4], const char* lit) noexcept;
+// nullopt = o DRAW não tem o modo. "pass" (passar através) é o Normal de uma pasta daqui.
+[[nodiscard]] std::optional<BlendMode> MapPsdBlendMode(std::string_view key) noexcept;
 [[nodiscard]] double ParsePsdResolutionDpi(BigEndianCursor res_cur);
 [[nodiscard]] bool ParsePsdLayerRecord(BigEndianCursor& cur, PsdLayerRecord& rec);
 

@@ -1,4 +1,5 @@
 #include "psd_reader.hpp"
+#include "blend_notes.hpp"
 #include "psd_format.hpp"
 #include "mapped_file.hpp"
 #include "psd_channel_decoder.hpp"
@@ -101,6 +102,7 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
     }
 
     std::vector<LayerPtr> folder_stack;
+    std::vector<int> isolated_folders;
     for (const PsdLayerRecord& rec : records) {
         PsdDecodedChannels decoded;
         for (const PsdChannelRef& ch : rec.channels) {
@@ -137,20 +139,28 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
             folder->SetName(rec.name.empty() ? "Pasta" : rec.name);
             folder->SetOpacity(PsdEffectiveOpacity(rec));
             folder->SetVisible(rec.visible);
-            folder->SetBlendMode(rec.blend_mode);
+            folder->SetBlendMode(MapPsdBlendMode(rec.blend_key).value_or(BlendMode::Normal));
             folder->SetCollapsed(rec.section_type == kLsctClosedFolder);
             folder->SetParentFolderId(folder_stack.empty() ? 0 : folder_stack.back()->Id());
             out_canvas.InsertLayer(out_canvas.LayerCount(), folder);
+            if (rec.blend_key == "norm") {
+                isolated_folders.push_back(folder->Id());
+            } else if (rec.blend_key != "pass") {   // "passar através" é como o DRAW mistura
+                NoteFolderBlendMode(folder->Name(), report);
+            }
             continue;
         }
 
         LayerPtr layer = out_canvas.AddLayer(rec.name.empty() ? "Camada" : rec.name);
         layer->SetOpacity(PsdEffectiveOpacity(rec));
         layer->SetVisible(rec.visible);
-        layer->SetBlendMode(rec.blend_mode);
+        layer->SetBlendMode(MapPsdBlendMode(rec.blend_key).value_or(BlendMode::Normal));
         layer->SetClippingGroup(rec.clipping);
         layer->SetLockTransparency(rec.lock_transparency);
         layer->SetParentFolderId(folder_stack.empty() ? 0 : folder_stack.back()->Id());
+        if (!MapPsdBlendMode(rec.blend_key)) {
+            NoteMissingBlendMode(layer->Name(), rec.blend_key, report);
+        }
         if (rec.unsupported != nullptr) {
             report.unsupported_items.push_back(layer->Name() + " (" + rec.unsupported + ")");
         }
@@ -165,6 +175,7 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
                               static_cast<int32_t>(width), static_cast<int32_t>(height));
         }
     }
+    NoteIsolatedFolders(out_canvas, isolated_folders, report);
     return true;
 }
 

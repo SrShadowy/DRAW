@@ -180,8 +180,9 @@ void TestOpenWarnings(const QString& dir) {
     const QString path = dir + "/estragado.kra";
     KraFixture::WriteBytes(path.toStdString(), KraFixture::Document(
         "<layer name=\"Rosto\" nodetype=\"paintlayer\" filename=\"layer1\"/>"
+        "<layer name=\"Brilho\" nodetype=\"paintlayer\" filename=\"layer3\" compositeop=\"pin_light\"/>"
         "<layer name=\"Texto\" nodetype=\"shapelayer\" filename=\"layer2\"/>",
-        {{"proj/layers/layer1", {1, 2, 3}}}));
+        {{"proj/layers/layer1", {1, 2, 3}}, {"proj/layers/layer3", KraFixture::RawTile({1, 2, 3, 255})}}));
     StartMain window;
     QStringList titles;
     QString texts;
@@ -196,11 +197,11 @@ void TestOpenWarnings(const QString& dir) {
     closer.start(5);
     const bool opened = DocumentController::OpenFilePath(window, path);
     assert(opened);
-    const bool both = DrawTest::WaitFor([&]() { return titles.size() == 2; }, 5000);
-    assert(both);
+    const bool all = DrawTest::WaitFor([&]() { return titles.size() == 3; }, 5000);
+    assert(all);
     titles.sort();
-    assert((titles == QStringList{"Arquivo aberto em parte", "Arquivo danificado"}));
-    assert(texts.contains("Rosto (camada)") && texts.contains("Texto (camada vetorial)"));
+    assert((titles == QStringList{"Arquivo aberto em parte", "Arquivo danificado", "Mesclagem diferente do original"}));
+    assert(texts.contains("Rosto (camada)") && texts.contains("Brilho (modo Luz do pino") && texts.contains("Texto (camada vetorial)"));
     window.SettingsStore().ClearRecentFiles();
 }
 
