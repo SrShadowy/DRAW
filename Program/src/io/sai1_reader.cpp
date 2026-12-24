@@ -79,6 +79,12 @@ Status Sai1Reader::LoadFromFile(const std::string& filepath, Canvas& out_canvas)
         return Status::UnsupportedVersion;
     }
 
+    if (width == 0 || width > static_cast<uint32_t>(kMaxCanvasDimensionPx) 
+    || height == 0 || height > static_cast<uint32_t>(kMaxCanvasDimensionPx)) 
+    {
+        return Status::CorruptedData;
+    }
+
     // Inicializa canvas com as dimensões legadas
     out_canvas = Canvas(width, height, dpi);
 

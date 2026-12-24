@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstring>
 #include <fstream>
+#include <new>
 #include <sstream>
 #include <utility>
 #include <vector>
@@ -18,6 +19,14 @@
 namespace Draw {
 
 namespace {
+
+constexpr uint32_t kDrawMaxLayers = 4096;   // o mesmo teto da sala
+// Folga para tinta fora da folha, no documento inteiro: por camada, o dobro da folha; mais uma parte
+// fixa, para a imagem grande colada numa folha pequena.
+constexpr uint64_t kOutsideSheetsPerLayer = 2;
+constexpr uint64_t kOutsideTilesBase = 1024;
+// O documento que vem da rede ocupa no máximo isto depois de aberto.
+constexpr uint64_t kMaxBufferDocumentBytes = 4ull << 30;
 
 constexpr uint8_t kDrawFlagVisible = 0x01;
 constexpr uint8_t kDrawFlagLocked = 0x02;
@@ -119,7 +128,7 @@ void WriteLayerRecord(std::ostream& file, const Layer& layer) {
 }
 
 Status ReadLayerRecord(std::istream& file, uint32_t layer_index, Canvas& out_canvas,
-                       uint32_t& dropped) {
+                       TileReadBudget& budget) {
     DrawLayerHeader layer_hdr{};
     file.read(reinterpret_cast<char*>(&layer_hdr), sizeof(DrawLayerHeader));
     if (!file.good()) {
@@ -164,12 +173,12 @@ Status ReadLayerRecord(std::istream& file, uint32_t layer_index, Canvas& out_can
         layer->SetSubColor(sc);
     }
 
-    Status status = ReadCompressedTileGrid(file, layer->Grid(), layer_hdr.tile_count, dropped);
+    Status status = ReadCompressedTileGrid(file, layer->Grid(), layer_hdr.tile_count, budget);
     if (!IsOk(status)) {
         return status;
     }
 
-    return ReadCompressedTileGrid(file, layer->MaskGrid(), layer_hdr.mask_tile_count, dropped);
+    return ReadCompressedTileGrid(file, layer->MaskGrid(), layer_hdr.mask_tile_count, budget);
 }
 
 // Corpo unico do formato: arquivo e memoria passam pelo MESMO codigo (F14/C0), sem um segundo
@@ -224,7 +233,25 @@ Status WriteCanvas(std::ostream& file, const Canvas& canvas) {
     return file.good() ? Status::Success : Status::IOError;
 }
 
-Status ReadCanvas(std::istream& file, Canvas& out_canvas, DrawLoadReport* report) {
+bool IsPlausibleHeader(const DrawFileHeader& header) noexcept {
+    constexpr uint32_t kMinSide = static_cast<uint32_t>(kMinCanvasDimensionPx);
+    constexpr uint32_t kMaxSide = static_cast<uint32_t>(kMaxCanvasDimensionPx);
+    return header.width >= kMinSide && header.width <= kMaxSide &&
+           header.height >= kMinSide && header.height <= kMaxSide &&
+           header.layer_count <= kDrawMaxLayers;
+}
+
+TileReadBudget BudgetFor(const Canvas& canvas, uint32_t layer_count, uint64_t max_tiles) noexcept {
+    TileReadBudget budget;
+    budget.cols = (canvas.Width() + Tile::SIZE - 1) / Tile::SIZE;
+    budget.rows = (canvas.Height() + Tile::SIZE - 1) / Tile::SIZE;
+    const uint64_t sheet = static_cast<uint64_t>(budget.cols) * static_cast<uint64_t>(budget.rows);
+    budget.outside_left = kOutsideTilesBase + kOutsideSheetsPerLayer * sheet * layer_count;
+    budget.tiles_left = max_tiles;
+    return budget;
+}
+
+Status ReadCanvas(std::istream& file, Canvas& out_canvas, DrawLoadReport* report, uint64_t max_tiles) {
     DrawFileHeader header{};
     file.read(reinterpret_cast<char*>(&header), sizeof(DrawFileHeader));
     if (file.gcount() != sizeof(DrawFileHeader)) {
@@ -234,14 +261,17 @@ Status ReadCanvas(std::istream& file, Canvas& out_canvas, DrawLoadReport* report
     if (std::memcmp(header.magic, DRAW_MAGIC, 15) != 0 || header.version != DRAW_VERSION) {
         return Status::UnsupportedVersion;
     }
+    if (!IsPlausibleHeader(header)) {
+        return Status::CorruptedData;
+    }
 
     out_canvas = Canvas(header.width, header.height, header.dpi);
     out_canvas.SetPaperColor(Color32(header.paper_r, header.paper_g, header.paper_b, header.paper_a));
     out_canvas.ClearLayers();
 
-    uint32_t dropped = 0;
+    TileReadBudget budget = BudgetFor(out_canvas, header.layer_count, max_tiles);
     for (uint32_t i = 0; i < header.layer_count; ++i) {
-        const Status status = ReadLayerRecord(file, i, out_canvas, dropped);
+        const Status status = ReadLayerRecord(file, i, out_canvas, budget);
         if (!IsOk(status)) {
             return status;
         }
@@ -252,7 +282,7 @@ Status ReadCanvas(std::istream& file, Canvas& out_canvas, DrawLoadReport* report
     if (!IsOk(linework_status)) {
         return linework_status;
     }
-    const Status wet_status = ReadWetChunk(file, out_canvas);
+    const Status wet_status = ReadWetChunk(file, out_canvas, budget);
     if (!IsOk(wet_status)) {
         return wet_status;
     }
@@ -272,7 +302,7 @@ Status ReadCanvas(std::istream& file, Canvas& out_canvas, DrawLoadReport* report
         out_canvas.SetActiveLayerIndex(header.active_layer);
     }
     if (report) {
-        report->dropped_tiles = dropped;
+        report->dropped_tiles = budget.dropped;
     }
     return Status::Success;
 }
@@ -297,7 +327,11 @@ Status DrawIO::Load(const std::string& filepath, Canvas& out_canvas, DrawLoadRep
     if (!file.is_open()) {
         return Status::IOError;
     }
-    return ReadCanvas(file, out_canvas, report);
+    try {
+        return ReadCanvas(file, out_canvas, report, TileReadBudget::kUnlimited);
+    } catch (const std::bad_alloc&) {
+        return Status::CorruptedData;   // o arquivo pede mais memória do que existe
+    }
 }
 
 Status DrawIO::SaveToBuffer(const Canvas& canvas, std::vector<uint8_t>& out_bytes) {
@@ -316,8 +350,12 @@ Status DrawIO::LoadFromBuffer(const uint8_t* data, size_t size, Canvas& out_canv
     if (!data && size > 0) {
         return Status::InvalidParam;
     }
-    std::istringstream stream(std::string(reinterpret_cast<const char*>(data), size), std::ios::binary);
-    return ReadCanvas(stream, out_canvas, report);
+    try {
+        std::istringstream stream(std::string(reinterpret_cast<const char*>(data), size), std::ios::binary);
+        return ReadCanvas(stream, out_canvas, report, kMaxBufferDocumentBytes / Tile::BYTE_SIZE);
+    } catch (const std::bad_alloc&) {
+        return Status::CorruptedData;
+    }
 }
 
 } // namespace Draw

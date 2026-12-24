@@ -115,7 +115,7 @@ Status WriteWetChunk(std::ostream& file, const Canvas& canvas) {
     return file.good() ? Status::Success : Status::IOError;
 }
 
-Status ReadWetChunk(std::istream& file, Canvas& out_canvas) {
+Status ReadWetChunk(std::istream& file, Canvas& out_canvas, TileReadBudget& budget) {
     DrawWetChunkHeader hdr{};
     file.read(reinterpret_cast<char*>(&hdr), sizeof(hdr));
     const bool ours = file.gcount() == static_cast<std::streamsize>(sizeof(hdr)) &&
@@ -129,7 +129,7 @@ Status ReadWetChunk(std::istream& file, Canvas& out_canvas) {
         return Status::CorruptedData;
     }
     out_canvas.SetWetClock(hdr.wet_clock);
-    uint32_t dropped = 0;   // ladrilho de umidade ilegível só seca aquele pedaço: não avisa
+    const uint32_t dropped_before = budget.dropped;
     for (uint32_t i = 0; i < hdr.layer_count; ++i) {
         DrawWetLayerHeader layer_hdr{};
         file.read(reinterpret_cast<char*>(&layer_hdr), sizeof(layer_hdr));
@@ -139,12 +139,13 @@ Status ReadWetChunk(std::istream& file, Canvas& out_canvas) {
         Layer* layer = out_canvas.FindLayerById(layer_hdr.layer_id);
         SparseGrid discard;
         SparseGrid& target = layer ? layer->WetGrid() : discard;
-        const Status status = ReadCompressedTileGrid(file, target, layer_hdr.tile_count, dropped);
+        const Status status = ReadCompressedTileGrid(file, target, layer_hdr.tile_count, budget);
         if (!IsOk(status)) {
             return status;
         }
         target.PruneEmptyTiles();
     }
+    budget.dropped = dropped_before;   // ladrilho de umidade perdido só seca aquele pedaço: não avisa
     return Status::Success;
 }
 

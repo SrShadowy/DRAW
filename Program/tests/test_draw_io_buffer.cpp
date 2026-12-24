@@ -4,6 +4,11 @@
 
 #include "linework_io_fixture.hpp"
 
+#include "../src/io/draw_format.hpp"
+
+#include <cstddef>
+#include <cstring>
+
 using namespace Draw;
 using namespace LineworkIoFixture;
 
@@ -207,6 +212,55 @@ static void TestDamagedTileIsReported() {
     assert(via_manager.dropped_tiles == 1);
 }
 
+// Tinta que o Mover empurrou para fora volta inteira; o arquivo exagerado perde só o excesso.
+static void TestInkOutsideTheSheet() {
+    std::cout << "[Teste 7] Tinta fora da folha: guardada, com limite..." << std::endl;
+    constexpr int kSide = 256;             // folha de um ladrilho
+    constexpr int kFarTiles = 1500;        // passa da folga de uma folha deste tamanho
+    const Color32 ink(10, 20, 30, 255);
+
+    Canvas moved(kSide, kSide, 300.0);
+    moved.ActiveLayer()->Grid().SetPixel(5, 5, ink);
+    moved.ActiveLayer()->Grid().SetPixel(-10, 5, ink);
+    moved.ActiveLayer()->Grid().SetPixel(5, kSide * 3, ink);
+    std::vector<uint8_t> bytes;
+    assert(IsOk(DrawIO::SaveToBuffer(moved, bytes)));
+    Canvas loaded(1, 1);
+    DrawLoadReport report;
+    assert(IsOk(DrawIO::LoadFromBuffer(bytes.data(), bytes.size(), loaded, &report)));
+    assert(report.dropped_tiles == 0);
+    assert(SameGrid(moved.ActiveLayer()->Grid(), loaded.ActiveLayer()->Grid()));
+
+    Canvas hostile(kSide, kSide, 300.0);
+    for (int i = 0; i < kFarTiles; ++i) {
+        hostile.ActiveLayer()->Grid().SetPixel(kSide * (1000 + i), 0, ink);
+    }
+    hostile.ActiveLayer()->Grid().SetPixel(5, 5, ink);
+    assert(IsOk(DrawIO::SaveToBuffer(hostile, bytes)));
+    assert(IsOk(DrawIO::LoadFromBuffer(bytes.data(), bytes.size(), loaded, &report)));
+    const size_t kept = loaded.ActiveLayer()->Grid().ActiveTileCount();
+    std::cout << "  " << bytes.size() / 1024 << " KB, " << kept << " ladrilhos guardados, "
+              << report.dropped_tiles << " descartados" << std::endl;
+    assert(report.dropped_tiles > 0 && kept + report.dropped_tiles == kFarTiles + 1);
+    assert(loaded.ActiveLayer()->Grid().GetPixel(5, 5) == ink);   // dentro da folha nunca sai
+}
+
+static void TestImpossibleHeadersAreRejected() {
+    std::cout << "[Teste 8] Cabecalho com folha ou camadas impossiveis..." << std::endl;
+    std::vector<uint8_t> good;
+    assert(IsOk(DrawIO::SaveToBuffer(Canvas(64, 64, 300.0), good)));
+    const auto rejects = [&good](size_t offset, uint32_t value) {
+        std::vector<uint8_t> bad = good;
+        std::memcpy(bad.data() + offset, &value, sizeof(value));
+        Canvas out(1, 1);
+        return DrawIO::LoadFromBuffer(bad.data(), bad.size(), out) == Status::CorruptedData;
+    };
+    assert(rejects(offsetof(DrawFileHeader, width), 0));
+    assert(rejects(offsetof(DrawFileHeader, width), kMaxCanvasDimensionPx + 1));
+    assert(rejects(offsetof(DrawFileHeader, height), 4000000000u));
+    assert(rejects(offsetof(DrawFileHeader, layer_count), 4000000000u));
+}
+
 int main(int, char**) {
     TestBufferMatchesFileBytes();
     TestRoundTripFromBuffer();
@@ -214,6 +268,8 @@ int main(int, char**) {
     TestTruncatedBuffersAreRejected();
     TestCorruptedBuffersDoNotCrash();
     TestDamagedTileIsReported();
+    TestInkOutsideTheSheet();
+    TestImpossibleHeadersAreRejected();
     Cleanup();
     std::cout << "DrawIOBuffer: todos os testes passaram." << std::endl;
     return 0;

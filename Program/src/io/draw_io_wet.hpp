@@ -2,6 +2,7 @@
 
 #include <istream>
 #include <ostream>
+#include "draw_io_tiles.hpp"
 #include "../core/canvas/canvas.hpp"
 
 namespace Draw {
@@ -16,6 +17,6 @@ namespace Draw {
 [[nodiscard]] Status WriteWetChunk(std::ostream& file, const Canvas& canvas);
 // Apêndice vazio para um efeito novo escrito depois dele (ex.: contorno de grupo).
 [[nodiscard]] Status WriteEmptyWetChunk(std::ostream& file, const Canvas& canvas);
-[[nodiscard]] Status ReadWetChunk(std::istream& file, Canvas& out_canvas);
+[[nodiscard]] Status ReadWetChunk(std::istream& file, Canvas& out_canvas, TileReadBudget& budget);
 
 } // namespace Draw

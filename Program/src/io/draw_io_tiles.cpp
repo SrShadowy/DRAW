@@ -13,6 +13,10 @@ constexpr int kDrawZlibCompressionLevel = 6;
 constexpr uint32_t kDrawMaxCompressedTileBytes = 0x100000u;
 constexpr size_t kQtCompressHeaderBytes = 4;
 
+bool IsInsideSheet(const TileReadBudget& budget, int32_t tx, int32_t ty) noexcept {
+    return tx >= 0 && ty >= 0 && tx < budget.cols && ty < budget.rows;
+}
+
 } // namespace
 
 void WriteCompressedTileGrid(
@@ -60,9 +64,9 @@ void WriteCompressedTileGrid(
 }
 
 // Tile ilegivel NAO aborta a carga (o resto do documento e recuperavel), mas e CONTADO em
-// `dropped`: o chamador avisa o usuario em vez de abrir com pintura faltando em silencio.
+// `budget.dropped`: o chamador avisa o usuario em vez de abrir com pintura faltando em silencio.
 Status ReadCompressedTileGrid(std::istream& file, SparseGrid& grid, uint32_t tile_count,
-                              uint32_t& dropped) {
+                              TileReadBudget& budget) {
     std::vector<uint8_t> comp_buffer;
     std::vector<uint8_t> raw_buffer(Tile::BYTE_SIZE);
 
@@ -90,7 +94,7 @@ Status ReadCompressedTileGrid(std::istream& file, SparseGrid& grid, uint32_t til
             | (static_cast<uint32_t>(comp_buffer[2]) << 8)
             | static_cast<uint32_t>(comp_buffer[3]);
         if (expected_size != Tile::BYTE_SIZE) {
-            ++dropped;
+            ++budget.dropped;
             continue;
         }
 
@@ -103,9 +107,20 @@ Status ReadCompressedTileGrid(std::istream& file, SparseGrid& grid, uint32_t til
         );
 
         if (z_res != Z_OK || raw_len != Tile::BYTE_SIZE) {
-            ++dropped;
+            ++budget.dropped;
             continue;
         }
+        if (!IsInsideSheet(budget, tile_hdr.tx, tile_hdr.ty)) {
+            if (budget.outside_left == 0) {
+                ++budget.dropped;
+                continue;
+            }
+            --budget.outside_left;
+        }
+        if (budget.tiles_left == 0) {
+            return Status::CorruptedData;
+        }
+        --budget.tiles_left;
         Tile* tile = grid.GetOrCreateTile(tile_hdr.tx, tile_hdr.ty);
         std::memcpy(tile->Data(), raw_buffer.data(), Tile::BYTE_SIZE);
         tile->MarkDirty(true);

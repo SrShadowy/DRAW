@@ -1,6 +1,7 @@
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/io/atomic_file.hpp"
 #include "../src/io/draw_io.hpp"
+#include "../src/io/sai1_reader.hpp"
 #include "../src/io/sai2_reader.hpp"
 #include "../src/io/sai2_writer.hpp"
 #include "../src/io/sai2_header.hpp"
@@ -62,6 +63,47 @@ void WriteSai2TestFile(const std::string& path, int32_t width, int32_t height,
         file.write(reinterpret_cast<const char*>(chunk.body.data()),
                    static_cast<std::streamsize>(chunk.body.size()));
     }
+}
+
+struct TestTiffHeader {
+    uint16_t byte_order = 0;
+    uint16_t magic = 0;
+    uint32_t ifd_offset = 0;
+};
+
+struct TestTiffEntry {
+    uint16_t tag = 0;
+    uint16_t type = 0;
+    uint32_t count = 0;
+    uint32_t value_offset = 0;
+};
+
+void WriteSai1TestFile(const std::string& path, uint32_t width, uint32_t height) {
+    constexpr uint32_t kIfdOffset = sizeof(TestTiffHeader);
+    constexpr uint16_t kEntryCount = 3;
+    constexpr uint16_t kTagWidth = 256;
+    constexpr uint16_t kTagHeight = 257;
+    constexpr uint32_t kUnused = 0;
+    constexpr uint32_t kEntriesOffset = kIfdOffset + sizeof(uint16_t);
+    constexpr uint32_t kSoftwareOffset =
+        kEntriesOffset + kEntryCount * static_cast<uint32_t>(sizeof(TestTiffEntry));
+    constexpr char kSoftware[] = "PaintTool SAI 1.0";
+
+    std::vector<uint8_t> bytes(kSoftwareOffset + 18, 0);
+    TestTiffHeader header{Sai1Tags::MAGIC_LITTLE_ENDIAN, Sai1Tags::TIFF_VERSION, kIfdOffset};
+    std::memcpy(bytes.data(), &header, sizeof(header));
+    std::memcpy(bytes.data() + kIfdOffset, &kEntryCount, sizeof(kEntryCount));
+    const TestTiffEntry entries[] = {
+        {kTagWidth, kUnused, kUnused, width},
+        {kTagHeight, kUnused, kUnused, height},
+        {Sai1Tags::TAG_SOFTWARE, kUnused, kUnused, kSoftwareOffset},
+    };
+    std::memcpy(bytes.data() + kEntriesOffset, entries, sizeof(entries));
+    std::memcpy(bytes.data() + kSoftwareOffset, kSoftware, sizeof(kSoftware) - 1);
+
+    std::ofstream file(path, std::ios::binary);
+    assert(file.is_open());
+    file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
 }
 
 std::vector<uint8_t> TestLayerBody(int32_t tile_w, int32_t tile_h) {
@@ -249,6 +291,27 @@ void TestSai2RejectsHugeCountsAndSkipsFpixTiles(const std::string& dir_path) {
     }
 }
 
+void TestSai1RejectsInvalidDimensions(const std::string& dir_path) {
+    std::cout << "[Teste 5] Testando dimensoes invalidas no Sai1Reader..." << std::endl;
+    constexpr uint32_t kValidHeight = 32;
+    constexpr uint32_t kHugeWidth = 4000000000u;
+    Sai1Reader reader;
+
+    {
+        const std::string path = dir_path + "/sai1_zero_width.sai";
+        WriteSai1TestFile(path, 0, kValidHeight);
+        Canvas canvas(1, 1);
+        assert(reader.LoadFromFile(path, canvas) == Status::CorruptedData);
+    }
+
+    {
+        const std::string path = dir_path + "/sai1_huge_width.sai";
+        WriteSai1TestFile(path, kHugeWidth, kValidHeight);
+        Canvas canvas(1, 1);
+        assert(reader.LoadFromFile(path, canvas) == Status::CorruptedData);
+    }
+}
+
 void TestAtomicFileAndLayoutStore(const QString& dir_path) {
     std::cout << "[Teste 3] Testando AtomicFileWriter e WorkspaceLayoutStore..." << std::endl;
     const std::string target = dir_path.toStdString() + "/atomic_sample.bin";
@@ -306,6 +369,7 @@ int main(int argc, char* argv[]) {
     TestSai2RoundTrip(temp_dir.path().toStdString());
     TestAtomicFileAndLayoutStore(temp_dir.path());
     TestSai2RejectsHugeCountsAndSkipsFpixTiles(temp_dir.path().toStdString());
+    TestSai1RejectsInvalidDimensions(temp_dir.path().toStdString());
 
     std::cout << "Todos os testes de IOFormats passaram com sucesso!" << std::endl;
     return 0;
