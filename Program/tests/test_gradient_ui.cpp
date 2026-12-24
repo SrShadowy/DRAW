@@ -67,7 +67,6 @@ void TestWindow() {
     std::cout << "[1] pôr uma cor no meio e pintar: vale no canvas, um passo de desfazer" << std::endl;
     Mouse(bar, QEvent::MouseButtonPress, {bar.XForPosition(500), 10});
     Mouse(bar, QEvent::MouseButtonRelease, {bar.XForPosition(500), 10});
-    std::cout << bar.width() << " " << bar.Gradient().stops.size() << " " << bar.Selected() << " " << bar.XForPosition(500) << " " << bar.Gradient().stops[1].position << std::endl;
     assert(bar.Gradient().stops.size() == 3 && bar.Selected() == 1);
     assert(editor.PresetCombo()->currentText() == "Personalizado");
     editor.SetSelectedColor(kMiddle);

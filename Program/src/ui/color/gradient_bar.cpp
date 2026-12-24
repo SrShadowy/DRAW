@@ -135,7 +135,8 @@ void GradientBar::AddStop(int position) {
     stop.opacity = static_cast<uint8_t>(std::lround(here.opacity * kGradientOpaque));
     const auto after = std::upper_bound(gradient_.stops.begin(), gradient_.stops.end(), stop,
                                         [](const GradientStop& a, const GradientStop& b) { return a.position < b.position; });
-    selected_ = static_cast<int>(gradient_.stops.insert(after, stop) - gradient_.stops.begin());
+    selected_ = static_cast<int>(after - gradient_.stops.begin());
+    gradient_.stops.insert(after, stop);
     update();
     emit stopsChanged();
 }

@@ -1060,6 +1060,23 @@ documento antigo abre idêntico.
 
 Testes: `IsolatedFolder`, `IsolatedFolderUi`, `CoopBorder` [3], `KraReader`, `PsdReader`. Wine não rodado.
 
+## F55 — Degradê com várias cores e presets (2026-12-24)
+
+- **Motor** (`core/effects/gradient_ramp.*`): 2 a 16 paradas, cada uma com posição, opacidade e cor (própria,
+  principal ou secundária). Duas na mesma posição = troca seca. `GradientTool::Apply` recebe a rampa.
+- **Gate:** o degradê de duas cores tem os pixels de antes, byte a byte (o teste carrega a fórmula antiga).
+- **Translúcido:** com alguma parada translúcida, o degradê entra por cima da pintura (também na máscara e com
+  a transparência travada); com todas opacas, troca o que havia, como antes.
+- **Editor** (`ui/color/gradient_editor.*`, `gradient_bar.*`) nas Propriedades [Gradiente]. Sete de fábrica, até
+  64 da pessoa.
+- **Arquivo** (`io/gradient_io.*`): bloco versionado com CRC no fim do `settings.bin` (em uso + presets) e no fim
+  do `.drawbrushes` exportado. Versões anteriores ignoram o bloco nos dois. Importar não repete um degradê
+  igual e numera nome repetido.
+- **Dithering ficou de fora:** mudaria os pixels do degradê de sempre.
+- **Limites:** só linear na interface (o radial existe no motor, sem botão); exportar o pacote ainda pede ao
+  menos um pincel personalizado.
+- Testes `Gradient` (conjunto `ToolsUi`) e `GradientUi`. Conferido na janela real (offscreen). Wine não.
+
 ## F54 — Formas: linha, retângulo e elipse (2026-12-24)
 
 Ferramenta nova na barra da esquerda (`ToolId::Shape`, categoria própria; atalho em Preferências, sem tecla de

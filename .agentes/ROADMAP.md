@@ -82,7 +82,7 @@ Escopo aceito pelo usuário em 2026-12-09. Não há dependência obrigatória en
 sub-fases e gate de saída antes de começar cada uma. Pesos medidos no código em 2026-12-09
 (P < M < G): F25 M/G, F32 G; F33 é só uma ideia para o futuro.
 
-Já entregues (ver [`done.md`](done.md)): F54 (formas), F24 (PSD, abrir e salvar), F27 (simetria, pela F41e), F31
+Já entregues (ver [`done.md`](done.md)): F54 (formas), F55 (presets de degradê), F24 (PSD, abrir e salvar), F27 (simetria, pela F41e), F31
 (réguas de perspectiva, pela F41c) e F34 (organizar pincéis e favoritos, F34a–F34f). O que sobrou
 da F24 e da F34 está nas pendências, no fim deste arquivo.
 
@@ -546,7 +546,7 @@ Pedido de usuário em 2026-12-12 (mesa Huion H430P). Peso M. Não muda pixels do
 
 ---
 
-## F49–F58 — Frentes novas registradas em 2026-12-12 [restam F55–F58]
+## F49–F58 — Frentes novas registradas em 2026-12-12 [restam F56–F58]
 
 Sugestões do agente depois de ler o roadmap e conferir o código; o usuário pediu para registrar
 todas em 2026-12-12. Nenhuma tem dependência obrigatória das outras. **Detalhar sub-fases e
@@ -559,20 +559,9 @@ laço do balde. O que sobrou delas está nas pendências.
 
 | Fase | Recurso | Peso | O que entrega | Cuidado |
 |---|---|---|---|---|
-| [ ] F55 | **Presets de degradê** | P/M | Guardar e escolher degradês; mais de duas cores | Formato versionado; padrão = degradê de hoje |
 | [ ] F56 | **Texto** | G | Escrever no canvas com as fontes do sistema | Fonte é do sistema: o mesmo texto pode sair diferente em outra máquina e no Wine |
 | [ ] F57 | **Modo sem costura** (padrão repetido) | G | Pintar numa folha que se repete, para texturas e estampas | Mexe no carimbo do motor: goldens e medição |
 | [ ] F58 | **Reamostrador próprio para o Ctrl+T** | M | Escalar/girar/distorcer sem depender do `QImage` | Muda os pixels do Ctrl+T de hoje (classe 3): antes/depois declarados |
-
-### F55 — Presets de degradê
-
-**Ponto de partida:** `GradientTool::Apply` recebe só cor inicial, cor final e tipo
-(`tools/gradient_tool.hpp`); não há paradas intermediárias nem biblioteca.
-
-**Entrega:** degradê com várias paradas (cor e posição), editor simples e presets guardados.
-**Gate:** degradê de duas paradas = pixels de hoje (hash); presets persistem e entram no pacote da
-biblioteca (F40) se ela existir; formato versionado. **Decidir antes:** dithering (faixas em
-degradê longo) entra aqui ou fica de fora.
 
 ### F56 — Texto
 
