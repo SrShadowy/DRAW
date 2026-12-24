@@ -28,9 +28,21 @@ enum class BlendMode : uint8_t {
     SoftLight,    // Luz Suave
     Difference,   // Diferença
     LinearLight,  // Luz Linear (o "Shade/Shine" do SAI ao exportar PSD)
-    Hue           // Matiz: a matiz da camada com a saturação e a luminosidade do fundo
+    Hue,          // Matiz: a matiz da camada com a saturação e a luminosidade do fundo
+    Saturation,   // Saturação: a saturação da camada com a matiz e a luminosidade do fundo
+    Luminance,    // Luminância (a "Luminosidade" do Krita e do Photoshop): só o brilho da camada
+    DarkerColor,  // Cor mais escura: a cor inteira de quem tem menos luminância
+    LighterColor, // Cor mais clara
+    Exclusion,    // Exclusão
+    VividLight,   // Luz brilhante
+    PinLight,     // Luz do pino
+    HardMix,      // Mistura sólida
+    Subtract,     // Subtrair
+    Divide,       // Dividir
+    Dissolve      // Dissolver: a transparência vira pontos opacos (BlendMath::BlendAt)
     // Modo novo sempre no fim: o valor vai gravado no .draw.
 };
+inline constexpr BlendMode kLastBlendMode = BlendMode::Dissolve;
 
 // Tipo de Camada
 enum class LayerType : uint8_t {

@@ -366,7 +366,7 @@ void TestSheetOutlineStays() {
 // devolver os pixels aos ladrilhos e recompor (o compositor de sempre), sem soltar a caneta nem abrir
 // outra janela: os dois encerram o traço, e o fim dele ainda carimba a ponta.
 void TestStacksWithBlending() {
-    constexpr int kModes = static_cast<int>(BlendMode::Hue) + 1;
+    constexpr int kModes = static_cast<int>(kLastBlendMode) + 1;
     constexpr int kAboveShift = 5;    // o modo de cima anda junto com o da camada, sem repetir o par
     // Medido (RX 9070 XT): sem escala, média até 0,43 e máxima 2 (Cor e Matiz arredondam em outro
     // ponto). Com escala soma-se o filtro da janela; girada, a borda da folha.

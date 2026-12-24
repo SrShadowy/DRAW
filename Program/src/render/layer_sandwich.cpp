@@ -49,11 +49,11 @@ const char* WhyLayerDoesNotFit(const Canvas& canvas, const Layer& layer) noexcep
 
 constexpr uint32_t kOpaque = 255;
 
-// O modo com que o passo entra na pilha depois de composto sozinho. O limiar de 1 bit já foi
-// decidido ali (não olha para baixo): o que sobra é uma imagem comum.
+// O modo com que o passo entra na pilha depois de composto sozinho. O limiar de 1 bit e o
+// Dissolver já foram decididos ali (não olham para baixo): o que sobra é uma imagem comum.
 BlendMode StepMode(const Layer& layer) noexcept {
     const bool plain_folder = layer.Type() == LayerType::Folder && !layer.IsolatesContent();
-    if (plain_folder || layer.Mode() == BlendMode::BinaryThreshold) {
+    if (plain_folder || layer.Mode() == BlendMode::BinaryThreshold || layer.Mode() == BlendMode::Dissolve) {
         return BlendMode::Normal;
     }
     return layer.Mode();

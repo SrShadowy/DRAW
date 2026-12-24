@@ -180,7 +180,7 @@ void TestOpenWarnings(const QString& dir) {
     const QString path = dir + "/estragado.kra";
     KraFixture::WriteBytes(path.toStdString(), KraFixture::Document(
         "<layer name=\"Rosto\" nodetype=\"paintlayer\" filename=\"layer1\"/>"
-        "<layer name=\"Brilho\" nodetype=\"paintlayer\" filename=\"layer3\" compositeop=\"pin_light\"/>"
+        "<layer name=\"Brilho\" nodetype=\"paintlayer\" filename=\"layer3\" compositeop=\"behind\"/>"
         "<layer name=\"Texto\" nodetype=\"shapelayer\" filename=\"layer2\"/>",
         {{"proj/layers/layer1", {1, 2, 3}}, {"proj/layers/layer3", KraFixture::RawTile({1, 2, 3, 255})}}));
     StartMain window;
@@ -201,7 +201,7 @@ void TestOpenWarnings(const QString& dir) {
     assert(all);
     titles.sort();
     assert((titles == QStringList{"Arquivo aberto em parte", "Arquivo danificado", "Mesclagem diferente do original"}));
-    assert(texts.contains("Rosto (camada)") && texts.contains("Brilho (modo Luz do pino") && texts.contains("Texto (camada vetorial)"));
+    assert(texts.contains("Rosto (camada)") && texts.contains("Brilho (modo Atrás") && texts.contains("Texto (camada vetorial)"));
     window.SettingsStore().ClearRecentFiles();
 }
 

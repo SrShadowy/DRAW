@@ -55,5 +55,8 @@
   - Ainda não: máscara em pasta ou Linework.
 - **Modos de mesclagem** (`BlendMode` em `core/layers/layer.hpp`): Normal, Multiplicar, Tela, Sobrepor,
   Luminosidade (adição), Sombra, Cor, Limiar 1 bit, Escurecer, Clarear, Subexposição de cor,
-  Superexposição de cor, Luz direta, Luz suave e Diferença. As fórmulas estão em
-  `core/effects/blend_modes.hpp`.
+  Superexposição de cor, Luz direta, Luz suave, Diferença, Luz linear, Matiz, Saturação, Luminância (só o
+  brilho; a "Luminosidade" do Krita e do Photoshop), Cor mais escura, Cor mais clara, Exclusão, Luz
+  brilhante, Luz do pino, Mistura sólida, Subtrair, Dividir e Dissolver (a transparência vira pontos
+  opacos, sempre nos mesmos lugares). As fórmulas estão em
+  `core/effects/blend_modes.hpp` e `blend_pixel_math.hpp`.

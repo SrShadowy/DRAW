@@ -137,7 +137,7 @@ void BlendLayerTileDown(const Layer& src_layer,
             const Color32 src_col = has_layer_color
                 ? ApplyLayerColor(raw_src, layer_color, sub_color)
                 : raw_src;
-            dst_data[idx] = BlendMath::Blend(dst_data[idx], src_col, src_mode, src_opacity);
+            dst_data[idx] = BlendMath::BlendAt(dst_data[idx], src_col, src_mode, src_opacity, static_cast<uint32_t>(idx));
             modified = true;
         }
     }

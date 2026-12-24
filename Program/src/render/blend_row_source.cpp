@@ -152,7 +152,7 @@ void BlendLayerRowReference(const TileRef& ref, Color32* accum, size_t row_offse
                 continue;
             }
         }
-        dst[i] = BlendMath::Blend(dst[i], s, ref.mode, ref.opacity);
+        dst[i] = BlendMath::BlendAt(dst[i], s, ref.mode, ref.opacity, static_cast<uint32_t>(row_offset + i));
     }
 }
 

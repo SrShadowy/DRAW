@@ -5,6 +5,8 @@
 #include "../src/io/file_manager.hpp"
 #include "../src/io/psd_channel_decoder.hpp"
 #include "../src/io/psd_format.hpp"
+#include "../src/io/psd_layer_parser.hpp"
+#include "../src/io/psd_layer_record_writer.hpp"
 #include "../src/io/psd_layer_writer.hpp"
 #include "../src/io/psd_reader.hpp"
 #include "../src/io/psd_writer.hpp"
@@ -173,6 +175,15 @@ std::vector<uint8_t> ReadAll(const std::filesystem::path& path) {
 }
 
 // A imagem achatada gravada é a composição do canvas (as camadas visíveis, sem o papel).
+// Todo modo do DRAW volta igual pela chave do PSD, menos o Binário, que não existe lá.
+void TestEveryBlendModeHasKey() {
+    for (int i = 0; i <= static_cast<int>(kLastBlendMode); ++i) {
+        const BlendMode mode = static_cast<BlendMode>(i);
+        const BlendMode expected = mode == BlendMode::BinaryThreshold ? BlendMode::Normal : mode;
+        assert(MapPsdBlendMode(PsdBlendKey(mode)) == expected);
+    }
+}
+
 void TestMergedImageMatchesComposite() {
     const Canvas canvas = BuildDocument();
     const std::filesystem::path path = TempPath("draw_test_psd_writer_merged.psd");
@@ -276,6 +287,7 @@ void TestCompatibilityAndRefusals() {
 
 int main(int, char**) {
     TestRoundTrip();
+    TestEveryBlendModeHasKey();
     TestMergedImageMatchesComposite();
     TestPackBitsMatchesDecoder();
     TestCompatibilityAndRefusals();

@@ -1,10 +1,13 @@
 #include "../src/render/blend_row.hpp"
 #include "../src/render/blend_row_separable.hpp"
 #include "../src/render/blend_row_source.hpp"
+#include <algorithm>
 #include <cassert>
+#include <cstdlib>
 #include <cstdint>
 #include <cstring>
 #include <iostream>
+#include <iterator>
 #include <vector>
 
 using namespace Draw;
@@ -15,14 +18,22 @@ const BlendMode kAllModes[] = {
     BlendMode::Normal,     BlendMode::Multiply,  BlendMode::Screen,     BlendMode::Overlay,
     BlendMode::Luminosity, BlendMode::Shade,     BlendMode::Color,      BlendMode::BinaryThreshold,
     BlendMode::Darken,     BlendMode::Lighten,   BlendMode::ColorDodge, BlendMode::ColorBurn,
-    BlendMode::HardLight,  BlendMode::SoftLight, BlendMode::Difference, BlendMode::LinearLight, BlendMode::Hue};
+    BlendMode::HardLight,  BlendMode::SoftLight, BlendMode::Difference, BlendMode::LinearLight, BlendMode::Hue,
+    BlendMode::Saturation, BlendMode::Luminance, BlendMode::DarkerColor, BlendMode::LighterColor,
+    BlendMode::Exclusion,  BlendMode::VividLight, BlendMode::PinLight,  BlendMode::HardMix,
+    BlendMode::Subtract,   BlendMode::Divide,    BlendMode::Dissolve};
+static_assert(std::size(kAllModes) == static_cast<size_t>(kLastBlendMode) + 1);
 
-// Os modos que têm de ter a versão de 4 pixels por vez num build com SSE2: todos menos o Normal.
+// Os modos que têm de ter a versão de 4 pixels por vez num build com SSE2: todos menos o Normal
+// e o Dissolver.
 const BlendMode kFastModes[] = {
     BlendMode::Multiply,  BlendMode::Screen,  BlendMode::Overlay, BlendMode::HardLight,
     BlendMode::SoftLight, BlendMode::Luminosity, BlendMode::Shade, BlendMode::Darken,
     BlendMode::Lighten,   BlendMode::Difference, BlendMode::ColorDodge, BlendMode::ColorBurn,
-    BlendMode::Color,     BlendMode::BinaryThreshold, BlendMode::LinearLight, BlendMode::Hue};
+    BlendMode::Color,     BlendMode::BinaryThreshold, BlendMode::LinearLight, BlendMode::Hue,
+    BlendMode::Saturation, BlendMode::Luminance, BlendMode::DarkerColor, BlendMode::LighterColor,
+    BlendMode::Exclusion, BlendMode::VividLight, BlendMode::PinLight, BlendMode::HardMix,
+    BlendMode::Subtract,  BlendMode::Divide};
 
 // Opacidades de camada: a cheia, o meio, perto dos extremos, o passo de 1/255, uma subnormal e uma
 // acima de 1 (fora do uso normal: a função tem de valer para qualquer entrada).
@@ -63,7 +74,7 @@ void ExpectSameModeRow(BlendMode mode, const std::vector<Color32>& dst, const st
     (void)actual;
 }
 
-// Teste 1: num build com SSE2, os 12 modos de conta por canal usam mesmo a versão rápida.
+// Teste 1: num build com SSE2, os modos usam mesmo a versão rápida.
 void TestFastModesAreFast() {
 #if defined(__SSE2__) || defined(_M_X64)
     for (BlendMode mode : kFastModes) {
@@ -115,7 +126,7 @@ void TestEveryAlphaPair() {
             }
         }
     }
-    std::cout << "Teste 3: todo par de alfas, em todas as opacidades, nos 14 modos. OK" << std::endl;
+    std::cout << "Teste 3: todo par de alfas, em todas as opacidades, em todos os modos rápidos. OK" << std::endl;
 }
 
 // Teste 4: alfas misturados no mesmo grupo de 4; qualquer comprimento e começo, sem tocar fora.
@@ -323,6 +334,42 @@ void TestHue() {
     (void)on_grey;
 }
 
+// Teste 9: Dissolver. A cobertura vira a fração de pontos opacos, com a cor da origem intacta, no mesmo
+// lugar toda vez; e um trecho da linha dá o mesmo que a linha inteira.
+void TestDissolve() {
+    constexpr int kPercent = 100;
+    std::vector<Color32> layer(Tile::PIXEL_COUNT, Color32(10, 200, 30, 128));
+    TileRef ref{};
+    ref.pixels = layer.data();
+    ref.mode = BlendMode::Dissolve;
+    for (const float opacity : {1.0f, 0.5f}) {
+        ref.opacity = opacity;
+        std::vector<Color32> whole(Tile::PIXEL_COUNT, Color32(0, 0, 0, 255));
+        std::vector<Color32> pieces = whole;
+        size_t shown = 0;
+        for (size_t row = 0; row < Tile::SIZE; ++row) {
+            BlendLayerRow(ref, whole.data(), row * Tile::SIZE);
+            BlendLayerRow(ref, pieces.data(), row * Tile::SIZE, 0, 101);
+            BlendLayerRow(ref, pieces.data(), row * Tile::SIZE, 101, Tile::SIZE - 101);
+        }
+        for (const Color32 c : whole) {
+            assert(c == Color32(0, 0, 0, 255) || c == Color32(10, 200, 30, 255));
+            shown += c.g == 200;
+        }
+        const int percent = static_cast<int>(shown * kPercent / Tile::PIXEL_COUNT);
+        assert(std::abs(percent - static_cast<int>(opacity * 50)) <= 1);
+        assert(SameBytes(whole, pieces));
+    }
+    ref.opacity = 1.0f;
+    std::fill(layer.begin(), layer.end(), Color32(1, 2, 3, 255));
+    std::vector<Color32> solid(Tile::PIXEL_COUNT);
+    BlendLayerRow(ref, solid.data(), 0);
+    for (size_t i = 0; i < Tile::SIZE; ++i) {
+        assert(solid[i] == layer[i]);   // opaco não perde nenhum ponto
+    }
+    std::cout << "Teste 9: Dissolver. OK" << std::endl;
+}
+
 int main(int, char**) {
     TestFastModesAreFast();
     TestEveryChannelPair();
@@ -332,6 +379,7 @@ int main(int, char**) {
     TestLayerRowMatchesOldPath();
     TestLightModesFadeBeforeClamp();
     TestHue();
+    TestDissolve();
     std::cout << "BlendRowModes: todos os testes passaram." << std::endl;
     return 0;
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "blend_pixel_math.hpp"
 #include "../base/types.hpp"
 #include "../layers/layer.hpp"
 #include <algorithm>
@@ -7,15 +8,8 @@
 
 namespace Draw {
 
-class BlendMath {
+class BlendMath : public BlendPixelMath {
 public:
-    static constexpr float kZeroF = 0.0f;
-    static constexpr float kUnitF = 1.0f;
-    static constexpr float kInv255 = kUnitF / 255.0f;
-    // Pesos de luminância (BT.601) dos modos Cor e Limiar 1-bit.
-    static constexpr float kLumaRed = 0.299f;
-    static constexpr float kLumaGreen = 0.587f;
-    static constexpr float kLumaBlue = 0.114f;
     // Limiar 1-bit: abaixo deste alfa o pixel não entra; abaixo desta luminância vira preto.
     static constexpr uint8_t kBinaryMinAlpha = 128;
     static constexpr float kBinaryLumaThreshold = 128.0f;
@@ -250,56 +244,26 @@ public:
         return CompositeFadeThenClamp(dst, src, opacity, FadedLinearLight);
     }
 
-    // kLumaRed * r + kLumaGreen * g + kLumaBlue * b, nesta ordem (a versão SSE2 repete a ordem).
-    static inline float Luma(float r, float g, float b) noexcept {
-        return kLumaRed * r + kLumaGreen * g + kLumaBlue * b;
+    // Dissolver: o quanto o ponto `index` do ladrilho exige de cobertura para aparecer, de 1 a 255. Sai
+    // só da posição, então o desenho dos pontos não muda ao recompor, na placa ou em outra máquina.
+    static constexpr uint32_t kDissolveSeed = 0x9E3779B1u;
+    static constexpr uint32_t kDissolveMix = 0x85EBCA77u;
+    static constexpr uint32_t DissolveLevel(uint32_t index) noexcept {
+        uint32_t h = (index + 1u) * kDissolveSeed;
+        h ^= h >> 15;
+        h *= kDissolveMix;
+        h ^= h >> 13;
+        return 1u + h % 255u;
     }
 
-    // Matiz, a cor nova da origem (a mistura depois é a do Normal): a matiz da origem com a
-    // saturação (máx - mín) e a luminância do destino; o que passar de 0..255 volta para dentro
-    // mantendo a luminância (SetSat, SetLum e ClipColor dos modos não separáveis do PDF/W3C).
-    // A saturação sem ordenar canais: (c - mín) * sat / (máx - mín) leva o máx a sat e o mín a 0.
-    // Destino vazio = a origem como está.
-    static inline Color32 HueSource(Color32 src, Color32 dst) noexcept {
-        if (dst.a == 0) {
-            return src;
+    // Blend para quem sabe onde o pixel fica no ladrilho (linha * Tile::SIZE + coluna): o Dissolver
+    // depende disso. Sem a posição ele sai como o Normal.
+    static inline Color32 BlendAt(Color32 dst, Color32 src, BlendMode mode, float opacity, uint32_t index) noexcept {
+        if (mode != BlendMode::Dissolve) {
+            return Blend(dst, src, mode, opacity);
         }
-        const float dr = dst.r;
-        const float dg = dst.g;
-        const float db = dst.b;
-        const float sat = std::max(dr, std::max(dg, db)) - std::min(dr, std::min(dg, db));
-        const float sr = src.r;
-        const float sg = src.g;
-        const float sb = src.b;
-        const float src_min = std::min(sr, std::min(sg, sb));
-        const float span = std::max(sr, std::max(sg, sb)) - src_min;
-        auto set_sat = [&](float c) { return span > 0.0f ? ((c - src_min) * sat) / span : 0.0f; };
-        float r = set_sat(sr);
-        float g = set_sat(sg);
-        float b = set_sat(sb);
-
-        const float delta = Luma(dr, dg, db) - Luma(r, g, b);
-        r = r + delta;
-        g = g + delta;
-        b = b + delta;
-
-        const float lum = Luma(r, g, b);
-        const float low = std::min(r, std::min(g, b));
-        const float high = std::max(r, std::max(g, b));
-        if (low < 0.0f) {
-            r = lum + ((r - lum) * lum) / (lum - low);
-            g = lum + ((g - lum) * lum) / (lum - low);
-            b = lum + ((b - lum) * lum) / (lum - low);
-        }
-        if (high > 255.0f) {
-            r = lum + ((r - lum) * (255.0f - lum)) / (high - lum);
-            g = lum + ((g - lum) * (255.0f - lum)) / (high - lum);
-            b = lum + ((b - lum) * (255.0f - lum)) / (high - lum);
-        }
-        auto to_channel = [](float c) {
-            return static_cast<uint8_t>(std::clamp(c + 0.5f, 0.0f, 255.0f));
-        };
-        return Color32(to_channel(r), to_channel(g), to_channel(b), src.a);
+        const bool shows = static_cast<float>(src.a) * opacity >= static_cast<float>(DissolveLevel(index));
+        return shows ? Color32(src.r, src.g, src.b, 255) : dst;
     }
 
     static inline Color32 BlendHue(Color32 dst, Color32 src, float opacity) noexcept {
@@ -340,6 +304,16 @@ public:
             case BlendMode::LinearLight:     return BlendLinearLight(dst, src, opacity);
             case BlendMode::Hue:             return BlendHue(dst, src, opacity);
             case BlendMode::Color:           return BlendColor(dst, src, opacity);
+            case BlendMode::Saturation:      return BlendNormal(dst, SaturationSource(src, dst), opacity);
+            case BlendMode::Luminance:       return BlendNormal(dst, LuminanceSource(src, dst), opacity);
+            case BlendMode::DarkerColor:     return BlendNormal(dst, DarkerColorSource(src, dst), opacity);
+            case BlendMode::LighterColor:    return BlendNormal(dst, LighterColorSource(src, dst), opacity);
+            case BlendMode::Exclusion:       return CompositeWithAlpha(dst, src, opacity, MixExclusion);
+            case BlendMode::VividLight:      return CompositeWithAlpha(dst, src, opacity, MixVividLight);
+            case BlendMode::PinLight:        return CompositeWithAlpha(dst, src, opacity, MixPinLight);
+            case BlendMode::HardMix:         return CompositeWithAlpha(dst, src, opacity, MixHardMix);
+            case BlendMode::Subtract:        return CompositeWithAlpha(dst, src, opacity, MixSubtract);
+            case BlendMode::Divide:          return CompositeWithAlpha(dst, src, opacity, MixDivide);
             case BlendMode::BinaryThreshold: {
                 if (src.a < kBinaryMinAlpha) {
                     return dst;

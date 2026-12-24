@@ -21,6 +21,7 @@ int main(int argc, char** argv) {
     panel.SetHistoryManager(&history);
     auto* combo = panel.findChild<QComboBox*>("comboLayerBlend");
     assert(combo);
+    assert(combo->findData(static_cast<int>(kLastBlendMode)) == combo->count() - 1);   // todo modo tem nome
     const auto choose = [combo](int mode) { combo->setCurrentIndex(combo->findData(mode)); };
     const auto activate = [&](size_t index) {
         canvas->SetActiveLayerIndex(index);

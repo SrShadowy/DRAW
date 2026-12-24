@@ -15,6 +15,7 @@ target_sources(draw_engine PRIVATE
     blend_row_normal.cpp
     blend_row_source.cpp
     blend_row_separable.cpp
+    blend_row_contrast.cpp
     blend_row_recolor.cpp
     tile_compositor_pool.cpp
     tile_projection_cache.cpp

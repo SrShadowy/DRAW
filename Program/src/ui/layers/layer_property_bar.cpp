@@ -58,7 +58,18 @@ void LayerPropertyBar::SetupUI() {
         "Luz Suave",
         "Diferença",
         "Luz Linear",
-        "Matiz"
+        "Matiz",
+        "Saturação",
+        "Luminância",
+        "Cor mais escura",
+        "Cor mais clara",
+        "Exclusão",
+        "Luz brilhante",
+        "Luz do pino",
+        "Mistura sólida",
+        "Subtrair",
+        "Dividir",
+        "Dissolver"
     });
     for (int mode = 0; mode < combo_blend_->count(); ++mode) {
         combo_blend_->setItemData(mode, mode);   // a posição muda quando entra "Passar através"

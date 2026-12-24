@@ -358,7 +358,7 @@ void TestSixteenBitLayersFromLr16() {
     assert(SameRgb(canvas.GetLayer(0)->Grid().GetPixel(1, 1), 10, 220, 130));
 }
 
-// "lddg" (Subexposição linear) é a Adição do DRAW; "lum " (Luminosidade) não tem par e abre Normal.
+// "lddg" (Subexposição linear) é a Adição do DRAW; "lum " (Luminosidade) troca só o brilho.
 void TestBlendKeysLinearDodgeAndLuminosity() {
     SingleLayerPsd add;
     add.blend_key = "lddg";
@@ -367,7 +367,7 @@ void TestBlendKeysLinearDodgeAndLuminosity() {
     SingleLayerPsd lumi;
     lumi.blend_key = "lum ";
     assert(LoadPsdBytes(BuildSingleLayerPsd(lumi), "draw_test_psd_lumi.psd").GetLayer(0)->Mode()
-           == BlendMode::Normal);
+           == BlendMode::Luminance);
     SingleLayerPsd hue;
     hue.blend_key = "hue ";
     assert(LoadPsdBytes(BuildSingleLayerPsd(hue), "draw_test_psd_hue.psd").GetLayer(0)->Mode()
@@ -470,8 +470,8 @@ void TestReportsBlendDifferences() {
     };
     SingleLayerPsd layer;
     assert(changed(layer).empty());
-    layer.blend_key = "pLit";
-    assert((changed(layer) == Lines{"Solid (modo Luz do pino, abriu como Normal)"}));
+    layer.blend_key = "xyzw";
+    assert((changed(layer) == Lines{"Solid (modo xyzw, abriu como Normal)"}));
 
     SingleLayerPsd folder;
     folder.block_key = "lsct";
@@ -481,8 +481,8 @@ void TestReportsBlendDifferences() {
     assert(changed(folder).empty() && opened.GetLayer(0)->IsolatesContent());
     folder.block_data = "\0\0\0\1" "8BIMmul "s;
     assert(changed(folder).empty() && opened.GetLayer(0)->Mode() == BlendMode::Multiply);
-    folder.block_data = "\0\0\0\1" "8BIMpLit"s;
-    assert((changed(folder) == Lines{"Solid (modo Luz do pino, abriu como Normal)"}));
+    folder.block_data = "\0\0\0\1" "8BIMxyzw"s;
+    assert((changed(folder) == Lines{"Solid (modo xyzw, abriu como Normal)"}));
 }
 } // namespace
 

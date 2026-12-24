@@ -46,8 +46,12 @@ QString FormatBlendModeName(BlendMode mode) {
         "Normal", "Multiplicar", "Tela", "Sobreposição",
         "Luminosidade", "Sombra", "Cor", "Binário",
         "Escurecer", "Clarear", "Subexposição", "Superexposição",
-        "Luz Direta", "Luz Suave", "Diferença", "Luz Linear", "Matiz"
+        "Luz Direta", "Luz Suave", "Diferença", "Luz Linear", "Matiz",
+        "Saturação", "Luminância", "Cor mais escura", "Cor mais clara",
+        "Exclusão", "Luz brilhante", "Luz do pino", "Mistura sólida",
+        "Subtrair", "Dividir", "Dissolver"
     };
+    static_assert(std::size(kModes) == static_cast<size_t>(kLastBlendMode) + 1);
     const int mode_idx = static_cast<int>(mode);
     return (mode_idx >= 0 && mode_idx < static_cast<int>(std::size(kModes))) ? kModes[mode_idx] : "Normal";
 }

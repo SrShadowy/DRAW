@@ -1060,6 +1060,27 @@ documento antigo abre idêntico.
 
 Testes: `IsolatedFolder`, `IsolatedFolderUi`, `CoopBorder` [3], `KraReader`, `PsdReader`. Wine não rodado.
 
+## Onze modos de mesclagem (2026-12-24)
+
+Saturação, Luminância (a "Luminosidade" do Krita e do Photoshop; aqui esse nome já era da Adição), Cor mais
+escura, Cor mais clara, Exclusão, Luz brilhante, Luz do pino, Mistura sólida, Subtrair, Dividir e Dissolver.
+Valem em camada e em pasta isolada, na sala (protocolo 13), no `.draw`, lendo `.kra` e lendo e gravando `.psd`.
+Build antigo abre o `.draw` com esses modos como Normal.
+
+- **Contas** em `core/effects/blend_pixel_math.hpp` (cor e canal, sem opacidade) e `blend_modes.hpp`
+  (composição). SSE2: `blend_row_contrast.cpp` (canal a canal) e `blend_row_recolor.cpp` (cor inteira); a
+  máquina comum saiu para `blend_row_composite.hpp`. Placa: `gpu_stack_shader.hpp`.
+- **Dissolver** é sorteio: `DissolveLevel` sai da posição no ladrilho, então o desenho dos pontos é o mesmo
+  ao recompor, na placa e em outra máquina, e se repete a cada 256 px. O Krita sorteia outros pontos: só a
+  proporção é comparável. Mesclar para baixo e o conta-gotas usam `BlendAt`, que recebe a posição.
+- **Contra o Krita 6.0.5**, um arquivo por modo em três situações (opaco, translúcido com opacidade, sobre
+  fundo translúcido): diferença máxima de 1, 1 e 3. Gabarito na suíte: `tests/golden/krita_modes.kra`.
+- **Placa contra processador** (`GpuResidentUi`, teste 7, todos os modos): máxima de 2.
+- Continuam sem par, com aviso: Apagar, Atrás, a Mistura sólida própria do Krita e os modos só dele.
+
+Testes: `BlendRowModes` (rápido = referência em todo par de canais e de alfas; [9] Dissolver), `KraReader` [9],
+`PsdReader`, `PsdWriter` (toda chave vai e volta), `IsolatedFolderUi`. Wine não rodado.
+
 ## Conjunto de recorte: a base manda na transparência (2026-12-24)
 
 A base e as recortadas por cima dela são um conjunto (`render/renderer_clip.cpp`, `TileRef::clipped`): as

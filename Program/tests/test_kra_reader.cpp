@@ -159,8 +159,10 @@ void TestBlendDifferencesAreReported() {
     };
     assert(mode("linear_dodge").canvas.GetLayer(0)->Mode() == BlendMode::Luminosity);
     const Opened luminize = mode("luminize");   // só o brilho; abria como Adição
-    assert(luminize.canvas.GetLayer(0)->Mode() == BlendMode::Normal);
-    assert((luminize.report.changed_items == Lines{"Tinta (modo Luminosidade, abriu como Normal)"}));
+    assert(luminize.canvas.GetLayer(0)->Mode() == BlendMode::Luminance && luminize.report.changed_items.empty());
+    const Opened behind = mode("behind");
+    assert(behind.canvas.GetLayer(0)->Mode() == BlendMode::Normal);
+    assert((behind.report.changed_items == Lines{"Tinta (modo Atrás, abriu como Normal)"}));
 
     const auto group = [&paint](const std::string& attributes, const std::string& inner_op) {
         return Open(Document("<layer name=\"G\" nodetype=\"grouplayer\" " + attributes + "><layers>" + kPaint +
@@ -172,8 +174,8 @@ void TestBlendDifferencesAreReported() {
     assert(pass.report.changed_items.empty() && !pass.canvas.GetLayer(1)->IsolatesContent());
     const Opened screen = group("compositeop=\"screen\"", "normal");
     assert(screen.report.changed_items.empty() && screen.canvas.GetLayer(1)->Mode() == BlendMode::Screen);
-    assert((group("compositeop=\"pin_light\"", "normal").report.changed_items ==
-            Lines{"G (modo Luz do pino, abriu como Normal)"}));
+    assert((group("compositeop=\"behind\"", "normal").report.changed_items ==
+            Lines{"G (modo Atrás, abriu como Normal)"}));
 }
 
 struct Sample {
@@ -206,7 +208,7 @@ void TestRealKritaFile() {
     const std::string path = std::string(DRAW_TEST_GOLDEN_DIR) + "/krita_real.kra";
     assert(IsOk(KraReader::LoadFromFile(path, canvas, &report)));
     assert(report.damaged_items.empty() && report.unsupported_items.empty());
-    assert(report.changed_items.size() == 1);   // o modo sem par, numa camada oculta
+    assert(report.changed_items.empty());
 
     ExpectPixels(canvas, 64, {{0, 0, {0, 255, 0}},
                               {10, 20, {51, 216, 143}},
@@ -238,6 +240,26 @@ void TestInheritAlphaOverSeveralLayers() {
                                {88, 120, {96, 141, 13}},
                                {104, 56, {64, 163, 110}},
                                {120, 8, {253, 224, 113}}});
+}
+
+// Uma faixa por modo, camadas translúcidas sobre fundo opaco: Saturação, Luminosidade do Krita, Cor mais
+// escura e mais clara, Exclusão, Luz brilhante, Luz do pino, Mistura sólida, Subtrair e Dividir.
+void TestKritaBlendModes() {
+    std::cout << "[9] modos de mesclagem (arquivo do Krita)..." << std::endl;
+    Canvas canvas;
+    DrawLoadReport report;
+    assert(IsOk(KraReader::LoadFromFile(std::string(DRAW_TEST_GOLDEN_DIR) + "/krita_modes.kra", canvas, &report)));
+    assert(report.changed_items.empty() && canvas.LayerCount() == 11);
+    ExpectPixels(canvas, 128, {{5, 24, {97, 111, 250}}, {5, 100, {94, 79, 33}},
+                               {17, 31, {245, 111, 202}}, {17, 100, {167, 128, 40}},
+                               {29, 38, {107, 54, 46}}, {29, 100, {248, 108, 17}},
+                               {41, 45, {180, 91, 172}}, {41, 100, {194, 49, 136}},
+                               {53, 52, {136, 88, 177}}, {53, 100, {35, 126, 248}},
+                               {65, 59, {135, 110, 87}}, {65, 100, {202, 21, 42}},
+                               {77, 26, {42, 201, 190}}, {77, 100, {86, 127, 43}},
+                               {89, 33, {11, 240, 196}}, {89, 100, {211, 193, 57}},
+                               {101, 40, {161, 22, 50}}, {101, 100, {119, 166, 116}},
+                               {113, 47, {241, 240, 242}}, {113, 100, {252, 154, 197}}});
 }
 
 } // namespace
@@ -324,5 +346,6 @@ int main(int, char**) {
     TestBlendDifferencesAreReported();
     TestRealKritaFile();
     TestInheritAlphaOverSeveralLayers();
+    TestKritaBlendModes();
     return 0;
 }

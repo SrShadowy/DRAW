@@ -5,20 +5,11 @@ namespace Draw {
 
 namespace {
 
-// Chaves do Krita e do Photoshop com o nome que os programas mostram em português.
+// Chaves do Krita que não têm par aqui, com o nome que ele mostra em português.
 constexpr std::pair<std::string_view, std::string_view> kMissingModes[] = {
-    {"diss", "Dissolver"},          {"dissolve", "Dissolver"},
-    {"smud", "Exclusão"},           {"exclusion", "Exclusão"},
-    {"vLit", "Luz brilhante"},      {"vivid_light", "Luz brilhante"},
-    {"pLit", "Luz do pino"},        {"pin_light", "Luz do pino"},
-    {"hMix", "Mistura sólida"},     {"hard_mix_photoshop", "Mistura sólida"},
-    {"sat ", "Saturação"},          {"saturation", "Saturação"},
-    {"lum ", "Luminosidade"},       {"luminize", "Luminosidade"},
-    {"dkCl", "Cor mais escura"},    {"darker color", "Cor mais escura"},
-    {"lgCl", "Cor mais clara"},     {"lighter color", "Cor mais clara"},
-    {"fsub", "Subtrair"},           {"subtract", "Subtrair"},
-    {"fdiv", "Dividir"},            {"divide", "Dividir"},
     {"erase", "Apagar"},            {"behind", "Atrás"},
+    {"hard mix", "Mistura sólida do Krita"},
+    {"inverse_subtract", "Subtração inversa"},
 };
 
 } // namespace

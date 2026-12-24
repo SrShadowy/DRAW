@@ -49,6 +49,17 @@ std::optional<BlendMode> MapKraBlendMode(std::string_view op) noexcept {
     if (op == "linear_burn") return BlendMode::Shade;
     if (op == "linear light") return BlendMode::LinearLight;
     if (op == "hue") return BlendMode::Hue;
+    if (op == "saturation") return BlendMode::Saturation;
+    if (op == "luminize") return BlendMode::Luminance;
+    if (op == "darker color") return BlendMode::DarkerColor;
+    if (op == "lighter color") return BlendMode::LighterColor;
+    if (op == "exclusion") return BlendMode::Exclusion;
+    if (op == "vivid_light") return BlendMode::VividLight;
+    if (op == "pin_light") return BlendMode::PinLight;
+    if (op == "hard_mix_photoshop") return BlendMode::HardMix;
+    if (op == "subtract") return BlendMode::Subtract;
+    if (op == "divide") return BlendMode::Divide;
+    if (op == "dissolve") return BlendMode::Dissolve;
     return std::nullopt;
 }
 

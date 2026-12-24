@@ -6,7 +6,8 @@
 
 namespace Draw {
 
-// Modos Cor, Matiz e Limiar 1-bit em linha: calcula a cor nova da origem 4 pixels por vez e mescla como o
+// Modos que trocam a cor da origem (Cor, Matiz, Saturação, Luminância, Cor mais escura/clara e Limiar
+// 1-bit) em linha: calcula a cor nova da origem 4 pixels por vez e mescla como o
 // Normal. Mesmo resultado, bit a bit, de BlendMath::Blend pixel a pixel (test_blend_row_modes).
 // HasRecolorRow diz se o build tem essa versão (e para quais modos); sem ela, BlendRecolorRow não
 // deve ser chamada.

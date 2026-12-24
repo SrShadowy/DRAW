@@ -35,7 +35,8 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 //     estado dela (criada, ligada, desligada, tirada).
 // 12 (F44d): DocumentReset (o anfitrião mudou o tamanho do canvas e o documento inteiro vem de novo)
 //     e Resumed diz se isso aconteceu enquanto o participante estava fora.
-// 13: a pasta isolada viaja no estado da camada, junto do modo de mesclagem dela.
+// 13: a pasta isolada viaja no estado da camada, junto do modo de mesclagem dela; modos de mesclagem
+//     novos (de Saturação a Dissolver).
 inline constexpr uint16_t kProtocolVersion = 13;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para

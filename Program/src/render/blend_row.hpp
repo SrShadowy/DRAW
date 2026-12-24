@@ -28,6 +28,10 @@ inline void BlendLayerRow(const TileRef& ref, Color32* accum, size_t row_offset,
     const Color32* src = ref.pixels + row_offset;
     Color32* dst = accum + row_offset;
 
+    if (ref.mode == BlendMode::Dissolve) {   // depende da posição do pixel no ladrilho
+        BlendLayerRowReference(ref, accum, row_offset - first, first, count);
+        return;
+    }
     if (!ref.has_layer_color && !ref.mask_pixels && !ref.clip_pixels) {
         BlendRowForMode(ref, dst, src, count);
         return;

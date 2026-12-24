@@ -92,12 +92,22 @@ std::optional<BlendMode> MapPsdBlendMode(std::string_view key) noexcept {
     if (key == "diff") return BlendMode::Difference;
     if (key == "colr") return BlendMode::Color;
     // O `Luminosity` do DRAW é Adição (d + s): é a Subexposição linear ("lddg") do Photoshop. A
-    // Luminosidade do Photoshop ("lum ") troca só o brilho e não tem par aqui; somar estouraria a
-    // camada, então ela abre como Normal, com aviso.
+    // Luminosidade do Photoshop ("lum ") troca só o brilho: é a `Luminance` daqui.
     if (key == "lddg") return BlendMode::Luminosity;
     if (key == "lbrn") return BlendMode::Shade;
     if (key == "lLit") return BlendMode::LinearLight;
     if (key == "hue ") return BlendMode::Hue;
+    if (key == "sat ") return BlendMode::Saturation;
+    if (key == "lum ") return BlendMode::Luminance;
+    if (key == "dkCl") return BlendMode::DarkerColor;
+    if (key == "lgCl") return BlendMode::LighterColor;
+    if (key == "smud") return BlendMode::Exclusion;
+    if (key == "vLit") return BlendMode::VividLight;
+    if (key == "pLit") return BlendMode::PinLight;
+    if (key == "hMix") return BlendMode::HardMix;
+    if (key == "fsub") return BlendMode::Subtract;
+    if (key == "fdiv") return BlendMode::Divide;
+    if (key == "diss") return BlendMode::Dissolve;
     return std::nullopt;
 }
 

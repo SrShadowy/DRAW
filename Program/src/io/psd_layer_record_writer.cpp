@@ -122,6 +122,17 @@ const char* PsdBlendKey(BlendMode mode) noexcept {
         case BlendMode::Difference: return "diff";
         case BlendMode::LinearLight: return "lLit";
         case BlendMode::Hue: return "hue ";
+        case BlendMode::Saturation: return "sat ";
+        case BlendMode::Luminance: return "lum ";
+        case BlendMode::DarkerColor: return "dkCl";
+        case BlendMode::LighterColor: return "lgCl";
+        case BlendMode::Exclusion: return "smud";
+        case BlendMode::VividLight: return "vLit";
+        case BlendMode::PinLight: return "pLit";
+        case BlendMode::HardMix: return "hMix";
+        case BlendMode::Subtract: return "fsub";
+        case BlendMode::Divide: return "fdiv";
+        case BlendMode::Dissolve: return "diss";
         case BlendMode::Normal:
         case BlendMode::BinaryThreshold:
         default: return kPsdNormalKey;

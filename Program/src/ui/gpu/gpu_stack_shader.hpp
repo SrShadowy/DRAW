@@ -53,6 +53,12 @@ float Luma(vec3 c) { return dot(c, vec3($LumaRed, $LumaGreen, $LumaBlue)); }
 // Divisão inteira de inteiros guardados em ponto flutuante: o meio evita cair um abaixo.
 vec3 IntDiv(vec3 a, vec3 b) { return floor((a + 0.5) / b); }
 
+// n * 255 / m, até 255; sem divisor, 0 se n for 0 e 255 se não.
+vec3 Ratio(vec3 n, vec3 m) {
+    vec3 divided = min(IntDiv(n * 255, max(m, vec3(1))), 255);
+    return mix(divided, mix(vec3(255), vec3(0), equal(n, vec3(0))), equal(m, vec3(0)));
+}
+
 // O canal onde os dois cobrem, com a cobertura `sa` da origem fora da conta (CompositeWithAlpha).
 vec3 BlendCovered(vec3 d, vec3 s, int mode) {
     vec3 byte = vec3(255);
@@ -65,6 +71,14 @@ vec3 BlendCovered(vec3 d, vec3 s, int mode) {
     if (mode == $Darken) return min(d, s);
     if (mode == $Lighten) return max(d, s);
     if (mode == $Difference) return abs(d - s);
+    if (mode == $Exclusion) return IntDiv(d * (255 - s) + s * (255 - d), byte);
+    if (mode == $PinLight) return max(2 * s - 255, min(d, 2 * s));
+    if (mode == $HardMix) return mix(vec3(0), byte, greaterThan(d + s, byte));
+    if (mode == $Subtract) return max(d - s, vec3(0));
+    if (mode == $Divide) return Ratio(d, s);
+    if (mode == $VividLight) {
+        return mix(Ratio(d, 2 * (255 - s)), 255 - Ratio(255 - d, 2 * s), lessThan(s, vec3(128)));
+    }
     if (mode == $ColorBurn) {
         vec3 burnt = clamp(255 - IntDiv((255 - d) * 255, max(s, vec3(1))), 0, 255);
         return mix(burnt, vec3(0), equal(s, vec3(0)));
@@ -89,19 +103,38 @@ vec3 BlendFaded(vec3 d, vec3 s, float sa, int mode) {
     return mix(min(d * 255 / max(255 - faded, vec3(1e-6)), 255), vec3(255), greaterThanEqual(faded, vec3(255)));
 }
 
-// Matiz e Cor trocam a cor da origem e misturam como o Normal (HueSource e BlendColor).
-vec3 HueSource(vec3 s, vec3 d) {
-    float sat = max(d.r, max(d.g, d.b)) - min(d.r, min(d.g, d.b));
-    float low_s = min(s.r, min(s.g, s.b));
-    float span = max(s.r, max(s.g, s.b)) - low_s;
-    vec3 c = span > 0 ? (s - low_s) * sat / span : vec3(0);
-    c += Luma(d) - Luma(c);
+// Matiz, Cor e os quatro de ColorSource trocam a cor da origem e misturam como o Normal.
+float Saturation(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
+vec3 WithSatAndLuma(vec3 hue, float sat, float target) {
+    float low_s = min(hue.r, min(hue.g, hue.b));
+    float span = Saturation(hue);
+    vec3 c = span > 0 ? (hue - low_s) * sat / span : vec3(0);
+    c += target - Luma(c);
     float lum = Luma(c);
     float low = min(c.r, min(c.g, c.b));
     float high = max(c.r, max(c.g, c.b));
     if (low < 0) c = lum + (c - lum) * lum / (lum - low);
     if (high > 255) c = lum + (c - lum) * (255 - lum) / (high - lum);
-    return Round(c);
+    return c;
+}
+bool ReplacesColor(int mode) {
+    return mode == $Saturation || mode == $Luminance || mode == $DarkerColor || mode == $LighterColor;
+}
+vec3 ColorSource(vec3 s, vec3 d, int mode) {
+    if (mode == $Saturation) return WithSatAndLuma(d, Saturation(s), Luma(d));
+    if (mode == $Luminance) return WithSatAndLuma(d, Saturation(d), Luma(s));
+    if (mode == $DarkerColor) return Luma(s) < Luma(d) ? s : d;
+    return Luma(s) > Luma(d) ? s : d;
+}
+
+// Dissolver: BlendMath::DissolveLevel do pixel no ladrilho.
+float DissolveLevel() {
+    ivec2 at = min(ivec2(tile_uv * $TileSize), ivec2($TileSize - 1));
+    uint h = uint(at.y * $TileSize + at.x + 1) * $DissolveSeedu;
+    h ^= h >> 15;
+    h *= $DissolveMixu;
+    h ^= h >> 13;
+    return float(1u + h % 255u);
 }
 
 // `s` (0–255, reto) sobre `d`, com o modo e a opacidade: BlendMath::Blend.
@@ -111,12 +144,14 @@ vec4 Blend(vec4 d, vec4 s, int mode, float opacity) {
         s = Luma(s.rgb) < $BinaryThreshold ? vec4(0, 0, 0, 255) : vec4(255);
         mode = $Normal;
     }
+    if (mode == $Dissolve) return s.a * opacity >= DissolveLevel() ? vec4(s.rgb, 255) : d;
     float sa = s.a / 255 * opacity;
     if (sa <= 0) return d;
     float da = d.a / 255;
     if (da <= 0) return vec4(s.rgb, floor(clamp(sa * 255 + 0.5, 0, 255)));
-    if (mode == $Hue) { s.rgb = HueSource(s.rgb, d.rgb); mode = $Normal; }
+    if (mode == $Hue) { s.rgb = Round(WithSatAndLuma(s.rgb, Saturation(d.rgb), Luma(d.rgb))); mode = $Normal; }
     if (mode == $Color) { s.rgb = floor(clamp(s.rgb + Luma(d.rgb) - Luma(s.rgb), 0, 255)); mode = $Normal; }
+    if (ReplacesColor(mode)) { s.rgb = Round(mix(s.rgb, ColorSource(s.rgb, d.rgb, mode), da)); mode = $Normal; }
     float out_a = sa + da * (1 - sa);
     vec3 both;
     if (mode == $Normal) both = sa * s.rgb + (1 - sa) * d.rgb;
@@ -187,6 +222,8 @@ $StepBlends
     Detail::ReplaceAll(glsl, "$LumaBlue", Detail::FloatGlsl(BlendMath::kLumaBlue));
     Detail::ReplaceAll(glsl, "$BinaryMinAlpha", std::to_string(BlendMath::kBinaryMinAlpha));
     Detail::ReplaceAll(glsl, "$BinaryThreshold", Detail::FloatGlsl(BlendMath::kBinaryLumaThreshold));
+    Detail::ReplaceAll(glsl, "$DissolveSeed", std::to_string(BlendMath::kDissolveSeed));
+    Detail::ReplaceAll(glsl, "$DissolveMix", std::to_string(BlendMath::kDissolveMix));
     // Nomes que começam por outro nome vêm antes dele ($ColorDodge antes de $Color).
     const std::pair<const char*, BlendMode> modes[] = {
         {"$Multiply", BlendMode::Multiply},     {"$Screen", BlendMode::Screen},
@@ -197,6 +234,12 @@ $StepBlends
         {"$Color", BlendMode::Color},           {"$HardLight", BlendMode::HardLight},
         {"$Difference", BlendMode::Difference}, {"$LinearLight", BlendMode::LinearLight},
         {"$Hue", BlendMode::Hue},               {"$Normal", BlendMode::Normal},
+        {"$Saturation", BlendMode::Saturation}, {"$Luminance", BlendMode::Luminance},
+        {"$DarkerColor", BlendMode::DarkerColor}, {"$LighterColor", BlendMode::LighterColor},
+        {"$Exclusion", BlendMode::Exclusion},   {"$VividLight", BlendMode::VividLight},
+        {"$PinLight", BlendMode::PinLight},     {"$HardMix", BlendMode::HardMix},
+        {"$Subtract", BlendMode::Subtract},     {"$Divide", BlendMode::Divide},
+        {"$Dissolve", BlendMode::Dissolve},
     };
     for (const auto& [name, mode] : modes) {
         Detail::ReplaceAll(glsl, name, ModeGlsl(mode));
