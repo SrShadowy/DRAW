@@ -29,6 +29,9 @@ struct Rig {
         panel->resize(300, 500);
         panel->show();
         QApplication::processEvents();
+        // Ao abrir, o Qt pode deixar a barra com uma linha a mais que a lista (depende da altura da
+        // fonte) e só acertar no próximo cálculo.
+        List().doItemsLayout();
     }
     QListWidget& List() { return *panel->GetListLayers(); }
     QScrollBar& Bar() { return *List().verticalScrollBar(); }

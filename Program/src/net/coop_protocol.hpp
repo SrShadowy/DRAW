@@ -89,6 +89,10 @@ inline constexpr int kReconnectMaxMs = 4000;
 // Teto da fila de quadros ainda não confirmados (de cada lado, por conexão).
 inline constexpr size_t kMaxResendFrames = 65536;
 inline constexpr size_t kMaxResendBytes = 64u * 1024u * 1024u;
+// Quanto o anfitrião guarda à espera de um participante ler, além de duas folhas cheias. Medido:
+// um traço ocupa ~27 KB e a fila só guarda a última versão de cada ladrilho, então uma sala
+// normal em conexão lenta fica muito abaixo disto.
+inline constexpr size_t kMaxPeerBacklogBytes = 256u * 1024u * 1024u;
 
 // Tempos da sessao. Padrao = constantes acima; testes encurtam para provar timeouts em segundos.
 struct SessionTimeouts {

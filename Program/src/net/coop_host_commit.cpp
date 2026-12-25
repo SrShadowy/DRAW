@@ -106,9 +106,9 @@ void CoopHost::BroadcastCommit(const CommitResult& commit) {
         }
         if (peer.stage == Stage::AwaitReady && peer.snapshot) {
             // Entrando: vai depois do documento, em ordem (ver BroadcastEdit).
-            peer.snapshot->queued_edits.push_back(header);
+            peer.snapshot->QueueEdit(header);
             for (const CommitTileFrames& t : tiles) {
-                peer.snapshot->queued_edits.push_back(t.shared);
+                peer.snapshot->QueueEdit(t.shared);
             }
         } else if (peer.stage == Stage::Ready || peer.stage == Stage::AwaitReady) {
             const bool is_author = peer.info.peer_id == commit.header.author;

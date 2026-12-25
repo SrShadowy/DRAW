@@ -1,6 +1,8 @@
 // CoopHost: heartbeat, Ping/Pong e telemetria de RTT (F14). Separado de coop_host.cpp (teto G5).
 
 #include "coop_host.hpp"
+
+#include "../core/canvas/canvas.hpp"
 #include "net_text.hpp"
 
 namespace Draw::Coop {
@@ -47,9 +49,31 @@ int CoopHost::MaxPeerRttMs() const noexcept {
     return max_rtt;
 }
 
+bool CoopHost::CutIfBacklogged(Peer& peer) {
+    // Uma edição honesta pode trocar a folha inteira de uma vez: o teto cresce com ela.
+    constexpr size_t kSheetsAllowed = 2;
+    size_t limit = config_.max_backlog_bytes;
+    if (config_.document) {
+        const auto tiles_along = [](int32_t px) {
+            return static_cast<size_t>((px + Tile::SIZE - 1) / Tile::SIZE);
+        };
+        limit += kSheetsAllowed * Tile::BYTE_SIZE * tiles_along(config_.document->Width()) *
+                 tiles_along(config_.document->Height());
+    }
+    const size_t queued = peer.snapshot ? peer.snapshot->queued_bytes : 0;
+    if (static_cast<size_t>(peer.conn->BytesToWrite()) + queued <= limit) {
+        return false;
+    }
+    // Reenviar a mesma fila na volta estouraria o teto outra vez: ele volta pelo documento inteiro,
+    // que sai em doses.
+    peer.link.outbox.DropStored();
+    peer.conn->Abort();   // sem prazo: esvaziar a fila é justamente o que ele não faz
+    return true;
+}
+
 void CoopHost::OnHeartbeat() {
     for (auto& [key, peer] : peers_) {
-        if (peer.conn->IsClosing()) {
+        if (peer.conn->IsClosing() || CutIfBacklogged(peer)) {
             continue;
         }
         // Handshake: relogio desde a CONEXAO (mandar PING sem autenticar nao segura a vaga).

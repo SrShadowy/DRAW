@@ -103,6 +103,9 @@ draw_suite_member(test_suite_ui CoopPanelsUi CoopEditUi test_coop_edit_ui.cpp)
 
 # Tradução: todo texto do .ts traduzido e igual ao .qm embutido, telas do Designer cobertas.
 draw_suite_member(test_suite_ui DialogsUi UiTranslation test_ui_translation.cpp)
+set_property(SOURCE test_ui_translation.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+    DRAW_TEST_PROGRAM_DIR="${CMAKE_CURRENT_SOURCE_DIR}/.."
+)
 
 # --- Entrada própria no CTest ---
 draw_suite_test(test_suite_ui TileComposite test_tile_composite.cpp)

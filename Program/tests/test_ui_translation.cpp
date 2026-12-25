@@ -24,7 +24,6 @@
 #include <QComboBox>
 #include <QDir>
 #include <QFile>
-#include <QFileInfo>
 #include <QGroupBox>
 #include <QLabel>
 #include <QLineEdit>
@@ -56,8 +55,9 @@ struct Entry {
     bool finished = true;
 };
 
+// Pasta dada pelo CMake: com o ccache do GitHub Actions o __FILE__ vira caminho relativo.
 QDir ProgramFolder() {
-    return QDir(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath() + "/..");
+    return QDir(QStringLiteral(DRAW_TEST_PROGRAM_DIR));
 }
 
 std::vector<Entry> ReadTs() {

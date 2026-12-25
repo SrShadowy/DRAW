@@ -10,12 +10,14 @@
 #include "io/draw_io.hpp"
 #include "net/coop_auth.hpp"
 #include "net/coop_protocol.hpp"
+#include "net/coop_c4_messages.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QTcpSocket>
+#include <QThread>
 #include <QTimer>
 #include <algorithm>
 #include <cassert>
@@ -193,7 +195,8 @@ struct Guest {
     }
 };
 
-std::unique_ptr<CoopHost> StartHost(std::shared_ptr<Canvas> doc, SessionTimeouts timeouts = {}) {
+std::unique_ptr<CoopHost> StartHost(std::shared_ptr<Canvas> doc, SessionTimeouts timeouts = {},
+                                    size_t max_backlog_bytes = kMaxPeerBacklogBytes) {
     auto host = std::make_unique<CoopHost>();
     HostConfig cfg;
     cfg.room_name = "Sala";
@@ -204,6 +207,7 @@ std::unique_ptr<CoopHost> StartHost(std::shared_ptr<Canvas> doc, SessionTimeouts
     cfg.mode = RoomMode::Free;
     cfg.document = std::move(doc);
     cfg.timeouts = timeouts;
+    cfg.max_backlog_bytes = max_backlog_bytes;
     QString error;
     assert(host->Start(cfg, error));
     return host;
@@ -371,6 +375,170 @@ static void TestEditsDuringSnapshotArriveInOrder() {
     host->Leave();
 }
 
+static void TestResyncDedupAndOutOfSheet() {
+    std::cout << "[P0.4] Resync: 4096 repetidos/fora da folha viram 1 ladrilho..." << std::endl;
+    auto doc = SmallDocument();
+    const int32_t layer_id = doc->ActiveLayer()->Id();
+    auto host = StartHost(doc);
+    RawPeer peer;
+    peer.HandshakeWithoutReady(host->ServerPort(), "Repetidor");
+    peer.Send(MsgType::Ready);
+    ResyncRequestMsg req;
+    req.layer_id = layer_id;
+    for (size_t i = 0; i < kMaxDeltaTilesPerMsg - 2; ++i) {
+        req.tiles.emplace_back(0, 0);
+    }
+    req.tiles.emplace_back(-1, 0);
+    req.tiles.emplace_back(99, 99);
+    peer.Send(MsgType::ResyncRequest, Encode(req));
+    assert(peer.WaitFor(MsgType::Commit));
+    const auto commit = DecodeCommit(peer.Find(MsgType::Commit)->payload);
+    assert(commit && commit->tile_count == 1);
+    host->Leave();
+}
+
+static DeltaSubmitMsg TestDelta(int32_t layer_id, uint32_t ref, size_t tiles, bool more) {
+    DeltaSubmitMsg msg;
+    msg.client_ref = ref;
+    msg.layer_id = layer_id;
+    msg.more = more;
+    for (size_t i = 0; i < tiles; ++i) {
+        DeltaTileEntry entry;
+        entry.tx = static_cast<int32_t>(i);
+        entry.ty = 0;
+        entry.encoding = TileEncoding::Empty;
+        msg.tiles.push_back(std::move(entry));
+    }
+    return msg;
+}
+
+static void TestDeltaTileBound() {
+    std::cout << "[P0.5] Delta: primeira parte e soma acima da folha viram ProtocolError..." << std::endl;
+    constexpr uint32_t kFirstRef = 1;
+    {
+        auto doc = SmallDocument();   // 400x300 = 2x2 ladrilhos
+        const int32_t layer_id = doc->ActiveLayer()->Id();
+        auto host = StartHost(doc);
+        RawPeer peer;
+        peer.HandshakeWithoutReady(host->ServerPort(), "DeltaLargo");
+        peer.Send(MsgType::Ready);
+        peer.Send(MsgType::DeltaSubmit, Encode(TestDelta(layer_id, kFirstRef, 5, true)));
+        assert(peer.WaitFor(MsgType::Reject));
+        const auto reject = DecodeReject(peer.Find(MsgType::Reject)->payload);
+        assert(reject && reject->reason == RejectReason::ProtocolError);
+        host->Leave();
+    }
+    {
+        auto doc = SmallDocument();
+        const int32_t layer_id = doc->ActiveLayer()->Id();
+        auto host = StartHost(doc);
+        RawPeer peer;
+        peer.HandshakeWithoutReady(host->ServerPort(), "DeltaSomado");
+        peer.Send(MsgType::Ready);
+        peer.Send(MsgType::DeltaSubmit, Encode(TestDelta(layer_id, kFirstRef, 3, true)));
+        peer.Send(MsgType::DeltaSubmit, Encode(TestDelta(layer_id, kFirstRef, 2, false)));
+        assert(peer.WaitFor(MsgType::Reject));
+        const auto reject = DecodeReject(peer.Find(MsgType::Reject)->payload);
+        assert(reject && reject->reason == RejectReason::ProtocolError);
+        host->Leave();
+    }
+}
+
+// Conta as quedas que o anfitrião anuncia.
+static void CountDrops(CoopHost& host, int& drops) {
+    QObject::connect(&host, &CoopSession::remotePeerLink, [&drops](quint16, bool online) {
+        drops += online ? 0 : 1;
+    });
+}
+
+static void TestPeerThatNeverReadsIsCut() {
+    std::cout << "[P0.6a] Quem pede sem parar e nao le e cortado..." << std::endl;
+    constexpr int32_t kSide = 512;          // 2x2 ladrilhos de ruido: ~1,1 MB por pedido
+    constexpr size_t kBacklog = 8u * 1024u * 1024u;
+    constexpr int kRequests = 60;           // ~66 MB de resposta: passa do teto e do que o sistema guarda
+    auto doc = NoisyDocument(kSide);
+    const int32_t layer_id = doc->ActiveLayer()->Id();
+    auto host = StartHost(doc, {}, kBacklog);
+    int drops = 0;
+    CountDrops(*host, drops);
+    RawPeer peer(/*small_read_buffer=*/true);
+    peer.HandshakeWithoutReady(host->ServerPort(), "Surdo");
+    assert(peer.WaitFor(MsgType::SnapshotEnd));
+    peer.Send(MsgType::Ready);
+    peer.StopReading();
+    ResyncRequestMsg req;
+    req.layer_id = layer_id;
+    req.tiles = {{0, 0}, {1, 0}, {0, 1}, {1, 1}};
+    for (int i = 0; i < kRequests; ++i) {
+        peer.Send(MsgType::ResyncRequest, Encode(req));
+    }
+    // Bem antes do corte por inatividade, que é outra proteção.
+    assert(WaitUntil([&]() { return drops == 1; }, kIdleTimeoutMs / 3));
+    host->Leave();
+}
+
+static void TestJoiningPeerQueueIsBounded() {
+    std::cout << "[P0.6b] A fila de quem para no meio da entrada tambem tem teto..." << std::endl;
+    constexpr int32_t kSide = 2048;         // ~18 MB: o envio para no meio, com a fila de edicoes aberta
+    constexpr int kEdits = 10;              // ~18 MB cada; o teto e de duas folhas (32 MB)
+    SessionTimeouts fast;
+    fast.ping_interval_ms = 100;
+    auto doc = NoisyDocument(kSide);
+    auto host = StartHost(doc, fast, 0);
+    RawPeer peer(/*small_read_buffer=*/true);
+    peer.HandshakeWithoutReady(host->ServerPort(), "Parado");
+    assert(peer.WaitFor(MsgType::SnapshotBegin));
+    peer.StopReading();
+    TileList tiles;
+    for (int32_t i = 0; i < (kSide / Tile::SIZE) * (kSide / Tile::SIZE); ++i) {
+        tiles.emplace_back(i % (kSide / Tile::SIZE), i / (kSide / Tile::SIZE));
+    }
+    for (int i = 0; i < kEdits && host->ConnectionCount() == 1; ++i) {
+        host->SubmitDelta(doc->ActiveLayer()->Id(), tiles, {}, false);
+        Pump(fast.ping_interval_ms * 2);
+    }
+    assert(WaitUntil([&]() { return host->ConnectionCount() == 0; }, fast.idle_ms / 3));
+    host->Leave();
+}
+
+static void TestLaggingFriendComesBackEqual() {
+    std::cout << "[P0.6c] Amigo que ficou para tras: cortado pelo teto, volta com tudo igual..." << std::endl;
+    constexpr int32_t kSide = 1024;         // 4x4 ladrilhos: ~4,5 MB por camada, teto de 8 MB
+    constexpr int kLayers = 4;
+    SessionTimeouts quick;
+    quick.ping_interval_ms = 100;
+    auto doc = std::make_shared<Canvas>(kSide, kSide, 300.0);
+    auto host = StartHost(doc, quick, 0);
+    int drops = 0;
+    CountDrops(*host, drops);
+    Guest ana;
+    ana.Connect(host->ServerPort(), "Ana", quick);
+    assert(WaitUntil([&]() { return ana.joined && host->Peers().size() == 2; }));
+
+    const auto noise = NoisyDocument(kSide);
+    for (int i = 0; i < kLayers; ++i) {
+        host->RequestAddLayer("Ruido", doc->GetLayer(doc->LayerCount() - 1)->Id());
+        Layer& layer = *doc->GetLayer(doc->LayerCount() - 1);
+        TileList tiles;
+        OldTiles old_tiles;
+        for (const auto& [key, tile] : noise->ActiveLayer()->Grid().Tiles()) {
+            const int32_t tx = SparseGrid::KeyToTileX(key);
+            const int32_t ty = SparseGrid::KeyToTileY(key);
+            std::copy_n(tile->Data(), Tile::PIXEL_COUNT, layer.Grid().GetOrCreateTile(tx, ty)->Data());
+            tiles.emplace_back(tx, ty);
+            old_tiles[key] = nullptr;
+        }
+        host->SubmitDelta(layer.Id(), tiles, old_tiles, false);
+    }
+    // Tudo acumulou sem o laço de eventos rodar: o batimento vence com a fila ainda cheia.
+    QThread::msleep(static_cast<unsigned long>(quick.ping_interval_ms) * 2);
+    assert(WaitUntil([&]() { return drops == 1; }));
+    assert(WaitUntil([&]() { return ana.ended || (ana.client->Document()->LayerCount() == doc->LayerCount() &&
+                                                  HashCanvas(*ana.client->Document()) == HashCanvas(*doc)); }));
+    assert(!ana.ended && drops == 1);
+    host->Leave();
+}
+
 int main(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
     // Uso: test_coop_hardening [nome]  — sem nome roda todos, em ordem.
@@ -383,6 +551,11 @@ int main(int argc, char* argv[]) {
         {"snapshot", TestBigSnapshotNoFalseTimeout},
         {"ui", TestHostUiNotBlockedBySnapshot},
         {"ordem", TestEditsDuringSnapshotArriveInOrder},
+        {"resync", TestResyncDedupAndOutOfSheet},
+        {"deltabound", TestDeltaTileBound},
+        {"surdo", TestPeerThatNeverReadsIsCut},
+        {"entrando", TestJoiningPeerQueueIsBounded},
+        {"atrasado", TestLaggingFriendComesBackEqual},
     };
     const std::string only = (argc > 1) ? argv[1] : std::string();
     for (const auto& [name, fn] : tests) {

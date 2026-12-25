@@ -34,6 +34,7 @@ struct HostConfig {
     RoomMode mode = RoomMode::PerLayer;
     SessionTimeouts timeouts;
     ResendLimits resend;   // teto, por participante, dos quadros ainda não confirmados (F35)
+    size_t max_backlog_bytes = kMaxPeerBacklogBytes;   // o que espera um participante ler
     // Documento oficial da sala. Com ele o Host sincroniza edicoes (C2); sem ele so presenca (C1).
     std::shared_ptr<Canvas> document;
     // Opcional: snapshot customizado. Padrao: DrawIO::SaveToBuffer(*document) quando alguem entra.
@@ -142,6 +143,12 @@ private:
         std::vector<TileVersionEntry> versions;
         // Quadros prontos, compartilhados: um peer entrando nao copia o payload de novo.
         std::vector<std::shared_ptr<const Bytes>> queued_edits;
+        size_t queued_bytes = 0;
+
+        void QueueEdit(const std::shared_ptr<const Bytes>& frame) {
+            queued_edits.push_back(frame);
+            queued_bytes += frame->size();
+        }
     };
 
     // O que acompanha um participante através de uma queda de conexão (F35): os dois fluxos
@@ -207,6 +214,9 @@ private:
     void HandleCursor(Peer& peer, const Frame& frame);
     void HandlePong(Peer& peer, const Frame& frame);
     void SendPingProbe(Peer& peer);
+    // Corta quem deixou acumular mais do que o teto. true = cortou. Quem caiu por conexão ruim
+    // volta sozinho e recebe o documento inteiro (F35).
+    bool CutIfBacklogged(Peer& peer);
     [[nodiscard]] int MaxPeerRttMs() const noexcept;
     // Edicao (coop_host_edit.cpp)
     bool HandleEditFrame(Peer& peer, const Frame& frame);

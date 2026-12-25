@@ -182,6 +182,9 @@ void CoopHost::OnFrame(uint64_t key, const Frame& frame) {
         return;
     }
     Peer& peer = it->second;
+    if (CutIfBacklogged(peer)) {
+        return;   // pede sem ler as respostas
+    }
     if (peer.stage == Stage::Ready && IsReliableFromGuest(frame.type)) {
         NoteReliableFrame(peer);
     }

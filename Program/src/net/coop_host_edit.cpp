@@ -327,7 +327,7 @@ void CoopHost::BroadcastEdit(MsgType type, const Bytes& payload) {
         if (peer.stage == Stage::AwaitReady && peer.snapshot) {
             // Entrando: a edicao e POSTERIOR a copia do documento. Vai depois do snapshot, em
             // ordem — no meio dos pedacos o convidado a recusaria (ainda sem documento).
-            peer.snapshot->queued_edits.push_back(frame);
+            peer.snapshot->QueueEdit(frame);
         } else if (peer.stage == Stage::Ready || peer.stage == Stage::AwaitReady) {
             // Também para uma conexão já fechando: se ele cair, a edição o espera na fila.
             SendReliable(peer, frame);
