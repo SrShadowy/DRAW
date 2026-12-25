@@ -4,6 +4,10 @@
 - **Por camada**: opacidade, modo de mesclagem, visibilidade, bloqueio, travar transparência, grupo
   de recorte, camada de referência (para o balde), cor da camada e etiqueta de cor.
 - Mudar opacidade ou modo só recompõe a imagem; os pixels da camada não são tocados.
+- **Arrastar no painel**: soltar no meio da linha de uma pasta põe dentro dela (a linha fica contornada). O quarto
+  de cima da linha da pasta e o quarto de baixo da última camada dela (ou da própria pasta, recolhida) ficam fora:
+  é assim que se solta entre duas pastas. O recuo da marca vermelha mostra o nível. A pasta leva tudo o que tem
+  dentro, e o gesto inteiro é um passo do desfazer.
 - **Grupos (pastas)**: ocultar um grupo esconde tudo o que está dentro dele, em qualquer
   profundidade (grupo dentro de grupo), no canvas, na exportação e no conta-gotas. O olho de cada
   camada de dentro não muda: mostrar o grupo devolve tudo como estava. A opacidade vale em cadeia:

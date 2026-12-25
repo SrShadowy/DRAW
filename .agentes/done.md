@@ -1410,6 +1410,19 @@ Relatório do usuário (PSD), estendido aos outros leitores. Um arquivo de dezen
 - 53 `.kra` reais: mesmos pixels antes e depois. Testes: `HostileFiles`, `KraReader` [5].
 - Aberto: um arquivo coerente e muito comprimido ainda pode pedir o que a folha dele pede (até ~7 GB numa camada).
 
+## Camadas: ladrilho branco ao riscar e soltar entre pastas (2026-12-25)
+
+Achados pelo usuário desenhando.
+- **Ladrilho sem parte da pintura durante o traço pela placa**: camada recortada por uma pasta que tem outro recorte
+  dentro. `ComposeSandwichClipBase` tomava o conjunto de dentro pelo da camada e largava o resto da pasta. Só a tela:
+  os pixels e o arquivo estavam certos. No desenho dele, 7 de 16 ladrilhos errados; agora 0. Testes: `LayerSandwich` 3
+  e `GpuResidentUi` 7.
+- **Soltar entre duas pastas** (`ui/layers/layer_drop_target`): só 4 px no topo da pasta de baixo deixavam a camada fora
+  das duas. Agora o quarto de baixo da última linha da pasta (ou da pasta recolhida) e o quarto de cima da seguinte
+  caem fora; o recuo da marca mostra o nível, e entrar na pasta contorna a linha dela.
+- **Mover pasta** (`core/layers/layer_arrangement`): ela pulava posições a mais (uma por camada de dentro) e largava o
+  que estava em subpasta. O desfazer guarda a pilha inteira: devolve o lugar e a pasta, num passo só. Teste: `LayerDrop`.
+
 ## Desempenho e testes (dezembro de 2026)
 
 O que ficou em aberto está nas pendências do [`ROADMAP.md`](ROADMAP.md). Máquina: Ryzen 9 7900.

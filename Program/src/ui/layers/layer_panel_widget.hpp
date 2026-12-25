@@ -37,7 +37,7 @@ public:
     [[nodiscard]] const LayerSelectionState& SelectionState() const noexcept { return selection_state_; }
     void SetHistoryManager(HistoryManager* h) noexcept { history_ = h; }
     void PromptRenameLayer(Layer* layer);
-    void OnRowsReordered(int from_idx, int to_idx, bool drop_below = true);
+    void OnRowsReordered(int from_idx, const LayerDrop& drop);
     [[nodiscard]] QListWidget* GetListLayers() noexcept { return list_layers_; }
 
     // Draw Coop (F14/C2, ficha 16 §6b). Vazio fora de sala: o painel funciona como sempre.

@@ -1,4 +1,5 @@
 #include "layer_row_builder.hpp"
+#include "layer_drop_target.hpp"
 #include "layer_row_menu.hpp"
 #include "layer_panel_widget.hpp"
 #include "layer_batch_actions.hpp"
@@ -34,7 +35,7 @@ QString MaskChipToolTip(const Layer& layer) {
 int ComputeFolderDepth(const Canvas& canvas, const Layer* layer) {
     int depth = 0;
     int cur_parent = layer->ParentFolderId();
-    while (cur_parent != 0 && depth < 4) {
+    while (cur_parent != 0 && depth < kMaxIndentedFolders) {
         depth++;
         const Layer* pf = canvas.FindLayerById(cur_parent);
         cur_parent = pf ? pf->ParentFolderId() : 0;
@@ -303,7 +304,7 @@ QWidget* LayerRowBuilder::BuildRowWidget(
     hl->setSpacing(list_m.layer_row_margin_h_px);
 
     if (layer->ParentFolderId() != 0) {
-        hl->addSpacing(ComputeFolderDepth(canvas, layer) * 18);
+        hl->addSpacing(ComputeFolderDepth(canvas, layer) * kFolderIndentPx);
     }
 
     const uint32_t tag_col = layer->ColorTag();

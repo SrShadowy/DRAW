@@ -3,6 +3,7 @@
 #include "../canvas/canvas.hpp"
 #include "../linework/linework_history.hpp"
 #include "../base/ui_text_mark.hpp"
+#include "../layers/layer_arrangement.hpp"
 #include <chrono>
 #include <vector>
 #include <functional>
@@ -95,7 +96,8 @@ struct HistoryItem {
 
     int layer_id = 0;           // Identidade imutável da camada (Invariante I1)
     size_t original_index = 0;  // Posição para restauração estrutural
-    size_t target_index = 0;
+    LayerArrangement old_places;   // MoveLayer: a pilha inteira, com a pasta de cada camada
+    LayerArrangement new_places;
 
     LayerPtr layer_snapshot;
     LayerPtr second_layer_snapshot;
@@ -186,7 +188,8 @@ public:
     // Registradores diretos de mutações estruturais
     void RecordAddLayer(size_t index, LayerPtr layer);
     void RecordRemoveLayer(size_t index, LayerPtr layer);
-    void RecordMoveLayer(int layer_id, size_t from_index, size_t to_index);
+    // `before` é a pilha antes do gesto; a de agora é a do canvas. Igual = não empilha nada.
+    void RecordMoveLayer(const Canvas& canvas, int layer_id, LayerArrangement before);
     void RecordMergeDown(int upper_layer_id, LayerPtr upper, LayerPtr lower_before);
 
     // Registradores de propriedades de camada

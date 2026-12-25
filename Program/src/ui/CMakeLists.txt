@@ -249,6 +249,7 @@ target_sources(draw_ui PRIVATE
     layers/layer_thumbnail_service.cpp
     layers/layer_action_handler.cpp
     layers/layer_reorder_handler.cpp
+    layers/layer_drop_target.cpp
     layers/layer_batch_actions.cpp
     layers/layer_mask_actions.cpp
     layers/layer_mask_chip.cpp

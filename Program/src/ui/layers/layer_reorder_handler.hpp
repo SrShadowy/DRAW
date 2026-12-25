@@ -2,6 +2,7 @@
 
 #include "../../core/canvas/canvas.hpp"
 #include "../../core/history/history_manager.hpp"
+#include "../../core/layers/layer_arrangement.hpp"
 
 namespace Draw {
 
@@ -20,8 +21,7 @@ public:
         Canvas& canvas,
         HistoryManager* history,
         int from_idx,
-        int to_idx,
-        bool drop_below);
+        const LayerDrop& drop);
 };
 
 } // namespace Draw

@@ -81,8 +81,8 @@ void LayerPanelWidget::SetupHeaderAndList(QVBoxLayout* main_layout) {
 
     auto* l_list = new LayerListWidget(this);
     l_list->SetCanvas(canvas_);
-    l_list->reorder_fn = [this](int f, int t, bool b) {
-        OnRowsReordered(f, t, b);
+    l_list->reorder_fn = [this](int from_idx, const LayerDrop& drop) {
+        OnRowsReordered(from_idx, drop);
     };
     list_layers_ = l_list;
     list_layers_->setStyleSheet(ThemeProject::LayerPanelTheme::LayerListStyle());
@@ -421,9 +421,9 @@ void LayerPanelWidget::PromptRenameLayer(Layer* layer) {
     LayerRowBuilder::PromptRenameLayer(*this, layer);
 }
 
-void LayerPanelWidget::OnRowsReordered(int from_idx, int to_idx, bool drop_below) {
+void LayerPanelWidget::OnRowsReordered(int from_idx, const LayerDrop& drop) {
     if (canvas_) {
-        LayerReorderHandler::Reorder(*this, *canvas_, history_, from_idx, to_idx, drop_below);
+        LayerReorderHandler::Reorder(*this, *canvas_, history_, from_idx, drop);
     }
 }
 

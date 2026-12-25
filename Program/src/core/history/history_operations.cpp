@@ -20,12 +20,7 @@ void ExecuteAddOrRemoveTransition(Canvas& canvas, const HistoryItem& item, bool 
 }
 
 void ExecuteMoveLayerTransition(Canvas& canvas, const HistoryItem& item, bool is_undo) {
-    const int current_idx = canvas.FindLayerIndexById(item.layer_id);
-    if (current_idx < 0) {
-        return;
-    }
-    const size_t destination = is_undo ? item.original_index : item.target_index;
-    canvas.MoveLayer(static_cast<size_t>(current_idx), destination);
+    ApplyArrangement(canvas, is_undo ? item.old_places : item.new_places);
 }
 
 void ExecuteMergeDownTransition(Canvas& canvas, const HistoryItem& item, bool is_undo) {

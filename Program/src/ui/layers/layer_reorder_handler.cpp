@@ -36,114 +36,6 @@ std::vector<int> CollectMovableIdsWithFallback(LayerPanelWidget& panel, Canvas& 
     return ids;
 }
 
-int ComputeDropDestIndex(
-    int from_idx,
-    int to_idx,
-    bool drop_below,
-    size_t layer_count) {
-    int dest_idx = to_idx;
-    if (drop_below) {
-        dest_idx = (from_idx < to_idx) ? (to_idx - 1) : to_idx;
-    } else {
-        dest_idx = (from_idx < to_idx) ? to_idx : (to_idx + 1);
-    }
-    return std::clamp(dest_idx, 0, static_cast<int>(layer_count - 1));
-}
-
-bool MoveVerticalStep(
-    Canvas& canvas,
-    HistoryManager* history,
-    int id,
-    int delta) {
-    const int cur_idx = canvas.FindLayerIndexById(id);
-    if (cur_idx < 0) {
-        return false;
-    }
-    const int next_idx = cur_idx + delta;
-    if (next_idx < 0 || static_cast<size_t>(next_idx) >= canvas.LayerCount()) {
-        return false;
-    }
-    const size_t from = static_cast<size_t>(cur_idx);
-    const size_t to = static_cast<size_t>(next_idx);
-    if (canvas.MoveLayer(from, to) != Status::Success) {
-        return false;
-    }
-    if (history) {
-        history->RecordMoveLayer(id, from, to);
-    }
-    return true;
-}
-
-void MoveOneSelectedInReorder(
-    Canvas& canvas,
-    HistoryManager* history,
-    int layer_id,
-    int target_id,
-    int dest_parent_id,
-    bool drop_below) {
-    Layer* m = canvas.FindLayerById(layer_id);
-    Layer* t = canvas.FindLayerById(target_id);
-    if (!m || !t) {
-        return;
-    }
-    if (m->Type() == LayerType::Folder && t->ParentFolderId() == m->Id()) {
-        return;
-    }
-
-    const int f_idx = canvas.FindLayerIndexById(layer_id);
-    const int t_idx = canvas.FindLayerIndexById(target_id);
-    if (f_idx < 0 || t_idx < 0 || f_idx == t_idx) {
-        return;
-    }
-
-    m->SetParentFolderId(dest_parent_id);
-    const int dest_idx = ComputeDropDestIndex(f_idx, t_idx, drop_below, canvas.LayerCount());
-    if (f_idx != dest_idx) {
-        canvas.MoveLayer(static_cast<size_t>(f_idx), static_cast<size_t>(dest_idx));
-        if (history) {
-            history->RecordMoveLayer(
-                layer_id, static_cast<size_t>(f_idx), static_cast<size_t>(dest_idx));
-        }
-    }
-}
-
-void ReorderMultiSelection(
-    LayerPanelWidget& panel,
-    Canvas& canvas,
-    HistoryManager* history,
-    Layer* moved,
-    Layer* target,
-    bool drop_below) {
-    if (panel.SelectionState().IsSelected(target->Id())) {
-        return;
-    }
-
-    int dest_parent_id = target->ParentFolderId();
-    if (target->Type() == LayerType::Folder && drop_below) {
-        dest_parent_id = target->Id();
-        target->SetCollapsed(false);
-    }
-
-    const std::vector<int> ids = CollectMovableSelectedIds(panel, canvas);
-    const int target_id = target->Id();
-    if (drop_below) {
-        for (int id : ids) {
-            MoveOneSelectedInReorder(canvas, history, id, target_id, dest_parent_id, drop_below);
-        }
-    } else {
-        for (auto it = ids.rbegin(); it != ids.rend(); ++it) {
-            MoveOneSelectedInReorder(canvas, history, *it, target_id, dest_parent_id, drop_below);
-        }
-    }
-
-    const int active_idx = canvas.FindLayerIndexById(moved->Id());
-    if (active_idx >= 0) {
-        canvas.SetActiveLayerIndex(static_cast<size_t>(active_idx));
-    }
-    panel.RefreshList();
-    emit panel.layerChanged();
-}
-
 void ToggleGroupMultiSelection(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history) {
     std::vector<int> raster_ids;
     bool all_grouped = true;
@@ -188,6 +80,19 @@ void ToggleGroupMultiSelection(LayerPanelWidget& panel, Canvas& canvas, HistoryM
     emit panel.layerChanged();
 }
 
+// O gesto inteiro é um passo do desfazer, com uma camada ou com várias.
+void FinishMove(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, int layer_id,
+                const LayerArrangement& before) {
+    if (CaptureArrangement(canvas) == before) {
+        return;
+    }
+    if (history) {
+        history->RecordMoveLayer(canvas, layer_id, before);
+    }
+    panel.RefreshList();
+    emit panel.layerChanged();
+}
+
 } // namespace
 
 void LayerReorderHandler::MoveUp(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history) {
@@ -199,17 +104,11 @@ void LayerReorderHandler::MoveUp(LayerPanelWidget& panel, Canvas& canvas, Histor
     if (top_idx < 0 || static_cast<size_t>(top_idx + 1) >= canvas.LayerCount()) {
         return;
     }
-
-    bool moved_any = false;
+    const LayerArrangement before = CaptureArrangement(canvas);
     for (auto it = ids.rbegin(); it != ids.rend(); ++it) {
-        if (MoveVerticalStep(canvas, history, *it, 1)) {
-            moved_any = true;
-        }
+        StepLayer(canvas, *it, /*up=*/true);
     }
-    if (moved_any) {
-        panel.RefreshList();
-        emit panel.layerChanged();
-    }
+    FinishMove(panel, canvas, history, ids.back(), before);
 }
 
 void LayerReorderHandler::MoveDown(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history) {
@@ -217,21 +116,14 @@ void LayerReorderHandler::MoveDown(LayerPanelWidget& panel, Canvas& canvas, Hist
     if (ids.empty()) {
         return;
     }
-    const int bot_idx = canvas.FindLayerIndexById(ids.front());
-    if (bot_idx <= 0) {
+    if (canvas.FindLayerIndexById(ids.front()) <= 0) {
         return;
     }
-
-    bool moved_any = false;
+    const LayerArrangement before = CaptureArrangement(canvas);
     for (int id : ids) {
-        if (MoveVerticalStep(canvas, history, id, -1)) {
-            moved_any = true;
-        }
+        StepLayer(canvas, id, /*up=*/false);
     }
-    if (moved_any) {
-        panel.RefreshList();
-        emit panel.layerChanged();
-    }
+    FinishMove(panel, canvas, history, ids.front(), before);
 }
 
 void LayerReorderHandler::ToggleGroup(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history) {
@@ -273,8 +165,7 @@ void LayerReorderHandler::ToggleGroup(LayerPanelWidget& panel, Canvas& canvas, H
                 canvas,
                 history,
                 static_cast<int>(canvas.ActiveLayerIndex()),
-                static_cast<int>(folder_idx),
-                true);
+                LayerDrop{static_cast<int>(folder_idx), true, canvas.GetLayer(folder_idx)->Id()});
             return;
         }
     }
@@ -287,52 +178,24 @@ void LayerReorderHandler::Reorder(
     Canvas& canvas,
     HistoryManager* history,
     int from_idx,
-    int to_idx,
-    bool drop_below) {
-    if (from_idx == to_idx) {
+    const LayerDrop& drop) {
+    if (from_idx < 0 || static_cast<size_t>(from_idx) >= canvas.LayerCount()) {
         return;
     }
-
-    const size_t count = canvas.LayerCount();
-    if (from_idx < 0 || static_cast<size_t>(from_idx) >= count ||
-        to_idx < 0 || static_cast<size_t>(to_idx) >= count) {
-        return;
-    }
-
-    Layer* moved = canvas.GetLayer(from_idx);
-    Layer* target = canvas.GetLayer(to_idx);
-    if (!moved || !target) {
-        return;
-    }
-
+    const int moved_id = canvas.GetLayer(static_cast<size_t>(from_idx))->Id();
     const auto& sel = panel.SelectionState();
-    if (sel.Count() > 1 && sel.IsSelected(moved->Id())) {
-        ReorderMultiSelection(panel, canvas, history, moved, target, drop_below);
+    const bool many = sel.Count() > 1 && sel.IsSelected(moved_id);
+    const std::vector<int> ids = many ? CollectMovableSelectedIds(panel, canvas) : std::vector<int>{moved_id};
+
+    const LayerArrangement before = CaptureArrangement(canvas);
+    if (!MoveLayersTo(canvas, ids, drop)) {
         return;
     }
-
-    if (moved->Type() == LayerType::Folder && target->ParentFolderId() == moved->Id()) {
-        return;
+    if (Layer* folder = canvas.FindLayerById(drop.parent_id)) {
+        folder->SetCollapsed(false);   // entrou numa pasta: mostra onde ficou
     }
-
-    if (target->Type() == LayerType::Folder && drop_below) {
-        moved->SetParentFolderId(target->Id());
-        target->SetCollapsed(false);
-    } else {
-        moved->SetParentFolderId(target->ParentFolderId());
-    }
-
-    const int dest_idx = ComputeDropDestIndex(from_idx, to_idx, drop_below, count);
-    if (from_idx != dest_idx) {
-        const int layer_id = moved->Id();
-        canvas.MoveLayer(from_idx, dest_idx);
-        if (history) {
-            history->RecordMoveLayer(layer_id, from_idx, dest_idx);
-        }
-    }
-    canvas.SetActiveLayerIndex(dest_idx);
-    panel.RefreshList();
-    emit panel.layerChanged();
+    canvas.SetActiveLayerIndex(static_cast<size_t>(canvas.FindLayerIndexById(moved_id)));
+    FinishMove(panel, canvas, history, moved_id, before);
 }
 
 } // namespace Draw

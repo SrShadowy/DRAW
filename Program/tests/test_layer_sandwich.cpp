@@ -201,6 +201,44 @@ void TestWhenItDoesNotApply() {
     std::cout << "Teste 2: cada caso que nao se separa tem o seu motivo. OK\n";
 }
 
+// Teste 3: a base do recorte é uma pasta que tem, por cima, outro recorte dentro dela. O conjunto de
+// dentro não é o desta camada: a pasta entra inteira (sumia o que ficava embaixo dele, só ao riscar).
+void TestFolderBaseWithClippedInside() {
+    Canvas canvas(kSheet, kSheet, 72.0);
+    Layer* skin = canvas.AddLayer("pele").get();
+    Fill(*skin, 1, 255);
+    Layer* shirt = canvas.AddLayer("camisa").get();
+    Fill(*shirt, 2, 60);
+    Layer* shade = canvas.AddLayer("sombra da camisa").get();
+    Fill(*shade, 3, 40);
+    shade->SetClippingGroup(true);
+    Layer* folder = canvas.AddFolder("pasta").get();
+    for (Layer* inside : {skin, shirt, shade}) {
+        inside->SetParentFolderId(folder->Id());
+    }
+    std::vector<TileRef> refs;
+    std::vector<Color32> whole(Tile::PIXEL_COUNT);
+    const LayerFilter everything = [](const Layer&) { return true; };
+    [[maybe_unused]] const bool whole_has =
+        Renderer::ComposeTileStraight(canvas, 0, 0, everything, refs, whole.data());
+    assert(whole_has);
+
+    const auto base_matches = [&](const Layer& layer) {
+        const LayerSandwich sandwich = ResolveLayerSandwich(canvas, layer);
+        assert(sandwich.valid && sandwich.in_clip_group);
+        std::vector<Color32> base(Tile::PIXEL_COUNT);
+        const bool has_base = ComposeSandwichClipBase(canvas, sandwich, 0, 0, refs, base.data());
+        return has_base && std::equal(whole.begin(), whole.end(), base.begin());
+    };
+    Layer* first = canvas.AddLayer("sombra da pasta").get();   // ainda vazias: a base é a folha toda
+    first->SetClippingGroup(true);
+    assert(base_matches(*first));
+    Layer* second = canvas.AddLayer("luz da pasta").get();
+    second->SetClippingGroup(true);
+    assert(base_matches(*second));
+    std::cout << "Teste 3: pasta com recorte dentro serve de base inteira. OK\n";
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -208,6 +246,7 @@ int main(int argc, char** argv) {
     (void)argv;
     TestPartsMatchTheCompositor();
     TestWhenItDoesNotApply();
+    TestFolderBaseWithClippedInside();
     std::cout << "LayerSandwich: OK\n";
     return 0;
 }

@@ -30,6 +30,7 @@ target_sources(draw_engine PRIVATE
     history/document_transaction_hook.cpp
     layers/layer_mask.cpp
     layers/layer_tree.cpp
+    layers/layer_arrangement.cpp
     effects/wet_paint_dry.cpp
     effects/gradient_ramp.cpp
     liquify/liquify_field.cpp

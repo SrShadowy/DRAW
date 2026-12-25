@@ -202,13 +202,17 @@ void HistoryManager::RecordRemoveLayer(size_t index, LayerPtr layer) {
     Push(std::move(item));
 }
 
-void HistoryManager::RecordMoveLayer(int layer_id, size_t from_index, size_t to_index) {
+void HistoryManager::RecordMoveLayer(const Canvas& canvas, int layer_id, LayerArrangement before) {
+    LayerArrangement after = CaptureArrangement(canvas);
+    if (before == after) {
+        return;
+    }
     HistoryItem item;
     item.type = HistoryType::MoveLayer;
     item.description = DRAW_UI_TEXT("Draw::UiText", "Mover Camada");
     item.layer_id = layer_id;
-    item.original_index = from_index;
-    item.target_index = to_index;
+    item.old_places = std::move(before);
+    item.new_places = std::move(after);
     Push(std::move(item));
 }
 

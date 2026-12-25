@@ -34,6 +34,7 @@ draw_suite_member(test_suite_ui LayersUi LayerClipboard test_layer_clipboard.cpp
 draw_suite_member(test_suite_ui LayersUi LayerThumbnail test_layer_thumbnail.cpp)
 draw_suite_member(test_suite_ui LayersUi LayerSelection test_layer_selection.cpp)
 draw_suite_member(test_suite_ui LayersUi LayerListScroll test_layer_list_scroll.cpp)
+draw_suite_member(test_suite_ui LayersUi LayerDrop test_layer_drop.cpp)
 
 # --- HeadlessUi ---
 draw_suite_member(test_suite_ui HeadlessUi LayerColor test_layer_color.cpp)

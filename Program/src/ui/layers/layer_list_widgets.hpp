@@ -17,6 +17,7 @@
 #include <QPushButton>
 #include <functional>
 #include <memory>
+#include "layer_drop_target.hpp"
 #include "../common/ui_icons.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
 #include "../../core/canvas/canvas.hpp"
@@ -134,7 +135,7 @@ private:
 
 class LayerListWidget : public QListWidget {
 public:
-    std::function<void(int, int, bool)> reorder_fn;
+    std::function<void(int, const LayerDrop&)> reorder_fn;
 
     explicit LayerListWidget(QWidget* p = nullptr) : QListWidget(p) {
         setAcceptDrops(true);
@@ -157,22 +158,8 @@ protected:
     }
 
     void dragMoveEvent(QDragMoveEvent* event) override {
-        if (event->mimeData()->hasFormat("application/x-draw-layer")) {
-            QPoint pos = event->position().toPoint();
-            QListWidgetItem* target_item = itemAt(pos);
-            if (target_item) {
-                QRect rect = visualItemRect(target_item);
-                int to_layer_idx = target_item->data(Qt::UserRole).toInt();
-                const Layer* tl = canvas_ ? canvas_->GetLayer(to_layer_idx) : nullptr;
-                bool is_folder = (tl && tl->Type() == LayerType::Folder);
-                int threshold_y = is_folder ? (rect.top() + 4) : (rect.top() + rect.height() / 2);
-                drop_line_y_ = (pos.y() >= threshold_y) ? rect.bottom() : rect.top();
-            } else if (count() > 0) {
-                QRect last_rect = visualItemRect(item(count() - 1));
-                drop_line_y_ = last_rect.bottom();
-            } else {
-                drop_line_y_ = -1;
-            }
+        if (event->mimeData()->hasFormat("application/x-draw-layer") && canvas_) {
+            mark_ = MarkAt(event->position().toPoint());
             viewport()->update();
             event->acceptProposedAction();
         } else {
@@ -181,73 +168,85 @@ protected:
     }
 
     void dragLeaveEvent(QDragLeaveEvent* event) override {
-        drop_line_y_ = -1;
+        mark_ = {};
         viewport()->update();
         QListWidget::dragLeaveEvent(event);
     }
 
     void dropEvent(QDropEvent* event) override {
-        drop_line_y_ = -1;
+        mark_ = {};
         viewport()->update();
-
-        if (event->mimeData()->hasFormat("application/x-draw-layer")) {
-            int from_layer_idx = event->mimeData()->data("application/x-draw-layer").toInt();
-            QPoint pos = event->position().toPoint();
-            QListWidgetItem* target_item = itemAt(pos);
-            bool drop_below = false;
-            if (!target_item && count() > 0) {
-                target_item = item(count() - 1);
-                drop_below = true;
-            }
-            if (target_item) {
-                int to_layer_idx = target_item->data(Qt::UserRole).toInt();
-                QRect rect = visualItemRect(target_item);
-                const Layer* tl = canvas_ ? canvas_->GetLayer(to_layer_idx) : nullptr;
-                bool is_folder = (tl && tl->Type() == LayerType::Folder);
-                int threshold_y = is_folder ? (rect.top() + 4) : (rect.top() + rect.height() / 2);
-                if (pos.y() >= 0) {
-                    drop_below = (pos.y() >= threshold_y);
-                }
-                if (reorder_fn) {
-                    reorder_fn(from_layer_idx, to_layer_idx, drop_below);
-                }
-            }
-            event->acceptProposedAction();
+        if (!event->mimeData()->hasFormat("application/x-draw-layer") || !canvas_) {
+            event->ignore();
             return;
         }
-        event->ignore();
+        const int from_layer_idx = event->mimeData()->data("application/x-draw-layer").toInt();
+        if (reorder_fn) {
+            reorder_fn(from_layer_idx, MarkAt(event->position().toPoint()).drop);
+        }
+        event->acceptProposedAction();
     }
 
     void paintEvent(QPaintEvent* event) override {
         QListWidget::paintEvent(event);
 
-        if (drop_line_y_ >= 0) {
-            QPainter p(viewport());
-            p.setRenderHint(QPainter::Antialiasing, true);
-
-            int w = viewport()->width();
-            p.setPen(QPen(QColor(239, 68, 68), 2.0f));
-            p.drawLine(6, drop_line_y_, w - 6, drop_line_y_);
-
-            p.setBrush(QColor(239, 68, 68));
-            p.setPen(Qt::NoPen);
-
-            QPolygonF left_tri;
-            left_tri << QPointF(2.0f, drop_line_y_ - 4.0f)
-                     << QPointF(7.0f, static_cast<qreal>(drop_line_y_))
-                     << QPointF(2.0f, drop_line_y_ + 4.0f);
-            p.drawPolygon(left_tri);
-
-            QPolygonF right_tri;
-            right_tri << QPointF(w - 2.0f, drop_line_y_ - 4.0f)
-                      << QPointF(w - 7.0f, static_cast<qreal>(drop_line_y_))
-                      << QPointF(w - 2.0f, drop_line_y_ + 4.0f);
-            p.drawPolygon(right_tri);
+        if (mark_.line_y < 0) {
+            return;
         }
+        QPainter p(viewport());
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QColor mark_color(239, 68, 68);
+        const int w = viewport()->width();
+        const int y = mark_.line_y;
+        p.setPen(QPen(mark_color, 2.0f));
+        if (!mark_.folder_row.isNull()) {   // entra na pasta: a linha dela inteira
+            p.drawRect(mark_.folder_row.adjusted(1, 1, -1, -1));
+            return;
+        }
+        const int x = mark_.indent_px;   // o recuo diz em que pasta cai
+        p.drawLine(x + 6, y, w - 6, y);
+
+        p.setBrush(mark_color);
+        p.setPen(Qt::NoPen);
+        QPolygonF left_tri;
+        left_tri << QPointF(x + 2.0f, y - 4.0f) << QPointF(x + 7.0f, y) << QPointF(x + 2.0f, y + 4.0f);
+        p.drawPolygon(left_tri);
+        QPolygonF right_tri;
+        right_tri << QPointF(w - 2.0f, y - 4.0f) << QPointF(w - 7.0f, y) << QPointF(w - 2.0f, y + 4.0f);
+        p.drawPolygon(right_tri);
     }
 
 private:
-    int drop_line_y_ = -1;
+    struct DropMark {
+        LayerDrop drop;
+        int line_y = -1;       // -1 = sem marca
+        int indent_px = 0;
+        QRect folder_row;      // só quando entra na pasta dessa linha
+    };
+
+    // Onde cairia uma camada solta em `pos`, e como mostrar. O arrastar e o soltar usam a mesma conta.
+    [[nodiscard]] DropMark MarkAt(const QPoint& pos) const {
+        DropMark mark;
+        const QListWidgetItem* target = itemAt(pos);
+        if (!target) {
+            mark.drop = DropUnderEverything();
+            mark.line_y = count() > 0 ? visualItemRect(item(count() - 1)).bottom() : -1;
+            return mark;
+        }
+        const QRect rect = visualItemRect(target);
+        const QListWidgetItem* next = item(row(target) + 1);
+        const double part = static_cast<double>(pos.y() - rect.top()) / rect.height();
+        mark.drop = ResolveLayerDrop(*canvas_, target->data(Qt::UserRole).toInt(),
+                                     next ? next->data(Qt::UserRole).toInt() : -1, part);
+        mark.line_y = mark.drop.below ? rect.bottom() : rect.top();
+        mark.indent_px = DropIndentPx(*canvas_, mark.drop.parent_id);
+        if (DropsIntoFolder(*canvas_, mark.drop)) {
+            mark.folder_row = rect;
+        }
+        return mark;
+    }
+
+    DropMark mark_;
     std::shared_ptr<Canvas> canvas_;
 };
 

@@ -256,7 +256,10 @@ bool ComposeSandwichClipBase(const Canvas& canvas, const LayerSandwich& sandwich
     if (scratch_refs.empty()) {
         return false;
     }
-    const bool has_clipped = scratch_refs.back().clipped != nullptr;
+    // Só o conjunto DESTA base: numa pasta, a última referência pode ser um recorte de dentro dela.
+    const Layer* base_layer = RendererDetail::ClipGroupBase(canvas, sandwich.layer_index);
+    const TileRef& last = scratch_refs.back();
+    const bool has_clipped = last.clipped != nullptr && base_layer && last.layer_id == base_layer->Id();
     std::vector<Color32> flat(Tile::PIXEL_COUNT);
     const std::vector<TileRef> base =
         RendererDetail::FlattenClipBase(has_clipped ? *scratch_refs.back().content : scratch_refs, flat.data(), {});

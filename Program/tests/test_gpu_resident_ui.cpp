@@ -441,6 +441,22 @@ void TestStacksWithBlending() {
     group_on_folder.document->GetLayer(3)->SetClippingGroup(true);
     group_on_folder.document->SetActiveLayerIndex(3);
     cases.push_back(group_on_folder);
+    // A pasta que serve de base tem outro recorte dentro: ela entra inteira (sumia o que havia embaixo dele).
+    Case clip_inside{"recortada por pasta com recorte dentro", MakeDocument(BlendMode::Normal)};
+    const auto base_folder = std::make_shared<Layer>("pasta", LayerType::Folder);
+    base_folder->SetId(clip_inside.document->NextLayerId());
+    const auto inner = std::make_shared<Layer>("recorte de dentro", LayerType::Raster);
+    clip_inside.document->InsertLayer(2, base_folder);
+    inner->SetId(clip_inside.document->NextLayerId());
+    clip_inside.document->InsertLayer(2, inner);
+    Fill(*inner, 6, 0, 120);
+    inner->SetClippingGroup(true);
+    for (const size_t i : {size_t{0}, size_t{1}, size_t{2}}) {
+        clip_inside.document->GetLayer(i)->SetParentFolderId(base_folder->Id());
+    }
+    clip_inside.document->GetLayer(4)->SetClippingGroup(true);
+    clip_inside.document->SetActiveLayerIndex(4);
+    cases.push_back(clip_inside);
     cases.push_back({"tudo junto", everything()});
     cases.push_back({"tudo junto, 50%", everything(), 0.5f});
     cases.push_back({"tudo junto, 200%", everything(), 2.0f});
