@@ -8,7 +8,7 @@
 #include "event_wait.hpp"
 #include "core/canvas/canvas.hpp"
 #include "io/draw_io.hpp"
-#include "net/coop_auth.hpp"
+#include "coop_raw_crypto.hpp"
 #include "net/coop_authority.hpp"
 #include "net/coop_protocol.hpp"
 #include "net/coop_c4_messages.hpp"
@@ -18,7 +18,6 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QTcpSocket>
-#include <QThread>
 #include <QTimer>
 #include <algorithm>
 #include <cassert>
@@ -126,7 +125,7 @@ public:
         assert(socket_.waitForConnected(kWaitMs));
     }
     void Send(MsgType type, const Bytes& payload = {}) {
-        const Bytes frame = EncodeFrame(type, payload);
+        const Bytes frame = crypto_.Pack(EncodeFrame(type, payload));
         socket_.write(reinterpret_cast<const char*>(frame.data()), static_cast<qint64>(frame.size()));
         socket_.flush();
     }
@@ -138,6 +137,7 @@ public:
         decoder_.Feed(reinterpret_cast<const uint8_t*>(chunk.constData()), static_cast<size_t>(chunk.size()));
         Frame f;
         while (decoder_.Next(f) == FrameDecoder::Result::FrameReady) {
+            crypto_.Unpack(f);
             frames_.push_back(f);
         }
     }
@@ -155,11 +155,11 @@ public:
     // Autentica e recebe WELCOME. Nao manda READY: fica em AwaitReady no Host.
     void HandshakeWithoutReady(uint16_t port, const std::string& nick) {
         Connect(port);
-        const Nonce client_nonce = RandomNonce();
-        Send(MsgType::Hello, Encode(HelloMsg{kCoopAppVersion, nick, client_nonce}));
+        Send(MsgType::Hello, crypto_.Hello());
         assert(WaitFor(MsgType::Challenge));
-        const auto challenge = DecodeChallenge(Find(MsgType::Challenge)->payload);
-        Send(MsgType::Auth, Encode(AuthMsg{ComputeAuthProof(kPassword, challenge->host_nonce, client_nonce)}));
+        Send(MsgType::Auth, crypto_.Auth(*Find(MsgType::Challenge)));
+        crypto_.Secure();
+        Send(MsgType::Join, Encode(JoinMsg{nick}));
         assert(WaitFor(MsgType::Welcome));
     }
     void StopReading() { reading_ = false; }
@@ -168,6 +168,7 @@ public:
 
 private:
     QTcpSocket socket_;
+    DrawTest::RawCrypto crypto_{kPassword};
     FrameDecoder decoder_;
     std::vector<Frame> frames_;
     bool reading_ = true;
@@ -254,7 +255,7 @@ static void TestTimeoutRejectIsDelivered() {
     auto host = StartHost(SmallDocument(), fast);
     RawPeer mute;
     mute.Connect(host->ServerPort());
-    mute.Send(MsgType::Hello, Encode(HelloMsg{kCoopAppVersion, "Mudo", RandomNonce()}));   // e nunca autentica
+    mute.Send(MsgType::Hello, DrawTest::RawCrypto(kPassword).Hello());   // e nunca autentica
     assert(WaitUntil([&]() { mute.Read(); return mute.Disconnected(); }, 5000));
     mute.Read();
     const Frame* reject = mute.Find(MsgType::Reject);
@@ -531,8 +532,9 @@ static void TestLaggingFriendComesBackEqual() {
         }
         host->SubmitDelta(layer.Id(), tiles, old_tiles, false);
     }
-    // Tudo acumulou sem o laço de eventos rodar: o batimento vence com a fila ainda cheia.
-    QThread::msleep(static_cast<unsigned long>(quick.ping_interval_ms) * 2);
+    // Tudo acumulou sem o laço de eventos rodar. O cursor dela faz o Host olhar a fila ainda cheia (o
+    // batimento também olha, mas no Windows a fila pode esvaziar antes de ele vencer).
+    ana.client->SendLocalCursor(CursorMsg{});
     assert(WaitUntil([&]() { return drops == 1; }));
     assert(WaitUntil([&]() { return ana.ended || (ana.client->Document()->LayerCount() == doc->LayerCount() &&
                                                   HashCanvas(*ana.client->Document()) == HashCanvas(*doc)); }));

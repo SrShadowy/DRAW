@@ -120,7 +120,18 @@ void CoopConnection::SendFrame(const SharedFrame& frame) {
 }
 
 void CoopConnection::WriteNow(const Bytes& frame) {
+    if (channel_) {
+        // Aqui, e não na fila: o canal conta os quadros na ordem em que chegam ao socket.
+        const Bytes sealed = channel_->Seal(frame);
+        socket_->write(reinterpret_cast<const char*>(sealed.data()), static_cast<qint64>(sealed.size()));
+        return;
+    }
     socket_->write(reinterpret_cast<const char*>(frame.data()), static_cast<qint64>(frame.size()));
+}
+
+void CoopConnection::Secure(const SecretBytes& send_key, const SecretBytes& receive_key, bool allow_plain_reject) {
+    channel_ = std::make_unique<SecureChannel>(send_key, receive_key);
+    allow_plain_reject_ = allow_plain_reject;
 }
 
 void CoopConnection::Enqueue(SharedFrame frame) {
@@ -190,6 +201,27 @@ bool CoopConnection::AcceptFragment(const Frame& fragment) {
     if (whole.Next(frame) != FrameDecoder::Result::FrameReady || whole.BufferSize() != 0 ||
         frame.type == MsgType::Fragment) {
         return false;
+    }
+    on_frame_(frame);
+    return true;
+}
+
+bool CoopConnection::Deliver(const Frame& received) {
+    std::optional<Frame> opened;
+    if (channel_) {
+        opened = channel_->Open(received);
+        if (!opened && received.type == MsgType::Reject && allow_plain_reject_ && !peer_proved_) {
+            opened = received;
+        } else if (!opened) {
+            failed_to_prove_ = !peer_proved_;
+            return false;
+        } else {
+            peer_proved_ = true;
+        }
+    }
+    const Frame& frame = opened ? *opened : received;
+    if (frame.type == MsgType::Fragment) {
+        return AcceptFragment(frame);
     }
     on_frame_(frame);
     return true;
@@ -274,9 +306,7 @@ bool CoopConnection::ReadSlice() {
         while (!closing_ && decoder_.Next(frame) == FrameDecoder::Result::FrameReady) {
             last_frame_.restart();
             last_activity_.restart();
-            if (frame.type != MsgType::Fragment) {
-                on_frame_(frame);
-            } else if (!AcceptFragment(frame)) {
+            if (!Deliver(frame)) {
                 DropCorrupted();
                 return true;
             }

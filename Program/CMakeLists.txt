@@ -38,10 +38,14 @@ if (OpenMP_CXX_FOUND)
     target_link_libraries(draw_engine PUBLIC OpenMP::OpenMP_CXX)
 endif()
 
+# Código de terceiros que vem no repositório.
+add_subdirectory(third_party/monocypher)
+
 # Draw Coop (F14): rede. Fora do motor (G3): Qt Network so aqui e em ui/.
 add_library(draw_net STATIC)
 target_include_directories(draw_net PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(draw_net PUBLIC draw_engine Qt6::Core Qt6::Network)
+target_link_libraries(draw_net PRIVATE monocypher)
 
 # Interface inteira (janela principal, widgets, temas e ferramentas) numa biblioteca: o DRAW e os
 # testes de interface ligam o MESMO codigo objeto. Antes cada teste recompilava ~265 fontes.

@@ -6,7 +6,6 @@
 // reenvia só o que o outro não recebeu; se a fila dele estourou, vai o documento inteiro.
 
 #include "coop_host.hpp"
-#include "coop_auth.hpp"
 #include "net_text.hpp"
 
 #include <algorithm>
@@ -229,36 +228,21 @@ uint16_t CoopHost::FindSessionByToken(const Nonce& token, const std::string& nic
     return 0;
 }
 
-void CoopHost::HandleResume(Peer& peer, const Frame& frame) {
+void CoopHost::HandleResume(uint64_t key, Peer& peer, const Frame& frame) {
     const auto resume = DecodeResume(frame.payload);
-    if (peer.stage != Stage::AwaitHello || !resume) {
+    if (peer.stage != Stage::AwaitJoin || !resume) {
         Reject(peer, RejectReason::ProtocolError);
         return;
     }
-    if (resume->app_version != config_.app_version) {
-        Reject(peer, RejectReason::VersionMismatch);
+    // O token só identifica a sessão; a senha ele já provou.
+    peer.resume_peer_id = FindSessionByToken(resume->session_token, resume->nick, &peer);
+    peer.resume_received = resume->received;
+    if (peer.resume_peer_id != 0 && ResumeSession(key, peer)) {
         return;
     }
-    // O token só identifica a sessão: a prova de senha vem a seguir, como numa entrada nova.
-    const uint16_t target = FindSessionByToken(resume->session_token, resume->nick, &peer);
-    if (target == 0) {
-        // Sessão desconhecida ou vencida: segue como entrada nova, com as mesmas regras do Hello.
-        if (NickInUse(resume->nick)) {
-            Reject(peer, RejectReason::BadNickname, "apelido em uso");
-            return;
-        }
-        if (ParticipantCount() >= config_.max_peers) {
-            Reject(peer, RejectReason::RoomFull);
-            return;
-        }
-    }
-    peer.resume_peer_id = target;
-    peer.resume_received = resume->received;
-    peer.info.nick = resume->nick;
-    peer.client_nonce = resume->client_nonce;
-    peer.host_nonce = RandomNonce();
-    peer.stage = Stage::AwaitAuth;
-    peer.conn->Send(MsgType::Challenge, Encode(ChallengeMsg{peer.host_nonce, config_.room_name}));
+    // Sessão desconhecida ou vencida: segue como entrada nova.
+    peer.resume_peer_id = 0;
+    Admit(key, peer, resume->nick);
 }
 
 bool CoopHost::ResumeSession(uint64_t key, Peer& peer) {

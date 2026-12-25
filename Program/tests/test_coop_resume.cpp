@@ -6,7 +6,7 @@
 #include "event_wait.hpp"
 #include "canvas_pixel_hash.hpp"
 #include "core/canvas/canvas.hpp"
-#include "net/coop_auth.hpp"
+#include "coop_raw_crypto.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
 
@@ -225,16 +225,19 @@ public:
         assert(connected);
         (void)connected;
     }
-    void Send(MsgType type, const Bytes& payload = {}) {
-        const Bytes frame = EncodeFrame(type, payload);
+    void Send(MsgType type, const Bytes& payload = {}, bool flush = true) {
+        const Bytes frame = crypto_.Pack(EncodeFrame(type, payload));
         socket_.write(reinterpret_cast<const char*>(frame.data()), static_cast<qint64>(frame.size()));
-        socket_.flush();
+        if (flush) {
+            socket_.flush();
+        }
     }
     void Read() {
         const QByteArray chunk = socket_.readAll();
         decoder_.Feed(reinterpret_cast<const uint8_t*>(chunk.constData()), static_cast<size_t>(chunk.size()));
         Frame frame;
         while (decoder_.Next(frame) == FrameDecoder::Result::FrameReady) {
+            crypto_.Unpack(frame);
             if (counting_ && IsReliableFromHost(frame.type)) {
                 ++reliable_received_;
             }
@@ -273,9 +276,8 @@ public:
     void Join(uint16_t port, const std::string& nick) {
         nick_ = nick;
         Connect(port);
-        const Nonce client_nonce = RandomNonce();
-        Send(MsgType::Hello, Encode(HelloMsg{kCoopAppVersion, nick, client_nonce}));
-        Authenticate(client_nonce);
+        Authenticate(kPassword);
+        Send(MsgType::Join, Encode(JoinMsg{nick}));
         assert(WaitFor(MsgType::Welcome));
         const auto welcome = DecodeWelcome(Last(MsgType::Welcome)->payload);
         assert(welcome);
@@ -289,13 +291,8 @@ public:
                                      uint64_t received, const std::string& password = kPassword) {
         nick_ = nick;
         Connect(port);
-        const Nonce client_nonce = RandomNonce();
-        Send(MsgType::Resume, Encode(ResumeMsg{kCoopAppVersion, nick, client_nonce, token, received}));
-        if (!WaitUntil([&]() { return Count(MsgType::Challenge) + Count(MsgType::Reject) > 0; }) ||
-            Count(MsgType::Challenge) == 0) {
-            return std::nullopt;   // recusado antes do desafio
-        }
-        Authenticate(client_nonce, password);
+        Authenticate(password);
+        Send(MsgType::Resume, Encode(ResumeMsg{nick, token, received}));
         const bool answered = WaitUntil([&]() {
             return Count(MsgType::Resumed) + Count(MsgType::Reject) + Count(MsgType::Welcome) > 0;
         });
@@ -317,11 +314,14 @@ public:
     }
 
 private:
-    void Authenticate(const Nonce& client_nonce, const std::string& password = kPassword) {
+    void Authenticate(const std::string& password) {
+        crypto_ = DrawTest::RawCrypto(password);
+        Send(MsgType::Hello, crypto_.Hello());
         assert(WaitFor(MsgType::Challenge));
-        const auto challenge = DecodeChallenge(Last(MsgType::Challenge)->payload);
-        assert(challenge);
-        Send(MsgType::Auth, Encode(AuthMsg{ComputeAuthProof(password, challenge->host_nonce, client_nonce)}));
+        // Sai junto com o quadro seguinte, como no convidado de verdade: se o Host recusar a senha com algo
+        // ainda por ler, o Windows corta a conexão e a recusa não chega.
+        Send(MsgType::Auth, crypto_.Auth(*Last(MsgType::Challenge)), /*flush=*/false);
+        crypto_.Secure();
     }
     [[nodiscard]] RejectReason RejectedWith() {
         const Frame* frame = Last(MsgType::Reject);
@@ -341,6 +341,7 @@ public:
 private:
 
     QTcpSocket socket_;
+    DrawTest::RawCrypto crypto_{kPassword};
     FrameDecoder decoder_;
     std::vector<Frame> frames_;
     std::string nick_;

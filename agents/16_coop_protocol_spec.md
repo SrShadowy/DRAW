@@ -37,7 +37,7 @@ Cabeçalho fixo de **12 bytes**, seguido de `payload_len` bytes:
 | Campo | Tipo | Valor |
 |---|---|---|
 | `magic` | `u32` | `0x504F4344` (`"DCOP"`) |
-| `version` | `u16` | `14` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
+| `version` | `u16` | `15` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
 | `type` | `u16` | tabela §5 |
 | `payload_len` | `u32` | `≤ kMaxFramePayload` |
 
@@ -52,9 +52,14 @@ se aumenta o limite.
 
 ## 4. Ciclo de Vida
 
-1. **Handshake** — `HELLO{proto, app_version, nick, client_nonce[16]}` →
-   `CHALLENGE{host_nonce[16], room_name}` → `AUTH{HMAC-SHA256(PBKDF2-SHA256(domínio ‖ senha, domínio ‖ host_nonce, 20000), domínio ‖ host_nonce ‖ client_nonce)}` →
-   `WELCOME{peer_id, role, cor, lista de peers}` ou `REJECT{motivo}`. A senha **nunca** trafega.
+1. **Handshake** (protocolo 15) — os dois lados provam a senha com o CPace (`CPACE-X25519-SHA512`,
+   draft-irtf-cfrg-cpace; `net/coop_auth.hpp`):
+   `HELLO{app_version, client_nonce[16], parcela[32]}` → `CHALLENGE{parcela[32]}` → `AUTH{prova[32]}` e,
+   **já cifrado**, `JOIN{nick}` ou `RESUME` → `WELCOME{peer_id, lista de peers, session_token, room_name}` ou
+   `REJECT{motivo}`. A senha **nunca** trafega, nem nada que sirva para testá-la depois: cada palpite custa uma
+   conexão, e o Host bloqueia o IP que erra demais. Parcela que daria uma chave conhecida → recusa.
+   O convidado prova primeiro (o Host conta os erros); o Host prova ao mandar um quadro que abre. Quem não prova é
+   recusado antes de mandar documento. A única resposta em claro aceita depois do `AUTH` é o `REJECT`.
    Senha **obrigatória** ao ouvir fora de `127.0.0.1`.
    `app_version` é comparada com `kCoopAppVersion` (`coop_protocol.hpp`): divergência →
    `REJECT(VersionMismatch)` antes mesmo do `CHALLENGE`. `PING`/`PONG` **antes de `AwaitReady`/
@@ -70,6 +75,12 @@ se aumenta o limite.
 3. **Sessão** — mensagens §5. `seq` (`u64`) é global, atribuído pelo Host, estritamente crescente.
 4. **Saída** — `BYE` ou timeout → Host difunde `PEER_LEFT`; traço em andamento do peer é descartado.
    Reconexão = novo handshake + novo snapshot.
+
+**Canal cifrado** (protocolo 15, `net/coop_secure_channel.hpp`). Depois do `AUTH`, cada quadro viaja dentro de
+um `SEALED` (74): tipo e conteúdo cifrados e autenticados (XChaCha20-Poly1305, Monocypher), com uma chave por
+sentido, nova a cada conexão e trocada a cada quadro. O selo é posto em `CoopConnection::WriteNow`, na ordem em que os bytes vão
+para o socket: as duas pistas (§ urgente e fila) e os pedaços (`FRAGMENT`) continuam iguais por dentro. Quadro
+alterado, repetido, fora de ordem ou em claro derruba a conexão; quem caiu volta pelo `RESUME`.
 
 ---
 
@@ -105,10 +116,12 @@ se aumenta o limite.
 | 65 | `TILE_VERSIONS` | H→C | até 4096 `(layer_id, tx, ty, versão)` por quadro, depois do snapshot | C4 |
 | 66 | `REDO_REQUEST` | C→H | `client_ref`, `target_seq` = seq do `COMMIT` de Undo a refazer | C4 |
 | 67 | `ACK` | ambos | `received u64`: quantos quadros **confiáveis** do outro lado já chegaram (§6f) | F35 |
-| 68 | `RESUME` | C→H | no lugar do `HELLO`: `app_version`, `nick`, `client_nonce[16]`, `session_token[16]`, `received u64` | F35 |
+| 68 | `RESUME` | C→H | no lugar do `JOIN`: `nick`, `session_token[16]`, `received u64` | F35 |
 | 69 | `RESUMED` | H→C | `received u64`, `snapshot u8` (1 = documento inteiro a seguir), `document_replaced u8` (1 = o canvas mudou de tamanho enquanto ele estava fora: a fila dele não vale mais), lista de peers | F35 |
 | 70 | `PEER_LINK` | H→* | `peer_id u16`, `online u8`: caiu e está reconectando, ou voltou | F35 |
 | 72 | `DOCUMENT_RESET` | H→C | vazio: o canvas mudou de tamanho; o documento inteiro vem a seguir | F44d |
+| 73 | `JOIN` | C→H | `nick`: entra como participante novo, depois da prova (§4) | 15 |
+| 74 | `SEALED` | ambos | um quadro inteiro cifrado (§4, canal cifrado) | 15 |
 
 **`BrushParams` completo**: todos os campos de `brush_params.hpp` (inclui `tip_angle_deg`,
 `follow_direction`, `roundness`, textura, blotmap). O formato `DRAWSTRK` v1 de `stroke_session.cpp`
@@ -304,7 +317,7 @@ confiável**:
 - **`ACK{received}`**: quem recebe junta uma rajada (`kAckDelayMs` = 50 ms) e confirma de uma vez. Número
   menor que o já confirmado ou maior que o enviado → `ProtocolError`.
 - **`WELCOME`** leva um `session_token[16]` aleatório. Ele só identifica a participação: quem volta
-  ainda responde ao desafio com a senha.
+  ainda prova a senha. Só viaja cifrado.
 - **Queda**: o participante autenticado que cai sem `BYE` e sem ser recusado fica **suspenso** no
   Host por `kResumeWindowMs` (60 s): mesmo `peer_id`, mesmas camadas, desfazer e traço pela metade
   intactos; as edições dos outros entram na fila dele. Os demais recebem `PEER_LINK{online = 0}`,
@@ -312,13 +325,13 @@ confiável**:
 - **Redimensionar o canvas** (F44d): só o anfitrião. Ele fecha os traços abertos, muda o documento, zera versões e
   desfazer da sala e manda `DOCUMENT_RESET` + documento inteiro a todos. Os fluxos confiáveis recomeçam do zero
   nos dois sentidos; o que estava a caminho falava do documento antigo e é descartado.
-- **Volta**: `RESUME` → `CHALLENGE` → `AUTH` → `RESUMED`.
+- **Volta**: `HELLO` → `CHALLENGE` → `AUTH` → `RESUME` → `RESUMED`.
   - Cada lado reenvia só os quadros depois do `received` que o outro informou. Um traço cortado no
     meio continua do ponto seguinte, com os mesmos pontos e tempos (I8).
   - `RESUMED{snapshot = 1}`: o Host não guarda mais o que o convidado perdeu (fila estourada, ou
     ele caiu ainda recebendo o documento). Segue o snapshot normal, o fluxo do Host recomeça do
     zero e a fila do convidado é reenviada depois do `READY`.
-  - Token desconhecido ou vencido: o Host trata o `RESUME` como `HELLO` (participante novo, outro
+  - Token desconhecido ou vencido: o Host trata o `RESUME` como `JOIN` (participante novo, outro
     `peer_id`); o convidado descarta a fila.
   - Se a conexão antiga ainda parece viva no Host, a nova (token + senha) a substitui.
 - **Repetição**: os pedidos de um convidado saem com `client_ref` crescente; um pedido cujo
@@ -345,9 +358,11 @@ formato de arquivo não muda por causa do Coop) e some ao encerrar a sala.
 
 ## 7. Segurança e Privacidade
 
-- Sem criptografia própria na v1: em LAN física o tráfego é legível; **Tailscale/ZeroTier já
-  criptografam**. A UI deve dizer isso ao hospedar.
-- Senha via desafio com nonces (sem replay); limites §3 contra exaustão de memória.
+- Tudo depois da prova da senha vai cifrado, com sigilo futuro (descobrir a senha amanhã não abre a conversa de
+  hoje). Quem escuta ainda vê os IPs, o horário e o volume de dados.
+- Não protege de quem **tem** a senha: um participante com ela pode se passar pelo anfitrião. Senha vazia só em
+  `127.0.0.1`.
+- Limites §3 contra exaustão de memória; o convidado também limita o que aceita do Host.
 - Todo `.draw`/tile/Linework recebido passa pelos **mesmos validadores** do carregamento de arquivo.
 
 ---

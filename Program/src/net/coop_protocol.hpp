@@ -38,7 +38,9 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 // 13: a pasta isolada viaja no estado da camada, junto do modo de mesclagem dela; modos de mesclagem
 //     novos (de Saturação a Dissolver).
 // 14: máscara de pasta (as mesmas mensagens da 11, com o id de uma pasta) e gesto de Linework em lote.
-inline constexpr uint16_t kProtocolVersion = 14;
+// 15: os dois lados provam a senha (Hello, Challenge e Auth levam a troca do CPace) e tudo depois disso
+//     vai cifrado (Sealed). O apelido, o nome da sala e o token só viajam cifrados (Join, Resume, Welcome).
+inline constexpr uint16_t kProtocolVersion = 15;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
 // valer tambem em sondas, testes e usos programaticos.
@@ -52,7 +54,9 @@ inline constexpr size_t kMaxRoomNameBytes = 64;
 inline constexpr size_t kMaxVersionBytes = 32;
 inline constexpr size_t kMaxReasonBytes = 128;
 inline constexpr size_t kNonceBytes = 16;
-inline constexpr size_t kAuthProofBytes = 32;            // SHA-256
+inline constexpr size_t kAuthProofBytes = 32;
+inline constexpr size_t kSecretBytes = 32;               // segredo e chaves da conexão
+inline constexpr size_t kPakeShareBytes = 32;            // ponto do Curve25519
 // Documento da sala como arquivo .draw. Quem entra guarda isto na memória antes de abrir.
 inline constexpr uint64_t kMaxSnapshotBytes = 1ull << 30;   // 1 GiB
 inline constexpr int kHandshakeTimeoutMs = 10000;   // desde a CONEXAO, nao desde o ultimo quadro
@@ -169,7 +173,7 @@ enum class MsgType : uint16_t {
     RedoRequest = 66,    // C→H (C4): refazer um desfazer cooperativo
     // Retomar depois de queda (F35)
     Ack = 67,            // os dois sentidos: quantos quadros confiáveis do outro lado já chegaram
-    Resume = 68,         // C→H, no lugar do Hello: volta com o token de sessão
+    Resume = 68,         // C→H, no lugar do Join: volta com o token de sessão
     Resumed = 69,        // H→C: a sessão foi retomada (com ou sem documento inteiro a seguir)
     PeerLink = 70,       // H→*: um participante caiu e está reconectando, ou voltou
     // Transporte (protocolo 9): pedaço de um quadro grande. `u8 last` + bytes do quadro original
@@ -178,6 +182,10 @@ enum class MsgType : uint16_t {
     // H→C (F44d): o documento mudou de tamanho. O que estava a caminho nos dois sentidos não vale mais e
     // o documento inteiro vem a seguir (SnapshotBegin...), com os fluxos confiáveis recomeçando do zero.
     DocumentReset = 72,
+    Join = 73,           // C→H, depois da prova: entra como participante novo
+    // Transporte (protocolo 15): um quadro inteiro cifrado (coop_secure_channel.hpp). Quem fecha e abre é
+    // a CoopConnection; nunca chega aos handlers.
+    Sealed = 74,
 };
 
 enum class PeerRole : uint8_t { Painter = 0, Spectator = 1 };
@@ -194,6 +202,7 @@ enum class RejectReason : uint8_t {
 
 using Nonce = std::array<uint8_t, kNonceBytes>;
 using AuthProof = std::array<uint8_t, kAuthProofBytes>;
+using PakeShare = std::array<uint8_t, kPakeShareBytes>;
 using Bytes = std::vector<uint8_t>;
 
 struct Frame {
@@ -208,12 +217,20 @@ struct PeerInfo {
     PeerRole role = PeerRole::Painter;
 };
 
-struct HelloMsg { std::string app_version; std::string nick; Nonce client_nonce{}; };
-struct ChallengeMsg { Nonce host_nonce{}; std::string room_name; };
+// Os três primeiros vão em claro e não dizem nada sobre quem entra. Em seguida, já cifrado, o convidado
+// manda Join (participante novo) ou Resume (volta de uma queda).
+struct HelloMsg { std::string app_version; Nonce client_nonce{}; PakeShare share{}; };
+struct ChallengeMsg { PakeShare share{}; };
 struct AuthMsg { AuthProof proof{}; };
+struct JoinMsg { std::string nick; };
 // `session_token`: identifica esta participação para voltar depois de uma queda (F35). Não substitui
-// a senha: quem volta ainda responde ao desafio.
-struct WelcomeMsg { uint16_t peer_id = 0; std::vector<PeerInfo> peers; Nonce session_token{}; };
+// a senha: quem volta ainda prova que a conhece.
+struct WelcomeMsg {
+    uint16_t peer_id = 0;
+    std::vector<PeerInfo> peers;
+    Nonce session_token{};
+    std::string room_name;
+};
 struct RejectMsg { RejectReason reason = RejectReason::ProtocolError; std::string detail; };
 struct PingMsg { uint64_t token = 0; };
 struct SnapshotBeginMsg { uint64_t total_bytes = 0; uint32_t crc32 = 0; uint64_t base_seq = 0; };
@@ -224,12 +241,10 @@ struct PeerLeftMsg { uint16_t peer_id = 0; };
 // os que o outro ainda não confirmou. `received` = quantos quadros confiáveis de quem recebe o Ack
 // já chegaram a quem o envia.
 struct AckMsg { uint64_t received = 0; };
-// Volta de um participante: como o Hello, mais o token do Welcome e quantos quadros confiáveis do
+// Volta de um participante: como o Join, mais o token do Welcome e quantos quadros confiáveis do
 // Host ele já recebeu. Token desconhecido ou vencido = entra como participante novo.
 struct ResumeMsg {
-    std::string app_version;
     std::string nick;
-    Nonce client_nonce{};
     Nonce session_token{};
     uint64_t received = 0;
 };
@@ -285,6 +300,7 @@ private:
 [[nodiscard]] Bytes Encode(const HelloMsg& m);
 [[nodiscard]] Bytes Encode(const ChallengeMsg& m);
 [[nodiscard]] Bytes Encode(const AuthMsg& m);
+[[nodiscard]] Bytes Encode(const JoinMsg& m);
 [[nodiscard]] Bytes Encode(const WelcomeMsg& m);
 [[nodiscard]] Bytes Encode(const RejectMsg& m);
 [[nodiscard]] Bytes Encode(const PingMsg& m);
@@ -300,6 +316,7 @@ private:
 [[nodiscard]] std::optional<HelloMsg> DecodeHello(const Bytes& p);
 [[nodiscard]] std::optional<ChallengeMsg> DecodeChallenge(const Bytes& p);
 [[nodiscard]] std::optional<AuthMsg> DecodeAuth(const Bytes& p);
+[[nodiscard]] std::optional<JoinMsg> DecodeJoin(const Bytes& p);
 [[nodiscard]] std::optional<WelcomeMsg> DecodeWelcome(const Bytes& p);
 [[nodiscard]] std::optional<RejectMsg> DecodeReject(const Bytes& p);
 [[nodiscard]] std::optional<PingMsg> DecodePing(const Bytes& p);

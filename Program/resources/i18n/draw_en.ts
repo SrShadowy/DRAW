@@ -844,6 +844,10 @@
         <translation>Reconnecting to the room... %1 action(s) queued</translation>
     </message>
     <message>
+        <source>Este endereço não provou que conhece a senha da sala. Confira o endereço com quem criou a sala.</source>
+        <translation>This address did not prove it knows the room password. Check the address with whoever created the room.</translation>
+    </message>
+    <message>
         <source>A conexão com a sala caiu.</source>
         <translation>The connection to the room dropped.</translation>
     </message>

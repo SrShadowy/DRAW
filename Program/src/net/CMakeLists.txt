@@ -3,11 +3,13 @@
 target_sources(draw_net PRIVATE
     coop_protocol.cpp
     coop_auth.cpp
+    coop_secure_channel.cpp
     coop_connection.cpp
     coop_session.cpp
     coop_session.hpp
     coop_host.cpp
     coop_host.hpp
+    coop_host_handshake.cpp
     coop_host_edit.cpp
     coop_host_commit.cpp
     coop_host_heartbeat.cpp
@@ -28,6 +30,7 @@ target_sources(draw_net PRIVATE
     coop_layer_tree.cpp
     coop_client.cpp
     coop_client.hpp
+    coop_client_handshake.cpp
     coop_client_edit.cpp
     coop_client_c4.cpp
     coop_client_layers.cpp

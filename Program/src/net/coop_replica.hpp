@@ -37,6 +37,7 @@ public:
     [[nodiscard]] RoomMode Mode() const noexcept { return mode_; }
     void SetOwners(const LayerOwnersMsg& table);
     void SetOwner(const LayerOwnerMsg& owner);
+    [[nodiscard]] LayerOwnersMsg Owners() const;
     [[nodiscard]] uint16_t OwnerOf(int32_t layer_id) const;
     [[nodiscard]] bool CanEdit(int32_t layer_id) const;
     // Diagnostico e testes: ultimo seq aplicado (inicializado com base_seq do snapshot).

@@ -1,5 +1,4 @@
 #include "coop_client.hpp"
-#include "coop_auth.hpp"
 #include "net_text.hpp"
 #include "../io/draw_io.hpp"
 
@@ -82,19 +81,12 @@ void CoopClient::Leave() {
     Fail(NetText::tr("Você saiu da sala."));
 }
 
-void CoopClient::OnConnected() {
-    stage_ = Stage::AwaitChallenge;
-    client_nonce_ = RandomNonce();
-    if (resuming_) {
-        // Volta com o token do Welcome e o ponto em que o fluxo do Host parou para mim.
-        conn_->Send(MsgType::Resume, Encode(ResumeMsg{config_.app_version, config_.nick, client_nonce_,
-                                                      session_token_, rx_count_}));
+void CoopClient::OnFrame(const Frame& frame) {
+    // Antes de provar a senha o Host só pode responder à troca ou recusar.
+    if (!conn_->IsSecure() && frame.type != MsgType::Challenge && frame.type != MsgType::Reject) {
+        Fail(NetText::tr("A sala enviou uma mensagem inválida."));
         return;
     }
-    conn_->Send(MsgType::Hello, Encode(HelloMsg{config_.app_version, config_.nick, client_nonce_}));
-}
-
-void CoopClient::OnFrame(const Frame& frame) {
     if (stage_ == Stage::Ready && IsReliableFromHost(frame.type)) {
         ++rx_count_;
         ScheduleAck();
@@ -165,42 +157,6 @@ void CoopClient::OnFrame(const Frame& frame) {
             }
             return;
     }
-}
-
-void CoopClient::HandleChallenge(const Frame& frame) {
-    const auto challenge = DecodeChallenge(frame.payload);
-    if (stage_ != Stage::AwaitChallenge || !challenge) {
-        Fail(NetText::tr("A sala enviou uma mensagem inválida."));
-        return;
-    }
-    room_name_ = challenge->room_name;
-    stage_ = Stage::AwaitWelcome;
-    AuthMsg auth;
-    auth.proof = ComputeAuthProof(config_.password, challenge->host_nonce, client_nonce_);
-    conn_->Send(MsgType::Auth, Encode(auth));
-}
-
-void CoopClient::HandleWelcome(const Frame& frame) {
-    const auto welcome = DecodeWelcome(frame.payload);
-    if (stage_ != Stage::AwaitWelcome || !welcome) {
-        Fail(NetText::tr("A sala enviou uma mensagem inválida."));
-        return;
-    }
-    // Welcome numa volta = o Host não me reconheceu (prazo vencido): sou um participante novo. O
-    // que estava na fila era do participante antigo e não tem mais para onde ir.
-    if (resuming_) {
-        outbox_.Reset();
-        action_marks_.clear();
-        DiscardStrokeBatch();
-        open_stroke_ref_ = 0;
-    }
-    ResetIncomingStream();
-    my_id_ = welcome->peer_id;
-    peers_ = welcome->peers;
-    session_token_ = welcome->session_token;
-    has_session_ = true;
-    stage_ = Stage::AwaitSnapshot;
-    emit networkNotice(NetworkNoticeKind::Loading, NetText::tr("Aguardando documento da sala..."), -1);
 }
 
 void CoopClient::HandleSnapshotBegin(const Frame& frame) {

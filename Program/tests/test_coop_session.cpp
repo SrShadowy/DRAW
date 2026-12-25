@@ -4,7 +4,7 @@
 #include "core/canvas/canvas.hpp"
 #include "event_wait.hpp"
 #include "io/draw_io.hpp"
-#include "net/coop_auth.hpp"
+#include "coop_raw_crypto.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
 
@@ -381,8 +381,8 @@ static void TestP2HandshakeVersionAndBaseSeq() {
     QTcpSocket raw;
     raw.connectToHost("127.0.0.1", host.ServerPort());
     assert(raw.waitForConnected(kWaitTimeoutMs));
-    const Nonce cnonce = RandomNonce();
-    const Bytes hello = EncodeFrame(MsgType::Hello, Encode(HelloMsg{"2.0", "Cru", cnonce}));
+    DrawTest::RawCrypto crypto(kPassword);
+    const Bytes hello = EncodeFrame(MsgType::Hello, crypto.Hello("2.0"));
     raw.write(reinterpret_cast<const char*>(hello.data()), static_cast<qint64>(hello.size()));
     FrameDecoder dec;
     std::optional<uint64_t> seen_base_seq;
@@ -391,12 +391,13 @@ static void TestP2HandshakeVersionAndBaseSeq() {
         dec.Feed(reinterpret_cast<const uint8_t*>(chunk.constData()), static_cast<size_t>(chunk.size()));
         Frame f;
         while (dec.Next(f) == FrameDecoder::Result::FrameReady) {
+            crypto.Unpack(f);
             if (f.type == MsgType::Challenge) {
-                const auto ch = DecodeChallenge(f.payload);
-                assert(ch);
-                const Bytes auth = EncodeFrame(
-                    MsgType::Auth, Encode(AuthMsg{ComputeAuthProof(kPassword, ch->host_nonce, cnonce)}));
+                const Bytes auth = EncodeFrame(MsgType::Auth, crypto.Auth(f));
                 raw.write(reinterpret_cast<const char*>(auth.data()), static_cast<qint64>(auth.size()));
+                crypto.Secure();
+                const Bytes join = crypto.Pack(EncodeFrame(MsgType::Join, Encode(JoinMsg{"Cru"})));
+                raw.write(reinterpret_cast<const char*>(join.data()), static_cast<qint64>(join.size()));
             } else if (f.type == MsgType::SnapshotBegin) {
                 const auto sb = DecodeSnapshotBegin(f.payload);
                 assert(sb);

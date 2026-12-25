@@ -1,5 +1,4 @@
 #include "coop_host.hpp"
-#include "coop_auth.hpp"
 
 #include "../io/draw_io.hpp"
 #include "net_text.hpp"
@@ -150,7 +149,7 @@ void CoopHost::OnNewConnection() {
         }
         int unauth_from_ip = 0;
         for (const auto& [k, p] : peers_) {
-            if (p.peer_ip == ip && (p.stage == Stage::AwaitHello || p.stage == Stage::AwaitAuth) &&
+            if (p.peer_ip == ip && IsEntering(p) &&
                 p.conn && !p.conn->IsClosing()) {
                 ++unauth_from_ip;
             }
@@ -193,14 +192,17 @@ void CoopHost::OnFrame(uint64_t key, const Frame& frame) {
         case MsgType::Hello:
             HandleHello(peer, frame);
             return;
+        case MsgType::Join:
+            HandleJoin(key, peer, frame);
+            return;
         case MsgType::Resume:
-            HandleResume(peer, frame);
+            HandleResume(key, peer, frame);
             return;
         case MsgType::Ack:
             HandleAck(peer, frame);
             return;
         case MsgType::Auth:
-            HandleAuth(key, peer, frame);
+            HandleAuth(peer, frame);
             return;
         case MsgType::Ready:
             HandleReady(peer);
@@ -237,78 +239,6 @@ void CoopHost::OnFrame(uint64_t key, const Frame& frame) {
             }
             return;
     }
-}
-
-void CoopHost::HandleHello(Peer& peer, const Frame& frame) {
-    const auto hello = DecodeHello(frame.payload);
-    if (peer.stage != Stage::AwaitHello || !hello) {
-        Reject(peer, RejectReason::ProtocolError);
-        return;
-    }
-    if (hello->app_version != config_.app_version) {
-        Reject(peer, RejectReason::VersionMismatch);
-        return;
-    }
-    if (NickInUse(hello->nick)) {
-        Reject(peer, RejectReason::BadNickname, "apelido em uso");
-        return;
-    }
-    // Quem caiu e ainda pode voltar ocupa a vaga dele.
-    if (ParticipantCount() >= config_.max_peers) {
-        Reject(peer, RejectReason::RoomFull);
-        return;
-    }
-    peer.info.nick = hello->nick;
-    peer.client_nonce = hello->client_nonce;
-    peer.host_nonce = RandomNonce();
-    peer.stage = Stage::AwaitAuth;
-    peer.conn->Send(MsgType::Challenge, Encode(ChallengeMsg{peer.host_nonce, config_.room_name}));
-}
-
-void CoopHost::HandleAuth(uint64_t key, Peer& peer, const Frame& frame) {
-    const auto auth = DecodeAuth(frame.payload);
-    if (peer.stage != Stage::AwaitAuth || !auth) {
-        Reject(peer, RejectReason::ProtocolError);
-        return;
-    }
-    const AuthProof expected = ComputeAuthProof(config_.password, peer.host_nonce, peer.client_nonce);
-    if (!ProofEquals(expected, auth->proof)) {
-        const int fails = ++auth_failures_[peer.peer_ip];
-        if (fails >= kMaxAuthFailuresPerIp) {
-            auth_bans_[peer.peer_ip] = uptime_.elapsed() + kAuthBanDurationMs;
-            auth_failures_.erase(peer.peer_ip);
-        }
-        Reject(peer, RejectReason::WrongPassword);
-        return;
-    }
-    auth_failures_.erase(peer.peer_ip);
-    if (peer.resume_peer_id != 0) {
-        if (ResumeSession(key, peer)) {
-            return;
-        }
-        // A sessão venceu entre o Resume e a prova: entra como participante novo.
-        peer.resume_peer_id = 0;
-        if (NickInUse(peer.info.nick, &peer) || ParticipantCount() >= config_.max_peers) {
-            Reject(peer, NickInUse(peer.info.nick, &peer) ? RejectReason::BadNickname
-                                                           : RejectReason::RoomFull);
-            return;
-        }
-    }
-    peer.info.peer_id = next_peer_id_++;
-    peer.info.color_rgba = PeerColorFor(peer.info.peer_id);
-    peer.info.role = PeerRole::Painter;
-    peer.stage = Stage::AwaitReady;
-
-    WelcomeMsg welcome;
-    welcome.peer_id = peer.info.peer_id;
-    welcome.peers = Peers();
-    welcome.peers.push_back(peer.info);
-    peer.link = LinkState{};
-    peer.link.outbox = ReliableOutbox(config_.resend);
-    peer.link.session_token = RandomNonce();
-    welcome.session_token = peer.link.session_token;
-    peer.conn->Send(MsgType::Welcome, Encode(welcome));
-    StartSnapshot(key, peer);
 }
 
 void CoopHost::HandleReady(Peer& peer) {

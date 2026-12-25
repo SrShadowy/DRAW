@@ -60,14 +60,16 @@ void AssertStrict(const Bytes& payload, Decoder decode) {
 static void TestMessageRoundTrips() {
     std::cout << "[Teste 1] Ida e volta de cada mensagem da C1 (e prefixos/sobras recusados)..." << std::endl;
 
-    const HelloMsg hello{"0.1.0", "Shadowy", MakeNonce(7)};
+    HelloMsg hello{"0.1.0", MakeNonce(7), {}};
+    hello.share.fill(0x5A);
     const auto h = DecodeHello(Encode(hello));
-    assert(h && h->app_version == hello.app_version && h->nick == hello.nick && h->client_nonce == hello.client_nonce);
+    assert(h && h->app_version == hello.app_version && h->client_nonce == hello.client_nonce && h->share == hello.share);
     AssertStrict(Encode(hello), DecodeHello);
 
-    const ChallengeMsg challenge{MakeNonce(40), "Sala do Shadowy"};
+    ChallengeMsg challenge;
+    challenge.share.fill(0xC3);
     const auto c = DecodeChallenge(Encode(challenge));
-    assert(c && c->host_nonce == challenge.host_nonce && c->room_name == challenge.room_name);
+    assert(c && c->share == challenge.share);
     AssertStrict(Encode(challenge), DecodeChallenge);
 
     AuthMsg auth;
@@ -76,13 +78,18 @@ static void TestMessageRoundTrips() {
     assert(a && a->proof == auth.proof);
     AssertStrict(Encode(auth), DecodeAuth);
 
+    const auto j = DecodeJoin(Encode(JoinMsg{"Shadowy"}));
+    assert(j && j->nick == "Shadowy");
+    AssertStrict(Encode(JoinMsg{"Shadowy"}), DecodeJoin);
+
     WelcomeMsg welcome;
     welcome.peer_id = 3;
     welcome.peers = {MakePeer(0, "Host"), MakePeer(3, "Ana"), MakePeer(5, "Bia")};
     welcome.session_token = MakeNonce(90);
+    welcome.room_name = "Sala do Shadowy";
     const auto w = DecodeWelcome(Encode(welcome));
     assert(w && w->peer_id == 3 && w->peers.size() == 3);
-    assert(w->session_token == welcome.session_token);
+    assert(w->session_token == welcome.session_token && w->room_name == welcome.room_name);
     for (size_t i = 0; i < 3; ++i) {
         assert(SamePeer(w->peers[i], welcome.peers[i]));
     }
@@ -128,10 +135,10 @@ static void TestResumeMessagesAndOutbox() {
     assert(ack && ack->received == 0x0102030405060708ull);
     AssertStrict(Encode(AckMsg{7}), DecodeAck);
 
-    const ResumeMsg resume{"0.2.12", "Ana", MakeNonce(3), MakeNonce(60), 41};
+    const ResumeMsg resume{"Ana", MakeNonce(60), 41};
     const auto rs = DecodeResume(Encode(resume));
-    assert(rs && rs->app_version == resume.app_version && rs->nick == resume.nick);
-    assert(rs->client_nonce == resume.client_nonce && rs->session_token == resume.session_token);
+    assert(rs && rs->nick == resume.nick);
+    assert(rs->session_token == resume.session_token);
     assert(rs->received == 41);
     AssertStrict(Encode(resume), DecodeResume);
     ResumeMsg bad_nick = resume;
@@ -203,10 +210,10 @@ static void TestLittleEndianLayout() {
     std::cout << "[Teste 2] Layout little-endian fixo do cabecalho..." << std::endl;
     const Bytes frame = EncodeFrame(MsgType::Ping, Encode(PingMsg{1}));
     assert(frame.size() == kFrameHeaderBytes + sizeof(uint64_t));
-    // Versão 14: máscara de pasta e gesto de Linework em lote; a 13 foi a pasta isolada no estado da camada; a 12 foi redimensionar o canvas na sala (F44d); a 11 foi a máscara de camada na sala (F25); a 10 foi confirmação ao autor e ladrilho ultrapassado na fila, a 9 as cópias da simetria no
+    // Versão 15: senha provada pelos dois lados e conexão cifrada; a 14 foi a máscara de pasta e gesto de Linework em lote; a 13 foi a pasta isolada no estado da camada; a 12 foi redimensionar o canvas na sala (F44d); a 11 foi a máscara de camada na sala (F25); a 10 foi confirmação ao autor e ladrilho ultrapassado na fila, a 9 as cópias da simetria no
     // começo do traço (F41f), a 8 mesclar visíveis e achatar na sala (F52), a 7 o contorno do traço, a 6 a F21h (umidade), a 5 a F21g (cerdas), a 4 a F21f
     // (carry_ink) e a 3 a F35 (retomada).
-    const Bytes expected_header = {'D', 'C', 'O', 'P', 14, 0, 7, 0, 8, 0, 0, 0};
+    const Bytes expected_header = {'D', 'C', 'O', 'P', 15, 0, 7, 0, 8, 0, 0, 0};
     assert(Bytes(frame.begin(), frame.begin() + kFrameHeaderBytes) == expected_header);
 }
 
@@ -281,8 +288,8 @@ static void TestSemanticLimits() {
     assert(!IsValidNick(""));
     assert(!IsValidNick(std::string(kMaxNickBytes + 1, 'a')));
     assert(!IsValidNick(std::string("Ana\nBia")));
-    assert(!DecodeHello(Encode(HelloMsg{"0.1.0", "", MakeNonce(1)})).has_value());
-    assert(!DecodeHello(Encode(HelloMsg{"0.1.0", std::string(kMaxNickBytes + 1, 'x'), MakeNonce(1)})).has_value());
+    assert(!DecodeJoin(Encode(JoinMsg{""})).has_value());
+    assert(!DecodeJoin(Encode(JoinMsg{std::string(kMaxNickBytes + 1, 'x')})).has_value());
 
     WelcomeMsg crowded;
     for (uint16_t i = 0; i <= kMaxPeers; ++i) {
@@ -319,6 +326,7 @@ static void TestFuzzNeverCrashes() {
         (void)DecodeHello(junk);
         (void)DecodeChallenge(junk);
         (void)DecodeAuth(junk);
+        (void)DecodeJoin(junk);
         (void)DecodeWelcome(junk);
         (void)DecodeReject(junk);
         (void)DecodePing(junk);
@@ -341,15 +349,24 @@ static void TestFuzzNeverCrashes() {
 }
 
 static void TestAuthProof() {
-    std::cout << "[Teste 7] Prova de senha com PBKDF2 + HMAC-SHA256..." << std::endl;
-    const Nonce h1 = MakeNonce(1);
-    const Nonce c1 = MakeNonce(50);
-    const AuthProof p1 = ComputeAuthProof("segredo", h1, c1);
-    const AuthProof p2 = ComputeAuthProof("segredo", h1, c1);
-    assert(ProofEquals(p1, p2));
-    assert(!ProofEquals(p1, ComputeAuthProof("outro", h1, c1)));
-    assert(!ProofEquals(p1, ComputeAuthProof("segredo", MakeNonce(2), c1)));
-    assert(!ProofEquals(p1, ComputeAuthProof("segredo", h1, MakeNonce(51))));
+    std::cout << "[Teste 7] Prova de senha: mesma senha, mesmas chaves; senha diferente, nada em comum..." << std::endl;
+    const Nonce nonce = MakeNonce(1);
+    const auto exchange = [](const std::string& guest_password, const Nonce& guest_nonce,
+                             const std::string& host_password, const Nonce& host_nonce) {
+        const PakeExchange guest(PakeRole::Guest, guest_password, guest_nonce);
+        const PakeExchange host(PakeRole::Host, host_password, host_nonce);
+        const auto a = guest.Finish(host.Share());
+        const auto b = host.Finish(guest.Share());
+        assert(a && b);
+        assert(a->guest_to_host != a->host_to_guest);
+        const bool same = ProofEquals(a->guest_proof, b->guest_proof);
+        assert(same == (a->guest_to_host == b->guest_to_host && a->host_to_guest == b->host_to_guest));
+        return same;
+    };
+    assert(exchange("segredo", nonce, "segredo", nonce));
+    assert(exchange("", nonce, "", nonce));   // sala sem senha: so na propria maquina
+    assert(!exchange("segredo", nonce, "outro", nonce));
+    assert(!exchange("segredo", nonce, "segredo", MakeNonce(2)));
 }
 
 static void TestAddressesAndFormatting() {

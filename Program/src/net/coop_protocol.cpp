@@ -135,21 +135,26 @@ FrameDecoder::Result FrameDecoder::Next(Frame& out) {
 Bytes Encode(const HelloMsg& m) {
     Writer w;
     w.Str(m.app_version);
-    w.Str(m.nick);
     w.Raw(m.client_nonce);
+    w.Raw(m.share);
     return w.Take();
 }
 
 Bytes Encode(const ChallengeMsg& m) {
     Writer w;
-    w.Raw(m.host_nonce);
-    w.Str(m.room_name);
+    w.Raw(m.share);
     return w.Take();
 }
 
 Bytes Encode(const AuthMsg& m) {
     Writer w;
     w.Raw(m.proof);
+    return w.Take();
+}
+
+Bytes Encode(const JoinMsg& m) {
+    Writer w;
+    w.Str(m.nick);
     return w.Take();
 }
 
@@ -161,6 +166,7 @@ Bytes Encode(const WelcomeMsg& m) {
         WritePeer(w, p);
     }
     w.Raw(m.session_token);
+    w.Str(m.room_name);
     return w.Take();
 }
 
@@ -212,16 +218,15 @@ std::optional<HelloMsg> DecodeHello(const Bytes& p) {
     Reader r(p);
     HelloMsg m;
     m.app_version = r.Str(kMaxVersionBytes);
-    m.nick = r.Str(kMaxNickBytes);
     m.client_nonce = r.Raw<kNonceBytes>();
-    return Finish(r, m, IsValidNick(m.nick));
+    m.share = r.Raw<kPakeShareBytes>();
+    return Finish(r, m);
 }
 
 std::optional<ChallengeMsg> DecodeChallenge(const Bytes& p) {
     Reader r(p);
     ChallengeMsg m;
-    m.host_nonce = r.Raw<kNonceBytes>();
-    m.room_name = r.Str(kMaxRoomNameBytes);
+    m.share = r.Raw<kPakeShareBytes>();
     return Finish(r, m);
 }
 
@@ -230,6 +235,13 @@ std::optional<AuthMsg> DecodeAuth(const Bytes& p) {
     AuthMsg m;
     m.proof = r.Raw<kAuthProofBytes>();
     return Finish(r, m);
+}
+
+std::optional<JoinMsg> DecodeJoin(const Bytes& p) {
+    Reader r(p);
+    JoinMsg m;
+    m.nick = r.Str(kMaxNickBytes);
+    return Finish(r, m, IsValidNick(m.nick));
 }
 
 std::optional<WelcomeMsg> DecodeWelcome(const Bytes& p) {
@@ -242,6 +254,7 @@ std::optional<WelcomeMsg> DecodeWelcome(const Bytes& p) {
         m.peers.push_back(ReadPeer(r, valid));
     }
     m.session_token = r.Raw<kNonceBytes>();
+    m.room_name = r.Str(kMaxRoomNameBytes);
     return Finish(r, m, valid);
 }
 
@@ -306,9 +319,7 @@ Bytes Encode(const AckMsg& m) {
 
 Bytes Encode(const ResumeMsg& m) {
     Writer w;
-    w.Str(m.app_version);
     w.Str(m.nick);
-    w.Raw(m.client_nonce);
     w.Raw(m.session_token);
     w.U64(m.received);
     return w.Take();
@@ -343,9 +354,7 @@ std::optional<AckMsg> DecodeAck(const Bytes& p) {
 std::optional<ResumeMsg> DecodeResume(const Bytes& p) {
     Reader r(p);
     ResumeMsg m;
-    m.app_version = r.Str(kMaxVersionBytes);
     m.nick = r.Str(kMaxNickBytes);
-    m.client_nonce = r.Raw<kNonceBytes>();
     m.session_token = r.Raw<kNonceBytes>();
     m.received = r.U64();
     return Finish(r, m, IsValidNick(m.nick));

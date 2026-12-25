@@ -10,7 +10,7 @@
 #include "event_wait.hpp"
 #include "core/canvas/canvas.hpp"
 #include "io/draw_io.hpp"
-#include "net/coop_auth.hpp"
+#include "coop_raw_crypto.hpp"
 #include "net/coop_protocol.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_connection.hpp"
@@ -105,17 +105,16 @@ public:
     }
     void Authenticate(uint16_t port, const std::string& nick) {
         Connect(port);
-        const Nonce cnonce = RandomNonce();
-        Send(MsgType::Hello, Encode(HelloMsg{kCoopAppVersion, nick, cnonce}));
+        Send(MsgType::Hello, crypto_.Hello());
         assert(WaitFor(MsgType::Challenge));
-        const auto ch = DecodeChallenge(Find(MsgType::Challenge)->payload);
-        assert(ch);
-        Send(MsgType::Auth, Encode(AuthMsg{ComputeAuthProof(kPassword, ch->host_nonce, cnonce)}));
+        Send(MsgType::Auth, crypto_.Auth(*Find(MsgType::Challenge)));
+        crypto_.Secure();
+        Send(MsgType::Join, Encode(JoinMsg{nick}));
         assert(WaitFor(MsgType::SnapshotEnd));
         Send(MsgType::Ready);
     }
     void Send(MsgType type, const Bytes& payload = {}) {
-        const Bytes frame = EncodeFrame(type, payload);
+        const Bytes frame = crypto_.Pack(EncodeFrame(type, payload));
         socket_.write(reinterpret_cast<const char*>(frame.data()), static_cast<qint64>(frame.size()));
         socket_.flush();
     }
@@ -125,6 +124,7 @@ public:
                       static_cast<size_t>(chunk.size()));
         Frame f;
         while (decoder_.Next(f) == FrameDecoder::Result::FrameReady) {
+            crypto_.Unpack(f);
             frames_.push_back(f);
         }
     }
@@ -152,6 +152,7 @@ public:
 
 private:
     QTcpSocket socket_;
+    DrawTest::RawCrypto crypto_{kPassword};
     FrameDecoder decoder_;
     std::vector<Frame> frames_;
 };

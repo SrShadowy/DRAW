@@ -174,7 +174,7 @@ private:
     std::vector<StrokePoint> stroke_batch_;
     uint32_t stroke_batch_ref_ = 0;
     Stage stage_ = Stage::Idle;
-    Nonce client_nonce_{};
+    std::unique_ptr<PakeExchange> pake_;   // só durante a entrada
     uint16_t my_id_ = 0;
     std::string room_name_;
     std::vector<PeerInfo> peers_;

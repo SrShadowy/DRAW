@@ -2,6 +2,7 @@
 
 #include "coop_protocol.hpp"
 #include "coop_reliable.hpp"
+#include "coop_secure_channel.hpp"
 
 #include <QElapsedTimer>
 #include <QPointer>
@@ -50,6 +51,13 @@ public:
     // na volta. Nada se perde nem muda de ordem; quem manda mais do que se consegue tratar espera do
     // lado de lá (o TCP segura). Sem isto, uma rajada é tratada inteira de uma vez.
     void SetReadSlice(int slice_ms);
+    // Dali em diante tudo sai e entra cifrado; quadro que não abre derruba a conexão. Chamar com a fila
+    // vazia, durante a entrada. `allow_plain_reject`: o anfitrião que não aceitou a prova ainda responde em
+    // claro; vale até o primeiro quadro que abre.
+    void Secure(const SecretBytes& send_key, const SecretBytes& receive_key, bool allow_plain_reject = false);
+    [[nodiscard]] bool IsSecure() const noexcept { return channel_ != nullptr; }
+    // A outra ponta devia provar a senha com um quadro cifrado e mandou outra coisa.
+    [[nodiscard]] bool FailedToProve() const noexcept { return failed_to_prove_; }
     // Os quadros comuns de que nenhum byte saiu ainda, do mais antigo ao mais novo. `fn` devolve o
     // quadro que fica no lugar (o próprio = não mexe; nulo = tira da fila, só para quadro efêmero:
     // os do fluxo confiável são contados pelas duas pontas e só podem ser trocados).
@@ -90,6 +98,8 @@ private:
     void FeedSocket(bool all = false);
     // Pedaço recebido de um quadro grande. false = fluxo inválido (a conexão cai).
     [[nodiscard]] bool AcceptFragment(const Frame& fragment);
+    // Entrega um quadro que chegou, aberto se o canal é cifrado. false = fluxo inválido.
+    [[nodiscard]] bool Deliver(const Frame& frame);
     void DropCorrupted();
     void NotifyClosed();
     void OnGraceExpired();
@@ -111,6 +121,10 @@ private:
     QTimer read_timer_;           // a próxima fatia (membro: morre com a conexão)
     bool socket_closed_ = false;  // a outra ponta fechou; o que ela mandou antes ainda é tratado
     UrgentPolicy urgent_ = nullptr;
+    std::unique_ptr<SecureChannel> channel_;   // nulo = ainda em claro
+    bool peer_proved_ = false;                 // já abriu um quadro da outra ponta
+    bool allow_plain_reject_ = false;
+    bool failed_to_prove_ = false;
     std::deque<SharedFrame> waiting_;   // quadros comuns, em ordem, à espera de o socket esvaziar
     qint64 waiting_bytes_ = 0;
     size_t front_sent_ = 0;             // bytes de waiting_.front() que já saíram em pedaços

@@ -48,6 +48,10 @@ void CoopClient::OpenConnection() {
         socket,
         [this](const Frame& frame) { OnFrame(frame); },
         [this]() {
+            if (conn_->FailedToProve()) {
+                Fail(NetText::tr("Este endereço não provou que conhece a senha da sala. Confira o endereço com quem criou a sala."));
+                return;
+            }
             const bool had_session = (stage_ == Stage::Ready || resuming_);
             OnLinkLost(had_session ? NetText::tr("A conexão com a sala caiu.") : NetText::tr("Não foi possível conectar à sala."));
         });
@@ -247,6 +251,10 @@ bool CoopClient::LoadSnapshotIntoSession() {
     if (!IsOk(status) || report.dropped_tiles > 0) {
         return false;
     }
+    // O modo da sala e os donos das camadas chegam logo depois do documento. Até lá valem os que eu já
+    // sabia: sem isto, pintar nesse instante era recusado na minha própria camada.
+    const RoomMode mode = Mode();
+    const LayerOwnersMsg owners = replica_ ? replica_->Owners() : LayerOwnersMsg{};
     if (document_) {
         // Retomada com o documento inteiro: troca o conteúdo do MESMO Canvas (a UI já o mostra).
         emit documentAboutToReload();   // a UI encerra o traço em andamento pelo caminho normal
@@ -265,6 +273,8 @@ bool CoopClient::LoadSnapshotIntoSession() {
     // O documento e a réplica existem ANTES de processar a próxima mensagem: commits que o Host
     // gerou depois do snapshot chegam em seguida, na mesma fila TCP.
     replica_ = std::make_unique<CoopReplica>(*document_, my_id_, snapshot_base_seq_);
+    replica_->SetMode(mode);
+    replica_->SetOwners(owners);
     for (const PeerInfo& peer : peers_) {
         if (peer.peer_id == my_id_) {
             replica_->SetSpectator(peer.role == PeerRole::Spectator);

@@ -966,6 +966,16 @@ versão diferente não entra na mesma sala.
   participante que os outros não viam sair; depois da recarga, a camada ativa pulava para a do anfitrião; e um Ctrl+T
   aberto seria cancelado por cima do documento novo.
 
+**Senha provada pelos dois lados e conexão cifrada (protocolo 15, 2026-12-25).** Ficha 16 §4.
+- CPace (`net/coop_auth`) e canal XChaCha20-Poly1305 por conexão (`net/coop_secure_channel`), com a Monocypher
+  4.0.3 em `Program/third_party/monocypher`. O selo entra em `CoopConnection::WriteNow`; filas e pedaços não mudaram.
+- Medido: 316 MiB/s para fechar e abrir (Linux), 306 (Wine); a troca da senha custa 0,28 ms nos dois lados somados.
+- A prova e o `JOIN`/`RESUME` saem no mesmo envio: no Windows, recusar a senha com dados por ler corta a conexão
+  e a recusa se perde.
+- Depois de receber o documento inteiro de novo, o convidado mantém o modo da sala e os donos das camadas até a
+  lista nova chegar. Antes, pintar nesse instante era recusado na própria camada (`CoopResumeUi` caía por isso).
+- Teste `CoopSecure`: valores oficiais do CPace, quadro alterado/repetido/fora de ordem, escuta, impostor.
+
 Testes: `CoopResize` (crescer com traço aberto, encolher duas vezes com gente entrando, fora do ar, cair no meio),
 `CoopResumeUi` [5] (pelo menu, duas janelas) e `NetProtocol`.
 

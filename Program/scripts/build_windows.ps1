@@ -475,9 +475,9 @@ $cmakeArgs = @(
     "-DDRAW_ENABLE_NATIVE_ARCH=OFF",
     "-DDRAW_ARCH_TARGET=$ArchTarget"
 )
-# O projeto so declara LANGUAGES CXX: informar CMAKE_C_COMPILER gera apenas
-# "Manually-specified variables were not used" no configure.
+# C (third_party/monocypher) e C++ com o mesmo kit: outro gcc no PATH misturaria runtimes.
 if ($isMingwKit) {
+    $cmakeArgs += "-DCMAKE_C_COMPILER=$(Join-Path $ToolchainBin 'gcc.exe')"
     $cmakeArgs += "-DCMAKE_CXX_COMPILER=$CompilerPath"
 }
 if ($NinjaExe) { $cmakeArgs += "-DCMAKE_MAKE_PROGRAM=$NinjaExe" }

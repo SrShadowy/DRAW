@@ -79,7 +79,7 @@ void CoopHost::OnHeartbeat() {
         // Handshake: relogio desde a CONEXAO (mandar PING sem autenticar nao segura a vaga).
         // Entrando: prazo de snapshot sobre ATIVIDADE (bytes drenados contam; carregar o documento
         // pode levar mais que o idle). Pronto: idle sobre atividade.
-        const bool handshaking = (peer.stage == Stage::AwaitHello || peer.stage == Stage::AwaitAuth);
+        const bool handshaking = IsEntering(peer);
         const bool joining = (peer.stage == Stage::AwaitReady);
         const bool expired = handshaking
             ? peer.conn->MsSinceConnect() > config_.timeouts.handshake_ms

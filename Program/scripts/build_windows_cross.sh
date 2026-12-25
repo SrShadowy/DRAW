@@ -205,7 +205,8 @@ step "[6/7] Smoke test no Wine (sem Qt/MinGW no caminho)..."
 if [ "$SKIP_SMOKE" -eq 1 ] || ! command -v wine >/dev/null 2>&1; then
     ok "Ignorado (sem wine ou --skip-smoke)."
 else
-    (cd "$DIST_DIR" && WINEDEBUG=-all WINEPATH="" WINEQT_QPA_PLATFORM=offscreen \
+    # "windows" e o unico modo que o pacote leva, e o que se quer provar; o --bench nao abre janela.
+    (cd "$DIST_DIR" && WINEDEBUG=-all WINEPATH="" WINEQT_QPA_PLATFORM=windows \
         wine ./DRAW.exe --bench small >/dev/null 2>&1) || \
         fail "DRAW.exe nao executou no Wine com PATH minimo: DLL ou plugin faltando no pacote."
     ok "DRAW.exe --bench small executou sem dependencias externas."

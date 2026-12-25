@@ -7,6 +7,7 @@
 #include "core/canvas/canvas.hpp"
 #include "event_wait.hpp"
 #include "io/draw_io.hpp"
+#include "net/coop_auth.hpp"
 #include "net/coop_c4_messages.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_connection.hpp"
@@ -33,6 +34,7 @@ using namespace Draw::Coop;
 namespace {
 
 constexpr int kWaitMs = 15000;
+constexpr char kPassword[] = "tinta";
 constexpr int kCanvasSize = 2048;
 constexpr uint16_t kGuestId = 2;
 constexpr int kCursorBurst = 200;
@@ -53,7 +55,7 @@ bool WaitUntil(const std::function<bool()>& condition, int timeout_ms = kWaitMs)
     return true;
 }
 
-// Conhece o protocolo, aceita qualquer senha e manda o que o teste pedir.
+// Conhece o protocolo e a senha, e manda o que o teste pedir.
 class FakeHost {
 public:
     FakeHost(const Canvas& canvas, uint64_t announced_bytes = 0) : announced_bytes_(announced_bytes) {
@@ -73,8 +75,13 @@ public:
 private:
     void OnFrame(const Frame& frame) {
         if (frame.type == MsgType::Hello) {
-            conn_->Send(MsgType::Challenge, Encode(ChallengeMsg{Nonce{}, "sala"}));
+            const auto hello = DecodeHello(frame.payload);
+            const PakeExchange pake(PakeRole::Host, kPassword, hello->client_nonce);
+            keys_ = pake.Finish(hello->share);
+            conn_->Send(MsgType::Challenge, Encode(ChallengeMsg{pake.Share()}));
         } else if (frame.type == MsgType::Auth) {
+            conn_->Secure(keys_->host_to_guest, keys_->guest_to_host);
+        } else if (frame.type == MsgType::Join) {
             WelcomeMsg welcome;
             welcome.peer_id = kGuestId;
             welcome.peers = {PeerInfo{CoopHost::kHostPeerId, "falso", 0, PeerRole::Painter},
@@ -100,6 +107,7 @@ private:
     Bytes document_;
     QTcpServer server_;
     std::unique_ptr<CoopConnection> conn_;
+    std::optional<SessionKeys> keys_;
 };
 
 void PaintWholeSheet(Canvas& canvas) {
@@ -116,7 +124,7 @@ ClientConfig ConfigFor(const FakeHost& host) {
     config.host = QStringLiteral("127.0.0.1");
     config.port = host.Port();
     config.nick = "ana";
-    config.password = "tinta";
+    config.password = kPassword;
     return config;
 }
 

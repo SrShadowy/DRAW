@@ -29,6 +29,14 @@ void CoopReplica::SetOwners(const LayerOwnersMsg& table) {
     }
 }
 
+LayerOwnersMsg CoopReplica::Owners() const {
+    LayerOwnersMsg table;
+    for (const auto& [layer_id, owner] : owners_) {
+        table.owners.push_back(LayerOwnerMsg{layer_id, owner});
+    }
+    return table;
+}
+
 void CoopReplica::SetOwner(const LayerOwnerMsg& owner) {
     owners_[owner.layer_id] = owner.owner;
 }

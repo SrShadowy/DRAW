@@ -5,7 +5,7 @@ project(DRAW_Suite
     VERSION 0.2.26
     DESCRIPTION "Lightweight digital painting studio"
     HOMEPAGE_URL "https://github.com/SrShadowy/DRAW"
-    LANGUAGES CXX
+    LANGUAGES C CXX
 )
 
 set(CMAKE_CXX_STANDARD 20)

@@ -126,7 +126,7 @@ public:
     static constexpr uint16_t kHostPeerId = 0;
 
 private:
-    enum class Stage { AwaitHello, AwaitAuth, AwaitReady, Ready };
+    enum class Stage { AwaitHello, AwaitAuth, AwaitJoin, AwaitReady, Ready };
 
     // Entrada em andamento: o documento e serializado num worker e enviado em fluxo; edicoes
     // feitas depois da copia ficam na fila deste peer ate o snapshot terminar (nunca no meio dele).
@@ -173,8 +173,7 @@ private:
         std::unique_ptr<CoopConnection> conn;
         Stage stage = Stage::AwaitHello;
         PeerInfo info;
-        Nonce host_nonce{};
-        Nonce client_nonce{};
+        std::unique_ptr<SessionKeys> keys;   // entre o Challenge e o Auth
         std::unique_ptr<SnapshotSend> snapshot;
         LinkState link;
         uint16_t resume_peer_id = 0;      // Resume recebido: o participante que esta conexão quer retomar
@@ -209,7 +208,11 @@ private:
     void OnNewConnection();
     void OnFrame(uint64_t key, const Frame& frame);
     void HandleHello(Peer& peer, const Frame& frame);
-    void HandleAuth(uint64_t key, Peer& peer, const Frame& frame);
+    void HandleAuth(Peer& peer, const Frame& frame);
+    void HandleJoin(uint64_t key, Peer& peer, const Frame& frame);
+    void Admit(uint64_t key, Peer& peer, const std::string& nick);   // participante novo
+    // Ainda não provou a senha ou não disse quem é.
+    [[nodiscard]] static bool IsEntering(const Peer& peer) noexcept { return peer.stage < Stage::AwaitReady; }
     void HandleReady(Peer& peer);
     void HandleCursor(Peer& peer, const Frame& frame);
     void HandlePong(Peer& peer, const Frame& frame);
@@ -290,7 +293,7 @@ private:
     // `except` = a conexão que está perguntando (o apelido dela mesma não conta).
     [[nodiscard]] bool NickInUse(const std::string& nick, const Peer* except = nullptr) const;
     // Retomar depois de queda (F35, coop_host_resume.cpp)
-    void HandleResume(Peer& peer, const Frame& frame);
+    void HandleResume(uint64_t key, Peer& peer, const Frame& frame);
     void HandleAck(Peer& peer, const Frame& frame);
     // Envia um quadro do fluxo confiável: entra na fila do participante e sai se houver conexão.
     void SendReliable(Peer& peer, const SharedFrame& frame);
