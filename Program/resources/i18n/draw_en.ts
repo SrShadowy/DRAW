@@ -3771,6 +3771,15 @@ drag the ring to rotate the lines (Shift: 15-degree steps).</translation>
         <translation>Bloat</translation>
     </message>
     <message>
+        <source>Cristais</source>
+        <translation>Crystals</translation>
+    </message>
+    <message>
+        <source>Borda</source>
+        <comment>liquify</comment>
+        <translation>Edge</translation>
+    </message>
+    <message>
         <source>Restaurar</source>
         <translation>Restore</translation>
     </message>
@@ -3780,9 +3789,21 @@ drag the ring to rotate the lines (Shift: 15-degree steps).</translation>
     </message>
     <message>
         <source>Empurrar arrasta o desenho. Girar, encolher e inflar seguem agindo com o
-ponteiro parado. Restaurar devolve o original; suavizar tira ondulações.</source>
+ponteiro parado. Cristais parte o desenho em cacos; Borda aperta os dois lados
+contra a linha do movimento. Restaurar devolve o original; suavizar tira ondulações.</source>
         <translation>Push drags the drawing. Twirl, pinch and bloat keep acting while the
-pointer is still. Restore brings back the original; smooth removes ripples.</translation>
+pointer is still. Crystals breaks the drawing into shards; Edge squeezes both sides
+against the line of motion. Restore brings back the original; smooth removes ripples.</translation>
+    </message>
+    <message>
+        <source>Ajustar:</source>
+        <translation>Adjust:</translation>
+    </message>
+    <message>
+        <source>Intensidade de tudo o que já foi deformado e ainda não foi aplicado.
+Volta a 100% no próximo gesto. Não existe em sala do Draw Coop</source>
+        <translation>Intensity of everything warped so far and not applied yet.
+Goes back to 100% on the next gesture. Not available in a Draw Coop room</translation>
     </message>
     <message>
         <source>Camadas:</source>
@@ -3813,6 +3834,24 @@ Locked layers and Linework are always left out.</translation>
     <message>
         <source>0 = o efeito cai suave do centro até a borda; 100 = igual no círculo todo</source>
         <translation>0 = the effect fades smoothly from the center to the edge; 100 = equal across the whole circle</translation>
+    </message>
+    <message>
+        <source>Distorção:</source>
+        <translation>Distortion:</translation>
+    </message>
+    <message>
+        <source>Deixa o efeito irregular. Não vale para Restaurar e Suavizar</source>
+        <translation>Makes the effect irregular. Does not apply to Restore and Smooth</translation>
+    </message>
+    <message>
+        <source>Inércia:</source>
+        <translation>Momentum:</translation>
+    </message>
+    <message>
+        <source>O efeito segue sozinho depois de soltar, perdendo força.
+Não vale para Restaurar e Suavizar</source>
+        <translation>The effect keeps going after you release, losing strength.
+Does not apply to Restore and Smooth</translation>
     </message>
     <message>
         <source>Pressão da caneta controla a força</source>

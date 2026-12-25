@@ -2,11 +2,14 @@
 #include "../src/core/linework/linework_model.hpp"
 #include "../src/core/linework/linework_rasterizer.hpp"
 #include "../src/core/linework/linework_spline.hpp"
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstring>
 #include <iostream>
 #include <limits>
 #include <map>
+#include <random>
 
 using namespace Draw;
 
@@ -336,6 +339,85 @@ static void TestRejectsInvalidInput() {
     assert(SampleStroke(*model.FindStroke(far)).size() <= (1u << 16) + 2);
 }
 
+// Os limites saem dos extremos da curva, e a rasterização pula o que está longe: os dois têm de dar o
+// mesmo que calcular todas as amostras.
+static void TestShortcutsMatchEverySample() {
+    std::cout << "[Test 11b] Limites e trechos perto da área batem com o traço amostrado por inteiro..." << std::endl;
+    std::mt19937 random(20261225);
+    for (int round = 0; round < 400; ++round) {
+        std::uniform_real_distribution<double> place(-900, 1700);
+        std::uniform_real_distribution<float> pressure(0, 2);
+        std::vector<ControlNode> nodes;
+        const int count = 1 + round % 7;
+        for (int i = 0; i < count; ++i) {
+            const bool repeated = i > 0 && round % 11 == 0;
+            nodes.push_back(repeated ? nodes.back()
+                                     : Node(place(random), place(random), pressure(random), 1.0f + round % 60,
+                                            Color32(static_cast<uint8_t>(random() % 256), 90, 30, 200)));
+        }
+        LineworkStroke stroke = Stroke(std::move(nodes), round % 3 == 0);
+        stroke.interpolation = round % 2 ? LineworkInterpolation::Linear : LineworkInterpolation::Smooth;
+
+        const auto samples = SampleStroke(stroke);
+        const RectI bounds = ComputeStrokeBounds(stroke);
+        double min_x = samples[0].position.x, max_x = min_x, min_y = samples[0].position.y, max_y = min_y;
+        float radius = 0;
+        for (const LineworkSample& s : samples) {
+            min_x = std::min(min_x, s.position.x);
+            max_x = std::max(max_x, s.position.x);
+            min_y = std::min(min_y, s.position.y);
+            max_y = std::max(max_y, s.position.y);
+            radius = std::max(radius, s.radius);
+        }
+        const double pad = std::ceil(radius) + 1;
+        assert(bounds.x0 == std::floor(min_x - pad) && bounds.x1 == std::ceil(max_x + pad) + 1);
+        assert(bounds.y0 == std::floor(min_y - pad) && bounds.y1 == std::ceil(max_y + pad) + 1);
+
+        // Só um ladrilho, contra o mesmo ladrilho do traço pintado inteiro.
+        LineworkModel model;
+        assert(model.AddStroke(stroke) != kInvalidStrokeId);
+        SparseGrid whole;
+        RasterizeAllLinework(model, whole);
+        const int32_t tx = static_cast<int32_t>(random() % 5) - 1;
+        const int32_t ty = static_cast<int32_t>(random() % 5) - 1;
+        SparseGrid part;
+        RasterizeLinework(model, part, RectI(tx * Tile::SIZE, ty * Tile::SIZE, (tx + 1) * Tile::SIZE, (ty + 1) * Tile::SIZE));
+        const Tile* a = whole.GetTile(tx, ty);
+        const Tile* b = part.GetTile(tx, ty);
+        assert((a == nullptr) == (b == nullptr));
+        assert(!a || std::memcmp(a->Data(), b->Data(), Tile::BYTE_SIZE) == 0);
+    }
+}
+
+// Reta com as pontas a milhões de pixels (amostras bem espaçadas): na folha, a mesma reta curta.
+static void TestFarLineMatchesNearLine() {
+    std::cout << "[Test 11c] A reta de pontas muito longe pinta a folha como a reta curta..." << std::endl;
+    constexpr double kFar = 1 << 23;
+    constexpr double kNear = 3000;
+    constexpr int kRoundingLevels = 2;
+    const RectI page(0, 0, 4 * Tile::SIZE, 4 * Tile::SIZE);
+    for (int step = 0; step < 24; ++step) {
+        const double angle = step * 0.2618;   // passa pela horizontal, pela vertical e pelas diagonais
+        const Vec2 way(std::cos(angle), std::sin(angle));
+        const Vec2 center(400 + step, 520 - step);
+        SparseGrid grids[2];
+        for (int far = 0; far < 2; ++far) {
+            const double reach = far ? kFar : kNear;
+            LineworkStroke line = Stroke({Node(center.x - way.x * reach, center.y - way.y * reach, 1, 1.0f + step * 3),
+                                          Node(center.x + way.x * reach, center.y + way.y * reach, 1, 1.0f + step * 3)});
+            line.interpolation = LineworkInterpolation::Linear;
+            LineworkModel model;
+            assert(model.AddStroke(std::move(line)) != kInvalidStrokeId);
+            RasterizeLinework(model, grids[far], page);
+        }
+        for (int32_t y = page.y0; y < page.y1; ++y) {
+            for (int32_t x = page.x0; x < page.x1; ++x) {
+                assert(std::abs(int(PixelAt(grids[0], x, y).a) - int(PixelAt(grids[1], x, y).a)) <= kRoundingLevels);
+            }
+        }
+    }
+}
+
 static void TestBytesCountsReservedCapacity() {
     std::cout << "[Test 12] Bytes() conta capacity(), nao so size() (orcamento I3)..." << std::endl;
     LineworkStroke reserved;
@@ -368,6 +450,8 @@ int main(int, char**) {
     TestRemovingEverythingFreesTiles();
     TestLayerOwnsModel();
     TestRejectsInvalidInput();
+    TestShortcutsMatchEverySample();
+    TestFarLineMatchesNearLine();
     TestBytesCountsReservedCapacity();
     std::cout << "LineworkModel: todos os testes passaram." << std::endl;
     return 0;

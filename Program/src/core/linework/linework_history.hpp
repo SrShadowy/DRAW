@@ -58,7 +58,8 @@ private:
     std::vector<LineworkStrokeChange> changes_;
 };
 
-// Re-rasteriza `dirty` no grid da camada e marca a revisão (sem efeito se não for Linework).
-void RasterizeLineworkArea(Layer& layer, const RectI& dirty);
+// Re-rasteriza `dirty` no grid da camada e marca a revisão (sem efeito se não for Linework). `limits`:
+// até onde pintar (LineworkPaintLimits, ou só a folha).
+void RasterizeLineworkArea(Layer& layer, const RectI& dirty, const RectI& limits);
 
 } // namespace Draw

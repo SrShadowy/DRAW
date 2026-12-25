@@ -22,6 +22,14 @@ struct CanvasPointerEvent;
 
 // Intervalo dos carimbos com o ponteiro parado e o botão apertado, em ms.
 inline constexpr int kLiquifyDwellIntervalMs = 33;
+// Trecho final do gesto que diz a velocidade da caneta ao sair (inércia), em ms.
+inline constexpr double kLiquifyVelocityWindowMs = 80;
+
+struct LiquifyMotionSample {
+    double timestamp = 0;   // ms
+    Vec2 pos;
+    double pressure = 1;
+};
 
 struct CanvasLiquifyState {
     LiquifySession session;
@@ -30,7 +38,8 @@ struct CanvasLiquifyState {
     LiquifyTargets targets = LiquifyTargets::Selected;   // quais camadas o gesto alcança
     double pressure = 1;                    // a do último evento do gesto
     bool in_room = false;                   // a sessão abriu numa sala do Draw Coop
-    QTimer* dwell_timer = nullptr;          // filho do canvas
+    QTimer* dwell_timer = nullptr;          // filho do canvas; carimba parado e na inércia
+    std::vector<LiquifyMotionSample> motion; // o trecho final do gesto (inércia)
     std::shared_ptr<HistoryManager> hooked; // histórico com o aviso desta sessão instalado
 
     CanvasLiquifyState() = default;
@@ -64,6 +73,9 @@ public:
     // Ctrl+Z com a sessão aberta: desfaz o último gesto. Sem gesto para desfazer, grava a sessão
     // e devolve false (o desfazer do documento segue).
     static bool UndoGesture(CanvasWidget& w);
+    // Intensidade (0 a 1) de tudo o que a sessão já deformou. O canvas avisa o painel por
+    // CanvasWidget::liquifyAdjustChanged.
+    static void Adjust(CanvasWidget& w, double amount);
     // Zera a deformação sem fechar a sessão.
     static void RestoreAll(CanvasWidget& w);
     // F22d: a sala escreveu em ladrilhos de uma camada (`layer_id` negativo = não se sabe qual) no
@@ -82,6 +94,13 @@ private:
     static void CloseHook(CanvasWidget& w);
     static void StartDwell(CanvasWidget& w);
     static void StopDwell(CanvasWidget& w);
+    static void StartTimer(CanvasWidget& w);
+    static void Tick(CanvasWidget& w);
+    static void NotifyAdjust(CanvasWidget& w);
+    // Inércia (canvas_liquify_momentum.cpp). StartMomentum: true = o gesto segue sozinho.
+    static void TrackMotion(CanvasLiquifyState& state, const CanvasPointerEvent& ev);
+    static void DropOldMotion(CanvasLiquifyState& state, double now);
+    static bool StartMomentum(CanvasWidget& w, const CanvasPointerEvent& ev);
     static void Refresh(CanvasWidget& w, const RectI& dirty);
 };
 

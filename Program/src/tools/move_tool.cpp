@@ -1,6 +1,7 @@
 #include "move_tool.hpp"
 #include "move_tool_step.hpp"
 #include "../core/base/ui_text_mark.hpp"
+#include "../core/linework/linework_rasterizer.hpp"
 #include <unordered_set>
 #include <cmath>
 #include <optional>
@@ -123,9 +124,10 @@ bool RecordMove(Canvas& canvas, HistoryManager& history, const std::vector<Moved
                 int32_t dx, int32_t dy, const Selection& selection_before,
                 std::unordered_set<uint64_t>& dirty_keys) {
     std::vector<HistoryItem> parts;
+    const RectI paint_limits = LineworkPaintLimits(canvas.Width(), canvas.Height());
     for (const MovedLayer& moved : layers) {
         if (Layer* layer = canvas.FindLayerById(moved.id)) {
-            parts.push_back(BuildMoveStep(moved, *layer, dx, dy, dirty_keys));
+            parts.push_back(BuildMoveStep(moved, *layer, paint_limits, dx, dy, dirty_keys));
         }
     }
     if (parts.empty()) {

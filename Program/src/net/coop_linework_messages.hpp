@@ -59,6 +59,9 @@ struct LineworkDelta {
 [[nodiscard]] std::optional<LineworkOpRequestMsg> DecodeLineworkOpRequest(const Bytes& p);
 [[nodiscard]] std::optional<LineworkOpMsg> DecodeLineworkOp(const Bytes& p);
 
+// O modelo, já com o traço de `request` (Add ou Replace), ainda cabe no quadro de LineworkOpMsg?
+[[nodiscard]] bool LineworkStateFits(const LineworkModel& model, const LineworkOpRequestMsg& request) noexcept;
+
 [[nodiscard]] std::vector<LineworkStroke> CaptureLinework(const LineworkModel& model);
 [[nodiscard]] std::vector<LineworkDelta> DiffLinework(const std::vector<LineworkStroke>& before,
                                                       const std::vector<LineworkStroke>& after);

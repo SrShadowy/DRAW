@@ -81,6 +81,10 @@ void StartMain::ConnectCanvasAndBrushSignals() {
             [this](Draw::LiquifyTargets targets) {
                 Draw::CanvasLiquifyHandler::SetTargets(*canvas_widget_, targets);
             });
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::liquifyAdjustRequested, canvas_widget_,
+            [this](double amount) { Draw::CanvasLiquifyHandler::Adjust(*canvas_widget_, amount); });
+    connect(canvas_widget_, &Draw::CanvasWidget::liquifyAdjustChanged, tool_panel_widget_,
+            &Draw::ToolPanelWidget::ShowLiquifyAdjust);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::liquifyCommandRequested, canvas_widget_,
             [this](Draw::LiquifyCommand command) {
                 switch (command) {

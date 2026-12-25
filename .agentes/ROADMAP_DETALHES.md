@@ -61,7 +61,8 @@ coop (F22d) entregues em 2026-12-17, com as medições: ver [`done.md`](done.md)
   o olho de uma camada. O gesto seguinte abre sessão nova (reamostra do resultado aplicado).
 - Salvar ou exportar com a sessão aberta grava a prévia (é o que está nas camadas).
 - Refazer um gesto desfeito dentro da sessão não existe; Ctrl+Y com a sessão aberta a aplica.
-- As opções do liquify (modo, força, dureza, pressão) não são gravadas: voltam ao padrão ao abrir o
+- Um caco dos Cristais tem no mínimo 12 px (três células da malha): em pincel pequeno saem poucos.
+- As opções do liquify (modo, força, dureza, distorção, inércia, pressão) não são gravadas: voltam ao padrão ao abrir o
   programa. O tamanho é gravado, como o dos pincéis.
 - A malha do campo tem 4 px: pincel menor que 8 px não existe, e o anel do cursor mostra o tamanho
   do slider mesmo abaixo disso.

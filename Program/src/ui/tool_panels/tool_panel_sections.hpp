@@ -146,18 +146,27 @@ public:
         QLineEdit* strength_value = nullptr;
         QSlider* hardness = nullptr;
         QLineEdit* hardness_value = nullptr;
+        QSlider* distortion = nullptr;
+        QLineEdit* distortion_value = nullptr;
+        QSlider* momentum = nullptr;
+        QLineEdit* momentum_value = nullptr;
         QCheckBox* pressure = nullptr;
+        QSlider* adjust = nullptr;      // intensidade do que a sessão já deformou
+        QLineEdit* adjust_value = nullptr;
         QPushButton* apply = nullptr;
         QPushButton* cancel = nullptr;
         QPushButton* restore = nullptr;
         // O que está na tela (sem o tamanho).
         [[nodiscard]] LiquifyBrush Read() const;
+        // Mostra o estado do ajuste vindo do canvas, sem avisar de volta.
+        void ShowAdjust(bool available, double amount) const;
     };
     static LiquifyControls BuildLiquifyOptions(
         QWidget* owner,
         QVBoxLayout* parent_layout,
         const std::function<void()>& on_changed,
         const std::function<void(LiquifyTargets)>& on_targets,
+        const std::function<void(double)>& on_adjust,
         const std::function<void(LiquifyCommand)>& on_command);
 
     // F54 — opções das formas (tool_panel_shape.cpp). O dado de cada item é o ShapeKind ou ShapePaint.

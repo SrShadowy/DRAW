@@ -130,6 +130,7 @@ bool CanvasLiquifyHandler::OpenSession(CanvasWidget& w) {
         std::vector<LiquifyLayerChange> changes;
         widget->liquify_.session.ApplyDetached(*history, &changes);
         SubmitToRoom(*widget, changes);
+        NotifyAdjust(*widget);
     });
     return true;
 }
@@ -146,19 +147,47 @@ void CanvasLiquifyHandler::StartDwell(CanvasWidget& w) {
     if (!ActsWhileStill(state.brush.mode)) {
         return;
     }
+    StartTimer(w);
+}
+
+void CanvasLiquifyHandler::StartTimer(CanvasWidget& w) {
+    CanvasLiquifyState& state = w.liquify_;
     if (!state.dwell_timer) {
         state.dwell_timer = new QTimer(&w);
         CanvasWidget* widget = &w;
-        QObject::connect(state.dwell_timer, &QTimer::timeout, widget, [widget]() {
-            CanvasLiquifyState& live = widget->liquify_;
-            if (!live.session.InGesture() || !widget->canvas_) {
-                StopDwell(*widget);
-                return;
-            }
-            Refresh(*widget, live.session.Dwell(*widget->canvas_, live.brush, live.pressure));
-        });
+        QObject::connect(state.dwell_timer, &QTimer::timeout, widget, [widget]() { Tick(*widget); });
     }
     state.dwell_timer->start(kLiquifyDwellIntervalMs);
+}
+
+void CanvasLiquifyHandler::Tick(CanvasWidget& w) {
+    CanvasLiquifyState& state = w.liquify_;
+    if (!state.session.InGesture() || !w.canvas_) {
+        StopDwell(w);
+        return;
+    }
+    if (!state.session.IsCoasting()) {
+        Refresh(w, state.session.Dwell(*w.canvas_, state.brush, state.pressure));
+        return;
+    }
+    Refresh(w, state.session.CoastStep(*w.canvas_));
+    if (!state.session.IsCoasting()) {
+        EndGesture(w);   // o embalo acabou: agora o gesto termina de verdade
+    }
+}
+
+void CanvasLiquifyHandler::NotifyAdjust(CanvasWidget& w) {
+    const LiquifySession& session = w.liquify_.session;
+    emit w.liquifyAdjustChanged(session.CanAdjust() && !w.liquify_.in_room, session.AdjustAmount());
+}
+
+void CanvasLiquifyHandler::Adjust(CanvasWidget& w, double amount) {
+    CanvasLiquifyState& state = w.liquify_;
+    if (!w.canvas_ || state.in_room || !state.session.CanAdjust()) {
+        return;
+    }
+    Refresh(w, state.session.Adjust(*w.canvas_, amount));
+    NotifyAdjust(w);
 }
 
 void CanvasLiquifyHandler::StopDwell(CanvasWidget& w) {
@@ -185,6 +214,7 @@ bool CanvasLiquifyHandler::Press(CanvasWidget& w, const CanvasPointerEvent& ev) 
     if (!w.canvas_) {
         return true;
     }
+    EndGesture(w);   // a inércia do gesto anterior para onde está
     if (!OpenSession(w)) {
         return true;
     }
@@ -192,16 +222,20 @@ bool CanvasLiquifyHandler::Press(CanvasWidget& w, const CanvasPointerEvent& ev) 
     state.brush.size_px = w.brush_engine_.Params().size;
     state.pressure = GesturePressure(w, ev);
     Refresh(w, state.session.Press(*w.canvas_, state.brush, ev.canvas_pos, state.pressure));
+    state.motion.clear();
+    TrackMotion(state, ev);
+    NotifyAdjust(w);
     StartDwell(w);
     return true;
 }
 
 bool CanvasLiquifyHandler::Move(CanvasWidget& w, const CanvasPointerEvent& ev) {
     CanvasLiquifyState& state = w.liquify_;
-    if (!state.session.InGesture() || !w.canvas_) {
+    if (!state.session.InGesture() || state.session.IsCoasting() || !w.canvas_) {
         return false;   // só passando o ponteiro: o anel do cursor segue pelo caminho de sempre
     }
     state.pressure = GesturePressure(w, ev);
+    TrackMotion(state, ev);
     Refresh(w, state.session.Move(*w.canvas_, state.brush, ev.canvas_pos, state.pressure));
     return true;
 }
@@ -217,6 +251,7 @@ void CanvasLiquifyHandler::EndGesture(CanvasWidget& w) {
         Apply(w);   // F22d: na sala o gesto vale ao soltar (Apply já avisa o fim do traço)
         return;
     }
+    NotifyAdjust(w);
     emit w.strokeFinished();
 }
 
@@ -230,7 +265,12 @@ bool CanvasLiquifyHandler::HandlePointer(CanvasWidget& w, const CanvasPointerEve
         case CanvasPointerEvent::Action::Move:
             return Move(w, ev);
         case CanvasPointerEvent::Action::Release:
-            EndGesture(w);
+            if (w.liquify_.session.IsCoasting()) {
+                return true;   // outro botão solto no meio da inércia: ela segue de onde está
+            }
+            if (!StartMomentum(w, ev)) {
+                EndGesture(w);
+            }
             return true;
     }
     return false;
@@ -265,6 +305,7 @@ bool CanvasLiquifyHandler::Apply(CanvasWidget& w) {
         emit w.historyChanged();
     }
     SubmitToRoom(w, changes);
+    NotifyAdjust(w);
     w.update();
     emit w.strokeFinished();
     return true;
@@ -278,6 +319,7 @@ bool CanvasLiquifyHandler::Cancel(CanvasWidget& w) {
     StopDwell(w);
     CloseHook(w);
     Refresh(w, state.session.Cancel(*w.canvas_));
+    NotifyAdjust(w);
     w.update();
     emit w.strokeFinished();
     return true;
@@ -296,6 +338,7 @@ bool CanvasLiquifyHandler::UndoGesture(CanvasWidget& w) {
     RectI dirty;
     state.session.UndoGesture(*w.canvas_, dirty);
     Refresh(w, dirty);
+    NotifyAdjust(w);
     emit w.strokeFinished();
     return true;
 }
@@ -325,6 +368,7 @@ void CanvasLiquifyHandler::RestoreAll(CanvasWidget& w) {
     }
     StopDwell(w);
     Refresh(w, state.session.RestoreAll(*w.canvas_));
+    NotifyAdjust(w);
     emit w.strokeFinished();
 }
 

@@ -90,6 +90,8 @@ public:
     [[nodiscard]] QSpinBox* RadialCountSpin() const noexcept { return guide_controls_.radial_count; }
     [[nodiscard]] QSpinBox* FreeLineCountSpin() const noexcept { return guide_controls_.line_count; }
     [[nodiscard]] QDoubleSpinBox* AxisAngleSpin() const noexcept { return guide_controls_.axis_angle; }
+    // F22: o canvas avisa se dá para ajustar a intensidade da sessão de liquify, e em quanto está.
+    void ShowLiquifyAdjust(bool available, double amount);
     // F22: a seção do liquify (testes e fiação).
     [[nodiscard]] const ToolPanelSections::LiquifyControls& LiquifyOptions() const noexcept {
         return liquify_controls_;
@@ -131,6 +133,7 @@ signals:
     void liquifyBrushChanged(const LiquifyBrush& brush);        // F22
     void liquifyCommandRequested(LiquifyCommand command);       // F22
     void liquifyTargetsChanged(LiquifyTargets targets);         // F22
+    void liquifyAdjustRequested(double amount);                 // F22: 0 a 1
     void shapeSettingsChanged(const ShapeSettings& settings);   // F54
 
 private slots:

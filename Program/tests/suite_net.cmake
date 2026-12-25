@@ -49,6 +49,8 @@ draw_suite_member(test_suite_net CoopLoopback CoopMergeSession test_coop_merge_s
 draw_suite_member(test_suite_net CoopLoopback CoopResize test_coop_resize.cpp)
 # F14/C3b — Linework pela rede: Host + 2 convidados, ids alocados pelo Host, modelo + pixels.
 draw_suite_member(test_suite_net CoopLoopback CoopLineworkSession test_coop_linework_session.cpp)
+# Linework feito para derrubar a sala: coordenadas no limite, nós demais, traço grosso, camada enorme.
+draw_suite_member(test_suite_net CoopLoopback CoopLineworkLimits test_coop_linework_limits.cpp)
 # F14/C3a — estrutura de camadas pela rede (loopback): Host + 2 convidados, pastas/mesclar/duplicar.
 draw_suite_member(test_suite_net CoopLoopback CoopLayerSession test_coop_layer_session.cpp)
 # F14/C1 — Draw Coop: sessao real em loopback (Host + clientes, TCP em 127.0.0.1).

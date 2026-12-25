@@ -9,6 +9,15 @@ namespace Draw::Coop {
 
 namespace {
 
+// Tamanhos no fio (WriteNodes e Encode, logo abaixo). O cabeçalho leva folga para o do canal confiável.
+constexpr size_t kStateHeaderBytes = 64;
+constexpr size_t kStrokeHeaderBytes = 10;   // id, fechado, interpolação e quantidade de nós
+constexpr size_t kNodeBytes = 36;           // quatro F64 e a cor
+
+size_t StrokeWireBytes(const LineworkStroke& s) noexcept {
+    return kStrokeHeaderBytes + s.nodes.size() * kNodeBytes;
+}
+
 // float -> double -> float e exato: evita adicionar F32 ao Writer e mantém o payload canônico.
 void WriteNodes(Writer& w, const LineworkStroke& s) {
     w.U8(s.is_closed ? 1 : 0);
@@ -54,7 +63,7 @@ bool ReadNodes(Reader& r, LineworkStroke& s) {
         }
         s.nodes.push_back(n);
     }
-    s.bounds = ComputeStrokeBounds(s);
+    // Os limites do traço ficam para o modelo, ao guardar: aqui ainda nem se sabe se o autor pode.
     return IsValidStroke(s);
 }
 
@@ -132,6 +141,19 @@ std::optional<LineworkOpMsg> DecodeLineworkOp(const Bytes& p) {
     return Finish(r, std::move(m), ok);
 }
 
+bool LineworkStateFits(const LineworkModel& model, const LineworkOpRequestMsg& request) noexcept {
+    size_t strokes = 1;
+    size_t bytes = kStateHeaderBytes + StrokeWireBytes(request.stroke);
+    for (const LineworkStroke& stroke : model.Strokes()) {
+        if (request.kind == LineworkOpKind::Replace && stroke.id == request.stroke_id) {
+            continue;
+        }
+        ++strokes;
+        bytes += StrokeWireBytes(stroke);
+    }
+    return strokes <= kMaxLineworkStateStrokes && bytes <= kMaxFramePayload;
+}
+
 std::vector<LineworkStroke> CaptureLinework(const LineworkModel& model) {
     return model.Strokes();
 }
@@ -203,8 +225,7 @@ bool ReplaceLineworkModel(LineworkModel& model, const std::vector<LineworkStroke
     }
     for (size_t i = 0; i < strokes.size(); ++i) {
         LineworkStroke s = strokes[i];
-        s.bounds = ComputeStrokeBounds(s);
-        if (!IsValidStroke(s) || !model.InsertStroke(std::move(s), i)) {
+        if (!model.InsertStroke(std::move(s), i)) {
             return false;
         }
     }

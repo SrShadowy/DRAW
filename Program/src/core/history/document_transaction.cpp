@@ -1,4 +1,5 @@
 #include "document_transaction.hpp"
+#include "../linework/linework_rasterizer.hpp"
 #include <cmath>
 
 namespace Draw {
@@ -213,7 +214,7 @@ LineworkStrokeId DocumentTransaction::AddLineworkStroke(int layer_id, LineworkSt
     }
     linework_logs_[layer_id].RecordAdd(model, id);
     const RectI dirty = model.FindStroke(id)->bounds;
-    RasterizeLineworkArea(*layer, dirty);
+    RasterizeLineworkArea(*layer, dirty, LineworkPaintLimits(canvas_.Width(), canvas_.Height()));
     if (out_dirty) {
         *out_dirty = dirty;
     }
@@ -234,7 +235,7 @@ RectI DocumentTransaction::RemoveLineworkStroke(int layer_id, LineworkStrokeId i
     LineworkStroke removed = *existing;
     const RectI dirty = model.RemoveStroke(id).value_or(RectI());
     linework_logs_[layer_id].RecordRemove(std::move(removed), *index);
-    RasterizeLineworkArea(*layer, dirty);
+    RasterizeLineworkArea(*layer, dirty, LineworkPaintLimits(canvas_.Width(), canvas_.Height()));
     return dirty;
 }
 
@@ -254,7 +255,7 @@ RectI DocumentTransaction::ReplaceLineworkStroke(int layer_id, LineworkStrokeId 
         return RectI();
     }
     linework_logs_[layer_id].RecordReplace(std::move(before), model, id);
-    RasterizeLineworkArea(*layer, *dirty);
+    RasterizeLineworkArea(*layer, *dirty, LineworkPaintLimits(canvas_.Width(), canvas_.Height()));
     return *dirty;
 }
 
@@ -289,7 +290,8 @@ void DocumentTransaction::RollbackLineworkLogs() {
         if (!layer || !layer->Linework()) {
             continue;
         }
-        RasterizeLineworkArea(*layer, log.Revert(*layer->Linework()));
+        RasterizeLineworkArea(*layer, log.Revert(*layer->Linework()),
+                              LineworkPaintLimits(canvas_.Width(), canvas_.Height()));
     }
     linework_logs_.clear();
 }

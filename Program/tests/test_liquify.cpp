@@ -162,7 +162,8 @@ void TestModes() {
     std::cout << "[4] cada modo deforma do seu jeito; o mesmo gesto dá os mesmos pixels\n";
     std::vector<uint64_t> seen;
     for (const LiquifyMode mode : {LiquifyMode::Push, LiquifyMode::TwirlCW, LiquifyMode::TwirlCCW,
-                                   LiquifyMode::Pinch, LiquifyMode::Bloat}) {
+                                   LiquifyMode::Pinch, LiquifyMode::Bloat, LiquifyMode::Crystals,
+                                   LiquifyMode::Edge}) {
         uint64_t hashes[2] = {0, 0};
         for (uint64_t& hash : hashes) {
             Doc doc;
@@ -612,6 +613,158 @@ void TestVisibleTargets() {
     }
 }
 
+// Cristais, Borda e Distorção: o que cada um faz com a tinta, e os pixels fixados por hash.
+void TestCrystalsEdgeDistortion() {
+    std::cout << "[17] borda aperta contra a linha; cristais espalha em cacos; distorção não toca no parado\n";
+    const Vec2 center(300, 250);
+    {
+        // Tinta 40 px abaixo de um traço horizontal: sobe para a linha e não anda ao longo dela.
+        constexpr int kDotRadius = 6;
+        Canvas canvas(kWidth, kHeight, 72);
+        Layer* layer = canvas.AddLayer("Ponto").get();
+        const Vec2 dot = center + Vec2(0, 40);
+        for (int y = -kDotRadius; y <= kDotRadius; ++y) {
+            for (int x = -kDotRadius; x <= kDotRadius; ++x) {
+                layer->Grid().SetPixel(static_cast<int>(dot.x) + x, static_cast<int>(dot.y) + y, Color32(0, 0, 0, 255));
+            }
+        }
+        const uint64_t before = HashGrid(layer->Grid());
+        LiquifySession session;
+        assert(session.Begin(canvas, {layer->Id()}));
+        const LiquifyBrush edge = BrushOf(LiquifyMode::Edge, 240);
+        session.Press(canvas, edge, center - Vec2(60, 0), 1);
+        session.Dwell(canvas, edge, 1);
+        assert(HashGrid(layer->Grid()) == before);   // sem movimento ainda não há linha
+        session.Move(canvas, edge, center + Vec2(60, 0), 1);
+        session.Move(canvas, edge, center, 1);   // volta pela mesma linha: segue apertando
+        for (int i = 0; i < 8; ++i) {
+            session.Dwell(canvas, edge, 1);
+        }
+        session.Release();
+        const Vec2 moved = InkCenter(*layer);
+        assert(moved.y < dot.y - kDotRadius && moved.y > center.y && std::abs(moved.x - dot.x) < 1);
+    }
+
+    // Distorção sozinha não deforma: soltar sem arrastar no Empurrar segue sem mudar nada, e
+    // Restaurar não a usa.
+    Doc plain;
+    Doc bent;
+    LiquifyBrush brush = BrushOf(LiquifyMode::Push, 160);
+    LiquifySession first;
+    LiquifySession second;
+    assert(first.Begin(plain.canvas, plain.Ids()) && second.Begin(bent.canvas, bent.Ids()));
+    Gesture(first, plain.canvas, brush, kGestureFrom, kGestureTo);
+    brush.distortion = 1;
+    second.Press(bent.canvas, brush, kGestureFrom, 1);
+    second.Release();
+    assert(second.GestureCount() == 0 && second.Field().IsZero());
+    Gesture(second, bent.canvas, brush, kGestureFrom, kGestureTo);
+    assert(bent.Hash() != plain.Hash());
+    const uint64_t original = Doc().Hash();
+    LiquifyBrush restore = BrushOf(LiquifyMode::Restore, 900);
+    restore.hardness = 1;
+    restore.distortion = 1;
+    Gesture(second, bent.canvas, restore, kGestureFrom, kGestureTo);
+    assert(bent.Hash() == original);
+
+    Doc doc;
+    LiquifySession session;
+    assert(session.Begin(doc.canvas, doc.Ids()));
+    LiquifyBrush crystals = BrushOf(LiquifyMode::Crystals, 220, 0.9);
+    Gesture(session, doc.canvas, crystals, center, center + Vec2(20, 10));
+    LiquifyBrush edge = BrushOf(LiquifyMode::Edge, 180);
+    edge.distortion = 0.6;
+    Gesture(session, doc.canvas, edge, Vec2(150, 150), Vec2(260, 180));
+    constexpr uint64_t kExpected = 15185411764687044662ULL;
+    std::cout << "    hash = " << doc.Hash() << "\n";
+    assert(doc.Hash() == kExpected);
+}
+
+void TestCoast() {
+    std::cout << "[18] inércia: segue, enfraquece, para sozinha e é um gesto só\n";
+    LiquifyBrush brush = BrushOf(LiquifyMode::Push, 160);
+    const Vec2 velocity(12, 4);
+    Doc doc;
+    const uint64_t original = doc.Hash();
+    LiquifySession session;
+    assert(session.Begin(doc.canvas, doc.Ids()));
+    const auto drag = [&]() {
+        session.Press(doc.canvas, brush, kGestureFrom, 1);
+        session.Move(doc.canvas, brush, kGestureTo, 1);
+    };
+    drag();
+    const uint64_t released = doc.Hash();
+    assert(!session.StartCoast(brush, velocity, 1));   // inércia em zero
+    brush.momentum = 1;
+    assert(!session.StartCoast(brush, Vec2(), 1));     // Empurrar parado não tem embalo
+    const LiquifyBrush smooth = [&]() { LiquifyBrush b = brush; b.mode = LiquifyMode::Smooth; return b; }();
+    assert(!session.StartCoast(smooth, velocity, 1));
+    assert(session.StartCoast(brush, velocity, 1) && session.InGesture());
+    assert(session.Move(doc.canvas, brush, kGestureFrom, 1).IsEmpty());   // o ponteiro já não manda
+    int steps = 0;
+    while (session.IsCoasting()) {
+        session.CoastStep(doc.canvas);
+        ++steps;
+    }
+    session.Release();
+    assert(steps == kLiquifyCoastMaxSteps && !session.InGesture() && session.GestureCount() == 1);
+    const uint64_t coasted = doc.Hash();
+    assert(coasted != released);
+    RectI dirty;
+    assert(session.UndoGesture(doc.canvas, dirty) && doc.Hash() == original);
+
+    // O mesmo gesto, os mesmos pixels; soltar no meio interrompe.
+    drag();
+    assert(session.StartCoast(brush, velocity, 1));
+    session.CoastStep(doc.canvas);
+    session.Release();
+    assert(!session.IsCoasting() && doc.Hash() != coasted);
+    assert(session.UndoGesture(doc.canvas, dirty));
+    drag();
+    assert(session.StartCoast(brush, velocity, 1));
+    while (session.IsCoasting()) {
+        session.CoastStep(doc.canvas);
+    }
+    session.Release();
+    assert(doc.Hash() == coasted);
+}
+
+void TestAdjust() {
+    std::cout << "[19] ajustar: vai e volta sem perda, conta como um gesto, o próximo gesto parte dele\n";
+    Doc doc;
+    const uint64_t original = doc.Hash();
+    LiquifySession session;
+    assert(session.Begin(doc.canvas, doc.Ids()));
+    assert(!session.CanAdjust() && session.Adjust(doc.canvas, 0.5).IsEmpty());   // nada deformado
+    const LiquifyBrush push = BrushOf(LiquifyMode::Push);
+    Gesture(session, doc.canvas, push, kGestureFrom, kGestureTo);
+    Gesture(session, doc.canvas, BrushOf(LiquifyMode::Bloat, 200), kGestureTo, kGestureFrom);
+    const uint64_t full = doc.Hash();
+
+    assert(!session.Adjust(doc.canvas, 0.5).IsEmpty() && session.AdjustAmount() == 0.5);
+    const uint64_t half = doc.Hash();
+    assert(half != full && half != original && session.GestureCount() == 3);
+    session.Adjust(doc.canvas, 0);
+    assert(doc.Hash() == original && session.CanAdjust());
+    session.Adjust(doc.canvas, 1);
+    assert(doc.Hash() == full);
+    session.Adjust(doc.canvas, 0.5);
+    assert(doc.Hash() == half && session.GestureCount() == 3);
+
+    // Outro gesto fecha o ajuste; desfazer volta a ele e depois aos 100%.
+    Gesture(session, doc.canvas, push, kGestureTo, Vec2(330, 150));
+    assert(session.AdjustAmount() == 1 && doc.Hash() != half);
+    RectI dirty;
+    assert(session.UndoGesture(doc.canvas, dirty) && doc.Hash() == half);
+    assert(session.UndoGesture(doc.canvas, dirty) && doc.Hash() == full);
+
+    // O ajuste vai no passo de desfazer, pelos dois caminhos de aplicar.
+    session.Adjust(doc.canvas, 0.5);
+    assert(session.ApplyDetached(doc.history));
+    assert(doc.history.Undo(doc.canvas) && doc.Hash() == original);
+    assert(doc.history.Redo(doc.canvas) && doc.Hash() == half);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -633,6 +786,9 @@ int main(int argc, char** argv) {
     TestRebase();
     TestWithoutWet();
     TestVisibleTargets();
+    TestCrystalsEdgeDistortion();
+    TestCoast();
+    TestAdjust();
     std::cout << "Liquify OK\n";
     return 0;
 }

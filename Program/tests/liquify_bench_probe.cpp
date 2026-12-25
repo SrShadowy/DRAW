@@ -58,7 +58,7 @@ double MsSince(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
 }
 
-void Measure(int layer_count, double brush_px) {
+void Measure(int layer_count, double brush_px, LiquifyMode mode = LiquifyMode::Push, double distortion = 0) {
     Canvas canvas(kCanvasWidth, kCanvasHeight, 300);
     std::vector<int> ids;
     for (int i = 0; i < layer_count; ++i) {
@@ -73,7 +73,8 @@ void Measure(int layer_count, double brush_px) {
         return;
     }
     LiquifyBrush brush;
-    brush.mode = LiquifyMode::Push;
+    brush.mode = mode;
+    brush.distortion = distortion;
     brush.size_px = brush_px;
     brush.strength = 1;
 
@@ -91,6 +92,12 @@ void Measure(int layer_count, double brush_px) {
     for (const double t : times) {
         total += t;
     }
+
+    constexpr double kHalf = 0.5;
+    const auto adjust_start = std::chrono::steady_clock::now();
+    session.Adjust(canvas, kHalf);
+    std::printf("ajustar %6.2f ms | ", MsSince(adjust_start));
+    session.Adjust(canvas, 1);
 
     const size_t field_bytes = session.FieldMemoryBytes();
     const auto apply_start = std::chrono::steady_clock::now();
@@ -114,6 +121,12 @@ int main(int argc, char** argv) {
         for (const double brush : {100.0, 500.0}) {
             Measure(layers, brush);
         }
+    }
+    std::printf("Pinceis grandes, 1 camada: Cristais, Empurrar com distorcao 100%% e Empurrar\n");
+    for (const double brush : {500.0, 2000.0}) {
+        Measure(1, brush, LiquifyMode::Crystals);
+        Measure(1, brush, LiquifyMode::Push, 1);
+        Measure(1, brush);
     }
     return 0;
 }

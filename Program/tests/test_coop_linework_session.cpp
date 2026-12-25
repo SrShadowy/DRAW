@@ -112,7 +112,7 @@ uint32_t LocalAdd(CoopSession& session, int32_t layer_id, const LineworkStroke& 
     assert(layer && layer->Linework());
     const uint32_t id = layer->Linework()->AddStroke(stroke);   // provisorio no cliente
     if (host) {
-        RasterizeLineworkArea(*layer, stroke.bounds);
+        RasterizeLineworkArea(*layer, stroke.bounds, stroke.bounds);
     }
     LineworkDelta delta{LineworkOpKind::Add, id, stroke, {}};
     delta.stroke.id = id;
@@ -126,7 +126,7 @@ void LocalReplace(CoopSession& session, int32_t layer_id, uint32_t id, LineworkS
     stroke.id = id;
     const auto dirty = layer->Linework()->ReplaceStroke(id, stroke);
     if (host && dirty) {
-        RasterizeLineworkArea(*layer, *dirty);
+        RasterizeLineworkArea(*layer, *dirty, *dirty);
     }
     session.PublishLocalLineworkEdits(layer_id,
         {{LineworkOpKind::Replace, id, stroke, dirty ? *dirty : RectI{}}});
@@ -136,7 +136,7 @@ void LocalRemove(CoopSession& session, int32_t layer_id, uint32_t id, bool host)
     Layer* layer = session.Document()->FindLayerById(layer_id);
     const auto dirty = layer->Linework()->RemoveStroke(id);
     if (host && dirty) {
-        RasterizeLineworkArea(*layer, *dirty);
+        RasterizeLineworkArea(*layer, *dirty, *dirty);
     }
     session.PublishLocalLineworkEdits(layer_id,
         {{LineworkOpKind::Remove, id, {}, dirty ? *dirty : RectI{}}});
@@ -299,7 +299,7 @@ int main(int argc, char* argv[]) {
                 node.position = node.position + Vec2(0, 260);
             }
             const auto dirty = mine->Linework()->ReplaceStroke(stroke.id, stroke);
-            RasterizeLineworkArea(*mine, *dirty);
+            RasterizeLineworkArea(*mine, *dirty, *dirty);
             deltas.push_back({LineworkOpKind::Replace, stroke.id, *mine->Linework()->FindStroke(stroke.id), *dirty});
         }
         session.PublishLocalLineworkEdits(layer, deltas);

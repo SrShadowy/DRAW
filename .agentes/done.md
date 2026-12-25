@@ -555,6 +555,18 @@ parênteses). Campo da sessão: 0,25 a 0,59 MB.
 | 12 | 100 px | 2,67 ms (4,69) | 0,52 ms (2,65) | 8,8 ms | 48 MB | 246 MB |
 | 12 | 500 px | 51,91 ms (56,59) | 6,57 ms (9,94) | 19,3 ms | 114 MB | 328 MB |
 
+**Modos e controles a mais (2026-12-25, pedido do usuário).** Cristais, Borda, Distorção, Inércia e Ajustar.
+- Cristais e Distorção usam ruído preso ao canvas (`liquify_noise`, só inteiros e contas básicas): mesmo gesto,
+  mesmos pixels. Distorção e Inércia partem de 0, e o hash antigo ([13]) não mudou.
+- Borda aperta contra o eixo do último trecho andado; ir e voltar pela mesma linha reforça, não anula.
+- Inércia: o gesto fica aberto até 36 passos de 33 ms (`StartCoast`/`CoastStep`); a velocidade é a dos últimos
+  80 ms. Na sala o gesto só vai quando ela termina.
+- Ajustar multiplica o campo guardado (`LiquifyField::Scaled`), então vai e volta sem perda; é um gesto do desfazer.
+- As caixas de Força e Dureza passaram a acompanhar o slider (ficavam paradas no valor antigo).
+- Testes: `Liquify` [17] a [19] e `LiquifyUi` [9].
+- Medido em Release, 1 camada, média por evento (`liquify_bench_probe`): pincel de 500 px, Empurrar 1,7 ms, com
+  distorção 2,1, Cristais 2,2; de 2000 px, 10,0, 13,6 e 17,3 ms. Ajustar: 5 ms (500 px) e 14 ms (2000 px).
+
 ## F23 — Balde inteligente
 
 Detecta olhando outras camadas e escreve só na ativa. Código em `tools/bucket_*`.
@@ -975,6 +987,17 @@ versão diferente não entra na mesma sala.
 - Depois de receber o documento inteiro de novo, o convidado mantém o modo da sala e os donos das camadas até a
   lista nova chegar. Antes, pintar nesse instante era recusado na própria camada (`CoopResumeUi` caía por isso).
 - Teste `CoopSecure`: valores oficiais do CPace, quadro alterado/repetido/fora de ordem, escuta, impostor.
+
+**Linework com limites (2026-12-25).** Um traço com nós muito longe ou demais travava ou derrubava quem o pintasse,
+pela sala ou por um arquivo.
+- Pintar tem limite: `LineworkPaintLimits` (a folha e uma folha de folga) na edição local, só a folha no traço de
+  participante. Vale também para apagar, desfazer, mover e Ctrl+T.
+- `SampleStrokeNear` calcula só os trechos perto da área; os limites do traço saem dos extremos da curva
+  (`StrokeBounds`), sem amostrar. Pixels iguais aos de antes (`LineworkModel`, testes 11b e 11c).
+- Linha do ladrilho já coberta é pulada: traço grosso custa menos.
+- Na sala, o Host recusa o traço que faria o estado da camada não caber num quadro; antes todos caíam.
+- Medido em Debug, Linux: o pior ataque leva 2,1 s (rabisco com 1,9 milhão de pixels de comprimento); os demais, até 0,25 s.
+- Aberto: o anfitrião ainda pode, desenhando ele mesmo, passar do tamanho que cabe no quadro.
 
 Testes: `CoopResize` (crescer com traço aberto, encolher duas vezes com gente entrando, fora do ar, cair no meio),
 `CoopResumeUi` [5] (pelo menu, duas janelas) e `NetProtocol`.

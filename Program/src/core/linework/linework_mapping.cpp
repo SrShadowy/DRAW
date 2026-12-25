@@ -36,7 +36,8 @@ LineworkModel FilterStrokes(const LineworkModel& model, const std::vector<Linewo
 }
 
 LineworkChangeLog MapLineworkStrokes(Layer& layer, const std::vector<LineworkStrokeId>& ids,
-                                     const std::function<void(ControlNode&)>& map, RectI* dirty) {
+                                     const std::function<void(ControlNode&)>& map, const RectI& limits,
+                                     RectI* dirty) {
     LineworkChangeLog log;
     LineworkModel* model = layer.Linework();
     if (!model) {
@@ -57,7 +58,7 @@ LineworkChangeLog MapLineworkStrokes(Layer& layer, const std::vector<LineworkStr
             log.RecordReplace(std::move(before), *model, id);
         }
     }
-    RasterizeLineworkArea(layer, area);
+    RasterizeLineworkArea(layer, area, limits);
     if (dirty) {
         *dirty = area;
     }

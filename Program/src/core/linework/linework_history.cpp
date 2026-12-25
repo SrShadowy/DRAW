@@ -167,12 +167,25 @@ size_t LineworkChangeLog::Bytes() const noexcept {
     return bytes;
 }
 
-void RasterizeLineworkArea(Layer& layer, const RectI& dirty) {
+void RasterizeLineworkArea(Layer& layer, const RectI& dirty, const RectI& limits) {
     const LineworkModel* model = layer.Linework();
     if (!model || dirty.IsEmpty()) {
         return;
     }
-    RasterizeLinework(*model, layer.Grid(), dirty);
+    // Ladrilho que ficou além do limite (a camada andou) sai sem ser refeito.
+    std::vector<uint64_t> beyond;
+    for (const auto& [key, _] : layer.Grid().Tiles()) {
+        const int32_t x = SparseGrid::KeyToTileX(key) * Tile::SIZE;
+        const int32_t y = SparseGrid::KeyToTileY(key) * Tile::SIZE;
+        const RectI tile(x, y, x + Tile::SIZE, y + Tile::SIZE);
+        if (tile.Intersected(limits).IsEmpty() && !tile.Intersected(dirty).IsEmpty()) {
+            beyond.push_back(key);
+        }
+    }
+    for (const uint64_t key : beyond) {
+        layer.Grid().RemoveTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
+    }
+    RasterizeLinework(*model, layer.Grid(), dirty.Intersected(limits));
     layer.BumpRevision();
 }
 

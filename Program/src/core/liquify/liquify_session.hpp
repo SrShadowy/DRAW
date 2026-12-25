@@ -18,6 +18,14 @@ inline constexpr char kLiquifyHistoryName[] = DRAW_UI_TEXT("Draw::UiText", "Liqu
 // Quantos gestos a sessão consegue desfazer um a um (guarda o campo de antes de cada um).
 inline constexpr size_t kLiquifyGestureUndoLimit = 32;
 
+// Inércia: carimbos depois de soltar com ela em 100% (um por intervalo de ponteiro parado) e o
+// quanto cada um pode andar, em fração do raio.
+inline constexpr int kLiquifyCoastMaxSteps = 36;
+inline constexpr double kLiquifyCoastMaxSpeed = 0.25;
+// Borda: a direção da linha é a do último trecho andado, deste comprimento em fração do raio (a mão
+// tremendo não vira a linha).
+inline constexpr double kLiquifyEdgeTrail = 0.5;
+
 // O que uma sessão aplicada mudou na cor de uma camada: os ladrilhos de antes (nulo = não havia
 // ladrilho). É o que a sala do Draw Coop precisa para mandar a mudança (F22d).
 struct LiquifyLayerChange {
@@ -59,6 +67,22 @@ public:
     RectI Dwell(Canvas& canvas, const LiquifyBrush& brush, double pressure);
     void Release() noexcept;
 
+    // Inércia, no lugar do Release: o gesto fica aberto e cada CoastStep dá um carimbo mais fraco,
+    // seguindo `velocity` (px por passo). Quando IsCoasting vira false, falta só o Release; soltar
+    // antes interrompe. false = não há o que seguir. O número de passos é fixo pela opção, então o
+    // mesmo gesto dá os mesmos pixels.
+    bool StartCoast(const LiquifyBrush& brush, Vec2 velocity, double pressure);
+    RectI CoastStep(Canvas& canvas);
+    [[nodiscard]] bool IsCoasting() const noexcept { return coast_.left > 0; }
+
+    // Ajustar: a intensidade (0 a 1) de tudo o que a sessão deformou até aqui. Pode ir e voltar sem
+    // perda até o próximo gesto, que parte do resultado; conta como um gesto para o desfazer.
+    [[nodiscard]] bool CanAdjust() const noexcept {
+        return IsActive() && !in_gesture_ && (adjusting_ || !field_.IsZero());
+    }
+    [[nodiscard]] double AdjustAmount() const noexcept { return adjusting_ ? adjust_amount_ : 1; }
+    RectI Adjust(Canvas& canvas, double amount);
+
     // Volta o campo ao que era antes do último gesto. false = não há gesto para desfazer.
     bool UndoGesture(Canvas& canvas, RectI& out_dirty);
     // Zera o campo: as camadas voltam ao original e a sessão segue aberta.
@@ -97,6 +121,14 @@ private:
         LiquifyField field_before;
         std::unordered_set<uint64_t> tiles;   // ladrilhos que o gesto redesenhou
     };
+    // O embalo depois de soltar (liquify_session_after_gesture.cpp).
+    struct Coast {
+        LiquifyBrush brush;
+        Vec2 velocity;
+        double pressure = 1;
+        int total = 0;
+        int left = 0;
+    };
     // Os três planos de uma camada, para tratar todos do mesmo jeito.
     enum class Plane { Color, Mask, Wet };
 
@@ -110,6 +142,14 @@ private:
     void DrawArea(Canvas& canvas, const RectI& area) const;
     RectI RedrawTiles(Canvas& canvas, const std::unordered_set<uint64_t>& tiles) const;
     void MarkTiles(const RectI& area);
+    void PushGesture();
+    // Encerra o gesto, a inércia e o ajuste em andamento, sem mexer no campo.
+    void EndMotion() noexcept;
+    void FollowTrail(const LiquifyBrush& brush, Vec2 delta) noexcept;
+    // O `motion` de um carimbo parado: a linha, na Borda.
+    [[nodiscard]] Vec2 DirectionFor(const LiquifyBrush& brush) const noexcept {
+        return (brush.mode == LiquifyMode::Edge) ? trail_ : Vec2();
+    }
     void Close() noexcept;
 
     bool RebaseTile(Target& target, Plane plane, const Layer& layer, int32_t tx, int32_t ty) const;
@@ -130,6 +170,10 @@ private:
     std::vector<Gesture> gestures_;
     bool in_gesture_ = false;
     Vec2 last_pos_;
+    Vec2 trail_;   // o último trecho andado no gesto (direção da Borda)
+    Coast coast_;
+    bool adjusting_ = false;   // o último item de gestures_ é o ajuste aberto
+    double adjust_amount_ = 1;
 };
 
 } // namespace Draw

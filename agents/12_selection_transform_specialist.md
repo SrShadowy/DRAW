@@ -54,9 +54,15 @@
   **Camadas**, na seção da ferramenta, dá para trocar "Selecionada / grupo" por "Todas as
   visíveis": aí tudo o que aparece no canvas deforma junto, seja qual for a camada ativa (oculta,
   bloqueada e Linework de fora). Modos:
-  empurrar, girar (horário e anti-horário), encolher, inflar, restaurar e suavizar; tamanho pelo
+  empurrar, girar (horário e anti-horário), encolher, inflar, **cristais** (parte o desenho em cacos
+  que saem do centro), **borda** (aperta os dois lados contra a linha do movimento; só age depois de
+  haver movimento), restaurar e suavizar; tamanho pelo
   slider Tamanho (8 a 2000 px, com o anel do cursor), força, dureza e pressão da caneta na seção
-  Propriedades [Liquify]. O primeiro gesto abre uma **sessão**: a deformação aparece na hora e o
+  Propriedades [Liquify]. **Distorção** deixa o efeito irregular e **Inércia** faz o gesto seguir
+  sozinho depois de soltar, perdendo força (até ~1,2 s; outro gesto, Enter ou perder o foco a
+  interrompe); as duas partem de 0 e não valem para restaurar e suavizar. **Ajustar** muda a
+  intensidade de tudo o que a sessão já deformou, de 0 a 100%, indo e voltando sem perda; conta como
+  um gesto para o `Ctrl+Z` e volta a 100% no gesto seguinte. O primeiro gesto abre uma **sessão**: a deformação aparece na hora e o
   desenho é sempre recalculado do original (passar várias vezes não borra; cor interpolada com o
   alfa, sem halo). `Enter`, trocar de ferramenta ou de documento **aplica** (um passo de desfazer
   para a sessão inteira; um gesto em outra camada aplica a anterior e abre outra); `Esc` cancela; `Ctrl+Z` volta o último gesto; "Restaurar tudo"
@@ -64,7 +70,7 @@
   seleção, a camada bloqueada (não age) e a transparência bloqueada (o alfa fica, a cor se move). A
   máscara e a tinta molhada da camada deformam junto. Qualquer outra edição com a sessão aberta a
   aplica antes. **Numa sala do Draw Coop** não há sessão: cada gesto é aplicado ao soltar e os
-  outros o veem nessa hora (sem prévia ao vivo); um `Ctrl+Z` na sala desfaz o gesto inteiro, em
+  outros o veem nessa hora (sem prévia ao vivo; com inércia, quando ela termina) e não há Ajustar; um `Ctrl+Z` na sala desfaz o gesto inteiro, em
   todas as camadas. Vale se todas as camadas do gesto são suas; a máscara deforma junto, a tinta
   molhada não deforma lá. Em troca, gestos seguidos na sala reamostram o resultado do anterior.
 - `Shift` ao escalar mantém a proporção: no canto a escala acompanha a diagonal; na alça lateral

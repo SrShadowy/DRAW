@@ -1,6 +1,7 @@
 #include "linework_spline.hpp"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace Draw {
 
@@ -9,6 +10,12 @@ namespace {
 constexpr size_t kMinClosedNodes = 3;
 // Teto de amostras por segmento: evita estouro de int e explosão de memória em corda absurda.
 constexpr double kMaxSamplesPerSegment = 1 << 16;
+// Teto do traço inteiro: com muitos nós o de cada segmento encolhe (sem descer do mínimo, que uma
+// distância normal entre nós não alcança).
+constexpr double kMaxSamplesPerStroke = 1 << 21;
+constexpr double kMinSegmentSampleCap = 256;
+// Folga, em pixels, ao decidir que um trecho não toca a área: raio mínimo, borda AA e arredondamento.
+constexpr double kNearAreaSlackPx = 4;
 // Margem além da meia espessura: 1 px para a borda antialiasing da rasterização.
 constexpr int32_t kBoundsAaMarginPx = 1;
 
@@ -95,27 +102,151 @@ size_t SegmentCount(const LineworkStroke& stroke) noexcept {
     return IsClosed(stroke) ? stroke.nodes.size() : stroke.nodes.size() - 1;
 }
 
+namespace {
+
+// Um segmento da curva e as amostras dele, numeradas de 0 (nó inicial) a `steps` (nó final).
+struct SegmentCurve {
+    SegmentCurve(const LineworkStroke& stroke, size_t segment)
+        : n(NodesForSegment(stroke, segment, IsClosed(stroke))),
+          linear(stroke.interpolation == LineworkInterpolation::Linear) {
+        const double cap = std::clamp(kMaxSamplesPerStroke / static_cast<double>(SegmentCount(stroke)),
+                                      kMinSegmentSampleCap, kMaxSamplesPerSegment);
+        const double chord = (n.to->position - n.from->position).Length();
+        steps = static_cast<int>(std::clamp(std::ceil(chord / kLineworkSampleSpacingPx), double{1}, cap));
+    }
+
+    [[nodiscard]] double ParameterAt(int k) const noexcept { return static_cast<double>(k) / steps; }
+
+    // Nas pontas, o nó exato, sem erro de ponto flutuante da fórmula.
+    [[nodiscard]] Vec2 PositionAt(int k) const noexcept {
+        if (k == 0 || k == steps) {
+            return (k == 0 ? n.from : n.to)->position;
+        }
+        const double t = ParameterAt(k);
+        return linear
+            ? n.from->position + (n.to->position - n.from->position) * t
+            : CatmullRomPoint(n.before->position, n.from->position, n.to->position, n.after->position, t);
+    }
+
+    [[nodiscard]] LineworkSample SampleAt(int k) const noexcept {
+        if (k == 0 || k == steps) {
+            return NodeSample(k == 0 ? *n.from : *n.to);
+        }
+        return MakeSample(PositionAt(k), *n.from, *n.to, ParameterAt(k));
+    }
+
+    // Distância máxima entre duas amostras vizinhas: a maior velocidade da curva (a dos trechos do
+    // polígono de Bézier equivalente) dividida pelos passos.
+    [[nodiscard]] double LongestStep() const noexcept {
+        const Vec2 middle = n.to->position - n.from->position;
+        if (linear) {
+            return middle.Length() / steps;
+        }
+        constexpr double kBezierDegree = 3;
+        const Vec2 start = (n.to->position - n.before->position) / (kBezierDegree * 2);
+        const Vec2 end = (n.after->position - n.from->position) / (kBezierDegree * 2);
+        const double fastest = std::max({start.Length(), end.Length(), (middle - start - end).Length()});
+        return fastest * kBezierDegree / steps;
+    }
+
+    // Parâmetros em que a curva para num dos eixos (raízes de c0 + c1·t + c2·t², a derivada).
+    template <typename Visit>
+    static void VisitTurns(double p0, double p1, double p2, double p3, const Visit& visit) {
+        const double c0 = p2 - p0;
+        const double c1 = 2 * (2 * p0 - 5 * p1 + 4 * p2 - p3);
+        const double c2 = 3 * (3 * p1 - p0 - 3 * p2 + p3);
+        const double discriminant = c1 * c1 - 4 * c2 * c0;
+        if (discriminant < 0) {
+            return;
+        }
+        const double q = -(c1 + std::copysign(std::sqrt(discriminant), c1)) / 2;
+        if (c2 != 0) {
+            visit(q / c2);
+        }
+        if (q != 0) {
+            visit(c0 / q);
+        }
+    }
+
+    // As amostras em que x ou y pode ser extremo no segmento: as pontas e as vizinhas de cada parada.
+    template <typename Visit>
+    void VisitExtremes(const Visit& visit) const {
+        visit(PositionAt(0));
+        visit(PositionAt(steps));
+        if (linear) {
+            return;
+        }
+        const auto around = [&](double t) {
+            if (!(t > 0 && t < 1)) {
+                return;
+            }
+            const int at = static_cast<int>(t * steps);
+            for (int k = std::max(at - 1, 0); k <= std::min(at + 2, steps); ++k) {
+                visit(PositionAt(k));
+            }
+        };
+        VisitTurns(n.before->position.x, n.from->position.x, n.to->position.x, n.after->position.x, around);
+        VisitTurns(n.before->position.y, n.from->position.y, n.to->position.y, n.after->position.y, around);
+    }
+
+    SegmentNodes n;
+    bool linear = false;
+    int steps = 1;
+};
+
+// Retângulo que cresce com os pontos visitados e com a maior espessura.
+struct BoundsBuilder {
+    double min_x = std::numeric_limits<double>::infinity();
+    double min_y = std::numeric_limits<double>::infinity();
+    double max_x = -std::numeric_limits<double>::infinity();
+    double max_y = -std::numeric_limits<double>::infinity();
+    float max_radius = 0;
+
+    void Add(const ControlNode& node) {
+        AddPoint(node.position);
+        max_radius = std::max(max_radius, NodeSample(node).radius);
+    }
+
+    void Add(const SegmentCurve& curve) {
+        Add(*curve.n.from);
+        Add(*curve.n.to);
+        curve.VisitExtremes([this](const Vec2& p) { AddPoint(p); });
+    }
+
+    void AddPoint(const Vec2& p) {
+        min_x = std::min(min_x, p.x);
+        min_y = std::min(min_y, p.y);
+        max_x = std::max(max_x, p.x);
+        max_y = std::max(max_y, p.y);
+    }
+
+    [[nodiscard]] RectI Rect() const {
+        const double pad = std::ceil(static_cast<double>(max_radius)) + kBoundsAaMarginPx;
+        return RectI(static_cast<int32_t>(std::floor(min_x - pad)),
+                     static_cast<int32_t>(std::floor(min_y - pad)),
+                     static_cast<int32_t>(std::ceil(max_x + pad)) + 1,
+                     static_cast<int32_t>(std::ceil(max_y + pad)) + 1);
+    }
+};
+
+double DistanceToRect(const Vec2& p, const RectI& r) noexcept {
+    const double dx = std::max({r.x0 - p.x, p.x - r.x1, 0.0});
+    const double dy = std::max({r.y0 - p.y, p.y - r.y1, 0.0});
+    return std::hypot(dx, dy);
+}
+
+} // namespace
+
 std::vector<LineworkSample> SampleSegment(const LineworkStroke& stroke, size_t segment) {
     std::vector<LineworkSample> out;
     if (segment >= SegmentCount(stroke)) {
         return out;
     }
-    const bool closed = IsClosed(stroke);
-    const bool linear = (stroke.interpolation == LineworkInterpolation::Linear);
-    const SegmentNodes n = NodesForSegment(stroke, segment, closed);
-
-    const double chord = (n.to->position - n.from->position).Length();
-    const double wanted = std::ceil(chord / kLineworkSampleSpacingPx);
-    const int steps = static_cast<int>(std::clamp(wanted, double{1}, kMaxSamplesPerSegment));
-    for (int k = 1; k < steps; ++k) {
-        const double t = static_cast<double>(k) / steps;
-        const Vec2 pos = linear
-            ? n.from->position + (n.to->position - n.from->position) * t
-            : CatmullRomPoint(n.before->position, n.from->position, n.to->position, n.after->position, t);
-        out.push_back(MakeSample(pos, *n.from, *n.to, t));
+    const SegmentCurve curve(stroke, segment);
+    out.reserve(static_cast<size_t>(curve.steps));
+    for (int k = 1; k <= curve.steps; ++k) {
+        out.push_back(curve.SampleAt(k));
     }
-    // Fronteira do segmento: o nó exato, sem erro de ponto flutuante da fórmula
-    out.push_back(NodeSample(*n.to));
     return out;
 }
 
@@ -137,29 +268,53 @@ std::vector<LineworkSample> SampleStroke(const LineworkStroke& stroke) {
     return out;
 }
 
-RectI BoundsOfSamples(const std::vector<LineworkSample>& samples) {
-    if (samples.empty()) {
+std::vector<std::vector<LineworkSample>> SampleStrokeNear(const LineworkStroke& stroke, const RectI& area) {
+    std::vector<std::vector<LineworkSample>> runs;
+    if (stroke.nodes.empty()) {
+        return runs;
+    }
+    const size_t segments = SegmentCount(stroke);
+    if (segments == 0) {
+        runs.push_back({NodeSample(stroke.nodes[0])});
+        return runs;
+    }
+    bool open = false;   // o último trecho termina na amostra k?
+    for (size_t segment = 0; segment < segments; ++segment) {
+        const SegmentCurve curve(stroke, segment);
+        const double longest_step = curve.LongestStep();
+        const double reach = std::max(NodeSample(*curve.n.from).radius, NodeSample(*curve.n.to).radius) +
+                             kNearAreaSlackPx;
+        int k = 0;
+        while (k < curve.steps) {
+            // Daqui, nem andando sempre na direção da área se chega nela antes de `skip` amostras.
+            const double gap = DistanceToRect(curve.PositionAt(k), area) - reach;
+            const int left = curve.steps - k;
+            const int skip = (gap <= longest_step) ? 0 : static_cast<int>(std::min<double>(gap / longest_step, left));
+            if (skip > 0) {
+                k += skip;
+                open = false;
+                continue;
+            }
+            if (!open) {
+                runs.push_back({curve.SampleAt(k)});
+                open = true;
+            }
+            runs.back().push_back(curve.SampleAt(++k));
+        }
+    }
+    return runs;
+}
+
+RectI StrokeBounds(const LineworkStroke& stroke) {
+    if (stroke.nodes.empty()) {
         return RectI();
     }
-
-    double min_x = samples[0].position.x;
-    double min_y = samples[0].position.y;
-    double max_x = min_x;
-    double max_y = min_y;
-    float max_radius = 0;
-    for (const LineworkSample& s : samples) {
-        min_x = std::min(min_x, s.position.x);
-        min_y = std::min(min_y, s.position.y);
-        max_x = std::max(max_x, s.position.x);
-        max_y = std::max(max_y, s.position.y);
-        max_radius = std::max(max_radius, s.radius);
+    BoundsBuilder bounds;
+    bounds.Add(stroke.nodes[0]);
+    for (size_t segment = 0; segment < SegmentCount(stroke); ++segment) {
+        bounds.Add(SegmentCurve(stroke, segment));
     }
-
-    const double pad = std::ceil(static_cast<double>(max_radius)) + kBoundsAaMarginPx;
-    return RectI(static_cast<int32_t>(std::floor(min_x - pad)),
-                 static_cast<int32_t>(std::floor(min_y - pad)),
-                 static_cast<int32_t>(std::ceil(max_x + pad)) + 1,
-                 static_cast<int32_t>(std::ceil(max_y + pad)) + 1);
+    return bounds.Rect();
 }
 
 RectI SegmentBounds(const LineworkStroke& stroke, long segment) {
@@ -167,18 +322,13 @@ RectI SegmentBounds(const LineworkStroke& stroke, long segment) {
         return RectI();
     }
     const size_t segments = SegmentCount(stroke);
+    BoundsBuilder bounds;
     if (segments == 0) {
-        return BoundsOfSamples({NodeSample(stroke.nodes[0])});
+        bounds.Add(stroke.nodes[0]);
+    } else {
+        bounds.Add(SegmentCurve(stroke, static_cast<size_t>(WrapSegment(segment, segments, IsClosed(stroke)))));
     }
-    const bool closed = IsClosed(stroke);
-    const size_t safe_segment = static_cast<size_t>(WrapSegment(segment, segments, closed));
-    const SegmentNodes n = NodesForSegment(stroke, safe_segment, closed);
-
-    std::vector<LineworkSample> samples;
-    samples.push_back(NodeSample(*n.from));
-    const std::vector<LineworkSample> part = SampleSegment(stroke, safe_segment);
-    samples.insert(samples.end(), part.begin(), part.end());
-    return BoundsOfSamples(samples);
+    return bounds.Rect();
 }
 
 } // namespace Draw

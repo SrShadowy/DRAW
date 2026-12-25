@@ -164,6 +164,7 @@ private:
     TransformHandle current_handle_ = TransformHandle::None;
 
     RectI src_rect_;
+    RectI paint_limits_;   // até onde o Linework do gesto é pintado (LineworkPaintLimits)
     QRectF dst_rect_;
     QPointF corners_[4];
     bool is_distorted_ = false;

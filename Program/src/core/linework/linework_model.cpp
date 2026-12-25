@@ -89,7 +89,7 @@ RectI UnionRect(const RectI& a, const RectI& b) noexcept {
 }
 
 RectI ComputeStrokeBounds(const LineworkStroke& stroke) {
-    return BoundsOfSamples(SampleStroke(stroke));
+    return StrokeBounds(stroke);
 }
 
 LineworkStrokeId LineworkModel::AddStroke(LineworkStroke stroke) {

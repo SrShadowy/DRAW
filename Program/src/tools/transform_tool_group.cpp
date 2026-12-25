@@ -37,8 +37,10 @@ namespace {
 }
 
 // Pixels da camada só com os traços `ids` (keep) ou sem eles. O modelo não muda durante o gesto.
-void ShowStrokes(Layer& layer, const std::vector<LineworkStrokeId>& ids, bool keep) {
-    RasterizeAllLinework(FilterStrokes(*layer.Linework(), ids, keep), layer.Grid());
+void ShowStrokes(Layer& layer, const RectI& paint_limits, const std::vector<LineworkStrokeId>& ids, bool keep) {
+    const LineworkModel shown = FilterStrokes(*layer.Linework(), ids, keep);
+    layer.Grid().Clear();
+    RasterizeLinework(shown, layer.Grid(), shown.TotalBounds().Intersected(paint_limits));
     layer.BumpRevision();
 }
 
@@ -48,6 +50,7 @@ void TransformTool::BeginGroup(Canvas& canvas, const std::vector<int>& layer_ids
     if (is_active_) {
         return;
     }
+    paint_limits_ = LineworkPaintLimits(canvas.Width(), canvas.Height());
     std::vector<Layer*> layers;
     std::vector<int> ids;
     std::vector<int> vector_ids;
@@ -67,13 +70,14 @@ void TransformTool::BeginGroup(Canvas& canvas, const std::vector<int>& layer_ids
                 continue;
             }
             stroke_bounds = UnionRect(stroke_bounds, BoundsOfStrokes(*layer->Linework(), picked));
-            ShowStrokes(*layer, picked, /*keep=*/true);   // para a prévia, logo abaixo
+            ShowStrokes(*layer, paint_limits_, picked, /*keep=*/true);   // para a prévia, logo abaixo
             layers.push_back(layer);
             (selection ? vector_ids : ids).push_back(id);
             strokes.push_back(std::move(picked));
         }
     }
     RectI source = ResolveGroupSourceRect(canvas, layers);
+    stroke_bounds = stroke_bounds.Intersected(paint_limits_);   // o quadro não segue um nó perdido longe da folha
     if (selection) {   // o traço escolhido vai inteiro, mesmo saindo da seleção
         source = layers.size() == vector_ids.size() ? stroke_bounds : UnionRect(source, stroke_bounds);
     }
@@ -104,7 +108,7 @@ void TransformTool::BeginGroup(Canvas& canvas, const std::vector<int>& layer_ids
         GroupTarget target;
         target.layer_id = layer->Id();
         if (!strokes[i].empty()) {
-            ShowStrokes(*layer, strokes[i], /*keep=*/false);
+            ShowStrokes(*layer, paint_limits_, strokes[i], /*keep=*/false);
             target.strokes = std::move(strokes[i]);
             group_targets_.push_back(std::move(target));
             continue;
@@ -125,7 +129,7 @@ RectI TransformTool::TransformStrokes(Layer& layer, GroupTarget& target, const P
         to_canvas.scale(dst_rect_.width() / captured_image_.width(), dst_rect_.height() / captured_image_.height());
     }
     if (!to_canvas.isInvertible()) {
-        ShowStrokes(layer, {}, /*keep=*/false);   // quadro achatado numa linha: os traços voltam ao lugar
+        ShowStrokes(layer, paint_limits_, {}, /*keep=*/false);   // quadro achatado numa linha: os traços voltam ao lugar
         return src_rect_;
     }
     const double determinant = to_canvas.determinant();
@@ -139,7 +143,7 @@ RectI TransformTool::TransformStrokes(Layer& layer, GroupTarget& target, const P
         const double scale = std::sqrt(std::abs(determinant / (w * w * w)));
         node.position = Vec2(moved.x(), moved.y());
         node.weight = static_cast<float>(std::min<double>(node.weight * scale, kLineworkMaxWeightPx));
-    }, &dirty);
+    }, paint_limits_, &dirty);
     return dirty;
 }
 
@@ -186,7 +190,7 @@ RectI TransformTool::CancelGroup(Canvas& canvas) {
     for (const GroupTarget& target : group_targets_) {
         Layer* layer = canvas.FindLayerById(target.layer_id);
         if (layer && layer->Linework()) {
-            ShowStrokes(*layer, {}, /*keep=*/false);
+            ShowStrokes(*layer, paint_limits_, {}, /*keep=*/false);
         } else if (layer) {
             RestoreTileSnapshot(*layer, target.orig_tiles);
             layer->Grid().PruneEmptyTiles();

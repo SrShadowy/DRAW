@@ -294,6 +294,7 @@ de filhas contíguas; repetir a lógica da UI em cada máquina diverge. Então:
 | Pixels | chegam no `COMMIT` seguinte (seq maior), sempre do Host — a rasterização usa `double`/`float`/`lround` e pode divergir 1 canal entre Linux e Windows |
 | Camada Linework nova | `LAYER_OP_REQUEST.layer_type` (C3b); `LAYER_TREE` já carrega o `type` |
 | Duplicar camada Linework | `LAYER_TREE` cria a camada, `LINEWORK_OP` leva o modelo clonado, `COMMIT` leva os tiles |
+| Limites | o Host não confia no tamanho do traço: pinta só dentro da folha, lê o pedido sem calcular a curva e recusa (`Invalid`) o que faria o estado da camada passar de 4096 traços ou de um quadro (1 MiB). Teste `CoopLineworkLimits` |
 | Mesclar | continua **recusado** para Linework (não há mescla vetorial → raster sem perda) |
 
 **Por que estado e não replay:** dois participantes podem gerar o mesmo id provisório ao mesmo tempo; só

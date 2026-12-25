@@ -34,8 +34,10 @@ target_sources(draw_engine PRIVATE
     effects/gradient_ramp.cpp
     liquify/liquify_field.cpp
     liquify/liquify_brush.cpp
+    liquify/liquify_noise.cpp
     liquify/liquify_warp.cpp
     liquify/liquify_session.cpp
     liquify/liquify_session_history.cpp
+    liquify/liquify_session_after_gesture.cpp
     base/logger.cpp
 )

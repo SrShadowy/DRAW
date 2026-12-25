@@ -50,7 +50,7 @@ void ExecuteLineworkTransition(Canvas& canvas, const HistoryItem& item, bool is_
     }
     LineworkModel& model = *layer->Linework();
     const RectI dirty = is_undo ? item.linework_change->Revert(model) : item.linework_change->Reapply(model);
-    RasterizeLineworkArea(*layer, dirty);
+    RasterizeLineworkArea(*layer, dirty, LineworkPaintLimits(canvas.Width(), canvas.Height()));
 }
 
 } // namespace

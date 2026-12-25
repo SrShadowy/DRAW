@@ -1,4 +1,5 @@
 #include "liquify_brush.hpp"
+#include "liquify_noise.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -14,6 +15,7 @@ struct Stamp {
     double radius = 0;
     double amount = 0;     // força × pressão, de 0 a 1
     double hardness = 0;
+    double distortion = 0;
 };
 
 [[nodiscard]] double Clamp01(double v) noexcept {
@@ -80,6 +82,18 @@ struct Stamp {
             return rel * (-weight * kLiquifyScalePerStamp);
         case LiquifyMode::Bloat:
             return rel * (weight * kLiquifyScalePerStamp);
+        case LiquifyMode::Crystals: {
+            const double shard_px = std::max(kLiquifyCrystalMinShardPx, stamp.radius * kLiquifyCrystalShard);
+            const LiquifyShard shard = LiquifyShardAt(stamp.center + rel, shard_px);
+            return rel * (weight * kLiquifyCrystalPushPerStamp * shard.push) +
+                   shard.lean * (weight * kLiquifyCrystalLeanPerStamp * stamp.radius);
+        }
+        case LiquifyMode::Edge: {
+            // Só a distância até a linha encolhe; ao longo dela nada anda.
+            const Vec2 normal(-stamp.motion.y, stamp.motion.x);
+            const double across = (rel.x * normal.x + rel.y * normal.y) / normal.LengthSquared();
+            return normal * (-across * weight * kLiquifyScalePerStamp);
+        }
         case LiquifyMode::Restore:
         case LiquifyMode::Smooth:
             break;
@@ -87,8 +101,18 @@ struct Stamp {
     return Vec2();
 }
 
-// Quão longe do nó o carimbo pode ir buscar o campo, em px.
-[[nodiscard]] double Reach(const Stamp& stamp) noexcept {
+// Distorção: entorta e estica o deslocamento conforme o lugar. Onde ele é zero, continua zero.
+[[nodiscard]] Vec2 Distort(const Stamp& stamp, Vec2 rel, Vec2 offset) noexcept {
+    if (stamp.distortion <= 0) {
+        return offset;
+    }
+    const double period = std::max(kLiquifyDistortionMinPeriodPx, stamp.radius * kLiquifyDistortionPeriod);
+    const Vec2 wave = LiquifyWaveAt(stamp.center + rel, period) * stamp.distortion;
+    return offset * (1 + wave.x) + Vec2(-offset.y, offset.x) * wave.y;
+}
+
+// Quão longe do nó o deslocamento sem distorção pode ir, em px.
+[[nodiscard]] double PlainReach(const Stamp& stamp) noexcept {
     switch (stamp.mode) {
         case LiquifyMode::Push:
             return stamp.motion.Length();
@@ -97,12 +121,22 @@ struct Stamp {
             return stamp.radius * kLiquifyTwirlPerStamp;
         case LiquifyMode::Pinch:
         case LiquifyMode::Bloat:
+        case LiquifyMode::Edge:
             return stamp.radius * kLiquifyScalePerStamp;
+        case LiquifyMode::Crystals:
+            // O lado vale até 1 em cada eixo: a soma dos dois cobre a diagonal.
+            return stamp.radius * (kLiquifyCrystalPushPerStamp + 2 * kLiquifyCrystalLeanPerStamp);
         case LiquifyMode::Restore:
         case LiquifyMode::Smooth:
             break;
     }
     return 0;
+}
+
+// Quão longe do nó o carimbo pode ir buscar o campo, em px. A distorção estica até o dobro e
+// entorta até o tanto original.
+[[nodiscard]] double Reach(const Stamp& stamp) noexcept {
+    return PlainReach(stamp) * (1 + 2 * stamp.distortion);
 }
 
 // Média do nó com os oito vizinhos (o bloco tem uma margem de um nó em volta da área do carimbo).
@@ -133,7 +167,7 @@ struct Stamp {
         return old + (mean - old) * weight;
     }
     // Compõe com o que já havia: o conteúdo que chega aqui já vinha deslocado de onde estava.
-    const Vec2 offset = SourceOffset(stamp, rel, weight);
+    const Vec2 offset = Distort(stamp, rel, SourceOffset(stamp, rel, weight));
     const Vec2 node_pos(static_cast<double>(gx) * kLiquifyCellPx, static_cast<double>(gy) * kLiquifyCellPx);
     return SampleBlock(before, node_pos - offset) - offset;
 }
@@ -142,11 +176,10 @@ struct Stamp {
     if (stamp.amount <= 0) {
         return true;
     }
-    if (stamp.mode == LiquifyMode::Push) {
+    if (stamp.mode == LiquifyMode::Push || stamp.mode == LiquifyMode::Edge) {
         return stamp.motion.LengthSquared() <= 0;
     }
-    const bool only_edits_field = stamp.mode == LiquifyMode::Restore || stamp.mode == LiquifyMode::Smooth;
-    return only_edits_field && field.IsZero();
+    return !LiquifyModeWarps(stamp.mode) && field.IsZero();
 }
 
 // Nós dentro da caixa do círculo do carimbo (semiaberta).
@@ -181,6 +214,7 @@ RectI StampLiquify(LiquifyField& field, const LiquifyBrush& brush, Vec2 center, 
     stamp.radius = brush.Radius();
     stamp.amount = Clamp01(brush.strength) * (brush.pressure_strength ? Clamp01(pressure) : 1);
     stamp.hardness = Clamp01(brush.hardness);
+    stamp.distortion = Clamp01(brush.distortion);
     if (HasNothingToDo(stamp, field)) {
         return RectI();
     }
@@ -228,7 +262,7 @@ RectI StampLiquify(LiquifyField& field, const LiquifyBrush& brush, Vec2 center, 
 }
 
 RectI StampLiquifySegment(LiquifyField& field, const LiquifyBrush& brush, Vec2 from, Vec2 to,
-                          double pressure) {
+                          double pressure, Vec2 line) {
     const Vec2 delta = to - from;
     const double distance = delta.Length();
     if (distance <= 0) {
@@ -237,9 +271,10 @@ RectI StampLiquifySegment(LiquifyField& field, const LiquifyBrush& brush, Vec2 f
     const double step = std::max(kLiquifyMinStepPx, brush.Radius() * kLiquifySpacing);
     const int steps = std::clamp(static_cast<int>(std::ceil(distance / step)), 1, kLiquifyMaxStampsPerMove);
     const Vec2 motion = delta / steps;
+    const Vec2 stamp_motion = (brush.mode == LiquifyMode::Edge) ? line : motion;
     RectI dirty;
     for (int i = 1; i <= steps; ++i) {
-        dirty = LiquifyUnite(dirty, StampLiquify(field, brush, from + motion * i, motion, pressure));
+        dirty = LiquifyUnite(dirty, StampLiquify(field, brush, from + motion * i, stamp_motion, pressure));
     }
     return dirty;
 }

@@ -30,8 +30,14 @@ struct LineworkSample {
 // - Cada nó aparece exatamente como uma amostra (fronteira de segmento).
 [[nodiscard]] std::vector<LineworkSample> SampleStroke(const LineworkStroke& stroke);
 
-// Retângulo de pixels tocados por uma sequência de amostras (curva + meia espessura + borda AA).
-[[nodiscard]] RectI BoundsOfSamples(const std::vector<LineworkSample>& samples);
+// As mesmas amostras de SampleStroke, só nos trechos que podem tocar `area`: cada item é um trecho
+// contínuo. O resto é pulado sem ser calculado, então um traço que sai muito da folha não custa mais.
+[[nodiscard]] std::vector<std::vector<LineworkSample>> SampleStrokeNear(const LineworkStroke& stroke,
+                                                                        const RectI& area);
+
+// Retângulo de pixels tocados pelas amostras do traço (curva + meia espessura + borda AA). Sai dos
+// extremos da curva, sem amostrá-la.
+[[nodiscard]] RectI StrokeBounds(const LineworkStroke& stroke);
 
 // Retângulo de pixels tocados por UM segmento, incluindo a amostra do nó inicial.
 // Usado para calcular a área suja de uma edição sem recorrer aos bounds do traço inteiro.

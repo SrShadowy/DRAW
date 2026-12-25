@@ -64,6 +64,8 @@ public:
 
     [[nodiscard]] bool IsZero() const noexcept { return tiles_.empty(); }
     void Clear() noexcept { tiles_.clear(); }
+    // O mesmo campo com todos os deslocamentos multiplicados por `factor` (0 = vazio, 1 = igual).
+    [[nodiscard]] LiquifyField Scaled(double factor) const;
 
     // Copia os nós de `region` para `out` (nó sem bloco = zero).
     void Gather(const RectI& region, LiquifyNodeBlock& out) const;

@@ -50,14 +50,14 @@ void AppendGridTiles(const SparseGrid& before, const SparseGrid& after,
 }
 
 // Linework: o arraste só deslocou os pixels; aqui os nós andam de verdade e o passo guarda os traços.
-[[nodiscard]] HistoryItem BuildLineworkMoveItem(const MovedLayer& moved, Layer& layer, int32_t dx, int32_t dy,
-                                                std::unordered_set<uint64_t>& dirty_keys) {
+[[nodiscard]] HistoryItem BuildLineworkMoveItem(const MovedLayer& moved, Layer& layer, const RectI& paint_limits,
+                                                int32_t dx, int32_t dy, std::unordered_set<uint64_t>& dirty_keys) {
     const Vec2 offset(dx, dy);
     CollectTileKeys(moved.orig_grid, dirty_keys);
     CollectTileKeys(layer.Grid(), dirty_keys);
     LineworkChangeLog log = MapLineworkStrokes(layer, AllStrokeIds(*layer.Linework()), [offset](ControlNode& node) {
         node.position = node.position + offset;
-    });
+    }, paint_limits);
     CollectTileKeys(layer.Grid(), dirty_keys);
     if (moved.continued_linework) {
         log.ContinueFrom(*moved.continued_linework);
@@ -78,9 +78,9 @@ void CollectTileKeys(const SparseGrid& grid, std::unordered_set<uint64_t>& keys)
     }
 }
 
-HistoryItem BuildMoveStep(const MovedLayer& moved, Layer& layer, int32_t dx, int32_t dy,
-                          std::unordered_set<uint64_t>& dirty_keys) {
-    return layer.Linework() ? BuildLineworkMoveItem(moved, layer, dx, dy, dirty_keys)
+HistoryItem BuildMoveStep(const MovedLayer& moved, Layer& layer, const RectI& paint_limits, int32_t dx,
+                          int32_t dy, std::unordered_set<uint64_t>& dirty_keys) {
+    return layer.Linework() ? BuildLineworkMoveItem(moved, layer, paint_limits, dx, dy, dirty_keys)
                             : BuildMoveItem(moved, layer, dirty_keys);
 }
 

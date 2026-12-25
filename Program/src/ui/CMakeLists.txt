@@ -210,6 +210,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_guide_handler.cpp
     canvas/canvas_mask_overlay.cpp
     canvas/canvas_liquify_handler.cpp
+    canvas/canvas_liquify_momentum.cpp
     canvas/canvas_shape_handler.cpp
     canvas/canvas_symmetry_handler.cpp
     canvas/canvas_navigation_handler.cpp

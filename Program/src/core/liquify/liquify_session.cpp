@@ -1,4 +1,5 @@
 #include "liquify_session.hpp"
+#include <algorithm>
 #include <cstring>
 #include <utility>
 
@@ -25,6 +26,28 @@ void RestoreTile(const SparseGrid& original, SparseGrid& live, uint64_t key) {
         *dest = *source;
         dest->MarkDirty();
     }
+}
+
+// Os ladrilhos juntados em faixas horizontais sem buraco: cada faixa é um lote só, que o redesenho
+// reparte entre threads.
+[[nodiscard]] std::vector<RectI> TileRuns(const std::unordered_set<uint64_t>& tiles) {
+    std::vector<RectI> rects;
+    rects.reserve(tiles.size());
+    for (const uint64_t key : tiles) {
+        rects.push_back(TileRect(key));
+    }
+    std::sort(rects.begin(), rects.end(), [](const RectI& a, const RectI& b) {
+        return a.y0 != b.y0 ? a.y0 < b.y0 : a.x0 < b.x0;
+    });
+    std::vector<RectI> runs;
+    for (const RectI& rect : rects) {
+        if (!runs.empty() && runs.back().y0 == rect.y0 && runs.back().x1 == rect.x0) {
+            runs.back().x1 = rect.x1;
+        } else {
+            runs.push_back(rect);
+        }
+    }
+    return runs;
 }
 
 } // namespace
@@ -163,8 +186,8 @@ RectI LiquifySession::RedrawArea(Canvas& canvas, const RectI& area) {
 
 RectI LiquifySession::RedrawTiles(Canvas& canvas, const std::unordered_set<uint64_t>& tiles) const {
     RectI dirty;
-    for (const uint64_t key : tiles) {
-        const RectI bounded = TileRect(key).Intersected(clip_);
+    for (const RectI& run : TileRuns(tiles)) {
+        const RectI bounded = run.Intersected(clip_);
         if (bounded.IsEmpty()) {
             continue;
         }
@@ -174,40 +197,65 @@ RectI LiquifySession::RedrawTiles(Canvas& canvas, const std::unordered_set<uint6
     return dirty;
 }
 
-RectI LiquifySession::Press(Canvas& canvas, const LiquifyBrush& brush, Vec2 pos, double pressure) {
-    if (!IsActive()) {
-        return RectI();
-    }
+void LiquifySession::PushGesture() {
     if (gestures_.size() >= kLiquifyGestureUndoLimit) {
         gestures_.erase(gestures_.begin());   // o gesto mais antigo deixa de ser desfeito sozinho
     }
     gestures_.push_back(Gesture{field_, {}});
+}
+
+void LiquifySession::EndMotion() noexcept {
+    in_gesture_ = false;
+    coast_ = Coast();
+    adjusting_ = false;
+    adjust_amount_ = 1;
+}
+
+void LiquifySession::FollowTrail(const LiquifyBrush& brush, Vec2 delta) noexcept {
+    // Uma linha não tem sentido: voltar por ela reforça a mesma direção em vez de anulá-la.
+    const bool backwards = trail_.x * delta.x + trail_.y * delta.y < 0;
+    trail_ = backwards ? trail_ - delta : trail_ + delta;
+    const double length = trail_.Length();
+    const double limit = brush.Radius() * kLiquifyEdgeTrail;
+    if (length > limit) {
+        trail_ = trail_ * (limit / length);
+    }
+}
+
+RectI LiquifySession::Press(Canvas& canvas, const LiquifyBrush& brush, Vec2 pos, double pressure) {
+    if (!IsActive()) {
+        return RectI();
+    }
+    EndMotion();
+    PushGesture();
     in_gesture_ = true;
+    trail_ = Vec2();
     last_pos_ = pos;
     return RedrawArea(canvas, StampLiquify(field_, brush, pos, Vec2(), pressure));
 }
 
 RectI LiquifySession::Move(Canvas& canvas, const LiquifyBrush& brush, Vec2 pos, double pressure) {
-    if (!in_gesture_) {
+    if (!in_gesture_ || IsCoasting()) {
         return RectI();
     }
-    const RectI changed = StampLiquifySegment(field_, brush, last_pos_, pos, pressure);
+    FollowTrail(brush, pos - last_pos_);
+    const RectI changed = StampLiquifySegment(field_, brush, last_pos_, pos, pressure, trail_);
     last_pos_ = pos;
     return RedrawArea(canvas, changed);
 }
 
 RectI LiquifySession::Dwell(Canvas& canvas, const LiquifyBrush& brush, double pressure) {
-    if (!in_gesture_) {
+    if (!in_gesture_ || IsCoasting()) {
         return RectI();
     }
-    return RedrawArea(canvas, StampLiquify(field_, brush, last_pos_, Vec2(), pressure));
+    return RedrawArea(canvas, StampLiquify(field_, brush, last_pos_, DirectionFor(brush), pressure));
 }
 
 void LiquifySession::Release() noexcept {
     if (!in_gesture_) {
         return;
     }
-    in_gesture_ = false;
+    EndMotion();
     // Gesto que não redesenhou nada (clique sem arrastar, no Empurrar) não conta para o desfazer.
     if (!gestures_.empty() && gestures_.back().tiles.empty()) {
         gestures_.pop_back();
@@ -221,7 +269,7 @@ bool LiquifySession::UndoGesture(Canvas& canvas, RectI& out_dirty) {
     }
     Gesture gesture = std::move(gestures_.back());
     gestures_.pop_back();
-    in_gesture_ = false;
+    EndMotion();
     field_ = std::move(gesture.field_before);
     out_dirty = RedrawTiles(canvas, gesture.tiles);
     return true;
@@ -230,7 +278,7 @@ bool LiquifySession::UndoGesture(Canvas& canvas, RectI& out_dirty) {
 RectI LiquifySession::RestoreAll(Canvas& canvas) {
     field_.Clear();
     gestures_.clear();
-    in_gesture_ = false;
+    EndMotion();
     return RedrawTiles(canvas, touched_);
 }
 
@@ -323,7 +371,7 @@ void LiquifySession::Close() noexcept {
     field_.Clear();
     touched_.clear();
     gestures_.clear();
-    in_gesture_ = false;
+    EndMotion();
 }
 
 } // namespace Draw

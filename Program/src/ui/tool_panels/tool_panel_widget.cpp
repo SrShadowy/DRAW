@@ -120,6 +120,7 @@ void ToolPanelWidget::SetupUI() {
     liquify_controls_ = ToolPanelSections::BuildLiquifyOptions(
         this, options_layout, [this]() { emit liquifyBrushChanged(liquify_controls_.Read()); },
         [this](LiquifyTargets targets) { emit liquifyTargetsChanged(targets); },
+        [this](double amount) { emit liquifyAdjustRequested(amount); },
         [this](LiquifyCommand command) { emit liquifyCommandRequested(command); });
 
     shape_controls_ = ToolPanelSections::BuildShapeOptions(

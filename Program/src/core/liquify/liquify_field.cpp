@@ -2,6 +2,7 @@
 #include "../tiles/sparse_grid.hpp"
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace Draw {
 
@@ -64,6 +65,26 @@ void LiquifyNodeBlock::Reset(const RectI& region) {
         : static_cast<size_t>(region.Width()) * static_cast<size_t>(region.Height());
     dx.assign(count, kLiquifyNoShift);
     dy.assign(count, kLiquifyNoShift);
+}
+
+LiquifyField LiquifyField::Scaled(double factor) const {
+    if (factor == 1) {
+        return *this;
+    }
+    LiquifyField scaled;
+    if (factor == 0) {
+        return scaled;
+    }
+    const float by = static_cast<float>(factor);
+    for (const auto& [key, tile] : tiles_) {
+        auto copy = std::make_shared<NodeTile>();
+        for (size_t i = 0; i < kLiquifyNodeCount; ++i) {
+            copy->dx[i] = tile->dx[i] * by;
+            copy->dy[i] = tile->dy[i] * by;
+        }
+        scaled.tiles_.emplace(key, std::move(copy));
+    }
+    return scaled;
 }
 
 void LiquifyField::Gather(const RectI& region, LiquifyNodeBlock& out) const {

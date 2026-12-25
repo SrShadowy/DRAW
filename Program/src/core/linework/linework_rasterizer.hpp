@@ -20,6 +20,11 @@ using TileCoord = std::pair<int32_t, int32_t>;
 // removido (I4). Devolve os ladrilhos processados em ordem (ty, tx) crescente.
 std::vector<TileCoord> RasterizeLinework(const LineworkModel& model, SparseGrid& grid, const RectI& dirty);
 
+// Até onde vale pintar traço num documento: a folha e uma folha de folga para cada lado. A folga
+// mantém a ponta que saiu da folha visível ao arrastar a camada de volta; sem limite, um traço com nós
+// muito longe (arquivo ou sala) pediria bilhões de ladrilhos.
+[[nodiscard]] RectI LineworkPaintLimits(int32_t canvas_w, int32_t canvas_h) noexcept;
+
 // Limpa o grid e rasteriza o modelo inteiro.
 std::vector<TileCoord> RasterizeAllLinework(const LineworkModel& model, SparseGrid& grid);
 

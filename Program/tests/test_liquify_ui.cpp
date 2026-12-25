@@ -17,6 +17,7 @@
 #include "canvas_pixel_hash.hpp"
 #include <QApplication>
 #include <QComboBox>
+#include <QElapsedTimer>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPushButton>
@@ -41,6 +42,17 @@ constexpr int kBlockHalf = 130;       // meio lado do bloco pintado em volta do 
 constexpr int kStripePeriod = 12;
 constexpr int kStripeAlpha = 110;
 constexpr double kBrushSizePx = 120;
+
+constexpr int kWaitLimitMs = 10000;
+
+template <typename Condition>
+void WaitUntil(Condition&& condition) {
+    QElapsedTimer clock;
+    clock.start();
+    while (!condition() && clock.elapsed() < kWaitLimitMs) {
+        QApplication::processEvents(QEventLoop::AllEvents, 10);
+    }
+}
 
 // Chama `on_changed(x, y, a, b)` para cada pixel do canvas em que as duas grades diferem e devolve
 // quantos são. Ladrilho a ladrilho (ladrilho ausente = transparente), sem busca por pixel.
@@ -594,6 +606,92 @@ void TestRoom() {
     w.canvas.SetCoopEditHooks({});
 }
 
+void TestMomentumAndAdjust() {
+    std::cout << "[9] cristais, borda, distorção, inércia e ajustar pelo painel..." << std::endl;
+    Window w;
+    const uint64_t original = w.Hash();
+    const size_t steps = w.UndoSteps();
+    const ToolPanelSections::LiquifyControls& controls = w.panel.LiquifyOptions();
+    controls.distortion->setValue(40);
+    controls.momentum->setValue(50);
+    w.ChooseMode(LiquifyMode::Crystals);
+    const LiquifyBrush& brush = CanvasLiquifyHandler::Brush(w.canvas);
+    assert(brush.mode == LiquifyMode::Crystals && std::abs(brush.distortion - 0.4) < 1e-9 &&
+           std::abs(brush.momentum - 0.5) < 1e-9);
+    assert(controls.distortion_value->text() == "40" && !controls.adjust->isEnabled());
+
+    // Soltar deixa o gesto agindo; ele para sozinho e só então o ajuste fica disponível.
+    const LiquifySession& session = CanvasLiquifyHandler::Session(w.canvas);
+    w.Drag({From(w), To(w)});
+    assert(session.IsCoasting() && !controls.adjust->isEnabled());
+    const uint64_t released = w.Hash();
+    w.Mouse(QEvent::MouseMove, From(w));   // o ponteiro passeando não puxa o gesto
+    assert(w.Hash() == released);
+    WaitUntil([&]() { return !session.InGesture(); });
+    assert(!session.InGesture() && w.SessionOpen() && w.Hash() != released && session.GestureCount() == 1);
+    assert(controls.adjust->isEnabled() && controls.adjust->value() == 100);
+
+    const uint64_t full = w.Hash();
+    controls.adjust->setValue(0);
+    assert(w.Hash() == original && controls.adjust->isEnabled());
+    controls.adjust->setValue(50);
+    const uint64_t half = w.Hash();
+    assert(half != full && half != original && controls.adjust_value->text() == "50");
+    w.canvas.Undo();
+    assert(w.Hash() == full && controls.adjust->value() == 100);
+    controls.adjust->setValue(50);
+    assert(w.Hash() == half);
+
+    // Soltar outro botão no meio da inércia não a recomeça: os pixels são os do gesto sem ele.
+    const auto coast_to_end = [&](bool release_other_button) {
+        w.Drag({To(w), From(w)});
+        const uint64_t at_release = w.Hash();
+        WaitUntil([&]() { return w.Hash() != at_release; });
+        assert(session.IsCoasting());
+        if (release_other_button) {
+            QMouseEvent ev(QEvent::MouseButtonRelease, QPointF(From(w)), QPointF(From(w)), Qt::MiddleButton,
+                           Qt::NoButton, Qt::NoModifier);
+            QApplication::sendEvent(&w.canvas, &ev);
+            assert(session.IsCoasting());
+        }
+        WaitUntil([&]() { return !session.InGesture(); });
+        const uint64_t ended = w.Hash();
+        w.canvas.Undo();
+        assert(w.Hash() == half);
+        return ended;
+    };
+    const uint64_t undisturbed = coast_to_end(false);
+    assert(coast_to_end(true) == undisturbed);
+
+    // Outro gesto no meio da inércia a interrompe e vira um gesto à parte; Ctrl+Z também a para.
+    w.Drag({To(w), From(w)});
+    assert(session.IsCoasting() && controls.adjust->value() == 100);
+    w.Drag({From(w), Middle(w)});
+    assert(session.IsCoasting() && session.GestureCount() == 4);
+    w.canvas.Undo();
+    assert(!session.InGesture() && session.GestureCount() == 3);
+    w.canvas.Undo();
+    assert(w.Hash() == half);
+
+    // Enter com a inércia agindo aplica o que está na tela.
+    w.Drag({To(w), From(w)});
+    const uint64_t applied = w.Hash();
+    w.Key(Qt::Key_Return);
+    assert(!w.SessionOpen() && w.Hash() == applied && w.UndoSteps() == steps + 1);
+    assert(!controls.adjust->isEnabled());
+    w.canvas.Undo();
+    assert(w.Hash() == original);
+
+    // Na sala o gesto vai uma vez só, quando a inércia termina, e não há o que ajustar.
+    FakeRoom room;
+    room.Install(w.canvas);
+    w.Drag({From(w), To(w)});
+    assert(session.IsCoasting() && room.sent.empty());
+    WaitUntil([&]() { return !w.SessionOpen(); });
+    assert(!w.SessionOpen() && room.sent.size() == 1 && !controls.adjust->isEnabled());
+    w.canvas.SetCoopEditHooks({});
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -609,7 +707,8 @@ int main(int argc, char** argv) {
     TestPanelButtons();
     TestManyLayers();
     TestRoom();
+    TestMomentumAndAdjust();
 
-    std::cout << "[PASS] LiquifyUi: all 8 checks passed." << std::endl;
+    std::cout << "[PASS] LiquifyUi: all 9 checks passed." << std::endl;
     return 0;
 }

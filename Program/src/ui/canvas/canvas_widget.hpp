@@ -316,6 +316,8 @@ signals:
     // F41c/F41d: o tipo da guia mudou pelo canvas (ferramenta Régua ou atalho de ligar/desligar).
     void guideKindChanged(GuideKind kind);
     void symmetryChanged(const SymmetrySettings& settings);   // F41e
+    // F22: dá para ajustar a intensidade da sessão de liquify? E em quanto ela está (0 a 1).
+    void liquifyAdjustChanged(bool available, double amount);
     // Clique com o botão direito (sem arrastar) no canvas: a janela abre o menu de contexto.
     void canvasContextMenuRequested(const QPoint& global_pos);
 

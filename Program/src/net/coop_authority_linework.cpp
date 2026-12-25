@@ -4,6 +4,7 @@
 #include "coop_authority.hpp"
 
 #include "../core/linework/linework_history.hpp"
+#include "../core/linework/linework_rasterizer.hpp"
 #include "../core/tiles/sparse_grid.hpp"
 
 #include <cmath>
@@ -24,6 +25,11 @@ std::optional<RectI> CoopAuthority::ApplyLineworkOp(
         return std::nullopt;
     }
     LineworkModel& model = *layer->Linework();
+    // O estado inteiro da camada volta para todos num quadro só: o que não coubesse derrubaria a sala.
+    if (request.kind != LineworkOpKind::Remove && !LineworkStateFits(model, request)) {
+        rejection = RejectedReason::Invalid;
+        return std::nullopt;
+    }
     RectI dirty;
     switch (request.kind) {
         case LineworkOpKind::Add: {
@@ -33,7 +39,7 @@ std::optional<RectI> CoopAuthority::ApplyLineworkOp(
                 rejection = RejectedReason::Invalid;
                 return std::nullopt;
             }
-            dirty = stroke.bounds;
+            dirty = model.FindStroke(stroke.id)->bounds;
             break;
         }
         case LineworkOpKind::Remove: {
@@ -60,12 +66,15 @@ std::optional<RectI> CoopAuthority::ApplyLineworkOp(
             rejection = RejectedReason::Invalid;
             return std::nullopt;
     }
-    RasterizeLineworkArea(*layer, dirty);   // grid oficial do Host
-    return dirty;
+    // Grid oficial do Host. Traço de participante só pinta a folha: os nós podem estar muito longe dela.
+    const RectI page(0, 0, canvas_.Width(), canvas_.Height());
+    RasterizeLineworkArea(*layer, dirty, page);
+    return dirty.Intersected(page);
 }
 
 CommitResult CoopAuthority::CommitLineworkArea(uint16_t author, uint32_t client_ref,
-                                                int32_t layer_id, const RectI& dirty) {
+                                                int32_t layer_id, const RectI& changed) {
+    const RectI dirty = changed.Intersected(LineworkPaintLimits(canvas_.Width(), canvas_.Height()));
     std::set<std::pair<int32_t, int32_t>> tiles;
     if (const Layer* layer = canvas_.FindLayerById(layer_id)) {
         layer->Grid().ForEachTileConst([&tiles](int32_t tx, int32_t ty, const Tile&) {

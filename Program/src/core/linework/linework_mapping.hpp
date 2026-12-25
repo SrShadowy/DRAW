@@ -19,9 +19,10 @@ namespace Draw {
                                           bool keep);
 
 // Passa cada nó dos traços `ids` por `map` e refaz os pixels uma vez só. O traço que ficaria
-// inválido (nó no infinito) continua como estava. Devolve o registro para o histórico; `dirty`
-// recebe a área mudada.
+// inválido (nó no infinito) continua como estava. `limits`: até onde pintar (LineworkPaintLimits).
+// Devolve o registro para o histórico; `dirty` recebe a área mudada.
 LineworkChangeLog MapLineworkStrokes(Layer& layer, const std::vector<LineworkStrokeId>& ids,
-                                     const std::function<void(ControlNode&)>& map, RectI* dirty = nullptr);
+                                     const std::function<void(ControlNode&)>& map, const RectI& limits,
+                                     RectI* dirty = nullptr);
 
 } // namespace Draw
