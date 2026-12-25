@@ -17,6 +17,7 @@ target_sources(draw_net PRIVATE
     coop_host_resume.cpp
     coop_host_resize.cpp
     coop_authority_layers.cpp
+    coop_authority_limits.cpp
     coop_authority_linework.cpp
     coop_client_linework.cpp
     coop_host_linework.cpp

@@ -46,6 +46,10 @@ public:
     // Quais tipos de quadro passam à frente da fila (IsUrgentFromHost / IsUrgentFromGuest). Sem
     // política, tudo sai em ordem.
     void SetUrgentPolicy(UrgentPolicy policy) noexcept { urgent_ = policy; }
+    // Lê em fatias: depois de `slice_ms` tratando quadros, devolve a vez ao laço de eventos e segue
+    // na volta. Nada se perde nem muda de ordem; quem manda mais do que se consegue tratar espera do
+    // lado de lá (o TCP segura). Sem isto, uma rajada é tratada inteira de uma vez.
+    void SetReadSlice(int slice_ms);
     // Os quadros comuns de que nenhum byte saiu ainda, do mais antigo ao mais novo. `fn` devolve o
     // quadro que fica no lugar (o próprio = não mexe; nulo = tira da fila, só para quadro efêmero:
     // os do fluxo confiável são contados pelas duas pontas e só podem ser trocados).
@@ -77,6 +81,9 @@ private:
     friend void RetireConnection(std::unique_ptr<CoopConnection> connection, int grace_ms);
 
     void OnReadyRead();
+    // Trata os quadros que já chegaram. false = a fatia acabou e ainda há o que tratar.
+    [[nodiscard]] bool ReadSlice();
+    void OnSocketClosed();
     void Enqueue(SharedFrame frame);
     void WriteNow(const Bytes& frame);
     // Passa ao socket os quadros em espera, enquanto ele tiver pouco na fila (`all`: todos, ao fechar).
@@ -99,6 +106,10 @@ private:
     bool closing_ = false;
     bool closed_notified_ = false;
     size_t frames_encoded_ = 0;
+    int read_slice_ms_ = 0;       // 0 = sem fatias
+    bool reading_ = false;        // um handler pode girar o laço de eventos: não reentra
+    QTimer read_timer_;           // a próxima fatia (membro: morre com a conexão)
+    bool socket_closed_ = false;  // a outra ponta fechou; o que ela mandou antes ainda é tratado
     UrgentPolicy urgent_ = nullptr;
     std::deque<SharedFrame> waiting_;   // quadros comuns, em ordem, à espera de o socket esvaziar
     qint64 waiting_bytes_ = 0;

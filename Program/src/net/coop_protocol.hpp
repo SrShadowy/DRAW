@@ -89,6 +89,9 @@ inline constexpr int kReconnectMaxMs = 4000;
 // Teto da fila de quadros ainda não confirmados (de cada lado, por conexão).
 inline constexpr size_t kMaxResendFrames = 65536;
 inline constexpr size_t kMaxResendBytes = 64u * 1024u * 1024u;
+// Quanto o anfitrião trata das mensagens de um participante antes de a janela dele respirar. Medido:
+// um traço pesado que chega de uma vez a travava por 1,7 s.
+inline constexpr int kHostReadSliceMs = 8;
 // Quanto o anfitrião guarda à espera de um participante ler, além de duas folhas cheias. Medido:
 // um traço ocupa ~27 KB e a fila só guarda a última versão de cada ladrilho, então uma sala
 // normal em conexão lenta fica muito abaixo disto.

@@ -3,7 +3,11 @@
 #include "../src/core/tiles/tile.hpp"
 #include "../src/io/draw_io.hpp"
 #include <QApplication>
+#include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QThreadPool>
@@ -269,6 +273,60 @@ static void TestSnapshotKeepsStateWhilePainting() {
     manager.OnCleanShutdown();
 }
 
+static void TestJournalRejectsPathsOutsideAutosave() {
+    std::cout << "[Teste 8] Diario com caminho fora da pasta de autosave e ignorado..." << std::endl;
+    const QString app_data = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString autosave_dir = app_data + "/autosave";
+    const QString journal_path = app_data + "/session_journal.json";
+    const QString decoy_path = app_data + "/vitima.txt";
+    const QString legit_path = autosave_dir + "/snapshot_99.draw";
+
+    QDir().mkpath(autosave_dir);
+    {
+        QFile f(decoy_path);
+        assert(f.open(QIODevice::WriteOnly));
+        f.write("nao apague");
+    }
+    {
+        QFile f(legit_path);
+        assert(f.open(QIODevice::WriteOnly));
+        f.write("snapshot");
+    }
+
+    QJsonObject root;
+    root["session_active"] = true;
+    QJsonArray docs;
+    QJsonObject outside;
+    outside["autosave_path"] = autosave_dir + "/../vitima.txt";
+    outside["original_path"] = "";
+    outside["title"] = "fora";
+    outside["timestamp"] = 1;
+    docs.append(outside);
+    QJsonObject inside;
+    inside["autosave_path"] = legit_path;
+    inside["original_path"] = "";
+    inside["title"] = "dentro";
+    inside["timestamp"] = 2;
+    docs.append(inside);
+    root["documents"] = docs;
+    {
+        QFile f(journal_path);
+        assert(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        f.write(QJsonDocument(root).toJson());
+    }
+
+    AutosaveManager manager;
+    const auto recovered = manager.GetRecoveryDocuments();
+    assert(recovered.size() == 1);
+    assert(recovered[0].autosave_path == legit_path);
+
+    manager.DiscardRecovery();
+    assert(QFile::exists(decoy_path));
+    assert(!QFile::exists(legit_path));
+    assert(!QFile::exists(journal_path));
+    QFile::remove(decoy_path);
+}
+
 int main(int argc, char* argv[]) {
     QTemporaryDir temp_home;
     assert(temp_home.isValid());
@@ -283,6 +341,7 @@ int main(int argc, char* argv[]) {
     TestCleanShutdownWithWorkerInFlight();
     TestUnchangedDocumentIsNotResaved();
     TestSnapshotKeepsStateWhilePainting();
+    TestJournalRejectsPathsOutsideAutosave();
     std::cout << "AutosaveAsync: todos os testes passaram." << std::endl;
     return 0;
 }

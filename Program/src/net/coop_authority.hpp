@@ -26,7 +26,12 @@ inline constexpr uint16_t kHostId = 0;
 // tira da fila o de outro), e o total de ladrilhos guardados para desfazer tem teto (256 KiB por
 // ladrilho; 1024 = 256 MiB). Quem estoura o teto é quem mais guarda.
 inline constexpr size_t kMaxUndoRecordsPerAuthor = 64;
-inline constexpr size_t kDefaultUndoTileBudget = 1024;
+inline constexpr size_t kDefaultUndoTileBudget = 1024;   // vale também, à parte, para o refazer
+// Até onde o pedido de um convidado faz o documento crescer. Camadas: a sala inteira. Duplicar: o que
+// as camadas dele somam com a cópia — 1 GiB (4096 ladrilhos) ou, em folha grande, tantas folhas cheias.
+inline constexpr size_t kMaxGuestLayerCount = 1024;
+inline constexpr size_t kDefaultGuestCopyTiles = 4096;
+inline constexpr size_t kGuestCopySheets = 8;
 
 // Resultado de um commit: o que mudou e as versoes novas dos tiles (para COMMIT/COMMIT_TILE).
 struct CommitResult {
@@ -156,6 +161,7 @@ public:
 
     // Teto de ladrilhos guardados para desfazer (os testes usam um teto pequeno).
     void SetUndoTileBudget(size_t tiles) noexcept { undo_tile_budget_ = tiles; }
+    void SetGuestCopyTiles(size_t tiles) noexcept { guest_copy_tiles_ = tiles; }
 
     [[nodiscard]] uint32_t TileVersion(int32_t layer_id, int32_t tx, int32_t ty) const;
     [[nodiscard]] std::vector<TileVersionEntry> VersionsTable() const;
@@ -232,6 +238,10 @@ private:
                     const MaskChange& mask = {});
     // Guarda o registro e tira os que passam da cota do autor ou do teto de ladrilhos.
     void PushUndoRecord(UndoRecord record);
+    void PushRedoRecord(RedoRecord record);
+    [[nodiscard]] static size_t HeldTiles(const UndoRecord& record);
+    // Cabe na sala o que `peer` pede para criar? `copied`: a camada que ele quer duplicar.
+    [[nodiscard]] bool HasRoomFor(uint16_t peer, size_t new_layers, const Layer* copied = nullptr) const;
     // Camada de pintura e, no plano da máscara, com máscara (ou o pedido é o que a cria).
     [[nodiscard]] bool LayerEditable(int32_t plane, bool changes_mask = false) const;
     [[nodiscard]] bool MaskChangeFits(int32_t plane, const MaskChange& change,
@@ -255,6 +265,7 @@ private:
     std::map<uint16_t, RemoteStroke> strokes_;                  // traco em andamento por peer
     std::deque<UndoRecord> undo_history_;                       // ultimos commits desfaziveis (C4)
     size_t undo_tile_budget_ = kDefaultUndoTileBudget;
+    size_t guest_copy_tiles_ = kDefaultGuestCopyTiles;
     std::deque<RedoRecord> redo_history_;                       // desfazeres ainda refaziveis (C4)
 };
 

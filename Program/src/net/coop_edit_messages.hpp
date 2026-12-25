@@ -20,10 +20,10 @@
 
 namespace Draw::Coop {
 
-inline constexpr size_t kMaxPointsPerFrame = 4096;
-// Teto de um LOTE local de pontos (antes de virar um quadro). Menor que kMaxPointsPerFrame para
-// nao reter um traco longo inteiro na memoria; 256 pontos ~= 12 KiB de payload.
+// Pontos por quadro: o convidado fecha o lote ao chegar aqui (256 pontos ~= 12 KiB de payload), e um
+// quadro com mais que isso é recusado — quem recebe pinta o quadro inteiro de uma vez.
 inline constexpr size_t kStrokeBatchMaxPoints = 256;
+inline constexpr size_t kMaxPointsPerFrame = kStrokeBatchMaxPoints;
 inline constexpr size_t kMaxLayerNameBytes = 128;
 inline constexpr size_t kMaxResourceNameBytes = 128;
 inline constexpr size_t kMaxTipFrames = 32;   // cabe folgado no cache de 64 pontas do host

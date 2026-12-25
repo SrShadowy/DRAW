@@ -168,6 +168,7 @@ void CoopHost::OnNewConnection() {
             [this, key](const Frame& frame) { OnFrame(key, frame); },
             [this, key]() { Drop(key); });
         peer.conn->SetUrgentPolicy(&IsUrgentFromHost);
+        peer.conn->SetReadSlice(kHostReadSliceMs);
         auto [it, inserted] = peers_.emplace(key, std::move(peer));
         // A contagem ja inclui este recem-chegado.
         if (ReadyOrJoiningCount() > config_.max_peers) {

@@ -272,8 +272,12 @@ std::optional<LayerOpMsg> CoopAuthority::AddLayer(uint16_t peer, const LayerOpRe
         rejection = RejectedReason::Invalid;
         return std::nullopt;
     }
-    if (peer != kHostId && mode_ == RoomMode::HostOnly) {
+    if (!CanCreate(peer)) {
         rejection = RejectedReason::NotAllowed;
+        return std::nullopt;
+    }
+    if (!HasRoomFor(peer, 1)) {
+        rejection = RejectedReason::Invalid;
         return std::nullopt;
     }
     // Como a UI: acima da referencia e na mesma pasta; se a referencia e pasta, entra nela.

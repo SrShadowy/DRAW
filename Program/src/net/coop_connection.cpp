@@ -10,6 +10,8 @@ namespace Draw::Coop {
 namespace {
 // Leitura em blocos: limita a memoria por chamada mesmo com o socket cheio.
 constexpr qint64 kReadChunkBytes = 64 * 1024;
+// Lendo em fatias, o que o Qt guarda à espera da próxima; o resto fica com quem mandou.
+constexpr qint64 kSlicedReadBufferBytes = 256 * 1024;
 // Nagle + Delayed ACK seguram mensagens pequenas (Cursor, StrokePoints, Ping) por dezenas de ms.
 constexpr int kTcpNoDelayEnabled = 1;
 // Quanto pode ficar na fila do socket antes de os quadros comuns esperarem aqui. Um quadro urgente
@@ -48,6 +50,8 @@ void DestroyAllRetired() {
 
 CoopConnection::CoopConnection(QTcpSocket* socket, FrameHandler on_frame, ClosedHandler on_closed)
     : socket_(socket), on_frame_(std::move(on_frame)), on_closed_(std::move(on_closed)) {
+    read_timer_.setSingleShot(true);
+    QObject::connect(&read_timer_, &QTimer::timeout, &read_timer_, [this]() { OnReadyRead(); });
     since_connect_.start();
     last_frame_.start();
     last_activity_.start();
@@ -62,9 +66,9 @@ CoopConnection::CoopConnection(QTcpSocket* socket, FrameHandler on_frame, Closed
     enable_no_delay();
     QObject::connect(socket, &QTcpSocket::connected, socket, enable_no_delay);
     QObject::connect(socket, &QTcpSocket::readyRead, socket, [this]() { OnReadyRead(); });
-    QObject::connect(socket, &QTcpSocket::disconnected, socket, [this]() { NotifyClosed(); });
+    QObject::connect(socket, &QTcpSocket::disconnected, socket, [this]() { OnSocketClosed(); });
     QObject::connect(socket, &QTcpSocket::errorOccurred, socket,
-                     [this](QAbstractSocket::SocketError) { NotifyClosed(); });
+                     [this](QAbstractSocket::SocketError) { OnSocketClosed(); });
     QObject::connect(socket, &QTcpSocket::bytesWritten, socket, [this](qint64) {
         last_activity_.restart();
         if (!closed_notified_) {
@@ -241,28 +245,65 @@ QString CoopConnection::PeerAddress() const {
     return socket_ ? socket_->peerAddress().toString() : QString();
 }
 
+void CoopConnection::SetReadSlice(int slice_ms) {
+    read_slice_ms_ = slice_ms;
+    if (socket_) {
+        socket_->setReadBufferSize(slice_ms > 0 ? kSlicedReadBufferBytes : 0);
+    }
+}
+
 void CoopConnection::OnReadyRead() {
-    while (!closing_ && socket_ && socket_->bytesAvailable() > 0) {
-        const QByteArray chunk = socket_->read(kReadChunkBytes);
-        decoder_.Feed(reinterpret_cast<const uint8_t*>(chunk.constData()),
-                      static_cast<size_t>(chunk.size()));
+    if (reading_) {
+        return;   // a leitura em andamento já pega o que chegou
+    }
+    reading_ = true;
+    const bool done = ReadSlice();
+    reading_ = false;
+    if (!done) {
+        read_timer_.start(0);
+    } else if (socket_closed_) {
+        NotifyClosed();
+    }
+}
+
+bool CoopConnection::ReadSlice() {
+    QElapsedTimer slice;
+    slice.start();
+    while (!closing_ && socket_) {
         Frame frame;
-        FrameDecoder::Result result;
-        while (!closing_ && (result = decoder_.Next(frame)) == FrameDecoder::Result::FrameReady) {
+        while (!closing_ && decoder_.Next(frame) == FrameDecoder::Result::FrameReady) {
             last_frame_.restart();
             last_activity_.restart();
             if (frame.type != MsgType::Fragment) {
                 on_frame_(frame);
             } else if (!AcceptFragment(frame)) {
                 DropCorrupted();
-                return;
+                return true;
+            }
+            if (read_slice_ms_ > 0 && slice.elapsed() >= read_slice_ms_) {
+                return false;
             }
         }
         if (decoder_.HasError()) {
             DropCorrupted();
-            return;
+            return true;
         }
+        if (closing_ || !socket_ || socket_->bytesAvailable() <= 0) {
+            return true;
+        }
+        const QByteArray chunk = socket_->read(kReadChunkBytes);
+        decoder_.Feed(reinterpret_cast<const uint8_t*>(chunk.constData()),
+                      static_cast<size_t>(chunk.size()));
     }
+    return true;
+}
+
+void CoopConnection::OnSocketClosed() {
+    socket_closed_ = true;
+    if (closing_ || (!reading_ && !read_timer_.isActive())) {
+        NotifyClosed();
+    }
+    // Senão, a leitura em andamento trata o que falta e avisa no fim.
 }
 
 void CoopConnection::NotifyClosed() {

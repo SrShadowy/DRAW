@@ -43,6 +43,25 @@ void TestParseRelease() {
     assert(ParseLatestReleaseJson(R"({"tag_name":"0.2.20"})", tag, url));
     assert(url == QString::fromLatin1(kUpdateFallbackDownloadUrl));
 
+    // html_url fora do repositório ou sem https também cai no endereço fixo.
+    const char* bad_urls[] = {
+        R"(http://github.com/SrShadowy/DRAW/releases/tag/v9)",
+        R"(https://evil.example/SrShadowy/DRAW/releases/tag/v9)",
+        R"(https://github.com/Outro/DRAW/releases/tag/v9)",
+        R"(https://github.com/SrShadowy/DRAW-evil/releases/tag/v9)",
+        R"(https://github.com/SrShadowy/DRAW)",
+        R"(https://github.com/SrShadowy/DRAW/files/12345/DRAW.zip)",
+        R"(https://github.com/SrShadowy/DRAW/releases/../../../outro/projeto)",
+        R"(https://github.com/SrShadowy/DRAW/releases/%2e%2e/%2e%2e/%2e%2e/outro/projeto)",
+    };
+    for (const char* bad : bad_urls) {
+        const QByteArray json_bad =
+            QByteArray(R"({"tag_name":"v9.9.9","html_url":")") + QByteArray(bad) + QByteArray(R"("})");
+        assert(ParseLatestReleaseJson(json_bad, tag, url));
+        assert(tag == "v9.9.9");
+        assert(url == QString::fromLatin1(kUpdateFallbackDownloadUrl));
+    }
+
     // JSON inválido ou sem tag: recusa sem travar.
     assert(!ParseLatestReleaseJson("{nao e json", tag, url));
     assert(!ParseLatestReleaseJson(R"({"tag_name":""})", tag, url));

@@ -7,6 +7,7 @@
 #include "../render/layer_merge.hpp"
 #include "../core/base/ui_text_mark.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace Draw::Coop {
@@ -29,6 +30,12 @@ std::optional<RejectedReason> CoopAuthority::EditLayers(uint16_t peer, const Lay
     const CanEditFn can_edit = [this, peer](int32_t id) { return CanEdit(peer, id); };
     if (const auto rejection = ValidateLayerEdits(canvas_, request, can_edit, CanCreate(peer))) {
         return rejection;
+    }
+    const auto folders = std::count_if(request.edits.begin(), request.edits.end(), [](const LayerEdit& e) {
+        return (e.fields & kEditNewFolder) != 0;
+    });
+    if (folders > 0 && !HasRoomFor(peer, static_cast<size_t>(folders))) {
+        return RejectedReason::Invalid;
     }
     created = ApplyLayerEdits(canvas_, request, [this]() { return canvas_.NextLayerId(); });
     for (int32_t id : created) {
@@ -88,6 +95,10 @@ std::optional<int32_t> CoopAuthority::Duplicate(uint16_t peer, int32_t layer_id,
     }
     if (!CanCreate(peer)) {
         rejection = RejectedReason::NotAllowed;
+        return std::nullopt;
+    }
+    if (!HasRoomFor(peer, 1, source)) {
+        rejection = RejectedReason::Invalid;
         return std::nullopt;
     }
     std::shared_ptr<Layer> copy = source->Clone();

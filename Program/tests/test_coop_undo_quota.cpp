@@ -119,6 +119,84 @@ void TestTileBudget() {
     assert(!tight.Undo(kAna, only));
 }
 
+void TestRedoBudget() {
+    std::cout << "[2b] refazer tem o mesmo teto: abuso de um nao tira o refazer do outro..." << std::endl;
+    constexpr int kSteps = 5;
+    Host host;
+    host.canvas.GetLayer(0)->Grid().SetPixel(1, 1, Color32(9, 9, 9, 255));
+    host.canvas.GetLayer(0)->Grid().SetPixel(kBiaX - 20, kBiaY - 20, Color32(9, 9, 9, 255));
+    const auto undo = [&host](uint16_t author, uint64_t seq) {
+        std::optional<RejectedReason> rejection;
+        const auto commit = host.authority.ApplyUndoRequest(author, UndoRequestMsg{++host.next_ref, seq}, rejection);
+        assert(commit);
+        return commit->header.seq;
+    };
+    const auto redo = [&host](uint16_t author, uint64_t seq) {
+        std::optional<RejectedReason> rejection;
+        const auto commit = host.authority.ApplyRedoRequest(author, RedoRequestMsg{++host.next_ref, seq}, rejection);
+        return commit.has_value();
+    };
+    const uint64_t ana_seq = host.Stroke(kAna, kAnaX, kAnaY);
+    std::vector<uint64_t> bia_seqs;
+    for (int i = 0; i < kSteps; ++i) {
+        bia_seqs.push_back(host.Stroke(kBia, kBiaX, kBiaY));
+    }
+    // Cada refazer guarda 2 ladrilhos (o que devolve e o de antes): cabem 3 registros.
+    host.authority.SetUndoTileBudget(6);
+    const uint64_t ana_undo = undo(kAna, ana_seq);
+    std::vector<uint64_t> bia_undos;
+    for (auto it = bia_seqs.rbegin(); it != bia_seqs.rend(); ++it) {
+        bia_undos.push_back(undo(kBia, *it));
+    }
+    assert(redo(kAna, ana_undo) && host.Alpha(kAnaX, kAnaY) > 0);
+    assert(redo(kBia, bia_undos[kSteps - 1]) && redo(kBia, bia_undos[kSteps - 2]));
+    assert(!redo(kBia, bia_undos[kSteps - 3]));   // saiu pelo teto
+}
+
+void TestGuestGrowthIsBounded() {
+    std::cout << "[2c] duplicar e criar camadas: o convidado tem limite, o anfitriao nao..." << std::endl;
+    constexpr size_t kCopies = 32;   // folha de 4 ladrilhos, camada de 1: 8 folhas = 32 copias
+    Host host;
+    host.authority.SetGuestCopyTiles(0);
+    host.canvas.GetLayer(0)->Grid().SetPixel(1, 1, Color32(9, 9, 9, 255));
+    std::optional<RejectedReason> rejection;
+    for (size_t i = 0; i < kCopies; ++i) {
+        assert(host.authority.Duplicate(kAna, host.Layer(), rejection));
+    }
+    const size_t before = host.canvas.LayerCount();
+    assert(!host.authority.Duplicate(kAna, host.Layer(), rejection) && rejection == RejectedReason::Invalid);
+    assert(host.canvas.LayerCount() == before);
+    assert(host.authority.Duplicate(kBia, host.Layer(), rejection));      // a conta e de cada um
+    assert(host.authority.Duplicate(kHostId, host.Layer(), rejection));
+
+    LayerOpRequestMsg add;
+    add.op = LayerOpKind::Add;
+    while (host.canvas.LayerCount() < kMaxGuestLayerCount) {
+        assert(host.authority.AddLayer(kAna, add, rejection));
+    }
+    assert(!host.authority.AddLayer(kAna, add, rejection) && rejection == RejectedReason::Invalid);
+    LayerEditRequestMsg folder;
+    LayerEdit edit;
+    edit.id = -1;
+    edit.fields = kEditNewFolder;
+    edit.value.type = LayerType::Folder;
+    folder.edits.push_back(edit);
+    std::vector<int32_t> created;
+    assert(host.authority.EditLayers(kAna, folder, created) == RejectedReason::Invalid);
+    assert(host.canvas.LayerCount() == kMaxGuestLayerCount);
+    assert(host.authority.AddLayer(kHostId, add, rejection));
+}
+
+void TestSpectatorCannotAddLayer() {
+    std::cout << "[2d] espectador nao cria camada..." << std::endl;
+    Host host;
+    host.authority.SetSpectator(kAna, true);
+    LayerOpRequestMsg add;
+    add.op = LayerOpKind::Add;
+    std::optional<RejectedReason> rejection;
+    assert(!host.authority.AddLayer(kAna, add, rejection) && rejection == RejectedReason::NotAllowed);
+}
+
 // Um commit de traço meu, de um ladrilho vazio, entregue à réplica.
 void DeliverOwnStroke(CoopReplica& replica, uint64_t seq, int32_t layer_id) {
     CommitMsg header;
@@ -183,6 +261,9 @@ int main(int argc, char** argv) {
     (void)argv;
     TestQuotaPerAuthor();
     TestTileBudget();
+    TestRedoBudget();
+    TestGuestGrowthIsBounded();
+    TestSpectatorCannotAddLayer();
     TestLineworkStaysOutOfGuestQueue();
     TestGestureWaitsForAllItsCommits();
     std::cout << "CoopUndoQuota OK\n";

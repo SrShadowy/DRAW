@@ -28,6 +28,24 @@ std::vector<int> VersionParts(const QString& version) {
     return parts;
 }
 
+// O html_url vem da rede: só abre release do próprio repositório, em https.
+bool IsTrustedReleaseUrl(const QString& text) {
+    if (text.isEmpty()) {
+        return false;
+    }
+    const QUrl url(text);
+    if (!url.isValid() || url.scheme() != QStringLiteral("https")) {
+        return false;
+    }
+    if (url.host().compare(QStringLiteral("github.com"), Qt::CaseInsensitive) != 0) {
+        return false;
+    }
+    // Só /releases/: anexo de comentário já teve endereço dentro do repositório. E o navegador
+    // resolve os "..", que sairiam dele.
+    const QString path = url.path();
+    return path.startsWith(QStringLiteral("/SrShadowy/DRAW/releases/")) && !path.contains(QStringLiteral(".."));
+}
+
 } // namespace
 
 QString NormalizeVersion(const QString& version) {
@@ -78,7 +96,7 @@ bool ParseLatestReleaseJson(const QByteArray& json, QString& tag, QString& relea
         return false;
     }
     QString parsed_url = obj.value(QStringLiteral("html_url")).toString();
-    if (parsed_url.isEmpty()) {
+    if (!IsTrustedReleaseUrl(parsed_url)) {
         parsed_url = QString::fromLatin1(kUpdateFallbackDownloadUrl);
     }
     tag = parsed_tag;

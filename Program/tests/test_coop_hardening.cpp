@@ -9,6 +9,7 @@
 #include "core/canvas/canvas.hpp"
 #include "io/draw_io.hpp"
 #include "net/coop_auth.hpp"
+#include "net/coop_authority.hpp"
 #include "net/coop_protocol.hpp"
 #include "net/coop_c4_messages.hpp"
 #include "net/coop_client.hpp"
@@ -539,6 +540,70 @@ static void TestLaggingFriendComesBackEqual() {
     host->Leave();
 }
 
+static void SendHeavyBurst(bool says_bye) {
+    std::cout << (says_bye ? "[P0.7b] Sair logo depois da rajada: o que foi mandado ainda e tratado..."
+                           : "[P0.7a] Rajada de traco pesado: o anfitriao segue vivo e nada se perde...") << std::endl;
+    constexpr int kFrames = 40;
+    constexpr int kPointsPerFrame = 64;
+    constexpr int32_t kSide = 2048;
+    auto doc = std::make_shared<Canvas>(kSide, kSide, 300.0);
+    auto expected = std::make_shared<Canvas>(kSide, kSide, 300.0);   // os mesmos pontos, sem rede
+    const int32_t layer_id = doc->ActiveLayer()->Id();
+    auto host = StartHost(doc);
+    RawPeer peer;
+    peer.HandshakeWithoutReady(host->ServerPort(), "Metralha");
+    assert(peer.WaitFor(MsgType::SnapshotEnd));
+    peer.Send(MsgType::Ready);
+    assert(WaitUntil([&]() { return host->Peers().size() == 2; }));
+    qint64 max_gap = 0;
+    QElapsedTimer gap;
+    QTimer ticker;
+    QObject::connect(&ticker, &QTimer::timeout, [&]() { max_gap = std::max(max_gap, gap.restart()); });
+    BrushParams brush;
+    brush.size = 600.0;
+    brush.spacing = 0.02;
+    brush.stabilizer = StabilizerLevel::Off;
+    peer.Send(MsgType::StrokeBegin, Encode(StrokeBeginMsg{1, layer_id, brush, Color32(200, 20, 20, 255)}));
+    CoopAuthority local(*expected, RoomMode::Free);
+    assert(!local.BeginRemoteStroke(1, StrokeBeginMsg{1, expected->ActiveLayer()->Id(), brush, Color32(200, 20, 20, 255)}));
+    int x = 0;
+    for (int f = 0; f < kFrames; ++f) {
+        StrokePointsMsg points{1, {}};
+        for (int i = 0; i < kPointsPerFrame; ++i, ++x) {
+            points.points.emplace_back(Vec2((x * 37) % kSide, (x * 13) % kSide), 1.0, 0, 0, x * 5.0);
+        }
+        peer.Send(MsgType::StrokePoints, Encode(points));
+        (void)local.AddRemotePoints(1, points);
+    }
+    assert(local.EndRemoteStroke(1, 1));
+    StrokeEndMsg end;
+    end.client_ref = 1;
+    peer.Send(MsgType::StrokeEnd, Encode(end));
+    if (says_bye) {
+        peer.Send(MsgType::Bye);
+        peer.Socket().disconnectFromHost();   // sai com quase tudo ainda por tratar
+    }
+    bool done = false;
+    QObject::connect(host.get(), &CoopSession::remoteStrokeCommitted, [&](quint16, quint32) { done = true; });
+    QElapsedTimer total;
+    total.start();
+    ticker.start(1);
+    gap.start();
+    assert(WaitUntil([&]() { return done; }));
+    ticker.stop();
+    max_gap = std::max(max_gap, gap.elapsed());   // o relógio pode nem ter batido
+    std::cout << "  total=" << total.elapsed() << " ms, maior pausa do anfitriao=" << max_gap << " ms" << std::endl;
+    assert(max_gap < total.elapsed() / 4);
+    assert(HashCanvas(*doc) == HashCanvas(*expected));
+    if (says_bye) {
+        assert(WaitUntil([&]() { return host->ConnectionCount() == 0 && host->Peers().size() == 1; }, 3000));
+    }
+    host->Leave();
+}
+
+static void TestMessageBurstDoesNotFreezeHost() { SendHeavyBurst(false); }
+static void TestLeavingMidBurstLosesNothing() { SendHeavyBurst(true); }
+
 int main(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
     // Uso: test_coop_hardening [nome]  — sem nome roda todos, em ordem.
@@ -556,6 +621,8 @@ int main(int argc, char* argv[]) {
         {"surdo", TestPeerThatNeverReadsIsCut},
         {"entrando", TestJoiningPeerQueueIsBounded},
         {"atrasado", TestLaggingFriendComesBackEqual},
+        {"rajada", TestMessageBurstDoesNotFreezeHost},
+        {"saida", TestLeavingMidBurstLosesNothing},
     };
     const std::string only = (argc > 1) ? argv[1] : std::string();
     for (const auto& [name, fn] : tests) {

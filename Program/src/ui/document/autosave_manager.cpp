@@ -18,6 +18,20 @@
 
 namespace Draw {
 
+namespace {
+
+// O diário é JSON no disco: só um caminho que resolve para dentro da pasta de autosave vale.
+bool IsInsideAutosaveDir(const QString& autosave_dir, const QString& path) {
+    if (path.isEmpty()) {
+        return false;
+    }
+    const QString dir = QFileInfo(autosave_dir).canonicalFilePath();
+    const QString file = QFileInfo(path).canonicalFilePath();
+    return !dir.isEmpty() && !file.isEmpty() && file.startsWith(dir + QLatin1Char('/'));
+}
+
+} // namespace
+
 AutosaveManager::AutosaveManager(QObject* parent)
     : QObject(parent), timer_(new QTimer(this)) {
     connect(timer_, &QTimer::timeout, this, &AutosaveManager::OnTimerTick);
@@ -268,7 +282,7 @@ std::vector<RecoveryDocument> AutosaveManager::ReadSessionJournal() const {
     for (const auto& val : arr) {
         QJsonObject obj = val.toObject();
         QString path = obj["autosave_path"].toString();
-        if (QFile::exists(path)) {
+        if (IsInsideAutosaveDir(GetAutosaveDir(), path) && QFile::exists(path)) {
             RecoveryDocument r{};
             r.original_path = obj["original_path"].toString();
             r.title = obj["title"].toString();
