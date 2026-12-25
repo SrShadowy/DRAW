@@ -33,6 +33,11 @@
   Não vão: o Linework (só os pixels), o modo Binário (vira Normal), o efeito Cor da Camada e a cor
   do papel (onde não há pintura fica transparente). O programa avisa antes. Canvas com lado acima
   de 30000 px não cabe no PSD (seria PSB) e é recusado.
+- **Arquivo que pede demais**: todo tamanho lido do arquivo é conferido contra o que o arquivo contém antes
+  de alocar. PSD: lados até 30000 px, 1 a 56 canais, e só os canais que o DRAW usa são descomprimidos.
+  Folha de uma cor só (máscara que esconde tudo, cor padrão do Krita) divide um ladrilho (`io/solid_fill`);
+  cor padrão em folha maior que 32768 x 32768 px abre sem ela, com aviso. Sem memória, a abertura falha com
+  mensagem em vez de derrubar o programa.
 - Nos modos Adição, Sombra, Subexposição e Luz linear a opacidade do DRAW age antes do corte, como
   no SAI; no `.psd` ela vai (e é lida) como opacidade de preenchimento (`iOpa`), com a opacidade
   comum em 100%. Nos outros modos vai a opacidade comum.

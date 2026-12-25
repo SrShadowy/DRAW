@@ -26,11 +26,12 @@ public:
     static constexpr size_t MAX_GESTURE_POOLED_BUFFERS = 2048;   // até 512 MB durante o gesto
     static void SetPooledBufferLimit(size_t limit) noexcept;
 
-    Tile() noexcept;
+    // Criar ou copiar um ladrilho lança std::bad_alloc quando falta memória.
+    Tile();
     // Ladrilho com os pixels por escrever (lixo da reserva): só para quem escreve TODOS antes de
     // qualquer leitura. Poupa zerar 256 KB que serão cobertos.
     struct Uninitialized {};
-    explicit Tile(Uninitialized) noexcept;
+    explicit Tile(Uninitialized);
     ~Tile() noexcept;
 
     Tile(Tile&& other) noexcept;

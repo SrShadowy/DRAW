@@ -29,6 +29,7 @@ target_sources(draw_engine PRIVATE
     draw_io_mask.cpp
     draw_io_isolated.cpp
     sai2_writer.cpp
+    solid_fill.cpp
     raster_image_codec.cpp
     image_exporter.cpp
     layer_export.cpp

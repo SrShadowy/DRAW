@@ -2,6 +2,7 @@
 #include "grid_row_writer.hpp"
 #include "icc_linear.hpp"
 #include "sample16.hpp"
+#include "solid_fill.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cstring>
@@ -189,13 +190,7 @@ bool UnpackTile(const uint8_t* payload, size_t size, size_t pixel_count, size_t 
 }
 
 void FillWithDefaultPixel(const KraPlane& plane, SparseGrid& grid) {
-    const Color32 color = DecodeKraPixel(plane.default_pixel.data(), plane);
-    if (color.a == 0) {
-        return;
-    }
-    for (int32_t y = 0; y < plane.canvas_h; ++y) {
-        WriteGridRow(grid, y, 0, plane.canvas_w, [color](int32_t) { return color; });
-    }
+    FillSolidShared(grid, plane.canvas_w, plane.canvas_h, DecodeKraPixel(plane.default_pixel.data(), plane));
 }
 
 } // namespace

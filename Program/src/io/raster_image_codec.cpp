@@ -125,6 +125,15 @@ bool WriteBmp32(const std::string& filepath, const RasterImageBuffer& image) {
     return out.good();
 }
 
+// Bytes de `pos` até o fim. O cabeçalho diz o tamanho da imagem: antes de reservar a memória, os
+// pixels têm de caber no arquivo.
+size_t BytesFrom(std::ifstream& file, std::streamoff pos) {
+    file.seekg(0, std::ios::end);
+    const std::streamoff end = file.tellg();
+    file.seekg(pos, std::ios::beg);
+    return file.good() && end > pos ? static_cast<size_t>(end - pos) : 0;
+}
+
 bool ReadBmp(std::ifstream& file, RasterImageBuffer& out_image) {
     uint8_t hdr[kBmpTotalHeaderBytes]{};
     file.read(reinterpret_cast<char*>(hdr), sizeof(hdr));
@@ -151,8 +160,7 @@ bool ReadBmp(std::ifstream& file, RasterImageBuffer& out_image) {
     const int bytes_per_pixel = (bpp == kBmpBits32) ? kRgbaChannels : kRgbChannels;
     const size_t row_stride = ((static_cast<size_t>(w) * bytes_per_pixel) + 3u) & ~size_t(3u);
 
-    file.seekg(static_cast<std::streamoff>(pixel_offset), std::ios::beg);
-    if (!file.good()) {
+    if (row_stride * static_cast<size_t>(h) > BytesFrom(file, static_cast<std::streamoff>(pixel_offset))) {
         return false;
     }
 
@@ -253,6 +261,9 @@ bool ReadPpmP6(std::ifstream& file, RasterImageBuffer& out_image) {
     }
 
     const size_t pixel_count = static_cast<size_t>(w) * static_cast<size_t>(h);
+    if (pixel_count * kRgbChannels > BytesFrom(file, file.tellg())) {
+        return false;
+    }
     std::vector<uint8_t> rgb(pixel_count * kRgbChannels);
     file.read(reinterpret_cast<char*>(rgb.data()), static_cast<std::streamsize>(rgb.size()));
     if (!file.good()) {

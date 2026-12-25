@@ -142,6 +142,29 @@ void TestHostileFiles() {
     (void)Open(Document(deep, {}));   // sem estourar a pilha
     assert(!IsOk(Open(Document("", {}, "width=\"2000000\" height=\"2000000\"")).status));   // canvas gigante
 
+    // Cor padrão em folha grande: os ladrilhos iguais são um só (eram gigabytes). Em 100000 px a
+    // imagem da tela é que não caberia: a camada abre sem ela, com aviso. Máscara não tem esse custo.
+    const std::string no_tiles = "VERSION 2\nTILEWIDTH 64\nTILEHEIGHT 64\nPIXELSIZE 4\nDATA 0\n";
+    const std::string no_mask_tiles = "VERSION 2\nTILEWIDTH 64\nTILEHEIGHT 64\nPIXELSIZE 1\nDATA 0\n";
+    const auto filled = [&](const std::string& side) {
+        return Open(Document(
+            kPaint + "><masks><mask name=\"M\" nodetype=\"transparencymask\" filename=\"mask1\"/></masks></layer>",
+            {{"proj/layers/layer1", ToBytes(no_tiles)},
+             {"proj/layers/layer1.defaultpixel", {30, 20, 10, 255}},
+             {"proj/layers/mask1", ToBytes(no_mask_tiles)},
+             {"proj/layers/mask1.defaultpixel", {0}}},
+            "width=\"" + side + "\" height=\"" + side + "\""));
+    };
+    const Opened large = filled("30000");
+    const SparseGrid& sheet = large.canvas.GetLayer(0)->Grid();
+    assert(IsOk(large.status) && large.report.damaged_items.empty());
+    assert(sheet.GetPixel(29999, 29999) == Color32(10, 20, 30, 255));
+    assert(sheet.SharedTile(SparseGrid::MakeKey(0, 0)) == sheet.SharedTile(SparseGrid::MakeKey(50, 90)));
+    const Opened huge = filled("100000");
+    assert(IsOk(huge.status) && (huge.report.damaged_items == Lines{"Tinta (camada)"}));
+    assert(huge.canvas.GetLayer(0)->Grid().ActiveTileCount() == 0);
+    assert(huge.canvas.GetLayer(0)->MaskGrid().GetPixel(99999, 99999).a == 255);
+
     // Nome com "../": o leitor nunca grava em disco nem sai do zip.
     const Opened up = Open(Document(
         "<layer name=\"Sobe\" nodetype=\"paintlayer\" filename=\"../../../etc/passwd\"/>",

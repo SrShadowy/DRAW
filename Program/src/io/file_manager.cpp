@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstring>
 #include <fstream>
+#include <new>
 #include <string_view>
 
 namespace Draw {
@@ -38,6 +39,19 @@ bool EndsWithCaseInsensitive(std::string_view text, std::string_view suffix) noe
 } // namespace
 
 Status FileManager::OpenDocument(const std::string& filepath, Canvas& out_canvas,
+                                 DrawLoadReport* report) {
+    // Cada leitor confere os tamanhos antes de alocar; isto é a rede de segurança para o arquivo que,
+    // mesmo coerente, não cabe na memória desta máquina.
+    try {
+        return ReadDocument(filepath, out_canvas, report);
+    } catch (const std::bad_alloc&) {
+        out_canvas.ClearLayers();   // devolve logo o que já tinha entrado
+        LOG_ERROR("IO", "Sem memória para abrir o arquivo: {}", filepath);
+        return Status::OutOfMemory;
+    }
+}
+
+Status FileManager::ReadDocument(const std::string& filepath, Canvas& out_canvas,
                                  DrawLoadReport* report) {
     auto t_start = std::chrono::steady_clock::now();
     LOG_INFO("IO", "Iniciando abertura de documento: {}", filepath);

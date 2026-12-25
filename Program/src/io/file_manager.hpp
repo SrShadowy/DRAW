@@ -35,6 +35,8 @@ public:
     Status ExportImage(const std::string& filepath, const Canvas& canvas, bool flatten_paper = true, int quality = -1);
 
 private:
+    Status ReadDocument(const std::string& filepath, Canvas& out_canvas, DrawLoadReport* report);
+
     Sai2Reader sai2_reader_;
     Sai1Reader sai1_reader_;
 };

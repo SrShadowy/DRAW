@@ -10,6 +10,8 @@
         <file alias="draw_en.qm">i18n/draw_en.qm</file>
     </qresource>
     <qresource prefix="/icons">
-        <file alias="check.svg">icons/check.svg</file>
+        <file alias="check.png">icons/check.png</file>
+        <file alias="check@2x.png">icons/check@2x.png</file>
+        <file alias="check@3x.png">icons/check@3x.png</file>
     </qresource>
 </RCC>

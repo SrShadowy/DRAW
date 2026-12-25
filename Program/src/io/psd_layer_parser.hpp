@@ -65,6 +65,10 @@ struct PsdLayerRecord {
                                            const std::vector<uint8_t>& palette,
                                            size_t idx) noexcept;
 
+// Lado de um retângulo do arquivo, em 64 bits (os cantos podem estourar a conta em 32). Zero = não há
+// área; o que não cabe em 32 bits é forjado e também vira zero.
+[[nodiscard]] int32_t PsdRectSide(int32_t low, int32_t high) noexcept;
+
 // Os escritores recortam no canvas (pixel fora de [0, canvas_w) x [0, canvas_h) não vira ladrilho)
 // e escrevem por trecho de linha dentro de cada ladrilho, sem SetPixel por pixel.
 void WritePsdLayerPixels(Layer& layer,

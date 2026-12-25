@@ -4,6 +4,7 @@
 #include "mapped_file.hpp"
 #include "psd_channel_decoder.hpp"
 #include "psd_layer_parser.hpp"
+#include "solid_fill.hpp"
 #include "../core/base/logger.hpp"
 #include "../core/base/ui_text_mark.hpp"
 
@@ -43,6 +44,15 @@ int16_t PsdColorChannelCount(uint16_t color_mode) noexcept {
         return 4;
     }
     return color_mode == kPsdModeRgb ? 3 : 1;
+}
+
+// O DRAW usa este canal? Os outros (cor especial, máscara vetorial) nem são descomprimidos: um
+// arquivo pequeno poderia trazer dezenas deles, todos retidos até a camada ser escrita.
+bool UsesPsdChannel(const PsdLayerRecord& rec, uint16_t color_mode, int16_t id) noexcept {
+    if (id == kPsdChannelMask) {
+        return rec.has_mask;
+    }
+    return id == kPsdChannelAlpha || (id >= 0 && id < PsdColorChannelCount(color_mode));
 }
 
 using PsdDecodedChannels = std::unordered_map<int16_t, std::vector<uint8_t>>;
@@ -102,8 +112,10 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
         }
     }
 
-    const auto read_mask = [width, height](Layer& layer, const PsdLayerRecord& rec, const PsdDecodedChannels& decoded) {
-        if (rec.has_mask) {
+    const auto read_mask = [&](Layer& layer, const PsdLayerRecord& rec, const PsdDecodedChannels& decoded) {
+        if (rec.has_mask && rec.mask_default_color == 0 && !HasRoomForSolidFill(out_canvas, SolidFill::Mask)) {
+            report.damaged_items.push_back(layer.Name() + TranslateUiText("Draw::UiText", " (máscara)"));
+        } else if (rec.has_mask) {
             const auto it_m = decoded.find(kPsdChannelMask);
             const std::vector<uint8_t> empty_mask;
             WritePsdLayerMask(layer, rec, it_m != decoded.end() ? it_m->second : empty_mask,
@@ -119,9 +131,12 @@ bool LoadPsdLayerInfo(BigEndianCursor lm_cur,
             }
             BigEndianCursor ch_win = lm_cur.Window(ch.data_length);
             lm_cur.Skip(ch.data_length);
+            if (!UsesPsdChannel(rec, color_mode, ch.id)) {
+                continue;
+            }
             const bool is_mask = (ch.id == kPsdChannelMask);
-            const int32_t cw = is_mask ? (rec.mask_right - rec.mask_left) : (rec.right - rec.left);
-            const int32_t ch_h = is_mask ? (rec.mask_bottom - rec.mask_top) : (rec.bottom - rec.top);
+            const int32_t cw = is_mask ? PsdRectSide(rec.mask_left, rec.mask_right) : PsdRectSide(rec.left, rec.right);
+            const int32_t ch_h = is_mask ? PsdRectSide(rec.mask_top, rec.mask_bottom) : PsdRectSide(rec.top, rec.bottom);
             std::vector<uint8_t> ch_data;
             const bool empty = (cw <= 0 || ch_h <= 0);   // sem área não há o que ler nem o que perder
             if (empty || DecodePsdLayerChannel(ch_win, cw, ch_h, depth, ch_data)) {
@@ -256,9 +271,11 @@ Status PsdReader::LoadFromFile(const std::string& filepath, Canvas& out_canvas, 
     if (version != kPsdVersion1 || !IsSupportedModeAndDepth(color_mode, depth)) {
         return Status::UnsupportedVersion;
     }
-    if (width == 0 || height == 0 || width > static_cast<uint32_t>(kMaxCanvasDimensionPx)
-        || height > static_cast<uint32_t>(kMaxCanvasDimensionPx)) {
+    if (width == 0 || height == 0 || width > kPsdMaxDimensionPx || height > kPsdMaxDimensionPx) {
         return Status::InvalidParam;
+    }
+    if (channels == 0 || channels > kPsdMaxChannels) {
+        return Status::CorruptedData;
     }
 
     uint32_t color_data_len = 0;

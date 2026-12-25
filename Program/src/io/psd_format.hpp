@@ -11,6 +11,7 @@ inline constexpr uint16_t kPsdVersion1 = 1;
 inline constexpr size_t kPsdHeaderBytes = 26;
 // Maior lado do PSD versão 1; acima disso só o PSB (versão 2), que o DRAW não lê nem grava.
 inline constexpr size_t kPsdMaxDimensionPx = 30000;
+inline constexpr uint16_t kPsdMaxChannels = 56;   // da especificação, contando os canais extras
 
 // Recurso de imagem "ResolutionInfo": DPI em ponto fixo 16.16.
 inline constexpr uint16_t kPsdResourceResolution = 0x03ED;

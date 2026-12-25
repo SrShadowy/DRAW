@@ -5,6 +5,7 @@
 #include "kra_tile_decoder.hpp"
 #include "kra_xml.hpp"
 #include "psd_layer_features.hpp"
+#include "solid_fill.hpp"
 #include "zip_reader.hpp"
 #include "../core/base/logger.hpp"
 #include "../core/base/ui_text_mark.hpp"
@@ -109,7 +110,8 @@ bool LoadKraPixels(const KraNode& node, const ZipArchive& zip, const std::string
     plane.color_space = color_space;
     plane.is_mask = is_mask;
     if (const ZipEntry* fill = FindKraLayerEntry(zip, doc_name, filename + ".defaultpixel")) {
-        if (!zip.Extract(*fill, plane.default_pixel, err)) {
+        const SolidFill kind = is_mask ? SolidFill::Mask : SolidFill::Visible;
+        if (!HasRoomForSolidFill(canvas, kind) || !zip.Extract(*fill, plane.default_pixel, err)) {
             return false;
         }
     }

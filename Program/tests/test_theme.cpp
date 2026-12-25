@@ -21,9 +21,11 @@
 #include "../src/ui/theme/project/workspace_widgets_theme.hpp"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QDialog>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
 #include <QMainWindow>
 #include <QRegularExpression>
 #include <QTemporaryDir>
@@ -255,6 +257,32 @@ void RunThemePersistenceTests() {
     Theme::ResetDefault();
 }
 
+int CountCheckMarkPixels(bool checked) {
+    constexpr int kIndicatorAreaPx = 16;
+    constexpr int kMarkMinGray = 200;
+    QCheckBox box;
+    box.setStyleSheet(ThemeFields::BuildCheckBoxStyle(Theme::Active()));
+    box.setChecked(checked);
+    box.resize(kIndicatorAreaPx, kIndicatorAreaPx);
+    QImage image(box.size(), QImage::Format_RGB32);
+    image.fill(Qt::black);
+    box.render(&image);
+    int bright = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            bright += qGray(image.pixel(x, y)) > kMarkMinGray ? 1 : 0;
+        }
+    }
+    return bright;
+}
+
+// SVG em folha de estilo precisa de um plugin do Qt que o pacote do Windows nao leva: la a marca sumia.
+void RunCheckMarkTest() {
+    assert(!Theme::InkStyleSheet().contains(QStringLiteral(".svg")));
+    assert(CountCheckMarkPixels(false) == 0);
+    assert(CountCheckMarkPixels(true) > 0);
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -327,6 +355,9 @@ int main(int argc, char* argv[]) {
     assert(dlg.styleSheet().isEmpty());
 
     RunThemePersistenceTests();
+
+    std::cout << "[Teste] Marca da caixa de selecao..." << std::endl;
+    RunCheckMarkTest();
 
     std::cout << "Todos os testes do sistema modular de temas passaram!" << std::endl;
     return 0;

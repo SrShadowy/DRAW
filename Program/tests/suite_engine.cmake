@@ -86,6 +86,7 @@ draw_suite_member(test_suite_engine FileReaders ZipReader test_zip_reader.cpp)
 draw_suite_member(test_suite_engine FileReaders PsdReader test_psd_reader.cpp)
 draw_suite_member(test_suite_engine FileReaders PsdWriter test_psd_writer.cpp)
 draw_suite_member(test_suite_engine FileReaders KraReader test_kra_reader.cpp)
+draw_suite_member(test_suite_engine FileReaders HostileFiles test_hostile_files.cpp)
 set_property(SOURCE test_kra_reader.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     DRAW_TEST_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden"
 )

@@ -1398,6 +1398,18 @@ Windows com mesa, placa NVIDIA e sala entre duas máquinas continuam no [`ROADMA
 - O teste `UiTranslation` passou a acusar também texto em português sem acento e cobre Preferências,
   exportar, novo canvas, sala, sobre, logs, referências e a lista do histórico.
 
+## Arquivos que pedem memória demais (2026-12-25)
+
+Relatório do usuário (PSD), estendido aos outros leitores. Um arquivo de dezenas de bytes derrubava a abertura.
+- PSD: a tabela de linhas RLE é conferida contra o arquivo (camada e imagem achatada), lados e canais têm o teto do
+  formato, cantos em 64 bits, e canal que o DRAW não usa não é descomprimido.
+- `io/solid_fill`: a folha de uma cor só divide até quatro ladrilhos. 20 máscaras em 30000 px: 41 MB, eram ~73 GB.
+- `Tile` lança `std::bad_alloc` sem memória (antes ficava sem pixels e a escrita caía no endereço zero);
+  `FileManager::OpenDocument` devolve `OutOfMemory`. Reserva de ladrilhos: 1,56 us antes e depois.
+- BMP/PPM internos conferem o tamanho (na janela quem lê é o Qt).
+- 53 `.kra` reais: mesmos pixels antes e depois. Testes: `HostileFiles`, `KraReader` [5].
+- Aberto: um arquivo coerente e muito comprimido ainda pode pedir o que a folha dele pede (até ~7 GB numa camada).
+
 ## Desempenho e testes (dezembro de 2026)
 
 O que ficou em aberto está nas pendências do [`ROADMAP.md`](ROADMAP.md). Máquina: Ryzen 9 7900.

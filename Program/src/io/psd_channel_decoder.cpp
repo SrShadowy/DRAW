@@ -124,6 +124,12 @@ size_t RowByteCount(int32_t width, uint16_t depth) noexcept {
     return static_cast<size_t>(width);
 }
 
+// A tabela com o tamanho de cada linha comprimida vem inteira antes dos dados: se o que resta do
+// arquivo não a contém, a contagem de linhas é forjada (conferir antes de alocar).
+[[nodiscard]] bool RowTableFits(const BigEndianCursor& cursor, size_t rows) noexcept {
+    return rows <= cursor.Remaining() / sizeof(uint16_t);
+}
+
 bool DecodeRleRows(BigEndianCursor& cursor,
                    const std::vector<uint16_t>& row_counts,
                    size_t row_bytes,
@@ -218,6 +224,9 @@ bool DecodePsdLayerChannel(BigEndianCursor& cursor,
             return false;
         }
     } else if (compression == kPsdCompressionRle) {
+        if (!RowTableFits(cursor, static_cast<size_t>(height))) {
+            return false;
+        }
         std::vector<uint16_t> row_counts(static_cast<size_t>(height));
         for (int32_t y = 0; y < height; ++y) {
             if (!cursor.U16(row_counts[static_cast<size_t>(y)])) {
@@ -267,13 +276,15 @@ bool DecodePsdMergedChannels(BigEndianCursor& cursor,
         return false;
     }
 
-    out_channels.resize(channels);
+    // Os extras (seleções salvas, cor especial) ficam no arquivo: descomprimi-los só gastaria memória.
+    const uint16_t used = std::min(channels, kPsdMergedChannelsUsed);
+    out_channels.resize(used);
     if (compression == kPsdCompressionRaw) {
         if (plane_bytes * channels > cursor.Remaining()) {
             return false;
         }
         std::vector<uint8_t> raw(plane_bytes);
-        for (uint16_t c = 0; c < channels; ++c) {
+        for (uint16_t c = 0; c < used; ++c) {
             if (!cursor.Bytes(raw.data(), plane_bytes)) {
                 return false;
             }
@@ -286,6 +297,9 @@ bool DecodePsdMergedChannels(BigEndianCursor& cursor,
 
     if (compression == kPsdCompressionRle) {
         const size_t total_rows = static_cast<size_t>(channels) * static_cast<size_t>(height);
+        if (!RowTableFits(cursor, total_rows)) {
+            return false;
+        }
         std::vector<uint16_t> all_row_counts(total_rows);
         for (size_t i = 0; i < total_rows; ++i) {
             if (!cursor.U16(all_row_counts[i])) {
@@ -293,7 +307,7 @@ bool DecodePsdMergedChannels(BigEndianCursor& cursor,
             }
         }
         std::vector<uint8_t> raw;
-        for (uint16_t c = 0; c < channels; ++c) {
+        for (uint16_t c = 0; c < used; ++c) {
             const size_t offset = static_cast<size_t>(c) * static_cast<size_t>(height);
             std::vector<uint16_t> plane_counts(
                 all_row_counts.begin() + static_cast<std::ptrdiff_t>(offset),

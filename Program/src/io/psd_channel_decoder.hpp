@@ -31,7 +31,11 @@ bool DecodePsdLayerChannel(BigEndianCursor& cursor,
                            uint16_t depth,
                            std::vector<uint8_t>& out_8bit);
 
-// Decodifica todos os canais da imagem achatada (Merged Image Data) para 8 bits/amostra por canal.
+// Canais da imagem achatada que o DRAW usa: até quatro de cor, ou três de cor e o alfa.
+inline constexpr uint16_t kPsdMergedChannelsUsed = 4;
+
+// Decodifica os canais da imagem achatada (Merged Image Data) para 8 bits/amostra por canal. Só os
+// kPsdMergedChannelsUsed primeiros saem em `out_channels`.
 bool DecodePsdMergedChannels(BigEndianCursor& cursor,
                              int32_t width,
                              int32_t height,

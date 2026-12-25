@@ -3,10 +3,12 @@
 #include "grid_row_writer.hpp"
 #include "psd_format.hpp"
 #include "psd_channel_decoder.hpp"
+#include "solid_fill.hpp"
 #include "utf16_text.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 namespace Draw {
 
@@ -266,6 +268,11 @@ Color32 PsdPixelFromChannels(uint16_t color_mode,
     return Color32(0, 0, 0, 0);
 }
 
+int32_t PsdRectSide(int32_t low, int32_t high) noexcept {
+    const int64_t side = int64_t{high} - low;
+    return side > 0 && side <= std::numeric_limits<int32_t>::max() ? static_cast<int32_t>(side) : 0;
+}
+
 void WritePsdLayerPixels(Layer& layer,
                          const PsdLayerRecord& rec,
                          uint16_t color_mode,
@@ -273,8 +280,8 @@ void WritePsdLayerPixels(Layer& layer,
                          const std::vector<uint8_t>& palette,
                          int32_t canvas_w,
                          int32_t canvas_h) {
-    const int32_t w = rec.right - rec.left;
-    const int32_t h = rec.bottom - rec.top;
+    const int32_t w = PsdRectSide(rec.left, rec.right);
+    const int32_t h = PsdRectSide(rec.top, rec.bottom);
     if (w <= 0 || h <= 0) {
         return;
     }
@@ -309,16 +316,14 @@ void WritePsdLayerMask(Layer& layer,
                        const std::vector<uint8_t>& mask_data,
                        int32_t canvas_w,
                        int32_t canvas_h) {
-    const int32_t mw = rec.mask_right - rec.mask_left;
-    const int32_t mh = rec.mask_bottom - rec.mask_top;
+    const int32_t mw = PsdRectSide(rec.mask_left, rec.mask_right);
+    const int32_t mh = PsdRectSide(rec.mask_top, rec.mask_bottom);
     layer.EnableMask(true);
     layer.SetMaskActive(!rec.mask_disabled);
 
     if (rec.mask_default_color == 0) {
         // Fora do retângulo da máscara, tudo escondido.
-        for (int32_t y = 0; y < canvas_h; ++y) {
-            WriteGridRow(layer.MaskGrid(), y, 0, canvas_w, [](int32_t) { return kPsdMaskHidden; });
-        }
+        FillSolidShared(layer.MaskGrid(), canvas_w, canvas_h, kPsdMaskHidden);
     }
     if (mw > 0 && mh > 0 && mask_data.size() == static_cast<size_t>(mw) * static_cast<size_t>(mh)) {
         const int32_t x0 = std::max(rec.mask_left, 0);

@@ -102,6 +102,8 @@ QString BuildCheckBoxStyle(const ThemeSpec& spec) {
 
     constexpr int kIndicatorPx = 14;
     constexpr int kSpacingPx = 6;
+    // A marca é PNG de propósito: imagem SVG em folha de estilo depende de um plugin do Qt que o pacote
+    // do Windows não leva. Os PNGs (1x, 2x e 3x de kIndicatorPx) saem de resources/icons/check.svg.
     return QString(
         "/* CheckBox */\n"
         "QCheckBox {\n"
@@ -122,7 +124,7 @@ QString BuildCheckBoxStyle(const ThemeSpec& spec) {
         "QCheckBox::indicator:checked {\n"
         "    background-color: %9;\n"
         "    border-color: %10;\n"
-        "    image: url(:/icons/check.svg);\n"
+        "    image: url(:/icons/check.png);\n"
         "}\n"
         "QCheckBox::indicator:disabled {\n"
         "    background-color: %11;\n"

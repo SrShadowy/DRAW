@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <mutex>
+#include <new>
 #include <vector>
 
 #if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
@@ -95,7 +96,8 @@ TileBufferPool& GlobalTileBufferPool() noexcept {
     return pool;
 }
 
-Color32* AcquireTileBuffer() noexcept {
+// Sem memória, lança: quem recebesse um ladrilho sem pixels escreveria no endereço zero.
+Color32* AcquireTileBuffer() {
     TileBufferPool& pool = GlobalTileBufferPool();
     {
         std::lock_guard<std::mutex> lock(pool.mutex);
@@ -105,7 +107,11 @@ Color32* AcquireTileBuffer() noexcept {
             return ptr;
         }
     }
-    return AllocRawTileBuffer();
+    Color32* fresh = AllocRawTileBuffer();
+    if (!fresh) {
+        throw std::bad_alloc();
+    }
+    return fresh;
 }
 
 void ReleaseTileBuffer(Color32* ptr) noexcept {
@@ -143,14 +149,12 @@ void Tile::SetPooledBufferLimit(size_t limit) noexcept {
     pool.limit = std::min(limit, MAX_GESTURE_POOLED_BUFFERS);
 }
 
-Tile::Tile() noexcept {
+Tile::Tile() {
     pixels_ = AcquireTileBuffer();
-    if (pixels_) {
-        std::memset(static_cast<void*>(pixels_), 0, BYTE_SIZE);
-    }
+    std::memset(static_cast<void*>(pixels_), 0, BYTE_SIZE);
 }
 
-Tile::Tile(Uninitialized) noexcept : pixels_(AcquireTileBuffer()) {}
+Tile::Tile(Uninitialized) : pixels_(AcquireTileBuffer()) {}
 
 Tile::~Tile() noexcept {
     if (pixels_) {
