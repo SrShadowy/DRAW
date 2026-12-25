@@ -18,6 +18,8 @@ namespace Draw {
 
 namespace {
 
+constexpr qint64 kMaxReleaseJsonBytes = 1024 * 1024;
+
 // Separa "1.2.3-beta" em {1, 2, 3}. Segmento não numérico vira 0.
 std::vector<int> VersionParts(const QString& version) {
     std::vector<int> parts;
@@ -166,7 +168,7 @@ void UpdateChecker::HandleApiReply(QNetworkReply* reply) {
     QString tag;
     QString release_url;
     const bool ok = reply->error() == QNetworkReply::NoError &&
-                    ParseLatestReleaseJson(reply->readAll(), tag, release_url);
+                    ParseLatestReleaseJson(reply->read(kMaxReleaseJsonBytes), tag, release_url);
     if (ok) {
         NotifyIfNewer(tag, release_url);
         return;
