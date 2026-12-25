@@ -6,7 +6,9 @@
 #include "../src/io/image_exporter.hpp"
 #include "../src/render/layer_merge.hpp"
 
+#include <algorithm>
 #include <cassert>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -149,6 +151,119 @@ void TestLineworkBecomesPixels() {
     assert(Screen(canvas) == screen_before);
 }
 
+// Maior diferença por canal entre duas imagens do mesmo tamanho.
+int MaxDifference(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b) {
+    assert(a.size() == b.size());
+    int worst = 0;
+    for (size_t i = 0; i < a.size(); ++i) {
+        worst = std::max(worst, std::abs(static_cast<int>(a[i]) - static_cast<int>(b[i])));
+    }
+    return worst;
+}
+
+void MergeDownRecorded(Canvas& canvas, HistoryManager& history, size_t index) {
+    const LayerPtr upper = canvas.GetLayer(index)->Clone();
+    const LayerPtr lower = canvas.GetLayer(index - 1)->Clone();
+    assert(canvas.MergeLayerDown(index) == Status::Success);
+    history.RecordMergeDown(upper, lower);
+}
+
+// Mesclar abaixo uma camada recortada: a tinta que o recorte escondia não volta.
+void TestMergeDownKeepsTheClip() {
+    std::cout << "[mesclar abaixo] o recorte continua cortado, com modo, opacidade e base translucida\n";
+    for (const uint8_t base_alpha : {uint8_t{255}, uint8_t{120}}) {
+        for (const BlendMode mode : {BlendMode::Normal, BlendMode::Multiply}) {
+            Canvas canvas(kSize, kSize, 72);
+            Layer* base = canvas.GetLayer(0);
+            PaintBlock(*base, 10, 10, Color32(200, 120, 60, base_alpha));
+            Layer* clipped = canvas.AddLayer("Recorte").get();
+            PaintBlock(*clipped, 30, 30, Color32(40, 60, 230, 255));   // metade fora da base
+            clipped->SetClippingGroup(true);
+            clipped->SetBlendMode(mode);
+            clipped->SetOpacity(0.7f);
+            const auto before = Screen(canvas);
+            assert(canvas.MergeLayerDown(1) == Status::Success);
+            assert(canvas.GetLayer(0)->Grid().GetPixel(60, 60).a == 0);
+            assert(canvas.GetLayer(0)->Grid().GetPixel(40, 40).a == base_alpha);
+            assert(MaxDifference(Screen(canvas), before) <= 1);
+        }
+    }
+}
+
+// Duas recortadas na mesma base: juntas continuam uma recortada, sem perder a tinta escondida.
+void TestMergeDownBetweenClipped() {
+    std::cout << "[mesclar abaixo] recortada sobre recortada continua recortada\n";
+    Canvas canvas(kSize, kSize, 72);
+    PaintBlock(*canvas.GetLayer(0), 10, 10, Color32(200, 120, 60, 255));
+    for (const int at : {30, 36}) {
+        Layer* clipped = canvas.AddLayer("Recorte").get();
+        PaintBlock(*clipped, at, at, Color32(static_cast<uint8_t>(at), 60, 230, 255));
+        clipped->SetClippingGroup(true);
+    }
+    const auto before = Screen(canvas);
+    assert(canvas.MergeLayerDown(2) == Status::Success);
+    assert(canvas.LayerCount() == 2 && canvas.GetLayer(1)->IsClippingGroup());
+    assert(canvas.GetLayer(1)->Grid().GetPixel(70, 70).a == 255);
+    assert(Screen(canvas) == before);
+}
+
+// Desfazer e refazer, com ids que não batem com as posições e máscara na de cima.
+void TestMergeDownUndoRedo() {
+    std::cout << "[mesclar abaixo] desfazer e refazer, varias vezes\n";
+    Canvas canvas(kSize, kSize, 72);
+    HistoryManager history;
+    for (int i = 0; i < 3; ++i) {
+        canvas.AddLayer("Sai");
+    }
+    for (int i = 0; i < 3; ++i) {
+        assert(canvas.RemoveLayer(1) == Status::Success);
+    }
+    PaintBlock(*canvas.GetLayer(0), 0, 0, Color32(10, 200, 10, 255));
+    PaintBlock(*canvas.AddLayer("Base"), 10, 10, Color32(200, 120, 60, 255));
+    Layer* clipped = canvas.AddLayer("Recorte").get();
+    PaintBlock(*clipped, 30, 30, Color32(40, 60, 230, 255));
+    clipped->SetClippingGroup(true);
+    clipped->EnableMask(true);
+    clipped->MaskGrid().SetPixel(35, 35, Color32(0, 0, 0, 255));
+
+    const auto screen = Screen(canvas);
+    const auto stack = Stack(canvas);
+    MergeDownRecorded(canvas, history, 2);
+    const auto merged_screen = Screen(canvas);
+    const auto merged_stack = Stack(canvas);
+    for (int round = 0; round < 3; ++round) {
+        history.Undo(canvas);
+        assert(Stack(canvas) == stack);
+        assert(Screen(canvas) == screen);
+        assert(canvas.GetLayer(1)->Grid().GetPixel(40, 40) == Color32(200, 120, 60, 255));
+        assert(canvas.GetLayer(2)->Grid().GetPixel(60, 60).a == 255 && canvas.GetLayer(2)->HasMask());
+        history.Redo(canvas);
+        assert(Stack(canvas) == merged_stack);
+        assert(Screen(canvas) == merged_screen);
+    }
+}
+
+// Pasta não tem pixels: a tinta mesclada nela sumiria, e mesclar a pasta soltaria o que tem dentro.
+void TestMergeDownRefusesFolders() {
+    std::cout << "[mesclar abaixo] recusa pasta em cima ou embaixo e Linework embaixo, sem mexer em nada\n";
+    Canvas canvas(kSize, kSize, 72);
+    Layer* inside = canvas.AddLayer("Dentro").get();
+    Layer* folder = canvas.AddFolder("Pasta").get();
+    inside->SetParentFolderId(folder->Id());
+    PaintBlock(*inside, 10, 10, Color32(200, 120, 60, 255));
+    PaintBlock(*canvas.AddLayer("Cima"), 30, 30, Color32(40, 60, 230, 255));
+    const auto screen = Screen(canvas);
+    const auto stack = Stack(canvas);
+    for (const size_t index : {size_t{3}, size_t{2}}) {
+        assert(canvas.MergeLayerDown(index) == Status::InvalidParam);
+        assert(Stack(canvas) == stack && Screen(canvas) == screen);
+    }
+
+    canvas.AddLayer("Linework", LayerType::VectorLinework);
+    canvas.AddLayer("Tinta");
+    assert(canvas.MergeLayerDown(5) == Status::InvalidParam && canvas.LayerCount() == 6);
+}
+
 } // namespace
 
 int main(int, char**) {
@@ -156,6 +271,10 @@ int main(int, char**) {
     TestFlattenDiscardsHidden();
     TestNothingToMerge();
     TestLineworkBecomesPixels();
+    TestMergeDownKeepsTheClip();
+    TestMergeDownBetweenClipped();
+    TestMergeDownUndoRedo();
+    TestMergeDownRefusesFolders();
     std::cout << "OK\n";
     return 0;
 }

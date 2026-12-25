@@ -64,7 +64,7 @@ void LayerActionHandler::MergeDown(LayerPanelWidget& panel, Canvas& canvas, Hist
     LayerPtr lower = canvas.GetLayer(idx - 1)->Clone();
     if (canvas.MergeLayerDown(idx) == Status::Success) {
         if (history) {
-            history->RecordMergeDown(idx, upper, lower);
+            history->RecordMergeDown(upper, lower);
         }
         Layer* new_active = canvas.ActiveLayer();
         panel.SelectionState().SelectSingle(new_active ? new_active->Id() : 0);

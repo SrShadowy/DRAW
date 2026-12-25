@@ -134,6 +134,11 @@ Status Canvas::MergeLayerDown(size_t index) noexcept {
     if (!src_layer || !dst_layer) {
         return Status::InvalidParam;
     }
+    // Pasta não tem pixels, e os do Linework são refeitos a partir dos traços: a tinta mesclada neles
+    // sumiria. Mesclar a própria pasta soltaria o que tem dentro.
+    if (src_layer->Type() == LayerType::Folder || dst_layer->Type() == LayerType::Folder || dst_layer->IsLinework()) {
+        return Status::InvalidParam;
+    }
 
     // F25: o que cada máscara esconde não entra na mescla, e a camada que sobra fica sem máscara
     // (senão a de baixo esconderia também o que veio de cima).

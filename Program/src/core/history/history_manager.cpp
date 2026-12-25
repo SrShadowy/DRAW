@@ -216,11 +216,11 @@ void HistoryManager::RecordMoveLayer(const Canvas& canvas, int layer_id, LayerAr
     Push(std::move(item));
 }
 
-void HistoryManager::RecordMergeDown(int upper_layer_id, LayerPtr upper, LayerPtr lower_before) {
+void HistoryManager::RecordMergeDown(LayerPtr upper, LayerPtr lower_before) {
     HistoryItem item;
     item.type = HistoryType::MergeDown;
     item.description = DRAW_UI_TEXT("Draw::UiText", "Mesclar Camada Abaixo");
-    item.layer_id = upper_layer_id;
+    item.layer_id = upper->Id();
     item.layer_snapshot = upper;
     item.second_layer_snapshot = lower_before;
     Push(std::move(item));

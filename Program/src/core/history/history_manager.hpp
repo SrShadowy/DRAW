@@ -190,7 +190,7 @@ public:
     void RecordRemoveLayer(size_t index, LayerPtr layer);
     // `before` é a pilha antes do gesto; a de agora é a do canvas. Igual = não empilha nada.
     void RecordMoveLayer(const Canvas& canvas, int layer_id, LayerArrangement before);
-    void RecordMergeDown(int upper_layer_id, LayerPtr upper, LayerPtr lower_before);
+    void RecordMergeDown(LayerPtr upper, LayerPtr lower_before);
 
     // Registradores de propriedades de camada
     void RecordOpacity(int layer_id, float old_op, float new_op);

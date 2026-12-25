@@ -24,15 +24,18 @@ void ExecuteMoveLayerTransition(Canvas& canvas, const HistoryItem& item, bool is
 }
 
 void ExecuteMergeDownTransition(Canvas& canvas, const HistoryItem& item, bool is_undo) {
-    const int idx = canvas.FindLayerIndexById(item.layer_id);
     if (is_undo) {
-        if (idx >= 0) {
-            canvas.ReplaceLayer(static_cast<size_t>(idx), item.second_layer_snapshot);
-            canvas.InsertLayer(static_cast<size_t>(idx + 1), item.layer_snapshot);
+        // Quem ficou no documento é a de baixo. Cópias: refazer muda as duas camadas, e o próximo
+        // desfazer precisa delas como eram.
+        const int lower_idx = canvas.FindLayerIndexById(item.second_layer_snapshot->Id());
+        if (lower_idx >= 0) {
+            canvas.ReplaceLayer(static_cast<size_t>(lower_idx), item.second_layer_snapshot->Clone());
+            canvas.InsertLayer(static_cast<size_t>(lower_idx + 1), item.layer_snapshot->Clone());
         }
         return;
     }
 
+    const int idx = canvas.FindLayerIndexById(item.layer_id);
     if (idx > 0) {
         canvas.MergeLayerDown(static_cast<size_t>(idx));
     }

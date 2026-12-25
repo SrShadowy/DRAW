@@ -27,6 +27,9 @@
   juntas. Camada contornada dentro de pasta contornada: a pasta contorna o resultado. Vai no `.draw`,
   no coop e no desfazer. O "contorno do traço" do pincel é outra coisa: grava a borda nos pixels de
   cada traço.
+- **Mesclar abaixo**: a camada recortada entra só onde a de baixo tem tinta; o que o recorte escondia não
+  volta. Duas recortadas na mesma base viram uma recortada. Pasta (em cima ou embaixo) e Linework embaixo
+  não mesclam: nada acontece.
 - **Mesclar visíveis** e **Achatar imagem** (menu Camadas): juntam o que aparece numa camada
   raster nova, no topo, com a mesma imagem de antes (modos de mesclagem, opacidade, recorte,
   máscaras e grupos entram; Linework vira pixels). Mesclar visíveis deixa as camadas ocultas onde

@@ -4,6 +4,12 @@
 
 namespace Draw {
 
+namespace {
+
+constexpr uint8_t kOpaqueAlpha = 255;
+
+} // namespace
+
 SparseGrid CropGridToCanvas(const SparseGrid& grid, int32_t off_x, int32_t off_y, int32_t new_w, int32_t new_h) {
     SparseGrid new_grid;
     constexpr int32_t kUnsetTileCoord = std::numeric_limits<int32_t>::min();
@@ -65,7 +71,6 @@ void CropSingleLayerGrid(Layer& layer,
 }
 
 void BakeMaskTile(Tile& color, const Tile& mask) noexcept {
-    constexpr uint32_t kOpaqueAlpha = 255;
     Color32* pixels = color.Data();
     const Color32* hidden = mask.Data();
     for (size_t i = 0; i < Tile::PIXEL_COUNT; ++i) {
@@ -110,6 +115,9 @@ void BlendLayerTileDown(const Layer& src_layer,
     const bool has_layer_color = src_layer.HasLayerColor();
     const Color32 layer_color = src_layer.LayerColor();
     const Color32 sub_color = src_layer.SubColor();
+    // Recortada sobre a própria base: pinta como se a base fosse opaca e fica com a transparência dela,
+    // como o compositor. Se a de baixo também é recortada, as duas seguem recortadas pela mesma base.
+    const bool clipped_to_dst = src_layer.IsClippingGroup() && !dst_layer.IsClippingGroup();
 
     Tile* dst_tile = dst_layer.Grid().GetTile(tx, ty);
     Color32* dst_data = dst_tile ? dst_tile->Data() : nullptr;
@@ -130,6 +138,9 @@ void BlendLayerTileDown(const Layer& src_layer,
             if (raw_src.a == 0) {
                 continue;
             }
+            if (clipped_to_dst && (!dst_data || dst_data[idx].a == 0)) {
+                continue;
+            }
             if (!dst_tile) {
                 dst_tile = dst_layer.Grid().GetOrCreateTile(tx, ty);
                 dst_data = dst_tile->Data();
@@ -137,7 +148,16 @@ void BlendLayerTileDown(const Layer& src_layer,
             const Color32 src_col = has_layer_color
                 ? ApplyLayerColor(raw_src, layer_color, sub_color)
                 : raw_src;
-            dst_data[idx] = BlendMath::BlendAt(dst_data[idx], src_col, src_mode, src_opacity, static_cast<uint32_t>(idx));
+            Color32 under = dst_data[idx];
+            const uint8_t base_alpha = under.a;
+            if (clipped_to_dst) {
+                under.a = kOpaqueAlpha;
+            }
+            Color32 merged = BlendMath::BlendAt(under, src_col, src_mode, src_opacity, static_cast<uint32_t>(idx));
+            if (clipped_to_dst) {
+                merged.a = base_alpha;
+            }
+            dst_data[idx] = merged;
             modified = true;
         }
     }

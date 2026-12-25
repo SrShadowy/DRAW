@@ -1423,6 +1423,16 @@ Achados pelo usuário desenhando.
 - **Mover pasta** (`core/layers/layer_arrangement`): ela pulava posições a mais (uma por camada de dentro) e largava o
   que estava em subpasta. O desfazer guarda a pilha inteira: devolve o lugar e a pasta, num passo só. Teste: `LayerDrop`.
 
+## Mesclar abaixo com recorte (2026-12-25)
+
+Achado pelo usuário: mesclar uma camada recortada na de baixo trazia de volta a tinta que o recorte escondia.
+- `BlendLayerTileDown` ignorava o recorte. Agora pinta como o compositor: sobre a base como se fosse opaca, com a
+  transparência dela no resultado. Na sala é a mesma função, no anfitrião.
+- O histórico guardava a posição no lugar do id: desfazer só funcionava quando os dois batiam, e refazer mexia nas
+  cópias guardadas. Agora guarda o id e devolve cópias.
+- Pasta (em cima ou embaixo) e Linework embaixo eram aceitos: a tinta sumia, ou a pasta soltava o que tinha dentro.
+  Agora são recusados. Testes: `LayerMerge` e `CoopLayerSession`.
+
 ## Desempenho e testes (dezembro de 2026)
 
 O que ficou em aberto está nas pendências do [`ROADMAP.md`](ROADMAP.md). Máquina: Ryzen 9 7900.

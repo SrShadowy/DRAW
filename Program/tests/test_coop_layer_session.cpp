@@ -199,9 +199,16 @@ int main(int argc, char* argv[]) {
     assert(host.OwnerOf(copy) == ana.client->LocalPeerId());
     assert(doc->FindLayerById(copy)->Grid().GetPixel(210, 210).a == 255);
     std::cout << "  copia com os pixels nos tres; dona = Ana" << std::endl;
+    // A copia vira recorte, com tinta fora da base (num ladrilho que a base nem tem): nao pode voltar.
+    Paint(*doc, copy, 200, 300, Color32(30, 30, 200, 255));
+    host.EndLocalStroke(0, copy, TilesOf(200, 300));
+    assert(GuestEdits(*ana.client, [&](Canvas& c) { c.FindLayerById(copy)->SetClippingGroup(true); }));
+    assert(WaitUntil([&]() { return doc->FindLayerById(copy)->IsClippingGroup() && Same(host, {&ana, &bia}); }));
     ana.client->RequestMergeDown(copy);
     assert(WaitUntil([&]() { return IdOf(*doc, "Ana 1 (cópia)") < 0 && Same(host, {&ana, &bia}); }));
-    std::cout << "  mesclada de volta: pixels e arvore iguais nos tres" << std::endl;
+    assert(ana.Doc().FindLayerById(ana1)->Grid().GetPixel(210, 210).a == 255);
+    assert(ana.Doc().FindLayerById(ana1)->Grid().GetPixel(210, 310).a == 0);
+    std::cout << "  mesclada de volta: pixels e arvore iguais nos tres, sem a tinta escondida" << std::endl;
     const int bia_rejections = bia.rejections;
     bia.client->RequestMergeDown(bia1);   // a de baixo nao e dela
     assert(WaitUntil([&]() { return bia.rejections > bia_rejections; }));
