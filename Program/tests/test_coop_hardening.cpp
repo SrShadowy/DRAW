@@ -548,6 +548,7 @@ static void SendHeavyBurst(bool says_bye) {
     constexpr int kFrames = 40;
     constexpr int kPointsPerFrame = 64;
     constexpr int32_t kSide = 2048;
+    constexpr qint64 kMaxTimesLocal = 10;   // o anfitrião pinta o mesmo traço, em fatias
     auto doc = std::make_shared<Canvas>(kSide, kSide, 300.0);
     auto expected = std::make_shared<Canvas>(kSide, kSide, 300.0);   // os mesmos pontos, sem rede
     const int32_t layer_id = doc->ActiveLayer()->Id();
@@ -568,6 +569,8 @@ static void SendHeavyBurst(bool says_bye) {
     peer.Send(MsgType::StrokeBegin, Encode(StrokeBeginMsg{1, layer_id, brush, Color32(200, 20, 20, 255)}));
     CoopAuthority local(*expected, RoomMode::Free);
     assert(!local.BeginRemoteStroke(1, StrokeBeginMsg{1, expected->ActiveLayer()->Id(), brush, Color32(200, 20, 20, 255)}));
+    QElapsedTimer local_time;
+    local_time.start();
     int x = 0;
     for (int f = 0; f < kFrames; ++f) {
         StrokePointsMsg points{1, {}};
@@ -578,6 +581,8 @@ static void SendHeavyBurst(bool says_bye) {
         (void)local.AddRemotePoints(1, points);
     }
     assert(local.EndRemoteStroke(1, 1));
+    // Prazo pela máquina: no servidor do GitHub, dividindo o processador, o traço passa de 20 s.
+    const int wait_ms = static_cast<int>(std::max<qint64>(kWaitMs, local_time.elapsed() * kMaxTimesLocal));
     StrokeEndMsg end;
     end.client_ref = 1;
     peer.Send(MsgType::StrokeEnd, Encode(end));
@@ -591,10 +596,10 @@ static void SendHeavyBurst(bool says_bye) {
     total.start();
     ticker.start(1);
     gap.start();
-    assert(WaitUntil([&]() { return done; }));
+    assert(WaitUntil([&]() { return done; }, wait_ms));
     ticker.stop();
     max_gap = std::max(max_gap, gap.elapsed());   // o relógio pode nem ter batido
-    std::cout << "  total=" << total.elapsed() << " ms, maior pausa do anfitriao=" << max_gap << " ms" << std::endl;
+    std::cout << "  prazo=" << wait_ms << " ms, total=" << total.elapsed() << " ms, maior pausa do anfitriao=" << max_gap << " ms" << std::endl;
     assert(max_gap < total.elapsed() / 4);
     assert(HashCanvas(*doc) == HashCanvas(*expected));
     if (says_bye) {
