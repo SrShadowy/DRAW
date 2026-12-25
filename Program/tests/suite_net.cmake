@@ -39,6 +39,8 @@ draw_suite_member(test_suite_net CoopLoopback CoopCommitDiff test_coop_commit_di
 draw_suite_member(test_suite_net CoopLoopback CoopConnectionLanes test_coop_connection_lanes.cpp)
 # Protocolo 10 — confirmação ao autor, ladrilho ultrapassado fora da fila, desfazer por diferença.
 draw_suite_member(test_suite_net CoopLoopback CoopQueue test_coop_queue.cpp)
+# O convidado diante de um anfitrião falso: rajada em fatias, conferências com teto, documento enorme.
+draw_suite_member(test_suite_net CoopLoopback CoopGuestGuard test_coop_guest_guard.cpp)
 # F52 — mesclar visíveis e achatar na sala: o Host faz, todos terminam iguais; sem permissão, recusa.
 draw_suite_member(test_suite_net CoopLoopback CoopMergeSession test_coop_merge_session.cpp)
 # F44d — o anfitrião muda o tamanho do canvas com a sala aberta.

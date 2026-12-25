@@ -96,6 +96,10 @@ void CoopHost::OnSnapshotSerialized(uint64_t key, uint64_t snapshot_id, std::sha
         Reject(peer, RejectReason::ProtocolError, "falha ao preparar o documento");
         return;
     }
+    if (data->size() > kMaxSnapshotBytes) {
+        Reject(peer, RejectReason::ProtocolError, "documento grande demais para a sala");
+        return;
+    }
     peer.snapshot->data = std::move(data);
     peer.snapshot->crc = crc;
     peer.snapshot->last_percent = 0;

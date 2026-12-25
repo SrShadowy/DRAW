@@ -124,6 +124,7 @@ private:
     void HandleRemoteStrokePoints(const Frame& frame);
     void HandleRemoteStrokeEnd(const Frame& frame);
     void HandleLayerChecksum(const Frame& frame);
+    [[nodiscard]] bool HasTimeForChecksum();
     // Diferenca entre a ultima arvore oficial (ou ja enviada) e o documento agora.
     [[nodiscard]] LayerEditRequestMsg PendingLayerEdits() const;
     [[nodiscard]] CanEditFn MyPermissions() const;
@@ -191,6 +192,8 @@ private:
     int last_rtt_ms_ = -1;
     int last_sync_ms_ = -1;
     size_t diff_resync_requests_ = 0;   // diagnostico: commits que não fecharam com o CRC
+    double checksum_debt_ms_ = 0.0;     // tempo gasto em conferências e ainda não pago
+    QElapsedTimer checksum_clock_;      // desde o último acerto da dívida
     size_t checksum_resync_requests_ = 0;   // diagnostico: camadas pedidas pela conferência periódica
     std::unordered_map<uint32_t, std::chrono::steady_clock::time_point> stroke_end_times_;
     std::shared_ptr<Canvas> document_;

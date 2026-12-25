@@ -53,7 +53,8 @@ inline constexpr size_t kMaxVersionBytes = 32;
 inline constexpr size_t kMaxReasonBytes = 128;
 inline constexpr size_t kNonceBytes = 16;
 inline constexpr size_t kAuthProofBytes = 32;            // SHA-256
-inline constexpr uint64_t kMaxSnapshotBytes = 1ull << 32;   // 4 GiB: teto de sanidade
+// Documento da sala como arquivo .draw. Quem entra guarda isto na memória antes de abrir.
+inline constexpr uint64_t kMaxSnapshotBytes = 1ull << 30;   // 1 GiB
 inline constexpr int kHandshakeTimeoutMs = 10000;   // desde a CONEXAO, nao desde o ultimo quadro
 inline constexpr int kPingIntervalMs = 5000;
 // Limite de cursores repassados por participante no Host (~60 Hz, acima dos ~30 Hz do cliente).
@@ -89,9 +90,13 @@ inline constexpr int kReconnectMaxMs = 4000;
 // Teto da fila de quadros ainda não confirmados (de cada lado, por conexão).
 inline constexpr size_t kMaxResendFrames = 65536;
 inline constexpr size_t kMaxResendBytes = 64u * 1024u * 1024u;
-// Quanto o anfitrião trata das mensagens de um participante antes de a janela dele respirar. Medido:
-// um traço pesado que chega de uma vez a travava por 1,7 s.
-inline constexpr int kHostReadSliceMs = 8;
+// Quanto se trata das mensagens da outra ponta antes de a janela respirar (anfitrião e convidado).
+// Medido: um traço pesado que chegava de uma vez travava a do anfitrião por 1,7 s.
+inline constexpr int kReadSliceMs = 8;
+// Conferência de camada no convidado: cada uma lê a camada inteira. O tempo gasto vira dívida, que
+// se paga com esta parcela do relógio; acima do teto, a conferência é ignorada (a próxima a repete).
+inline constexpr double kMaxChecksumDebtMs = 100.0;
+inline constexpr double kChecksumTimeShare = 0.1;
 // Quanto o anfitrião guarda à espera de um participante ler, além de duas folhas cheias. Medido:
 // um traço ocupa ~27 KB e a fila só guarda a última versão de cada ladrilho, então uma sala
 // normal em conexão lenta fica muito abaixo disto.

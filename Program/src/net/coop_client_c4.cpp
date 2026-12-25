@@ -5,9 +5,14 @@
 #include "coop_c4_messages.hpp"
 #include "coop_tiles.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace Draw::Coop {
+
+namespace {
+constexpr double kNanosPerMs = 1e6;
+}  // namespace
 
 bool CoopClient::IsSpectator() const {
     return replica_ && replica_->IsSpectator();
@@ -98,6 +103,15 @@ void CoopClient::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldT
     SendReliable(MsgType::DeltaSubmit, Encode(msg));
 }
 
+bool CoopClient::HasTimeForChecksum() {
+    if (checksum_clock_.isValid()) {
+        const double paid = static_cast<double>(checksum_clock_.nsecsElapsed()) / kNanosPerMs * kChecksumTimeShare;
+        checksum_debt_ms_ = std::max(0.0, checksum_debt_ms_ - paid);
+    }
+    checksum_clock_.start();
+    return checksum_debt_ms_ < kMaxChecksumDebtMs;
+}
+
 void CoopClient::HandleLayerChecksum(const Frame& frame) {
     const auto msg = DecodeLayerChecksum(frame.payload);
     const auto doc = Document();
@@ -112,7 +126,14 @@ void CoopClient::HandleLayerChecksum(const Frame& frame) {
     if (replica_->HasPendingOn(msg->layer_id)) {
         return;   // a camada daqui tem tinta que o Host ainda não contou: não dá para comparar
     }
-    if (ComputePlaneCrc32(*layer, msg->layer_id) != msg->crc32) {
+    if (!HasTimeForChecksum()) {
+        return;
+    }
+    QElapsedTimer spent;
+    spent.start();
+    const uint32_t crc = ComputePlaneCrc32(*layer, msg->layer_id);
+    checksum_debt_ms_ += static_cast<double>(spent.nsecsElapsed()) / kNanosPerMs;
+    if (crc != msg->crc32) {
         ++checksum_resync_requests_;
         conn_->Send(MsgType::ResyncRequest, Encode(ResyncRequestMsg{msg->layer_id, {}}));
     }

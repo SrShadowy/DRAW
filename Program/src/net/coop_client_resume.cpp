@@ -52,6 +52,7 @@ void CoopClient::OpenConnection() {
             OnLinkLost(had_session ? NetText::tr("A conexão com a sala caiu.") : NetText::tr("Não foi possível conectar à sala."));
         });
     conn_->SetUrgentPolicy(&IsUrgentFromGuest);
+    conn_->SetReadSlice(kReadSliceMs);
     connect(socket, &QTcpSocket::connected, this, &CoopClient::OnConnected);
     socket->connectToHost(config_.host, config_.port);
 }
