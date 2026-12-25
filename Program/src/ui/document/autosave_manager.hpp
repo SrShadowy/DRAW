@@ -96,8 +96,8 @@ private:
     std::vector<RecoveryDocument> active_snapshots_;
     // Acessado SOMENTE na thread da UI; o worker carrega o valor por copia no lambda.
     std::unordered_map<int, uint64_t> doc_epoch_;
-    // Um save por documento por vez: AtomicFileWriter usa <path>.tmp, entao dois jobs do MESMO
-    // doc_index colidiriam no arquivo temporario. O tick seguinte pega o estado mais recente.
+    // Um save por documento por vez: dois jobs do MESMO doc_index escreveriam o mesmo destino e o
+    // mais antigo poderia vencer. O tick seguinte pega o estado mais recente.
     std::unordered_set<int> docs_in_flight_;
     // Estado do documento no último snapshot agendado (CanvasChangeStamp). Sai daqui se o worker
     // falhar ou se o snapshot for removido, para o próximo tique gravar de novo.

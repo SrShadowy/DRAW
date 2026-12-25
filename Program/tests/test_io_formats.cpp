@@ -14,6 +14,7 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <cassert>
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -318,8 +319,45 @@ void TestAtomicFileAndLayoutStore(const QString& dir_path) {
     {
         AtomicFileWriter writer(target);
         assert(writer.IsOpen());
+        assert(writer.TempPath() != target + ".tmp");
         writer.Stream() << "VERSION_1";
         assert(IsOk(writer.Commit()));
+    }
+    {
+        AtomicFileWriter first(target + ".unique");
+        AtomicFileWriter second(target + ".unique");
+        assert(first.IsOpen() && second.IsOpen());
+        assert(first.TempPath() != second.TempPath());
+        assert(first.TempPath() != target + ".unique.tmp");
+        first.Abort();
+        second.Abort();
+    }
+    {
+        const std::string cleanup_dir = dir_path.toStdString() + "/atomic_cleanup";
+        std::filesystem::create_directories(cleanup_dir);
+        const std::string target_cleanup = cleanup_dir + "/desenho.draw";
+        const std::string stale = cleanup_dir + "/desenho.draw.0123456789abcdef.tmp";
+        const std::string fresh = cleanup_dir + "/desenho.draw.1111111111111111.tmp";
+        const std::string other = cleanup_dir + "/outro.draw.0123456789abcdef.tmp";
+        const std::string annotated = cleanup_dir + "/desenho.draw.anotacoes.tmp";
+        for (const std::string& path : {stale, fresh, other, annotated}) {
+            std::ofstream f(path, std::ios::binary);
+            f << "x";
+        }
+        const auto old_time =
+            std::filesystem::file_time_type::clock::now() - std::chrono::hours(48);
+        std::filesystem::last_write_time(stale, old_time);
+        std::filesystem::last_write_time(other, old_time);
+        std::filesystem::last_write_time(annotated, old_time);
+        {
+            AtomicFileWriter writer(target_cleanup);
+            assert(writer.IsOpen());
+            assert(!std::filesystem::exists(stale));
+            assert(std::filesystem::exists(fresh));
+            assert(std::filesystem::exists(other));
+            assert(std::filesystem::exists(annotated));
+            writer.Abort();
+        }
     }
     {
         AtomicFileWriter aborted(target);

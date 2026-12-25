@@ -93,7 +93,7 @@ bool AutosaveManager::SaveSnapshot(int doc_index, const QString& title,
                                    const QString& original_path, const Canvas& canvas) {
     // Guarda ANTES do snapshot: um tick pulado nao deve pagar nada.
     if (docs_in_flight_.count(doc_index) != 0) {
-        return false;   // worker anterior ainda usa o mesmo .tmp; este tick e ignorado
+        return false;   // worker anterior ainda grava o mesmo snapshot; este tick e ignorado
     }
 
     EnsureDirectoryExists();

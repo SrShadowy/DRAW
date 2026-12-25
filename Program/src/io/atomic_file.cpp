@@ -1,4 +1,7 @@
 #include "atomic_file.hpp"
+#include <chrono>
+#include <cstdio>
+#include <random>
 #include <system_error>
 #include <utility>
 
@@ -13,6 +16,78 @@
 namespace Draw {
 
 namespace {
+
+constexpr int kTempPathAttempts = 8;
+constexpr size_t kTempSuffixLength = 16;
+constexpr auto kTempFileMaxAge = std::chrono::hours(24);
+
+std::string RandomSuffix() {
+    std::random_device random;
+    char suffix[kTempSuffixLength + 1];
+    std::snprintf(suffix, sizeof(suffix), "%08x%08x",
+                  static_cast<unsigned>(random()), static_cast<unsigned>(random()));
+    return suffix;
+}
+
+bool IsOwnTempName(const std::string& name, const std::string& prefix) {
+    constexpr const char* kTmpSuffix = ".tmp";
+    const std::string suffix = kTmpSuffix;
+    if (name.size() != prefix.size() + kTempSuffixLength + suffix.size() ||
+        name.compare(0, prefix.size(), prefix) != 0 ||
+        name.compare(name.size() - suffix.size(), suffix.size(), suffix) != 0) {
+        return false;
+    }
+    for (size_t i = prefix.size(); i < prefix.size() + kTempSuffixLength; ++i) {
+        const char ch = name[i];
+        if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Apaga sobras antigas do mesmo destino; falha de varredura nunca impede o salvamento.
+void RemoveStaleTempFiles(const std::string& target_path) noexcept {
+    try {
+        const std::filesystem::path target(target_path);
+        std::filesystem::path dir = target.parent_path();
+        if (dir.empty()) {
+            dir = ".";
+        }
+        const std::string prefix = target.filename().string() + ".";
+        const auto now = std::filesystem::file_time_type::clock::now();
+
+        std::error_code ec;
+        std::filesystem::directory_iterator it(dir, ec);
+        const std::filesystem::directory_iterator end;
+        while (!ec && it != end) {
+            // O nome primeiro: descarta quase todos sem perguntar nada ao disco.
+            if (IsOwnTempName(it->path().filename().string(), prefix) &&
+                it->symlink_status(ec).type() == std::filesystem::file_type::regular) {
+                const auto write_time = it->last_write_time(ec);
+                if (!ec && now - write_time > kTempFileMaxAge) {
+                    std::filesystem::remove(it->path(), ec);
+                }
+            }
+            ec.clear();
+            it.increment(ec);
+        }
+    } catch (...) {
+        // Nome de arquivo que o Windows não converte, falta de memória: fica a sobra, mas salva.
+    }
+}
+
+// Nome imprevisível no mesmo diretório: um .tmp fixo pode ser adivinhado por outro processo.
+std::string MakeTempPath(const std::string& target_path) {
+    std::error_code ec;
+    for (int attempt = 0; attempt < kTempPathAttempts; ++attempt) {
+        const std::string candidate = target_path + "." + RandomSuffix() + ".tmp";
+        if (!std::filesystem::exists(candidate, ec)) {
+            return candidate;
+        }
+    }
+    return {};
+}
 
 void SyncPathToDisk(const std::string& path) noexcept {
 #if defined(_WIN32)
@@ -38,16 +113,13 @@ AtomicFileWriter::AtomicFileWriter(std::string target_path)
         return;
     }
 
-    temp_path_ = target_path_ + ".tmp";
-
-    std::error_code ec;
-    // Limpa qualquer arquivo temporário órfão de tentativas anteriores
-    if (std::filesystem::exists(temp_path_, ec)) {
-        std::filesystem::remove(temp_path_, ec);
-    }
+    RemoveStaleTempFiles(target_path_);
+    temp_path_ = MakeTempPath(target_path_);
 
     // Abre o arquivo temporário no mesmo diretório em modo binário truncado
-    stream_.open(temp_path_, std::ios::binary | std::ios::trunc);
+    if (!temp_path_.empty()) {
+        stream_.open(temp_path_, std::ios::binary | std::ios::trunc);
+    }
 }
 
 AtomicFileWriter::~AtomicFileWriter() {
