@@ -144,6 +144,8 @@ Status Canvas::MergeLayerDown(size_t index) noexcept {
     // (senão a de baixo esconderia também o que veio de cima).
     BakeLayerMask(*src_layer);
     BakeLayerMask(*dst_layer);
+    // A cor e a opacidade da de baixo são só dela: na camada que sobra, valeriam também para a de cima.
+    BakeLayerLook(*dst_layer);
     src_layer->Grid().ForEachTileConst([&](int32_t tx, int32_t ty, const Tile& tile) {
         BlendLayerTileDown(*src_layer, *dst_layer, width_, height_, tx, ty, tile);
     });

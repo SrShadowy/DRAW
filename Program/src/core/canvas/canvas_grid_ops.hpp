@@ -32,6 +32,11 @@ void BakeMaskTile(Tile& color, const Tile& mask) noexcept;
 // F25: grava a máscara inteira nos pixels da camada e a remove. Sem máscara, não faz nada.
 void BakeLayerMask(Layer& layer);
 
+// Grava nos pixels o que a cor e a opacidade da camada mostram: ela fica sem cor e em 100%.
+void BakeLayerLook(Layer& layer);
+// `layer` tem cor ou opacidade para BakeLayerLook gravar?
+[[nodiscard]] bool HasLookToBake(const Layer& layer) noexcept;
+
 void BlendLayerTileDown(const Layer& src_layer,
                         Layer& dst_layer,
                         int32_t canvas_w,

@@ -190,6 +190,41 @@ void TestMergeDownKeepsTheClip() {
     }
 }
 
+// O que a opacidade e a cor da camada de baixo mostravam vai para os pixels, e ela fica em 100%: a tinta
+// da de cima não desbota junto. O caso do usuário é 84% sobre 32%.
+void TestMergeDownBakesTheLook() {
+    std::cout << "[mesclar abaixo] opacidade e cor da de baixo entram nos pixels; sobra 100%\n";
+    for (const bool colored : {false, true}) {
+        for (const bool clipped : {false, true}) {
+            for (const BlendMode lower_mode : {BlendMode::Normal, BlendMode::Multiply}) {
+                Canvas canvas(kSize, kSize, 72);
+                HistoryManager history;
+                Layer* lower = canvas.GetLayer(0);
+                PaintBlock(*lower, 10, 10, Color32(90, 90, 90, 255));
+                lower->SetOpacity(0.32f);
+                lower->SetBlendMode(lower_mode);
+                lower->SetLayerColor(Color32(200, 30, 60, 255));
+                lower->SetLayerColorEnabled(colored);
+                Layer* upper = canvas.AddLayer("Traço").get();
+                PaintBlock(*upper, 30, 30, Color32(10, 10, 10, 255));
+                upper->SetOpacity(0.84f);
+                upper->SetClippingGroup(clipped);
+                const auto before = Screen(canvas);
+
+                MergeDownRecorded(canvas, history, 1);
+                const Layer& merged = *canvas.GetLayer(0);
+                assert(merged.Opacity() == 1.0f && !merged.HasLayerColor() && merged.Mode() == lower_mode);
+                assert(MaxDifference(Screen(canvas), before) <= 2);
+                const auto after = Screen(canvas);
+                history.Undo(canvas);
+                assert(Screen(canvas) == before && canvas.GetLayer(0)->Opacity() == 0.32f);
+                history.Redo(canvas);
+                assert(Screen(canvas) == after && canvas.GetLayer(0)->Opacity() == 1.0f);
+            }
+        }
+    }
+}
+
 // Duas recortadas na mesma base: juntas continuam uma recortada, sem perder a tinta escondida.
 void TestMergeDownBetweenClipped() {
     std::cout << "[mesclar abaixo] recortada sobre recortada continua recortada\n";
@@ -272,6 +307,7 @@ int main(int, char**) {
     TestNothingToMerge();
     TestLineworkBecomesPixels();
     TestMergeDownKeepsTheClip();
+    TestMergeDownBakesTheLook();
     TestMergeDownBetweenClipped();
     TestMergeDownUndoRedo();
     TestMergeDownRefusesFolders();

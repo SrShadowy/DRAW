@@ -10,6 +10,7 @@
 #include "src/ui/theme/theme_storage.hpp"
 #include "src/brush/brush_manager.hpp"
 #include "src/brush/brush_tip.hpp"
+#include "src/core/base/crash_log.hpp"
 #include "src/core/base/logger.hpp"
 #include "src/net/coop_protocol.hpp"
 #include "src/ui/common/ui_text.hpp"
@@ -58,6 +59,7 @@ int main(int argc, char *argv[])
     Draw::InstallSavedUiLanguage();
 
     Draw::QtLoggerBridge::Install();
+    Draw::InstallCrashLog(Draw::Logger::Instance().GetLogFilePath());
     Draw::BrushManager::SetConfigDirectory(
         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation).toStdString());
     Draw::BrushTip::SetImageFileLoader(&Draw::BrushTipFromImageFile);

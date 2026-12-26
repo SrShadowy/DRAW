@@ -3,6 +3,7 @@
 
 #include "coop_authority.hpp"
 
+#include "../core/canvas/canvas_grid_ops.hpp"
 #include "../core/tiles/sparse_grid.hpp"
 #include "../render/layer_merge.hpp"
 #include "../core/base/ui_text_mark.hpp"
@@ -60,18 +61,26 @@ std::optional<CommitResult> CoopAuthority::MergeDown(uint16_t peer, uint32_t cli
         return std::nullopt;
     }
     // Tiles que mudam na de baixo = onde a de cima tem conteudo, e onde a máscara da de baixo escondia
-    // (a mescla a une aos pixels).
+    // (a mescla a une aos pixels). Com cor ou opacidade na de baixo, que também vão para os pixels, todos.
     std::vector<std::pair<int32_t, int32_t>> tiles;
     upper->Grid().ForEachTileConst([&tiles](int32_t tx, int32_t ty, const Tile&) { tiles.emplace_back(tx, ty); });
     const int32_t lower_id = lower->Id();
     const bool lower_had_mask = lower->HasMask();
+    const bool bakes_look = HasLookToBake(*lower);
     std::vector<std::pair<int32_t, int32_t>> mask_tiles;
     std::as_const(*lower).MaskGrid().ForEachTileConst([&](int32_t tx, int32_t ty, const Tile&) {
         mask_tiles.emplace_back(tx, ty);
-        if (!upper->Grid().GetTile(tx, ty) && lower->Grid().GetTile(tx, ty)) {
+        if (!bakes_look && !upper->Grid().GetTile(tx, ty) && lower->Grid().GetTile(tx, ty)) {
             tiles.emplace_back(tx, ty);
         }
     });
+    if (bakes_look) {
+        lower->Grid().ForEachTileConst([&](int32_t tx, int32_t ty, const Tile&) {
+            if (!upper->Grid().GetTile(tx, ty)) {
+                tiles.emplace_back(tx, ty);
+            }
+        });
+    }
     const Layer* active = canvas_.ActiveLayer();
     const int active_id = (active && active->Id() != layer_id) ? active->Id() : lower_id;
     canvas_.MergeLayerDown(static_cast<size_t>(idx));

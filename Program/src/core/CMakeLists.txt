@@ -41,4 +41,12 @@ target_sources(draw_engine PRIVATE
     liquify/liquify_session_history.cpp
     liquify/liquify_session_after_gesture.cpp
     base/logger.cpp
+    base/crash_log.cpp
 )
+
+if (WIN32)
+    target_sources(draw_engine PRIVATE
+        base/crash_log_windows.cpp
+        base/crash_symbols_windows.cpp
+    )
+endif()

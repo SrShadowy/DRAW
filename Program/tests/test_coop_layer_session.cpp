@@ -200,14 +200,22 @@ int main(int argc, char* argv[]) {
     assert(doc->FindLayerById(copy)->Grid().GetPixel(210, 210).a == 255);
     std::cout << "  copia com os pixels nos tres; dona = Ana" << std::endl;
     // A copia vira recorte, com tinta fora da base (num ladrilho que a base nem tem): nao pode voltar.
-    Paint(*doc, copy, 200, 300, Color32(30, 30, 200, 255));
-    host.EndLocalStroke(0, copy, TilesOf(200, 300));
-    assert(GuestEdits(*ana.client, [&](Canvas& c) { c.FindLayerById(copy)->SetClippingGroup(true); }));
+    Paint(*doc, copy, 300, 300, Color32(30, 30, 200, 255));
+    host.EndLocalStroke(0, copy, TilesOf(300, 300));
+    // E a base, meio transparente, tem tinta num ladrilho que a copia nao tem: todos recebem os dois.
+    Paint(*doc, ana1, 10, 300, Color32(30, 160, 30, 255));
+    host.EndLocalStroke(0, ana1, TilesOf(10, 300));
+    assert(GuestEdits(*ana.client, [&](Canvas& c) {
+        c.FindLayerById(copy)->SetClippingGroup(true);
+        c.FindLayerById(ana1)->SetOpacity(0.5f);
+    }));
     assert(WaitUntil([&]() { return doc->FindLayerById(copy)->IsClippingGroup() && Same(host, {&ana, &bia}); }));
     ana.client->RequestMergeDown(copy);
     assert(WaitUntil([&]() { return IdOf(*doc, "Ana 1 (cópia)") < 0 && Same(host, {&ana, &bia}); }));
-    assert(ana.Doc().FindLayerById(ana1)->Grid().GetPixel(210, 210).a == 255);
-    assert(ana.Doc().FindLayerById(ana1)->Grid().GetPixel(210, 310).a == 0);
+    const Layer* merged = ana.Doc().FindLayerById(ana1);
+    assert(merged->Opacity() == 1.0f);   // os 50% foram para os pixels
+    assert(merged->Grid().GetPixel(210, 210).a == 128 && merged->Grid().GetPixel(20, 310).a == 128);
+    assert(merged->Grid().GetPixel(310, 310).a == 0);
     std::cout << "  mesclada de volta: pixels e arvore iguais nos tres, sem a tinta escondida" << std::endl;
     const int bia_rejections = bia.rejections;
     bia.client->RequestMergeDown(bia1);   // a de baixo nao e dela

@@ -29,7 +29,8 @@
   cada traço.
 - **Mesclar abaixo**: a camada recortada entra só onde a de baixo tem tinta; o que o recorte escondia não
   volta. Duas recortadas na mesma base viram uma recortada. Pasta (em cima ou embaixo) e Linework embaixo
-  não mesclam: nada acontece.
+  não mesclam: nada acontece. A camada que sobra fica em 100% e sem cor de camada: o que a opacidade e a cor
+  de cada uma mostravam vai para os pixels. O modo de mesclagem da de baixo continua.
 - **Mesclar visíveis** e **Achatar imagem** (menu Camadas): juntam o que aparece numa camada
   raster nova, no topo, com a mesma imagem de antes (modos de mesclagem, opacidade, recorte,
   máscaras e grupos entram; Linework vira pixels). Mesclar visíveis deixa as camadas ocultas onde

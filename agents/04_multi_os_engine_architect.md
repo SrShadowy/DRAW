@@ -10,5 +10,11 @@
   canvas, e a cópia de mouse que a caneta gera depois do tablet é ignorada; touchpad de notebook é
   mouse. No Windows a janela do canvas desliga o retorno visual e os gestos do Ink (pressionar e
   segurar, flicks). Diagnóstico de entrada: `DRAW_INPUT_LOG=1` → Ver Logs, tag `Entrada`.
+- **Queda do programa** (`core/base/crash_log`): o motivo vai para o `draw.log`, tag `Crash`: exceção não
+  tratada (falta de memória inclusive), abort e, no Windows, falha de acesso, com a pilha
+  já com os nomes das funções (tabela de símbolos do MinGW no próprio `.exe`; DLL do sistema e driver
+  saem só com o deslocamento), thread, registradores, memória e módulos carregados. Por isso o pacote
+  nunca passa por `strip --strip-all`. Log que para sem essa linha = processo encerrado por fora (driver, Gerenciador de Tarefas), corrupção de
+  memória pega pelo Windows ou pilha esgotada.
 
 Visão geral em [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).

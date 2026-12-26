@@ -1432,6 +1432,21 @@ Achado pelo usuário: mesclar uma camada recortada na de baixo trazia de volta a
   cópias guardadas. Agora guarda o id e devolve cópias.
 - Pasta (em cima ou embaixo) e Linework embaixo eram aceitos: a tinta sumia, ou a pasta soltava o que tinha dentro.
   Agora são recusados. Testes: `LayerMerge` e `CoopLayerSession`.
+- A opacidade e a cor da camada de baixo passavam a valer também para a de cima (84% sobre 32% virava tudo 32%).
+  `BakeLayerLook` as grava nos pixels antes, e a camada que sobra fica em 100%. Na sala, o anfitrião manda então
+  todos os ladrilhos da de baixo.
+
+## Motivo da queda no log (2026-12-26)
+
+Dois logs de Windows (RTX 5060) paravam no meio de um traço de 5000 px pela placa em folha 9999², sem dizer nada.
+- `InstallCrashLog` (`core/base/crash_log`) registra exceção não tratada, abort e, no Windows, falha de acesso, com
+  a pilha já com os nomes das funções, thread, registradores, memória e módulos. Grava direto no arquivo, sem o
+  `Logger`, do mais seguro para o mais arriscado. A queda segue o caminho de antes.
+- Os nomes vêm da tabela de símbolos que o MinGW deixa no `.exe` e nas DLLs do Qt (`crash_symbols_windows`).
+- Conferido no Wine com um executável de teste: acesso inválido (também em outra thread), `bad_alloc` (também dentro
+  de laço OpenMP) e abort. Teste: `CrashLog`.
+- **A causa das duas quedas segue em aberto.** 14 traços iguais na RX 9070 XT não caíram, e a memória parou em
+  ~1,7 GB. Suspeita: driver da NVIDIA; nesse caso o log pode continuar sem a linha.
 
 ## Desempenho e testes (dezembro de 2026)
 

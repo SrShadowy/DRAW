@@ -1,5 +1,6 @@
 #include "canvas_grid_ops.hpp"
 #include "../effects/blend_modes.hpp"
+#include <cmath>
 #include <limits>
 
 namespace Draw {
@@ -98,6 +99,36 @@ void BakeLayerMask(Layer& layer) {
     layer.EnableMask(false);
     layer.SetMaskPaintTarget(false);
     layer.BumpRevision();
+}
+
+bool HasLookToBake(const Layer& layer) noexcept {
+    return layer.HasLayerColor() || layer.Opacity() < 1.0f;
+}
+
+void BakeLayerLook(Layer& layer) {
+    if (!HasLookToBake(layer)) {
+        return;
+    }
+    const float opacity = layer.Opacity();
+    const bool has_layer_color = layer.HasLayerColor();
+    const Color32 layer_color = layer.LayerColor();
+    const Color32 sub_color = layer.SubColor();
+    layer.Grid().ForEachTile([&](int32_t, int32_t, Tile& tile) {
+        Color32* pixels = tile.Data();
+        for (size_t i = 0; i < Tile::PIXEL_COUNT; ++i) {
+            if (pixels[i].a == 0) {
+                continue;
+            }
+            if (has_layer_color) {
+                pixels[i] = ApplyLayerColor(pixels[i], layer_color, sub_color);
+            }
+            pixels[i].a = static_cast<uint8_t>(std::lround(static_cast<float>(pixels[i].a) * opacity));
+        }
+        tile.MarkDirty();
+    });
+    layer.Grid().PruneEmptyTiles();
+    layer.SetLayerColorEnabled(false);
+    layer.SetOpacity(1.0f);
 }
 
 void BlendLayerTileDown(const Layer& src_layer,

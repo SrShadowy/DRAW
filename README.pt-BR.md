@@ -303,7 +303,7 @@ acento abrem normalmente (Windows 10 1903 ou mais novo).
 
 ## 🧪 Testes
 
-A suíte tem 183 testes em 76 entradas do CTest (motor, rede e interface) e roda sem abrir janela:
+A suíte tem 189 testes em 77 entradas do CTest (motor, rede e interface) e roda sem abrir janela:
 
 ```bash
 QT_QPA_PLATFORM=offscreen ctest --test-dir build/Desktop_Debug
