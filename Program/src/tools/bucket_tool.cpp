@@ -165,14 +165,10 @@ RectI BucketTool::FillLasso(Canvas& canvas, const std::vector<Vec2>& lasso, Colo
         if (closes_gaps) {
             // A área vedada decide se cabe no laço; a devolvida até a linha só pinta o que está dentro
             // dele (a parte que entra pela abertura vedada, perto da borda do laço, fica de fora).
-            ForEachSealedRegion(source, sel, bounds, opts, space_color, seeds,
-                                [&](const FillMask& sealed_region, const FillMask& region) {
-                                    if (sealed_region.ContainedIn(inside)) {
-                                        FillMask clipped = region;
-                                        clipped.IntersectWith(inside);
-                                        paint.UnionWith(clipped);
-                                    }
-                                });
+            paint = CollectSealedRegions(
+                source, sel, bounds, opts, space_color, seeds,
+                [&inside](const FillMask& sealed_region) { return sealed_region.ContainedIn(inside); });
+            paint.IntersectWith(inside);
         }
         const RectI& box = seeds.SetBounds();
         for (int32_t y = box.y0; !closes_gaps && y < box.y1; ++y) {

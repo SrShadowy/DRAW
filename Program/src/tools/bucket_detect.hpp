@@ -42,12 +42,12 @@ struct FillBounds {
                                                       std::optional<Color32> fill_color);
 
 // F23e + F23d — laço com "Fechar formas abertas": veda UMA vez (metade de opts.gap_close_px) tudo o que é
-// da cor `target` em `bounds` e chama `on_region(vedada, devolvida)` para cada área vedada que toca um
-// pixel ligado de `seeds` (mesmo retângulo de `bounds`). `vedada` é a área com as aberturas fechadas;
-// `devolvida`, ela de volta até a linha, como o clique com fechar vãos.
-using SealedRegionFn = std::function<void(const FillMask& sealed_region, const FillMask& region)>;
-void ForEachSealedRegion(BucketDetectionSource& source, const Selection& sel, const FillBounds& bounds,
-                         const BucketSettings& opts, Color32 target, const FillMask& seeds,
-                         const SealedRegionFn& on_region);
+// da cor `target` em `bounds` e pergunta a `accept` por cada área vedada (com as aberturas fechadas) que
+// toca um pixel ligado de `seeds` (mesmo retângulo de `bounds`). Devolve as aceitas de volta até a
+// linha, como o clique com fechar vãos; juntas, porque devolver uma a uma pesa com muitas áreas.
+using SealedRegionFn = std::function<bool(const FillMask& sealed_region)>;
+[[nodiscard]] FillMask CollectSealedRegions(BucketDetectionSource& source, const Selection& sel,
+                                            const FillBounds& bounds, const BucketSettings& opts, Color32 target,
+                                            const FillMask& seeds, const SealedRegionFn& accept);
 
 } // namespace Draw

@@ -31,6 +31,13 @@ public:
     void Set(int32_t x, int32_t y) noexcept;
     // Liga [x0, x1] (inclusivo) na linha y, palavra a palavra.
     void SetSpan(int32_t x0, int32_t x1, int32_t y) noexcept;
+    // Desliga um pixel do retângulo (SetBounds() não encolhe).
+    void ResetInside(int32_t x, int32_t y) noexcept {
+        const size_t idx = Index(x, y);
+        bits_[idx / kWordBits] &= ~(uint64_t{1} << (idx % kWordBits));
+    }
+    // Desliga o que está ligado em `other`, que tem o mesmo retângulo.
+    void Subtract(const FillMask& other) noexcept;
     // Desliga [x0, x1] na linha y. SetBounds() não encolhe (continua cobrindo tudo que está ligado).
     void ClearSpan(int32_t x0, int32_t x1, int32_t y) noexcept;
     // Próximo trecho ligado da linha y em [from, limit): [run_x0, run_x1] inclusivo; false se não há.
@@ -78,8 +85,13 @@ private:
 // do que está desligado (o pixel desligado mais próximo sempre tem um vizinho ligado).
 [[nodiscard]] FillMask SealGaps(const FillMask& fillable, int32_t radius);
 
-// F23d: cresce `region` até `steps` px (vizinhança 3×3 por passo), andando só por pixels ligados em
-// `allowed` — não atravessa o que está desligado (a linha), ao contrário de MorphFillMask.
-[[nodiscard]] FillMask GrowWithin(const FillMask& region, const FillMask& allowed, int32_t steps);
+// F23d: devolve `region` (uma área de `sealed`) até a linha, andando só por pixels pintáveis (vizinhança
+// 4: não atravessa linha de 1 px na diagonal). As outras áreas vedadas crescem junto, no mesmo passo, e
+// cada pixel fica com quem chegou primeiro: as pontas finas são pintadas até o fim e, numa abertura,
+// a tinta para no meio. Anda até `reach` px: o de sempre é kReclaimReachPerRadius × raio da vedação.
+inline constexpr int32_t kReclaimReachPerRadius = 32;
+inline constexpr int32_t kReclaimWholeArea = 1 << 28;   // sem limite (cabe em contas com coordenadas)
+[[nodiscard]] FillMask ReclaimToLine(const FillMask& region, const FillMask& sealed, const FillMask& fillable,
+                                     int32_t reach);
 
 } // namespace Draw

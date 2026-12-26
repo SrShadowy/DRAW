@@ -59,6 +59,7 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 
 **Outros**
 - [ ] Reamostrador próprio no Ctrl+T, sem depender do Qt (F58, M)
+- [ ] Forma automática: aplicar e ajustar o tamanho sem soltar a caneta (F26b, M, depois da 0.2.27)
 - [ ] Forma automática (F26) com o canto limpo da ferramenta Formas (muda os pixels dela)
 - [ ] Atalhos fixos do canvas, como o Espaço, editáveis (F12)
 - [ ] Extras dos favoritos: ícone desenhado à mão e atalhos "Favorito 1..N" (F34)

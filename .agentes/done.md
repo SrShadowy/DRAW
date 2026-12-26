@@ -598,9 +598,21 @@ descrita abaixo.
 
 - **Laço: fechar formas abertas (2026-12-16).** Caixa "Fechar formas abertas", só no modo Laço
   (`BucketSettings::lasso_close_gaps`, no bit alto do byte do gesto; build anterior volta ao
-  Clique). `ForEachSealedRegion` (`tools/bucket_detect.cpp`) veda o pintável uma vez para o laço
+  Clique). `CollectSealedRegions` (`tools/bucket_detect.cpp`) veda o pintável uma vez para o laço
   inteiro. Desligada, o laço é o de antes. Testes 5 e 6 de `BucketGestures`. Não medido num laço
   grande (é um `SealGaps` sobre a caixa do laço).
+- **Fechar vãos não depende de onde se clica (2026-12-26).** Clicar perto da linha, ou num lugar mais
+  estreito que o vão, desistia de vedar e a tinta ia para a folha toda; as pontas finas ficavam sem
+  tinta e um pouco dela passava pela abertura. Agora o clique sobe para o meio do lugar
+  (`SealedStartFinder`), a vedação usa o maior raio que cabe ali, e a área volta até a linha
+  disputando os pixels com as vizinhas (`ReclaimToLine`), parando no meio da abertura. Vale para
+  balde, varinha e laço. Com "Fechar vãos" em 0, tudo igual. Testes 7 e 8 de `BucketReference`.
+  Num lugar mais estreito que o vão (mecha, ou a própria linha para trocar a cor), só contam como
+  vizinhas as áreas onde o vão inteiro cabe (`WideNeighbors`); senão a forma seria pintada em pedaços.
+  **Medido** (folha 6000² com 1156 círculos, `-O2`, antes → depois): clique num círculo, vão 8 e 32 px:
+  110 → 111 ms e 189 → 198 ms; clique no fundo: 194 → 187 ms e 204 → 364 ms; laço de 2950²:
+  185 → 152 ms e 254 → 210 ms.
+  **Limite:** passagem mais estreita que o vão dentro da própria forma ainda separa as duas partes.
 
 ## F24 — PSD: abrir e salvar (2026-12-14)
 

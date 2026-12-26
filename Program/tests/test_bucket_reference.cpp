@@ -262,6 +262,67 @@ void TestWandDefaultSource() {
     assert(!hidden_current.GetSelection().HasSelection());
 }
 
+void DrawLine(Canvas& canvas, double x0, double y0, double x1, double y1) {
+    constexpr int kSteps = 2000;
+    for (int i = 0; i <= kSteps; ++i) {
+        const int x = static_cast<int>(x0 + (x1 - x0) * i / kSteps);
+        const int y = static_cast<int>(y0 + (y1 - y0) * i / kSteps);
+        for (int j = 0; j < 9; ++j) {   // 3 px de grossura
+            canvas.ActiveLayer()->Grid().SetPixel(x + j % 3, y + j / 3, kInk);
+        }
+    }
+}
+
+// Fechar vãos não pode depender de onde se clica dentro da forma, nem deixar as pontas sem tinta.
+void TestGapClosingAnywhere() {
+    std::cout << "[Teste 7] Fechar vaos: qualquer clique dentro da forma pinta ela toda e nao vaza\n";
+    constexpr int kSide = 300;
+    Canvas canvas(kSide, kSide, 300.0);
+    DrawLine(canvas, 30, 260, 120, 260);
+    DrawLine(canvas, 135, 260, 230, 260);   // abertura de 12 px na base
+    DrawLine(canvas, 230, 260, 50, 30);     // ponta fina em cima
+    DrawLine(canvas, 50, 30, 30, 260);
+    BucketSettings options;
+    options.source = BucketSource::CurrentLayer;
+    options.gap_close_px = 16;
+
+    const FillMask whole = BucketTool::DetectRegion(canvas, 90, 200, options);
+    assert(whole.Get(90, 200) && !whole.Get(5, 5) && !whole.Get(128, 275));
+    assert(whole.Get(54, 45));   // a ponta, onde o disco do vão não cabe
+    int clicks = 0;
+    for (int y = 0; y < kSide; y += 3) {
+        for (int x = 0; x < kSide; x += 3) {
+            if (!whole.Get(x, y) || y >= 260) {
+                continue;
+            }
+            const FillMask region = BucketTool::DetectRegion(canvas, x, y, options);
+            assert(region.Get(x, y) && !region.Get(5, 5) && !region.Get(128, 275));
+            ++clicks;
+        }
+    }
+    assert(clicks > 1000);
+    const FillMask outside = BucketTool::DetectRegion(canvas, 128, 268, options);   // fora, na boca da abertura
+    assert(outside.Get(5, 5) && !outside.Get(90, 200));
+
+    std::cout << "[Teste 8] Fechar vaos num lugar mais estreito que o vao\n";
+    Canvas strip(kSide, kSide, 300.0);
+    DrawLine(strip, 30, 100, 140, 100);
+    DrawLine(strip, 150, 100, 270, 100);   // abertura de 7 px
+    DrawLine(strip, 30, 115, 270, 115);
+    DrawLine(strip, 30, 100, 30, 115);
+    DrawLine(strip, 270, 100, 270, 115);
+    for (const int gap : {16, kMaxBucketGapPx}) {
+        options.gap_close_px = gap;
+        for (const int x : {35, 90, 146, 260}) {
+            const FillMask region = BucketTool::DetectRegion(strip, x, 109, options);
+            assert(region.Get(40, 109) && region.Get(265, 109) && !region.Get(5, 5));
+        }
+        // Trocar a cor da linha com o vão ligado: a linha inteira, e só ela.
+        const FillMask line = BucketTool::DetectRegion(strip, 60, 101, options);
+        assert(line.Get(31, 110) && line.Get(271, 110) && line.Get(200, 116) && !line.Get(60, 109));
+    }
+}
+
 } // namespace
 
 int main(int, char**) {
@@ -271,6 +332,7 @@ int main(int, char**) {
     TestGapClosing();
     TestWand();
     TestWandDefaultSource();
+    TestGapClosingAnywhere();
     std::cout << "OK\n";
     return 0;
 }

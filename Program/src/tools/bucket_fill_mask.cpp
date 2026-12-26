@@ -57,6 +57,13 @@ void FillMask::ClearSpan(int32_t x0, int32_t x1, int32_t y) noexcept {
     }
 }
 
+void FillMask::Subtract(const FillMask& other) noexcept {
+    const size_t words = std::min(bits_.size(), other.bits_.size());
+    for (size_t i = 0; i < words; ++i) {
+        bits_[i] &= ~other.bits_[i];
+    }
+}
+
 size_t FillMask::FindBit(size_t idx, size_t end, bool value) const noexcept {
     while (idx < end) {
         uint64_t word = bits_[idx / kWordBits];
@@ -266,42 +273,71 @@ FillMask SealGaps(const FillMask& fillable, int32_t radius) {
     return sealed;
 }
 
-FillMask GrowWithin(const FillMask& region, const FillMask& allowed, int32_t steps) {
+FillMask ReclaimToLine(const FillMask& region, const FillMask& sealed, const FillMask& fillable, int32_t reach) {
     FillMask out = region;
-    if (steps <= 0 || region.IsEmpty()) {
+    if (reach <= 0 || region.IsEmpty()) {
         return out;
     }
-    // Frente inicial: pixels da região com vizinho (4) de fora. Basta: um pixel de fora vizinho só na
-    // diagonal também é vizinho (4) de um pixel da região que já está na frente.
-    std::vector<std::pair<int32_t, int32_t>> frontier;
-    const RectI& box = region.SetBounds();
+    FillMask unclaimed = fillable;
+    unclaimed.Subtract(sealed);
+    using Front = std::vector<std::pair<int32_t, int32_t>>;
+    constexpr std::pair<int32_t, int32_t> kSides[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    Front mine;
+    Front others;
+    // 1º passo: os pixels devolvíveis encostados numa área vedada. Área além do dobro do alcance não
+    // chega a disputar nada com esta.
+    const RectI extent = fillable.Extent();
+    const RectI& set = region.SetBounds();
+    const RectI box(std::max(extent.x0, set.x0 - 2 * reach), std::max(extent.y0, set.y0 - 2 * reach),
+                    std::min(extent.x1, set.x1 + 2 * reach), std::min(extent.y1, set.y1 + 2 * reach));
     for (int32_t y = box.y0; y < box.y1; ++y) {
         int32_t run_x0 = 0;
         int32_t run_x1 = 0;
-        for (int32_t x = box.x0; region.NextRun(y, x, box.x1, run_x0, run_x1); x = run_x1 + 1) {
+        for (int32_t x = box.x0; unclaimed.NextRun(y, x, box.x1, run_x0, run_x1); x = run_x1 + 1) {
             for (int32_t rx = run_x0; rx <= run_x1; ++rx) {
-                if (rx == run_x0 || rx == run_x1 || !region.Get(rx, y - 1) || !region.Get(rx, y + 1)) {
-                    frontier.emplace_back(rx, y);
+                bool near_mine = false;
+                bool near_other = false;
+                for (const auto& [dx, dy] : kSides) {
+                    if (sealed.Get(rx + dx, y + dy)) {
+                        (region.Get(rx + dx, y + dy) ? near_mine : near_other) = true;
+                    }
+                }
+                if (near_other) {
+                    others.emplace_back(rx, y);
+                } else if (near_mine) {
+                    mine.emplace_back(rx, y);
                 }
             }
         }
     }
-    std::vector<std::pair<int32_t, int32_t>> next;
-    for (int32_t step = 0; step < steps && !frontier.empty(); ++step) {
+    for (const auto& [x, y] : others) {
+        unclaimed.ResetInside(x, y);
+    }
+    for (const auto& [x, y] : mine) {
+        unclaimed.ResetInside(x, y);
+        out.Set(x, y);
+    }
+
+    Front next;
+    const auto advance = [&](Front& front, bool is_mine) {
         next.clear();
-        for (const auto& [x, y] : frontier) {
-            for (int32_t dy = -1; dy <= 1; ++dy) {
-                for (int32_t dx = -1; dx <= 1; ++dx) {
-                    const int32_t nx = x + dx;
-                    const int32_t ny = y + dy;
-                    if (allowed.Get(nx, ny) && !out.Get(nx, ny)) {
-                        out.Set(nx, ny);
-                        next.emplace_back(nx, ny);
-                    }
+        for (const auto& [x, y] : front) {
+            for (const auto& [dx, dy] : kSides) {
+                if (!unclaimed.Get(x + dx, y + dy)) {
+                    continue;
+                }
+                unclaimed.ResetInside(x + dx, y + dy);
+                next.emplace_back(x + dx, y + dy);
+                if (is_mine) {
+                    out.Set(x + dx, y + dy);
                 }
             }
         }
-        frontier.swap(next);
+        front.swap(next);
+    };
+    for (int32_t step = 1; step < reach && !mine.empty(); ++step) {
+        advance(others, false);   // empate: fica com a outra, a tinta não passa do meio da abertura
+        advance(mine, true);
     }
     return out;
 }

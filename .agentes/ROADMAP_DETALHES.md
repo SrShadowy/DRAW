@@ -131,6 +131,49 @@ testes) está em [`done.md`](done.md), "F25".
 
 ---
 
+## F26b — Forma automática ajustável sem soltar a caneta [PLANEJADA — depois da 0.2.27]
+
+Pedido do usuário em 2026-12-26. Continuação da F26 ([`done.md`](done.md), "F26").
+
+**Hoje:** segurar a caneta parada no fim do traço mostra só o nome da forma ("Círculo — solte para
+aplicar"). Ela é desenhada ao soltar, no tamanho em que foi riscada. Para outro tamanho, é preciso
+desfazer e riscar de novo, ou usar o Ctrl+T.
+
+**O que muda:**
+1. Riscar e segurar parado, como hoje.
+2. Reconheceu: a forma limpa aparece no lugar do risco, **com a caneta ainda encostada**.
+3. Mover a caneta ajusta a forma: esquerda e direita esticam a largura, cima e baixo a altura, na
+   diagonal as duas juntas. A forma cresce **a partir do centro**, que fica parado (decisão do
+   usuário, 2026-12-26). Na reta, a ponta solta segue a caneta (tamanho e ângulo).
+4. Soltar aplica. Soltar sem ter movido dá o mesmo resultado de hoje.
+
+**Decisões em aberto (do usuário):**
+- A reta também cresce pelo centro, ou o começo dela fica parado? Proposta: o começo parado, para a
+  ponta seguir a caneta.
+- Círculo e quadrado podem virar elipse e retângulo? Proposta: sim, esticar é livre, e Shift mantém
+  a proporção, como na ferramenta Formas.
+- Esc com a caneta encostada: proposta, desistir da forma e ficar com o traço à mão.
+
+**Cuidados:**
+- Durante o ajuste, só prévia leve (como a da ferramenta Formas, F54); o pincel de verdade pinta uma
+  vez, ao soltar. Redesenhar a cada movimento travaria com pincel pesado.
+- Depois de reconhecida a forma, os movimentos da caneta não podem entrar no traço à mão.
+- Tremor da mão parada não pode mexer na forma: ela só começa a esticar fora do raio de tremor que já
+  existe (`kHoldRadiusScreenPx`, medido na tela, não depende do zoom).
+- Hoje o timer só mostra o aviso e quem decide é o `timestamp` dos eventos (I8). Aqui a forma aparece
+  antes de soltar: rever essa regra sem que o mesmo traço gravado passe a dar outro resultado.
+- Desfazer continua em dois passos: o 1º Ctrl+Z devolve o traço à mão, o 2º o apaga.
+- Na sala, os outros recebem só o resultado, em ladrilhos, como hoje. Com simetria ou na máscara
+  continua sem forma automática.
+
+**Pronto quando:** soltar sem mover dá os mesmos pixels de hoje; cada tipo de forma estica nas quatro
+direções com a folha girada, espelhada e com zoom; e a prévia acompanha a caneta com o Óleo Real grande.
+
+Junto dela vale decidir o canto limpo da forma automática (item próprio no ROADMAP): os dois mexem
+no mesmo desenho.
+
+---
+
 ## F36 — Atalhos de conforto pedidos pelo vakim [EM ANDAMENTO — código entregue; faltam as conferências abaixo]
 
 Pedido do vakim em 2026-12-10, repassado pelo usuário. Só interface: não muda o motor de pincel
