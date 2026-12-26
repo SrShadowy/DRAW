@@ -208,7 +208,7 @@ void TestDrawIoSai2AndHeadlessRasterCodecs(const fs::path& tmp_dir) {
 } // namespace
 
 int main(int, char**) {
-    std::cout << "=== DRAW Studio: Suite Headless C++20 Puro (Zero Qt) ===" << std::endl;
+    std::cout << "=== DRAW: Suite Headless C++20 Puro (Zero Qt) ===" << std::endl;
     const fs::path tmp_dir = fs::temp_directory_path() / "draw_engine_headless_test";
     std::error_code ec;
     fs::remove_all(tmp_dir, ec);

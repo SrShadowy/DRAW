@@ -100,6 +100,8 @@ signals:
     // Emitido sempre que a camada ativa é (re)sincronizada: clique, RefreshList (undo, nova camada,
     // reordenar). Não recompõe nada; o receptor decide se o tipo mudou (ex.: paleta Linework).
     void activeLayerTypeChanged(LayerType type);
+    // Mesclar ou achatar não fez nada; `reason` diz por quê. Na sala, quem avisa é a recusa do Host.
+    void mergeRefused(const QString& reason);
 
 private slots:
     void OnLayerSelected(int row);

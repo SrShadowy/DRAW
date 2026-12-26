@@ -2,8 +2,27 @@
 #include "layer_panel_widget.hpp"
 #include "../../render/layer_merge.hpp"
 #include "../../core/base/ui_text_mark.hpp"
+#include "../common/ui_text.hpp"
 
 namespace Draw {
+
+namespace {
+
+// Por que Canvas::MergeLayerDown recusaria a camada `index` (as mesmas condições de lá).
+QString MergeDownRefusal(const Canvas& canvas, size_t index) {
+    if (index == 0) {
+        return UiText::tr("Não há camada abaixo para mesclar.");
+    }
+    if (canvas.GetLayer(index)->Type() == LayerType::Folder) {
+        return UiText::tr("Uma pasta não pode ser mesclada com a camada de baixo.");
+    }
+    if (canvas.GetLayer(index - 1)->Type() == LayerType::Folder) {
+        return UiText::tr("Não dá para mesclar: o item de baixo é uma pasta.");
+    }
+    return UiText::tr("Não dá para mesclar: a camada de baixo é Linework e guarda só os traços.");
+}
+
+} // namespace
 
 void LayerActionHandler::NewLayer(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, LayerType type) {
     Layer* active = canvas.ActiveLayer();
@@ -56,7 +75,11 @@ void LayerActionHandler::AddFolder(LayerPanelWidget& panel, Canvas& canvas, Hist
 
 void LayerActionHandler::MergeDown(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history) {
     const size_t idx = canvas.ActiveLayerIndex();
-    if (idx == 0 || idx >= canvas.LayerCount()) {
+    if (idx >= canvas.LayerCount()) {
+        return;
+    }
+    if (idx == 0) {
+        emit panel.mergeRefused(MergeDownRefusal(canvas, idx));
         return;
     }
 
@@ -70,6 +93,8 @@ void LayerActionHandler::MergeDown(LayerPanelWidget& panel, Canvas& canvas, Hist
         panel.SelectionState().SelectSingle(new_active ? new_active->Id() : 0);
         panel.RefreshList();
         emit panel.layerChanged();
+    } else {
+        emit panel.mergeRefused(MergeDownRefusal(canvas, idx));
     }
 }
 
@@ -81,6 +106,8 @@ void LayerActionHandler::MergeShown(LayerPanelWidget& panel, Canvas& canvas, His
         return;
     }
     if (!MergeLayers(canvas, history, flatten ? MergeScope::Flatten : MergeScope::Visible)) {
+        emit panel.mergeRefused(flatten ? UiText::tr("Nada para achatar: a imagem já é uma camada só, ou não há camada visível.")
+                                        : UiText::tr("Mesclar Visíveis precisa de pelo menos duas camadas visíveis."));
         return;
     }
     const Layer* merged = canvas.ActiveLayer();

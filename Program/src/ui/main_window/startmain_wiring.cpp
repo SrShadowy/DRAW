@@ -10,6 +10,7 @@
 #include "../color/color_palette_widget.hpp"
 #include "../color/recent_color_tracker.hpp"
 #include "../brush/brush_selection_source.hpp"
+#include "../canvas/canvas_busy_overlay.hpp"
 #include "../canvas/canvas_selection_handler.hpp"
 #include "../dialogs/selection_morph_dialog.hpp"
 #include "../common/ui_text.hpp"
@@ -17,6 +18,13 @@
 #include <QInputDialog>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QStatusBar>
+
+namespace {
+
+constexpr int kMergeRefusedNoticeMs = 5000;
+
+} // namespace
 
 void StartMain::ConnectUiActions() {
     ConnectCanvasAndBrushSignals();
@@ -137,6 +145,13 @@ void StartMain::ConnectCanvasAndBrushSignals() {
     });
 
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerChanged, canvas_widget_, &Draw::CanvasWidget::RecompositeAll);
+    connect(layer_panel_widget_, &Draw::LayerPanelWidget::mergeRefused, this, [this](const QString& reason) {
+        statusBar()->showMessage(reason, kMergeRefusedNoticeMs);
+        Draw::CanvasBusyOverlay* overlay = canvas_widget_->BusyOverlay();
+        if (overlay && overlay->ProgressPercent() < 0) {   // não cobre um progresso em andamento
+            overlay->ShowNotice(reason, Draw::BusyTone::Warning, kMergeRefusedNoticeMs);
+        }
+    });
     // F25: a máscara na tela acompanha a camada ativa e o alvo do pincel.
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::activeLayerTypeChanged, canvas_widget_,
             [this]() { Draw::CanvasMaskOverlay::OnTargetChanged(*canvas_widget_); });

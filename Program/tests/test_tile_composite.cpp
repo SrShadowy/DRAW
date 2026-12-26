@@ -20,7 +20,7 @@
 using namespace Draw;
 
 int main(int, char**) {
-    std::cout << "=== DRAW Studio: Teste de Ladrilhos, Clipping e Cache de Projeção ===" << std::endl;
+    std::cout << "=== DRAW: Teste de Ladrilhos, Clipping e Cache de Projeção ===" << std::endl;
 
     // Teste 1: Limpeza transparente de bordas excedentes em ladrilhos parciais
     {

@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 :: ============================================================================
-:: DRAW Studio: Build e Empacotamento para Windows (MSVC / Visual Studio 2022)
+:: DRAW: Build e Empacotamento para Windows (MSVC / Visual Studio 2022)
 ::
 :: Alternativa ao build_windows.ps1 quando voce quer o toolchain MSVC.
 :: Gera pacote PORTATIL em dist\DRAW-Windows-x64 + zip.

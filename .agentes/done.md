@@ -480,10 +480,17 @@ Pedido do usuário em 2026-12-09. Só interface e preferências: não muda pixel
   do código vão para `<config>/brushes_builtin` (mesmo formato; `io/brush_manager_disk.cpp`) e
   substituem o embutido na abertura; os intocados continuam vindo do código. "Voltar ao Pincel de
   Fábrica..." no menu da paleta desfaz. Teste: `BrushOrganization` [15].
+  **Ordem e exclusão (2026-12-26):** `<config>/palette_layout.json` (`io/brush_palette_layout.*`)
+  guarda a ordem de todos os pincéis, por id, e os de fábrica excluídos, que antes voltavam ao
+  reabrir. Pincel desconhecido do arquivo (versão nova) aparece depois do que o antecede no código.
+  "Trazer de Volta Pincéis de Fábrica Excluídos" no menu da paleta os põe no fim, como saem de
+  fábrica. Teste: `BrushOrganization` [16].
+- **Mesclagem recusada avisa (2026-12-26):** pasta, Linework embaixo, sem camada abaixo ou nada para
+  mesclar/achatar não faziam nada em silêncio. `LayerPanelWidget::mergeRefused` leva o motivo à barra
+  de status e ao aviso do canvas; na sala, a recusa do Host já avisava. Teste: `GroupGesturesUi` [8].
 - Testes: `BrushOrganization` [2]/[3]/[9]/[10]/[11] e `TestCellLabelLines`; `BrushFavorites` (13
   verificações). GoldenReplay sem regenerar.
-- Limites: o gesto real do `QDrag` não é automatizado (o teste manda o MIME e o drop); a ordem
-  dos presets **embutidos** não é gravada, e um embutido excluído volta ao reabrir; arrastar uma fixa para fora não faz nada. Extras que não entraram: no ROADMAP.
+- Limites: o gesto real do `QDrag` não é automatizado (o teste manda o MIME e o drop); arrastar uma fixa para fora não faz nada. Extras que não entraram: no ROADMAP.
 
 ## Desempenho e testes até a F20
 

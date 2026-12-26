@@ -1,5 +1,5 @@
 # ==============================================================================
-# DRAW Studio: Build e Empacotamento para Windows (x64)
+# DRAW: Build e Empacotamento para Windows (x64)
 #
 # Gera um pacote PORTATIL: o .zip roda em qualquer Windows x64, sem Qt instalado.
 #
@@ -311,7 +311,7 @@ function Complete-RuntimeClosure([string]$DistPath, [string[]]$SearchDirs, [stri
 # ==============================================================================
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host "  DRAW Studio: Build e Pacote Portatil Windows (x64)" -ForegroundColor Cyan
+Write-Host "  DRAW: Build e Pacote Portatil Windows (x64)" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
 Write-Step "[1/8] Resolvendo Qt, compilador e ferramentas..."
@@ -690,7 +690,7 @@ if ($Publish) {
         Write-Info "Release $tag ja existe; enviando/atualizando asset."
         $code = Invoke-Native -FilePath $gh.Source -Arguments @("release", "upload", $tag, $ZipPath, "--clobber")
     } else {
-        $notes = "DRAW Studio v$Version - pacote portatil Windows x64 (Qt $((Split-Path (Split-Path $QtRoot -Parent) -Leaf)) empacotado)."
+        $notes = "DRAW v$Version - pacote portatil Windows x64 (Qt $((Split-Path (Split-Path $QtRoot -Parent) -Leaf)) empacotado)."
         $code = Invoke-Native -FilePath $gh.Source -Arguments @(
             "release", "create", $tag, $ZipPath,
             "--title", "DRAW v$Version",

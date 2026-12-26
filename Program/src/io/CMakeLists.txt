@@ -38,6 +38,7 @@ target_sources(draw_engine PRIVATE
     brush_file.cpp
     brush_pack.cpp
     brush_manager_disk.cpp
+    brush_palette_layout.cpp
     brush_store.cpp
     brush_state_store.cpp
     brush_state_maintenance.cpp

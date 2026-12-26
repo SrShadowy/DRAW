@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Script de Build do AppImage Oficial do DRAW Studio (Linux x86-64)
+# Script de Build do AppImage Oficial do DRAW (Linux x86-64)
 # Gera 3 variantes: Padrão (x86-64 baseline), SSE4 (x86-64-v2) e AVX2 (x86-64-v3)
 # ==============================================================================
 set -euo pipefail
@@ -45,7 +45,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         -h|--help)
             echo "Uso: $0 [OPÇÕES]"
-            echo "Gera os 3 AppImages portáteis do DRAW Studio para Linux."
+            echo "Gera os 3 AppImages portáteis do DRAW para Linux."
             echo ""
             echo "Opções:"
             echo "  --all                 Gera os 3 AppImages (padrão, sse4, avx2) [PADRÃO]"
@@ -68,7 +68,7 @@ if [ ${#TARGETS[@]} -eq 0 ]; then
 fi
 
 echo "============================================================"
-echo "  DRAW Studio: Gerador de AppImages Multi-Arquitetura"
+echo "  DRAW: Gerador de AppImages Multi-Arquitetura"
 echo "  Alvos: ${TARGETS[*]}"
 echo "============================================================"
 

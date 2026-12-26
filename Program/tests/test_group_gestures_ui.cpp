@@ -3,6 +3,7 @@
 // um passo de desfazer por gesto e os mesmos pixels da transformação feita camada a camada.
 #include "../src/brush/brush_engine.hpp"
 #include "../src/render/renderer.hpp"
+#include "../src/ui/canvas/canvas_busy_overlay.hpp"
 #include "../src/ui/canvas/canvas_key_handler.hpp"
 #include "../src/ui/canvas/canvas_selection_handler.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
@@ -13,6 +14,8 @@
 #include <QApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QStatusBar>
+#include <QStringList>
 #include <QTemporaryDir>
 #include <cassert>
 #include <cstring>
@@ -398,6 +401,55 @@ void TestMergeMenuActions() {
     assert(canvas->LayerCount() == 3 && canvas->FindLayerById(hidden_id) != nullptr);
 }
 
+// Mesclar que não pode ser feito diz por quê, e o documento fica como estava.
+void TestRefusedMergeSaysWhy() {
+    std::cout << "[8] mesclagem recusada avisa o motivo (pasta, Linework, sem camada abaixo)..." << std::endl;
+    StartMain window;
+    window.show();
+    QApplication::processEvents();
+    const std::shared_ptr<Canvas> canvas = window.ActiveCanvas();
+    LayerPanelWidget& panel = *window.GetLayerPanelWidget();
+    CanvasBusyOverlay& overlay = *window.GetCanvasWidget()->BusyOverlay();
+    QStringList reasons;
+    QObject::connect(&panel, &LayerPanelWidget::mergeRefused, &panel, [&](const QString& reason) { reasons << reason; });
+
+    const auto refuse_at = [&](size_t index) {
+        canvas->SetActiveLayerIndex(index);
+        const int before = reasons.size();
+        const size_t layers = canvas->LayerCount();
+        const size_t steps = window.GetCanvasWidget()->History().UndoSteps();
+        panel.OnMergeDownClicked();
+        assert(reasons.size() == before + 1 && canvas->LayerCount() == layers);
+        assert(window.GetCanvasWidget()->History().UndoSteps() == steps);
+        assert(overlay.IsBusy() && overlay.Text() == reasons.back() && overlay.Tone() == BusyTone::Warning);
+        assert(window.statusBar()->currentMessage() == reasons.back());
+    };
+    refuse_at(0);                                                   // sem camada abaixo
+    panel.OnMergeVisibleClicked();                                  // uma camada só
+    panel.OnFlattenClicked();
+    assert(reasons.size() == 3 && canvas->LayerCount() == 1);
+
+    const auto add = [&](LayerType type) {
+        auto layer = std::make_shared<Layer>("Camada", type);
+        layer->SetId(canvas->NextLayerId());
+        canvas->InsertLayer(canvas->LayerCount(), layer);
+    };
+    add(LayerType::Folder);
+    refuse_at(1);                                                   // a própria pasta
+    add(LayerType::Raster);
+    refuse_at(2);                                                   // pasta embaixo
+    add(LayerType::VectorLinework);
+    add(LayerType::Raster);
+    refuse_at(4);                                                   // Linework embaixo
+    reasons.removeDuplicates();
+    assert(reasons.size() == 6);                                    // cada caso com o seu texto
+
+    add(LayerType::Raster);
+    canvas->SetActiveLayerIndex(5);
+    panel.OnMergeDownClicked();
+    assert(reasons.size() == 6 && canvas->LayerCount() == 5);       // a que pode, mescla sem aviso
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
@@ -416,6 +468,7 @@ int main(int argc, char* argv[]) {
     TestTransformGroupCancelRestores();
     TestPanelSelectionReachesCanvas();
     TestMergeMenuActions();
+    TestRefusedMergeSaysWhy();
     std::cout << "GroupGesturesUi: todos os testes passaram." << std::endl;
     return 0;
 }

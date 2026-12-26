@@ -12,7 +12,7 @@ using namespace Draw;
 namespace fs = std::filesystem;
 
 int main(int, char**) {
-    std::cout << "=== DRAW Studio: Suíte de Testes para Efeito Cor da Camada (CSP) ===" << std::endl;
+    std::cout << "=== DRAW: Suíte de Testes para Efeito Cor da Camada (CSP) ===" << std::endl;
 
     // 1. Teste de matemática do ApplyLayerColor
     {

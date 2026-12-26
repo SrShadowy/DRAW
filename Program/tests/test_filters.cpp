@@ -190,7 +190,7 @@ void TestFilterWithSelectionMask() {
 }
 
 int main(int, char**) {
-    std::cout << "=== DRAW Studio: Suíte de Testes de Filtros de Imagem ===" << std::endl;
+    std::cout << "=== DRAW: Suíte de Testes de Filtros de Imagem ===" << std::endl;
     TestBrightnessContrastMath();
     TestHueSaturationMath();
     TestGaussianBlurMath();

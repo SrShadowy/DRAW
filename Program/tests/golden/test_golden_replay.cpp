@@ -173,7 +173,7 @@ int main(int argc, char* argv[]) {
         BrushPaintMode::Smudge
     };
 
-    std::cout << "=== DRAW Studio: Suíte de Testes de Determinismo e Golden Replay ===" << std::endl;
+    std::cout << "=== DRAW: Suíte de Testes de Determinismo e Golden Replay ===" << std::endl;
 
     bool all_passed = true;
 

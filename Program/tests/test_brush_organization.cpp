@@ -5,6 +5,7 @@
 #include "../src/brush/brush_preset_json.hpp"
 #include "../src/brush/brush_tip.hpp"
 #include "../src/io/brush_file.hpp"
+#include "../src/io/brush_palette_layout.hpp"
 #include "../src/ui/brush/brush_cell_widget.hpp"
 #include "../src/ui/brush/brush_editor_dialog.hpp"
 #include "../src/ui/brush/brush_icon_factory.hpp"
@@ -41,12 +42,15 @@
 #include <QTimer>
 #include <algorithm>
 #include <cassert>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
 #include <vector>
 
 using namespace Draw;
+namespace fs = std::filesystem;
 
 namespace {
 
@@ -896,6 +900,48 @@ void TestEditedBuiltinSurvivesRestart() {
     assert(find(restored)->toolbar_shortcut.empty() && find(restored)->params.size == factory.params.size);
 }
 
+// Ordem e exclusão dos pincéis de fábrica sobrevivem a reabrir, e os excluídos podem voltar.
+void TestBuiltinOrderAndRemovalSurviveRestart() {
+    std::cout << "[16] pincéis de fábrica: ordem e exclusão continuam ao reabrir; dá para trazer de volta\n";
+    auto& manager = BrushManager::Instance();
+    const auto ids_of = [](const BrushManager& from) {
+        std::vector<std::string> ids;
+        for (const BrushPreset& preset : from.Presets()) {
+            ids.push_back(preset.id);
+        }
+        return ids;
+    };
+    const auto at = [&](const std::string& id) { return static_cast<std::size_t>(PresetIndex(id)); };
+
+    // Um de fábrica vai para antes de outro, e um terceiro para depois de um pincel do usuário.
+    assert(manager.MovePreset(at("builtin_oil_pigment"), at("builtin_oil"), true));
+    assert(manager.MovePreset(at("builtin_water"), at("user_reorder_a"), false));
+    assert(ids_of(BrushManager()) == ids_of(manager));
+
+    assert(manager.RemovedBuiltinCount() == 0);
+    assert(manager.RemovePreset(at("builtin_chain")));
+    const BrushManager without;
+    assert(ids_of(without) == ids_of(manager) && without.RemovedBuiltinCount() == 1);
+
+    // Pincel que a arrumação gravada não conhece (versão nova do programa): fica depois do anterior.
+    const fs::path layout = fs::path(BrushManager::ConfigDirectory()) / kPaletteLayoutFile;
+    std::vector<BrushPreset> newer = manager.Presets();
+    BrushPreset added = newer.front();
+    added.id = "builtin_futuro";
+    newer.insert(newer.begin() + 1, added);
+    ApplyPaletteLayout(BrushManager::ConfigDirectory(), newer);
+    assert(newer.size() == manager.PresetCount() + 1 && newer[1].id == "builtin_futuro");
+
+    manager.RestoreRemovedBuiltins();
+    assert(manager.RemovedBuiltinCount() == 0 && manager.Presets().back().id == "builtin_chain");
+    assert(ids_of(BrushManager()) == ids_of(manager));
+
+    // Arquivo estragado: todos aparecem, na ordem do código.
+    { std::ofstream(layout, std::ios::trunc) << "{nao e json"; }
+    const BrushManager broken;
+    assert(broken.PresetCount() == manager.PresetCount() && broken.Presets().front().id == "builtin_pen");
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -926,6 +972,7 @@ int main(int argc, char** argv) {
     TestPreviewStrip();
     TestFavoritesAndRecents();
     TestEditedBuiltinSurvivesRestart();
+    TestBuiltinOrderAndRemovalSurviveRestart();
 
     std::cout << "Organização de pincéis (tópico + tags): todos os testes passaram." << std::endl;
     return 0;

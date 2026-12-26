@@ -337,6 +337,8 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
                        ExportCustomBrushPackInteractive(this, own_gradients_ ? own_gradients_() : std::vector<GradientPreset>{});
                    });
 
+    AddRestoreRemovedAction(menu);
+
     QAction* show_preview = menu.addAction(UiText::tr("Mostrar Prévia do Pincel"), this, &BrushPaletteWidget::SetPreviewShown);
     show_preview->setCheckable(true);
     show_preview->setChecked(preview_shown_);

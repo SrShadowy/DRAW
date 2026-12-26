@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# DRAW Studio: build para Windows x64 A PARTIR DO LINUX (cross-compilation)
+# DRAW: build para Windows x64 A PARTIR DO LINUX (cross-compilation)
 #
 # Gera o mesmo tipo de pacote portatil do build_windows.ps1, sem precisar de um
 # Windows. Uso tipico (Arch: pacotes mingw-w64-gcc, cmake, ninja, curl, qt6-base;

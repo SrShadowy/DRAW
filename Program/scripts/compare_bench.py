@@ -2,7 +2,7 @@
 """
 compare_bench.py — Script de Comparação de Benchmarks e Detecção de Gargalos (F4b)
 
-Compara duas execuções de benchmark (antes/depois ou dois cenários) do DRAW Studio
+Compara duas execuções de benchmark (antes/depois ou dois cenários) do DRAW
 e produz uma tabela comparativa em Markdown com p50, p95, p99 e percentuais de variação.
 Responde automaticamente à pergunta: 'O gargalo é Dab ou Composite?'.
 
@@ -124,7 +124,7 @@ def generate_comparison_table(before: Dict[str, BenchRecord], after: Dict[str, B
     return "\n".join(lines)
 
 def main():
-    parser = argparse.ArgumentParser(description="Compara execuções de benchmark do DRAW Studio (F4b).")
+    parser = argparse.ArgumentParser(description="Compara execuções de benchmark do DRAW (F4b).")
     parser.add_argument("--bin", default="build/Desktop_Debug/DRAW", help="Caminho do binário DRAW")
     parser.add_argument("--run", choices=["small", "large", "huge", "opacity"], help="Executa um cenário de benchmark e exibe análise")
     parser.add_argument("files", nargs="*", help="Dois arquivos de log de benchmark para comparação")

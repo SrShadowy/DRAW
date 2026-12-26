@@ -4,6 +4,7 @@
 #include "../brush/brush_default_presets.hpp"
 #include "../brush/brush_preset_json.hpp"
 #include "../core/base/logger.hpp"
+#include "brush_palette_layout.hpp"
 #include "brush_store.hpp"
 
 #include <algorithm>
@@ -25,13 +26,18 @@ std::string EditedBuiltinDirectory(const std::string& config) {
     return (std::filesystem::path(config) / kEditedBuiltinStoreFolder).string();
 }
 
-// O embutido como sai de fábrica; nullptr = não existe embutido com este id.
-const BrushPreset* FactoryPreset(const std::string& id) {
+const std::vector<BrushPreset>& FactoryPresets() {
     static const std::vector<BrushPreset> factory = [] {
         std::vector<BrushPreset> presets;
         AppendDefaultBrushPresets(presets);
         return presets;
     }();
+    return factory;
+}
+
+// O embutido como sai de fábrica; nullptr = não existe embutido com este id.
+const BrushPreset* FactoryPreset(const std::string& id) {
+    const std::vector<BrushPreset>& factory = FactoryPresets();
     const auto it = std::find_if(factory.begin(), factory.end(),
                                  [&id](const BrushPreset& preset) { return preset.id == id; });
     return it != factory.end() ? &*it : nullptr;
@@ -75,7 +81,35 @@ void ApplyEditedBuiltins(const std::string& config, std::vector<BrushPreset>& pr
     }
 }
 
+std::vector<const BrushPreset*> RemovedBuiltins(const std::vector<BrushPreset>& presets) {
+    std::vector<const BrushPreset*> removed;
+    for (const BrushPreset& factory : FactoryPresets()) {
+        const bool present = std::any_of(presets.begin(), presets.end(), [&factory](const BrushPreset& preset) {
+            return preset.is_builtin && preset.id == factory.id;
+        });
+        if (!present) {
+            removed.push_back(&factory);
+        }
+    }
+    return removed;
+}
+
 } // namespace
+
+size_t BrushManager::RemovedBuiltinCount() const {
+    return RemovedBuiltins(presets_).size();
+}
+
+void BrushManager::RestoreRemovedBuiltins() {
+    const std::vector<const BrushPreset*> removed = RemovedBuiltins(presets_);
+    if (removed.empty()) {
+        return;
+    }
+    for (const BrushPreset* factory : removed) {
+        presets_.push_back(*factory);   // no fim: os índices em uso na interface não mudam
+    }
+    SaveToDisk();
+}
 
 bool BrushManager::IsEditedBuiltin(size_t index) const {
     return index < presets_.size() && DiffersFromFactory(presets_[index]);
@@ -103,6 +137,13 @@ void BrushManager::SaveToDisk(const std::string& file_path) const {
     if (!SaveBrushStore(store, presets_)) {
         LOG_WARN("BrushManager", "Falha ao salvar algum pincel em {}", store);
     }
+    std::vector<std::string> removed;
+    for (const BrushPreset* factory : RemovedBuiltins(presets_)) {
+        removed.push_back(factory->id);
+    }
+    if (!SavePaletteLayout(config, presets_, removed)) {
+        LOG_WARN("BrushManager", "Falha ao salvar a arrumação da paleta em {}", config);
+    }
 }
 
 void BrushManager::LoadFromDisk(const std::string& file_path) {
@@ -121,9 +162,10 @@ void BrushManager::LoadFromDisk(const std::string& file_path) {
         if (!LoadBrushPresetsJson(legacy, presets_)) {
             LOG_WARN("BrushManager", "Falha ao carregar presets de pincel de {}", legacy);
         }
-        return;
+    } else {
+        LoadBrushStore(BrushStoreDirectory(config), presets_);
     }
-    LoadBrushStore(BrushStoreDirectory(config), presets_);
+    ApplyPaletteLayout(config, presets_);
 }
 
 } // namespace Draw

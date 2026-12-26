@@ -19,13 +19,13 @@ BEGIN
     BEGIN
         BLOCK "041604B0"
         BEGIN
-            VALUE "CompanyName", "DRAW Studio"
-            VALUE "FileDescription", "DRAW Studio - estudio de pintura digital"
+            VALUE "CompanyName", "SrShadowy"
+            VALUE "FileDescription", "DRAW - Digital Raster Art Workstation"
             VALUE "FileVersion", "@PROJECT_VERSION@.0"
             VALUE "InternalName", "DRAW"
             VALUE "LegalCopyright", "Software livre, licenca GPL-3.0"
             VALUE "OriginalFilename", "DRAW.exe"
-            VALUE "ProductName", "DRAW Studio"
+            VALUE "ProductName", "DRAW"
             VALUE "ProductVersion", "@PROJECT_VERSION@"
         END
     END

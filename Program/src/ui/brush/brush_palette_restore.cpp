@@ -1,4 +1,4 @@
-// Pincel de fábrica alterado: "Voltar ao Pincel de Fábrica" no menu da paleta, e a atualização da
+// Pincéis de fábrica no menu da paleta: voltar um alterado e trazer os excluídos, e a atualização da
 // paleta depois que um preset muda. Separado para manter brush_palette_widget.cpp no teto.
 #include "brush_palette_widget.hpp"
 #include "brush_display_name.hpp"
@@ -16,6 +16,18 @@ void BrushPaletteWidget::AddRestoreBuiltinAction(QMenu& menu, int preset_idx) {
     }
     menu.addAction(UiText::tr("Voltar ao Pincel de Fábrica..."), this,
                    [this, preset_idx]() { RestoreBuiltinPreset(preset_idx); });
+}
+
+void BrushPaletteWidget::AddRestoreRemovedAction(QMenu& menu) {
+    const size_t removed = BrushManager::Instance().RemovedBuiltinCount();
+    if (removed == 0) {
+        return;
+    }
+    menu.addAction(UiText::tr("Trazer de Volta Pincéis de Fábrica Excluídos (%1)").arg(removed), this, [this]() {
+        BrushManager::Instance().RestoreRemovedBuiltins();
+        BuildToolGrid();
+        emit presetsChanged();
+    });
 }
 
 void BrushPaletteWidget::RestoreBuiltinPreset(int preset_idx) {

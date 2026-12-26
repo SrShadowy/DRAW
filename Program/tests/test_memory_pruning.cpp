@@ -422,7 +422,7 @@ void TestEraserSkipsAllocatedEmptyTile() {
 }
 
 int main() {
-    std::cout << "=== DRAW Studio: Suite de Testes F5a (Poda de Tiles e RSS) ===" << std::endl;
+    std::cout << "=== DRAW: Suite de Testes F5a (Poda de Tiles e RSS) ===" << std::endl;
     RegisterQtRasterCodec();
     TestEmpty8000CanvasAndRssAfterErase();
     TestSelectionClearAndCrop();

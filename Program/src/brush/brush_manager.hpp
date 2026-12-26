@@ -36,6 +36,9 @@ public:
     // io/brush_manager_disk.cpp, junto da gravação dos alterados.
     [[nodiscard]] bool IsEditedBuiltin(size_t index) const;
     bool RestoreBuiltin(size_t index);
+    // Pincéis de fábrica excluídos: continuam fora ao reabrir, até `RestoreRemovedBuiltins`.
+    [[nodiscard]] size_t RemovedBuiltinCount() const;
+    void RestoreRemovedBuiltins();
 
     // Sem caminho: o armazenamento por pincel (F21i, <config>/brushes, com migração do JSON antigo).
     // Com caminho: um JSON com todos os customizados (o formato de antes; testes e exportação).

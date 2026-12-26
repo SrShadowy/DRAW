@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=DRAW Studio
-GenericName=Digital Painting Studio
-Comment=High-performance digital painting studio with Paint Tool SAI stroke fidelity
+Name=DRAW
+GenericName=Digital Painting
+Comment=Digital Raster Art Workstation: digital painting with stroke stabilization
 Exec=DRAW %F
 Icon=draw
 Terminal=false

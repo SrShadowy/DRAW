@@ -64,7 +64,7 @@ int main(int argc, char *argv[])
         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation).toStdString());
     Draw::BrushTip::SetImageFileLoader(&Draw::BrushTipFromImageFile);
     Draw::RegisterQtRasterCodec();
-    LOG_INFO("App", "=== DRAW Studio v{} Inicializado ===", DRAW_APP_VERSION);
+    LOG_INFO("App", "=== DRAW v{} Inicializado ===", DRAW_APP_VERSION);
     LOG_INFO("App", "Sistema: {} | Qt Versão: {}",
              QSysInfo::prettyProductName().toStdString(),
              QT_VERSION_STR);
@@ -91,7 +91,7 @@ int main(int argc, char *argv[])
 
     const int result = a.exec();
 
-    LOG_INFO("App", "Encerrando DRAW Studio com código {}", result);
+    LOG_INFO("App", "Encerrando DRAW com código {}", result);
     Draw::Logger::Instance().Shutdown();
 
     return result;

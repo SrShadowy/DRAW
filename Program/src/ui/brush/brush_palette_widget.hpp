@@ -148,6 +148,7 @@ private:
     // brush_palette_restore.cpp: só aparece no pincel de fábrica que o usuário alterou.
     void AddRestoreBuiltinAction(QMenu& menu, int preset_idx);
     void RestoreBuiltinPreset(int preset_idx);
+    void AddRestoreRemovedAction(QMenu& menu);   // só com algum de fábrica excluído
     void ShowChangedPreset(int preset_idx, ToolCategory old_topic);
     void UpdateEmptyListText();
     void NotePresetUsed(const BrushPreset& preset);

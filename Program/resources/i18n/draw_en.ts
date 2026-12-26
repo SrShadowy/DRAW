@@ -5776,8 +5776,32 @@ Save as .psd anyway?</translation>
         <translation>waiting for a stroke</translation>
     </message>
     <message>
+        <source>Não há camada abaixo para mesclar.</source>
+        <translation>There is no layer below to merge into.</translation>
+    </message>
+    <message>
+        <source>Uma pasta não pode ser mesclada com a camada de baixo.</source>
+        <translation>A folder cannot be merged into the layer below.</translation>
+    </message>
+    <message>
+        <source>Não dá para mesclar: o item de baixo é uma pasta.</source>
+        <translation>Cannot merge: the item below is a folder.</translation>
+    </message>
+    <message>
+        <source>Não dá para mesclar: a camada de baixo é Linework e guarda só os traços.</source>
+        <translation>Cannot merge: the layer below is a Linework layer, which only stores strokes.</translation>
+    </message>
+    <message>
         <source>Grupo </source>
         <translation>Group </translation>
+    </message>
+    <message>
+        <source>Nada para achatar: a imagem já é uma camada só, ou não há camada visível.</source>
+        <translation>Nothing to flatten: the image is already a single layer, or no layer is visible.</translation>
+    </message>
+    <message>
+        <source>Mesclar Visíveis precisa de pelo menos duas camadas visíveis.</source>
+        <translation>Merge Visible needs at least two visible layers.</translation>
     </message>
     <message>
         <source>Recortar Seleção</source>
@@ -6373,6 +6397,10 @@ Invalid changes were ignored and the default theme was kept.</translation>
     <message>
         <source>Voltar ao Pincel de Fábrica...</source>
         <translation>Restore Default Brush...</translation>
+    </message>
+    <message>
+        <source>Trazer de Volta Pincéis de Fábrica Excluídos (%1)</source>
+        <translation>Bring Back Deleted Default Brushes (%1)</translation>
     </message>
     <message>
         <source>Voltar ao Pincel de Fábrica</source>
