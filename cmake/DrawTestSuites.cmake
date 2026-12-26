@@ -84,10 +84,13 @@ endfunction()
 # Segunda rodada de um teste do grupo com a vista do canvas pela placa de vídeo (F64a, BETA): a
 # entrada `<Nome>.Gpu` roda o MESMO teste com DRAW_GPU_VIEW=1. Serve para os testes que olham a
 # tela; sem OpenGL na máquina a vista cai no caminho de sempre e a rodada repete a primeira.
+# MALLOC_PERTURB_ (glibc; os outros sistemas ignoram) sobrescreve a memória liberada: usar a placa
+# depois de ela ter sido desmontada, ao fechar, derruba o teste em vez de passar por sorte.
 function(draw_suite_gpu_variant SUITE)
     foreach(name IN LISTS ARGN)
         add_test(NAME ${name}.Gpu COMMAND ${SUITE} ${name})
-        set_tests_properties(${name}.Gpu PROPERTIES RESOURCE_LOCK ${SUITE} ENVIRONMENT "DRAW_GPU_VIEW=1")
+        set_tests_properties(${name}.Gpu PROPERTIES RESOURCE_LOCK ${SUITE}
+                             ENVIRONMENT "DRAW_GPU_VIEW=1;MALLOC_PERTURB_=165")
     endforeach()
 endfunction()
 

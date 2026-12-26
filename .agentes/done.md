@@ -1448,6 +1448,13 @@ Dois logs de Windows (RTX 5060) paravam no meio de um traço de 5000 px pela pla
 - **A causa das duas quedas segue em aberto.** 14 traços iguais na RX 9070 XT não caíram, e a memória parou em
   ~1,7 GB. Suspeita: driver da NVIDIA; nesse caso o log pode continuar sem a linha.
 
+## Fechar com a vista pela placa (2026-12-26)
+
+Ao sair, o contexto da placa era apagado antes da vista, que ainda o usava para devolver as texturas (memória já
+liberada: passava por sorte). `GpuState` agora sai por `qAddPostRoutine`, registrada depois da do contexto, e as
+rotinas rodam da última para a primeira. As entradas `<Nome>.Gpu` rodam com `MALLOC_PERTURB_`, que derruba o teste
+nesse caso (`GpuView` caía no código antigo).
+
 ## Desempenho e testes (dezembro de 2026)
 
 O que ficou em aberto está nas pendências do [`ROADMAP.md`](ROADMAP.md). Máquina: Ryzen 9 7900.

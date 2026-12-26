@@ -58,12 +58,13 @@ struct Destination {
     QRect region;          // o trecho desenhado, com a linha 0 em cima
 };
 
-// Contexto, programa e texturas, um só para o processo (as janelas de canvas dividem). Filho do
-// QCoreApplication: morre antes da plataforma gráfica.
-class GpuState : public QObject {
+// Programa e texturas da vista, um só para o processo (as janelas de canvas dividem).
+class GpuState {
 public:
-    explicit GpuState(QObject* parent) : QObject(parent) {}
-    ~GpuState() override;
+    GpuState() = default;
+    ~GpuState();
+    GpuState(const GpuState&) = delete;
+    GpuState& operator=(const GpuState&) = delete;
 
     [[nodiscard]] bool Render(const Destination& to, const CanvasGpuView::TileCache& tiles, const Canvas& canvas,
                               const ViewState& view, QSize logical_size, const QTransform& sheet_to_window);
@@ -348,8 +349,14 @@ bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& til
 GpuState* State() {
     static GpuState* state = nullptr;
     if (!state && QCoreApplication::instance()) {
-        state = new GpuState(QCoreApplication::instance());
-        QObject::connect(state, &QObject::destroyed, [] { state = nullptr; });
+        // As rotinas de saída rodam da última registrada para a primeira. O contexto registra a dele
+        // ao nascer: pedido aqui, antes, ele ainda existe quando a vista devolve as texturas.
+        (void)Gpu::Context::Shared();
+        state = new GpuState();
+        qAddPostRoutine([]() {
+            delete state;
+            state = nullptr;
+        });
     }
     return state;
 }
