@@ -8,8 +8,10 @@ namespace Draw {
 
 // F21i — armazenamento dos pincéis: um .drawbrush por pincel em <config>/brushes, mais um arquivo
 // com a ordem da paleta. Cada pincel é gravado de forma atômica e só quando mudou; uma queda no
-// meio afeta no máximo um pincel. Os presets embutidos continuam no código (não são gravados).
+// meio afeta no máximo um pincel. Os presets embutidos continuam no código; só os que o usuário
+// alterou vão para o disco, numa pasta à parte com o mesmo formato (BrushManager::SaveToDisk).
 inline constexpr char kBrushStoreFolder[] = "brushes";
+inline constexpr char kEditedBuiltinStoreFolder[] = "brushes_builtin";
 inline constexpr char kBrushStoreOrderFile[] = "palette_order.json";
 inline constexpr char kBrushFileExtension[] = ".drawbrush";
 inline constexpr char kLegacyBrushJsonFile[] = "draw_brushes.json";
@@ -38,6 +40,9 @@ struct BrushStoreReport {
 // ilegível é lido do .bak; sem cura, vira .corrupt (não some na próxima gravação).
 void LoadBrushStore(const std::string& store_dir, std::vector<BrushPreset>& out_presets,
                     BrushStoreReport* report = nullptr);
+
+// Mesmo conteúdo gravável (META, ícone e máscaras).
+[[nodiscard]] bool SameBrushContent(const BrushPreset& a, const BrushPreset& b);
 
 enum class BrushStoreMigration { NotNeeded, Migrated, Failed };
 

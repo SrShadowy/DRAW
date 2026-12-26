@@ -32,6 +32,11 @@ public:
     // escolhe o lado. Índices são posições de exibição, não identidade (I1 continua no `id`).
     bool MovePreset(size_t from, size_t to, bool before);
 
+    // Pincel embutido que o usuário alterou; `Restore` volta ao de fábrica e grava. Definidos em
+    // io/brush_manager_disk.cpp, junto da gravação dos alterados.
+    [[nodiscard]] bool IsEditedBuiltin(size_t index) const;
+    bool RestoreBuiltin(size_t index);
+
     // Sem caminho: o armazenamento por pincel (F21i, <config>/brushes, com migração do JSON antigo).
     // Com caminho: um JSON com todos os customizados (o formato de antes; testes e exportação).
     // Definidos em io/brush_manager_disk.cpp (a seta é io -> brush, nunca o contrário).

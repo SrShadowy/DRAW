@@ -845,6 +845,57 @@ void TestFavoritesAndRecents() {
     assert(palette->ShownList() == List::Recent && shown().front() == oil);
 }
 
+// O que se muda num pincel de fábrica (ícone importado, atalho, tags) sobrevive a fechar o programa.
+void TestEditedBuiltinSurvivesRestart() {
+    std::cout << "[15] pincel de fábrica alterado volta igual ao reabrir, e dá para voltar ao de fábrica\n";
+    auto& manager = BrushManager::Instance();
+    const auto index = static_cast<std::size_t>(PresetIndex("builtin_oil_pigment"));
+    const BrushPreset factory = *manager.GetPreset(index);
+    assert(factory.is_builtin && !manager.IsEditedBuiltin(index));
+
+    QImage drawn(16, 16, QImage::Format_ARGB32);
+    drawn.fill(Qt::red);
+    QByteArray png;
+    QBuffer buffer(&png);
+    buffer.open(QIODevice::WriteOnly);
+    assert(drawn.save(&buffer, "PNG"));
+    BrushPreset edited = factory;
+    edited.icon_image.assign(png.begin(), png.end());
+    edited.icon_key.clear();
+    edited.toolbar_shortcut = "Ctrl+Alt+9";
+    edited.tags = {"meu"};
+    edited.params.size = factory.params.size + 5;
+    assert(manager.UpdatePreset(index, edited));
+
+    const auto find = [](const BrushManager& from) {
+        const BrushPreset* found = nullptr;
+        for (const BrushPreset& preset : from.Presets()) {
+            if (preset.id == "builtin_oil_pigment") {
+                assert(!found);   // altera o de fábrica, não cria uma cópia
+                found = &preset;
+            }
+        }
+        assert(found);
+        return found;
+    };
+    const BrushManager reopened;   // como ao abrir o programa: vem do disco
+    const BrushPreset* back = find(reopened);
+    assert(back->is_builtin && back->icon_image == edited.icon_image);
+    assert(back->toolbar_shortcut == "Ctrl+Alt+9" && back->tags == edited.tags);
+    assert(back->params.size == edited.params.size);
+    std::size_t changed = 0;
+    for (std::size_t i = 0; i < reopened.PresetCount(); ++i) {
+        changed += reopened.IsEditedBuiltin(i) && reopened.Presets()[i].id == edited.id ? 1 : 0;
+    }
+    assert(changed == 1);
+
+    assert(manager.RestoreBuiltin(index) && !manager.IsEditedBuiltin(index));
+    assert(!manager.RestoreBuiltin(index));   // já é o de fábrica
+    const BrushManager restored;
+    assert(find(restored)->icon_image == factory.icon_image);
+    assert(find(restored)->toolbar_shortcut.empty() && find(restored)->params.size == factory.params.size);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -874,6 +925,7 @@ int main(int argc, char** argv) {
     TestCellsAreReused();
     TestPreviewStrip();
     TestFavoritesAndRecents();
+    TestEditedBuiltinSurvivesRestart();
 
     std::cout << "Organização de pincéis (tópico + tags): todos os testes passaram." << std::endl;
     return 0;

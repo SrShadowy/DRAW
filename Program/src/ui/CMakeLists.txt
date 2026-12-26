@@ -114,6 +114,7 @@ target_sources(draw_ui PRIVATE
     brush/brush_palette_grid.cpp
     brush/brush_palette_preview.cpp
     brush/brush_palette_lists.cpp
+    brush/brush_palette_restore.cpp
     brush/brush_palette_drag.cpp
     brush/brush_export.cpp
     brush/brush_palette_names.cpp

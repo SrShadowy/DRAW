@@ -145,6 +145,10 @@ private:
     [[nodiscard]] std::vector<int> ListedPresets() const;
     void LeaveList();                               // volta aos pincéis da sub-ferramenta
     void AddFavoriteAction(QMenu& menu, const BrushPreset& preset);
+    // brush_palette_restore.cpp: só aparece no pincel de fábrica que o usuário alterou.
+    void AddRestoreBuiltinAction(QMenu& menu, int preset_idx);
+    void RestoreBuiltinPreset(int preset_idx);
+    void ShowChangedPreset(int preset_idx, ToolCategory old_topic);
     void UpdateEmptyListText();
     void NotePresetUsed(const BrushPreset& preset);
 

@@ -475,11 +475,15 @@ Pedido do usuário em 2026-12-09. Só interface e preferências: não muda pixel
   (`ui/brush/brush_shortcuts`), usada pelo editor, pelas Preferências, pela importação e pela barra;
   em conflito que já existe, a tecla fica com o programa e a dica do pincel avisa. Testes:
   `BrushFavorites` [14] e `ShortcutsUi` [4].
+- **Pincel de fábrica alterado (2026-12-26):** o que se mudava num embutido (ícone, atalho, tags,
+  tópico, ajustes) sumia ao fechar, porque o armazenamento pula `is_builtin`. Agora os que diferem
+  do código vão para `<config>/brushes_builtin` (mesmo formato; `io/brush_manager_disk.cpp`) e
+  substituem o embutido na abertura; os intocados continuam vindo do código. "Voltar ao Pincel de
+  Fábrica..." no menu da paleta desfaz. Teste: `BrushOrganization` [15].
 - Testes: `BrushOrganization` [2]/[3]/[9]/[10]/[11] e `TestCellLabelLines`; `BrushFavorites` (13
   verificações). GoldenReplay sem regenerar.
-- Limites: o gesto real do `QDrag` não é automatizado (o teste manda o MIME e o drop); presets
-  **embutidos** não são gravados em disco, então trocar o tópico de um embutido vale só na sessão;
-  arrastar uma fixa para fora não faz nada. Extras que não entraram: no ROADMAP.
+- Limites: o gesto real do `QDrag` não é automatizado (o teste manda o MIME e o drop); a ordem
+  dos presets **embutidos** não é gravada, e um embutido excluído volta ao reabrir; arrastar uma fixa para fora não faz nada. Extras que não entraram: no ROADMAP.
 
 ## Desempenho e testes até a F20
 

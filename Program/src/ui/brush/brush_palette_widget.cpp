@@ -321,12 +321,7 @@ void BrushPaletteWidget::OpenPresetEditor(int preset_idx) {
         return;
     }
     BrushManager::Instance().UpdatePreset(static_cast<size_t>(preset_idx), edited);
-    if (active_preset_idx_ == preset_idx && edited.tool_category != old_topic) {
-        SelectPreset(preset_idx);   // mudou de sub-ferramenta: segue o novo tópico
-    } else {
-        BuildToolGrid();
-        emit brushPresetModified(edited);
-    }
+    ShowChangedPreset(preset_idx, old_topic);
 }
 
 void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int preset_idx) {
@@ -352,6 +347,7 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
             menu.addSeparator();
             menu.addAction(UiText::tr("Configurações do Pincel..."), this,
                            [this, preset_idx]() { OpenPresetEditor(preset_idx); });
+            AddRestoreBuiltinAction(menu, preset_idx);
 
             menu.addAction(UiText::tr("Duplicar Pincel"), this, [this, preset_idx]() {
                 const size_t new_idx =

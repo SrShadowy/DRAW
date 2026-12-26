@@ -286,6 +286,10 @@ std::string BrushStoreDirectory(const std::string& config_dir) {
     return (fs::path(config_dir) / kBrushStoreFolder).string();
 }
 
+bool SameBrushContent(const BrushPreset& a, const BrushPreset& b) {
+    return ComputePresetContentHash(a) == ComputePresetContentHash(b);
+}
+
 bool HasBrushStore(const std::string& store_dir) {
     std::error_code ec;
     return fs::exists(fs::path(store_dir) / kBrushStoreOrderFile, ec);

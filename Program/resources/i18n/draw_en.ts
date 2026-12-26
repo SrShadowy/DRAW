@@ -6370,6 +6370,18 @@ Invalid changes were ignored and the default theme was kept.</translation>
         <comment>camada</comment>
         <translation>Clipping</translation>
     </message>
+    <message>
+        <source>Voltar ao Pincel de Fábrica...</source>
+        <translation>Restore Default Brush...</translation>
+    </message>
+    <message>
+        <source>Voltar ao Pincel de Fábrica</source>
+        <translation>Restore Default Brush</translation>
+    </message>
+    <message>
+        <source>Desfazer tudo o que você mudou em &quot;%1&quot; (ajustes, ícone, tags e atalho)?</source>
+        <translation>Undo everything you changed in &quot;%1&quot; (settings, icon, tags and shortcut)?</translation>
+    </message>
 </context>
 <context>
     <name>FloatingCanvasHost</name>
