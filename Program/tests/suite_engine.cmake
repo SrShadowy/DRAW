@@ -96,6 +96,8 @@ draw_suite_member(test_suite_engine FileReaders BackgroundSave test_background_s
 # --- Queda do programa ---
 # O motivo da queda vai para o log. Processo próprio: o teste se chama de novo e cai de propósito.
 draw_suite_test(test_suite_engine CrashLog test_crash_log.cpp)
+# Processo próprio: abre e fecha o Logger do programa inteiro.
+draw_suite_test(test_suite_engine LogRotation test_log_rotation.cpp)
 
 # --- BrushEditorEngine ---
 # Editor de pincel, motor dos blocos (cada um leva centésimos de segundo; uma entrada só no CTest):

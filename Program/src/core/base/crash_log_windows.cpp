@@ -1,9 +1,11 @@
 // O registro de queda no Windows: exceções do sistema, pilha com nomes, registradores, memória e módulos.
 #include "crash_report.hpp"
 #include "crash_symbols_windows.hpp"
+#include "logger.hpp"
 
 #include <algorithm>
 #include <cstdint>
+#include <string>
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -17,13 +19,23 @@ namespace {
 
 constexpr double kBytesPerMegabyte = 1024.0 * 1024.0;
 constexpr DWORD kMaxStackFrames = 62;
+constexpr int kMaxSavedValues = 3;
 constexpr DWORD kMaxModules = 512;
 constexpr DWORD kModulePathChars = 512;
 constexpr int kMaxNameChars = 400;            // nome de template pode ter milhares de letras
+constexpr DWORD kHeapCorruptionCode = 0xC0000374;
+// Pilha guardada para o aviso ser chamado quando a queda foi justamente por falta dela.
+constexpr ULONG kReservedStackBytes = 64 * 1024;
+constexpr SIZE_T kReportThreadStackBytes = 256 * 1024;
+constexpr DWORD kLongestReportMs = 10'000;
 constexpr DWORD kGccThrowCode = 0x20474343;   // "throw" do GCC visto como exceção do Windows
 
 LPTOP_LEVEL_EXCEPTION_FILTER previous_filter = nullptr;
 DWORD main_thread = 0;
+DWORD crashed_thread = 0;
+EXCEPTION_POINTERS* pending_report = nullptr;   // para a thread de prontidão
+HANDLE report_wanted = nullptr;
+HANDLE report_done = nullptr;
 wchar_t module_path[kModulePathChars];
 uintptr_t stack_frames[kMaxStackFrames];
 HMODULE modules[kMaxModules];
@@ -75,6 +87,7 @@ const char* ExceptionName(DWORD code) noexcept {
         case EXCEPTION_STACK_OVERFLOW: return "pilha esgotada";
         case EXCEPTION_ILLEGAL_INSTRUCTION: return "instrução que o processador não tem";
         case EXCEPTION_INT_DIVIDE_BY_ZERO: return "divisão por zero";
+        case kHeapCorruptionCode: return "memória corrompida (o heap do Windows detectou)";
         case EXCEPTION_BREAKPOINT: return "ponto de parada";
         default: return "exceção do Windows";
     }
@@ -106,9 +119,16 @@ DWORD WalkStack() noexcept {
             RtlVirtualUnwind(UNW_FLAG_NHANDLER, image_base, context.Rip, function, &context, &handler_data,
                              &frame, nullptr);
         } else {
-            // Função sem quadro, ou chamada de um ponteiro inválido: a volta está no topo da pilha.
-            context.Rip = *reinterpret_cast<const DWORD64*>(context.Rsp);
-            context.Rsp += sizeof(DWORD64);
+            // Função sem quadro, ou chamada de um ponteiro inválido: a volta está no topo da pilha. A
+            // rotina do MinGW que reserva pilha (onde ela se esgota) guarda dois valores antes dela.
+            const auto* top = reinterpret_cast<const DWORD64*>(context.Rsp);
+            int skipped = 0;
+            while (skipped < kMaxSavedValues && Locate(top[skipped]).name == nullptr) {
+                ++skipped;
+            }
+            skipped = skipped == kMaxSavedValues ? 0 : skipped;
+            context.Rip = top[skipped];
+            context.Rsp += (skipped + 1) * sizeof(DWORD64);
         }
         if (context.Rsp <= stack_before) {
             break;   // subir a pilha só aumenta o endereço: o contrário é sinal de que está estragada
@@ -140,7 +160,7 @@ void WriteRegisters() noexcept {}
 #endif
 
 void WriteThreadAndMemory() noexcept {
-    const DWORD thread = GetCurrentThreadId();
+    const DWORD thread = crashed_thread != 0 ? crashed_thread : GetCurrentThreadId();
     Append("  thread: %lu (%s)\n", thread, thread == main_thread ? "a da interface" : "de segundo plano");
     MEMORYSTATUSEX memory{};
     memory.dwLength = sizeof(memory);
@@ -201,7 +221,7 @@ void WriteModules() noexcept {
     }
 }
 
-LONG WINAPI OnUnhandledException(EXCEPTION_POINTERS* info) {
+void Report(EXCEPTION_POINTERS* info) noexcept {
     const EXCEPTION_RECORD& record = *info->ExceptionRecord;
     // O throw do C++ sem catch passa por aqui antes do terminate, que sabe dizer qual exceção era.
     if (record.ExceptionCode != kGccThrowCode && Begin()) {
@@ -217,14 +237,68 @@ LONG WINAPI OnUnhandledException(EXCEPTION_POINTERS* info) {
         has_crash_context = true;
         WriteDetails();
     }
+}
+
+// Fica parada a sessão inteira. Com a pilha esgotada, quem caiu não tem onde montar o registro: esta
+// thread o escreve com a dela.
+DWORD WINAPI ReportThread(void*) {
+    WaitForSingleObject(report_wanted, INFINITE);
+    Report(pending_report);
+    SetEvent(report_done);
+    return 0;
+}
+
+LONG WINAPI OnUnhandledException(EXCEPTION_POINTERS* info) {
+    if (info->ExceptionRecord->ExceptionCode == EXCEPTION_STACK_OVERFLOW && report_done != nullptr) {
+        crashed_thread = GetCurrentThreadId();
+        pending_report = info;
+        SetEvent(report_wanted);
+        WaitForSingleObject(report_done, kLongestReportMs);
+    } else {
+        Report(info);
+    }
     return previous_filter ? previous_filter(info) : EXCEPTION_CONTINUE_SEARCH;
+}
+
+// Chamado antes de qualquer tratador, para toda exceção. Só interessa a corrupção de memória: o Windows
+// encerra o programa logo depois dela, sem passar pelo aviso de cima. As outras podem ter quem as trate.
+LONG WINAPI OnAnyException(EXCEPTION_POINTERS* info) {
+    if (info->ExceptionRecord->ExceptionCode == kHeapCorruptionCode) {
+        Report(info);
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
 }
 
 } // namespace
 
 void InstallSystemHandler() noexcept {
     main_thread = GetCurrentThreadId();
+    ULONG reserved_stack = kReservedStackBytes;
+    SetThreadStackGuarantee(&reserved_stack);   // a thread da interface, que é quem chama
+    report_wanted = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (const HANDLE thread = CreateThread(nullptr, kReportThreadStackBytes, ReportThread, nullptr, 0, nullptr)) {
+        report_done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        CloseHandle(thread);
+    }
+    AddVectoredExceptionHandler(1, OnAnyException);
     previous_filter = SetUnhandledExceptionFilter(OnUnhandledException);
+}
+
+void RearmSystemHandler() {
+    if (main_thread == 0) {
+        return;   // o registro não foi instalado (testes, sondas)
+    }
+    // O aviso que estava no lugar não é encadeado: ele pode chamar o do DRAW de volta, sem fim.
+    const LPTOP_LEVEL_EXCEPTION_FILTER found = SetUnhandledExceptionFilter(OnUnhandledException);
+    static bool told = false;
+    if (found == OnUnhandledException || told) {
+        return;
+    }
+    told = true;
+    const ModuleAddress owner = Locate(reinterpret_cast<uintptr_t>(found));
+    const std::wstring name = owner.name != nullptr ? owner.name : L"desconhecido";
+    LOG_WARN("Crash", "O registro de queda tinha sido desligado por outro módulo ({}) e foi religado",
+             std::string(name.begin(), name.end()));
 }
 
 void AppendTimestamp() noexcept {

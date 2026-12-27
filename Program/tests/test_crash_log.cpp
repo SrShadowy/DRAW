@@ -34,6 +34,21 @@ DRAW_TEST_NOINLINE void WriteToNowhere() {
     *nowhere = 1;
 }
 
+#if defined(_WIN32)
+constexpr DWORD kHeapCorruption = 0xC0000374;
+
+LONG WINAPI SilentFilter(EXCEPTION_POINTERS*) { return EXCEPTION_EXECUTE_HANDLER; }
+
+DRAW_TEST_NOINLINE int FillStack(int depth) {
+    if (depth < 0) {
+        return 0;   // nunca: sem uma saída o compilador avisa
+    }
+    volatile char block[4096];
+    block[0] = static_cast<char>(depth);
+    return FillStack(depth + 1) + block[0];
+}
+#endif
+
 [[noreturn]] void CrashAs(const std::string& kind) {
 #if defined(_WIN32)
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);   // sem janela de erro no meio da suíte
@@ -47,6 +62,20 @@ DRAW_TEST_NOINLINE void WriteToNowhere() {
     if (kind == "acesso") {
         WriteToNowhere();
     }
+#if defined(_WIN32)
+    if (kind == "pilha") {
+        FillStack(0);
+    }
+    if (kind == "heap") {
+        SetUnhandledExceptionFilter(SilentFilter);   // só o aviso que vem antes de todos pode pegar
+        RaiseException(kHeapCorruption, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+    }
+    if (kind == "trocado") {
+        SetUnhandledExceptionFilter(SilentFilter);   // como um driver que põe o dele no lugar
+        Draw::RearmCrashLog();
+        WriteToNowhere();
+    }
+#endif
     std::abort();
 }
 
@@ -98,6 +127,13 @@ int main(int argc, char** argv) {
     assert(Has(access, "escrevendo no endereço 0x0"));
     assert(Has(access, "memória:") && Has(access, "registradores:") && Has(access, "módulos carregados"));
     assert(Has(access, "fim do registro da queda") && Has(thrown, "fim do registro da queda"));
+    const std::string stack = LogAfterCrash(self, folder, "pilha");
+    assert(Has(stack, "pilha esgotada") && Has(stack, "fim do registro da queda"));
+#if defined(__GNUC__)
+    assert(Has(stack, "FillStack(int)"));
+#endif
+    assert(Has(LogAfterCrash(self, folder, "heap"), "memória corrompida"));
+    assert(Has(LogAfterCrash(self, folder, "trocado"), "0xc0000005"));
 #if defined(__GNUC__)
     const size_t top = access.find("    #0 ");
     assert(top != std::string::npos);

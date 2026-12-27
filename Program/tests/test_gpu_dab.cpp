@@ -15,6 +15,7 @@
 #include "../src/ui/gpu/gpu_dab_shaders.hpp"
 #include "../src/ui/gpu/gpu_dab_smudge_shader.hpp"
 #include "../src/ui/gpu/gpu_layer_session.hpp"
+#include "../src/ui/gpu/gpu_work_queue.hpp"
 #include "canvas_pixel_hash.hpp"
 #include "heavy_stroke_scene.hpp"
 
@@ -690,6 +691,30 @@ void TestMemoryRunsOutMidStroke(Harness& h) {
     std::cout << "Teste memoria no meio do traco: nenhum carimbo se perde. OK\n";
 }
 
+// O traço não deixa trabalho sem limite na placa: carimbo pequeno junta até fechar um bloco, e com
+// blocos demais o mais antigo é esperado.
+void TestWorkQueueIsBounded() {
+    Gpu::Context* context = Gpu::Context::Shared();
+    assert(context && context->MakeCurrent());
+    QOpenGLExtraFunctions* gl = context->Gl();
+    Gpu::WorkQueue queue;
+    queue.Submit(gl, Gpu::kWorkPixelsPerFence / 2);
+    assert(queue.InFlight() == 0);
+    queue.Submit(gl, Gpu::kWorkPixelsPerFence / 2);
+    assert(queue.InFlight() == 1);
+    queue.CloseBlock();   // a tela foi desenhada: o carimbo seguinte fecha o bloco
+    queue.Submit(gl, 1);
+    assert(queue.InFlight() == 2);
+    for (int i = 0; i < 20; ++i) {
+        queue.Submit(gl, Gpu::kWorkPixelsPerFence);
+        assert(queue.InFlight() == Gpu::kMaxFencesInFlight);
+    }
+    queue.Clear(gl);
+    assert(queue.InFlight() == 0);
+    assert(gl->glGetError() == GL_NO_ERROR);
+    std::cout << "Teste fila de trabalho da placa: limitada. OK\n";
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -717,6 +742,7 @@ int main(int argc, char** argv) {
     TestMemoryCeiling(h);
     TestRefusedLayerTarget(h);
     TestMemoryRunsOutMidStroke(h);
+    TestWorkQueueIsBounded();
     std::cout << "GpuDab: OK\n";
     return 0;
 }

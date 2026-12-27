@@ -19,6 +19,7 @@ void Flush() noexcept;
 
 // O que cada sistema oferece.
 void InstallSystemHandler() noexcept;
+void RearmSystemHandler();
 void AppendTimestamp() noexcept;
 void AppendToFile(const char* text, std::size_t size) noexcept;
 // Pilha, registradores, memória e módulos, para a queda registrada na thread que chama.

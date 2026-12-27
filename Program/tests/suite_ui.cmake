@@ -78,6 +78,8 @@ draw_suite_member(test_suite_ui SettingsUi UserSettings test_user_settings.cpp)
 draw_suite_member(test_suite_ui SettingsUi WorkspaceProfiles test_workspace_profiles.cpp)
 # F50 — "Abrir recente": lista no settings.bin e submenu do menu Arquivo.
 draw_suite_member(test_suite_ui SettingsUi RecentFilesUi test_recent_files_ui.cpp)
+# Processo próprio: chama a si mesmo e precisa do nome do executável.
+draw_suite_test(test_suite_ui SessionMarker test_session_marker.cpp)
 
 # --- BrushUi ---
 draw_suite_member(test_suite_ui BrushUi BrushPipeline test_brush_pipeline.cpp)

@@ -27,6 +27,9 @@ void QtMessageHandlerWrapper(QtMsgType type, const QMessageLogContext& context, 
     }
 
     Logger::Instance().Log(level, tag, msg.toStdString());
+    if (type == QtFatalMsg) {
+        Logger::Instance().Flush();   // o Qt encerra o programa ao voltar daqui
+    }
 }
 
 } // namespace

@@ -58,6 +58,8 @@ void Flush() noexcept {
 
 void InstallSystemHandler() noexcept {}
 
+void RearmSystemHandler() {}
+
 void AppendTimestamp() noexcept {
     const std::time_t now = std::time(nullptr);
     std::tm local{};
@@ -133,5 +135,7 @@ void InstallCrashLog(const std::string& log_file_path) {
     std::signal(SIGABRT, OnAbort);
     CrashReport::InstallSystemHandler();
 }
+
+void RearmCrashLog() { CrashReport::RearmSystemHandler(); }
 
 } // namespace Draw

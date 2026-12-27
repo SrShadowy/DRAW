@@ -4,6 +4,7 @@
 #include "gpu_handles.hpp"
 #include "gpu_layer_session.hpp"
 #include "gpu_selection_mask.hpp"
+#include "gpu_work_queue.hpp"
 
 #if QT_CONFIG(opengl)
 #include <QTimer>
@@ -33,6 +34,7 @@ struct GpuDabAccelerator::State {
     enum class Family : uint8_t { None, SmudgePlain, SmudgeMix, Blur, PaintInk, PaintMarker };
 
     Gpu::LayerSession session;
+    Gpu::WorkQueue queue;   // quanto trabalho deste traço a placa ainda deve
     Program absorb_mix;
     Program absorb_plain;
     Program deposit_smudge_mix;

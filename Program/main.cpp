@@ -2,6 +2,7 @@
 #include "src/cli/app_cli_runner.hpp"
 #include "src/ui/common/app_appearance.hpp"
 #include "src/ui/common/app_language.hpp"
+#include "src/ui/common/session_marker.hpp"
 #include "src/ui/gpu/gpu_surface_setup.hpp"
 #include "src/ui/document/document_controller.hpp"
 #include "src/ui/qt_bridge/qt_logger_bridge.hpp"
@@ -16,6 +17,7 @@
 #include "src/ui/common/ui_text.hpp"
 #include <QApplication>
 #include <QFile>
+#include <QFileInfo>
 #include <QMessageBox>
 #include <QStandardPaths>
 #include <QSysInfo>
@@ -48,6 +50,20 @@ void OpenInitialDocumentIfPresent(StartMain& window, const std::string& open_doc
     }
 }
 
+// A queda que não deixou registro (o driver encerrou o programa, por exemplo) é notada na abertura
+// seguinte, e o log dela fica guardado à parte.
+void ReportCrashedSession(Draw::SessionMarker& session) {
+    const Draw::Logger& logger = Draw::Logger::Instance();
+    const QString folder = QFileInfo(QString::fromStdString(logger.GetLogFilePath())).path();
+    if (!session.Begin(folder)) {
+        return;
+    }
+    const QString kept = Draw::KeepCrashedLog(QString::fromStdString(logger.GetPreviousLogFilePath()));
+    LOG_WARN("App", "A sessão anterior não terminou direito (queda, programa encerrado por fora ou "
+                    "computador desligado). O log dela: {}",
+             kept.isEmpty() ? "não encontrado" : kept.toStdString());
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -77,6 +93,9 @@ int main(int argc, char *argv[])
         return headless_code;
     }
 
+    Draw::SessionMarker session;
+    ReportCrashedSession(session);
+
     const Draw::ThemeLoadResult theme_result = Draw::ThemeStorage::LoadOrCreateActive();
 
     StartMain w;
@@ -85,6 +104,7 @@ int main(int argc, char *argv[])
         LOG_INFO("Record", "Sessão de entrada sendo gravada em: {}", opts.record_path);
     }
     w.show();
+    Draw::RearmCrashLog();   // a janela já carregou o driver da placa e o estilo
 
     NotifyThemeSyntaxWarningIfNeeded(w, theme_result);
     OpenInitialDocumentIfPresent(w, opts.open_doc_path);
@@ -92,6 +112,7 @@ int main(int argc, char *argv[])
     const int result = a.exec();
 
     LOG_INFO("App", "Encerrando DRAW com código {}", result);
+    session.End();
     Draw::Logger::Instance().Shutdown();
 
     return result;

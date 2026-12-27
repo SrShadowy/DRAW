@@ -105,43 +105,37 @@ struct Logger::Impl {
     static constexpr size_t MAX_LOG_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB por arquivo
     static constexpr int MAX_BACKUP_FILES = 3;                     // Guarda até 3 backups (.1, .2, .3)
     size_t current_file_bytes = 0;
+    std::string previous_log_path;
 
-    void RotateLogFiles() {
+    // Cada abertura do programa tem o seu arquivo: o anterior vira .1, o .1 vira .2 e o .2 vira .3.
+    // Devolve se o arquivo trocou.
+    bool RotateLogFiles() {
         std::error_code ec;
         if (file_stream.is_open()) {
             file_stream.flush();
             file_stream.close();
         }
-
-        // 1. Elimina qualquer arquivo no limite ou excedente (ex: draw.log.3, .4, .5 ou .old)
-        for (int i = MAX_BACKUP_FILES; i <= MAX_BACKUP_FILES + 10; ++i) {
-            std::string old_f = log_file_path + "." + std::to_string(i);
-            if (std::filesystem::exists(old_f, ec)) {
-                std::filesystem::remove(old_f, ec);
+        // O atual sai do lugar primeiro. Se não der (no Windows, outra janela do DRAW está com ele
+        // aberto), nada se perde: os antigos ficam onde estão e este continua no mesmo arquivo.
+        const std::string leaving = log_file_path + ".rotating";
+        std::filesystem::rename(log_file_path, leaving, ec);
+        const bool rotated = !ec;
+        if (rotated) {
+            // Elimina o que passa do limite (draw.log.3 em diante e o .old de versões antigas).
+            for (int i = MAX_BACKUP_FILES; i <= MAX_BACKUP_FILES + 10; ++i) {
+                std::filesystem::remove(log_file_path + "." + std::to_string(i), ec);
             }
-        }
-        std::string legacy_old = log_file_path + ".old";
-        if (std::filesystem::exists(legacy_old, ec)) {
-            std::filesystem::remove(legacy_old, ec);
-        }
-
-        // 2. Desloca backups existentes: .2 -> .3, .1 -> .2
-        for (int i = MAX_BACKUP_FILES - 1; i >= 1; --i) {
-            std::string src = log_file_path + "." + std::to_string(i);
-            std::string dst = log_file_path + "." + std::to_string(i + 1);
-            if (std::filesystem::exists(src, ec)) {
-                std::filesystem::rename(src, dst, ec);
+            std::filesystem::remove(log_file_path + ".old", ec);
+            for (int i = MAX_BACKUP_FILES - 1; i >= 1; --i) {
+                std::filesystem::rename(log_file_path + "." + std::to_string(i),
+                                        log_file_path + "." + std::to_string(i + 1), ec);
             }
+            std::filesystem::rename(leaving, log_file_path + ".1", ec);
         }
-
-        // 3. Move o arquivo atual para .1
-        if (std::filesystem::exists(log_file_path, ec)) {
-            std::filesystem::rename(log_file_path, log_file_path + ".1", ec);
-        }
-
-        // 4. Inicia novo arquivo zerado
-        file_stream.open(log_file_path, std::ios::out | std::ios::trunc);
+        // Acrescentando: o registro de queda escreve no mesmo arquivo por fora desta classe.
+        file_stream.open(log_file_path, std::ios::out | std::ios::app);
         current_file_bytes = 0;
+        return rotated;
     }
 
     void WorkerLoop() {
@@ -232,20 +226,7 @@ void Logger::Initialize(const std::string& custom_file_path) {
 
     impl_->log_file_path = path;
 
-    // Rotação cíclica inteligente: verifica se já excede o limite ao iniciar
-    try {
-        std::error_code ec;
-        if (std::filesystem::exists(path, ec)) {
-            impl_->current_file_bytes = std::filesystem::file_size(path, ec);
-            if (impl_->current_file_bytes >= Impl::MAX_LOG_SIZE_BYTES) {
-                impl_->RotateLogFiles();
-            }
-        }
-    } catch (...) {}
-
-    if (!impl_->file_stream.is_open()) {
-        impl_->file_stream.open(path, std::ios::out | std::ios::app);
-    }
+    impl_->previous_log_path = impl_->RotateLogFiles() ? path + ".1" : path;
     impl_->is_running.store(true, std::memory_order_relaxed);
     impl_->worker_thread = std::thread(&Logger::Impl::WorkerLoop, impl_.get());
 }
@@ -335,6 +316,10 @@ void Logger::ClearListener() {
 
 std::string Logger::GetLogFilePath() const {
     return impl_->log_file_path;
+}
+
+std::string Logger::GetPreviousLogFilePath() const {
+    return impl_->previous_log_path;
 }
 
 } // namespace Draw

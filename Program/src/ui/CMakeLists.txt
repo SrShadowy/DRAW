@@ -183,6 +183,7 @@ target_sources(draw_ui PRIVATE
     gpu/gpu_devices.cpp
     gpu/gpu_layer_session.cpp
     gpu/gpu_tile_readback.cpp
+    gpu/gpu_work_queue.cpp
     gpu/gpu_selection_mask.cpp
     gpu/gpu_stack_tiles.cpp
     gpu/gpu_stroke_view.cpp
@@ -302,6 +303,8 @@ target_sources(draw_ui PRIVATE
     common/app_appearance.hpp
     common/app_language.cpp
     common/ui_icons.cpp
+    common/session_marker.cpp
+    common/session_marker.hpp
     common/windows_ink_feedback.cpp
     common/window_system_flush.cpp
     common/wintab_support.cpp

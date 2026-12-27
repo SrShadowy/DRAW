@@ -335,6 +335,8 @@ testada.
 - **Plataforma**: Windows + NVIDIA visto só por logs de usuários (RTX 2060 SUPER e RTX 5060, `done.md` §3.22 e §3.23); placa integrada só pela suíte automática em 610M;
   conferência a olho e NVIDIA proprietária pendentes. `settings.bin`/coop não mudam por causa da
   GPU.
+- **Fila da placa**: o traço deixa no máximo dois blocos de ~16 Mpx por fazer (`gpu_work_queue`,
+  `done.md` §3.26). Reinício do driver no meio do traço (contexto perdido) ainda não é tratado.
 - **Falha de memória** é conferida no começo da operação (e no `AssessStroke`), não a cada ladrilho
   da vista residente.
 

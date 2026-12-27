@@ -204,6 +204,7 @@ void GpuDabAccelerator::Stamp(const DabContext& ctx, const std::vector<TileWorkI
         s.SetPaintInk(u, ctx, family == State::Family::PaintMarker);
     }
     s.session.GlContext()->DrawUnitQuad();
+    s.queue.Submit(gl, int64_t{box.x1 - box.x0} * (box.y1 - box.y0));
     // Só depois de desenhar: os ladrilhos deste carimbo passam a estar atrasados na memória.
     for (const TileWorkItem& item : work) {
         s.session.MarkAhead(Gpu::TileRegion{item.tile, item.tx, item.ty, item.start_x, item.start_y, item.end_x,

@@ -65,6 +65,8 @@ public:
     void ClearListener();
 
     [[nodiscard]] std::string GetLogFilePath() const;
+    // O log da abertura anterior: o ".1", ou o mesmo arquivo se ele não pôde ser trocado ao abrir.
+    [[nodiscard]] std::string GetPreviousLogFilePath() const;
     static const char* LevelToString(LogLevel level) noexcept;
 
 private:

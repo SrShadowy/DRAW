@@ -2760,6 +2760,33 @@ alternadas), e o que custa aproximar o zoom com a folha inteira pintada, em ms:
 
 **O que sobra em soltar:** volta dos pixels (~28) e recompor (~11).
 
+### 3.26 Fila de trabalho da placa com limite (2026-12-27)
+
+Três quedas em Windows com NVIDIA (RTX 5060 e RTX 2060 SUPER), sempre em folha 9999×9999, pincel de
+5000 px e camada na placa, no meio do traço e sem registro da tag `Crash` no único log de versão que já o tinha.
+
+- **O que foi medido:** nada limitava o trabalho mandado à placa. Com a camada residente e a vista
+  direto na janela (F64b) não há leitura de volta durante o traço, e era ela que segurava a fila
+  sem querer. Óleo Real, folha 9999², 251 carimbos de 5000 px na RX 9070 XT: enviados em 108–150 ms, com 285–320 ms de
+  trabalho ainda por fazer. Na Radeon 610M (4000², 1500 px, 81 carimbos): 6–21 ms e 359–368 ms.
+- **O que mudou:** `Gpu::WorkQueue` (`ui/gpu/gpu_work_queue`) marca a fila a cada 16 Mpx e espera o
+  bloco mais antigo quando a placa deve mais de dois. A dívida caiu para 2–4 ms (9070 XT) e 68 ms
+  (610M); o traço inteiro ficou no mesmo tempo (470 → 491 ms, 393 → 399 ms; 610M 380 → 376 ms).
+- **Ligação com as quedas: suspeita, não provada.** Não se reproduziu aqui (AMD, Linux). Encaixa
+  com o Windows reiniciar o driver que parece travado e a NVIDIA encerrar o programa. Espera de mais de
+  500 ms num bloco vai para o log como aviso da tag `GPU`.
+- **Logs:** cada abertura do DRAW tem o seu `draw.log` (os três anteriores em `.1`, `.2` e `.3`);
+  antes só trocava ao passar de 5 MB. Log sem "Encerrando DRAW" no fim = sessão que caiu. O arquivo é aberto sempre em modo de acréscimo, e a
+  mensagem fatal do Qt é gravada antes de ele encerrar o programa.
+- **Registro de queda:** no Windows cobre agora também a pilha esgotada (uma thread de prontidão
+  escreve com a pilha dela) e a corrupção de memória avisada pelo heap; se outro módulo toma o lugar do
+  nosso aviso, ele é religado a cada traço pela placa, e o log diz qual foi. O que encerra o processo
+  por fora continua sem registro na hora: a abertura seguinte avisa (`ui/common/session_marker`) e
+  guarda o log da sessão que caiu em `draw.queda.log`. Cada traço pela placa começa com uma linha de folha,
+  pincel e memória de vídeo.
+- Testes: `GpuDab` (fila limitada), `LogRotation` e `SessionMarker` (novos) e `CrashLog` (pilha, heap e
+  aviso trocado, só no Windows; conferidos no Wine, não num Windows de verdade).
+
 ### P0 — Extrair `GpuContext` comum
 
 Criar `Program/src/ui/gpu/gpu_context.{hpp,cpp}`. Mover para lá: criação do contexto 3.3, surface,

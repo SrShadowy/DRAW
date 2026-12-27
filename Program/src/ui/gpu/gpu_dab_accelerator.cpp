@@ -2,6 +2,8 @@
 #include "gpu_dab_state.hpp"
 #include "../../core/canvas/canvas.hpp"
 #include "gpu_status.hpp"
+#include "../../core/base/crash_log.hpp"
+#include "../../core/base/logger.hpp"
 #include "../common/ui_text.hpp"
 
 #include <QCoreApplication>
@@ -143,6 +145,12 @@ bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& can
     s.ReportTextureBytes();
     Gpu::Settings::SetStampStatus(Gpu::Backend::OpenGl, resident ? UiText::tr("ativo, camada na placa")
                                                                  : UiText::tr("ativo"));
+    RearmCrashLog();   // o driver pode ter carregado mais módulos desde o último traço
+    // Se o driver encerrar o programa no meio do traço, isto é tudo o que sobra para entender a queda.
+    LOG_DEBUG("GPU", "Traço na placa: folha {}x{}, pincel {:.0f} px{}, o DRAW segura {} MB de um teto de {} MB",
+              canvas.Width(), canvas.Height(), params.size, resident ? ", camada na placa" : "",
+              Gpu::Settings::TextureBytesInUse() / Gpu::kBytesPerMegabyte,
+              s.session.GlContext()->MemoryBudgetBytes() / Gpu::kBytesPerMegabyte);
     return true;
 }
 
@@ -174,6 +182,7 @@ void GpuDabAccelerator::PaintResidentOnSurface(const Gpu::SurfaceTarget& surface
         return;
     }
     s.session.PaintResidentOnSurface(surface, canvas, view, logical_size, device_pixel_ratio, screen_rect);
+    s.queue.CloseBlock();
     s.ReportTextureBytes();
 }
 
@@ -184,6 +193,7 @@ void GpuDabAccelerator::EndStroke() {
         // O patch pode ter centenas de MB e as máscaras são do pincel deste traço: saem agora.
         s.DropPatch();
         s.DropMasks();
+        s.queue.Clear(s.session.Gl());
     }
     s.ReportTextureBytes();
     // A camada e a cópia de trecho ficam para o traço seguinte, mas não para sempre

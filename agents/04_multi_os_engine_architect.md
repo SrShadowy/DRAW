@@ -14,7 +14,7 @@
   tratada (falta de memória inclusive), abort e, no Windows, falha de acesso, com a pilha
   já com os nomes das funções (tabela de símbolos do MinGW no próprio `.exe`; DLL do sistema e driver
   saem só com o deslocamento), thread, registradores, memória e módulos carregados. Por isso o pacote
-  nunca passa por `strip --strip-all`. Log que para sem essa linha = processo encerrado por fora (driver, Gerenciador de Tarefas), corrupção de
-  memória pega pelo Windows ou pilha esgotada.
+  nunca passa por `strip --strip-all`. Log que para sem essa linha = processo encerrado por fora (driver, Gerenciador de Tarefas) ou na hora pelo
+  Windows (fail fast): a abertura seguinte avisa e guarda aquele log em `draw.queda.log`.
 
 Visão geral em [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).
