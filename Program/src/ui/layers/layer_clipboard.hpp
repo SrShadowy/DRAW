@@ -14,8 +14,9 @@ public:
     // Copia a camada ativa (ou a área selecionada dela) para o clipboard interno e do sistema
     static bool Copy(Canvas& canvas);
 
-    // Recorta a área selecionada ou a camada inteira
-    static bool Cut(Canvas& canvas, HistoryManager* history = nullptr);
+    // Copia e remove a camada ativa inteira (travada: nada muda; a única do documento: só copia). Recortar
+    // uma área é Copy + apagar a seleção (CanvasSelectionHandler::Cut).
+    static bool CutLayer(Canvas& canvas, HistoryManager* history = nullptr);
 
     // Cola a camada do clipboard interno (mesma folha ou outra) ou imagem externa do sistema
     static bool Paste(Canvas& canvas, HistoryManager* history = nullptr);

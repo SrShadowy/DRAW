@@ -5,6 +5,7 @@
 #include <system_error>
 #include <utility>
 
+#include <cerrno>
 #if defined(_WIN32)
 #include <io.h>
 #include <fcntl.h>
@@ -89,20 +90,24 @@ std::string MakeTempPath(const std::string& target_path) {
     return {};
 }
 
-void SyncPathToDisk(const std::string& path) noexcept {
+// false = o disco recusou os dados (cheio, cota, defeito). Sistema de arquivos sem fsync não conta.
+bool SyncPathToDisk(const std::string& path) noexcept {
 #if defined(_WIN32)
-    int fd = _open(path.c_str(), _O_RDONLY | _O_BINARY);
-    if (fd >= 0) {
-        _commit(fd);
-        _close(fd);
+    int fd = _open(path.c_str(), _O_RDWR | _O_BINARY);   // _commit falha num arquivo aberto só para ler
+    if (fd < 0) {
+        return true;
     }
+    const bool refused = _commit(fd) != 0 && (errno == EIO || errno == ENOSPC);
+    _close(fd);
 #else
     int fd = ::open(path.c_str(), O_RDONLY);
-    if (fd >= 0) {
-        ::fsync(fd);
-        ::close(fd);
+    if (fd < 0) {
+        return true;
     }
+    const bool refused = ::fsync(fd) != 0 && (errno == EIO || errno == ENOSPC || errno == EDQUOT);
+    ::close(fd);
 #endif
+    return !refused;
 }
 
 } // namespace
@@ -170,7 +175,10 @@ Status AtomicFileWriter::Commit() {
     stream_.close();
 
     // 2. Garante persistência física no disco físico (fsync)
-    SyncPathToDisk(temp_path_);
+    if (stream_.fail() || !SyncPathToDisk(temp_path_)) {
+        Abort();
+        return Status::IOError;
+    }
 
     std::error_code ec;
 
@@ -187,17 +195,21 @@ Status AtomicFileWriter::Commit() {
     // 4. Substituição atômica no sistema de arquivos
     std::filesystem::rename(temp_path_, target_path_, ec);
     if (ec) {
-        // Fallback em caso de falha de rename direto
+        // Windows: arquivo aberto por outro programa pode recusar a troca e ainda aceitar a cópia.
         std::filesystem::copy_file(temp_path_, target_path_, 
                                    std::filesystem::copy_options::overwrite_existing, ec);
-        std::filesystem::remove(temp_path_, ec);
         if (ec) {
+            Abort();
             return Status::IOError;
         }
+        std::filesystem::remove(temp_path_, ec);   // sobra não desfaz o salvamento
     }
 
     // 5. Sincroniza o arquivo final após a renomeação
-    SyncPathToDisk(target_path_);
+    if (!SyncPathToDisk(target_path_)) {
+        committed_ = true;   // o temporário já não existe
+        return Status::IOError;
+    }
 
     committed_ = true;
     return Status::Success;

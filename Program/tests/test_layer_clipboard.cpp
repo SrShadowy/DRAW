@@ -3,6 +3,7 @@
 #include "../src/core/layers/layer.hpp"
 #include "../src/core/history/history_manager.hpp"
 #include "../src/tools/transform_tool.hpp"
+#include "../src/ui/canvas/canvas_widget.hpp"
 #include <QApplication>
 #include <QClipboard>
 #include <QMimeData>
@@ -354,8 +355,54 @@ int main(int argc, char* argv[]) {
         std::cout << "[Teste 10] Bounding box exato sem inchaço nem distorção em múltiplas movimentações: SUCESSO!" << std::endl;
     }
 
+    // Teste 11: Recortar respeita a trava e, pintando na máscara, mexe nela (não no desenho)
+    {
+        const Color32 ink(40, 50, 60, 255);
+        const RectI area(0, 0, 32, 32);
+        auto canvas = std::make_shared<Canvas>(64, 64, 300.0);
+        canvas->AddLayer("Tinta", LayerType::Raster);
+        for (int i = 0; i < 64 * 64; ++i) {
+            canvas->ActiveLayer()->Grid().SetPixel(i % 64, i / 64, ink);
+        }
+        BrushEngine engine;
+        Renderer renderer{1};
+        CanvasWidget widget(canvas, engine, renderer);
+        Layer* layer = canvas->ActiveLayer();
+        canvas->GetSelection().SelectRect(area);
+        widget.Cut();
+        assert(layer->Grid().GetPixel(5, 5).a == 0 && layer->Grid().GetPixel(40, 40) == ink);
+        assert(widget.History().Undo(*canvas));
+        assert(layer->Grid().GetPixel(5, 5) == ink);
+
+        layer->SetLocked(true);
+        widget.Cut();
+        assert(layer->Grid().GetPixel(5, 5) == ink);
+        canvas->GetSelection().Clear();
+        widget.Cut();
+        assert(canvas->LayerCount() == 2 && canvas->ActiveLayer() == layer);
+        layer->SetLocked(false);
+
+        layer->EnableMask();
+        layer->SetMaskPaintTarget(true);
+        const Color32 hidden(0, 0, 0, 255);
+        for (int i = 0; i < 64 * 64; ++i) {
+            layer->MaskGrid().SetPixel(i % 64, i / 64, hidden);
+        }
+        canvas->GetSelection().SelectRect(area);
+        widget.Cut();
+        assert(layer->Grid().GetPixel(5, 5) == ink);
+        assert(layer->MaskGrid().GetPixel(5, 5).a == 0 && layer->MaskGrid().GetPixel(40, 40) == hidden);
+        layer->SetMaskPaintTarget(false);
+
+        canvas->GetSelection().Clear();
+        widget.Cut();   // sem seleção e sem trava, a camada sai
+        assert(canvas->LayerCount() == 1);
+        assert(widget.History().Undo(*canvas) && canvas->LayerCount() == 2);
+        std::cout << "[Teste 11] Recortar com trava e com mascara: SUCESSO!" << std::endl;
+    }
+
     std::cout << "==============================================" << std::endl;
-    std::cout << " TODOS OS TESTES DE CLIPBOARD PASSARAM (10/10)!" << std::endl;
+    std::cout << " TODOS OS TESTES DE CLIPBOARD PASSARAM (11/11)!" << std::endl;
     std::cout << "==============================================" << std::endl;
     return 0;
 }

@@ -223,6 +223,8 @@ private:
         // F11b: janela propria do documento (sobrevive ao reencaixe; morre ao fechar a aba).
         Draw::FloatingCanvasHost* floating_host = nullptr;
         bool floating = false;
+        // Identidade no autosave: a posição da aba muda quando outra fecha, esta não.
+        int autosave_key = Draw::AutosaveManager::NextDocumentKey();
     };
     std::vector<DocInfo> docs_;
 

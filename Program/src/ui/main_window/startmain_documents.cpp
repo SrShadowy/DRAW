@@ -62,7 +62,7 @@ void StartMain::OnTabCloseRequested(int index) {
         return;
     }
 
-    autosave_manager_.OnDocumentClosed(index);
+    autosave_manager_.OnDocumentClosed(docs_[index].autosave_key);
     const std::shared_ptr<Draw::Canvas> closed_canvas = docs_[index].canvas;
     const int active_before = doc_tabs_->currentIndex();
     Draw::FloatingCanvasController::ForgetDocument(*this, index);
@@ -144,7 +144,7 @@ void StartMain::RunAutosave() {
         const bool is_dirty = doc.canvas && (doc.is_modified || doc.canvas->IsModified());
         // Sujo mas igual ao último snapshot: nada a regravar (evita a cópia do documento a cada
         // tique com o app parado).
-        if (is_dirty && autosave_manager_.HasChangedSinceSnapshot(i, *doc.canvas)) {
+        if (is_dirty && autosave_manager_.HasChangedSinceSnapshot(doc.autosave_key, *doc.canvas)) {
             dirty_docs.push_back(i);
         }
     }
@@ -162,7 +162,7 @@ void StartMain::RunAutosave() {
     int scheduled = 0;
     for (int i : dirty_docs) {
         const auto& doc = docs_[i];
-        if (autosave_manager_.SaveSnapshot(i, doc.title, doc.file_path, *doc.canvas)) {
+        if (autosave_manager_.SaveSnapshot(doc.autosave_key, doc.title, doc.file_path, *doc.canvas)) {
             ++scheduled;
         }
     }

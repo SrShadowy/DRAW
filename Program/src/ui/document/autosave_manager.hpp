@@ -1,5 +1,6 @@
 #pragma once
 
+#include "autosave_slot.hpp"
 #include <QObject>
 #include <QString>
 #include <QTimer>
@@ -29,6 +30,9 @@ public:
     explicit AutosaveManager(QObject* parent = nullptr);
     ~AutosaveManager() override;
 
+    /// Identidade nova para um documento aberto: é o `doc_key` de todas as chamadas daqui.
+    [[nodiscard]] static int NextDocumentKey() noexcept;
+
     /// Inicia o timer de autosave periódico (padrão: 180 segundos)
     void Start(int interval_ms = 180000);
 
@@ -38,19 +42,19 @@ public:
     /// Agenda snapshot atomico de um documento modificado. ASSINCRONO: faz apenas a copia
     /// profunda do Canvas na thread da UI e entrega compressao/escrita ao QThreadPool.
     /// Retorna true se o trabalho foi escalonado; o resultado chega em SnapshotSaveFinished.
-    bool SaveSnapshot(int doc_index, const QString& title, const QString& original_path, const Canvas& canvas);
+    bool SaveSnapshot(int doc_key, const QString& title, const QString& original_path, const Canvas& canvas);
 
     [[nodiscard]] int PendingSnapshots() const noexcept { return pending_snapshots_; }
 
     /// false = o snapshot agendado por último já tem este estado do documento: regravar seria repetir
     /// a cópia e a escrita do mesmo conteúdo (o timer continua batendo com o app parado).
-    [[nodiscard]] bool HasChangedSinceSnapshot(int doc_index, const Canvas& canvas) const;
+    [[nodiscard]] bool HasChangedSinceSnapshot(int doc_key, const Canvas& canvas) const;
 
     /// Notifica que um documento foi salvo manualmente com sucesso (limpa snapshot)
-    void OnDocumentSaved(int doc_index);
+    void OnDocumentSaved(int doc_key);
 
     /// Notifica que um documento foi fechado
-    void OnDocumentClosed(int doc_index);
+    void OnDocumentClosed(int doc_key);
 
     /// Notifica encerramento limpo da aplicação (remove snapshots e diário)
     void OnCleanShutdown();
@@ -61,6 +65,9 @@ public:
     /// Retorna a lista de documentos recuperáveis da sessão anterior
     [[nodiscard]] std::vector<RecoveryDocument> GetRecoveryDocuments() const;
 
+    /// O documento foi reaberto com sucesso: a cópia dele sai do disco no encerramento limpo.
+    void MarkRecovered(const RecoveryDocument& doc);
+
     /// Descarta todos os snapshots órfãos e limpa o diário de sessão
     void DiscardRecovery();
 
@@ -70,10 +77,10 @@ signals:
 
     /// Emitido no inicio de cada SaveSnapshot (thread da UI, antes de escalonar o worker).
     /// Permite ao HUD/overlay observar que o salvamento esta em progresso.
-    void SnapshotSaveStarted(int doc_index);
+    void SnapshotSaveStarted(int doc_key);
 
     /// Emitido na thread da UI quando UM worker termina (sucesso ou descarte por epoch).
-    void SnapshotSaveFinished(int doc_index, bool success);
+    void SnapshotSaveFinished(int doc_key, bool success);
 
     /// Emitido quando pending_snapshots_ chega a zero: a UI pode esconder o overlay.
     void AllSnapshotsFinished();
@@ -83,20 +90,20 @@ private slots:
 
 private:
     // Sempre na thread da UI: atualiza journal, contador e emite os sinais de fim.
-    void FinishSnapshot(int doc_index, bool success, const QString& title,
+    void FinishSnapshot(int doc_key, bool success, const QString& title,
                         const QString& original_path, const QString& snapshot_path,
                         uint64_t epoch);
-    void EnsureDirectoryExists();
     void WriteSessionJournal(const std::vector<RecoveryDocument>& docs, bool active);
-    [[nodiscard]] std::vector<RecoveryDocument> ReadSessionJournal() const;
-    [[nodiscard]] QString GetAutosaveDir() const;
-    [[nodiscard]] QString GetJournalPath() const;
+    [[nodiscard]] QString SnapshotPath(int doc_key) const;
 
     QTimer* timer_ = nullptr;
+    AutosaveSlot slot_;                      // a pasta e o diário desta janela
+    std::vector<AutosaveSlot> abandoned_;    // os de janelas que caíram, a recuperar por esta
+    std::vector<QString> recovered_files_;
     std::vector<RecoveryDocument> active_snapshots_;
     // Acessado SOMENTE na thread da UI; o worker carrega o valor por copia no lambda.
     std::unordered_map<int, uint64_t> doc_epoch_;
-    // Um save por documento por vez: dois jobs do MESMO doc_index escreveriam o mesmo destino e o
+    // Um save por documento por vez: dois jobs do MESMO doc_key escreveriam o mesmo destino e o
     // mais antigo poderia vencer. O tick seguinte pega o estado mais recente.
     std::unordered_set<int> docs_in_flight_;
     // Estado do documento no último snapshot agendado (CanvasChangeStamp). Sai daqui se o worker

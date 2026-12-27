@@ -30,12 +30,56 @@ bool IsInsideAutosaveDir(const QString& autosave_dir, const QString& path) {
     return !dir.isEmpty() && !file.isEmpty() && file.startsWith(dir + QLatin1Char('/'));
 }
 
+QString AppDataDir() {
+    const QString app_data = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    return app_data.isEmpty() ? QDir::homePath() + "/.local/share/DRAW" : app_data;
+}
+
+// O salvamento atômico guarda a versão anterior ao lado (.bak): sai junto.
+void RemoveSnapshotFile(const QString& path) {
+    QFile::remove(path);
+    QFile::remove(path + ".bak");
+}
+
+std::vector<RecoveryDocument> ReadSessionJournal(const AutosaveSlot& slot) {
+    std::vector<RecoveryDocument> list;
+    QFile journal(slot.journal);
+    if (!journal.open(QIODevice::ReadOnly)) {
+        return list;
+    }
+
+    QJsonDocument doc = QJsonDocument::fromJson(journal.readAll());
+    if (!doc.isObject()) {
+        return list;
+    }
+
+    QJsonObject root = doc.object();
+    if (!root["session_active"].toBool()) {
+        return list;
+    }
+
+    QJsonArray arr = root["documents"].toArray();
+    for (const auto& val : arr) {
+        QJsonObject obj = val.toObject();
+        QString path = obj["autosave_path"].toString();
+        if (IsInsideAutosaveDir(slot.dir, path) && QFile::exists(path)) {
+            RecoveryDocument r{};
+            r.original_path = obj["original_path"].toString();
+            r.title = obj["title"].toString();
+            r.autosave_path = path;
+            r.timestamp = obj["timestamp"].toInteger();
+            list.push_back(r);
+        }
+    }
+    return list;
+}
+
 } // namespace
 
 AutosaveManager::AutosaveManager(QObject* parent)
-    : QObject(parent), timer_(new QTimer(this)) {
+    : QObject(parent), timer_(new QTimer(this)), slot_(TakeAutosaveSlot(AppDataDir())),
+      abandoned_(TakeAbandonedSlots(AppDataDir())) {
     connect(timer_, &QTimer::timeout, this, &AutosaveManager::OnTimerTick);
-    EnsureDirectoryExists();
 }
 
 AutosaveManager::~AutosaveManager() {
@@ -60,45 +104,30 @@ void AutosaveManager::OnTimerTick() {
     emit AutosaveTriggered();
 }
 
-QString AutosaveManager::GetAutosaveDir() const {
-    QString app_data = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (app_data.isEmpty()) {
-        app_data = QDir::homePath() + "/.local/share/DRAW";
-    }
-    return app_data + "/autosave";
+int AutosaveManager::NextDocumentKey() noexcept {
+    static int next = 0;   // só a thread da UI abre documento
+    return next++;
 }
 
-QString AutosaveManager::GetJournalPath() const {
-    QString app_data = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (app_data.isEmpty()) {
-        app_data = QDir::homePath() + "/.local/share/DRAW";
-    }
-    return app_data + "/session_journal.json";
+QString AutosaveManager::SnapshotPath(int doc_key) const {
+    return slot_.dir + QString("/snapshot_%1.draw").arg(doc_key);
 }
 
-void AutosaveManager::EnsureDirectoryExists() {
-    QDir dir(GetAutosaveDir());
-    if (!dir.exists()) {
-        dir.mkpath(".");
-    }
-}
-
-bool AutosaveManager::HasChangedSinceSnapshot(int doc_index, const Canvas& canvas) const {
-    const auto it = snapshot_stamps_.find(doc_index);
+bool AutosaveManager::HasChangedSinceSnapshot(int doc_key, const Canvas& canvas) const {
+    const auto it = snapshot_stamps_.find(doc_key);
     return it == snapshot_stamps_.end() || it->second.canvas != &canvas ||
            it->second.stamp != CanvasChangeStamp(canvas);
 }
 
-bool AutosaveManager::SaveSnapshot(int doc_index, const QString& title,
+bool AutosaveManager::SaveSnapshot(int doc_key, const QString& title,
                                    const QString& original_path, const Canvas& canvas) {
     // Guarda ANTES do snapshot: um tick pulado nao deve pagar nada.
-    if (docs_in_flight_.count(doc_index) != 0) {
+    if (docs_in_flight_.count(doc_key) != 0) {
         return false;   // worker anterior ainda grava o mesmo snapshot; este tick e ignorado
     }
 
-    EnsureDirectoryExists();
-    const QString snapshot_name = QString("snapshot_%1.draw").arg(doc_index);
-    const QString snapshot_path = GetAutosaveDir() + "/" + snapshot_name;
+    QDir().mkpath(slot_.dir);
+    const QString snapshot_path = SnapshotPath(doc_key);
 
     // Snapshot NA THREAD DA UI, dividindo os ladrilhos com o documento (sem copiar pixel). O worker
     // so le o snapshot; o documento vivo pode continuar sendo desenhado, porque cada ladrilho que ele
@@ -108,16 +137,16 @@ bool AutosaveManager::SaveSnapshot(int doc_index, const QString& title,
         LOG_ERROR("IO", "Falha ao copiar canvas para autosave de {}", title.toStdString());
         return false;
     }
-    docs_in_flight_.insert(doc_index);
-    snapshot_stamps_[doc_index] = SnapshotStamp{&canvas, CanvasChangeStamp(canvas)};
+    docs_in_flight_.insert(doc_key);
+    snapshot_stamps_[doc_key] = SnapshotStamp{&canvas, CanvasChangeStamp(canvas)};
 
-    const uint64_t epoch = doc_epoch_[doc_index];
+    const uint64_t epoch = doc_epoch_[doc_key];
     ++pending_snapshots_;
-    emit SnapshotSaveStarted(doc_index);
+    emit SnapshotSaveStarted(doc_key);
 
     QPointer<AutosaveManager> safe_this(this);
     QThreadPool::globalInstance()->start(
-        [safe_this, doc_index, title, original_path, snapshot_path, snapshot = std::move(snapshot),
+        [safe_this, doc_key, title, original_path, snapshot_path, snapshot = std::move(snapshot),
          epoch]() mutable {
             const bool ok = IsOk(DrawIO::Save(snapshot_path.toStdString(), *snapshot));
             QObject* app = QCoreApplication::instance();
@@ -130,10 +159,10 @@ bool AutosaveManager::SaveSnapshot(int doc_index, const QString& title,
             // Volta para a thread da UI antes de tocar em active_snapshots_/journal/contador. O
             // snapshot vai junto e e liberado la, entre um evento e outro (contrato de
             // ShareCanvasSnapshot): um ladrilho antigo nunca some no meio de uma funcao da UI.
-            QMetaObject::invokeMethod(app, [safe_this, doc_index, ok, title, original_path,
+            QMetaObject::invokeMethod(app, [safe_this, doc_key, ok, title, original_path,
                                             snapshot_path, epoch, released = std::move(snapshot)]() {
                 if (safe_this) {
-                    safe_this->FinishSnapshot(doc_index, ok, title, original_path,
+                    safe_this->FinishSnapshot(doc_key, ok, title, original_path,
                                                snapshot_path, epoch);
                 }
             });
@@ -141,18 +170,18 @@ bool AutosaveManager::SaveSnapshot(int doc_index, const QString& title,
     return true;
 }
 
-void AutosaveManager::FinishSnapshot(int doc_index, bool success, const QString& title,
+void AutosaveManager::FinishSnapshot(int doc_key, bool success, const QString& title,
                                       const QString& original_path, const QString& snapshot_path,
                                       uint64_t epoch) {
-    docs_in_flight_.erase(doc_index);
+    docs_in_flight_.erase(doc_key);
     // Documento salvo/fechado enquanto o worker rodava: descarta o resultado obsoleto.
-    const bool obsolete = (doc_epoch_[doc_index] != epoch);
+    const bool obsolete = (doc_epoch_[doc_key] != epoch);
     if (obsolete) {
-        QFile::remove(snapshot_path);
+        RemoveSnapshotFile(snapshot_path);
         success = false;
     }
     if (!success) {
-        snapshot_stamps_.erase(doc_index);   // nada gravado: o próximo tique tenta de novo
+        snapshot_stamps_.erase(doc_key);   // nada gravado: o próximo tique tenta de novo
     }
 
     if (success) {
@@ -182,7 +211,7 @@ void AutosaveManager::FinishSnapshot(int doc_index, bool success, const QString&
         LOG_ERROR("IO", "Falha ao gravar snapshot de autosave para {}", title.toStdString());
     }
 
-    emit SnapshotSaveFinished(doc_index, success);
+    emit SnapshotSaveFinished(doc_key, success);
     if (pending_snapshots_ > 0) {
         --pending_snapshots_;
     }
@@ -191,13 +220,12 @@ void AutosaveManager::FinishSnapshot(int doc_index, bool success, const QString&
     }
 }
 
-void AutosaveManager::OnDocumentSaved(int doc_index) {
-    ++doc_epoch_[doc_index];   // invalida qualquer worker em voo deste documento
-    snapshot_stamps_.erase(doc_index);
-    QString snapshot_name = QString("snapshot_%1.draw").arg(doc_index);
-    QString snapshot_path = GetAutosaveDir() + "/" + snapshot_name;
+void AutosaveManager::OnDocumentSaved(int doc_key) {
+    ++doc_epoch_[doc_key];   // invalida qualquer worker em voo deste documento
+    snapshot_stamps_.erase(doc_key);
+    const QString snapshot_path = SnapshotPath(doc_key);
 
-    QFile::remove(snapshot_path);
+    RemoveSnapshotFile(snapshot_path);
 
     for (auto it = active_snapshots_.begin(); it != active_snapshots_.end(); ) {
         if (it->autosave_path == snapshot_path) {
@@ -210,8 +238,8 @@ void AutosaveManager::OnDocumentSaved(int doc_index) {
     WriteSessionJournal(active_snapshots_, !active_snapshots_.empty());
 }
 
-void AutosaveManager::OnDocumentClosed(int doc_index) {
-    OnDocumentSaved(doc_index);
+void AutosaveManager::OnDocumentClosed(int doc_key) {
+    OnDocumentSaved(doc_key);
 }
 
 void AutosaveManager::OnCleanShutdown() {
@@ -224,18 +252,27 @@ void AutosaveManager::OnCleanShutdown() {
     // snapshot_N.draw orfao (o FinishSnapshot enfileirado pode nunca rodar no shutdown).
     // waitForDone() garante que toda escrita acabou ANTES de removermos os arquivos.
     QThreadPool::globalInstance()->waitForDone();
-    for (int doc_index : docs_in_flight_) {
-        QFile::remove(GetAutosaveDir() + QString("/snapshot_%1.draw").arg(doc_index));
+    for (int doc_key : docs_in_flight_) {
+        RemoveSnapshotFile(SnapshotPath(doc_key));
     }
     for (const auto& doc : active_snapshots_) {
-        QFile::remove(doc.autosave_path);
+        RemoveSnapshotFile(doc.autosave_path);
     }
+    // Janelas que caíram: só sai do disco o que esta sessão chegou a reabrir.
+    for (const QString& path : recovered_files_) {
+        RemoveSnapshotFile(path);
+    }
+    if (!recovered_files_.empty()) {
+        for (const AutosaveSlot& slot : abandoned_) {
+            QFile::remove(slot.journal);
+        }
+    }
+    recovered_files_.clear();
     active_snapshots_.clear();
     docs_in_flight_.clear();
     snapshot_stamps_.clear();
     pending_snapshots_ = 0;
-    WriteSessionJournal({}, false);
-    QFile::remove(GetJournalPath());
+    QFile::remove(slot_.journal);
     LOG_INFO("IO", "Encerramento limpo do autosave: snapshots e diário removidos.");
 }
 
@@ -254,44 +291,11 @@ void AutosaveManager::WriteSessionJournal(const std::vector<RecoveryDocument>& d
     }
     root["documents"] = arr;
 
-    QFile journal(GetJournalPath());
+    QFile journal(slot_.journal);
     if (journal.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         journal.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
         journal.flush();
     }
-}
-
-std::vector<RecoveryDocument> AutosaveManager::ReadSessionJournal() const {
-    std::vector<RecoveryDocument> list;
-    QFile journal(GetJournalPath());
-    if (!journal.open(QIODevice::ReadOnly)) {
-        return list;
-    }
-
-    QJsonDocument doc = QJsonDocument::fromJson(journal.readAll());
-    if (!doc.isObject()) {
-        return list;
-    }
-
-    QJsonObject root = doc.object();
-    if (!root["session_active"].toBool()) {
-        return list;
-    }
-
-    QJsonArray arr = root["documents"].toArray();
-    for (const auto& val : arr) {
-        QJsonObject obj = val.toObject();
-        QString path = obj["autosave_path"].toString();
-        if (IsInsideAutosaveDir(GetAutosaveDir(), path) && QFile::exists(path)) {
-            RecoveryDocument r{};
-            r.original_path = obj["original_path"].toString();
-            r.title = obj["title"].toString();
-            r.autosave_path = path;
-            r.timestamp = obj["timestamp"].toInteger();
-            list.push_back(r);
-        }
-    }
-    return list;
 }
 
 bool AutosaveManager::HasUnrecoveredSession() const {
@@ -299,20 +303,31 @@ bool AutosaveManager::HasUnrecoveredSession() const {
     if (!active_snapshots_.empty()) {
         return false;
     }
-    auto docs = ReadSessionJournal();
-    return !docs.empty();
+    return !GetRecoveryDocuments().empty();
 }
 
 std::vector<RecoveryDocument> AutosaveManager::GetRecoveryDocuments() const {
-    return ReadSessionJournal();
+    std::vector<RecoveryDocument> docs = ReadSessionJournal(slot_);
+    for (const AutosaveSlot& slot : abandoned_) {
+        for (RecoveryDocument& doc : ReadSessionJournal(slot)) {
+            docs.push_back(std::move(doc));
+        }
+    }
+    return docs;
+}
+
+void AutosaveManager::MarkRecovered(const RecoveryDocument& doc) {
+    recovered_files_.push_back(doc.autosave_path);
 }
 
 void AutosaveManager::DiscardRecovery() {
-    auto docs = ReadSessionJournal();
-    for (const auto& doc : docs) {
-        QFile::remove(doc.autosave_path);
+    for (const RecoveryDocument& doc : GetRecoveryDocuments()) {
+        RemoveSnapshotFile(doc.autosave_path);
     }
-    QFile::remove(GetJournalPath());
+    QFile::remove(slot_.journal);
+    for (const AutosaveSlot& slot : abandoned_) {
+        QFile::remove(slot.journal);
+    }
     LOG_INFO("IO", "Sessão de recuperação descartada com sucesso.");
 }
 

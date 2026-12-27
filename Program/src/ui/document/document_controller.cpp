@@ -196,11 +196,15 @@ bool DocumentController::SaveFile(StartMain& window, int doc_index) {
         if (doc.canvas) {
             doc.canvas->SetModified(false);
         }
-        window.autosave_manager_.OnDocumentSaved(idx);
+        window.autosave_manager_.OnDocumentSaved(doc.autosave_key);
         window.UpdateDocTitle(idx);
         return true;
     }
 
+    QMessageBox::warning(&window, UiText::tr("Erro ao Salvar"),
+        UiText::tr("Não foi possível gravar em:\n%1\n\nO arquivo pode estar aberto em outro programa ou marcado "
+                   "como somente leitura, ou o disco pode estar cheio. Escolha outro lugar para salvar.")
+            .arg(doc.file_path));
     return SaveFileAs(window, idx);
 }
 
@@ -232,7 +236,7 @@ bool DocumentController::SaveFileAs(StartMain& window, int doc_index) {
         if (doc.canvas) {
             doc.canvas->SetModified(false);
         }
-        window.autosave_manager_.OnDocumentSaved(idx);
+        window.autosave_manager_.OnDocumentSaved(doc.autosave_key);
         window.UpdateDocTitle(idx);
         window.settings_store_.AddRecentFile(path);   // F50
         return true;
@@ -322,6 +326,7 @@ void DocumentController::CheckRecoverySession(StartMain& window) {
     if (res == QMessageBox::Yes) {
         for (const auto& item : items) {
             if (OpenFilePath(window, item.autosave_path)) {
+                window.autosave_manager_.MarkRecovered(item);
                 if (!window.docs_.empty()) {
                     auto& doc = window.docs_.back();
                     doc.title = UiText::tr("[Recuperado] ") + item.title;

@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -327,6 +328,79 @@ static void TestJournalRejectsPathsOutsideAutosave() {
     QFile::remove(decoy_path);
 }
 
+static QStringList RecoveryTitles(const AutosaveManager& manager) {
+    QStringList titles;
+    for (const RecoveryDocument& doc : manager.GetRecoveryDocuments()) {
+        titles << doc.title;
+    }
+    titles.sort();
+    return titles;
+}
+
+// Fechar uma aba muda a posição das outras, não a identidade: salvar o que sobrou limpa tudo dele.
+static void TestClosedTabLeavesNoOldSnapshot() {
+    std::cout << "[Teste 9] Fechar uma aba nao deixa autosave velho das outras..." << std::endl;
+    const Canvas canvas = MakeCanvas(kSmallTilesPerSide);
+    AutosaveManager manager;
+    const int a = AutosaveManager::NextDocumentKey();
+    const int b = AutosaveManager::NextDocumentKey();
+    assert(a != b);
+    assert(manager.SaveSnapshot(a, "A", "", canvas) && manager.SaveSnapshot(b, "B", "", canvas));
+    DrainWorkers();
+    manager.OnDocumentClosed(a);
+    assert(manager.SaveSnapshot(b, "B", "", canvas));
+    DrainWorkers();
+    assert(RecoveryTitles(manager) == QStringList{"B"});
+    manager.OnDocumentSaved(b);
+    assert(RecoveryTitles(manager).isEmpty());
+    const QDir dir(QFileInfo(SnapshotPath()).path());
+    assert(dir.entryList({"snapshot_*"}, QDir::Files).isEmpty());   // nem os .bak
+    manager.OnCleanShutdown();
+}
+
+static void TestTwoWindowsDoNotShareAutosave() {
+    std::cout << "[Teste 10] Duas janelas abertas: uma nao mexe no autosave da outra..." << std::endl;
+    const Canvas canvas = MakeCanvas(kSmallTilesPerSide);
+    {
+        AutosaveManager first;
+        assert(first.SaveSnapshot(0, "Primeira", "", canvas));
+        DrainWorkers();
+        {
+            AutosaveManager second;
+            assert(!second.HasUnrecoveredSession());   // a outra está aberta, não caiu
+            assert(second.SaveSnapshot(0, "Segunda", "", canvas));
+            DrainWorkers();
+            second.DiscardRecovery();
+            second.OnCleanShutdown();
+        }
+        assert(RecoveryTitles(first) == QStringList{"Primeira"});
+
+        AutosaveManager crashed;
+        assert(crashed.SaveSnapshot(0, "Caiu", "", canvas));
+        DrainWorkers();
+    }   // as duas somem sem encerrar, como numa queda
+
+    AutosaveManager next;
+    assert(next.HasUnrecoveredSession());
+    assert(RecoveryTitles(next) == (QStringList{"Caiu", "Primeira"}));
+    {
+        AutosaveManager other;   // aberta junto: não oferece o que a primeira já está recuperando
+        assert(!other.HasUnrecoveredSession());
+        other.OnCleanShutdown();
+    }
+    const auto docs = next.GetRecoveryDocuments();
+    for (const RecoveryDocument& doc : docs) {
+        Canvas reloaded(1, 1);
+        assert(IsOk(DrawIO::Load(doc.autosave_path.toStdString(), reloaded)));
+        next.MarkRecovered(doc);
+    }
+    next.OnCleanShutdown();
+    for (const RecoveryDocument& doc : docs) {
+        assert(!QFile::exists(doc.autosave_path));
+    }
+    assert(!AutosaveManager().HasUnrecoveredSession());
+}
+
 int main(int argc, char* argv[]) {
     QTemporaryDir temp_home;
     assert(temp_home.isValid());
@@ -342,6 +416,8 @@ int main(int argc, char* argv[]) {
     TestUnchangedDocumentIsNotResaved();
     TestSnapshotKeepsStateWhilePainting();
     TestJournalRejectsPathsOutsideAutosave();
+    TestClosedTabLeavesNoOldSnapshot();
+    TestTwoWindowsDoNotShareAutosave();
     std::cout << "AutosaveAsync: todos os testes passaram." << std::endl;
     return 0;
 }

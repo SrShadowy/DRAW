@@ -131,6 +131,8 @@ draw_suite_test(test_suite_ui CanvasReorientUi test_canvas_reorient_ui.cpp)
 # Anel do cursor durante o traço: com pincel grande e pressão leve, repinta só as faixas do anel.
 draw_suite_test(test_suite_ui CursorRingRegion test_cursor_ring_region.cpp)
 draw_suite_test(test_suite_ui AutosaveAsync test_autosave_async.cpp)
+# Copiar e encerrar: confere o código de saída do processo.
+draw_suite_test(test_suite_ui ClipboardExit test_clipboard_exit.cpp)
 draw_suite_test(test_suite_ui ImmersiveMode test_immersive_mode.cpp)
 # F9b/F9c nivel UI: StartMain real (saveState byte a byte, TAB, dialogo de Preferencias).
 draw_suite_test(test_suite_ui WorkspaceProfilesUi test_workspace_profiles_ui.cpp)

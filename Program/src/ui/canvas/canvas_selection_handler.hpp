@@ -31,6 +31,7 @@ public:
     // Cresce (delta > 0) ou encolhe (delta < 0) a borda em |delta| px, com canto reto ou redondo.
     static void MorphSelection(CanvasWidget& widget, int32_t delta_px, bool round_corner);
     static void ClearSelection(CanvasWidget& widget);
+    static void ClearSelectedArea(CanvasWidget& widget, const std::string& description);
     static void FillSelection(CanvasWidget& widget);
     // F39a (canvas_selection_targets.cpp): de onde o canvas lê as camadas selecionadas no painel.
     static void SetLayerSelectionProvider(CanvasWidget& widget, std::function<std::vector<int>()> provider);
@@ -53,7 +54,7 @@ public:
     static void MoveActiveLayer(CanvasWidget& widget, int32_t dx, int32_t dy);
     static void Copy(CanvasWidget& widget);
     static void Cut(CanvasWidget& widget);
-    static void CutInRoom(CanvasWidget& widget);
+    static void CutLayerInRoom(CanvasWidget& widget);
     static void StartPastedTransform(CanvasWidget& widget, int layer_id);
     static void Paste(CanvasWidget& widget);
 };

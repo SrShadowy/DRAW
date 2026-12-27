@@ -1471,6 +1471,28 @@ Dois logs de Windows (RTX 5060) paravam no meio de um traço de 5000 px pela pla
 - **A causa das duas quedas segue em aberto.** 14 traços iguais na RX 9070 XT não caíram, e a memória parou em
   ~1,7 GB. Suspeita: driver da NVIDIA; nesse caso o log pode continuar sem a linha.
 
+## Salvamento, recortar, fechar e autosave (2026-12-27)
+
+Seis erros achados numa leitura do código, cada um reproduzido antes da correção:
+
+- **Salvar podia responder "salvou" sem ter salvado** (`io/atomic_file.cpp`): com o destino recusando a
+  troca (no Windows, arquivo aberto por outro programa ou somente leitura), a cópia de reserva falhava,
+  o erro era apagado pela remoção do temporário e o autosave ia embora junto. Agora `Commit` devolve
+  erro, o documento continua modificado, o autosave fica e a janela explica antes de pedir outro lugar.
+  Disco que recusa os dados no `fsync` também é erro; no Windows o `_commit` nunca funcionava (arquivo
+  aberto só para ler). Teste: `IOFormats` (teste 3); os três casos do Windows conferidos no Wine.
+- **Recortar ignorava a camada travada e apagava o desenho ao pintar na máscara**: recortar uma área
+  agora é copiar + o mesmo apagar do Delete (`ClearSelectedArea`), dentro e fora da sala; sem seleção,
+  camada travada não sai. Teste 11 de `LayerClipboard`.
+- **Copiar e fechar podia derrubar o processo na saída**: a camada copiada (estática) era devolvida à
+  reserva de ladrilhos já destruída. A reserva não é mais destruída. Teste: `ClipboardExit`.
+- **Duas janelas do DRAW dividiam o autosave**: cada janela tem a sua vaga (`ui/document/autosave_slot.*`:
+  pasta, diário e trava). A primeira usa os nomes de sempre; quem abre recupera também as vagas de
+  janelas que caíram.
+- **Fechar uma aba deixava autosave velho das outras**: o autosave usa a identidade do documento
+  (`DocInfo::autosave_key`), não a posição da aba; o `.bak` do snapshot sai junto. Testes 9 e 10 de
+  `AutosaveAsync`.
+
 ## Fechar com a vista pela placa (2026-12-26)
 
 Ao sair, o contexto da placa era apagado antes da vista, que ainda o usava para devolver as texturas (memória já

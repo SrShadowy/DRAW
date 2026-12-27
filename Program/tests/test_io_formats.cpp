@@ -373,6 +373,18 @@ void TestAtomicFileAndLayoutStore(const QString& dir_path) {
         assert(IsOk(writer2.Commit()));
         assert(std::filesystem::exists(target + ".bak"));
     }
+    {
+        // Destino que não se deixa substituir (aqui uma pasta com conteúdo; no Windows, um arquivo
+        // aberto por outro programa): nunca responder que salvou.
+        const std::string blocked = dir_path.toStdString() + "/ocupado.draw";
+        std::filesystem::create_directories(blocked + "/dentro");
+        AtomicFileWriter writer(blocked);
+        assert(writer.IsOpen());
+        writer.Stream() << "NOVO";
+        assert(!IsOk(writer.Commit()));
+        assert(!std::filesystem::exists(writer.TempPath()));
+        assert(std::filesystem::exists(blocked + "/dentro"));
+    }
 
     WorkspaceLayoutStore store;
     assert(store.Initialize(dir_path));

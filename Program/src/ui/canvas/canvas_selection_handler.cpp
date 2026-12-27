@@ -133,10 +133,14 @@ void CanvasSelectionHandler::InvertSelection(CanvasWidget& widget) {
 }
 
 void CanvasSelectionHandler::ClearSelection(CanvasWidget& widget) {
+    ClearSelectedArea(widget, DRAW_UI_TEXT("Draw::UiText", "Limpar Seleção"));
+}
+
+void CanvasSelectionHandler::ClearSelectedArea(CanvasWidget& widget, const std::string& description) {
     if (!widget.canvas_) {
         return;
     }
-    auto tx = widget.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Limpar Seleção"));
+    auto tx = widget.BeginTransaction(description);
     std::unordered_map<uint64_t, TilePtr> old_tiles;
     RectI d = SelectionTool::ClearSelectedPixels(*widget.canvas_, &old_tiles);
     if (!d.IsEmpty()) {
@@ -313,33 +317,35 @@ void CanvasSelectionHandler::Copy(CanvasWidget& widget) {
 }
 
 void CanvasSelectionHandler::Cut(CanvasWidget& widget) {
-    if (widget.canvas_) {
-        if (widget.CoopInSession()) {
-            CutInRoom(widget);
-            return;
-        }
-        if (LayerClipboard::Cut(*widget.canvas_, &widget.History())) {
-            widget.RecompositeAll();
-            widget.update();
-            emit widget.historyChanged();
-            emit widget.strokeUpdated();
-        }
+    if (!widget.canvas_) {
+        return;
     }
-}
-
-void CanvasSelectionHandler::CutInRoom(CanvasWidget& widget) {
-    Canvas& canvas = *widget.canvas_;
-    if (canvas.GetSelection().HasSelection()) {
-        // Copiar + limpar: o limpar ja envia o delta.
-        if (widget.CoopCanEditActive() && LayerClipboard::Copy(canvas)) {
-            ClearSelection(widget);
+    if (widget.canvas_->GetSelection().HasSelection()) {
+        // Copiar + limpar: vale o que vale para o Delete (trava, máscara, linework) e, na sala, o
+        // limpar já envia o delta.
+        if (widget.CoopCanEditActive() && LayerClipboard::Copy(*widget.canvas_)) {
+            ClearSelectedArea(widget, DRAW_UI_TEXT("Draw::UiText", "Recortar Seleção"));
         }
         return;
     }
-    // Sem selecao a camada sai: o pedido vai pela mesma diferenca de arvore do painel.
+    if (widget.CoopInSession()) {
+        CutLayerInRoom(widget);
+        return;
+    }
+    if (LayerClipboard::CutLayer(*widget.canvas_, &widget.History())) {
+        widget.RecompositeAll();
+        widget.update();
+        emit widget.historyChanged();
+        emit widget.strokeUpdated();
+    }
+}
+
+void CanvasSelectionHandler::CutLayerInRoom(CanvasWidget& widget) {
+    Canvas& canvas = *widget.canvas_;
+    // A camada sai: o pedido vai pela mesma diferenca de arvore do painel.
     const Layer* active = canvas.ActiveLayer();
     if (!active || !widget.coop_hooks_.allow_stroke || !widget.coop_hooks_.allow_stroke(active->Id()) ||
-        !LayerClipboard::Cut(canvas, nullptr)) {
+        !LayerClipboard::CutLayer(canvas, nullptr)) {
         return;
     }
     widget.RecompositeAll();

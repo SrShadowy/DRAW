@@ -3276,6 +3276,16 @@ Alt+click: view the mask only</translation>
 </translation>
     </message>
     <message>
+        <source>Não foi possível gravar em:
+%1
+
+O arquivo pode estar aberto em outro programa ou marcado como somente leitura, ou o disco pode estar cheio. Escolha outro lugar para salvar.</source>
+        <translation>Could not write to:
+%1
+
+The file may be open in another program or marked as read-only, or the disk may be full. Choose another place to save.</translation>
+    </message>
+    <message>
         <source>DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;SAI 2 Canvas (*.sai2);;Todos (*.*)</source>
         <translation>DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;SAI 2 Canvas (*.sai2);;All (*.*)</translation>
     </message>

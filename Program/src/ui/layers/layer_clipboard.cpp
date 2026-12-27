@@ -138,63 +138,22 @@ bool LayerClipboard::Copy(Canvas& canvas) {
     return true;
 }
 
-bool LayerClipboard::Cut(Canvas& canvas, HistoryManager* history) {
-    if (!Copy(canvas)) {
+bool LayerClipboard::CutLayer(Canvas& canvas, HistoryManager* history) {
+    const Layer* active = canvas.ActiveLayer();
+    if (!active || active->IsLocked() || !Copy(canvas) || canvas.LayerCount() <= 1) {
         return false;
     }
 
-    if (canvas.GetSelection().HasSelection()) {
-        Layer* active = canvas.ActiveLayer();
-        if (!active) {
-            return false;
-        }
-        RectI bounds = canvas.GetSelection().Bounds();
-        std::unordered_map<uint64_t, TilePtr> old_tiles;
-        for (int y = bounds.y0; y < bounds.y1; ++y) {
-            for (int x = bounds.x0; x < bounds.x1; ++x) {
-                if (canvas.GetSelection().IsSelected(x, y)) {
-                    int32_t tx = x / Tile::SIZE;
-                    int32_t ty = y / Tile::SIZE;
-                    uint64_t k = SparseGrid::MakeKey(tx, ty);
-                    if (history && old_tiles.find(k) == old_tiles.end()) {
-                        old_tiles[k] = active->Grid().SnapshotTile(k);
-                    }
-                    active->Grid().SetPixel(x, y, Color32::Transparent());
-                }
-            }
-        }
-        active->BumpRevision();
-        if (history && !old_tiles.empty()) {
-            std::vector<std::pair<uint64_t, TilePtr>> old_vec;
-            std::vector<std::pair<uint64_t, TilePtr>> new_vec;
-            for (const auto& [k, old_t] : old_tiles) {
-                old_vec.emplace_back(k, old_t);
-                new_vec.emplace_back(k, active->Grid().SharedTile(k));
-            }
-            HistoryItem item;
-            item.type = HistoryType::TileChange;
-            item.description = DRAW_UI_TEXT("Draw::UiText", "Recortar Seleção");
-            item.layer_id = active->Id();
-            item.old_tiles = std::move(old_vec);
-            item.new_tiles = std::move(new_vec);
-            history->Push(std::move(item));
-        }
-        return true;
+    const size_t idx = canvas.ActiveLayerIndex();
+    LayerPtr layer = canvas.GetLayer(idx)->Clone();
+    if (canvas.RemoveLayer(idx) != Status::Success) {
+        return false;
     }
-
-    // Sem seleção: remove a camada inteira
-    size_t idx = canvas.ActiveLayerIndex();
-    if (canvas.LayerCount() > 1 && idx < canvas.LayerCount()) {
-        LayerPtr layer = canvas.GetLayer(idx)->Clone();
-        if (canvas.RemoveLayer(idx) == Status::Success) {
-            if (history) {
-                history->RecordRemoveLayer(idx, layer);
-            }
-            LOG_INFO("Clipboard", "Camada recortada e removida");
-            return true;
-        }
+    if (history) {
+        history->RecordRemoveLayer(idx, layer);
     }
-    return false;
+    LOG_INFO("Clipboard", "Camada recortada e removida");
+    return true;
 }
 
 bool LayerClipboard::Paste(Canvas& canvas, HistoryManager* history) {

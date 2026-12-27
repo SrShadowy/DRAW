@@ -83,16 +83,12 @@ struct TileBufferPool {
     std::mutex mutex;
     std::vector<Color32*> buffers;
     size_t limit = Tile::MAX_POOLED_BUFFERS;
-
-    ~TileBufferPool() {
-        for (Color32* ptr : buffers) {
-            FreeRawTileBuffer(ptr);
-        }
-    }
 };
 
+// Nunca destruído: ladrilhos guardados em estáticas (a camada copiada, por exemplo) são devolvidos
+// ao fim do processo, depois das estáticas locais. O sistema recolhe a memória.
 TileBufferPool& GlobalTileBufferPool() noexcept {
-    static TileBufferPool pool;
+    static TileBufferPool& pool = *new TileBufferPool;
     return pool;
 }
 

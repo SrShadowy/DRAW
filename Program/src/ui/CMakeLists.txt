@@ -46,6 +46,7 @@ target_sources(draw_ui PRIVATE
 # document/
 target_sources(draw_ui PRIVATE
     document/autosave_manager.cpp
+    document/autosave_slot.cpp
     document/doc_tab_bar.cpp
     document/history_panel_widget.cpp
     document/document_controller.cpp
