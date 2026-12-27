@@ -1,4 +1,5 @@
 #include "tile.hpp"
+#include "../base/memory_reserve.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <mutex>
@@ -104,8 +105,11 @@ Color32* AcquireTileBuffer() {
         }
     }
     Color32* fresh = AllocRawTileBuffer();
-    if (!fresh) {
-        throw std::bad_alloc();
+    while (!fresh) {
+        if (!MemoryReserve::Release()) {
+            throw std::bad_alloc();
+        }
+        fresh = AllocRawTileBuffer();
     }
     return fresh;
 }

@@ -8,11 +8,13 @@
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <thread>
+#include <vector>
 
 namespace {
 
 std::string ReadAll(const std::filesystem::path& path) {
-    std::ifstream file(path, std::ios::binary);
+    std::ifstream file(path);   // como texto: no Windows as linhas terminam em \r\n
     return std::string(std::istreambuf_iterator<char>(file), {});
 }
 
@@ -54,6 +56,33 @@ int main(int argc, char** argv) {
     Draw::Logger::Instance().Log(Draw::LogLevel::Info, "Teste", std::string_view("depois"));
     Draw::Logger::Instance().Shutdown();
     assert(Has(log, "antes") && Has(log, "registro de fora") && Has(log, "depois"));
+
+    // Várias threads escrevendo e pedindo Flush (é o que a mensagem fatal do Qt faz) junto com a
+    // thread do log: nenhuma linha some nem sai no meio de outra, e cada thread sai em ordem.
+    constexpr int kThreads = 4;
+    constexpr int kLines = 300;
+    Draw::Logger::Instance().Initialize(log);
+    std::vector<std::thread> writers;
+    for (int t = 0; t < kThreads; ++t) {
+        writers.emplace_back([t] {
+            for (int i = 0; i < kLines; ++i) {
+                Draw::Logger::Instance().Log(Draw::LogLevel::Info, "T" + std::to_string(t), std::to_string(i));
+                Draw::Logger::Instance().Flush();
+            }
+        });
+    }
+    for (std::thread& writer : writers) {
+        writer.join();
+    }
+    Draw::Logger::Instance().Shutdown();
+    const std::string text = ReadAll(log);
+    for (int t = 0; t < kThreads; ++t) {
+        size_t at = 0;
+        for (int i = 0; i < kLines; ++i) {
+            at = text.find("[INFO] [T" + std::to_string(t) + "] " + std::to_string(i) + "\n", at);
+            assert(at != std::string::npos);
+        }
+    }
 
     std::filesystem::remove_all(folder);
     std::cout << "LogRotation: OK\n";

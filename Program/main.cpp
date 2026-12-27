@@ -13,6 +13,7 @@
 #include "src/brush/brush_tip.hpp"
 #include "src/core/base/crash_log.hpp"
 #include "src/core/base/logger.hpp"
+#include "src/core/base/memory_reserve.hpp"
 #include "src/net/coop_protocol.hpp"
 #include "src/ui/common/ui_text.hpp"
 #include <QApplication>
@@ -96,6 +97,10 @@ int main(int argc, char *argv[])
     Draw::SessionMarker session;
     ReportCrashedSession(session);
 
+    if (!Draw::MemoryReserve::Arm()) {
+        LOG_WARN("Memória", "sem espaço para a reserva de memória; uma falta no meio do traço encerra o programa");
+    }
+
     const Draw::ThemeLoadResult theme_result = Draw::ThemeStorage::LoadOrCreateActive();
 
     StartMain w;
@@ -103,6 +108,15 @@ int main(int argc, char *argv[])
         w.GetCanvasWidget()->SetRecordFilePath(opts.record_path);
         LOG_INFO("Record", "Sessão de entrada sendo gravada em: {}", opts.record_path);
     }
+    // Desligamento do Windows com o DRAW aberto: o processo é encerrado logo depois deste sinal, sem
+    // passar pelo fim do main. Sem isto, a próxima abertura acusaria uma queda.
+    QObject::connect(&a, &QCoreApplication::aboutToQuit, &w, [&]() {
+        if (w.SessionOver()) {
+            LOG_INFO("App", "Encerrado junto com a sessão do sistema");
+            session.End();
+            Draw::Logger::Instance().Flush();
+        }
+    });
     w.show();
     Draw::RearmCrashLog();   // a janela já carregou o driver da placa e o estilo
 

@@ -16,10 +16,13 @@ namespace {
 // (-109,5 -> -110; 146,5 -> 147). Sobrava uma coluna/linha de papel na emenda. Arredondando o
 // deslocamento uma vez, todos os ladrilhos caem em pixel inteiro e encostam.
 void SnapTranslationToWholePixels(QPainter& painter) {
-    if (painter.combinedTransform().type() != QTransform::TxTranslate) {
+    const QTransform world = painter.worldTransform();
+    // As duas contas: tela a 200% com zoom de 50% dá escala 1 no total, mas o zoom existe e não pode
+    // ser trocado por um deslocamento puro.
+    if (world.type() != QTransform::TxTranslate ||
+        painter.combinedTransform().type() != QTransform::TxTranslate) {
         return;
     }
-    const QTransform world = painter.worldTransform();
     painter.setWorldTransform(QTransform::fromTranslate(std::round(world.dx()), std::round(world.dy())));
 }
 

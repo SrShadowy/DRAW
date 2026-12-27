@@ -1,0 +1,54 @@
+name: Tests (Windows)
+
+# A suíte num Windows de verdade (o pacote de build_releases.yml não roda testes lá). Fica à parte:
+# uma falha aqui não segura o pacote. Só roda à mão (aba Actions, Run workflow).
+on:
+  workflow_dispatch:
+
+env:
+  # A mesma versão do kit de build_releases.yml.
+  QT_VERSION: '6.9.1'
+
+jobs:
+  tests-windows:
+    name: CTest (Windows x64, MinGW)
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Qt 6 (MinGW)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: 'windows'
+          target: 'desktop'
+          arch: 'win64_mingw'
+          modules: 'qtimageformats'
+          tools: 'tools_mingw1310 tools_ninja'
+          cache: true
+
+      # Debug: os testes conferem com assert(). O compilador do kit vai por caminho completo, porque a
+      # máquina do GitHub já traz outro MinGW.
+      - name: Build
+        shell: pwsh
+        run: |
+          $tools = Join-Path (Split-Path (Split-Path $env:QT_ROOT_DIR -Parent) -Parent) "Tools"
+          $mingw = Join-Path $tools "mingw1310_64"
+          $env:PATH = "$mingw\bin;$tools\Ninja;$env:QT_ROOT_DIR\bin;$env:PATH"
+          "$mingw\bin", "$tools\Ninja", "$env:QT_ROOT_DIR\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          cmake -S . -B build/Windows_Tests -G Ninja -DCMAKE_BUILD_TYPE=Debug -DDRAW_BUILD_TESTS=ON `
+            "-DCMAKE_C_COMPILER=$mingw/bin/gcc.exe" "-DCMAKE_CXX_COMPILER=$mingw/bin/g++.exe" `
+            "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR;$mingw/x86_64-w64-mingw32"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build/Windows_Tests
+          exit $LASTEXITCODE
+
+      # Sem placa de vídeo na máquina: os testes que precisam dela se pulam.
+      - name: Test
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build/Windows_Tests --output-on-failure --timeout 300

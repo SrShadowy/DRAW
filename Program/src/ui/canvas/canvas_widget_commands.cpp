@@ -1,3 +1,4 @@
+#include "canvas_memory_guard.hpp"
 #include "canvas_widget.hpp"
 #include "canvas_linework_handler.hpp"
 #include "canvas_overlay_renderer.hpp"
@@ -369,6 +370,7 @@ void CanvasWidget::ProcessStrokeInput(
     double azimuth,
     double timestamp) {
     CanvasStrokeHandler::ProcessStrokeInput(*this, screen_pos, pressure, tilt, azimuth, timestamp);
+    CanvasMemoryGuard::AfterStrokeStep(*this);
 }
 
 Vec2 CanvasWidget::MapScreenToCanvas(QPointF screen_pt) const {

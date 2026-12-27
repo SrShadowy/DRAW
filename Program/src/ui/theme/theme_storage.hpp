@@ -6,7 +6,7 @@
 
 namespace Draw {
 
-/// Nome padrão do arquivo .theme criado e carregado ao lado do executável.
+/// Nome padrão do arquivo .theme criado e carregado na inicialização.
 inline constexpr char kDefaultThemeFileName[] = "draw.theme";
 
 /// Metadados de formato e versão do esquema de persistência .theme.
@@ -44,8 +44,16 @@ struct ThemeLoadResult {
 /// Persistência, serialização e validação estrita de ThemeSpec em arquivo .theme.
 class ThemeStorage {
 public:
-    /// Retorna o caminho padrão do arquivo .theme diretamente ao lado do executável.
+    /// Onde o tema do usuário é gravado neste computador (FilePathToSave com as pastas reais).
     [[nodiscard]] static QString DefaultFilePath();
+
+    /// Ao lado do executável ou, se ali não dá para gravar (AppImage, pasta protegida do sistema),
+    /// na pasta de dados do usuário.
+    [[nodiscard]] static QString FilePathToSave(const QString& app_dir, const QString& data_dir);
+
+    /// Igual a FilePathToSave, mas enquanto o usuário não gravou o dele vale o .theme que já
+    /// estiver ao lado do executável, mesmo só para leitura.
+    [[nodiscard]] static QString FilePathToLoad(const QString& app_dir, const QString& data_dir);
 
     /// Serializa o ThemeSpec completo em JSON formatado para leitura e edição.
     [[nodiscard]] static QByteArray Serialize(const ThemeSpec& spec);

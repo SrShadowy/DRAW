@@ -22,6 +22,10 @@ O `draw.theme` fica ao lado do executável, para ser fácil de achar, editar e l
 portátil (o estado de janelas e pincéis fica à parte, em `AppDataLocation`). É JSON, e não INI,
 porque o `QSettings` ignora erros em silêncio e o parser JSON diz a linha e a coluna.
 
+Se ali não dá para gravar (dentro do AppImage, ou numa pasta protegida do sistema), ele fica em
+`AppDataLocation` (no Linux, `~/.local/share/DRAW/draw.theme`). Um `draw.theme` que já esteja ao lado
+do executável continua valendo até o usuário gravar o dele.
+
 Na abertura com interface (os modos `--bench`, `--profile` e `--replay` não tocam nele):
 
 - **Não existe:** o DRAW cria um com o tema padrão completo, com gravação atômica.

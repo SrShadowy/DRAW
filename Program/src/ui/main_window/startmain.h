@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QPointer>
 #include <QDockWidget>
 #include <QToolBar>
 #include <QTabWidget>
@@ -35,6 +36,7 @@
 #include "../workspace/workspace_profile_store.hpp"
 #include "../shortcuts/shortcut_registry.hpp"
 
+class QMessageBox;
 class reference_window;
 
 namespace Draw {
@@ -95,6 +97,11 @@ public:
     [[nodiscard]] Draw::HistoryPanelWidget* GetHistoryPanelWidget() const noexcept {
         return history_panel_widget_;
     }
+    // O sistema está encerrando a sessão (desligar, reiniciar, sair da conta): grava já uma cópia de
+    // recuperação do que não foi salvo, sem perguntar nada.
+    void SaveBeforeSessionEnds();
+    // A sessão do sistema acabou com o DRAW aberto: não é queda nem fechamento pelo usuário.
+    [[nodiscard]] bool SessionOver() const noexcept { return session_over_; }
     [[nodiscard]] Draw::AutosaveManager* GetAutosaveManager() noexcept {
         return &autosave_manager_;
     }
@@ -205,6 +212,9 @@ private slots:
     void OnDocumentModified();
     // Slot do timer de autosave: coleta documentos sujos, avisa no overlay e salva.
     void RunAutosave();
+    // startmain_emergency.cpp: a reserva de memória foi usada e não volta? Agenda a liberação.
+    void CheckMemory();
+    void OnMemoryLow();
     // F10: TAB alterna a HUD. Captura saveState() + visibilidade dos widgets que o
     // QMainWindow::saveState() nao cobre (menu, status, abas, QuickBar) e restaura tudo.
     void ToggleImmersiveMode();
@@ -212,6 +222,11 @@ private slots:
 private:
     Ui::StartMain *ui = nullptr;
 
+    void ConnectSessionEnd();
+    bool session_ending_ = false;
+    bool session_over_ = false;
+    bool memory_release_pending_ = false;
+    QPointer<QMessageBox> memory_warning_;
     void ShareEyedropperWithReferences();   // F41b
 
     struct DocInfo {

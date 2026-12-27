@@ -14,10 +14,26 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QSaveFile>
+#include <QStandardPaths>
+#include <QTemporaryFile>
 
 namespace Draw {
 
 namespace {
+
+[[nodiscard]] QString UserDataFolder() {
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+}
+
+[[nodiscard]] QString ThemePathIn(const QString& folder) {
+    return QDir(folder).filePath(QString::fromLatin1(kDefaultThemeFileName));
+}
+
+// Cria um arquivo de verdade: no Windows, isWritable() não olha as permissões da pasta.
+[[nodiscard]] bool CanWriteIn(const QString& folder) {
+    QTemporaryFile probe(QDir(folder).filePath(QStringLiteral("draw_XXXXXX.tmp")));
+    return probe.open();
+}
 
 [[nodiscard]] bool ValidateMetaSection(
     const QJsonObject& root,
@@ -102,11 +118,17 @@ QString ThemeLoadResult::FormattedSummary() const {
 }
 
 QString ThemeStorage::DefaultFilePath() {
-    const QString app_dir = QCoreApplication::applicationDirPath();
-    if (app_dir.isEmpty()) {
-        return QString::fromLatin1(kDefaultThemeFileName);
-    }
-    return QDir(app_dir).filePath(QString::fromLatin1(kDefaultThemeFileName));
+    return FilePathToSave(QCoreApplication::applicationDirPath(), UserDataFolder());
+}
+
+QString ThemeStorage::FilePathToSave(const QString& app_dir, const QString& data_dir) {
+    return ThemePathIn(data_dir.isEmpty() || CanWriteIn(app_dir) ? app_dir : data_dir);
+}
+
+QString ThemeStorage::FilePathToLoad(const QString& app_dir, const QString& data_dir) {
+    const QString own = FilePathToSave(app_dir, data_dir);
+    const QString beside = ThemePathIn(app_dir);
+    return !QFileInfo::exists(own) && QFileInfo::exists(beside) ? beside : own;
 }
 
 QByteArray ThemeStorage::Serialize(const ThemeSpec& spec) {
@@ -250,7 +272,9 @@ bool ThemeStorage::SaveToFile(
 }
 
 ThemeLoadResult ThemeStorage::LoadOrCreateActive(const QString& path) {
-    const QString target_path = path.isEmpty() ? DefaultFilePath() : path;
+    const QString target_path = path.isEmpty()
+        ? FilePathToLoad(QCoreApplication::applicationDirPath(), UserDataFolder())
+        : path;
 
     if (!QFileInfo::exists(target_path)) {
         ThemeLoadResult res;
@@ -266,7 +290,7 @@ ThemeLoadResult ThemeStorage::LoadOrCreateActive(const QString& path) {
         }
 
         res.ok = true;
-        LOG_INFO("Theme", "Arquivo .theme padrão criado ao lado do executável: {}",
+        LOG_INFO("Theme", "Arquivo .theme padrão criado: {}",
                  target_path.toStdString());
         return res;
     }

@@ -4,6 +4,7 @@
 target_sources(draw_ui PRIVATE
     main_window/startmain.cpp
     main_window/startmain_documents.cpp
+    main_window/startmain_emergency.cpp
     main_window/startmain_settings.cpp
     main_window/startmain_view_modes.cpp
     main_window/startmain_wiring.cpp
@@ -212,6 +213,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_eyedropper_handler.cpp
     canvas/canvas_guide_handler.cpp
     canvas/canvas_mask_overlay.cpp
+    canvas/canvas_memory_guard.cpp
     canvas/canvas_liquify_handler.cpp
     canvas/canvas_liquify_momentum.cpp
     canvas/canvas_shape_handler.cpp
@@ -305,6 +307,7 @@ target_sources(draw_ui PRIVATE
     common/ui_icons.cpp
     common/session_marker.cpp
     common/session_marker.hpp
+    common/shutdown_hold.cpp
     common/windows_ink_feedback.cpp
     common/window_system_flush.cpp
     common/wintab_support.cpp

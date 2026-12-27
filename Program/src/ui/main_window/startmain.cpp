@@ -2,6 +2,7 @@
 // O resto da classe mora em arquivos por assunto (mesma classe, só os corpos separados):
 //   startmain_wiring.cpp      ligação dos sinais (construtor)
 //   startmain_documents.cpp   abas, título, "modificado", autosave, atalhos de arquivo
+//   startmain_emergency.cpp   sessão do sistema encerrando e falta de memória
 //   startmain_settings.cpp    estado inicial, preferências, perfis de layout, atalhos, histórico
 //   startmain_view_modes.cpp  canvas flutuante, preto e branco, referência, modo imersivo
 #include "startmain.h"
@@ -42,6 +43,7 @@ StartMain::StartMain(QWidget *parent)
     ApplySaiStyleSheet();
     UpdateDocTitle(0);
     InitializeDefaultStateAndPersistence();
+    ConnectSessionEnd();
 }
 
 StartMain::~StartMain() {
@@ -51,6 +53,10 @@ StartMain::~StartMain() {
 }
 
 void StartMain::closeEvent(QCloseEvent* event) {
+    if (session_over_) {
+        QMainWindow::closeEvent(event);   // as cópias de recuperação ficam para a próxima abertura
+        return;
+    }
     if (canvas_widget_) {
         Draw::CanvasStrokeHandler::SettleAllStrokes(*canvas_widget_);
     }

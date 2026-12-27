@@ -88,6 +88,9 @@ struct Logger::Impl {
     std::ofstream file_stream;
 
     std::mutex queue_mutex;
+    // De quem está gravando (a thread do log ou um Flush): arquivo, contagem e troca. Sempre pedida
+    // com queue_mutex presa, na retirada do lote: os lotes chegam ao arquivo na ordem em que saíram.
+    std::mutex write_mutex;
     std::condition_variable cv;
     std::vector<LogEntry> incoming_queue;
     std::atomic<bool> is_running{false};
@@ -143,6 +146,7 @@ struct Logger::Impl {
         processing_batch.reserve(256);
 
         while (is_running.load(std::memory_order_relaxed)) {
+            std::unique_lock<std::mutex> writing;
             {
                 std::unique_lock<std::mutex> lock(queue_mutex);
                 cv.wait_for(lock, std::chrono::milliseconds(200), [this] {
@@ -153,6 +157,7 @@ struct Logger::Impl {
                     break;
                 }
 
+                writing = std::unique_lock<std::mutex>(write_mutex);
                 processing_batch.swap(incoming_queue);
             }
 
@@ -163,8 +168,10 @@ struct Logger::Impl {
         }
 
         // Drena itens remanescentes durante shutdown
+        std::unique_lock<std::mutex> writing;
         {
             std::unique_lock<std::mutex> lock(queue_mutex);
+            writing = std::unique_lock<std::mutex>(write_mutex);
             if (!incoming_queue.empty()) {
                 processing_batch.swap(incoming_queue);
             }
@@ -287,8 +294,10 @@ void Logger::Log(LogLevel level, std::string_view tag, std::string_view message)
 
 void Logger::Flush() {
     std::vector<LogEntry> batch;
+    std::unique_lock<std::mutex> writing;
     {
         std::lock_guard<std::mutex> lock(impl_->queue_mutex);
+        writing = std::unique_lock<std::mutex>(impl_->write_mutex);
         batch.swap(impl_->incoming_queue);
     }
     if (!batch.empty()) {

@@ -26,6 +26,11 @@ GpuDabAccelerator* GpuDabAccelerator::Shared() {
         return nullptr;
     }
     if (!shared) {
+#if QT_CONFIG(opengl)
+        // As rotinas de saída rodam da última registrada para a primeira: o contexto, pedido antes,
+        // ainda existe quando o acelerador sai (como na vista, canvas_gpu_state.cpp).
+        (void)Gpu::Context::Shared();
+#endif
         shared = new GpuDabAccelerator();
         qAddPostRoutine([]() {
             delete shared;

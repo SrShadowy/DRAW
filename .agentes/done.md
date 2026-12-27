@@ -2787,6 +2787,42 @@ Três quedas em Windows com NVIDIA (RTX 5060 e RTX 2060 SUPER), sempre em folha 
 - Testes: `GpuDab` (fila limitada), `LogRotation` e `SessionMarker` (novos) e `CrashLog` (pilha, heap e
   aviso trocado, só no Windows; conferidos no Wine, não num Windows de verdade).
 
+### 3.27 Revisão do código para Windows (2026-12-27)
+
+- **Log:** `Flush` e a thread do log gravavam no mesmo arquivo sem trava. O ThreadSanitizer acusou 5 corridas
+  e o teste perdeu linha; com `write_mutex`, nenhuma (`LogRotation`, com quatro threads).
+- **Autosave:** a conferência "o snapshot está dentro da pasta" ignora a caixa das letras no Windows.
+- **Testes:** o despachante cria `/tmp/DRAW` (num Windows de verdade `\tmp\DRAW` não existia; o Wine escondia
+  isso, porque `/tmp` lá é o do Linux). `tests_windows.yml` roda a suíte no Windows do GitHub, à mão.
+- **Visual C++:** a exceção sem `catch` é registrada com o motivo. Não compilado com ele aqui.
+- **Ordem de saída:** o acelerador do pincel pede o contexto antes de se registrar, como a vista. Era só
+  organização: sem isso não havia uso de memória liberada (conferido com `MALLOC_PERTURB_`).
+- **Conferido e deixado como está:** pilha esgotada em thread secundária já é registrada (`CrashLog`, no Wine);
+  traduzir nomes do Visual C++ não teria efeito, porque o `.exe` dele não leva a tabela de símbolos (precisaria do
+  `.pdb`); `test_crash_log` com `std::system` funciona, inclusive com acento no caminho.
+
+### 3.28 Tela a 200%, desligamento e falta de memória (2026-12-27)
+
+- **Tela a 200% com zoom de 50%:** a folha saía no dobro do tamanho. `SnapTranslationToWholePixels` olhava só a
+  transformação já somada à escala da tela; 2 × 0,5 dá 1 e ela trocava o zoom por um deslocamento puro. Agora
+  exige que a vista também não tenha escala. Prova em `StrokeRepaint` (reprova com o código antigo).
+- **Desligar o Windows com desenho aberto:** o DRAW não tratava o aviso e era encerrado; restava o último autosave.
+  Agora `StartMain::SaveBeforeSessionEnds` termina o traço, grava a cópia de recuperação e o layout, sem
+  perguntar nada, e o Windows mostra o motivo da espera (`ui/common/shutdown_hold`). A abertura seguinte oferece a
+  cópia e não acusa queda. Prova em `SessionEnd`; no Wine, com `WM_QUERYENDSESSION`/`WM_ENDSESSION`.
+- **Falta de memória no traço:** encerrava o programa (`std::bad_alloc`, reproduzido limitando a memória). Exceção
+  não serve ali: sairia de dentro das threads do OpenMP. `core/base/memory_reserve` guarda 256 MB que são soltos
+  na falta; o passo termina, o traço é encerrado com o que já pintou, o histórico encolhe e um aviso aparece.
+  Se a reserva volta na hora, nada disso acontece. Provas em `MemoryReserve` e `LowMemoryStroke` (só Linux).
+- **Thread recusada:** a gravação em segundo plano grava na própria thread em vez de encerrar o programa.
+- **Ícone da janela no Linux:** `InstallAppAppearance` informa o ícone (`packaging/draw.png`, embutido) e o nome do
+  `.desktop`. Conferido em telas virtuais: no Wayland a janela envia o ícone e o nome `draw`; no X11,
+  `_NET_WM_ICON` de 512×512.
+- **Tema no AppImage:** não salvava, porque a pasta do programa é só leitura. `ThemeStorage::FilePathToSave` usa a
+  pasta de dados do usuário quando a do programa não aceita gravação. Prova em `Theme`.
+- **Limites:** um passo que peça mais de 256 MB de uma vez ainda pode derrubar; o OpenMP encerra o programa se o
+  sistema recusar uma thread dele. No Windows real nada disto foi conferido.
+
 ### P0 — Extrair `GpuContext` comum
 
 Criar `Program/src/ui/gpu/gpu_context.{hpp,cpp}`. Mover para lá: criação do contexto 3.3, surface,

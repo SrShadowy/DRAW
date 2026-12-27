@@ -30,6 +30,8 @@ constexpr SIZE_T kReportThreadStackBytes = 256 * 1024;
 constexpr DWORD kLongestReportMs = 10'000;
 constexpr DWORD kGccThrowCode = 0x20474343;   // "throw" do GCC visto como exceção do Windows
 
+constexpr DWORD kMsvcThrowCode = 0xE06D7363;  // o mesmo, do Visual C++
+
 LPTOP_LEVEL_EXCEPTION_FILTER previous_filter = nullptr;
 DWORD main_thread = 0;
 DWORD crashed_thread = 0;
@@ -249,6 +251,11 @@ DWORD WINAPI ReportThread(void*) {
 }
 
 LONG WINAPI OnUnhandledException(EXCEPTION_POINTERS* info) {
+    if (info->ExceptionRecord->ExceptionCode == kMsvcThrowCode && previous_filter) {
+        // No Visual C++ é o aviso anterior, o da própria biblioteca, que chama o terminate: ele sabe
+        // qual exceção era e não volta. Se voltar, fica ao menos o registro genérico abaixo.
+        previous_filter(info);
+    }
     if (info->ExceptionRecord->ExceptionCode == EXCEPTION_STACK_OVERFLOW && report_done != nullptr) {
         crashed_thread = GetCurrentThreadId();
         pending_report = info;

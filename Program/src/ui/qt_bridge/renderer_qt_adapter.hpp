@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../core/base/memory_reserve.hpp"
 #include "../../render/renderer.hpp"
 #include <QImage>
 #include <vector>
@@ -70,6 +71,9 @@ inline std::vector<uint8_t> CompositeTilesInto(
         if (img->width() != Tile::SIZE || img->height() != Tile::SIZE ||
             img->format() != QImage::Format_ARGB32_Premultiplied) {
             *img = QImage(Tile::SIZE, Tile::SIZE, QImage::Format_ARGB32_Premultiplied);
+            if (img->isNull() && MemoryReserve::Release()) {   // o Qt não lança: devolve imagem vazia
+                *img = QImage(Tile::SIZE, Tile::SIZE, QImage::Format_ARGB32_Premultiplied);
+            }
             rect = RectI();
         }
         targets.push_back(MakeTileSurface(*img));

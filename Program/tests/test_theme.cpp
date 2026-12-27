@@ -21,6 +21,7 @@
 #include "../src/ui/theme/project/workspace_widgets_theme.hpp"
 
 #include <QApplication>
+#include <QDir>
 #include <QCheckBox>
 #include <QDialog>
 #include <QFile>
@@ -176,6 +177,39 @@ void AssertRejectedPreservesSentinel(const QString& path, const QByteArray& bad_
 
     assert(Theme::Active().colors.brand.primary == QStringLiteral("#112233"));
     assert(Theme::Active().metrics.button.pad_h_px == 17);
+}
+
+// Dentro do AppImage a pasta do programa é só leitura: o tema vai para a pasta do usuário.
+void RunReadOnlyProgramFolderTest() {
+    std::cout << "[Teste] Pasta do programa sem gravação: o tema vai para a do usuário..." << std::endl;
+    QTemporaryDir temp;
+    const QString file_name = QString::fromLatin1(kDefaultThemeFileName);
+    const QDir root(temp.path());
+    assert(root.mkpath("app") && root.mkpath("dados"));
+    const QString app = root.filePath("app");
+    const QString data = root.filePath("dados");
+    const QString beside = QDir(app).filePath(file_name);
+    const QString own = QDir(data).filePath(file_name);
+
+    assert(ThemeStorage::FilePathToSave(app, data) == beside);
+    assert(QDir(app).isEmpty());   // conferir se dá para gravar não deixa arquivo para trás
+
+    // Pasta que não aceita gravação em nenhum sistema: ela não existe.
+    const QString missing = root.filePath("nao_existe");
+    assert(ThemeStorage::FilePathToSave(missing, data) == own);
+    assert(ThemeStorage::FilePathToLoad(missing, data) == own);
+
+#if defined(Q_OS_UNIX)
+    assert(ThemeStorage::SaveToFile(beside, ThemePresets::SoftGraphite()));
+    assert(QFile::setPermissions(app, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+    if (ThemeStorage::FilePathToSave(app, data) == own) {   // root grava em qualquer pasta
+        assert(ThemeStorage::FilePathToLoad(app, data) == beside);
+        assert(ThemeStorage::SaveToFile(own, ThemePresets::SoftGraphite()));
+        assert(ThemeStorage::FilePathToLoad(app, data) == own);
+    }
+    assert(QFile::setPermissions(app, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+                                          QFileDevice::ExeOwner));
+#endif
 }
 
 void RunThemePersistenceTests() {
@@ -354,6 +388,7 @@ int main(int argc, char* argv[]) {
     assert(win.styleSheet() == Theme::InkStyleSheet());
     assert(dlg.styleSheet().isEmpty());
 
+    RunReadOnlyProgramFolderTest();
     RunThemePersistenceTests();
 
     std::cout << "[Teste] Marca da caixa de selecao..." << std::endl;

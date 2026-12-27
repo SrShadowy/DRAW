@@ -20,6 +20,13 @@ namespace Draw {
 
 namespace {
 
+// No Windows "C:/Users" e "c:/users" são a mesma pasta, e o Qt não uniformiza a caixa.
+#ifdef Q_OS_WIN
+constexpr Qt::CaseSensitivity kPathCase = Qt::CaseInsensitive;
+#else
+constexpr Qt::CaseSensitivity kPathCase = Qt::CaseSensitive;
+#endif
+
 // O diário é JSON no disco: só um caminho que resolve para dentro da pasta de autosave vale.
 bool IsInsideAutosaveDir(const QString& autosave_dir, const QString& path) {
     if (path.isEmpty()) {
@@ -27,7 +34,7 @@ bool IsInsideAutosaveDir(const QString& autosave_dir, const QString& path) {
     }
     const QString dir = QFileInfo(autosave_dir).canonicalFilePath();
     const QString file = QFileInfo(path).canonicalFilePath();
-    return !dir.isEmpty() && !file.isEmpty() && file.startsWith(dir + QLatin1Char('/'));
+    return !dir.isEmpty() && !file.isEmpty() && file.startsWith(dir + QLatin1Char('/'), kPathCase);
 }
 
 QString AppDataDir() {
@@ -168,6 +175,15 @@ bool AutosaveManager::SaveSnapshot(int doc_key, const QString& title,
             });
         });
     return true;
+}
+
+void AutosaveManager::FinishPendingSnapshots() {
+    if (pending_snapshots_ == 0) {
+        return;
+    }
+    QThreadPool::globalInstance()->waitForDone();
+    // O FinishSnapshot de cada worker espera na fila da aplicação.
+    QCoreApplication::sendPostedEvents(QCoreApplication::instance(), QEvent::MetaCall);
 }
 
 void AutosaveManager::FinishSnapshot(int doc_key, bool success, const QString& title,

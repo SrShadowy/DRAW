@@ -183,6 +183,9 @@ public:
     // Passos antigos já saíram pelo limite (passos ou memória): desfazer tudo não volta ao começo.
     [[nodiscard]] bool DroppedOldSteps() const noexcept { return dropped_old_steps_; }
     void SetMaxMemoryBytes(size_t bytes) noexcept { max_bytes_ = bytes; }
+    // Falta memória: larga o que havia para refazer e os passos mais antigos, até caber em
+    // `keep_bytes`. O último passo fica sempre.
+    void ReleaseMemory(size_t keep_bytes);
     void SetMaxSteps(size_t steps) noexcept { max_steps_ = steps; }
 
     // Registradores diretos de mutações estruturais
@@ -216,7 +219,8 @@ public:
     void AttachSelectionToLast(Selection before, Selection after);
 
 private:
-    void PruneIfNeeded();
+    void PruneIfNeeded(size_t max_bytes);
+    void DropRedo();
     void NotifyBeforeChange();
     std::function<void()> before_change_;
 

@@ -19,6 +19,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -451,6 +452,32 @@ void TestGesturesKeepScreenFresh() {
     std::cout << "Teste 7: liquify, nó do Linework e setas mantêm a tela em dia. OK" << std::endl;
 }
 
+// Tela a 200% com zoom de 50%: a escala total é 1, e a pintura jogava o zoom fora: a folha saía no
+// dobro do tamanho.
+void TestHalfZoomOnDoubleScaleScreen() {
+    constexpr int kViewPx = 200;
+    constexpr int kSheetPx = 200;   // a 50% ocupa 100 px no meio da vista
+    constexpr double kScreenScale = 2.0;
+    Canvas canvas(kSheetPx, kSheetPx, 300.0);
+    QImage tile(Tile::SIZE, Tile::SIZE, QImage::Format_ARGB32_Premultiplied);
+    tile.fill(QColor(200, 30, 30));
+    const std::unordered_map<uint64_t, QImage> tiles{{MakeTileKey(0, 0), tile}};
+    ViewState view;
+    view.zoom = 0.5f;
+    // Como a tela do traço: o widget pintado com a escala por fora da transformação da vista.
+    QImage screen(QSize(kViewPx, kViewPx) * kScreenScale, QImage::Format_ARGB32_Premultiplied);
+    screen.setDevicePixelRatio(kScreenScale);
+    QPainter painter(&screen);
+    CanvasOverlayRenderer::PaintCanvasContent(painter, tiles, canvas, view, QSizeF(kViewPx, kViewPx),
+                                              QRect(0, 0, kViewPx, kViewPx));
+    painter.end();
+    const auto at = [&screen](int px) { return screen.pixelColor(QPoint(px, px) * kScreenScale); };
+    assert(at(kViewPx / 2) == QColor(200, 30, 30));
+    assert(at(kViewPx / 8) == CanvasOverlayRenderer::WorkspaceColor());
+    assert(at(kViewPx * 7 / 8) == CanvasOverlayRenderer::WorkspaceColor());   // sem o zoom, a folha chega aqui
+    std::cout << "Tela a 200% com zoom de 50%: a folha fica do tamanho certo. OK" << std::endl;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -463,6 +490,7 @@ int main(int argc, char** argv) {
     TestSeamsKeepTranslucentColours();
     TestHalfPixelViewHasNoSeams();
     TestGesturesKeepScreenFresh();
+    TestHalfZoomOnDoubleScaleScreen();
     std::cout << "StrokeRepaint: todos os testes passaram." << std::endl;
     return 0;
 }

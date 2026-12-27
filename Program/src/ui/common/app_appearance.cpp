@@ -2,6 +2,7 @@
 #include "../../core/base/logger.hpp"
 #include <QApplication>
 #include <QFontDatabase>
+#include <QIcon>
 #include <QString>
 #include <QStyleFactory>
 
@@ -16,6 +17,8 @@ namespace Draw {
 namespace {
 
 constexpr const char* kBaseStyleName = "Fusion";
+constexpr const char* kAppIconPath = ":/icons/draw.png";
+constexpr const char* kDesktopFileName = "draw";   // packaging/draw.desktop, sem a extensão
 constexpr const char* kBundledFontPaths[] = {
     ":/fonts/NotoSans-Regular.ttf",
     ":/fonts/NotoSans-Bold.ttf",
@@ -26,6 +29,8 @@ constexpr const char* kBundledFontPaths[] = {
 void InstallAppAppearance() {
     InitDrawResources();
     QApplication::setStyle(QStyleFactory::create(QString::fromLatin1(kBaseStyleName)));
+    QApplication::setWindowIcon(QIcon(QString::fromLatin1(kAppIconPath)));
+    QApplication::setDesktopFileName(QString::fromLatin1(kDesktopFileName));
     for (const char* path : kBundledFontPaths) {
         if (QFontDatabase::addApplicationFont(QString::fromLatin1(path)) < 0) {
             LOG_WARN("App", "Fonte embutida não carregou: {}", path);

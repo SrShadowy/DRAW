@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <system_error>
 
 namespace Draw {
 
@@ -19,7 +20,7 @@ BackgroundSave::~BackgroundSave() {
 }
 
 void BackgroundSave::Post(const std::string& path, std::function<void()> save) {
-    const std::lock_guard<std::mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(mutex_);
     const auto waiting = std::find_if(queue_.begin(), queue_.end(),
                                       [&path](const auto& entry) { return entry.first == path; });
     if (waiting != queue_.end()) {
@@ -33,8 +34,13 @@ void BackgroundSave::Post(const std::string& path, std::function<void()> save) {
     if (worker_.joinable()) {
         worker_.join();   // já saiu do laço (running_ falso): só falta recolher
     }
-    worker_ = std::thread([this]() { Run(); });
     running_ = true;
+    try {
+        worker_ = std::thread([this]() { Run(); });
+    } catch (const std::system_error&) {
+        lock.unlock();   // o sistema recusou a thread (falta de memória): grava aqui mesmo
+        Run();
+    }
 }
 
 void BackgroundSave::Run() {

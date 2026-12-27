@@ -133,6 +133,9 @@ draw_suite_test(test_suite_ui CanvasReorientUi test_canvas_reorient_ui.cpp)
 # Anel do cursor durante o traço: com pincel grande e pressão leve, repinta só as faixas do anel.
 draw_suite_test(test_suite_ui CursorRingRegion test_cursor_ring_region.cpp)
 draw_suite_test(test_suite_ui AutosaveAsync test_autosave_async.cpp)
+# O sistema encerra a sessão com desenho aberto; e falta memória no meio do traço (limita a própria).
+draw_suite_test(test_suite_ui SessionEnd test_session_end.cpp)
+draw_suite_test(test_suite_ui LowMemoryStroke test_low_memory_stroke.cpp)
 # Copiar e encerrar: confere o código de saída do processo.
 draw_suite_test(test_suite_ui ClipboardExit test_clipboard_exit.cpp)
 draw_suite_test(test_suite_ui ImmersiveMode test_immersive_mode.cpp)

@@ -6,11 +6,12 @@
 #include <cstring>
 #include <initializer_list>
 
+#include <filesystem>
+#include <system_error>
+
 #ifdef _WIN32
 #include <cstdlib>
-#include <filesystem>
 #include <string>
-#include <system_error>
 #endif
 
 namespace {
@@ -64,6 +65,12 @@ int RunGroup(const char* group, std::initializer_list<GroupMember> members, int 
     return 0;
 }
 
+// Onde vários testes gravam. No Windows é a pasta \tmp\DRAW do disco em que o teste roda.
+void EnsureScratchFolder() {
+    std::error_code ignored;
+    std::filesystem::create_directories("/tmp/DRAW", ignored);
+}
+
 } // namespace
 
 @SUITE_DECLS@
@@ -81,6 +88,7 @@ const SuiteCase kCases[] = {
 } // namespace
 
 int main(int argc, char** argv) {
+    EnsureScratchFolder();
     if (argc >= 2) {
         for (const SuiteCase& c : kCases) {
             if (std::strcmp(c.name, argv[1]) == 0) {

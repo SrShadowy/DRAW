@@ -13,6 +13,7 @@
 #include <new>
 #include <stdexcept>
 #include <string>
+#include <thread>
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -65,6 +66,9 @@ DRAW_TEST_NOINLINE int FillStack(int depth) {
 #if defined(_WIN32)
     if (kind == "pilha") {
         FillStack(0);
+    }
+    if (kind == "pilha_segundo_plano") {
+        std::thread([] { FillStack(0); }).join();
     }
     if (kind == "heap") {
         SetUnhandledExceptionFilter(SilentFilter);   // só o aviso que vem antes de todos pode pegar
@@ -132,6 +136,9 @@ int main(int argc, char** argv) {
 #if defined(__GNUC__)
     assert(Has(stack, "FillStack(int)"));
 #endif
+    const std::string background = LogAfterCrash(self, folder, "pilha_segundo_plano");
+    assert(Has(background, "pilha esgotada") && Has(background, "de segundo plano"));
+    assert(Has(background, "fim do registro da queda"));
     assert(Has(LogAfterCrash(self, folder, "heap"), "memória corrompida"));
     assert(Has(LogAfterCrash(self, folder, "trocado"), "0xc0000005"));
 #if defined(__GNUC__)

@@ -6420,6 +6420,22 @@ Invalid changes were ignored and the default theme was kept.</translation>
         <source>Desfazer tudo o que você mudou em &quot;%1&quot; (ajustes, ícone, tags e atalho)?</source>
         <translation>Undo everything you changed in &quot;%1&quot; (settings, icon, tags and shortcut)?</translation>
     </message>
+    <message>
+        <source>O DRAW está guardando os desenhos abertos.</source>
+        <translation>DRAW is saving your open drawings.</translation>
+    </message>
+    <message>
+        <source>Pouca memória</source>
+        <translation>Low memory</translation>
+    </message>
+    <message>
+        <source>A memória do computador está acabando. Os passos mais antigos do desfazer foram descartados para o DRAW continuar aberto.
+
+Salve o desenho e feche outros programas ou documentos.</source>
+        <translation>Your computer is running out of memory. The oldest undo steps were discarded so DRAW could stay open.
+
+Save your drawing and close other programs or documents.</translation>
+    </message>
 </context>
 <context>
     <name>FloatingCanvasHost</name>

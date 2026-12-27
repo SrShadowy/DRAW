@@ -129,6 +129,7 @@ void StartMain::OnDocumentModified() {
     MarkDocumentModified();
     Draw::WindowLayoutBuilder::UpdateMemoryStatus(*this);
     history_panel_widget_->ScheduleRefresh();
+    CheckMemory();
 }
 
 void StartMain::RunAutosave() {

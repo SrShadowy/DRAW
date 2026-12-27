@@ -44,6 +44,10 @@ public:
     /// Retorna true se o trabalho foi escalonado; o resultado chega em SnapshotSaveFinished.
     bool SaveSnapshot(int doc_key, const QString& title, const QString& original_path, const Canvas& canvas);
 
+    /// Espera as cópias em andamento e as registra no diário, sem voltar ao laço de eventos: é o que
+    /// dá para fazer quando o sistema está encerrando a sessão.
+    void FinishPendingSnapshots();
+
     [[nodiscard]] int PendingSnapshots() const noexcept { return pending_snapshots_; }
 
     /// false = o snapshot agendado por último já tem este estado do documento: regravar seria repetir

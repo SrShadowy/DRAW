@@ -304,7 +304,12 @@ static void TestJournalRejectsPathsOutsideAutosave() {
     outside["timestamp"] = 1;
     docs.append(outside);
     QJsonObject inside;
-    inside["autosave_path"] = legit_path;
+#ifdef Q_OS_WIN
+    const QString written_path = legit_path.toUpper();   // a mesma pasta, escrita com outra caixa
+#else
+    const QString written_path = legit_path;
+#endif
+    inside["autosave_path"] = written_path;
     inside["original_path"] = "";
     inside["title"] = "dentro";
     inside["timestamp"] = 2;
@@ -319,7 +324,7 @@ static void TestJournalRejectsPathsOutsideAutosave() {
     AutosaveManager manager;
     const auto recovered = manager.GetRecoveryDocuments();
     assert(recovered.size() == 1);
-    assert(recovered[0].autosave_path == legit_path);
+    assert(recovered[0].autosave_path == written_path);
 
     manager.DiscardRecovery();
     assert(QFile::exists(decoy_path));

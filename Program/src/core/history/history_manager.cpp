@@ -151,17 +151,25 @@ void HistoryManager::Push(HistoryItem item) {
     current_bytes_ += item_bytes;
     undo_stack_.push_back(std::move(item));
 
+    DropRedo();
+    PruneIfNeeded(max_bytes_);
+}
+
+void HistoryManager::DropRedo() {
     for (const auto& it : redo_stack_) {
         const size_t b = it.Bytes();
         current_bytes_ = (current_bytes_ > b) ? (current_bytes_ - b) : 0;
     }
     redo_stack_.clear();
-
-    PruneIfNeeded();
 }
 
-void HistoryManager::PruneIfNeeded() {
-    while ((current_bytes_ > max_bytes_ || undo_stack_.size() > max_steps_) && undo_stack_.size() > 1) {
+void HistoryManager::ReleaseMemory(size_t keep_bytes) {
+    DropRedo();
+    PruneIfNeeded(keep_bytes);
+}
+
+void HistoryManager::PruneIfNeeded(size_t max_bytes) {
+    while ((current_bytes_ > max_bytes || undo_stack_.size() > max_steps_) && undo_stack_.size() > 1) {
         const size_t b = undo_stack_.front().Bytes();
         current_bytes_ = (current_bytes_ > b) ? (current_bytes_ - b) : 0;
         undo_stack_.erase(undo_stack_.begin());
@@ -356,7 +364,7 @@ void HistoryManager::AttachSelectionToLast(Selection before, Selection after) {
     last.selection_before = std::make_shared<Selection>(std::move(before));
     last.selection_after = std::make_shared<Selection>(std::move(after));
     current_bytes_ += last.Bytes();
-    PruneIfNeeded();
+    PruneIfNeeded(max_bytes_);
 }
 
 bool HistoryManager::Undo(Canvas& canvas) {
