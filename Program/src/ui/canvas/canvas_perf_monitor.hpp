@@ -64,6 +64,9 @@ public:
     [[nodiscard]] double LastPaintMs() const noexcept { return last_paint_ms_; }
     [[nodiscard]] size_t LastDirtyTiles() const noexcept { return last_dirty_tiles_; }
     [[nodiscard]] bool IsCoopActive() const noexcept { return coop_active_; }
+    // A partir daqui a latência aparece em vermelho: o mesmo limite do aviso de conexão lenta.
+    void SetCoopSlowRtt(int slow_rtt_ms) noexcept { coop_slow_rtt_ms_ = slow_rtt_ms; }
+    [[nodiscard]] int CoopSlowRttMs() const noexcept { return coop_slow_rtt_ms_; }
     [[nodiscard]] int CoopRttMs() const noexcept { return coop_rtt_ms_; }
     [[nodiscard]] int CoopSyncMs() const noexcept { return coop_sync_ms_; }
     [[nodiscard]] double AvgDabMs() const noexcept;
@@ -107,6 +110,7 @@ private:
     bool coop_active_ = false;
     int coop_peer_count_ = 0;
     int coop_rtt_ms_ = -1;
+    int coop_slow_rtt_ms_ = 250;
     int coop_sync_ms_ = -1;
     bool coop_stalled_ = false;
 };

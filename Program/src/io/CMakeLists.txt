@@ -60,6 +60,7 @@ target_sources(draw_engine PRIVATE
     user_settings_strip_io.cpp
     user_settings_display_io.cpp
     user_settings_language_io.cpp
+    user_settings_rooms_io.cpp
     user_settings_gpu_io.cpp
     gradient_io.cpp
     workspace_profile_io.cpp

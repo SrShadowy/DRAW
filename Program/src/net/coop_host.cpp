@@ -3,14 +3,12 @@
 #include "../io/draw_io.hpp"
 #include "net_text.hpp"
 
-#include <QTcpSocket>
 #include <algorithm>
 
 namespace Draw::Coop {
 
 
 CoopHost::CoopHost(QObject* parent) : CoopSession(parent) {
-    connect(&server_, &QTcpServer::newConnection, this, &CoopHost::OnNewConnection);
     connect(&heartbeat_, &QTimer::timeout, this, &CoopHost::OnHeartbeat);
     heartbeat_.setInterval(kPingIntervalMs);
     ack_timer_.setSingleShot(true);
@@ -18,7 +16,9 @@ CoopHost::CoopHost(QObject* parent) : CoopSession(parent) {
 }
 
 CoopHost::~CoopHost() {
-    server_.close();
+    if (listener_) {
+        listener_->Close();
+    }
     // Aposenta em vez de abortar: REJECT(HostClosed) ainda na fila precisa chegar aos convidados
     // mesmo que a sala seja destruida logo apos Leave() (o controlador usa deleteLater).
     for (auto& [key, peer] : peers_) {
@@ -42,8 +42,9 @@ bool CoopHost::Start(const HostConfig& config, QString& error) {
         error = NetText::tr("Apelido inválido (1 a 32 caracteres, sem quebras de linha).");
         return false;
     }
-    const bool loopback_only = config.bind_address.isLoopback();
-    if (!loopback_only && config.password.empty()) {
+    // Online, quem abre sem senha escolheu uma sala aberta; na rede, qualquer aparelho dela a veria.
+    const bool may_be_open = !config.room_server.isEmpty() || config.bind_address.isLoopback();
+    if (!may_be_open && config.password.empty()) {
         error = NetText::tr("Defina uma senha: a sala ficará visível na rede.");
         return false;
     }
@@ -67,9 +68,7 @@ bool CoopHost::Start(const HostConfig& config, QString& error) {
         }
     }
     config_.max_peers = std::clamp<size_t>(config.max_peers, 1, kMaxPeers);
-    if (!server_.listen(config_.bind_address, config_.port)) {
-        error = NetText::tr("Não foi possível abrir a porta ") + QString::number(config_.port) + ": " +
-                server_.errorString();
+    if (!OpenListener(error)) {
         return false;
     }
     heartbeat_.setInterval(config_.timeouts.ping_interval_ms);
@@ -80,10 +79,6 @@ bool CoopHost::Start(const HostConfig& config, QString& error) {
     StartChecksumTimer();
     emit peersChanged();
     return true;
-}
-
-uint16_t CoopHost::ServerPort() const {
-    return server_.serverPort();
 }
 
 std::vector<PeerInfo> CoopHost::Peers() const {
@@ -114,12 +109,15 @@ void CoopHost::SendLocalCursor(const CursorMsg& cursor) {
 }
 
 void CoopHost::Leave() {
-    if (!server_.isListening()) {
-        return;
+    if (IsActive()) {
+        EndRoom(NetText::tr("A sala foi encerrada."));
     }
+}
+
+void CoopHost::EndRoom(const QString& reason) {
     heartbeat_.stop();
     ack_timer_.stop();
-    server_.close();
+    listener_->Close();
     suspended_.clear();
     const SharedFrame closing_frame = std::make_shared<const Bytes>(
         EncodeFrame(MsgType::Reject, Encode(RejectMsg{RejectReason::HostClosed, {}})));
@@ -127,43 +125,40 @@ void CoopHost::Leave() {
         peer.conn->SendFrame(closing_frame);
         peer.conn->Close(config_.timeouts.close_grace_ms);
     }
-    emit ended(NetText::tr("A sala foi encerrada."));
+    emit ended(reason);
 }
 
 void CoopHost::OnNewConnection() {
-    while (QTcpSocket* socket = server_.nextPendingConnection()) {
-        // O QTcpServer e PAI dos sockets aceitos e os apagaria junto com ele — inclusive os
-        // aposentados, ainda enviando o REJECT(HostClosed). A conexao passa a ser a unica dona.
-        socket->setParent(nullptr);
-        bool ok_v4 = false;
-        const quint32 v4 = socket->peerAddress().toIPv4Address(&ok_v4);
-        const QString ip = ok_v4 ? QHostAddress(v4).toString() : socket->peerAddress().toString();
-        const auto ban_it = auth_bans_.find(ip);
+    const auto refuse = [](CoopTransport* transport) {
+        transport->Abort();
+        transport->deleteLater();
+    };
+    while (CoopTransport* transport = listener_ ? listener_->TakePending() : nullptr) {
+        const QString key_of_peer = transport->PeerKey();
+        const auto ban_it = auth_bans_.find(key_of_peer);
         if (ban_it != auth_bans_.end()) {
             if (uptime_.elapsed() < ban_it->second) {
-                socket->abort();
-                socket->deleteLater();
+                refuse(transport);
                 continue;
             }
             auth_bans_.erase(ban_it);
         }
         int unauth_from_ip = 0;
         for (const auto& [k, p] : peers_) {
-            if (p.peer_ip == ip && IsEntering(p) &&
+            if (p.peer_key == key_of_peer && IsEntering(p) &&
                 p.conn && !p.conn->IsClosing()) {
                 ++unauth_from_ip;
             }
         }
         if (unauth_from_ip >= kMaxUnauthPerIp) {
-            socket->abort();
-            socket->deleteLater();
+            refuse(transport);
             continue;
         }
         const uint64_t key = next_key_++;
         Peer peer;
-        peer.peer_ip = ip;
+        peer.peer_key = key_of_peer;
         peer.conn = std::make_unique<CoopConnection>(
-            socket,
+            transport,
             [this, key](const Frame& frame) { OnFrame(key, frame); },
             [this, key]() { Drop(key); });
         peer.conn->SetUrgentPolicy(&IsUrgentFromHost);

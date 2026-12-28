@@ -73,6 +73,7 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 
 ## 4. Draw Coop
 
+- [ ] Salas online: medir, testar entre duas internets e no Windows, expulsar e banir (F66)
 - [ ] Desfazer estrutura de camadas e Linework na sala (F14)
 - [ ] Mandar só a diferença em balde, mover, filtros e colar (F14)
 - [ ] Limpar a fila do convidado para o anfitrião (F14)

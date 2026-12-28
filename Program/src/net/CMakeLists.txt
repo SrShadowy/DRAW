@@ -4,12 +4,24 @@ target_sources(draw_net PRIVATE
     coop_protocol.cpp
     coop_auth.cpp
     coop_secure_channel.cpp
+    coop_transport.hpp
+    coop_tcp_transport.cpp
+    coop_tcp_transport.hpp
+    coop_web_socket.cpp
+    coop_web_socket.hpp
+    coop_room_server.cpp
+    coop_room_transport.cpp
+    coop_room_listener.cpp
+    coop_room_listener.hpp
+    coop_room_directory.cpp
+    coop_room_directory.hpp
     coop_connection.cpp
     coop_session.cpp
     coop_session.hpp
     coop_host.cpp
     coop_host.hpp
     coop_host_handshake.cpp
+    coop_host_online.cpp
     coop_host_edit.cpp
     coop_host_commit.cpp
     coop_host_heartbeat.cpp

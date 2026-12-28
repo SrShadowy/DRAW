@@ -865,6 +865,39 @@ os pixels são os de hoje; desfazer volta em um passo; anfitrião e convidado te
 
 ---
 
+## F66 — Salas online do Draw Coop [EM ANDAMENTO — funciona pela internet; faltam medições e abrir ao público]
+
+Entrar numa sala sem VPN nem porta aberta. O servidor é outro projeto (`draw_server`); lá ficam o
+contrato (`docs/CONTRATO.md`) e as etapas S5 e S6, que são estas.
+
+**Como funciona (2026-12-28)**
+- A `CoopConnection` só conhece `CoopTransport`, um fio de bytes, e o anfitrião recebe convidados de um
+  `CoopListener` (`net/coop_transport.hpp`). Há duas versões: TCP e servidor de salas. O protocolo do
+  coop (15), as filas e a cifra não mudaram.
+- `WebSocketLink` é um cliente WebSocket próprio sobre `QSslSocket`. O `QWebSocket` não serve: não tem
+  como pausar a leitura (quem manda não espera) e não dá acesso às opções do socket. De quebra, nenhum
+  módulo novo do Qt entra nos pacotes.
+- `RoomListener` mantém o controle da sala, atende quem bate e, se o servidor cair, volta com a chave de
+  dono e o mesmo convite. `PeerKey` é o `visitor` do contrato: senha errada conta por pessoa.
+- Fechar a sala no servidor derruba os canais na hora, então o "close" sai 1 s depois do aviso.
+- A janela é uma só (`forms/coop_rooms_dialog.ui`): salas online, convite ou IP e criar. O convite e os
+  endereços usam `forms/coop_invite_dialog.ui`.
+- O servidor é escolha da pessoa (`forms/coop_server_dialog.ui`, guardado no `settings.bin`). Fora do
+  padrão, o convite leva o servidor junto (`KXPT-7M2Q@salas.exemplo.com`); sem nada, vale o padrão de
+  fábrica (`kDefaultServer`, em `coop_room_server.cpp`).
+- `DRAW_ROOM_SERVER` troca o padrão. Com ela, `test_suite_net CoopOnlineRoom` roda a sessão completa
+  contra um servidor de verdade; passou no Render, com TLS.
+
+**Falta**
+- [ ] Medir atraso e tráfego por pessoa, e se o cursor fica preso atrás dos ladrilhos no caminho
+- [ ] Sessão longa entre duas internets, e no Windows
+- [ ] Conferir se o AppImage e o pacote do Windows levam o suporte a TLS do Qt
+- [ ] Expulsar e banir pela interface; denunciar sala (S8)
+
+Por IP continua só TCP: certificado é de domínio, e a conexão já é cifrada pelo coop.
+
+---
+
 ## Pendências herdadas de fases concluídas
 
 Itens que continuam abertos. O contexto, as medições e o que já foi **tentado e recusado** estão

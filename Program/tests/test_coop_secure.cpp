@@ -14,6 +14,7 @@
 #include "net/coop_connection.hpp"
 #include "net/coop_host.hpp"
 #include "net/coop_secure_channel.hpp"
+#include "net/coop_tcp_transport.hpp"
 
 #include <QByteArray>
 #include <QCoreApplication>
@@ -270,7 +271,7 @@ public:
         const bool listening = server_.listen(QHostAddress::LocalHost);
         assert(listening);
         QObject::connect(&server_, &QTcpServer::newConnection, &server_, [this, welcome_in_clear]() {
-            conn_ = std::make_unique<CoopConnection>(server_.nextPendingConnection(),
+            conn_ = std::make_unique<CoopConnection>(new TcpTransport(server_.nextPendingConnection()),
                 [this, welcome_in_clear](const Frame& frame) {
                     if (frame.type == MsgType::Hello) {
                         const auto hello = DecodeHello(frame.payload);

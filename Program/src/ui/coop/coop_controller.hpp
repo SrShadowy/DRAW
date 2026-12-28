@@ -11,6 +11,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QString>
+#include <QUrl>
 #include <QTimer>
 #include <deque>
 #include <map>
@@ -27,6 +28,8 @@ class QMenu;
 namespace Draw {
 
 class Canvas;
+struct CoopHostRequest;
+struct CoopJoinRequest;
 
 // Menu "Conexao" e ciclo de vida de uma sala do Draw Coop (F14/C1-C2): criar, entrar, sair,
 // participantes, enderecos, cursores ao vivo, edicao sincronizada e permissoes da sala.
@@ -44,8 +47,13 @@ private:
     // --- Menu e ciclo da sessao (coop_controller.cpp) ---------------------------------
     void BuildMenu(QAction* insert_before);
     void BuildModeMenu();
-    void HostRoom();
-    void JoinRoom();
+    // Salas (coop_controller_rooms.cpp): a janela, criar, entrar e passar o convite ou os endereços.
+    void OpenRooms(bool create);
+    void HostRoom(const CoopHostRequest& request);
+    void JoinRoom(const CoopJoinRequest& request);
+    void OnInviteReady(const QString& room_id);
+    void ShareRoom();
+    [[nodiscard]] QString HostPlace() const;
     void LeaveRoom();
     void FillParticipantsMenu();
     void AttachSession(Coop::CoopSession* session);
@@ -114,6 +122,8 @@ private:
     std::map<uint16_t, Coop::PeerInfo> peers_;
     QString room_name_;
     uint16_t host_port_ = 0;
+    QUrl room_server_;   // onde abri a sala online
+    QString invite_;   // o convite da sala online que criei; vazio por IP ou enquanto o servidor não abre
     bool joined_ = false;
     bool user_leaving_ = false;
     QElapsedTimer cursor_throttle_;

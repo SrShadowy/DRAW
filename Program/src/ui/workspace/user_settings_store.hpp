@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QTimer>
 #include <QString>
+#include <functional>
 #include <optional>
 
 namespace Draw {
@@ -33,6 +34,8 @@ public:
     // F9a: atualiza a identidade do Coop, mesclando com o que ja esta em disco. `last_address`
     // ausente = nao mexer (criar sala nao tem endereco de destino e nao pode apagar o do convite).
     void UpdateCoopIdentity(const std::string& nick, const std::optional<std::string>& last_address);
+    // F66: servidor das salas online ("" = o padrão). Também mescla com o disco.
+    void UpdateCoopRoomServer(const std::string& server);
     // F23b: opcoes do balde. Valem na hora em memoria; o disco e gravado kBucketSaveDelayMs depois da
     // ultima mudanca (arrastar o slider nao vira uma gravacao por passo). Nao emite settingsChanged.
     void UpdateBucketOptions(const BucketSettings& options);
@@ -75,6 +78,8 @@ signals:
     void recentFilesChanged();   // F50
 
 private:
+    // Muda só o que `change` toca, sobre o que está em disco, e grava já.
+    void ChangeOnDisk(const std::function<void(UserSettings&)>& change);
     void MigrateLegacySettings();
     // Os campos que mudam no uso e são gravados com atraso (bucket_save_timer_).
     static void CopyDelayedFields(const UserSettings& from, UserSettings& to);

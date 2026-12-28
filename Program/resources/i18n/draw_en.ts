@@ -692,8 +692,36 @@
         <translation>Wrong password.</translation>
     </message>
     <message>
+        <source>Esse convite não vale mais: a sala fechou ou não existe.</source>
+        <translation>This invite is no longer valid: the room closed or does not exist.</translation>
+    </message>
+    <message>
         <source>A sala está cheia.</source>
         <translation>The room is full.</translation>
+    </message>
+    <message>
+        <source>O anfitrião não respondeu. Tente de novo daqui a pouco.</source>
+        <translation>The host did not answer. Try again in a moment.</translation>
+    </message>
+    <message>
+        <source>A sala foi retirada do ar pelo administrador do servidor.</source>
+        <translation>The room was taken down by the server administrator.</translation>
+    </message>
+    <message>
+        <source>Muitas tentativas desta internet. Espere um minuto e tente de novo.</source>
+        <translation>Too many attempts from this connection. Wait a minute and try again.</translation>
+    </message>
+    <message>
+        <source>O servidor de salas está cheio ou fora do ar. Tente mais tarde.</source>
+        <translation>The room server is full or offline. Try again later.</translation>
+    </message>
+    <message>
+        <source>O servidor de salas mudou. Atualize o DRAW para usar as salas online.</source>
+        <translation>The room server has changed. Update DRAW to use online rooms.</translation>
+    </message>
+    <message>
+        <source>O servidor de salas recusou o pedido (%1).</source>
+        <translation>The room server refused the request (%1).</translation>
     </message>
     <message>
         <source>Apelido inválido ou já em uso na sala.</source>
@@ -754,6 +782,10 @@
     <message>
         <source>Conectando à sala...</source>
         <translation>Connecting to the room...</translation>
+    </message>
+    <message>
+        <source>Conectando à sala... Se o servidor estiver dormindo, leva até 1 minuto.</source>
+        <translation>Connecting to the room... If the server is asleep, this takes up to 1 minute.</translation>
     </message>
     <message>
         <source>Você saiu da sala.</source>
@@ -876,8 +908,16 @@
         <translation>No document to share.</translation>
     </message>
     <message>
+        <source>O servidor de salas caiu. Quem já entrou continua; tentando voltar...</source>
+        <translation>The room server went down. Those already in stay connected; trying to reconnect...</translation>
+    </message>
+    <message>
         <source>Não foi possível abrir a porta </source>
         <translation>Could not open port </translation>
+    </message>
+    <message>
+        <source>De volta ao servidor de salas.</source>
+        <translation>Back on the room server.</translation>
     </message>
     <message>
         <source>A sala foi encerrada.</source>
@@ -923,40 +963,159 @@
         <source>Sala enviada para %1!</source>
         <translation>Room sent to %1!</translation>
     </message>
+    <message>
+        <source>Não foi possível falar com o servidor de salas.</source>
+        <translation>Could not reach the room server.</translation>
+    </message>
+    <message>
+        <source>O endereço do servidor de salas é inválido.</source>
+        <translation>The room server address is invalid.</translation>
+    </message>
+    <message>
+        <source>Não foi possível falar com o servidor de salas. </source>
+        <translation>Could not reach the room server. </translation>
+    </message>
+    <message>
+        <source>O servidor de salas demorou demais para responder.</source>
+        <translation>The room server took too long to respond.</translation>
+    </message>
+    <message>
+        <source>O servidor de salas respondeu algo inesperado.</source>
+        <translation>The room server sent an unexpected response.</translation>
+    </message>
+    <message>
+        <source>O servidor de salas recusou a conexão (HTTP %1).</source>
+        <translation>The room server refused the connection (HTTP %1).</translation>
+    </message>
 </context>
 <context>
-    <name>CoopHostDialog</name>
+    <name>CoopInviteDialog</name>
     <message>
-        <source>Criar sala</source>
-        <translation>Create Room</translation>
+        <source>Convite da sala</source>
+        <translation>Room invite</translation>
+    </message>
+    <message>
+        <source>Copiar</source>
+        <translation>Copy</translation>
+    </message>
+    <message>
+        <source>Fechar</source>
+        <translation>Close</translation>
+    </message>
+</context>
+<context>
+    <name>CoopRoomsDialog</name>
+    <message>
+        <source>Draw Coop</source>
+        <translation>Draw Coop</translation>
     </message>
     <message>
         <source>Seu apelido:</source>
         <translation>Your nickname:</translation>
     </message>
     <message>
-        <source>Nome da sala:</source>
-        <translation>Room name:</translation>
+        <source>Servidor:</source>
+        <translation>Server:</translation>
+    </message>
+    <message>
+        <source>Usar as salas online de outro servidor, seu ou de uma comunidade.</source>
+        <translation>Use the online rooms of another server, yours or a community&apos;s.</translation>
+    </message>
+    <message>
+        <source>Trocar...</source>
+        <translation>Change...</translation>
+    </message>
+    <message>
+        <source>Salas online</source>
+        <translation>Online rooms</translation>
+    </message>
+    <message>
+        <source>Sala</source>
+        <translation>Room</translation>
+    </message>
+    <message>
+        <source>Anfitrião</source>
+        <translation>Host</translation>
+    </message>
+    <message>
+        <source>Pessoas</source>
+        <translation>People</translation>
+    </message>
+    <message>
+        <source>Situação</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>Atualizar</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>Senha da sala:</source>
+        <translation>Room password:</translation>
+    </message>
+    <message>
+        <source>Convite ou IP</source>
+        <translation>Invite or IP</translation>
+    </message>
+    <message>
+        <source>Convite ou IP:</source>
+        <translation>Invite or IP:</translation>
     </message>
     <message>
         <source>Senha:</source>
         <translation>Password:</translation>
     </message>
     <message>
-        <source>obrigatória: a sala fica visível na rede</source>
-        <translation>required: the room is visible on the network</translation>
+        <source>em branco se a sala for aberta</source>
+        <translation>blank if the room is open</translation>
+    </message>
+    <message>
+        <source>O convite vem de Conexão → Copiar convite, no DRAW de quem criou a sala. Por IP, vocês precisam estar na mesma rede ou VPN.</source>
+        <translation>The invite comes from Connection → Copy Invite, in the DRAW of whoever created the room. By IP, you need to be on the same network or VPN.</translation>
+    </message>
+    <message>
+        <source>Criar sala</source>
+        <translation>Create room</translation>
+    </message>
+    <message>
+        <source>Onde:</source>
+        <translation>Where:</translation>
+    </message>
+    <message>
+        <source>Online: ninguém precisa abrir porta</source>
+        <translation>Online: no one needs to open a port</translation>
+    </message>
+    <message>
+        <source>Rede local ou VPN, por IP</source>
+        <translation>Local network or VPN, by IP</translation>
+    </message>
+    <message>
+        <source>Nome da sala:</source>
+        <translation>Room name:</translation>
+    </message>
+    <message>
+        <source>Quem pinta onde:</source>
+        <translation>Who paints where:</translation>
+    </message>
+    <message>
+        <source>Dá para mudar depois em Conexão → Modo da sala.</source>
+        <translation>You can change this later in Connection → Room Mode.</translation>
+    </message>
+    <message>
+        <source>Máximo de pessoas:</source>
+        <translation>Maximum people:</translation>
+    </message>
+    <message>
+        <source>Contando você.</source>
+        <translation>Including you.</translation>
+    </message>
+    <message>
+        <source>Mostrar na lista de salas online</source>
+        <translation>Show in the online room list</translation>
     </message>
     <message>
         <source>Porta:</source>
         <translation>Port:</translation>
-    </message>
-    <message>
-        <source>Permissões:</source>
-        <translation>Permissions:</translation>
-    </message>
-    <message>
-        <source>Quem pode pintar onde. Dá para mudar depois em Conexão → Modo da sala.</source>
-        <translation>Who can paint where. You can change it later in Connection → Room Mode.</translation>
     </message>
     <message>
         <source>Os amigos entram com um destes endereços:</source>
@@ -964,26 +1123,26 @@
     </message>
 </context>
 <context>
-    <name>CoopJoinDialog</name>
+    <name>CoopServerDialog</name>
     <message>
-        <source>Entrar em sala</source>
-        <translation>Join Room</translation>
+        <source>Servidor das salas online</source>
+        <translation>Online room server</translation>
     </message>
     <message>
-        <source>Endereço da sala:</source>
-        <translation>Room address:</translation>
+        <source>As salas online ficam num servidor. Use o padrão, ou o endereço de um servidor seu ou de uma comunidade.</source>
+        <translation>Online rooms live on a server. Use the default, or the address of a server run by you or by a community.</translation>
     </message>
     <message>
-        <source>Seu apelido:</source>
-        <translation>Your nickname:</translation>
+        <source>Endereço:</source>
+        <translation>Address:</translation>
     </message>
     <message>
-        <source>Senha:</source>
-        <translation>Password:</translation>
+        <source>Quem receber o seu convite entra direto, sem precisar trocar de servidor.</source>
+        <translation>Anyone who gets your invite joins directly, without having to change servers.</translation>
     </message>
     <message>
-        <source>Peça o endereço a quem criou a sala (menu Conexão → Endereços da sala). Vocês precisam estar na mesma rede ou VPN.</source>
-        <translation>Ask whoever created the room for the address (Connection → Room Addresses menu). You need to be on the same network or VPN.</translation>
+        <source>Usar o padrão</source>
+        <translation>Use the default</translation>
     </message>
 </context>
 <context>
@@ -1226,6 +1385,10 @@
     <message>
         <source>&amp;Encerrar sala</source>
         <translation>&amp;Close Room</translation>
+    </message>
+    <message>
+        <source>Copiar &amp;convite</source>
+        <translation>Copy &amp;Invite</translation>
     </message>
 </context>
 <context>
@@ -5134,12 +5297,28 @@ Undo/Redo history: %3 / %4 MB</translation>
         <translation>This tool on the current layer</translation>
     </message>
     <message>
+        <source>Abra ou crie um desenho antes de criar a sala.</source>
+        <translation>Open or create a drawing before creating the room.</translation>
+    </message>
+    <message>
         <source>Criar sala</source>
         <translation>Create room</translation>
     </message>
     <message>
+        <source>Abrindo a sala no servidor... Se ele estiver dormindo, leva até 1 minuto.</source>
+        <translation>Opening the room on the server... If it is asleep, this takes up to 1 minute.</translation>
+    </message>
+    <message>
         <source>Conectando a </source>
         <translation>Connecting to </translation>
+    </message>
+    <message>
+        <source>Entrando na sala...</source>
+        <translation>Joining the room...</translation>
+    </message>
+    <message>
+        <source>Convite copiado: %1</source>
+        <translation>Invite copied: %1</translation>
     </message>
     <message>
         <source>Sala: </source>
@@ -5172,6 +5351,14 @@ Undo/Redo history: %3 / %4 MB</translation>
     <message>
         <source> · porta %1</source>
         <translation> · port %1</translation>
+    </message>
+    <message>
+        <source> · abrindo no servidor...</source>
+        <translation> · opening on the server...</translation>
+    </message>
+    <message>
+        <source> · convite %1</source>
+        <translation> · invite %1</translation>
     </message>
     <message>
         <source>Sincronizam: pinceladas, balde, gradiente, transformar, liquify, filtros, colar, camadas, Linework, desfazer e refazer. Ainda não: recortar o canvas.</source>
@@ -5278,24 +5465,104 @@ Undo/Redo history: %3 / %4 MB</translation>
         <translation>Copy the first</translation>
     </message>
     <message>
+        <source>A sala está no ar. Mande este convite para os amigos:</source>
+        <translation>The room is live. Send this invite to your friends:</translation>
+    </message>
+    <message>
+        <source>Eles entram por Conexão → Entrar em sala, na aba Convite ou IP.</source>
+        <translation>They join via Connection → Join Room, in the Invite or IP tab.</translation>
+    </message>
+    <message>
+        <source>Outra versão do DRAW</source>
+        <translation>Different DRAW version</translation>
+    </message>
+    <message>
+        <source>Cheia</source>
+        <translation>Full</translation>
+    </message>
+    <message>
+        <source>Com senha</source>
+        <translation>Password</translation>
+    </message>
+    <message>
+        <source>Aberta</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>ex.: KXPT-7M2Q ou 100.101.102.103:%1</source>
+        <translation>e.g. KXPT-7M2Q or 100.101.102.103:%1</translation>
+    </message>
+    <message>
         <source>Sala de </source>
         <translation>Room of </translation>
+    </message>
+    <message>
+        <source>Procurando salas... Se o servidor estiver dormindo, leva até 1 minuto.</source>
+        <translation>Looking for rooms... If the server is asleep, this takes up to 1 minute.</translation>
+    </message>
+    <message>
+        <source>Nenhuma sala aberta agora. Que tal criar uma?</source>
+        <translation>No open rooms right now. How about creating one?</translation>
+    </message>
+    <message>
+        <source>Salas abertas: %1</source>
+        <translation>Open rooms: %1</translation>
+    </message>
+    <message>
+        <source>Convite de uma sala online.</source>
+        <translation>Invite to an online room.</translation>
+    </message>
+    <message>
+        <source>Convite de uma sala online em %1.</source>
+        <translation>Invite to an online room on %1.</translation>
+    </message>
+    <message>
+        <source>Endereço de uma sala na rede local ou VPN.</source>
+        <translation>Address of a room on the local network or VPN.</translation>
+    </message>
+    <message>
+        <source>opcional</source>
+        <translation>optional</translation>
+    </message>
+    <message>
+        <source>obrigatória: a sala fica visível na rede</source>
+        <translation>required: the room is visible on the network</translation>
+    </message>
+    <message>
+        <source>Com senha, o desenho passa cifrado e nem o servidor consegue ver.</source>
+        <translation>With a password, the drawing travels encrypted and not even the server can see it.</translation>
+    </message>
+    <message>
+        <source>Sem senha, qualquer pessoa entra, e o servidor poderia ver o desenho.</source>
+        <translation>Without a password, anyone can join, and the server could see the drawing.</translation>
+    </message>
+    <message>
+        <source>Sem senha, entra quem tiver o convite, e o servidor poderia ver o desenho.</source>
+        <translation>Without a password, anyone with the invite can join, and the server could see the drawing.</translation>
+    </message>
+    <message>
+        <source>Escolha uma sala da lista.</source>
+        <translation>Choose a room from the list.</translation>
+    </message>
+    <message>
+        <source>Essa sala pede senha.</source>
+        <translation>This room requires a password.</translation>
+    </message>
+    <message>
+        <source>Isso não é um convite nem um endereço. Use algo como KXPT-7M2Q, IP ou IP:porta.</source>
+        <translation>That is not an invite or an address. Use something like KXPT-7M2Q, IP, or IP:port.</translation>
+    </message>
+    <message>
+        <source>Dê um nome para a sala.</source>
+        <translation>Give the room a name.</translation>
     </message>
     <message>
         <source>Defina uma senha: a sala fica visível para toda a rede.</source>
         <translation>Set a password: the room is visible to the whole network.</translation>
     </message>
     <message>
-        <source>ex.: 100.101.102.103:%1 ou nome.ts.net</source>
-        <translation>e.g. 100.101.102.103:%1 or name.ts.net</translation>
-    </message>
-    <message>
         <source>Entrar</source>
         <translation>Join</translation>
-    </message>
-    <message>
-        <source>Endereço inválido. Use IP, hostname ou IP:porta.</source>
-        <translation>Invalid address. Use an IP, hostname or IP:port.</translation>
     </message>
     <message>
         <source>x86-64 Padrão</source>
@@ -6435,6 +6702,18 @@ Salve o desenho e feche outros programas ou documentos.</source>
         <translation>Your computer is running out of memory. The oldest undo steps were discarded so DRAW could stay open.
 
 Save your drawing and close other programs or documents.</translation>
+    </message>
+    <message>
+        <source>Usando o servidor padrão do DRAW.</source>
+        <translation>Using the default DRAW server.</translation>
+    </message>
+    <message>
+        <source>Endereço inválido. Use algo como salas.exemplo.com ou http://203.0.113.5:10000.</source>
+        <translation>Invalid address. Use something like rooms.example.com or http://203.0.113.5:10000.</translation>
+    </message>
+    <message>
+        <source>Sem https: ponha senha nas salas, senão o desenho passa sem cifra pela internet.</source>
+        <translation>No https: set a password on your rooms, otherwise the drawing travels unencrypted over the internet.</translation>
     </message>
 </context>
 <context>

@@ -58,6 +58,9 @@ void UserSettingsIO::Sanitize(UserSettings& s) noexcept {
     if (s.coop_last_address.size() > kMaxAddressBytes) {
         s.coop_last_address.resize(kMaxAddressBytes);
     }
+    if (s.coop_room_server.size() > kMaxRoomServerBytes) {
+        s.coop_room_server.clear();   // endereço cortado apontaria para outro lugar
+    }
     std::erase_if(s.shortcut_overrides, [](const ShortcutOverrideRecord& record) {
         return !IsSaneShortcutRecord(record);
     });
@@ -154,6 +157,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
                               static_cast<std::streamsize>(gradients.size()));
     }
     UserSettingsLanguageIO::Write(writer.Stream(), sane.language);
+    UserSettingsRoomsIO::Write(writer.Stream(), sane.coop_room_server);        // F66
     return writer.Commit() == Status::Success;
 }
 
@@ -292,6 +296,10 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     const size_t language_at = gradients_at + GradientIO::ChunkBytes(bytes.data() + gradients_at,
                                                                      bytes.size() - gradients_at);
     UserSettingsLanguageIO::Read(bytes.data() + language_at, bytes.size() - language_at, s.language);
+    // F66: depois do idioma. Ausente/corrompido = servidor padrão.
+    const size_t rooms_at = language_at + UserSettingsLanguageIO::ChunkBytes(bytes.data() + language_at,
+                                                                             bytes.size() - language_at);
+    UserSettingsRoomsIO::Read(bytes.data() + rooms_at, bytes.size() - rooms_at, s.coop_room_server);
     Sanitize(s);
     out = std::move(s);
     return true;

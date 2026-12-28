@@ -75,6 +75,7 @@ void TestRoundTrip() {
     in.input.use_wintab = true;   // F59: opção de leitura da mesa
     in.input.stroke_queue = false;   // fila do traço pesado desligada (o padrão é ligada)
     in.language = UiLanguage::English;
+    in.coop_room_server = "salas.exemplo.com";
     in.gradients.presets.push_back(in.gradients.active);   // o idioma fica depois deste bloco
     in.input.stroke_worker = true;   // pincelada em segundo plano (experimental; o padrão é desligada)
     assert(UserSettingsIO::Save(path, in));
@@ -100,6 +101,7 @@ void TestRoundTrip() {
     assert(out.input.stroke_queue == in.input.stroke_queue);
     assert(out.input.stroke_worker == in.input.stroke_worker);
     assert(out.language == in.language);
+    assert(out.coop_room_server == in.coop_room_server);
     assert(out.gradients == in.gradients);
 
     // Sem degradê guardado, o bloco dele não existe e o idioma ainda é achado.
@@ -290,6 +292,15 @@ void TestCoopIdentityMerge() {
         reopened.UpdateCoopIdentity("Kira", std::string("10.0.0.5:47777"));
         reopened.UpdateCoopIdentity("Kira", std::nullopt);          // criar sala: nao apaga
         assert(reopened.Settings().coop_last_address == "10.0.0.5:47777");
+
+        // F66: o servidor das salas também mescla, e restaurar padrões não o apaga.
+        reopened.UpdateCoopRoomServer("http://203.0.113.5:10000");
+        reopened.ResetToDefaults();
+        UserSettingsStore again;
+        assert(again.Initialize(dir) && again.Settings().coop_nick == "Kira");
+        assert(again.Settings().coop_room_server == "http://203.0.113.5:10000");
+        again.UpdateCoopRoomServer({});
+        assert(again.Settings().coop_room_server.empty());
     }
 }
 

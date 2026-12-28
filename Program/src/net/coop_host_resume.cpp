@@ -56,13 +56,13 @@ void CoopHost::Drop(uint64_t key) {
         const Peer& peer = it->second;
         // Caiu sem se despedir e sem ser recusado: fica na sala à espera da volta.
         const bool authenticated = (peer.stage == Stage::AwaitReady || peer.stage == Stage::Ready);
-        if (authenticated && !peer.sent_bye && !peer.final_close && server_.isListening() &&
+        if (authenticated && !peer.sent_bye && !peer.final_close && IsActive() &&
             config_.timeouts.resume_window_ms > 0) {
             SuspendPeer(it);
             return;
         }
         const bool was_ready = InRoom(peer);
-        const bool announce_loss = !peer.sent_bye && server_.isListening();
+        const bool announce_loss = !peer.sent_bye && IsActive();
         const uint16_t peer_id = peer.info.peer_id;
         const QString nick = QString::fromStdString(peer.info.nick);
         peers_.erase(it);

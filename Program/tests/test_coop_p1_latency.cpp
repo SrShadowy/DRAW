@@ -15,6 +15,7 @@
 #include "net/coop_client.hpp"
 #include "net/coop_connection.hpp"
 #include "net/coop_host.hpp"
+#include "net/coop_tcp_transport.hpp"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -182,7 +183,7 @@ static void TestTcpNoDelay() {
     QTcpServer server;
     assert(server.listen(QHostAddress::LocalHost, 0));
     auto* socket = new QTcpSocket();
-    CoopConnection conn(socket, [](const Frame&) {}, []() {});
+    CoopConnection conn(new TcpTransport(socket), [](const Frame&) {}, []() {});
     socket->connectToHost(QHostAddress::LocalHost, server.serverPort());
     assert(socket->waitForConnected(kWaitMs));
     assert(server.waitForNewConnection(kWaitMs));
@@ -190,7 +191,7 @@ static void TestTcpNoDelay() {
     const int client_option = socket->socketOption(QAbstractSocket::LowDelayOption).toInt();
     // Lado ACEITO (o Host recebe o socket ja conectado do QTcpServer).
     auto* accepted = server.nextPendingConnection();
-    CoopConnection accepted_conn(accepted, [](const Frame&) {}, []() {});
+    CoopConnection accepted_conn(new TcpTransport(accepted), [](const Frame&) {}, []() {});
     const int host_option = accepted->socketOption(QAbstractSocket::LowDelayOption).toInt();
     std::cout << "cliente=" << client_option << " host=" << host_option << std::endl;
     assert(client_option == 1 && host_option == 1);

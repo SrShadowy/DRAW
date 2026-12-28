@@ -2,7 +2,6 @@
 #include "net_text.hpp"
 #include "../io/draw_io.hpp"
 
-#include <QTcpSocket>
 #include <algorithm>
 #include <utility>
 #include <zlib.h>
@@ -58,7 +57,11 @@ void CoopClient::Connect(const ClientConfig& config) {
     OpenConnection();
     heartbeat_.setInterval(config_.timeouts.ping_interval_ms);
     heartbeat_.start();
-    emit networkNotice(NetworkNoticeKind::Loading, NetText::tr("Conectando à sala..."), -1);
+    emit networkNotice(NetworkNoticeKind::Loading,
+                       config_.room_id.isEmpty()
+                           ? NetText::tr("Conectando à sala...")
+                           : NetText::tr("Conectando à sala... Se o servidor estiver dormindo, leva até 1 minuto."),
+                       -1);
 }
 
 void CoopClient::SendLocalCursor(const CursorMsg& cursor) {

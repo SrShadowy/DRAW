@@ -4,11 +4,12 @@
 #include "coop_authority.hpp"
 #include "coop_connection.hpp"
 #include "coop_reliable.hpp"
+#include "coop_room_listener.hpp"
 #include "coop_session.hpp"
+#include "coop_tcp_transport.hpp"
 
 #include <QElapsedTimer>
 #include <QHostAddress>
-#include <QTcpServer>
 #include <QTimer>
 #include <deque>
 #include <functional>
@@ -31,6 +32,9 @@ struct HostConfig {
     QHostAddress bind_address = QHostAddress::Any;
     uint16_t port = kDefaultPort;   // 0 = porta livre escolhida pelo SO (testes)
     size_t max_peers = kMaxPeers;   // inclui o Host
+    // Sala online: os convidados chegam por este servidor, e `bind_address` e `port` não contam.
+    QUrl room_server;
+    bool listed = true;   // aparece na lista de salas do servidor
     RoomMode mode = RoomMode::PerLayer;
     SessionTimeouts timeouts;
     ResendLimits resend;   // teto, por participante, dos quadros ainda não confirmados (F35)
@@ -51,7 +55,8 @@ public:
 
     // false + `error` legivel se nao puder abrir a sala.
     bool Start(const HostConfig& config, QString& error);
-    [[nodiscard]] uint16_t ServerPort() const;
+    [[nodiscard]] uint16_t ServerPort() const;   // 0 numa sala online
+    [[nodiscard]] bool IsOnline() const { return !config_.room_server.isEmpty(); }
     // Conexoes ainda mantidas (inclui entrando e fechando). Para diagnostico e testes.
     [[nodiscard]] size_t ConnectionCount() const noexcept { return peers_.size(); }
     // Diagnostico e testes: soma de quadros codificados pelas conexoes dos peers.
@@ -83,7 +88,7 @@ public:
     void DebugForgetResendHistory(uint16_t peer_id);
 
     [[nodiscard]] bool IsHost() const noexcept override { return true; }
-    [[nodiscard]] bool IsActive() const noexcept override { return server_.isListening(); }
+    [[nodiscard]] bool IsActive() const noexcept override { return listener_ && listener_->IsListening(); }
     [[nodiscard]] std::vector<PeerInfo> Peers() const override;
     [[nodiscard]] uint16_t LocalPeerId() const noexcept override { return kHostPeerId; }
     void SendLocalCursor(const CursorMsg& cursor) override;
@@ -124,6 +129,13 @@ public:
     bool ResizeDocument(int32_t width, int32_t height, CanvasAnchor anchor, double dpi);
 
     static constexpr uint16_t kHostPeerId = 0;
+
+    // Sala online: o ID que o servidor deu, que é o convite (vazio até inviteReady).
+    [[nodiscard]] QString RoomId() const;
+
+signals:
+    // O servidor abriu a sala, ou ela voltou depois de uma queda. O ID pode ter mudado.
+    void inviteReady(const QString& room_id);
 
 private:
     enum class Stage { AwaitHello, AwaitAuth, AwaitJoin, AwaitReady, Ready };
@@ -186,7 +198,7 @@ private:
         QElapsedTimer ping_rtt_timer;
         QElapsedTimer cursor_rate_timer;
         QElapsedTimer last_resync;
-        QString peer_ip;
+        QString peer_key;   // CoopTransport::PeerKey
         int last_rtt_ms = -1;
         bool awaiting_pong = false;
         bool net_degraded = false;
@@ -316,7 +328,12 @@ private:
     [[nodiscard]] size_t ParticipantCount() const;
 
     HostConfig config_;
-    QTcpServer server_;
+    [[nodiscard]] bool OpenListener(QString& error);
+    void OnRoomReady(const QString& room_id);
+    void OnOnlineRoomFailed(const QString& reason);
+    void EndRoom(const QString& reason);
+    QString announced_room_id_;
+    std::unique_ptr<CoopListener> listener_;   // nulo até Start
     QTimer heartbeat_;
     std::map<uint64_t, Peer> peers_;   // chave = ordem de chegada (estavel, deterministica)
     std::map<uint16_t, SuspendedPeer> suspended_;   // por peer_id (F35)

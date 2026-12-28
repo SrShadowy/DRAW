@@ -8,7 +8,7 @@
 #include "../src/net/coop_linework_messages.hpp"
 #include "../src/net/coop_layer_tree.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
-#include "../src/ui/coop/coop_dialogs.hpp"
+#include "../src/ui/coop/coop_rooms_dialog.hpp"
 #include "../src/ui/document/document_controller.hpp"
 #include "../src/ui/layers/layer_mask_actions.hpp"
 #include "../src/ui/layers/layer_panel_widget.hpp"
@@ -22,6 +22,7 @@
 #include <QImage>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QTabWidget>
 #include <QPushButton>
 #include <QElapsedTimer>
 #include <QLabel>
@@ -81,21 +82,22 @@ void AutoRespondModals(uint16_t port, const QString& nick) {
     auto* timer = new QTimer(qApp);
     QObject::connect(timer, &QTimer::timeout, [timer, port, nick]() {
         QWidget* modal = QApplication::activeModalWidget();
-        if (auto* host = qobject_cast<CoopHostDialog*>(modal)) {
-            const auto edits = host->findChildren<QLineEdit*>();
-            edits[0]->setText(nick);
-            edits[2]->setText(kPassword);
-            host->findChild<QSpinBox*>()->setValue(port);
-            host->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
-        } else if (auto* join = qobject_cast<CoopJoinDialog*>(modal)) {
-            const auto edits = join->findChildren<QLineEdit*>();
-            edits[0]->setText(QString("127.0.0.1:%1").arg(port));
-            edits[1]->setText(nick);
-            edits[2]->setText(kPassword);
-            // Entrar nao abre outro dialogo: parar aqui, senao o temporizador responde os proximos.
-            timer->stop();
-            timer->deleteLater();
-            join->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+        if (auto* rooms = qobject_cast<CoopRoomsDialog*>(modal)) {
+            rooms->findChild<QLineEdit*>("editNick")->setText(nick);
+            const bool creating = rooms->WantsToCreate();
+            if (creating) {
+                rooms->findChild<QComboBox*>("comboWhere")->setCurrentIndex(1);   // por IP
+                rooms->findChild<QLineEdit*>("editCreatePassword")->setText(kPassword);
+                rooms->findChild<QSpinBox*>("spinPort")->setValue(port);
+            } else {
+                rooms->findChild<QTabWidget*>("tabs")->setCurrentIndex(static_cast<int>(CoopRoomsDialog::Page::Address));
+                rooms->findChild<QLineEdit*>("editAddress")->setText(QString("127.0.0.1:%1").arg(port));
+                rooms->findChild<QLineEdit*>("editJoinPassword")->setText(kPassword);
+                // Entrar nao abre outro dialogo: parar aqui, senao o temporizador responde os proximos.
+                timer->stop();
+                timer->deleteLater();
+            }
+            rooms->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
         } else if (auto* other = qobject_cast<QDialog*>(modal)) {
             if (auto* box = qobject_cast<QMessageBox*>(other)) {
                 std::cerr << "  [AutoRespondModals] unexpected QMessageBox: "
@@ -185,6 +187,7 @@ int main(int argc, char* argv[]) {
     qputenv("XDG_DATA_HOME", temp_home.path().toUtf8());
     qputenv("XDG_CONFIG_HOME", temp_home.path().toUtf8());
     qputenv("LOCALAPPDATA", temp_home.path().toUtf8());
+    qputenv("DRAW_ROOM_SERVER", "http://127.0.0.1:9");   // o teste nunca fala com o servidor de verdade
     QApplication app(argc, argv);
     QTcpServer port_probe;
     assert(port_probe.listen(QHostAddress::Any, 0));
@@ -618,6 +621,7 @@ int main(int argc, char* argv[]) {
     }));
     std::cout << "  unir, desfazer, permissao e colar com mascara: iguais nos dois" << std::endl;
 
+    assert(host_window.GetCanvasWidget()->PerfMonitor().CoopSlowRttMs() == Coop::kSlowRttWarningMs);   // por IP
     std::cout << "[7] Anfitriao encerra a sala..." << std::endl;
     QAction* leave = FindAction(host_window.menuBar(), "&Conexão", "&Encerrar sala");
     assert(leave && leave->isEnabled());
@@ -658,10 +662,9 @@ int main(int argc, char* argv[]) {
     QString prefilled_nick;
     auto* inspector = new QTimer(&app);
     QObject::connect(inspector, &QTimer::timeout, [&]() {
-        if (auto* join_dlg = qobject_cast<CoopJoinDialog*>(QApplication::activeModalWidget())) {
-            const auto edits = join_dlg->findChildren<QLineEdit*>();
-            prefilled_addr = edits[0]->text();
-            prefilled_nick = edits[1]->text();
+        if (auto* join_dlg = qobject_cast<CoopRoomsDialog*>(QApplication::activeModalWidget())) {
+            prefilled_addr = join_dlg->findChild<QLineEdit*>("editAddress")->text();
+            prefilled_nick = join_dlg->findChild<QLineEdit*>("editNick")->text();
             join_dlg->reject();
             inspector->stop();
         }

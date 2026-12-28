@@ -7,6 +7,7 @@
 #include "event_wait.hpp"
 #include "net/coop_connection.hpp"
 #include "net/coop_reliable.hpp"
+#include "net/coop_tcp_transport.hpp"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -66,12 +67,12 @@ struct Link {
         if (raw) {
             raw_sender = out;
         } else {
-            a = std::make_unique<CoopConnection>(out, [](const Frame&) {}, []() {});
+            a = std::make_unique<CoopConnection>(new TcpTransport(out), [](const Frame&) {}, []() {});
         }
         out->connectToHost(QHostAddress::LocalHost, server.serverPort());
         assert(WaitUntil([&]() { return server.hasPendingConnections(); }));
         b = std::make_unique<CoopConnection>(
-            server.nextPendingConnection(), [this](const Frame& frame) { received.push_back(frame); },
+            new TcpTransport(server.nextPendingConnection()), [this](const Frame& frame) { received.push_back(frame); },
             [this]() { b_closed = true; });
         assert(WaitUntil([&]() { return out->state() == QAbstractSocket::ConnectedState; }));
     }

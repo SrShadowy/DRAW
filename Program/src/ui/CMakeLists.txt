@@ -327,7 +327,10 @@ target_sources(draw_ui PRIVATE
     coop/coop_cursor_overlay.cpp
     coop/coop_stroke_overlay.cpp
     coop/coop_dialogs.cpp
+    coop/coop_rooms_dialog.cpp
+    coop/coop_server_dialog.cpp
     coop/coop_controller.cpp
+    coop/coop_controller_rooms.cpp
     coop/coop_controller_edit.cpp
     coop/coop_controller_history.cpp
     coop/coop_controller_layer_hooks.cpp
@@ -353,7 +356,8 @@ target_sources(draw_ui PRIVATE
     forms/gaussian_blur_dialog.ui
     forms/new_canvas_dialog.ui
     forms/log_viewer_dialog.ui
-    forms/coop_host_dialog.ui
-    forms/coop_join_dialog.ui
+    forms/coop_rooms_dialog.ui
+    forms/coop_server_dialog.ui
+    forms/coop_invite_dialog.ui
     forms/reference_window.ui
 )

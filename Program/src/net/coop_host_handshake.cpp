@@ -34,15 +34,15 @@ void CoopHost::HandleAuth(Peer& peer, const Frame& frame) {
         return;
     }
     if (!ProofEquals(peer.keys->guest_proof, auth->proof)) {
-        const int fails = ++auth_failures_[peer.peer_ip];
+        const int fails = ++auth_failures_[peer.peer_key];
         if (fails >= kMaxAuthFailuresPerIp) {
-            auth_bans_[peer.peer_ip] = uptime_.elapsed() + kAuthBanDurationMs;
-            auth_failures_.erase(peer.peer_ip);
+            auth_bans_[peer.peer_key] = uptime_.elapsed() + kAuthBanDurationMs;
+            auth_failures_.erase(peer.peer_key);
         }
         Reject(peer, RejectReason::WrongPassword);
         return;
     }
-    auth_failures_.erase(peer.peer_ip);
+    auth_failures_.erase(peer.peer_key);
     peer.conn->Secure(peer.keys->host_to_guest, peer.keys->guest_to_host);
     peer.keys.reset();
     peer.stage = Stage::AwaitJoin;

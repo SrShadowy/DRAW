@@ -7,6 +7,7 @@
 
 #include <QElapsedTimer>
 #include <QTimer>
+#include <QUrl>
 #include <chrono>
 #include <deque>
 #include <memory>
@@ -20,6 +21,8 @@ namespace Draw::Coop {
 struct ClientConfig {
     QString host;
     uint16_t port = kDefaultPort;
+    QString room_id;   // convite de sala online; preenchido, `host` e `port` não contam
+    QUrl room_server;  // só com `room_id`
     std::string nick;
     std::string password;
     std::string app_version = kCoopAppVersion;

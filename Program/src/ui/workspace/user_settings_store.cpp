@@ -300,6 +300,19 @@ void UserSettingsStore::SetSettings(const UserSettings& settings) {
 
 void UserSettingsStore::UpdateCoopIdentity(const std::string& nick,
                                            const std::optional<std::string>& last_address) {
+    ChangeOnDisk([&](UserSettings& on_disk) {
+        on_disk.coop_nick = nick;
+        if (last_address.has_value()) {
+            on_disk.coop_last_address = *last_address;
+        }
+    });
+}
+
+void UserSettingsStore::UpdateCoopRoomServer(const std::string& server) {
+    ChangeOnDisk([&](UserSettings& on_disk) { on_disk.coop_room_server = server; });
+}
+
+void UserSettingsStore::ChangeOnDisk(const std::function<void(UserSettings&)>& change) {
     // Le do disco antes de gravar: o arquivo pode ter sido atualizado por outra instancia (uma
     // segunda janela identificada no Coop). So os campos do Coop tocados por esta acao mudam.
     BackgroundSave::Shared().Wait();
@@ -307,10 +320,7 @@ void UserSettingsStore::UpdateCoopIdentity(const std::string& nick,
     if (!UserSettingsIO::Load(path_.toStdString(), on_disk)) {
         on_disk = settings_;
     }
-    on_disk.coop_nick = nick;
-    if (last_address.has_value()) {
-        on_disk.coop_last_address = *last_address;
-    }
+    change(on_disk);
     // O que esta janela guarda com atraso (balde, cores, arquivos recentes...) pode ainda não estar no
     // disco: a memória vale para esses campos, senão a última mudança se perde.
     CopyDelayedFields(settings_, on_disk);
@@ -323,6 +333,7 @@ void UserSettingsStore::UpdateCoopIdentity(const std::string& nick,
 void UserSettingsStore::ResetToDefaults() {
     const std::string nick = settings_.coop_nick;
     const std::string address = settings_.coop_last_address;
+    const std::string room_server = settings_.coop_room_server;
     const UiLanguage language = settings_.language;
     const BucketSettings bucket = settings_.bucket;
     const BucketSettings wand = settings_.wand;
@@ -345,6 +356,7 @@ void UserSettingsStore::ResetToDefaults() {
     // Identidade do Coop nao e "preferencia de fabrica": preserva o que o usuario digitou.
     settings_.coop_nick = nick;
     settings_.coop_last_address = address;
+    settings_.coop_room_server = room_server;
     SaveNow();
     emit settingsChanged();
     emit paletteChanged();

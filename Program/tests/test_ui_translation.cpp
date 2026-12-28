@@ -9,7 +9,9 @@
 #include "src/net/coop_session.hpp"
 #include "src/ui/brush/brush_editor_dialog.hpp"
 #include "src/ui/common/ui_text.hpp"
-#include "src/ui/coop/coop_dialogs.hpp"
+#include "src/ui/coop/coop_rooms_dialog.hpp"
+#include "../src/ui/coop/coop_server_dialog.hpp"
+#include "../src/net/coop_room_server.hpp"
 #include "src/ui/dialogs/about_dialog.hpp"
 #include "src/ui/dialogs/export_dialog.hpp"
 #include "src/ui/dialogs/log_viewer_dialog.hpp"
@@ -255,8 +257,8 @@ void TestDialogs() {
     dialogs.push_back(std::make_unique<NewCanvasDialog>());
     dialogs.push_back(std::make_unique<LogViewerDialog>());
     dialogs.push_back(std::make_unique<SelectionMorphDialog>(true));
-    dialogs.push_back(std::make_unique<CoopHostDialog>("Ana"));
-    dialogs.push_back(std::make_unique<CoopJoinDialog>("Ana", QString()));
+    dialogs.push_back(std::make_unique<CoopRoomsDialog>(CoopRoomsDialog::Page::Online, "Ana", QString(), QString()));
+    dialogs.push_back(std::make_unique<CoopServerDialog>(Coop::RoomServerUrl()));
     dialogs.push_back(std::make_unique<reference_window>());
     for (const auto& dialog : dialogs) {
         assert(!ShowsPortuguese(*dialog));

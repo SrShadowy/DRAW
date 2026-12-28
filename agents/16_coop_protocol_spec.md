@@ -18,7 +18,7 @@ mas **o estado oficial é sempre o do Host** (Wine ≠ Windows real; divergênci
 | Situação | Decisão | Justificativa |
 |---|---|---|
 | Topologia | **Estrela**: Host (peer 0) é sequenciador e verdade; clientes só falam com ele | Uma ordem global, sem consenso distribuído. |
-| Transporte | **TCP** (`QTcpServer`/`QTcpSocket` em `src/net/`), porta padrão **24680** | Entrega ordenada; funciona igual em LAN, Tailscale, ZeroTier, Radmin. |
+| Transporte | **TCP** (`TcpTransport`/`TcpListener` em `src/net/`), porta padrão **24680**. A conexão só conhece `CoopTransport`, um fio de bytes. Sala online: os mesmos bytes por WebSocket, pelo servidor de salas (`RoomTransport`/`RoomListener`) | Entrega ordenada; funciona igual em LAN, Tailscale, ZeroTier, Radmin. |
 | Mutação | **Entrada vai ao Host, estado vem do Host** | Autor também recebe e aplica o resultado oficial. |
 | O próprio Host pinta | Passa pelo **mesmo sequenciador** que os clientes | Um caminho só de aplicação. |
 | Estado por usuário | Camada ativa, seleção, viewport, ferramenta e **histórico local** **não** são replicados | São do usuário, não do documento (I7). |

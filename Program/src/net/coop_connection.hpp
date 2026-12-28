@@ -3,11 +3,10 @@
 #include "coop_protocol.hpp"
 #include "coop_reliable.hpp"
 #include "coop_secure_channel.hpp"
+#include "coop_transport.hpp"
 
 #include <QElapsedTimer>
 #include <QPointer>
-#include <QString>
-#include <QTcpSocket>
 #include <QTimer>
 #include <deque>
 #include <functional>
@@ -15,7 +14,7 @@
 
 namespace Draw::Coop {
 
-// Um socket TCP + decodificador de quadros. Usado pelo Host (um por cliente) e pelo Cliente.
+// Um transporte (TCP hoje) + decodificador de quadros. Usado pelo Host (um por cliente) e pelo Cliente.
 //
 // Contrato de vida: os handlers NAO podem destruir esta conexao de forma sincrona (o laco de
 // leitura ainda esta na pilha). Quem quer descartar chama Close() e apaga depois, adiado; ou
@@ -34,8 +33,8 @@ public:
     using WrittenHandler = std::function<void()>;
     using UrgentPolicy = bool (*)(MsgType) noexcept;
 
-    // Assume a posse do socket.
-    CoopConnection(QTcpSocket* socket, FrameHandler on_frame, ClosedHandler on_closed);
+    // Assume a posse do transporte.
+    CoopConnection(CoopTransport* transport, FrameHandler on_frame, ClosedHandler on_closed);
     ~CoopConnection();
 
     CoopConnection(const CoopConnection&) = delete;
@@ -49,7 +48,7 @@ public:
     void SetUrgentPolicy(UrgentPolicy policy) noexcept { urgent_ = policy; }
     // Lê em fatias: depois de `slice_ms` tratando quadros, devolve a vez ao laço de eventos e segue
     // na volta. Nada se perde nem muda de ordem; quem manda mais do que se consegue tratar espera do
-    // lado de lá (o TCP segura). Sem isto, uma rajada é tratada inteira de uma vez.
+    // lado de lá (o transporte segura). Sem isto, uma rajada é tratada inteira de uma vez.
     void SetReadSlice(int slice_ms);
     // Dali em diante tudo sai e entra cifrado; quadro que não abre derruba a conexão. Chamar com a fila
     // vazia, durante a entrada. `allow_plain_reject`: o anfitrião que não aceitou a prova ainda responde em
@@ -79,11 +78,11 @@ public:
 
     [[nodiscard]] bool IsClosing() const noexcept { return closing_; }
     [[nodiscard]] bool IsClosed() const noexcept { return closed_notified_; }
+    [[nodiscard]] QString FailureReason() const { return transport_ ? transport_->FailureReason() : QString(); }
     [[nodiscard]] qint64 MsSinceConnect() const { return since_connect_.elapsed(); }
     [[nodiscard]] qint64 MsSinceLastFrame() const { return last_frame_.elapsed(); }
     // Atividade = quadro recebido OU bytes nossos drenados pela outra ponta.
     [[nodiscard]] qint64 MsSinceLastActivity() const { return last_activity_.elapsed(); }
-    [[nodiscard]] QString PeerAddress() const;
 
 private:
     friend void RetireConnection(std::unique_ptr<CoopConnection> connection, int grace_ms);
@@ -91,7 +90,7 @@ private:
     void OnReadyRead();
     // Trata os quadros que já chegaram. false = a fatia acabou e ainda há o que tratar.
     [[nodiscard]] bool ReadSlice();
-    void OnSocketClosed();
+    void OnTransportClosed();
     void Enqueue(SharedFrame frame);
     void WriteNow(const Bytes& frame);
     // Passa ao socket os quadros em espera, enquanto ele tiver pouco na fila (`all`: todos, ao fechar).
@@ -104,7 +103,7 @@ private:
     void NotifyClosed();
     void OnGraceExpired();
 
-    QPointer<QTcpSocket> socket_;
+    QPointer<CoopTransport> transport_;
     QPointer<QTimer> grace_timer_;
     FrameDecoder decoder_;
     FrameHandler on_frame_;
@@ -119,7 +118,7 @@ private:
     int read_slice_ms_ = 0;       // 0 = sem fatias
     bool reading_ = false;        // um handler pode girar o laço de eventos: não reentra
     QTimer read_timer_;           // a próxima fatia (membro: morre com a conexão)
-    bool socket_closed_ = false;  // a outra ponta fechou; o que ela mandou antes ainda é tratado
+    bool transport_closed_ = false;  // a outra ponta fechou; o que ela mandou antes ainda é tratado
     UrgentPolicy urgent_ = nullptr;
     std::unique_ptr<SecureChannel> channel_;   // nulo = ainda em claro
     bool peer_proved_ = false;                 // já abriu um quadro da outra ponta

@@ -22,7 +22,6 @@ constexpr int kHudLineH = 17;
 constexpr int kHudBaseBoxH = 189 + kHudLineH;   // + a linha dos contadores da placa
 constexpr int kHudMargin = 12;
 constexpr int kNetGoodRttMs = 80;
-constexpr int kNetSlowRttMs = 250;
 } // namespace
 
 CanvasPerfMonitor::CanvasPerfMonitor() {
@@ -333,7 +332,7 @@ void CanvasPerfMonitor::DrawOverlay(QPainter& painter, int widget_w, int widget_
                 : UiText::tr("Rede: medindo... (%1p)").arg(coop_peer_count_);
         } else {
             net_color = (coop_rtt_ms_ < kNetGoodRttMs) ? QColor(70, 230, 110)
-                      : (coop_rtt_ms_ < kNetSlowRttMs) ? QColor(240, 200, 60)
+                      : (coop_rtt_ms_ < coop_slow_rtt_ms_) ? QColor(240, 200, 60)
                                                        : QColor(240, 70, 70);
             if (coop_sync_ms_ >= 0) {
                 net_text = UiText::tr("Rede: %1ms · sync %2ms").arg(coop_rtt_ms_).arg(coop_sync_ms_);

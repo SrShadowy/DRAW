@@ -70,6 +70,8 @@ inline constexpr int kIdleTimeoutMs = 15000;
 inline constexpr int kSnapshotTimeoutMs = 120000;
 // Limiares de observabilidade de rede (avisos de lentidao e queda iminente na UI).
 inline constexpr int kSlowRttWarningMs = 250;
+// Sala online: o caminho passa duas vezes pelo servidor (~300 ms medidos com ele nos EUA).
+inline constexpr int kSlowOnlineRttWarningMs = 400;
 inline constexpr int kStallWarningMs = 6000;
 inline constexpr size_t kBackpressureWarningBytes = 256 * 1024;
 // Fechar com elegancia: tempo para a fila TCP (REJECT/BYE) esvaziar antes de forcar abort().

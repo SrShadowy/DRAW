@@ -8,6 +8,7 @@
 #include "user_settings_display_io.hpp"
 #include "user_settings_gpu_io.hpp"
 #include "user_settings_language_io.hpp"
+#include "user_settings_rooms_io.hpp"
 #include "user_settings_input_io.hpp"
 #include "user_settings_color_io.hpp"
 #include "user_settings_recent_io.hpp"
@@ -109,6 +110,8 @@ struct UserSettings {
     GradientLibrary gradients;
     // Idioma da interface (anexo próprio, ver user_settings_language_io.hpp).
     UiLanguage language = UiLanguage::Unset;
+    // Servidor das salas online; vazio = o padrão do DRAW (anexo próprio, ver user_settings_rooms_io.hpp).
+    std::string coop_room_server;
 };
 
 class UserSettingsIO {

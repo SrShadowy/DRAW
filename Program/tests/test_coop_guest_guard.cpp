@@ -12,6 +12,7 @@
 #include "net/coop_client.hpp"
 #include "net/coop_connection.hpp"
 #include "net/coop_host.hpp"
+#include "net/coop_tcp_transport.hpp"
 #include "net/coop_tiles.hpp"
 
 #include <QCoreApplication>
@@ -65,7 +66,7 @@ public:
         assert(listening);
         QObject::connect(&server_, &QTcpServer::newConnection, &server_, [this]() {
             conn_ = std::make_unique<CoopConnection>(
-                server_.nextPendingConnection(), [this](const Frame& frame) { OnFrame(frame); }, []() {});
+                new TcpTransport(server_.nextPendingConnection()), [this](const Frame& frame) { OnFrame(frame); }, []() {});
         });
     }
 

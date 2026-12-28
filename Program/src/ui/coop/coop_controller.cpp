@@ -4,7 +4,6 @@
 #include "../document/document_controller.hpp"
 #include "../main_window/startmain.h"
 #include "../../core/base/logger.hpp"
-#include "../../net/coop_address.hpp"
 #include "../../net/coop_client.hpp"
 #include "../../net/coop_host.hpp"
 #include "../common/ui_text.hpp"
@@ -89,12 +88,10 @@ void CoopController::BuildMenu(QAction* insert_before) {
     menu_->addSeparator();
     act_leave_ = menu_->addAction(tr("&Sair da sala"));
 
-    connect(act_host_, &QAction::triggered, this, &CoopController::HostRoom);
-    connect(act_join_, &QAction::triggered, this, &CoopController::JoinRoom);
+    connect(act_host_, &QAction::triggered, this, [this]() { OpenRooms(true); });
+    connect(act_join_, &QAction::triggered, this, [this]() { OpenRooms(false); });
     connect(act_leave_, &QAction::triggered, this, &CoopController::LeaveRoom);
-    connect(act_addresses_, &QAction::triggered, this, [this]() {
-        ShowRoomAddressesDialog(&window_, host_port_);
-    });
+    connect(act_addresses_, &QAction::triggered, this, &CoopController::ShareRoom);
     connect(participants_menu_, &QMenu::aboutToShow, this, &CoopController::FillParticipantsMenu);
     window_.menuBar()->insertMenu(insert_before, menu_);
 }
@@ -114,75 +111,6 @@ void CoopController::BuildModeMenu() {
             }
         });
     }
-}
-
-void CoopController::HostRoom() {
-    std::shared_ptr<Canvas> doc = window_.ActiveCanvas();
-    if (session_ || !doc) {
-        return;
-    }
-    CoopHostDialog dialog(last_nick_, &window_);
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
-    }
-    const CoopHostRequest request = dialog.Request();
-    last_nick_ = QString::fromStdString(request.nick);
-    PersistCoopIdentity(false);
-
-    Coop::HostConfig config;
-    config.room_name = request.room_name;
-    config.nick = request.nick;
-    config.password = request.password;
-    config.app_version = Coop::kCoopAppVersion;
-    config.port = request.port;
-    config.mode = request.mode;
-    config.document = doc;   // o Host sincroniza edicoes sobre o documento aberto
-
-    auto* host = new Coop::CoopHost(this);
-    QString error;
-    if (!host->Start(config, error)) {
-        host->deleteLater();
-        QMessageBox::warning(&window_, UiText::tr("Criar sala"), error);
-        return;
-    }
-    LOG_INFO("Coop", "Sala '{}' aberta na porta {}", request.room_name, host->ServerPort());
-    session_canvas_ = doc;
-    room_name_ = QString::fromStdString(request.room_name);
-    host_port_ = host->ServerPort();
-    joined_ = true;
-    AttachSession(host);
-    window_.GetCanvasWidget()->CoopCursors().Bind(doc.get());
-    InstallEditHooks();
-    OnPeersChanged();
-    ShowRoomAddressesDialog(&window_, host_port_);
-}
-
-void CoopController::JoinRoom() {
-    if (session_) {
-        return;
-    }
-    CoopJoinDialog dialog(last_nick_, last_join_address_, &window_);
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
-    }
-    const CoopJoinRequest request = dialog.Request();
-    last_nick_ = QString::fromStdString(request.nick);
-    last_join_address_ = Coop::FormatHostPort(request.host, request.port);
-    PersistCoopIdentity(true);
-
-    auto* client = new Coop::CoopClient(this);
-    joined_ = false;
-    AttachSession(client);
-    connect(client, &Coop::CoopClient::joined, this, &CoopController::OnClientJoined);
-    Coop::ClientConfig config;
-    config.host = request.host;
-    config.port = request.port;
-    config.nick = request.nick;
-    config.password = request.password;
-    config.app_version = Coop::kCoopAppVersion;
-    window_.statusBar()->showMessage(UiText::tr("Conectando a ") + last_join_address_ + "...", kStatusMessageMs);
-    client->Connect(config);
-    RefreshUi();
 }
 
 void CoopController::OnClientJoined() {
@@ -279,6 +207,7 @@ void CoopController::OnEnded(const QString& reason) {
         session_->deleteLater();   // pode estar dentro de um sinal do proprio socket
     }
     session_ = nullptr;
+    invite_.clear();
     session_canvas_.reset();
     peers_.clear();
     joined_ = false;
@@ -365,7 +294,11 @@ void CoopController::RefreshUi() {
     act_join_->setEnabled(!in_session);
     act_leave_->setEnabled(in_session);
     act_leave_->setText(is_host ? tr("&Encerrar sala") : tr("&Sair da sala"));
-    act_addresses_->setEnabled(is_host);
+    // Online, o convite só existe depois que o servidor abre a sala.
+    const auto* host = qobject_cast<Coop::CoopHost*>(session_.data());
+    const bool online = host && host->IsOnline();
+    act_addresses_->setText(online ? tr("Copiar &convite") : tr("En&dereços da sala..."));
+    act_addresses_->setEnabled(is_host && (!online || !invite_.isEmpty()));
     participants_menu_->setEnabled(in_session && joined_);
     mode_menu_->setEnabled(is_host);
     for (QAction* act : mode_group_->actions()) {
@@ -381,9 +314,18 @@ void CoopController::RefreshUi() {
                                .arg(room_name_)
                                .arg(peers_.size())
                                .arg(Coop::DescribeRoomMode(session_->Mode()))
-                               .arg(is_host ? UiText::tr(" · porta %1").arg(host_port_) : QString()));
+                               .arg(is_host ? HostPlace() : QString()));
     status_label_->setToolTip(UiText::tr("Sincronizam: pinceladas, balde, gradiente, transformar, liquify, filtros, colar, camadas, Linework, desfazer e refazer. Ainda não: recortar o canvas."));
     status_label_->show();
+}
+
+QString CoopController::HostPlace() const {
+    const auto* host = qobject_cast<Coop::CoopHost*>(session_.data());
+    if (!host || !host->IsOnline()) {
+        return UiText::tr(" · porta %1").arg(host_port_);
+    }
+    return invite_.isEmpty() ? UiText::tr(" · abrindo no servidor...")
+                             : UiText::tr(" · convite %1").arg(invite_);
 }
 
 void CoopController::RepaintIfShowingSession() {

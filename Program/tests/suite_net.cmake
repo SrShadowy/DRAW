@@ -15,6 +15,8 @@ draw_suite_member(test_suite_net CoopModel NetEditProtocol test_net_edit_protoco
 draw_suite_member(test_suite_net CoopModel CoopDocument test_coop_document.cpp)
 # F21a — catálogo de parâmetros do pincel (integridade; JSON, coop e estado guardam o que ele diz).
 draw_suite_member(test_suite_net CoopModel BrushParamCatalog test_brush_param_catalog.cpp)
+# A conexão do coop sobre um transporte que não é TCP, com os bytes cortados em qualquer lugar.
+draw_suite_member(test_suite_net CoopModel CoopTransport test_coop_transport.cpp)
 # Contorno de grupo: cor/configurações no estado da árvore e no pedido de edição.
 draw_suite_member(test_suite_net CoopModel CoopBorder test_coop_border.cpp)
 # Desfazer da sala: cota por participante, teto de ladrilhos e Linework fora da fila do convidado.
@@ -35,6 +37,8 @@ draw_suite_member(test_suite_net CoopLoopback CoopSymmetry test_coop_symmetry.cp
 draw_suite_member(test_suite_net CoopLoopback CoopMask test_coop_mask.cpp)
 # Protocolo 9 — commit de traço só com a diferença de cada ladrilho; conferência por CRC.
 draw_suite_member(test_suite_net CoopLoopback CoopCommitDiff test_coop_commit_diff.cpp)
+# F66 — salas online: WebSocket, servidor de salas de mentira, convite e lista.
+draw_suite_member(test_suite_net CoopLoopback CoopOnlineRoom test_coop_online_room.cpp)
 # Protocolo 9 — duas pistas de envio: urgente passa à frente, quadro grande viaja em pedaços.
 draw_suite_member(test_suite_net CoopLoopback CoopConnectionLanes test_coop_connection_lanes.cpp)
 # Protocolo 10 — confirmação ao autor, ladrilho ultrapassado fora da fila, desfazer por diferença.

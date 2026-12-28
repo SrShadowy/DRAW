@@ -9,9 +9,10 @@
 #include "coop_client.hpp"
 
 #include "../io/draw_io.hpp"
+#include "coop_room_transport.hpp"
+#include "coop_tcp_transport.hpp"
 #include "net_text.hpp"
 
-#include <QTcpSocket>
 #include <algorithm>
 
 namespace Draw::Coop {
@@ -43,13 +44,23 @@ void CoopClient::DebugDropConnection() {
 void CoopClient::OpenConnection() {
     stage_ = Stage::Connecting;
     awaiting_pong_ = false;
-    auto* socket = new QTcpSocket();
+    CoopTransport* transport = nullptr;
+    if (config_.room_id.isEmpty()) {
+        transport = new TcpTransport(config_.host, config_.port);
+    } else {
+        transport = RoomTransport::ForGuest(config_.room_server, config_.room_id);
+    }
     conn_ = std::make_unique<CoopConnection>(
-        socket,
+        transport,
         [this](const Frame& frame) { OnFrame(frame); },
         [this]() {
             if (conn_->FailedToProve()) {
                 Fail(NetText::tr("Este endereço não provou que conhece a senha da sala. Confira o endereço com quem criou a sala."));
+                return;
+            }
+            const QString refusal = conn_->FailureReason();
+            if (!refusal.isEmpty()) {
+                OnLinkLost(refusal);
                 return;
             }
             const bool had_session = (stage_ == Stage::Ready || resuming_);
@@ -57,8 +68,8 @@ void CoopClient::OpenConnection() {
         });
     conn_->SetUrgentPolicy(&IsUrgentFromGuest);
     conn_->SetReadSlice(kReadSliceMs);
-    connect(socket, &QTcpSocket::connected, this, &CoopClient::OnConnected);
-    socket->connectToHost(config_.host, config_.port);
+    connect(transport, &CoopTransport::Opened, this, &CoopClient::OnConnected);
+    transport->Open();
 }
 
 void CoopClient::OnLinkLost(const QString& final_reason) {

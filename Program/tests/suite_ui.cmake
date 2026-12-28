@@ -147,6 +147,8 @@ draw_suite_test(test_suite_ui ShortcutsUi test_shortcuts_ui.cpp)
 draw_suite_test(test_suite_ui ThemeEditor test_theme_editor.cpp)
 # F14/C2 — ponta a ponta pela interface (duas janelas, menu Conexao, pintura com mouse).
 draw_suite_test(test_suite_ui CoopE2EUi test_coop_e2e_ui.cpp)
+# F66 — janela das salas (lista, convite ou IP, criar) e uma sala online pela interface.
+draw_suite_test(test_suite_ui CoopRoomsUi test_coop_rooms_ui.cpp)
 # F35 — queda e retomada pela interface (pintar fora do ar; recarga do documento na mesma aba).
 draw_suite_test(test_suite_ui CoopResumeUi test_coop_resume_ui.cpp)
 # F26 — forma automática no CanvasWidget real (tempo dos eventos, histórico de dois passos).
