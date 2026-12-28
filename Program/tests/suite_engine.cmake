@@ -13,6 +13,7 @@ draw_suite_member(test_suite_engine CanvasEngine Filters test_filters.cpp)
 draw_suite_member(test_suite_engine CanvasEngine WandCropUndo test_wand_crop_undo.cpp)
 draw_suite_member(test_suite_engine CanvasEngine CanvasSnapshot test_canvas_snapshot.cpp)
 draw_suite_member(test_suite_engine CanvasEngine MemoryReserve test_memory_reserve.cpp)
+draw_suite_member(test_suite_engine CanvasEngine ThreadScratch test_thread_scratch.cpp)
 
 # --- LayersEngine ---
 # F25 — máscara de camada: compositor, criar/excluir/aplicar, desfazer e .draw.

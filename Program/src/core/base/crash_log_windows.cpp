@@ -256,21 +256,22 @@ LONG WINAPI OnUnhandledException(EXCEPTION_POINTERS* info) {
         // qual exceção era e não volta. Se voltar, fica ao menos o registro genérico abaixo.
         previous_filter(info);
     }
-    if (info->ExceptionRecord->ExceptionCode == EXCEPTION_STACK_OVERFLOW && report_done != nullptr) {
+    Report(info);
+    return previous_filter ? previous_filter(info) : EXCEPTION_CONTINUE_SEARCH;
+}
+
+// Chamado antes de qualquer tratador, para toda exceção. Só interessam as duas que podem não chegar ao
+// aviso de cima; as outras podem ter quem as trate:
+//  - corrupção de memória: o Windows encerra o programa logo depois dela;
+//  - pilha esgotada: só a thread da interface tem pilha reservada para chegar lá.
+LONG WINAPI OnAnyException(EXCEPTION_POINTERS* info) {
+    const DWORD code = info->ExceptionRecord->ExceptionCode;
+    if (code == EXCEPTION_STACK_OVERFLOW && report_done != nullptr) {
         crashed_thread = GetCurrentThreadId();
         pending_report = info;
         SetEvent(report_wanted);
         WaitForSingleObject(report_done, kLongestReportMs);
-    } else {
-        Report(info);
-    }
-    return previous_filter ? previous_filter(info) : EXCEPTION_CONTINUE_SEARCH;
-}
-
-// Chamado antes de qualquer tratador, para toda exceção. Só interessa a corrupção de memória: o Windows
-// encerra o programa logo depois dela, sem passar pelo aviso de cima. As outras podem ter quem as trate.
-LONG WINAPI OnAnyException(EXCEPTION_POINTERS* info) {
-    if (info->ExceptionRecord->ExceptionCode == kHeapCorruptionCode) {
+    } else if (code == kHeapCorruptionCode) {
         Report(info);
     }
     return EXCEPTION_CONTINUE_SEARCH;

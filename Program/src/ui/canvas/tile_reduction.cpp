@@ -1,4 +1,5 @@
 #include "tile_reduction.hpp"
+#include "../../core/base/thread_scratch.hpp"
 
 #include <cstddef>
 #include <vector>
@@ -71,7 +72,8 @@ void ReduceTile(const uint32_t* pixels, int side, int reduction, uint32_t* out) 
         HalveInto(pixels, side, out);
         return;
     }
-    thread_local std::vector<uint32_t> work;
+    static ThreadScratch<std::vector<uint32_t>> scratch;
+    std::vector<uint32_t>& work = scratch.Get();
     int current = side / 2;
     work.resize(static_cast<size_t>(current) * current);
     HalveInto(pixels, side, work.data());

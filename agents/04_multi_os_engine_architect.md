@@ -16,5 +16,7 @@
   saem só com o deslocamento), thread, registradores, memória e módulos carregados. Por isso o pacote
   nunca passa por `strip --strip-all`. Log que para sem essa linha = processo encerrado por fora (driver, Gerenciador de Tarefas) ou na hora pelo
   Windows (fail fast): a abertura seguinte avisa e guarda aquele log em `draw.queda.log`.
+- **`thread_local` com destrutor é proibido** (`std::vector`, `unique_ptr`): no MinGW 13 do kit do Qt ele
+  corrompe a memória quando a thread termina. Use `ThreadScratch` (`core/base/thread_scratch.hpp`).
 
 Visão geral em [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).

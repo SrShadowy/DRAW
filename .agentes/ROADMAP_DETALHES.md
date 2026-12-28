@@ -786,6 +786,85 @@ G5 vazio, G6 = 1, G7 sem crescimento.
 
 ---
 
+## F65 — Borracha que respeita áreas fechadas [IDEIA INICIAL — depois da 0.2.27]
+
+Pedido do usuário em 2026-12-27. **Nada aqui é contrato ainda:** é o ponto de partida, e tudo pode mudar
+depois do primeiro protótipo na mão de quem desenha. O que está em "Direção" é a preferência de hoje.
+
+**O exemplo:** um borrão preto, dois quadriláteros de linha azul por cima, que se cruzam, e a
+borracha passando em linha reta (Shift) por tudo. O preto some no caminho da linha e fica intacto dentro dos
+quadriláteros.
+
+**Hoje:** é preciso selecionar a área antes (varinha, laço), inverter a seleção, apagar e desfazer a seleção.
+A ideia é a borracha fazer essa separação sozinha.
+
+**Onde ajuda:** limpar o que vazou em volta de um personagem sem tocar na cor de dentro; apagar o fundo atrás
+de uma peça; acertar a sombra de uma parte sem comer a vizinha.
+
+### Direção (conversa com o usuário)
+- Uma opção da borracha, provavelmente na aba "Mais", para traço à mão e linha reta.
+- A linha que separa costuma estar em **outra camada**, a do lineart. O caminho natural é a camada de
+  referência, que o balde já usa (F23c). Assim a linha não se confunde com a borda da própria pintura.
+- Funciona como uma seleção: a área fechada fica protegida. A linha, se estiver na camada em que se apaga,
+  provavelmente também.
+
+### Formas de se comportar (a escolher testando)
+1. **Proteger o que é fechado:** apaga tudo, menos dentro das áreas fechadas. É a do exemplo.
+2. **Ficar na área onde o traço começou:** começou fora, não entra; começou dentro, não sai. Cobre o exemplo
+   e também a limpeza por dentro.
+3. **Escolher as áreas:** um toque marca quais ficam protegidas, para desenho com muitas formas.
+
+A 2 parece a melhor para começar: uma regra só, sem opção a mais. A confirmar no uso.
+
+### De onde vem a linha
+| Origem | Bom para | Problema |
+|---|---|---|
+| Camada de referência | lineart separado | precisa marcar a camada |
+| Todas as camadas visíveis | não preparar nada | a borda da pintura também vira parede |
+| Uma cor, pelo conta-gotas | linha e pintura na mesma camada | borda suave mistura as cores |
+| Camada de Linework | linha exata, sem depender de pixel | só para quem usa Linework |
+
+Primeira versão: só a camada de referência. As outras entram se fizerem falta.
+
+### Ajustes possíveis (nenhum obrigatório)
+- **Fechar vãos:** linha com abertura pequena conta como fechada, como no balde (F23d).
+- **Folga:** parar um pouco antes da linha ou avançar um pouco por baixo dela.
+- **Tolerância:** quanto uma linha clara ou transparente ainda segura.
+- **Mostrar a área** protegida por cima do desenho antes de apagar.
+- **Tecla para ignorar** a proteção no meio do trabalho.
+- **Pincel também:** pintar sem sair da área usa o mesmo cálculo e pode ser tão útil quanto a borracha.
+  Depois, talvez Dedo e Desfoque.
+
+### Perguntas em aberto
+- Sem camada de referência marcada: avisar, usar as camadas visíveis ou apagar normalmente?
+- Forma dentro de forma (um olho dentro do rosto): cada área vale sozinha?
+- A área que os dois quadriláteros dividem é uma terceira área ou parte dos dois?
+- Uma linha que encosta na beirada da folha fecha uma área?
+- A opção é de cada pincel salvo ou da ferramenta inteira?
+
+### Caminho técnico provável
+- Calcular a área uma vez, no começo do traço, e usá-la como seleção temporária: o carimbo já obedece à
+  seleção. Recalcular a cada carimbo pesaria.
+- Somar com a seleção do usuário, sem trocá-la nem criar passo no histórico.
+- Aproveitar a detecção do balde (`tools/bucket_detect`) em vez de escrever outra.
+
+### Riscos a olhar cedo
+- Espera no começo do traço em folha grande (9999²), pior com fechar vãos.
+- Contorno sem apagar em volta da linha, por causa da borda suave.
+- Replay e sala: o resultado depende da camada de referência naquele momento. O traço leva a área pronta ou
+  quem recebe calcula de novo? Os pixels têm de ser os mesmos dos dois lados.
+- Pincelada pela placa de vídeo: conferir se obedece à seleção temporária.
+
+### Etapas sugeridas
+1. Protótipo: borracha, camada de referência, comportamento 2, sem ajustes. O usuário testa e decide o resto.
+2. Fechar vãos, folga e a área à mostra, conforme o que incomodar no uso.
+3. Pincel e outras origens de linha.
+
+**O mínimo para considerar pronta:** o exemplo do pedido sai certo à mão e com Shift; com a opção desligada,
+os pixels são os de hoje; desfazer volta em um passo; anfitrião e convidado terminam iguais.
+
+---
+
 ## Pendências herdadas de fases concluídas
 
 Itens que continuam abertos. O contexto, as medições e o que já foi **tentado e recusado** estão

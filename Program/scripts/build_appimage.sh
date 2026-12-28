@@ -190,11 +190,11 @@ for ARCH in "${TARGETS[@]}"; do
     rm -rf "${APPDIR}"
     mkdir -p "${APPDIR}/usr/bin"
     mkdir -p "${APPDIR}/usr/share/applications"
-    mkdir -p "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
+    mkdir -p "${APPDIR}/usr/share/icons/hicolor/512x512/apps"
 
     cp "${BUILD_DIR}/DRAW" "${APPDIR}/usr/bin/DRAW"
     cp "${ROOT_DIR}/packaging/draw.desktop" "${APPDIR}/usr/share/applications/draw.desktop"
-    cp "${ROOT_DIR}/packaging/draw.png" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/draw.png"
+    cp "${ROOT_DIR}/packaging/draw.png" "${APPDIR}/usr/share/icons/hicolor/512x512/apps/draw.png"
     mkdir -p "${APPDIR}/usr/share/licenses/draw"
     cp "${ROOT_DIR}/LICENSE" "${ROOT_DIR}/packaging/THIRD_PARTY_NOTICES.txt" \
        "${ROOT_DIR}/Program/resources/fonts/OFL.txt" "${APPDIR}/usr/share/licenses/draw/"

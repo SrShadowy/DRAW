@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../core/base/thread_scratch.hpp"
 #include "../core/tiles/tile.hpp"
 #include <memory>
 #include <utility>
@@ -29,8 +30,8 @@ public:
 private:
     using Buffer = std::unique_ptr<Color32[]>;
     static std::vector<Buffer>& Free() {
-        thread_local std::vector<Buffer> free;
-        return free;
+        static ThreadScratch<std::vector<Buffer>> free;
+        return free.Get();
     }
     Buffer pixels_;
 };

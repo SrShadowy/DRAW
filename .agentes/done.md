@@ -1468,8 +1468,16 @@ Dois logs de Windows (RTX 5060) paravam no meio de um traço de 5000 px pela pla
 - Os nomes vêm da tabela de símbolos que o MinGW deixa no `.exe` e nas DLLs do Qt (`crash_symbols_windows`).
 - Conferido no Wine com um executável de teste: acesso inválido (também em outra thread), `bad_alloc` (também dentro
   de laço OpenMP) e abort. Teste: `CrashLog`.
-- **A causa das duas quedas segue em aberto.** 14 traços iguais na RX 9070 XT não caíram, e a memória parou em
-  ~1,7 GB. Suspeita: driver da NVIDIA; nesse caso o log pode continuar sem a linha.
+- **Pilha esgotada em thread de segundo plano (2026-12-28):** ficava sem registro, porque só a thread da interface tem
+  pilha reservada para chegar ao último tratador. Agora sai no primeiro aviso, como a corrupção de memória. Achado
+  pelo `CrashLog` na suíte do Wine da 0.2.27.
+- **A causa (2026-12-27)**: o registro de uma terceira queda igual mostrou heap corrompido numa thread de segundo
+  plano que terminava (`tls_callback` → `free`). O MinGW 13.1 do kit do Qt emula `thread_local` e libera a
+  memória da variável antes do destrutor dela; um `std::vector` `thread_local` então libera um endereço lixo. O
+  OpenMP encerra threads quando a equipe diminui, o que acontece no meio do traço. Não era o driver.
+- Reproduzido no Wine com clang `-femulated-tls` e o `__mingw_cxa_thread_atexit`: 800 liberações inválidas em 800
+  threads; com `ThreadScratch` (`core/base/thread_scratch`), zero. Linux e o pacote cruzado (GCC 16, TLS nativo) não
+  têm o defeito. Trocados: mistura do óleo (`smudge_mix`), `ScratchTile` e `ReduceTile`. Teste: `ThreadScratch`.
 
 ## Salvamento, recortar, fechar e autosave (2026-12-27)
 
@@ -2818,6 +2826,8 @@ Três quedas em Windows com NVIDIA (RTX 5060 e RTX 2060 SUPER), sempre em folha 
 - **Ícone da janela no Linux:** `InstallAppAppearance` informa o ícone (`packaging/draw.png`, embutido) e o nome do
   `.desktop`. Conferido em telas virtuais: no Wayland a janela envia o ícone e o nome `draw`; no X11,
   `_NET_WM_ICON` de 512×512.
+- **Ícone novo:** pena e risco de tinta sobre losango, do autor. A fonte é `packaging/icon/draw.svg`; mudou, rodar
+  `packaging/icon/generate.sh`, que refaz o ícone do programa, o `.ico` e os favicons.
 - **Tema no AppImage:** não salvava, porque a pasta do programa é só leitura. `ThemeStorage::FilePathToSave` usa a
   pasta de dados do usuário quando a do programa não aceita gravação. Prova em `Theme`.
 - **Limites:** um passo que peça mais de 256 MB de uma vez ainda pode derrubar; o OpenMP encerra o programa se o

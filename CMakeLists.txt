@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 
 # A versão do DRAW mora só aqui: vira DRAW_APP_VERSION e a versão do DRAW.exe.
 project(DRAW_Suite
-    VERSION 0.2.26
+    VERSION 0.2.27
     DESCRIPTION "Lightweight digital painting studio"
     HOMEPAGE_URL "https://github.com/SrShadowy/DRAW"
     LANGUAGES C CXX

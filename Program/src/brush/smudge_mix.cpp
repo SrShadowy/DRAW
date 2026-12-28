@@ -2,9 +2,11 @@
 #include "smudge_mix_simd.hpp"
 #include "brush_tile_stamper.hpp"
 #include "brush_tile_stamper_math.hpp"
+#include "../core/base/thread_scratch.hpp"
 #include <algorithm>
 #include <cmath>
 #include <thread>
+#include <vector>
 #if defined(_OPENMP)
 #include <omp.h>
 #endif
@@ -29,6 +31,17 @@ constexpr int kMaxMixThreads = 12;
 constexpr int kSmallMixThreads = 6;
 constexpr int64_t kMixSmallWorkPixels = 128 * 128;
 constexpr int64_t kParallelMixStampMinPixels = 64 * 64;
+
+// Linhas de rascunho de cada thread, reaproveitadas entre carimbos (Update e UpdateCoarse).
+struct FineRows {
+    std::vector<Color32> under;
+    std::vector<Color32> wet;
+};
+struct CoarseRows {
+    std::vector<Color32> pixels;
+    std::vector<Color32> wet_pixels;
+    std::vector<MixInk> sums;
+};
 
 // Threads para `pixels` de trabalho, limitadas pelo hardware. Conta todas as threads da máquina: quem
 // chama (a thread da interface) é uma das que trabalham e fica presa até o carimbo acabar, então
@@ -144,8 +157,8 @@ void SmudgeMixPatch::Update(const SparseGrid& grid, Vec2 center, int32_t extent,
 #endif
     {
     EncodeMemo& memo = ThreadEncodeMemo(mode_);
-    static thread_local std::vector<Color32> under_row;
-    static thread_local std::vector<Color32> wet_row;
+    static ThreadScratch<FineRows> scratch;
+    auto& [under_row, wet_row] = scratch.Get();
     if (under_row.size() < static_cast<size_t>(size_)) {
         under_row.resize(static_cast<size_t>(size_));
     }
@@ -209,9 +222,8 @@ void SmudgeMixPatch::UpdateCoarse(const SmudgeTileView& view, const SmudgeTileVi
 #endif
     {
     EncodeMemo& memo = ThreadEncodeMemo(mode_);
-    static thread_local std::vector<Color32> pixels;
-    static thread_local std::vector<Color32> wet_pixels;
-    static thread_local std::vector<MixInk> sums;
+    static ThreadScratch<CoarseRows> scratch;
+    auto& [pixels, wet_pixels, sums] = scratch.Get();
     if (pixels.size() < static_cast<size_t>(size_)) {
         pixels.resize(static_cast<size_t>(size_));
     }

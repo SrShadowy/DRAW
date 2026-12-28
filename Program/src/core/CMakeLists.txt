@@ -41,6 +41,7 @@ target_sources(draw_engine PRIVATE
     liquify/liquify_session_history.cpp
     liquify/liquify_session_after_gesture.cpp
     base/logger.cpp
+    base/thread_scratch.cpp
     base/crash_log.cpp
     base/memory_reserve.cpp
 )
