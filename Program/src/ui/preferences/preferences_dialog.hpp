@@ -44,6 +44,7 @@ private:
     void SetupFooter();
     void LoadVisibility(int index);
     void LoadAutoShape();   // F26
+    void LoadStartup();
     void CheckUpdatesNow(); // F37 (funciona com a checagem ao abrir desligada)
     void ResetToDefaults();
     void CommitChanges();

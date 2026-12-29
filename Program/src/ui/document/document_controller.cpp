@@ -1,6 +1,7 @@
 #include "document_controller.hpp"
 #include "../canvas/canvas_stroke_handler.hpp"
 #include "../main_window/startmain.h"
+#include "../workspace/window_layout_builder.hpp"
 #include "../dialogs/new_canvas_dialog.hpp"
 #include "../canvas/floating_canvas_controller.hpp"
 #include "../../core/base/logger.hpp"
@@ -76,6 +77,15 @@ void DocumentController::OpenCanvasAsDocument(StartMain& window, std::shared_ptr
     int new_idx = window.doc_tabs_->addTab(title);
     window.doc_tabs_->setCurrentIndex(new_idx);
     window.UpdateDocTitle(new_idx);
+}
+
+void DocumentController::OpenDefaultCanvas(StartMain& window) {
+    auto canvas = std::make_shared<Canvas>(
+        WindowLayoutBuilder::kDefaultCanvasWidth,
+        WindowLayoutBuilder::kDefaultCanvasHeight,
+        WindowLayoutBuilder::kDefaultCanvasDpi);
+    canvas->SetModified(false);
+    OpenCanvasAsDocument(window, canvas, UntitledTitle(static_cast<int>(window.docs_.size()) + 1), "");
 }
 
 bool DocumentController::OpenFilePath(StartMain& window, const QString& path) {
@@ -172,6 +182,9 @@ bool DocumentController::ImportImageAsLayer(StartMain& window, const QString& pa
 }
 
 bool DocumentController::SaveFile(StartMain& window, int doc_index) {
+    if (window.docs_.empty()) {
+        return false;
+    }
     CanvasStrokeHandler::SettleAllStrokes(*window.GetCanvasWidget());   // o arquivo leva o traço inteiro
     int idx = (doc_index >= 0) ? doc_index : (window.doc_tabs_ ? window.doc_tabs_->currentIndex() : 0);
     if (idx < 0 || idx >= static_cast<int>(window.docs_.size())) {
@@ -209,6 +222,9 @@ bool DocumentController::SaveFile(StartMain& window, int doc_index) {
 }
 
 bool DocumentController::SaveFileAs(StartMain& window, int doc_index) {
+    if (window.docs_.empty()) {
+        return false;
+    }
     CanvasStrokeHandler::SettleAllStrokes(*window.GetCanvasWidget());   // o arquivo leva o traço inteiro
     int idx = (doc_index >= 0) ? doc_index : (window.doc_tabs_ ? window.doc_tabs_->currentIndex() : 0);
     if (idx < 0 || idx >= static_cast<int>(window.docs_.size())) {

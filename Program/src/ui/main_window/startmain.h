@@ -224,6 +224,8 @@ private:
     Ui::StartMain *ui = nullptr;
 
     void ConnectSessionEnd();
+    void RunStartupDocumentAction();
+    void UpdateEmptyDocumentState();
     bool session_ending_ = false;
     bool session_over_ = false;
     bool memory_release_pending_ = false;
@@ -272,6 +274,7 @@ private:
     reference_window* reference_window_ = nullptr;
     QWidget* canvas_slot_ = nullptr;      // onde o canvas mora quando encaixado
     QLabel* canvas_placeholder_ = nullptr;  // aviso exibido quando TODAS as abas flutuam
+    QLabel* empty_document_label_ = nullptr;  // aviso de abertura sem documento ("Nada")
     // F11b: retrato do documento encaixado enquanto o canvas vivo esta numa janela flutuante.
     Draw::CanvasSnapshotView* canvas_main_snapshot_ = nullptr;
     std::weak_ptr<Draw::Canvas> main_doc_;   // documento que a area central representa

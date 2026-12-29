@@ -3,6 +3,9 @@
 // Separado de test_workspace_profiles.cpp (teto G5); o conteudo puro de io/store fica la.
 #include "../src/io/layout_state_io.hpp"
 #include "../src/io/workspace_profile_io.hpp"
+#include "../src/io/draw_io.hpp"
+#include "../src/ui/dialogs/new_canvas_dialog.hpp"
+#include "../src/ui/document/document_controller.hpp"
 #include "../src/ui/preferences/preferences_dialog.hpp"
 #include "../src/ui/workspace/window_layout_builder.hpp"
 #include "../src/ui/workspace/workspace_profile_store.hpp"
@@ -13,12 +16,16 @@
 #include <QDialog>
 #include <QDockWidget>
 #include <QFile>
+#include <QImage>
 #include <QMenuBar>
 #include <QMetaObject>
+#include <QRadioButton>
 #include <QStandardPaths>
 #include <QString>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTimer>
+#include <filesystem>
 #include <cassert>
 #include <iostream>
 
@@ -30,7 +37,7 @@ namespace {
 // anti-offscreen de ApplySnapshot nunca redimensione a janela no meio de um teste.
 constexpr int kTestWindowWidth = 720;
 constexpr int kTestWindowHeight = 620;
-constexpr int kPreferencesTabs = 6;   // Geral, Tema, Painéis, Atalhos, Caneta e teclas, Desempenho
+constexpr int kPreferencesTabs = 7;   // Geral, Tela inicial, Tema, Painéis, Atalhos, Caneta e teclas, Desempenho
 // Diferenca de largura usada para provar que a geometria volta (cabe na tela virtual).
 constexpr int kTestResizeDelta = 90;
 
@@ -187,6 +194,176 @@ void TestPreferencesDialogVisibility() {
     assert(mask_persisted);
 }
 
+void WriteStartup(StartupOpenMode mode, const std::string& recent = {}) {
+    UserSettingsStore store;
+    store.Initialize();
+    UserSettings settings;
+    settings.startup.open = mode;
+    if (!recent.empty()) {
+        settings.recent_files.paths = {recent};
+    }
+    store.SetSettings(settings);
+}
+
+QTabBar* DocTabs(StartMain& window) {
+    return window.findChild<QTabBar*>("DocTabBar");
+}
+
+// Teste 9 — a aba "Tela inicial" e o que abre ao iniciar: nada, novo canvas (aceito e cancelado
+// cai no padrão), canvas padrão e último trabalho (arquivo existente e arquivo sumido).
+void TestStartupModes() {
+    std::cout << "[9] tela inicial: nada, novo canvas, canvas padrao e ultimo trabalho..." << std::endl;
+    WriteStartup(StartupOpenMode::DefaultCanvas);
+    {
+        StartMain window;
+        window.show();
+        QApplication::processEvents();
+        assert(window.ActiveCanvas());
+        assert(DocTabs(window) && DocTabs(window)->count() == 1);
+        assert(window.GetCanvasWidget()->isVisible());
+        assert(!window.findChild<QLabel*>("emptyDocumentLabel")->isVisible());
+    }
+    WriteStartup(StartupOpenMode::Nothing);
+    {
+        StartMain window;
+        window.show();
+        QApplication::processEvents();
+        assert(!window.ActiveCanvas());
+        assert(DocTabs(window) && DocTabs(window)->count() == 0);
+        assert(!window.GetCanvasWidget()->isVisible());
+        assert(window.findChild<QLabel*>("emptyDocumentLabel")->isVisible());
+        assert(!DocumentController::SaveFile(window));
+        assert(!DocumentController::SaveFileAs(window));
+        DocumentController::OpenDefaultCanvas(window);
+        QApplication::processEvents();
+        assert(window.ActiveCanvas() && DocTabs(window)->count() == 1);
+        assert(window.GetCanvasWidget()->isVisible());
+        assert(!window.findChild<QLabel*>("emptyDocumentLabel")->isVisible());
+        const QAction* save = window.findChild<QAction*>("actionSalvar");
+        assert(save && save->isEnabled());
+    }
+    WriteStartup(StartupOpenMode::NewCanvasDialog);
+    {
+        StartMain window;
+        bool saw_dialog = false;
+        QTimer::singleShot(0, [&]() {
+            auto* dialog = qobject_cast<NewCanvasDialog*>(QApplication::activeModalWidget());
+            if (dialog) {
+                saw_dialog = true;
+                dialog->reject();
+            }
+        });
+        window.show();
+        QApplication::processEvents();
+        assert(saw_dialog);
+        assert(window.ActiveCanvas());
+        assert(window.ActiveCanvas()->Width() == WindowLayoutBuilder::kDefaultCanvasWidth &&
+               window.ActiveCanvas()->Height() == WindowLayoutBuilder::kDefaultCanvasHeight);
+        assert(DocTabs(window)->count() == 1);
+    }
+    {
+        StartMain window;
+        bool saw_dialog = false;
+        QTimer::singleShot(0, [&]() {
+            auto* dialog = qobject_cast<NewCanvasDialog*>(QApplication::activeModalWidget());
+            if (dialog) {
+                saw_dialog = true;
+                dialog->accept();
+            }
+        });
+        window.show();
+        QApplication::processEvents();
+        assert(saw_dialog);
+        assert(window.ActiveCanvas() && DocTabs(window)->count() == 1);
+    }
+    const std::filesystem::path work =
+        std::filesystem::temp_directory_path() / "draw_test_startup_last.draw";
+    {
+        Canvas saved(320, 200, 300.0);
+        saved.SetModified(false);
+        assert(IsOk(DrawIO::Save(work.string(), saved)));
+    }
+    WriteStartup(StartupOpenMode::LastWork, work.string());
+    {
+        StartMain window;
+        window.show();
+        QApplication::processEvents();
+        assert(window.ActiveCanvas());
+        assert(window.ActiveCanvas()->Width() == 320 && window.ActiveCanvas()->Height() == 200);
+        assert(DocTabs(window)->count() == 1);
+    }
+    std::filesystem::remove(work);
+    WriteStartup(StartupOpenMode::LastWork, work.string());
+    {
+        StartMain window;
+        window.show();
+        QApplication::processEvents();
+        assert(window.ActiveCanvas());
+        assert(window.ActiveCanvas()->Width() == WindowLayoutBuilder::kDefaultCanvasWidth);
+        assert(DocTabs(window)->count() == 1);
+    }
+    // A imagem importada depois também entra nos recentes, mas o último trabalho é o desenho.
+    const std::filesystem::path photo = std::filesystem::temp_directory_path() / "draw_test_startup_photo.png";
+    {
+        Canvas saved(320, 200, 300.0);
+        const Status written = DrawIO::Save(work.string(), saved);
+        assert(IsOk(written));
+        QImage image(50, 40, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        const bool stored = image.save(QString::fromStdString(photo.string()));
+        assert(stored);
+        UserSettingsStore store;
+        store.Initialize();
+        UserSettings settings;
+        settings.startup.open = StartupOpenMode::LastWork;
+        settings.recent_files.paths = {photo.string(), work.string()};
+        store.SetSettings(settings);
+    }
+    {
+        StartMain window;
+        window.show();
+        QApplication::processEvents();
+        assert(window.ActiveCanvas() && window.ActiveCanvas()->Width() == 320);
+    }
+    // Aberto com um arquivo (duplo clique): só ele, sem segunda aba nem a janela de novo canvas.
+    for (const StartupOpenMode mode : {StartupOpenMode::LastWork, StartupOpenMode::NewCanvasDialog}) {
+        WriteStartup(mode, work.string());
+        StartMain window;
+        window.show();
+        const bool opened = DocumentController::OpenFilePath(window, QString::fromStdString(work.string()));
+        assert(opened);
+        bool asked = false;
+        QTimer::singleShot(0, [&]() {
+            if (QWidget* dialog = QApplication::activeModalWidget()) {
+                asked = true;
+                dialog->close();
+            }
+        });
+        QApplication::processEvents();
+        assert(!asked && DocTabs(window)->count() == 1 && window.ActiveCanvas()->Width() == 320);
+    }
+    std::filesystem::remove(work);
+    std::filesystem::remove(photo);
+    // A aba nova grava a escolha pelo OK.
+    WriteStartup(StartupOpenMode::DefaultCanvas);
+    {
+        StartMain window;
+        window.show();
+        QApplication::processEvents();
+        QTimer::singleShot(0, [&]() {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            assert(dialog);
+            auto* last = dialog->findChild<QRadioButton*>("startupLastWork");
+            assert(last);
+            last->setChecked(true);
+            dialog->accept();
+        });
+        assert(PreferencesDialog::Show(window));
+        assert(window.SettingsStore().Settings().startup.open == StartupOpenMode::LastWork);
+    }
+    WriteStartup(StartupOpenMode::DefaultCanvas);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -197,7 +374,8 @@ int main(int argc, char** argv) {
     TestMainWindowProfileRestore();
     TestTabRestoresActiveProfileVisibility();
     TestPreferencesDialogVisibility();
+    TestStartupModes();
 
-    std::cout << "[PASS] WorkspaceProfilesUi: all 3 checks passed." << std::endl;
+    std::cout << "[PASS] WorkspaceProfilesUi: all 4 checks passed." << std::endl;
     return 0;
 }

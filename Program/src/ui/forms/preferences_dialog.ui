@@ -118,6 +118,64 @@
        </layout>
       </widget>
      </widget>
+     <widget class="QWidget" name="startupTab">
+      <attribute name="title">
+       <string>Tela inicial</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="startupLayout">
+       <item>
+        <widget class="QLabel" name="startupQuestion">
+         <property name="text">
+          <string>O que abrir na próxima inicialização?</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QRadioButton" name="startupNothing">
+         <property name="text">
+          <string>Nada</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QRadioButton" name="startupNewCanvas">
+         <property name="text">
+          <string>Opções de novo canvas</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QRadioButton" name="startupDefaultCanvas">
+         <property name="text">
+          <string>O canvas padrão</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QRadioButton" name="startupLastWork">
+         <property name="text">
+          <string>O último trabalho</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <spacer name="startupSpacer">
+         <property name="orientation">
+          <enum>Qt::Vertical</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>20</width>
+           <height>40</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+      </layout>
+     </widget>
      <widget class="QWidget" name="interfaceTab">
       <attribute name="title">
        <string>Tema</string>

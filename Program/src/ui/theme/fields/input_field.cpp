@@ -148,8 +148,23 @@ QString BuildCheckBoxStyle(const ThemeSpec& spec) {
           c.border.subtle);
 }
 
+// A bolinha: sem regra própria ela some no tema escuro. A marcada é um anel grosso da cor da marca.
+QString BuildRadioButtonStyle(const ThemeSpec& spec) {
+    const auto& c = spec.colors;
+    constexpr int kSizePx = 14;
+    constexpr int kThinPx = 1;
+    constexpr int kThickPx = 5;
+    return QString(
+        "QRadioButton::indicator { width: %1px; height: %1px; border: %2px solid %3; border-radius: %4px; background: %5; }\n"
+        "QRadioButton::indicator:checked { width: %6px; height: %6px; border: %7px solid %8; background: %9; }\n"
+    ).arg(QString::number(kSizePx - 2 * kThinPx), QString::number(kThinPx), c.text.secondary,
+          QString::number(kSizePx / 2), c.surface.deep, QString::number(kSizePx - 2 * kThickPx),
+          QString::number(kThickPx), c.brand.primary_action, c.text.on_accent);
+}
+
 QString BuildInputStyle(const ThemeSpec& spec) {
-    return BuildComboAndSpinRules(spec) + BuildLineEditRules(spec) + BuildCheckBoxStyle(spec);
+    return BuildComboAndSpinRules(spec) + BuildLineEditRules(spec) + BuildCheckBoxStyle(spec) +
+           BuildRadioButtonStyle(spec);
 }
 
 QString BuildGroupBoxStyle(const ThemeSpec& spec) {

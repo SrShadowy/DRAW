@@ -4489,6 +4489,12 @@ Click to use; drag to reorder; right-click opens the menu.</translation>
         <translation>More favorites</translation>
     </message>
     <message>
+        <source>Nenhum documento aberto.
+Use Novo Canvas (Ctrl+N) ou Abrir (Ctrl+O).</source>
+        <translation>No document open.
+Use New Canvas (Ctrl+N) or Open (Ctrl+O).</translation>
+    </message>
+    <message>
         <source>Tirar daqui: vira um painel que se move</source>
         <translation>Take it out: becomes a movable panel</translation>
     </message>
@@ -7397,6 +7403,26 @@ Save your drawing and close other programs or documents.</translation>
         <translation>Takes effect the next time DRAW opens. Names already in the drawing, such as layer names, don&apos;t change.</translation>
     </message>
     <message>
+        <source>Tela inicial</source>
+        <translation>Startup</translation>
+    </message>
+    <message>
+        <source>O que abrir na próxima inicialização?</source>
+        <translation>What to open on the next startup?</translation>
+    </message>
+    <message>
+        <source>Nada</source>
+        <translation>Nothing</translation>
+    </message>
+    <message>
+        <source>Opções de novo canvas</source>
+        <translation>New canvas options</translation>
+    </message>
+    <message>
+        <source>O último trabalho</source>
+        <translation>The last work</translation>
+    </message>
+    <message>
         <source>Tema</source>
         <translation>Theme</translation>
     </message>
@@ -7471,6 +7497,10 @@ Save your drawing and close other programs or documents.</translation>
     <message>
         <source>Manter a janela do canvas destacado acima da principal</source>
         <translation>Keep the detached canvas window above the main one</translation>
+    </message>
+    <message>
+        <source>O canvas padrão</source>
+        <translation>The default canvas</translation>
     </message>
     <message>
         <source>Painel Cor e Navegador</source>

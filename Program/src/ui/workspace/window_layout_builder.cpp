@@ -37,7 +37,9 @@ void WindowLayoutBuilder::SetupCentralLayout(StartMain& window) {
     ui->QuickBarScrollArea->setFixedHeight(window.quick_bar_widget_->height());
 
     window.doc_tabs_ = ui->DocTabBar;
-    window.doc_tabs_->addTab(window.docs_[0].title);
+    if (!window.docs_.empty()) {
+        window.doc_tabs_->addTab(window.docs_[0].title);
+    }
     QObject::connect(ui->DocTabBar, &DocTabBar::floatRequested, &window,
                      [&window](int index) { window.FloatDocument(index); });
 
@@ -52,6 +54,14 @@ void WindowLayoutBuilder::SetupCentralLayout(StartMain& window) {
     QObject::connect(window.canvas_main_snapshot_, &CanvasSnapshotView::clicked, &window,
                      [&window]() { FloatingCanvasController::ActivateMainArea(window); });
     ui->canvasSlotLayout->addWidget(window.canvas_widget_, 1);
+    window.empty_document_label_ = new QLabel(
+        UiText::tr("Nenhum documento aberto.\nUse Novo Canvas (Ctrl+N) ou Abrir (Ctrl+O)."),
+        window.canvas_slot_);
+    window.empty_document_label_->setObjectName(QStringLiteral("emptyDocumentLabel"));
+    window.empty_document_label_->setAlignment(Qt::AlignCenter);
+    window.empty_document_label_->setWordWrap(true);
+    window.empty_document_label_->hide();
+    ui->canvasSlotLayout->addWidget(window.empty_document_label_, 1);
 
     QObject::connect(window.doc_tabs_, &QTabBar::currentChanged, &window, &StartMain::OnTabChanged);
     QObject::connect(window.doc_tabs_, &QTabBar::tabCloseRequested, &window, &StartMain::OnTabCloseRequested);

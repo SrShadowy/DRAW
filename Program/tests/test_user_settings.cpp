@@ -76,6 +76,7 @@ void TestRoundTrip() {
     in.input.stroke_queue = false;   // fila do traço pesado desligada (o padrão é ligada)
     in.language = UiLanguage::English;
     in.coop_room_server = "salas.exemplo.com";
+    in.startup.open = StartupOpenMode::LastWork;
     in.gradients.presets.push_back(in.gradients.active);   // o idioma fica depois deste bloco
     in.input.stroke_worker = true;   // pincelada em segundo plano (experimental; o padrão é desligada)
     assert(UserSettingsIO::Save(path, in));
@@ -102,6 +103,7 @@ void TestRoundTrip() {
     assert(out.input.stroke_worker == in.input.stroke_worker);
     assert(out.language == in.language);
     assert(out.coop_room_server == in.coop_room_server);
+    assert(out.startup.open == StartupOpenMode::LastWork);
     assert(out.gradients == in.gradients);
 
     // Sem degradê guardado, o bloco dele não existe e o idioma ainda é achado.
@@ -134,6 +136,7 @@ void TestDefaultsWhenMissing() {
     assert(defaults.color_picker.wheel_shape == kDefaultColorWheelShape);
     assert(defaults.color_picker.loupe);
     assert(defaults.language == UiLanguage::Unset);
+    assert(defaults.startup.open == kDefaultStartupOpenMode);
 }
 
 // Teste 3 — Sanitize traz para a faixa (nao descarta o arquivo) e trunca textos.

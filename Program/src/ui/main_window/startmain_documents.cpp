@@ -13,8 +13,30 @@
 #include "../document/history_panel_widget.hpp"
 #include "../common/ui_text.hpp"
 #include "../document/untitled_title.hpp"
+#include "../../core/base/logger.hpp"
+#include <QFileInfo>
 
 namespace {
+
+// "Abrir recente" também guarda as imagens importadas como camada. O último trabalho é o desenho mais
+// novo que ainda existe; sem nenhum desenho na lista, a imagem mais nova. Vazio = nada para abrir.
+QString LastWorkPath(const std::vector<std::string>& recent) {
+    static const QStringList kDrawingSuffixes{"draw", "sai", "sai2", "psd", "kra"};
+    QString newest_image;
+    for (const std::string& entry : recent) {
+        const QFileInfo file(QString::fromStdString(entry));
+        if (!file.exists()) {
+            continue;
+        }
+        if (kDrawingSuffixes.contains(file.suffix().toLower())) {
+            return file.filePath();
+        }
+        if (newest_image.isEmpty()) {
+            newest_image = file.filePath();
+        }
+    }
+    return newest_image;
+}
 
 // Salvamento automático adiado por um traço em andamento: nova tentativa depois deste tempo.
 constexpr int kAutosaveRetryMs = 2000;
@@ -48,6 +70,7 @@ void StartMain::OnTabChanged(int index) {
     }
     Draw::WindowLayoutBuilder::UpdateMemoryStatus(*this);
     UpdateDocTitle(index);
+    UpdateEmptyDocumentState();
 }
 
 void StartMain::OnTabCloseRequested(int index) {
@@ -204,6 +227,33 @@ void StartMain::OnExportImage() {
 
 void StartMain::OnCloseActiveTab() {
     Draw::DocumentController::CloseActiveTab(*this);
+}
+
+// F9: a tela inicial escolhida nas Preferências. "Nada" não agenda nada (a janela fica sem
+// documento); "Novo canvas" e "Último trabalho" rodam depois que a janela aparece, e se o
+// diálogo for cancelado ou o arquivo não abrir, o canvas padrão entra no lugar.
+void StartMain::RunStartupDocumentAction() {
+    if (!docs_.empty()) {
+        return;   // o DRAW foi aberto com um arquivo (duplo clique): é ele que a pessoa quer ver
+    }
+    const Draw::StartupOpenMode mode = settings_store_.Settings().startup.open;
+    if (mode == Draw::StartupOpenMode::NewCanvasDialog) {
+        Draw::DocumentController::NewFile(*this);
+        if (docs_.empty()) {
+            Draw::DocumentController::OpenDefaultCanvas(*this);
+        }
+        return;
+    }
+    if (mode == Draw::StartupOpenMode::LastWork) {
+        const QString path = LastWorkPath(settings_store_.Settings().recent_files.paths);
+        if (!path.isEmpty() && Draw::DocumentController::OpenFilePath(*this, path)) {
+            return;
+        }
+        LOG_WARN("App", "Último trabalho não encontrado ou ilegível: {}", path.toStdString());
+        if (docs_.empty()) {
+            Draw::DocumentController::OpenDefaultCanvas(*this);
+        }
+    }
 }
 
 void StartMain::CheckRecoverySession() {

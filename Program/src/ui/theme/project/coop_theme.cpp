@@ -1,4 +1,5 @@
 #include "coop_theme.hpp"
+#include "../fields/input_field.hpp"
 
 #include <QLatin1String>
 #include <QStyle>
@@ -16,9 +17,6 @@ constexpr int kButtonPadVPx = 5;
 constexpr int kButtonPadHPx = 12;
 constexpr int kFieldPadVPx = 5;
 constexpr int kFieldPadHPx = 8;
-constexpr int kRadioPx = 14;
-constexpr int kRadioThinPx = 1;
-constexpr int kRadioThickPx = 5;
 constexpr int kLinkBackAlpha = 38;   // fundo do aviso da conexão: a própria cor, bem diluída
 constexpr char kWarning[] = "#F5A623";   // o âmbar dos avisos sobre o canvas (canvas_busy_overlay.cpp)
 
@@ -42,12 +40,7 @@ QString TextRules(const ThemeSpec& spec) {
         "QRadioButton { font-weight: bold; color: %4; }\n")
         .arg(Px(ty.base_font_px + kBodyExtraPx), c.text.primary, Px(ty.hero_font_px), c.text.bright,
              Px(ty.base_font_px + kSectionExtraPx), Px(kCodePx), Px(kCodeSpacingPx));
-    // A bolinha: sem regra própria ela some no tema escuro. A marcada é um anel grosso da cor da marca.
-    qss += QStringLiteral(
-        "QRadioButton::indicator { width: %1; height: %1; border: %2 solid %3; border-radius: %4; background: %5; }\n"
-        "QRadioButton::indicator:checked { width: %6; height: %6; border: %7 solid %8; background: %9; }\n")
-        .arg(Px(kRadioPx - 2 * kRadioThinPx), Px(kRadioThinPx), c.text.secondary, Px(kRadioPx / 2), c.surface.deep,
-             Px(kRadioPx - 2 * kRadioThickPx), Px(kRadioThickPx), c.brand.primary_action, c.text.on_accent);
+    qss += ThemeFields::BuildRadioButtonStyle(spec);   // a janela pode não ter a principal por trás
     for (const char* role : {"hint", "good", "warn", "bad"}) {
         qss += QStringLiteral("QLabel[role=\"%1\"] { color: %2; }\n")
                    .arg(QLatin1String(role), RoleColor(role, spec).name());

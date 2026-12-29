@@ -61,6 +61,9 @@ void UserSettingsIO::Sanitize(UserSettings& s) noexcept {
     if (s.coop_room_server.size() > kMaxRoomServerBytes) {
         s.coop_room_server.clear();   // endereço cortado apontaria para outro lugar
     }
+    if (static_cast<uint8_t>(s.startup.open) >= kStartupOpenModeCount) {
+        s.startup.open = kDefaultStartupOpenMode;
+    }
     std::erase_if(s.shortcut_overrides, [](const ShortcutOverrideRecord& record) {
         return !IsSaneShortcutRecord(record);
     });
@@ -158,6 +161,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     }
     UserSettingsLanguageIO::Write(writer.Stream(), sane.language);
     UserSettingsRoomsIO::Write(writer.Stream(), sane.coop_room_server);        // F66
+    UserSettingsStartupIO::Write(writer.Stream(), sane.startup);               // tela inicial
     return writer.Commit() == Status::Success;
 }
 
@@ -300,6 +304,10 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     const size_t rooms_at = language_at + UserSettingsLanguageIO::ChunkBytes(bytes.data() + language_at,
                                                                              bytes.size() - language_at);
     UserSettingsRoomsIO::Read(bytes.data() + rooms_at, bytes.size() - rooms_at, s.coop_room_server);
+    // Tela inicial: depois do servidor das salas. Ausente/corrompido = canvas padrão.
+    const size_t startup_at = rooms_at + UserSettingsRoomsIO::ChunkBytes(bytes.data() + rooms_at,
+                                                                        bytes.size() - rooms_at);
+    UserSettingsStartupIO::Read(bytes.data() + startup_at, bytes.size() - startup_at, s.startup);
     Sanitize(s);
     out = std::move(s);
     return true;

@@ -89,9 +89,12 @@ PNG/JPG/BMP/WebP/GIF e extrai a imagem achatada de arquivos **.kra** e **.ora**)
 | Ctrl+Z / Ctrl+Y | Desfazer / refazer |
 | Tab | Modo imersivo |
 
-As **Preferências** (Ctrl+,) têm seis abas:
+As **Preferências** (Ctrl+,) têm sete abas:
 
 - **Geral**: idioma, cópia de recuperação automática, forma automática e atualizações.
+- **Tela inicial**: o que abrir ao iniciar: nada, as opções de novo canvas, o canvas padrão (como
+  hoje) ou o último trabalho (o desenho mais recente de "Abrir recente"; sem arquivo, cai no canvas
+  padrão). "Nada" abre a janela sem documento, com um aviso no lugar do canvas.
 - **Tema**: o editor de tema (ver [`THEME_SYSTEM.md`](THEME_SYSTEM.md)).
 - **Painéis**: perfis de layout, o que fica visível e o canvas em janela separada.
 - **Atalhos**: até três combinações por ação.

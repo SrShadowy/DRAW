@@ -14,6 +14,7 @@
 #include "user_settings_recent_io.hpp"
 #include "user_settings_favorites_io.hpp"
 #include "user_settings_strip_io.hpp"
+#include "user_settings_startup_io.hpp"
 #include "../core/effects/gradient_ramp.hpp"
 #include <array>
 #include <cstddef>
@@ -112,6 +113,8 @@ struct UserSettings {
     UiLanguage language = UiLanguage::Unset;
     // Servidor das salas online; vazio = o padrão do DRAW (anexo próprio, ver user_settings_rooms_io.hpp).
     std::string coop_room_server;
+    // O que abrir ao iniciar (anexo próprio, ver user_settings_startup_io.hpp).
+    StartupSettings startup;
 };
 
 class UserSettingsIO {

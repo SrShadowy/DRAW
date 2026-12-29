@@ -37,10 +37,10 @@ QString SuggestedName(const QString& title, const QString& document_path) {
 } // namespace
 
 void DocumentController::ExportImage(StartMain& window) {
-    CanvasStrokeHandler::SettleAllStrokes(*window.GetCanvasWidget());   // a imagem leva o traço inteiro
     if (!window.canvas_) {
         return;
     }
+    CanvasStrokeHandler::SettleAllStrokes(*window.GetCanvasWidget());   // a imagem leva o traço inteiro
     const int doc_index = window.doc_tabs_ ? window.doc_tabs_->currentIndex() : 0;
     const bool known = doc_index >= 0 && doc_index < static_cast<int>(window.docs_.size());
     const LayerPanelWidget* panel = window.GetLayerPanelWidget();

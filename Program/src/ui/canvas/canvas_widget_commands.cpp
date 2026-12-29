@@ -140,6 +140,9 @@ void CanvasWidget::ZoomOut() {
 }
 
 void CanvasWidget::Undo() {
+    if (!canvas_) {
+        return;
+    }
     CanvasStrokeHandler::SettlePendingStroke(*this);
     if (transform_tool_.IsActive()) {
         CanvasSelectionHandler::CancelTransform(*this);
@@ -159,6 +162,9 @@ void CanvasWidget::Undo() {
 }
 
 void CanvasWidget::Redo() {
+    if (!canvas_) {
+        return;
+    }
     CanvasStrokeHandler::SettlePendingStroke(*this);
     if (CoopInSession()) {
         if (coop_hooks_.request_redo) {

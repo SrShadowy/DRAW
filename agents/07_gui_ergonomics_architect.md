@@ -25,6 +25,10 @@ A interface deve sumir durante o trabalho: quem desenha pensa no desenho, não n
   caixa e os atalhos do teclado voltam a valer.
 - **Abrir recente** (menu Arquivo): os 10 últimos arquivos abertos, salvos com outro nome ou
   importados, o mais recente em cima, e "Limpar lista". Arquivo que sumiu sai da lista com aviso.
+- **Tela inicial** (Preferências → Tela inicial): o que abrir na próxima abertura: nada (janela sem
+  documento), opções de novo canvas (o diálogo de tamanho), o canvas padrão (como sempre) ou o último
+  trabalho (o desenho mais recente de "Abrir recente"; imagem, só se não houver desenho). Cancelar o
+  diálogo ou não achar o arquivo abre o canvas padrão. Aberto com um arquivo, vale só o arquivo.
 - Entrada interrompida não prende o trabalho: se o soltar do mouse se perder (mouse sem fio
   dormindo/reconectando, foco trocado no meio do arrasto), o traço/navegação termina no próximo
   mover sem botão ou na próxima pressão, e a entrada seguinte volta a valer.

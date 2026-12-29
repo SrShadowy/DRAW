@@ -1528,6 +1528,25 @@ alvo devolve os formatos coloridos e as cores que estavam antes, também ao fech
 máscara como alvo. Testes: `ColorWheelShapes` [13] e [14], e `LayerMaskUi` [13] (todos os formatos e o
 caminho real pincel → máscara).
 
+## Tela inicial nas preferências (2026-12-29)
+
+Nova aba **Preferências → Tela inicial** com a pergunta "O que abrir na próxima inicialização?" e
+quatro escolhas, guardadas no apêndice `DRAWSTRT` do `settings.bin` (padrão: canvas padrão):
+
+- **Nada**: a janela abre sem documento, com um aviso no lugar do canvas; as ações de documento ficam
+  desligadas e Novo/Abrir/Importar continuam funcionando para criar o primeiro documento.
+- **Opções de novo canvas**: abre o diálogo de Novo Canvas; cancelar cai no canvas padrão.
+- **O canvas padrão**: um canvas em branco 1920×1080 a 300 DPI, como antes.
+- **O último trabalho**: abre o desenho mais recente de "Abrir recente" que ainda existe (uma imagem só
+  se não houver desenho, porque a lista também guarda as importadas); sem nada, cai no canvas padrão.
+
+Aberto com um arquivo (duplo clique), vale só o arquivo.
+
+O `StartMain` agora aceita começar sem documento (nenhum canvas, painel de camadas vazio, ações de
+documento desligadas) e liga o canvas na primeira aba aberta. Testes: `UserSettings` (round-trip e
+padrão do anexo) e `WorkspaceProfilesUi` [9] (os cinco caminhos, incluindo o diálogo aceito,
+cancelado, arquivo existente e sumido, "nada" → abrir canvas padrão e o OK da aba nova).
+
 ## Desempenho e testes (dezembro de 2026)
 
 O que ficou em aberto está nas pendências do [`ROADMAP.md`](ROADMAP.md). Máquina: Ryzen 9 7900.

@@ -15,34 +15,48 @@
 #include "../canvas/canvas_drop_handler.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
 #include "../document/untitled_title.hpp"
+#include <QAction>
+#include <QMenu>
+#include <QTimer>
 #include <cmath>
 #include <algorithm>
 
 StartMain::StartMain(QWidget *parent)
     : QMainWindow(parent), ui(new Ui::StartMain) {
     ui->setupUi(this);
-    setWindowTitle("DRAW - [Untitled-1]");
+    setWindowTitle("DRAW");
 
-    canvas_ = std::make_shared<Draw::Canvas>(
-        Draw::WindowLayoutBuilder::kDefaultCanvasWidth,
-        Draw::WindowLayoutBuilder::kDefaultCanvasHeight,
-        Draw::WindowLayoutBuilder::kDefaultCanvasDpi);
-    canvas_->SetModified(false);
-    docs_.push_back({canvas_, Draw::UntitledTitle(1), "", false});
+    // F9a: preferencias antes de qualquer consumidor (o CoopController le apelido/endereco na
+    // construcao, dentro de ConnectUiActions) e antes de decidir o documento da abertura.
+    settings_store_.Initialize();
+    const Draw::StartupOpenMode startup = settings_store_.Settings().startup.open;
+    if (startup == Draw::StartupOpenMode::DefaultCanvas) {
+        canvas_ = std::make_shared<Draw::Canvas>(
+            Draw::WindowLayoutBuilder::kDefaultCanvasWidth,
+            Draw::WindowLayoutBuilder::kDefaultCanvasHeight,
+            Draw::WindowLayoutBuilder::kDefaultCanvasDpi);
+        canvas_->SetModified(false);
+        docs_.push_back({canvas_, Draw::UntitledTitle(1), "", false});
+    }
     canvas_widget_ = new Draw::CanvasWidget(canvas_, brush_engine_, renderer_, this);
-    canvas_widget_->SetCanvas(canvas_, docs_[0].history);
+    if (canvas_) {
+        canvas_widget_->SetCanvas(canvas_, docs_[0].history);
+    }
 
     setAcceptDrops(true);
     Draw::WindowLayoutBuilder::SetupCentralLayout(*this);
     SetupDockWidgets();
     SetupStatusBar();
-    // F9a: preferencias antes de qualquer consumidor (o CoopController le apelido/endereco na
-    // construcao, dentro de ConnectUiActions).
-    settings_store_.Initialize();
     ConnectUiActions();
     ApplySaiStyleSheet();
-    UpdateDocTitle(0);
+    if (!docs_.empty()) {
+        UpdateDocTitle(0);
+    }
     InitializeDefaultStateAndPersistence();
+    UpdateEmptyDocumentState();
+    if (startup == Draw::StartupOpenMode::NewCanvasDialog || startup == Draw::StartupOpenMode::LastWork) {
+        QTimer::singleShot(0, this, &StartMain::RunStartupDocumentAction);
+    }
     ConnectSessionEnd();
 }
 
@@ -174,6 +188,57 @@ void StartMain::OnViewportChanged(float zoom, float rotation, const QPointF& cen
         status_zoom_slider_->blockSignals(true);
         status_zoom_slider_->setValue(zoom_percent);
         status_zoom_slider_->blockSignals(false);
+    }
+}
+
+void StartMain::UpdateEmptyDocumentState() {
+    const bool empty = docs_.empty();
+    if (canvas_widget_) {
+        canvas_widget_->setVisible(!empty);
+    }
+    if (empty_document_label_) {
+        empty_document_label_->setVisible(empty);
+    }
+    if (layer_panel_widget_) {
+        layer_panel_widget_->setEnabled(!empty);
+    }
+    const auto set_document_actions = [empty](std::initializer_list<QAction*> actions) {
+        for (QAction* action : actions) {
+            if (action) {
+                action->setEnabled(!empty);
+            }
+        }
+    };
+    set_document_actions({ui->actionSalvar, ui->actionSalvarComo, ui->actionExportarImagem,
+                          ui->actionFecharAba, ui->actionDesfazer, ui->actionRefazer,
+                          ui->actionRecortar, ui->actionCopiar, ui->actionColar,
+                          ui->actionTransformacaoLivre, ui->actionAgruparDesagrupar,
+                          ui->actionSelecionarTudo, ui->actionDesmarcar, ui->actionInverterSelecao,
+                          ui->actionPreencherSelecao, ui->actionLimparConteudo, ui->actionRecortarSelecao,
+                          ui->actionNovaCamada, ui->actionNovoGrupo, ui->actionMesclarAbaixo,
+                          ui->actionMesclarVisiveis, ui->actionAchatarImagem,
+                          ui->action_Altarar_a_cor_da_camada, ui->actionExcluirCamada,
+                          ui->actionTamanhoDoCanvas, ui->actionBrilhoContraste, ui->actionMatizSaturacao,
+                          ui->actionDesfoqueGaussiano, ui->actionZoomIn, ui->actionZoomOut,
+                          ui->actionResetarVista, ui->actionEspelharHorizontal, ui->actionResetarRotacao,
+                          ui->actionGirar90Horario, ui->actionGirar90AntiHorario, ui->ActionViewGrayscale,
+                          ui->actionVerMascaraVermelho, ui->actionVerSoMascara, ui->actionCanvasFlutuante});
+    for (QMenu* menu : {ui->menuSelecao, ui->menuCamadas, ui->menuImagem, ui->menuOpc_e}) {
+        if (menu) {
+            menu->setEnabled(!empty);
+        }
+    }
+    for (QAction* action : ui->menuImagem->actions()) {
+        if (!action->isSeparator()) {
+            action->setEnabled(!empty);
+        }
+    }
+    if (status_dim_label_) {
+        if (empty) {
+            status_dim_label_->setText(QStringLiteral("—"));
+        } else if (canvas_) {
+            status_dim_label_->setText(QString("%1 × %2 px").arg(canvas_->Width()).arg(canvas_->Height()));
+        }
     }
 }
 

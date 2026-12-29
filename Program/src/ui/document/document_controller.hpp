@@ -20,6 +20,8 @@ public:
     // `path` vazio = documento sem arquivo.
     static void OpenCanvasAsDocument(StartMain& window, std::shared_ptr<Canvas> canvas,
                                      const QString& title, const QString& path = QString());
+    // Abre o canvas em branco do tamanho padrão (o de sempre).
+    static void OpenDefaultCanvas(StartMain& window);
     static void ImportImage(StartMain& window);
     // F44: muda o tamanho do canvas atual (sem abrir documento novo).
     static void ResizeCanvas(StartMain& window);

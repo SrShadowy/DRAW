@@ -31,7 +31,7 @@ namespace {
 
 constexpr int kTestWindowWidth = 720;
 constexpr int kTestWindowHeight = 620;
-constexpr int kPreferencesTabs = 6;   // Geral, Tema, Painéis, Atalhos, Caneta e teclas, Desempenho
+constexpr int kPreferencesTabs = 7;   // Geral, Tela inicial, Tema, Painéis, Atalhos, Caneta e teclas, Desempenho
 
 int CountLeaves(const QJsonObject& object) {
     int count = 0;

@@ -21,6 +21,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QVBoxLayout>
@@ -75,6 +76,14 @@ void PreferencesDialog::SetupGeneral() {
 
     LoadAutoShape();
     connect(ui->autoShapeEnabled, &QCheckBox::toggled, ui->autoShapeHold, &QSpinBox::setEnabled);
+    LoadStartup();
+}
+
+void PreferencesDialog::LoadStartup() {
+    ui->startupNothing->setChecked(settings_.startup.open == StartupOpenMode::Nothing);
+    ui->startupNewCanvas->setChecked(settings_.startup.open == StartupOpenMode::NewCanvasDialog);
+    ui->startupDefaultCanvas->setChecked(settings_.startup.open == StartupOpenMode::DefaultCanvas);
+    ui->startupLastWork->setChecked(settings_.startup.open == StartupOpenMode::LastWork);
 }
 
 void PreferencesDialog::CheckUpdatesNow() {
@@ -307,6 +316,7 @@ void PreferencesDialog::ResetToDefaults() {
     ui->updateCheckStatus->clear();
     ui->alwaysOnTop->setChecked(settings_.floating_always_on_top);
     LoadAutoShape();
+    LoadStartup();
     shortcuts_page_->SetRegistry(ShortcutRegistry());
     input_page_->SetSettings(InputSettings{});
     pressure_page_->SetCurve(DefaultPressureCurve());
@@ -321,6 +331,15 @@ void PreferencesDialog::CommitChanges() {
     settings_.history_max_steps = static_cast<uint32_t>(ui->historySteps->value());
     settings_.floating_always_on_top = ui->alwaysOnTop->isChecked();
     settings_.updates.check_on_startup = ui->checkUpdatesOnStartup->isChecked();
+    if (ui->startupNothing->isChecked()) {
+        settings_.startup.open = StartupOpenMode::Nothing;
+    } else if (ui->startupNewCanvas->isChecked()) {
+        settings_.startup.open = StartupOpenMode::NewCanvasDialog;
+    } else if (ui->startupLastWork->isChecked()) {
+        settings_.startup.open = StartupOpenMode::LastWork;
+    } else {
+        settings_.startup.open = StartupOpenMode::DefaultCanvas;
+    }
     settings_.language = static_cast<UiLanguage>(ui->language->currentData().toInt());
     // F25/F40c: o vermelho da máscara e a prévia do pincel são de outros menus, não desta página.
     const DisplaySettings before = settings_.display;
