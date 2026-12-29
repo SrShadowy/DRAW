@@ -115,9 +115,9 @@ public:
     void RequestMergeShown(bool flatten) override;
     void SubmitDelta(int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
                      const OldTiles& old_tiles, bool join_previous = false, const MaskChange& mask = {}) override;
-    void RequestUndo() override;
+    bool RequestUndo() override;
     [[nodiscard]] bool CanUndoInSession() const override;
-    void RequestRedo() override;
+    bool RequestRedo() override;
     [[nodiscard]] bool CanRedoInSession() const override;
     [[nodiscard]] SessionHistory OwnHistory() const override;
     void SetPeerSpectator(uint16_t peer_id, bool spectator) override;

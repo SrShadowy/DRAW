@@ -31,6 +31,8 @@
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QStatusBar>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -197,7 +199,7 @@ void TestInvitation() {
 
 // Responde a janela de servidores que o link abre por cima da das salas: adiciona `typed` e usa; vazio
 // = volta ao padrão.
-void ChangeServer(CoopRoomsDialog& dialog, const QString& typed) {
+void ChangeServer(CoopRoomsDialog& dialog, const QString& typed, const char* button = "buttonServer") {
     QTimer::singleShot(0, &dialog, [typed]() {
         auto* server = qobject_cast<CoopServerDialog*>(QApplication::activeModalWidget());
         assert(server);
@@ -210,7 +212,28 @@ void ChangeServer(CoopRoomsDialog& dialog, const QString& typed) {
         }
         Click(*server, "buttonUse");
     });
-    Click(dialog, "buttonServer");
+    Click(dialog, button);
+}
+
+// Quem abre direto em "Criar sala" não passa pela lista: a escolha do servidor também está ali.
+void TestCreateServer() {
+    std::cout << "[criar] escolher o servidor da sala; na rede local ele some\n";
+    CoopRoomsDialog dialog(CoopRoomsDialog::Page::Create, "Ana", QString(), QString());
+    dialog.show();
+    const QString address = "servidor-da-comunidade-de-desenho.exemplo.com";
+    ChangeServer(dialog, address, "buttonCreateServer");
+    auto& button = Child<QPushButton>(dialog, "buttonCreateServer");
+    assert(dialog.WantsToCreate() && button.isVisible());
+    assert(Coop::FormatRoomServer(dialog.HostRequest().room_server).contains("servidor-da-comunidade"));
+    QApplication::processEvents();
+    assert(!Child<QScrollArea>(dialog, "scrollCreate").horizontalScrollBar()->isVisible());
+    Shoot(dialog, "criar_servidor");
+    Child<QRadioButton>(dialog, "radioLan").setChecked(true);
+    assert(!button.isVisible());
+    Child<QRadioButton>(dialog, "radioInvite").setChecked(true);
+    assert(button.isVisible());
+    ChangeServer(dialog, QString(), "buttonCreateServer");
+    assert(dialog.HostRequest().room_server == Coop::RoomServerUrl());
 }
 
 void TestServer(DrawTest::FakeRoomServer& other) {
@@ -499,6 +522,7 @@ int main(int argc, char** argv) {
     DrawTest::FakeRoomServer other;
     assert(other.listening);
     TestServer(other);
+    TestCreateServer();
     TestAddress();
     TestCreate();
     TestInvitation();

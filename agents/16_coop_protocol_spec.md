@@ -209,6 +209,9 @@ como **uma** atualização atômica.
   chegou e o anfitrião aplica o gesto na hora. A máscara da camada deforma junto e vai no plano dela (§6g); a umidade não deforma.
 - `DELTA_SUBMIT` acima de 1 MiB vai em partes (`more = 1`, mesmo `client_ref`), aplicadas de uma vez na última. `RESYNC_REQUEST` sem lista de ladrilhos devolve todas as posições de tile do canvas, inclusive vazias.
 - **Desfazer (C4)**: só o próprio commit, só se nenhum tile dele mudou de versão depois.
+  O `Ctrl+Z` vale para o gesto mais novo na hora da tecla. Se o Host ainda não o confirmou, o
+  convidado segura o pedido até o `seq` chegar (`CoopHistoryRequests`); o `Ctrl+Y` faz o mesmo, e um
+  anula o outro antes de sair. Pedido recusado por um gesto próprio mais novo devolve o passo à fila.
   O Host guarda como desfazer os últimos 64 commits **de cada participante** (antes de 2026-12-17
   eram 64 da sala inteira, e o traço de um tirava da fila o de outro). O total de ladrilhos
   guardados tem teto (1024, 256 MiB): passando dele sai o registro mais antigo de quem mais

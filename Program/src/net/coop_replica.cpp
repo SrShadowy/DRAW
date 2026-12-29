@@ -295,6 +295,12 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
             own_redo_.Add(commit.header.client_ref, commit.header.seq);
         }
     }
+    if (commit.header.author == my_id_) {
+        // O que não entrou na fila (commit vazio, máscara que saiu) não deixa ninguém à espera.
+        own_undo_.Forget(commit.header.client_ref);
+        own_redo_.Forget(commit.header.client_ref);
+        requests_.TakeSent(commit.header.client_ref);
+    }
     if (confirmed) {
         UndoLeftovers(*confirmed, commit, result.tiles);
     }

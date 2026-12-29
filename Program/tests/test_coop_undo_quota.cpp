@@ -229,7 +229,9 @@ void TestLineworkStaysOutOfGuestQueue() {
     assert(!replica.HasOwnUndo());
     DeliverOwnStroke(replica, 2, raster);
     assert(replica.HasOwnUndo());
-    assert(replica.PopOwnUndoUnit() == std::vector<uint64_t>{2});
+    const bool asked = replica.AskUndo();
+    const auto ready = replica.TakeReadyRequest();
+    assert(asked && ready && ready->unit.seqs == std::vector<uint64_t>{2});
     assert(!replica.HasOwnUndo());
 }
 

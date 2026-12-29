@@ -27,6 +27,8 @@ draw_suite_member(test_suite_net CoopModel CoopUndoQuota test_coop_undo_quota.cp
 draw_suite_member(test_suite_net CoopLoopback CoopBroadcast test_coop_broadcast.cpp)
 # F14/C4 — refazer cooperativo (espelha o UNDO_REQUEST).
 draw_suite_member(test_suite_net CoopLoopback CoopRedo test_coop_redo.cpp)
+# F14: Ctrl+Z e Ctrl+Y antes da confirmação, em fio com atraso: tiram o gesto da hora da tecla.
+draw_suite_member(test_suite_net CoopLoopback CoopUndoPending test_coop_undo_pending.cpp)
 # F39d — mover/Ctrl+T em várias camadas na sala: um desfazer para o gesto inteiro.
 draw_suite_member(test_suite_net CoopLoopback CoopGroupGesture test_coop_group_gesture.cpp)
 # F22d — liquify na sala: deltas do mesmo gesto, desfazer inteiro, escrita da sala no meio do gesto.

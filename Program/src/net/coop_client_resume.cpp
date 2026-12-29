@@ -32,7 +32,7 @@ QString QueueNotice(size_t queued_actions) {
 } // namespace
 
 size_t CoopClient::QueuedActions() const noexcept {
-    return action_marks_.size();
+    return action_marks_.size() + (replica_ ? replica_->WaitingRequests() : 0);
 }
 
 void CoopClient::DebugDropConnection() {
@@ -173,6 +173,9 @@ void CoopClient::DropReplacedDocument() {
     open_stroke_ref_ = 0;
     outbox_.Reset();
     action_marks_.clear();
+    if (replica_) {
+        replica_->DropWaitingRequests();
+    }
     sent_tip_hashes_.clear();   // uma ponta a caminho foi ignorada pelo anfitrião: vai de novo
     ack_timer_.stop();
     ResetIncomingStream();

@@ -114,6 +114,7 @@ void CoopRoomsDialog::WireCreate() {
     connect(ui_->editRoom, &QLineEdit::returnPressed, this, &CoopRoomsDialog::ConfirmCreate);
     connect(ui_->editCreatePassword, &QLineEdit::returnPressed, this, &CoopRoomsDialog::ConfirmCreate);
     connect(ui_->buttonMore, &QPushButton::clicked, this, [this]() { ShowMoreOptions(ui_->boxMore->isHidden()); });
+    connect(ui_->buttonCreateServer, &QPushButton::clicked, this, &CoopRoomsDialog::ChooseServer);
     connect(ui_->buttonBack, &QPushButton::clicked, this, [this]() { OpenPage(Page::Home); });
     connect(ui_->buttonConfirmCreate, &QPushButton::clicked, this, &CoopRoomsDialog::ConfirmCreate);
     ShowMoreOptions(false);
@@ -181,9 +182,12 @@ void CoopRoomsDialog::ChooseServer() {
 void CoopRoomsDialog::ShowServer() {
     CoopServerList list;
     list.Load(CoopServerList::DefaultPath());
-    ui_->buttonServer->setText(
-        UiText::tr("Servidor: %1 (trocar)").arg(list.NameOf(directory_.Server()).replace('&', QStringLiteral("&&"))));
-    ui_->buttonServer->setToolTip(Coop::FormatRoomServer(directory_.Server()).toHtmlEscaped());
+    // Nas duas telas: quem vai direto em "Criar sala" não passa pela lista.
+    for (QPushButton* button : {ui_->buttonServer, ui_->buttonCreateServer}) {
+        button->setText(
+            UiText::tr("Servidor: %1 (trocar)").arg(list.NameOf(directory_.Server()).replace('&', QStringLiteral("&&"))));
+        button->setToolTip(Coop::FormatRoomServer(directory_.Server()).toHtmlEscaped());
+    }
     DescribeTypedAddress();
 }
 
@@ -271,6 +275,7 @@ void CoopRoomsDialog::ShowCreateFields() {
     ui_->labelCreateError->clear();
     ui_->labelPort->setVisible(!online);
     ui_->spinPort->setVisible(!online);
+    ui_->buttonCreateServer->setVisible(online);   // na rede local não há servidor
     ui_->labelPassword->setText(online ? UiText::tr("Senha (opcional)") : UiText::tr("Senha"));
     QString note = UiText::tr("O desenho passa cifrado. Nem o servidor consegue ver.");
     if (!online) {

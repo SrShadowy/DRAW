@@ -22,45 +22,46 @@ bool CoopClient::CanUndoInSession() const {
     return SessionAlive() && !replica_->IsSpectator() && replica_->HasOwnUndo();
 }
 
-// F39d: o último gesto meu inteiro (todas as camadas dele), um UNDO_REQUEST por commit. Os
-// desfazeres voltam como um gesto só de refazer.
-void CoopClient::RequestUndo() {
-    if (!CanUndoInSession()) {
-        return;
+bool CoopClient::RequestUndo() {
+    if (!SessionAlive() || replica_->IsSpectator() || !replica_->AskUndo()) {
+        return false;
     }
-    MarkAction();
-    const CoopUndoUnits::Step step = replica_->OwnUndo().LastStep();
-    const std::vector<uint64_t> seqs = replica_->PopOwnUndoUnit();
-    for (size_t i = 0; i < seqs.size(); ++i) {
-        const uint32_t ref = ++next_ref_;
-        replica_->TagRedoRef(ref, i > 0, step);
-        SendReliable(MsgType::UndoRequest, Encode(UndoRequestMsg{ref, seqs[i]}));
-    }
+    SendReadyHistoryRequests();
+    return true;
 }
 
 bool CoopClient::CanRedoInSession() const {
     return SessionAlive() && !replica_->IsSpectator() && replica_->HasOwnRedo();
 }
 
-void CoopClient::RequestRedo() {
-    if (!CanRedoInSession()) {
+bool CoopClient::RequestRedo() {
+    if (!SessionAlive() || replica_->IsSpectator() || !replica_->AskRedo()) {
+        return false;
+    }
+    SendReadyHistoryRequests();
+    return true;
+}
+
+// F39d: o gesto inteiro (todas as camadas dele), um pedido por commit. A volta também é um gesto só.
+void CoopClient::SendReadyHistoryRequests() {
+    if (!SessionAlive()) {
         return;
     }
-    MarkAction();
-    const CoopUndoUnits::Step step = replica_->OwnRedo().LastStep();
-    const std::vector<uint64_t> seqs = replica_->PopOwnRedoUnit();
-    for (size_t i = 0; i < seqs.size(); ++i) {
-        const uint32_t ref = ++next_ref_;
-        replica_->TagUndoRef(ref, i > 0, step);
-        SendReliable(MsgType::RedoRequest, Encode(RedoRequestMsg{ref, seqs[i]}));
+    while (const auto ready = replica_->TakeReadyRequest()) {
+        const bool undo = ready->kind == CoopHistoryRequests::Kind::Undo;
+        MarkAction();
+        for (size_t i = 0; i < ready->unit.seqs.size(); ++i) {
+            const uint32_t ref = ++next_ref_;
+            const uint64_t seq = ready->unit.seqs[i];
+            replica_->TagRequest(ref, i > 0, *ready, seq);
+            SendReliable(undo ? MsgType::UndoRequest : MsgType::RedoRequest,
+                         undo ? Encode(UndoRequestMsg{ref, seq}) : Encode(RedoRequestMsg{ref, seq}));
+        }
     }
 }
 
 SessionHistory CoopClient::OwnHistory() const {
-    if (!replica_) {
-        return {};
-    }
-    return {replica_->OwnUndo().Steps(), replica_->OwnRedo().Steps()};
+    return replica_ ? replica_->OwnHistory() : SessionHistory{};
 }
 
 void CoopClient::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldTiles& old_tiles,

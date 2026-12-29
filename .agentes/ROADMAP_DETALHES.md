@@ -395,9 +395,8 @@ sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17.
 - *Simetria na sala (F41f):* o anfitrião pinta todas as cópias do traço de um convidado (até 16
   traços por gesto) e o tempo dele não foi medido; o seno e o cosseno do azimute da caneta
   inclinada são calculados nos dois lados e podem diferir no último bit entre Linux e Windows
-  (aí o resultado oficial do anfitrião substitui a prévia ao soltar; não testado no Wine); duas
-  janelas de verdade numa sala e caneta de verdade não foram testadas; pintar na máscara vale
-  na sala desde a F25 (2026-12-22). Todos na sala precisam da mesma versão (protocolo 11).
+  (aí o resultado oficial do anfitrião substitui a prévia ao soltar). Testada em sala de verdade pelos
+  testadores (2026-12-29). Pintar na máscara vale na sala desde a F25 (2026-12-22). Todos na sala precisam da mesma versão (protocolo 11).
 
 **Gate de saída:**
 - Guia desligada = pixels de hoje, bit a bit (GoldenReplay sem regenerar); board e guias não mudam
@@ -511,7 +510,7 @@ oculto do raster, que é descartado em definitivo).
 
 ---
 
-## F45 — Ignorar interações do Windows Ink [EM ANDAMENTO — falta o teste no Windows]
+## F45 — Ignorar interações do Windows Ink [ENTREGUE]
 
 Pedido do usuário em 2026-12-12: "verificar a possibilidade de ignorar as interações do windows ink
 ou algo do genero". Peso P/M (investigação; pode terminar em mitigação parcial ou em "não dá"). Não
@@ -522,17 +521,12 @@ pressionar e segurar, flicks) virem traço, clique ou navegação, mantendo pres
 azimute da caneta como hoje.
 
 O código das três etapas foi entregue em 2026-12-12 (log de entrada, filtro de toque e de mouse
-copiado, `DisableWindowsInkFeedback`): ver [`done.md`](done.md), "F45". Nenhuma foi conferida numa
-mesa Windows de verdade (o Wine não reproduz o Windows Ink).
+copiado, `DisableWindowsInkFeedback`): ver [`done.md`](done.md), "F45".
+Conferido no Windows pelos testadores, com mesas Gaomon e Huion (2026-12-29).
 
-- [ ] **F45a — Medir o que chega.** O log existe (`DRAW_INPUT_LOG=1`, Aplicativo → Ver Logs, tag
-  `Entrada`). **Falta a medição na mesa Windows do usuário**, com caneta e toque.
-- [ ] **F45b — Ignorar toque e mouse sintetizado.** Feito sem desligar a síntese na aplicação
-  inteira. Falta testar na mesa se a palma ainda pinta e se o toque de um dedo some.
-- [ ] **F45c — Gestos do Windows Ink.** Implementado, aguardando teste no Windows
-  (`DRAW_INK_FEEDBACK=1` pula a função, para comparar). Próximo passo se ainda incomodar: opção
-  de API da mesa (Windows Ink × Wintab, `nowmpointer`). Relato em aberto: o cursor demora a
-  aparecer ao levar a caneta (sem clicar) para outra parte da interface; causa não confirmada.
+O cursor que demorava a aparecer ao levar a caneta (sem clicar) para outra parte da interface não voltou
+a ser relatado (2026-12-29); a causa nunca foi confirmada. Se voltar: `DRAW_INPUT_LOG=1` (Aplicativo → Ver Logs, tag
+`Entrada`) e `DRAW_INK_FEEDBACK=1`, que pula a função e deixa comparar.
 
 **Gate de saída:**
 - Caneta: o mesmo traço de hoje (mesmos pixels, mesma pressão/inclinação; GoldenReplay sem
@@ -544,14 +538,13 @@ mesa Windows de verdade (o Wine não reproduz o Windows Ink).
 
 ---
 
-## F48 — Teclas modificadoras e botões da caneta configuráveis [EM ANDAMENTO — falta o teste na mesa]
+## F48 — Teclas modificadoras e botões da caneta configuráveis [ENTREGUE]
 
 Pedido de usuário em 2026-12-12 (mesa Huion H430P). Peso M. Não muda pixels do traço. F48a–F48d
 (modelo, canvas lendo a tabela, botões da caneta e a aba "Teclas e caneta") entregues em
 2026-12-12: ver [`done.md`](done.md), "F48".
 
-- [ ] **Falta:** confirmar numa mesa de verdade (Huion H430P) que os botões da caneta chegam como
-  direito/meio.
+Conferido no Windows pelos testadores (2026-12-29).
 
 **Gate de saída:**
 - Padrões de fábrica = comportamento de hoje, exceto o botão direito da caneta (não pinta mais).
@@ -616,16 +609,15 @@ adiado.
 
 ---
 
-## F59 — Pressão da caneta sem Windows Ink (WinTab) [EM ANDAMENTO — falta o teste na mesa]
+## F59 — Pressão da caneta sem Windows Ink (WinTab) [ENTREGUE]
 
 Pedido de usuário em 2026-12-14 (mesa Gaomon MK10 Pro): com "Enable Windows Ink" desmarcado no
 driver, o DRAW recebia a caneta como mouse e a pressão ficava fixa em 1.0. Peso P. A opção "Usar
 WinTab" (Preferências → Caneta e teclas, só no Windows) foi entregue: ver [`done.md`](done.md),
 "F59".
 
-- [ ] **Falta:** confirmar numa mesa Windows de verdade que a pressão volta com o WinTab e que o
-  traço não duplica quando o driver entrega as duas APIs (nesse caso, manter Windows Ink ligado e
-  a opção desmarcada).
+Conferido no Windows pelos testadores (2026-12-29). Se em alguma mesa o traço sair duplicado (o driver
+entregando as duas APIs), manter o Windows Ink ligado e a opção desmarcada.
 
 **Gate:** padrão (desmarcada) = comportamento de hoje; marcada no Windows com "Enable Windows Ink"
 desmarcado, a pressão volta; a escolha persiste; GoldenReplay sem regenerar; build Linux e
@@ -910,7 +902,7 @@ contrato (`docs/CONTRATO.md`) e as etapas S5 e S6, que são estas.
 
 **Falta**
 - [ ] Medir atraso e tráfego por pessoa, e se o cursor fica preso atrás dos ladrilhos no caminho
-- [ ] Sessão longa entre duas internets, e no Windows
+- [x] Sessão longa entre duas internets: horas desenhando como convidado, sem problema (2026-12-29)
 - [ ] TLS no AppImage. O pacote do Windows leva o `qschannelbackend.dll`. O AppImage leva o plugin do Qt,
   mas ele procura o OpenSSL 3 do sistema ao abrir. Conferir na beta num Linux sem ele; se falhar, o script
   passa a levar `libssl` e `libcrypto` 3
@@ -927,8 +919,8 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 
 ### Recursos e conferências
 
-- [ ] **F38** (grupos aninhados, entregue): falta uma sessão de coop com grupo dentro de grupo
-  (ocultar o de cima e desfazer nos dois lados). Pintar numa camada dentro de um grupo oculto
+- [x] **F38** (grupos aninhados, entregue): sessão de coop com grupo dentro de grupo testada em
+  2026-12-29. Pintar numa camada dentro de um grupo oculto
   continua permitido: as ferramentas olham só o olho da própria camada.
 - [ ] **Importar brush** (`.sut`, Clip Studio) — peso G. O `.sut` é um arquivo SQLite (tabelas de
   parâmetros + ponta PNG embutida): exige ler SQLite (dependência nova, também no build Windows) e
@@ -964,6 +956,13 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [ ] **F14, desfazer na sala** (corrigido em 2026-12-17, ver `done.md`). Segue sem desfazer na
   sala: estrutura de camadas e Linework (o `Ctrl+Z` passa por cima). Não medido: memória do
   anfitrião com a fila de desfazer cheia numa sala real.
+- [ ] **F14, Ctrl+Z do convidado na hora.** Desde 2026-12-29 ele tira o traço certo com qualquer
+  atraso (ver `done.md`), mas o traço só some quando a resposta volta: 415 ms com 200 ms por
+  sentido, em fio simulado. Mostrar antes da resposta pede guardar o estado anterior no convidado e
+  voltar atrás numa recusa. Limites do que está entregue:
+  - pintar por cima, no mesmo ladrilho, antes de o Ctrl+Z sair: o anfitrião recusa, com aviso; o
+    passo continua na fila e sai depois de desfazer o traço de cima;
+  - retomada que precisa do documento inteiro: o Ctrl+Z que ainda esperava se perde.
 - [ ] **F14, duas pistas de envio:** medido só em fio simulado, não no relay de verdade; os pontos
   do traço do convidado continuam na pista comum; sobra cerca de 1,5 s de atraso do cursor a
   1 Mbit/s.

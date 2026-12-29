@@ -125,8 +125,8 @@ void CoopController::InstallEditHooks() {
     };
     hooks.request_undo = [this]() {
         if (session_ && joined_ && ShowingSessionCanvas()) {
-            if (session_->CanUndoInSession()) {
-                session_->RequestUndo();
+            if (session_->RequestUndo()) {
+                window_.GetHistoryPanelWidget()->ScheduleRefresh();   // o pedido pode esperar o anfitrião
             } else {
                 NotifyThrottled(UiText::tr("Nada para desfazer seu (ou outro participante alterou a área)."));
             }
@@ -134,8 +134,8 @@ void CoopController::InstallEditHooks() {
     };
     hooks.request_redo = [this]() {
         if (session_ && joined_ && ShowingSessionCanvas()) {
-            if (session_->CanRedoInSession()) {
-                session_->RequestRedo();
+            if (session_->RequestRedo()) {
+                window_.GetHistoryPanelWidget()->ScheduleRefresh();   // o pedido pode esperar o anfitrião
             } else {
                 NotifyThrottled(UiText::tr("Nada para refazer (ou outro participante alterou a área)."));
             }

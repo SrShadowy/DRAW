@@ -110,9 +110,9 @@ bool CoopHost::CanRedoInSession() const {
 }
 
 // F39d: desfaz o último gesto inteiro do anfitrião; os desfazeres viram um gesto só de refazer.
-void CoopHost::RequestUndo() {
+bool CoopHost::RequestUndo() {
     if (!authority_ || host_undo_.Empty()) {
-        return;
+        return false;
     }
     host_step_ = host_undo_.LastStep();
     const std::vector<uint64_t> seqs = host_undo_.PopLast();
@@ -134,11 +134,12 @@ void CoopHost::RequestUndo() {
     if (last_rejection) {
         emit editRejected(DescribeRejected(*last_rejection));
     }
+    return true;
 }
 
-void CoopHost::RequestRedo() {
+bool CoopHost::RequestRedo() {
     if (!authority_ || host_redo_.Empty()) {
-        return;
+        return false;
     }
     host_step_ = host_redo_.LastStep();
     const std::vector<uint64_t> seqs = host_redo_.PopLast();
@@ -160,6 +161,7 @@ void CoopHost::RequestRedo() {
     if (last_rejection) {
         emit editRejected(DescribeRejected(*last_rejection));
     }
+    return true;
 }
 
 void CoopHost::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldTiles& old_tiles,

@@ -33,13 +33,6 @@ enum class NetworkNoticeKind : uint8_t {
     Reconnecting,   // a conexão caiu e a sessão está tentando voltar (F35)
 };
 
-// Meus passos na sala, para o painel de histórico. `done`: do mais antigo ao mais novo. `undone`: o
-// último é o próximo a refazer.
-struct SessionHistory {
-    std::vector<CoopUndoUnits::Step> done;
-    std::vector<CoopUndoUnits::Step> undone;
-};
-
 // O que a UI enxerga de uma sala, seja ela Host ou Cliente (F14/C1-C2).
 class CoopSession : public QObject {
     Q_OBJECT
@@ -106,10 +99,12 @@ public:
                              const std::vector<std::pair<int32_t, int32_t>>& /*tiles*/,
                              const OldTiles& /*old_tiles*/, bool /*join_previous*/ = false,
                              const MaskChange& /*mask*/ = {}) {}
-    virtual void RequestUndo() {}
+    // Vale para o gesto mais novo, mesmo que o Host ainda não o tenha confirmado: aí o pedido espera
+    // por ele. false = não há nada meu para desfazer (refazer).
+    virtual bool RequestUndo() { return false; }
+    // Já dá para desfazer na hora: há um passo confirmado.
     [[nodiscard]] virtual bool CanUndoInSession() const { return false; }
-    // C4: refazer um desfazer cooperativo (stub ate a implementacao).
-    virtual void RequestRedo() {}
+    virtual bool RequestRedo() { return false; }
     [[nodiscard]] virtual bool CanRedoInSession() const { return false; }
     [[nodiscard]] virtual SessionHistory OwnHistory() const { return {}; }
     // Nome do passo que a UI vai mandar em seguida (EndLocalStroke ou SubmitDelta), para o

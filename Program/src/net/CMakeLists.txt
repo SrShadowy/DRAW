@@ -60,5 +60,6 @@ target_sources(draw_net PRIVATE
     coop_authority_c4.cpp
     coop_authority_mask.cpp
     coop_replica.cpp
+    coop_replica_history.cpp
     coop_replica_pending.cpp
 )

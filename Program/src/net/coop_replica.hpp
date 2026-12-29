@@ -3,6 +3,7 @@
 // Lado REPLICA do documento do Draw Coop (convidado) — ficha 16 §5/§6/§6b. C++ puro, sem Qt.
 // Aplica o que o Host decidiu: commits de tiles (atomicos), camadas novas, donos e modo.
 
+#include "coop_history_requests.hpp"
 #include "coop_undo_units.hpp"
 #include "coop_edit_messages.hpp"
 #include "coop_layer_tree.hpp"
@@ -52,23 +53,22 @@ public:
     // C4/F39d: meus commits desfazíveis e refazíveis, agrupados por gesto (CoopUndoUnits).
     // Só com o último gesto inteiro confirmado (todas as camadas dele).
     [[nodiscard]] bool HasOwnUndo() const noexcept { return own_undo_.LastComplete(); }
-    [[nodiscard]] std::vector<uint64_t> PopOwnUndoUnit() { return own_undo_.PopLast(); }
     [[nodiscard]] bool HasOwnRedo() const noexcept { return own_redo_.LastComplete(); }
-    // O Host recusou o pedido `client_ref`: nenhum gesto fica à espera do commit dele.
-    void ForgetRequest(uint32_t client_ref) {
-        own_undo_.Forget(client_ref);
-        own_redo_.Forget(client_ref);
-    }
-    [[nodiscard]] std::vector<uint64_t> PopOwnRedoUnit() { return own_redo_.PopLast(); }
     // Antes de enviar: o commit de `client_ref` entra no gesto do pedido anterior (join_previous).
     void TagUndoRef(uint32_t client_ref, bool join_previous, const CoopUndoUnits::Step& step) {
         own_undo_.Tag(client_ref, join_previous, step.name, step.layer_id);
     }
-    void TagRedoRef(uint32_t client_ref, bool join_previous, const CoopUndoUnits::Step& step) {
-        own_redo_.Tag(client_ref, join_previous, step.name, step.layer_id);
-    }
-    [[nodiscard]] const CoopUndoUnits& OwnUndo() const noexcept { return own_undo_; }
-    [[nodiscard]] const CoopUndoUnits& OwnRedo() const noexcept { return own_redo_; }
+    // F14: o Ctrl+Z e o Ctrl+Y (coop_replica_history.cpp). Ask* escolhe o gesto mais novo, mesmo a
+    // caminho (false = não há); TakeReadyRequest entrega os que já podem sair, na ordem das teclas.
+    [[nodiscard]] bool AskUndo();
+    [[nodiscard]] bool AskRedo();
+    [[nodiscard]] std::optional<CoopHistoryRequests::Ready> TakeReadyRequest();
+    void TagRequest(uint32_t client_ref, bool join_previous, const CoopHistoryRequests::Ready& ready, uint64_t seq);
+    [[nodiscard]] size_t WaitingRequests() const noexcept { return requests_.Groups().size(); }
+    void DropWaitingRequests() { requests_.DropWaiting(); }
+    // O Host recusou o pedido `client_ref`: nenhum gesto fica à espera do commit dele.
+    void ForgetRequest(uint32_t client_ref, RejectedReason reason);
+    [[nodiscard]] SessionHistory OwnHistory() const;
 
     // --- Commits ----------------------------------------------------------------------
     // false = mensagem incoerente (protocolo violado): a sessao deve encerrar.
@@ -160,6 +160,7 @@ private:
     std::map<uint32_t, PendingStroke> pending_strokes_;
     CoopUndoUnits own_undo_;
     CoopUndoUnits own_redo_;
+    CoopHistoryRequests requests_;
 };
 
 } // namespace Draw::Coop

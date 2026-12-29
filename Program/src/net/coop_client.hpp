@@ -75,18 +75,18 @@ public:
     void PublishLocalLineworkEdits(int32_t layer_id, const std::vector<LineworkDelta>& deltas) override;
     void SubmitDelta(int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
                      const OldTiles& old_tiles, bool join_previous = false, const MaskChange& mask = {}) override;
-    void RequestUndo() override;
+    bool RequestUndo() override;
     [[nodiscard]] bool CanUndoInSession() const override;
     [[nodiscard]] bool CanRedoInSession() const override;
     [[nodiscard]] SessionHistory OwnHistory() const override;
-    void RequestRedo() override;
+    bool RequestRedo() override;
     [[nodiscard]] bool IsSpectator() const override;
 
     // --- Retomar depois de queda (F35, coop_client_resume.cpp) --------------------------------
     // A conexão caiu e a sessão está tentando voltar. O documento local continua editável: o que
     // for feito vai para a fila e é reenviado, em ordem, quando a conexão voltar.
     [[nodiscard]] bool IsReconnecting() const noexcept { return resuming_; }
-    // Ações locais que o Host ainda não começou a receber.
+    // Ações locais que o Host ainda não começou a receber, com os Ctrl+Z à espera do gesto deles.
     [[nodiscard]] size_t QueuedActions() const noexcept;
     // Diagnóstico e testes: quadros confiáveis ainda não confirmados pelo Host.
     [[nodiscard]] size_t PendingResendFrames() const noexcept { return outbox_.PendingFrames(); }
@@ -121,6 +121,8 @@ private:
     void HandleCommitTile(const Frame& frame);
     void HandleLayerOp(const Frame& frame);
     void HandleRejected(const Frame& frame);
+    // F14: manda os Ctrl+Z e Ctrl+Y que esperavam a confirmação do gesto deles.
+    void SendReadyHistoryRequests();
     void HandleLayerTree(const Frame& frame);
     void HandleLineworkOp(const Frame& frame);
     void HandleRemoteStrokeBegin(const Frame& frame);

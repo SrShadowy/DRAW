@@ -119,7 +119,11 @@ void CoopClient::EndLocalStroke(uint32_t client_ref, int32_t layer_id, const Old
         emit tilesChanged(layer_id, replica_->RollbackPending(client_ref));
         return;
     }
-    replica_->TagUndoRef(client_ref, /*join_previous=*/false, {TakeEditName(kStrokeStepName), LayerOfPlane(layer_id)});
+    std::string step_name = TakeEditName(kStrokeStepName);
+    const Layer* layer = FindPlaneLayer(std::as_const(*document_), layer_id);
+    if (!layer || !layer->IsLinework()) {   // a edição de Linework não se desfaz na sala
+        replica_->TagUndoRef(client_ref, /*join_previous=*/false, {std::move(step_name), LayerOfPlane(layer_id)});
+    }
     FlushStrokeBatch();   // TODOS os pontos saem antes do STROKE_END (o Host fecha o traco nele)
     stroke_end_times_[client_ref] = std::chrono::steady_clock::now();
     SendReliable(MsgType::StrokeEnd, Encode(StrokeEndMsg{client_ref}));
@@ -229,6 +233,7 @@ void CoopClient::RecordCommitLatency(const AppliedCommit& applied) {
 
 void CoopClient::OnCommitApplied(const AppliedCommit& applied) {
     RecordCommitLatency(applied);
+    SendReadyHistoryRequests();
     if (applied.header.kind == CommitKind::Stroke) {
         emit remoteStrokeCommitted(applied.header.author, applied.header.client_ref);
     }
@@ -287,7 +292,7 @@ void CoopClient::HandleRejected(const Frame& frame) {
         return;
     }
     stroke_end_times_.erase(rejected->client_ref);
-    replica_->ForgetRequest(rejected->client_ref);
+    replica_->ForgetRequest(rejected->client_ref, rejected->reason);
     if (rejected->reason == RejectedReason::Invalid) {
         // O host tira pontas do cache (64, as mais antigas primeiro): o traço recusado pode ter
         // apontado para uma que ele já descartou. Esquecer o que foi enviado faz o próximo traço
@@ -305,6 +310,7 @@ void CoopClient::HandleRejected(const Frame& frame) {
         emit tilesChanged(-1, repaint);
     }
     emit editRejected(DescribeRejected(rejected->reason));
+    SendReadyHistoryRequests();
 }
 
 void CoopClient::HandleRemoteStrokeBegin(const Frame& frame) {

@@ -1069,7 +1069,8 @@ Testes: `CoopResize` (crescer com traço aberto, encolher duas vezes com gente e
 
 ## F45, F48 e F59 — Entrada da caneta (2026-12-12 e 2026-12-14)
 
-Nenhuma foi conferida em mesa de verdade: seguem abertas no ROADMAP.
+Conferidas no Windows pelos testadores, com mesas Gaomon e Huion (2026-12-29). O cursor que
+demorava a aparecer ao trocar de painel (F45) não voltou a ser relatado; a causa nunca foi confirmada.
 - **F45 — Windows Ink**: `InputDiagnostics` (`ui/canvas/canvas_input_filter.cpp`,
   `DRAW_INPUT_LOG=1`); `CanvasWidget::event` descarta `Touch*` e `ShouldIgnoreMouse` descarta o
   mouse vindo de `TouchScreen` e a cópia da caneta (só clique/arrasto: o hover do Ink chega como
@@ -1433,7 +1434,21 @@ Testado por SrShadowy usando o programa, além dos testes automáticos:
 - [x] Formas e degradê (F54, F55)
 - [x] Quadro de referências com muitas imagens (F60)
 
-Windows com mesa, placa NVIDIA e sala entre duas máquinas continuam no [`ROADMAP.md`](ROADMAP.md).
+Pelos testadores, no Windows (2026-12-29):
+
+- [x] Caneta com o Windows Ink ligado, sem riscos da mão (F45)
+- [x] Pressão com o Windows Ink desligado (WinTab, F59)
+- [x] Botões da caneta (F48)
+- [x] Cursor ao trocar de painel (F45)
+- [x] Simetria na sala, entre Linux e Windows (F41f)
+
+Por SrShadowy (2026-12-29):
+
+- [x] Expulsar e banir numa sala: o expulso consegue voltar, o banido não (F66)
+- [x] Sala online longa entre duas internets: horas desenhando no canvas de outra pessoa (F66)
+- [x] Pasta dentro de pasta na sala: ocultar e mostrar (F38)
+
+Placa NVIDIA e o resto da sala entre duas máquinas continuam no [`ROADMAP.md`](ROADMAP.md).
 
 ## Interface em inglês, primeira parte (2026-12-24)
 - Sistema de tradução do Qt: o texto em português no código é a chave, `draw_en.ts` é a lista e
@@ -1569,6 +1584,23 @@ valor. Os atalhos de brilho partem do tom à vista, e os de matiz e saturação 
 alvo devolve os formatos coloridos e as cores que estavam antes, também ao fechar o programa com a
 máscara como alvo. Testes: `ColorWheelShapes` [13] e [14], e `LayerMaskUi` [13] (todos os formatos e o
 caminho real pincel → máscara).
+
+## Ctrl+Z do convidado antes da confirmação (F14, 2026-12-29)
+
+Visto por SrShadowy numa sala com atraso alto. A fila do convidado só tinha os gestos que o anfitrião já
+tinha confirmado, então o `Ctrl+Z` logo depois de pintar tirava o traço **anterior**; no mesmo ladrilho ele
+era recusado e o passo do anterior se perdia; o `Ctrl+Y` logo depois do `Ctrl+Z` era ignorado.
+
+- Cada tecla escolhe o gesto na hora, confirmado ou a caminho, e o pedido espera por ele
+  (`CoopHistoryRequests`, `coop_replica_history.cpp`). O protocolo não mudou.
+- `Ctrl+Z` e `Ctrl+Y` que ainda não saíram se anulam; o painel de histórico já mostra os que esperam.
+- Recusado por um gesto próprio mais novo, o passo volta à fila; por causa de outra pessoa, sai dela.
+- Commit vazio ou descartado não deixa mais um pedido à espera, e o traço de Linework não ganha passo.
+- `RequestUndo`/`RequestRedo` devolvem se havia o que desfazer; a interface não pergunta antes.
+- Conferido em fio simulado com 200 ms por sentido: some o traço certo nos dois casos. O `CoopResume` mudou de
+  expectativa: fora do ar, o `Ctrl+Z` tira o último traço, não o de antes da queda.
+
+---
 
 ## Tela inicial nas preferências (2026-12-29)
 
@@ -1883,6 +1915,86 @@ dividem uma entrada do CTest e um processo (lista no `AGENTS.md`). `test_suite_t
 - Deixados como estão: testes que esperam relógio de propósito e os de robustez por força bruta
   (`DrawIOBuffer`: 5047 truncagens e 400 corrupções em 1,1 s).
 
+
+### O que cada entrega acrescentou aos testes (até 2026-12-29)
+
+Veio do `AGENTS.md` da raiz, que tinha virado um diário. O cadastro (`Program/tests/suite_*.cmake`)
+diz em que conjunto cada um está; teste novo se explica lá, não aqui.
+
+**Motor, camadas e arquivos**
+- F2: replay determinístico. F8: as suítes de Linework.
+- Falta de memória no meio do traço: `LowMemoryStroke` e `MemoryReserve`. Rascunho por thread: `ThreadScratch`.
+- F25: `LayerMask`, `LayerMaskUi` (máscara de camada); máscara de pasta: `FolderMask`.
+- F38/F39: `LayerTree` (grupos aninhados e alvos do gesto) e `GroupGesturesUi` (mover e Ctrl+T em grupo).
+- F52: `LayerMerge` (mesclar visíveis e achatar imagem). Recorte pela pasta inteira: `ClipToFolder`.
+  Pasta isolada: `IsolatedFolder` e `IsolatedFolderUi`.
+- F53: `BorderStroke` e `GroupBorder` (contorno do pincel e da pasta). Contorno de pasta ao riscar:
+  `GroupOutlineRepaint`.
+- F44: `test_canvas_resize`. F51: `CanvasReorient` e `CanvasReorientUi` (girar e espelhar o documento),
+  `CanvasContextMenu` (clique direito) e `TransformMirror` (no quadro do Ctrl+T).
+- F22: `Liquify` (núcleo) e `LiquifyUi` (na janela real: uma camada, pasta, camadas marcadas e os ganchos da sala).
+- Mesclagem em SSE2: `test_blend_row_normal`, `test_blend_row_modes` e `ColorBlendPixel` (por pixel, igual à de
+  referência).
+- Leitura e gravação: `PsdReader`, `KraReader`, `PsdWriter`; arquivo pequeno que pede memória demais, `HostileFiles`.
+- Queda e encerramento: `CrashLog` (o teste derruba a si mesmo num processo à parte), `SessionMarker` (aviso de que a
+  sessão anterior caiu), `SessionEnd` (o sistema encerra com desenho aberto), `ClipboardExit` (copiar e encerrar;
+  confere o código de saída), `LogRotation` (um `draw.log` por abertura).
+- Gravação do layout e das preferências em segundo plano: `BackgroundSave`.
+- `ProbesSmoke` cobre as sondas de medição num cenário mínimo.
+
+**Pincéis**
+- F12 a F21: `test_dab_variation` (F17), `test_sketch_mode` (F18), `test_brush_texture` (F19), `test_smudge_mix`
+  (F21), `test_brush_param_catalog` (F21a), `test_bristles` (F21g), `test_wet_paint` (F21h), `BrushStore` e
+  `BrushPack` (F21i).
+- Editor: `test_brush_editor` e o conjunto `BrushEditorEngine` com `test_ribbon`, `test_texture_procedural`,
+  `test_tip_procedural`, `test_color_jitter` e `test_sensors`.
+- Importação: `test_abr_reader`, `test_abr_import`, `test_gbr_reader`, `test_krita_brush_import`, `test_zip_reader`.
+- F26: `test_auto_shape` e `test_auto_shape_ui`. F40: `test_brush_organization` (tópicos e tags; depois também o ícone
+  importado da F34b). F47: `BrushValueTyping`. F36c: `BrushDragUi` (Ctrl+Alt + arrastar). F62: `ToolPanelDocksUi`.
+- F34c: `BrushFavorites`; na mesma entrada, cinco provas da ordem única (F34e) e duas da F34f (menu do atalho e atalho
+  de teclado do pincel).
+- Cor transparente como borracha: `TransparentColor`. Dedo e Desfoque em área vazia: `EmptyAreaStamp`. Carimbo grande
+  fixado por hash: `LargeDabGolden`; leitura fora da folha do óleo gigante: `GiantSmudgeGolden`.
+- Traço pesado: `HeavyStrokePresent` (a tela acompanha), `StrokeQueueUi` (fila de eventos da caneta), `StrokeWorkerUi`
+  (prova da pincelada em segundo plano). Repintura do traço: `test_stroke_repaint`; anel do cursor em faixas:
+  `test_cursor_ring_region`.
+
+**Ferramentas e entrada**
+- Balde: `test_bucket_options` (F23a/F23b), `test_bucket_reference` (F23c), `test_bucket_gestures` (F23e) e
+  `BucketShape` (F63, forma à mão preenchida).
+- `ShapeUi` (F54), `Gradient` e `GradientUi` (F55), `SymmetryUi` (F41e, espelho e radial), `GuideUi` (F41c/F41d, régua
+  e perspectiva), `SelectionStroke` e `SelectionBrushUi` (caneta e borracha de seleção).
+- Ctrl+T: `TransformFrameZoom` (quadro com tamanho fixo na tela) e `TransformEdge` (a borda).
+- Caneta: `InputFilter` (F45, toque e cópia da caneta não pintam), `PenButtonsUi` (F48), `PressureCurveUi` (F49).
+- Memória de seleção por categoria: `test_tool_selection_memory`.
+
+**Interface**
+- `test_shortcut_registry` e `test_shortcuts_ui` (F12), `test_theme_editor` (F16), `test_user_settings`,
+  `test_workspace_profiles` e `test_workspace_profiles_ui` (F9a/F9b/F9c), `test_update_check` (F37).
+- `UiTranslation` (tradução), `MenusUi` (ordem e letras de acesso sem repetição, nas duas línguas; menus e Preferências
+  cabendo em tela pequena), `RecentFilesUi` (F50), `ExportUi` (F42a/F42b, sem o papel e camada por camada),
+  `HistoryPanelUi`.
+- Lista de camadas: `LayerListScroll` (não sai do lugar) e `LayerDrop` (soltar entre duas pastas).
+- Cor: `test_view_grayscale`, `test_reference_image` e `test_color_palette` (F28/F29/F30), `ColorWheelShapes` (F43),
+  `RecentColorsUi`, `EyedropperLoupeUi` (lupa) e `ReferenceEyedropperUi` (conta-gotas único).
+- F40d a F40f: `AssetsLibrary`, `AssetsPack`, `AssetsLibraryUi`, `AssetsPackUi` e `ReferenceLibraryUi`.
+
+**Placa de vídeo** (`docs/GPU.md`)
+- `GpuView` (F64a, a vista), `RightAngleView` (vista espelhada ou em ângulo reto, desenhada em pé e virada por cópia
+  exata), `GpuSurface` (F64b), `GpuDab` (F64d, compara com o processador por tolerância).
+- `GpuStatus` (quem desenha cada frente e por quê), `DabCapabilities` (negociação do carimbo), `GpuDevices` (seletor de
+  placa), `LayerSandwich` e `GpuResidentUi` (camada residente), `GpuStrokeLanding` (soltar um traço gigante sem parar a
+  janela).
+
+**Draw Coop**
+- F35: `test_coop_resume` e `test_coop_resume_ui`. Traço e fila: `CoopSymmetry` (F41f), `CoopCommitDiff`,
+  `CoopConnectionLanes` e `CoopQueue`. Desfazer por participante: `CoopUndoQuota`; antes da
+  confirmação, em fio com atraso: `CoopUndoPending`.
+- Gestos e camadas: `CoopMask` (F25), `CoopLiquify` (F22), `CoopBorder` (F53), `CoopResize` (F44d),
+  `CoopGroupGesture` (F39d) e `CoopMergeSession` (F52).
+- Segurança: `CoopGuestGuard` (convidado contra anfitrião abusado), `CoopSecure` (senha provada pelos dois lados e
+  conexão cifrada, protocolo 15), `CoopRemovePeer` (expulsar e banir), `CoopLineworkLimits`.
+- Salas online (F66): `CoopTransport`, `CoopOnlineRoom` e `CoopRoomsUi`; servidores guardados: `CoopServers`.
 
 ---
 

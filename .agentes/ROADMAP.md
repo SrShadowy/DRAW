@@ -10,11 +10,7 @@
 Já está programado; falta alguém usar e dizer se está bom. O que já foi testado à mão está em
 [`done.md`](done.md), "Testado à mão".
 
-**No Windows, com mesa digitalizadora**
-- [ ] Toque da mão não pinta (Windows Ink, F45)
-- [ ] Cursor que demora a aparecer ao trocar de painel (F45, causa não confirmada acredito ser o windows ink)
-- [ ] Pressão com o Windows Ink desligado (WinTab, F59)
-- [ ] Botões da caneta Huion H430P (F48)
+**No Windows**
 - [ ] Óleo Real gigante com placa NVIDIA: soltar a caneta sem travadinha, e pedir um log novo (F64)
 - [ ] Convidado que cai enquanto recebe o canvas: ver se sai da sala logo ou só depois de 2 minutos (F44)
 
@@ -23,10 +19,6 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 
 **Draw Coop entre duas máquinas**
 - [ ] Máscara (F25)
-- [ ] Simetria com caneta inclinada, um lado Linux e o outro Windows (F41f)
-- [ ] Pasta dentro de pasta: ocultar e desfazer (F38)
-- [ ] Sala online longa entre duas internets, com um dos lados no Windows (F66)
-- [ ] Expulsar e banir com outra pessoa de verdade na sala (F66)
 
 **Pacotes, na próxima beta**
 - [ ] AppImage entrando numa sala online num Linux sem OpenSSL 3 (F66)
@@ -77,6 +69,7 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 ## 4. Draw Coop
 
 - [ ] Salas online: medir atraso e tráfego, denunciar sala (F66)
+- [ ] Mostrar na hora o Ctrl+Z do convidado, sem esperar a resposta (F14, se fizer falta)
 - [ ] Desfazer estrutura de camadas e Linework na sala (F14)
 - [ ] Mandar só a diferença em balde, mover, filtros e colar (F14)
 - [ ] Limpar a fila do convidado para o anfitrião (F14)

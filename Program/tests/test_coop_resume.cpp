@@ -469,22 +469,22 @@ static void TestQueuedActionsReplayInOrder() {
     PaintViaSession(*ana.client, base, MakeStroke(60, 300, 5, 2), Color32(20, 160, 60, 255));
     ana.client->RequestAddLayer("Da Ana", base);
     PaintViaSession(*ana.client, base, MakeStroke(300, 60, 2, 5), Color32(120, 0, 160, 255));
-    ana.client->RequestUndo();   // desfaz o traço de antes da queda
+    ana.client->RequestUndo();   // desfaz o último, que o anfitrião ainda nem recebeu: espera por ele
     assert(ana.client->QueuedActions() == 4);
     // Enquanto isso a sala segue: o Host pinta e a Bia também.
     PaintViaSession(host, base, MakeStroke(300, 300, 6, 2), Color32(0, 0, 0, 255));
     PaintViaSession(*bia.client, base, MakeStroke(520, 40, 3, 6), Color32(250, 200, 0, 255));
 
-    assert(WaitUntil([&]() { return ana.Settled() && bia.Settled(); }));
+    assert(WaitUntil([&]() { return ana.client->QueuedActions() == 0 && ana.Settled() && bia.Settled(); }));
     assert(WaitUntil([&]() { return SameDocument(host, ana) && SameDocument(host, bia); }));
     assert(doc->LayerCount() == layers_before + 1);            // a camada entrou uma vez só
     assert(ana.client->LocalPeerId() == ana_id && ana.reloads == 0 && ana.rejections == 0);
     assert(ana.client->QueuedActions() == 0);
-    // O traço de antes da queda foi mesmo desfeito: o ladrilho dele voltou ao que era.
+    // Só o último traço dela foi desfeito; o de antes da queda ficou.
     auto reference = MakeDocument();
     const int ref_base = reference->GetLayer(0)->Id();
+    PaintDirect(*reference, ref_base, MakeStroke(20, 20, 5, 3), Color32(220, 30, 30, 255));
     PaintDirect(*reference, ref_base, MakeStroke(60, 300, 5, 2), Color32(20, 160, 60, 255));
-    PaintDirect(*reference, ref_base, MakeStroke(300, 60, 2, 5), Color32(120, 0, 160, 255));
     PaintDirect(*reference, ref_base, MakeStroke(300, 300, 6, 2), Color32(0, 0, 0, 255));
     PaintDirect(*reference, ref_base, MakeStroke(520, 40, 3, 6), Color32(250, 200, 0, 255));
     reference->AddLayer("Da Ana", LayerType::Raster);

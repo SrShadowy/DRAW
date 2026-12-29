@@ -5,9 +5,12 @@
 // do mesmo gesto num passo só: o Ctrl+Z pede o desfazer de todos eles de uma vez. Só o lado de quem
 // fez o gesto agrupa; o protocolo não muda (cada UNDO_REQUEST continua apontando um seq).
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <map>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -53,16 +56,24 @@ public:
     // Há um último gesto e todos os commits dele já foram confirmados? Um gesto em várias camadas
     // chega commit a commit: desfazer com só parte deles confirmada tiraria meio gesto.
     [[nodiscard]] bool LastComplete() const noexcept {
-        if (units_.empty()) {
-            return false;
-        }
-        for (const auto& [client_ref, request] : ref_groups_) {
-            if (request.group == units_.back().group) {
-                return false;
-            }
-        }
-        return true;
+        return !units_.empty() && Settled(units_.back().group);
     }
+
+    // Nenhum pedido deste gesto espera resposta do Host.
+    [[nodiscard]] bool Settled(uint64_t group) const noexcept {
+        return std::none_of(ref_groups_.begin(), ref_groups_.end(),
+                            [group](const auto& entry) { return entry.second.group == group; });
+    }
+
+    // O gesto mais novo, confirmado ou ainda a caminho, fora os de `taken`. 0 = nenhum.
+    [[nodiscard]] uint64_t Newest(const std::deque<uint64_t>& taken) const {
+        uint64_t newest = 0;
+        for (const auto& [group, step] : StepsByGroup(taken)) {
+            newest = group;
+        }
+        return newest;
+    }
+    [[nodiscard]] bool HasNewerThan(uint64_t group) const { return Newest({}) > group; }
 
     // O pedido `client_ref` foi recusado: o commit dele não vem, e o gesto não espera por ele.
     void Forget(uint32_t client_ref) { ref_groups_.erase(client_ref); }
@@ -72,14 +83,24 @@ public:
         std::string name;
         int32_t layer_id = -1;   // -1 = não se sabe
     };
-    // Do mais antigo ao mais novo.
-    [[nodiscard]] std::vector<Step> Steps() const {
+    // Um gesto confirmado, por inteiro ou em parte.
+    struct Unit {
+        uint64_t group = 0;
+        std::vector<uint64_t> seqs;
+        Step step;
+    };
+    // Do mais antigo ao mais novo, com os que ainda esperam o Host, fora os de `taken`.
+    [[nodiscard]] std::vector<Step> Steps(const std::deque<uint64_t>& taken = {}) const {
         std::vector<Step> steps;
-        steps.reserve(units_.size());
-        for (const Unit& unit : units_) {
-            steps.push_back(unit.step);
+        for (auto& [group, step] : StepsByGroup(taken)) {
+            steps.push_back(std::move(step));
         }
         return steps;
+    }
+    [[nodiscard]] Step StepOf(uint64_t group) const {
+        const auto steps = StepsByGroup({});
+        const auto it = steps.find(group);
+        return it == steps.end() ? Step{} : it->second;
     }
     [[nodiscard]] Step LastStep() const { return units_.empty() ? Step{} : units_.back().step; }
 
@@ -93,6 +114,29 @@ public:
         return seqs;
     }
 
+    // Tira o gesto `group`, com os seqs na ordem de desfazer. Nada = não há commit dele.
+    std::optional<Unit> Take(uint64_t group) {
+        const auto it = std::find_if(units_.begin(), units_.end(),
+                                     [group](const Unit& unit) { return unit.group == group; });
+        if (it == units_.end()) {
+            return std::nullopt;
+        }
+        Unit unit = std::move(*it);
+        units_.erase(it);
+        std::reverse(unit.seqs.begin(), unit.seqs.end());
+        return unit;
+    }
+
+    // Devolve ao lugar dele na fila um commit tirado por Take.
+    void Restore(uint64_t group, uint64_t seq, const Step& step) {
+        auto it = std::find_if(units_.begin(), units_.end(),
+                               [group](const Unit& unit) { return unit.group >= group; });
+        if (it == units_.end() || it->group != group) {
+            it = units_.insert(it, Unit{group, {}, step});
+        }
+        it->seqs.insert(std::lower_bound(it->seqs.begin(), it->seqs.end(), seq), seq);
+    }
+
 private:
     static constexpr size_t kMaxUnits = 64;          // gestos desfazíveis guardados
     static constexpr size_t kMaxTaggedRefs = 1024;   // pedidos à espera do commit
@@ -102,11 +146,24 @@ private:
         std::string name;
         int32_t layer_id = -1;
     };
-    struct Unit {
-        uint64_t group = 0;
-        std::vector<uint64_t> seqs;
-        Step step;
-    };
+
+    // Os confirmados e os a caminho. O número do gesto cresce com a ordem em que foi feito.
+    [[nodiscard]] std::map<uint64_t, Step> StepsByGroup(const std::deque<uint64_t>& taken) const {
+        std::map<uint64_t, Step> steps;
+        for (const Unit& unit : units_) {
+            steps.emplace(unit.group, unit.step);
+        }
+        for (const auto& [client_ref, request] : ref_groups_) {
+            Step& step = steps.try_emplace(request.group, Step{{}, request.layer_id}).first->second;
+            if (step.name.empty()) {
+                step.name = request.name;
+            }
+        }
+        for (const uint64_t group : taken) {
+            steps.erase(group);
+        }
+        return steps;
+    }
 
     void Push(Request request, uint64_t seq) {
         const uint64_t group = request.group;
@@ -124,6 +181,13 @@ private:
     std::unordered_map<uint32_t, Request> ref_groups_;
     uint64_t next_group_ = 0;
     uint64_t last_tag_group_ = 0;
+};
+
+// Meus passos na sala, para o painel de histórico. `done`: do mais antigo ao mais novo. `undone`: o
+// último é o próximo a refazer.
+struct SessionHistory {
+    std::vector<CoopUndoUnits::Step> done;
+    std::vector<CoopUndoUnits::Step> undone;
 };
 
 } // namespace Draw::Coop
