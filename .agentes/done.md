@@ -3065,8 +3065,23 @@ compositor virtual, versões alternadas, duas rodadas de cada):
 | 5000 px, 100%, 12 | 25,6 e 25,3 ms | 3,9 e 3,6 ms | 14,9 e 15,7 → 16,0 e 15,4 ms |
 | 1500 px, 10%, 60 | 28,0 e 24,8 ms | 9,2 e 9,7 ms | 4,0 e 4,0 → 4,0 e 4,2 ms |
 
-O Wine usa o driver do Linux (Mesa): mede o DRAW compilado para Windows, não o driver da NVIDIA. **Falta medir em
-Windows de verdade e em NVIDIA.** Prova: `GpuStrokeLanding`
+O Wine usa o driver do Linux (Mesa): mede o DRAW compilado para Windows, não o driver da NVIDIA.
+
+**Windows 11 + RTX 5060 (log de uma pessoa que testa, 2026-12-29, 0.2.27):** 41 traços de 5000 px em folha 9999²,
+todos com a camada na placa e sem nenhum aviso ou erro. Nas palavras dela, só o primeiro travou.
+
+| | logs anteriores, mesmo modelo de placa | agora |
+|---|---|---|
+| ao soltar | 46 a 384 ms parados | pior passo de 5,5 a 19,9 ms |
+| primeiro traço, por carimbo (§3.23) | ~21 ms | 8,8 ms (os outros: 2 a 4 na maioria) |
+| preparo do primeiro traço | 372 ms | 74 ms |
+
+Depois de mais de 5 s sem pintar o preparo volta a ~45 ms (a devolução por ociosidade, §3.16); em sequência são
+~5 ms. Fechar o traço sem interrupção leva ~5 ms; quando a pessoa já encosta de novo, espera o que falta voltar.
+Num segundo log do mesmo dia (25 traços, compilação cruzada, Qt 6.12.1) essa espera chegou a 115 ms, depois de um
+traço de 1586 ladrilhos; o resto repetiu o primeiro log (pior passo de 17 ms).
+
+Prova: `GpuStrokeLanding`
 (documento idêntico ao de quem devolve a cada passo; desfazer, outra transação e outro traço logo ao soltar).
 
 ### P0 — Extrair `GpuContext` comum

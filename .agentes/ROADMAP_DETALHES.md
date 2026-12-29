@@ -117,9 +117,8 @@ testes) está em [`done.md`](done.md), "F25".
    Entregue: ver "F25" em [`done.md`](done.md), "Segunda versão".
 
 **O que falta** (limites conhecidos; a segunda versão foi testada à mão em 2026-12-24):
-- Na sala do Draw Coop a máscara vale desde 2026-12-22 (protocolo 11, ver [`done.md`](done.md)), mas
-  só foi conferida por teste em 127.0.0.1: falta uma sala entre duas máquinas, com a caneta e com
-  Windows de um dos lados.
+- Na sala do Draw Coop a máscara vale desde 2026-12-22 (protocolo 11, ver [`done.md`](done.md)) e
+  foi testada à mão em 2026-12-29: criar, pintar, conferir dos dois lados e desfazer.
 - Ctrl+T em uma camada só: a prévia aplica a máscara dela (2026-12-24), mas não a da pasta em volta.
 - Sem máscara em Linework (em pasta vale desde 2026-12-24, ver `done.md`).
 - Ao pintar na máscara não há forma automática (F26).
@@ -717,7 +716,7 @@ instalado; funciona no Linux e no Windows.
 
 ---
 
-## F64 — Placa de vídeo (GPU), em BETA [EM ANDAMENTO — vista direto na janela, pincéis pesados e camada residente entregues; testado à mão em 2026-12-24; faltam Windows e NVIDIA]
+## F64 — Placa de vídeo (GPU), em BETA [EM ANDAMENTO — vista direto na janela, pincéis pesados e camada residente entregues; testado à mão em 2026-12-24 e em Windows + NVIDIA em 2026-12-29]
 
 Objetivo do usuário: tela mais leve e pincel pesado mais rápido, como opção marcada BETA e desligada
 de fábrica (Preferências → Desempenho). Como funciona hoje: [`docs/GPU.md`](../docs/GPU.md).
@@ -748,10 +747,9 @@ de 1 a 4 px, sete vistas, nas duas placas AMD):
   da camada recusada que o traço seguinte tomava por pronta): `done.md`, §3.17.
 
 **Falta conferir:**
-- [ ] **Windows de verdade.** Os testes da placa passam no Wine (2026-12-24); falta uma máquina Windows.
 - [ ] **NVIDIA** com driver proprietário no Linux.
-- [ ] **Windows + NVIDIA, repetir o log** com a build nova: as travadas do Óleo Real gigante foram
-  atacadas (`done.md` §3.22 e §3.23), mas o ganho nessas placas não foi medido.
+- [x] **Windows + NVIDIA** (RTX 5060, 2026-12-29): pincel de 5000 px em folha 9999² sem travar, fora o
+  primeiro traço da sessão (`done.md` §3.29).
 - [ ] **Simetria e sala pela placa.** Hoje são recusadas. A cópia da camada na placa precisa saber
   quando o processador escreveu num ladrilho **durante** o traço: entre traços ela já sabe, pelo
   ladrilho dividido (`done.md` §3.24).
@@ -919,8 +917,9 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 
 ### Recursos e conferências
 
-- [ ] **Conferir no uso:** máscara numa sala entre duas máquinas (F25); convidado que cai enquanto recebe
-  o canvas, se sai da sala logo ou só depois de 2 minutos (F44).
+- [x] **Máscara na sala** (F25): criar, pintar, conferir dos dois lados e desfazer, testada à mão em 2026-12-29.
+- [x] **Convidado que cai enquanto recebe o canvas** (F44): testado à mão em 2026-12-29; desligando e ligando a
+  internet, ele reconecta. Quem não volta sai da sala em até 2 minutos (`kSnapshotTimeoutMs`).
 - [x] **F38** (grupos aninhados, entregue): sessão de coop com grupo dentro de grupo testada em
   2026-12-29. Pintar numa camada dentro de um grupo oculto
   continua permitido: as ferramentas olham só o olho da própria camada.

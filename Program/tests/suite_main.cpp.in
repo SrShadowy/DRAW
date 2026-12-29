@@ -3,31 +3,35 @@
 // `@SUITE@ <Nome>` chama só o main daquele teste (renomeado no CMake). Um conjunto
 // (draw_suite_group) é uma entrada do CTest que chama vários em sequência.
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 
 #include <filesystem>
-#include <system_error>
-
-#ifdef _WIN32
-#include <cstdlib>
 #include <string>
-#endif
+#include <system_error>
 
 namespace {
 
 using TestMain = int (*)(int, char**);
 
 // Cada teste começa sem estado deixado por outro. No Linux os testes de interface apontam HOME/XDG
-// para uma pasta temporária antes de criar o QApplication. No Windows o Qt acha a pasta de dados
+// para uma pasta temporária antes de criar o QApplication, ou usam o modo de teste do QStandardPaths,
+// que grava em ~/.qttest/share/<executável> e fica para o teste seguinte (uma tecla trocada nas
+// Preferências por um deles já derrubou outro). No Windows o Qt acha a pasta de dados
 // pelo sistema, não por variável de ambiente: todos os testes do executável dividiriam
 // %APPDATA%\<executável>, e o que um deixasse (layout, diário de sessão, autosave) mudaria o
 // seguinte, até travar num diálogo de recuperação. Aqui essas pastas são apagadas antes de cada
 // teste. São as do executável de TESTE (o nome dele, que começa com "test_"), nunca as do DRAW.
+std::string TestFolderName(const char* argv0) {
+    const std::string name = std::filesystem::path(argv0).stem().string();
+    return name.rfind("test_", 0) == 0 ? name : std::string();
+}
+
 #ifdef _WIN32
 void ResetAppDataForTest(const char* argv0) {
-    const std::string name = std::filesystem::path(argv0).stem().string();
-    if (name.rfind("test_", 0) != 0) {
+    const std::string name = TestFolderName(argv0);
+    if (name.empty()) {
         return;
     }
     for (const char* variable : {"APPDATA", "LOCALAPPDATA"}) {
@@ -41,7 +45,15 @@ void ResetAppDataForTest(const char* argv0) {
     }
 }
 #else
-void ResetAppDataForTest(const char*) {}
+void ResetAppDataForTest(const char* argv0) {
+    const std::string name = TestFolderName(argv0);
+    const char* home = std::getenv("HOME");
+    if (name.empty() || home == nullptr || *home == '\0') {
+        return;
+    }
+    std::error_code ignored;
+    std::filesystem::remove_all(std::filesystem::path(home) / ".qttest" / "share" / name, ignored);
+}
 #endif
 
 struct GroupMember {

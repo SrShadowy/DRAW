@@ -65,8 +65,8 @@ Conflito: funcional define *o quê*, arquitetura define *como*, roadmap define *
   (`GpuSurface` e `GpuResidentUi` só valem com `windows`). Rodar depois de mexer em
   caminhos de arquivo, threads, fontes/ícones ou estilo: é onde essas diferenças aparecem. No
   Windows `HOME`/`XDG` não isolam a pasta de dados: o despachante dos grupos apaga
-  `%APPDATA%\<executável de teste>` antes de cada teste, então um teste não herda o que o outro
-  deixou.
+  `%APPDATA%\<executável de teste>` antes de cada teste (no Linux, `~/.qttest/share/<executável de
+  teste>`), então um teste não herda o que o outro deixou.
 - **Alvos CMake**: `draw_engine` (motor, sem Qt) → `draw_net` → `draw_ui` (janela, widgets, temas,
   ferramentas, `resources/`) → `DRAW` (só `main.cpp` + CLI). `Program/CMakeLists.txt` é só o mapa
   (alvos e ligações); **fonte nova entra no `CMakeLists.txt` da própria pasta** de `src/` (`core/`,

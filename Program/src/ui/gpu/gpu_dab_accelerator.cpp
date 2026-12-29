@@ -144,6 +144,8 @@ bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& can
         return Refuse(UiText::tr("a placa recusou a memória do traço"));
     }
     s.tip_pull = 0;
+    // Para o log: lido aqui porque a camada residente solta o contexto, e sem ele a memória livre dá 0.
+    const uint64_t budget_bytes = s.session.GlContext()->MemoryBudgetBytes();
     // A camada residente é pedida por traço e só vale se a placa também aceitar mostrá-la.
     const Layer* wanted = std::exchange(s.resident_layer, nullptr);
     const bool resident = wanted != nullptr && s.session.BeginResident(canvas, *wanted);
@@ -155,7 +157,7 @@ bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& can
     LOG_DEBUG("GPU", "Traço na placa: folha {}x{}, pincel {:.0f} px{}, o DRAW segura {} MB de um teto de {} MB",
               canvas.Width(), canvas.Height(), params.size, resident ? ", camada na placa" : "",
               Gpu::Settings::TextureBytesInUse() / Gpu::kBytesPerMegabyte,
-              s.session.GlContext()->MemoryBudgetBytes() / Gpu::kBytesPerMegabyte);
+              budget_bytes / Gpu::kBytesPerMegabyte);
     return true;
 }
 

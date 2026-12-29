@@ -336,8 +336,8 @@ testada.
   “pincelada” e todo o código da placa mora em `ui/gpu/`.
 - **Superfície (F64b)**: ligar a opção só vale por inteiro ao reiniciar. Soltar o traço em 100% custa
   ~2 ms a mais que sem ela: os ladrilhos riscados são reenviados à placa (`done.md` §3.21).
-- **Plataforma**: Windows + NVIDIA visto só por logs de usuários (RTX 2060 SUPER e RTX 5060, `done.md` §3.22 e §3.23); placa integrada só pela suíte automática em 610M;
-  conferência a olho e NVIDIA proprietária pendentes. `settings.bin`/coop não mudam por causa da
+- **Plataforma**: Windows + NVIDIA visto só por logs de usuários (RTX 2060 SUPER e RTX 5060, `done.md` §3.22, §3.23 e §3.29); placa integrada só pela suíte automática em 610M;
+  NVIDIA proprietária no Linux pendente. `settings.bin`/coop não mudam por causa da
   GPU.
 - **Fila da placa**: o traço deixa no máximo dois blocos de ~16 Mpx por fazer (`gpu_work_queue`,
   `done.md` §3.26). Reinício do driver no meio do traço (contexto perdido) ainda não é tratado.
