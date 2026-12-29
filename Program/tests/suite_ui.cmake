@@ -95,6 +95,7 @@ draw_suite_member(test_suite_ui BrushUi BrushFavorites test_brush_favorites.cpp)
 # --- ColorUi ---
 # F28 — vista em preto e branco: so na apresentacao (I7), sem tocar no documento.
 draw_suite_member(test_suite_ui ColorUi ViewGrayscale test_view_grayscale.cpp)
+draw_suite_member(test_suite_ui HeadlessUi RightAngleView test_right_angle_view.cpp)
 # F30 — cores recentes e paleta extraida de imagem (settings.bin + amostras).
 draw_suite_member(test_suite_ui ColorUi ColorPalette test_color_palette.cpp)
 # F43 — formatos do seletor de cor (triângulo, esfera cromática, quadrado) e sliders debaixo da roda.

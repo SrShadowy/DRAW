@@ -148,6 +148,7 @@ void CanvasOverlayRenderer::PaintCanvasContent(QPainter& painter,
     const QRect full_rect(0, 0, static_cast<int>(viewport_size.width()),
                           static_cast<int>(viewport_size.height()));
     const QRect target = (dirty_rect.isValid() && !dirty_rect.isEmpty()) ? dirty_rect : full_rect;
+    if (PaintRightAngleView(painter, tile_cache, canvas, view_state, viewport_size, target)) return;
 
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);

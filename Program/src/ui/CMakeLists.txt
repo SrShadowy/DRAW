@@ -174,6 +174,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_cursor_region.cpp
     canvas/canvas_overlay_renderer.cpp
     canvas/canvas_content_painter.cpp
+    canvas/canvas_right_angle_view.cpp
     canvas/canvas_viewport_cache.cpp
     canvas/canvas_gpu_view.cpp
     canvas/canvas_gpu_state.cpp

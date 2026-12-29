@@ -175,6 +175,14 @@ void TestTheMenuTurnsTheView() {
     flip->click();
     assert(!flip->isChecked() && !widget->IsHorizontalFlipped());
 
+    // Com a vista girada, o botão Espelho desfaz o espelho feito pelo menu.
+    Pick(*widget, click, "Girar a Vista 90° Horário");
+    const double turned = widget->ViewportRotation();
+    Pick(*widget, click, "Espelhar a Vista na Horizontal");
+    flip->click();
+    assert(!flip->isChecked() && std::abs(widget->ViewportRotation() - turned) < 1e-6);
+    angle_reset->click();
+
     // O item do menu Visualização diz 90° e gira 90°.
     const Vec2 before = widget->MapScreenToCanvas(widget->ViewAnchor());
     for (int i = 0; i < 4; ++i) {
@@ -209,6 +217,16 @@ void TestSlicesEdgesAndCancel() {
     assert(menu->SliceAt(center) == RadialMenu::kNoSlice);
     assert(menu->SliceAt(center - QPointF(60, 0)) == RadialMenu::kNoSlice);
     ClickMenu(*menu, center);
+    assert(!QApplication::activePopupWidget());
+
+    // Clicar longe só fecha: o clique não é repassado ao canvas, que pintaria.
+    menu = OpenMenu(*widget, middle);
+    const QPointF far_away(-kEdgeDistancePx, -kEdgeDistancePx);
+    QMouseEvent outside(QEvent::MouseButtonPress, far_away, menu->mapToGlobal(far_away), Qt::LeftButton,
+                        Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(menu, &outside);
+    assert(menu->testAttribute(Qt::WA_NoMouseReplay));
+    QApplication::processEvents();
     assert(!QApplication::activePopupWidget());
 
     // Soltar sem ter apertado aqui (o botão que abriu o menu) não escolhe.

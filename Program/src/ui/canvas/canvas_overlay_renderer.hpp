@@ -74,6 +74,10 @@ public:
                                    const std::unordered_map<uint64_t, QImage>& tile_cache,
                                    const Canvas& canvas, const ViewState& view_state,
                                    QSizeF viewport_size, const QRect& dirty_rect);
+    // Vista espelhada ou em ângulo reto (canvas_right_angle_view.cpp). Falso = não é o caso dela.
+    static bool PaintRightAngleView(QPainter& painter, const std::unordered_map<uint64_t, QImage>& tile_cache,
+                                    const Canvas& canvas, const ViewState& view_state,
+                                    QSizeF viewport_size, const QRect& target);
     [[nodiscard]] static QColor WorkspaceColor();
 
     static void DrawBackground(QPainter& painter, const Canvas& canvas, const QImage& composite_image);

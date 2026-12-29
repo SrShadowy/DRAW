@@ -43,6 +43,7 @@ struct Scene {
     QSize window;
     double zoom;   // 0 = folha inteira na janela
     double tilt_deg;
+    bool flipped = false;
 };
 
 double Ms(Clock::time_point from, Clock::time_point to) {
@@ -80,7 +81,8 @@ ViewState ViewFor(const Scene& scene) {
     const double fit = std::min(scene.window.width() / static_cast<double>(kSheetW),
                                 scene.window.height() / static_cast<double>(kSheetH)) * kFitMargin;
     view.SetZoom(scene.zoom > 0.0 ? scene.zoom : fit);
-    view.rotation_rad = scene.tilt_deg * Draw::kPi / 180.0;
+    view.SetRotation(DegToRad(scene.tilt_deg));
+    view.flip_horizontal = scene.flipped;
     return view;
 }
 
@@ -161,6 +163,10 @@ int main(int argc, char** argv) {
         {"2560x1440 100%", QSize(2560, 1440), 1.0, 0.0},
         {"2560x1440 250%", QSize(2560, 1440), 2.5, 0.0},
         {"2560x1440 100% girada", QSize(2560, 1440), 1.0, kTiltDeg},
+        {"2560x1440 100% 90 graus", QSize(2560, 1440), 1.0, 90.0},
+        {"2560x1440 100% 180 graus", QSize(2560, 1440), 1.0, 180.0},
+        {"2560x1440 100% espelhada", QSize(2560, 1440), 1.0, 0.0, true},
+        {"2560x1440 inteira 90 graus", QSize(2560, 1440), 0.0, 90.0},
         {"3840x2160 100%", QSize(3840, 2160), 1.0, 0.0},
         {"3840x2160 100% girada", QSize(3840, 2160), 1.0, kTiltDeg},
     };

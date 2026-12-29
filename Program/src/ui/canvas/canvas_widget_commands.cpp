@@ -238,7 +238,7 @@ void CanvasWidget::SetRotationDegreesAt(float deg, QPointF screen_anchor) {
 }
 
 void CanvasWidget::ToggleFlip() {
-    ToggleFlipAt(ViewAnchor());
+    ReorientView(CanvasOrientation::FlipHorizontal, ViewAnchor());   // o mesmo espelho do menu do clique direito
 }
 
 void CanvasWidget::ToggleFlipAt(QPointF screen_anchor) {

@@ -82,6 +82,9 @@ QRect RadialMenu::WindowBounds(const QPoint& global_center) const {
         return screen_rect;
     }
     const QRect window_rect = parentWidget()->window()->geometry();
+    if (QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+        return window_rect;   // cruzar com a tela erraria com dois monitores
+    }
     const QRect shared = window_rect.intersected(screen_rect);
     return shared.isEmpty() ? window_rect : shared;
 }
@@ -273,6 +276,9 @@ void RadialMenu::mouseMoveEvent(QMouseEvent* event) {
 
 void RadialMenu::mousePressEvent(QMouseEvent* event) {
     if (!rect().contains(event->position().toPoint())) {
+        // Sem isto o Qt repassa o clique ao canvas e ele vira um ponto de tinta. O Qt apaga o atributo a
+        // cada evento de mouse: tem de ser aqui.
+        setAttribute(Qt::WA_NoMouseReplay);
         close();
         return;
     }
