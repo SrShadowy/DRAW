@@ -58,7 +58,7 @@ bool CanvasToolDispatcher::ApplyBucketToolFill(CanvasWidget& w, Vec2 c_pos) {
 }
 
 bool CanvasToolDispatcher::ApplyGradientToolFill(CanvasWidget& w) {
-    w.is_gradient_dragging_ = false;
+    w.gradient_.is_dragging = false;
     if (!w.canvas_) {
         return true;
     }
@@ -67,10 +67,10 @@ bool CanvasToolDispatcher::ApplyGradientToolFill(CanvasWidget& w) {
     std::unordered_map<uint64_t, TilePtr> old_tiles;
     RectI dirty = GradientTool::Apply(
         *w.canvas_,
-        w.gradient_start_,
-        w.gradient_end_,
-        ResolveGradient(w.gradient_, w.brush_engine_.ActiveColor(), w.secondary_color_),
-        w.gradient_type_,
+        w.gradient_.start,
+        w.gradient_.end,
+        ResolveGradient(w.gradient_.preset, w.brush_engine_.ActiveColor(), w.secondary_color_),
+        w.gradient_.type,
         &old_tiles);
 
     if (!dirty.IsEmpty()) {
@@ -195,9 +195,9 @@ bool CanvasToolDispatcher::DispatchToolPress(
         if (!w.CoopCanEditActive()) {
             return true;
         }
-        w.is_gradient_dragging_ = true;
-        w.gradient_start_ = c_pos;
-        w.gradient_end_ = c_pos;
+        w.gradient_.is_dragging = true;
+        w.gradient_.start = c_pos;
+        w.gradient_.end = c_pos;
         w.update();
         return true;
     }
@@ -247,8 +247,8 @@ bool CanvasToolDispatcher::DispatchToolMove(CanvasWidget& w, Vec2 c_pos, bool is
         return CanvasBucketHandler::Move(w, c_pos);
     }
 
-    if (w.active_tool_id_ == ToolId::Gradient && w.is_gradient_dragging_) {
-        w.gradient_end_ = c_pos;
+    if (w.active_tool_id_ == ToolId::Gradient && w.gradient_.is_dragging) {
+        w.gradient_.end = c_pos;
         w.update();
         return true;
     }
@@ -310,7 +310,7 @@ bool CanvasToolDispatcher::DispatchToolRelease(CanvasWidget& w, Vec2 c_pos) {
         return true;
     }
 
-    if (w.active_tool_id_ == ToolId::Gradient && w.is_gradient_dragging_) {
+    if (w.active_tool_id_ == ToolId::Gradient && w.gradient_.is_dragging) {
         return ApplyGradientToolFill(w);
     }
 

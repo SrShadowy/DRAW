@@ -229,7 +229,7 @@ bool CanvasStrokeHandler::EndWorkerStroke(CanvasWidget& w, Vec2 c_pos) {
             info.preview_points.clear();   // o traço não chegou a merecer silhueta
         }
     }
-    w.auto_shape_points_.clear();   // a prova não cobre a forma automática
+    w.auto_shape_.points.clear();   // a prova não cobre a forma automática
     w.has_last_stroke_point_ = true;
     w.last_stroke_point_ = c_pos;
     job->notice_timer.start();

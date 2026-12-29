@@ -20,7 +20,7 @@ bool OnSheet(const Canvas& canvas, const QPointF& canvas_pos) {
 } // namespace
 
 void CanvasEyedropperHandler::Begin(CanvasWidget& w, Vec2 canvas_pos) {
-    w.active_nav_mode_ = CanvasWidget::NavMode::Eyedropper;
+    w.nav_.mode = CanvasNavigationState::Mode::Eyedropper;
     w.eyedropper_.before = w.brush_engine_.ActiveColor();
     w.setCursor(Qt::CrossCursor);
     Drag(w, canvas_pos);
@@ -53,7 +53,7 @@ void CanvasEyedropperHandler::PointerLeft(CanvasWidget& w) {
 
 // Um clique aqui pegaria a cor? Mesma ordem do aperto (CanvasPointerHandler::ProcessPointerPress).
 bool CanvasEyedropperHandler::WouldPick(const CanvasWidget& w) {
-    if (!w.eyedropper_.pointer_inside || w.active_nav_mode_ != CanvasWidget::NavMode::None ||
+    if (!w.eyedropper_.pointer_inside || w.nav_.mode != CanvasNavigationState::Mode::None ||
         w.ModifierHeld(ModifierFunction::Pan) || w.is_mouse_drawing_ || CanvasStrokeHandler::StrokeOpen(w)) {
         return false;
     }
@@ -61,12 +61,12 @@ bool CanvasEyedropperHandler::WouldPick(const CanvasWidget& w) {
         return !w.transform_tool_.IsActive();
     }
     // Ctrl+Alt é o ajuste do pincel (F36c), não o conta-gotas.
-    return w.TempEyedropperHeld(Qt::NoModifier) && !(w.is_ctrl_held_ && w.is_alt_held_);
+    return w.TempEyedropperHeld(Qt::NoModifier) && !(w.held_keys_.ctrl && w.held_keys_.alt);
 }
 
 void CanvasEyedropperHandler::RefreshLoupe(CanvasWidget& w) {
     CanvasEyedropperState& state = w.eyedropper_;
-    const bool dragging = w.active_nav_mode_ == CanvasWidget::NavMode::Eyedropper;
+    const bool dragging = w.nav_.mode == CanvasNavigationState::Mode::Eyedropper;
     const auto canvas_point = [&w](const QPointF& screen) {
         const Vec2 p = w.MapScreenToCanvas(screen);
         return QPointF(p.x, p.y);

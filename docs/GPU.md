@@ -34,7 +34,7 @@ texturas com o nosso. Não há Vulkan nem `QGraphicsScene`.
 | **Donos automáticos de textura/FBO** | `ui/gpu/gpu_handles.hpp` (`Gpu::Texture`, `Gpu::Framebuffer`) |
 | **Preferências, estado, contadores, HUD** | `ui/gpu/gpu_status.{hpp,cpp}`; HUD em `ui/canvas/canvas_perf_monitor.cpp` |
 | **Escolha de placa** | `ui/gpu/gpu_devices.{hpp,cpp}`; página em `ui/preferences/gpu_preferences_page.{hpp,cpp}`; persistência `io/user_settings_gpu_io.*` |
-| **Vista pela placa** | `ui/canvas/canvas_gpu_view.{hpp,cpp}`, `canvas_gpu_state.{hpp,cpp}`, `gpu_tile_textures.{hpp,cpp}` |
+| **Vista pela placa** | `ui/canvas/canvas_gpu_view.{hpp,cpp}`, `canvas_gpu_state.{hpp,cpp}`, `canvas_gpu_resources.{hpp,cpp}`, `gpu_tile_textures.{hpp,cpp}` |
 | **Canvas como superfície da placa (F64b)** | `ui/canvas/canvas_gpu_surface.{hpp,cpp}` (as duas filhas), `canvas_surface_painter.cpp` (o que vai em cada uma), `ui/gpu/gpu_surface_target.hpp`; preparo antes do `QApplication` em `ui/gpu/gpu_surface_setup.{hpp,cpp}` |
 | **Sessão de camada (comum às ferramentas)** | `ui/gpu/gpu_layer_session.{hpp,cpp}` |
 | **Volta dos pixels aos ladrilhos** | `ui/gpu/gpu_tile_readback.{hpp,cpp}` (tudo, esperando); `gpu_tile_landing.{hpp,cpp}` (em blocos, sem esperar); ao soltar, `ui/canvas/canvas_stroke_landing.{hpp,cpp}` |

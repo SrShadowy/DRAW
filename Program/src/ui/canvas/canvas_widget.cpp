@@ -72,7 +72,7 @@ void CanvasWidget::SetCanvas(
     canvas_ = canvas;
     selection_tool_.Clear();
     crop_tool_.Clear();
-    is_gradient_dragging_ = false;
+    gradient_.is_dragging = false;
     if (history) {
         history_manager_ = history;
     } else if (history_manager_) {
@@ -121,10 +121,10 @@ void CanvasWidget::OnCatchUpTimer() {
 // Repete o último ponto cru com o timestamp avançado pelo tempo parado, pelo caminho normal de
 // entrada: a gravação e o coop recebem o ponto, então o replay continua reproduzível (I8).
 void CanvasWidget::InjectAirbrushInput() {
-    if (!brush_engine_.Params().airbrush || !last_stroke_input_clock_.isValid()) return;
-    const qint64 idle_ms = last_stroke_input_clock_.elapsed();
+    if (!brush_engine_.Params().airbrush || !stroke_input_.since_last.isValid()) return;
+    const qint64 idle_ms = stroke_input_.since_last.elapsed();
     if (idle_ms < kAirbrushIdleMs) return;
-    const StrokeInputSample sample = last_stroke_input_;
+    const StrokeInputSample sample = stroke_input_.last;
     ProcessStrokeInput(sample.screen_pos, sample.pressure, sample.tilt, sample.azimuth,
                        sample.timestamp + static_cast<double>(idle_ms));
 }
@@ -142,7 +142,7 @@ void CanvasWidget::SetActiveTool(ToolId id) noexcept {
     active_tool_id_ = id;
     crop_tool_.Clear();
     selection_tool_.Clear();
-    is_gradient_dragging_ = false;
+    gradient_.is_dragging = false;
     UpdateCursorShape();
     update();
 }
@@ -168,12 +168,12 @@ void CanvasWidget::focusOutEvent(QFocusEvent* ev) {
     CanvasPointerHandler::EndStrokeNow(*this);
     CanvasLiquifyHandler::EndGesture(*this);
     CanvasShapeHandler::Cancel(*this);
-    is_space_held_ = false;
-    is_shift_held_ = false;
-    is_ctrl_held_ = false;
-    is_alt_held_ = false;
-    is_panning_ = false;
-    active_nav_mode_ = NavMode::None;
+    held_keys_.space = false;
+    held_keys_.shift = false;
+    held_keys_.ctrl = false;
+    held_keys_.alt = false;
+    nav_.is_panning = false;
+    nav_.mode = CanvasNavigationState::Mode::None;
     UpdateCursorShape();
     QWidget::focusOutEvent(ev);
 }
@@ -233,13 +233,13 @@ bool CanvasWidget::ModifierHeld(ModifierFunction function, Qt::KeyboardModifiers
         case ModifierKey::None:
             return false;
         case ModifierKey::Shift:
-            return is_shift_held_ || (event_mods & Qt::ShiftModifier);
+            return held_keys_.shift || (event_mods & Qt::ShiftModifier);
         case ModifierKey::Ctrl:
-            return is_ctrl_held_ || (event_mods & Qt::ControlModifier);
+            return held_keys_.ctrl || (event_mods & Qt::ControlModifier);
         case ModifierKey::Alt:
-            return is_alt_held_ || (event_mods & Qt::AltModifier);
+            return held_keys_.alt || (event_mods & Qt::AltModifier);
         case ModifierKey::Space:
-            return is_space_held_;
+            return held_keys_.space;
     }
     return false;
 }
@@ -290,9 +290,9 @@ void CanvasWidget::tabletEvent(QTabletEvent* event) {
 
 void CanvasWidget::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::RightButton) {
-        context_click_pos_ = event->position().toPoint();
+        context_click_.pos = event->position().toPoint();
         // Clique nascido dentro de um traço ou vindo de cópia de caneta não vira menu no soltar.
-        context_click_cancelled_ =
+        context_click_.cancelled =
             brush_engine_.IsInStroke() || ShouldIgnoreMouse(*event, tablet_seen_);
     }
     CanvasPointerHandler::HandleMousePress(*this, event);
@@ -308,8 +308,8 @@ void CanvasWidget::contextMenuEvent(QContextMenuEvent* event) {
 void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     if (CanvasStrokeQueue::Defer(*this, event, CanvasStrokeHandler::PenInStroke(*this))) return;
     if ((event->buttons() & Qt::RightButton) &&
-        (event->position().toPoint() - context_click_pos_).manhattanLength() > kContextClickSlopPx) {
-        context_click_cancelled_ = true;   // arrastar com o direito não é clique
+        (event->position().toPoint() - context_click_.pos).manhattanLength() > kContextClickSlopPx) {
+        context_click_.cancelled = true;   // arrastar com o direito não é clique
     }
     CanvasPointerHandler::HandleMouseMove(*this, event);
 }
@@ -318,10 +318,10 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     if (CanvasStrokeQueue::Defer(*this, event, CanvasStrokeHandler::PenInStroke(*this))) return;
     // Botão direito solto sem arrastar = menu de contexto do canvas (a folha, não a vista). Com um
     // traço aberto o clique não abre menu: o botão direito também é o botão inferior da caneta.
-    const bool open_context_menu = event->button() == Qt::RightButton && !context_click_cancelled_ &&
+    const bool open_context_menu = event->button() == Qt::RightButton && !context_click_.cancelled &&
                                    !brush_engine_.IsInStroke() &&
                                    !ShouldIgnoreMouse(*event, tablet_seen_);
-    context_click_cancelled_ = false;
+    context_click_.cancelled = false;
     CanvasPointerHandler::HandleMouseRelease(*this, event);
     if (open_context_menu) {
         emit canvasContextMenuRequested(event->globalPosition().toPoint());

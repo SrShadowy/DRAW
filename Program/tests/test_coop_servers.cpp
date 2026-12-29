@@ -218,7 +218,11 @@ void TestProbe(const QString& folder) {
     CoopServerList list;
     list.Load(path);
     list.Add("Clube de ilustração", awake.Url());
-    list.Add("Servidor da Bia", nobody);
+    // Com o prazo de verdade (75 s), "não responde" vem de uma resposta de erro: no Wine o Qt nunca
+    // fica sabendo que a porta fechada recusou a conexão.
+    DrawTest::FakeRoomServer broken;
+    broken.broken = true;
+    list.Add("Servidor da Bia", broken.Url());
     const bool saved = list.Save();
     assert(saved);
     CoopServerDialog dialog(awake.Url(), nullptr, path);

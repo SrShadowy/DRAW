@@ -184,7 +184,7 @@ bool CanvasGuideHandler::HandleMove(CanvasWidget& w, Vec2 canvas_pos) {
     StrokeGuide& guide = state.guide;
     // shortcut: Shift fixo prende a régua em passos de 15° (a tabela de modificadoras da F48 não
     // tem essa função); rever junto com a tabela.
-    const bool step_angle = w.is_shift_held_;
+    const bool step_angle = w.held_keys_.shift;
 
     switch (state.drag) {
         case Drag::None:

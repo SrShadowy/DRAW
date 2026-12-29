@@ -45,8 +45,8 @@ QString ReadoutText(const BrushParams& params) {
 bool CanvasBrushDragHandler::HandlePress(CanvasWidget& w, const CanvasPointerEvent& ev) {
     // shortcut: Ctrl+Alt é fixo (a tabela de modificadoras da F48 guarda uma tecla por função);
     // rever se a tabela passar a aceitar combinações.
-    const bool ctrl = w.is_ctrl_held_ || (ev.modifiers & Qt::ControlModifier);
-    const bool alt = w.is_alt_held_ || (ev.modifiers & Qt::AltModifier);
+    const bool ctrl = w.held_keys_.ctrl || (ev.modifiers & Qt::ControlModifier);
+    const bool alt = w.held_keys_.alt || (ev.modifiers & Qt::AltModifier);
     if (!ctrl || !alt) {
         return false;
     }
@@ -58,16 +58,16 @@ bool CanvasBrushDragHandler::HandlePress(CanvasWidget& w, const CanvasPointerEve
     }
     const BrushParams& params = w.brush_engine_.Params();
     w.brush_drag_ = BrushDragState{params.size, params.density};
-    w.active_nav_mode_ = CanvasWidget::NavMode::BrushAdjust;
-    w.nav_start_pos_ = ev.screen_pt;
+    w.nav_.mode = CanvasNavigationState::Mode::BrushAdjust;
+    w.nav_.start_pos = ev.screen_pt;
     w.update();
     return true;
 }
 
 void CanvasBrushDragHandler::Drag(CanvasWidget& w, QPoint screen_pt) {
     const BrushDragSettings& directions = w.input_settings_.brush_drag;
-    const int up = BeyondDeadZone(w.nav_start_pos_.y() - screen_pt.y());
-    const int right = BeyondDeadZone(screen_pt.x() - w.nav_start_pos_.x());
+    const int up = BeyondDeadZone(w.nav_.start_pos.y() - screen_pt.y());
+    const int right = BeyondDeadZone(screen_pt.x() - w.nav_.start_pos.x());
     const int size_px = directions.down_grows_size ? -up : up;
     const int density_px = directions.left_raises_density ? -right : right;
 
@@ -79,8 +79,8 @@ void CanvasBrushDragHandler::Drag(CanvasWidget& w, QPoint screen_pt) {
 }
 
 Vec2 CanvasBrushDragHandler::RingCenter(const CanvasWidget& w) {
-    if (w.active_nav_mode_ == CanvasWidget::NavMode::BrushAdjust) {
-        return w.MapScreenToCanvas(w.nav_start_pos_);
+    if (w.nav_.mode == CanvasNavigationState::Mode::BrushAdjust) {
+        return w.MapScreenToCanvas(w.nav_.start_pos);
     }
     // Traço pesado com movimentos guardados: o anel fica na caneta, não no ponto já pintado.
     if (const std::optional<QPointF> live = CanvasStrokeQueue::LiveCursor(w)) {
@@ -90,7 +90,7 @@ Vec2 CanvasBrushDragHandler::RingCenter(const CanvasWidget& w) {
 }
 
 void CanvasBrushDragHandler::DrawReadout(QPainter& painter, const CanvasWidget& w) {
-    if (w.active_nav_mode_ != CanvasWidget::NavMode::BrushAdjust) {
+    if (w.nav_.mode != CanvasNavigationState::Mode::BrushAdjust) {
         return;
     }
     const BrushParams& params = w.brush_engine_.Params();
@@ -102,8 +102,8 @@ void CanvasBrushDragHandler::DrawReadout(QPainter& painter, const CanvasWidget& 
     const int ring_radius = static_cast<int>(std::ceil(params.size * 0.5 * w.ViewportZoom()));
     const int max_left = std::max(kReadoutEdgeMarginPx, w.width() - box.width() - kReadoutEdgeMarginPx);
     const int max_top = std::max(kReadoutEdgeMarginPx, w.height() - box.height() - kReadoutEdgeMarginPx);
-    box.moveLeft(std::clamp(w.nav_start_pos_.x() - box.width() / 2, kReadoutEdgeMarginPx, max_left));
-    box.moveTop(std::clamp(w.nav_start_pos_.y() + ring_radius + kReadoutGapPx, kReadoutEdgeMarginPx, max_top));
+    box.moveLeft(std::clamp(w.nav_.start_pos.x() - box.width() / 2, kReadoutEdgeMarginPx, max_left));
+    box.moveTop(std::clamp(w.nav_.start_pos.y() + ring_radius + kReadoutGapPx, kReadoutEdgeMarginPx, max_top));
 
     painter.save();
     painter.setPen(Qt::NoPen);

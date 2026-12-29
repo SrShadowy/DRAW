@@ -21,7 +21,7 @@ inline constexpr double kBrushDragPxPerSizeStep = 20.0;
 // Densidade por px de tela (fora da folga): 200 px percorrem a faixa inteira.
 inline constexpr double kBrushDragDensityPerPx = 0.005;
 
-// Valores do pincel quando o arraste começou (o ponto inicial é o `nav_start_pos_` do canvas).
+// Valores do pincel quando o arraste começou (o ponto inicial é o `nav_.start_pos` do canvas).
 struct BrushDragState {
     double start_size{};
     double start_density{};

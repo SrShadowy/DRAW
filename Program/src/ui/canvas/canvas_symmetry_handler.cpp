@@ -247,7 +247,7 @@ bool CanvasSymmetryHandler::HandleMove(CanvasWidget& w, Vec2 canvas_pos) {
     settings.axis_angle_rad = std::atan2(toward.y, toward.x);
     // shortcut: Shift fixo prende o ângulo em passos de 15° (a tabela de modificadoras da F48 não
     // tem essa função); rever junto com a tabela.
-    if (w.is_shift_held_) {
+    if (w.held_keys_.shift) {
         const double step = DegToRad(kAxisAngleStepDeg);
         settings.axis_angle_rad = std::round(settings.axis_angle_rad / step) * step;
     }

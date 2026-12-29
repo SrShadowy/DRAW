@@ -118,6 +118,8 @@ target_sources(draw_ui PRIVATE
     brush/brush_palette_preview.cpp
     brush/brush_palette_lists.cpp
     brush/brush_palette_restore.cpp
+    brush/brush_palette_import.cpp
+    brush/brush_palette_menu.cpp
     brush/brush_palette_drag.cpp
     brush/brush_export.cpp
     brush/assets_pack_ui.cpp
@@ -165,6 +167,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_snapshot_view.cpp
     canvas/canvas_widget.cpp
     canvas/canvas_widget_commands.cpp
+    canvas/canvas_widget_view.cpp
     canvas/canvas_widget_coop.cpp
     canvas/canvas_stroke_handler.cpp
     canvas/canvas_stroke_landing.cpp
@@ -180,6 +183,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_viewport_cache.cpp
     canvas/canvas_gpu_view.cpp
     canvas/canvas_gpu_state.cpp
+    canvas/canvas_gpu_resources.cpp
     canvas/canvas_gpu_surface.cpp
     canvas/canvas_surface_painter.cpp
     canvas/canvas_gpu_surface.hpp
@@ -267,6 +271,7 @@ target_sources(draw_ui PRIVATE
     layers/layer_selection_state.cpp
     layers/layer_clipboard.cpp
     layers/layer_panel_widget.cpp
+    layers/layer_panel_commands.cpp
     layers/layer_panel_history.cpp
     layers/layer_panel_toolbar.cpp
     layers/layer_panel_coop.cpp

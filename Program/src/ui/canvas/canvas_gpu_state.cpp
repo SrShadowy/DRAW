@@ -1,5 +1,5 @@
 #include "canvas_gpu_state.hpp"
-#include "gpu_tile_textures.hpp"
+#include "canvas_gpu_resources.hpp"
 #include "tile_reduction.hpp"
 #include "../gpu/gpu_status.hpp"
 #include "canvas_overlay_renderer.hpp"
@@ -12,7 +12,6 @@
 
 #if QT_CONFIG(opengl)
 #include "../gpu/gpu_context.hpp"
-#include "../gpu/gpu_handles.hpp"
 #include "../common/ui_text.hpp"
 #include <QMatrix4x4>
 #include <algorithm>
@@ -22,189 +21,25 @@ namespace Draw {
 
 namespace {
 
-const char* const kVertexShader =
-    "#version 330 core\n"
-    "layout(location = 0) in vec2 corner;\n"
-    "uniform mat4 transform;\n"
-    "uniform vec2 origin;\n"
-    "uniform vec2 extent;\n"
-    "uniform float tile_size;\n"
-    "out vec2 uv;\n"
-    "void main() {\n"
-    "    uv = corner * extent / tile_size;\n"
-    "    gl_Position = transform * vec4(origin + corner * extent, 0, 1);\n"
-    "}\n";
-
-const char* const kFragmentShader =
-    "#version 330 core\n"
-    "uniform sampler2D tile;\n"
-    "uniform vec4 flat_color;\n"
-    "uniform bool use_flat;\n"
-    "in vec2 uv;\n"
-    "out vec4 color;\n"
-    "void main() { color = use_flat ? flat_color : texture(tile, uv); }\n";
-
 [[nodiscard]] bool IsTileImage(const QImage& image) {
     return image.format() == QImage::Format_ARGB32_Premultiplied && image.width() == Tile::SIZE &&
            image.height() == Tile::SIZE;
 }
 
-// Para onde a vista vai: uma imagem na memória (a placa desenha num alvo próprio e o trecho volta) ou
-// a superfície da janela.
-struct Destination {
-    QImage* image = nullptr;
-    const Gpu::SurfaceTarget* surface = nullptr;
-    QSize physical_size;   // a vista inteira
-    QRect region;          // o trecho desenhado, com a linha 0 em cima
-};
+} // namespace
 
-// Programa e texturas da vista, um só para o processo (as janelas de canvas dividem).
-class GpuState {
-public:
-    GpuState() = default;
-    ~GpuState();
-    GpuState(const GpuState&) = delete;
-    GpuState& operator=(const GpuState&) = delete;
-
-    [[nodiscard]] bool Render(const Destination& to, const CanvasGpuView::TileCache& tiles, const Canvas& canvas,
-                              const ViewState& view, QSize logical_size, const QTransform& sheet_to_window);
-
-private:
-    [[nodiscard]] bool EnsureReady();
-    [[nodiscard]] bool EnsureTarget(QSize physical_size);
-    [[nodiscard]] bool BindSurface(const Gpu::SurfaceTarget& surface);
-    // A vista fica no processador: registra o motivo e devolve false (o que Render devolve).
-    [[nodiscard]] static bool Refuse(const QString& reason);
-    // Memória de vídeo que a vista segura agora: ladrilhos (com os níveis reduzidos) e o alvo.
-    void ReportTextureBytes() const;
-    void DrawQuad(float x, float y, float width, float height);
-
-    Gpu::Context* context_ = nullptr;
-    QOpenGLExtraFunctions* gl_ = nullptr;
-    bool tried_ = false;
-    bool ready_ = false;
-    GLuint program_ = 0;
-    Gpu::Framebuffer framebuffer_;
-    Gpu::Texture target_texture_;
-    QSize target_size_;
-    Gpu::Framebuffer surface_framebuffer_;
-    uint64_t surface_generation_ = 0;   // a superfície que está presa ao quadro acima
-    QSize surface_size_;
-    GLint transform_at_ = -1;
-    GLint origin_at_ = -1;
-    GLint extent_at_ = -1;
-    GLint flat_color_at_ = -1;
-    GLint use_flat_at_ = -1;
-    GpuTileTextures tiles_;
-};
-
-GpuState::~GpuState() {
-    if (ready_ && context_ && context_->MakeCurrent()) {
-        tiles_.DropAll();
-        target_texture_.Reset();
-        framebuffer_.Reset();
-        surface_framebuffer_.Reset();
-        gl_->glDeleteProgram(program_);
-        context_->DoneCurrent();
-    }
-}
-
-bool GpuState::EnsureReady() {
-    if (tried_) {
-        return ready_ && context_->MakeCurrent();
-    }
-    tried_ = true;
-    context_ = Gpu::Context::Shared();
-    if (!context_ || !context_->MakeCurrent()) {
-        return false;
-    }
-    gl_ = context_->Gl();
-    tiles_.Attach(gl_);
-    program_ = context_->BuildProgram(kVertexShader, kFragmentShader);
-    if (program_ == 0) {
-        context_->DoneCurrent();
-        return false;
-    }
-    transform_at_ = gl_->glGetUniformLocation(program_, "transform");
-    origin_at_ = gl_->glGetUniformLocation(program_, "origin");
-    extent_at_ = gl_->glGetUniformLocation(program_, "extent");
-    flat_color_at_ = gl_->glGetUniformLocation(program_, "flat_color");
-    use_flat_at_ = gl_->glGetUniformLocation(program_, "use_flat");
-    gl_->glUseProgram(program_);
-    gl_->glUniform1i(gl_->glGetUniformLocation(program_, "tile"), 0);
-    gl_->glUniform1f(gl_->glGetUniformLocation(program_, "tile_size"), static_cast<float>(Tile::SIZE));
-    GLuint framebuffer = 0;
-    gl_->glGenFramebuffers(1, &framebuffer);
-    framebuffer_.Reset(gl_, framebuffer);
-    ready_ = true;
-    return true;
-}
-
-bool GpuState::EnsureTarget(QSize physical_size) {
-    gl_->glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_.Id());
-    if (physical_size == target_size_) {
-        return true;
-    }
-    if (!target_texture_) {
-        target_texture_.Reset(gl_, context_->MakeTexture(GL_RGBA8, physical_size.width(), physical_size.height(),
-                                                         GL_BGRA, GL_UNSIGNED_BYTE, nullptr, false));
-    } else {
-        gl_->glBindTexture(GL_TEXTURE_2D, target_texture_.Id());
-        gl_->glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, physical_size.width(), physical_size.height(), 0,
-                          GL_BGRA, GL_UNSIGNED_BYTE, nullptr);
-    }
-    gl_->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_texture_.Id(), 0);
-    if (gl_->glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        target_size_ = QSize();
-        return false;
-    }
-    target_size_ = physical_size;
-    return true;
-}
-
-bool GpuState::BindSurface(const Gpu::SurfaceTarget& surface) {
-    if (!surface_framebuffer_) {
-        GLuint framebuffer = 0;
-        gl_->glGenFramebuffers(1, &framebuffer);
-        surface_framebuffer_.Reset(gl_, framebuffer);
-    }
-    gl_->glBindFramebuffer(GL_FRAMEBUFFER, surface_framebuffer_.Id());
-    if (surface.generation == surface_generation_) {
-        return true;
-    }
-    gl_->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, surface.texture, 0);
-    const bool complete = gl_->glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-    surface_generation_ = complete ? surface.generation : uint64_t{};
-    surface_size_ = complete ? surface.size : QSize();
-    if (target_texture_) {
-        // A vista não volta mais para a memória: o alvo de leitura não precisa ficar na placa.
-        target_texture_.Reset();
-        target_size_ = QSize();
-    }
-    return complete;
-}
-
-bool GpuState::Refuse(const QString& reason) {
+bool CanvasGpuState::Refuse(const QString& reason) {
     Gpu::Settings::SetViewStatus(Gpu::Backend::Cpu, reason);
     return false;
 }
 
-void GpuState::ReportTextureBytes() const {
-    const auto bytes_of = [](QSize size) {
-        return static_cast<uint64_t>(size.width()) * static_cast<uint64_t>(size.height()) * Gpu::kBytesPerPixel;
-    };
-    const uint64_t targets = (target_size_.isValid() ? bytes_of(target_size_) : 0) +
-                             (surface_size_.isValid() ? bytes_of(surface_size_) : 0);
-    Gpu::Settings::SetTextureBytes(Gpu::Front::View, tiles_.Bytes() + targets);
-}
-
-void GpuState::DrawQuad(float x, float y, float width, float height) {
+void CanvasGpuState::DrawQuad(float x, float y, float width, float height) {
     gl_->glUniform2f(origin_at_, x, y);
     gl_->glUniform2f(extent_at_, width, height);
     context_->DrawUnitQuad();
 }
 
-bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& tiles, const Canvas& canvas,
+bool CanvasGpuState::Render(const GpuViewDestination& to, const CanvasGpuView::TileCache& tiles, const Canvas& canvas,
                       const ViewState& view, QSize logical_size, const QTransform& sheet_to_window) {
     const QSize physical_size = to.physical_size;
     if (to.image && (to.image->format() != QImage::Format_ARGB32_Premultiplied ||
@@ -346,13 +181,15 @@ bool GpuState::Render(const Destination& to, const CanvasGpuView::TileCache& til
     return drew_all || Refuse(UiText::tr("ladrilho composto em formato inesperado"));
 }
 
-GpuState* State() {
-    static GpuState* state = nullptr;
+namespace {
+
+CanvasGpuState* State() {
+    static CanvasGpuState* state = nullptr;
     if (!state && QCoreApplication::instance()) {
         // As rotinas de saída rodam da última registrada para a primeira. O contexto registra a dele
         // ao nascer: pedido aqui, antes, ele ainda existe quando a vista devolve as texturas.
         (void)Gpu::Context::Shared();
-        state = new GpuState();
+        state = new CanvasGpuState();
         qAddPostRoutine([]() {
             delete state;
             state = nullptr;
@@ -361,22 +198,21 @@ GpuState* State() {
     return state;
 }
 
-
 } // namespace
 
 bool RenderViewWithGpu(QImage& image, QSize physical_size, QPoint read_origin,
                        const CanvasGpuView::TileCache& tiles, const Canvas& canvas, const ViewState& view,
                        QSize logical_size, const QTransform& sheet_to_window) {
-    GpuState* state = State();
-    const Destination to{&image, nullptr, physical_size, QRect(read_origin, image.size())};
+    CanvasGpuState* state = State();
+    const GpuViewDestination to{&image, nullptr, physical_size, QRect(read_origin, image.size())};
     return state && state->Render(to, tiles, canvas, view, logical_size, sheet_to_window);
 }
 
 bool RenderViewOnSurface(const Gpu::SurfaceTarget& surface, const QRect& physical,
                          const CanvasGpuView::TileCache& tiles, const Canvas& canvas, const ViewState& view,
                          QSize logical_size, const QTransform& sheet_to_window) {
-    GpuState* state = State();
-    const Destination to{nullptr, &surface, surface.size, physical};
+    CanvasGpuState* state = State();
+    const GpuViewDestination to{nullptr, &surface, surface.size, physical};
     return state && state->Render(to, tiles, canvas, view, logical_size, sheet_to_window);
 }
 

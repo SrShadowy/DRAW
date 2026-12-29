@@ -4,6 +4,7 @@
 #include "../src/ui/common/radial_menu.hpp"
 #include "../src/ui/main_window/startmain.h"
 #include "../src/ui/tool_panels/tool_panel_widget.hpp"
+#include "app_font.hpp"
 #include <QAction>
 #include <QApplication>
 #include <QKeyEvent>
@@ -365,6 +366,7 @@ int main(int argc, char** argv) {
     qputenv("XDG_DATA_HOME", temp_home.path().toUtf8());
     qputenv("XDG_CONFIG_HOME", temp_home.path().toUtf8());
     QApplication app(argc, argv);
+    DrawTest::UseAppFont();   // o lado do arco depende da largura dos nomes
     TestTheMenuTurnsTheView();
     TestSlicesEdgesAndCancel();
     TestTurnsToWhereThereIsCanvas();

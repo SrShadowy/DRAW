@@ -1,11 +1,13 @@
 #pragma once
 
+#include "../../brush/stroke_auto_shape.hpp"
 #include "../../brush/stroke_point.hpp"
 #include "../../core/tiles/tile.hpp"
 #include <QTimer>
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
+#include <vector>
 
 namespace Draw {
 
@@ -20,6 +22,12 @@ struct AutoShapeHint {
     Vec2 anchor{0, 0};
     int phase = 0;          // 0 = nada mostrado, 1 = identificando, 2 = forma (ou nenhuma) mostrada
     bool connected = false;
+};
+
+struct CanvasAutoShapeState {
+    AutoShapeSettings settings;
+    std::vector<StrokePoint> points;   // do traço em andamento
+    AutoShapeHint hint;                // o aviso enquanto a caneta segura
 };
 
 // F26 — forma automática no canvas. O traço livre termina e entra no histórico (e no coop) como

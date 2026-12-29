@@ -18,23 +18,23 @@ constexpr double kMinZoomChangeEpsilon = 1e-6;
 } // namespace
 
 bool CanvasNavigationHandler::HandlePress(CanvasWidget& w, QPoint pos, bool drag_zoom, bool drag_rotate, bool pan) {
-    if (!pan && w.active_nav_mode_ == CanvasWidget::NavMode::None) {
+    if (!pan && w.nav_.mode == CanvasNavigationState::Mode::None) {
         return false;
     }
     if (drag_zoom) {
-        w.active_nav_mode_ = CanvasWidget::NavMode::Zoom;
-        w.nav_start_pos_ = pos;
-        w.nav_start_val_ = w.ViewportZoom();
-        w.nav_start_pan_ = w.ViewportPan();
+        w.nav_.mode = CanvasNavigationState::Mode::Zoom;
+        w.nav_.start_pos = pos;
+        w.nav_.start_value = w.ViewportZoom();
+        w.nav_.start_pan = w.ViewportPan();
         w.setCursor(Qt::SizeVerCursor);
     } else if (drag_rotate) {
-        w.active_nav_mode_ = CanvasWidget::NavMode::Rotate;
-        w.nav_start_pos_ = pos;
-        w.nav_start_val_ = w.ViewportRotation();
+        w.nav_.mode = CanvasNavigationState::Mode::Rotate;
+        w.nav_.start_pos = pos;
+        w.nav_.start_value = w.ViewportRotation();
         w.setCursor(Qt::PointingHandCursor);
     } else {
-        w.active_nav_mode_ = CanvasWidget::NavMode::Pan;
-        w.last_pan_pos_ = pos;
+        w.nav_.mode = CanvasNavigationState::Mode::Pan;
+        w.nav_.last_pan_pos = pos;
         w.setCursor(Qt::ClosedHandCursor);
     }
     CanvasEyedropperHandler::RefreshLoupe(w);   // some enquanto a vista anda; volta ao soltar
@@ -42,41 +42,41 @@ bool CanvasNavigationHandler::HandlePress(CanvasWidget& w, QPoint pos, bool drag
 }
 
 bool CanvasNavigationHandler::HandleMove(CanvasWidget& w, QPoint pos, Vec2 c_pos) {
-    if (w.active_nav_mode_ == CanvasWidget::NavMode::None) {
+    if (w.nav_.mode == CanvasNavigationState::Mode::None) {
         return false;
     }
-    if (w.active_nav_mode_ == CanvasWidget::NavMode::Pan) {
-        QPoint delta = pos - w.last_pan_pos_;
-        w.last_pan_pos_ = pos;
+    if (w.nav_.mode == CanvasNavigationState::Mode::Pan) {
+        QPoint delta = pos - w.nav_.last_pan_pos;
+        w.nav_.last_pan_pos = pos;
         Vec2 pan = w.ViewportPan();
         w.SetViewportPan(Vec2(pan.x + delta.x(), pan.y + delta.y()));
         w.ClampPan();
         w.NotifyViewportChanged();
-    } else if (w.active_nav_mode_ == CanvasWidget::NavMode::Zoom) {
-        int delta = (w.nav_start_pos_.y() - pos.y()) + (pos.x() - w.nav_start_pos_.x());
+    } else if (w.nav_.mode == CanvasNavigationState::Mode::Zoom) {
+        int delta = (w.nav_.start_pos.y() - pos.y()) + (pos.x() - w.nav_.start_pos.x());
         double target_zoom = std::clamp(
-            static_cast<double>(w.nav_start_val_ * std::pow(kDragZoomSensitivity, delta)),
+            static_cast<double>(w.nav_.start_value * std::pow(kDragZoomSensitivity, delta)),
             ViewState::kMinZoom,
             ViewState::kMaxZoom);
 
         Vec2 sc(w.width() * 0.5, w.height() * 0.5);
-        Vec2 v(w.nav_start_pos_.x() - sc.x, w.nav_start_pos_.y() - sc.y);
-        double ratio = target_zoom / w.nav_start_val_;
-        Vec2 p = v - ratio * (v - w.nav_start_pan_);
+        Vec2 v(w.nav_.start_pos.x() - sc.x, w.nav_.start_pos.y() - sc.y);
+        double ratio = target_zoom / w.nav_.start_value;
+        Vec2 p = v - ratio * (v - w.nav_.start_pan);
 
         w.SetViewportZoom(target_zoom);
         w.SetViewportPan(p);
         w.ClampPan();
         w.NotifyViewportChanged();
 
-    } else if (w.active_nav_mode_ == CanvasWidget::NavMode::Rotate) {
+    } else if (w.nav_.mode == CanvasNavigationState::Mode::Rotate) {
         QPointF ctr(w.width() * 0.5, w.height() * 0.5);
-        double a0 = std::atan2(w.nav_start_pos_.y() - ctr.y(), w.nav_start_pos_.x() - ctr.x());
+        double a0 = std::atan2(w.nav_.start_pos.y() - ctr.y(), w.nav_.start_pos.x() - ctr.x());
         double a1 = std::atan2(pos.y() - ctr.y(), pos.x() - ctr.x());
-        w.SetRotationDegrees(static_cast<float>(RadToDeg(w.nav_start_val_ + (a1 - a0))));
-    } else if (w.active_nav_mode_ == CanvasWidget::NavMode::Eyedropper) {
+        w.SetRotationDegrees(static_cast<float>(RadToDeg(w.nav_.start_value + (a1 - a0))));
+    } else if (w.nav_.mode == CanvasNavigationState::Mode::Eyedropper) {
         CanvasEyedropperHandler::Drag(w, c_pos);
-    } else if (w.active_nav_mode_ == CanvasWidget::NavMode::BrushAdjust) {
+    } else if (w.nav_.mode == CanvasNavigationState::Mode::BrushAdjust) {
         CanvasBrushDragHandler::Drag(w, pos);
     }
     w.update();
@@ -84,16 +84,16 @@ bool CanvasNavigationHandler::HandleMove(CanvasWidget& w, QPoint pos, Vec2 c_pos
 }
 
 bool CanvasNavigationHandler::HandleRelease(CanvasWidget& w) {
-    if (w.active_nav_mode_ == CanvasWidget::NavMode::None) {
+    if (w.nav_.mode == CanvasNavigationState::Mode::None) {
         return false;
     }
-    if (w.active_nav_mode_ == CanvasWidget::NavMode::Eyedropper) {
+    if (w.nav_.mode == CanvasNavigationState::Mode::Eyedropper) {
         CanvasEyedropperHandler::End(w);
     }
-    if (w.active_nav_mode_ == CanvasWidget::NavMode::BrushAdjust) {
+    if (w.nav_.mode == CanvasNavigationState::Mode::BrushAdjust) {
         w.update();   // F36c: o indicador some e o anel volta para o cursor
     }
-    w.active_nav_mode_ = CanvasWidget::NavMode::None;
+    w.nav_.mode = CanvasNavigationState::Mode::None;
     w.UpdateCursorShape();
     return true;
 }
@@ -179,15 +179,15 @@ void CanvasNavigationHandler::UpdateCursorShape(CanvasWidget& w) {
         return;
     }
 
-    if (w.active_nav_mode_ == CanvasWidget::NavMode::Pan || w.is_panning_) {
+    if (w.nav_.mode == CanvasNavigationState::Mode::Pan || w.nav_.is_panning) {
         w.setCursor(Qt::ClosedHandCursor);
         return;
     }
-    if (w.active_nav_mode_ == CanvasWidget::NavMode::Zoom) {
+    if (w.nav_.mode == CanvasNavigationState::Mode::Zoom) {
         w.setCursor(Qt::SizeVerCursor);
         return;
     }
-    if (w.active_nav_mode_ == CanvasWidget::NavMode::Rotate) {
+    if (w.nav_.mode == CanvasNavigationState::Mode::Rotate) {
         w.setCursor(Qt::PointingHandCursor);
         return;
     }

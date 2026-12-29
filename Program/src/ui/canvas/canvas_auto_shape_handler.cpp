@@ -117,20 +117,20 @@ void DrawShapeStroke(CanvasWidget& w, BrushEngine& engine, Canvas& canvas, const
 
 void CanvasAutoShapeHandler::RecordPoint(CanvasWidget& w, const StrokePoint& point, bool first) {
     if (first) {
-        w.auto_shape_points_.clear();
+        w.auto_shape_.points.clear();
     }
-    if (!w.auto_shape_.enabled) {
+    if (!w.auto_shape_.settings.enabled) {
         return;
     }
-    w.auto_shape_points_.push_back(point);
+    w.auto_shape_.points.push_back(point);
     const double radius = kHoldRadiusScreenPx / w.ViewportZoom();
-    if (first || (point.pos - w.auto_shape_hint_.anchor).Length() > radius) {
+    if (first || (point.pos - w.auto_shape_.hint.anchor).Length() > radius) {
         RestartHint(w, point.pos);   // andou: a contagem do aviso recomeça
     }
 }
 
 void CanvasAutoShapeHandler::RestartHint(CanvasWidget& w, Vec2 anchor) {
-    AutoShapeHint& hint = w.auto_shape_hint_;
+    AutoShapeHint& hint = w.auto_shape_.hint;
     if (!hint.connected) {
         hint.timer.setSingleShot(true);
         QObject::connect(&hint.timer, &QTimer::timeout, &w, [&w]() { OnHintTimer(w); });
@@ -140,12 +140,12 @@ void CanvasAutoShapeHandler::RestartHint(CanvasWidget& w, Vec2 anchor) {
         HideHint(w);
     }
     hint.anchor = anchor;
-    hint.timer.start(w.auto_shape_.hold_ms / 2);
+    hint.timer.start(w.auto_shape_.settings.hold_ms / 2);
 }
 
 void CanvasAutoShapeHandler::OnHintTimer(CanvasWidget& w) {
-    AutoShapeHint& hint = w.auto_shape_hint_;
-    if (!w.brush_engine_.IsInStroke() || !w.auto_shape_.enabled) {
+    AutoShapeHint& hint = w.auto_shape_.hint;
+    if (!w.brush_engine_.IsInStroke() || !w.auto_shape_.settings.enabled) {
         HideHint(w);
         return;
     }
@@ -155,12 +155,12 @@ void CanvasAutoShapeHandler::OnHintTimer(CanvasWidget& w) {
             overlay->ShowBusy(UiText::tr("Identificando forma..."), BusySource::AutoShape);
         }
         hint.phase = 1;
-        hint.timer.start(w.auto_shape_.hold_ms - w.auto_shape_.hold_ms / 2);
+        hint.timer.start(w.auto_shape_.settings.hold_ms - w.auto_shape_.settings.hold_ms / 2);
         return;
     }
     const double radius = kHoldRadiusScreenPx / w.ViewportZoom();
-    const HeldTail tail = FindHeldTail(w.auto_shape_points_, 0, radius);
-    const AutoShape shape = RecognizeAutoShape(PathBeforeTail(w.auto_shape_points_, tail.begin));
+    const HeldTail tail = FindHeldTail(w.auto_shape_.points, 0, radius);
+    const AutoShape shape = RecognizeAutoShape(PathBeforeTail(w.auto_shape_.points, tail.begin));
     if (overlay) {
         if (shape.kind == AutoShapeKind::None) {
             overlay->ShowNotice(UiText::tr("Nenhuma forma reconhecida"), BusyTone::Warning, 0,
@@ -174,7 +174,7 @@ void CanvasAutoShapeHandler::OnHintTimer(CanvasWidget& w) {
 }
 
 void CanvasAutoShapeHandler::HideHint(CanvasWidget& w) {
-    AutoShapeHint& hint = w.auto_shape_hint_;
+    AutoShapeHint& hint = w.auto_shape_.hint;
     hint.timer.stop();
     if (hint.phase != 0) {
         if (CanvasBusyOverlay* overlay = w.BusyOverlay()) {
@@ -185,7 +185,7 @@ void CanvasAutoShapeHandler::HideHint(CanvasWidget& w) {
 }
 
 CanvasAutoShapeHandler::OldTiles CanvasAutoShapeHandler::CaptureFreehandOldTiles(const CanvasWidget& w) {
-    if (!w.auto_shape_.enabled) {
+    if (!w.auto_shape_.settings.enabled) {
         return {};
     }
     return w.brush_engine_.StrokeOldTiles();
@@ -193,14 +193,14 @@ CanvasAutoShapeHandler::OldTiles CanvasAutoShapeHandler::CaptureFreehandOldTiles
 
 bool CanvasAutoShapeHandler::TryApply(CanvasWidget& w, double release_ms, const OldTiles& freehand_old) {
     HideHint(w);
-    std::vector<StrokePoint> points = std::move(w.auto_shape_points_);
-    w.auto_shape_points_.clear();
+    std::vector<StrokePoint> points = std::move(w.auto_shape_.points);
+    w.auto_shape_.points.clear();
     Layer* layer = w.canvas_ ? w.canvas_->ActiveLayer() : nullptr;
-    if (!w.auto_shape_.enabled || !layer || freehand_old.empty() || points.size() < 2) {
+    if (!w.auto_shape_.settings.enabled || !layer || freehand_old.empty() || points.size() < 2) {
         return false;
     }
     const HeldTail tail = FindHeldTail(points, release_ms, kHoldRadiusScreenPx / w.ViewportZoom());
-    if (tail.held_ms < w.auto_shape_.hold_ms) {
+    if (tail.held_ms < w.auto_shape_.settings.hold_ms) {
         return false;
     }
     const AutoShape shape = RecognizeAutoShape(PathBeforeTail(points, tail.begin));

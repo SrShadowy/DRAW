@@ -2,28 +2,11 @@
 
 > Só a lista. Explicação, decisões e gate de cada item: [`ROADMAP_DETALHES.md`](ROADMAP_DETALHES.md)
 > (ler antes de começar). O que já foi feito: [`done.md`](done.md).
+> Só entra o que é para programar: o que falta conferir com gente aparece no uso (decisão de 2026-12-29).
 >
 > Tamanho: **P** pequeno, **M** médio, **G** grande.
 
-## 1. Conferir em máquina de verdade
-
-Já está programado; falta alguém usar e dizer se está bom. O que já foi testado à mão está em
-[`done.md`](done.md), "Testado à mão".
-
-**No Windows**
-- [ ] Óleo Real gigante com placa NVIDIA: soltar a caneta sem travadinha, e pedir um log novo (F64)
-- [ ] Convidado que cai enquanto recebe o canvas: ver se sai da sala logo ou só depois de 2 minutos (F44)
-
-**No Linux com placa NVIDIA**
-- [ ] Tela e pincel pela placa (F64)
-
-**Draw Coop entre duas máquinas**
-- [ ] Máscara (F25)
-
-**Pacotes, na próxima beta**
-- [ ] AppImage entrando numa sala online num Linux sem OpenSSL 3 (F66)
-
-## 2. Recursos novos
+## 1. Recursos novos
 
 - [ ] Texto no canvas (F56, G)
 - [ ] Camadas de ajuste: matiz, brilho, curvas (F32, G)
@@ -32,7 +15,7 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 - [ ] Exportar SVG (F42d, M)
 - [ ] Importar pincel `.sut` do Clip Studio (G)
 
-## 3. Melhorar o que já existe
+## 2. Melhorar o que já existe
 
 **Pincéis, texturas e referências**
 - [x] Biblioteca de texturas e de paletas com nome (F40d)
@@ -66,7 +49,7 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 - [ ] Alguém que fale inglês perfeitamente revisar os textos
 - [x] Conferir a troca de idioma no Windows
 
-## 4. Draw Coop
+## 3. Draw Coop
 
 - [ ] Salas online: medir atraso e tráfego, denunciar sala (F66)
 - [ ] Mostrar na hora o Ctrl+Z do convidado, sem esperar a resposta (F14, se fizer falta)
@@ -79,7 +62,7 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 - [ ] Liquify com sessão longa na sala (F22e, se fizer falta)
 - [ ] Teste que force a retomada antes de o anfitrião notar a queda
 
-## 5. Desempenho
+## 4. Desempenho
 
 - [ ] Óleo Real de 5000 px: ainda trava (~9% mais rápido em 2026-12-24)
 - [ ] Óleo Real médio: absorção da tinta
@@ -92,11 +75,11 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 - [ ] Placa de vídeo: compor ladrilhos nela (F64c, prioridade baixa)
 - [ ] Medir: memória do gesto em várias camadas (F39), dedo sobre área vazia (F20), evento do liquify na janela (F22)
 
-## 6. Esperando sua decisão
+## 5. Esperando sua decisão
 
 Nada no momento.
 
-## 7. Guardado para depois
+## 6. Guardado para depois
 
 - Plugins (F61): ainda é só uma ideia para o futuro; o usuário não sabe bem como produzi-los (2026-12-29)
 - Timelapse (F33 e vai ficar aqui até um futuro bem futuroso)

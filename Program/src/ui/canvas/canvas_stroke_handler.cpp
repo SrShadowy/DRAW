@@ -311,8 +311,8 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
     const Vec2 canvas_pos = CanvasGuideHandler::SnapStrokePoint(
         w, w.MapScreenToCanvas(QPointF(screen_pos.x, screen_pos.y)));
     StrokePoint pt(canvas_pos, pressure, tilt, azimuth, timestamp);
-    w.last_stroke_input_ = {screen_pos, pressure, tilt, azimuth, timestamp};   // F19: airbrush parado
-    w.last_stroke_input_clock_.start();
+    w.stroke_input_.last = {screen_pos, pressure, tilt, azimuth, timestamp};   // F19: airbrush parado
+    w.stroke_input_.since_last.start();
     const QPoint cursor_pt(static_cast<int>(std::round(screen_pos.x)), static_cast<int>(std::round(screen_pos.y)));
     if (AddWorkerPoint(w, pt, cursor_pt)) {
         return;   // pincelada em segundo plano (prova de conceito): o ponto foi para o trabalhador

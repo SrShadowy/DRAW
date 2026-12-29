@@ -238,18 +238,18 @@ bool CanvasKeyHandler::HandleKeyPress(CanvasWidget& w, QKeyEvent* event) {
     const auto mods = event->modifiers();
 
     if (k == Qt::Key_Control) {
-        w.is_ctrl_held_ = true;
+        w.held_keys_.ctrl = true;
         w.UpdateCursorShape();
     } else if (k == Qt::Key_Shift) {
-        w.is_shift_held_ = true;
+        w.held_keys_.shift = true;
         w.UpdateCursorShape();
     } else if (k == Qt::Key_Alt) {
-        w.is_alt_held_ = true;
+        w.held_keys_.alt = true;
         w.UpdateCursorShape();
     }
 
     if (k == Qt::Key_Space && !event->isAutoRepeat()) {
-        w.is_space_held_ = true;
+        w.held_keys_.space = true;
         w.UpdateCursorShape();
         event->accept();
         return true;
@@ -278,20 +278,20 @@ bool CanvasKeyHandler::HandleKeyPress(CanvasWidget& w, QKeyEvent* event) {
         return true;
     }
 
-    w.is_shift_held_ = (mods & Qt::ShiftModifier);
+    w.held_keys_.shift = (mods & Qt::ShiftModifier);
     w.update();
     return false;
 }
 
 bool CanvasKeyHandler::HandleKeyRelease(CanvasWidget& w, QKeyEvent* event) {
     if (event->key() == Qt::Key_Control) {
-        w.is_ctrl_held_ = false;
+        w.held_keys_.ctrl = false;
         w.UpdateCursorShape();
     } else if (event->key() == Qt::Key_Shift) {
-        w.is_shift_held_ = false;
+        w.held_keys_.shift = false;
         w.UpdateCursorShape();
     } else if (event->key() == Qt::Key_Alt) {
-        w.is_alt_held_ = false;
+        w.held_keys_.alt = false;
         w.UpdateCursorShape();
     }
     if (event->key() == Qt::Key_Control || event->key() == Qt::Key_Shift || event->key() == Qt::Key_Alt) {
@@ -300,17 +300,17 @@ bool CanvasKeyHandler::HandleKeyRelease(CanvasWidget& w, QKeyEvent* event) {
     }
 
     if (event->key() == Qt::Key_Space && !event->isAutoRepeat()) {
-        w.is_space_held_ = false;
-        if (!w.is_panning_ && w.active_nav_mode_ == CanvasWidget::NavMode::None) {
+        w.held_keys_.space = false;
+        if (!w.nav_.is_panning && w.nav_.mode == CanvasNavigationState::Mode::None) {
             w.UpdateCursorShape();
         }
         event->accept();
         return true;
     }
 
-    w.is_shift_held_ = (event->modifiers() & Qt::ShiftModifier);
-    w.is_ctrl_held_ = (event->modifiers() & Qt::ControlModifier);
-    w.is_alt_held_ = (event->modifiers() & Qt::AltModifier);
+    w.held_keys_.shift = (event->modifiers() & Qt::ShiftModifier);
+    w.held_keys_.ctrl = (event->modifiers() & Qt::ControlModifier);
+    w.held_keys_.alt = (event->modifiers() & Qt::AltModifier);
     w.update();
     return false;
 }

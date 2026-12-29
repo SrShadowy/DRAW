@@ -65,7 +65,7 @@ void CanvasPointerHandler::EndStrokeNow(CanvasWidget& w) {
     CanvasStrokeLanding::FinishNow();
     if (w.canvas_ && CanvasStrokeHandler::StrokeOpen(w)) {
         // O tempo do último ponto: sem espera no fim do traço, a forma automática não entra.
-        DispatchStrokeEnd(w, w.cursor_canvas_pos_, w.last_stroke_input_.timestamp);
+        DispatchStrokeEnd(w, w.cursor_canvas_pos_, w.stroke_input_.last.timestamp);
         return;
     }
     // Sem traço no motor, mas o estado do mouse ainda pode ter ficado preso (ex.: traço
@@ -108,7 +108,7 @@ void CanvasPointerHandler::CompleteStroke(CanvasWidget& w, Vec2 c_pos, double re
     // pintar na máscara (F25: ela refaz o traço nos pixels): os pontos nem foram guardados, então o
     // aviso também não aparece.
     if (mirrored || w.brush_engine_.PaintsMask()) {
-        w.auto_shape_points_.clear();
+        w.auto_shape_.points.clear();
     } else {
         CanvasAutoShapeHandler::TryApply(w, release_ms, freehand_old);
     }
@@ -246,7 +246,7 @@ void CanvasPointerHandler::ProcessPointer(CanvasWidget& w, const CanvasPointerEv
 
 bool CanvasPointerHandler::HandlePenButton(CanvasWidget& w, const CanvasPointerEvent& ev,
                                            Qt::MouseButtons buttons) {
-    using Gesture = CanvasWidget::PenButtonGesture;
+    using Gesture = PenButtonGesture;
     if (ev.action == CanvasPointerEvent::Action::Move) {
         return w.pen_button_gesture_ == Gesture::Swallow;
     }

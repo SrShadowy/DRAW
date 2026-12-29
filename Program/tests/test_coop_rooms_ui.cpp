@@ -14,6 +14,7 @@
 #include "../src/ui/coop/coop_server_dialog.hpp"
 #include "../src/ui/main_window/startmain.h"
 #include "../src/ui/theme/theme.hpp"
+#include "app_font.hpp"
 #include "canvas_pixel_hash.hpp"
 #include "coop/fake_room_server.hpp"
 #include "event_wait.hpp"
@@ -510,6 +511,7 @@ int main(int argc, char** argv) {
         qputenv(name, temp_home.path().toUtf8());
     }
     QApplication app(argc, argv);
+    DrawTest::UseAppFont();   // o nome da sala é cortado pela largura
     if (qEnvironmentVariableIsSet("DRAW_TEST_SHOTS")) {
         QWidget themed;   // as janelas daqui não têm a janela principal por trás, de onde vem o tema
         Theme::Apply(&themed);

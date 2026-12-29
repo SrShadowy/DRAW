@@ -1,30 +1,22 @@
 #pragma once
 
-#include "../../brush/stroke_auto_shape.hpp"
 #include "../../io/user_settings_input_io.hpp"
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_brush_drag_handler.hpp"
+#include "canvas_coop_hooks.hpp"
+#include "canvas_gradient_state.hpp"
 #include "canvas_guide_handler.hpp"
+#include "canvas_input_state.hpp"
 #include "canvas_liquify_handler.hpp"
+#include "canvas_navigation_handler.hpp"
 #include "canvas_shape_handler.hpp"
 #include <QWidget>
 #include <functional>
-#include <QTabletEvent>
-#include <QMouseEvent>
-#include <QWheelEvent>
-#include <QContextMenuEvent>
-#include <QKeyEvent>
-#include <QPaintEvent>
-#include <QDragEnterEvent>
-#include <QDragMoveEvent>
-#include <QDropEvent>
 #include <QImage>
-#include <QElapsedTimer>
 #include <QTimer>
 #include <memory>
 #include <unordered_map>
 #include "../../core/canvas/canvas.hpp"
-#include "../../core/linework/linework_history.hpp"
 #include "canvas_bucket_handler.hpp"
 #include "../coop/coop_cursor_overlay.hpp"
 #include "../coop/coop_stroke_overlay.hpp"
@@ -33,7 +25,6 @@
 #include "../tool_panels/tool_palette.hpp"
 #include "../../tools/crop_tool.hpp"
 #include "../../tools/bucket_tool.hpp"
-#include "../../tools/gradient_tool.hpp"
 #include "../../tools/selection_tool.hpp"
 #include "../../tools/transform_tool.hpp"
 #include "../../tools/move_tool.hpp"
@@ -53,7 +44,6 @@ namespace Draw {
 
 class CanvasSelectionHandler;
 class CanvasDropHandler;
-class CanvasNavigationHandler;
 class CanvasStrokeHandler;
 class CanvasRenderHandler;
 class CanvasToolDispatcher;
@@ -135,11 +125,7 @@ public:
     void ToggleHorizontalFlip() { ToggleFlip(); }
     void SetHorizontalFlipped(bool f) noexcept { view_state_.SetHorizontalFlipped(f); }
     // F11b: cada janela (principal ou flutuante) guarda a propria vista; ao migrar, reaplica e avisa.
-    void ApplyViewState(const ViewState& view) {
-        view_state_ = view;
-        NotifyViewportChanged();
-        update();
-    }
+    void ApplyViewState(const ViewState& view);
     [[nodiscard]] Vec2 CanvasToScreen(Vec2 canvas_pos, Vec2 screen_center) const noexcept;
     [[nodiscard]] QRect MapCanvasRectToScreen(const RectI& canvas_rect) const;
     [[nodiscard]] QRect CalculateCursorScreenRect(QPoint screen_pt) const;
@@ -170,27 +156,7 @@ public:
 
     // Draw Coop (F14/C2): grampo do traco e trava de edicoes que ainda nao sincronizam.
     // Vazio fora de sala (nada muda). Instalado pelo CoopController.
-    struct CoopEditHooks {
-        std::function<bool(int layer_id)> allow_stroke;   // false = o traco nem comeca
-        std::function<void(int layer_id, const BrushParams& params, Color32 color,
-                           const StrokePoint& first)> stroke_begin;
-        std::function<void(const StrokePoint& point)> stroke_point;
-        std::function<void(int layer_id, const std::unordered_map<uint64_t, TilePtr>& old_tiles)> stroke_end;
-        // true = `what` ainda nao sincroniza nesta sala: a UI avisa e NAO executa.
-        std::function<bool(const QString& what)> blocks_edit;
-        // Linework (C3b): transacao vetorial prestes a commitar. layer_id + log de mudancas.
-        std::function<void(int layer_id, const LineworkChangeLog& log)> linework_changed;
-        // C4: deltas por versao (CAS) e desfazer cooperativo.
-        std::function<bool()> in_session;
-        std::function<void(int layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
-                           const std::unordered_map<uint64_t, TilePtr>& old_tiles, bool join_previous)> submit_delta;
-        std::function<void()> request_undo;
-        std::function<void()> request_redo;
-        // Colar/soltar imagem na sala: pede a camada ao Host e envia os pixels.
-        std::function<void(const std::shared_ptr<Layer>& content)> paste_layer;
-        std::function<bool(int32_t w, int32_t h, CanvasAnchor anchor, double dpi)> resize_canvas;   // F44d: só no anfitrião
-        std::function<void()> layers_changed;   // a UI mudou a estrutura fora do painel
-    };
+    using CoopEditHooks = CanvasCoopHooks;
     void SetCoopEditHooks(CoopEditHooks hooks) { coop_hooks_ = std::move(hooks); }
     // Tiles que o traco em andamento ja pintou (vivo durante o traco; ver CoopSession::TrackLocalStroke).
     // Com simetria são os retratos do gesto inteiro (original e cópias, F41f).
@@ -234,8 +200,8 @@ public slots:
         secondary_color_ = color;
     }
     void SetGradient(const GradientPreset& gradient, GradientType type) {   // F55
-        gradient_ = gradient;
-        gradient_type_ = type;
+        gradient_.preset = gradient;
+        gradient_.type = type;
     }
     void SetSelectionFilled(bool filled) {
         selection_filled_ = filled;
@@ -247,7 +213,7 @@ public slots:
     void SetLineworkEraseSegment(bool on) noexcept { linework_state_.erase_segment = on; }
     void SetBucketOptions(const BucketSettings& options) noexcept { bucket_options_ = options; }
     void SetWandOptions(const BucketSettings& options) noexcept { wand_options_ = options; }
-    void SetAutoShapeSettings(const AutoShapeSettings& settings) noexcept { auto_shape_ = settings; }   // F26
+    void SetAutoShapeSettings(const AutoShapeSettings& settings) noexcept { auto_shape_.settings = settings; }   // F26
     // F48: teclas modificadoras e botões da caneta vindos das Preferências.
     void SetInputSettings(const InputSettings& settings) noexcept { input_settings_ = settings; }
     // A tecla que a tabela dá a `function` está segurada (teclas acompanhadas pelo canvas ou os
@@ -258,7 +224,9 @@ public slots:
     // quando a tecla é a mesma).
     [[nodiscard]] bool TempEyedropperHeld(Qt::KeyboardModifiers event_mods) const noexcept;
     void ExecuteCrop();
-    void InvertSelection(); void SelectAll(); void Deselect();
+    void InvertSelection();
+    void SelectAll();
+    void Deselect();
     void ClearSelection();
     void FillSelection();
     void StartTransform();
@@ -293,13 +261,8 @@ public slots:
     void RotateCW();
     void ZoomIn();
     void ZoomOut();
-    void ZoomReset() {
-        view_state_.SetPan(Vec2(0.0, 0.0));
-        SetZoom(1.0f);
-    }
-    void RotateReset() {
-        SetRotation(0.0f);
-    }
+    void ZoomReset();
+    void RotateReset();
 
 signals:
     void strokeUpdated();
@@ -375,16 +338,7 @@ private:
     Color32 secondary_color_{255, 255, 255, 255};
 
     QTimer catch_up_timer_;
-    // F19 — airbrush com o mouse parado: último ponto cru do traço e há quanto tempo chegou.
-    struct StrokeInputSample {
-        Vec2 screen_pos;
-        double pressure = 1;
-        double tilt{};
-        double azimuth{};
-        double timestamp{};
-    };
-    StrokeInputSample last_stroke_input_;
-    QElapsedTimer last_stroke_input_clock_;
+    StrokeInputState stroke_input_;   // F19: airbrush com o ponteiro parado
 
     CropTool crop_tool_;
     SelectionTool selection_tool_;
@@ -395,53 +349,30 @@ private:
     CanvasBusyOverlay* busy_overlay_ = nullptr;
     CanvasGpuSurface* gpu_surface_ = nullptr;   // F64b: nullptr = o canvas pinta a si mesmo
 
-    Vec2 gradient_start_{0, 0};
-    Vec2 gradient_end_{0, 0};
-    bool is_gradient_dragging_ = false;
-    GradientPreset gradient_ = FactoryGradients().front();   // F55
-    GradientType gradient_type_ = GradientType::Linear;
-
+    CanvasGradientState gradient_;    // F55
     bool is_mouse_drawing_ = false;
-    bool is_panning_ = false;
-    QPoint last_pan_pos_;
-    // Clique com o direito: o menu abre no soltar, e um arrasto cancela. O evento de contexto da
-    // plataforma é engolido em `contextMenuEvent` para não abrir dois menus. Começa cancelado:
-    // só uma pressão (fora de traço) abre a porta para o menu.
-    QPoint context_click_pos_;
-    bool context_click_cancelled_ = true;
-
-    enum class NavMode { None, Pan, Zoom, Rotate, Eyedropper, BrushAdjust };
-    NavMode active_nav_mode_ = NavMode::None;
-    QPoint nav_start_pos_;
-    double nav_start_val_ = 0.0;
-    Vec2 nav_start_pan_{0.0, 0.0};
+    ContextClickState context_click_;
+    CanvasNavigationState nav_;
+    HeldKeys held_keys_;
     CanvasEyedropperState eyedropper_;   // conta-gotas em andamento e a lupa dele
-    BrushDragState brush_drag_;    // F36c: Ctrl+Alt + arrastar (NavMode::BrushAdjust)
+    BrushDragState brush_drag_;    // F36c: Ctrl+Alt + arrastar (Mode::BrushAdjust)
     CanvasGuideState guide_state_; // F41c/F41d: régua e perspectiva (da vista, I7)
     MaskViewState mask_view_;      // F25: como a máscara aparece na tela (da vista, I7)
     CanvasShapeState shape_;       // F54: arraste e opções das formas
     CanvasLiquifyState liquify_;   // F22: sessão de liquify e opções do pincel
-    bool is_ctrl_held_ = false;
 
     InputSettings input_settings_;   // F48
     // F45: a caneta já chegou como tablet; o mouse que ela gerar em seguida é cópia e é ignorado.
     bool tablet_seen_ = false;
-    // F48: o gesto atual começou num botão lateral da caneta.
-    enum class PenButtonGesture : uint8_t { None, Swallow, Navigation, Eraser };
     PenButtonGesture pen_button_gesture_ = PenButtonGesture::None;
     bool has_last_stroke_point_ = false;
     Vec2 last_stroke_point_{0, 0};
-    bool is_shift_held_ = false;
-    bool is_alt_held_ = false;   // F48: Alt pode ser a tecla de qualquer função da tabela
-    bool is_space_held_ = false;
     std::vector<std::pair<int, SparseGrid>> coop_move_before_;   // planos antes do arrasto (so na sala)
     bool selection_filled_ = false;
     BucketSettings bucket_options_;   // F23b: opções do balde (painel da ferramenta)
     BucketSettings wand_options_ = DefaultWandSettings();     // F23f: opções da varinha
     BucketGestureState bucket_gesture_;   // F23e: arrastar/laço do balde em andamento
-    AutoShapeSettings auto_shape_;                 // F26
-    std::vector<StrokePoint> auto_shape_points_;   // F26: pontos do traço em andamento
-    AutoShapeHint auto_shape_hint_;                // F26: aviso no overlay enquanto segura
+    CanvasAutoShapeState auto_shape_;     // F26
     LineworkToolState linework_state_;
     std::function<std::vector<int>()> selected_layer_ids_;   // F39a: seleção do painel de camadas
     Vec2 cursor_canvas_pos_{0, 0};

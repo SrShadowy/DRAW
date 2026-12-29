@@ -919,6 +919,8 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 
 ### Recursos e conferências
 
+- [ ] **Conferir no uso:** máscara numa sala entre duas máquinas (F25); convidado que cai enquanto recebe
+  o canvas, se sai da sala logo ou só depois de 2 minutos (F44).
 - [x] **F38** (grupos aninhados, entregue): sessão de coop com grupo dentro de grupo testada em
   2026-12-29. Pintar numa camada dentro de um grupo oculto
   continua permitido: as ferramentas olham só o olho da própria camada.
