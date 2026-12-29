@@ -307,6 +307,8 @@ target_sources(draw_ui PRIVATE
     common/app_appearance.cpp
     common/app_appearance.hpp
     common/app_language.cpp
+    common/radial_menu.cpp
+    common/radial_menu.hpp
     common/ui_icons.cpp
     common/session_marker.cpp
     common/session_marker.hpp

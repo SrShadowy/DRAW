@@ -88,31 +88,6 @@ const char* OrientationName(CanvasOrientation op) {
 // Quanto tempo o aviso "só na sua tela" fica na barra de status.
 constexpr int kLocalViewNoticeMs = 6000;
 
-// Na sala do coop a folha é a do anfitrião: girar/espelhar vale só para quem aplicou, como a vista
-// (Visualização → Girar/Espelhar). Espelhar na vertical = espelhar na horizontal e girar 180°.
-void ApplyAsLocalView(CanvasWidget& widget, CanvasOrientation op) {
-    switch (op) {
-    case CanvasOrientation::RotateCw:
-        widget.RotateCW();
-        return;
-    case CanvasOrientation::RotateCcw:
-        widget.RotateCCW();
-        return;
-    case CanvasOrientation::Rotate180:
-        widget.RotateCW();
-        widget.RotateCW();
-        return;
-    case CanvasOrientation::FlipHorizontal:
-        widget.ToggleFlip();
-        return;
-    case CanvasOrientation::FlipVertical:
-        widget.ToggleFlip();
-        widget.RotateCW();
-        widget.RotateCW();
-        return;
-    }
-}
-
 } // namespace
 
 void DocumentController::ReorientCanvas(StartMain& window, CanvasOrientation op) {
@@ -120,9 +95,10 @@ void DocumentController::ReorientCanvas(StartMain& window, CanvasOrientation op)
     if (!window.ActiveCanvas() || !canvas_widget) {
         return;
     }
-    // Na sala do coop: só na tela de quem aplicou (a vista), sem mudar a folha nem avisar a sala.
+    // Na sala do coop a folha é a do anfitrião: girar/espelhar vale só para quem aplicou (a vista),
+    // sem mudar a folha nem avisar a sala.
     if (canvas_widget->CoopInSession()) {
-        ApplyAsLocalView(*canvas_widget, op);
+        canvas_widget->ReorientView(op, canvas_widget->ViewAnchor());
         window.statusBar()->showMessage(UiText::tr(OrientationName(op)) + UiText::tr(" — na sala, só na sua tela."),
                                         kLocalViewNoticeMs);
         return;

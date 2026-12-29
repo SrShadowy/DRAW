@@ -164,6 +164,7 @@ void StartMain::OnViewportChanged(float zoom, float rotation, const QPointF& cen
     navigator_widget_->UpdateViewport(zoom, rotation, center, view_size, flipped);
     quick_bar_widget_->SetZoom(zoom);
     quick_bar_widget_->SetRotation(rotation);
+    quick_bar_widget_->SetFlipped(flipped);
 
     const int zoom_percent = static_cast<int>(std::round(zoom * Draw::WindowLayoutBuilder::kPercentScale));
     if (status_zoom_label_) {

@@ -205,13 +205,14 @@ void CanvasWidget::ClampPan() {
     CanvasNavigationHandler::ClampPan(*this);
 }
 
-void CanvasWidget::SetRotationDegrees(float deg) {
+// O cursor, ou o centro com ele fora do canvas.
+QPointF CanvasWidget::ViewAnchor() const {
     const QPoint cursor_pt = mapFromGlobal(QCursor::pos());
-    const bool cursor_inside = rect().contains(cursor_pt);
-    const QPointF anchor = cursor_inside
-        ? QPointF(cursor_pt)
-        : QPointF(width() * 0.5, height() * 0.5);
-    SetRotationDegreesAt(deg, anchor);
+    return rect().contains(cursor_pt) ? QPointF(cursor_pt) : QPointF(width() * 0.5, height() * 0.5);
+}
+
+void CanvasWidget::SetRotationDegrees(float deg) {
+    SetRotationDegreesAt(deg, ViewAnchor());
 }
 
 void CanvasWidget::SetRotationDegreesAt(float deg, QPointF screen_anchor) {
@@ -237,12 +238,7 @@ void CanvasWidget::SetRotationDegreesAt(float deg, QPointF screen_anchor) {
 }
 
 void CanvasWidget::ToggleFlip() {
-    const QPoint cursor_pt = mapFromGlobal(QCursor::pos());
-    const bool cursor_inside = rect().contains(cursor_pt);
-    const QPointF anchor = cursor_inside
-        ? QPointF(cursor_pt)
-        : QPointF(width() * 0.5, height() * 0.5);
-    ToggleFlipAt(anchor);
+    ToggleFlipAt(ViewAnchor());
 }
 
 void CanvasWidget::ToggleFlipAt(QPointF screen_anchor) {

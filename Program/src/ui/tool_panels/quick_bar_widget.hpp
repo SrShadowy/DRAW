@@ -16,7 +16,9 @@ public:
     ~QuickBarWidget() override = default;
 
     void SetZoom(float zoom);
+    // Vista girada ou espelhada: "0°" e "Espelho" acendem, e clicar neles volta ao normal.
     void SetRotation(float deg);
+    void SetFlipped(bool flipped);
     void SetStabilizerLevel(int level);
     void SetCanvasFloating(bool floating);
 
@@ -47,7 +49,11 @@ signals:
 private:
     QLabel* zoom_label_ = nullptr;
     QLabel* rot_label_ = nullptr;
+    QPushButton* btn_rot_reset_ = nullptr;
+    QPushButton* btn_flip_ = nullptr;
     QPushButton* btn_float_ = nullptr;
+    bool rotated_ = false;
+    bool flipped_ = false;
     QComboBox* stabilizer_combo_ = nullptr;
     QComboBox* profile_combo_ = nullptr;
 };

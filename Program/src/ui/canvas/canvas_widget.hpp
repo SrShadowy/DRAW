@@ -284,6 +284,10 @@ public slots:
     void SetRotationAt(float deg, QPointF screen_anchor) { SetRotationDegreesAt(deg, screen_anchor); }
     void ToggleFlip();
     void ToggleFlipAt(QPointF screen_anchor);
+    [[nodiscard]] QPointF ViewAnchor() const;
+    // Gira ou espelha só a vista, como ela aparece na tela, em passos de 90°; e volta ao normal.
+    void ReorientView(CanvasOrientation op, QPointF screen_anchor);
+    void ResetViewOrientation(QPointF screen_anchor);
     void SetPan(float cx, float cy);
     void RotateCCW();
     void RotateCW();

@@ -134,8 +134,12 @@ void ConnectViewMenu(StartMain& window, Ui::StartMain* ui) {
     ConnectTriggered(ui->actionResetarVista, canvas_widget, &CanvasWidget::ZoomReset);
     ConnectTriggered(ui->actionEspelharHorizontal, canvas_widget, &CanvasWidget::ToggleFlip);
     ConnectTriggered(ui->actionResetarRotacao, canvas_widget, &CanvasWidget::RotateReset);
-    ConnectTriggered(ui->actionGirar90Horario, canvas_widget, &CanvasWidget::RotateCW);
-    ConnectTriggered(ui->actionGirar90AntiHorario, canvas_widget, &CanvasWidget::RotateCCW);
+    ConnectTriggered(ui->actionGirar90Horario, canvas_widget, [canvas_widget]() {
+        canvas_widget->ReorientView(CanvasOrientation::RotateCw, canvas_widget->ViewAnchor());
+    });
+    ConnectTriggered(ui->actionGirar90AntiHorario, canvas_widget, [canvas_widget]() {
+        canvas_widget->ReorientView(CanvasOrientation::RotateCcw, canvas_widget->ViewAnchor());
+    });
 
     // F28 — conferir valores em escala de cinza; so muda a apresentacao (I7). Os itens marcáveis
     // acompanham o estado (a vista pode mudar por outro caminho: troca de janela, X da referência).

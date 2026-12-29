@@ -29,6 +29,9 @@ public:
     static QIcon Detach(int size = 16);
     static QIcon Close(int size = 16);
     static QIcon Triangle(Qt::ArrowType direction, int size = 12);
+    // Espelhar (Horizontal troca a esquerda com a direita) e girar 90°, para o menu do canvas.
+    static QIcon Flip(Qt::Orientation orientation, const QColor& color, int size = 16);
+    static QIcon QuarterTurn(bool clockwise, const QColor& color, int size = 16);
     // Situação de uma sala, na cor do texto ao lado.
     static QIcon Check(const QColor& color, int size = 16);
     static QIcon Lock(const QColor& color, int size = 16);

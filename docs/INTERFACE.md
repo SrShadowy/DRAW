@@ -59,8 +59,14 @@ Coop todos veem a máscara; ver em vermelho e onde pintar são de cada um.
 ## Vista
 
 Zoom, giro e espelho **da vista** mudam só o que se vê, nunca os pixels; para girar ou espelhar o desenho, use
-o menu **Imagem**. No menu **Visualização**
-também ficam a vista em preto e branco, a janela de **Referências** (quadro livre no estilo PureRef,
+o menu **Imagem**.
+
+O **clique direito no canvas** abre um menu em semicírculo em volta do cursor, virado para onde há espaço no
+canvas: girar e espelhar a vista, voltá-la ao normal e trocar entre a ferramenta atual e a borracha. Vale a direção para onde se aponta; clicar no centro ou
+apertar Esc fecha sem fazer nada. Com a vista girada ou espelhada, os botões **0°** e **Espelho** da barra
+ficam acesos, e clicar neles desfaz.
+
+No menu **Visualização** também ficam a vista em preto e branco, a janela de **Referências** (quadro livre no estilo PureRef,
 com várias imagens, zoom no cursor, cada imagem movida/redimensionada/girada e conta-gotas; aceita
 PNG/JPG/BMP/WebP/GIF e extrai a imagem achatada de arquivos **.kra** e **.ora**) e **Destacar Canvas em Janela**.
 

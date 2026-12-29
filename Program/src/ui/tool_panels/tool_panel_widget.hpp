@@ -68,6 +68,13 @@ public:
     bool RestoreSelection(ToolId id, const std::string& preset_id);
     void SelectTool(ToolId id);
     void ToggleEraser();
+    [[nodiscard]] bool IsErasing() const noexcept {
+        return CurrentToolId() == ToolId::Eraser || CurrentToolId() == ToolId::LineworkEraser;
+    }
+    // A ferramenta para onde ToggleEraser() volta quando a borracha está ativa.
+    [[nodiscard]] ToolId ToolBeforeEraser() const noexcept {
+        return vector_mode_ ? linework_tool_before_eraser_ : last_drawing_tool_id_;
+    }
     void SetStabilizerLevel(int level);
     void SetBrushParams(const BrushParams& params);
     void SetRecentPresets(const RecentFilesData& recent) { brush_palette_->SetRecentPresets(recent); }   // F40b

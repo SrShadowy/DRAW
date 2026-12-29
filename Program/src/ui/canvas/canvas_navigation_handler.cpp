@@ -279,4 +279,37 @@ void CanvasNavigationHandler::SetPan(CanvasWidget& w, float cx, float cy) {
     w.update();
 }
 
+// A vista guarda "espelha e depois gira": espelhar o que está na tela inverte também o ângulo.
+void CanvasWidget::ReorientView(CanvasOrientation op, QPointF screen_anchor) {
+    constexpr float kQuarterTurnDeg = 90.0f;
+    constexpr float kHalfTurnDeg = 180.0f;
+    const float angle = static_cast<float>(RadToDeg(view_state_.rotation_rad));
+    switch (op) {
+    case CanvasOrientation::RotateCw:
+        SetRotationDegreesAt(angle + kQuarterTurnDeg, screen_anchor);
+        return;
+    case CanvasOrientation::RotateCcw:
+        SetRotationDegreesAt(angle - kQuarterTurnDeg, screen_anchor);
+        return;
+    case CanvasOrientation::Rotate180:
+        SetRotationDegreesAt(angle + kHalfTurnDeg, screen_anchor);
+        return;
+    case CanvasOrientation::FlipHorizontal:
+        ToggleFlipAt(screen_anchor);
+        SetRotationDegreesAt(-angle, screen_anchor);
+        return;
+    case CanvasOrientation::FlipVertical:
+        ToggleFlipAt(screen_anchor);
+        SetRotationDegreesAt(kHalfTurnDeg - angle, screen_anchor);
+        return;
+    }
+}
+
+void CanvasWidget::ResetViewOrientation(QPointF screen_anchor) {
+    if (view_state_.flip_horizontal) {
+        ToggleFlipAt(screen_anchor);
+    }
+    SetRotationDegreesAt(0.0f, screen_anchor);
+}
+
 } // namespace Draw

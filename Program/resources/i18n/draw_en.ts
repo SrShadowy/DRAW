@@ -661,24 +661,36 @@
 <context>
     <name>CanvasContextMenu</name>
     <message>
-        <source>Espelhar Canvas na Horizontal</source>
-        <translation>Flip Canvas Horizontally</translation>
+        <source>Voltar da Borracha</source>
+        <translation>Back from Eraser</translation>
     </message>
     <message>
-        <source>Espelhar Canvas na Vertical</source>
-        <translation>Flip Canvas Vertically</translation>
+        <source>Trocar para a Borracha</source>
+        <translation>Switch to Eraser</translation>
     </message>
     <message>
-        <source>Girar Canvas 90° Anti-horário</source>
-        <translation>Rotate Canvas 90° Counterclockwise</translation>
+        <source>Girar a Vista 90° Anti-horário</source>
+        <translation>Rotate View 90° Counterclockwise</translation>
     </message>
     <message>
-        <source>Girar Canvas 90° Horário</source>
-        <translation>Rotate Canvas 90° Clockwise</translation>
+        <source>Espelhar a Vista na Vertical</source>
+        <translation>Flip View Vertically</translation>
     </message>
     <message>
-        <source>Girar Canvas 180°</source>
-        <translation>Rotate Canvas 180°</translation>
+        <source>Espelhar a Vista na Horizontal</source>
+        <translation>Flip View Horizontally</translation>
+    </message>
+    <message>
+        <source>Voltar a Vista ao Normal</source>
+        <translation>Reset View Orientation</translation>
+    </message>
+    <message>
+        <source>Girar a Vista 180°</source>
+        <translation>Rotate View 180°</translation>
+    </message>
+    <message>
+        <source>Girar a Vista 90° Horário</source>
+        <translation>Rotate View 90° Clockwise</translation>
     </message>
 </context>
 <context>

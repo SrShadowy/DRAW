@@ -5,8 +5,15 @@
 #include <QHBoxLayout>
 #include <QFrame>
 #include <QSignalBlocker>
+#include <cmath>
 
 namespace Draw {
+
+namespace {
+
+constexpr float kMinShownDegrees = 0.05f;   // abaixo disso a barra mostra 0.0°
+
+} // namespace
 
 QuickBarWidget::QuickBarWidget(QWidget* parent)
     : QWidget(parent) {
@@ -107,20 +114,30 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
     auto* btn_rot_cw = make_step_btn(">", UiText::tr("Rotacionar Horário"));
     connect(btn_rot_cw, &QPushButton::clicked, this, &QuickBarWidget::rotateCwRequested);
 
-    auto* btn_rot_0 = make_text_btn("0°", UiText::tr("Resetar Rotação para 0°"), 30);
-    connect(btn_rot_0, &QPushButton::clicked, this, &QuickBarWidget::rotateResetRequested);
+    btn_rot_reset_ = make_text_btn("0°", UiText::tr("Resetar Rotação para 0°"), 30);
+    btn_rot_reset_->setObjectName("btnRotateReset");
+    btn_rot_reset_->setCheckable(true);
+    connect(btn_rot_reset_, &QPushButton::clicked, this, [this]() {
+        btn_rot_reset_->setChecked(rotated_);   // quem acende é a vista, não o clique
+        emit rotateResetRequested();
+    });
 
     layout->addWidget(btn_rot_ccw);
     layout->addWidget(rot_label_);
     layout->addWidget(btn_rot_cw);
-    layout->addWidget(btn_rot_0);
+    layout->addWidget(btn_rot_reset_);
     add_sep();
 
     // 4. Flip View & Detach Canvas (F11)
-    auto* btn_flip = make_text_btn(UiText::tr("Espelho"), UiText::tr("Espelho da visualização horizontal"), 82);
-    btn_flip->setIcon(UiIcons::Swap());
-    connect(btn_flip, &QPushButton::clicked, this, &QuickBarWidget::flipToggled);
-    layout->addWidget(btn_flip);
+    btn_flip_ = make_text_btn(UiText::tr("Espelho"), UiText::tr("Espelho da visualização horizontal"), 82);
+    btn_flip_->setIcon(UiIcons::Swap());
+    btn_flip_->setObjectName("btnViewFlip");
+    btn_flip_->setCheckable(true);
+    connect(btn_flip_, &QPushButton::clicked, this, [this]() {
+        btn_flip_->setChecked(flipped_);
+        emit flipToggled();
+    });
+    layout->addWidget(btn_flip_);
 
     btn_float_ = make_text_btn(UiText::tr("Destacar"), UiText::tr("Destacar ou reencaixar o canvas (Ctrl+Shift+F)"), 92);
     btn_float_->setIcon(UiIcons::Detach());
@@ -183,9 +200,14 @@ void QuickBarWidget::SetZoom(float zoom) {
 }
 
 void QuickBarWidget::SetRotation(float deg) {
-    if (rot_label_) {
-        rot_label_->setText(QString("%1°").arg(deg, 0, 'f', 1));
-    }
+    rotated_ = std::abs(deg) >= kMinShownDegrees;
+    rot_label_->setText(QString("%1°").arg(rotated_ ? deg : 0.0f, 0, 'f', 1));
+    btn_rot_reset_->setChecked(rotated_);
+}
+
+void QuickBarWidget::SetFlipped(bool flipped) {
+    flipped_ = flipped;
+    btn_flip_->setChecked(flipped);
 }
 
 void QuickBarWidget::SetStabilizerLevel(int level) {

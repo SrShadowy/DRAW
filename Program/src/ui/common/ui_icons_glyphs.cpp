@@ -79,6 +79,32 @@ QIcon UiIcons::Triangle(Qt::ArrowType direction, int size) {
     });
 }
 
+QIcon UiIcons::Flip(Qt::Orientation orientation, const QColor& color, int size) {
+    return PaintOnGrid(size, [orientation, &color](QPainter& p) {
+        if (orientation == Qt::Vertical) {
+            p.translate(0, kGrid);
+            p.rotate(-kQuarterTurnDeg);
+        }
+        // O eixo no meio; um lado cheio e o outro só no contorno.
+        p.drawLine(8, 2, 8, 14);
+        p.drawPolygon(QPolygon({QPoint(11, 5), QPoint(11, 12), QPoint(14, 12)}));
+        p.setBrush(color);
+        p.drawPolygon(QPolygon({QPoint(5, 5), QPoint(5, 12), QPoint(2, 12)}));
+    }, color);
+}
+
+QIcon UiIcons::QuarterTurn(bool clockwise, const QColor& color, int size) {
+    return PaintOnGrid(size, [clockwise](QPainter& p) {
+        if (!clockwise) {
+            p.translate(kGrid, 0);
+            p.scale(-1, 1);
+        }
+        // Três quartos de volta, com a seta chegando embaixo à direita.
+        p.drawArc(3, 3, 10, 10, 0, 3 * kQuarterTurnDeg * kQtAngleUnits);
+        p.drawPolyline(QPolygon({QPoint(10, 6), QPoint(13, 9), QPoint(15, 6)}));
+    }, color);
+}
+
 QIcon UiIcons::Check(const QColor& color, int size) {
     return PaintOnGrid(size, [](QPainter& p) {
         p.drawPolyline(QPolygon({QPoint(3, 9), QPoint(6, 12), QPoint(13, 4)}));
