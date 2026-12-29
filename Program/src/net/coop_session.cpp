@@ -46,6 +46,10 @@ QString DescribeReject(RejectReason reason) {
             return NetText::tr("Tempo de resposta esgotado.");
         case RejectReason::HostClosed:
             return NetText::tr("A sala foi encerrada pelo anfitrião.");
+        case RejectReason::Removed:
+            return NetText::tr("O anfitrião tirou você da sala.");
+        case RejectReason::Banned:
+            return NetText::tr("Você não pode entrar nesta sala: o anfitrião bloqueou a entrada.");
     }
     return NetText::tr("A sala recusou a conexão.");
 }

@@ -11,6 +11,8 @@
 #include "coop_server_list.hpp"
 
 #include <QDockWidget>
+#include <QMessageBox>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QStatusBar>
 #include <QTimer>
@@ -21,6 +23,7 @@ namespace Draw {
 
 namespace {
 
+constexpr int kRemovedMessageMs = 5000;
 constexpr int kMinRoomPanelPx = 120;   // no aperto, ainda aparecem o nome da sala e a conexão
 
 // Leva `dock` até `height`, tirando dos vizinhos de coluna na medida da folga de cada um. Pedir só a
@@ -63,6 +66,13 @@ void CoopController::BuildRoomPanel() {
     connect(room_panel_, &CoopRoomPanel::OpenRequested, this, [this]() { OpenRooms(false); });
     connect(room_panel_, &CoopRoomPanel::ShareRequested, this, &CoopController::ShareRoom);
     connect(room_panel_, &CoopRoomPanel::LeaveRequested, this, &CoopController::LeaveRoom);
+    connect(room_panel_, &CoopRoomPanel::RemoveRequested, this, &CoopController::RemovePerson,
+            Qt::QueuedConnection);   // a pergunta de banir só abre com o menu já fechado
+    connect(room_panel_, &CoopRoomPanel::SpectatorRequested, this, [this](quint16 peer_id, bool spectator) {
+        if (session_) {
+            session_->SetPeerSpectator(peer_id, spectator);
+        }
+    });
 
     status_button_ = new QToolButton;
     status_button_->setAutoRaise(true);
@@ -154,7 +164,8 @@ std::vector<CoopPerson> CoopController::PeopleInRoom() const {
         if (peer.role == Coop::PeerRole::Spectator) {
             role += (role.isEmpty() ? QString() : QStringLiteral(", ")) + UiText::tr("só assiste");
         }
-        people.push_back({QString::fromStdString(peer.nick), role, peer.color_rgba});
+        people.push_back({QString::fromStdString(peer.nick), role, peer.color_rgba, peer.peer_id,
+                          peer.role == Coop::PeerRole::Spectator, session_->IsHost() && peer.peer_id != me});
     };
     if (const auto it = peers_.find(me); it != peers_.end()) {
         add(it->second);
@@ -195,6 +206,28 @@ void CoopController::RefreshRoomPanel() {
                                     : title);
     if (invite_dialog_) {
         invite_dialog_->ShowPeople(view.people);
+    }
+}
+
+void CoopController::RemovePerson(quint16 peer_id, bool ban) {
+    const QString nick = NickOf(peer_id);
+    if (ban) {
+        QMessageBox box(QMessageBox::Question, UiText::tr("Banir da sala"), UiText::tr("Banir %1 desta sala?").arg(nick),
+                        QMessageBox::Cancel, &window_);
+        box.setTextFormat(Qt::PlainText);   // o apelido vem de outra pessoa
+        box.setInformativeText(UiText::tr("A pessoa sai agora e não entra de novo enquanto esta sala estiver aberta. "
+                                          "Quem usa a mesma internet que ela também não consegue entrar."));
+        const auto* confirm = box.addButton(UiText::tr("Banir"), QMessageBox::DestructiveRole);
+        box.setDefaultButton(QMessageBox::Cancel);
+        box.exec();
+        if (box.clickedButton() != confirm) {
+            return;
+        }
+    }
+    auto* host = qobject_cast<Coop::CoopHost*>(session_.data());   // a sala pode ter fechado com a pergunta aberta
+    if (host && host->RemovePeer(peer_id, ban)) {
+        window_.statusBar()->showMessage(ban ? UiText::tr("%1 não entra mais nesta sala.").arg(nick)
+                                             : UiText::tr("Você tirou %1 da sala.").arg(nick), kRemovedMessageMs);
     }
 }
 

@@ -44,14 +44,17 @@ QIcon CoopPeerSwatch(uint32_t rgba) {
     return QIcon(pixmap);
 }
 
-void FillPeopleList(QListWidget& list, const std::vector<CoopPerson>& people) {
+void FillPeopleList(QListWidget& list, const std::vector<CoopPerson>& people, int min_row_px) {
     list.clear();
     for (const CoopPerson& person : people) {
         const QString text = person.role.isEmpty() ? person.name : person.name + "   " + person.role;
         auto* item = new QListWidgetItem(CoopPeerSwatch(person.color_rgba), text, &list);
         item->setToolTip(text.toHtmlEscaped());   // o apelido vem de outra pessoa
     }
-    const int row = std::max(list.sizeHintForRow(0), list.fontMetrics().height());
+    const int row = std::max({list.sizeHintForRow(0), list.fontMetrics().height(), min_row_px});
+    for (int i = 0; i < list.count(); ++i) {
+        list.item(i)->setSizeHint(QSize(0, row));
+    }
     list.setFixedHeight(row * std::max(1, list.count()) + 2 * list.frameWidth());
 }
 

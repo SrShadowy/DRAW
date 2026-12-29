@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -121,6 +122,9 @@ public:
     [[nodiscard]] SessionHistory OwnHistory() const override;
     void SetPeerSpectator(uint16_t peer_id, bool spectator) override;
 
+    // Tira um participante da sala, mesmo que ele esteja reconectando (coop_host_remove.cpp). Com `ban`,
+    // ninguém novo entra da internet dele enquanto a sala durar. false = ele já não estava.
+    bool RemovePeer(uint16_t peer_id, bool ban);
     // So o anfitriao (§6b): muda o modo para todos / passa uma camada a outro participante.
     void SetRoomMode(RoomMode mode);
     bool TransferLayer(int32_t layer_id, uint16_t new_owner);
@@ -214,6 +218,7 @@ private:
     struct SuspendedPeer {
         PeerInfo info;
         LinkState link;
+        QString peer_key;
         qint64 since_ms = 0;      // uptime_ no momento da queda
         bool was_ready = false;   // já fazia parte da sala (false = caiu ainda entrando)
         bool needs_document = false;   // caiu recebendo o documento, ou ele mudou de tamanho
@@ -362,6 +367,8 @@ private:
     QElapsedTimer uptime_;
     std::unordered_map<QString, int> auth_failures_;
     std::unordered_map<QString, qint64> auth_bans_;
+    std::set<QString> room_bans_;        // CoopTransport::PeerKey de quem foi banido
+    std::set<Nonce> removed_sessions_;   // de quem saiu à força: o DRAW dele volta sozinho, e não pode
 };
 
 } // namespace Draw::Coop

@@ -752,6 +752,14 @@
         <translation>The host closed the room.</translation>
     </message>
     <message>
+        <source>O anfitrião tirou você da sala.</source>
+        <translation>The host removed you from the room.</translation>
+    </message>
+    <message>
+        <source>Você não pode entrar nesta sala: o anfitrião bloqueou a entrada.</source>
+        <translation>You can&apos;t join this room: the host has blocked you.</translation>
+    </message>
+    <message>
         <source>Você não tem permissão para editar esta camada.</source>
         <translation>You don&apos;t have permission to edit this layer.</translation>
     </message>
@@ -5634,6 +5642,30 @@ Synchronized: brush strokes, bucket, gradient, transform, liquify, filters, past
         <translation>%1 · %2 · people: %3</translation>
     </message>
     <message>
+        <source>Banir da sala</source>
+        <translation>Ban from Room</translation>
+    </message>
+    <message>
+        <source>Banir %1 desta sala?</source>
+        <translation>Ban %1 from this room?</translation>
+    </message>
+    <message>
+        <source>A pessoa sai agora e não entra de novo enquanto esta sala estiver aberta. Quem usa a mesma internet que ela também não consegue entrar.</source>
+        <translation>They leave now and can&apos;t come back while this room is open. Anyone on the same internet connection can&apos;t join either.</translation>
+    </message>
+    <message>
+        <source>Banir</source>
+        <translation>Ban</translation>
+    </message>
+    <message>
+        <source>%1 não entra mais nesta sala.</source>
+        <translation>%1 can no longer join this room.</translation>
+    </message>
+    <message>
+        <source>Você tirou %1 da sala.</source>
+        <translation>You removed %1 from the room.</translation>
+    </message>
+    <message>
         <source>Usa outra versão do DRAW</source>
         <translation>Uses another DRAW version</translation>
     </message>
@@ -7050,6 +7082,26 @@ Save your drawing and close other programs or documents.</translation>
     <message>
         <source>Detalhes da conexão</source>
         <translation>Connection details</translation>
+    </message>
+    <message>
+        <source>Só assistir, expulsar ou banir</source>
+        <translation>Watch only, remove or ban</translation>
+    </message>
+    <message>
+        <source>Opções de %1</source>
+        <translation>Options for %1</translation>
+    </message>
+    <message>
+        <source>&amp;Só assiste</source>
+        <translation>&amp;Watch Only</translation>
+    </message>
+    <message>
+        <source>&amp;Expulsar da sala</source>
+        <translation>&amp;Remove from Room</translation>
+    </message>
+    <message>
+        <source>&amp;Banir da sala...</source>
+        <translation>&amp;Ban from Room...</translation>
     </message>
     <message>
         <source>sem resposta</source>

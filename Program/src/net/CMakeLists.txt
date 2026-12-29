@@ -37,6 +37,7 @@ target_sources(draw_net PRIVATE
     coop_authority_linework.cpp
     coop_client_linework.cpp
     coop_host_linework.cpp
+    coop_host_remove.cpp
     coop_replica_linework.cpp
     coop_linework_messages.cpp
     coop_layer_edits.cpp

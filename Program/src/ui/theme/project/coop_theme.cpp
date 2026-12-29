@@ -111,7 +111,8 @@ QString FieldRules(const ThemeSpec& spec) {
         "QLineEdit, QComboBox, QSpinBox { font-size: %1; padding: %2 %3; background: %4; border-color: %5; color: %7; }\n"
         "QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border-color: %6; }\n"
         "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: none; }\n"
-        "QListWidget { background: transparent; border: none; font-size: %1; }\n")
+        "QListWidget { background: transparent; border: none; font-size: %1; }\n"
+        "QWidget#personRow { background: transparent; }\n")   // fica por cima do nome
         .arg(Px(spec.metrics.typography.base_font_px + kBodyExtraPx), Px(kFieldPadVPx), Px(kFieldPadHPx),
              c.surface.deep, c.border.hover, c.brand.primary, c.text.bright);
 }

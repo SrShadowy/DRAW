@@ -25,6 +25,11 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 - [ ] Máscara (F25)
 - [ ] Simetria com caneta inclinada, um lado Linux e o outro Windows (F41f)
 - [ ] Pasta dentro de pasta: ocultar e desfazer (F38)
+- [ ] Sala online longa entre duas internets, com um dos lados no Windows (F66)
+- [ ] Expulsar e banir com outra pessoa de verdade na sala (F66)
+
+**Pacotes, na próxima beta**
+- [ ] AppImage entrando numa sala online num Linux sem OpenSSL 3 (F66)
 
 ## 2. Recursos novos
 
@@ -59,10 +64,10 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 
 **Outros**
 - [ ] Reamostrador próprio no Ctrl+T, sem depender do Qt (F58, M)
-- [ ] Forma automática: aplicar e ajustar o tamanho sem soltar a caneta (F26b, M, depois da 0.2.27)
-- [ ] Borracha que não apaga dentro de áreas fechadas por linhas (F65, M, ideia inicial, depois da 0.2.27)
+- [ ] Forma automática: aplicar e ajustar o tamanho sem soltar a caneta (F26b, M)
+- [ ] Borracha que não apaga dentro de áreas fechadas por linhas (F65, M, ideia inicial)
 - [ ] Forma automática (F26) com o canto limpo da ferramenta Formas (muda os pixels dela)
-- [ ] Atalhos fixos do canvas, como o Espaço, editáveis (F12)
+- [ ] Atalhos do canvas que ainda são fixos (F12; a tecla da Mão já se escolhe em Preferências → Caneta e teclas)
 - [ ] Extras dos favoritos: ícone desenhado à mão e atalhos "Favorito 1..N" (F34)
 - [ ] PSD: abrir PSB, gravar 16 bits e efeitos (F24)
 - [ ] `.sai2`: gravar a máscara (F25)
@@ -73,7 +78,7 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 
 ## 4. Draw Coop
 
-- [ ] Salas online: medir, testar entre duas internets e no Windows, expulsar e banir (F66)
+- [ ] Salas online: medir atraso e tráfego, denunciar sala (F66)
 - [ ] Desfazer estrutura de camadas e Linework na sala (F14)
 - [ ] Mandar só a diferença em balde, mover, filtros e colar (F14)
 - [ ] Limpar a fila do convidado para o anfitrião (F14)
@@ -109,7 +114,7 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 - Transformação que não altera os pixels, como o Smart Object
 - Escala da imagem inteira, além do tamanho do canvas (F44e)
 
-**Fora do plano:** mais filtros, tradução, ORA, 16 bits por canal, chunks vetoriais do `.sai2`, desfazer
+**Fora do plano:** mais filtros, ORA, 16 bits por canal, chunks vetoriais do `.sai2`, desfazer
 livre de vários participantes na sala.
 
 ## Regras

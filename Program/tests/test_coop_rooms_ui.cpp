@@ -20,17 +20,21 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QDockWidget>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QStatusBar>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QToolButton>
 #include <algorithm>
 #include <iostream>
 
@@ -299,6 +303,106 @@ void TestRoomPanels(StartMain& host_window, const StartMain& guest_window, Coop:
     assert(returned);
 }
 
+// O botão fica por cima da linha e não pode tapar o nome: tem de haver tinta entre o quadradinho e ele.
+bool ShowsName(QListWidget& list, int index) {
+    QApplication::processEvents();
+    QRect name = list.visualItemRect(list.item(index));
+    constexpr int kSwatchEndPx = 24;
+    name.setLeft(name.left() + kSwatchEndPx);
+    name.setRight(Child<QToolButton>(*list.itemWidget(list.item(index)), "buttonPerson").mapTo(&list, QPoint()).x() - 1);
+    const QImage row = list.viewport()->grab(name).toImage();
+    const QRgb paper = row.pixel(0, 0);
+    for (int y = 0; y < row.height(); ++y) {
+        for (int x = 0; x < row.width(); ++x) {
+            if (row.pixel(x, y) != paper) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// O menu ao lado do nome de quem entrou, no painel do anfitrião.
+void PersonAction(StartMain& host_window, const QString& text) {
+    auto& list = Child<QListWidget>(*host_window.RoomDock(), "listPeople");
+    assert(list.count() == 2 && !list.itemWidget(list.item(0)) && list.itemWidget(list.item(1)));   // só na outra pessoa
+    Child<QToolButton>(*list.itemWidget(list.item(1)), "buttonPerson").click();
+    auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+    assert(menu);
+    const auto actions = menu->actions();
+    const auto it = std::find_if(actions.begin(), actions.end(), [&](const QAction* a) { return a->text() == text; });
+    assert(it != actions.end());
+    Shoot(*menu, "menu_pessoa");
+    menu->setActiveAction(*it);
+    QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+    QApplication::sendEvent(menu, &enter);   // como quem escolhe: o menu fecha e a ação sai
+    QApplication::processEvents();
+}
+
+// Fecha os avisos que aparecerem e guarda o texto do último; na pergunta de banir, responde Banir.
+class BoxCloser {
+public:
+    BoxCloser() {
+        QObject::connect(&timer_, &QTimer::timeout, &timer_, [this]() {
+            auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            if (!box) {
+                return;
+            }
+            text = box->text();
+            const auto buttons = box->buttons();
+            const auto ban = std::find_if(buttons.begin(), buttons.end(), [](const auto* b) { return b->text() == "Banir"; });
+            if (ban != buttons.end()) {
+                Shoot(*box, "banir");
+                (*ban)->click();
+            } else {
+                box->reject();
+            }
+        });
+        timer_.start(20);
+    }
+    QString text;
+
+private:
+    QTimer timer_;
+};
+
+void JoinWithInvite(StartMain& window, const QString& invite) {
+    Answer(window, "&Desenhar junto...", [&](CoopRoomsDialog& dialog) {
+        Child<QLineEdit>(dialog, "editNick").setText("Leo");
+        Child<QLineEdit>(dialog, "editAddress").setText(invite);
+        Child<QLineEdit>(dialog, "editJoinPassword").setText("segredo");
+    });
+}
+
+void TestRemovePerson(StartMain& host_window, StartMain& guest_window, Coop::CoopHost& host, const QString& invite) {
+    assert(ShowsName(Child<QListWidget>(*host_window.RoomDock(), "listPeople"), 1));
+    const auto spectating = [&]() { return host.Peers().back().role == Coop::PeerRole::Spectator; };
+    PersonAction(host_window, "&Só assiste");
+    assert(spectating());
+    PersonAction(host_window, "&Só assiste");
+    assert(!spectating());
+    assert(guest_window.RoomDock()->findChildren<QToolButton*>("buttonPerson").isEmpty());
+
+    BoxCloser boxes;
+    PersonAction(host_window, "&Expulsar da sala");
+    assert(host.Peers().size() == 1);
+    const bool told = WaitUntil([&]() { return boxes.text == "O anfitrião tirou você da sala."; });
+    assert(told);
+    JoinWithInvite(guest_window, invite);   // o convite continua valendo
+    const bool back = WaitUntil([&]() { return host.Peers().size() == 2; });
+    assert(back);
+
+    PersonAction(host_window, "&Banir da sala...");
+    assert(host.Peers().size() == 1);
+    const auto refused = [&]() { return boxes.text.contains("bloqueou a entrada"); };
+    const bool told_ban = WaitUntil(refused);
+    assert(told_ban);
+    boxes.text.clear();
+    JoinWithInvite(guest_window, invite);
+    const bool kept_out = WaitUntil(refused);
+    assert(kept_out && host.Peers().size() == 1);
+}
+
 // `server`: o que o anfitrião escolhe na janela; vazio = o padrão. O convidado nunca mexe no dele.
 void TestWholeRoom(const QString& server) {
     std::cout << "[sala online] criar pelo menu, copiar o convite, entrar com ele e encerrar"
@@ -352,6 +456,12 @@ void TestWholeRoom(const QString& server) {
     }
     const auto theirs = guest_window.ActiveCanvas();
     assert(theirs && TestHash::HashCanvasPixels(*theirs) == TestHash::HashCanvasPixels(*host->Document()));
+
+    if (server.isEmpty()) {   // uma vez basta
+        TestRemovePerson(host_window, guest_window, *host, expected);
+        RoomAction(host_window, "&Encerrar sala")->trigger();
+        return;
+    }
 
     bool told = false;
     QTimer closer;

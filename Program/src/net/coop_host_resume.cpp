@@ -90,6 +90,7 @@ void CoopHost::SuspendPeer(std::map<uint64_t, Peer>::iterator it) {
     suspended.info = peer.info;
     suspended.link = std::move(peer.link);
     suspended.link.ack_due = false;
+    suspended.peer_key = peer.peer_key;
     suspended.since_ms = uptime_.elapsed();
     suspended.was_ready = InRoom(peer);
     suspended.needs_document = (peer.stage != Stage::Ready);
@@ -232,6 +233,10 @@ void CoopHost::HandleResume(uint64_t key, Peer& peer, const Frame& frame) {
     const auto resume = DecodeResume(frame.payload);
     if (peer.stage != Stage::AwaitJoin || !resume) {
         Reject(peer, RejectReason::ProtocolError);
+        return;
+    }
+    if (removed_sessions_.contains(resume->session_token)) {
+        Reject(peer, RejectReason::Removed);
         return;
     }
     // O token só identifica a sessão; a senha ele já provou.

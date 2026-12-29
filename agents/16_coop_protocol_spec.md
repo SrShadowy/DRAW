@@ -61,6 +61,8 @@ se aumenta o limite.
    O convidado prova primeiro (o Host conta os erros); o Host prova ao mandar um quadro que abre. Quem não prova é
    recusado antes de mandar documento. A única resposta em claro aceita depois do `AUTH` é o `REJECT`.
    Senha **obrigatória** ao ouvir fora de `127.0.0.1`.
+   Quem o Host tirou recebe `REJECT(Removed)`, também ao tentar `RESUME` com a sessão antiga; de quem foi
+   banido, qualquer `JOIN` da mesma origem (`PeerKey`) recebe `REJECT(Banned)` até a sala fechar.
    `app_version` é comparada com `kCoopAppVersion` (`coop_protocol.hpp`): divergência →
    `REJECT(VersionMismatch)` antes mesmo do `CHALLENGE`. `PING`/`PONG` **antes de `AwaitReady`/
    `Ready`** são recusados pelo Host (`ProtocolError`) e descartados pelo Cliente — um intruso não

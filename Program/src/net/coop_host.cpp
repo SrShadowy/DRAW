@@ -76,6 +76,8 @@ bool CoopHost::Start(const HostConfig& config, QString& error) {
     uptime_.start();
     auth_failures_.clear();
     auth_bans_.clear();
+    room_bans_.clear();
+    removed_sessions_.clear();
     StartChecksumTimer();
     emit peersChanged();
     return true;

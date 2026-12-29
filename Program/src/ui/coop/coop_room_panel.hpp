@@ -53,12 +53,17 @@ signals:
     void OpenRequested();
     void ShareRequested();
     void LeaveRequested();
+    // Só no anfitrião, pelo botão ao lado do nome.
+    void SpectatorRequested(quint16 peer_id, bool spectator);
+    void RemoveRequested(quint16 peer_id, bool ban);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     void FitLinkText();
+    void AddPersonButtons();
+    void OpenPersonMenu(const CoopPerson& person, const QPoint& global_pos);
     void ShowDetails(bool open);
 
     std::unique_ptr<Ui::CoopRoomPanel> ui_;

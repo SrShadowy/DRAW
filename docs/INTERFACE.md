@@ -66,6 +66,10 @@ canvas: girar e espelhar a vista, voltá-la ao normal e trocar entre a ferrament
 apertar Esc fecha sem fazer nada. Com a vista girada ou espelhada, os botões **0°** e **Espelho** da barra
 ficam acesos, e clicar neles desfaz.
 
+Numa sala do Draw Coop, o painel **Sala** mostra quem está desenhando. Quem criou a sala tem um botão **⋯** ao
+lado de cada nome: deixar a pessoa só assistindo, **expulsar** (ela pode voltar com o convite) ou **banir** (não
+entra mais enquanto a sala estiver aberta, nem quem usa a mesma internet).
+
 No menu **Visualização** também ficam a vista em preto e branco, a janela de **Referências** (quadro livre no estilo PureRef,
 com várias imagens, zoom no cursor, cada imagem movida/redimensionada/girada e conta-gotas; aceita
 PNG/JPG/BMP/WebP/GIF e extrai a imagem achatada de arquivos **.kra** e **.ora**) e **Destacar Canvas em Janela**.

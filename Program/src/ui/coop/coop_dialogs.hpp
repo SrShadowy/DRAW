@@ -15,10 +15,14 @@ struct CoopPerson {
     QString name;
     QString role;   // "você, criou a sala", "reconectando…"; vazio = nada a dizer
     uint32_t color_rgba = 0;
+    uint16_t id = 0;
+    bool spectator = false;
+    bool can_manage = false;   // sou o anfitrião e esta é outra pessoa
     friend bool operator==(const CoopPerson&, const CoopPerson&) = default;
 };
-// A lista fica com a altura das pessoas (no máximo oito), sem rolagem própria.
-void FillPeopleList(QListWidget& list, const std::vector<CoopPerson>& people);
+// A lista fica com a altura das pessoas (no máximo oito), sem rolagem própria. `min_row_px`: linhas com
+// espaço para um botão.
+void FillPeopleList(QListWidget& list, const std::vector<CoopPerson>& people, int min_row_px = 0);
 
 // Cor do participante (RGBA 0xRRGGBBAA do protocolo) como QColor, e como quadradinho de lista.
 [[nodiscard]] QColor CoopPeerQColor(uint32_t rgba);

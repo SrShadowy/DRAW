@@ -131,7 +131,7 @@ testes) está em [`done.md`](done.md), "F25".
 
 ---
 
-## F26b — Forma automática ajustável sem soltar a caneta [PLANEJADA — depois da 0.2.27]
+## F26b — Forma automática ajustável sem soltar a caneta [PLANEJADA]
 
 Pedido do usuário em 2026-12-26. Continuação da F26 ([`done.md`](done.md), "F26").
 
@@ -786,7 +786,7 @@ G5 vazio, G6 = 1, G7 sem crescimento.
 
 ---
 
-## F65 — Borracha que respeita áreas fechadas [IDEIA INICIAL — depois da 0.2.27]
+## F65 — Borracha que respeita áreas fechadas [IDEIA INICIAL]
 
 Pedido do usuário em 2026-12-27. **Nada aqui é contrato ainda:** é o ponto de partida, e tudo pode mudar
 depois do primeiro protótipo na mão de quem desenha. O que está em "Direção" é a preferência de hoje.
@@ -889,6 +889,13 @@ contrato (`docs/CONTRATO.md`) e as etapas S5 e S6, que são estas.
   - **Sala** (`coop_room_panel`, painel `DockRoom`): conexão boa, lenta ou reconectando, pessoas,
     convite e sair; os milissegundos ficam em "Detalhes da conexão". Abre ao entrar e fecha ao sair. O
     rodapé resume, e o clique nele traz o painel. Quem entrou também copia o convite.
+- **Expulsar e banir** (2026-12-29, `net/coop_host_remove.cpp`): no painel, o anfitrião abre o "⋯" ao lado
+  do nome. Expulso pode voltar com o convite; banido não entra enquanto a sala durar.
+  - O DRAW do convidado reconecta sozinho, então a sessão de quem saiu à força (`session_token`) é
+    recusada na volta, e vale também para quem estava caído na hora.
+  - O banimento é pelo `PeerKey`, ou seja, pela internet: quem divide a mesma conexão também não entra. A
+    pergunta antes de banir diz isso. Quem já estava na sala fica, e volta de uma queda.
+  - Só o anfitrião decide; o protocolo ganhou dois motivos de recusa (`Removed`, `Banned`), sem mudar a versão.
 - O servidor é escolha da pessoa (`coop_server_dialog`; o que está em uso fica no `settings.bin`). Os
   outros ficam em `coop_servers.json`, na pasta de dados: `{"version":1,"servers":[{"name","address"}]}`,
   até 50. É o mesmo formato de "Abrir uma lista". O do DRAW não entra no arquivo; estragado, vira
@@ -903,8 +910,10 @@ contrato (`docs/CONTRATO.md`) e as etapas S5 e S6, que são estas.
 **Falta**
 - [ ] Medir atraso e tráfego por pessoa, e se o cursor fica preso atrás dos ladrilhos no caminho
 - [ ] Sessão longa entre duas internets, e no Windows
-- [ ] Conferir se o AppImage e o pacote do Windows levam o suporte a TLS do Qt
-- [ ] Expulsar e banir pela interface; denunciar sala (S8)
+- [ ] TLS no AppImage. O pacote do Windows leva o `qschannelbackend.dll`. O AppImage leva o plugin do Qt,
+  mas ele procura o OpenSSL 3 do sistema ao abrir. Conferir na beta num Linux sem ele; se falhar, o script
+  passa a levar `libssl` e `libcrypto` 3
+- [ ] Denunciar sala (S8)
 
 Por IP continua só TCP: certificado é de domínio, e a conexão já é cifrada pelo coop.
 
@@ -937,7 +946,8 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [ ] **F8**: borracha por trecho, mover e transformar entregues em 2026-12-24 (ver `done.md`). Sobra:
   ao cortar, o trecho vizinho muda um pouco de curva (a Catmull-Rom perde o nó do outro lado) e o segundo
   pedaço passa para cima dos outros traços da camada; o corte é sempre entre dois nós.
-- [ ] **F12**: atalhos fixos do canvas fora do registry (Espaço para pan etc.).
+- [ ] **F12**: atalhos fixos do canvas fora do registry. A tecla da Mão já se escolhe em Preferências →
+  Caneta e teclas; os outros continuam fixos.
 - [ ] **Ctrl+T e Mover** (achados na análise da F39 em 2026-12-12; os três primeiros foram
   corrigidos, ver `done.md`). Sobra:
   - no Ctrl+T a tinta molhada do trecho seca (o plano de umidade guarda relógio, não cor); não há
@@ -1049,7 +1059,7 @@ primeiros são o mesmo problema da F40 visto pelo lado do desempenho.
 
 ## O que este roadmap **não** inclui
 
-Filtros adicionais, i18n, ORA, 16-bit por canal, o mapeamento para os chunks vetoriais do `.sai2`
+Filtros adicionais, ORA, 16-bit por canal, o mapeamento para os chunks vetoriais do `.sai2`
 (declarado fora da F8d) e **desfazer livre multiusuário** no modo cooperativo (a F14 cobre só desfazer
 o próprio último commit). São trabalho linear ou escopo futuro que **não** bloqueia as outras frentes.
 

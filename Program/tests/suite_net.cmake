@@ -46,6 +46,7 @@ draw_suite_member(test_suite_net CoopLoopback CoopQueue test_coop_queue.cpp)
 # O convidado diante de um anfitrião falso: rajada em fatias, conferências com teto, documento enorme.
 draw_suite_member(test_suite_net CoopLoopback CoopGuestGuard test_coop_guest_guard.cpp)
 # Protocolo 15 — os dois lados provam a senha (CPace) e tudo vai cifrado: valores oficiais, escuta, impostor.
+draw_suite_member(test_suite_net CoopLoopback CoopRemovePeer test_coop_remove_peer.cpp)
 draw_suite_member(test_suite_net CoopLoopback CoopSecure test_coop_secure.cpp)
 # F52 — mesclar visíveis e achatar na sala: o Host faz, todos terminam iguais; sem permissão, recusa.
 draw_suite_member(test_suite_net CoopLoopback CoopMergeSession test_coop_merge_session.cpp)

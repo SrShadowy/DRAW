@@ -200,6 +200,8 @@ enum class RejectReason : uint8_t {
     ProtocolError = 5,
     Timeout = 6,
     HostClosed = 7,
+    Removed = 8,   // o anfitrião tirou da sala; pode entrar de novo com o convite
+    Banned = 9,    // idem, e não entra mais enquanto a sala durar
 };
 
 using Nonce = std::array<uint8_t, kNonceBytes>;

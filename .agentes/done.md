@@ -1508,6 +1508,15 @@ liberada: passava por sorte). `GpuState` agora sai por `qAddPostRoutine`, regist
 rotinas rodam da última para a primeira. As entradas `<Nome>.Gpu` rodam com `MALLOC_PERTURB_`, que derruba o teste
 nesse caso (`GpuView` caía no código antigo).
 
+## Clique direito no canvas e vista virada (2026-12-28/29)
+- O clique direito abre um menu em semicírculo em volta do cursor, virado para onde há espaço no canvas:
+  girar e espelhar a vista, voltar ao normal e trocar entre a ferramenta e a borracha. Mexe só na vista;
+  girar o desenho fica no menu Imagem.
+- Os botões 0° e Espelho da barra acendem com a vista virada, e clicar neles desfaz.
+- Vista espelhada ou em ângulo reto: desenhada em pé e virada por cópia exata. Quadro de 2560×1440 a 100%,
+  no processador (mediana, máquina em uso): 90° de 9,6 para 4,8 ms, 180° de 5,4 para 2,8, espelhada de 5,3
+  para 2,5. Ângulos quebrados e tela a 125% ou 150% seguem no caminho de antes. Teste `RightAngleView`.
+
 ## Desempenho e testes (dezembro de 2026)
 
 O que ficou em aberto está nas pendências do [`ROADMAP.md`](ROADMAP.md). Máquina: Ryzen 9 7900.

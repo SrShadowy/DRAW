@@ -65,6 +65,7 @@ private:
     [[nodiscard]] CoopLink ShownLink() const;
     [[nodiscard]] std::vector<CoopPerson> PeopleInRoom() const;
     void RefreshRoomPanel();
+    void RemovePerson(quint16 peer_id, bool ban);
     void RememberServer(bool online, const QUrl& server);
     void ShowInvitation(const QString& room_id);
     void LeaveRoom();

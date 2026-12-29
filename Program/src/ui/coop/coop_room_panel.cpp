@@ -1,13 +1,20 @@
 #include "coop_room_panel.hpp"
 #include "../common/ui_text.hpp"
+#include "../theme/fields/menu_field.hpp"
 #include "../theme/project/coop_theme.hpp"
+#include "../theme/theme.hpp"
 #include "ui_coop_room_panel.h"
 
 #include <QEvent>
+#include <QHBoxLayout>
+#include <QMenu>
+#include <QToolButton>
 
 namespace Draw {
 
 namespace {
+
+constexpr int kPersonRowPx = 26;   // cabe o botão de cada pessoa
 
 struct LinkRoles {
     const char* frame;
@@ -84,6 +91,48 @@ void CoopRoomPanel::ShowNoRoom() {
     ui_->pages->setCurrentWidget(ui_->pageEmpty);
 }
 
+void CoopRoomPanel::AddPersonButtons() {
+    for (size_t i = 0; i < people_.size(); ++i) {
+        const CoopPerson person = people_[i];
+        if (!person.can_manage) {
+            continue;
+        }
+        auto* row = new QWidget;
+        row->setObjectName("personRow");
+        auto* layout = new QHBoxLayout(row);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->addStretch();
+        auto* button = new QToolButton(row);
+        button->setObjectName("buttonPerson");
+        button->setText(QStringLiteral("⋯"));
+        button->setToolTip(UiText::tr("Só assistir, expulsar ou banir"));
+        button->setAccessibleName(UiText::tr("Opções de %1").arg(person.name));
+        connect(button, &QToolButton::clicked, this, [this, button, person]() {
+            OpenPersonMenu(person, button->mapToGlobal(button->rect().bottomLeft()));
+        });
+        layout->addWidget(button);
+        ui_->listPeople->setItemWidget(ui_->listPeople->item(static_cast<int>(i)), row);
+    }
+}
+
+// Filho do painel, e não do botão: a lista se refaz quando alguém entra, com o menu ainda aberto.
+void CoopRoomPanel::OpenPersonMenu(const CoopPerson& person, const QPoint& global_pos) {
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    menu->setStyleSheet(ThemeFields::BuildContextMenuStyle(Theme::Active()));
+    const quint16 id = person.id;
+    QAction* watch = menu->addAction(UiText::tr("&Só assiste"));
+    watch->setCheckable(true);
+    watch->setChecked(person.spectator);
+    connect(watch, &QAction::triggered, this, [this, id](bool on) { emit SpectatorRequested(id, on); });
+    menu->addSeparator();
+    connect(menu->addAction(UiText::tr("&Expulsar da sala")), &QAction::triggered, this,
+            [this, id]() { emit RemoveRequested(id, false); });
+    connect(menu->addAction(UiText::tr("&Banir da sala...")), &QAction::triggered, this,
+            [this, id]() { emit RemoveRequested(id, true); });
+    menu->popup(global_pos);
+}
+
 void CoopRoomPanel::ShowRoom(const CoopRoomView& view) {
     ui_->pages->setCurrentWidget(ui_->pageRoom);
     ui_->labelRoom->setText(view.room);
@@ -97,7 +146,8 @@ void CoopRoomPanel::ShowRoom(const CoopRoomView& view) {
     ThemeProject::CoopTheme::SetRole(ui_->labelLink, roles.title);
     if (view.people != people_) {   // a latência chega a toda hora; a lista só muda com as pessoas
         people_ = view.people;
-        FillPeopleList(*ui_->listPeople, people_);
+        FillPeopleList(*ui_->listPeople, people_, kPersonRowPx);
+        AddPersonButtons();
     }
     ui_->labelRtt->setText(view.link == CoopLink::Reconnecting ? UiText::tr("sem resposta")
                            : view.rtt_ms < 0                   ? UiText::tr("ainda não medida")

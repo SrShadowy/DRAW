@@ -58,6 +58,11 @@ void CoopHost::HandleJoin(uint64_t key, Peer& peer, const Frame& frame) {
 }
 
 void CoopHost::Admit(uint64_t key, Peer& peer, const std::string& nick) {
+    // Aqui, e não na chegada: quem já estava na sala, na mesma internet do banido, volta de uma queda.
+    if (room_bans_.contains(peer.peer_key)) {
+        Reject(peer, RejectReason::Banned);
+        return;
+    }
     if (NickInUse(nick, &peer)) {
         Reject(peer, RejectReason::BadNickname, "apelido em uso");
         return;
