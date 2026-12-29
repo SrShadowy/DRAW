@@ -1,7 +1,8 @@
 # ==============================================================================
 # DRAW: Build e Empacotamento para Windows (x64)
 #
-# Gera um pacote PORTATIL: o .zip roda em qualquer Windows x64, sem Qt instalado.
+# Gera um pacote PORTATIL (o .zip roda em qualquer Windows x64, sem Qt instalado) e, com o Inno Setup
+# na maquina, tambem o INSTALADOR, a partir da mesma pasta ja validada.
 #
 # Uso tipico:
 #   powershell -ExecutionPolicy Bypass -File Program\scripts\build_windows.ps1
@@ -20,6 +21,7 @@ param(
     [string]$Version = "",
     [switch]$Clean,
     [switch]$SkipSmoke,
+    [switch]$Installer,   # sem o Inno Setup, falha em vez de gerar so o zip
     [switch]$Publish
 )
 
@@ -674,6 +676,35 @@ $sizeMb = [math]::Round((Get-Item $ZipPath).Length / 1MB, 1)
 Write-Ok "$ZipPath ($sizeMb MB)"
 
 # ------------------------------------------------------------------------------
+Write-Step "Gerando o instalador (Inno Setup)..."
+
+$SetupPath = $ZipPath -replace '\.zip$', '-Setup.exe'
+if (Test-Path $SetupPath) { Remove-Item -Force $SetupPath }
+$iscc = @(
+    $env:DRAW_ISCC,
+    (Get-Command "ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source),
+    "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe",
+    "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+    "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe"
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if ($iscc) {
+    $code = Invoke-Native -FilePath $iscc -Arguments @(
+        "/Qp", "/DSourceDir=$DistDir", "/DOutputDir=$DistRoot",
+        "/DOutputName=$([System.IO.Path]::GetFileNameWithoutExtension($SetupPath))",
+        (Join-Path $RootDir "Program\resources\windows\draw_setup.iss")
+    )
+    if ($code -ne 0 -or -not (Test-Path $SetupPath)) { Stop-WithError "O Inno Setup falhou (exit $code)." }
+    Write-Ok "$SetupPath ($([math]::Round((Get-Item $SetupPath).Length / 1MB, 1)) MB)"
+} elseif ($Installer) {
+    Stop-WithError "Inno Setup 7 nao encontrado (ISCC.exe)." @(
+        "Instale de https://jrsoftware.org/isdl.php ou aponte DRAW_ISCC para o ISCC.exe.",
+        "Sem -Installer o script gera so o zip."
+    )
+} else {
+    Write-Info "Inno Setup 7 nao encontrado: so o zip foi gerado."
+}
+
+# ------------------------------------------------------------------------------
 if ($Publish) {
     Write-Step "Publicando release no GitHub..."
     $gh = Get-Command "gh.exe" -ErrorAction SilentlyContinue
@@ -685,17 +716,18 @@ if ($Publish) {
         )
     }
     $tag = "v$Version"
+    $assets = @($ZipPath, $SetupPath) | Where-Object { Test-Path $_ }
     & $gh.Source release view $tag *> $null
     if ($LASTEXITCODE -eq 0) {
         Write-Info "Release $tag ja existe; enviando/atualizando asset."
-        $code = Invoke-Native -FilePath $gh.Source -Arguments @("release", "upload", $tag, $ZipPath, "--clobber")
+        $code = Invoke-Native -FilePath $gh.Source -Arguments (@("release", "upload", $tag) + $assets + "--clobber")
     } else {
         $notes = "DRAW v$Version - pacote portatil Windows x64 (Qt $((Split-Path (Split-Path $QtRoot -Parent) -Leaf)) empacotado)."
-        $code = Invoke-Native -FilePath $gh.Source -Arguments @(
-            "release", "create", $tag, $ZipPath,
+        $code = Invoke-Native -FilePath $gh.Source -Arguments (@(
+            "release", "create", $tag,
             "--title", "DRAW v$Version",
             "--notes", $notes
-        )
+        ) + $assets)
     }
     if ($code -ne 0) { Stop-WithError "Falha ao publicar a release (exit $code)." }
     Write-Ok "Release $tag publicada."
@@ -706,4 +738,5 @@ Write-Host "============================================================" -Foreg
 Write-Host "  SUCESSO: pacote portatil gerado" -ForegroundColor Green
 Write-Host "  Pasta: $DistDir" -ForegroundColor Green
 Write-Host "  Zip:   $ZipPath" -ForegroundColor Green
+if (Test-Path $SetupPath) { Write-Host "  Setup: $SetupPath" -ForegroundColor Green }
 Write-Host "============================================================" -ForegroundColor Green

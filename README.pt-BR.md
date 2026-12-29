@@ -210,6 +210,8 @@ QT_QPA_PLATFORM=offscreen ./build/Desktop_Debug/DRAW
 ### No Windows (recomendado: script automático)
 O script detecta o kit do Qt Creator (Qt + MinGW/MSVC + Ninja + CMake), compila e gera um
 pacote **portátil** em `dist\DRAW-Windows-x64.zip` — roda em qualquer Windows x64 sem Qt instalado.
+Com o [Inno Setup 7](https://jrsoftware.org/isdl.php) na máquina, gera também o instalador
+(`dist\DRAW-Windows-x64-Setup.exe`, receita em `Program/resources/windows/draw_setup.iss`).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Program\scripts\build_windows.ps1
@@ -284,7 +286,8 @@ Program/scripts/build_windows_cross.sh --tests    # também roda o CTest (Debug)
 ```
 
 Requer `mingw-w64-gcc`, `mingw-w64-binutils`, `cmake`, `ninja`, `curl` e o `qt6-base` do sistema
-(fornece moc/uic/rcc); `wine` é opcional (smoke test e testes).
+(fornece moc/uic/rcc); `wine` é opcional (smoke test e testes). Com o Inno Setup 7 em
+`~/.local/share/draw-cross/innosetup`, gera também o instalador.
 
 Na primeira execução o script compila, **uma única vez**, o `qtbase` (mesma versão do Qt do
 sistema) e a `zlib` com o próprio MinGW e guarda em `~/.local/share/draw-cross` (cerca de 3 min

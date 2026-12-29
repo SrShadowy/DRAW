@@ -10,6 +10,9 @@
 #   Program/scripts/build_windows_cross.sh --tests    # tambem roda o CTest no Wine
 #   Program/scripts/build_windows_cross.sh --clean    # descarta o build do DRAW
 #
+# Com o Inno Setup 7 em $DRAW_CROSS_HOME/innosetup (ou DRAW_ISCC apontando para o ISCC.exe) e o wine,
+# gera tambem o instalador, a partir da mesma pasta do zip.
+#
 # Por que compilar o Qt aqui: o MinGW do Arch usa a UCRT, e o Qt oficial para MinGW
 # e compilado contra a msvcrt. Misturar as duas C runtimes no mesmo processo
 # corrompe memoria/arquivos. Por isso o qtbase (so os modulos que o DRAW usa), o qtsvg
@@ -31,6 +34,8 @@ BUILD_DIR="$ROOT_DIR/build/Windows_Cross_Release"
 TEST_BUILD_DIR="$ROOT_DIR/build/Windows_Cross_Debug"
 DIST_DIR="$ROOT_DIR/dist/DRAW-Windows-x64-cross"
 ZIP_PATH="$ROOT_DIR/dist/DRAW-Windows-x64-cross.zip"
+SETUP_PATH="$ROOT_DIR/dist/DRAW-Windows-x64-cross-Setup.exe"
+ISCC="${DRAW_ISCC:-$CROSS_HOME/innosetup/ISCC.exe}"
 # Ferramentas de diagnostico (sonda de sessao do coop) em zip separado: nao vao para quem so usa o app.
 TOOLS_ZIP_PATH="$ROOT_DIR/dist/DRAW-Windows-x64-cross-ferramentas.zip"
 JOBS="${DRAW_JOBS:-$(nproc)}"   # DRAW_JOBS=4 para nao travar a maquina
@@ -46,7 +51,7 @@ for arg in "$@"; do
         --tests) RUN_TESTS=1 ;;
         --clean) CLEAN=1 ;;
         --skip-smoke) SKIP_SMOKE=1 ;;
-        -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
         *) echo "Opcao desconhecida: $arg" >&2; exit 2 ;;
     esac
 done
@@ -234,6 +239,15 @@ step "[7/7] Gerando zip..."
 rm -f "$ZIP_PATH" "$TOOLS_ZIP_PATH"
 (cd "$(dirname "$DIST_DIR")" && python3 -m zipfile -c "$ZIP_PATH" "$(basename "$DIST_DIR")")
 ok "$ZIP_PATH ($(du -h "$ZIP_PATH" | cut -f1))"
+rm -f "$SETUP_PATH"
+if [ -f "$ISCC" ] && command -v wine >/dev/null 2>&1; then
+    WINEDEBUG=-all wine "$ISCC" /Qp "/DSourceDir=$(winepath -w "$DIST_DIR")" \
+        "/DOutputDir=$(winepath -w "$(dirname "$SETUP_PATH")")" "/DOutputName=$(basename "$SETUP_PATH" .exe)" \
+        "$(winepath -w "$ROOT_DIR/Program/resources/windows/draw_setup.iss")" || fail "O Inno Setup falhou."
+    ok "$SETUP_PATH ($(du -h "$SETUP_PATH" | cut -f1))"
+else
+    ok "Instalador nao gerado (sem o Inno Setup em $ISCC ou sem wine)."
+fi
 # Sonda de sessao real (Linux x Windows na LAN/VPN), do build de testes (--tests). FORA do zip do app:
 # um programa de console que abre conexoes e o tipo de coisa que antivirus marcam. Para usar, extrair
 # na pasta do DRAW (usa as mesmas DLLs).

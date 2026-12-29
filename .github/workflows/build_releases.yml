@@ -121,17 +121,39 @@ jobs:
           tools: 'tools_mingw1310 tools_ninja'
           cache: true
 
+      # Gera o instalador. Versão fixa e conferida pelo hash: o que ele produz vai para as pessoas.
+      - name: Install Inno Setup
+        shell: pwsh
+        env:
+          INNO_VERSION: '7.1.1'
+          INNO_SHA256: '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0'
+        run: |
+          $tag = "is-" + $env:INNO_VERSION.Replace(".", "_")
+          $file = Join-Path $env:RUNNER_TEMP "innosetup.exe"
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_VERSION-x64.exe" -OutFile $file
+          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $env:INNO_SHA256) { throw "Hash do Inno Setup não confere." }
+          $dir = Join-Path $env:RUNNER_TEMP "innosetup"
+          Start-Process $file -Wait -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`""
+          "DRAW_ISCC=$dir\ISCC.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       # O script acha o Qt por QT_ROOT_DIR (definida pela ação), compila, empacota e valida.
       - name: Build & Package Windows
         shell: pwsh
         run: |
-          ./Program/scripts/build_windows.ps1 -Generator "Ninja" -BuildType "Release"
+          ./Program/scripts/build_windows.ps1 -Generator "Ninja" -BuildType "Release" -Installer
 
       - name: Upload Windows Artifact
         uses: actions/upload-artifact@v4
         with:
           name: DRAW-Windows-x64.zip
           path: dist/DRAW-Windows-x64.zip
+          if-no-files-found: error
+
+      - name: Upload Windows Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: DRAW-Windows-x64-Setup.exe
+          path: dist/DRAW-Windows-x64-Setup.exe
           if-no-files-found: error
 
   release:
@@ -154,5 +176,6 @@ jobs:
           files: |
             artifacts/DRAW-Linux-x86_64.AppImage/*.AppImage
             artifacts/DRAW-Windows-x64.zip/*.zip
+            artifacts/DRAW-Windows-x64-Setup.exe/*.exe
           draft: false
           prerelease: false
