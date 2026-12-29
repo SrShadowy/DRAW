@@ -1517,6 +1517,17 @@ nesse caso (`GpuView` caía no código antigo).
   no processador (mediana, máquina em uso): 90° de 9,6 para 4,8 ms, 180° de 5,4 para 2,8, espelhada de 5,3
   para 2,5. Ângulos quebrados e tela a 125% ou 150% seguem no caminho de antes. Teste `RightAngleView`.
 
+## Roda de cores em cinza na máscara (2026-12-29)
+
+Com a máscara de camada ou de pasta como alvo de pintura, a roda de cores vira um seletor de tons de
+cinza (`ColorWheelWidget::SetGrayscale`): nos quatro formatos o valor vem da altura (quadrado/anéis
+topo branco, base preta; triângulo e esfera também pelo valor; a barra lateral do quadrado vira
+valor), a imagem e as amostras ficam neutras e a escolha devolve cinza puro. O indicador acompanha o
+valor. Os atalhos de brilho partem do tom à vista, e os de matiz e saturação não fazem nada ali. Sair do
+alvo devolve os formatos coloridos e as cores que estavam antes, também ao fechar o programa com a
+máscara como alvo. Testes: `ColorWheelShapes` [13] e [14], e `LayerMaskUi` [13] (todos os formatos e o
+caminho real pincel → máscara).
+
 ## Desempenho e testes (dezembro de 2026)
 
 O que ficou em aberto está nas pendências do [`ROADMAP.md`](ROADMAP.md). Máquina: Ryzen 9 7900.

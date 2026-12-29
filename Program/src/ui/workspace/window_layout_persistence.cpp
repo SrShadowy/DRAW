@@ -194,8 +194,8 @@ LayoutSnapshot WindowLayoutBuilder::CaptureSnapshot(const StartMain& window) {
     }
 
     if (window.color_wheel_widget_) {
-        s.primary_color_rgba = PackColorRgba(window.color_wheel_widget_->PrimaryColor());
-        s.secondary_color_rgba = PackColorRgba(window.color_wheel_widget_->SecondaryColor());
+        s.primary_color_rgba = PackColorRgba(window.color_wheel_widget_->LayerPrimaryColor());
+        s.secondary_color_rgba = PackColorRgba(window.color_wheel_widget_->LayerSecondaryColor());
         s.transparent_active = window.color_wheel_widget_->IsTransparentActive() ? 1 : 0;
     }
 

@@ -49,6 +49,9 @@
   - Na máscara vale o valor da cor: **preto esconde, branco revela, cinza deixa meio à mostra**; a
     borracha revela. Balde, degradê, preencher e limpar seleção seguem a mesma regra, e a região do
     balde continua saindo do desenho.
+  - Com a máscara como alvo de pintura, a roda de cores vira um seletor de tons de cinza: só o
+    valor importa (topo branco, base preto), também nos atalhos de cor. Ao voltar para os pixels, as
+    cores de antes voltam: o tom escolhido na máscara fica nela.
   - Com o pincel na máscara, o que ela esconde aparece em vermelho no canvas. O menu Visualização
     oculta o vermelho (`Ctrl+Shift+M`; a escolha é lembrada ao reabrir) ou troca o desenho pela máscara em cinza (`Ctrl+Alt+M`). É
     só vista: não vai para o arquivo nem para a exportação.

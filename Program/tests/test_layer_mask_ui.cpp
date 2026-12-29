@@ -8,6 +8,7 @@
 #include "../src/ui/canvas/canvas_key_handler.hpp"
 #include "../src/ui/canvas/canvas_symmetry_handler.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
+#include "../src/ui/color/color_wheel_widget.hpp"
 #include "../src/ui/layers/layer_mask_actions.hpp"
 #include "../src/ui/layers/layer_panel_widget.hpp"
 #include "../src/ui/main_window/startmain.h"
@@ -636,6 +637,54 @@ void TestFolderMask() {
     assert(w.Pixels() == pixels && w.Mask() == mask);
 }
 
+// Teste 13 — com a máscara como alvo de pintura, a roda vira cinza: escolher na roda dá preto,
+// branco ou cinza e pinta a máscara pelo valor; voltar aos pixels devolve a roda colorida.
+void TestColorWheelGrayscaleOnMask() {
+    std::cout << "[13] roda de cores em cinza ao pintar na mascara..." << std::endl;
+    Window w;
+    w.Line(-50, 0);
+    ColorWheelWidget& wheel = *w.main.GetColorWheelWidget();
+    wheel.SetColor(kInk);
+    assert(!wheel.IsGrayscale());
+
+    LayerMaskActions::Add(w.layers, w.Doc(), w.History(), w.Active());
+    QApplication::processEvents();
+    assert(w.Active()->PaintsOnMask());
+    assert(wheel.IsGrayscale());
+
+    const ColorWheelGeometry::Layout layout = wheel.ShapeLayout();
+    const QRectF& sv = layout.sv_rect;
+    const auto click_wheel = [&](const QPointF& pos) {
+        QMouseEvent press(QEvent::MouseButtonPress, pos, pos, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(&wheel, &press);
+        QMouseEvent release(QEvent::MouseButtonRelease, pos, pos, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(&wheel, &release);
+        QApplication::processEvents();
+    };
+    const std::vector<Vec2> cross = {w.center + Vec2(0, -40), w.center + Vec2(0, 0), w.center + Vec2(0, 40)};
+
+    click_wheel(QPointF(sv.center().x(), sv.bottom()));   // base = preto: esconde
+    assert(w.engine.ActiveColor() == kMaskBlack);
+    w.Drag(cross);
+    assert(w.MaskHide(Vec2(0, 0)) == 255);
+
+    click_wheel(QPointF(sv.center().x(), sv.top()));      // topo = branco: revela
+    assert(w.engine.ActiveColor() == kMaskWhite);
+    w.Drag(cross);
+    assert(w.MaskHide(Vec2(0, 0)) == 0);
+
+    click_wheel(sv.center());                              // meio = cinza
+    const Color32 middle = w.engine.ActiveColor();
+    assert(middle.r == middle.g && middle.g == middle.b);
+    assert(std::abs(static_cast<int>(middle.r) - 128) <= 2);
+
+    w.MaskButton()->click();
+    QApplication::processEvents();
+    assert(!w.Active()->PaintsOnMask());
+    assert(!wheel.IsGrayscale());
+    assert(wheel.CurrentColor() == kInk && w.engine.ActiveColor() == kInk);   // a cor de pintar volta, no pincel também
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -655,7 +704,8 @@ int main(int argc, char** argv) {
     TestTintChoiceIsRemembered();
     TestTransformPreviewIsMasked();
     TestFolderMask();
+    TestColorWheelGrayscaleOnMask();
 
-    std::cout << "[PASS] LayerMaskUi: all 12 checks passed." << std::endl;
+    std::cout << "[PASS] LayerMaskUi: all 13 checks passed." << std::endl;
     return 0;
 }

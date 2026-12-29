@@ -1,10 +1,17 @@
 #include "color_wheel_widget.hpp"
 #include "../theme/project/workspace_widgets_theme.hpp"
 #include "../../core/base/types.hpp"
+#include "../../core/effects/blend_pixel_math.hpp"
 #include <cmath>
 #include <algorithm>
 
 namespace Draw {
+
+namespace {
+
+constexpr int kChannelMax = 255;
+
+} // namespace
 
 ColorWheelWidget::ColorWheelWidget(QWidget* parent)
     : QWidget(parent) {
@@ -36,6 +43,9 @@ void ColorWheelWidget::SyncHexDisplay() {
         return;
     }
     Color32 c = CurrentColor();
+    if (grayscale_) {
+        c = GrayscaleOf(c);
+    }
     hex_input_->setText(ColorHexText(c));
 }
 
@@ -47,16 +57,21 @@ void ColorWheelWidget::OnHexEdited(const QString& text) {
     if (clean.length() == 7 && QColor::isValidColorName(clean)) {
         QColor qc(clean);
         Color32 col(qc.red(), qc.green(), qc.blue(), 255);
+        if (grayscale_) {
+            col = GrayscaleOf(col);
+            val_ = static_cast<float>(col.r) / static_cast<float>(kChannelMax);
+        } else {
+            if (qc.hsvHueF() >= 0.0f) {
+                hue_ = static_cast<float>(qc.hsvHueF() * 360.0f);
+            }
+            sat_ = qc.hsvSaturationF();
+            val_ = qc.valueF();
+        }
         if (is_secondary_active_) {
             secondary_color_ = col;
         } else {
             primary_color_ = col;
         }
-        if (qc.hsvHueF() >= 0.0f) {
-            hue_ = static_cast<float>(qc.hsvHueF() * 360.0f);
-        }
-        sat_ = qc.hsvSaturationF();
-        val_ = qc.valueF();
         RegenerateSvCache();
         update();
         emit colorChanged(CurrentColor());
@@ -95,6 +110,8 @@ void ColorWheelWidget::SetColor(Color32 color) {
 void ColorWheelWidget::SetPaletteColors(Color32 primary, Color32 secondary, bool transparent_active) {
     primary_color_ = primary;
     secondary_color_ = secondary;
+    layer_primary_ = primary;
+    layer_secondary_ = secondary;
     is_secondary_active_ = false;
     SetColor(primary);
     is_transparent_active_ = transparent_active;
@@ -174,7 +191,8 @@ void ColorWheelWidget::mousePressEvent(QMouseEvent* event) {
     }
 
     drag_target_ = HitTest(pos);
-    color_before_drag_ = is_secondary_active_ ? secondary_color_ : primary_color_;
+    const Color32 active = ActiveStoredColor();
+    color_before_drag_ = grayscale_ ? GrayscaleOf(active) : active;
     UpdateFromMouse(pos);
 }
 
@@ -190,8 +208,16 @@ void ColorWheelWidget::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void ColorWheelWidget::UpdateCurrentColor() {
-    QColor qc = QColor::fromHsvF(hue_ / 360.0f, sat_, val_);
-    Color32 c(qc.red(), qc.green(), qc.blue(), 255);
+    Color32 c;
+    if (grayscale_) {
+        const int channel = std::clamp(
+            static_cast<int>(std::lround(static_cast<double>(val_) * kChannelMax)), 0, kChannelMax);
+        c = Color32(static_cast<uint8_t>(channel), static_cast<uint8_t>(channel),
+                    static_cast<uint8_t>(channel), 255);
+    } else {
+        const QColor qc = QColor::fromHsvF(hue_ / 360.0f, sat_, val_);
+        c = Color32(qc.red(), qc.green(), qc.blue(), 255);
+    }
     if (is_secondary_active_) {
         secondary_color_ = c;
     } else {
@@ -204,6 +230,56 @@ void ColorWheelWidget::UpdateCurrentColor() {
     is_internal_update_ = true;
     emit colorChanged(c);
     is_internal_update_ = false;
+}
+
+void ColorWheelWidget::SetGrayscale(bool on) {
+    if (grayscale_ == on) {
+        return;
+    }
+    grayscale_ = on;
+    drag_target_ = ColorWheelDragTarget::None;
+    HideLoupe();
+    if (on) {
+        layer_primary_ = primary_color_;
+        layer_secondary_ = secondary_color_;
+    } else {
+        RestoreLayerColors();
+    }
+    SyncHexDisplay();
+    update();
+}
+
+void ColorWheelWidget::RestoreLayerColors() {
+    const Color32 on_mask = CurrentColor();
+    const Color32 stored = ActiveStoredColor();
+    primary_color_ = layer_primary_;
+    secondary_color_ = layer_secondary_;
+    const Color32 active = ActiveStoredColor();
+    if (active != stored) {
+        const QColor color(active.r, active.g, active.b);
+        if (color.hsvHueF() >= 0.0f) {
+            hue_ = static_cast<float>(color.hsvHueF() * ColorWheelGeometry::kFullTurnDeg);
+        }
+        sat_ = color.hsvSaturationF();
+        val_ = color.valueF();
+    }
+    if (CurrentColor() != on_mask) {
+        is_internal_update_ = true;
+        emit colorChanged(CurrentColor());
+        is_internal_update_ = false;
+    }
+}
+
+Color32 ColorWheelWidget::GrayscaleOf(Color32 color) const noexcept {
+    const float luma = BlendPixelMath::Luma(static_cast<float>(color.r), static_cast<float>(color.g),
+                                            static_cast<float>(color.b));
+    const int channel = std::clamp(static_cast<int>(std::lround(luma)), 0, kChannelMax);
+    return Color32(static_cast<uint8_t>(channel), static_cast<uint8_t>(channel),
+                   static_cast<uint8_t>(channel), color.a);
+}
+
+double ColorWheelWidget::GrayValue01() const noexcept {
+    return static_cast<double>(GrayscaleOf(ActiveStoredColor()).r) / static_cast<double>(kChannelMax);
 }
 
 } // namespace Draw

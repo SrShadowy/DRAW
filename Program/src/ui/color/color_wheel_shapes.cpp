@@ -119,6 +119,13 @@ void ColorWheelWidget::SetShape(ColorWheelShape shape) {
 }
 
 void ColorWheelWidget::StepColor(double hue_deg, double saturation, double value) {
+    if (grayscale_) {
+        if (value != 0) {   // na máscara só o tom conta, e ele parte do que a roda mostra
+            val_ = static_cast<float>(std::clamp(GrayValue01() + value, double{0}, double{1}));
+            UpdateCurrentColor();
+        }
+        return;
+    }
     const double turn = ColorWheelGeometry::kFullTurnDeg;
     const double wrapped = std::fmod(std::fmod(hue_ + hue_deg, turn) + turn, turn);
     hue_ = static_cast<float>(ColorWheelGeometry::HueFromFraction(wrapped / turn));
@@ -172,6 +179,42 @@ ColorWheelDragTarget ColorWheelWidget::HitTest(const QPointF& pos) const noexcep
 
 ColorWheelGeometry::Hsv ColorWheelWidget::HsvAt(ColorWheelDragTarget target, const QPointF& pos) const noexcept {
     const ColorWheelGeometry::Layout layout = ShapeLayout();
+    if (grayscale_) {
+        ColorWheelGeometry::Hsv gray{};
+        gray.val = GrayValue01();
+        switch (target) {
+            case ColorWheelDragTarget::None:
+                break;
+            case ColorWheelDragTarget::HueRing: {
+                const double fraction = (pos.y() - layout.wheel.top()) / layout.wheel.height();
+                gray.val = double{1} - std::clamp(fraction, double{0}, double{1});
+                break;
+            }
+            case ColorWheelDragTarget::SvSquare: {
+                const QRectF& area = layout.sv_rect;
+                gray.val = std::clamp(double{1} - (pos.y() - area.top()) / area.height(), double{0}, double{1});
+                break;
+            }
+            case ColorWheelDragTarget::Triangle: {
+                double sat = 0;
+                ColorWheelGeometry::TriangleSatVal(layout.triangle, pos, 0, sat, gray.val);
+                break;
+            }
+            case ColorWheelDragTarget::Disc: {
+                double hue = 0;
+                double sat = 0;
+                ColorWheelGeometry::DiscHueSat(layout.disc_center, layout.disc_radius, pos, 0, hue, sat);
+                gray.val = double{1} - sat;
+                break;
+            }
+            case ColorWheelDragTarget::SideBar: {
+                const double fraction = ColorWheelGeometry::BarFraction(layout.side_bar, pos);
+                gray.val = double{1} - fraction;
+                break;
+            }
+        }
+        return gray;
+    }
     ColorWheelGeometry::Hsv at = CurrentHsv();
     switch (target) {
         case ColorWheelDragTarget::None:
@@ -209,8 +252,10 @@ void ColorWheelWidget::UpdateFromMouse(const QPointF& pos) {
         return;
     }
     const ColorWheelGeometry::Hsv at = HsvAt(drag_target_, pos);
-    hue_ = static_cast<float>(at.hue_deg);
-    sat_ = static_cast<float>(at.sat);
+    if (!grayscale_) {   // em cinza a matiz de quem pinta fica guardada
+        hue_ = static_cast<float>(at.hue_deg);
+        sat_ = static_cast<float>(at.sat);
+    }
     val_ = static_cast<float>(at.val);
     UpdateCurrentColor();
     if (!loupe_enabled_) {

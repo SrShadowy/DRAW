@@ -120,7 +120,6 @@ testes) está em [`done.md`](done.md), "F25".
   só foi conferida por teste em 127.0.0.1: falta uma sala entre duas máquinas, com a caneta e com
   Windows de um dos lados.
 - Ctrl+T em uma camada só: a prévia aplica a máscara dela (2026-12-24), mas não a da pasta em volta.
-- A roda de cores não vira tons de cinza ao pintar na máscara.
 - Sem máscara em Linework (em pasta vale desde 2026-12-24, ver `done.md`).
 - Ao pintar na máscara não há forma automática (F26).
 - Balde com borda suave na máscara: branco revela com borda dura, e cinza sobre área toda escondida

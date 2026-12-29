@@ -155,6 +155,15 @@ void StartMain::ConnectCanvasAndBrushSignals() {
     // F25: a máscara na tela acompanha a camada ativa e o alvo do pincel.
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::activeLayerTypeChanged, canvas_widget_,
             [this]() { Draw::CanvasMaskOverlay::OnTargetChanged(*canvas_widget_); });
+    // F25: com a máscara como alvo de pintura, a roda de cores mostra só os valores em cinza.
+    connect(layer_panel_widget_, &Draw::LayerPanelWidget::activeLayerTypeChanged, this, [this]() {
+        if (!color_wheel_widget_) {
+            return;
+        }
+        const auto canvas = canvas_widget_ ? canvas_widget_->GetCanvas() : nullptr;
+        const Draw::Layer* active = canvas ? canvas->ActiveLayer() : nullptr;
+        color_wheel_widget_->SetGrayscale(active && active->PaintsOnMask());
+    });
     layer_panel_widget_->SetMaskHooks(Draw::LayerMaskHooks{
         .is_view_on = [this](Draw::MaskView view) { return Draw::CanvasMaskOverlay::IsOn(*canvas_widget_, view); },
         .set_view = [this](Draw::MaskView view, bool on) { SetMaskView(view, on); },

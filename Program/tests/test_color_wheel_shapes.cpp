@@ -547,6 +547,136 @@ void TestHintAndLoupe() {
     assert(FindColorDock(window).wheel->LoupeEnabled());
 }
 
+// F25: na máscara a roda vira um seletor de tons de cinza: os quatro formatos escolhem pelo valor,
+// o indicador acompanha e a imagem do seletor é neutra. Desligar devolve a cor guardada.
+void TestGrayscaleWheel() {
+    std::cout << "[13] em cinza: cada formato escolhe o tom neutro e volta ao normal..." << std::endl;
+    const Color32 red(220, 30, 30, 255);
+    for (const QSize& size : kPanelSizes) {
+        for (const ColorWheelShape shape : kAllShapes) {
+            ColorWheelWidget wheel;
+            wheel.resize(size);
+            wheel.SetShape(shape);
+            wheel.SetColor(red);
+            int changes = 0;
+            Color32 last;
+            QObject::connect(&wheel, &ColorWheelWidget::colorChanged, [&](Color32 c) { last = c; ++changes; });
+            wheel.SetGrayscale(true);
+            assert(wheel.IsGrayscale());
+            assert(wheel.PrimaryColor() == red && changes == 0);   // só a vista muda
+
+            const Geo::Layout layout = wheel.ShapeLayout();
+            QPointF pick;
+            int expected = 0;
+            switch (shape) {
+                case ColorWheelShape::RingSquare:
+                case ColorWheelShape::Square: {
+                    const QRectF& sv = layout.sv_rect;
+                    pick = QPointF(sv.center().x(), sv.top() + sv.height() * 0.25);
+                    expected = 191;
+                    break;
+                }
+                case ColorWheelShape::Triangle:
+                    pick = Geo::TrianglePoint(layout.triangle, 0.5, 0.25);
+                    expected = 64;
+                    break;
+                case ColorWheelShape::Disc:
+                    pick = Geo::DiscPoint(layout.disc_center, layout.disc_radius, 45, 0.25);
+                    expected = 191;
+                    break;
+            }
+            Click(wheel, pick);
+            assert(wheel.CurrentColor() == last);
+            assert(last.a == 255 && last.r == last.g && last.g == last.b);
+            assert(std::abs(static_cast<int>(last.r) - expected) <= 1);
+
+            if (Geo::HasSideBar(shape)) {
+                const QRectF& bar = layout.side_bar;
+                Click(wheel, QPointF(bar.center().x(), bar.top() + bar.height() * 0.25));
+                assert(wheel.CurrentColor().r == wheel.CurrentColor().g &&
+                       wheel.CurrentColor().g == wheel.CurrentColor().b);
+                assert(std::abs(static_cast<int>(wheel.CurrentColor().r) - expected) <= 1);
+                Click(wheel, QPointF(bar.center().x(), bar.top()));
+                assert(wheel.CurrentColor().r >= 254 && wheel.CurrentColor().r == wheel.CurrentColor().b);
+            }
+            if (Geo::HasHueRing(shape)) {
+                const QPointF on_ring(layout.center.x() + (layout.ring_outer + layout.ring_inner) / 2,
+                                      layout.center.y());
+                Click(wheel, on_ring);
+                assert(wheel.CurrentColor().r == wheel.CurrentColor().g &&
+                       wheel.CurrentColor().g == wheel.CurrentColor().b);
+                assert(std::abs(static_cast<int>(wheel.CurrentColor().r) - 128) <= 1);
+            }
+
+            // A imagem dentro da área principal é cinza (amostra longe do indicador).
+            wheel.SetColor(red);
+            const QImage image = wheel.grab().toImage();
+            QPointF sample;
+            switch (shape) {
+                case ColorWheelShape::RingSquare:
+                case ColorWheelShape::Square: {
+                    const QRectF& sv = layout.sv_rect;
+                    sample = QPointF(sv.left() + sv.width() * 0.2, sv.top() + sv.height() * 0.1);
+                    break;
+                }
+                case ColorWheelShape::Triangle:
+                    sample = Geo::TrianglePoint(layout.triangle, 0.5, 0.9);
+                    break;
+                case ColorWheelShape::Disc:
+                    sample = Geo::DiscPoint(layout.disc_center, layout.disc_radius, 180, 0.5);
+                    break;
+            }
+            const QColor pixel = image.pixelColor(sample.toPoint());
+            assert(pixel.red() == pixel.green() && pixel.green() == pixel.blue());
+
+            wheel.SetGrayscale(false);
+            assert(!wheel.IsGrayscale());
+            assert(wheel.CurrentColor() == red);
+        }
+    }
+}
+
+// Na máscara os atalhos de brilho partem do tom que a roda mostra, e sair dela devolve as cores e a
+// matiz de quem pinta, avisando o pincel.
+void TestGrayscaleKeepsLayerColor() {
+    std::cout << "[14] em cinza: atalhos partem do tom a vista e a cor da camada volta..." << std::endl;
+    const Color32 blue(30, 60, 200, 255);
+    constexpr int kBlueGray = 67;   // a luminosidade dele
+    constexpr double kStep = 0.05;
+    constexpr int kStepLevels = 13;
+    ColorWheelWidget wheel;
+    wheel.resize(kPanelSizes[0]);
+    wheel.SetPaletteColors(blue, kTargets[0], false);
+    int changes = 0;
+    Color32 last;
+    QObject::connect(&wheel, &ColorWheelWidget::colorChanged, [&](Color32 c) { last = c; ++changes; });
+
+    wheel.SetGrayscale(true);
+    wheel.StepColor(30, 0, 0);
+    wheel.StepColor(0, kStep, 0);
+    assert(changes == 0 && wheel.CurrentColor() == blue);   // matiz e saturação não existem na máscara
+    wheel.StepColor(0, 0, -kStep);
+    assert(last.r == last.b && std::abs(last.r - (kBlueGray - kStepLevels)) <= 1);
+    wheel.StepColor(0, 0, kStep);
+    assert(std::abs(last.r - kBlueGray) <= 1);
+
+    Click(wheel, wheel.ShapeLayout().sv_rect.center());
+    assert(wheel.CurrentColor() != blue && wheel.LayerPrimaryColor() == blue);
+    changes = 0;
+    wheel.SetGrayscale(false);
+    assert(changes == 1 && last == blue && wheel.CurrentColor() == blue && wheel.SecondaryColor() == kTargets[0]);
+    const QRectF square = wheel.ShapeLayout().sv_rect;
+    Click(wheel, square.topRight());   // a matiz do quadrado continua a do azul
+    assert(wheel.CurrentColor().b > 250 && wheel.CurrentColor().r < 5);
+
+    // Só entrar e sair não muda nem avisa.
+    const Color32 before = wheel.CurrentColor();
+    changes = 0;
+    wheel.SetGrayscale(true);
+    wheel.SetGrayscale(false);
+    assert(changes == 0 && wheel.CurrentColor() == before);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -566,7 +696,9 @@ int main(int argc, char** argv) {
     TestLabTab();
     TestCmykAndGrayTabs();
     TestHintAndLoupe();
+    TestGrayscaleWheel();
+    TestGrayscaleKeepsLayerColor();
 
-    std::cout << "[PASS] ColorWheelShapes: all 12 checks passed." << std::endl;
+    std::cout << "[PASS] ColorWheelShapes: all 14 checks passed." << std::endl;
     return 0;
 }

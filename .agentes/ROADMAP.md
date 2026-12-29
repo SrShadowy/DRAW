@@ -56,7 +56,6 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 **Máscara (F25)**
 - [ ] Máscara em Linework
 - [ ] Forma automática e balde de borda suave pintando na máscara
-- [ ] Roda de cores em cinza ao pintar na máscara
 
 **Linework (F8)**
 - [ ] Cortar em qualquer ponto do traço, não só entre dois nós

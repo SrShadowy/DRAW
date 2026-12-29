@@ -29,6 +29,8 @@ constexpr int kShapeImageResolution = 128;
 constexpr int kHueStopCount = 6;
 constexpr int kHueStopDeg = 60;
 constexpr int kFullChannel = 255;
+// Marca da esfera cromática em cinza: a linha do topo, no raio do valor atual.
+constexpr double kGrayscaleDiscAngleDeg = 90;
 
 [[nodiscard]] QColor OutlineColor() {
     return ThemeColors::ToQColor(Theme::Active().colors.border.standard);
@@ -66,7 +68,8 @@ void DrawClipped(QPainter& painter, const QPainterPath& clip, const QRectF& targ
 } // namespace
 
 void ColorWheelWidget::RegenerateSvCache() {
-    if (std::abs(cached_hue_ - hue_) < 0.1f && !sv_image_cache_.isNull()) {
+    if (std::abs(cached_hue_ - hue_) < 0.1f && !sv_image_cache_.isNull() &&
+        sv_cache_grayscale_ == grayscale_) {
         return;
     }
 
@@ -80,19 +83,25 @@ void ColorWheelWidget::RegenerateSvCache() {
         float v = 1.0f - (static_cast<float>(y) / (RESOLUTION - 1));
         QRgb* scan = reinterpret_cast<QRgb*>(sv_image_cache_.scanLine(y));
         for (int x = 0; x < RESOLUTION; ++x) {
+            if (grayscale_) {
+                scan[x] = HsvColor(0, 0, v).rgb();
+                continue;
+            }
             float s = static_cast<float>(x) / (RESOLUTION - 1);
             scan[x] = QColor::fromHsvF(norm_hue, s, v).rgb();
         }
     }
     cached_hue_ = hue_;
+    sv_cache_grayscale_ = grayscale_;
 }
 
 // Triângulo: depende da matiz. Esfera: depende do valor. A imagem cobre a caixa do formato; o
 // recorte na pintura dá a borda.
 void ColorWheelWidget::RegenerateShapeCache() {
     const bool is_triangle = (shape_ == ColorWheelShape::Triangle);
-    const float key = is_triangle ? hue_ : val_;
-    if (!shape_image_cache_.isNull() && shape_cache_shape_ == shape_ && shape_cache_key_ == key) {
+    const float key = grayscale_ ? static_cast<float>(0) : (is_triangle ? hue_ : val_);
+    if (!shape_image_cache_.isNull() && shape_cache_shape_ == shape_ && shape_cache_key_ == key &&
+        shape_cache_grayscale_ == grayscale_) {
         return;
     }
     if (shape_image_cache_.size() != QSize(kShapeImageResolution, kShapeImageResolution)) {
@@ -114,24 +123,28 @@ void ColorWheelWidget::RegenerateShapeCache() {
             double val = val_;
             if (is_triangle) {
                 ColorWheelGeometry::TriangleSatVal(layout.triangle, point, 0, sat, val);
+                scan[x] = grayscale_ ? HsvColor(0, 0, val).rgb() : HsvColor(hue, sat, val).rgb();
             } else {
                 ColorWheelGeometry::DiscHueSat(layout.disc_center, layout.disc_radius, point, hue_, hue, sat);
+                scan[x] = grayscale_ ? HsvColor(0, 0, double{1} - sat).rgb() : HsvColor(hue, sat, val).rgb();
             }
-            scan[x] = HsvColor(hue, sat, val).rgb();
         }
     }
     shape_cache_shape_ = shape_;
     shape_cache_key_ = key;
+    shape_cache_grayscale_ = grayscale_;
 }
 
 void ColorWheelWidget::PaintColorChips(QPainter& painter) {
     QRectF s_chip = GetSecondaryChipBounds();
-    painter.fillRect(s_chip, QColor(secondary_color_.r, secondary_color_.g, secondary_color_.b));
+    const Color32 secondary = grayscale_ ? GrayscaleOf(secondary_color_) : secondary_color_;
+    painter.fillRect(s_chip, QColor(secondary.r, secondary.g, secondary.b));
     painter.setPen(QPen((is_secondary_active_ && !is_transparent_active_) ? QColor(74, 144, 226) : QColor(30, 30, 30), 1.5));
     painter.drawRect(s_chip);
 
     QRectF p_chip = GetPrimaryChipBounds();
-    painter.fillRect(p_chip, QColor(primary_color_.r, primary_color_.g, primary_color_.b));
+    const Color32 primary = grayscale_ ? GrayscaleOf(primary_color_) : primary_color_;
+    painter.fillRect(p_chip, QColor(primary.r, primary.g, primary.b));
     painter.setPen(QPen((!is_secondary_active_ && !is_transparent_active_) ? QColor(74, 144, 226) : QColor(30, 30, 30), 1.5));
     painter.drawRect(p_chip);
 
@@ -167,21 +180,31 @@ void ColorWheelWidget::PaintHueRing(QPainter& painter) {
     float outer_r = layout.ring_outer;
     float inner_r = layout.ring_inner;
 
-    QConicalGradient grad(cx, cy, 0.0);
-    for (int deg = 0; deg <= 360; deg += 30) {
-        grad.setColorAt(deg / 360.0, QColor::fromHsv(deg % 360, 255, 255));
-    }
     QPainterPath ringPath;
     QPainterPath innerPath;
     ringPath.addEllipse(QPointF(cx, cy), outer_r, outer_r);
     innerPath.addEllipse(QPointF(cx, cy), inner_r, inner_r);
-    painter.fillPath(ringPath.subtracted(innerPath), grad);
+    if (grayscale_) {
+        // Em cinza o anel também é o valor (topo branco, base preta), como o quadrado.
+        QLinearGradient grad(layout.wheel.topLeft(), layout.wheel.bottomLeft());
+        grad.setColorAt(0, HsvColor(0, 0, 1));
+        grad.setColorAt(1, HsvColor(0, 0, 0));
+        painter.fillPath(ringPath.subtracted(innerPath), grad);
+    } else {
+        QConicalGradient grad(cx, cy, 0.0);
+        for (int deg = 0; deg <= 360; deg += 30) {
+            grad.setColorAt(deg / 360.0, QColor::fromHsv(deg % 360, 255, 255));
+        }
+        painter.fillPath(ringPath.subtracted(innerPath), grad);
+    }
     painter.setPen(QColor(30, 30, 30));
     painter.drawEllipse(QPointF(cx, cy), outer_r, outer_r);
     painter.drawEllipse(QPointF(cx, cy), inner_r, inner_r);
 
-    PaintIndicator(painter, ColorWheelGeometry::SecondaryIndicator(layout, shape_, CurrentHsv()),
-                   kRingIndicatorRadiusPx);
+    if (!grayscale_) {
+        PaintIndicator(painter, ColorWheelGeometry::SecondaryIndicator(layout, shape_, CurrentHsv()),
+                       kRingIndicatorRadiusPx);
+    }
 }
 
 void ColorWheelWidget::PaintSvSquare(QPainter& painter) {
@@ -192,8 +215,10 @@ void ColorWheelWidget::PaintSvSquare(QPainter& painter) {
     painter.setPen(QPen(QColor(40, 40, 40), 1.5));
     painter.drawRect(sv_rect);
 
-    PaintIndicator(painter, ColorWheelGeometry::MainIndicator(layout, shape_, CurrentHsv()),
-                   kAreaIndicatorRadiusPx);
+    const QPointF at = grayscale_
+        ? QPointF(sv_rect.center().x(), sv_rect.top() + (double{1} - GrayValue01()) * sv_rect.height())
+        : ColorWheelGeometry::MainIndicator(layout, shape_, CurrentHsv());
+    PaintIndicator(painter, at, kAreaIndicatorRadiusPx);
 }
 
 void ColorWheelWidget::PaintTriangle(QPainter& painter) {
@@ -201,8 +226,11 @@ void ColorWheelWidget::PaintTriangle(QPainter& painter) {
     const ColorWheelGeometry::Layout layout = ShapeLayout();
     const QPainterPath path = TrianglePath(layout.triangle);
     DrawClipped(painter, path, path.boundingRect(), shape_image_cache_);
-    PaintIndicator(painter, ColorWheelGeometry::MainIndicator(layout, shape_, CurrentHsv()),
-                   kAreaIndicatorRadiusPx);
+    const QPointF at = grayscale_
+        ? ColorWheelGeometry::MainIndicator(layout, shape_,
+                                            ColorWheelGeometry::Hsv{0, double{1} / 2, GrayValue01()})
+        : ColorWheelGeometry::MainIndicator(layout, shape_, CurrentHsv());
+    PaintIndicator(painter, at, kAreaIndicatorRadiusPx);
 }
 
 void ColorWheelWidget::PaintDisc(QPainter& painter) {
@@ -211,15 +239,21 @@ void ColorWheelWidget::PaintDisc(QPainter& painter) {
     QPainterPath path;
     path.addEllipse(layout.disc_center, layout.disc_radius, layout.disc_radius);
     DrawClipped(painter, path, path.boundingRect(), shape_image_cache_);
-    PaintIndicator(painter, ColorWheelGeometry::MainIndicator(layout, shape_, CurrentHsv()),
-                   kAreaIndicatorRadiusPx);
+    const QPointF at = grayscale_
+        ? ColorWheelGeometry::DiscPoint(layout.disc_center, layout.disc_radius, kGrayscaleDiscAngleDeg,
+                                        double{1} - GrayValue01())
+        : ColorWheelGeometry::MainIndicator(layout, shape_, CurrentHsv());
+    PaintIndicator(painter, at, kAreaIndicatorRadiusPx);
 }
 
 void ColorWheelWidget::PaintSideBar(QPainter& painter) {
     const ColorWheelGeometry::Layout layout = ShapeLayout();
     const QRectF& bar = layout.side_bar;
     QLinearGradient gradient(bar.topLeft(), bar.bottomLeft());
-    if (shape_ == ColorWheelShape::Square) {
+    if (grayscale_) {
+        gradient.setColorAt(0, HsvColor(0, 0, 1));
+        gradient.setColorAt(1, HsvColor(0, 0, 0));
+    } else if (shape_ == ColorWheelShape::Square) {
         for (int stop = 0; stop <= kHueStopCount; ++stop) {
             gradient.setColorAt(static_cast<double>(stop) / kHueStopCount,
                                 QColor::fromHsv((stop * kHueStopDeg) % (kHueStopCount * kHueStopDeg),
@@ -233,7 +267,9 @@ void ColorWheelWidget::PaintSideBar(QPainter& painter) {
     painter.setPen(QPen(OutlineColor(), kIndicatorLightPenPx));
     painter.drawRect(bar);
 
-    const QPointF at = ColorWheelGeometry::SecondaryIndicator(layout, shape_, CurrentHsv());
+    const QPointF at = grayscale_
+        ? QPointF(bar.center().x(), bar.top() + (double{1} - GrayValue01()) * bar.height())
+        : ColorWheelGeometry::SecondaryIndicator(layout, shape_, CurrentHsv());
     const QRectF marker(bar.left() - kBarMarkerOverhangPx, at.y() - kBarMarkerHeightPx / 2,
                         bar.width() + kBarMarkerOverhangPx * 2, kBarMarkerHeightPx);
     painter.setPen(QPen(Qt::black, kIndicatorDarkPenPx));

@@ -53,6 +53,15 @@ public:
     // faixa), como se fosse escolhida na roda. Vale em qualquer formato.
     void StepColor(double hue_deg, double saturation, double value);
 
+    // F25: com a máscara como alvo de pintura, a roda mostra e escolhe só tons de cinza (o valor
+    // que a máscara guarda). Entrar não mexe na cor nem emite colorChanged; sair devolve as cores
+    // de antes, e emite se a ativa mudou.
+    [[nodiscard]] bool IsGrayscale() const noexcept { return grayscale_; }
+    void SetGrayscale(bool on);
+    // As cores de pintar camada, mesmo com a roda em cinza: são elas que voltam na próxima abertura.
+    [[nodiscard]] Color32 LayerPrimaryColor() const noexcept { return grayscale_ ? layer_primary_ : primary_color_; }
+    [[nodiscard]] Color32 LayerSecondaryColor() const noexcept { return grayscale_ ? layer_secondary_ : secondary_color_; }
+
     // F43: formato do seletor. Trocar não mexe na cor nem emite colorChanged.
     [[nodiscard]] ColorWheelShape Shape() const noexcept { return shape_; }
     void SetShape(ColorWheelShape shape);
@@ -95,8 +104,14 @@ private:
 
     QLineEdit* hex_input_ = nullptr;
 
+    bool grayscale_ = false;
+    Color32 layer_primary_{};     // as cores de antes da máscara (SetGrayscale)
+    Color32 layer_secondary_{};
+    void RestoreLayerColors();
+
     QImage sv_image_cache_;
     float cached_hue_ = -1.0f;
+    bool sv_cache_grayscale_ = false;
 
     // F43 (color_wheel_shapes.cpp, color_wheel_paint.cpp): formato, menu e imagem do triângulo
     // (refeita quando a matiz muda) ou da esfera (quando o valor muda).
@@ -106,6 +121,7 @@ private:
     QImage shape_image_cache_;
     ColorWheelShape shape_cache_shape_ = kDefaultColorWheelShape;
     float shape_cache_key_ = -1;
+    bool shape_cache_grayscale_ = false;
 
     // F43e (color_wheel_shapes.cpp): dica e lupa.
     bool loupe_enabled_ = true;
@@ -119,6 +135,11 @@ private:
     void SyncShapeMenu();
     void PlaceHeaderWidgets();
     [[nodiscard]] ColorWheelGeometry::Hsv CurrentHsv() const noexcept;
+    [[nodiscard]] Color32 ActiveStoredColor() const noexcept {
+        return is_secondary_active_ ? secondary_color_ : primary_color_;
+    }
+    [[nodiscard]] Color32 GrayscaleOf(Color32 color) const noexcept;
+    [[nodiscard]] double GrayValue01() const noexcept;
     [[nodiscard]] ColorWheelDragTarget HitTest(const QPointF& pos) const noexcept;
     // A cor que `pos` dá na parte `target` do formato (as outras componentes ficam como estão).
     [[nodiscard]] ColorWheelGeometry::Hsv HsvAt(ColorWheelDragTarget target, const QPointF& pos) const noexcept;
