@@ -2343,6 +2343,36 @@ Tags: </translation>
 %1 brush(es) without their keyboard shortcut: the key is already in use.</translation>
     </message>
     <message>
+        <source>Importar Biblioteca</source>
+        <translation>Import Library</translation>
+    </message>
+    <message>
+        <source>Pacote de Recursos DRAW (*.drawassets);;Todos os arquivos (*)</source>
+        <translation>DRAW Assets Pack (*.drawassets);;All files (*)</translation>
+    </message>
+    <message>
+        <source>Nenhum recurso importado.
+</source>
+        <translation>No asset imported.
+</translation>
+    </message>
+    <message>
+        <source>%1 pincel(is), %2 textura(s) e %3 paleta(s) importados.</source>
+        <translation>%1 brush(es), %2 texture(s) and %3 palette(s) imported.</translation>
+    </message>
+    <message>
+        <source>
+%1 entrada(s) corrompida(s) ignorada(s).</source>
+        <translation>
+%1 corrupted entry(ies) skipped.</translation>
+    </message>
+    <message>
+        <source>
+%1 textura(s) repetida(s) ignorada(s).</source>
+        <translation>
+%1 duplicate texture(s) skipped.</translation>
+    </message>
+    <message>
         <source>Novo Pincel...</source>
         <translation>New Brush...</translation>
     </message>
@@ -2353,6 +2383,18 @@ Tags: </translation>
     <message>
         <source>Exportar Pincéis Personalizados (.drawbrushes)...</source>
         <translation>Export Custom Brushes (.drawbrushes)...</translation>
+    </message>
+    <message>
+        <source>Biblioteca de Texturas...</source>
+        <translation>Texture Library...</translation>
+    </message>
+    <message>
+        <source>Importar Biblioteca (.drawassets)...</source>
+        <translation>Import Library (.drawassets)...</translation>
+    </message>
+    <message>
+        <source>Exportar Biblioteca (.drawassets)...</source>
+        <translation>Export Library (.drawassets)...</translation>
     </message>
     <message>
         <source>Mostrar Prévia do Pincel</source>
@@ -2397,6 +2439,86 @@ Tags: </translation>
     <message>
         <source>Paleta da imagem</source>
         <translation>Image palette</translation>
+    </message>
+    <message>
+        <source>Paletas</source>
+        <translation>Palettes</translation>
+    </message>
+    <message>
+        <source>Paleta nomeada da biblioteca</source>
+        <translation>Named palette from the library</translation>
+    </message>
+    <message>
+        <source>Nova</source>
+        <translation>New</translation>
+    </message>
+    <message>
+        <source>Renomear</source>
+        <translation>Rename</translation>
+    </message>
+    <message>
+        <source>Tags...</source>
+        <translation>Tags...</translation>
+    </message>
+    <message>
+        <source>Nova paleta</source>
+        <translation>New palette</translation>
+    </message>
+    <message>
+        <source>Nome da paleta:</source>
+        <translation>Palette name:</translation>
+    </message>
+    <message>
+        <source>Minha paleta</source>
+        <translation>My palette</translation>
+    </message>
+    <message>
+        <source>Renomear paleta</source>
+        <translation>Rename palette</translation>
+    </message>
+    <message>
+        <source>Tags da paleta</source>
+        <translation>Palette tags</translation>
+    </message>
+    <message>
+        <source>Tags (separadas por vírgula):</source>
+        <translation>Tags (comma-separated):</translation>
+    </message>
+    <message>
+        <source>Excluir paleta</source>
+        <translation>Delete palette</translation>
+    </message>
+    <message>
+        <source>Excluir a paleta &quot;%1&quot;?</source>
+        <translation>Delete the palette &quot;%1&quot;?</translation>
+    </message>
+    <message>
+        <source>Importar paleta</source>
+        <translation>Import palette</translation>
+    </message>
+    <message>
+        <source>Paleta DRAW (*.drawpalette);;Todos os arquivos (*)</source>
+        <translation>DRAW Palette (*.drawpalette);;All files (*)</translation>
+    </message>
+    <message>
+        <source>Arquivo de paleta inválido.</source>
+        <translation>Invalid palette file.</translation>
+    </message>
+    <message>
+        <source>A paleta não tem cores.</source>
+        <translation>The palette has no colors.</translation>
+    </message>
+    <message>
+        <source>Exportar paleta</source>
+        <translation>Export palette</translation>
+    </message>
+    <message>
+        <source>Paleta DRAW (*.drawpalette)</source>
+        <translation>DRAW Palette (*.drawpalette)</translation>
+    </message>
+    <message>
+        <source>Não foi possível gravar o arquivo.</source>
+        <translation>Could not write the file.</translation>
     </message>
     <message>
         <source>Anel e quadrado</source>
@@ -2575,8 +2697,64 @@ Radial: in a circle, from where the drag starts.</translation>
         <translation>Save Gradient</translation>
     </message>
     <message>
+        <source>Biblioteca de Texturas</source>
+        <translation>Texture Library</translation>
+    </message>
+    <message>
         <source>Nome:</source>
         <translation>Name:</translation>
+    </message>
+    <message>
+        <source>Tags:</source>
+        <translation>Tags:</translation>
+    </message>
+    <message>
+        <source>Importar Imagem...</source>
+        <translation>Import Image...</translation>
+    </message>
+    <message>
+        <source>Usar neste pincel</source>
+        <translation>Use in this brush</translation>
+    </message>
+    <message>
+        <source>O nome não pode ficar vazio.</source>
+        <translation>The name cannot be empty.</translation>
+    </message>
+    <message>
+        <source>Não foi possível gravar a textura.</source>
+        <translation>Could not save the texture.</translation>
+    </message>
+    <message>
+        <source>Excluir textura</source>
+        <translation>Delete texture</translation>
+    </message>
+    <message>
+        <source>Excluir a textura &quot;%1&quot; da biblioteca?</source>
+        <translation>Delete texture &quot;%1&quot; from the library?</translation>
+    </message>
+    <message>
+        <source>Importar textura</source>
+        <translation>Import texture</translation>
+    </message>
+    <message>
+        <source>Imagens (*.png *.jpg *.jpeg *.bmp);;Todos os arquivos (*)</source>
+        <translation>Images (*.png *.jpg *.jpeg *.bmp);;All files (*)</translation>
+    </message>
+    <message>
+        <source>Não foi possível abrir a imagem.</source>
+        <translation>Could not open the image.</translation>
+    </message>
+    <message>
+        <source>Não foi possível preparar a textura.</source>
+        <translation>Could not prepare the texture.</translation>
+    </message>
+    <message>
+        <source>Não foi possível gravar a textura na biblioteca.</source>
+        <translation>Could not save the texture to the library.</translation>
+    </message>
+    <message>
+        <source>A textura não tem máscara.</source>
+        <translation>The texture has no mask.</translation>
     </message>
     <message>
         <source>Já existe um degradê &quot;%1&quot;. Trocar pelo que está em uso?</source>
@@ -5975,8 +6153,68 @@ and %1 more</translation>
         <translation>Canvas Size</translation>
     </message>
     <message>
+        <source>Biblioteca de Referências</source>
+        <translation>Reference Library</translation>
+    </message>
+    <message>
+        <source>Buscar por nome ou tag</source>
+        <translation>Search by name or tag</translation>
+    </message>
+    <message>
+        <source>Abrir no Quadro</source>
+        <translation>Open on Board</translation>
+    </message>
+    <message>
+        <source>(arquivo não encontrado)</source>
+        <translation>(file not found)</translation>
+    </message>
+    <message>
+        <source>Arquivo não encontrado: %1. A miniatura continua disponível; reimporte a imagem para atualizar o caminho.</source>
+        <translation>File not found: %1. The thumbnail is still available; re-import the image to update the path.</translation>
+    </message>
+    <message>
+        <source>Arquivo não encontrado: %1. Sem miniatura salva.</source>
+        <translation>File not found: %1. No thumbnail saved.</translation>
+    </message>
+    <message>
+        <source>Não foi possível gravar a referência.</source>
+        <translation>Could not save the reference.</translation>
+    </message>
+    <message>
+        <source>Excluir referência</source>
+        <translation>Delete reference</translation>
+    </message>
+    <message>
+        <source>Excluir a referência &quot;%1&quot; da biblioteca?</source>
+        <translation>Delete reference &quot;%1&quot; from the library?</translation>
+    </message>
+    <message>
+        <source>Importar imagem de referência</source>
+        <translation>Import reference image</translation>
+    </message>
+    <message>
         <source>Imagens (*.png *.jpg *.jpeg *.bmp *.ppm *.webp *.gif *.kra *.ora);;Todos os arquivos (*)</source>
         <translation>Images (*.png *.jpg *.jpeg *.bmp *.ppm *.webp *.gif *.kra *.ora);;All files (*)</translation>
+    </message>
+    <message>
+        <source>Não foi possível gravar a referência na biblioteca.</source>
+        <translation>Could not save the reference to the library.</translation>
+    </message>
+    <message>
+        <source>Arquivo não encontrado: %1. Abrindo pela miniatura.</source>
+        <translation>File not found: %1. Opening from thumbnail.</translation>
+    </message>
+    <message>
+        <source>A referência não tem imagem nem miniatura para abrir.</source>
+        <translation>The reference has no image or thumbnail to open.</translation>
+    </message>
+    <message>
+        <source>Biblioteca...</source>
+        <translation>Library...</translation>
+    </message>
+    <message>
+        <source>Abrir a biblioteca de imagens de referência</source>
+        <translation>Open the reference image library</translation>
     </message>
     <message>
         <source>Imagens de referência</source>
@@ -7124,6 +7362,42 @@ Save your drawing and close other programs or documents.</translation>
     <message>
         <source>DRAW (padrão)</source>
         <translation>DRAW (default)</translation>
+    </message>
+    <message>
+        <source>Da biblioteca...</source>
+        <translation>From library...</translation>
+    </message>
+    <message>
+        <source>Pacote .drawassets inválido ou corrompido.</source>
+        <translation>Invalid or corrupted .drawassets package.</translation>
+    </message>
+    <message>
+        <source>Nenhum recurso abriu do pacote.</source>
+        <translation>No asset opened from the package.</translation>
+    </message>
+    <message>
+        <source>Exportar Biblioteca</source>
+        <translation>Export Library</translation>
+    </message>
+    <message>
+        <source>Não há recursos para exportar.</source>
+        <translation>There are no assets to export.</translation>
+    </message>
+    <message>
+        <source>Pacote de Recursos DRAW (*.drawassets)</source>
+        <translation>DRAW Assets Pack (*.drawassets)</translation>
+    </message>
+    <message>
+        <source>Não foi possível gravar o arquivo .drawassets.</source>
+        <translation>Could not write the .drawassets file.</translation>
+    </message>
+    <message>
+        <source>%1 pincel(is), %2 textura(s) e %3 paleta(s) exportados.</source>
+        <translation>%1 brush(es), %2 texture(s) and %3 palette(s) exported.</translation>
+    </message>
+    <message>
+        <source>Minha Biblioteca.drawassets</source>
+        <translation>My Library.drawassets</translation>
     </message>
 </context>
 <context>

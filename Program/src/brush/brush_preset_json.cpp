@@ -180,6 +180,8 @@ std::string BrushPresetsJson(const std::vector<BrushPreset>& presets) {
         AppendEscapedJsonString(icon_q, p.icon_key);
         std::string texture_q;
         AppendEscapedJsonString(texture_q, p.texture_path);
+        std::string texture_library_q;
+        AppendEscapedJsonString(texture_library_q, p.texture_library_id);
 
         oss << "  {\n"
             << "    \"id\": " << id_q << ",\n"
@@ -203,6 +205,9 @@ std::string BrushPresetsJson(const std::vector<BrushPreset>& presets) {
         oss << "    \"tip_path\": " << tip_q << ",\n"
             << "    \"tip_frames\": " << StringArrayJson(p.tip_frame_paths) << ",\n"
             << "    \"texture_path\": " << texture_q << ",\n";
+        if (!p.texture_library_id.empty()) {
+            oss << "    \"texture_library_id\": " << texture_library_q << ",\n";
+        }
         if (!p.tool_panel_hidden.empty()) {
             oss << "    \"tool_panel_hidden\": " << ToolPanelHiddenJson(p.tool_panel_hidden) << ",\n";
         }
@@ -260,6 +265,10 @@ bool ParseBrushPresetsJson(const std::string& content, std::vector<BrushPreset>&
         p.tip_image_path = ReadString(*obj, "tip_path");
         p.tip_frame_paths = ReadStringArray(*obj, "tip_frames");
         p.texture_path = ReadString(*obj, "texture_path");
+        p.texture_library_id = ReadString(*obj, "texture_library_id");
+        if (p.texture_library_id.size() > kBrushTextureLibraryIdMaxChars) {
+            p.texture_library_id.clear();
+        }
         ReadToolPanelHidden(*obj, p);
         p.texture_recipe = ReadTextureRecipe(*obj);
         p.tip_recipe = ReadTipRecipe(*obj);

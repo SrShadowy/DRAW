@@ -1,5 +1,6 @@
 #include "brush_texture_recipe_form.hpp"
 #include "ui_brush_texture_recipe.h"
+#include "../common/ui_text.hpp"
 
 #include <QFileDialog>
 #include <QFileInfo>
@@ -54,6 +55,10 @@ BrushTextureRecipeForm::BrushTextureRecipeForm(QWidget* parent)
         ui_->spinSeed->setValue(static_cast<int>(QRandomGenerator::global()->bounded(kMaxSeed)));
     });
     connect(ui_->btnPickImage, &QPushButton::clicked, this, &BrushTextureRecipeForm::PickImage);
+    // F40d: a biblioteca compartilhada de texturas.
+    auto* btn_library = new QPushButton(UiText::tr("Da biblioteca..."), this);
+    connect(btn_library, &QPushButton::clicked, this, &BrushTextureRecipeForm::libraryRequested);
+    ui_->recipeLayout->insertWidget(0, btn_library);
     ShowRecipe();
 }
 

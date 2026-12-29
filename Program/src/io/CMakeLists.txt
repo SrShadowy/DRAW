@@ -47,6 +47,11 @@ target_sources(draw_engine PRIVATE
     user_settings_shortcuts_io.cpp
     user_settings_bucket_io.cpp
     user_settings_palette_io.cpp
+    library_asset_id.cpp
+    palette_library.cpp
+    texture_library.cpp
+    reference_library.cpp
+    assets_pack.cpp
     user_settings_shape_io.cpp
     user_settings_export_io.cpp
     export_job.cpp

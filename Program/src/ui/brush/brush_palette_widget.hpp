@@ -14,6 +14,7 @@
 #include "../../brush/brush_preset.hpp"
 #include "../../core/effects/gradient_ramp.hpp"
 #include "../../io/user_settings_recent_io.hpp"
+#include "../../io/palette_library.hpp"
 
 class QComboBox;
 class QMenu;
@@ -74,6 +75,13 @@ public:
         own_gradients_ = std::move(own);
         add_gradients_ = std::move(add);
     }
+    // F40f: paletas nomeadas da pessoa no pacote .drawassets (todos) e na importação.
+    using OwnPalettes = std::function<std::vector<PaletteAsset>()>;
+    using AddPalettes = std::function<int(const std::vector<PaletteAsset>&)>;
+    void SetPaletteExchange(OwnPalettes own, AddPalettes add) {
+        own_palettes_ = std::move(own);
+        add_palettes_ = std::move(add);
+    }
     // Com a lista num painel próprio, a grade de pincéis estica com o painel (a altura do tema
     // vira o mínimo); sem isso, fica na altura fixa do tema.
     void SetGridStretch(bool stretch);
@@ -110,6 +118,7 @@ private slots:
     void OnCellClicked(ToolId id, int preset_idx);
     void OnCreateBrushClicked();
     void OnImportBrushesClicked();
+    void OnImportAssetsPackClicked();   // F40f
     void OnCellContextMenu(const QPoint& pos, ToolId id, int preset_idx);
     void OnPresetDropped(const QString& preset_id, int target_idx, bool insert_before);
 
@@ -134,6 +143,8 @@ private:
     BrushSelectionSource selection_source_;   // F21d
     OwnGradients own_gradients_;              // F55
     AddGradients add_gradients_;
+    OwnPalettes own_palettes_;                // F40f
+    AddPalettes add_palettes_;
     const ShortcutRegistry* shortcut_registry_ = nullptr;
 
     FavoriteIdsSource favorite_ids_of_;

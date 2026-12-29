@@ -9,6 +9,7 @@
 #include "brush_stroke_thumbnail.hpp"
 #include "brush_texture_qt.hpp"
 #include "brush_texture_recipe_form.hpp"
+#include "texture_library_dialog.hpp"
 #include "brush_tip_recipe_form.hpp"
 #include "../tool_panels/tool_palette.hpp"
 #include "../../brush/brush_tip_generators.hpp"
@@ -82,6 +83,8 @@ BrushEditorDialog::BrushEditorDialog(const BrushPreset& preset, QWidget* parent)
     connect(ui_->tipPanel, &BrushMaskPanel::maskChanged, this, &BrushEditorDialog::OnTipChanged);
     connect(ui_->texturePanel, &BrushMaskPanel::maskChanged, this, &BrushEditorDialog::OnTextureChanged);
     connect(ui_->textureRecipe, &BrushTextureRecipeForm::recipeChanged, this, &BrushEditorDialog::OnRecipeChanged);
+    connect(ui_->textureRecipe, &BrushTextureRecipeForm::libraryRequested, this,
+            &BrushEditorDialog::OnPickLibraryTexture);
     connect(ui_->tipRecipe, &BrushTipRecipeForm::recipeChanged, this, &BrushEditorDialog::OnTipRecipeChanged);
     connect(ui_->sensorsForm, &BrushSensorsForm::sensorsChanged, this, [this](const std::vector<SensorLink>& links) {
         preset_.params.sensors = links;
@@ -204,11 +207,35 @@ void BrushEditorDialog::OnTipChanged() {
     ui_->thumbnail->SetParams(preset_.params);
 }
 
+void BrushEditorDialog::OnPickLibraryTexture() {
+    TextureLibraryDialog dlg(this, [this](const TextureAsset& asset) {
+        preset_.texture_library_id = asset.id;
+        preset_.texture_recipe.source = TextureSource::Baked;
+        ui_->textureRecipe->SetRecipe(preset_.texture_recipe);
+        applying_library_texture_ = true;
+        ui_->texturePanel->ReplaceMask(asset.mask);
+        applying_library_texture_ = false;
+        preset_.params.texture = asset.mask;
+        if (preset_.params.texture_strength <= 0) {
+            BrushParams shown = form_->Params();
+            shown.texture_strength = 1;
+            form_->SetParams(shown);
+            preset_.params.texture_strength = 1;
+        }
+        if (!comparing_) {
+            ui_->preview->SetParams(preset_.params);
+        }
+        ui_->thumbnail->SetParams(preset_.params);
+    });
+    dlg.exec();
+}
+
 void BrushEditorDialog::OnRecipeChanged(const TextureRecipe& recipe) {
     preset_.texture_recipe = recipe;
     if (recipe.source == TextureSource::Baked) {
         return;   // fixa: a máscara fica como está
     }
+    preset_.texture_library_id.clear();   // receita nova: não é mais a textura da biblioteca
     std::shared_ptr<BrushTip> texture = TextureFromRecipe(recipe);
     if (!texture) {
         return;
@@ -219,6 +246,9 @@ void BrushEditorDialog::OnRecipeChanged(const TextureRecipe& recipe) {
 }
 
 void BrushEditorDialog::OnTextureChanged() {
+    if (!applying_library_texture_) {
+        preset_.texture_library_id.clear();   // pintada/importada à mão: deixa de ser a da biblioteca
+    }
     if (!applying_recipe_ && preset_.texture_recipe.source != TextureSource::Baked) {
         // Pintada, importada ou tirada à mão: a receita não descreve mais a máscara.
         preset_.texture_recipe.source = TextureSource::Baked;

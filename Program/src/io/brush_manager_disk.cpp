@@ -6,6 +6,7 @@
 #include "../core/base/logger.hpp"
 #include "brush_palette_layout.hpp"
 #include "brush_store.hpp"
+#include "texture_library.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -77,6 +78,35 @@ void ApplyEditedBuiltins(const std::string& config, std::vector<BrushPreset>& pr
         if (it != presets.end()) {
             saved.is_builtin = true;
             *it = std::move(saved);
+        }
+    }
+}
+
+// F40d: o pincel que cita uma textura da biblioteca passa a usar a mascara dela; se o id sumiu,
+// fica a copia embutida no proprio .drawbrush.
+void ApplyTextureLibrary(const std::string& config, std::vector<BrushPreset>& presets) {
+    bool any = false;
+    for (const BrushPreset& preset : presets) {
+        if (!preset.texture_library_id.empty()) {
+            any = true;
+            break;
+        }
+    }
+    if (!any) {
+        return;
+    }
+    const std::vector<TextureAsset> textures =
+        LoadTextureStore((std::filesystem::path(config) / kTextureStoreFolder).string());
+    for (BrushPreset& preset : presets) {
+        if (preset.texture_library_id.empty()) {
+            continue;
+        }
+        const auto it = std::find_if(textures.begin(), textures.end(),
+                                     [&preset](const TextureAsset& asset) {
+                                         return asset.id == preset.texture_library_id;
+                                     });
+        if (it != textures.end() && it->HasMask()) {
+            preset.params.texture = it->mask;
         }
     }
 }
@@ -165,6 +195,7 @@ void BrushManager::LoadFromDisk(const std::string& file_path) {
     } else {
         LoadBrushStore(BrushStoreDirectory(config), presets_);
     }
+    ApplyTextureLibrary(config, presets_);
     ApplyPaletteLayout(config, presets_);
 }
 

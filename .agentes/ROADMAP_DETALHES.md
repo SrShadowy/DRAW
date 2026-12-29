@@ -42,7 +42,7 @@ coop (F22d) entregues em 2026-12-17, com as medições: ver [`done.md`](done.md)
   participante. Mexe em `draw_net`; não foi pedido.
 - [ ] Mesmo gesto = mesmos pixels, no Linux e no Wine. No Linux, fixado por hash (`Liquify` [13]);
   **no Wine ainda não rodou** (a suíte do Wine fica para a build de release).
-- **Meta de fluidez proposta, a confirmar pelo usuário:** até 8 ms por evento no núcleo em 12
+- **Meta de fluidez aceita pelo usuário (2026-12-29):** até 8 ms por evento no núcleo em 12
   camadas com pincel de 500 px (medido em 2026-12-17: 6,57 ms, pior 9,94). Falta medir o evento
   inteiro na janela (compor e pintar a tela).
 
@@ -70,8 +70,9 @@ coop (F22d) entregues em 2026-12-17, com as medições: ver [`done.md`](done.md)
 
 ### Decisões em aberto
 
-Nenhuma além da meta de fluidez. Respondidas pelo usuário em 2026-12-17: camadas Linework **ficam
-de fora** e as camadas são escolhidas **por pasta e por seleção múltipla, as duas**.
+Nenhuma. Respondidas pelo usuário em 2026-12-17: camadas Linework **ficam de fora** e as camadas
+são escolhidas **por pasta e por seleção múltipla, as duas**; em 2026-12-29: a meta de fluidez de
+8 ms por evento está boa.
 
 ---
 
@@ -275,7 +276,7 @@ no coop.
 
 ---
 
-## F40 — Biblioteca de pincéis, texturas, paletas e referências [EM ANDAMENTO — primeira versão entregue]
+## F40 — Biblioteca de pincéis, texturas, paletas e referências [ENTREGUE em 2026-12-29]
 
 Pedido do usuário em 2026-12-11: "Pincéis, paletas, texturas, referências — a galera tem 400 brushes
 e não acha nenhum. Quer biblioteca, tags, preview." Peso G. Só interface e armazenamento de
@@ -306,16 +307,16 @@ anterior a essas entregas; o que ele diz sobre carga e reconstrução da grade c
   miniaturas em disco.
 
 **Sub-fases** (nesta ordem):
-- [ ] **F40d — Texturas e paletas na mesma biblioteca.** Textura compartilhada com nome, tags,
+- [x] **F40d — Texturas e paletas na mesma biblioteca.** Textura compartilhada com nome, tags,
   miniatura e id estável, referenciada pelo pincel (o `.drawbrush` pode embutir uma cópia se o id
   sumir, como hoje); paletas nomeadas (criar, renomear, importar, exportar, tags), mantendo as cores
   recentes da F30. O seletor de cor em si (formatos de roda) é a F43. Tudo em
   preferências/configuração; o documento não muda.
-- [ ] **F40e — Referências.** Biblioteca de imagens de referência com nome, tags e miniatura, várias
+- [x] **F40e — Referências.** Biblioteca de imagens de referência com nome, tags e miniatura, várias
   abertas ao mesmo tempo (o board é a F41a); arrastar da biblioteca para o board ou para o canvas.
   Decidir se guarda só o caminho ou uma cópia; no primeiro caso, caminho sumido mostra a miniatura e
   um aviso.
-- [ ] **F40f — Importar/exportar a biblioteca.** O pacote `.drawbrushes` da F21i leva os pincéis;
+- [x] **F40f — Importar/exportar a biblioteca.** O pacote `.drawbrushes` da F21i leva os pincéis;
   acrescentar (ou criar um pacote irmão) texturas e paletas com os mesmos tetos de bomba zip,
   entradas ruins puladas e as outras abrindo. Exportar "todos" ou "selecionados".
 
@@ -328,11 +329,12 @@ anterior a essas entregas; o que ele diz sobre carga e reconstrução da grade c
   G6 = 1, G7 sem crescimento.
 - Teste de UI por eventos de mouse, como os de hoje; duas larguras de painel.
 
-**Decisões em aberto** (1 e 2 resolvidas na F40a: sem índice, e a carga adiada mora no `BrushTip`):
-3. Pacote da biblioteca: estender `.drawbrushes` ou criar um formato irmão? Proposta: irmão
-   (`.drawassets`), mantendo `.drawbrushes` compatível.
-4. Referência: caminho só, caminho + miniatura, ou cópia embutida? Proposta: caminho + miniatura
-   agora; cópia depois, se o usuário pedir.
+**Decisões** (1 e 2 resolvidas na F40a: sem índice, e a carga adiada mora no `BrushTip`; 3 e 4
+resolvidas na F40d–F40f):
+3. Pacote da biblioteca: formato irmão `.drawassets` (pincéis + texturas + paletas, fluxo zlib
+   único com os mesmos tetos), mantendo `.drawbrushes` compatível (decidido em 2026-12-29).
+4. Referência: guarda o caminho + miniatura; caminho sumido mostra a miniatura e um aviso (decidido
+   em 2026-12-29).
 
 ---
 
@@ -381,8 +383,8 @@ sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17.
   (cada uma copia só o original, ou as cópias se copiam entre si).
 
 **Limites declarados que continuam valendo:**
-- *Guias (F41c/F41d):* a guia é da janela do canvas (I7): não é salva, não é por documento e não
-  reinicia ao trocar de documento (decisão 1 abaixo segue aberta). Só traço de pincel encaixa;
+- *Guias (F41c/F41d):* a guia é configuração global do programa (decisão do usuário, 2026-12-29),
+  não por documento: não entra no `.draw` (I7) e vale para os documentos abertos. Só traço de pincel encaixa;
   Linework, reta com Shift, balde e seleção não. O anel do cursor segue o ponteiro, não o ponto
   encaixado.
 - *Simetria (F41e):* com cópias não há forma automática (F26) nem a reta com Shift é copiada; a
@@ -405,14 +407,13 @@ sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17.
 - Board e conta-gotas sobrevivem a reiniciar; arquivo de referência sumido não trava o app.
 - G3 = 0, G4 vazio, G5 vazio, G6 = 1, G7 sem crescimento; memória dentro do teto do topo.
 
-**Decisões em aberto (responder antes da F41a):**
-1. Guias por documento (view) ou preferência global? Proposta: por documento, no perfil de layout,
-   sem entrar no `.draw`.
+**Decisões (respondidas pelo usuário em 2026-12-29):**
+1. Guias: **preferência global do programa**, não por documento (sem entrar no `.draw`).
 2. Simetria vale para seleção, transformação, balde e Linework? Proposta: só traço de pincel na
-   primeira versão.
+   primeira versão. *(em aberto)*
 3. Régua curva: spline livre ou arcos/elipses apenas? Proposta: reta + elipse na primeira versão.
-4. O board é janela flutuante, dock ou aba do documento? Proposta: janela própria, sempre no topo
-   como a F29, com o layout guardado.
+   *(em aberto)*
+4. Board de referências: **janela própria** (como a F60/F29).
 
 ---
 
@@ -647,7 +648,7 @@ começa vazia a cada sessão).
 
 ---
 
-## F61 — Plugins e SDK [PLANEJADA — decisões em aberto]
+## F61 — Plugins e SDK [GUARDADA PARA DEPOIS — ideia para o futuro, sem decisão de como produzir (2026-12-29)]
 
 Pedido do usuário em 2026-12-15: "a opção de usuário pôr plugin; criar um SDK, criar plugins".
 Peso G, em etapas. É viável: o motor já é uma biblioteca sem Qt (`draw_engine`, G3), os filtros
@@ -712,7 +713,8 @@ filtros por script. Biblioteca nativa só se o script provar que não dá conta.
 **Fora da primeira versão:** pincel programável, loja/galeria de plugins, atualização automática
 de plugin, plugin que muda o formato `.draw`.
 
-**Decisões em aberto (do usuário):**
+**Decisões em aberto (do usuário)** — nada a decidir agora: o usuário disse em 2026-12-29 que
+plugins ainda são uma ideia para o futuro e que não sabe bem como produzi-los. Quando voltar:
 - Script, nativo ou os dois?
 - Plugin dentro de sala coop: desligado, ou efeito enviado como pixels?
 - Licença do SDK e se plugin pago é permitido.
@@ -1007,8 +1009,8 @@ de 2026)".
     Conferir com a mesa de verdade.
   - *Forma automática com pincel pesado pinta o traço duas vezes*: o redesenho da forma agora
     aparece na tela enquanto é pintado (antes eram 10,8 s parados numa folha 9999×9999), mas
-    dobra a espera e a janela não atende entrada enquanto ele dura. Decidir: fatiar o redesenho
-    pela fila, ou não oferecer a forma quando o traço à mão já custou segundos.
+    dobra a espera e a janela não atende entrada enquanto ele dura. **Decidido pelo usuário
+    (2026-12-29): fatiar o redesenho pela fila** (não deixar de oferecer a forma).
   - *O anel do cursor* já fica na caneta enquanto há fila, mas só é repintado entre dois itens:
     com carimbos de 100 ms ou mais ele anda no ritmo dos carimbos. Saída barata a decidir: mostrar
     o cursor do sistema (uma cruz, movida pelo compositor) enquanto a fila estiver atrasada.
@@ -1016,10 +1018,12 @@ de 2026)".
   - *Em sala do Draw Coop a fila não se forma* (a ordem com a rede não foi estudada), e no
     anfitrião o traço pesado de um convidado é refeito fora do canvas (`net/coop_authority.cpp`),
     sem repintura no meio: a janela do anfitrião ainda para.
-  - *Pincelada em segundo plano*: prova de conceito feita em 2026-12-18 (ver `done.md`), desligada
-    de fábrica (caixa experimental em Preferências → Desempenho, ou `DRAW_STROKE_WORKER=1`).
-    Falta para sair de prova: conferir com a mesa de verdade (a última regra de espera só passou
-    por teste automático) e decidir se a silhueta serve para pintar; proteger as operações de
+  - *Pincelada em segundo plano*: **mantida por decisão do usuário (2026-12-29)**, com a pendência
+    de não travar o programa ao mexer em outras coisas. Prova de conceito feita em 2026-12-18
+    (ver `done.md`), desligada de fábrica (caixa experimental em Preferências → Desempenho, ou
+    `DRAW_STROKE_WORKER=1`). Falta para sair de prova: conferir com a mesa de verdade (a última
+    regra de espera só passou por teste automático) e decidir se a silhueta serve para pintar;
+    proteger as operações de
     camada que não usam transação; teto de memória com volta para o caminho de sempre; cancelar;
     forma automática, simetria, máscara, régua e sala; recortar a silhueta na folha; passar um
     verificador de corrida de threads.

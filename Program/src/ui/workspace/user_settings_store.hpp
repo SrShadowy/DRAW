@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../io/palette_library.hpp"
 #include "../../io/user_settings_io.hpp"
 #include <QObject>
 #include <QTimer>
@@ -10,6 +11,7 @@
 namespace Draw {
 
 inline constexpr char kUserSettingsFileName[] = "settings.bin";
+inline constexpr char kPaletteLibraryFileName[] = "palettes.bin";   // F40d
 inline constexpr int kBucketSaveDelayMs = 400;
 
 // F9a — ponte Qt entre o arquivo `settings.bin` (C++ puro, `io/user_settings_io`) e o resto da UI.
@@ -47,6 +49,9 @@ public:
     void ReplaceRecentColor(Draw::Color32 old_color, Draw::Color32 color);
     void RemoveRecentColor(Draw::Color32 color);
     void SetImagePalette(const std::vector<Draw::Color32>& palette);
+    // F40d: paletas nomeadas da biblioteca. Arquivo proprio (palettes.bin), avisa paletteChanged.
+    [[nodiscard]] const PaletteLibrary& Palettes() const noexcept { return palette_library_; }
+    void UpdatePaletteLibrary(const Draw::PaletteLibrary& library);
     // F43: formato do seletor de cor. Mesma regra: vale na hora, grava depois, sem settingsChanged.
     void UpdateColorWheelShape(ColorWheelShape shape);
     void UpdateColorLoupe(bool enabled);   // F43e
@@ -86,7 +91,9 @@ private:
     void SaveDelayedFields();
 
     QString path_;
+    QString palettes_path_;
     UserSettings settings_;
+    PaletteLibrary palette_library_;   // F40d
     QTimer bucket_save_timer_;
 };
 

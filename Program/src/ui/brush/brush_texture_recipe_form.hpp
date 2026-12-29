@@ -25,6 +25,7 @@ public:
 
 signals:
     void recipeChanged(const TextureRecipe& recipe);
+    void libraryRequested();   // F40d: escolher uma textura da biblioteca
 
 private:
     void ReadControls();

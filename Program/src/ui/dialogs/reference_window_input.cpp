@@ -7,6 +7,7 @@
 #include <QColor>
 #include <QCursor>
 #include <QDragEnterEvent>
+#include <QDialog>
 #include <QDragMoveEvent>
 #include <QDropEvent>
 #include <QGuiApplication>
@@ -265,6 +266,14 @@ void reference_window::dropEvent(QDropEvent *event)
         return;
     }
     QWidget::dropEvent(event);
+}
+
+void reference_window::hideEvent(QHideEvent *event)
+{
+    if (library_ && !event->spontaneous()) {   // espontâneo = minimizada, não fechada
+        library_->close();
+    }
+    QWidget::hideEvent(event);
 }
 
 void reference_window::closeEvent(QCloseEvent *event)

@@ -120,6 +120,7 @@ target_sources(draw_ui PRIVATE
     brush/brush_palette_restore.cpp
     brush/brush_palette_drag.cpp
     brush/brush_export.cpp
+    brush/assets_pack_ui.cpp
     brush/brush_palette_names.cpp
     brush/brush_test_pad_widget.cpp
     brush/brush_settings_dialog.cpp
@@ -134,6 +135,7 @@ target_sources(draw_ui PRIVATE
     brush/brush_mask_panel.cpp
     brush/brush_selection_source.cpp
     brush/brush_texture_recipe_form.cpp
+    brush/texture_library_dialog.cpp
     brush/brush_tip_recipe_form.cpp
     brush/brush_curve_editor.cpp
     brush/brush_sensors_form.cpp
@@ -298,6 +300,7 @@ target_sources(draw_ui PRIVATE
     dialogs/reference_board_store.cpp
     dialogs/reference_window.h
     dialogs/reference_window.cpp
+    dialogs/reference_library_dialog.cpp
     dialogs/reference_window_view.cpp
     dialogs/reference_window_input.cpp
     dialogs/reference_window_io.hpp

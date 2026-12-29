@@ -41,6 +41,17 @@ void StartMain::ConnectCanvasAndBrushSignals() {
             &Draw::UserSettingsStore::UpdateColorLoupe);
     connect(color_wheel_widget_, &Draw::ColorWheelWidget::loupeEnabledChanged, canvas_widget_,
             [canvas = canvas_widget_](bool on) { Draw::CanvasEyedropperHandler::SetLoupeEnabled(*canvas, on); });
+    // F40f: as paletas nomeadas da pessoa entram no pacote .drawassets (exportar todos e importar).
+    tool_panel_widget_->SetPaletteExchange(
+        [this]() { return settings_store_.Palettes().palettes; },
+        [this](const std::vector<Draw::PaletteAsset>& incoming) {
+            Draw::PaletteLibrary library = settings_store_.Palettes();
+            const int added = Draw::AddPaletteAssets(library, incoming);
+            if (added > 0) {
+                settings_store_.UpdatePaletteLibrary(library);
+            }
+            return added;
+        });
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::brushPreviewShownChanged, &settings_store_,
             &Draw::UserSettingsStore::UpdateBrushPreview);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::presetUsed, &settings_store_,

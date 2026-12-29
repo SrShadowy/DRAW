@@ -1,5 +1,6 @@
 #include "user_settings_store.hpp"
 #include "../coop/coop_dialogs.hpp"
+#include "../../core/base/logger.hpp"
 #include "../../io/background_save.hpp"
 #include "../../net/coop_protocol.hpp"
 #include <QDir>
@@ -244,6 +245,24 @@ void UserSettingsStore::SetImagePalette(const std::vector<Color32>& palette) {
     emit paletteChanged();
 }
 
+void UserSettingsStore::UpdatePaletteLibrary(const PaletteLibrary& library) {
+    PaletteLibrary sane = library;
+    SanitizePaletteLibrary(sane);
+    if (sane == palette_library_) {
+        return;
+    }
+    palette_library_ = std::move(sane);
+    if (!palettes_path_.isEmpty()) {
+        const std::string path = palettes_path_.toStdString();
+        BackgroundSave::Shared().Post(path, [path, mine = palette_library_]() {
+            if (!PaletteLibraryIO::Save(path, mine)) {
+                LOG_WARN("App", "Não foi possível gravar as paletas: {}", path);
+            }
+        });
+    }
+    emit paletteChanged();
+}
+
 bool UserSettingsStore::Initialize(const QString& data_dir) {
     if (!path_.isEmpty()) {
         return true;   // idempotente: a UI inicializa antes de construir consumidores do estado
@@ -259,6 +278,10 @@ bool UserSettingsStore::Initialize(const QString& data_dir) {
     path_ = dir.filePath(kUserSettingsFileName);
 
     BackgroundSave::Shared().Wait();   // outra janela pode ter acabado de gravar
+    palettes_path_ = dir.filePath(kPaletteLibraryFileName);
+    if (!PaletteLibraryIO::Load(palettes_path_.toStdString(), palette_library_)) {
+        palette_library_ = PaletteLibrary{};   // ausente ou estragado: nenhuma paleta nomeada
+    }
     const bool loaded = UserSettingsIO::Load(path_.toStdString(), settings_);
     if (!loaded) {
         settings_ = UserSettings{};

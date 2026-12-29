@@ -1,16 +1,19 @@
 #include "reference_window.h"
 #include "reference_window_io.hpp"
+#include "reference_library_dialog.hpp"
 #include "ui_reference_window.h"
 
 #include "../../io/zip_reader.hpp"
 #include "../../core/base/ui_text_mark.hpp"
 #include "../common/ui_text.hpp"
 #include <QClipboard>
+#include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImageReader>
 #include <QMimeData>
+#include <QStandardPaths>
 #include <QPushButton>
 #include <QStringList>
 #include <QUrl>
@@ -131,10 +134,13 @@ reference_window::reference_window(QWidget *parent)
     connect(&save_timer_, &QTimer::timeout, this, &reference_window::SaveNow);
     ConnectButtons();
     RefreshRemoveButton();
+    const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+    references_folder_ = data.filePath(QStringLiteral("references"));
 }
 
 void reference_window::KeepBoardIn(const QString &folder)
 {
+    references_folder_ = folder;
     store_.emplace(folder);
     Draw::ReferenceView view;
     if (store_->Load(board_, view)) {
@@ -189,6 +195,25 @@ void reference_window::ConnectButtons()
     });
     connect(ui->btnRemove, &QPushButton::clicked, this, &reference_window::RemoveSelectedImage);
     connect(ui->btnClose, &QPushButton::clicked, this, &QWidget::close);
+    // F40e: biblioteca de referências (caminho + miniatura, tags, busca e arrasto).
+    btn_library_ = new QPushButton(Draw::UiText::tr("Biblioteca..."), this);
+    btn_library_->setObjectName(QStringLiteral("btnReferenceLibrary"));
+    btn_library_->setToolTip(Draw::UiText::tr("Abrir a biblioteca de imagens de referência"));
+    ui->toolLayout->insertWidget(2, btn_library_);
+    connect(btn_library_, &QPushButton::clicked, this, &reference_window::OpenLibrary);
+}
+
+void reference_window::OpenLibrary()
+{
+    // Sem bloquear as outras janelas: é delas que o arrasto precisa para ter onde soltar.
+    if (!library_) {
+        library_ = new Draw::ReferenceLibraryDialog(references_folder_,
+                                                    [this](const QImage &image) { AddImage(image); }, this);
+        library_->setAttribute(Qt::WA_DeleteOnClose);
+    }
+    library_->show();
+    library_->raise();
+    library_->activateWindow();
 }
 
 void reference_window::OpenImages()

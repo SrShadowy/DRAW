@@ -916,6 +916,48 @@ editor (`BrushStrokeThumbnail`, motor de verdade).
 
 Teste: `BrushOrganization` (13) e `UserSettings`.
 
+## F40d — Texturas compartilhadas e paletas nomeadas (2026-12-29)
+
+- **Texturas:** `<config>/textures/*.drawtexture` (`io/texture_library.*`), zlib com META JSON (id, nome, tags) e
+  máscara 8-bit até 512 px; tetos de 8 MiB/arquivo e 256 texturas, entradas quebradas ou repetidas puladas.
+  `BrushPreset::texture_library_id` (até 64 caracteres) aponta para a biblioteca ao carregar o pincel; a cópia
+  embutida no `.drawbrush` continua valendo se o id sumir (`io/brush_manager_disk.cpp`). Diálogo
+  `TextureLibraryDialog` (importar imagem, nome/tags, excluir, "Usar neste pincel") e botão "Da biblioteca..." no
+  formulário de textura do editor.
+- **Paletas nomeadas:** arquivo próprio `palettes.bin` (`io/palette_library.*`, bloco `DRAWPAL1`, CRC e limites). Fora
+  do `settings.bin` porque ele tem teto de 64 KiB: a biblioteca cheia (~113 KiB) passaria dele e nenhuma preferência
+  abriria. Por isso "Restaurar padrões" também não as apaga. Com criar,
+  renomear, tags, excluir, importar e exportar no seletor de cor (`ColorPaletteWidget`), mantendo recentes e paleta
+  de imagem. Na junção, só a de mesmo conteúdo é pulada; alpha 0 preservado.
+- **Ids** de textura e de referência: nome + sorteio (`io/library_asset_id.*`), porque a "Papel" de duas pessoas não é a
+  mesma textura e o pincel importado passaria a usar a errada. Nome de arquivo com o CRC do id quando ele tem acento,
+  espaço ou maiúscula: dois ids nunca caem no mesmo arquivo.
+- Testes: `AssetsLibrary` (motor, 6 casos) e `AssetsLibraryUi` (2 casos). `ColorPalette` ajustado para a nova seção
+  vertical.
+
+## F40e — Biblioteca de referências (2026-12-29)
+
+Formato `.drawreference` em `<references>/library/` (`io/reference_library.*`): id, nome, tags, caminho (até
+1024 caracteres) e miniatura RGBA até 256 px; tetos de 512 entradas e 2 MiB/arquivo; entradas
+quebradas ou repetidas puladas. Decisão: guarda **caminho + miniatura** — caminho sumido mostra a miniatura e o
+aviso no diálogo e ao abrir no quadro, sem travar.
+
+`ReferenceLibraryDialog` (dentro de `reference_window`, botão "Biblioteca..."): importar imagem (PNG/JPG/.../KRA/ORA),
+editar nome/tags, buscar e filtrar por tag, salvar, excluir, abrir no quadro e arrastar a entrada como URL local
+(aceita pelo board e pelo `CanvasDropHandler`); a janela não é modal, senão não haveria onde soltar. Testes: `AssetsLibrary` (caso 6) e `ReferenceLibraryUi`.
+
+## F40f — Pacote `.drawassets` (2026-12-29)
+
+Formato irmão do `.drawbrushes` (`io/assets_pack.*`), que continua igual: um fluxo zlib no nível 9 com pincéis
+inteiros, texturas e paletas etiquetados por tipo, mesmos tetos do pacote de pincéis (256 MiB descomprimidos,
+128 MiB de arquivo, 2048 entradas) e entrada ruim pulada sem derrubar as outras. Importar em
+`ui/brush/assets_pack_ui.*`: grava texturas na biblioteca com id único (remapeia o id no pincel importado),
+devolve pincéis e paletas para os donos acrescentarem; textura de mesmo conteúdo é pulada, colisão de id ganha
+id novo (e o pincel é remapeado) e paleta repetida é só a de mesmo conteúdo. Exportar todos (pincéis
+personalizados + texturas + paletas nomeadas) ou um item (textura selecionada).
+Ações no menu da paleta de pincéis e botão "Exportar..." na biblioteca de texturas. Testes: `AssetsPack` (motor,
+2 casos) e `AssetsPackUi`.
+
 ## F40a — Pincéis abertos só quando usados (2026-12-23)
 
 **Medido** (`brush_library_probe`, novo: 400 pincéis com ponta de 512 px e textura de 256, 79 MB no disco já em

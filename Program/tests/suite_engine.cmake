@@ -112,6 +112,8 @@ draw_suite_test(test_suite_engine LogRotation test_log_rotation.cpp)
 #   ColorBlendPixel — a mistura por pixel em SSE2 dá os mesmos bytes da conta de referência.
 #   BrushStore — F21i, um .drawbrush por pincel, ordem da paleta e migração do JSON antigo.
 #   BrushPack — F21i, pacote .drawbrushes (vários pincéis num fluxo zlib).
+#   AssetsLibrary — F40d, biblioteca de texturas e paletas nomeadas (arquivo, pasta, ids).
+#   AssetsPack — F40f, pacote .drawassets (pincéis, texturas e paletas num fluxo zlib).
 draw_suite_group(test_suite_engine BrushEditorEngine
     Ribbon test_ribbon.cpp
     TextureProcedural test_texture_procedural.cpp
@@ -122,7 +124,9 @@ draw_suite_group(test_suite_engine BrushEditorEngine
     Sensors test_sensors.cpp
     BrushFile test_brush_file.cpp
     BrushStore test_brush_store.cpp
-    BrushPack test_brush_pack.cpp)
+    BrushPack test_brush_pack.cpp
+    AssetsLibrary test_assets_library.cpp
+    AssetsPack test_assets_pack.cpp)
 
 # --- Entrada própria no CTest (processo próprio) ---
 draw_suite_test(test_suite_engine SmudgeMix test_smudge_mix.cpp)

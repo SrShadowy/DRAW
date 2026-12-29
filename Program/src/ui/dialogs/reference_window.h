@@ -15,10 +15,12 @@
 #include <optional>
 
 class QDragEnterEvent;
+class QDialog;
 class QDropEvent;
 class QMimeData;
 class QMouseEvent;
 class QPainter;
+class QPushButton;
 class QWheelEvent;
 
 namespace Ui {
@@ -104,6 +106,7 @@ signals:
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dropEvent(QDropEvent *event) override;
 
@@ -122,6 +125,7 @@ private:
     void ShowLoupeAt(const QPointF &view_pos);
     void HideLoupe();
     void OpenImages();
+    void OpenLibrary();   // F40e
     void PasteFromClipboard();
     void DropMimeData(const QMimeData *mime, const QPointF &view_pos);
     void RotateSelectedOrBoard(double degrees);
@@ -146,6 +150,9 @@ private:
     bool loupe_enabled_ = true;
     QPointer<Draw::EyedropperLoupe> loupe_;   // filha desta janela
     std::optional<Draw::ReferenceBoardStore> store_;
+    QString references_folder_;   // F40e: pasta de referências (board + biblioteca)
+    QPushButton *btn_library_ = nullptr;
+    QPointer<QDialog> library_;   // some junto com esta janela (hideEvent)
     QTimer save_timer_;
     QPointF last_screen_pos_;
     QPointF last_board_pos_;

@@ -24,6 +24,8 @@ inline constexpr std::size_t kBrushIconKeyMaxChars = 32;
 inline constexpr std::size_t kBrushPresetMaxIconBytes = 256u * 1024u;
 // F34f: atalho de teclado do pincel (texto PortableText); entrada não confiável também é limitada.
 inline constexpr std::size_t kBrushShortcutMaxChars = 64;
+// F40d: id da textura da biblioteca compartilhada (o .drawbrush ainda embute uma cópia).
+inline constexpr std::size_t kBrushTextureLibraryIdMaxChars = 64;
 
 // "a, b ,,c" -> {"a", "b", "c"}; espaços nas pontas saem, vazias e repetidas são descartadas.
 inline std::vector<std::string> ParseBrushTags(const std::string& text) {
@@ -92,6 +94,8 @@ struct BrushPreset {
     std::vector<std::string> tip_frame_paths;
     // F19: máscara da textura de padrão já processada (PNG cinza, 255 − valor, como as pontas).
     std::string texture_path;
+    // F40d: textura da biblioteca compartilhada usada por este pincel ("" = só a embutida).
+    std::string texture_library_id;
     // Editor, bloco 2: como a textura foi feita (imagem ajustável ou procedural), para reeditar.
     // Fonte Baked = só a máscara de texture_path (o de antes; nada a mais no JSON).
     TextureRecipe texture_recipe;

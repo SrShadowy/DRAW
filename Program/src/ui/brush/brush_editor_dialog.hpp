@@ -55,6 +55,7 @@ private:
     void OnTipChanged();
     void OnTextureChanged();
     void OnRecipeChanged(const TextureRecipe& recipe);
+    void OnPickLibraryTexture();   // F40d
     void OnTipRecipeChanged(const TipRecipe& recipe);
     void OnIconChanged();
     void SyncIconCombo();
@@ -73,6 +74,7 @@ private:
     BrushParamForm* form_ = nullptr;
     const ShortcutRegistry* shortcut_registry_ = nullptr;
     bool applying_recipe_ = false;   // a textura muda por causa da receita (não é edição à mão)
+    bool applying_library_texture_ = false;   // F40d: textura vinda da biblioteca
     bool applying_tip_recipe_ = false;   // idem, a ponta
     bool duplicated_ = false;   // F21c: salvar como novo (AddPreset)
     bool comparing_ = false;    // F21c: prévia mostra o traço com os parâmetros salvos

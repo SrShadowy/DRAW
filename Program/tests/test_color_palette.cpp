@@ -231,13 +231,14 @@ void TestResizeNoOscillation() {
 
     // Mesma largura, só muda a altura (e com ela a barra vertical): a grade não pode perder uma
     // coluna só porque o viewport ficou 15 px mais estreito. Era aqui que o painel pulsava.
-    widget.resize(320, 140);
+    // A altura alta comporta também a seção de paletas nomeadas (F40d) e o botão de extrair.
+    widget.resize(320, 600);
     Settle();
     assert(!area->verticalScrollBar()->isVisible());
     const int columns_without_bar = ColumnsInFirstRow(widget);
     assert(columns_without_bar > 1);
 
-    widget.resize(320, 80);
+    widget.resize(320, 120);
     Settle();
     assert(area->verticalScrollBar()->isVisible());
     assert(ColumnsInFirstRow(widget) == columns_without_bar);

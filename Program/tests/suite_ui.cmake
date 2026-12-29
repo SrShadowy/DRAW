@@ -98,6 +98,12 @@ draw_suite_member(test_suite_ui ColorUi ViewGrayscale test_view_grayscale.cpp)
 draw_suite_member(test_suite_ui HeadlessUi RightAngleView test_right_angle_view.cpp)
 # F30 — cores recentes e paleta extraida de imagem (settings.bin + amostras).
 draw_suite_member(test_suite_ui ColorUi ColorPalette test_color_palette.cpp)
+# F40d — paletas nomeadas e biblioteca de texturas na janela.
+draw_suite_member(test_suite_ui ColorUi AssetsLibraryUi test_assets_library_ui.cpp)
+# F40e — biblioteca de referências: miniatura, busca/tags, arrasto e caminho sumido.
+draw_suite_member(test_suite_ui DialogsUi ReferenceLibraryUi test_reference_library_ui.cpp)
+# F40f — pacote .drawassets: texturas na pasta, pincel remapeado e repetido pulado.
+draw_suite_member(test_suite_ui BrushUi AssetsPackUi test_assets_pack_ui.cpp)
 # F43 — formatos do seletor de cor (triângulo, esfera cromática, quadrado) e sliders debaixo da roda.
 draw_suite_member(test_suite_ui ColorUi ColorWheelShapes test_color_wheel_shapes.cpp)
 

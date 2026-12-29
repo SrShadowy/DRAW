@@ -3,6 +3,8 @@
 #include "../shortcuts/shortcut_registry.hpp"
 #include "brush_import.hpp"
 #include "brush_export.hpp"
+#include "assets_pack_ui.hpp"
+#include "texture_library_dialog.hpp"
 #include "brush_icon_factory.hpp"
 #include "brush_editor_dialog.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
@@ -300,6 +302,48 @@ void BrushPaletteWidget::OnImportBrushesClicked() {
     QMessageBox::information(this, UiText::tr("Importar Pincéis"), summary);
 }
 
+// F40f: pacote .drawassets (pincéis, texturas e paletas); texturas já gravadas, pincéis e paletas
+// entram pelas vias de sempre.
+void BrushPaletteWidget::OnImportAssetsPackClicked() {
+    const QString path = QFileDialog::getOpenFileName(
+        this, UiText::tr("Importar Biblioteca"), "",
+        UiText::tr("Pacote de Recursos DRAW (*.drawassets);;Todos os arquivos (*)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    AssetsPackImportReport report = ImportAssetsPackFile(path);
+    if (!report.ok) {
+        QMessageBox::warning(this, UiText::tr("Importar Biblioteca"),
+                             UiText::tr("Nenhum recurso importado.\n") + report.error);
+        return;
+    }
+    auto& manager = BrushManager::Instance();
+    const size_t first_new = manager.PresetCount();
+    const int lost_shortcuts = DropTakenBrushShortcuts(
+        report.presets, shortcut_registry_ ? *shortcut_registry_ : ShortcutRegistry());
+    if (!report.presets.empty()) {
+        manager.AddPresets(report.presets);
+        SelectPreset(static_cast<int>(first_new));
+        emit presetsChanged();
+    }
+    const int palettes = add_palettes_ ? add_palettes_(report.palettes) : 0;
+    QString summary = UiText::tr("%1 pincel(is), %2 textura(s) e %3 paleta(s) importados.")
+                          .arg(report.presets.size())
+                          .arg(report.added_textures)
+                          .arg(palettes);
+    if (report.skipped_invalid > 0) {
+        summary += UiText::tr("\n%1 entrada(s) corrompida(s) ignorada(s).").arg(report.skipped_invalid);
+    }
+    if (report.skipped_duplicates > 0) {
+        summary += UiText::tr("\n%1 textura(s) repetida(s) ignorada(s).").arg(report.skipped_duplicates);
+    }
+    if (lost_shortcuts > 0) {
+        summary += UiText::tr("\n%1 pincel(is) sem o atalho de teclado: a tecla já está em uso.")
+                       .arg(lost_shortcuts);
+    }
+    QMessageBox::information(this, UiText::tr("Importar Biblioteca"), summary);
+}
+
 // F34f: um só caminho para editar um preset existente (menu da paleta e menu do atalho da barra).
 void BrushPaletteWidget::OpenPresetEditor(int preset_idx) {
     const auto* preset = BrushManager::Instance().GetPreset(static_cast<size_t>(preset_idx));
@@ -336,6 +380,15 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
                    [this]() {
                        ExportCustomBrushPackInteractive(this, own_gradients_ ? own_gradients_() : std::vector<GradientPreset>{});
                    });
+    menu.addAction(UiText::tr("Biblioteca de Texturas..."), this, [this]() {
+        TextureLibraryDialog dlg(this);
+        dlg.exec();
+    });
+    menu.addAction(UiText::tr("Importar Biblioteca (.drawassets)..."), this,
+                   &BrushPaletteWidget::OnImportAssetsPackClicked);
+    menu.addAction(UiText::tr("Exportar Biblioteca (.drawassets)..."), this, [this]() {
+        ExportAllAssetsPackInteractive(this, own_palettes_ ? own_palettes_() : std::vector<PaletteAsset>{});
+    });
 
     AddRestoreRemovedAction(menu);
 

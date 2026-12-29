@@ -38,15 +38,14 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 - [ ] Modo sem costura, para texturas e estampas (F57, G)
 - [ ] Exportar PDF (F42c, M)
 - [ ] Exportar SVG (F42d, M)
-- [ ] Plugins: pacote de recursos, depois filtros por script (F61, G)
 - [ ] Importar pincel `.sut` do Clip Studio (G)
 
 ## 3. Melhorar o que já existe
 
 **Pincéis, texturas e referências**
-- [ ] Biblioteca de texturas e de paletas com nome (F40d)
-- [ ] Biblioteca de imagens de referência (F40e)
-- [ ] Exportar a biblioteca inteira (F40f)
+- [x] Biblioteca de texturas e de paletas com nome (F40d)
+- [x] Biblioteca de imagens de referência (F40e)
+- [x] Exportar a biblioteca inteira (F40f)
 
 **Réguas e simetria**
 - [ ] Régua em elipse e em curva (F41d)
@@ -91,6 +90,8 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 
 - [ ] Óleo Real de 5000 px: ainda trava (~9% mais rápido em 2026-12-24)
 - [ ] Óleo Real médio: absorção da tinta
+- [ ] Forma automática com pincel gigante: fatiar o redesenho pela fila, em vez de não oferecer (decidido em 2026-12-29)
+- [ ] Pincelada em segundo plano (mantida em 2026-12-29): não travar o programa ao mexer em outras coisas
 - [ ] Borda esfumada: contas que ainda são por pixel
 - [ ] Mover 3 camadas cheias de 4096² (~30 ms por quadro)
 - [ ] Criar ladrilho novo e compor gastando menos memória
@@ -100,15 +101,11 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 
 ## 6. Esperando sua decisão
 
-- [ ] Pincelada em segundo plano (experimental): seguir ou largar?
-- [ ] Forma automática com pincel gigante: fatiar ou não oferecer?
-- [ ] Quadro de referências: janela própria, painel ou aba? (F41a)
-- [ ] Réguas: uma configuração por documento ou para o programa todo? (F41)
-- [ ] Plugins: script, biblioteca nativa ou os dois? (F61)
-- [ ] Liquify: meta de 8 ms por movimento serve? (F22)
+Nada no momento.
 
 ## 7. Guardado para depois
 
+- Plugins (F61): ainda é só uma ideia para o futuro; o usuário não sabe bem como produzi-los (2026-12-29)
 - Timelapse (F33 e vai ficar aqui até um futuro bem futuroso)
 - Transformação que não altera os pixels, como o Smart Object
 - Escala da imagem inteira, além do tamanho do canvas (F44e)

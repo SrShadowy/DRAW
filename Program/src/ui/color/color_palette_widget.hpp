@@ -5,7 +5,9 @@
 #include <QWidget>
 #include <vector>
 
+class QComboBox;
 class QGridLayout;
+class QPushButton;
 class QScrollArea;
 
 namespace Draw {
@@ -32,6 +34,16 @@ private:
     [[nodiscard]] int ColumnsThatFit() const;
     void BuildUi();
     void FillGrid(QGridLayout* grid, const std::vector<Color32>& colors);
+    // F40d: paletas nomeadas da biblioteca.
+    void RefreshNamedPalettes();
+    void FillNamedGrid();
+    [[nodiscard]] int SelectedPaletteIndex() const noexcept;
+    void NewNamedPalette();
+    void RenameNamedPalette();
+    void EditNamedPaletteTags();
+    void DeleteNamedPalette();
+    void ImportNamedPalette();
+    void ExportNamedPalette();
 
     UserSettingsStore& store_;
     QScrollArea* scroll_ = nullptr;
@@ -39,6 +51,14 @@ private:
     bool refresh_queued_ = false;   // no máximo um Refresh por turno durante redimensionamento
     QGridLayout* recent_grid_ = nullptr;
     QGridLayout* palette_grid_ = nullptr;
+    QComboBox* named_combo_ = nullptr;
+    QPushButton* btn_new_palette_ = nullptr;
+    QPushButton* btn_rename_palette_ = nullptr;
+    QPushButton* btn_tags_palette_ = nullptr;
+    QPushButton* btn_delete_palette_ = nullptr;
+    QPushButton* btn_import_palette_ = nullptr;
+    QPushButton* btn_export_palette_ = nullptr;
+    QGridLayout* named_grid_ = nullptr;
 };
 
 } // namespace Draw
