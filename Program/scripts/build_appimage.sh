@@ -166,6 +166,18 @@ export QMAKE="${CUSTOM_QMAKE}"
 export NO_STRIP=1
 export EXTRA_QT_PLUGINS="platforms,imageformats,iconengines,styles"
 
+# O plugin de TLS do Qt só procura o OpenSSL 3 ao abrir a primeira conexão, então o linuxdeploy não o
+# vê como dependência. Sem ele no sistema, atualizações e salas pelo servidor não conectam: vai junto.
+OPENSSL_LIBS=()
+for lib in libssl.so.3 libcrypto.so.3; do
+    path="$(ldconfig -p | awk -v lib="${lib}" '$1 == lib && /x86-64/ && !found { print $NF; found = 1 }')"
+    if [ -z "${path}" ]; then
+        echo "ERRO: ${lib} não encontrada. Instale o OpenSSL 3 (Ubuntu: libssl3t64; Arch: openssl-3)."
+        exit 1
+    fi
+    OPENSSL_LIBS+=("${path}")
+done
+
 # 4. Loop de Construção dos 3 AppImages
 for ARCH in "${TARGETS[@]}"; do
     echo ""
@@ -193,19 +205,22 @@ for ARCH in "${TARGETS[@]}"; do
     mkdir -p "${APPDIR}/usr/share/icons/hicolor/512x512/apps"
 
     cp "${BUILD_DIR}/DRAW" "${APPDIR}/usr/bin/DRAW"
+    mkdir -p "${APPDIR}/usr/lib"
+    cp -L "${OPENSSL_LIBS[@]}" "${APPDIR}/usr/lib/"
     cp "${ROOT_DIR}/packaging/draw.desktop" "${APPDIR}/usr/share/applications/draw.desktop"
     cp "${ROOT_DIR}/packaging/draw.png" "${APPDIR}/usr/share/icons/hicolor/512x512/apps/draw.png"
     mkdir -p "${APPDIR}/usr/share/licenses/draw"
     cp "${ROOT_DIR}/LICENSE" "${ROOT_DIR}/packaging/THIRD_PARTY_NOTICES.txt" \
        "${ROOT_DIR}/Program/resources/fonts/OFL.txt" "${APPDIR}/usr/share/licenses/draw/"
 
-    # Cria template do script AppRun seguro
+    # Cria template do script AppRun seguro. Sem LD_LIBRARY_PATH: o linuxdeploy já grava em cada
+    # binário onde estão as bibliotecas do pacote, e a variável passaria para o navegador que o DRAW
+    # abre, que pegaria o OpenSSL daqui em vez do dele.
     CUSTOM_APPRUN="/tmp/draw_apprun_${ARCH}.sh"
     cat << 'EOF' > "${CUSTOM_APPRUN}"
 #!/usr/bin/env bash
 HERE="$(dirname "$(readlink -f "$0")")"
 export PATH="${HERE}/usr/bin:${PATH}"
-export LD_LIBRARY_PATH="${HERE}/usr/lib:${LD_LIBRARY_PATH:-}"
 export QT_PLUGIN_PATH="${HERE}/usr/plugins:${QT_PLUGIN_PATH:-}"
 export QML2_IMPORT_PATH="${HERE}/usr/qml:${QML2_IMPORT_PATH:-}"
 export XDG_DATA_DIRS="${HERE}/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"

@@ -901,9 +901,9 @@ contrato (`docs/CONTRATO.md`) e as etapas S5 e S6, que são estas.
 **Falta**
 - [ ] Medir atraso e tráfego por pessoa, e se o cursor fica preso atrás dos ladrilhos no caminho
 - [x] Sessão longa entre duas internets: horas desenhando como convidado, sem problema (2026-12-29)
-- [ ] TLS no AppImage. O pacote do Windows leva o `qschannelbackend.dll`. O AppImage leva o plugin do Qt,
-  mas ele procura o OpenSSL 3 do sistema ao abrir. Conferir na beta num Linux sem ele; se falhar, o script
-  passa a levar `libssl` e `libcrypto` 3
+- [ ] TLS no AppImage. A v0.2.28_beta falhou num sistema sem o OpenSSL 3 (`TLS initialization failed`; com
+  as bibliotecas dentro do pacote, conectou). O `build_appimage.sh` passou a levar `libssl` e `libcrypto` 3
+  e a não exportar `LD_LIBRARY_PATH`. Falta repetir o teste no próximo AppImage gerado
 - [ ] Denunciar sala (S8)
 
 Por IP continua só TCP: certificado é de domínio, e a conexão já é cifrada pelo coop.

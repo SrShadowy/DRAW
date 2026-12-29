@@ -3,6 +3,7 @@ DRAW - componentes de terceiros distribuidos com o programa
 Qt 6 - LGPL v3 (bibliotecas dinamicas, podem ser substituidas)
   https://www.qt.io/licensing  |  codigo-fonte: https://download.qt.io/
   Texto da licenca: https://www.gnu.org/licenses/lgpl-3.0.html
+OpenSSL 3 (so no AppImage) - Apache License 2.0: https://www.openssl.org/source/license.html
 zlib - licenca zlib: https://zlib.net/zlib_license.html
 Noto Sans - SIL Open Font License 1.1 (ver OFL.txt)
 Runtime do compilador (libgcc, libstdc++, libgomp) - GPL v3 com a GCC Runtime Library Exception
