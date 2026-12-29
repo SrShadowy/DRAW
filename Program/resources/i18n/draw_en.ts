@@ -661,24 +661,24 @@
 <context>
     <name>CanvasContextMenu</name>
     <message>
-        <source>Espelhar na Horizontal</source>
-        <translation>Flip Horizontal</translation>
+        <source>Espelhar Canvas na Horizontal</source>
+        <translation>Flip Canvas Horizontally</translation>
     </message>
     <message>
-        <source>Espelhar na Vertical</source>
-        <translation>Flip Vertical</translation>
+        <source>Espelhar Canvas na Vertical</source>
+        <translation>Flip Canvas Vertically</translation>
     </message>
     <message>
-        <source>Girar 90° Anti-horário</source>
-        <translation>Rotate 90° Counterclockwise</translation>
+        <source>Girar Canvas 90° Anti-horário</source>
+        <translation>Rotate Canvas 90° Counterclockwise</translation>
     </message>
     <message>
-        <source>Girar 90° Horário</source>
-        <translation>Rotate 90° Clockwise</translation>
+        <source>Girar Canvas 90° Horário</source>
+        <translation>Rotate Canvas 90° Clockwise</translation>
     </message>
     <message>
-        <source>Girar 180°</source>
-        <translation>Rotate 180°</translation>
+        <source>Girar Canvas 180°</source>
+        <translation>Rotate Canvas 180°</translation>
     </message>
 </context>
 <context>
@@ -1526,20 +1526,8 @@
         <translation>Shortcut Not Assigned</translation>
     </message>
     <message>
-        <source>Placa de vídeo</source>
-        <translation>Graphics Card</translation>
-    </message>
-    <message>
-        <source>Teclas e caneta</source>
-        <translation>Keys and Pen</translation>
-    </message>
-    <message>
         <source>Tecla não atribuída</source>
         <translation>Key Not Assigned</translation>
-    </message>
-    <message>
-        <source>Pressão da caneta</source>
-        <translation>Pen Pressure</translation>
     </message>
     <message>
         <source>Salvar layout como</source>
@@ -3403,40 +3391,48 @@ Alt+click: view the mask only</translation>
         <translation>Move 10 px down</translation>
     </message>
     <message>
-        <source>Limpar Conteúdo</source>
+        <source>Apagar Conteúdo</source>
         <translation>Clear Contents</translation>
     </message>
     <message>
-        <source>Recortar pela Seleção</source>
-        <translation>Crop to Selection</translation>
+        <source>Cortar Canvas pela Seleção</source>
+        <translation>Crop Canvas to Selection</translation>
+    </message>
+    <message>
+        <source>Voltar a Vista a 100%</source>
+        <translation>Reset View to 100%</translation>
+    </message>
+    <message>
+        <source>Espelhar a Vista</source>
+        <translation>Flip View</translation>
+    </message>
+    <message>
+        <source>Endireitar a Vista</source>
+        <translation>Straighten View</translation>
+    </message>
+    <message>
+        <source>Girar a Vista 90° Horário</source>
+        <translation>Rotate View 90° Clockwise</translation>
+    </message>
+    <message>
+        <source>Girar a Vista 90° Anti-horário</source>
+        <translation>Rotate View 90° Counterclockwise</translation>
+    </message>
+    <message>
+        <source>Destacar Canvas em Janela</source>
+        <translation>Detach Canvas to a Window</translation>
+    </message>
+    <message>
+        <source>Usar Cor da Camada</source>
+        <translation>Use Layer Color</translation>
+    </message>
+    <message>
+        <source>Registro do Programa (logs)</source>
+        <translation>Program Log</translation>
     </message>
     <message>
         <source>Diminuir Zoom</source>
         <translation>Zoom Out</translation>
-    </message>
-    <message>
-        <source>Resetar Vista (100%)</source>
-        <translation>Reset View (100%)</translation>
-    </message>
-    <message>
-        <source>Espelhar Horizontal</source>
-        <translation>Flip Horizontally</translation>
-    </message>
-    <message>
-        <source>Resetar Rotação</source>
-        <translation>Reset Rotation</translation>
-    </message>
-    <message>
-        <source>Girar 90° Horário</source>
-        <translation>Rotate 90° Clockwise</translation>
-    </message>
-    <message>
-        <source>Girar 90° Anti-horário</source>
-        <translation>Rotate 90° Counterclockwise</translation>
-    </message>
-    <message>
-        <source>Canvas Flutuante</source>
-        <translation>Floating Canvas</translation>
     </message>
     <message>
         <source>Ver em Preto e Branco</source>
@@ -3459,10 +3455,6 @@ Alt+click: view the mask only</translation>
         <translation>Flatten Image</translation>
     </message>
     <message>
-        <source>Alterar a cor da camada</source>
-        <translation>Change the layer&apos;s color</translation>
-    </message>
-    <message>
         <source>Brilho e Contraste</source>
         <translation>Brightness and Contrast</translation>
     </message>
@@ -3477,10 +3469,6 @@ Alt+click: view the mask only</translation>
     <message>
         <source>Preferências</source>
         <translation>Preferences</translation>
-    </message>
-    <message>
-        <source>Ver Logs do Sistema</source>
-        <translation>View System Logs</translation>
     </message>
     <message>
         <source>Ferramentas</source>
@@ -6467,16 +6455,20 @@ Sent to the card: %5 screen tiles and %6 layer tiles · read back: %7 MB · vide
         <translation>Restore default keys and buttons</translation>
     </message>
     <message>
-        <source>Em traço pesado, não prender o cursor nem a janela</source>
-        <translation>On heavy strokes, don&apos;t hold up the cursor or the window</translation>
+        <source>Traço pesado</source>
+        <translation>Heavy strokes</translation>
+    </message>
+    <message>
+        <source>Não prender o cursor nem a janela</source>
+        <translation>Don&apos;t hold up the cursor or the window</translation>
+    </message>
+    <message>
+        <source>Pincel de pigmento em segundo plano (experimental)</source>
+        <translation>Pigment brush in the background (experimental)</translation>
     </message>
     <message>
         <source>Com um pincel mais lento que a caneta, os movimentos ficam guardados e são pintados em seguida: o cursor acompanha a caneta e a janela continua respondendo, com o traço aparecendo um pouco atrasado. Desmarque para pintar cada movimento na hora: o cursor e a janela esperam o traço. O resultado do traço é o mesmo nos dois casos.</source>
         <translation>With a brush slower than the pen, movements are stored and painted right after: the cursor follows the pen and the window keeps responding, with the stroke appearing slightly late. Uncheck to paint each movement immediately: the cursor and the window wait for the stroke. The resulting stroke is the same in both cases.</translation>
-    </message>
-    <message>
-        <source>Experimental: pincel de pigmento em segundo plano (silhueta na hora, tinta aos poucos)</source>
-        <translation>Experimental: pigment brush in the background (silhouette right away, paint gradually)</translation>
     </message>
     <message>
         <source>Com o Óleo Real e os outros pincéis de pigmento, o traço é calculado em segundo plano: uma faixa cinza mostra o gesto na hora e a tinta de verdade vai entrando aos poucos. O cursor e a janela não esperam o pincel; dar zoom, mover a vista e riscar outro traço não travam. Teclas, cliques fora da folha e outras ferramentas esperam a pincelada terminar. É uma experiência: não vale em sala, com simetria, máscara, régua ou perspectiva. O resultado do traço é o mesmo.</source>
@@ -7183,24 +7175,24 @@ Save your drawing and close other programs or documents.</translation>
 <context>
     <name>MenuBuilder</name>
     <message>
-        <source>Girar 90° &amp;Horário</source>
-        <translation>Rotate 90° &amp;Clockwise</translation>
+        <source>Girar Canvas 90° &amp;Horário</source>
+        <translation>Rotate Canvas 90° &amp;Clockwise</translation>
     </message>
     <message>
-        <source>Girar 90° &amp;Anti-horário</source>
-        <translation>Rotate 90° C&amp;ounterclockwise</translation>
+        <source>Girar Canvas 90° &amp;Anti-horário</source>
+        <translation>Rotate Canvas 90° C&amp;ounterclockwise</translation>
     </message>
     <message>
-        <source>Girar &amp;180°</source>
-        <translation>Rotate &amp;180°</translation>
+        <source>Girar Canvas &amp;180°</source>
+        <translation>Rotate Canvas &amp;180°</translation>
     </message>
     <message>
-        <source>Espelhar na Hori&amp;zontal</source>
-        <translation>Flip &amp;Horizontal</translation>
+        <source>Espelhar Canvas na Hori&amp;zontal</source>
+        <translation>Flip Canvas &amp;Horizontally</translation>
     </message>
     <message>
-        <source>Espelhar na &amp;Vertical</source>
-        <translation>Flip &amp;Vertical</translation>
+        <source>Espelhar Canvas na &amp;Vertical</source>
+        <translation>Flip Canvas &amp;Vertically</translation>
     </message>
     <message>
         <source>&amp;Painéis</source>
@@ -7297,20 +7289,12 @@ Save your drawing and close other programs or documents.</translation>
         <translation>General</translation>
     </message>
     <message>
-        <source>Salvar automaticamente (autosave)</source>
-        <translation>Save automatically (autosave)</translation>
+        <source>Guardar cópia de recuperação automaticamente</source>
+        <translation>Keep a recovery copy automatically</translation>
     </message>
     <message>
-        <source>Intervalo do autosave:</source>
-        <translation>Autosave interval:</translation>
-    </message>
-    <message>
-        <source>Memória máxima do histórico:</source>
-        <translation>Maximum history memory:</translation>
-    </message>
-    <message>
-        <source>Passos máximos do histórico:</source>
-        <translation>Maximum history steps:</translation>
+        <source>Guardar a cada:</source>
+        <translation>Save every:</translation>
     </message>
     <message>
         <source>Segurar a caneta parada no fim do traço troca o traço por reta, elipse, círculo, retângulo ou quadrado. Ctrl+Z volta o traço livre.</source>
@@ -7349,12 +7333,12 @@ Save your drawing and close other programs or documents.</translation>
         <translation>Takes effect the next time DRAW opens. Names already in the drawing, such as layer names, don&apos;t change.</translation>
     </message>
     <message>
-        <source>Interface</source>
-        <translation>Interface</translation>
+        <source>Tema</source>
+        <translation>Theme</translation>
     </message>
     <message>
-        <source>Layouts</source>
-        <translation>Layouts</translation>
+        <source>Painéis</source>
+        <translation>Panels</translation>
     </message>
     <message>
         <source>Perfil ativo:</source>
@@ -7409,28 +7393,48 @@ Save your drawing and close other programs or documents.</translation>
         <translation>Scratchpad panel</translation>
     </message>
     <message>
-        <source>Painel Cor &amp; Navegador</source>
-        <translation>Color and Navigator panel</translation>
-    </message>
-    <message>
         <source>Painel Camadas</source>
         <translation>Layers panel</translation>
+    </message>
+    <message>
+        <source>Canvas em janela separada</source>
+        <translation>Canvas in a separate window</translation>
     </message>
     <message>
         <source>Atalhos</source>
         <translation>Shortcuts</translation>
     </message>
     <message>
-        <source>Canvas Flutuante</source>
-        <translation>Floating Canvas</translation>
-    </message>
-    <message>
         <source>Manter a janela do canvas destacado acima da principal</source>
         <translation>Keep the detached canvas window above the main one</translation>
     </message>
     <message>
+        <source>Painel Cor e Navegador</source>
+        <translation>Color and Navigator panel</translation>
+    </message>
+    <message>
         <source>A posição e o tamanho do canvas destacado são gravados no perfil de layout ativo.</source>
         <translation>The position and size of the detached canvas are saved in the active layout profile.</translation>
+    </message>
+    <message>
+        <source>Caneta e teclas</source>
+        <translation>Pen and keys</translation>
+    </message>
+    <message>
+        <source>Desempenho</source>
+        <translation>Performance</translation>
+    </message>
+    <message>
+        <source>Desfazer</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Memória para desfazer:</source>
+        <translation>Memory for undo:</translation>
+    </message>
+    <message>
+        <source>Passos para desfazer:</source>
+        <translation>Undo steps:</translation>
     </message>
     <message>
         <source>Restaurar padrões</source>
@@ -7480,18 +7484,16 @@ Save your drawing and close other programs or documents.</translation>
         <translation>DRAW - Digital Raster Art Workspace</translation>
     </message>
     <message>
-        <source>O canvas está flutuando.
-Reencaixe pela janela dele ou pelo menu Visualização.</source>
-        <translation>The canvas is floating.
-Dock it again from its window or from the View menu.</translation>
-    </message>
-    <message>
         <source>&amp;Arquivo</source>
         <translation>&amp;File</translation>
     </message>
     <message>
         <source>&amp;Editar</source>
         <translation>&amp;Edit</translation>
+    </message>
+    <message>
+        <source>Ca&amp;madas</source>
+        <translation>&amp;Layers</translation>
     </message>
     <message>
         <source>&amp;Imagem</source>
@@ -7502,24 +7504,26 @@ Dock it again from its window or from the View menu.</translation>
         <translation>&amp;Select</translation>
     </message>
     <message>
+        <source>O canvas está em outra janela.
+Reencaixe pela janela dele ou pelo menu Visualização.</source>
+        <translation>The canvas is in another window.
+Dock it back from its window or from the View menu.</translation>
+    </message>
+    <message>
         <source>&amp;Visualização</source>
         <translation>&amp;View</translation>
-    </message>
-    <message>
-        <source>&amp;Camadas</source>
-        <translation>&amp;Layers</translation>
-    </message>
-    <message>
-        <source>&amp;Sobre</source>
-        <translation>&amp;About</translation>
     </message>
     <message>
         <source>&amp;Filtros</source>
         <translation>Filte&amp;rs</translation>
     </message>
     <message>
-        <source>&amp;Ajustes</source>
-        <translation>Se&amp;ttings</translation>
+        <source>&amp;Máscara</source>
+        <translation>&amp;Mask</translation>
+    </message>
+    <message>
+        <source>Aj&amp;uda</source>
+        <translation>&amp;Help</translation>
     </message>
     <message>
         <source>Ferramentas</source>
@@ -7618,8 +7622,8 @@ Dock it again from its window or from the View menu.</translation>
         <translation>Ctrl+W</translation>
     </message>
     <message>
-        <source>&amp;Sair</source>
-        <translation>E&amp;xit</translation>
+        <source>R&amp;ecortar</source>
+        <translation>Cu&amp;t</translation>
     </message>
     <message>
         <source>Ctrl+Q</source>
@@ -7690,32 +7694,80 @@ Dock it again from its window or from the View menu.</translation>
         <translation>Alt+Del</translation>
     </message>
     <message>
-        <source>&amp;Limpar Conteúdo</source>
+        <source>&amp;Apagar Conteúdo</source>
         <translation>&amp;Clear Contents</translation>
+    </message>
+    <message>
+        <source>Co&amp;rtar Canvas pela Seleção</source>
+        <translation>C&amp;rop Canvas to Selection</translation>
+    </message>
+    <message>
+        <source>&amp;Espelhar a Vista</source>
+        <translation>&amp;Flip View</translation>
+    </message>
+    <message>
+        <source>Voltar a Vista a &amp;100%</source>
+        <translation>Reset View to &amp;100%</translation>
+    </message>
+    <message>
+        <source>Endire&amp;itar a Vista</source>
+        <translation>&amp;Straighten View</translation>
+    </message>
+    <message>
+        <source>Girar a Vista 90° &amp;Horário</source>
+        <translation>Rotate View 90° &amp;Clockwise</translation>
+    </message>
+    <message>
+        <source>Girar a Vista 90° A&amp;nti-horário</source>
+        <translation>Rotate View 90° C&amp;ounterclockwise</translation>
+    </message>
+    <message>
+        <source>Ac&amp;hatar Imagem</source>
+        <translation>&amp;Flatten Image</translation>
+    </message>
+    <message>
+        <source>Usar &amp;Cor da Camada</source>
+        <translation>&amp;Use Layer Color</translation>
+    </message>
+    <message>
+        <source>Mostrar em &amp;Vermelho ao Pintar Nela</source>
+        <translation>Show in &amp;Red While Painting on It</translation>
+    </message>
+    <message>
+        <source>Ver &amp;Só a Máscara</source>
+        <translation>View &amp;Only the Mask</translation>
+    </message>
+    <message>
+        <source>&amp;Referências</source>
+        <translation>R&amp;eferences</translation>
+    </message>
+    <message>
+        <source>Des&amp;tacar Canvas em Janela</source>
+        <translation>&amp;Detach Canvas to a Window</translation>
+    </message>
+    <message>
+        <source>&amp;Registro do Programa (logs)...</source>
+        <translation>Program &amp;Log...</translation>
     </message>
     <message>
         <source>Del</source>
         <translation>Del</translation>
     </message>
     <message>
-        <source>&amp;Recortar pela Seleção</source>
-        <translation>C&amp;rop to Selection</translation>
+        <source>&amp;Girar a Vista</source>
+        <translation>Rotate &amp;View</translation>
+    </message>
+    <message>
+        <source>Sa&amp;ir</source>
+        <translation>E&amp;xit</translation>
     </message>
     <message>
         <source>Tamanho do &amp;Canvas...</source>
         <translation>Canvas &amp;Size...</translation>
     </message>
     <message>
-        <source>&amp;Espelhar Horizontal</source>
-        <translation>&amp;Flip Horizontal</translation>
-    </message>
-    <message>
         <source>H</source>
         <translation>H</translation>
-    </message>
-    <message>
-        <source>&amp;Resetar Vista (100%)</source>
-        <translation>&amp;Reset View (100%)</translation>
     </message>
     <message>
         <source>Home</source>
@@ -7738,18 +7790,6 @@ Dock it again from its window or from the View menu.</translation>
         <translation>Ctrl+-</translation>
     </message>
     <message>
-        <source>Resetar &amp;Rotação</source>
-        <translation>Reset Ro&amp;tation</translation>
-    </message>
-    <message>
-        <source>Girar 90° &amp;Horário</source>
-        <translation>Rotate 90° &amp;Clockwise</translation>
-    </message>
-    <message>
-        <source>Girar 90° &amp;Anti-horário</source>
-        <translation>Rotate 90° C&amp;ounterclockwise</translation>
-    </message>
-    <message>
         <source>&amp;Nova Camada</source>
         <translation>&amp;New Layer</translation>
     </message>
@@ -7759,7 +7799,7 @@ Dock it again from its window or from the View menu.</translation>
     </message>
     <message>
         <source>Novo &amp;Grupo</source>
-        <translation>New &amp;Group</translation>
+        <translation>New Gr&amp;oup</translation>
     </message>
     <message>
         <source>&amp;Mesclar Camada Abaixo</source>
@@ -7768,10 +7808,6 @@ Dock it again from its window or from the View menu.</translation>
     <message>
         <source>Mesclar &amp;Visíveis</source>
         <translation>Merge &amp;Visible</translation>
-    </message>
-    <message>
-        <source>&amp;Achatar Imagem</source>
-        <translation>&amp;Flatten Image</translation>
     </message>
     <message>
         <source>&amp;Excluir Camada</source>
@@ -7790,12 +7826,8 @@ Dock it again from its window or from the View menu.</translation>
         <translation>&amp;Credits</translation>
     </message>
     <message>
-        <source>&amp;Alterar a cor da camada</source>
-        <translation>&amp;Change Layer Color</translation>
-    </message>
-    <message>
         <source>&amp;Preferências...</source>
-        <translation>&amp;Preferences...</translation>
+        <translation>Pr&amp;eferences...</translation>
     </message>
     <message>
         <source>Ctrl+,</source>
@@ -7806,10 +7838,6 @@ Dock it again from its window or from the View menu.</translation>
         <translation>Import Image as Layer...</translation>
     </message>
     <message>
-        <source>&amp;Recortar</source>
-        <translation>Cu&amp;t</translation>
-    </message>
-    <message>
         <source>&amp;Copiar</source>
         <translation>&amp;Copy</translation>
     </message>
@@ -7818,40 +7846,24 @@ Dock it again from its window or from the View menu.</translation>
         <translation>&amp;Paste</translation>
     </message>
     <message>
-        <source>Ver em Preto e Branco</source>
-        <translation>View in Black and White</translation>
+        <source>Ver em Preto e &amp;Branco</source>
+        <translation>View in &amp;Black and White</translation>
     </message>
     <message>
         <source>Conferir valores em escala de cinza sem alterar a pintura (Ctrl+Shift+K)</source>
         <translation>Check values in grayscale without changing the painting (Ctrl+Shift+K)</translation>
     </message>
     <message>
-        <source>Máscara em Vermelho ao Pintar Nela</source>
-        <translation>Show Mask in Red While Painting It</translation>
-    </message>
-    <message>
         <source>Mostrar ou ocultar em vermelho o que a máscara esconde, enquanto o pincel pinta nela</source>
         <translation>Show or hide in red what the mask conceals while the brush paints on it</translation>
-    </message>
-    <message>
-        <source>Ver Só a Máscara</source>
-        <translation>View Mask Only</translation>
     </message>
     <message>
         <source>Trocar o desenho pela máscara da camada ativa: branco mostra, preto esconde</source>
         <translation>Show the active layer&apos;s mask instead of the drawing: white reveals, black hides</translation>
     </message>
     <message>
-        <source>Referências</source>
-        <translation>References</translation>
-    </message>
-    <message>
         <source>Abrir o quadro de referências: várias imagens, zoom, navegação e conta-gotas</source>
         <translation>Open the reference board: several images, zoom, navigation and eyedropper</translation>
-    </message>
-    <message>
-        <source>Canvas Flutuante</source>
-        <translation>Floating Canvas</translation>
     </message>
     <message>
         <source>Destacar a aba ativa numa janela propria (as outras abas continuam encaixadas)</source>
@@ -7868,10 +7880,6 @@ Dock it again from its window or from the View menu.</translation>
     <message>
         <source>Desfoque &amp;Gaussiano...</source>
         <translation>&amp;Gaussian Blur...</translation>
-    </message>
-    <message>
-        <source>Ver &amp;Logs do Sistema...</source>
-        <translation>View System &amp;Logs...</translation>
     </message>
     <message>
         <source>Abre a janela de logs do sistema</source>

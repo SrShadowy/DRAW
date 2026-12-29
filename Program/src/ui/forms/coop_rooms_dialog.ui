@@ -6,14 +6,14 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>720</width>
-    <height>680</height>
+    <width>580</width>
+    <height>500</height>
    </rect>
   </property>
   <property name="minimumSize">
    <size>
-    <width>560</width>
-    <height>440</height>
+    <width>460</width>
+    <height>340</height>
    </size>
   </property>
   <property name="windowTitle">
@@ -54,19 +54,19 @@
        <item>
         <layout class="QVBoxLayout" name="layoutHomeBody" stretch="0,0,0,0,0,0,1">
          <property name="spacing">
-          <number>12</number>
+          <number>8</number>
          </property>
          <property name="leftMargin">
-          <number>28</number>
+          <number>18</number>
          </property>
          <property name="topMargin">
-          <number>22</number>
+          <number>14</number>
          </property>
          <property name="rightMargin">
-          <number>28</number>
+          <number>18</number>
          </property>
          <property name="bottomMargin">
-          <number>18</number>
+          <number>10</number>
          </property>
          <item>
           <layout class="QHBoxLayout" name="layoutHeader">
@@ -162,19 +162,19 @@
            </property>
            <layout class="QGridLayout" name="layoutInvite">
             <property name="spacing">
-             <number>8</number>
+             <number>6</number>
             </property>
             <property name="leftMargin">
-             <number>16</number>
+             <number>12</number>
             </property>
             <property name="topMargin">
-             <number>14</number>
+             <number>10</number>
             </property>
             <property name="rightMargin">
-             <number>16</number>
+             <number>12</number>
             </property>
             <property name="bottomMargin">
-             <number>14</number>
+             <number>10</number>
             </property>
             <item row="0" column="0" colspan="2">
              <widget class="QLabel" name="labelInviteTitle">
@@ -397,16 +397,16 @@
           <number>10</number>
          </property>
          <property name="leftMargin">
-          <number>28</number>
+          <number>18</number>
          </property>
          <property name="topMargin">
-          <number>12</number>
+          <number>9</number>
          </property>
          <property name="rightMargin">
-          <number>28</number>
+          <number>18</number>
          </property>
          <property name="bottomMargin">
-          <number>14</number>
+          <number>10</number>
          </property>
          <item>
           <widget class="QPushButton" name="buttonServer">
@@ -482,19 +482,19 @@
          <widget class="QWidget" name="createHost">
           <layout class="QVBoxLayout" name="layoutCreateBody">
            <property name="spacing">
-            <number>9</number>
+            <number>6</number>
            </property>
            <property name="leftMargin">
-            <number>28</number>
+            <number>18</number>
            </property>
            <property name="topMargin">
-            <number>22</number>
+            <number>14</number>
            </property>
            <property name="rightMargin">
-            <number>28</number>
+            <number>18</number>
            </property>
            <property name="bottomMargin">
-            <number>18</number>
+            <number>10</number>
            </property>
            <item>
             <widget class="QLabel" name="labelCreateTitle">
@@ -520,7 +520,7 @@
              <property name="sizeHint" stdset="0">
               <size>
                <width>0</width>
-               <height>4</height>
+               <height>2</height>
               </size>
              </property>
             </spacer>
@@ -559,7 +559,7 @@
              <property name="sizeHint" stdset="0">
               <size>
                <width>0</width>
-               <height>4</height>
+               <height>2</height>
               </size>
              </property>
             </spacer>
@@ -584,19 +584,19 @@
              </property>
              <layout class="QVBoxLayout" name="layoutOptionInvite">
               <property name="spacing">
-               <number>3</number>
+               <number>2</number>
               </property>
               <property name="leftMargin">
-               <number>14</number>
+               <number>12</number>
               </property>
               <property name="topMargin">
-               <number>10</number>
+               <number>7</number>
               </property>
               <property name="rightMargin">
-               <number>14</number>
+               <number>12</number>
               </property>
               <property name="bottomMargin">
-               <number>10</number>
+               <number>7</number>
               </property>
               <item>
                <widget class="QRadioButton" name="radioInvite">
@@ -634,19 +634,19 @@
              </property>
              <layout class="QVBoxLayout" name="layoutOptionPublic">
               <property name="spacing">
-               <number>3</number>
+               <number>2</number>
               </property>
               <property name="leftMargin">
-               <number>14</number>
+               <number>12</number>
               </property>
               <property name="topMargin">
-               <number>10</number>
+               <number>7</number>
               </property>
               <property name="rightMargin">
-               <number>14</number>
+               <number>12</number>
               </property>
               <property name="bottomMargin">
-               <number>10</number>
+               <number>7</number>
               </property>
               <item>
                <widget class="QRadioButton" name="radioPublic">
@@ -684,19 +684,19 @@
              </property>
              <layout class="QVBoxLayout" name="layoutOptionLan">
               <property name="spacing">
-               <number>3</number>
+               <number>2</number>
               </property>
               <property name="leftMargin">
-               <number>14</number>
+               <number>12</number>
               </property>
               <property name="topMargin">
-               <number>10</number>
+               <number>7</number>
               </property>
               <property name="rightMargin">
-               <number>14</number>
+               <number>12</number>
               </property>
               <property name="bottomMargin">
-               <number>10</number>
+               <number>7</number>
               </property>
               <item>
                <widget class="QRadioButton" name="radioLan">
@@ -738,7 +738,7 @@
              <property name="sizeHint" stdset="0">
               <size>
                <width>0</width>
-               <height>4</height>
+               <height>2</height>
               </size>
              </property>
             </spacer>
@@ -938,16 +938,16 @@
           <number>10</number>
          </property>
          <property name="leftMargin">
-          <number>28</number>
+          <number>18</number>
          </property>
          <property name="topMargin">
-          <number>12</number>
+          <number>9</number>
          </property>
          <property name="rightMargin">
-          <number>28</number>
+          <number>18</number>
          </property>
          <property name="bottomMargin">
-          <number>14</number>
+          <number>10</number>
          </property>
          <item>
           <widget class="QPushButton" name="buttonBack">

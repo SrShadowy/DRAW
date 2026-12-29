@@ -7,7 +7,7 @@ fica à mão sem atrapalhar.
 
 | Região | O que tem |
 |---|---|
-| **Menus** | Arquivo, Editar, Seleção, Visualização, Camadas, ajustes, Conexão, Sobre e Filtros |
+| **Menus** | Arquivo, Editar (com as Preferências), Seleção, Camadas, Imagem, Filtros, Visualização, Conexão e Ajuda |
 | **Barra rápida** (topo) | Novo, Abrir, Salvar, desfazer/refazer, zoom, giro, Espelho, Destacar, Suavização e Layout |
 | **Abas** | Um documento por aba |
 | **Centro** | A tela de pintura |
@@ -58,10 +58,11 @@ Coop todos veem a máscara; ver em vermelho e onde pintar são de cada um.
 
 ## Vista
 
-Zoom, giro e espelho mudam só o que se vê, nunca os pixels do desenho. No menu **Visualização**
+Zoom, giro e espelho **da vista** mudam só o que se vê, nunca os pixels; para girar ou espelhar o desenho, use
+o menu **Imagem**. No menu **Visualização**
 também ficam a vista em preto e branco, a janela de **Referências** (quadro livre no estilo PureRef,
 com várias imagens, zoom no cursor, cada imagem movida/redimensionada/girada e conta-gotas; aceita
-PNG/JPG/BMP/WebP/GIF e extrai a imagem achatada de arquivos **.kra** e **.ora**) e o canvas flutuante.
+PNG/JPG/BMP/WebP/GIF e extrai a imagem achatada de arquivos **.kra** e **.ora**) e **Destacar Canvas em Janela**.
 
 ## Atalhos úteis
 
@@ -78,8 +79,14 @@ PNG/JPG/BMP/WebP/GIF e extrai a imagem achatada de arquivos **.kra** e **.ora**)
 | Ctrl+Z / Ctrl+Y | Desfazer / refazer |
 | Tab | Modo imersivo |
 
-Os atalhos de teclado são personalizáveis em **Preferências** (Ctrl+,), que também reúne salvamento automático, histórico,
-perfis de layout e o editor de tema (ver [`THEME_SYSTEM.md`](THEME_SYSTEM.md)).
+As **Preferências** (Ctrl+,) têm seis abas:
+
+- **Geral**: idioma, cópia de recuperação automática, forma automática e atualizações.
+- **Tema**: o editor de tema (ver [`THEME_SYSTEM.md`](THEME_SYSTEM.md)).
+- **Painéis**: perfis de layout, o que fica visível e o canvas em janela separada.
+- **Atalhos**: até três combinações por ação.
+- **Caneta e teclas**: curva de pressão, botões da caneta e teclas modificadoras.
+- **Desempenho**: memória e passos para desfazer, traço pesado e placa de vídeo.
 
 O **Idioma** fica em Preferências → Geral: português ou inglês. Sem escolha, vale o do sistema. Vale ao abrir
 o DRAW de novo.

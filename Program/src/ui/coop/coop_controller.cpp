@@ -295,6 +295,13 @@ void CoopController::RefreshUi() {
     act_host_->setEnabled(!in_session);
     act_join_->setEnabled(!in_session);
     act_leave_->setEnabled(in_session);
+    // O menu mostra só o que serve agora: fora da sala, entrar ou criar; dentro dela, o resto.
+    for (QAction* outside : {act_host_, act_join_}) {
+        outside->setVisible(!in_session);
+    }
+    for (QAction* inside : {participants_menu_->menuAction(), mode_menu_->menuAction(), act_addresses_, act_leave_}) {
+        inside->setVisible(in_session);
+    }
     act_leave_->setText(is_host ? tr("&Encerrar sala") : tr("&Sair da sala"));
     // Online, o convite só existe depois que o servidor abre a sala. Quem entrou também pode passar.
     const bool shows_addresses = !in_session || (is_host && !online_room_);

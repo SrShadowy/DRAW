@@ -8,7 +8,7 @@
 
 namespace Draw {
 
-// F49 — campo de teste da curva de pressão (Preferências → Pressão da caneta). Riscar com a caneta
+// F49 — campo de teste da curva de pressão (Preferências → Caneta e teclas). Riscar com a caneta
 // desenha um traço cuja espessura segue a pressão JÁ passada pela curva em edição e avisa a
 // pressão crua e a ajustada. O mouse risca com pressão cheia sem passar pela curva, como no canvas. Não toca no documento.
 class PressureTestPad : public QWidget {

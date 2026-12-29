@@ -66,11 +66,11 @@ void ConnectImageMenu(StartMain& window, Ui::StartMain* ui) {
         CanvasOrientation op;
     };
     const OrientationItem items[] = {
-        {"actionGirarCanvasHorario", QT_TRANSLATE_NOOP("MenuBuilder", "Girar 90° &Horário"), CanvasOrientation::RotateCw},
-        {"actionGirarCanvasAntiHorario", QT_TRANSLATE_NOOP("MenuBuilder", "Girar 90° &Anti-horário"), CanvasOrientation::RotateCcw},
-        {"actionGirarCanvas180", QT_TRANSLATE_NOOP("MenuBuilder", "Girar &180°"), CanvasOrientation::Rotate180},
-        {"actionEspelharCanvasHorizontal", QT_TRANSLATE_NOOP("MenuBuilder", "Espelhar na Hori&zontal"), CanvasOrientation::FlipHorizontal},
-        {"actionEspelharCanvasVertical", QT_TRANSLATE_NOOP("MenuBuilder", "Espelhar na &Vertical"), CanvasOrientation::FlipVertical},
+        {"actionGirarCanvasHorario", QT_TRANSLATE_NOOP("MenuBuilder", "Girar Canvas 90° &Horário"), CanvasOrientation::RotateCw},
+        {"actionGirarCanvasAntiHorario", QT_TRANSLATE_NOOP("MenuBuilder", "Girar Canvas 90° &Anti-horário"), CanvasOrientation::RotateCcw},
+        {"actionGirarCanvas180", QT_TRANSLATE_NOOP("MenuBuilder", "Girar Canvas &180°"), CanvasOrientation::Rotate180},
+        {"actionEspelharCanvasHorizontal", QT_TRANSLATE_NOOP("MenuBuilder", "Espelhar Canvas na Hori&zontal"), CanvasOrientation::FlipHorizontal},
+        {"actionEspelharCanvasVertical", QT_TRANSLATE_NOOP("MenuBuilder", "Espelhar Canvas na &Vertical"), CanvasOrientation::FlipVertical},
     };
     ui->menuImagem->addSeparator();
     for (const OrientationItem& item : items) {
@@ -210,7 +210,7 @@ void ConnectFilterMenu(StartMain& window, Ui::StartMain* ui) {
 }
 
 void ConnectAboutAndQuickBar(StartMain& window, Ui::StartMain* ui) {
-    // F9a: "Preferências..." no menu ajustes (a acao vive no .ui: texto, Ctrl+, e menuRole).
+    // F9a: "Preferências..." no fim do menu Editar (a acao vive no .ui: texto, Ctrl+, e menuRole).
     if (ui->actionPreferencias) {
         QObject::connect(ui->actionPreferencias, &QAction::triggered, [&window]() {
             PreferencesDialog::Show(window);
@@ -307,7 +307,7 @@ void MenuBuilder::BuildMenus(StartMain& window) {
     ConnectViewMenu(window, ui);
     ConnectLayerMenu(window, ui);
     ConnectFilterMenu(window, ui);
-    // Draw Coop (F14/C1): menu "Conexao" antes de "Sobre".
+    // Draw Coop (F14/C1): menu "Conexão" antes de "Ajuda".
     CoopController::Install(window, ui->menuSobre ? ui->menuSobre->menuAction() : nullptr);
     ConnectAboutAndQuickBar(window, ui);
     BindUiShortcuts(window, ui);

@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>620</width>
-    <height>520</height>
+    <width>600</width>
+    <height>480</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -19,289 +19,345 @@
      <property name="currentIndex">
       <number>0</number>
      </property>
-     <widget class="QWidget" name="generalTab">
+     <widget class="QScrollArea" name="generalTab">
       <attribute name="title">
        <string>Geral</string>
       </attribute>
-      <layout class="QFormLayout" name="generalForm">
-       <item row="0" column="0" colspan="2">
-        <widget class="QCheckBox" name="autosaveEnabled">
-         <property name="text">
-          <string>Salvar automaticamente (autosave)</string>
-         </property>
-        </widget>
-       </item>
-       <item row="1" column="0">
-        <widget class="QLabel" name="autosaveIntervalLabel">
-         <property name="text">
-          <string>Intervalo do autosave:</string>
-         </property>
-        </widget>
-       </item>
-       <item row="1" column="1">
-        <widget class="QSpinBox" name="autosaveInterval"/>
-       </item>
-       <item row="2" column="0">
-        <widget class="QLabel" name="historyMbLabel">
-         <property name="text">
-          <string>Memória máxima do histórico:</string>
-         </property>
-        </widget>
-       </item>
-       <item row="2" column="1">
-        <widget class="QSpinBox" name="historyMb"/>
-       </item>
-       <item row="3" column="0">
-        <widget class="QLabel" name="historyStepsLabel">
-         <property name="text">
-          <string>Passos máximos do histórico:</string>
-         </property>
-        </widget>
-       </item>
-       <item row="3" column="1">
-        <widget class="QSpinBox" name="historySteps"/>
-       </item>
-       <item row="4" column="0" colspan="2">
-        <widget class="QCheckBox" name="autoShapeEnabled">
-         <property name="toolTip">
-          <string>Segurar a caneta parada no fim do traço troca o traço por reta, elipse, círculo, retângulo ou quadrado. Ctrl+Z volta o traço livre.</string>
-         </property>
-         <property name="text">
-          <string>Forma automática ao segurar a caneta no fim do traço</string>
-         </property>
-        </widget>
-       </item>
-       <item row="5" column="0">
-        <widget class="QLabel" name="autoShapeHoldLabel">
-         <property name="text">
-          <string>Tempo segurando:</string>
-         </property>
-        </widget>
-       </item>
-       <item row="5" column="1">
-        <widget class="QSpinBox" name="autoShapeHold"/>
-       </item>
-       <item row="6" column="0" colspan="2">
-        <widget class="QCheckBox" name="checkUpdatesOnStartup">
-         <property name="toolTip">
-          <string>Consulta a página de releases do DRAW no GitHub ao abrir. Nada é baixado ou instalado automaticamente.</string>
-         </property>
-         <property name="text">
-          <string>Verificar atualizações ao abrir</string>
-         </property>
-        </widget>
-       </item>
-       <item row="7" column="0">
-        <widget class="QPushButton" name="checkUpdatesNow">
-         <property name="toolTip">
-          <string>Consulta agora, mesmo com a verificação ao abrir desligada. Nada é baixado ou instalado automaticamente.</string>
-         </property>
-         <property name="text">
-          <string>Verificar agora</string>
-         </property>
-        </widget>
-       </item>
-       <item row="7" column="1">
-        <widget class="QLabel" name="updateCheckStatus">
-         <property name="wordWrap">
-          <bool>true</bool>
-         </property>
-        </widget>
-       </item>
-       <item row="8" column="0">
-        <widget class="QLabel" name="languageLabel">
-         <property name="text">
-          <string>Idioma (Language):</string>
-         </property>
-        </widget>
-       </item>
-       <item row="8" column="1">
-        <widget class="QComboBox" name="language"/>
-       </item>
-       <item row="9" column="0" colspan="2">
-        <widget class="QLabel" name="languageNote">
-         <property name="text">
-          <string>Vale ao abrir o DRAW de novo. Os nomes que já estão no desenho, como os das camadas, não mudam.</string>
-         </property>
-         <property name="wordWrap">
-          <bool>true</bool>
-         </property>
-        </widget>
-       </item>
-      </layout>
+      <property name="frameShape">
+       <enum>QFrame::NoFrame</enum>
+      </property>
+      <property name="widgetResizable">
+       <bool>true</bool>
+      </property>
+      <widget class="QWidget" name="generalPage">
+       <layout class="QFormLayout" name="generalForm">
+        <item row="0" column="0">
+         <widget class="QLabel" name="languageLabel">
+          <property name="text">
+           <string>Idioma (Language):</string>
+          </property>
+         </widget>
+        </item>
+        <item row="0" column="1">
+         <widget class="QComboBox" name="language" />
+        </item>
+        <item row="1" column="0" colspan="2">
+         <widget class="QLabel" name="languageNote">
+          <property name="text">
+           <string>Vale ao abrir o DRAW de novo. Os nomes que já estão no desenho, como os das camadas, não mudam.</string>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item row="2" column="0" colspan="2">
+         <widget class="QCheckBox" name="autosaveEnabled">
+          <property name="text">
+           <string>Guardar cópia de recuperação automaticamente</string>
+          </property>
+         </widget>
+        </item>
+        <item row="3" column="0">
+         <widget class="QLabel" name="autosaveIntervalLabel">
+          <property name="text">
+           <string>Guardar a cada:</string>
+          </property>
+         </widget>
+        </item>
+        <item row="3" column="1">
+         <widget class="QSpinBox" name="autosaveInterval" />
+        </item>
+        <item row="4" column="0" colspan="2">
+         <widget class="QCheckBox" name="autoShapeEnabled">
+          <property name="toolTip">
+           <string>Segurar a caneta parada no fim do traço troca o traço por reta, elipse, círculo, retângulo ou quadrado. Ctrl+Z volta o traço livre.</string>
+          </property>
+          <property name="text">
+           <string>Forma automática ao segurar a caneta no fim do traço</string>
+          </property>
+         </widget>
+        </item>
+        <item row="5" column="0">
+         <widget class="QLabel" name="autoShapeHoldLabel">
+          <property name="text">
+           <string>Tempo segurando:</string>
+          </property>
+         </widget>
+        </item>
+        <item row="5" column="1">
+         <widget class="QSpinBox" name="autoShapeHold" />
+        </item>
+        <item row="6" column="0" colspan="2">
+         <widget class="QCheckBox" name="checkUpdatesOnStartup">
+          <property name="toolTip">
+           <string>Consulta a página de releases do DRAW no GitHub ao abrir. Nada é baixado ou instalado automaticamente.</string>
+          </property>
+          <property name="text">
+           <string>Verificar atualizações ao abrir</string>
+          </property>
+         </widget>
+        </item>
+        <item row="7" column="0">
+         <widget class="QPushButton" name="checkUpdatesNow">
+          <property name="toolTip">
+           <string>Consulta agora, mesmo com a verificação ao abrir desligada. Nada é baixado ou instalado automaticamente.</string>
+          </property>
+          <property name="text">
+           <string>Verificar agora</string>
+          </property>
+         </widget>
+        </item>
+        <item row="7" column="1">
+         <widget class="QLabel" name="updateCheckStatus">
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
      </widget>
      <widget class="QWidget" name="interfaceTab">
       <attribute name="title">
-       <string>Interface</string>
+       <string>Tema</string>
       </attribute>
-      <layout class="QVBoxLayout" name="interfaceLayout"/>
+      <layout class="QVBoxLayout" name="interfaceLayout" />
      </widget>
-     <widget class="QWidget" name="layoutsTab">
+     <widget class="QScrollArea" name="layoutsTab">
       <attribute name="title">
-       <string>Layouts</string>
+       <string>Painéis</string>
       </attribute>
-      <layout class="QVBoxLayout" name="layoutsLayout">
-       <item>
-        <widget class="QLabel" name="activeProfileLabel">
-         <property name="text">
-          <string>Perfil ativo:</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QComboBox" name="profiles"/>
-       </item>
-       <item>
-        <layout class="QHBoxLayout" name="profileButtons">
-         <item>
-          <widget class="QPushButton" name="btnSaveAs">
-           <property name="text">
-            <string>Salvar atual como...</string>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QPushButton" name="btnRename">
-           <property name="text">
-            <string>Renomear...</string>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QPushButton" name="btnDelete">
-           <property name="text">
-            <string>Excluir</string>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QPushButton" name="btnDefault">
-           <property name="text">
-            <string>Restaurar Default</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item>
-        <widget class="QLabel" name="profileNote">
-         <property name="text">
-          <string>O perfil Default é somente-leitura: ele guarda a organização de fábrica e pode ser restaurado a qualquer momento. Salvar como cria um perfil novo a partir do layout atual.</string>
-         </property>
-         <property name="wordWrap">
-          <bool>true</bool>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QGroupBox" name="visibilityGroup">
-         <property name="title">
-          <string>Componentes visíveis neste perfil</string>
-         </property>
-         <layout class="QGridLayout" name="visibilityGrid">
-          <item row="0" column="0">
-           <widget class="QCheckBox" name="visMenu">
+      <property name="frameShape">
+       <enum>QFrame::NoFrame</enum>
+      </property>
+      <property name="widgetResizable">
+       <bool>true</bool>
+      </property>
+      <widget class="QWidget" name="layoutsPage">
+       <layout class="QVBoxLayout" name="layoutsLayout">
+        <item>
+         <widget class="QLabel" name="activeProfileLabel">
+          <property name="text">
+           <string>Perfil ativo:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QComboBox" name="profiles" />
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="profileButtons">
+          <item>
+           <widget class="QPushButton" name="btnSaveAs">
             <property name="text">
-             <string>Barra de menus</string>
+             <string>Salvar atual como...</string>
             </property>
            </widget>
           </item>
-          <item row="0" column="1">
-           <widget class="QCheckBox" name="visQuickBar">
+          <item>
+           <widget class="QPushButton" name="btnRename">
             <property name="text">
-             <string>QuickBar</string>
+             <string>Renomear...</string>
             </property>
            </widget>
           </item>
-          <item row="1" column="0">
-           <widget class="QCheckBox" name="visStatusBar">
+          <item>
+           <widget class="QPushButton" name="btnDelete">
             <property name="text">
-             <string>Barra de status</string>
+             <string>Excluir</string>
             </property>
            </widget>
           </item>
-          <item row="1" column="1">
-           <widget class="QCheckBox" name="visTabBar">
+          <item>
+           <widget class="QPushButton" name="btnDefault">
             <property name="text">
-             <string>Abas de documentos</string>
-            </property>
-           </widget>
-          </item>
-          <item row="2" column="0">
-           <widget class="QCheckBox" name="visTool">
-            <property name="text">
-             <string>Painel Ferramentas</string>
-            </property>
-           </widget>
-          </item>
-          <item row="2" column="1">
-           <widget class="QCheckBox" name="visScratchpad">
-            <property name="text">
-             <string>Painel Rascunho</string>
-            </property>
-           </widget>
-          </item>
-          <item row="3" column="0">
-           <widget class="QCheckBox" name="visColor">
-            <property name="text">
-             <string>Painel Cor &amp; Navegador</string>
-            </property>
-           </widget>
-          </item>
-          <item row="3" column="1">
-           <widget class="QCheckBox" name="visLayer">
-            <property name="text">
-             <string>Painel Camadas</string>
+             <string>Restaurar Default</string>
             </property>
            </widget>
           </item>
          </layout>
-        </widget>
-       </item>
-       <item>
-        <spacer name="layoutsSpacer">
-         <property name="orientation">
-          <enum>Qt::Vertical</enum>
-         </property>
-         <property name="sizeHint" stdset="0">
-          <size>
-           <width>20</width>
-           <height>40</height>
-          </size>
-         </property>
-        </spacer>
-       </item>
-      </layout>
+        </item>
+        <item>
+         <widget class="QLabel" name="profileNote">
+          <property name="text">
+           <string>O perfil Default é somente-leitura: ele guarda a organização de fábrica e pode ser restaurado a qualquer momento. Salvar como cria um perfil novo a partir do layout atual.</string>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="visibilityGroup">
+          <property name="title">
+           <string>Componentes visíveis neste perfil</string>
+          </property>
+          <layout class="QGridLayout" name="visibilityGrid">
+           <item row="0" column="0">
+            <widget class="QCheckBox" name="visMenu">
+             <property name="text">
+              <string>Barra de menus</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QCheckBox" name="visQuickBar">
+             <property name="text">
+              <string>QuickBar</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QCheckBox" name="visStatusBar">
+             <property name="text">
+              <string>Barra de status</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QCheckBox" name="visTabBar">
+             <property name="text">
+              <string>Abas de documentos</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0">
+            <widget class="QCheckBox" name="visTool">
+             <property name="text">
+              <string>Painel Ferramentas</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <widget class="QCheckBox" name="visScratchpad">
+             <property name="text">
+              <string>Painel Rascunho</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="0">
+            <widget class="QCheckBox" name="visColor">
+             <property name="text">
+              <string>Painel Cor e Navegador</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="1">
+            <widget class="QCheckBox" name="visLayer">
+             <property name="text">
+              <string>Painel Camadas</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="floatingGroup">
+          <property name="title">
+           <string>Canvas em janela separada</string>
+          </property>
+          <layout class="QFormLayout" name="floatingForm">
+           <item row="0" column="0" colspan="2">
+            <widget class="QCheckBox" name="alwaysOnTop">
+             <property name="text">
+              <string>Manter a janela do canvas destacado acima da principal</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="0" colspan="2">
+            <widget class="QLabel" name="floatingNote">
+             <property name="text">
+              <string>A posição e o tamanho do canvas destacado são gravados no perfil de layout ativo.</string>
+             </property>
+             <property name="wordWrap">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <spacer name="layoutsSpacer">
+          <property name="orientation">
+           <enum>Qt::Vertical</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>20</width>
+            <height>40</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </widget>
      </widget>
      <widget class="QWidget" name="shortcutsTab">
       <attribute name="title">
        <string>Atalhos</string>
       </attribute>
-      <layout class="QVBoxLayout" name="shortcutsLayout"/>
+      <layout class="QVBoxLayout" name="shortcutsLayout" />
      </widget>
-     <widget class="QWidget" name="floatingTab">
+     <widget class="QScrollArea" name="penTab">
       <attribute name="title">
-       <string>Canvas Flutuante</string>
+       <string>Caneta e teclas</string>
       </attribute>
-      <layout class="QFormLayout" name="floatingForm">
-       <item row="0" column="0" colspan="2">
-        <widget class="QCheckBox" name="alwaysOnTop">
-         <property name="text">
-          <string>Manter a janela do canvas destacado acima da principal</string>
-         </property>
-        </widget>
-       </item>
-       <item row="1" column="0" colspan="2">
-        <widget class="QLabel" name="floatingNote">
-         <property name="text">
-          <string>A posição e o tamanho do canvas destacado são gravados no perfil de layout ativo.</string>
-         </property>
-         <property name="wordWrap">
-          <bool>true</bool>
-         </property>
-        </widget>
-       </item>
-      </layout>
+      <property name="frameShape">
+       <enum>QFrame::NoFrame</enum>
+      </property>
+      <property name="widgetResizable">
+       <bool>true</bool>
+      </property>
+      <widget class="QWidget" name="penPage">
+       <layout class="QVBoxLayout" name="penLayout" />
+      </widget>
+     </widget>
+     <widget class="QScrollArea" name="performanceTab">
+      <attribute name="title">
+       <string>Desempenho</string>
+      </attribute>
+      <property name="frameShape">
+       <enum>QFrame::NoFrame</enum>
+      </property>
+      <property name="widgetResizable">
+       <bool>true</bool>
+      </property>
+      <widget class="QWidget" name="performancePage">
+       <layout class="QVBoxLayout" name="performanceLayout">
+        <item>
+         <widget class="QGroupBox" name="historyGroup">
+          <property name="title">
+           <string>Desfazer</string>
+          </property>
+          <layout class="QFormLayout" name="historyForm">
+           <item row="0" column="0">
+            <widget class="QLabel" name="historyMbLabel">
+             <property name="text">
+              <string>Memória para desfazer:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QSpinBox" name="historyMb" />
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="historyStepsLabel">
+             <property name="text">
+              <string>Passos para desfazer:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QSpinBox" name="historySteps" />
+           </item>
+          </layout>
+         </widget>
+        </item>
+       </layout>
+      </widget>
      </widget>
     </widget>
    </item>
@@ -338,6 +394,6 @@
    </item>
   </layout>
  </widget>
- <resources/>
- <connections/>
+ <resources />
+ <connections />
 </ui>

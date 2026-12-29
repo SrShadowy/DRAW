@@ -12,7 +12,7 @@ namespace Draw {
 class BrushCurveEditor;
 class PressureTestPad;
 
-// F49 — Preferências → Pressão da caneta. Uma curva só, para todos os pincéis e todas as mesas:
+// F49 — Preferências → Caneta e teclas. Uma curva só, para todos os pincéis e todas as mesas:
 // o editor de curva dos sensores do pincel (até kMaxCurvePoints pontos), três pontos de partida e
 // um campo para testar com a caneta. Edita uma CÓPIA; o diálogo grava ao confirmar.
 class PressurePreferencesPage : public QWidget {

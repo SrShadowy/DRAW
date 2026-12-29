@@ -24,8 +24,8 @@ namespace Draw {
 class UpdateChecker;
 class PressurePreferencesPage;
 
-// F9a — diálogo "Preferências..." (menu ajustes / Ctrl+,). Seções: Geral, Interface (editor de
-// tema, F16), Layouts/Workspaces, Atalhos (F12) e Canvas Flutuante (F11/F9c).
+// F9a — diálogo "Preferências..." (menu Editar / Ctrl+,). Abas: Geral, Tema (editor, F16),
+// Painéis (layouts e canvas em janela), Atalhos (F12), Caneta e teclas (F48/F49) e Desempenho (F64).
 // O layout vive em preferences_dialog.ui; aqui só ficam o estado e a ligação com os subsistemas.
 class PreferencesDialog : public QDialog {
     Q_OBJECT

@@ -20,14 +20,14 @@ struct ContextItem {
 
 // Espelhar primeiro: é o uso mais comum no meio do traço (conferir a composição).
 constexpr ContextItem kFlipItems[] = {
-    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Espelhar na Horizontal"), Draw::CanvasOrientation::FlipHorizontal},
-    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Espelhar na Vertical"), Draw::CanvasOrientation::FlipVertical},
+    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Espelhar Canvas na Horizontal"), Draw::CanvasOrientation::FlipHorizontal},
+    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Espelhar Canvas na Vertical"), Draw::CanvasOrientation::FlipVertical},
 };
 
 constexpr ContextItem kRotateItems[] = {
-    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Girar 90° Anti-horário"), Draw::CanvasOrientation::RotateCcw},
-    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Girar 90° Horário"), Draw::CanvasOrientation::RotateCw},
-    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Girar 180°"), Draw::CanvasOrientation::Rotate180},
+    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Girar Canvas 90° Anti-horário"), Draw::CanvasOrientation::RotateCcw},
+    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Girar Canvas 90° Horário"), Draw::CanvasOrientation::RotateCw},
+    {QT_TRANSLATE_NOOP("CanvasContextMenu", "Girar Canvas 180°"), Draw::CanvasOrientation::Rotate180},
 };
 
 void AppendItems(QMenu& menu, StartMain& window, const ContextItem* items, size_t count) {

@@ -7,11 +7,12 @@
 
 class QCheckBox;
 class QComboBox;
+class QGroupBox;
 class QVBoxLayout;
 
 namespace Draw {
 
-// F48 — Preferências → Teclas e caneta. Uma tecla (Nenhuma/Shift/Ctrl/Alt/Espaço) por função de
+// F48 — Preferências → Caneta e teclas. Uma tecla (Nenhuma/Shift/Ctrl/Alt/Espaço) por função de
 // modificador e uma ação por botão lateral da caneta; e, da F36c, o sentido de cada eixo do
 // Ctrl+Alt + arrastar do pincel. Da F59, a leitura da mesa por WinTab (só aparece no Windows).
 // Edita uma CÓPIA; o diálogo grava ao confirmar. Conflito é recusado como na página de Atalhos: a
@@ -42,6 +43,8 @@ public:
     [[nodiscard]] QComboBox* BrushDragSizeCombo() const noexcept { return brush_drag_size_combo_; }
     [[nodiscard]] QComboBox* BrushDragDensityCombo() const noexcept { return brush_drag_density_combo_; }
     [[nodiscard]] QCheckBox* WinTabCheck() const noexcept { return wintab_check_; }
+    // As opções de traço pesado: nascem nesta página, e o diálogo as leva para a aba Desempenho.
+    [[nodiscard]] QGroupBox* HeavyStrokeBox() const noexcept { return heavy_stroke_box_; }
     [[nodiscard]] QCheckBox* StrokeQueueCheck() const noexcept { return stroke_queue_check_; }
     [[nodiscard]] QCheckBox* StrokeWorkerCheck() const noexcept { return stroke_worker_check_; }
 
@@ -52,7 +55,8 @@ private:
     void RefreshAll();
     void CommitPenButton(PenButton button);
     void BuildBrushDragBox(QVBoxLayout* layout);
-    void BuildStrokeQueueCheck(QVBoxLayout* layout);
+    void ResetKeysAndButtons();
+    void BuildHeavyStrokeBox(QVBoxLayout* layout);
 
     InputSettings edited_;
     std::array<QComboBox*, kModifierFunctionCount> modifier_combos_{};
@@ -61,6 +65,7 @@ private:
     QComboBox* brush_drag_size_combo_ = nullptr;      // dado: down_grows_size
     QComboBox* brush_drag_density_combo_ = nullptr;   // dado: left_raises_density
     QCheckBox* wintab_check_ = nullptr;               // F59: use_wintab (escondida fora do Windows)
+    QGroupBox* heavy_stroke_box_ = nullptr;
     QCheckBox* stroke_queue_check_ = nullptr;         // stroke_queue
     QCheckBox* stroke_worker_check_ = nullptr;        // stroke_worker (experimental)
 };

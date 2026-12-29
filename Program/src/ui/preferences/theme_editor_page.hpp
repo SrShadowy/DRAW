@@ -15,7 +15,7 @@ class QTreeWidgetItem;
 
 namespace Draw {
 
-// F16 — Preferencias -> Interface: editor do tema (cores + metricas).
+// F16 — Preferencias -> Tema: editor do tema (cores + metricas).
 //
 // Gerado a partir do proprio JSON do .theme (ThemeStorage::Serialize), entao todo campo do esquema
 // aparece sem lista paralela para manter. Cada edicao remonta o JSON e passa pelo ThemeStorage::Parse

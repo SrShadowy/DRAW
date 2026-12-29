@@ -27,7 +27,7 @@ enum class PointerOrigin : uint8_t {
 [[nodiscard]] bool IsTouchEvent(QEvent::Type type) noexcept;
 
 // F45a — com a variável de ambiente DRAW_INPUT_LOG=1, cada evento de ponteiro vai para o log
-// (Aplicativo → Ver Logs): tipo, dispositivo, origem, botão e pressão. Movimentos só quando a
+// (Ajuda → Registro do Programa): tipo, dispositivo, origem, botão e pressão. Movimentos só quando a
 // origem muda, para o log não inundar. Sem a variável, não faz nada.
 class InputDiagnostics {
 public:

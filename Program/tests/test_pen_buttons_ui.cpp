@@ -14,6 +14,7 @@
 #include <QComboBox>
 #include <QMouseEvent>
 #include <QPointingDevice>
+#include <QPushButton>
 #include <QStandardPaths>
 #include <QTabletEvent>
 #include <cassert>
@@ -131,7 +132,7 @@ void TestModelAndChunk() {
 // Teste 2 — página das Preferências: conflito recusado com aviso, Nenhuma libera a tecla, atalho
 // sem ação escolhida pega uma válida, restaurar volta aos padrões.
 void TestPreferencesPage() {
-    std::cout << "[2] pagina Teclas e caneta: conflito, Nenhuma, atalho..." << std::endl;
+    std::cout << "[2] pagina Caneta e teclas: conflito, Nenhuma, atalho..." << std::endl;
     InputPreferencesPage page{InputSettings{}};
     std::vector<QString> refusals;
     QObject::connect(&page, &InputPreferencesPage::assignmentRefused,
@@ -180,6 +181,14 @@ void TestPreferencesPage() {
     assert(page.Edited().stroke_worker);
     page.SetStrokeWorker(false);
     assert(!page.StrokeWorkerCheck()->isChecked());
+
+    // O botão de restaurar volta as teclas e não mexe no traço pesado, que aparece em outra aba.
+    const auto buttons = page.findChildren<QPushButton*>();
+    assert(buttons.size() == 1);
+    buttons.front()->click();
+    InputSettings expected;
+    expected.stroke_queue = false;
+    assert(page.Edited() == expected);
 
     page.SetSettings(InputSettings{});
     assert(page.Edited() == InputSettings{});

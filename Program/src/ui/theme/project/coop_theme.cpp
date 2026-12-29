@@ -8,15 +8,15 @@ namespace Draw::ThemeProject::CoopTheme {
 
 namespace {
 
-constexpr int kBodyExtraPx = 2;      // sobre o texto base: estas janelas são para ler, não painéis densos
-constexpr int kSectionExtraPx = 3;
-constexpr int kCodePx = 34;          // o convite, para ditar e conferir de longe
+constexpr int kBodyExtraPx = 1;      // sobre o texto base: estas janelas são para ler, não painéis densos
+constexpr int kSectionExtraPx = 2;
+constexpr int kCodePx = 28;          // o convite, para ditar e conferir de longe
 constexpr int kCodeSpacingPx = 2;
-constexpr int kButtonPadVPx = 7;
-constexpr int kButtonPadHPx = 14;
-constexpr int kFieldPadVPx = 7;
-constexpr int kFieldPadHPx = 10;
-constexpr int kRadioPx = 16;
+constexpr int kButtonPadVPx = 5;
+constexpr int kButtonPadHPx = 12;
+constexpr int kFieldPadVPx = 5;
+constexpr int kFieldPadHPx = 8;
+constexpr int kRadioPx = 14;
 constexpr int kRadioThinPx = 1;
 constexpr int kRadioThickPx = 5;
 constexpr int kLinkBackAlpha = 38;   // fundo do aviso da conexão: a própria cor, bem diluída

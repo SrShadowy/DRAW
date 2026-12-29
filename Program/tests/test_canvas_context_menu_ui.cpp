@@ -71,11 +71,11 @@ void TestRightClickOpensTheSheetMenu() {
             return;
         }
         menu_seen = true;
-        QAction* flip = FindMenuAction(*menu, "Espelhar na Horizontal");
+        QAction* flip = FindMenuAction(*menu, "Espelhar Canvas na Horizontal");
         flip_found = flip != nullptr;
-        rotate_found = FindMenuAction(*menu, "Girar 90° Horário") != nullptr &&
-                       FindMenuAction(*menu, "Girar 90° Anti-horário") != nullptr &&
-                       FindMenuAction(*menu, "Girar 180°") != nullptr;
+        rotate_found = FindMenuAction(*menu, "Girar Canvas 90° Horário") != nullptr &&
+                       FindMenuAction(*menu, "Girar Canvas 90° Anti-horário") != nullptr &&
+                       FindMenuAction(*menu, "Girar Canvas 180°") != nullptr;
         if (flip) {
             flip->trigger();
         }

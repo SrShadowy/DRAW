@@ -1,4 +1,4 @@
-// Preferências → Placa de vídeo: a lista das placas da máquina e o seletor. A listagem do Linux é
+// Preferências → Desempenho: a lista das placas da máquina e o seletor. A listagem do Linux é
 // conferida contra uma pasta de mentira no formato de /sys/class/drm (duas placas, como num
 // notebook com integrada e dedicada) e uma base de nomes de mentira; a página, contra as
 // preferências que ela edita. A escolha de verdade (o sistema usar a placa pedida) depende da

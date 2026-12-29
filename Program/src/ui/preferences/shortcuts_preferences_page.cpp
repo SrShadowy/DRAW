@@ -20,7 +20,6 @@ namespace {
 
 constexpr int kActionColumn = 0;
 constexpr int kFirstSlotColumn = 1;
-constexpr int kActionColumnWidth = 230;
 constexpr int kSlotColumnWidth = 110;
 
 QString Quoted(const QKeySequence& sequence) {
@@ -56,7 +55,9 @@ ShortcutsPreferencesPage::ShortcutsPreferencesPage(const ShortcutRegistry& curre
     tree_ = new QTreeWidget(this);
     tree_->setColumnCount(kFirstSlotColumn + static_cast<int>(kShortcutSlotsPerAction));
     tree_->setHeaderLabels({UiText::tr("Ação"), UiText::tr("Atalho 1"), UiText::tr("Atalho 2"), UiText::tr("Atalho 3")});
-    tree_->setColumnWidth(kActionColumn, kActionColumnWidth);
+    // A coluna da ação fica com o que sobra: as três de atalho cabem sem rolar para o lado.
+    tree_->header()->setStretchLastSection(false);
+    tree_->header()->setSectionResizeMode(kActionColumn, QHeaderView::Stretch);
     for (size_t slot = 0; slot < kShortcutSlotsPerAction; ++slot) {
         tree_->setColumnWidth(kFirstSlotColumn + static_cast<int>(slot), kSlotColumnWidth);
     }

@@ -8,6 +8,7 @@
     </qresource>
     <qresource prefix="/i18n">
         <file alias="draw_en.qm">i18n/draw_en.qm</file>
+        <file alias="qt_pt.qm">i18n/qt_pt.qm</file>
     </qresource>
     <qresource prefix="/icons">
         <file alias="draw.png">../../packaging/draw.png</file>

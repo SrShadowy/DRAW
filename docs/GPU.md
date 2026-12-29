@@ -278,7 +278,7 @@ chamam.
 ## 7. Escolher a placa
 
 `Gpu::ListDevices()` e `Gpu::ApplyDevicePreference(id)` (`ui/gpu/gpu_devices.cpp`) alimentam
-Preferências → Placa de vídeo. A escolha vale ao reiniciar (o contexto é criado uma vez):
+Preferências → Desempenho. A escolha vale ao reiniciar (o contexto é criado uma vez):
 
 - **Linux**: lista `/sys/class/drm/cardN`, nome da base `pci.ids`, marca `boot_vga`; a escolha vira
   `DRI_PRIME=pci-...` (Mesa) e, para NVIDIA proprietária, as variáveis de offload;

@@ -146,6 +146,8 @@ draw_suite_test(test_suite_ui ImmersiveMode test_immersive_mode.cpp)
 draw_suite_test(test_suite_ui WorkspaceProfilesUi test_workspace_profiles_ui.cpp)
 # F12 nivel UI: StartMain real (teclado + menus seguem o registry) e a pagina Preferencias -> Atalhos.
 draw_suite_test(test_suite_ui ShortcutsUi test_shortcuts_ui.cpp)
+# Barra de menus: ordem, menus sem item solto e letras de acesso sem repetição, em português e inglês.
+draw_suite_test(test_suite_ui MenusUi test_menus_ui.cpp)
 # F16 — editor de tema (Preferencias -> Interface): pagina gerada do esquema, preview ao vivo.
 draw_suite_test(test_suite_ui ThemeEditor test_theme_editor.cpp)
 # F14/C2 — ponta a ponta pela interface (duas janelas, menu Conexao, pintura com mouse).

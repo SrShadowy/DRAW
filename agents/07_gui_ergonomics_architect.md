@@ -17,7 +17,7 @@ A interface deve sumir durante o trabalho: quem desenha pensa no desenho, não n
   ocupada ficam sem atalho.
 - `Ctrl+Alt` + arrastar com ferramenta de pincel: a vertical muda o tamanho e a horizontal a
   densidade, sem pintar; o anel fica no ponto inicial e mostra os dois valores; soltar confirma.
-  O sentido de cada eixo se escolhe em Preferências → Teclas e caneta. Tem prioridade sobre o
+  O sentido de cada eixo se escolhe em Preferências → Caneta e teclas. Tem prioridade sobre o
   conta-gotas do `Alt`; `Alt` sozinho continua pegando cor.
 - Cada slider do painel de ferramentas tem ao lado uma caixa com o valor, que também aceita
   digitar: Enter ou clicar fora aplica; Esc, vazio ou texto inválido volta ao valor de antes. O
@@ -46,7 +46,7 @@ interface está em [`docs/INTERFACE.md`](../docs/INTERFACE.md).
   saíram pelo limite, a primeira linha avisa. Numa sala do Draw Coop mostra só os passos de quem usa
   o programa, que são os que ele pode desfazer. Nasce fechado (a barra de abas passaria do limite de
   altura em tela de 768): Visualização → Painéis → Histórico abre em aba com Camadas, na frente.
-- **Teclas e caneta** (Preferências → Teclas e caneta): cada função de modificador (reta, conta-gotas
+- **Teclas e caneta** (Preferências → Caneta e teclas): cada função de modificador (reta, conta-gotas
   temporário, mão, zoom/girar ao arrastar, proporção/distorcer no transformar, somar/subtrair
   seleção) escolhe Shift, Ctrl, Alt, Espaço (só a mão) ou Nenhuma; conflito é recusado com aviso.
   Os dois botões laterais da caneta (clique direito e do meio no driver) escolhem Nenhum, Mão,
@@ -59,7 +59,7 @@ interface está em [`docs/INTERFACE.md`](../docs/INTERFACE.md).
   tinta vai entrando aos poucos; dar zoom, mover a vista, trocar de aba, clicar nos painéis e
   riscar outro traço não esperam o cálculo. Editar, salvar ou fechar esse documento espera, e o
   salvamento automático só acontece depois que ele termina.
-- **Pressão da caneta** (Preferências → Pressão da caneta): uma curva só, para todos os pincéis e
+- **Pressão da caneta** (Preferências → Caneta e teclas): uma curva só, para todos os pincéis e
   qualquer mesa, entre a força feita na caneta e a pressão que o pincel recebe. Até 8 pontos,
   editados como a curva dos sensores do pincel; atalhos Linear (de fábrica), Suave e Firme; um
   campo para riscar e ver as duas pressões em porcentagem. Vale para o pincel e o Linework; o

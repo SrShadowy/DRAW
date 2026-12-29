@@ -133,22 +133,23 @@ void PreferencesDialog::SetupPages() {
                 QMessageBox::warning(this, tr("Atalho não atribuído"), message);
             });
 
-    // F64 — tudo que é de placa de vídeo numa aba só, depois da de Interface.
-    gpu_page_ = new GpuPreferencesPage(settings_.display, settings_.gpu_device, ui->tabs);
-    ui->tabs->insertTab(ui->tabs->indexOf(ui->interfaceTab) + 1, gpu_page_, tr("Placa de vídeo"));
-
-    // F48 — teclas modificadoras e botões da caneta, ao lado dos atalhos.
-    input_page_ = new InputPreferencesPage(settings_.input, ui->tabs);
-    ui->tabs->insertTab(ui->tabs->indexOf(ui->shortcutsTab) + 1, input_page_,
-                        tr("Teclas e caneta"));
+    // F49/F48 — a caneta inteira numa aba: a curva de pressão, os botões e as teclas modificadoras.
+    pressure_page_ = new PressurePreferencesPage(settings_.input.pressure_curve, ui->penPage);
+    ui->penLayout->addWidget(pressure_page_);
+    input_page_ = new InputPreferencesPage(settings_.input, ui->penPage);
+    ui->penLayout->addWidget(input_page_);
     connect(input_page_, &InputPreferencesPage::assignmentRefused, this,
             [this](const QString& message) {
                 QMessageBox::warning(this, tr("Tecla não atribuída"), message);
             });
-    // F49 — curva de pressão da mesa, logo depois de Teclas e caneta.
-    pressure_page_ = new PressurePreferencesPage(settings_.input.pressure_curve, ui->tabs);
-    ui->tabs->insertTab(ui->tabs->indexOf(input_page_) + 1, pressure_page_,
-                        tr("Pressão da caneta"));
+
+    // Desempenho: o desfazer (no formulário), o traço pesado e, da F64, a placa de vídeo.
+    ui->performanceLayout->addWidget(input_page_->HeavyStrokeBox());
+    gpu_page_ = new GpuPreferencesPage(settings_.display, settings_.gpu_device, ui->performancePage);
+    ui->performanceLayout->addWidget(gpu_page_);
+    for (QLayout* embedded : {pressure_page_->layout(), input_page_->layout(), gpu_page_->layout()}) {
+        embedded->setContentsMargins(0, 0, 0, 0);   // a margem já é a da aba
+    }
 }
 
 void PreferencesDialog::SetupLayouts() {

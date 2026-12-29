@@ -1,4 +1,4 @@
-// F16 — editor de tema (Preferencias -> Interface): pagina gerada do esquema do .theme, validacao
+// F16 — editor de tema (Preferencias -> Tema): pagina gerada do esquema do .theme, validacao
 // estrita a cada edicao, importar/exportar, busca, e a pre-visualizacao ao vivo com reversao.
 // O OK do dialogo grava no draw.theme ao lado do executavel (o do usuario): aqui o Commit e testado
 // pela sessao num caminho temporario, e o dialogo real so pelo Cancelar (que nao pode gravar nada).
@@ -31,6 +31,7 @@ namespace {
 
 constexpr int kTestWindowWidth = 720;
 constexpr int kTestWindowHeight = 620;
+constexpr int kPreferencesTabs = 6;   // Geral, Tema, Painéis, Atalhos, Caneta e teclas, Desempenho
 
 int CountLeaves(const QJsonObject& object) {
     int count = 0;
@@ -209,7 +210,7 @@ void TestPreviewSession() {
     Theme::ResetDefault();
 }
 
-// Teste 6 — Preferencias reais: a aba Interface pre-visualiza ao vivo e Cancelar devolve tudo,
+// Teste 6 — Preferencias reais: a aba Tema pre-visualiza ao vivo e Cancelar devolve tudo,
 // sem gravar o draw.theme.
 void TestPreferencesCancelReverts() {
     std::cout << "[6] Preferencias: preview ao vivo e Cancelar reverte sem gravar..." << std::endl;
@@ -226,14 +227,14 @@ void TestPreferencesCancelReverts() {
 
     bool saw_page = false;
     bool live_applied = false;
-    bool eight_tabs = false;
+    bool all_tabs = false;
     QTimer::singleShot(30, [&]() {
         auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
         if (!dialog) {
             return;
         }
         auto* tabs = dialog->findChild<QTabWidget*>();
-        eight_tabs = tabs && tabs->count() == 8;   // F49 "Pressão da caneta"; F64 "Placa de vídeo"
+        all_tabs = tabs && tabs->count() == kPreferencesTabs;
         auto* page = dialog->findChild<ThemeEditorPage*>();
         saw_page = page != nullptr;
         if (page) {
@@ -246,7 +247,7 @@ void TestPreferencesCancelReverts() {
     PreferencesDialog::Show(window);
 
     assert(saw_page);
-    assert(eight_tabs);
+    assert(all_tabs);
     assert(live_applied);
     assert(Theme::Active().colors.surface.window ==
            ThemePresets::SoftGraphite().colors.surface.window);

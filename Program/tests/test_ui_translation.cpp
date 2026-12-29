@@ -30,6 +30,9 @@
 #include <QFile>
 #include <QGroupBox>
 #include <QLabel>
+#include <QPushButton>
+#include <QKeySequenceEdit>
+#include <QDialogButtonBox>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
@@ -246,6 +249,21 @@ bool ShowsPortuguese(const QWidget& root) {
     return found;
 }
 
+// Os textos do próprio Qt: em português nos botões e nos campos de atalho, e em inglês de volta.
+void TestQtTexts() {
+    std::cout << "[6] textos do Qt nas duas línguas..." << std::endl;
+    const auto shows = [](const QString& cancel, const QString& shortcut) {
+        const QDialogButtonBox box(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+        const QKeySequenceEdit keys;
+        return box.button(QDialogButtonBox::Cancel)->text().remove('&') == cancel &&
+               keys.findChild<QLineEdit*>()->placeholderText() == shortcut;
+    };
+    assert(InstallUiLanguage(UiLanguage::English));
+    assert(shows("Cancel", "Press shortcut"));
+    assert(InstallUiLanguage(UiLanguage::PortugueseBrazil));
+    assert(shows("Cancelar", "Tecle aqui"));
+}
+
 // Janelas que se montam sozinhas, sem abrir.
 void TestDialogs() {
     std::cout << "[4] diálogos em inglês..." << std::endl;
@@ -302,7 +320,7 @@ void TestWindow() {
         assert(has_menu("&File"));          // do Designer
         assert(has_menu("&Connection"));    // criado no código
         QAction* rotate = window.findChild<QAction*>("actionGirarCanvas180");
-        assert(rotate && rotate->text() == "Rotate &180°");
+        assert(rotate && rotate->text() == "Rotate Canvas &180°");
 
         UserSettings settings = window.SettingsStore().Settings();
         settings.language = UiLanguage::English;
@@ -362,6 +380,7 @@ int main(int argc, char** argv) {
     TestWindow();
     TestDialogs();
     TestEngineTexts();
+    TestQtTexts();
     std::cout << "OK" << std::endl;
     return 0;
 }

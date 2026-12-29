@@ -77,7 +77,7 @@
        <item>
         <widget class="QLabel" name="CanvasFloatingPlaceholder">
          <property name="text">
-          <string>O canvas está flutuando.
+          <string>O canvas está em outra janela.
 Reencaixe pela janela dele ou pelo menu Visualização.</string>
          </property>
          <property name="alignment">
@@ -101,13 +101,12 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <addaction name="actionNovo"/>
     <addaction name="actionAbrir"/>
     <addaction name="actionImportarImagem"/>
+    <addaction name="separator"/>
     <addaction name="actionSalvar"/>
     <addaction name="actionSalvarComo"/>
-    <addaction name="separator"/>
     <addaction name="actionExportarImagem"/>
     <addaction name="separator"/>
     <addaction name="actionFecharAba"/>
-    <addaction name="separator"/>
     <addaction name="actionSair"/>
    </widget>
    <widget class="QMenu" name="menuEditar">
@@ -122,13 +121,8 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <addaction name="actionColar"/>
     <addaction name="separator"/>
     <addaction name="actionTransformacaoLivre"/>
-    <addaction name="actionAgruparDesagrupar"/>
-   </widget>
-   <widget class="QMenu" name="menuImagem">
-    <property name="title">
-     <string>&amp;Imagem</string>
-    </property>
-    <addaction name="actionTamanhoDoCanvas"/>
+    <addaction name="separator"/>
+    <addaction name="actionPreferencias"/>
    </widget>
    <widget class="QMenu" name="menuSelecao">
     <property name="title">
@@ -140,50 +134,29 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <addaction name="separator"/>
     <addaction name="actionPreencherSelecao"/>
     <addaction name="actionLimparConteudo"/>
-    <addaction name="actionRecortarSelecao"/>
-   </widget>
-   <widget class="QMenu" name="menuVisualizacao">
-    <property name="title">
-     <string>&amp;Visualização</string>
-    </property>
-    <addaction name="actionZoomIn"/>
-    <addaction name="actionZoomOut"/>
-    <addaction name="actionResetarVista"/>
-    <addaction name="separator"/>
-    <addaction name="actionEspelharHorizontal"/>
-    <addaction name="actionResetarRotacao"/>
-    <addaction name="actionGirar90Horario"/>
-    <addaction name="actionGirar90AntiHorario"/>
-    <addaction name="ActionViewGrayscale"/>
-    <addaction name="actionVerMascaraVermelho"/>
-    <addaction name="actionVerSoMascara"/>
-    <addaction name="ActionReferenceWindow"/>
-    <addaction name="separator"/>
-    <addaction name="actionCanvasFlutuante"/>
    </widget>
    <widget class="QMenu" name="menuCamadas">
     <property name="title">
-     <string>&amp;Camadas</string>
+     <string>Ca&amp;madas</string>
     </property>
     <addaction name="actionNovaCamada"/>
     <addaction name="actionNovoGrupo"/>
+    <addaction name="actionAgruparDesagrupar"/>
+    <addaction name="separator"/>
     <addaction name="actionMesclarAbaixo"/>
     <addaction name="actionMesclarVisiveis"/>
     <addaction name="actionAchatarImagem"/>
     <addaction name="separator"/>
-    <addaction name="actionExcluirCamada"/>
     <addaction name="action_Altarar_a_cor_da_camada"/>
+    <addaction name="separator"/>
+    <addaction name="actionExcluirCamada"/>
    </widget>
-   <widget class="QMenu" name="menuSobre">
+   <widget class="QMenu" name="menuImagem">
     <property name="title">
-     <string>&amp;Sobre</string>
+     <string>&amp;Imagem</string>
     </property>
-    <addaction name="actionSobre_o_Programa"/>
-    <addaction name="actionSobre_a_Sumi"/>
-    <addaction name="separator"/>
-    <addaction name="actionCreditos"/>
-    <addaction name="separator"/>
-    <addaction name="actionVerLogs"/>
+    <addaction name="actionTamanhoDoCanvas"/>
+    <addaction name="actionRecortarSelecao"/>
    </widget>
    <widget class="QMenu" name="menuOpc_e">
     <property name="title">
@@ -194,21 +167,57 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <addaction name="separator"/>
     <addaction name="actionDesfoqueGaussiano"/>
    </widget>
-   <widget class="QMenu" name="menuSettings">
+   <widget class="QMenu" name="menuVisualizacao">
     <property name="title">
-     <string>&amp;Ajustes</string>
+     <string>&amp;Visualização</string>
     </property>
-    <addaction name="actionPreferencias"/>
+    <widget class="QMenu" name="menuGirarVista">
+     <property name="title">
+      <string>&amp;Girar a Vista</string>
+     </property>
+     <addaction name="actionGirar90Horario"/>
+     <addaction name="actionGirar90AntiHorario"/>
+     <addaction name="separator"/>
+     <addaction name="actionResetarRotacao"/>
+    </widget>
+    <widget class="QMenu" name="menuMascara">
+     <property name="title">
+      <string>&amp;Máscara</string>
+     </property>
+     <addaction name="actionVerMascaraVermelho"/>
+     <addaction name="actionVerSoMascara"/>
+    </widget>
+    <addaction name="actionZoomIn"/>
+    <addaction name="actionZoomOut"/>
+    <addaction name="actionResetarVista"/>
+    <addaction name="separator"/>
+    <addaction name="actionEspelharHorizontal"/>
+    <addaction name="menuGirarVista"/>
+    <addaction name="separator"/>
+    <addaction name="ActionViewGrayscale"/>
+    <addaction name="menuMascara"/>
+    <addaction name="separator"/>
+    <addaction name="actionCanvasFlutuante"/>
+    <addaction name="ActionReferenceWindow"/>
+   </widget>
+   <widget class="QMenu" name="menuSobre">
+    <property name="title">
+     <string>Aj&amp;uda</string>
+    </property>
+    <addaction name="actionSobre_o_Programa"/>
+    <addaction name="actionSobre_a_Sumi"/>
+    <addaction name="actionCreditos"/>
+    <addaction name="separator"/>
+    <addaction name="actionVerLogs"/>
    </widget>
    <addaction name="menuArquivo"/>
    <addaction name="menuEditar"/>
-   <addaction name="menuImagem"/>
    <addaction name="menuSelecao"/>
-   <addaction name="menuVisualizacao"/>
    <addaction name="menuCamadas"/>
-   <addaction name="menuSettings"/>
-   <addaction name="menuSobre"/>
+   <addaction name="menuImagem"/>
    <addaction name="menuOpc_e"/>
+   <addaction name="menuVisualizacao"/>
+   <addaction name="menuSobre"/>
   </widget>
   <widget class="QStatusBar" name="statusbar"/>
   <widget class="QDockWidget" name="DockTool">
@@ -378,7 +387,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   </action>
   <action name="actionSair">
    <property name="text">
-    <string>&amp;Sair</string>
+    <string>Sa&amp;ir</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+Q</string>
@@ -450,7 +459,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   </action>
   <action name="actionLimparConteudo">
    <property name="text">
-    <string>&amp;Limpar Conteúdo</string>
+    <string>&amp;Apagar Conteúdo</string>
    </property>
    <property name="shortcut">
     <string>Del</string>
@@ -458,7 +467,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   </action>
   <action name="actionRecortarSelecao">
    <property name="text">
-    <string>&amp;Recortar pela Seleção</string>
+    <string>Co&amp;rtar Canvas pela Seleção</string>
    </property>
   </action>
   <action name="actionTamanhoDoCanvas">
@@ -468,7 +477,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   </action>
   <action name="actionEspelharHorizontal">
    <property name="text">
-    <string>&amp;Espelhar Horizontal</string>
+    <string>&amp;Espelhar a Vista</string>
    </property>
    <property name="shortcut">
     <string>H</string>
@@ -476,7 +485,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   </action>
   <action name="actionResetarVista">
    <property name="text">
-    <string>&amp;Resetar Vista (100%)</string>
+    <string>Voltar a Vista a &amp;100%</string>
    </property>
    <property name="shortcut">
     <string>Home</string>
@@ -500,17 +509,17 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   </action>
   <action name="actionResetarRotacao">
    <property name="text">
-    <string>Resetar &amp;Rotação</string>
+    <string>Endire&amp;itar a Vista</string>
    </property>
   </action>
   <action name="actionGirar90Horario">
    <property name="text">
-    <string>Girar 90° &amp;Horário</string>
+    <string>Girar a Vista 90° &amp;Horário</string>
    </property>
   </action>
   <action name="actionGirar90AntiHorario">
    <property name="text">
-    <string>Girar 90° &amp;Anti-horário</string>
+    <string>Girar a Vista 90° A&amp;nti-horário</string>
    </property>
   </action>
   <action name="actionNovaCamada">
@@ -538,7 +547,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   </action>
   <action name="actionAchatarImagem">
    <property name="text">
-    <string>&amp;Achatar Imagem</string>
+    <string>Ac&amp;hatar Imagem</string>
    </property>
   </action>
   <action name="actionExcluirCamada">
@@ -563,7 +572,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   </action>
   <action name="action_Altarar_a_cor_da_camada">
    <property name="text">
-    <string>&amp;Alterar a cor da camada</string>
+    <string>Usar &amp;Cor da Camada</string>
    </property>
   </action>
   <action name="actionPreferencias">
@@ -584,7 +593,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   </action>
   <action name="actionRecortar">
    <property name="text">
-    <string>&amp;Recortar</string>
+    <string>R&amp;ecortar</string>
    </property>
   </action>
   <action name="actionCopiar">
@@ -602,7 +611,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>Ver em Preto e Branco</string>
+    <string>Ver em Preto e &amp;Branco</string>
    </property>
    <property name="statusTip">
     <string>Conferir valores em escala de cinza sem alterar a pintura (Ctrl+Shift+K)</string>
@@ -616,7 +625,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>Máscara em Vermelho ao Pintar Nela</string>
+    <string>Mostrar em &amp;Vermelho ao Pintar Nela</string>
    </property>
    <property name="statusTip">
     <string>Mostrar ou ocultar em vermelho o que a máscara esconde, enquanto o pincel pinta nela</string>
@@ -627,7 +636,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>Ver Só a Máscara</string>
+    <string>Ver &amp;Só a Máscara</string>
    </property>
    <property name="statusTip">
     <string>Trocar o desenho pela máscara da camada ativa: branco mostra, preto esconde</string>
@@ -638,7 +647,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>Referências</string>
+    <string>&amp;Referências</string>
    </property>
    <property name="statusTip">
     <string>Abrir o quadro de referências: várias imagens, zoom, navegação e conta-gotas</string>
@@ -649,7 +658,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>Canvas Flutuante</string>
+    <string>Des&amp;tacar Canvas em Janela</string>
    </property>
    <property name="statusTip">
     <string>Destacar a aba ativa numa janela propria (as outras abas continuam encaixadas)</string>
@@ -672,7 +681,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   </action>
   <action name="actionVerLogs">
    <property name="text">
-    <string>Ver &amp;Logs do Sistema...</string>
+    <string>&amp;Registro do Programa (logs)...</string>
    </property>
    <property name="toolTip">
     <string>Abre a janela de logs do sistema</string>

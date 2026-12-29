@@ -30,6 +30,7 @@ namespace {
 // anti-offscreen de ApplySnapshot nunca redimensione a janela no meio de um teste.
 constexpr int kTestWindowWidth = 720;
 constexpr int kTestWindowHeight = 620;
+constexpr int kPreferencesTabs = 6;   // Geral, Tema, Painéis, Atalhos, Caneta e teclas, Desempenho
 // Diferenca de largura usada para provar que a geometria volta (cabe na tela virtual).
 constexpr int kTestResizeDelta = 90;
 
@@ -148,7 +149,7 @@ void TestPreferencesDialogVisibility() {
     QApplication::processEvents();
 
     bool saw_dialog = false;
-    bool saw_eight_tabs = false;
+    bool saw_all_tabs = false;
     bool menu_hid = false;
     bool mask_persisted = false;
     QTimer::singleShot(30, [&]() {
@@ -158,7 +159,7 @@ void TestPreferencesDialogVisibility() {
         }
         saw_dialog = true;
         auto* tabs = dialog->findChild<QTabWidget*>();
-        saw_eight_tabs = tabs && tabs->count() == 8;   // F49 "Pressão da caneta"; F64 "Placa de vídeo"
+        saw_all_tabs = tabs && tabs->count() == kPreferencesTabs;
 
         // Checkbox "Barra de menus" desmarcado esconde o menu e grava a mascara no perfil ativo.
         QCheckBox* menu_check = nullptr;
@@ -181,7 +182,7 @@ void TestPreferencesDialogVisibility() {
 
     PreferencesDialog::Show(window);
     assert(saw_dialog);
-    assert(saw_eight_tabs);
+    assert(saw_all_tabs);
     assert(menu_hid);
     assert(mask_persisted);
 }

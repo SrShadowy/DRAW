@@ -19,10 +19,25 @@ namespace Draw {
 namespace {
 
 constexpr char kEnglishPath[] = ":/i18n/draw_en.qm";
+// O português do DRAW está no código; o que falta é o do próprio Qt (Cancelar, escolher arquivo...).
+constexpr char kQtPortuguesePath[] = ":/i18n/qt_pt.qm";
 
 QTranslator& EnglishTranslator() {
     static QTranslator* translator = new QTranslator(qApp);
     return *translator;
+}
+
+QTranslator& QtPortugueseTranslator() {
+    static QTranslator* translator = new QTranslator(qApp);
+    return *translator;
+}
+
+bool Install(QTranslator& translator, const char* path) {
+    if (translator.isEmpty() && !translator.load(QString::fromLatin1(path))) {
+        LOG_WARN("App", "Tradução não carregou: {}", path);
+        return false;
+    }
+    return QCoreApplication::installTranslator(&translator);
 }
 
 std::string TranslateForEngine(const char* context, const char* text) {
@@ -43,16 +58,11 @@ UiLanguage ResolveUiLanguage(UiLanguage saved) {
 bool InstallUiLanguage(UiLanguage language) {
     InitDrawTranslations();
     g_ui_text_translator.store(&TranslateForEngine);
-    QTranslator& english = EnglishTranslator();
-    QCoreApplication::removeTranslator(&english);
-    if (ResolveUiLanguage(language) != UiLanguage::English) {
-        return true;
-    }
-    if (english.isEmpty() && !english.load(QString::fromLatin1(kEnglishPath))) {
-        LOG_WARN("App", "Tradução não carregou: {}", kEnglishPath);
-        return false;
-    }
-    return QCoreApplication::installTranslator(&english);
+    QCoreApplication::removeTranslator(&EnglishTranslator());
+    QCoreApplication::removeTranslator(&QtPortugueseTranslator());
+    return ResolveUiLanguage(language) == UiLanguage::English
+               ? Install(EnglishTranslator(), kEnglishPath)
+               : Install(QtPortugueseTranslator(), kQtPortuguesePath);
 }
 
 void InstallSavedUiLanguage() {

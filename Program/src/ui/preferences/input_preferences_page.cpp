@@ -131,7 +131,7 @@ InputPreferencesPage::InputPreferencesPage(const InputSettings& current, QWidget
     }
     layout->addWidget(pen_box);
     BuildBrushDragBox(layout);
-    BuildStrokeQueueCheck(layout);
+    BuildHeavyStrokeBox(layout);
 
     // F59 — fora do Windows o Qt não oferece escolha de API; a caixa some, mas o valor continua no
     // settings.bin (o mesmo arquivo em qualquer plataforma).
@@ -153,24 +153,35 @@ InputPreferencesPage::InputPreferencesPage(const InputSettings& current, QWidget
     footer->addStretch(1);
     layout->addLayout(footer);
     layout->addStretch(1);
-    connect(reset, &QPushButton::clicked, this, [this]() { SetSettings(InputSettings{}); });
+    connect(reset, &QPushButton::clicked, this, &InputPreferencesPage::ResetKeysAndButtons);
 
     RefreshAll();
 }
 
-void InputPreferencesPage::BuildStrokeQueueCheck(QVBoxLayout* layout) {
-    stroke_queue_check_ = new QCheckBox(UiText::tr("Em traço pesado, não prender o cursor nem a janela"), this);
+// O traço pesado está à vista em outra aba: este botão não mexe nele.
+void InputPreferencesPage::ResetKeysAndButtons() {
+    InputSettings factory;
+    factory.stroke_queue = edited_.stroke_queue;
+    factory.stroke_worker = edited_.stroke_worker;
+    SetSettings(factory);
+}
+
+void InputPreferencesPage::BuildHeavyStrokeBox(QVBoxLayout* layout) {
+    heavy_stroke_box_ = new QGroupBox(UiText::tr("Traço pesado"), this);
+    auto* box_layout = new QVBoxLayout(heavy_stroke_box_);
+    layout->addWidget(heavy_stroke_box_);
+    stroke_queue_check_ = new QCheckBox(UiText::tr("Não prender o cursor nem a janela"), heavy_stroke_box_);
     stroke_queue_check_->setToolTip(
         UiText::tr("Com um pincel mais lento que a caneta, os movimentos ficam guardados e são pintados em "
         "seguida: o cursor acompanha a caneta e a janela continua respondendo, com o traço "
         "aparecendo um pouco atrasado. Desmarque para pintar cada movimento na hora: o cursor e a "
         "janela esperam o traço. O resultado do traço é o mesmo nos dois casos."));
-    layout->addWidget(stroke_queue_check_);
+    box_layout->addWidget(stroke_queue_check_);
     connect(stroke_queue_check_, &QCheckBox::toggled, this,
             [this](bool checked) { edited_.stroke_queue = checked; });
 
     stroke_worker_check_ = new QCheckBox(
-        UiText::tr("Experimental: pincel de pigmento em segundo plano (silhueta na hora, tinta aos poucos)"), this);
+        UiText::tr("Pincel de pigmento em segundo plano (experimental)"), heavy_stroke_box_);
     stroke_worker_check_->setToolTip(
         UiText::tr("Com o Óleo Real e os outros pincéis de pigmento, o traço é calculado em segundo plano: uma "
         "faixa cinza mostra o gesto na hora e a tinta de verdade vai entrando aos poucos. O cursor e "
@@ -178,7 +189,7 @@ void InputPreferencesPage::BuildStrokeQueueCheck(QVBoxLayout* layout) {
         "Teclas, cliques fora da folha e outras ferramentas esperam a pincelada terminar. É uma "
         "experiência: não vale em sala, com simetria, máscara, régua ou perspectiva. O resultado do "
         "traço é o mesmo."));
-    layout->addWidget(stroke_worker_check_);
+    box_layout->addWidget(stroke_worker_check_);
     connect(stroke_worker_check_, &QCheckBox::toggled, this,
             [this](bool checked) { edited_.stroke_worker = checked; });
 }

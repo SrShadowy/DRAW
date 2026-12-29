@@ -61,7 +61,7 @@ int CountMarkerPixels(CanvasWidget& widget) {
 } // namespace
 
 static void TestConnectionMenu(StartMain& window) {
-    std::cout << "[Teste 1] Menu Conexao antes de Sobre, com estado inicial correto..." << std::endl;
+    std::cout << "[Teste 1] Menu Conexao antes de Ajuda, com estado inicial correto..." << std::endl;
     QMenuBar* bar = window.menuBar();
     QMenu* coop = FindMenu(bar, "&Conexão");
     assert(coop);
@@ -69,7 +69,7 @@ static void TestConnectionMenu(StartMain& window) {
     const QList<QAction*> top = bar->actions();
     const qsizetype coop_index = top.indexOf(coop->menuAction());
     assert(coop_index >= 0 && coop_index + 1 < top.size());
-    assert(top[coop_index + 1]->text().contains("Sobre"));
+    assert(top[coop_index + 1]->text() == "Aj&uda");
 
     QAction* host = FindAction(coop, "&Criar sala...");
     QAction* join = FindAction(coop, "&Desenhar junto...");
@@ -79,6 +79,8 @@ static void TestConnectionMenu(StartMain& window) {
     assert(host && join && leave && addresses && participants);
     assert(host->isEnabled() && join->isEnabled());
     assert(!leave->isEnabled() && !addresses->isEnabled() && !participants->isEnabled());
+    assert(host->isVisible() && join->isVisible());
+    assert(!leave->isVisible() && !addresses->isVisible() && !participants->isVisible());
 }
 
 static void TestRoomDocumentOpensAsTab(StartMain& window) {

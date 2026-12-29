@@ -11,7 +11,7 @@ class QLabel;
 
 namespace Draw {
 
-// Preferências → Placa de vídeo. Tudo que é de GPU num lugar só:
+// Preferências → Desempenho. Tudo que é de GPU num lugar só:
 //   - qual placa o DRAW usa (notebook com integrada e dedicada: a automática cai quase sempre na
 //     integrada; aqui a pessoa manda o trabalho para a outra);
 //   - o que a placa faz (as duas opções BETA da F64: a vista e a pincelada);

@@ -110,7 +110,7 @@ void Activate(QComboBox* combo, int index) {
 
 // Teste 2 — página das Preferências: um combo por eixo, restaurar volta ao padrão.
 void TestPreferencesPage() {
-    std::cout << "[2] pagina Teclas e caneta: sentido de cada eixo..." << std::endl;
+    std::cout << "[2] pagina Caneta e teclas: sentido de cada eixo..." << std::endl;
     InputPreferencesPage page{InputSettings{}};
     assert(page.BrushDragSizeCombo()->currentText() == QStringLiteral("Para cima"));
     assert(page.BrushDragDensityCombo()->currentText() == QStringLiteral("Para a direita"));

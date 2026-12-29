@@ -620,7 +620,7 @@ adiado.
 
 Pedido de usuário em 2026-12-14 (mesa Gaomon MK10 Pro): com "Enable Windows Ink" desmarcado no
 driver, o DRAW recebia a caneta como mouse e a pressão ficava fixa em 1.0. Peso P. A opção "Usar
-WinTab" (Preferências → Teclas e caneta, só no Windows) foi entregue: ver [`done.md`](done.md),
+WinTab" (Preferências → Caneta e teclas, só no Windows) foi entregue: ver [`done.md`](done.md),
 "F59".
 
 - [ ] **Falta:** confirmar numa mesa Windows de verdade que a pressão volta com o WinTab e que o
@@ -727,7 +727,7 @@ instalado; funciona no Linux e no Windows.
 ## F64 — Placa de vídeo (GPU), em BETA [EM ANDAMENTO — vista direto na janela, pincéis pesados e camada residente entregues; testado à mão em 2026-12-24; faltam Windows e NVIDIA]
 
 Objetivo do usuário: tela mais leve e pincel pesado mais rápido, como opção marcada BETA e desligada
-de fábrica (Preferências → Placa de vídeo). Como funciona hoje: [`docs/GPU.md`](../docs/GPU.md).
+de fábrica (Preferências → Desempenho). Como funciona hoje: [`docs/GPU.md`](../docs/GPU.md).
 Medições, decisões e tentativas: [`done.md`](done.md), "F64 — GPU".
 
 **Já entregue (2026-12-21/22):**
@@ -1008,7 +1008,7 @@ de 2026)".
     anfitrião o traço pesado de um convidado é refeito fora do canvas (`net/coop_authority.cpp`),
     sem repintura no meio: a janela do anfitrião ainda para.
   - *Pincelada em segundo plano*: prova de conceito feita em 2026-12-18 (ver `done.md`), desligada
-    de fábrica (caixa experimental em Preferências → Teclas e caneta, ou `DRAW_STROKE_WORKER=1`).
+    de fábrica (caixa experimental em Preferências → Desempenho, ou `DRAW_STROKE_WORKER=1`).
     Falta para sair de prova: conferir com a mesa de verdade (a última regra de espera só passou
     por teste automático) e decidir se a silhueta serve para pintar; proteger as operações de
     camada que não usam transação; teto de memória com volta para o caminho de sempre; cancelar;

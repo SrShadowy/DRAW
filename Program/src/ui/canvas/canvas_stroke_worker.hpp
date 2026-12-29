@@ -21,7 +21,7 @@ class CanvasWidget;
 inline constexpr uint16_t kLocalStrokePreviewAuthor = 0xFFFF;
 
 // Prova de conceito: pincelada pesada em segundo plano (brainstorm_otimization.md, ideia 5).
-// Desligada de fábrica; liga em Preferências → Teclas e caneta (InputSettings::stroke_worker) ou
+// Desligada de fábrica; liga em Preferências → Desempenho (InputSettings::stroke_worker) ou
 // com DRAW_STROKE_WORKER=1 no ambiente.
 //
 // Com ela, um traço de pincel de pigmento não é pintado dentro dos eventos da caneta: os pontos vão

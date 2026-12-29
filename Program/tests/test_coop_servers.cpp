@@ -222,7 +222,7 @@ void TestProbe(const QString& folder) {
     const bool saved = list.Save();
     assert(saved);
     CoopServerDialog dialog(awake.Url(), nullptr, path);
-    dialog.resize(720, 680);
+    dialog.resize(580, 500);
     DrawTest::WaitFor([]() { return false; }, 100);
     assert(awake.health_checks == 2);   // montada, mas fechada
     dialog.show();

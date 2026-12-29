@@ -40,6 +40,12 @@ Valor no meio da frase é `%1` com `.arg(...)`, nunca pedaços somados: a ordem 
 **Nunca compare com texto de tela** (`title == "Sem título"`): traduzido, deixa de bater. Guarde o
 estado num campo.
 
+## Textos do próprio Qt
+
+"Cancelar", o campo de atalho e a janela de escolher arquivo ou cor vêm do Qt, em inglês. O português
+deles está em `qt_pt.ts` (tirado da tradução oficial do Qt, só com o que o DRAW mostra). Esse arquivo se
+edita à mão: a fonte é o texto em inglês do Qt, e o script só gera o `qt_pt.qm`.
+
 ## Outra língua
 
 Um `draw_xx.ts` novo no script e no `.qrc`, um valor em `UiLanguage` (`user_settings_language_io.hpp`),
