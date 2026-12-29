@@ -229,7 +229,16 @@ struct BrushParams {
     // Contorno do traço (configuração em core/border_effect.hpp). Desligado = traço idêntico ao de
     // antes; a cor é escolhida no pincel e vai no preset e no coop junto com os outros parâmetros.
     BorderEffect border;
+
+    // F65 — a borracha fica na área onde o traço começou: as linhas das camadas de referência são a
+    // parede (tools/stroke_area.hpp). Sem camada de referência, apaga como sempre.
+    bool stay_in_area = false;
 };
+
+// F65: por enquanto só a borracha obedece às áreas fechadas.
+[[nodiscard]] inline bool StaysInArea(const BrushParams& params) noexcept {
+    return params.stay_in_area && params.mode == BrushPaintMode::Eraser;
+}
 
 // A fita vale nos modos que pintam ou apagam com a cor ativa (dedo e desfoque continuam carimbo).
 [[nodiscard]] inline bool UsesRibbon(const BrushParams& params) noexcept {

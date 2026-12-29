@@ -10,6 +10,8 @@ draw_suite_member(test_suite_engine CanvasEngine CanvasRecoveryHistory test_canv
 draw_suite_member(test_suite_engine CanvasEngine CanvasResize test_canvas_resize.cpp)
 draw_suite_member(test_suite_engine CanvasEngine CanvasReorient test_canvas_reorient.cpp)
 draw_suite_member(test_suite_engine CanvasEngine Filters test_filters.cpp)
+# F65: a borracha para nas linhas da camada de referência; desligada, pixels iguais aos de sempre.
+draw_suite_member(test_suite_engine BrushStrokeEngine StrokeArea test_stroke_area.cpp)
 draw_suite_member(test_suite_engine CanvasEngine WandCropUndo test_wand_crop_undo.cpp)
 draw_suite_member(test_suite_engine CanvasEngine CanvasSnapshot test_canvas_snapshot.cpp)
 draw_suite_member(test_suite_engine CanvasEngine MemoryReserve test_memory_reserve.cpp)

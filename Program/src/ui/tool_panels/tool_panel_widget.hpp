@@ -21,6 +21,7 @@
 #include "tool_strip_widget.hpp"
 #include <utility>
 
+class QCheckBox;
 class QSpacerItem;
 class QVBoxLayout;
 
@@ -220,6 +221,7 @@ private:
     void ToggleLineworkEraser();
     QComboBox* combo_stabilizer_ = nullptr;
     ToolPanelSections::MixControls mix_controls_;
+    QCheckBox* check_stay_in_area_ = nullptr;   // F65 (só na borracha)
     // F21c: linha (QWidget) de cada controle do painel, para esconder por pincel.
     std::vector<std::pair<BrushParamId, QWidget*>> tool_panel_rows_;
 

@@ -51,6 +51,10 @@ public:
         QWidget* parent, QVBoxLayout* layout,
         std::function<void(ColorMixMode)> on_mix, std::function<void(int)> on_paint);
 
+    // F65: a borracha para nas linhas das camadas de referência (tool_panel_stroke_area.cpp).
+    static QCheckBox* BuildStayInAreaOption(QWidget* parent, QVBoxLayout* layout, std::function<void(bool)> on_changed);
+    static void SyncStayInArea(QCheckBox* check, const BrushParams& params);
+
     // `val_label` é a caixa do valor (F47): mostra o número e aceita digitar outro. Sem `on_typed`,
     // o número digitado é o valor do slider (arredondado e limitado à faixa dele). Com `on_typed`,
     // quem chama interpreta o texto (o tamanho do pincel é em px, não na escala do slider) e

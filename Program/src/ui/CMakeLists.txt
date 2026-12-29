@@ -88,6 +88,7 @@ target_sources(draw_ui PRIVATE
     tool_panels/tool_palette.cpp
     tool_panels/linework_tool_icons.cpp
     tool_panels/tool_panel_mix.cpp
+    tool_panels/tool_panel_stroke_area.cpp
     tool_panels/tool_panel_bucket.cpp
     tool_panels/tool_panel_guide.cpp
     tool_panels/tool_panel_liquify.cpp
@@ -169,6 +170,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_widget_commands.cpp
     canvas/canvas_widget_view.cpp
     canvas/canvas_widget_coop.cpp
+    canvas/canvas_stroke_area_notice.cpp
     canvas/canvas_stroke_handler.cpp
     canvas/canvas_stroke_landing.cpp
     canvas/canvas_stroke_present.cpp

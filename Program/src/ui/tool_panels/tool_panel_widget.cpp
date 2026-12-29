@@ -219,6 +219,7 @@ void ToolPanelWidget::SyncAllSlidersToParams() {
     slider_dilution_->setValue(static_cast<int>(std::round(params_.dilution * 100.0)));
     slider_persistence_->setValue(static_cast<int>(std::round(params_.persistence * 100.0)));
     mix_controls_.Sync(params_);
+    ToolPanelSections::SyncStayInArea(check_stay_in_area_, params_);
     is_syncing_ui_ = false;
 }
 

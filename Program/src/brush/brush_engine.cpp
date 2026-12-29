@@ -193,7 +193,7 @@ bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVa
     ctx.dab_index = static_cast<uint32_t>(stroke_dab_count_);
     ctx.lock_alpha = layer->IsLockTransparency() && !paints_mask_;
     ctx.mask_hide_target = paints_mask_ ? MaskHideForColor(dab_color) : kNotPaintingMask;
-    ctx.selection = &canvas.GetSelection();
+    ctx.selection = &StrokeSelection(canvas);
     ctx.params = &params_;
     ctx.grid = &grid;
     ctx.canvas_width = canvas.Width();

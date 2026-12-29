@@ -3,15 +3,12 @@
 set(DRAW_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 
 # Ferramenta de seleção sem a biblioteca de interface. F23f: a varinha usa a detecção do balde
-# (C++ puro, sem Qt), que vem junto.
+# (C++ puro, sem Qt), que vem do motor (F65).
 set(SELECTION_TOOL_TEST_SOURCES
     ${DRAW_SRC}/tools/selection_tool.cpp
     ${DRAW_SRC}/tools/bucket_tool.cpp
-    ${DRAW_SRC}/tools/bucket_detect.cpp
-    ${DRAW_SRC}/tools/bucket_fill_mask.cpp
     ${DRAW_SRC}/tools/bucket_fill_writer.cpp
     ${DRAW_SRC}/tools/polygon_coverage.cpp
-    ${DRAW_SRC}/tools/bucket_source.cpp
 )
 
 # Ferramentas sem Qt e sem a biblioteca de interface (mover e seleção): um executável só, que

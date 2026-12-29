@@ -187,6 +187,8 @@ draw_suite_test(test_suite_ui ShapeUi test_shape_ui.cpp)
 draw_suite_test(test_suite_ui GradientUi test_gradient_ui.cpp)
 # F41e: simetria do traço (espelho, quatro cantos, radial) contra os traços feitos um a um.
 draw_suite_test(test_suite_ui SymmetryUi test_symmetry_ui.cpp)
+# F65: "Não atravessar as linhas" no painel da borracha, à mão livre e com Shift, num passo de desfazer.
+draw_suite_test(test_suite_ui StrokeAreaUi test_stroke_area_ui.cpp)
 # F25: máscara de camada na janela real (pintar nela, mover, simetria, aplicar).
 draw_suite_test(test_suite_ui LayerMaskUi test_layer_mask_ui.cpp)
 # F21b/F21c/F21d — editor de pincel (parâmetros do catálogo, teste fiel, ponta e textura desenhadas).

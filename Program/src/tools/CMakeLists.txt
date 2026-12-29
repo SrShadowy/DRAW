@@ -1,10 +1,15 @@
 # Ferramentas: balde, gradiente, recorte, seleção, transformar, mover, formas, régua e simetria.
 
-target_sources(draw_ui PRIVATE
-    bucket_tool.cpp
+# Detecção de áreas (sem Qt): no motor, porque o pincel também a usa (F65), e com ele a sala e a gravação.
+target_sources(draw_engine PRIVATE
     bucket_detect.cpp
     bucket_fill_mask.cpp
     bucket_source.cpp
+    stroke_area.cpp
+)
+
+target_sources(draw_ui PRIVATE
+    bucket_tool.cpp
     bucket_fill_writer.cpp
     polygon_coverage.cpp
     gradient_tool.cpp

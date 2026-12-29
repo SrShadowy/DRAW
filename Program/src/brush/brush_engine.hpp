@@ -117,6 +117,14 @@ private:
         return paints_mask_ ? layer.MaskGrid() : layer.Grid();
     }
     bool paints_mask_ = false;
+    // F65: a área do traço (já cruzada com a seleção), calculada uma vez no começo dele. Sem ela, vale a
+    // seleção do canvas.
+    void BeginStrokeArea(const Canvas& canvas, const Layer* target, Vec2 start);
+    [[nodiscard]] const Selection& StrokeSelection(const Canvas& canvas) const noexcept {
+        return stroke_has_area_ ? stroke_area_ : canvas.GetSelection();
+    }
+    Selection stroke_area_;
+    bool stroke_has_area_ = false;
 
     // set_params_ é o que SetParams recebeu; params_ é o que o traço usa: igual, salvo o modo, que
     // vira borracha enquanto a cor ativa é transparente.

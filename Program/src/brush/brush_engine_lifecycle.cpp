@@ -3,6 +3,7 @@
 #include "brush_ink_dynamics.hpp"
 #include "brush_tile_stamper.hpp"
 #include "../core/base/logger.hpp"
+#include "../tools/stroke_area.hpp"
 #include <chrono>
 
 namespace Draw {
@@ -51,6 +52,7 @@ void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
 
     BeginStrokeColor(initial_pt);
     Layer* target = ResolveTargetLayer(canvas);
+    BeginStrokeArea(canvas, target, initial_pt.pos);
     const bool wet_paint = target && UsesWetPaint(params_) && !paints_mask_;
     stroke_deposits_wet_ = wet_paint && !wet_from_host_;
     stroke_wet_clock_ = canvas.WetClock();
@@ -79,6 +81,11 @@ void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
                                StampDab(canvas, dab);
                            });
     EndAcceleratedStep();
+}
+
+void BrushEngine::BeginStrokeArea(const Canvas& canvas, const Layer* target, Vec2 start) {
+    stroke_has_area_ = target != nullptr && StaysInArea(params_) &&
+                       BuildStrokeArea(canvas, *target, start, params_.size / 2, stroke_area_);
 }
 
 void BrushEngine::UpdateStroke(Canvas& canvas, const StrokePoint& raw_pt) {
@@ -177,6 +184,8 @@ void BrushEngine::EndStroke(Canvas& canvas) {
     }
 
     EndStrokePatches();
+    stroke_area_.Clear();
+    stroke_has_area_ = false;
 
     is_in_stroke_ = false;
     stroke_wet_ = WetPickup{};

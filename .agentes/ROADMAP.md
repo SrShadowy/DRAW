@@ -38,7 +38,7 @@
 **Outros**
 - [ ] Reamostrador próprio no Ctrl+T, sem depender do Qt (F58, M)
 - [ ] Forma automática: aplicar e ajustar o tamanho sem soltar a caneta (F26b, M)
-- [ ] Borracha que não apaga dentro de áreas fechadas por linhas (F65, M, ideia inicial)
+- [ ] Borracha que não atravessa as linhas (F65): protótipo pronto; ajustes e pincel conforme o uso
 - [ ] Forma automática (F26) com o canto limpo da ferramenta Formas (muda os pixels dela)
 - [ ] Atalhos do canvas que ainda são fixos (F12; a tecla da Mão já se escolhe em Preferências → Caneta e teclas)
 - [ ] Extras dos favoritos: ícone desenhado à mão e atalhos "Favorito 1..N" (F34)

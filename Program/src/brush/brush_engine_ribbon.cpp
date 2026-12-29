@@ -178,7 +178,7 @@ void BrushEngine::RibbonStep(Canvas& canvas, const StrokePoint& dab) {
     }
 
     SparseGrid& grid = TargetGrid(*layer);
-    const Selection& selection = canvas.GetSelection();
+    const Selection& selection = StrokeSelection(canvas);
     const bool has_selection = selection.HasSelection();
     const bool erase = (params_.mode == BrushPaintMode::Eraser);
     const bool lock_alpha = layer->IsLockTransparency() && !paints_mask_;

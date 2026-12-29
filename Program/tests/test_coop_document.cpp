@@ -358,6 +358,33 @@ static void TestActiveLayerPreserved() {
     assert(room.G(kAna).canvas->ActiveLayer()->Id() == ana_layer);
 }
 
+// F65: a borracha que não atravessa as linhas. A opção viaja no BEGIN e cada lado calcula a área no
+// documento dele: prévia do convidado e resultado do anfitrião têm de ser os mesmos pixels.
+static void TestEraserStaysInAreaInTheRoom() {
+    std::cout << "[Teste F65] Borracha presa a area: convidado e anfitriao iguais..." << std::endl;
+    constexpr int kWallX = 160;
+    const auto segment = [](Vec2 from, Vec2 to) {
+        return std::vector<StrokePoint>{StrokePoint(from, 1.0, 0.0, 0.0, 0.0), StrokePoint(to, 1.0, 0.0, 0.0, 16.0)};
+    };
+    Room room(RoomMode::Free);
+    const int base = room.BaseLayer();
+    const int lines = room.GuestAddsLayer(kAna, "Linhas");
+    assert(lines > 0);
+    room.HostStroke(lines, segment(Vec2(kWallX, -20), Vec2(kWallX, 420)), Color32(0, 0, 0, 255), Pen(6));
+    room.HostCanvas().FindLayerById(lines)->SetReference(true);
+    for (uint16_t id : {kAna, kBia}) {
+        room.G(id).canvas->FindLayerById(lines)->SetReference(true);
+    }
+    BrushParams eraser = Pen(20);
+    eraser.mode = BrushPaintMode::Eraser;
+    eraser.stay_in_area = true;
+    assert(room.GuestStroke(kAna, base, segment(Vec2(60, 80), Vec2(280, 80)), Color32(0, 0, 0, 255), eraser).has_value());
+    room.AssertAllIdentical("borracha presa a area");
+    const SparseGrid& paint = room.HostCanvas().FindLayerById(base)->Grid();
+    assert(paint.GetPixel(100, 80).a == 0);
+    assert(paint.GetPixel(200, 80).a == 255 && paint.GetPixel(260, 80).a == 255);
+}
+
 static void TestReplicaRejectsIncoherentInput() {
     std::cout << "[Teste 7] Replica recusa commit fora de ordem, tile fora do canvas e tile corrompido..." << std::endl;
     Canvas canvas(600, 400, 300.0);
@@ -389,6 +416,7 @@ static void TestReplicaRejectsIncoherentInput() {
 int main(int, char**) {
     TestFreeModeConverges();
     TestWetPaintConverges();
+    TestEraserStaysInAreaInTheRoom();
     TestPerLayerPermissions();
     TestHostOnlyMode();
     TestPeerLeavesAndTransfer();

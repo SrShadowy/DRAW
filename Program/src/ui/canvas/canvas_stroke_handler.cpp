@@ -3,6 +3,7 @@
 #include "../gpu/gpu_stroke_view.hpp"
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_cursor_region.hpp"
+#include "canvas_stroke_area_notice.hpp"
 #include "canvas_stroke_present.hpp"
 #include "canvas_widget.hpp"
 #include "../tool_panels/tool_palette.hpp"
@@ -73,6 +74,7 @@ bool CanvasStrokeHandler::PrepareStrokeTarget(CanvasWidget& w) {
         accelerator->PrepareResident(resident ? layer : nullptr);
     }
     w.brush_engine_.SetDabAccelerator(accelerator, context);
+    WarnIfStrokeAreaHasNoLines(w, w.brush_engine_.Params());
     return true;
 }
 

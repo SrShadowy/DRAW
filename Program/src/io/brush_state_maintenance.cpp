@@ -23,6 +23,8 @@ constexpr uint32_t kSmudgeFieldsPresent = 1u << 8;
 constexpr uint32_t kSmudgePaintShift = 16;
 constexpr uint32_t kByteMask = 0xFFu;
 constexpr double kPercent = 100.0;
+// Em `stabilizer_flags`. Registro antigo tem 0: desligado, como era.
+constexpr uint32_t kStayInAreaFlag = 1u << 17;
 
 // O registro guarda float; o valor volta como double preso à faixa do parâmetro.
 [[nodiscard]] double ClampParam(BrushParamId pid, float stored) noexcept {
@@ -36,7 +38,7 @@ BrushStateRecord BrushStateStore::FromBrushParams(uint64_t key_hash, const Brush
     r.key_hash = key_hash;
     r.mode = static_cast<uint32_t>(p.mode);
     r.stabilizer_flags = static_cast<uint32_t>(static_cast<uint16_t>(p.stabilizer)) |
-                         (p.follow_direction ? (1u << 16) : 0u);
+                         (p.follow_direction ? (1u << 16) : 0u) | (p.stay_in_area ? kStayInAreaFlag : 0u);
     r.size = static_cast<float>(p.size);
     r.min_size_ratio = static_cast<float>(p.min_size_ratio);
     r.density = static_cast<float>(p.density);
@@ -61,6 +63,7 @@ void BrushStateStore::ApplyToBrushParams(const BrushStateRecord& r, BrushParams&
         p.stabilizer = static_cast<StabilizerLevel>(stab);
     }
     p.follow_direction = ((r.stabilizer_flags & (1u << 16)) != 0u);
+    p.stay_in_area = ((r.stabilizer_flags & kStayInAreaFlag) != 0u);
     // Faixas do catálogo (F21a): as mesmas que este registro sempre aplicou.
     p.size = ClampParam(BrushParamId::Size, r.size);
     p.min_size_ratio = ClampParam(BrushParamId::MinSize, r.min_size_ratio);

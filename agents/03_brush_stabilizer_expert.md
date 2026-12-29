@@ -12,6 +12,10 @@ O traço deve ser suave, previsível e determinístico: a mesma entrada gera os 
   (`brush/brush_sensors.*`).
 - **Mistura de tinta**: *mistura com o fundo*, *diluição* e *persistência* (`BrushParams`). O dedo
   está na [ficha 15](15_smudge_finger_spec.md).
+- **Borracha que não atravessa as linhas** (Mais → "Não atravessar as linhas", desligada de fábrica): o traço
+  fica na área fechada onde começou. As linhas são as das camadas de referência; sem nenhuma visível, apaga
+  normalmente e um aviso no canto do canvas diz que falta a camada. Vale à mão livre, na reta com Shift, na simetria e na sala, e soma com a seleção
+  (`tools/stroke_area.*`).
 - **Presets embutidos**: ficam em `brush/brush_default_presets.cpp` e são recriados a cada execução
   (não são gravados nos arquivos de pincel; a cópia do usuário resolve ponta/textura por caminho,
   inclusive os recursos `builtin:`). O **Lápis Sketch** (`builtin_pencil_sketch`, tópico Lápis) é a versão DRAW

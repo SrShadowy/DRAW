@@ -40,7 +40,7 @@ struct BrushStateRecord {
     uint64_t key_hash = 0;
     uint64_t prev_offset = 0;
     uint32_t mode = 0;
-    uint32_t stabilizer_flags = 0; // bits [0..15]: stabilizer level; bit 16: follow_direction
+    uint32_t stabilizer_flags = 0; // bits [0..15]: stabilizer level; bit 16: follow_direction; bit 17: stay_in_area
     float size = 15.0f;
     float min_size_ratio = 0.0f;
     float density = 1.0f;

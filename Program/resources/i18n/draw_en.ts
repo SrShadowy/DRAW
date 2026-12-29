@@ -1975,6 +1975,10 @@ The previous theme was restored.</translation>
         <translation>Outline Opacity</translation>
     </message>
     <message>
+        <source>Não Atravessar as Linhas</source>
+        <translation>Don&apos;t Cross the Lines</translation>
+    </message>
+    <message>
         <source>Básico</source>
         <translation>Basic</translation>
     </message>
@@ -4871,6 +4875,10 @@ Undo/Redo history: %3 / %4 MB</translation>
         <translation>inside a room</translation>
     </message>
     <message>
+        <source>preso à área fechada</source>
+        <translation>confined to the closed area</translation>
+    </message>
+    <message>
         <source>placa de vídeo</source>
         <translation>graphics card</translation>
     </message>
@@ -7398,6 +7406,20 @@ Save your drawing and close other programs or documents.</translation>
     <message>
         <source>Minha Biblioteca.drawassets</source>
         <translation>My Library.drawassets</translation>
+    </message>
+    <message>
+        <source>Não atravessar as linhas</source>
+        <translation>Don&apos;t cross the lines</translation>
+    </message>
+    <message>
+        <source>A borracha só apaga na área fechada onde o traço começou.
+As linhas são as das camadas marcadas como Referência; sem nenhuma marcada, apaga normalmente.</source>
+        <translation>The eraser only erases inside the closed area where the stroke started.
+The lines are those on layers marked as Reference; with none marked, it erases as usual.</translation>
+    </message>
+    <message>
+        <source>Falta uma camada de Referência</source>
+        <translation>A Reference layer is missing</translation>
     </message>
 </context>
 <context>

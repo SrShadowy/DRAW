@@ -47,12 +47,13 @@ enum class DabFeature : uint64_t {
     MaskTarget = uint64_t{1} << 25,
     // Contexto que quem começa o traço informa (o motor não sabe dele sozinho).
     MirroredCopies = uint64_t{1} << 26,  // simetria: outros motores escrevem na mesma camada
-    RoomSession = uint64_t{1} << 27      // sala: o resultado tem de ser o do anfitrião
+    RoomSession = uint64_t{1} << 27,     // sala: o resultado tem de ser o do anfitrião
+    ClosedArea = uint64_t{1} << 28       // F65: preso à área onde o traço começou
 };
 
 // Conjunto de DabFeature.
 using DabFeatures = uint64_t;
-inline constexpr int kDabFeatureCount = 28;
+inline constexpr int kDabFeatureCount = 29;
 
 [[nodiscard]] constexpr DabFeatures operator|(DabFeature a, DabFeature b) noexcept {
     return static_cast<DabFeatures>(a) | static_cast<DabFeatures>(b);

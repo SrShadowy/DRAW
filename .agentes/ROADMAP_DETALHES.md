@@ -777,7 +777,30 @@ G5 vazio, G6 = 1, G7 sem crescimento.
 
 ---
 
-## F65 — Borracha que respeita áreas fechadas [IDEIA INICIAL]
+## F65 — Borracha que respeita áreas fechadas [PROTÓTIPO PRONTO — etapas 2 e 3 conforme o uso]
+
+### O que o protótipo faz (etapa 1, feita em 2026-12-29)
+- "Não atravessar as linhas" em Mais, só na borracha, desligada de fábrica. É de cada pincel salvo e vai no
+  arquivo dele, no estado da ferramenta e na sala (protocolo 16).
+- Vale o comportamento 2: o traço fica na área onde começou. Cada área vale sozinha, inclusive a que duas
+  formas dividem, e a beirada da folha também fecha.
+- A linha é a das camadas de referência. Sem nenhuma visível, apaga normalmente e avisa no canto do canvas (no
+  primeiro uso real a camada não estava marcada e parecia que a opção não funcionava).
+- Começando em cima da linha, vale o ponto vazio mais próximo dentro do raio do pincel.
+- A área entra 2 px por baixo da linha, para não sobrar franja na borda suave, sem passar para o outro lado.
+  Apagando a própria camada de referência, a linha fica.
+- Soma com a seleção da pessoa, sem mexer nela.
+- Código: `tools/stroke_area` (a área) e `BrushEngine::BeginStrokeArea` (calcula uma vez por traço, então mão
+  livre, Shift, simetria e sala passam pelo mesmo cálculo). A detecção do balde passou para o motor.
+- Provas: `StrokeArea`, `StrokeAreaUi` e o caso da borracha em `CoopDocument`.
+
+**Espera no começo do traço** (medida com `DRAW_STROKE_AREA_BENCH=1` no `StrokeArea`, área quase do tamanho
+da folha): 1920×1080, 9 ms; 4000×3000, 61 ms; 9999×9999, 0,5 s. Com simetria, cada cópia calcula a sua. Se
+incomodar, guardar a área entre traços enquanto a referência não muda.
+
+**Ainda em aberto:** vão na linha deixa a borracha passar (etapa 2).
+
+### A ideia original
 
 Pedido do usuário em 2026-12-27. **Nada aqui é contrato ainda:** é o ponto de partida, e tudo pode mudar
 depois do primeiro protótipo na mão de quem desenha. O que está em "Direção" é a preferência de hoje.
