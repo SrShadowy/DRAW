@@ -51,6 +51,10 @@ public:
     void UpdateStroke(Canvas& canvas, const StrokePoint& raw_pt);
     bool StepCatchUp(Canvas& canvas);
     void EndStroke(Canvas& canvas);
+    // Solta os carimbos que o fim do traço ainda deve (o que o estabilizador segura e a ponta), sem
+    // fechar o traço. EndStroke faz isto sozinho; separado, serve a quem precisa de tempo entre o
+    // último carimbo e o fechamento (a volta dos pixels da placa). Repetir não carimba de novo.
+    void FinishStrokePath(Canvas& canvas);
 
     [[nodiscard]] bool IsInStroke() const noexcept { return is_in_stroke_; }
     [[nodiscard]] size_t StrokeDabCount() const noexcept { return stroke_dab_count_; }
@@ -141,6 +145,7 @@ private:
     StrokeInterpolator interpolator_;
 
     bool is_in_stroke_ = false;
+    bool path_finished_ = false;   // FinishStrokePath já rodou neste traço
     RectI last_dirty_rect_;
     std::vector<std::pair<int32_t, int32_t>> last_dirty_tiles_;
     std::vector<RectI> last_dirty_tile_rects_;

@@ -12,7 +12,9 @@
 //   pior     = o evento mais demorado do traço (a mediana esconde a travada)
 //   começo   = do encostar da caneta até a tela repintar (programas, texturas e o 1º carimbo)
 //   arrastar = um passo de arrastar a tela, antes do traço, até repintar
-//   soltar   = do soltar da caneta até a tela repintar (com a camada residente, a volta dos pixels)
+//   soltar   = do soltar da caneta até o traço fechar e a tela repintar
+//   parada   = a maior espera seguida da janela nesse meio tempo (o que a mão sente ao soltar): com
+//              a camada residente, os pixels voltam em passos e a janela atende entre eles
 //
 // `pilha`: a camada riscada tem máscara e uma camada de Multiplicar por cima.
 // `superficie`: "carimbo e vista" desenha direto na janela (F64b), sem voltar para a memória.
@@ -23,6 +25,7 @@
 // Uso: stroke_window_probe [lado_da_folha] [eventos] [pilha] [superficie] [placa] [frio] [vazia] [repete]   (padrão 9999 e 12; a folha 9999² pede ~2 GB)
 #include "../src/brush/brush_engine.hpp"
 #include "../src/render/renderer.hpp"
+#include "../src/ui/canvas/canvas_stroke_landing.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/gpu/gpu_context.hpp"
 #include "../src/ui/gpu/gpu_dab_accelerator.hpp"
@@ -134,6 +137,7 @@ struct EventTimes {
     bool resident = false;
     double press_ms = 0;
     double release_ms = 0;
+    double release_block_ms = 0;
     double release_engine_ms = 0;   // fim do traço: volta dos pixels, histórico e composição
     double release_paint_ms = 0;    // repintura da tela inteira
     double release_gpu_ms = 0;      // o que a placa ainda devia
@@ -245,6 +249,13 @@ EventTimes Paint(int side, double size, int events, double zoom, bool stack, boo
     widget.ResetCounters();
     Send(widget, QEvent::MouseButtonRelease, start, Qt::NoButton);
     const auto release1 = Clock::now();
+    times.release_block_ms = Ms(release0, release1);
+    while (CanvasStrokeLanding::Active(widget)) {
+        const auto t0 = Clock::now();
+        QApplication::processEvents(QEventLoop::WaitForMoreEvents);
+        times.release_block_ms = std::max(times.release_block_ms, Ms(t0, Clock::now()));
+    }
+    const auto last_events = Clock::now();
     QApplication::processEvents();
     times.release_deferred = widget.paints == 0;
     if (times.release_deferred) {
@@ -254,6 +265,7 @@ EventTimes Paint(int side, double size, int events, double zoom, bool stack, boo
     FinishGpu();
     const auto release3 = Clock::now();
     times.release_ms = Ms(release0, release3);
+    times.release_block_ms = std::max(times.release_block_ms, Ms(last_events, release3));
     times.release_engine_ms = Ms(release0, release1);
     times.release_paint_ms = Ms(release1, release2);
     times.release_gpu_ms = Ms(release2, release3);
@@ -265,8 +277,8 @@ void Report(const char* label, const EventTimes& t) {
     const double engine = Median(t.engine_ms);
     const double composite = Median(t.composite_ms);
     const double paint = Median(t.paint_ms);
-    std::printf("    %-22s comeco %6.1f | evento %7.1f ms (pior %.1f) | motor %7.1f | compor %6.1f | pintar %6.1f | soltar %7.1f (fim %.1f, tela %.1f, placa %.1f%s) | arrastar %5.1f ms   [carimbo %s%s, vista %s]\n",
-                label, t.press_ms, event, *std::max_element(t.event_ms.begin(), t.event_ms.end()), engine, composite, paint, t.release_ms, t.release_engine_ms, t.release_paint_ms,
+    std::printf("    %-22s comeco %6.1f | evento %7.1f ms (pior %.1f) | motor %7.1f | compor %6.1f | pintar %6.1f | soltar %7.1f, parada %5.1f (fim %.1f, tela %.1f, placa %.1f%s) | arrastar %5.1f ms   [carimbo %s%s, vista %s]\n",
+                label, t.press_ms, event, *std::max_element(t.event_ms.begin(), t.event_ms.end()), engine, composite, paint, t.release_ms, t.release_block_ms, t.release_engine_ms, t.release_paint_ms,
                 t.release_gpu_ms, t.release_deferred ? ", adiada" : "", Median(t.pan_ms), t.stamp_on_gpu ? "placa" : "proc.",
                 t.resident ? " + camada residente" : "", t.view_on_gpu ? "placa" : "proc.");
 }

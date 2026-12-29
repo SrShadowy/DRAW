@@ -98,6 +98,7 @@ QString LayerSession::Begin(const Canvas& canvas, SparseGrid& grid, int64_t tool
     before_ = grid.ShareTiles();
     ahead_.clear();
     pending_ = Box{};
+    stamp_ = 0;
     resident_ = false;
     return QString();
 }
@@ -223,22 +224,56 @@ void LayerSession::MarkAhead(const TileRegion& region) {
     pending_.Include(Box{region.x0, region.y0, region.x1 + 1, region.y1 + 1});
     // Vários passos tocam o mesmo ladrilho em trechos diferentes antes de uma volta: vale a união.
     const auto [slot, is_new] = ahead_.try_emplace(TileKey(region.tx, region.ty), region);
-    if (!is_new) {
+    if (!is_new && slot->second.landed) {
+        slot->second = region;   // o que havia antes já voltou: só este trecho está à frente
+    } else if (!is_new) {
         slot->second.x0 = std::min(slot->second.x0, region.x0);
         slot->second.y0 = std::min(slot->second.y0, region.y0);
         slot->second.x1 = std::max(slot->second.x1, region.x1);
         slot->second.y1 = std::max(slot->second.y1, region.y1);
         slot->second.tile = region.tile;
     }
+    slot->second.stamp = stamp_;
+}
+
+void LayerSession::StampDone() {
+    ++stamp_;
+    if (resident_) {
+        gl_->glBindFramebuffer(GL_FRAMEBUFFER, layer_target_.Id());
+        Settings::CountReadback(landing_.Step(gl_, ahead_, stamp_, false));
+    }
+}
+
+size_t LayerSession::LandStep() {
+    if (!MakeCurrent()) {
+        return TilesAway();
+    }
+    ++stamp_;   // o que for riscado depois da encomenda se distingue dela
+    gl_->glBindFramebuffer(GL_FRAMEBUFFER, layer_target_.Id());
+    Settings::CountReadback(landing_.Step(gl_, ahead_, stamp_, true));
+    return TilesAway();
+}
+
+size_t LayerSession::TilesAway() const noexcept {
+    return static_cast<size_t>(
+        std::count_if(ahead_.begin(), ahead_.end(), [](const auto& entry) { return !entry.second.landed; }));
+}
+
+bool LayerSession::IsTileHome(int32_t tx, int32_t ty) const noexcept {
+    const auto it = ahead_.find(TileKey(tx, ty));
+    return it == ahead_.end() || it->second.landed;
 }
 
 void LayerSession::Flush() {
     if (pending_.Empty() || !MakeCurrent()) {
         return;
     }
+    landing_.Finish(ahead_);
     copy_list_.clear();
     for (const auto& [key, region] : ahead_) {
-        copy_list_.push_back(&region);
+        if (!region.landed) {
+            copy_list_.push_back(&region);
+        }
     }
     gl_->glBindFramebuffer(GL_FRAMEBUFFER, layer_target_.Id());
     Settings::CountReadback(readback_.Read(gl_, copy_list_));
@@ -303,6 +338,7 @@ void LayerSession::ReleaseIdle() {
     box_copy_.Reset();
     pixel_copy_.Reset();
     readback_.Reset();
+    landing_.Reset();
     held_.clear();
     layer_w_ = layer_h_ = 0;
     box_side_ = 0;

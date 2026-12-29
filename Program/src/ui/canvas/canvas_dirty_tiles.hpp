@@ -4,6 +4,7 @@
 #include "../../core/base/types.hpp"
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <map>
 #include <set>
 #include <utility>
@@ -77,6 +78,19 @@ public:
 
     [[nodiscard]] bool Empty() const noexcept { return entries_.empty(); }
     void Clear() noexcept { entries_.clear(); }
+    // Tira e devolve os ladrilhos que passam em `ready(tx, ty)`, no máximo `limit`.
+    template <class Ready>
+    [[nodiscard]] std::map<TileCoord, RectI> Take(size_t limit, const Ready& ready) {
+        std::map<TileCoord, RectI> taken;
+        for (auto it = entries_.begin(); it != entries_.end() && taken.size() < limit;) {
+            const auto next = std::next(it);
+            if (ready(it->first.first, it->first.second)) {
+                taken.insert(entries_.extract(it));
+            }
+            it = next;
+        }
+        return taken;
+    }
     [[nodiscard]] const std::map<TileCoord, RectI>& Entries() const noexcept { return entries_; }
 
 private:

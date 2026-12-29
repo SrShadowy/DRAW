@@ -8,11 +8,16 @@
 #include <QOpenGLExtraFunctions>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace Draw::Gpu {
 
 struct TileRegion;
+
+// Bytes de um trecho num bloco de transferência (linhas coladas) e a cópia dele para o ladrilho.
+[[nodiscard]] size_t RegionBytes(const TileRegion& region) noexcept;
+void CopyToTile(const TileRegion& region, const uint8_t* from) noexcept;
 
 // A volta dos pixels da placa para os ladrilhos (LayerSession::Flush), por blocos de transferência
 // (PBO): a placa copia para um bloco enquanto o processador esvazia o outro nos ladrilhos. Ler direto

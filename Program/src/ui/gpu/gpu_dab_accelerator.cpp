@@ -169,6 +169,12 @@ void GpuDabAccelerator::PrepareResident(const Layer* layer) noexcept { state_->r
 
 bool GpuDabAccelerator::IsResident() const noexcept { return state_->session.IsResident(); }
 
+size_t GpuDabAccelerator::TilesAway() const noexcept { return state_->session.TilesAway(); }
+
+bool GpuDabAccelerator::IsTileHome(int32_t tx, int32_t ty) const noexcept { return state_->session.IsTileHome(tx, ty); }
+
+size_t GpuDabAccelerator::LandStep() { return state_->session.LandStep(); }
+
 void GpuDabAccelerator::PaintResidentOver(QPainter& painter, const Canvas& canvas, const ViewState& view,
                                           QSize logical_size, const QRect& screen_rect) {
     State& s = *state_;
@@ -219,6 +225,9 @@ void GpuDabAccelerator::EndStroke() {}
 bool GpuDabAccelerator::DefersTileWriteback() const noexcept { return false; }
 void GpuDabAccelerator::PrepareResident(const Layer*) noexcept {}
 bool GpuDabAccelerator::IsResident() const noexcept { return false; }
+size_t GpuDabAccelerator::TilesAway() const noexcept { return 0; }
+bool GpuDabAccelerator::IsTileHome(int32_t, int32_t) const noexcept { return true; }
+size_t GpuDabAccelerator::LandStep() { return 0; }
 void GpuDabAccelerator::PaintResidentOver(QPainter&, const Canvas&, const ViewState&, QSize, const QRect&) {}
 void GpuDabAccelerator::PaintResidentOnSurface(const Gpu::SurfaceTarget&, const Canvas&, const ViewState&, QSize,
                                                double, const QRect&) {}

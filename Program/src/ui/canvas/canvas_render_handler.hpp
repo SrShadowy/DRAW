@@ -2,6 +2,8 @@
 
 #include "../../core/base/types.hpp"
 #include <QRect>
+#include <cstddef>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -12,6 +14,7 @@ class QWidget;
 namespace Draw {
 
 class CanvasWidget;
+class GpuDabAccelerator;
 
 // Desenho do quadro do CanvasWidget: conteúdo do documento (fundo + papel +
 // ladrilhos), gestão do cache de ladrilhos compostos e sobreposições transitórias.
@@ -26,6 +29,10 @@ public:
     static void Paint(CanvasWidget& widget, QPaintEvent* event, QWidget& device);
 
     static void FlushPendingDirtyTiles(CanvasWidget& widget);
+    // Camada residente, depois do último carimbo: recompõe até `limit` ladrilhos cujos pixels já
+    // voltaram, em vez de todos juntos quando o traço fecha. Com contorno de pasta (o vizinho também
+    // muda) não faz nada: fica para o fechamento. Devolve quantos recompôs.
+    static size_t RecomposeLanded(CanvasWidget& widget, const GpuDabAccelerator& accelerator, size_t limit);
     static void UpdateOffscreenVisibleTiles(CanvasWidget& widget);
     // `dirty_rects` (opcional, mesmo índice): recompõe só esse trecho de cada ladrilho.
     static void UpdateCompositeTiles(CanvasWidget& widget,
@@ -39,6 +46,7 @@ public:
     static void RecompositeAppearance(CanvasWidget& widget);
 
 private:
+    static void RecomposeEntries(CanvasWidget& widget, const std::map<std::pair<int32_t, int32_t>, RectI>& entries);
     // Mantém o cache coerente e devolve true quando ele foi reconstruído por
     // inteiro (a tela precisa ser repintada toda).
     static bool EnsureViewportCache(CanvasWidget& widget);

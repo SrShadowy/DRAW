@@ -29,6 +29,7 @@ private:
 
 void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
     is_in_stroke_ = true;
+    path_finished_ = false;
     stroke_start_time_ = std::chrono::steady_clock::now();
     stroke_paint_ms_ = 0;
     const PaintClock paint_clock(stroke_paint_ms_);
@@ -122,15 +123,14 @@ bool BrushEngine::StepCatchUp(Canvas& canvas) {
     return false;
 }
 
-void BrushEngine::EndStroke(Canvas& canvas) {
-    if (!is_in_stroke_) {
-        return;
-    }
-    const PaintClock paint_clock(stroke_paint_ms_);
-
+void BrushEngine::FinishStrokePath(Canvas& canvas) {
     last_dirty_rect_ = RectI();
     last_dirty_tiles_.clear();
     last_dirty_tile_rects_.clear();
+    if (!is_in_stroke_ || path_finished_) {
+        return;
+    }
+    path_finished_ = true;
 
     while (stabilizer_.HasPendingDistance()) {
         const StrokePoint flushed = stabilizer_.FlushStep();
@@ -143,6 +143,14 @@ void BrushEngine::EndStroke(Canvas& canvas) {
     interpolator_.Finish([this, &canvas](const StrokePoint& dab) {
         StampDab(canvas, dab);
     });
+}
+
+void BrushEngine::EndStroke(Canvas& canvas) {
+    if (!is_in_stroke_) {
+        return;
+    }
+    const PaintClock paint_clock(stroke_paint_ms_);
+    FinishStrokePath(canvas);
     FlushAcceleratedPixels();   // antes de podar e de fechar o traço: os ladrilhos têm de estar em dia
 
     const auto elapsed_ms = std::chrono::duration<double, std::milli>(

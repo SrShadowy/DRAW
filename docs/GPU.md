@@ -37,7 +37,7 @@ texturas com o nosso. Não há Vulkan nem `QGraphicsScene`.
 | **Vista pela placa** | `ui/canvas/canvas_gpu_view.{hpp,cpp}`, `canvas_gpu_state.{hpp,cpp}`, `gpu_tile_textures.{hpp,cpp}` |
 | **Canvas como superfície da placa (F64b)** | `ui/canvas/canvas_gpu_surface.{hpp,cpp}` (as duas filhas), `canvas_surface_painter.cpp` (o que vai em cada uma), `ui/gpu/gpu_surface_target.hpp`; preparo antes do `QApplication` em `ui/gpu/gpu_surface_setup.{hpp,cpp}` |
 | **Sessão de camada (comum às ferramentas)** | `ui/gpu/gpu_layer_session.{hpp,cpp}` |
-| **Volta dos pixels aos ladrilhos** | `ui/gpu/gpu_tile_readback.{hpp,cpp}` |
+| **Volta dos pixels aos ladrilhos** | `ui/gpu/gpu_tile_readback.{hpp,cpp}` (tudo, esperando); `gpu_tile_landing.{hpp,cpp}` (em blocos, sem esperar); ao soltar, `ui/canvas/canvas_stroke_landing.{hpp,cpp}` |
 | **Seleção como máscara na placa** | `ui/gpu/gpu_selection_mask.{hpp,cpp}` |
 | **Camada residente (tela durante o traço)** | `ui/gpu/gpu_stroke_view.{hpp,cpp}`, `gpu_stroke_view_state.hpp`, `gpu_stroke_view_paint.cpp`, `gpu_stack_tiles.{hpp,cpp}`, `gpu_composed_tile.{hpp,cpp}`, `gpu_stroke_shaders.hpp`, `gpu_stack_shader.hpp`; `render/layer_sandwich.{hpp,cpp}` |
 | **Carimbo (famílias e shaders)** | `ui/gpu/gpu_dab_accelerator.{hpp,cpp}`, `gpu_dab_stamp.cpp` (a absorção e o depósito de um carimbo), `gpu_dab_state.{hpp,cpp}`, `gpu_dab_paint.cpp`, `gpu_dab_tip_mix.cpp`, `gpu_dab_idle.cpp`; shaders abaixo |
@@ -193,7 +193,11 @@ traço:
   os ladrilhos sujos durante o traço (`CanvasRenderHandler::FlushPendingDirtyTiles`); quem for ler
   ladrilhos no meio do traço chama `BrushEngine::FlushAcceleratedPixels()` antes. O motor também não pergunta à
   memória se um ladrilho já riscado está vazio (`tiles_behind` em `CollectDabTileWorkItems`).
-- Ao soltar, `EndStroke` faz `Flush()` e devolve tudo aos ladrilhos; a tela é recomposta.
+- Os ladrilhos voltam sem ninguém esperar a placa (`Gpu::TileLanding`): durante o traço, os que o pincel deixou
+  para trás; ao soltar, o resto, em passos, com o traço ainda aberto no motor (`CanvasStrokeLanding`). Só então
+  `EndStroke` fecha. Traço pequeno fecha no próprio soltar, com `Flush()` (`done.md` §3.29).
+- Durante o pouso `IsInStroke()` é verdadeiro, mas a caneta já soltou: código que pergunta pela mão usa
+  `CanvasStrokeHandler::PenInStroke`; quem vai mexer no documento chama `SettlePendingStroke`.
 - Entre traços a textura da camada fica, e `LayerSession` guarda (dividido) o ladrilho que cada pedaço dela
   representa: no traço seguinte só vai de novo o que mudou (`done.md` §3.24).
 

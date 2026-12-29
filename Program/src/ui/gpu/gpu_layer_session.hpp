@@ -4,6 +4,7 @@
 #include "gpu_handles.hpp"
 #include "gpu_status.hpp"
 #include "gpu_surface_target.hpp"
+#include "gpu_tile_landing.hpp"
 #include "gpu_tile_readback.hpp"
 #include "../../core/canvas/view_state.hpp"
 #include "../../core/tiles/sparse_grid.hpp"
@@ -51,6 +52,8 @@ struct TileRegion {
     int32_t y0 = 0;
     int32_t x1 = 0;
     int32_t y1 = 0;
+    uint32_t stamp = 0;    // o último carimbo que encostou aqui (LayerSession::MarkAhead)
+    bool landed = false;   // os pixels já voltaram: a placa e o ladrilho estão iguais
 };
 
 // A memória de vídeo tem um teto único no contexto da placa (`Gpu::Context::MemoryBudgetBytes`):
@@ -131,6 +134,15 @@ public:
     // A placa pintou `region`: os ladrilhos dela estão atrasados até o próximo Flush.
     void MarkAhead(const TileRegion& region);
     [[nodiscard]] bool HasPending() const noexcept { return !pending_.Empty(); }
+    // Fim de um carimbo na camada residente: aproveita para trazer, sem esperar, o que o pincel já
+    // deixou para trás. Fora do modo residente não faz nada (os ladrilhos voltam a cada passo).
+    void StampDone();
+    // Depois do último carimbo: um passo da volta sem espera. Devolve quantos ladrilhos ainda faltam.
+    size_t LandStep();
+    // Quantos ladrilhos ainda não têm os pixels da placa.
+    [[nodiscard]] size_t TilesAway() const noexcept;
+    // Os pixels deste ladrilho já estão na memória?
+    [[nodiscard]] bool IsTileHome(int32_t tx, int32_t ty) const noexcept;
     // Traz de volta tudo que está à frente e grava nos ladrilhos.
     void Flush();
 
@@ -176,6 +188,8 @@ private:
     Box pending_;                                          // o que a placa pintou e os ladrilhos ainda não têm
     std::unordered_map<uint64_t, TileRegion> ahead_;
     TileReadback readback_;
+    TileLanding landing_;
+    uint32_t stamp_ = 0;                                   // carimbos desta operação
     std::vector<const TileRegion*> copy_list_;             // os ladrilhos de uma volta, para a leitura
     bool resident_ = false;
     std::unique_ptr<GpuStrokeView> stroke_view_;

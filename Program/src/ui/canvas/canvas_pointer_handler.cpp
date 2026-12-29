@@ -2,6 +2,7 @@
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_brush_drag_handler.hpp"
 #include "canvas_stroke_handler.hpp"
+#include "canvas_stroke_landing.hpp"
 #include "canvas_tool_dispatcher.hpp"
 #include "canvas_widget.hpp"
 #include "canvas_navigation_handler.hpp"
@@ -51,7 +52,7 @@ void CanvasPointerHandler::UpdatePointerCursorAndEmit(
     bool update_cursor_preview) {
     w.cursor_canvas_pos_ = ev.canvas_pos;
     CanvasEyedropperHandler::PointerAt(w, QPointF(ev.screen_pos.x, ev.screen_pos.y));
-    if (update_cursor_preview && !w.brush_engine_.IsInStroke()) {
+    if (update_cursor_preview && !CanvasStrokeHandler::PenInStroke(w)) {
         w.UpdateCursorAt(ev.screen_pt);
     }
     emit w.cursorMoved(
@@ -61,6 +62,7 @@ void CanvasPointerHandler::UpdatePointerCursorAndEmit(
 }
 
 void CanvasPointerHandler::EndStrokeNow(CanvasWidget& w) {
+    CanvasStrokeLanding::FinishNow();
     if (w.canvas_ && CanvasStrokeHandler::StrokeOpen(w)) {
         // O tempo do último ponto: sem espera no fim do traço, a forma automática não entra.
         DispatchStrokeEnd(w, w.cursor_canvas_pos_, w.last_stroke_input_.timestamp);
@@ -74,10 +76,16 @@ void CanvasPointerHandler::EndStrokeNow(CanvasWidget& w) {
 
 void CanvasPointerHandler::DispatchStrokeEnd(CanvasWidget& w, Vec2 c_pos, double release_ms) {
     if (CanvasStrokeHandler::EndWorkerStroke(w, c_pos)) return;   // pincelada em segundo plano
-    if (!w.brush_engine_.IsInStroke()) return;
+    if (!CanvasStrokeHandler::PenInStroke(w)) return;
 
     w.is_mouse_drawing_ = false;
     w.catch_up_timer_.stop();
+    if (!CanvasStrokeLanding::Start(w, c_pos, release_ms)) {
+        CompleteStroke(w, c_pos, release_ms);
+    }
+}
+
+void CanvasPointerHandler::CompleteStroke(CanvasWidget& w, Vec2 c_pos, double release_ms) {
     CanvasStrokeHandler::EndEngineStroke(w);
     const bool mirrored = CanvasSymmetryHandler::EndStroke(w);   // F41e
     if (w.coop_stroke_layer_id_ >= 0 && w.coop_hooks_.stroke_end) {
@@ -185,7 +193,7 @@ void CanvasPointerHandler::ProcessPointerMove(CanvasWidget& w, const CanvasPoint
         return;
     }
 
-    if (CanvasStrokeHandler::StrokeOpen(w)) {
+    if (CanvasStrokeHandler::StrokeOpen(w) && !CanvasStrokeLanding::Active(w)) {
         if (is_active_drag) {
             if (!w.catch_up_timer_.isActive()) {
                 w.catch_up_timer_.start(kCatchUpIntervalMs);

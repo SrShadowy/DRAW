@@ -41,6 +41,9 @@ public:
     // traço). Para quando o documento vai ser trocado por baixo (Draw Coop, F35).
     static void EndStrokeNow(CanvasWidget& w);
 
+    // Fecha o traço cujo último carimbo já foi dado: motor, sala, histórico, forma automática e avisos.
+    static void CompleteStroke(CanvasWidget& w, Vec2 c_pos, double release_ms);
+
 private:
     static void UpdatePointerCursorAndEmit(
         CanvasWidget& w,

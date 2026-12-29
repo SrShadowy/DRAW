@@ -53,6 +53,8 @@ draw_suite_test(test_suite_ui GpuDevices test_gpu_devices.cpp)
 draw_suite_test(test_suite_ui GpuDab test_gpu_dab.cpp)
 # docs/GPU.md §3.1: a tela durante o traço com a camada riscada na placa, contra o processador.
 draw_suite_test(test_suite_ui GpuResidentUi test_gpu_resident_ui.cpp)
+# F64: soltar um traço gigante devolve os pixels da placa em passos, com a janela livre.
+draw_suite_test(test_suite_ui GpuStrokeLanding test_stroke_landing.cpp)
 # F64b: o canvas como superfície da placa (pede os contextos divididos antes do QApplication).
 draw_suite_test(test_suite_ui GpuSurface test_gpu_surface.cpp)
 

@@ -69,6 +69,7 @@ class CanvasWidget : public QWidget {
     friend class CanvasDropHandler;
     friend class CanvasNavigationHandler;
     friend class CanvasStrokeHandler;
+    friend class CanvasStrokeLanding;
     friend class CanvasRenderHandler;
     friend class KeymapManager;
     friend class CanvasLineworkHandler;

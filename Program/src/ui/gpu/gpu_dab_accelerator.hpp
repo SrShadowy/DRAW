@@ -51,6 +51,11 @@ public:
     void PrepareResident(const Layer* layer) noexcept;
     // O traço em andamento está residente?
     [[nodiscard]] bool IsResident() const noexcept;
+    // A volta dos pixels sem parar a janela, depois do último carimbo do traço residente
+    // (CanvasStrokeLanding). LandStep dá um passo e devolve quantos ladrilhos ainda faltam.
+    [[nodiscard]] size_t TilesAway() const noexcept;
+    [[nodiscard]] bool IsTileHome(int32_t tx, int32_t ty) const noexcept;
+    size_t LandStep();
     // Cria o contexto e compila os programas da placa agora, em vez de no 1º traço (o driver leva
     // centenas de ms na primeira vez). Repetir não custa nada.
     void WarmUp();

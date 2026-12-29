@@ -2833,6 +2833,49 @@ Três quedas em Windows com NVIDIA (RTX 5060 e RTX 2060 SUPER), sempre em folha 
 - **Limites:** um passo que peça mais de 256 MB de uma vez ainda pode derrubar; o OpenMP encerra o programa se o
   sistema recusar uma thread dele. No Windows real nada disto foi conferido.
 
+### 3.29 Travada ao soltar a caneta (2026-12-28)
+
+**Relato (Windows, RTX 2060 SUPER):** riscando vai bem; ao soltar, uma travadinha. Um log de outra máquina
+(RTX 5060, folha 9999², pincel de 5000 px) mostra 46 a 384 ms "ao soltar". Causa: com a camada residente, todos
+os ladrilhos riscados (até ~400 MB) voltavam da placa dentro do evento de soltar, e depois eram recompostos e
+reenviados à vista de uma vez.
+
+- **Durante o traço** (`Gpu::TileLanding`): a cada carimbo, os ladrilhos em que o pincel não encosta há 4
+  carimbos voltam em blocos de 16 MB, com marca na fila da placa; ninguém espera por ela. Riscar de novo um
+  ladrilho já encomendado descarta só aquela volta.
+- **Ao soltar** (`CanvasStrokeLanding`, "pouso"): com 64 ladrilhos ou mais por trazer (ou 256 por recompor), o
+  último carimbo é dado na hora e o resto volta em passos por um relógio de 2 ms; cada passo recompõe até 48
+  ladrilhos. O traço fecha (`CompleteStroke`) quando tudo chegou. Traço menor fecha no próprio soltar, como antes.
+- **Quem age antes do fim** (aperto, tecla, roda, fechar, desfazer, salvar, qualquer transação) termina o pouso
+  na hora, esperando o que faltar. O salvamento automático já esperava (`StrokeBusy`).
+
+Medido com `stroke_window_probe 9999 <eventos> placa repete` (RX 9070 XT, `offscreen`, uma rodada antes e uma
+depois; "parada" = maior espera seguida da janela depois de soltar; antes era o soltar inteiro):
+
+| Pincel, zoom, eventos | parada antes | parada depois | evento antes → depois |
+|---|---|---|---|
+| 5000 px, 10%, 12 | 54,6 ms | 11,3 ms | 21,3 → 22,4 ms |
+| 5000 px, 100%, 12 | 29,2 ms | 5,1 ms | 11,3 → 12,6 ms |
+| 5000 px, 10%, 60 | 66,4 ms | 5,8 ms | 5,3 → 5,4 ms |
+| 1500 px, 10%, 60 | 28,3 ms | 4,4 ms | 3,4 → 3,5 ms |
+
+O traço de 5000 px com 12 eventos leva ~120 ms para fechar depois de soltar (antes, ~55 ms parado): começar
+outro dentro desse tempo ainda espera o que faltar.
+
+No Wine 11.23, a mesma sonda compilada para Windows (Release, plataforma `windows`, RX 9070 XT, tela 1920×1080 num
+compositor virtual, versões alternadas, duas rodadas de cada):
+
+| Pincel, zoom, eventos | parada antes | parada depois | evento antes → depois |
+|---|---|---|---|
+| 5000 px, 10%, 12 | 49,6 e 50,7 ms | 12,8 e 11,9 ms | 22,7 e 23,1 → 23,9 e 23,1 ms |
+| 5000 px, 10%, 60 | 62,8 e 54,7 ms | 9,0 e 9,7 ms | 6,3 e 6,1 → 6,2 e 6,6 ms |
+| 5000 px, 100%, 12 | 25,6 e 25,3 ms | 3,9 e 3,6 ms | 14,9 e 15,7 → 16,0 e 15,4 ms |
+| 1500 px, 10%, 60 | 28,0 e 24,8 ms | 9,2 e 9,7 ms | 4,0 e 4,0 → 4,0 e 4,2 ms |
+
+O Wine usa o driver do Linux (Mesa): mede o DRAW compilado para Windows, não o driver da NVIDIA. **Falta medir em
+Windows de verdade e em NVIDIA.** Prova: `GpuStrokeLanding`
+(documento idêntico ao de quem devolve a cada passo; desfazer, outra transação e outro traço logo ao soltar).
+
 ### P0 — Extrair `GpuContext` comum
 
 Criar `Program/src/ui/gpu/gpu_context.{hpp,cpp}`. Mover para lá: criação do contexto 3.3, surface,

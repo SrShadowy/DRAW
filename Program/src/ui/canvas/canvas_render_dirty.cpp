@@ -2,6 +2,7 @@
 #include "canvas_widget.hpp"
 #include "canvas_overlay_renderer.hpp"
 #include "canvas_stroke_handler.hpp"
+#include "../gpu/gpu_dab_accelerator.hpp"
 #include "../../core/layers/layer_tree.hpp"
 #include "../../render/group_outline.hpp"
 #include <vector>
@@ -32,6 +33,29 @@ void CanvasRenderHandler::FlushPendingDirtyTiles(CanvasWidget& w) {
         w.update(w.MapCanvasRectToScreen(grown));
     }
 
+    RecomposeEntries(w, w.pending_dirty_tiles_.Entries());
+    w.pending_dirty_tiles_.Clear();
+}
+
+size_t CanvasRenderHandler::RecomposeLanded(CanvasWidget& w, const GpuDabAccelerator& accelerator, size_t limit) {
+    if (!w.canvas_ || CanvasOutlineReachPx(*w.canvas_) > 0) {
+        return 0;
+    }
+    const std::map<std::pair<int32_t, int32_t>, RectI> landed = w.pending_dirty_tiles_.Take(
+        limit, [&accelerator](int32_t tx, int32_t ty) { return accelerator.IsTileHome(tx, ty); });
+    RecomposeEntries(w, landed);
+    // A imagem na tela não muda; o quadro serve para a vista pela placa receber estes ladrilhos.
+    QRegion region;
+    for (const auto& [tile, rect] : landed) {
+        const auto [tx, ty] = tile;
+        region += w.MapCanvasRectToScreen(RectI(tx * Tile::SIZE, ty * Tile::SIZE, (tx + 1) * Tile::SIZE, (ty + 1) * Tile::SIZE));
+    }
+    w.update(region.boundingRect());
+    return landed.size();
+}
+
+void CanvasRenderHandler::RecomposeEntries(CanvasWidget& w,
+                                           const std::map<std::pair<int32_t, int32_t>, RectI>& entries) {
     int32_t tx_min = 0;
     int32_t tx_max = 0;
     int32_t ty_min = 0;
@@ -41,10 +65,10 @@ void CanvasRenderHandler::FlushPendingDirtyTiles(CanvasWidget& w) {
 
     std::vector<std::pair<int32_t, int32_t>> visible_dirty;
     std::vector<RectI> visible_rects;
-    visible_dirty.reserve(w.pending_dirty_tiles_.Entries().size());
-    visible_rects.reserve(w.pending_dirty_tiles_.Entries().size());
+    visible_dirty.reserve(entries.size());
+    visible_rects.reserve(entries.size());
 
-    for (const auto& [tile, dirty_rect] : w.pending_dirty_tiles_.Entries()) {
+    for (const auto& [tile, dirty_rect] : entries) {
         const auto [tx, ty] = tile;
         if (tx >= tx_min && tx <= tx_max && ty >= ty_min && ty <= ty_max) {
             visible_dirty.push_back({tx, ty});
@@ -55,8 +79,6 @@ void CanvasRenderHandler::FlushPendingDirtyTiles(CanvasWidget& w) {
             w.offscreen_dirty_tiles_.insert({tx, ty});
         }
     }
-    w.pending_dirty_tiles_.Clear();
-
     if (!visible_dirty.empty()) {
         UpdateCompositeTiles(w, visible_dirty, &visible_rects);
     }

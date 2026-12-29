@@ -210,6 +210,7 @@ void GpuDabAccelerator::Stamp(const DabContext& ctx, const std::vector<TileWorkI
         s.session.MarkAhead(Gpu::TileRegion{item.tile, item.tx, item.ty, item.start_x, item.start_y, item.end_x,
                                             item.end_y});
     }
+    s.session.StampDone();
 }
 
 #else // sem OpenGL neste Qt: nenhum traço é aceito

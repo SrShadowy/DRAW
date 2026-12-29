@@ -14,13 +14,15 @@ namespace {
 int32_t RegionWidth(const TileRegion& region) noexcept { return region.x1 - region.x0 + 1; }
 int32_t RegionHeight(const TileRegion& region) noexcept { return region.y1 - region.y0 + 1; }
 
-size_t RegionBytes(const TileRegion& region) noexcept {
-    return static_cast<size_t>(RegionWidth(region)) * RegionHeight(region) * kBytesPerPixel;
-}
-
 Color32* FirstPixel(const TileRegion& region) noexcept {
     return region.tile->Data() + static_cast<size_t>(region.y0 - region.ty * Tile::SIZE) * Tile::SIZE +
            (region.x0 - region.tx * Tile::SIZE);
+}
+
+} // namespace
+
+size_t RegionBytes(const TileRegion& region) noexcept {
+    return static_cast<size_t>(RegionWidth(region)) * RegionHeight(region) * kBytesPerPixel;
 }
 
 void CopyToTile(const TileRegion& region, const uint8_t* from) noexcept {
@@ -32,8 +34,6 @@ void CopyToTile(const TileRegion& region, const uint8_t* from) noexcept {
         to += Tile::SIZE;
     }
 }
-
-} // namespace
 
 size_t TileReadback::Read(QOpenGLExtraFunctions* gl, const std::vector<const TileRegion*>& regions) {
     gl_ = gl;

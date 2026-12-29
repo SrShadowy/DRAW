@@ -164,6 +164,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_widget_commands.cpp
     canvas/canvas_widget_coop.cpp
     canvas/canvas_stroke_handler.cpp
+    canvas/canvas_stroke_landing.cpp
     canvas/canvas_stroke_present.cpp
     canvas/canvas_stroke_queue.cpp
     canvas/canvas_stroke_worker.cpp
@@ -183,6 +184,7 @@ target_sources(draw_ui PRIVATE
     gpu/gpu_context.cpp
     gpu/gpu_devices.cpp
     gpu/gpu_layer_session.cpp
+    gpu/gpu_tile_landing.cpp
     gpu/gpu_tile_readback.cpp
     gpu/gpu_work_queue.cpp
     gpu/gpu_selection_mask.cpp

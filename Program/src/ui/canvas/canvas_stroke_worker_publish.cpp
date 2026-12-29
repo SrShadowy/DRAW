@@ -2,6 +2,7 @@
 // documento e para a tela. Separado de canvas_stroke_worker.cpp (teto G5).
 #include "canvas_busy_overlay.hpp"
 #include "canvas_stroke_handler.hpp"
+#include "canvas_stroke_landing.hpp"
 #include "canvas_stroke_queue.hpp"
 #include "canvas_stroke_worker.hpp"
 #include "canvas_widget.hpp"
@@ -176,6 +177,7 @@ void CanvasStrokeHandler::SettleWorkerJob(CanvasWidget& w, CanvasStrokeJob& job)
 }
 
 void CanvasStrokeHandler::SettlePendingStroke(CanvasWidget& w) {
+    CanvasStrokeLanding::FinishNow();
     CanvasStrokeQueue::Flush(w);
     CanvasStrokeJob* job = CanvasStrokeJob::Find(w);
     if (job && job->ConcernsShownDocument()) {
@@ -184,6 +186,7 @@ void CanvasStrokeHandler::SettlePendingStroke(CanvasWidget& w) {
 }
 
 void CanvasStrokeHandler::SettleAllStrokes(CanvasWidget& w) {
+    CanvasStrokeLanding::FinishNow();
     CanvasStrokeQueue::Flush(w);
     if (CanvasStrokeJob* job = CanvasStrokeJob::Find(w)) {
         SettleWorkerJob(w, *job);
@@ -191,11 +194,13 @@ void CanvasStrokeHandler::SettleAllStrokes(CanvasWidget& w) {
 }
 
 void CanvasStrokeHandler::ReleaseOpenStroke(CanvasWidget& w) {
+    CanvasStrokeLanding::FinishNow();
     CanvasStrokeQueue::Flush(w);
     EndWorkerStroke(w, w.cursor_canvas_pos_);
 }
 
 void CanvasStrokeHandler::SettleStrokesOn(Canvas& canvas) {
+    CanvasStrokeLanding::FinishOn(canvas);
     for (CanvasStrokeJob* job : CanvasStrokeJob::All()) {
         if (job->document.get() == &canvas) {
             SettleWorkerJob(job->Widget(), *job);

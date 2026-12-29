@@ -62,6 +62,10 @@ public:
     // Traço pesado (canvas_stroke_present.cpp). Fim do traço no motor principal, com a tela
     // acompanhando os carimbos que o fim ainda solta.
     static void EndEngineStroke(CanvasWidget& widget);
+    // Só os carimbos que o fim ainda solta, com o traço aberto (CanvasStrokeLanding).
+    static void FinishEnginePath(CanvasWidget& widget);
+    // A caneta está no meio de um traço no motor do canvas: aberto e ainda não solto.
+    [[nodiscard]] static bool PenInStroke(const CanvasWidget& widget);
     // Se o que `engine` já pintou espera há mais de kStrokePresentIntervalMs, repinta agora.
     static void PresentStampedIfOverdue(CanvasWidget& widget, const BrushEngine& engine);
     // Onde o anel do cursor é desenhado agora, em pixels de tela.

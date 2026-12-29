@@ -1,5 +1,6 @@
 #include "canvas_stroke_present.hpp"
 #include "canvas_stroke_handler.hpp"
+#include "canvas_stroke_landing.hpp"
 #include "canvas_widget.hpp"
 #include "../common/window_system_flush.hpp"
 #include <chrono>
@@ -36,6 +37,17 @@ StrokePresentScope::~StrokePresentScope() {
 void CanvasStrokeHandler::EndEngineStroke(CanvasWidget& w) {
     const StrokePresentScope present(w, w.brush_engine_);
     w.brush_engine_.EndStroke(*w.canvas_);
+}
+
+void CanvasStrokeHandler::FinishEnginePath(CanvasWidget& w) {
+    const StrokePresentScope present(w, w.brush_engine_);
+    w.brush_engine_.FinishStrokePath(*w.canvas_);
+    w.pending_dirty_tiles_.MarkRects(w.brush_engine_.LastDirtyTiles(), w.brush_engine_.LastDirtyTileRects());
+    w.update(MapCanvasRectToScreen(w, w.brush_engine_.LastDirtyRect()));
+}
+
+bool CanvasStrokeHandler::PenInStroke(const CanvasWidget& w) {
+    return w.brush_engine_.IsInStroke() && !CanvasStrokeLanding::Active(w);
 }
 
 QRect CanvasStrokeHandler::CursorRingScreenRectNow(const CanvasWidget& w) {

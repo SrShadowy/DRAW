@@ -15,7 +15,7 @@ Já está programado; falta alguém usar e dizer se está bom. O que já foi tes
 - [ ] Cursor que demora a aparecer ao trocar de painel (F45, causa não confirmada acredito ser o windows ink)
 - [ ] Pressão com o Windows Ink desligado (WinTab, F59)
 - [ ] Botões da caneta Huion H430P (F48)
-- [ ] Óleo Real gigante com placa NVIDIA: pedir um log novo (F64)
+- [ ] Óleo Real gigante com placa NVIDIA: soltar a caneta sem travadinha, e pedir um log novo (F64)
 - [ ] Convidado que cai enquanto recebe o canvas: ver se sai da sala logo ou só depois de 2 minutos (F44)
 
 **No Linux com placa NVIDIA**
