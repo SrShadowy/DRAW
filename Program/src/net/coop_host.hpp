@@ -136,6 +136,8 @@ public:
 signals:
     // O servidor abriu a sala, ou ela voltou depois de uma queda. O ID pode ter mudado.
     void inviteReady(const QString& room_id);
+    // O servidor de salas caiu: quem já entrou continua, e a volta chega por inviteReady.
+    void roomServerLost();
 
 private:
     enum class Stage { AwaitHello, AwaitAuth, AwaitJoin, AwaitReady, Ready };

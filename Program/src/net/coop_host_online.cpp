@@ -20,6 +20,7 @@ bool CoopHost::OpenListener(QString& error) {
         connect(online.get(), &RoomListener::Interrupted, this, [this]() {
             emit networkNotice(NetworkNoticeKind::Unstable,
                                NetText::tr("O servidor de salas caiu. Quem já entrou continua; tentando voltar..."), -1);
+            emit roomServerLost();
         });
         // Adiado: EndRoom não pode mexer no RoomListener que ainda está emitindo.
         connect(online.get(), &RoomListener::Failed, this, &CoopHost::OnOnlineRoomFailed, Qt::QueuedConnection);

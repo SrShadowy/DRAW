@@ -9,6 +9,8 @@
 #include "src/net/coop_session.hpp"
 #include "src/ui/brush/brush_editor_dialog.hpp"
 #include "src/ui/common/ui_text.hpp"
+#include "src/ui/coop/coop_invite_dialog.hpp"
+#include "src/ui/coop/coop_room_panel.hpp"
 #include "src/ui/coop/coop_rooms_dialog.hpp"
 #include "../src/ui/coop/coop_server_dialog.hpp"
 #include "../src/net/coop_room_server.hpp"
@@ -257,8 +259,14 @@ void TestDialogs() {
     dialogs.push_back(std::make_unique<NewCanvasDialog>());
     dialogs.push_back(std::make_unique<LogViewerDialog>());
     dialogs.push_back(std::make_unique<SelectionMorphDialog>(true));
-    dialogs.push_back(std::make_unique<CoopRoomsDialog>(CoopRoomsDialog::Page::Online, "Ana", QString(), QString()));
+    dialogs.push_back(std::make_unique<CoopRoomsDialog>(CoopRoomsDialog::Page::Home, "Ana", QString(), QString()));
     dialogs.push_back(std::make_unique<CoopServerDialog>(Coop::RoomServerUrl()));
+    CoopInvitation invitation;
+    invitation.room_id = "KXPT7M2Q";
+    invitation.room_server = QUrl("https://rooms.example");
+    dialogs.push_back(std::make_unique<CoopInviteDialog>(invitation));
+    dialogs.push_back(std::make_unique<CoopInviteDialog>(CoopInvitation{}));
+    dialogs.push_back(std::make_unique<CoopRoomPanel>());
     dialogs.push_back(std::make_unique<reference_window>());
     for (const auto& dialog : dialogs) {
         assert(!ShowsPortuguese(*dialog));

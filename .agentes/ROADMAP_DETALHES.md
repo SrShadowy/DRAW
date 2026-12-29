@@ -880,9 +880,21 @@ contrato (`docs/CONTRATO.md`) e as etapas S5 e S6, que são estas.
 - `RoomListener` mantém o controle da sala, atende quem bate e, se o servidor cair, volta com a chave de
   dono e o mesmo convite. `PeerKey` é o `visitor` do contrato: senha errada conta por pessoa.
 - Fechar a sala no servidor derruba os canais na hora, então o "close" sai 1 s depois do aviso.
-- A janela é uma só (`forms/coop_rooms_dialog.ui`): salas online, convite ou IP e criar. O convite e os
-  endereços usam `forms/coop_invite_dialog.ui`.
-- O servidor é escolha da pessoa (`forms/coop_server_dialog.ui`, guardado no `settings.bin`). Fora do
+- As telas (2026-12-29; formulários `forms/coop_*.ui`, cores em `theme/project/coop_theme`), sem "IP",
+  "porta" ou "anfitrião" nos textos principais:
+  - **Desenhar junto** (`coop_rooms_dialog`): um campo aceita convite ou endereço e diz o que entendeu;
+    embaixo, as salas abertas, com a situação por extenso e a senha na própria linha. "Criar uma sala"
+    é a segunda página: quem tiver o convite, qualquer pessoa ou quem está na rede (exige senha).
+  - **Convite pronto** (`coop_invite_dialog`): não trava o DRAW e mostra quem já entrou.
+  - **Sala** (`coop_room_panel`, painel `DockRoom`): conexão boa, lenta ou reconectando, pessoas,
+    convite e sair; os milissegundos ficam em "Detalhes da conexão". Abre ao entrar e fecha ao sair. O
+    rodapé resume, e o clique nele traz o painel. Quem entrou também copia o convite.
+- O servidor é escolha da pessoa (`coop_server_dialog`; o que está em uso fica no `settings.bin`). Os
+  outros ficam em `coop_servers.json`, na pasta de dados: `{"version":1,"servers":[{"name","address"}]}`,
+  até 50. É o mesmo formato de "Abrir uma lista". O do DRAW não entra no arquivo; estragado, vira
+  `coop_servers.json.estragado` e a lista recomeça com o que está em uso. Importar nunca troca o servidor
+  em uso. A situação (Rápido, Bom, Lento, Acordando, Não responde) vem do `GET /health`, só com a janela
+  aberta (`net/coop_room_probe`). Fora do
   padrão, o convite leva o servidor junto (`KXPT-7M2Q@salas.exemplo.com`); sem nada, vale o padrão de
   fábrica (`kDefaultServer`, em `coop_room_server.cpp`).
 - `DRAW_ROOM_SERVER` troca o padrão. Com ela, `test_suite_net CoopOnlineRoom` roda a sessão completa

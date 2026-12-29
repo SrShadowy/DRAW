@@ -97,6 +97,7 @@ public:
     [[nodiscard]] Draw::HistoryPanelWidget* GetHistoryPanelWidget() const noexcept {
         return history_panel_widget_;
     }
+    [[nodiscard]] QDockWidget* RoomDock() const noexcept { return dock_room_; }
     // O sistema está encerrando a sessão (desligar, reiniciar, sair da conta): grava já uma cópia de
     // recuperação do que não foi salvo, sem perguntar nada.
     void SaveBeforeSessionEnds();
@@ -283,6 +284,7 @@ private:
     QDockWidget* dock_recent_colors_ = nullptr;
     QDockWidget* dock_layer_ = nullptr;
     QDockWidget* dock_history_ = nullptr;
+    QDockWidget* dock_room_ = nullptr;   // a sala do Draw Coop; o conteúdo é do CoopController
     std::array<QDockWidget*, Draw::kToolPanelPartCount> dock_brush_parts_{};
     QToolBar* tool_bar_ = nullptr;   // coluna de ícones das ferramentas (borda esquerda)
     QByteArray factory_dock_state_;   // arranjo de fábrica dos painéis (com as alturas do 1º show)

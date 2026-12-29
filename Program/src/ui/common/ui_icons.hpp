@@ -29,6 +29,10 @@ public:
     static QIcon Detach(int size = 16);
     static QIcon Close(int size = 16);
     static QIcon Triangle(Qt::ArrowType direction, int size = 12);
+    // Situação de uma sala, na cor do texto ao lado.
+    static QIcon Check(const QColor& color, int size = 16);
+    static QIcon Lock(const QColor& color, int size = 16);
+    static QIcon Blocked(const QColor& color, int size = 16);
 };
 
 } // namespace Draw

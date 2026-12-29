@@ -6,6 +6,7 @@
 #include "../../net/coop_session.hpp"
 #include "../document/history_panel_widget.hpp"
 #include "../layers/layer_panel_widget.hpp"
+#include "coop_room_panel.hpp"
 
 #include <QElapsedTimer>
 #include <QObject>
@@ -17,17 +18,19 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <vector>
 
 class StartMain;
 class QAction;
 class QActionGroup;
-class QLabel;
 class QMenu;
+class QToolButton;
 
 namespace Draw {
 
 class Canvas;
+class CoopInviteDialog;
 struct CoopHostRequest;
 struct CoopJoinRequest;
 
@@ -53,7 +56,17 @@ private:
     void JoinRoom(const CoopJoinRequest& request);
     void OnInviteReady(const QString& room_id);
     void ShareRoom();
-    [[nodiscard]] QString HostPlace() const;
+    // O que a janela mostra da sala (coop_controller_panel.cpp): painel, rodapé e janela do convite.
+    void BuildRoomPanel();
+    void OpenRoomDock();   // ao entrar numa sala
+    void ShowRoomDock();
+    void WatchLink(Coop::CoopSession* session);
+    void SetLink(CoopLink link);
+    [[nodiscard]] CoopLink ShownLink() const;
+    [[nodiscard]] std::vector<CoopPerson> PeopleInRoom() const;
+    void RefreshRoomPanel();
+    void RememberServer(bool online, const QUrl& server);
+    void ShowInvitation(const QString& room_id);
     void LeaveRoom();
     void FillParticipantsMenu();
     void AttachSession(Coop::CoopSession* session);
@@ -115,15 +128,26 @@ private:
     QAction* act_join_ = nullptr;
     QAction* act_leave_ = nullptr;
     QAction* act_addresses_ = nullptr;
-    QLabel* status_label_ = nullptr;
+    QToolButton* status_button_ = nullptr;
+    CoopRoomPanel* room_panel_ = nullptr;
+    QPointer<CoopInviteDialog> invite_dialog_;
+    bool opened_room_dock_ = false;   // fui eu que abri o painel, então fecho ao sair
 
     QPointer<Coop::CoopSession> session_;
     std::shared_ptr<Canvas> session_canvas_;
     std::map<uint16_t, Coop::PeerInfo> peers_;
     QString room_name_;
     uint16_t host_port_ = 0;
-    QUrl room_server_;   // onde abri a sala online
-    QString invite_;   // o convite da sala online que criei; vazio por IP ou enquanto o servidor não abre
+    bool online_room_ = false;
+    QUrl room_server_;        // onde está a sala online
+    QString server_name_;     // como a pessoa conhece esse servidor
+    bool room_has_password_ = false;
+    // O que se copia para chamar mais gente: o convite ou, para quem entrou pela rede, o endereço usado.
+    // Vazio no anfitrião pela rede (são vários endereços) e enquanto o servidor não abre a sala.
+    QString invite_;
+    CoopLink link_ = CoopLink::Opening;
+    bool server_lost_ = false;
+    std::set<uint16_t> away_peers_;   // caíram e estão tentando voltar
     bool joined_ = false;
     bool user_leaving_ = false;
     QElapsedTimer cursor_throttle_;

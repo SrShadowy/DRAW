@@ -256,9 +256,13 @@ void WindowLayoutBuilder::ApplySnapshot(StartMain& window, const LayoutSnapshot&
     }
 
     if (!s.qt_window_state.empty()) {
+        // O painel da sala acompanha a sala, não o layout: gravado aberto (o DRAW fechou no meio de
+        // uma), não volta vazio; numa troca de perfil durante a sala, continua à vista.
+        const bool room_panel_open = !window.dock_room_->isHidden();
         window.restoreState(QByteArray(
             reinterpret_cast<const char*>(s.qt_window_state.data()),
             static_cast<int>(s.qt_window_state.size())));
+        window.dock_room_->setVisible(room_panel_open);
     }
 
     // Larguras dos docks: quando ha estado do Qt (v2), restoreState() acima ja devolve a geometria

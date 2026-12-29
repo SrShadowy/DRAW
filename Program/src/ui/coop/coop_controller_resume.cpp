@@ -32,6 +32,12 @@ void CoopController::AttachResumeSession(Coop::CoopSession* session) {
 
 void CoopController::OnPeerLink(quint16 peer_id, bool online) {
     const QString nick = NickOf(peer_id);
+    if (online) {
+        away_peers_.erase(peer_id);
+    } else {
+        away_peers_.insert(peer_id);
+    }
+    RefreshRoomPanel();
     window_.statusBar()->showMessage(online ? nick + UiText::tr(" reconectou.") : nick + UiText::tr(" caiu, reconectando..."),
                                      kPeerLinkMessageMs);
     if (!online) {

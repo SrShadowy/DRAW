@@ -11,6 +11,7 @@
 #include "../src/ui/layers/layer_panel_widget.hpp"
 #include "canvas_pixel_hash.hpp"
 #include <QApplication>
+#include <QRadioButton>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QTabWidget>
@@ -65,31 +66,27 @@ QAction* FindAction(QMenuBar* bar, const QString& menu_title, const QString& tex
     return nullptr;
 }
 
-// Responde aos diálogos de criar/entrar na sala como um usuário, e fecha o de endereços.
+// Responde a janela "Desenhar junto" como um usuario: cria pela rede local ou entra pelo endereco.
 void AutoRespondModals(uint16_t port, const QString& nick) {
     auto* timer = new QTimer(qApp);
     QObject::connect(timer, &QTimer::timeout, [timer, port, nick]() {
-        QWidget* modal = QApplication::activeModalWidget();
-        if (auto* rooms = qobject_cast<CoopRoomsDialog*>(modal)) {
-            rooms->findChild<QLineEdit*>("editNick")->setText(nick);
-            const bool creating = rooms->WantsToCreate();
-            if (creating) {
-                rooms->findChild<QComboBox*>("comboWhere")->setCurrentIndex(1);   // por IP
-                rooms->findChild<QLineEdit*>("editCreatePassword")->setText(kPassword);
-                rooms->findChild<QSpinBox*>("spinPort")->setValue(port);
-            } else {
-                rooms->findChild<QTabWidget*>("tabs")->setCurrentIndex(static_cast<int>(CoopRoomsDialog::Page::Address));
-                rooms->findChild<QLineEdit*>("editAddress")->setText(QString("127.0.0.1:%1").arg(port));
-                rooms->findChild<QLineEdit*>("editJoinPassword")->setText(kPassword);
-                // Entrar nao abre outro dialogo: parar aqui, senao o temporizador responde os proximos.
-                timer->stop();
-                timer->deleteLater();
-            }
-            rooms->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
-        } else if (auto* other = qobject_cast<QDialog*>(modal)) {
-            other->reject();   // "Endereços da sala"
-            timer->stop();
-            timer->deleteLater();
+        auto* rooms = qobject_cast<CoopRoomsDialog*>(QApplication::activeModalWidget());
+        if (!rooms) {
+            return;
+        }
+        // Nenhuma outra janela para o programa: parar aqui, senao o temporizador responde a proxima.
+        timer->stop();
+        timer->deleteLater();
+        rooms->findChild<QLineEdit*>("editNick")->setText(nick);
+        if (rooms->WantsToCreate()) {
+            rooms->findChild<QRadioButton*>("radioLan")->setChecked(true);
+            rooms->findChild<QLineEdit*>("editCreatePassword")->setText(kPassword);
+            rooms->findChild<QSpinBox*>("spinPort")->setValue(port);
+            rooms->findChild<QPushButton*>("buttonConfirmCreate")->click();
+        } else {
+            rooms->findChild<QLineEdit*>("editAddress")->setText(QString("127.0.0.1:%1").arg(port));
+            rooms->findChild<QLineEdit*>("editJoinPassword")->setText(kPassword);
+            rooms->findChild<QPushButton*>("buttonJoin")->click();
         }
     });
     timer->start(kModalPollMs);
@@ -154,7 +151,7 @@ int main(int argc, char* argv[]) {
     create->trigger();
     assert(WaitUntil([&]() { return !create->isEnabled(); }));
     AutoRespondModals(port, "Bia");
-    FindAction(guest_window.menuBar(), "&Conexão", "&Entrar em sala...")->trigger();
+    FindAction(guest_window.menuBar(), "&Conexão", "&Desenhar junto...")->trigger();
     auto* guest_tabs = guest_window.findChild<QTabBar*>("DocTabBar");
     assert(WaitUntil([&]() {
         const auto doc = guest_window.ActiveCanvas();

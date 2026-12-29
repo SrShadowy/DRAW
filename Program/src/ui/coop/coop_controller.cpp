@@ -1,6 +1,7 @@
 #include "coop_controller.hpp"
 #include "../canvas/canvas_busy_overlay.hpp"
 #include "coop_dialogs.hpp"
+#include "coop_invite_dialog.hpp"
 #include "../document/document_controller.hpp"
 #include "../main_window/startmain.h"
 #include "../../core/base/logger.hpp"
@@ -10,13 +11,13 @@
 
 #include <QActionGroup>
 #include <QApplication>
-#include <QLabel>
+#include <QDockWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
-#include <QPixmap>
 #include <QStatusBar>
 #include <QTimer>
+#include <utility>
 
 namespace Draw {
 
@@ -26,12 +27,6 @@ constexpr qint64 kCursorSendIntervalMs = 33;   // ~30 Hz: fluido sem inundar a r
 constexpr int kStatusMessageMs = 8000;
 // Rajada de mudancas de camada (arrastar o slider de opacidade) vira um pedido so.
 constexpr int kLayerEditDebounceMs = 60;
-constexpr int kSwatchPx = 12;
-QIcon Swatch(uint32_t rgba) {
-    QPixmap pixmap(kSwatchPx, kSwatchPx);
-    pixmap.fill(CoopPeerQColor(rgba));
-    return QIcon(pixmap);
-}
 
 } // namespace
 
@@ -48,9 +43,7 @@ CoopController::CoopController(StartMain& window, QAction* insert_before)
     last_nick_ = Coop::IsValidNick(saved_nick.toStdString()) ? saved_nick : DefaultCoopNick();
     last_join_address_ = QString::fromStdString(saved.coop_last_address).trimmed();
     BuildMenu(insert_before);
-    status_label_ = new QLabel;
-    status_label_->hide();
-    window_.statusBar()->addPermanentWidget(status_label_);
+    BuildRoomPanel();
     if (CanvasWidget* canvas = window_.GetCanvasWidget()) {
         connect(canvas, &CanvasWidget::cursorMoved, this,
                 [this](int x, int y, float) { OnLocalCursor(x, y); });
@@ -79,8 +72,8 @@ CoopController::~CoopController() {
 
 void CoopController::BuildMenu(QAction* insert_before) {
     menu_ = new QMenu(tr("&Conexão"), window_.menuBar());
+    act_join_ = menu_->addAction(tr("&Desenhar junto..."));
     act_host_ = menu_->addAction(tr("&Criar sala..."));
-    act_join_ = menu_->addAction(tr("&Entrar em sala..."));
     menu_->addSeparator();
     participants_menu_ = menu_->addMenu(tr("&Participantes"));
     BuildModeMenu();
@@ -143,6 +136,8 @@ void CoopController::AttachSession(Coop::CoopSession* session) {
     last_rtt_ms_ = -1;
     last_sync_ms_ = -1;
     net_stalled_ = false;
+    WatchLink(session);
+    OpenRoomDock();
     connect(session, &Coop::CoopSession::peersChanged, this, &CoopController::OnPeersChanged);
     connect(session, &Coop::CoopSession::remoteCursor, this, &CoopController::OnRemoteCursor);
     connect(session, &Coop::CoopSession::remotePeerLeft, this, &CoopController::OnPeerLeft);
@@ -169,6 +164,7 @@ void CoopController::OnRemoteCursor(const Coop::CursorMsg& cursor) {
 }
 
 void CoopController::OnPeerLeft(quint16 peer_id) {
+    away_peers_.erase(peer_id);
     const auto it = peers_.find(peer_id);
     if (it != peers_.end()) {
         window_.statusBar()->showMessage(QString::fromStdString(it->second.nick) + UiText::tr(" saiu da sala."),
@@ -208,6 +204,12 @@ void CoopController::OnEnded(const QString& reason) {
     }
     session_ = nullptr;
     invite_.clear();
+    if (invite_dialog_) {
+        invite_dialog_->close();
+    }
+    if (std::exchange(opened_room_dock_, false) && !window_.IsImmersiveMode()) {
+        window_.RoomDock()->hide();
+    }
     session_canvas_.reset();
     peers_.clear();
     joined_ = false;
@@ -282,7 +284,7 @@ void CoopController::FillParticipantsMenu() {
         } else if (peer.role == Coop::PeerRole::Spectator) {
             label += tr("  [Espectador]");
         }
-        QAction* act = participants_menu_->addAction(Swatch(peer.color_rgba), label);
+        QAction* act = participants_menu_->addAction(CoopPeerSwatch(peer.color_rgba), label);
         AttachParticipantToggle(act, id, peer.role != Coop::PeerRole::Spectator);
     }
 }
@@ -294,38 +296,17 @@ void CoopController::RefreshUi() {
     act_join_->setEnabled(!in_session);
     act_leave_->setEnabled(in_session);
     act_leave_->setText(is_host ? tr("&Encerrar sala") : tr("&Sair da sala"));
-    // Online, o convite só existe depois que o servidor abre a sala.
-    const auto* host = qobject_cast<Coop::CoopHost*>(session_.data());
-    const bool online = host && host->IsOnline();
-    act_addresses_->setText(online ? tr("Copiar &convite") : tr("En&dereços da sala..."));
-    act_addresses_->setEnabled(is_host && (!online || !invite_.isEmpty()));
+    // Online, o convite só existe depois que o servidor abre a sala. Quem entrou também pode passar.
+    const bool shows_addresses = !in_session || (is_host && !online_room_);
+    act_addresses_->setText(shows_addresses ? tr("En&dereços da sala...") : tr("Copiar &convite"));
+    act_addresses_->setEnabled(in_session && (shows_addresses || (joined_ && !invite_.isEmpty())));
     participants_menu_->setEnabled(in_session && joined_);
     mode_menu_->setEnabled(is_host);
     for (QAction* act : mode_group_->actions()) {
         act->setChecked(in_session && act->data().toInt() == static_cast<int>(session_->Mode()));
     }
 
-    if (!in_session || !joined_) {
-        status_label_->setVisible(in_session);
-        status_label_->setText(in_session ? UiText::tr("Coop: conectando...") : QString());
-        return;
-    }
-    status_label_->setText(UiText::tr("Coop: %1 · %2 participante(s) · %3%4")
-                               .arg(room_name_)
-                               .arg(peers_.size())
-                               .arg(Coop::DescribeRoomMode(session_->Mode()))
-                               .arg(is_host ? HostPlace() : QString()));
-    status_label_->setToolTip(UiText::tr("Sincronizam: pinceladas, balde, gradiente, transformar, liquify, filtros, colar, camadas, Linework, desfazer e refazer. Ainda não: recortar o canvas."));
-    status_label_->show();
-}
-
-QString CoopController::HostPlace() const {
-    const auto* host = qobject_cast<Coop::CoopHost*>(session_.data());
-    if (!host || !host->IsOnline()) {
-        return UiText::tr(" · porta %1").arg(host_port_);
-    }
-    return invite_.isEmpty() ? UiText::tr(" · abrindo no servidor...")
-                             : UiText::tr(" · convite %1").arg(invite_);
+    RefreshRoomPanel();
 }
 
 void CoopController::RepaintIfShowingSession() {

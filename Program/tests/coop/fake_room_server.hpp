@@ -164,6 +164,8 @@ public:
     bool listening = false;
     QPointer<ServerSocket> host;       // o controle da sala
     QJsonObject last_create;
+    bool silent = false;               // aceita a conexão e não responde (dormindo)
+    int health_checks = 0;
     int creates = 0;
     int closes = 0;                    // salas que o anfitrião mandou fechar
     int largest_message = 0;
@@ -174,6 +176,13 @@ public:
 
 private:
     void Route(ServerSocket* socket) {
+        if (socket->path == QStringLiteral("/health")) {
+            ++health_checks;
+            if (!silent) {
+                socket->SendRaw("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok");
+            }
+            return;
+        }
         if (socket->path == QStringLiteral("/hostings")) {
             socket->SendRaw("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " +
                             QByteArray::number(list_json.size()) + "\r\n\r\n" + list_json);

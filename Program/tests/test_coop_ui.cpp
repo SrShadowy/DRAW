@@ -72,7 +72,7 @@ static void TestConnectionMenu(StartMain& window) {
     assert(top[coop_index + 1]->text().contains("Sobre"));
 
     QAction* host = FindAction(coop, "&Criar sala...");
-    QAction* join = FindAction(coop, "&Entrar em sala...");
+    QAction* join = FindAction(coop, "&Desenhar junto...");
     QAction* leave = FindAction(coop, "&Sair da sala");
     QAction* addresses = FindAction(coop, "En&dereços da sala...");
     QAction* participants = FindAction(coop, "&Participantes");

@@ -114,6 +114,8 @@ void WindowLayoutBuilder::SetupDocks(StartMain& window) {
                          }
                          history->raise();
                      });
+    window.dock_room_ = ui->DockRoom;   // abre sozinho ao entrar numa sala
+    window.dock_room_->hide();
     // Arranjo de fábrica (os painéis como o startmain.ui os empilha): "Arrumar painéis" volta a ele.
     // No 1º show ele é fotografado de novo, já com as alturas de ApplyFactoryDockHeights.
     window.factory_dock_state_ = window.saveState();

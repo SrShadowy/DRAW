@@ -6,98 +6,433 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>460</width>
-    <height>220</height>
+    <width>720</width>
+    <height>680</height>
    </rect>
   </property>
-  <property name="windowTitle">
-   <string>Servidor das salas online</string>
+  <property name="minimumSize">
+   <size>
+    <width>560</width>
+    <height>440</height>
+   </size>
   </property>
-  <layout class="QVBoxLayout" name="mainLayout">
+  <property name="windowTitle">
+   <string>Escolher servidor</string>
+  </property>
+  <layout class="QVBoxLayout" name="mainLayout" stretch="1,0,0">
+   <property name="spacing">
+    <number>0</number>
+   </property>
+   <property name="leftMargin">
+    <number>0</number>
+   </property>
+   <property name="topMargin">
+    <number>0</number>
+   </property>
+   <property name="rightMargin">
+    <number>0</number>
+   </property>
+   <property name="bottomMargin">
+    <number>0</number>
+   </property>
    <item>
-    <widget class="QLabel" name="labelIntro">
-     <property name="wordWrap">
-      <bool>true</bool>
+    <layout class="QVBoxLayout" name="layoutBody" stretch="0,0,0,0,1,0,0,0">
+     <property name="spacing">
+      <number>10</number>
      </property>
-     <property name="text">
-      <string>As salas online ficam num servidor. Use o padrão, ou o endereço de um servidor seu ou de uma comunidade.</string>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <layout class="QFormLayout" name="formServer">
      <property name="leftMargin">
-      <number>0</number>
+      <number>28</number>
      </property>
      <property name="topMargin">
-      <number>0</number>
+      <number>22</number>
      </property>
      <property name="rightMargin">
-      <number>0</number>
+      <number>28</number>
      </property>
      <property name="bottomMargin">
-      <number>0</number>
+      <number>18</number>
      </property>
-     <item row="0" column="0">
-      <widget class="QLabel" name="labelServer">
-       <property name="text">
-        <string>Endereço:</string>
+     <item>
+      <widget class="QLabel" name="labelTitle">
+       <property name="role" stdset="0">
+        <string notr="true">title</string>
        </property>
-       <property name="buddy">
-        <cstring>editServer</cstring>
+       <property name="text">
+        <string>Escolher servidor</string>
+       </property>
+       <property name="textFormat">
+        <enum>Qt::PlainText</enum>
        </property>
       </widget>
      </item>
-     <item row="0" column="1">
-      <widget class="QLineEdit" name="editServer"/>
+     <item>
+      <widget class="QLabel" name="labelIntro">
+       <property name="role" stdset="0">
+        <string notr="true">hint</string>
+       </property>
+       <property name="text">
+        <string>É o ponto de encontro das salas. Na dúvida, fique com o do DRAW.</string>
+       </property>
+       <property name="textFormat">
+        <enum>Qt::PlainText</enum>
+       </property>
+       <property name="wordWrap">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="gapServers">
+       <property name="orientation">
+        <enum>Qt::Vertical</enum>
+       </property>
+       <property name="sizeType">
+        <enum>QSizePolicy::Fixed</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>0</width>
+         <height>4</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QLabel" name="labelServers">
+       <property name="role" stdset="0">
+        <string notr="true">section</string>
+       </property>
+       <property name="text">
+        <string>Seus servidores</string>
+       </property>
+       <property name="textFormat">
+        <enum>Qt::PlainText</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QScrollArea" name="scrollServers">
+       <property name="frameShape">
+        <enum>QFrame::NoFrame</enum>
+       </property>
+       <property name="widgetResizable">
+        <bool>true</bool>
+       </property>
+       <property name="horizontalScrollBarPolicy">
+        <enum>Qt::ScrollBarAlwaysOff</enum>
+       </property>
+       <widget class="QWidget" name="serversHost">
+        <layout class="QVBoxLayout" name="layoutServers">
+         <property name="spacing">
+          <number>8</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <spacer name="spacerServers">
+           <property name="orientation">
+            <enum>Qt::Vertical</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>0</width>
+             <height>0</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+        </layout>
+       </widget>
+      </widget>
+     </item>
+     <item>
+      <widget class="QWidget" name="boxMessage">
+       <layout class="QHBoxLayout" name="layoutMessage" stretch="1,0">
+        <property name="spacing">
+         <number>10</number>
+        </property>
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="labelMessage">
+          <property name="textFormat">
+           <enum>Qt::PlainText</enum>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="buttonUndo">
+          <property name="text">
+           <string>Desfazer</string>
+          </property>
+          <property name="autoDefault">
+           <bool>false</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </item>
+     <item>
+      <widget class="QWidget" name="boxButtons">
+       <layout class="QHBoxLayout" name="layoutButtons">
+        <property name="spacing">
+         <number>10</number>
+        </property>
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="QPushButton" name="buttonAdd">
+          <property name="text">
+           <string>Adicionar servidor</string>
+          </property>
+          <property name="autoDefault">
+           <bool>false</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="buttonImport">
+          <property name="text">
+           <string>Abrir uma lista</string>
+          </property>
+          <property name="autoDefault">
+           <bool>false</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="spacerButtons">
+          <property name="orientation">
+           <enum>Qt::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>0</width>
+            <height>0</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </widget>
+     </item>
+     <item>
+      <widget class="QFrame" name="boxAdd">
+       <property name="role" stdset="0">
+        <string notr="true">card</string>
+       </property>
+       <layout class="QVBoxLayout" name="layoutAdd">
+        <property name="spacing">
+         <number>8</number>
+        </property>
+        <property name="leftMargin">
+         <number>16</number>
+        </property>
+        <property name="topMargin">
+         <number>14</number>
+        </property>
+        <property name="rightMargin">
+         <number>16</number>
+        </property>
+        <property name="bottomMargin">
+         <number>14</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="labelNewAddress">
+          <property name="role" stdset="0">
+           <string notr="true">section</string>
+          </property>
+          <property name="text">
+           <string>Endereço ou convite</string>
+          </property>
+          <property name="textFormat">
+           <enum>Qt::PlainText</enum>
+          </property>
+          <property name="buddy">
+           <cstring>editNewAddress</cstring>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLineEdit" name="editNewAddress">
+          <property name="placeholderText">
+           <string>salas.exemplo.com</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="labelNewName">
+          <property name="role" stdset="0">
+           <string notr="true">section</string>
+          </property>
+          <property name="text">
+           <string>Nome para lembrar (opcional)</string>
+          </property>
+          <property name="textFormat">
+           <enum>Qt::PlainText</enum>
+          </property>
+          <property name="buddy">
+           <cstring>editNewName</cstring>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLineEdit" name="editNewName">
+          <property name="placeholderText">
+           <string>Clube de ilustração</string>
+          </property>
+          <property name="maxLength">
+           <number>40</number>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="labelAddNote">
+          <property name="role" stdset="0">
+           <string notr="true">hint</string>
+          </property>
+          <property name="textFormat">
+           <enum>Qt::PlainText</enum>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="layoutAddButtons">
+          <property name="spacing">
+           <number>10</number>
+          </property>
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
+          <item>
+           <widget class="QPushButton" name="buttonConfirmAdd">
+            <property name="role" stdset="0">
+             <string notr="true">primary</string>
+            </property>
+            <property name="text">
+             <string>Adicionar</string>
+            </property>
+            <property name="autoDefault">
+             <bool>false</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="buttonCancelAdd">
+            <property name="text">
+             <string>Cancelar</string>
+            </property>
+            <property name="autoDefault">
+             <bool>false</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="spacerAdd">
+            <property name="orientation">
+             <enum>Qt::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+         </layout>
+        </item>
+       </layout>
+      </widget>
      </item>
     </layout>
    </item>
    <item>
-    <widget class="QLabel" name="labelServerNote">
-     <property name="wordWrap">
-      <bool>true</bool>
+    <widget class="QFrame" name="lineFooter">
+     <property name="role" stdset="0">
+      <string notr="true">line</string>
      </property>
-     <property name="textFormat">
-      <enum>Qt::PlainText</enum>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <widget class="QLabel" name="labelInviteNote">
-     <property name="styleSheet">
-      <string notr="true">color: palette(mid);</string>
-     </property>
-     <property name="text">
-      <string>Quem receber o seu convite entra direto, sem precisar trocar de servidor.</string>
-     </property>
-     <property name="wordWrap">
-      <bool>true</bool>
-     </property>
-     <property name="textFormat">
-      <enum>Qt::PlainText</enum>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <spacer name="spacerNote">
-     <property name="orientation">
-      <enum>Qt::Vertical</enum>
-     </property>
-     <property name="sizeHint" stdset="0">
+     <property name="minimumSize">
       <size>
-       <width>20</width>
-       <height>0</height>
+       <width>0</width>
+       <height>1</height>
       </size>
      </property>
-    </spacer>
+     <property name="maximumSize">
+      <size>
+       <width>16777215</width>
+       <height>1</height>
+      </size>
+     </property>
+    </widget>
    </item>
    <item>
-    <layout class="QHBoxLayout" name="layoutButtons">
+    <layout class="QHBoxLayout" name="layoutFooter">
+     <property name="spacing">
+      <number>10</number>
+     </property>
+     <property name="leftMargin">
+      <number>28</number>
+     </property>
+     <property name="topMargin">
+      <number>12</number>
+     </property>
+     <property name="rightMargin">
+      <number>28</number>
+     </property>
+     <property name="bottomMargin">
+      <number>14</number>
+     </property>
      <item>
-      <widget class="QPushButton" name="buttonDefault">
+      <widget class="QPushButton" name="buttonBack">
        <property name="text">
-        <string>Usar o padrão</string>
+        <string>Voltar</string>
        </property>
        <property name="autoDefault">
         <bool>false</bool>
@@ -105,12 +440,28 @@
       </widget>
      </item>
      <item>
-      <widget class="QDialogButtonBox" name="buttonBox">
+      <spacer name="spacerFooter">
        <property name="orientation">
         <enum>Qt::Horizontal</enum>
        </property>
-       <property name="standardButtons">
-        <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>0</width>
+         <height>0</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="buttonUse">
+       <property name="role" stdset="0">
+        <string notr="true">primary</string>
+       </property>
+       <property name="text">
+        <string>Usar este servidor</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
        </property>
       </widget>
      </item>

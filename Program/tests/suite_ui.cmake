@@ -102,6 +102,7 @@ draw_suite_member(test_suite_ui ColorUi ColorWheelShapes test_color_wheel_shapes
 
 # --- CoopPanelsUi ---
 # F14/C1 — Draw Coop na interface: menu Conexao, aba da sala e cursores remotos.
+draw_suite_member(test_suite_ui CoopPanelsUi CoopServers test_coop_servers.cpp)
 draw_suite_member(test_suite_ui CoopPanelsUi CoopUi test_coop_ui.cpp)
 # F14/C2 — ganchos de edicao do Draw Coop na interface (CanvasWidget e painel de Camadas).
 draw_suite_member(test_suite_ui CoopPanelsUi CoopEditUi test_coop_edit_ui.cpp)

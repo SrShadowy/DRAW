@@ -18,6 +18,7 @@
 #include "canvas_pixel_hash.hpp"
 
 #include <QApplication>
+#include <QRadioButton>
 #include <QClipboard>
 #include <QImage>
 #include <QComboBox>
@@ -77,35 +78,27 @@ QAction* FindAction(QMenuBar* bar, const QString& menu_title, const QString& tex
     return nullptr;
 }
 
-// Responde aos dialogos modais como um usuario: preenche e confirma, ou fecha.
+// Responde a janela "Desenhar junto" como um usuario: cria pela rede local ou entra pelo endereco.
 void AutoRespondModals(uint16_t port, const QString& nick) {
     auto* timer = new QTimer(qApp);
     QObject::connect(timer, &QTimer::timeout, [timer, port, nick]() {
-        QWidget* modal = QApplication::activeModalWidget();
-        if (auto* rooms = qobject_cast<CoopRoomsDialog*>(modal)) {
-            rooms->findChild<QLineEdit*>("editNick")->setText(nick);
-            const bool creating = rooms->WantsToCreate();
-            if (creating) {
-                rooms->findChild<QComboBox*>("comboWhere")->setCurrentIndex(1);   // por IP
-                rooms->findChild<QLineEdit*>("editCreatePassword")->setText(kPassword);
-                rooms->findChild<QSpinBox*>("spinPort")->setValue(port);
-            } else {
-                rooms->findChild<QTabWidget*>("tabs")->setCurrentIndex(static_cast<int>(CoopRoomsDialog::Page::Address));
-                rooms->findChild<QLineEdit*>("editAddress")->setText(QString("127.0.0.1:%1").arg(port));
-                rooms->findChild<QLineEdit*>("editJoinPassword")->setText(kPassword);
-                // Entrar nao abre outro dialogo: parar aqui, senao o temporizador responde os proximos.
-                timer->stop();
-                timer->deleteLater();
-            }
-            rooms->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
-        } else if (auto* other = qobject_cast<QDialog*>(modal)) {
-            if (auto* box = qobject_cast<QMessageBox*>(other)) {
-                std::cerr << "  [AutoRespondModals] unexpected QMessageBox: "
-                          << box->text().toStdString() << std::endl;
-            }
-            other->reject();   // "Enderecos da sala"
-            timer->stop();
-            timer->deleteLater();
+        auto* rooms = qobject_cast<CoopRoomsDialog*>(QApplication::activeModalWidget());
+        if (!rooms) {
+            return;
+        }
+        // Nenhuma outra janela para o programa: parar aqui, senao o temporizador responde a proxima.
+        timer->stop();
+        timer->deleteLater();
+        rooms->findChild<QLineEdit*>("editNick")->setText(nick);
+        if (rooms->WantsToCreate()) {
+            rooms->findChild<QRadioButton*>("radioLan")->setChecked(true);
+            rooms->findChild<QLineEdit*>("editCreatePassword")->setText(kPassword);
+            rooms->findChild<QSpinBox*>("spinPort")->setValue(port);
+            rooms->findChild<QPushButton*>("buttonConfirmCreate")->click();
+        } else {
+            rooms->findChild<QLineEdit*>("editAddress")->setText(QString("127.0.0.1:%1").arg(port));
+            rooms->findChild<QLineEdit*>("editJoinPassword")->setText(kPassword);
+            rooms->findChild<QPushButton*>("buttonJoin")->click();
         }
     });
     timer->start(20);
@@ -213,7 +206,7 @@ int main(int argc, char* argv[]) {
 
     std::cout << "[2] Convidado entra pelo menu Conexao..." << std::endl;
     AutoRespondModals(port, "Bia");
-    QAction* join = FindAction(guest_window.menuBar(), "&Conexão", "&Entrar em sala...");
+    QAction* join = FindAction(guest_window.menuBar(), "&Conexão", "&Desenhar junto...");
     join->trigger();
     // Documentos novos e vazios ja tem o MESMO hash: esperar pela aba da sala de fato aberta e
     // pelas travas da sessao ativas, nao so por "documento diferente com mesmo hash".
@@ -636,7 +629,7 @@ int main(int argc, char* argv[]) {
     });
     closer->start(20);
     leave->trigger();
-    QAction* guest_join = FindAction(guest_window.menuBar(), "&Conexão", "&Entrar em sala...");
+    QAction* guest_join = FindAction(guest_window.menuBar(), "&Conexão", "&Desenhar junto...");
     // O aviso e adiado: so parar o temporizador depois de fecha-lo, senao ele trava o passo 8.
     assert(WaitUntil([&]() { return guest_join->isEnabled() && box_closed; }));
     assert(!guest_window.GetCanvasWidget()->PerfMonitor().IsCoopActive());
@@ -656,7 +649,7 @@ int main(int argc, char* argv[]) {
     StartMain reopened;
     reopened.show();
     QApplication::processEvents();
-    QAction* reopened_join = FindAction(reopened.menuBar(), "&Conexão", "&Entrar em sala...");
+    QAction* reopened_join = FindAction(reopened.menuBar(), "&Conexão", "&Desenhar junto...");
     assert(reopened_join && reopened_join->isEnabled());
     QString prefilled_addr;
     QString prefilled_nick;

@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <QUrl>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 
@@ -37,19 +38,21 @@ struct CoopJoinRequest {
     QString typed_address;  // como a pessoa digitou, para lembrar; vazio se escolheu na lista
 };
 
-// A janela das salas: a lista das online, a entrada por convite ou IP e a criação. O formulário vive
-// em coop_rooms_dialog.ui; aqui entram os valores e as ligações.
+class CoopRoomRow;
+
+// A janela "Desenhar junto": entrar com um convite, escolher uma das salas abertas ou criar uma. O
+// formulário vive em coop_rooms_dialog.ui; aqui entram os valores e as ligações.
 class CoopRoomsDialog final : public QDialog {
     Q_OBJECT
 public:
-    enum class Page { Online, Address, Create };   // na ordem das abas
+    enum class Page { Home, Create };   // na ordem das páginas do formulário
 
     // `server`: o servidor de salas guardado; vazio = o padrão.
     CoopRoomsDialog(Page page, const QString& nick, const QString& last_address, const QString& server,
                     QWidget* parent = nullptr);
     ~CoopRoomsDialog() override;
 
-    // O que a pessoa confirmou (a aba aberta ao aceitar).
+    // O que a pessoa confirmou (a página aberta ao aceitar).
     [[nodiscard]] bool WantsToCreate() const;
     [[nodiscard]] QString Nick() const;
     [[nodiscard]] CoopHostRequest HostRequest() const;
@@ -60,30 +63,31 @@ signals:
     void ServerChosen(const QString& server);
 
 protected:
-    void accept() override;
     void showEvent(QShowEvent* event) override;
 
 private:
     [[nodiscard]] Page CurrentPage() const;
     [[nodiscard]] bool CreatingOnline() const;
-    [[nodiscard]] const Coop::OnlineRoom* SelectedRoom() const;
-    void OnPageChanged();
+    [[nodiscard]] bool NickIsGood();
+    void WireHome(const QString& last_address);
+    void WireCreate();
+    void OpenPage(Page page);
     void ChooseServer();
     void ShowServer();
     void RefreshRooms();
     void FillRooms();
-    void OnRoomSelected();
+    [[nodiscard]] CoopRoomRow* MakeRow(const QString& room_id);
     void DescribeTypedAddress();
     void ShowCreateFields();
-    // Preenche `join_` ou devolve o que falta corrigir.
-    [[nodiscard]] QString TakeJoinFromList();
-    [[nodiscard]] QString TakeJoinFromAddress();
-    [[nodiscard]] QString CheckCreate() const;
-    void ShowError(const QString& text);
+    void ShowMoreOptions(bool open);
+    void JoinTyped();
+    void JoinListed(const QString& room_id, const QString& password);
+    void ConfirmCreate();
 
     std::unique_ptr<Ui::CoopRoomsDialog> ui_;
     Coop::RoomDirectory directory_;
     QTimer refresh_timer_;
+    std::map<QString, CoopRoomRow*> rows_;   // pelo ID da sala
     CoopJoinRequest join_;
 };
 

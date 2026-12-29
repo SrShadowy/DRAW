@@ -13,10 +13,11 @@ constexpr int kGridCenter = kGrid / 2;
 constexpr int kStrokeTenths = 13;   // espessura do traço em décimos de unidade da malha
 constexpr int kTenthsPerUnit = 10;
 constexpr int kQuarterTurnDeg = 90;
+constexpr int kQtAngleUnits = 16;   // o QPainter mede arcos em 1/16 de grau
 const QColor kGlyphColor(180, 190, 205);
 
 template <typename DrawFn>
-QIcon PaintOnGrid(int size, DrawFn&& draw) {
+QIcon PaintOnGrid(int size, DrawFn&& draw, const QColor& color = kGlyphColor) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
@@ -25,7 +26,7 @@ QIcon PaintOnGrid(int size, DrawFn&& draw) {
     const qreal scale = static_cast<qreal>(size) / kGrid;
     p.scale(scale, scale);
     const qreal stroke = static_cast<qreal>(kStrokeTenths) / kTenthsPerUnit;
-    p.setPen(QPen(kGlyphColor, stroke, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(color, stroke, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     draw(p);
     return QIcon(pix);
 }
@@ -76,6 +77,28 @@ QIcon UiIcons::Triangle(Qt::ArrowType direction, int size) {
         p.setBrush(kGlyphColor);
         p.drawPolygon(QPolygon({QPoint(8, 4), QPoint(13, 11), QPoint(3, 11)}));
     });
+}
+
+QIcon UiIcons::Check(const QColor& color, int size) {
+    return PaintOnGrid(size, [](QPainter& p) {
+        p.drawPolyline(QPolygon({QPoint(3, 9), QPoint(6, 12), QPoint(13, 4)}));
+    }, color);
+}
+
+QIcon UiIcons::Lock(const QColor& color, int size) {
+    return PaintOnGrid(size, [](QPainter& p) {
+        p.drawRoundedRect(3, 7, 10, 7, 1, 1);
+        p.drawArc(5, 2, 6, 8, 0, 2 * kQuarterTurnDeg * kQtAngleUnits);
+        p.drawLine(5, 6, 5, 7);
+        p.drawLine(11, 6, 11, 7);
+    }, color);
+}
+
+QIcon UiIcons::Blocked(const QColor& color, int size) {
+    return PaintOnGrid(size, [](QPainter& p) {
+        p.drawEllipse(3, 3, 10, 10);
+        p.drawLine(5, 5, 11, 11);
+    }, color);
 }
 
 } // namespace Draw

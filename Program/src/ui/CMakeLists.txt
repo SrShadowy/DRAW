@@ -36,6 +36,7 @@ target_sources(draw_ui PRIVATE
     theme/fields/tooltip_field.cpp
     theme/project/about_modal_theme.cpp
     theme/project/filter_modal_theme.cpp
+    theme/project/coop_theme.cpp
     theme/project/brush_settings_modal_theme.cpp
     theme/project/log_viewer_modal_theme.cpp
     theme/project/new_canvas_modal_theme.cpp
@@ -330,7 +331,12 @@ target_sources(draw_ui PRIVATE
     coop/coop_stroke_overlay.cpp
     coop/coop_dialogs.cpp
     coop/coop_rooms_dialog.cpp
+    coop/coop_room_row.cpp
     coop/coop_server_dialog.cpp
+    coop/coop_server_list.cpp
+    coop/coop_option_frame.cpp
+    coop/coop_invite_dialog.cpp
+    coop/coop_room_panel.cpp
     coop/coop_controller.cpp
     coop/coop_controller_rooms.cpp
     coop/coop_controller_edit.cpp
@@ -341,6 +347,7 @@ target_sources(draw_ui PRIVATE
     coop/coop_controller_identity.cpp
     coop/coop_controller_linework.cpp
     coop/coop_controller_paste.cpp
+    coop/coop_controller_panel.cpp
 )
 
 # forms/: Formulários do Qt Designer (AUTOUIC procura em ui/forms).
@@ -361,5 +368,9 @@ target_sources(draw_ui PRIVATE
     forms/coop_rooms_dialog.ui
     forms/coop_server_dialog.ui
     forms/coop_invite_dialog.ui
+    forms/coop_room_row.ui
+    forms/coop_server_row.ui
+    forms/coop_address_row.ui
+    forms/coop_room_panel.ui
     forms/reference_window.ui
 )

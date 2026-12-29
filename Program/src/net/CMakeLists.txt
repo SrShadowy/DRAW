@@ -15,6 +15,8 @@ target_sources(draw_net PRIVATE
     coop_room_listener.hpp
     coop_room_directory.cpp
     coop_room_directory.hpp
+    coop_room_probe.cpp
+    coop_room_probe.hpp
     coop_connection.cpp
     coop_session.cpp
     coop_session.hpp
