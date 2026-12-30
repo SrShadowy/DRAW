@@ -59,7 +59,9 @@ public:
     // Mutações vetoriais (camada Linework). Cada uma altera o modelo, re-rasteriza a área afetada
     // na hora e registra a mudança para undo/redo/rollback. Camada inexistente/não-Linework,
     // id desconhecido ou traço inválido: nada muda (kInvalidStrokeId / área vazia).
-    LineworkStrokeId AddLineworkStroke(int layer_id, LineworkStroke stroke, RectI* out_dirty = nullptr);
+    // `index`: posição na ordem de pintura; o padrão é por cima de todos.
+    LineworkStrokeId AddLineworkStroke(int layer_id, LineworkStroke stroke, RectI* out_dirty = nullptr,
+                                       size_t index = kLineworkTopIndex);
     RectI RemoveLineworkStroke(int layer_id, LineworkStrokeId id);
     RectI ReplaceLineworkStroke(int layer_id, LineworkStrokeId id, LineworkStroke updated);
 

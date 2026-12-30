@@ -141,6 +141,17 @@ RectI TransformTool::TransformStrokes(Layer& layer, GroupTarget& target, const P
         // Quanto a área cresce em volta do nó (na perspectiva muda de ponto a ponto).
         const double w = to_canvas.m13() * local.x() + to_canvas.m23() * local.y() + to_canvas.m33();
         const double scale = std::sqrt(std::abs(determinant / (w * w * w)));
+        // As direções fixas seguem a derivada do mapa no nó.
+        const auto map_direction = [&](Vec2 d) {
+            const double dw = to_canvas.m13() * d.x + to_canvas.m23() * d.y;
+            return Vec2((to_canvas.m11() * d.x + to_canvas.m21() * d.y - moved.x() * dw) / w,
+                        (to_canvas.m12() * d.x + to_canvas.m22() * d.y - moved.y() * dw) / w);
+        };
+        for (std::optional<Vec2>* tangent : {&node.tangent_in, &node.tangent_out}) {
+            if (*tangent) {
+                *tangent = map_direction(**tangent);
+            }
+        }
         node.position = Vec2(moved.x(), moved.y());
         node.weight = static_cast<float>(std::min<double>(node.weight * scale, kLineworkMaxWeightPx));
     }, paint_limits_, &dirty);

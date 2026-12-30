@@ -1,5 +1,6 @@
 #include "../src/brush/brush_engine.hpp"
 #include "../src/core/linework/linework_rasterizer.hpp"
+#include "../src/core/linework/linework_spline.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/canvas/canvas_selection_handler.hpp"
@@ -56,8 +57,8 @@ struct Rig {
         Mouse(QEvent::MouseButtonRelease, Screen(x, y), Qt::NoButton, mods);
     }
 
-    void Drag(Vec2 from, Vec2 to, int steps = 12) {
-        Mouse(QEvent::MouseButtonPress, Screen(from.x, from.y), Qt::LeftButton);
+    void Drag(Vec2 from, Vec2 to, int steps = 12, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+        Mouse(QEvent::MouseButtonPress, Screen(from.x, from.y), Qt::LeftButton, mods);
         for (int i = 1; i <= steps; ++i) {
             const double t = static_cast<double>(i) / steps;
             Mouse(QEvent::MouseMove, Screen(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t), Qt::LeftButton);
@@ -274,7 +275,7 @@ static void TestEraserBySegment() {
     Rig r;
     DrawTwoLines(r);
     const SparseGrid before = r.linework->Grid();
-    r.widget->SetLineworkEraseSegment(true);
+    r.widget->SetLineworkEraser({LineworkEraserMode::Segment});
     r.widget->SetActiveTool(ToolId::LineworkEraser);
     r.Click(115, 80);
     assert(r.Model().Strokes().size() == 3);
@@ -289,6 +290,151 @@ static void TestEraserBySegment() {
     assert(r.Model().Strokes().size() == 1);
     r.widget->Undo();
     assert(r.Model().Strokes().size() == 3 && PixelsMatchModel(r));
+}
+
+// Duas retas que se cruzam em (128, 128): a de baixo na horizontal, a de cima na vertical.
+static void DrawCross(Rig& r) {
+    r.widget->SetActiveTool(ToolId::LineworkLine);
+    r.Click(40, 128);
+    r.Click(216, 128);
+    r.Key(Qt::Key_Return);
+    r.Click(128, 40);
+    r.Click(128, 216);
+    r.Key(Qt::Key_Return);
+}
+
+static void TestEraserUnderCursor() {
+    std::cout << "[Teste 5b2] Borracha só onde passar: apaga no meio do trecho, na altura certa; um passo..." << std::endl;
+    Rig r;
+    DrawCross(r);
+    const LineworkStrokeId low = r.Model().Strokes()[0].id;
+    const LineworkStrokeId high = r.Model().Strokes()[1].id;
+    const SparseGrid before = r.linework->Grid();
+    const size_t steps = r.widget->History().UndoSteps();
+    r.widget->SetLineworkEraser({LineworkEraserMode::UnderCursor, 20});
+    r.widget->SetActiveTool(ToolId::LineworkEraser);
+    r.Drag(Vec2(70, 110), Vec2(70, 146));   // atravessa a horizontal
+    const auto& grid = r.linework->Grid();
+    assert(grid.GetPixel(70, 128).a == 0 && grid.GetPixel(63, 128).a == 0 && grid.GetPixel(77, 128).a == 0);
+    assert(grid.GetPixel(55, 128).a > 0 && grid.GetPixel(85, 128).a > 0);
+    assert(r.Model().Strokes().size() == 3 && r.Model().Strokes()[0].id == low && r.Model().Strokes()[2].id == high);
+    assert(r.widget->History().UndoSteps() == steps + 1 && PixelsMatchModel(r));
+    r.widget->Undo();
+    assert(r.Model().Strokes().size() == 2 && SameGrid(r.linework->Grid(), before));
+    r.widget->Redo();
+    assert(r.Model().Strokes().size() == 3 && PixelsMatchModel(r));
+
+    // Vai e volta sobre a mesma linha, com repintura no meio: não sobram farelos.
+    r.Mouse(QEvent::MouseButtonPress, r.Screen(100, 128), Qt::LeftButton);
+    for (const double x : {150.0, 100.0, 190.0, 110.0}) {
+        r.Mouse(QEvent::MouseMove, r.Screen(x, 128), Qt::LeftButton);
+        r.widget->grab();
+    }
+    r.Mouse(QEvent::MouseButtonRelease, r.Screen(110, 128), Qt::NoButton);
+    assert(r.Model().Strokes().size() == 5 && PixelsMatchModel(r));   // 3 da horizontal, 2 da vertical
+    assert(grid.GetPixel(150, 128).a == 0 && grid.GetPixel(210, 128).a > 0);
+
+    // Esc no meio: volta tudo.
+    const SparseGrid placed = r.linework->Grid();
+    r.Mouse(QEvent::MouseButtonPress, r.Screen(128, 60), Qt::LeftButton);
+    r.widget->grab();
+    assert(grid.GetPixel(128, 60).a == 0);
+    r.Key(Qt::Key_Escape);
+    assert(SameGrid(r.linework->Grid(), placed) && r.Model().Strokes().size() == 5);
+}
+
+static void TestCtrlSwapsEraser() {
+    std::cout << "[Teste 5b5] Ctrl troca o modo da borracha só naquele gesto..." << std::endl;
+    Rig r;
+    DrawTwoLines(r);
+    r.widget->SetActiveTool(ToolId::LineworkEraser);
+    r.Click(115, 80, Qt::ControlModifier);   // traço inteiro + Ctrl: só onde passar
+    assert(r.Model().Strokes().size() == 3 && PixelsMatchModel(r));
+    r.widget->Undo();
+    // Soltar o Ctrl no meio não muda o modo do gesto.
+    r.Mouse(QEvent::MouseButtonPress, r.Screen(100, 80), Qt::LeftButton, Qt::ControlModifier);
+    r.Mouse(QEvent::MouseMove, r.Screen(120, 80), Qt::LeftButton);
+    r.Mouse(QEvent::MouseButtonRelease, r.Screen(120, 80), Qt::NoButton);
+    assert(r.Model().Strokes().size() == 3);
+    r.widget->Undo();
+    r.widget->SetLineworkEraser({LineworkEraserMode::UnderCursor});
+    r.Click(115, 80, Qt::ControlModifier);   // só onde passar + Ctrl: traço inteiro
+    assert(r.Model().Strokes().size() == 1);
+    r.Click(115, 180);   // sem o Ctrl, o modo do painel continua valendo
+    assert(r.Model().Strokes().size() == 2 && PixelsMatchModel(r));
+}
+
+static void TestEditOnTheLine() {
+    std::cout << "[Teste 5b3] Edit na linha: puxar cria um nó, Shift move o traço, Ctrl corta..." << std::endl;
+    Rig r;
+    DrawCross(r);
+    const LineworkStrokeId low = r.Model().Strokes()[0].id;
+    const LineworkStrokeId high = r.Model().Strokes()[1].id;
+    const SparseGrid before = r.linework->Grid();
+    r.widget->SetActiveTool(ToolId::LineworkEdit);
+    r.Drag(Vec2(80, 128), Vec2(80, 160));
+    const auto pulled = r.Model().FindStroke(low)->nodes;
+    assert(pulled.size() == 3 && std::abs(pulled[1].position.x - 80) < 1.5 && std::abs(pulled[1].position.y - 160) < 1.5);
+    assert(pulled[0].position.y == r.Model().FindStroke(low)->nodes[2].position.y && PixelsMatchModel(r));
+    r.widget->Undo();   // nó e puxão: um passo só
+    assert(SameGrid(r.linework->Grid(), before));
+    r.Click(80, 128);   // só o clique: o nó entra sem mudar o desenho
+    assert(r.Model().FindStroke(low)->nodes.size() == 3);
+    r.Click(80, 128, Qt::ControlModifier);   // e sai
+    assert(r.Model().FindStroke(low)->nodes.size() == 2);
+
+    const Vec2 start = r.Model().FindStroke(high)->nodes[0].position;
+    r.Drag(Vec2(128, 80), Vec2(148, 90), 12, Qt::ShiftModifier);
+    const auto& moved = r.Model().FindStroke(high)->nodes;
+    assert(moved.size() == 2 && std::abs(moved[0].position.x - start.x - 20) < 1.5);
+    assert(std::abs(moved[0].position.y - start.y - 10) < 1.5 && PixelsMatchModel(r));
+    r.widget->Undo();
+
+    r.Click(80, 128, Qt::ControlModifier);
+    const auto& strokes = r.Model().Strokes();
+    assert(strokes.size() == 3 && strokes[0].id == low && strokes[2].id == high);
+    assert(std::abs(strokes[0].nodes.back().position.x - 80) < 1.5);
+    assert(strokes[1].nodes.front().position.x == strokes[0].nodes.back().position.x && PixelsMatchModel(r));
+    r.widget->Undo();
+    assert(r.Model().Strokes().size() == 2);
+    r.Click(200, 200);   // no vazio não faz nada
+    assert(r.Model().FindStroke(low)->nodes.size() == 2 && r.Model().FindStroke(high)->nodes.size() == 2);
+
+    if (const QString folder = qEnvironmentVariable("DRAW_TEST_SHOTS"); !folder.isEmpty()) {
+        r.Mouse(QEvent::MouseMove, r.Screen(80, 128), Qt::NoButton);
+        r.widget->grab().save(folder + "/linework_no_na_linha.png");
+        r.Key(Qt::Key_Control);
+        r.widget->grab().save(folder + "/linework_corte.png");
+    }
+}
+
+static void TestEraserOptions() {
+    std::cout << "[Teste 5b4] Painel: o que a borracha apaga e o tamanho dela chegam ao canvas..." << std::endl;
+    ToolPanelWidget panel;
+    LineworkEraserMode mode = LineworkEraserMode::WholeStroke;
+    int size = 0;
+    int changes = 0;
+    QObject::connect(&panel, &ToolPanelWidget::lineworkEraserChanged, [&](const LineworkEraserSettings& eraser) {
+        mode = eraser.mode;
+        size = eraser.size_px;
+        ++changes;
+    });
+    auto* combo = panel.findChild<QComboBox*>("lineworkEraserMode");
+    auto* slider = panel.findChild<QSlider*>("lineworkEraserSize");
+    auto* row = panel.findChild<QWidget*>("lineworkEraserSizeRow");
+    assert(combo && slider && row && combo->currentData().toInt() == static_cast<int>(LineworkEraserMode::WholeStroke));
+    assert(row->isHidden());
+    combo->setCurrentIndex(combo->findData(static_cast<int>(LineworkEraserMode::UnderCursor)));
+    assert(mode == LineworkEraserMode::UnderCursor && size == kLineworkDefaultEraserSizePx);
+    assert(!row->isHidden());
+    slider->setValue(33);
+    assert(size == 33);
+
+    const int before = changes;   // mostrar a escolha salva não conta como mudança da pessoa
+    panel.SetLineworkEraser({LineworkEraserMode::WholeStroke, 50});
+    assert(changes == before && slider->value() == 50 && row->isHidden());
+    panel.SetLineworkEraser({LineworkEraserMode::UnderCursor, 7});
+    assert(changes == before && slider->value() == 7 && !row->isHidden());
 }
 
 static void TestMoveLinework() {
@@ -366,6 +512,42 @@ static void TestTransformLinework() {
     assert(r.Model().FindStroke(lower)->nodes[3].position.y < 181.5 && PixelsMatchModel(r));
     r.widget->Undo();
     assert(SameGrid(r.linework->Grid(), before));
+}
+
+static void TestTransformKeepsCutCurve() {
+    std::cout << "[Teste 5d2] Ctrl+T num traço cortado: a curva inteira segue o quadro..." << std::endl;
+    Rig r;
+    r.widget->SetActiveTool(ToolId::LineworkCurve);
+    for (const Vec2 p : {Vec2(40, 60), Vec2(90, 150), Vec2(150, 50), Vec2(190, 120)}) {
+        r.Click(p.x, p.y);
+    }
+    r.Key(Qt::Key_Return);
+    const Vec2 at = SampleAt(r.Model().Strokes()[0], 1.4).position;
+    r.widget->SetActiveTool(ToolId::LineworkEdit);
+    r.Click(at.x, at.y, Qt::ControlModifier);
+    assert(r.Model().Strokes().size() == 2);
+    const LineworkStroke before = r.Model().Strokes()[1];
+    assert(before.nodes[0].tangent_out);
+    r.widget->StartTransform();
+    const RectI box = r.Model().TotalBounds();
+    const QPointF corner = r.Screen(r.linework->Linework()->TotalBounds().x1, box.y1);
+    r.Mouse(QEvent::MouseButtonPress, corner, Qt::LeftButton);
+    r.Mouse(QEvent::MouseMove, corner + QPointF(40, 15), Qt::LeftButton);
+    r.Mouse(QEvent::MouseButtonRelease, corner + QPointF(40, 15), Qt::NoButton);
+    r.widget->ConfirmTransform();
+    const LineworkStroke& after = r.Model().Strokes()[1];
+    const Vec2 a = before.nodes[0].position;
+    const Vec2 b = before.nodes[2].position;
+    const Vec2 a2 = after.nodes[0].position;
+    const Vec2 b2 = after.nodes[2].position;
+    const Vec2 scale((b2.x - a2.x) / (b.x - a.x), (b2.y - a2.y) / (b.y - a.y));
+    assert(scale.x > 1.05);
+    for (const double param : {0.3, 0.7, 1.5}) {
+        const Vec2 old = SampleAt(before, param).position;
+        const Vec2 expected(a2.x + (old.x - a.x) * scale.x, a2.y + (old.y - a.y) * scale.y);
+        assert((SampleAt(after, param).position - expected).Length() < 1e-6);
+    }
+    assert(PixelsMatchModel(r));
 }
 
 static void TestFolderCarriesLinework() {
@@ -493,8 +675,13 @@ int main(int argc, char* argv[]) {
     TestEditAndPressure();
     TestWeightColorEraser();
     TestEraserBySegment();
+    TestEraserUnderCursor();
+    TestCtrlSwapsEraser();
+    TestEditOnTheLine();
+    TestEraserOptions();
     TestMoveLinework();
     TestTransformLinework();
+    TestTransformKeepsCutCurve();
     TestFolderCarriesLinework();
     TestCropTranslatesNodesAndUndoRestoresModel();
     TestToolPanelModeSwitch();

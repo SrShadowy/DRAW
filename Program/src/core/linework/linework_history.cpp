@@ -20,11 +20,7 @@ RectI BoundsOf(const std::optional<LineworkStroke>& stroke) noexcept {
 }
 
 bool SameNodes(const LineworkStroke& a, const LineworkStroke& b) noexcept {
-    return std::equal(a.nodes.begin(), a.nodes.end(), b.nodes.begin(), b.nodes.end(),
-                      [](const ControlNode& p, const ControlNode& q) {
-                          return p.position.x == q.position.x && p.position.y == q.position.y &&
-                                 p.pressure == q.pressure && p.weight == q.weight && p.color == q.color;
-                      });
+    return std::equal(a.nodes.begin(), a.nodes.end(), b.nodes.begin(), b.nodes.end(), SameNode);
 }
 
 } // namespace

@@ -10,6 +10,8 @@ namespace Draw {
 namespace {
 
 constexpr double kNodeHandlePx = 7;
+constexpr double kIdleHandlePx = 4;       // nós dos traços que não estão sob o cursor
+constexpr double kCutMarkPx = 7;
 constexpr double kHoverHitPx = 6;
 const QColor kHandleFill(20, 24, 32);
 const QColor kHandleEdge(56, 189, 248);
@@ -53,11 +55,52 @@ QPen CosmeticPen(const QColor& color, int width_px) {
     return pen;
 }
 
-void DrawHandle(QPainter& p, Vec2 pos, double inv_zoom, bool hot) {
-    const double side = kNodeHandlePx * inv_zoom;
+void DrawHandle(QPainter& p, Vec2 pos, double inv_zoom, bool hot, double side_px = kNodeHandlePx) {
+    const double side = side_px * inv_zoom;
     p.setPen(CosmeticPen(hot ? kHandleHot : kHandleEdge, 1));
     p.setBrush(kHandleFill);
     p.drawRect(QRectF(pos.x - side / 2, pos.y - side / 2, side, side));
+}
+
+// Onde o Ctrl+clique corta: um X em cima da linha.
+void DrawCutMark(QPainter& p, Vec2 pos, double inv_zoom) {
+    const double arm = kCutMarkPx * inv_zoom;
+    p.setPen(CosmeticPen(kEraserHot, 2));
+    p.drawLine(QPointF(pos.x - arm, pos.y - arm), QPointF(pos.x + arm, pos.y + arm));
+    p.drawLine(QPointF(pos.x - arm, pos.y + arm), QPointF(pos.x + arm, pos.y - arm));
+}
+
+// Edit/Pressure: os nós de todos os traços, maiores no que está sob o cursor, e o que o clique faria ali.
+void DrawNodes(QPainter& p, const LineworkModel& model, const LineworkToolState& st, double inv_zoom, bool editing,
+               bool cutting, bool moving) {
+    const auto hot = FindNearestNode(model, st.hover, kHoverHitPx * inv_zoom);
+    const auto point = editing && !st.drag_tx ? FindCurvePoint(model, st.hover, kHoverHitPx * inv_zoom) : std::nullopt;
+    LineworkStrokeId focus = st.drag_tx ? st.drag_stroke : kInvalidStrokeId;
+    if (!st.drag_tx && (hot || point)) {
+        focus = hot ? hot->stroke : point->stroke;
+    }
+    const bool whole = editing && (st.moving || (moving && !st.drag_tx));
+    if (const LineworkStroke* stroke = whole ? model.FindStroke(focus) : nullptr) {
+        p.setPen(CosmeticPen(kHandleHot, 2));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(SamplePath(*stroke));
+    }
+    for (const LineworkStroke& s : model.Strokes()) {
+        const bool focused = s.id == focus;
+        for (size_t i = 0; i < s.nodes.size(); ++i) {
+            const bool dragged = st.drag_tx && !st.moving && focused && i == st.drag_node;
+            const bool is_hot = dragged || (!whole && hot && hot->stroke == s.id && hot->node == i);
+            DrawHandle(p, s.nodes[i].position, inv_zoom, is_hot, focused ? kNodeHandlePx : kIdleHandlePx);
+        }
+    }
+    if (!point || hot || whole) {
+        return;
+    }
+    if (cutting) {
+        DrawCutMark(p, point->position, inv_zoom);
+    } else {
+        DrawHandle(p, point->position, inv_zoom, /*hot=*/true);   // o nó que o clique põe
+    }
 }
 
 }  // namespace
@@ -107,21 +150,22 @@ void CanvasLineworkHandler::DrawOverlay(QPainter& painter, CanvasWidget& w) {
         }
     }
 
-    // Edit/Pressure: alças de todos os nós; o nó sob o cursor (ou arrastado) destacado.
     if (tool == ToolId::LineworkEdit || tool == ToolId::LineworkPressure) {
-        const auto hot = FindNearestNode(model, st.hover, kHoverHitPx * inv_zoom);
-        for (const LineworkStroke& s : model.Strokes()) {
-            for (size_t i = 0; i < s.nodes.size(); ++i) {
-                const bool is_drag = st.drag_tx && s.id == st.drag_stroke && i == st.drag_node;
-                const bool is_hot = is_drag || (hot && hot->stroke == s.id && hot->node == i);
-                DrawHandle(painter, s.nodes[i].position, inv_zoom, is_hot);
-            }
-        }
+        DrawNodes(painter, model, st, inv_zoom, tool == ToolId::LineworkEdit, w.held_keys_.ctrl, w.held_keys_.shift);
     }
 
     // Weight/Color/Eraser: destaca o traço que será afetado.
-    const bool one_segment = (tool == ToolId::LineworkEraser) && st.erase_segment;
-    if (one_segment) {
+    LineworkEraserMode eraser = LineworkEraserMode::WholeStroke;
+    if (tool == ToolId::LineworkEraser && st.drag_tx) {
+        eraser = st.gesture_eraser;
+    } else if (tool == ToolId::LineworkEraser) {
+        eraser = w.held_keys_.ctrl ? OtherEraserMode(st.eraser.mode) : st.eraser.mode;
+    }
+    if (eraser == LineworkEraserMode::UnderCursor) {
+        const double radius = LineworkEraserRadius(st, w.ViewportZoom());
+        painter.setPen(CosmeticPen(kEraserHot, 1));
+        painter.drawEllipse(QPointF(st.hover.x, st.hover.y), radius, radius);
+    } else if (eraser == LineworkEraserMode::Segment) {
         if (const auto hit = FindSegmentAt(model, st.hover, kHoverHitPx * inv_zoom)) {
             painter.setPen(CosmeticPen(kEraserHot, 2));
             painter.drawPath(SegmentPath(*model.FindStroke(hit->stroke), hit->segment));

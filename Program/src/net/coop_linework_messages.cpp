@@ -4,6 +4,7 @@
 #include "coop_wire.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace Draw::Coop {
 
@@ -12,10 +13,17 @@ namespace {
 // Tamanhos no fio (WriteNodes e Encode, logo abaixo). O cabeçalho leva folga para o do canal confiável.
 constexpr size_t kStateHeaderBytes = 64;
 constexpr size_t kStrokeHeaderBytes = 10;   // id, fechado, interpolação e quantidade de nós
-constexpr size_t kNodeBytes = 36;           // quatro F64 e a cor
+constexpr size_t kNodeBytes = 37;           // quatro F64, a cor e quais direções seguem
+constexpr size_t kTangentBytes = 16;
+constexpr uint8_t kHasTangentIn = 1;
+constexpr uint8_t kHasTangentOut = 2;
 
 size_t StrokeWireBytes(const LineworkStroke& s) noexcept {
-    return kStrokeHeaderBytes + s.nodes.size() * kNodeBytes;
+    size_t bytes = kStrokeHeaderBytes + s.nodes.size() * kNodeBytes;
+    for (const ControlNode& n : s.nodes) {
+        bytes += (n.tangent_in ? kTangentBytes : 0) + (n.tangent_out ? kTangentBytes : 0);
+    }
+    return bytes;
 }
 
 // float -> double -> float e exato: evita adicionar F32 ao Writer e mantém o payload canônico.
@@ -32,6 +40,13 @@ void WriteNodes(Writer& w, const LineworkStroke& s) {
         w.U8(n.color.g);
         w.U8(n.color.b);
         w.U8(n.color.a);
+        w.U8(static_cast<uint8_t>((n.tangent_in ? kHasTangentIn : 0) | (n.tangent_out ? kHasTangentOut : 0)));
+        for (const std::optional<Vec2>* tangent : {&n.tangent_in, &n.tangent_out}) {
+            if (*tangent) {
+                w.F64((*tangent)->x);
+                w.F64((*tangent)->y);
+            }
+        }
     }
 }
 
@@ -58,6 +73,16 @@ bool ReadNodes(Reader& r, LineworkStroke& s) {
         n.color.g = r.U8();
         n.color.b = r.U8();
         n.color.a = r.U8();
+        const uint8_t tangents = r.U8();
+        if (!r.Ok() || tangents > (kHasTangentIn | kHasTangentOut)) {
+            return false;
+        }
+        for (const auto& [bit, tangent] : {std::pair{kHasTangentIn, &n.tangent_in}, std::pair{kHasTangentOut, &n.tangent_out}}) {
+            if (tangents & bit) {
+                const double x = r.F64();
+                *tangent = Vec2(x, r.F64());
+            }
+        }
         if (!r.Ok()) {
             return false;
         }
@@ -84,6 +109,7 @@ Bytes Encode(const LineworkOpRequestMsg& m) {
     w.U8(static_cast<uint8_t>(m.kind));
     w.U32(m.stroke_id);
     w.U8(m.more_follow ? 1 : 0);
+    w.U32(m.index);
     if (m.kind != LineworkOpKind::Remove) {
         WriteNodes(w, m.stroke);
     }
@@ -113,6 +139,7 @@ std::optional<LineworkOpRequestMsg> DecodeLineworkOpRequest(const Bytes& p) {
     m.stroke_id = r.U32();
     const uint8_t raw_more = r.U8();
     m.more_follow = raw_more == 1;
+    m.index = r.U32();
     m.kind = static_cast<LineworkOpKind>(raw_kind);
     bool ok = r.Ok() && raw_more <= 1 && raw_kind >= static_cast<uint8_t>(LineworkOpKind::Add) &&
               raw_kind <= kMaxLineworkOpKind;
@@ -163,15 +190,7 @@ bool SameLineworkStroke(const LineworkStroke& a, const LineworkStroke& b) noexce
         a.nodes.size() != b.nodes.size()) {
         return false;
     }
-    for (size_t i = 0; i < a.nodes.size(); ++i) {
-        const ControlNode& x = a.nodes[i];
-        const ControlNode& y = b.nodes[i];
-        if (x.position.x != y.position.x || x.position.y != y.position.y ||
-            x.pressure != y.pressure || x.weight != y.weight || !(x.color == y.color)) {
-            return false;
-        }
-    }
-    return true;
+    return std::equal(a.nodes.begin(), a.nodes.end(), b.nodes.begin(), SameNode);
 }
 
 std::vector<LineworkDelta> DiffLinework(const std::vector<LineworkStroke>& before,
@@ -204,7 +223,7 @@ bool ApplyLineworkDelta(LineworkModel& model, const LineworkDelta& delta, uint32
             if (stroke.id == kInvalidStrokeId || model.FindStroke(stroke.id)) {
                 return false;
             }
-            return model.InsertStroke(std::move(stroke), model.Strokes().size());
+            return model.InsertStroke(std::move(stroke), delta.index);
         }
         case LineworkOpKind::Remove:
             return model.RemoveStroke(delta.stroke_id).has_value();

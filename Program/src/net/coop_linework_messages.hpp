@@ -25,6 +25,9 @@ inline constexpr uint8_t kMaxLineworkInterpolation = 1;
 enum class LineworkOpKind : uint8_t { Add = 1, Remove = 2, Replace = 3 };
 inline constexpr uint8_t kMaxLineworkOpKind = static_cast<uint8_t>(LineworkOpKind::Replace);
 
+// Posição "por cima de todos" no fio.
+inline constexpr uint32_t kLineworkTop = 0xFFFFFFFFu;
+
 // C -> H (57). `stroke_id`: definitivo em Remove/Replace; provisorio (gerado localmente) em Add.
 struct LineworkOpRequestMsg {
     uint32_t client_ref = 0;
@@ -34,6 +37,8 @@ struct LineworkOpRequestMsg {
     // Protocolo 14: seguem outras operações do mesmo gesto. O Host aplica cada uma e só difunde o
     // estado na última (mover 200 traços não manda o modelo inteiro 200 vezes).
     bool more_follow = false;
+    // Protocolo 16, só em Add: posição na ordem de pintura (o pedaço de um corte fica junto do outro).
+    uint32_t index = kLineworkTop;
     LineworkStroke stroke;
 };
 
@@ -52,6 +57,7 @@ struct LineworkDelta {
     uint32_t stroke_id = 0;
     LineworkStroke stroke;
     RectI dirty;   // area antes ∪ depois: o COMMIT precisa limpar tiles que ficaram vazios
+    uint32_t index = kLineworkTop;   // só em Add
 };
 
 [[nodiscard]] Bytes Encode(const LineworkOpRequestMsg& m);

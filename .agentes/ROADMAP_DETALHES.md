@@ -974,9 +974,6 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [ ] **F46 (`.kra`, entregue; leitura de arquivos reais corrigida em 2026-12-24, ver `done.md`):**
   mistura em luz linear não existe no DRAW. A máscara de transparência foi conferida contra o Krita 6
   em 2026-12-24 (0 de diferença).
-- [ ] **F8**: borracha por trecho, mover e transformar entregues em 2026-12-24 (ver `done.md`). Sobra:
-  ao cortar, o trecho vizinho muda um pouco de curva (a Catmull-Rom perde o nó do outro lado) e o segundo
-  pedaço passa para cima dos outros traços da camada; o corte é sempre entre dois nós.
 - [ ] **F12**: atalhos fixos do canvas fora do registry. A tecla da Mão já se escolhe em Preferências →
   Caneta e teclas; os outros continuam fixos.
 - [ ] **Ctrl+T e Mover** (achados na análise da F39 em 2026-12-12; os três primeiros foram

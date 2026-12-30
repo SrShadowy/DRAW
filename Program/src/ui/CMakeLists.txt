@@ -102,6 +102,7 @@ target_sources(draw_ui PRIVATE
     tool_panels/tool_panel_state_sync.cpp
     tool_panels/tool_panel_widget.cpp
     tool_panels/tool_panel_linework_mode.cpp
+    tool_panels/tool_panel_linework_options.cpp
     tool_panels/tool_panel_selection_memory.cpp
     tool_panels/quick_bar_widget.cpp
     tool_panels/tool_strip_widget.cpp
@@ -215,6 +216,8 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_render_dirty.cpp
     canvas/canvas_linework_handler.cpp
     canvas/canvas_linework_overlay.cpp
+    canvas/canvas_linework_ops.cpp
+    canvas/canvas_linework_pieces.cpp
     canvas/canvas_key_handler.cpp
     canvas/canvas_pointer_handler.cpp
     canvas/canvas_input_filter.cpp

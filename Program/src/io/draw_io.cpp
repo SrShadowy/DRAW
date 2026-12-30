@@ -2,6 +2,7 @@
 #include "draw_format.hpp"
 #include "atomic_file.hpp"
 #include "draw_io_linework.hpp"
+#include "draw_io_linework_tangents.hpp"
 #include "draw_io_tiles.hpp"
 #include "draw_io_wet.hpp"
 #include "draw_io_border.hpp"
@@ -218,17 +219,24 @@ Status WriteCanvas(std::ostream& file, const Canvas& canvas) {
     if (!IsOk(wet_status)) {
         return wet_status;
     }
-    const Status border_status = WriteBorderChunk(file, canvas, HasInactiveMask(canvas) || HasIsolatedFolder(canvas));
+    // Cada apêndice precisa dos anteriores, mesmo vazios.
+    const bool has_tangents = HasFixedTangents(canvas);
+    const bool has_isolated = has_tangents || HasIsolatedFolder(canvas);
+    const Status border_status = WriteBorderChunk(file, canvas, HasInactiveMask(canvas) || has_isolated);
     if (!IsOk(border_status)) {
         return border_status;
     }
-    const Status mask_status = WriteMaskOffChunk(file, canvas, HasIsolatedFolder(canvas));
+    const Status mask_status = WriteMaskOffChunk(file, canvas, has_isolated);
     if (!IsOk(mask_status)) {
         return mask_status;
     }
-    const Status isolated_status = WriteIsolatedChunk(file, canvas);
+    const Status isolated_status = WriteIsolatedChunk(file, canvas, has_tangents);
     if (!IsOk(isolated_status)) {
         return isolated_status;
+    }
+    const Status tangent_status = WriteLineworkTangentChunk(file, canvas);
+    if (!IsOk(tangent_status)) {
+        return tangent_status;
     }
     return file.good() ? Status::Success : Status::IOError;
 }
@@ -297,6 +305,10 @@ Status ReadCanvas(std::istream& file, Canvas& out_canvas, DrawLoadReport* report
     const Status isolated_status = ReadIsolatedChunk(file, out_canvas);
     if (!IsOk(isolated_status)) {
         return isolated_status;
+    }
+    const Status tangent_status = ReadLineworkTangentChunk(file, out_canvas);
+    if (!IsOk(tangent_status)) {
+        return tangent_status;
     }
     if (header.active_layer < out_canvas.LayerCount()) {
         out_canvas.SetActiveLayerIndex(header.active_layer);

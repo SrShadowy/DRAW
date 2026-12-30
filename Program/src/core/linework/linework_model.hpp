@@ -2,6 +2,7 @@
 
 #include "../base/types.hpp"
 #include <functional>
+#include <limits>
 #include <optional>
 #include <vector>
 
@@ -14,6 +15,7 @@ inline constexpr float kLineworkDefaultPressure = 1;
 inline constexpr float kLineworkDefaultWeightPx = 2;
 // Limites de entrada: mantêm as conversões para int32 do rasterizador sempre definidas.
 inline constexpr double kLineworkMaxAbsCoordinatePx = 1 << 24;
+inline constexpr double kLineworkMaxAbsTangentPx = 2 * kLineworkMaxAbsCoordinatePx;
 inline constexpr float kLineworkMaxWeightPx = 1 << 12;
 
 // Ponto de controle editável. A curva passa exatamente por ele (Catmull-Rom).
@@ -22,7 +24,16 @@ struct ControlNode {
     float pressure = kLineworkDefaultPressure;   // multiplicador de espessura [0, 2]
     float weight = kLineworkDefaultWeightPx;     // espessura base em pixels
     Color32 color = Color32::Black();
+    // Direção e velocidade da curva ao chegar no nó e ao sair dele (derivada, com o segmento valendo 1).
+    // Vazias, saem dos nós vizinhos. O corte e o nó posto no meio da linha as fixam, para a forma não mudar.
+    std::optional<Vec2> tangent_in;
+    std::optional<Vec2> tangent_out;
 };
+
+[[nodiscard]] bool SameNode(const ControlNode& a, const ControlNode& b) noexcept;
+
+// Leva o nó para `map(posição)`; as direções fixas acompanham.
+void MapNode(ControlNode& node, const std::function<Vec2(Vec2)>& map);
 
 // Espessura efetiva (diâmetro em pixels) de um nó, com pressão já limitada ao intervalo válido.
 [[nodiscard]] float EffectiveWidth(const ControlNode& node) noexcept;
@@ -38,6 +49,9 @@ inline constexpr LineworkStrokeId kInvalidStrokeId = 0;
 // Teto do contador monotônico: deixa folga para o arquivo não poder gravar 0xFFFFFFFF
 // (id+1 enrolaria para 0 == kInvalidStrokeId e quebraria I1 "nunca reusa").
 inline constexpr LineworkStrokeId kLineworkMaxStrokeId = 0xFFFFFF00u;
+
+// Posição "por cima de todos" na ordem de pintura.
+inline constexpr size_t kLineworkTopIndex = std::numeric_limits<size_t>::max();
 
 struct LineworkStroke {
     LineworkStrokeId id = kInvalidStrokeId;
@@ -59,7 +73,8 @@ class LineworkModel {
 public:
     // Insere no topo e devolve o id novo (monotônico, nunca reusado). Bounds são recalculados.
     // Traço inválido (IsValidStroke falso) é recusado com kInvalidStrokeId.
-    LineworkStrokeId AddStroke(LineworkStroke stroke);
+    // `index`: posição na ordem de pintura; o padrão é o topo.
+    LineworkStrokeId AddStroke(LineworkStroke stroke, size_t index = kLineworkTopIndex);
 
     // Remove o traço; devolve a área que precisa ser rasterizada de novo.
     std::optional<RectI> RemoveStroke(LineworkStrokeId id);

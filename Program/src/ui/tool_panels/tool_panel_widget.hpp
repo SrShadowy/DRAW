@@ -90,6 +90,8 @@ public:
     void SetLayerMode(LayerType type);
     // F23b: mostra as opções do balde salvas, sem emitir bucketOptionsChanged (tool_panel_bucket.cpp).
     void SetBucketOptions(const BucketSettings& options);
+    // A borracha de Linework salva, sem emitir lineworkEraserChanged (tool_panel_linework_options.cpp).
+    void SetLineworkEraser(const LineworkEraserSettings& eraser);
     // F23f: idem para a varinha (a mesma seção, com os valores dela).
     void SetWandOptions(const BucketSettings& options);
     // F41c/F41d: mostra o tipo da guia sem emitir guideKindChanged (tool_panel_guide.cpp).
@@ -136,7 +138,7 @@ signals:
     // "Expandir…"/"Encolher…" nas Propriedades [Seleção]; true = expandir.
     void selectionMorphRequested(bool expand);
     void lineworkWeightChanged(int weight_px);
-    void lineworkEraseSegmentChanged(bool only_segment);
+    void lineworkEraserChanged(const LineworkEraserSettings& eraser);
     void bucketOptionsChanged(const BucketSettings& options);   // F23b
     void wandOptionsChanged(const BucketSettings& options);     // F23f
     void guideKindChanged(GuideKind kind);                      // F41c/F41d

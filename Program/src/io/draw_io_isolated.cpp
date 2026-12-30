@@ -30,9 +30,9 @@ bool HasIsolatedFolder(const Canvas& canvas) noexcept {
     return false;
 }
 
-Status WriteIsolatedChunk(std::ostream& file, const Canvas& canvas) {
+Status WriteIsolatedChunk(std::ostream& file, const Canvas& canvas, bool even_if_empty) {
     const std::vector<int32_t> ids = IsolatedFolderIds(canvas);
-    if (ids.empty()) {
+    if (ids.empty() && !even_if_empty) {
         return Status::Success;
     }
     DrawIsolatedChunkHeader hdr{};

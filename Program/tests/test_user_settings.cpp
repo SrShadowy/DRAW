@@ -77,6 +77,7 @@ void TestRoundTrip() {
     in.language = UiLanguage::English;
     in.coop_room_server = "salas.exemplo.com";
     in.startup.open = StartupOpenMode::LastWork;
+    in.linework_eraser = {LineworkEraserMode::UnderCursor, 35};
     in.gradients.presets.push_back(in.gradients.active);   // o idioma fica depois deste bloco
     in.input.stroke_worker = true;   // pincelada em segundo plano (experimental; o padrão é desligada)
     assert(UserSettingsIO::Save(path, in));
@@ -104,6 +105,7 @@ void TestRoundTrip() {
     assert(out.language == in.language);
     assert(out.coop_room_server == in.coop_room_server);
     assert(out.startup.open == StartupOpenMode::LastWork);
+    assert(out.linework_eraser == in.linework_eraser);
     assert(out.gradients == in.gradients);
 
     // Sem degradê guardado, o bloco dele não existe e o idioma ainda é achado.
@@ -112,6 +114,14 @@ void TestRoundTrip() {
     UserSettings alone;
     assert(UserSettingsIO::Load(path, alone));
     assert(alone.language == UiLanguage::English);
+
+    // A borracha de Linework é o último bloco: estragado, volta ao padrão e o resto continua.
+    std::vector<uint8_t> bytes = ReadAll(path);
+    bytes[bytes.size() - 5] ^= 0xFF;
+    WriteAll(path, bytes);
+    UserSettings damaged;
+    assert(UserSettingsIO::Load(path, damaged));
+    assert(damaged.linework_eraser == LineworkEraserSettings{} && damaged.startup.open == StartupOpenMode::LastWork);
 }
 
 // Teste 2 — arquivo ausente => padroes de fabrica (Load false, sem tocar no out).

@@ -242,53 +242,6 @@ QWidget* ToolPanelSections::BuildMoveOptions(
     return move_container;
 }
 
-QWidget* ToolPanelSections::BuildLineworkOptions(
-    QWidget* owner,
-    QVBoxLayout* parent_layout,
-    int initial_weight_px,
-    const std::function<void(int)>& on_weight_changed,
-    const std::function<void(bool)>& on_erase_segment_changed) {
-    const auto& panel_m = Theme::Active().metrics.panel;
-    auto* container = new QWidget(owner);
-    auto* layout = new QVBoxLayout(container);
-    layout->setContentsMargins(
-        panel_m.size_preset_spacing_px,
-        panel_m.panel_margin_px,
-        panel_m.size_preset_spacing_px,
-        panel_m.panel_margin_px);
-    layout->setSpacing(panel_m.panel_spacing_px + 1);
-
-    auto* lbl_title = new QLabel(UiText::tr("Propriedades [Linework]"), container);
-    lbl_title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
-    layout->addWidget(lbl_title);
-
-    QLineEdit* weight_value = nullptr;
-    QSlider* weight_slider = BuildSliderRow(
-        container, layout, UiText::tr("Espessura (px):"), kLineworkWeightSliderMin, kLineworkWeightSliderMax,
-        initial_weight_px, weight_value, on_weight_changed);
-    QObject::connect(weight_slider, &QSlider::valueChanged, weight_value, [weight_value](int v) {
-        weight_value->setText(QString::number(v));
-    });
-
-    auto* erase_segment = new QCheckBox(UiText::tr("Borracha: só o trecho entre dois nós"), container);
-    erase_segment->setObjectName("lineworkEraseSegment");
-    erase_segment->setToolTip(UiText::tr("Desligado, a borracha apaga o traço inteiro."));
-    layout->addWidget(erase_segment);
-    QObject::connect(erase_segment, &QCheckBox::toggled, owner, on_erase_segment_changed);
-
-    auto* lbl_hint = new QLabel(
-        UiText::tr("Pen: à mão livre · Curve/Line: clique para nós, Enter ou duplo clique termina, Esc cancela · "
-        "Edit: arraste o nó (Ctrl+clique apaga) · Pressure: arraste o nó na horizontal"),
-        container);
-    lbl_hint->setWordWrap(true);
-    lbl_hint->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
-    layout->addWidget(lbl_hint);
-
-    container->setVisible(false);
-    parent_layout->addWidget(container);
-    return container;
-}
-
 QWidget* ToolPanelSections::BuildSelectionOptions(
     QWidget* owner,
     QVBoxLayout* parent_layout,

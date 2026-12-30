@@ -72,6 +72,8 @@ set_property(SOURCE test_linework_io_robustness.cpp APPEND PROPERTY COMPILE_DEFI
 )
 draw_suite_member(test_suite_engine LineworkEngine LineworkEditing test_linework_editing.cpp)
 draw_suite_member(test_suite_engine LineworkEngine LineworkHistory test_linework_history.cpp)
+# Corte em qualquer ponto, borracha só onde passar e nó no meio da linha, sem mudar a forma do traço.
+draw_suite_member(test_suite_engine LineworkEngine LineworkCut test_linework_cut.cpp)
 
 # --- BlendRows ---
 # Mesclagem Normal em SSE2: igual à conta de referência, bit a bit.

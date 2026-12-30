@@ -4,6 +4,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include "../../brush/brush_params.hpp"
+#include "../../core/linework/linework_editing.hpp"
 #include "../../core/liquify/liquify_brush.hpp"
 #include "../../core/liquify/liquify_targets.hpp"
 #include "../../io/user_settings_bucket_io.hpp"
@@ -91,13 +92,14 @@ public:
         QVBoxLayout* parent_layout,
         const std::function<void(int, int)>& on_nudge);
 
-    // Opções das ferramentas Linework: espessura base (px) dos traços novos e da ferramenta Weight.
+    // Opções das ferramentas Linework (tool_panel_linework_options.cpp): espessura base (px) dos traços
+    // novos e da ferramenta Weight; o que a borracha apaga e o tamanho dela.
     static QWidget* BuildLineworkOptions(
         QWidget* owner,
         QVBoxLayout* parent_layout,
         int initial_weight_px,
         const std::function<void(int)>& on_weight_changed,
-        const std::function<void(bool)>& on_erase_segment_changed);
+        const std::function<void(const LineworkEraserSettings&)>& on_eraser_changed);
 
     // F23b — opções do balde (tool_panel_bucket.cpp). Read() devolve o que está na tela; Sync() mostra
     // `settings` sem disparar `on_changed`.

@@ -25,6 +25,13 @@ struct LineworkSample {
 // A concatenação de todos os segmentos, precedida da amostra do primeiro nó, é SampleStroke.
 [[nodiscard]] std::vector<LineworkSample> SampleSegment(const LineworkStroke& stroke, size_t segment);
 
+// A curva em `param` (parte inteira = segmento, fração = quanto se andou nele). O fechado dá a volta; o
+// aberto para nas pontas.
+[[nodiscard]] LineworkSample SampleAt(const LineworkStroke& stroke, double param);
+
+// Derivada da curva no segmento, em `t` de 0 a 1.
+[[nodiscard]] Vec2 TangentAt(const LineworkStroke& stroke, size_t segment, double t);
+
 // Amostra o traço inteiro em ordem. Determinístico: a saída depende só dos nós e de is_closed.
 // - 0 nós: vazio. 1 nó: uma amostra (ponto). Fechado exige >= 3 nós (senão é tratado como aberto).
 // - Cada nó aparece exatamente como uma amostra (fronteira de segmento).

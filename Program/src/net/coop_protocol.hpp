@@ -41,7 +41,8 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 // 15: os dois lados provam a senha (Hello, Challenge e Auth levam a troca do CPace) e tudo depois disso
 //     vai cifrado (Sealed). O apelido, o nome da sala e o token só viajam cifrados (Join, Resume, Welcome).
 // 16 (F65): StrokeBegin diz se o traço fica na área onde começou e que vão da linha fecha; quem aplica calcula a área no
-//     documento dele, e o que vale é o do anfitrião.
+//     documento dele, e o que vale é o do anfitrião. O traço novo de Linework diz a posição na ordem de
+//     pintura e os nós levam as direções fixas, quando têm.
 inline constexpr uint16_t kProtocolVersion = 16;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para

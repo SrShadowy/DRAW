@@ -14,9 +14,18 @@ constexpr size_t kNotFound = std::numeric_limits<size_t>::max();
 constexpr long kSmoothInfluence = 2;
 constexpr long kLinearInfluence = 1;
 
-bool SameNode(const ControlNode& a, const ControlNode& b) noexcept {
-    return a.position.x == b.position.x && a.position.y == b.position.y &&
-           a.pressure == b.pressure && a.weight == b.weight && a.color == b.color;
+bool SameTangent(const std::optional<Vec2>& a, const std::optional<Vec2>& b) noexcept {
+    return a.has_value() == b.has_value() && (!a || (a->x == b->x && a->y == b->y));
+}
+
+bool IsValidTangent(const std::optional<Vec2>& t) noexcept {
+    return !t || (std::isfinite(t->x) && std::isfinite(t->y) && std::abs(t->x) <= kLineworkMaxAbsTangentPx &&
+                  std::abs(t->y) <= kLineworkMaxAbsTangentPx);
+}
+
+Vec2 ClampToLimits(Vec2 p) noexcept {
+    return Vec2(std::clamp(p.x, -kLineworkMaxAbsCoordinatePx, kLineworkMaxAbsCoordinatePx),
+                std::clamp(p.y, -kLineworkMaxAbsCoordinatePx, kLineworkMaxAbsCoordinatePx));
 }
 
 bool SameShapeStructure(const LineworkStroke& a, const LineworkStroke& b) noexcept {
@@ -49,6 +58,22 @@ RectI SurgicalDirty(const LineworkStroke& before, const LineworkStroke& after) {
 
 } // namespace
 
+bool SameNode(const ControlNode& a, const ControlNode& b) noexcept {
+    return a.position.x == b.position.x && a.position.y == b.position.y &&
+           a.pressure == b.pressure && a.weight == b.weight && a.color == b.color &&
+           SameTangent(a.tangent_in, b.tangent_in) && SameTangent(a.tangent_out, b.tangent_out);
+}
+
+void MapNode(ControlNode& node, const std::function<Vec2(Vec2)>& map) {
+    const Vec2 moved = map(node.position);
+    for (std::optional<Vec2>* tangent : {&node.tangent_in, &node.tangent_out}) {
+        if (*tangent) {
+            *tangent = map(node.position + **tangent) - moved;
+        }
+    }
+    node.position = moved;
+}
+
 float EffectiveWidth(const ControlNode& node) noexcept {
     const float pressure = std::clamp(node.pressure, kLineworkMinPressure, kLineworkMaxPressure);
     return std::max(float{}, node.weight) * pressure;
@@ -69,6 +94,9 @@ bool IsValidStroke(const LineworkStroke& stroke) noexcept {
             return false;
         }
         if (n.weight < 0 || n.weight > kLineworkMaxWeightPx) {
+            return false;
+        }
+        if (!IsValidTangent(n.tangent_in) || !IsValidTangent(n.tangent_out)) {
             return false;
         }
     }
@@ -92,15 +120,14 @@ RectI ComputeStrokeBounds(const LineworkStroke& stroke) {
     return StrokeBounds(stroke);
 }
 
-LineworkStrokeId LineworkModel::AddStroke(LineworkStroke stroke) {
+LineworkStrokeId LineworkModel::AddStroke(LineworkStroke stroke, size_t index) {
     // `stroke.id` de entrada é ignorado (AddStroke sempre gera um id novo).
     if (!IsValidStroke(stroke) || next_id_ >= kLineworkMaxStrokeId) {
         return kInvalidStrokeId;
     }
-    stroke.id = next_id_++;
-    stroke.bounds = ComputeStrokeBounds(stroke);
-    strokes_.push_back(std::move(stroke));
-    return strokes_.back().id;
+    const LineworkStrokeId id = next_id_;
+    stroke.id = id;
+    return InsertStroke(std::move(stroke), index) ? id : kInvalidStrokeId;
 }
 
 std::optional<RectI> LineworkModel::RemoveStroke(LineworkStrokeId id) {
@@ -151,10 +178,7 @@ void LineworkModel::Translate(double dx, double dy) {
             // Clamp ao contrato de IsValidStroke: um no ja no limite (±2^24) somado a um crop
             // negativo sairia do intervalo e faria ReplaceStroke/InsertStroke (inclusive undo)
             // recusarem o traco em silencio. Fora do canvas, essa distorcao e invisivel.
-            node.position.x = std::clamp(node.position.x + dx,
-                                         -kLineworkMaxAbsCoordinatePx, kLineworkMaxAbsCoordinatePx);
-            node.position.y = std::clamp(node.position.y + dy,
-                                         -kLineworkMaxAbsCoordinatePx, kLineworkMaxAbsCoordinatePx);
+            node.position = ClampToLimits(node.position + Vec2(dx, dy));
         }
         stroke.bounds = ComputeStrokeBounds(stroke);
     }
@@ -163,9 +187,8 @@ void LineworkModel::Translate(double dx, double dy) {
 void LineworkModel::MapPositions(const std::function<Vec2(Vec2)>& map) {
     for (LineworkStroke& stroke : strokes_) {
         for (ControlNode& node : stroke.nodes) {
-            const Vec2 moved = map(node.position);
-            node.position.x = std::clamp(moved.x, -kLineworkMaxAbsCoordinatePx, kLineworkMaxAbsCoordinatePx);
-            node.position.y = std::clamp(moved.y, -kLineworkMaxAbsCoordinatePx, kLineworkMaxAbsCoordinatePx);
+            MapNode(node, map);
+            node.position = ClampToLimits(node.position);
         }
         stroke.bounds = ComputeStrokeBounds(stroke);
     }

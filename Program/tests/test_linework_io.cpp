@@ -1,4 +1,5 @@
 #include "linework_io_fixture.hpp"
+#include "../src/core/linework/linework_cut.hpp"
 
 using namespace Draw;
 using namespace LineworkIoFixture;
@@ -208,6 +209,54 @@ static void TestVersionedGoldenImage() {
     std::remove(kPathGoldenTmp.c_str());
 }
 
+static void TestCutStrokesSurvive() {
+    std::cout << "[Test 14] Traço cortado volta com a mesma forma; o leitor de antes ainda abre o arquivo..." << std::endl;
+    Canvas src(256, 256);
+    LineworkModel& model = *src.AddLayer("Linhas", LayerType::VectorLinework)->Linework();
+    const LineworkStroke curve = Stroke({Node(20, 40), Node(90, 200), Node(160, 30), Node(230, 180)});
+    for (LineworkStroke& piece : RemainingPieces(curve, {{1.2, 1.5}})) {
+        model.AddStroke(std::move(piece));
+    }
+    RasterizeAll(src);
+    std::remove(kPathA.c_str());
+    assert(IsOk(DrawIO::Save(kPathA, src)));
+    Canvas dst(1, 1);
+    assert(IsOk(DrawIO::Load(kPathA, dst)));
+    const Layer* back = dst.GetLayer(1);
+    assert(back->Linework() && back->Linework()->Strokes().size() == 2);
+    for (size_t s = 0; s < 2; ++s) {
+        const auto& before = model.Strokes()[s].nodes;
+        const auto& after = back->Linework()->Strokes()[s].nodes;
+        assert(before.size() == after.size() && std::equal(before.begin(), before.end(), after.begin(), Draw::SameNode));
+    }
+    assert(SameGrid(src.GetLayer(1)->Grid(), back->Grid()));
+
+    // Sem o último apêndice (o que um build antigo enxerga): abre, com as direções automáticas.
+    const std::vector<uint8_t> bytes = ReadFile(kPathA);
+    const std::string magic(DRAW_LINEWORK_TANGENT_MAGIC);
+    const auto at = std::search(bytes.begin(), bytes.end(), magic.begin(), magic.end());
+    assert(at != bytes.end());
+    WriteBytes(kPathB, std::vector<uint8_t>(bytes.begin(), at));
+    Canvas old(1, 1);
+    assert(IsOk(DrawIO::Load(kPathB, old)));
+    assert(old.GetLayer(1)->Linework()->Strokes().size() == 2 && !old.GetLayer(1)->Linework()->Strokes()[1].nodes[0].tangent_out);
+
+    // Truncado, nó fora do traço e direção infinita: recusados.
+    WriteBytes(kPathB, std::vector<uint8_t>(bytes.begin(), bytes.end() - 5));
+    assert(!IsOk(DrawIO::Load(kPathB, old)));
+    const size_t record = static_cast<size_t>(at - bytes.begin()) + sizeof(DrawLineworkTangentChunkHeader);
+    std::vector<uint8_t> bad = bytes;
+    bad[record + offsetof(DrawLineworkTangent, node)] = 0xFF;
+    WriteBytes(kPathB, bad);
+    assert(!IsOk(DrawIO::Load(kPathB, old)));
+    bad = bytes;
+    for (size_t field : {offsetof(DrawLineworkTangent, in_x), offsetof(DrawLineworkTangent, out_x)}) {
+        std::fill_n(bad.begin() + static_cast<std::ptrdiff_t>(record + field), sizeof(double), uint8_t{0xFF});
+    }
+    WriteBytes(kPathB, bad);
+    assert(!IsOk(DrawIO::Load(kPathB, old)));
+}
+
 int main(int argc, char* argv[]) {
     if (argc > 1 && std::string(argv[1]) == "--generate-golden") {
         Canvas canvas = BuildGoldenCanvas();
@@ -226,6 +275,7 @@ int main(int argc, char* argv[]) {
     TestAppendOnlyWhenLineworkExists();
     TestVersionedGoldenImage();
     TestAppFilePathRoundTrip();
+    TestCutStrokesSurvive();
     Cleanup();
     std::cout << "LineworkIO: todos os testes passaram." << std::endl;
     return 0;

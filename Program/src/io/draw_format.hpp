@@ -52,6 +52,14 @@ constexpr uint32_t DRAW_MASK_OFF_VERSION = 1;
 constexpr char DRAW_ISOLATED_MAGIC[16] = "DRAW_ISOLATED_1";
 constexpr uint32_t DRAW_ISOLATED_VERSION = 1;
 
+// Apêndice opcional das direções fixas dos nós de Linework (traço cortado, nó posto no meio da linha).
+// Vem DEPOIS do das pastas isoladas (vazio, se não houver nenhuma). Um build antigo abre o traço com as
+// direções automáticas: a curva muda um pouco perto do corte.
+constexpr char DRAW_LINEWORK_TANGENT_MAGIC[16] = "DRAW_LWTANG_1";
+constexpr uint32_t DRAW_LINEWORK_TANGENT_VERSION = 1;
+constexpr uint8_t DRAW_LINEWORK_TANGENT_IN = 0x01;
+constexpr uint8_t DRAW_LINEWORK_TANGENT_OUT = 0x02;
+
 #pragma pack(push, 1)
 
 // Cabeçalho principal do arquivo de projeto .draw
@@ -174,6 +182,25 @@ struct DrawIsolatedChunkHeader {
     uint32_t version;
     uint32_t folder_count;    // seguido de um int32_t (id da pasta, I1) por pasta isolada
     uint32_t reserved;
+};
+
+struct DrawLineworkTangentChunkHeader {
+    char magic[16];           // DRAW_LINEWORK_TANGENT_MAGIC
+    uint32_t version;
+    uint32_t node_count;      // nós com alguma direção fixa
+    uint32_t reserved;
+};
+
+struct DrawLineworkTangent {
+    int32_t layer_id;         // identidade da camada (I1), não índice
+    uint32_t stroke_id;
+    uint32_t node;            // índice do nó no traço
+    uint8_t sides;            // bit0 = chegada, bit1 = saída
+    uint8_t reserved[3];
+    double in_x;
+    double in_y;
+    double out_x;
+    double out_y;
 };
 
 #pragma pack(pop)

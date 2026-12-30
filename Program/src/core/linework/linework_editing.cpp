@@ -1,4 +1,5 @@
 #include "linework_editing.hpp"
+#include "linework_cut.hpp"
 #include "linework_spline.hpp"
 #include <algorithm>
 #include <cmath>
@@ -6,16 +7,6 @@
 namespace Draw {
 
 namespace {
-
-double DistanceToSegment(const Vec2& p, const Vec2& a, const Vec2& b) noexcept {
-    const Vec2 ab = b - a;
-    const double len_sq = ab.LengthSquared();
-    if (len_sq <= 0) {
-        return (p - a).Length();
-    }
-    const double t = std::clamp(((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / len_sq, double{0}, double{1});
-    return (p - (a + ab * t)).Length();
-}
 
 // RDP iterativo (pilha explícita): marca em `keep` os índices que sobrevivem.
 void MarkRdp(const std::vector<FreehandPoint>& pts, double tolerance, std::vector<uint8_t>& keep) {
@@ -51,6 +42,16 @@ ControlNode MakeNode(const FreehandPoint& p, float weight_px, Color32 color) {
 }
 
 } // namespace
+
+double DistanceToSegment(const Vec2& p, const Vec2& a, const Vec2& b) noexcept {
+    const Vec2 ab = b - a;
+    const double len_sq = ab.LengthSquared();
+    if (len_sq <= 0) {
+        return (p - a).Length();
+    }
+    const double t = std::clamp(((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / len_sq, double{0}, double{1});
+    return (p - (a + ab * t)).Length();
+}
 
 std::vector<ControlNode> BuildNodesFromFreehand(const std::vector<FreehandPoint>& points,
                                                 float weight_px,
@@ -132,33 +133,11 @@ std::optional<SegmentHit> FindSegmentAt(const LineworkModel& model, Vec2 pos, do
 }
 
 std::vector<LineworkStroke> EraseSegment(const LineworkStroke& stroke, size_t segment) {
-    constexpr size_t kMinNodesToKeep = 2;
-    const size_t segments = SegmentCount(stroke);
-    if (segment >= segments) {
+    if (segment >= SegmentCount(stroke)) {
         return {};
     }
-    const auto& nodes = stroke.nodes;
-    const auto cut = nodes.begin() + static_cast<std::ptrdiff_t>(segment) + 1;   // primeiro nó depois do corte
-    std::vector<std::vector<ControlNode>> pieces;
-    if (segments == nodes.size()) {   // fechado: abre no corte, começando pelo nó seguinte
-        std::vector<ControlNode> opened(cut, nodes.end());
-        opened.insert(opened.end(), nodes.begin(), cut);
-        pieces.push_back(std::move(opened));
-    } else {
-        pieces.emplace_back(nodes.begin(), cut);
-        pieces.emplace_back(cut, nodes.end());
-    }
-    std::vector<LineworkStroke> kept;
-    for (std::vector<ControlNode>& piece : pieces) {
-        if (piece.size() < kMinNodesToKeep) {
-            continue;
-        }
-        LineworkStroke part;
-        part.nodes = std::move(piece);
-        part.interpolation = stroke.interpolation;
-        kept.push_back(std::move(part));
-    }
-    return kept;
+    const double from = static_cast<double>(segment);
+    return RemainingPieces(stroke, {{from, from + 1}});
 }
 
 std::optional<LineworkStrokeId> FindStrokeAt(const LineworkModel& model, Vec2 pos, double tolerance) {

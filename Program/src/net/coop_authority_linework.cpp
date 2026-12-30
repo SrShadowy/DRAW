@@ -35,7 +35,7 @@ std::optional<RectI> CoopAuthority::ApplyLineworkOp(
         case LineworkOpKind::Add: {
             LineworkStroke stroke = request.stroke;
             stroke.id = model.NextId();   // id SEMPRE do Host
-            if (stroke.id == kInvalidStrokeId || !model.InsertStroke(stroke, model.Strokes().size())) {
+            if (stroke.id == kInvalidStrokeId || !model.InsertStroke(stroke, request.index)) {
                 rejection = RejectedReason::Invalid;
                 return std::nullopt;
             }

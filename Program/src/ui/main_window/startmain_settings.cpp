@@ -171,12 +171,14 @@ void StartMain::ApplyUserSettings() {
     }
     // F23b: opcoes do balde salvas valem no painel e no canvas desde a abertura.
     tool_panel_widget_->SetBucketOptions(s.bucket);
+    tool_panel_widget_->SetLineworkEraser(s.linework_eraser);
     tool_panel_widget_->SetWandOptions(s.wand);   // F23f
     tool_panel_widget_->GradientOptions()->SetLibrary(s.gradients);   // F55
     tool_panel_widget_->SetBrushPreviewShown(s.display.brush_preview);   // F40c
     tool_panel_widget_->SetRecentPresets(s.recent_brushes);               // F40b
     if (canvas_widget_) {
         canvas_widget_->SetBucketOptions(s.bucket);
+        canvas_widget_->SetLineworkEraser(s.linework_eraser);
         canvas_widget_->SetWandOptions(s.wand);
         canvas_widget_->SetGradient(s.gradients.active, s.gradients.type);
         canvas_widget_->SetAutoShapeSettings(s.auto_shape);   // F26

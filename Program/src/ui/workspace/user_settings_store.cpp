@@ -71,24 +71,27 @@ void UserSettingsStore::SaveDelayedFields() {
     });
 }
 
-void UserSettingsStore::UpdateBucketOptions(const BucketSettings& options) {
-    BucketSettings sane = options;
-    UserSettingsBucketIO::Sanitize(sane);
-    if (sane == settings_.bucket) {
+// Opção de ferramenta: vale na hora e grava depois de uma pausa. Igual à que já está, não faz nada.
+template <typename Option>
+void UserSettingsStore::UpdateToolOption(Option& current, Option changed, void (*sanitize)(Option&) noexcept) {
+    sanitize(changed);
+    if (changed == current) {
         return;
     }
-    settings_.bucket = sane;
+    current = changed;
     bucket_save_timer_.start();
 }
 
+void UserSettingsStore::UpdateBucketOptions(const BucketSettings& options) {
+    UpdateToolOption(settings_.bucket, options, &UserSettingsBucketIO::Sanitize);
+}
+
+void UserSettingsStore::UpdateLineworkEraser(const LineworkEraserSettings& eraser) {
+    UpdateToolOption(settings_.linework_eraser, eraser, &UserSettingsLineworkIO::Sanitize);
+}
+
 void UserSettingsStore::UpdateWandOptions(const BucketSettings& options) {
-    BucketSettings sane = options;
-    UserSettingsBucketIO::Sanitize(sane);
-    if (sane == settings_.wand) {
-        return;
-    }
-    settings_.wand = sane;
-    bucket_save_timer_.start();
+    UpdateToolOption(settings_.wand, options, &UserSettingsBucketIO::Sanitize);
 }
 
 void UserSettingsStore::AddRecentColor(Color32 color) {

@@ -108,6 +108,8 @@ namespace {
 struct SegmentCurve {
     SegmentCurve(const LineworkStroke& stroke, size_t segment)
         : n(NodesForSegment(stroke, segment, IsClosed(stroke))),
+          p0(n.from->tangent_out ? n.to->position - *n.from->tangent_out * 2 : n.before->position),
+          p3(n.to->tangent_in ? n.from->position + *n.to->tangent_in * 2 : n.after->position),
           linear(stroke.interpolation == LineworkInterpolation::Linear) {
         const double cap = std::clamp(kMaxSamplesPerStroke / static_cast<double>(SegmentCount(stroke)),
                                       kMinSegmentSampleCap, kMaxSamplesPerSegment);
@@ -122,10 +124,25 @@ struct SegmentCurve {
         if (k == 0 || k == steps) {
             return (k == 0 ? n.from : n.to)->position;
         }
-        const double t = ParameterAt(k);
+        return CurveAt(ParameterAt(k));
+    }
+
+    [[nodiscard]] Vec2 CurveAt(double t) const noexcept {
         return linear
             ? n.from->position + (n.to->position - n.from->position) * t
-            : CatmullRomPoint(n.before->position, n.from->position, n.to->position, n.after->position, t);
+            : CatmullRomPoint(p0, n.from->position, n.to->position, p3, t);
+    }
+
+    [[nodiscard]] Vec2 TangentAt(double t) const noexcept {
+        const Vec2& p1 = n.from->position;
+        const Vec2& p2 = n.to->position;
+        if (linear) {
+            return p2 - p1;
+        }
+        const Vec2 b = p2 - p0;
+        const Vec2 c = (p0 * 2 - p1 * 5 + p2 * 4 - p3) * (2 * t);
+        const Vec2 d = (p1 * 3 - p0 - p2 * 3 + p3) * (3 * t * t);
+        return (b + c + d) / 2;
     }
 
     [[nodiscard]] LineworkSample SampleAt(int k) const noexcept {
@@ -143,8 +160,8 @@ struct SegmentCurve {
             return middle.Length() / steps;
         }
         constexpr double kBezierDegree = 3;
-        const Vec2 start = (n.to->position - n.before->position) / (kBezierDegree * 2);
-        const Vec2 end = (n.after->position - n.from->position) / (kBezierDegree * 2);
+        const Vec2 start = (n.to->position - p0) / (kBezierDegree * 2);
+        const Vec2 end = (p3 - n.from->position) / (kBezierDegree * 2);
         const double fastest = std::max({start.Length(), end.Length(), (middle - start - end).Length()});
         return fastest * kBezierDegree / steps;
     }
@@ -185,11 +202,14 @@ struct SegmentCurve {
                 visit(PositionAt(k));
             }
         };
-        VisitTurns(n.before->position.x, n.from->position.x, n.to->position.x, n.after->position.x, around);
-        VisitTurns(n.before->position.y, n.from->position.y, n.to->position.y, n.after->position.y, around);
+        VisitTurns(p0.x, n.from->position.x, n.to->position.x, p3.x, around);
+        VisitTurns(p0.y, n.from->position.y, n.to->position.y, p3.y, around);
     }
 
     SegmentNodes n;
+    // Os pontos de antes e de depois do segmento. Com a direção do nó fixada, o ponto que a produz.
+    Vec2 p0;
+    Vec2 p3;
     bool linear = false;
     int steps = 1;
 };
@@ -248,6 +268,34 @@ std::vector<LineworkSample> SampleSegment(const LineworkStroke& stroke, size_t s
         out.push_back(curve.SampleAt(k));
     }
     return out;
+}
+
+LineworkSample SampleAt(const LineworkStroke& stroke, double param) {
+    if (stroke.nodes.empty()) {
+        return {};
+    }
+    const size_t segments = SegmentCount(stroke);
+    if (segments == 0) {
+        return NodeSample(stroke.nodes[0]);
+    }
+    const double turn = static_cast<double>(segments);
+    double at = param;
+    if (IsClosed(stroke)) {
+        at = std::fmod(at, turn);
+        at += at < 0 ? turn : double{0};
+    }
+    at = std::clamp(at, double{0}, turn);
+    const size_t segment = std::min(static_cast<size_t>(at), segments - 1);
+    const double t = at - static_cast<double>(segment);
+    const SegmentCurve curve(stroke, segment);
+    if (t <= 0 || t >= 1) {
+        return NodeSample(t <= 0 ? *curve.n.from : *curve.n.to);
+    }
+    return MakeSample(curve.CurveAt(t), *curve.n.from, *curve.n.to, t);
+}
+
+Vec2 TangentAt(const LineworkStroke& stroke, size_t segment, double t) {
+    return segment < SegmentCount(stroke) ? SegmentCurve(stroke, segment).TangentAt(t) : Vec2();
 }
 
 std::vector<LineworkSample> SampleStroke(const LineworkStroke& stroke) {

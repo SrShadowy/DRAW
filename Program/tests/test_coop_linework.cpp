@@ -2,6 +2,7 @@
 // Criterio: o payload vai e volta bit a bit; entrada malformada e recusada sem crash; dois modelos
 // que aplicam os mesmos deltas com o mesmo id alocado terminam identicos.
 
+#include "../src/core/linework/linework_cut.hpp"
 #include "core/linework/linework_model.hpp"
 #include "net/coop_linework_messages.hpp"
 
@@ -101,7 +102,7 @@ static void TestStrictValidation() {
 
     // Contagem de nós mentirosa (diz 4097, o teto e 4096).
     Bytes lying = base;
-    const size_t count_pos = 4 + 4 + 1 + 4 + 1 + 1;
+    const size_t count_pos = 4 + 4 + 1 + 4 + 1 + 4 + 1 + 1;   // até o fechado e a interpolação
     lying[count_pos] = 0x01;
     lying[count_pos + 1] = 0x10;
     assert(!DecodeLineworkOpRequest(lying));
@@ -136,6 +137,37 @@ static void TestStrictValidation() {
     bad_id.strokes[0].id = kInvalidStrokeId;
     assert(!DecodeLineworkOp(Encode(bad_id)));
     std::cout << "11 sabotagens recusadas" << std::endl;
+}
+
+static void TestCutTravels() {
+    std::cout << "[2b] Corte pela sala: posicao na ordem de pintura e direcoes dos nos... ";
+    LineworkOpRequestMsg cut;
+    cut.client_ref = 1;
+    cut.layer_id = 5;
+    cut.stroke_id = 9;
+    LineworkStroke open = MakeStroke(9, 6);
+    open.is_closed = false;
+    cut.stroke = RemainingPieces(open, {{2.3, 2.6}}).at(1);
+    cut.stroke.nodes[0].tangent_out = Vec2(12.5, -3);
+    cut.index = 1;
+    const auto back = DecodeLineworkOpRequest(Encode(cut));
+    assert(back && back->index == 1);
+    cut.stroke.id = 9;
+    assert(SameLineworkStroke(back->stroke, cut.stroke) && back->stroke.nodes[0].tangent_out->x == 12.5);
+    LineworkOpRequestMsg bad = cut;
+    bad.stroke.nodes[0].tangent_out = Vec2(std::numeric_limits<double>::quiet_NaN(), 0);
+    assert(!DecodeLineworkOpRequest(Encode(bad)));
+
+    LineworkModel model;
+    const auto low = model.AddStroke(MakeStroke(0, 4));
+    const auto high = model.AddStroke(MakeStroke(0, 5));
+    LineworkDelta delta{LineworkOpKind::Add, 30, cut.stroke, {}, 1};
+    assert(ApplyLineworkDelta(model, delta));
+    delta = {LineworkOpKind::Add, 31, cut.stroke, {}, kLineworkTop};
+    assert(ApplyLineworkDelta(model, delta));
+    const auto& strokes = model.Strokes();
+    assert(strokes[0].id == low && strokes[1].id == 30 && strokes[2].id == high && strokes[3].id == 31);
+    std::cout << "ok" << std::endl;
 }
 
 static void TestDiff() {
@@ -187,6 +219,7 @@ static void TestStateReplacesModel() {
 int main(int, char**) {
     TestWireRoundTrip();
     TestStrictValidation();
+    TestCutTravels();
     TestDiff();
     TestStateReplacesModel();
     std::cout << "CoopLinework: todos os testes passaram." << std::endl;

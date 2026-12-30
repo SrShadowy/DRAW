@@ -99,6 +99,21 @@ como fora da seleção. Na UI, os botões em Propriedades [Seleção] abrem `Sel
 (pixels + "Arredondar Canto."); `CanvasSelectionHandler::MorphSelection` registra um passo
 `SelectionChange`. Testes: `WandCropUndo` (formas, borda do canvas e undo/redo).
 
+### Linework: cortar em qualquer ponto e editar na linha (2026-12-30)
+- **Corte exato.** `ControlNode` ganhou direções opcionais (`tangent_in`, `tangent_out`); vazias, a curva é a
+  Catmull-Rom de antes, bit a bit. `linework_cut.*` as fixa só onde os vizinhos não dariam a mesma curva. Medido em
+  900 traços: só pôr o nó na linha desviava até 72 px, e dividir até caber pedia uns 40 nós a mais por corte; com
+  as direções, a mesma curva com 1 nó novo em cada ponta. Também acaba com o desvio que o corte por trecho dava.
+- **Borracha com três modos**: traço inteiro (padrão), entre dois nós, só onde passar (com tamanho). O gesto se refaz
+  sempre do traço original (`LineworkEraseWork`), uma vez por quadro. `Ctrl` usa o outro modo naquele gesto; modo e tamanho ficam
+  no `settings.bin` (anexo próprio, no fim).
+- **Edit**: puxar a linha cria um nó; `Shift` move o traço; `Ctrl` corta na linha e apaga no nó.
+- **Ordem de pintura**: o segundo pedaço entra logo acima do primeiro (`AddLineworkStroke` com posição); na sala, o
+  pedido leva a posição (protocolo 16, ainda não lançado).
+- **Arquivo**: as direções vão num apêndice próprio (`DRAW_LWTANG_1`), no fim. Versão antiga abre com a curva
+  automática. Sem corte, o arquivo é byte a byte o de antes.
+- Testes: `LineworkCut` e casos novos em `LineworkUi`, `LineworkIO`, `CoopLinework` e `CoopE2EUi`.
+
 ### Caneta e Borracha de Seleção (2026-12-13; era a pendência SelPen/SelErs da F8)
 `ToolId::SelectPen`/`SelectEraser` (no fim do enum: o valor é persistido). `core/selection_stroke.*`
 transforma o caminho em máscara de borda dura, por ladrilho e limitada ao canvas;

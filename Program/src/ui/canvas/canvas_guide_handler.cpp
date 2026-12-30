@@ -1,5 +1,6 @@
 #include "canvas_guide_handler.hpp"
 #include "canvas_widget.hpp"
+#include "../../core/linework/linework_editing.hpp"
 #include <QPainter>
 #include <algorithm>
 #include <array>
@@ -38,17 +39,6 @@ QPen CosmeticPen(const QColor& color) {
 
 [[nodiscard]] double Distance(Vec2 a, Vec2 b) noexcept {
     return (a - b).Length();
-}
-
-// Distância de `p` ao segmento entre `a` e `b`.
-[[nodiscard]] double DistanceToSegment(Vec2 p, Vec2 a, Vec2 b) noexcept {
-    const Vec2 run = b - a;
-    const double length_squared = run.LengthSquared();
-    if (length_squared <= 0) {
-        return Distance(p, a);
-    }
-    const double t = std::clamp(((p.x - a.x) * run.x + (p.y - a.y) * run.y) / length_squared, 0.0, 1.0);
-    return Distance(p, a + run * t);
 }
 
 // Reta por `through` na direção de `towards`, comprida o bastante para atravessar a folha.

@@ -31,10 +31,6 @@
 - [ ] Máscara em Linework
 - [ ] Forma automática e balde de borda suave pintando na máscara
 
-**Linework (F8)**
-- [ ] Cortar em qualquer ponto do traço, não só entre dois nós
-- [ ] Manter a ordem de pintura do segundo pedaço ao cortar
-
 **Outros**
 - [ ] Reamostrador próprio no Ctrl+T, sem depender do Qt (F58, M)
 - [ ] Forma automática: aplicar e ajustar o tamanho sem soltar a caneta (F26b, M)

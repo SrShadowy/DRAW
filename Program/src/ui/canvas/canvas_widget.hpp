@@ -210,7 +210,7 @@ public slots:
     void SetLineworkWeight(int weight_px) noexcept {
         linework_state_.weight_px = static_cast<float>(weight_px);
     }
-    void SetLineworkEraseSegment(bool on) noexcept { linework_state_.erase_segment = on; }
+    void SetLineworkEraser(const LineworkEraserSettings& eraser) noexcept { linework_state_.eraser = eraser; }
     void SetBucketOptions(const BucketSettings& options) noexcept { bucket_options_ = options; }
     void SetWandOptions(const BucketSettings& options) noexcept { wand_options_ = options; }
     void SetAutoShapeSettings(const AutoShapeSettings& settings) noexcept { auto_shape_.settings = settings; }   // F26

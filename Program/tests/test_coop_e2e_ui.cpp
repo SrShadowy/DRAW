@@ -6,6 +6,7 @@
 #include "event_wait.hpp"
 #include "../src/core/canvas/canvas_snapshot.hpp"
 #include "../src/net/coop_linework_messages.hpp"
+#include "../src/core/linework/linework_spline.hpp"
 #include "../src/net/coop_layer_tree.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/coop/coop_rooms_dialog.hpp"
@@ -459,6 +460,30 @@ int main(int argc, char* argv[]) {
     }));
     const size_t nos = host_doc->FindLayerById(lw_layer)->Linework()->Strokes()[0].nodes.size();
     std::cout << "  Linework Pen: 1 traco de " << nos << " nos, modelo e pixels iguais nos dois" << std::endl;
+
+    std::cout << "[6c2] Corte na sala: o segundo pedaco fica junto do primeiro, embaixo do outro traco..." << std::endl;
+    {
+        CanvasWidget& canvas = *guest_window.GetCanvasWidget();
+        DrawStroke(canvas, QPointF(420, 320));
+        const auto strokes_of = [&](const Canvas& doc) -> const std::vector<LineworkStroke>& {
+            return doc.FindLayerById(lw_layer)->Linework()->Strokes();
+        };
+        assert(WaitUntil([&]() { return strokes_of(*host_doc).size() == 2 && strokes_of(*guest_doc).size() == 2; }));
+        const LineworkStroke low = strokes_of(*host_doc)[0];
+        const LineworkStrokeId high = strokes_of(*host_doc)[1].id;
+        const Vec2 middle = SampleAt(low, static_cast<double>(SegmentCount(low)) * 0.45).position;
+        const Vec2 at = canvas.CanvasToScreen(middle, Vec2(canvas.width() * 0.5, canvas.height() * 0.5));
+        canvas.SetActiveTool(ToolId::LineworkEdit);
+        for (const QEvent::Type type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent click(type, QPointF(at.x, at.y), canvas.mapToGlobal(QPointF(at.x, at.y)), Qt::LeftButton,
+                              type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::ControlModifier);
+            QApplication::sendEvent(&canvas, &click);
+        }
+        assert(WaitUntil([&]() { return strokes_of(*host_doc).size() == 3 && HashCanvas(*host_doc) == HashCanvas(*guest_doc); }));
+        for (const Canvas* doc : {host_doc.get(), guest_doc.get()}) {
+            assert(strokes_of(*doc)[0].id == low.id && strokes_of(*doc)[2].id == high);
+        }
+    }
 
     std::cout << "[6d] Convidado e anfitriao colam e importam imagem na sala..." << std::endl;
     QImage stamp(600, 400, QImage::Format_RGBA8888);   // maior que o canvas visivel de um tile

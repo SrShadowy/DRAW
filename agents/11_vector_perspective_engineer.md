@@ -3,17 +3,23 @@
 Na camada Linework, o traço continua editável depois de desenhado.
 
 - Cada traço é uma lista de **nós** com posição, pressão (0 a 2), espessura e cor.
-- A curva passa pelos nós (Catmull-Rom) ou os liga por retas.
+- A curva passa pelos nós (Catmull-Rom) ou os liga por retas. A direção em cada nó sai dos vizinhos; perto de um
+  corte ou de um nó posto no meio da linha ela fica fixa, para a curva não mudar.
 - **Ferramentas**: caneta, curva, linha, editar nós, pressão, espessura, cor e borracha.
 - Os pixels da camada são gerados a partir do modelo; ferramentas raster não pintam nela.
-- **Borracha**: apaga o traço inteiro ou, com "só o trecho entre dois nós" ligado, só o pedaço sob o cursor (o
-  destaque vermelho mostra qual). O traço cortado no meio vira dois.
+- **Editar nós**: arrastar um nó o leva; arrastar a linha a puxa por um nó novo, criado ali; `Shift` + arrastar
+  move o traço inteiro. `Ctrl`+clique num nó o apaga; na linha, corta o traço naquele ponto (o X vermelho mostra
+  onde). O nó novo e o corte não mudam a forma da curva.
+- **Borracha** (escolha no painel): apaga o traço inteiro; o pedaço entre dois nós; ou só onde ela passar, com
+  tamanho próprio. Segurar `Ctrl` troca entre o traço inteiro e só onde passar naquele gesto, e o destaque
+  vermelho acompanha. O programa lembra o modo e o tamanho. O traço cortado vira dois, que ficam na mesma altura em relação aos outros.
 - **Mover, setas e Ctrl+T** levam os nós, sem borrar; a espessura acompanha a escala. Com seleção, o Ctrl+T leva
   inteiros os traços que têm algum nó dentro dela.
 - **Desfazer**: cada traço, edição de nó ou passada de borracha é um passo. Com uma curva ou
   linha em andamento (nós clicados, antes do Enter), o desfazer tira o último nó clicado e não
   mexe no que já foi desenhado; sem nós pendentes, volta a desfazer o documento.
-- O `.draw` guarda o modelo vetorial; o `.sai2` recebe só os pixels.
+- O `.draw` guarda o modelo vetorial (uma versão antiga do programa abre o traço cortado, com a curva um pouco
+  diferente perto do corte); o `.sai2` recebe só os pixels.
 
 ## Régua e perspectiva (guia do traço)
 

@@ -202,13 +202,14 @@ Layer* DocumentTransaction::LineworkLayer(int layer_id) noexcept {
     return (layer && layer->Linework()) ? layer : nullptr;
 }
 
-LineworkStrokeId DocumentTransaction::AddLineworkStroke(int layer_id, LineworkStroke stroke, RectI* out_dirty) {
+LineworkStrokeId DocumentTransaction::AddLineworkStroke(int layer_id, LineworkStroke stroke, RectI* out_dirty,
+                                                        size_t index) {
     Layer* layer = LineworkLayer(layer_id);
     if (!layer) {
         return kInvalidStrokeId;
     }
     LineworkModel& model = *layer->Linework();
-    const LineworkStrokeId id = model.AddStroke(std::move(stroke));
+    const LineworkStrokeId id = model.AddStroke(std::move(stroke), index);
     if (id == kInvalidStrokeId) {
         return kInvalidStrokeId;
     }

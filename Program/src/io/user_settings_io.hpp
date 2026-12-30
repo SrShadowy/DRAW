@@ -8,6 +8,7 @@
 #include "user_settings_display_io.hpp"
 #include "user_settings_gpu_io.hpp"
 #include "user_settings_language_io.hpp"
+#include "user_settings_linework_io.hpp"
 #include "user_settings_rooms_io.hpp"
 #include "user_settings_input_io.hpp"
 #include "user_settings_color_io.hpp"
@@ -115,6 +116,8 @@ struct UserSettings {
     std::string coop_room_server;
     // O que abrir ao iniciar (anexo próprio, ver user_settings_startup_io.hpp).
     StartupSettings startup;
+    // O que a borracha de Linework apaga (anexo próprio, ver user_settings_linework_io.hpp).
+    LineworkEraserSettings linework_eraser;
 };
 
 class UserSettingsIO {

@@ -4461,6 +4461,18 @@ Use Ctrl+Z to undo.</translation>
         <translation>Fine Adjustment (1px nudge):</translation>
     </message>
     <message>
+        <source>O traço inteiro</source>
+        <translation>The whole stroke</translation>
+    </message>
+    <message>
+        <source>Entre dois nós</source>
+        <translation>Between two nodes</translation>
+    </message>
+    <message>
+        <source>Só onde passar</source>
+        <translation>Only where it touches</translation>
+    </message>
+    <message>
         <source>Propriedades [Linework]</source>
         <translation>Properties [Linework]</translation>
     </message>
@@ -4469,16 +4481,16 @@ Use Ctrl+Z to undo.</translation>
         <translation>Width (px):</translation>
     </message>
     <message>
-        <source>Borracha: só o trecho entre dois nós</source>
-        <translation>Eraser: only the segment between two nodes</translation>
+        <source>Borracha apaga:</source>
+        <translation>Eraser removes:</translation>
     </message>
     <message>
-        <source>Desligado, a borracha apaga o traço inteiro.</source>
-        <translation>When off, the eraser deletes the whole stroke.</translation>
+        <source>Tamanho da borracha (px):</source>
+        <translation>Eraser size (px):</translation>
     </message>
     <message>
-        <source>Pen: à mão livre · Curve/Line: clique para nós, Enter ou duplo clique termina, Esc cancela · Edit: arraste o nó (Ctrl+clique apaga) · Pressure: arraste o nó na horizontal</source>
-        <translation>Pen: freehand · Curve/Line: click to add nodes, Enter or double-click to finish, Esc to cancel · Edit: drag the node (Ctrl+click deletes) · Pressure: drag the node horizontally</translation>
+        <source>Pen: à mão livre · Curve/Line: clique para nós, Enter ou duplo clique termina, Esc cancela · Edit: arraste o nó; arraste a linha para puxá-la (cria um nó ali); Shift+arrastar move o traço; Ctrl+clique no nó o apaga, na linha corta o traço · Pressure: arraste o nó na horizontal · Eraser: Ctrl troca entre o traço inteiro e só onde passar</source>
+        <translation>Pen: freehand · Curve/Line: click to place nodes, Enter or double-click finishes, Esc cancels · Edit: drag a node; drag the line to pull it (adds a node there); Shift+drag moves the stroke; Ctrl+click deletes a node, or cuts the stroke on the line · Pressure: drag the node sideways · Eraser: hold Ctrl to switch between the whole stroke and only where it touches</translation>
     </message>
     <message>
         <source>Propriedades [Seleção]</source>
@@ -5451,6 +5463,10 @@ Undo/Redo history: %3 / %4 MB</translation>
     <message>
         <source>Linework: Pressure</source>
         <translation>Linework: Pressure</translation>
+    </message>
+    <message>
+        <source>Linework: cortar traço</source>
+        <translation>Linework: Cut stroke</translation>
     </message>
     <message>
         <source>Linework: apagar nó</source>

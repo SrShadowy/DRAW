@@ -74,6 +74,7 @@ void UserSettingsIO::Sanitize(UserSettings& s) noexcept {
     UserSettingsBucketIO::Sanitize(s.wand);
     UserSettingsPaletteIO::Sanitize(s.palette);
     UserSettingsShapeIO::Sanitize(s.auto_shape);
+    UserSettingsLineworkIO::Sanitize(s.linework_eraser);
     if (!IsValidInputSettings(s.input)) {
         std::vector<CurvePoint> curve = std::move(s.input.pressure_curve);   // anexo próprio (F49)
         s.input = InputSettings{};   // F48: tabela com conflito não chega ao canvas
@@ -162,6 +163,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsLanguageIO::Write(writer.Stream(), sane.language);
     UserSettingsRoomsIO::Write(writer.Stream(), sane.coop_room_server);        // F66
     UserSettingsStartupIO::Write(writer.Stream(), sane.startup);               // tela inicial
+    UserSettingsLineworkIO::Write(writer.Stream(), sane.linework_eraser);
     return writer.Commit() == Status::Success;
 }
 
@@ -308,6 +310,10 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     const size_t startup_at = rooms_at + UserSettingsRoomsIO::ChunkBytes(bytes.data() + rooms_at,
                                                                         bytes.size() - rooms_at);
     UserSettingsStartupIO::Read(bytes.data() + startup_at, bytes.size() - startup_at, s.startup);
+    // Borracha de Linework: depois da tela inicial. Ausente/corrompido = o traço inteiro.
+    const size_t eraser_at = startup_at + UserSettingsStartupIO::ChunkBytes(bytes.data() + startup_at,
+                                                                            bytes.size() - startup_at);
+    UserSettingsLineworkIO::Read(bytes.data() + eraser_at, bytes.size() - eraser_at, s.linework_eraser);
     Sanitize(s);
     out = std::move(s);
     return true;
