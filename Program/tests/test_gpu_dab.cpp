@@ -128,9 +128,27 @@ enum class Setup {
     LockedAlpha,     // camada com a transparência travada
     RectSelection,   // seleção retangular no meio da folha
     MaskSelection,   // seleção por máscara (um losango)
+    StrokeArea,      // F65: uma linha de referência em pé, e o traço preso ao lado em que começou
 };
 
+constexpr int kWallX = 900;   // no meio do risco, longe da borda dos ladrilhos
+constexpr int kWallWidth = 5;
+
+void AddReferenceWall(Canvas& canvas) {
+    const LayerPtr lines = canvas.AddLayer("Linhas");
+    for (int y = 0; y < canvas.Height(); ++y) {
+        for (int x = kWallX; x < kWallX + kWallWidth; ++x) {
+            lines->Grid().SetPixel(x, y, Color32(0, 0, 0, 255));
+        }
+    }
+    lines->SetReference(true);
+    canvas.SetActiveLayerIndex(0);
+}
+
 void ApplySetup(Canvas& canvas, Setup setup) {
+    if (setup == Setup::StrokeArea) {
+        AddReferenceWall(canvas);
+    }
     const int32_t quarter = kSheet / 4;
     if (setup == Setup::LockedAlpha) {
         canvas.ActiveLayer()->SetLockTransparency(true);
@@ -177,7 +195,9 @@ Result Paint(const BrushParams& params, DabAccelerator* accelerator, GpuDabAccel
              Setup setup = Setup::Plain) {
     const std::shared_ptr<Canvas> canvas = MakeSheet();
     ApplySetup(*canvas, setup);
-    return PaintOn(*canvas, params, accelerator, resident, PointAt, kStrokePoints);
+    BrushParams brush = params;
+    brush.stay_in_area = setup == Setup::StrokeArea;
+    return PaintOn(*canvas, brush, accelerator, resident, PointAt, kStrokePoints);
 }
 
 struct Diff {
@@ -420,6 +440,44 @@ void TestLockedAlphaAndSelection(Harness& h) {
     h.CheckClose("selecao por mascara, Borrao de Oleo 300 px", OilSmudge(300), Setup::MaskSelection);
     assert(h.all_close);
     std::cout << "Teste trava de transparencia e selecao: perto do processador. OK\n";
+}
+
+// Nada muda do outro lado da linha (a área entra um pouco embaixo dela, nunca passa).
+bool SparesOtherSide(const std::vector<uint8_t>& pixels, const std::vector<uint8_t>& before, bool started_left) {
+    for (int y = 0; y < kSheet; ++y) {
+        const int from = started_left ? kWallX + kWallWidth : 0;
+        const int to = started_left ? kSheet : kWallX;
+        const size_t row = static_cast<size_t>(y) * kSheet;
+        if (std::memcmp(&pixels[(row + from) * 4], &before[(row + from) * 4], static_cast<size_t>(to - from) * 4) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void TestStrokeArea(Harness& h) {
+    h.CheckClose("preso a area, Oleo Real 420 px", OilReal(420), Setup::StrokeArea);
+    h.CheckClose("preso a area, pincel oleo 300 px", PaintBrush("builtin_oil", 300, ColorMixMode::Perceptual),
+                 Setup::StrokeArea);
+    h.CheckClose("preso a area, Borrao 300 px", PlainFinger(300), Setup::StrokeArea);
+    h.CheckClose("preso a area, Desfoque 300 px", BlurBrush(300), Setup::StrokeArea, kMaxBlurMeanDiff,
+                 kMaxBlurChannelDiff);
+    assert(h.all_close);
+    // Dois traços seguidos, um de cada lado: a máscara do primeiro não pode sobrar para o segundo.
+    auto canvas = MakeSheet();
+    AddReferenceWall(*canvas);
+    BrushParams params = OilReal(420);
+    params.stay_in_area = true;
+    const Result left = PaintOn(*canvas, params, &h.gpu, nullptr, PointAt, kStrokePoints);
+    assert(left.accelerated && left.pixels != h.before && SparesOtherSide(left.pixels, h.before, true));
+    const auto backwards = [](int i) {
+        StrokePoint point = PointAt(kStrokePoints - i);
+        point.timestamp = PointAt(i).timestamp;
+        return point;
+    };
+    const Result right = PaintOn(*canvas, params, &h.gpu, nullptr, backwards, kStrokePoints);
+    assert(right.accelerated && right.pixels != left.pixels && SparesOtherSide(right.pixels, left.pixels, false));
+    std::cout << "Teste preso a area: perto do processador, e cada traco com a area dele. OK\n";
 }
 
 // A seleção é editada entre dois traços na mesma folha e com o mesmo acelerador: a máscara da
@@ -733,6 +791,7 @@ int main(int argc, char** argv) {
     TestPaintModes(h);
     TestLockedAlphaAndSelection(h);
     TestSelectionEdited(h);
+    TestStrokeArea(h);
     TestBlurEdge(h);
     TestEmptySheet(h);
     TestTilesHeldBetweenStrokes(h);

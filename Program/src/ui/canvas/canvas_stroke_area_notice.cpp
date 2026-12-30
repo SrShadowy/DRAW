@@ -15,7 +15,7 @@ constexpr int kNoLinesNoticeMs = 5000;
 void WarnIfStrokeAreaHasNoLines(CanvasWidget& widget, const BrushParams& params) {
     CanvasBusyOverlay* overlay = widget.BusyOverlay();
     const std::shared_ptr<Canvas> canvas = widget.GetCanvas();
-    if (!overlay || !canvas || !StaysInArea(params) || HasStrokeAreaLines(*canvas)) {
+    if (!overlay || !canvas || !params.stay_in_area || HasStrokeAreaLines(*canvas)) {
         return;
     }
     if (overlay->IsBusy() && overlay->Source() != BusySource::Stroke) {

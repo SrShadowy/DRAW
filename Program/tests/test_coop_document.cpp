@@ -358,10 +358,10 @@ static void TestActiveLayerPreserved() {
     assert(room.G(kAna).canvas->ActiveLayer()->Id() == ana_layer);
 }
 
-// F65: a borracha que não atravessa as linhas. A opção viaja no BEGIN e cada lado calcula a área no
+// F65: a borracha e o pincel que não atravessam as linhas. A opção viaja no BEGIN e cada lado calcula a área no
 // documento dele: prévia do convidado e resultado do anfitrião têm de ser os mesmos pixels.
 static void TestEraserStaysInAreaInTheRoom() {
-    std::cout << "[Teste F65] Borracha presa a area: convidado e anfitriao iguais..." << std::endl;
+    std::cout << "[Teste F65] Borracha e pincel presos a area: convidado e anfitriao iguais..." << std::endl;
     constexpr int kWallX = 160;
     const auto segment = [](Vec2 from, Vec2 to) {
         return std::vector<StrokePoint>{StrokePoint(from, 1.0, 0.0, 0.0, 0.0), StrokePoint(to, 1.0, 0.0, 0.0, 16.0)};
@@ -370,7 +370,9 @@ static void TestEraserStaysInAreaInTheRoom() {
     const int base = room.BaseLayer();
     const int lines = room.GuestAddsLayer(kAna, "Linhas");
     assert(lines > 0);
-    room.HostStroke(lines, segment(Vec2(kWallX, -20), Vec2(kWallX, 420)), Color32(0, 0, 0, 255), Pen(6));
+    // A linha tem uma abertura no caminho da borracha: o vão a fechar viaja junto.
+    room.HostStroke(lines, segment(Vec2(kWallX, -20), Vec2(kWallX, 72)), Color32(0, 0, 0, 255), Pen(6));
+    room.HostStroke(lines, segment(Vec2(kWallX, 88), Vec2(kWallX, 420)), Color32(0, 0, 0, 255), Pen(6));
     room.HostCanvas().FindLayerById(lines)->SetReference(true);
     for (uint16_t id : {kAna, kBia}) {
         room.G(id).canvas->FindLayerById(lines)->SetReference(true);
@@ -378,11 +380,19 @@ static void TestEraserStaysInAreaInTheRoom() {
     BrushParams eraser = Pen(20);
     eraser.mode = BrushPaintMode::Eraser;
     eraser.stay_in_area = true;
+    eraser.area_gap_px = 20;
     assert(room.GuestStroke(kAna, base, segment(Vec2(60, 80), Vec2(280, 80)), Color32(0, 0, 0, 255), eraser).has_value());
     room.AssertAllIdentical("borracha presa a area");
     const SparseGrid& paint = room.HostCanvas().FindLayerById(base)->Grid();
     assert(paint.GetPixel(100, 80).a == 0);
     assert(paint.GetPixel(200, 80).a == 255 && paint.GetPixel(260, 80).a == 255);
+    const Color32 untouched = paint.GetPixel(200, 200);
+    BrushParams brush = eraser;
+    brush.mode = BrushPaintMode::Brush;
+    assert(room.GuestStroke(kBia, base, segment(Vec2(60, 200), Vec2(280, 200)), Color32(0, 90, 200, 255), brush).has_value());
+    room.AssertAllIdentical("pincel preso a area");
+    const SparseGrid& painted = room.HostCanvas().FindLayerById(base)->Grid();
+    assert(!(painted.GetPixel(100, 200) == untouched) && painted.GetPixel(200, 200) == untouched);
 }
 
 static void TestReplicaRejectsIncoherentInput() {

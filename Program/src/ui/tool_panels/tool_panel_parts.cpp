@@ -53,11 +53,21 @@ void ToolPanelWidget::SetupBrushControls(QVBoxLayout* main_layout) {
             emit paramsChanged(params_);
         },
         [this](int value) { ApplyScaledParam(&BrushParams::smudge_paint, mix_controls_.paint_value, value, 0.01); });
-    check_stay_in_area_ = ToolPanelSections::BuildStayInAreaOption(this, more_l, [this](bool on) {
-        params_.stay_in_area = on;
+    const auto stroke_area_changed = [this]() {
+        stroke_area_controls_.Sync(params_);
         PersistActiveParams();
         emit paramsChanged(params_);
-    });
+    };
+    stroke_area_controls_ = ToolPanelSections::BuildStrokeAreaOptions(
+        this, more_l,
+        [this, stroke_area_changed](bool on) {
+            params_.stay_in_area = on;
+            stroke_area_changed();
+        },
+        [this, stroke_area_changed](int gap_px) {
+            params_.area_gap_px = gap_px;
+            stroke_area_changed();
+        });
     SyncAllSlidersToParams();
 }
 

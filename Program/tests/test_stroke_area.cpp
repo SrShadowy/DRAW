@@ -1,6 +1,7 @@
-// F65 — borracha que não atravessa as linhas: a área é a fechada pelas camadas de referência onde o
+// F65 — traço que não atravessa as linhas, na borracha e nos pincéis: a área é a fechada pelas camadas de referência onde o
 // traço começou. O desenho de prova é o do pedido: um borrão, dois retângulos de linha que se cruzam
 // e a borracha passando reto por tudo.
+#include "../src/brush/brush_default_presets.hpp"
 #include "../src/brush/brush_engine.hpp"
 #include "../src/core/canvas/canvas.hpp"
 #include "canvas_pixel_hash.hpp"
@@ -10,7 +11,9 @@
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
+#include <string>
 #include <utility>
+#include <vector>
 
 using namespace Draw;
 
@@ -208,6 +211,153 @@ void TestBigSoftEraserFromTheMiddle() {
     }
 }
 
+// Uma abertura de `kHole` px no lado esquerdo do primeiro retângulo, bem no caminho da borracha.
+constexpr int kHole = 8;
+
+void OpenHole(Sheet& sheet) {
+    Layer* lines = sheet.canvas.GetLayer(1);
+    for (int y = kRow - kHole / 2; y < kRow + kHole / 2; ++y) {
+        for (int x = kLeftBox.x0 - 1; x <= kLeftBox.x0 + kLineWidth; ++x) {
+            lines->Grid().SetPixel(x, y, Color32::Transparent());
+        }
+    }
+}
+
+void TestGapInTheLine() {
+    std::cout << "[10] abertura na linha: fecha ate o tamanho pedido, dos dois lados\n";
+    const auto erase = [](Sheet& sheet, Vec2 from, Vec2 to, int gap_px) {
+        BrushParams params;
+        params.mode = BrushPaintMode::Eraser;
+        params.size = kEraserPx;
+        params.hardness = 1;
+        params.stay_in_area = true;
+        params.area_gap_px = gap_px;
+        BrushEngine engine;
+        engine.SetStabilizerLevel(0);
+        engine.SetParams(params);
+        engine.SetTargetLayerId(sheet.paint_id);
+        engine.BeginStroke(sheet.canvas, StrokePoint(from, 1.0, 0.0, 0.0, 0.0));
+        engine.UpdateStroke(sheet.canvas, StrokePoint(to, 1.0, 0.0, 0.0, 20.0));
+        engine.EndStroke(sheet.canvas);
+    };
+    for (const int gap_px : {0, kHole / 2}) {   // desligado, ou menor que a abertura: passa
+        Sheet leaking;
+        OpenHole(leaking);
+        erase(leaking, kOutsideLeft, kOutsideRight, gap_px);
+        assert(leaking.Alpha(200) == 0);
+    }
+    for (const int gap_px : {kHole + 4, kMaxAreaGapPx}) {
+        Sheet from_outside;
+        OpenHole(from_outside);
+        erase(from_outside, kOutsideLeft, kOutsideRight, gap_px);
+        assert(from_outside.Alpha(60) == 0 && from_outside.Alpha(200) == 255);
+        assert(from_outside.Alpha(kLeftBox.x0 - 1, kRow - 15) == 0);   // encostado na linha, sem franja
+        Sheet from_inside;
+        OpenHole(from_inside);
+        erase(from_inside, Vec2(180, kRow), kOutsideLeft, gap_px);
+        assert(from_inside.Alpha(180) == 0 && from_inside.Alpha(60) == 255);
+        assert(from_inside.Alpha(kLeftBox.x0 + kLineWidth, kRow - 15) == 0);
+    }
+    // O canto da forma também sai: vedar encolhe a área, e ela volta até a linha.
+    Sheet corner;
+    OpenHole(corner);
+    const Vec2 near_corner(kLeftBox.x0 + kLineWidth + 6, kLeftBox.y0 + kLineWidth + 6);
+    erase(corner, near_corner, near_corner, kMaxAreaGapPx);
+    assert(corner.Alpha(kLeftBox.x0 + kLineWidth, kLeftBox.y0 + kLineWidth) == 0);
+    assert(corner.Alpha(kLeftBox.x0 - 3, kLeftBox.y0 + 10) == 255);
+}
+
+// Só o retângulo da esquerda, sem a parte que os dois dividem; as linhas contam (a área entra embaixo delas).
+bool InLeftArea(int x, int y) {
+    const RectI shared(kRightBox.x0 + kLineWidth, kRightBox.y0 + kLineWidth, kLeftBox.x1 - kLineWidth,
+                       kLeftBox.y1 - kLineWidth);
+    return kLeftBox.Contains(x, y) && !shared.Contains(x, y);
+}
+
+// Listras na diagonal: numa folha de uma cor só, o dedo e o desfoque não mudariam nada.
+Color32 Stripe(int x, int y) { return ((x + y) / 9) % 2 ? kPaint : Color32(200, 190, 60, 255); }
+
+// O traço de um pincel a partir da área da esquerda, saindo dela para os dois lados e voltando.
+void CheckBrushStays(BrushParams params, const std::string& name) {
+    Sheet sheet;
+    SparseGrid& striped = sheet.canvas.FindLayerById(sheet.paint_id)->Grid();
+    for (int y = 0; y < kSheet; ++y) {
+        for (int x = 0; x < kSheet; ++x) {
+            striped.SetPixel(x, y, Stripe(x, y));
+        }
+    }
+    params.size = kEraserPx;
+    params.stay_in_area = true;
+    BrushEngine engine;
+    engine.SetStabilizerLevel(0);
+    engine.SetParams(params);
+    engine.SetActiveColor(Color32(230, 40, 40, 255));
+    engine.SetTargetLayerId(sheet.paint_id);
+    double time_ms = 0;
+    engine.BeginStroke(sheet.canvas, StrokePoint(Vec2(180, kRow), 1.0, 0.0, 0.0, time_ms));
+    for (const Vec2 to : {kOutsideRight, kOutsideLeft, Vec2(180, 150), Vec2(180, 450), Vec2(180, kRow)}) {
+        engine.UpdateStroke(sheet.canvas, StrokePoint(to, 1.0, 0.0, 0.0, time_ms += 50));
+    }
+    engine.EndStroke(sheet.canvas);
+    const SparseGrid& paint = sheet.canvas.FindLayerById(sheet.paint_id)->Grid();
+    int changed = 0;
+    for (int y = 0; y < kSheet; ++y) {
+        for (int x = 0; x < kSheet; ++x) {
+            if (paint.GetPixel(x, y) == Stripe(x, y)) {
+                continue;
+            }
+            ++changed;
+            if (!InLeftArea(x, y)) {
+                std::cerr << name << " saiu da area em " << x << ", " << y << "\n";
+                assert(false);
+            }
+        }
+    }
+    if (changed == 0) {
+        std::cerr << name << " nao pintou nada\n";
+        assert(false);
+    }
+}
+
+void TestEveryBrushStays() {
+    std::cout << "[11] todos os pinceis ficam na area\n";
+    std::vector<BrushPreset> presets;
+    AppendDefaultBrushPresets(presets);
+    int tested = 0;
+    for (const BrushPreset& preset : presets) {
+        CheckBrushStays(preset.params, preset.id);
+        ++tested;
+    }
+    std::cout << tested << " pinceis de fabrica\n";
+    // Os caminhos de pintura à parte do carimbo comum.
+    BrushParams plain;
+    plain.mode = BrushPaintMode::Color;
+    for (const BrushPaintMode mode : {BrushPaintMode::Color, BrushPaintMode::Brush, BrushPaintMode::WaterColor,
+                                      BrushPaintMode::Marker, BrushPaintMode::BinaryPen, BrushPaintMode::Eraser,
+                                      BrushPaintMode::Smudge, BrushPaintMode::Blur}) {
+        BrushParams params = plain;
+        params.mode = mode;
+        CheckBrushStays(params, "modo " + std::to_string(static_cast<int>(mode)));
+    }
+    BrushParams ribbon = plain;
+    ribbon.ribbon = true;
+    CheckBrushStays(ribbon, "fita");
+    BrushParams bristles = plain;
+    bristles.bristle_count = 6;
+    CheckBrushStays(bristles, "cerdas");
+    BrushParams sketch = plain;
+    sketch.sketch = true;
+    CheckBrushStays(sketch, "sketch");
+    BrushParams wet = plain;
+    wet.mode = BrushPaintMode::Brush;
+    wet.carry_ink = true;
+    wet.wet_paint = true;
+    CheckBrushStays(wet, "tinta molhada");
+    BrushParams bordered = plain;
+    bordered.border.SetEnabled(true);
+    CheckBrushStays(bordered, "contorno");
+}
+
 // Só com DRAW_STROKE_AREA_BENCH: o preço no começo do traço, com o fora do desenho quase do tamanho da folha.
 void MeasureStrokeStart() {
     if (!std::getenv("DRAW_STROKE_AREA_BENCH")) {
@@ -225,11 +375,12 @@ void MeasureStrokeStart() {
                 DrawFrame(*lines, RectI(x, y, x + kSide, y + kSide));
             }
         }
-        for (const bool on : {false, true}) {
+        for (const int gap_px : {-1, 0, 8, kMaxAreaGapPx}) {   // -1 = opção desligada
             BrushParams params;
             params.mode = BrushPaintMode::Eraser;
             params.size = kEraserPx;
-            params.stay_in_area = on;
+            params.stay_in_area = gap_px >= 0;
+            params.area_gap_px = std::max(gap_px, 0);
             BrushEngine engine;
             engine.SetParams(params);
             engine.SetTargetLayerId(id);
@@ -237,7 +388,7 @@ void MeasureStrokeStart() {
             engine.BeginStroke(canvas, StrokePoint(Vec2(5, 5), 1.0, 0.0, 0.0, 0.0));
             const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             engine.EndStroke(canvas);
-            std::cout << width << "x" << height << ", " << (on ? "ligada" : "desligada") << ": " << ms
+            std::cout << width << "x" << height << ", " << (gap_px < 0 ? "desligada" : "vao " + std::to_string(gap_px)) << ": " << ms
                       << " ms no comeco do traco\n";
         }
     }
@@ -255,6 +406,8 @@ int main(int, char**) {
     TestStrokeFromOutsideTheSheet();
     TestNextStrokeForgetsTheArea();
     TestBigSoftEraserFromTheMiddle();
+    TestGapInTheLine();
+    TestEveryBrushStays();
     MeasureStrokeStart();
     std::cout << "OK\n";
     return 0;

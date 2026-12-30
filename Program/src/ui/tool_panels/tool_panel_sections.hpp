@@ -51,9 +51,19 @@ public:
         QWidget* parent, QVBoxLayout* layout,
         std::function<void(ColorMixMode)> on_mix, std::function<void(int)> on_paint);
 
-    // F65: a borracha para nas linhas das camadas de referência (tool_panel_stroke_area.cpp).
-    static QCheckBox* BuildStayInAreaOption(QWidget* parent, QVBoxLayout* layout, std::function<void(bool)> on_changed);
-    static void SyncStayInArea(QCheckBox* check, const BrushParams& params);
+    // F65: o traço para nas linhas das camadas de referência (tool_panel_stroke_area.cpp).
+    // O vão só aparece com a opção ligada.
+    struct StrokeAreaControls {
+        QWidget* container = nullptr;
+        QCheckBox* stay = nullptr;
+        QWidget* gap_row = nullptr;
+        QSlider* gap = nullptr;
+        QLineEdit* gap_value = nullptr;
+        void Sync(const BrushParams& params) const;
+    };
+    static StrokeAreaControls BuildStrokeAreaOptions(
+        QWidget* parent, QVBoxLayout* layout,
+        std::function<void(bool)> on_stay, std::function<void(int)> on_gap);
 
     // `val_label` é a caixa do valor (F47): mostra o número e aceita digitar outro. Sem `on_typed`,
     // o número digitado é o valor do slider (arredondado e limitado à faixa dele). Com `on_typed`,

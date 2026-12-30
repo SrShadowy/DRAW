@@ -9,7 +9,7 @@
 namespace Draw::Gpu {
 
 int64_t SelectionMask::BytesFor(const Selection& selection, int32_t width, int32_t height) noexcept {
-    return selection.Kind() == SelectionKind::Mask ? int64_t{width} * height : int64_t{};
+    return selection.Kind() == SelectionKind::Mask ? MaskBytes(width, height) : int64_t{};
 }
 
 uint64_t SelectionMask::TextureBytes() const noexcept {

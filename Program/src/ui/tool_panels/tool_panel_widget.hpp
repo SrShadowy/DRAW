@@ -221,7 +221,7 @@ private:
     void ToggleLineworkEraser();
     QComboBox* combo_stabilizer_ = nullptr;
     ToolPanelSections::MixControls mix_controls_;
-    QCheckBox* check_stay_in_area_ = nullptr;   // F65 (só na borracha)
+    ToolPanelSections::StrokeAreaControls stroke_area_controls_;   // F65
     // F21c: linha (QWidget) de cada controle do painel, para esconder por pincel.
     std::vector<std::pair<BrushParamId, QWidget*>> tool_panel_rows_;
 

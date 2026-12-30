@@ -43,6 +43,7 @@ public:
     [[nodiscard]] GLuint Texture() const noexcept { return shape_ == SelectionShape::Mask ? texture_.Id() : 0; }
     [[nodiscard]] uint64_t TextureBytes() const noexcept;
     // Memória de vídeo que `selection` vai pedir numa folha deste tamanho.
+    [[nodiscard]] static int64_t MaskBytes(int32_t width, int32_t height) noexcept { return int64_t{width} * height; }
     [[nodiscard]] static int64_t BytesFor(const Selection& selection, int32_t width, int32_t height) noexcept;
 
 private:

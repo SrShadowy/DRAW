@@ -36,7 +36,8 @@ public:
     [[nodiscard]] static bool IsEnabled() noexcept;
     static constexpr const char* kForceEnvironmentVariable = Gpu::kStampEnvironmentVariable;
 
-    [[nodiscard]] bool BeginStroke(const BrushParams& params, const Canvas& canvas, SparseGrid& grid) override;
+    [[nodiscard]] bool BeginStroke(const BrushParams& params, const Canvas& canvas, const Selection& selection,
+                                   SparseGrid& grid) override;
     void AbsorbMixPatch(const MixPatchAbsorb& absorb) override;
     void Stamp(const DabContext& ctx, const std::vector<TileWorkItem>& work) override;
     [[nodiscard]] Color32 ReadPixel(int32_t x, int32_t y) override;

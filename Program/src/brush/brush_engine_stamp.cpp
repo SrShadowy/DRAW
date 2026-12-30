@@ -24,7 +24,7 @@ void BrushEngine::BeginStrokePatches(Canvas& canvas) {
         accelerator_->StrokeDeclined(route.missing, route.reason);
         return;
     }
-    accelerated_ = accelerator_->BeginStroke(params_, canvas, TargetGrid(*layer));
+    accelerated_ = accelerator_->BeginStroke(params_, canvas, StrokeSelection(canvas), TargetGrid(*layer));
 }
 
 void BrushEngine::EndStrokePatches() {

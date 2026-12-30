@@ -45,14 +45,14 @@ void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
     last_dirty_rect_ = RectI();
     last_dab_pos_ = initial_pt.pos;
     has_last_dab_pos_ = false;
+    Layer* target = ResolveTargetLayer(canvas);
+    BeginStrokeArea(canvas, target, initial_pt.pos);   // antes do acelerador, que recebe a área pronta
     BeginStrokePatches(canvas);
 
     LOG_DEBUG("Brush", "Traço iniciado em ({:.1f}, {:.1f}), pressão={:.2f}, tam={:.1f}",
               initial_pt.pos.x, initial_pt.pos.y, initial_pt.pressure, params_.size);
 
     BeginStrokeColor(initial_pt);
-    Layer* target = ResolveTargetLayer(canvas);
-    BeginStrokeArea(canvas, target, initial_pt.pos);
     const bool wet_paint = target && UsesWetPaint(params_) && !paints_mask_;
     stroke_deposits_wet_ = wet_paint && !wet_from_host_;
     stroke_wet_clock_ = canvas.WetClock();
@@ -84,8 +84,8 @@ void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
 }
 
 void BrushEngine::BeginStrokeArea(const Canvas& canvas, const Layer* target, Vec2 start) {
-    stroke_has_area_ = target != nullptr && StaysInArea(params_) &&
-                       BuildStrokeArea(canvas, *target, start, params_.size / 2, stroke_area_);
+    stroke_has_area_ = target != nullptr && params_.stay_in_area &&
+                       BuildStrokeArea(canvas, *target, start, params_.size / 2, params_.area_gap_px, stroke_area_);
 }
 
 void BrushEngine::UpdateStroke(Canvas& canvas, const StrokePoint& raw_pt) {

@@ -73,6 +73,7 @@ enum class BrushParamId : uint8_t {
     BorderHardness,
     BorderOpacity,
     StayInArea,
+    AreaGap,
     Count
 };
 

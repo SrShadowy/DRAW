@@ -61,6 +61,9 @@ inline constexpr int kMaxWetStrokes = 64;
 inline constexpr int kDefaultWetStrokes = 8;
 inline constexpr double kDefaultDryPickup = 1;
 
+// F65 — maior abertura na linha que o traço preso à área trata como fechada, em pixels (0 = nenhuma).
+inline constexpr int kMaxAreaGapPx = 32;
+
 // Como o pincel mistura cores (contrato em color_mix.hpp).
 enum class ColorMixMode : uint8_t {
     Regular = 0,
@@ -230,15 +233,11 @@ struct BrushParams {
     // antes; a cor é escolhida no pincel e vai no preset e no coop junto com os outros parâmetros.
     BorderEffect border;
 
-    // F65 — a borracha fica na área onde o traço começou: as linhas das camadas de referência são a
-    // parede (tools/stroke_area.hpp). Sem camada de referência, apaga como sempre.
+    // F65 — o traço fica na área onde começou: as linhas das camadas de referência são a
+    // parede (tools/stroke_area.hpp). Sem camada de referência, sai como sempre.
     bool stay_in_area = false;
+    int area_gap_px = 0;   // abertura na linha até este tamanho conta como fechada [0, kMaxAreaGapPx]; 0 = nenhuma
 };
-
-// F65: por enquanto só a borracha obedece às áreas fechadas.
-[[nodiscard]] inline bool StaysInArea(const BrushParams& params) noexcept {
-    return params.stay_in_area && params.mode == BrushPaintMode::Eraser;
-}
 
 // A fita vale nos modos que pintam ou apagam com a cor ativa (dedo e desfoque continuam carimbo).
 [[nodiscard]] inline bool UsesRibbon(const BrushParams& params) noexcept {

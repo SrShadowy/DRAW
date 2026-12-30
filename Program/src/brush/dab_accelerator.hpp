@@ -11,6 +11,7 @@ namespace Draw {
 
 class Canvas;
 class Layer;
+class Selection;
 
 // Resposta do acelerador para um traço: vazio = aceita; `missing` diz quais recursos faltam (e
 // o motivo deles é FirstFeatureName) ou `reason` explica uma recusa que a lista de recursos não
@@ -54,8 +55,9 @@ public:
 
     // O traço que vai começar em `grid` (a camada alvo de `canvas`) vai inteiro por aqui? false =
     // o motor segue no caminho de sempre. Chamado uma vez por traço, antes do primeiro carimbo.
+    // `selection` é onde o traço pode escrever (a seleção do canvas ou a área do F65) e vale até EndStroke.
     [[nodiscard]] virtual bool BeginStroke(const BrushParams& params, const Canvas& canvas,
-                                           SparseGrid& grid) = 0;
+                                           const Selection& selection, SparseGrid& grid) = 0;
     // O patch de mistura absorve o que está sob a ponta ANTES de o carimbo pintar.
     virtual void AbsorbMixPatch(const MixPatchAbsorb& absorb) = 0;
     // Um carimbo. `work` são os ladrilhos que ele toca, já criados e já copiados para o desfazer.

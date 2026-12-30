@@ -296,9 +296,11 @@ constexpr std::array<Entry, kBrushParamCount> kEntries = {{
      kBorderModes, kStoreShared, &GetBorderHardness, &SetBorderHardness},
     {P::BorderOpacity, "border_opacity", DRAW_UI_TEXT("Draw::UiText", "Opacidade do Contorno"), G::Border, K::Real, kUnitMin, kUnitMax,
      kBorderModes, kStoreShared, &GetBorderOpacity, &SetBorderOpacity},
-    // F65: a borracha para nas linhas das camadas de referência.
+    // F65: o traço para nas linhas das camadas de referência.
     {P::StayInArea, "stay_in_area", DRAW_UI_TEXT("Draw::UiText", "Não Atravessar as Linhas"), G::Basic, K::Toggle, 0, 1,
-     BrushModeBit(BrushPaintMode::Eraser), kStoreAll, &GetToggle<&BP::stay_in_area>, &SetToggle<&BP::stay_in_area>},
+     kAllBrushModes, kStoreAll, &GetToggle<&BP::stay_in_area>, &SetToggle<&BP::stay_in_area>},
+    {P::AreaGap, "area_gap", DRAW_UI_TEXT("Draw::UiText", "Fechar Vãos da Linha (px)"), G::Basic, K::Integer, 0, kMaxAreaGapPx,
+     kAllBrushModes, kStoreAll, &GetInt<&BP::area_gap_px>, &SetInt<&BP::area_gap_px>},
 }};
 
 constexpr bool EntriesInIdOrder() noexcept {

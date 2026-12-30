@@ -16,10 +16,11 @@ inline constexpr int32_t kStrokeAreaUnderLinePx = 2;
 // seleção do usuário. O carimbo a usa no lugar da seleção: nada fora dela muda.
 //
 // Começando em cima de uma linha, vale o ponto vazio mais próximo a até `reach_px` (o raio do pincel).
+// Abertura na linha de até `gap_px` conta como fechada (0 = nenhuma): a área para no meio dela, como no balde.
 // Se a própria camada riscada é de referência, a área para antes da linha, que assim não é apagada.
 //
 // false = sem camada de referência visível (HasStrokeAreaLines): não há área, o traço segue como sempre (`out` intacta).
 [[nodiscard]] bool BuildStrokeArea(const Canvas& canvas, const Layer& target, Vec2 start, double reach_px,
-                                   Selection& out);
+                                   int32_t gap_px, Selection& out);
 
 } // namespace Draw

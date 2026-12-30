@@ -28,7 +28,7 @@ class RecordingAccelerator final : public DabAccelerator {
 public:
     explicit RecordingAccelerator(DabFeatures capabilities) : capabilities_(capabilities) {}
 
-    bool BeginStroke(const BrushParams&, const Canvas&, SparseGrid&) override {
+    bool BeginStroke(const BrushParams&, const Canvas&, const Selection&, SparseGrid&) override {
         ++offered;
         return false;
     }
@@ -193,7 +193,7 @@ void TestRouteDecision() {
     // trabalhador: é a mesma regra do teste 4 do GpuResidentUi.
     class RefusingAccelerator final : public DabAccelerator {
     public:
-        bool BeginStroke(const BrushParams&, const Canvas&, SparseGrid&) override { return false; }
+        bool BeginStroke(const BrushParams&, const Canvas&, const Selection&, SparseGrid&) override { return false; }
         void AbsorbMixPatch(const MixPatchAbsorb&) override {}
         void Stamp(const DabContext&, const std::vector<TileWorkItem>&) override {}
         [[nodiscard]] Color32 ReadPixel(int32_t, int32_t) override { return Color32::Transparent(); }

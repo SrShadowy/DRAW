@@ -777,7 +777,7 @@ G5 vazio, G6 = 1, G7 sem crescimento.
 
 ---
 
-## F65 — Borracha que respeita áreas fechadas [PROTÓTIPO PRONTO — etapas 2 e 3 conforme o uso]
+## F65 — Borracha que respeita áreas fechadas [PRONTO EM TODOS OS PINCÉIS — o resto conforme o uso]
 
 ### O que o protótipo faz (etapa 1, feita em 2026-12-29)
 - "Não atravessar as linhas" em Mais, só na borracha, desligada de fábrica. É de cada pincel salvo e vai no
@@ -798,7 +798,21 @@ G5 vazio, G6 = 1, G7 sem crescimento.
 da folha): 1920×1080, 9 ms; 4000×3000, 61 ms; 9999×9999, 0,5 s. Com simetria, cada cópia calcula a sua. Se
 incomodar, guardar a área entre traços enquanto a referência não muda.
 
-**Ainda em aberto:** vão na linha deixa a borracha passar (etapa 2).
+### Fechar vãos (etapa 2, feita em 2026-12-30)
+- "Fechar vãos (px)" aparece embaixo da opção quando ela está ligada: 0 a 32 px, desligado de fábrica. Usa a
+  mesma vedação do balde (F23d): a área para no meio da abertura e volta até a linha nos cantos.
+- Fica no pincel, no estado da ferramenta e na sala (ainda protocolo 16, que não saiu em nenhuma versão).
+- Espera no começo do traço, com vão 0 / 8 / 32: 1920×1080, 9 / 9 / 12 ms; 4000×3000, 56 / 59 / 83 ms;
+  9999×9999, 0,47 / 0,50 / 0,71 s.
+
+### Pincéis e placa de vídeo (etapa 3, feita em 2026-12-30)
+- A mesma opção, com o mesmo fechar vãos, em todos os pincéis. Dedo e Desfoque também: o Óleo Real é do modo
+  Dedo com tinta própria, e deixá-lo de fora seria estranho.
+- Pincel que pega cor da folha pode trazer a cor do vizinho ao passar por cima dele, como já acontece com
+  seleção: só a escrita é limitada.
+- A ferramenta Formas ignora a opção (o preenchimento não passa pelo pincel).
+- Na placa a área vai como uma seleção por máscara (`DabAccelerator::BeginStroke` recebe onde o traço pode
+  escrever). Contra o processador (`GpuDab`, Óleo Real, óleo e Borrão): diferença máxima de 1 nível por canal.
 
 ### A ideia original
 
@@ -871,8 +885,8 @@ Primeira versão: só a camada de referência. As outras entram se fizerem falta
 
 ### Etapas sugeridas
 1. Protótipo: borracha, camada de referência, comportamento 2, sem ajustes. O usuário testa e decide o resto.
-2. Fechar vãos, folga e a área à mostra, conforme o que incomodar no uso.
-3. Pincel e outras origens de linha.
+2. Fechar vãos (feito). Folga e a área à mostra, conforme o que incomodar no uso.
+3. Pincel (feito) e outras origens de linha.
 
 **O mínimo para considerar pronta:** o exemplo do pedido sai certo à mão e com Shift; com a opção desligada,
 os pixels são os de hoje; desfazer volta em um passo; anfitrião e convidado terminam iguais.

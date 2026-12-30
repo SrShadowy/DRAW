@@ -4,6 +4,7 @@
 #include "gpu_status.hpp"
 #include "../../core/base/crash_log.hpp"
 #include "../../core/base/logger.hpp"
+#include "../../tools/stroke_area.hpp"
 #include "../common/ui_text.hpp"
 
 #include <QCoreApplication>
@@ -42,14 +43,14 @@ GpuDabAccelerator* GpuDabAccelerator::Shared() {
 
 // O que os programas da placa fazem sem combinações: dedo simples/dedo com patch, desfoque,
 // pincel que carrega tinta, tinta própria, mistura dentro da ponta, ponta customizada, textura,
-// variação por carimbo, seleção e transparência travada. Modos de pintura (Cor/Pincel/Aquarela/
+// variação por carimbo, seleção, área do traço (F65, uma seleção por máscara) e transparência travada. Modos de pintura (Cor/Pincel/Aquarela/
 // Marcador) são combinações com o espaço de mistura e ficam em AssessStroke, não nesta lista.
 // Cada item tem prova no teste GpuDab.
 DabFeatures GpuDabAccelerator::Capabilities() const noexcept {
     return DabFeature::ModeBlur | DabFeature::SmudgePlain | DabFeature::SmudgeMixPatch |
            DabFeature::MixPerceptual | DabFeature::MixPigment | DabFeature::PaintLoad | DabFeature::CarryInk |
            DabFeature::TipMix | DabFeature::CustomTip | DabFeature::Texture | DabFeature::DabVariation |
-           DabFeature::Selection | DabFeature::LockedAlpha;
+           DabFeature::Selection | DabFeature::ClosedArea | DabFeature::LockedAlpha;
 }
 
 // O motor/pincelada em segundo plano/HUD perguntam a mesma coisa: este traço vai pela placa agora?
@@ -75,11 +76,18 @@ int64_t StrokeBoxSide(const BrushParams& params) noexcept {
     return static_cast<int64_t>(std::ceil(params.size * kTipDiagonal)) + kBoxSlackPx;
 }
 
-int64_t StrokeToolBytes(const BrushParams& params, const Canvas& canvas) noexcept {
+int64_t StrokeToolBytes(const BrushParams& params, int64_t selection_bytes) noexcept {
     const int64_t box = StrokeBoxSide(params);
     const int64_t patch_side = std::min<int64_t>(box, kSmudgePatchMaxCells);
-    return box * box * Gpu::kBytesPerPixel + patch_side * patch_side * kPatchBytesPerCell +
-           Gpu::SelectionMask::BytesFor(canvas.GetSelection(), canvas.Width(), canvas.Height());
+    return box * box * Gpu::kBytesPerPixel + patch_side * patch_side * kPatchBytesPerCell + selection_bytes;
+}
+
+// Antes de o traço começar: a área (F65) ainda não existe, mas sempre será uma máscara.
+int64_t ExpectedSelectionBytes(const BrushParams& params, const Canvas& canvas) noexcept {
+    if (params.stay_in_area && HasStrokeAreaLines(canvas)) {
+        return Gpu::SelectionMask::MaskBytes(canvas.Width(), canvas.Height());
+    }
+    return Gpu::SelectionMask::BytesFor(canvas.GetSelection(), canvas.Width(), canvas.Height());
 }
 
 } // namespace
@@ -105,7 +113,7 @@ StrokeAssessment GpuDabAccelerator::AssessStroke(const BrushParams& params, cons
         return result;
     }
     const int64_t box = StrokeBoxSide(params);
-    const QString refusal = state_->session.Validate(canvas, StrokeToolBytes(params, canvas), box);
+    const QString refusal = state_->session.Validate(canvas, StrokeToolBytes(params, ExpectedSelectionBytes(params, canvas)), box);
     if (!refusal.isEmpty()) {
         result.reason = refusal.toStdString();
     }
@@ -119,14 +127,16 @@ bool GpuDabAccelerator::Refuse(const QString& reason) {
     return false;
 }
 
-bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& canvas, SparseGrid& grid) {
+bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& canvas, const Selection& selection,
+                                    SparseGrid& grid) {
     State& s = *state_;
     s.idle_timer.stop();   // voltou a pintar: o que estava guardado vai ser usado
     if (const char* why = State::PaintComboReason(params)) {
         return Refuse(QString::fromUtf8(why));
     }
     const int64_t box = StrokeBoxSide(params);
-    const QString refusal = s.session.Begin(canvas, grid, StrokeToolBytes(params, canvas), box);
+    const int64_t selection_bytes = Gpu::SelectionMask::BytesFor(selection, canvas.Width(), canvas.Height());
+    const QString refusal = s.session.Begin(canvas, grid, StrokeToolBytes(params, selection_bytes), box);
     if (!refusal.isEmpty()) {
         return Refuse(refusal);
     }
@@ -134,7 +144,7 @@ bool GpuDabAccelerator::BeginStroke(const BrushParams& params, const Canvas& can
         s.session.End();   // recusado depois de aberto: o motor não chama EndStroke
         return Refuse(UiText::tr("os programas da placa não compilaram (ver o log)"));
     }
-    if (!s.selection.Prepare(*s.session.GlContext(), canvas.GetSelection(), canvas.Width(), canvas.Height())) {
+    if (!s.selection.Prepare(*s.session.GlContext(), selection, canvas.Width(), canvas.Height())) {
         s.session.End();
         return Refuse(UiText::tr("a placa recusou a textura da seleção"));
     }
@@ -220,7 +230,7 @@ StrokeAssessment GpuDabAccelerator::AssessStroke(const BrushParams& params, cons
                                                  bool paints_mask, DabFeatures context) const {
     return DabAccelerator::AssessStroke(params, canvas, layer, paints_mask, context);
 }
-bool GpuDabAccelerator::BeginStroke(const BrushParams&, const Canvas&, SparseGrid&) { return false; }
+bool GpuDabAccelerator::BeginStroke(const BrushParams&, const Canvas&, const Selection&, SparseGrid&) { return false; }
 Color32 GpuDabAccelerator::ReadPixel(int32_t, int32_t) { return Color32::Transparent(); }
 void GpuDabAccelerator::Flush() {}
 void GpuDabAccelerator::EndStroke() {}

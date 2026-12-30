@@ -125,7 +125,14 @@ void CanvasShapeHandler::Finish(CanvasWidget& w) {
         };
     }
     const std::vector<Vec2> no_stroke;
+    // F65: a forma sai inteira, mesmo com o pincel preso à área. O preenchimento não passa pelo pincel, e o
+    // contorno pararia na linha sem ele.
+    const BrushParams brush = w.brush_engine_.Params();
+    BrushParams whole_shape = brush;
+    whole_shape.stay_in_area = false;
+    w.brush_engine_.SetParams(whole_shape);
     CanvasStrokeHandler::DrawPath(w, settings.Strokes() ? path : no_stroke, HistoryName(settings.kind), fill);
+    w.brush_engine_.SetParams(brush);
 }
 
 void CanvasShapeHandler::DrawOverlay(QPainter& painter, const CanvasWidget& w) {

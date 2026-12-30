@@ -88,7 +88,7 @@ void CheckBrushParamsInventory(const BrushParams& params) noexcept {
                                   color_hue_jitter_deg, color_saturation_jitter, color_value_jitter,
                                   color_jitter_per_stroke, sensors, airbrush, airbrush_rate, stabilizer, carry_ink,
                                   ink_charge, bristle_count, bristle_spread, bristle_width, bristle_tilt,
-                                  wet_paint, wet_strokes, dry_pickup, border, stay_in_area] = params;
+                                  wet_paint, wet_strokes, dry_pickup, border, stay_in_area, area_gap_px] = params;
 }
 
 } // namespace
@@ -119,7 +119,7 @@ DabFeatures StrokeRequirements(const BrushParams& params, const Canvas& canvas, 
     add(UsesBorder(params, params.mode), DabFeature::Border);
     add(params.sketch && !smudge, DabFeature::Sketch);
     add(canvas.GetSelection().HasSelection(), DabFeature::Selection);
-    add(StaysInArea(params), DabFeature::ClosedArea);
+    add(params.stay_in_area, DabFeature::ClosedArea);
     add(layer.IsLockTransparency() && !paints_mask, DabFeature::LockedAlpha);
     add(paints_mask, DabFeature::MaskTarget);
     return needs;

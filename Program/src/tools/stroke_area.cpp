@@ -173,12 +173,14 @@ bool HasStrokeAreaLines(const Canvas& canvas) noexcept {
     return false;
 }
 
-bool BuildStrokeArea(const Canvas& canvas, const Layer& target, Vec2 start, double reach_px, Selection& out) {
+bool BuildStrokeArea(const Canvas& canvas, const Layer& target, Vec2 start, double reach_px,
+                     int32_t gap_px, Selection& out) {
     if (canvas.Width() <= 0 || canvas.Height() <= 0 || !HasStrokeAreaLines(canvas)) {
         return false;
     }
     BucketSettings options;
     options.source = BucketSource::ReferenceLayers;
+    options.gap_close_px = gap_px;
     BucketDetectionSource source(canvas, options.source);
     const Selection everywhere;
     const FillBounds bounds = ComputeFillBounds(canvas, everywhere);

@@ -1979,6 +1979,10 @@ The previous theme was restored.</translation>
         <translation>Don&apos;t Cross the Lines</translation>
     </message>
     <message>
+        <source>Fechar Vãos da Linha (px)</source>
+        <translation>Close Line Gaps (px)</translation>
+    </message>
+    <message>
         <source>Básico</source>
         <translation>Basic</translation>
     </message>
@@ -7412,10 +7416,14 @@ Save your drawing and close other programs or documents.</translation>
         <translation>Don&apos;t cross the lines</translation>
     </message>
     <message>
-        <source>A borracha só apaga na área fechada onde o traço começou.
-As linhas são as das camadas marcadas como Referência; sem nenhuma marcada, apaga normalmente.</source>
-        <translation>The eraser only erases inside the closed area where the stroke started.
-The lines are those on layers marked as Reference; with none marked, it erases as usual.</translation>
+        <source>O traço só muda a folha na área fechada onde começou.
+As linhas são as das camadas marcadas como Referência; sem nenhuma marcada, o traço sai normalmente.</source>
+        <translation>The stroke only changes the closed area where it started.
+The lines are those of the layers marked as Reference; with none marked, the stroke works normally.</translation>
+    </message>
+    <message>
+        <source>Aberturas na linha até este tamanho não deixam o traço passar (0 = desligado)</source>
+        <translation>Line gaps up to this size do not let the stroke through (0 = off)</translation>
     </message>
     <message>
         <source>Falta uma camada de Referência</source>

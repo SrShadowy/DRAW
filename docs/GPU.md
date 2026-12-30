@@ -83,7 +83,7 @@ Regras da negociação:
 
 - `StrokeRequirements` (`brush/dab_capabilities.{hpp,cpp}`) lista o que o traço usa: modo, mistura,
   ponta, textura, variação, tinta própria, mistura na ponta, pincel que carrega tinta, tinta molhada,
-  cerdas, fita, contorno, sketch, seleção, trava de transparência, máscara, simetria e sala. Um
+  cerdas, fita, contorno, sketch, seleção, área do traço (F65), trava de transparência, máscara, simetria e sala. Um
   campo novo em `BrushParams` quebra a compilação em `CheckBrushParamsInventory` até ser classificado.
 - `DabAccelerator::Capabilities()` é só o conjunto de recursos **sem combinação**; o padrão de
   `AssessStroke` compara requisitos × capacidades. O acelerador pode sobrescrever `AssessStroke`

@@ -77,6 +77,7 @@ bool ReadVariation(Reader& r, BrushParams& p) {
     const double border_opacity = r.F64();
     const uint8_t stay_in_area = r.U8();   // F65 (protocolo 16)
     p.stay_in_area = (stay_in_area != 0);
+    p.area_gap_px = r.U8();
     p.border.SetEnabled(border_enabled == 1);
     p.border.SetColor(std::bit_cast<Color32>(border_color));
     p.border.SetWidthPx(border_width);
@@ -102,6 +103,7 @@ bool ReadVariation(Reader& r, BrushParams& p) {
                            p.border.WidthPx() >= kMinBorderWidthPx && p.border.WidthPx() <= kMaxBorderWidthPx &&
                            InUnit(p.border.Hardness()) && InUnit(p.border.Opacity());
     return r.Ok() && offsets_ok && color_ok && carry_ok && bristle_ok && wet_ok && border_ok && stay_in_area <= 1 &&
+           p.area_gap_px <= kMaxAreaGapPx &&
            mix_mode <= kMaxMixMode &&
            InUnit(p.smudge_paint) && InUnit(p.smudge_tip_mix) &&
            frame_order <= static_cast<uint8_t>(TipFrameOrder::Sequence) && ribbon <= 1 &&
@@ -215,6 +217,7 @@ void WriteParams(Writer& w, const BrushParams& p) {
     w.F64(p.border.Hardness());
     w.F64(p.border.Opacity());
     w.U8(p.stay_in_area ? 1 : 0);   // F65 (protocolo 16)
+    w.U8(static_cast<uint8_t>(p.area_gap_px));
     WriteSensors(w, p.sensors);
 }
 
