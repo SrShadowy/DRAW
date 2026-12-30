@@ -122,6 +122,8 @@ constexpr ShortcutActionInfo kActions[] = {
     {A::ViewGrayscale, "view.grayscale", DRAW_UI_TEXT("Draw::UiText", "Ver em Preto e Branco"), C::View, {"Ctrl+Shift+K", nullptr, nullptr}},
     {A::ViewMaskTint, "view.mask_tint", DRAW_UI_TEXT("Draw::UiText", "Máscara em Vermelho ao Pintar Nela"), C::View, {"Ctrl+Shift+M", nullptr, nullptr}},
     {A::ViewMaskOnly, "view.mask_only", DRAW_UI_TEXT("Draw::UiText", "Ver Só a Máscara"), C::View, {"Ctrl+Alt+M", nullptr, nullptr}},
+    {A::ViewRulers, "view.rulers", DRAW_UI_TEXT("Draw::UiText", "Mostrar Réguas"), C::View, {"Ctrl+R", nullptr, nullptr}},
+    {A::ViewSheetGuides, "view.sheet_guides", DRAW_UI_TEXT("Draw::UiText", "Mostrar Guias e Margens"), C::View, {"Ctrl+;", nullptr, nullptr}},
 
     {A::LayerNew, "layer.new", DRAW_UI_TEXT("Draw::UiText", "Nova Camada"), C::Layers, {"Ctrl+Shift+N", nullptr, nullptr}},
     {A::LayerNewGroup, "layer.new_group", DRAW_UI_TEXT("Draw::UiText", "Novo Grupo"), C::Layers, {}},

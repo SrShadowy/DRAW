@@ -206,6 +206,9 @@ bool CanvasKeyHandler::HandleConfirmOrCancelKey(CanvasWidget& w, int key) {
         return false;
     }
 
+    if (CanvasSheetGuideHandler::CancelDrag(w)) {
+        return true;   // F41h: a guia volta para onde estava
+    }
     if (CanvasAutoShapeHandler::Drop(w)) {
         return true;   // F26b: fica o traço à mão
     }

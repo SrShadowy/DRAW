@@ -1,4 +1,5 @@
 #include "new_canvas_dialog.hpp"
+#include "margin_models.hpp"
 #include "../theme/project/new_canvas_modal_theme.hpp"
 #include "../common/ui_icons.hpp"
 #include "ui_new_canvas_dialog.h"
@@ -9,6 +10,7 @@
 #include <QSignalBlocker>
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace Draw {
 
@@ -17,6 +19,7 @@ struct PresetDef {
     int w;
     int h;
     int dpi;
+    std::optional<MarginModels::BuiltIn> margins{};   // o modelo que vem junto (F41i)
 };
 
 namespace {
@@ -37,6 +40,11 @@ static const PresetDef kPresets[] = {
     {DRAW_UI_TEXT("Draw::UiText", "A4 Ilustração (2480 × 3508, 300 DPI)"), 2480, 3508, 300},
     {DRAW_UI_TEXT("Draw::UiText", "A5 Ilustração (1748 × 2480, 300 DPI)"), 1748, 2480, 300},
     {DRAW_UI_TEXT("Draw::UiText", "B5 Mangá Oficial (2079 × 2953, 300 DPI)"), 2079, 2953, 300},
+    // O corte mais a sangria de cada lado: 188 × 263 mm e 230 × 320 mm.
+    {DRAW_UI_TEXT("Draw::UiText", "Mangá B5 com sangria (2220 × 3106, 300 DPI)"), 2220, 3106, 300,
+     MarginModels::BuiltIn::MangaB5},
+    {DRAW_UI_TEXT("Draw::UiText", "Mangá B4 com sangria (2717 × 3780, 300 DPI)"), 2717, 3780, 300,
+     MarginModels::BuiltIn::MangaB4},
     {DRAW_UI_TEXT("Draw::UiText", "Quadrado HD (2048 × 2048, 300 DPI)"), 2048, 2048, 300},
     {DRAW_UI_TEXT("Draw::UiText", "Web Banner (1500 × 500, 72 DPI)"), 1500, 500, 72},
     {DRAW_UI_TEXT("Draw::UiText", "Avatar / Ícone (512 × 512, 72 DPI)"), 512, 512, 72}
@@ -80,6 +88,7 @@ void NewCanvasDialog::SetupUI() {
     combo_bg_ = ui_->comboBackground;
     connect(combo_bg_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &NewCanvasDialog::OnBgColorChanged);
+    SetMarginTemplates({});
     btn_pick_color_ = ui_->btnPickColor;
     btn_pick_color_->setStyleSheet(ThemeProject::NewCanvasModalTheme::ColorSwatchButtonStyle(Qt::white));
     btn_pick_color_->setVisible(false);
@@ -93,7 +102,20 @@ void NewCanvasDialog::OnPresetChanged(int index) {
     if (index > 0 && index < static_cast<int>(sizeof(kPresets) / sizeof(kPresets[0]))) {
         SetDimensions(kPresets[index].w, kPresets[index].h);
         spin_dpi_->setValue(kPresets[index].dpi);
+        if (kPresets[index].margins) {
+            MarginModels::Select(*ui_->comboMargins, MarginModels::Margins(*kPresets[index].margins), own_margins_);
+        }
     }
+}
+
+void NewCanvasDialog::SetMarginTemplates(const std::vector<MarginTemplate>& own) {
+    own_margins_ = own;
+    MarginModels::Fill(*ui_->comboMargins, UiText::tr("Sem margem"), own_margins_);
+}
+
+SheetMargins NewCanvasDialog::Margins() const {
+    const MarginTemplate* model = MarginModels::Chosen(*ui_->comboMargins, own_margins_);
+    return model ? model->margins : SheetMargins{};
 }
 
 void NewCanvasDialog::OnSwapDimensions() {
@@ -177,6 +199,7 @@ void NewCanvasDialog::ConfigureForResize(int width, int height, double dpi) {
     ui_->groupPreview->setVisible(true);
     setFixedHeight(kResizeDialogHeightPx);
     ui_->groupBackground->setVisible(false);
+    ui_->groupMargins->setVisible(false);
     if (auto* ok = ui_->buttonBox->button(QDialogButtonBox::Ok)) {
         ok->setText(UiText::tr("Aplicar"));
     }

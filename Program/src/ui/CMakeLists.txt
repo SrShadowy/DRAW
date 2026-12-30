@@ -11,6 +11,7 @@ target_sources(draw_ui PRIVATE
     main_window/startmain.h
     main_window/menu_builder.cpp
     main_window/recent_files_menu.cpp
+    main_window/sheet_guides_menu.cpp
     main_window/canvas_context_menu.cpp
 )
 
@@ -158,6 +159,7 @@ target_sources(draw_ui PRIVATE
     workspace/window_layout_persistence.cpp
     workspace/workspace_layout_store.cpp
     workspace/user_settings_store.cpp
+    workspace/user_settings_store_colors.cpp
     workspace/workspace_profile_store.cpp
     workspace/workspace_profiles_ui.cpp
 )
@@ -229,6 +231,10 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_brush_drag_handler.cpp
     canvas/canvas_eyedropper_handler.cpp
     canvas/canvas_guide_handler.cpp
+    canvas/canvas_sheet_guide_handler.cpp
+    canvas/canvas_sheet_snap.cpp
+    canvas/canvas_rulers.cpp
+    canvas/canvas_readout.cpp
     canvas/canvas_mask_overlay.cpp
     canvas/canvas_memory_guard.cpp
     canvas/canvas_liquify_handler.cpp
@@ -294,6 +300,8 @@ target_sources(draw_ui PRIVATE
 # dialogs/
 target_sources(draw_ui PRIVATE
     dialogs/new_canvas_dialog.cpp
+    dialogs/margin_models.cpp
+    dialogs/sheet_margins_dialog.cpp
     dialogs/canvas_resize_preview.cpp
     dialogs/selection_morph_dialog.cpp
     dialogs/export_dialog.cpp
@@ -382,6 +390,7 @@ target_sources(draw_ui PRIVATE
     forms/hue_saturation_dialog.ui
     forms/gaussian_blur_dialog.ui
     forms/new_canvas_dialog.ui
+    forms/sheet_margins_dialog.ui
     forms/log_viewer_dialog.ui
     forms/coop_rooms_dialog.ui
     forms/coop_server_dialog.ui

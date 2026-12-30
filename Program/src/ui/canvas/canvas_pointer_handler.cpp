@@ -154,6 +154,9 @@ void CanvasPointerHandler::ProcessPointerPress(CanvasWidget& w, const CanvasPoin
         return;
     }
     if (!CanvasStrokeHandler::ChainsWorkerStroke(w, ev.modifiers)) CanvasStrokeHandler::SettlePendingStroke(w);
+    if (CanvasSheetGuideHandler::HandlePointer(w, ev)) {   // F41h: pegar uma linha-guia
+        return;
+    }
     if (CanvasToolDispatcher::DispatchTransformPress(w, ev.canvas_pos)) {
         return;
     }
@@ -177,7 +180,8 @@ void CanvasPointerHandler::ProcessPointerMove(CanvasWidget& w, const CanvasPoint
     const bool keep_aspect = w.ModifierHeld(ModifierFunction::TransformKeepAspect, ev.modifiers);
     const bool distort = w.ModifierHeld(ModifierFunction::TransformDistort, ev.modifiers);
 
-    if (CanvasNavigationHandler::HandleMove(w, ev.screen_pt, ev.canvas_pos)) {
+    if (CanvasNavigationHandler::HandleMove(w, ev.screen_pt, ev.canvas_pos) ||
+        CanvasSheetGuideHandler::HandlePointer(w, ev)) {
         return;
     }
     if (CanvasToolDispatcher::DispatchTransformMove(w, ev.canvas_pos, keep_aspect, distort)) {
@@ -215,7 +219,7 @@ void CanvasPointerHandler::ProcessPointerMove(CanvasWidget& w, const CanvasPoint
 }
 
 void CanvasPointerHandler::ProcessPointerRelease(CanvasWidget& w, const CanvasPointerEvent& ev) {
-    if (CanvasNavigationHandler::HandleRelease(w)) {
+    if (CanvasNavigationHandler::HandleRelease(w) || CanvasSheetGuideHandler::HandlePointer(w, ev)) {
         return;
     }
     if (CanvasToolDispatcher::DispatchTransformRelease(w)) {

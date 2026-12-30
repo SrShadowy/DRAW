@@ -67,6 +67,10 @@ struct CropCanvasData {
     // F44: o DPI também faz parte do estado restaurado (0 = não mexer).
     double old_dpi = 0;
     double new_dpi = 0;
+    // Quanto o desenho andou, ou o giro/espelho dele: as linhas-guia da vista (F41h) seguem o desfazer.
+    int32_t shift_x = 0;
+    int32_t shift_y = 0;
+    std::optional<CanvasOrientation> turn;
     std::vector<std::pair<int, SparseGrid>> old_layer_grids;
     std::vector<std::pair<int, SparseGrid>> new_layer_grids;
     // F44: máscaras reamostradas no redimensionamento (o Crop não mexe nelas).

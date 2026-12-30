@@ -48,6 +48,7 @@ void UserSettingsStore::CopyDelayedFields(const UserSettings& from, UserSettings
     to.gradients = from.gradients;   // F55
     to.favorites = from.favorites;   // F34c
     to.strip_order = from.strip_order;   // F34e
+    to.sheet_guides = from.sheet_guides;   // F41h/F41i
     // F25/F40c: só estes; o resto da exibição é do diálogo.
     to.display.mask_tint = from.display.mask_tint;
     to.display.brush_preview = from.display.brush_preview;
@@ -90,43 +91,17 @@ void UserSettingsStore::UpdateLineworkEraser(const LineworkEraserSettings& erase
     UpdateToolOption(settings_.linework_eraser, eraser, &UserSettingsLineworkIO::Sanitize);
 }
 
+void UserSettingsStore::UpdateSheetGuides(const SheetGuideSettings& guides) {
+    SheetGuideSettings sane = guides;
+    UserSettingsGuidesIO::Sanitize(sane);
+    if (sane != settings_.sheet_guides) {
+        settings_.sheet_guides = std::move(sane);
+        bucket_save_timer_.start();
+    }
+}
+
 void UserSettingsStore::UpdateWandOptions(const BucketSettings& options) {
     UpdateToolOption(settings_.wand, options, &UserSettingsBucketIO::Sanitize);
-}
-
-void UserSettingsStore::AddRecentColor(Color32 color) {
-    if (color.a == 0) {
-        return;
-    }
-    auto& recent = settings_.palette.recent_colors;
-    if (!recent.empty() && recent.front() == color) {
-        return;
-    }
-    std::erase(recent, color);
-    recent.insert(recent.begin(), color);
-    UserSettingsPaletteIO::Sanitize(settings_.palette);
-    bucket_save_timer_.start();   // mesmo debounce das demais opcoes de ferramenta
-    emit paletteChanged();
-}
-
-void UserSettingsStore::ReplaceRecentColor(Color32 old_color, Color32 color) {
-    auto& recent = settings_.palette.recent_colors;
-    const auto it = std::find(recent.begin(), recent.end(), old_color);
-    if (it == recent.end()) {
-        AddRecentColor(color);
-        return;
-    }
-    *it = color;
-    bucket_save_timer_.start();
-    emit paletteChanged();
-}
-
-void UserSettingsStore::RemoveRecentColor(Color32 color) {
-    if (std::erase(settings_.palette.recent_colors, color) == 0) {
-        return;
-    }
-    bucket_save_timer_.start();
-    emit paletteChanged();
 }
 
 void UserSettingsStore::UpdateColorWheelShape(ColorWheelShape shape) {
@@ -236,36 +211,6 @@ void UserSettingsStore::ClearRecentFiles() {
     emit recentFilesChanged();
 }
 
-void UserSettingsStore::SetImagePalette(const std::vector<Color32>& palette) {
-    PaletteData sane;
-    sane.image_palette = palette;
-    UserSettingsPaletteIO::Sanitize(sane);
-    if (sane.image_palette == settings_.palette.image_palette) {
-        return;
-    }
-    settings_.palette.image_palette = std::move(sane.image_palette);
-    bucket_save_timer_.start();
-    emit paletteChanged();
-}
-
-void UserSettingsStore::UpdatePaletteLibrary(const PaletteLibrary& library) {
-    PaletteLibrary sane = library;
-    SanitizePaletteLibrary(sane);
-    if (sane == palette_library_) {
-        return;
-    }
-    palette_library_ = std::move(sane);
-    if (!palettes_path_.isEmpty()) {
-        const std::string path = palettes_path_.toStdString();
-        BackgroundSave::Shared().Post(path, [path, mine = palette_library_]() {
-            if (!PaletteLibraryIO::Save(path, mine)) {
-                LOG_WARN("App", "Não foi possível gravar as paletas: {}", path);
-            }
-        });
-    }
-    emit paletteChanged();
-}
-
 bool UserSettingsStore::Initialize(const QString& data_dir) {
     if (!path_.isEmpty()) {
         return true;   // idempotente: a UI inicializa antes de construir consumidores do estado
@@ -368,6 +313,7 @@ void UserSettingsStore::ResetToDefaults() {
     RecentFilesData recent_brushes = std::move(settings_.recent_brushes);
     FavoritePresetsData favorites = std::move(settings_.favorites);
     ToolStripOrderData strip_order = std::move(settings_.strip_order);
+    std::vector<MarginTemplate> margin_templates = std::move(settings_.sheet_guides.templates);
     settings_ = UserSettings{};
     // Opcoes de ferramenta (balde, varinha) ficam como o usuario deixou no painel, e as cores
     // (recentes, paleta da imagem) são dados do usuário, não preferência de fábrica.
@@ -378,6 +324,7 @@ void UserSettingsStore::ResetToDefaults() {
     settings_.recent_brushes = std::move(recent_brushes);   // F40b
     settings_.favorites = std::move(favorites);         // F34c: atalhos do usuário
     settings_.strip_order = std::move(strip_order);     // F34e: a barra como o usuário deixou
+    settings_.sheet_guides.templates = std::move(margin_templates);   // F41i: modelos do usuário
     settings_.language = language;   // voltar aos padrões não pode trocar a língua de quem está lendo
     // Identidade do Coop nao e "preferencia de fabrica": preserva o que o usuario digitou.
     settings_.coop_nick = nick;

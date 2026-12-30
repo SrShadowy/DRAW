@@ -187,6 +187,22 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
      <addaction name="actionVerMascaraVermelho"/>
      <addaction name="actionVerSoMascara"/>
     </widget>
+    <widget class="QMenu" name="menuReguasGuias">
+     <property name="title">
+      <string>Réguas e G&amp;uias</string>
+     </property>
+     <addaction name="actionMostrarReguas"/>
+     <addaction name="actionMostrarGuias"/>
+     <addaction name="separator"/>
+     <addaction name="actionEncaixarGuias"/>
+     <addaction name="actionTravarGuias"/>
+     <addaction name="separator"/>
+     <addaction name="actionGuiaVertical"/>
+     <addaction name="actionGuiaHorizontal"/>
+     <addaction name="actionLimparGuias"/>
+     <addaction name="separator"/>
+     <addaction name="actionMargensFolha"/>
+    </widget>
     <addaction name="actionZoomIn"/>
     <addaction name="actionZoomOut"/>
     <addaction name="actionResetarVista"/>
@@ -196,6 +212,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <addaction name="separator"/>
     <addaction name="ActionViewGrayscale"/>
     <addaction name="menuMascara"/>
+    <addaction name="menuReguasGuias"/>
     <addaction name="separator"/>
     <addaction name="actionCanvasFlutuante"/>
     <addaction name="ActionReferenceWindow"/>
@@ -640,6 +657,82 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
    </property>
    <property name="statusTip">
     <string>Trocar o desenho pela máscara da camada ativa: branco mostra, preto esconde</string>
+   </property>
+  </action>
+  <action name="actionMostrarReguas">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Mostrar &amp;Réguas</string>
+   </property>
+   <property name="statusTip">
+    <string>Réguas em cima e à esquerda do canvas; arraste delas para criar linhas-guia</string>
+   </property>
+  </action>
+  <action name="actionMostrarGuias">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Mostrar &amp;Guias e Margens</string>
+   </property>
+   <property name="statusTip">
+    <string>Mostrar ou ocultar as linhas-guia e as margens da folha</string>
+   </property>
+  </action>
+  <action name="actionTravarGuias">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>&amp;Travar Guias</string>
+   </property>
+   <property name="statusTip">
+    <string>Impedir que as linhas-guia sejam arrastadas sem querer</string>
+   </property>
+  </action>
+  <action name="actionEncaixarGuias">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>&amp;Encaixar nas Guias</string>
+   </property>
+   <property name="statusTip">
+    <string>Mover, transformar, selecionar, recortar e desenhar formas encostando nas guias e margens</string>
+   </property>
+  </action>
+  <action name="actionGuiaVertical">
+   <property name="text">
+    <string>Nova Guia &amp;Vertical no Centro</string>
+   </property>
+   <property name="statusTip">
+    <string>Criar uma linha-guia em pé no meio da folha</string>
+   </property>
+  </action>
+  <action name="actionGuiaHorizontal">
+   <property name="text">
+    <string>Nova Guia &amp;Horizontal no Centro</string>
+   </property>
+   <property name="statusTip">
+    <string>Criar uma linha-guia deitada no meio da folha</string>
+   </property>
+  </action>
+  <action name="actionLimparGuias">
+   <property name="text">
+    <string>&amp;Limpar Guias</string>
+   </property>
+   <property name="statusTip">
+    <string>Apagar todas as linhas-guia deste documento; as margens ficam</string>
+   </property>
+  </action>
+  <action name="actionMargensFolha">
+   <property name="text">
+    <string>&amp;Margens da Folha...</string>
+   </property>
+   <property name="statusTip">
+    <string>Definir as margens deste documento, com modelos prontos</string>
    </property>
   </action>
   <action name="ActionReferenceWindow">

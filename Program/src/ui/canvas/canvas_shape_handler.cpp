@@ -57,7 +57,7 @@ bool CanvasShapeHandler::HandlePointer(CanvasWidget& w, const CanvasPointerEvent
             return true;
         }
         state.dragging = true;
-        state.start = ev.canvas_pos;
+        state.start = CanvasSheetGuideHandler::Snap(w, ev.canvas_pos);   // F41h
     }
     if (!state.dragging) {
         return true;
@@ -66,8 +66,9 @@ bool CanvasShapeHandler::HandlePointer(CanvasWidget& w, const CanvasPointerEvent
     const bool lifted = ev.action == Action::Move &&
                         (ev.is_tablet ? ev.pressure <= 0 : ev.buttons == Qt::NoButton);
     if (!lifted) {
-        state.cursor = ev.canvas_pos;
         state.keep_proportion = w.ModifierHeld(ModifierFunction::TransformKeepAspect, ev.modifiers);
+        // Com a proporção presa, quem decide a ponta é ela, não a guia.
+        state.cursor = state.keep_proportion ? ev.canvas_pos : CanvasSheetGuideHandler::Snap(w, ev.canvas_pos);
     }
     if (lifted || ev.action == Action::Release) {
         Finish(w);

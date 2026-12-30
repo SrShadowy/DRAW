@@ -2,6 +2,7 @@
 
 #include "user_settings_bucket_io.hpp"
 #include "user_settings_palette_io.hpp"
+#include "user_settings_guides_io.hpp"
 #include "user_settings_shape_io.hpp"
 #include "user_settings_export_io.hpp"
 #include "user_settings_update_io.hpp"
@@ -118,6 +119,8 @@ struct UserSettings {
     StartupSettings startup;
     // O que a borracha de Linework apaga (anexo próprio, ver user_settings_linework_io.hpp).
     LineworkEraserSettings linework_eraser;
+    // F41h/F41i: réguas, guias e modelos de margem (anexo próprio, ver user_settings_guides_io.hpp).
+    SheetGuideSettings sheet_guides;
 };
 
 class UserSettingsIO {

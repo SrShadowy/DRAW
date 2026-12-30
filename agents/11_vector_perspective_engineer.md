@@ -45,6 +45,22 @@ entra no documento, no desfazer nem no arquivo.
 - "Ligar/desligar guia do traço" é atalho editável (sem tecla de fábrica) e devolve o último tipo.
 - Régua em elipse e em curva ainda não existem.
 
+## Réguas nas bordas, linhas-guia e margens (F41h, F41i)
+
+Em Visualização → Réguas e Guias. São referência na tela: não mudam pixels, não entram no histórico nem na
+imagem exportada, e não prendem o traço do pincel (isso é da ferramenta Régua).
+
+- **Réguas** em cima e à esquerda do canvas, em pixels, com um marcador onde está o ponteiro (`Ctrl+R`).
+- **Linhas-guia**: puxar da régua de cima cria uma deitada; da esquerda, uma em pé. Com Mover ou Régua, arrastar
+  a guia muda o lugar e soltar fora do canvas a apaga; `Esc` no meio devolve. A posição aparece no arraste.
+- O menu mostra e esconde, trava, cria no centro e limpa. Puxar uma guia nova com elas escondidas as mostra.
+- **Encaixe** (dá para desligar): seleção retangular, recorte, Formas, mover e Ctrl+T encostam na guia ou na
+  margem a até 8 px de tela. Guia escondida não puxa.
+- **Margens**: medida por lado em px, mm ou cm, e a sangria. Com sangria aparecem duas linhas, o corte e a área
+  dentro das margens; a borda da folha é a sangria. Há modelos prontos, e a pessoa salva os dela com nome.
+- Cada documento aberto tem as suas. Elas acompanham o desenho quando a folha é recortada, girada ou muda de
+  tamanho; fechar o documento as perde.
+
 ## Simetria do traço
 
 Na mesma seção Propriedades [Régua]. Cada traço de pincel é repetido em volta de um centro, e o

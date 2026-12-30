@@ -203,6 +203,10 @@ void CanvasNavigationHandler::UpdateCursorShape(CanvasWidget& w) {
         return;
     }
 
+    if (CanvasSheetGuideHandler::ApplyHoverCursor(w)) {
+        return;
+    }
+
     if (w.active_tool_id_ == ToolId::Pen || w.active_tool_id_ == ToolId::Brush ||
         w.active_tool_id_ == ToolId::Airbrush || w.active_tool_id_ == ToolId::Water ||
         w.active_tool_id_ == ToolId::Marker || w.active_tool_id_ == ToolId::Eraser ||

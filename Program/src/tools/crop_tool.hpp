@@ -14,6 +14,7 @@ public:
     void UpdateDrag(Vec2 current_pt) noexcept;
     void EndDrag() noexcept;
 
+    [[nodiscard]] bool IsDragging() const noexcept { return is_dragging_; }
     [[nodiscard]] bool HasSelection() const noexcept { return has_selection_; }
     [[nodiscard]] RectI SelectionRect() const noexcept;
     void Clear() noexcept;

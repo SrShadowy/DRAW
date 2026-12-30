@@ -90,6 +90,7 @@ void CanvasWidget::ApplyHistorySteps(int steps) {
     const int old_h = canvas_->Height();
     int applied = 0;
     while (applied < std::abs(steps) && (steps < 0 ? History().Undo(*canvas_) : History().Redo(*canvas_))) {
+        CanvasSheetGuideHandler::FollowHistoryStep(*this, steps < 0);
         ++applied;
     }
     if (applied == 0) {

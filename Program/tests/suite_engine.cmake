@@ -9,6 +9,8 @@ draw_suite_member(test_suite_engine CanvasEngine CanvasRecoveryHistory test_canv
 # e o snapshot de um passo de desfazer.
 draw_suite_member(test_suite_engine CanvasEngine CanvasResize test_canvas_resize.cpp)
 draw_suite_member(test_suite_engine CanvasEngine CanvasReorient test_canvas_reorient.cpp)
+# F41h/F41i: encaixe, margens em mm pelo DPI, linhas que seguem a folha e o anexo do settings.bin.
+draw_suite_member(test_suite_engine CanvasEngine SheetGuides test_sheet_guides.cpp)
 draw_suite_member(test_suite_engine CanvasEngine Filters test_filters.cpp)
 # F65: a borracha e todos os pincéis param nas linhas da camada de referência, com fechar vãos; desligada, pixels iguais aos de sempre.
 draw_suite_member(test_suite_engine BrushStrokeEngine StrokeArea test_stroke_area.cpp)

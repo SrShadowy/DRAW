@@ -7,6 +7,7 @@
 #include "canvas_widget.hpp"
 #include "../../core/history/history_operations.hpp"
 #include <algorithm>
+#include <tuple>
 
 namespace Draw {
 
@@ -46,6 +47,9 @@ void CanvasSelectionHandler::CropCanvas(CanvasWidget& widget, const RectI& targe
         crop_data->new_width = widget.canvas_->Width();
         crop_data->new_height = widget.canvas_->Height();
         crop_data->new_dpi = widget.canvas_->DPI();
+        crop_data->shift_x = -clamped.x0;
+        crop_data->shift_y = -clamped.y0;
+        CanvasSheetGuideHandler::FollowSheet(widget, *crop_data, /*undo=*/false);
         for (size_t i = 0; i < widget.canvas_->LayerCount(); ++i) {
             Layer* l = widget.canvas_->GetLayer(i);
             if (l) {
@@ -95,6 +99,9 @@ void CanvasSelectionHandler::ResizeCanvas(CanvasWidget& widget,
     widget.canvas_->SetDPI(dpi);
     CaptureCanvasSizeSnapshot(*widget.canvas_, *resize_data, /*previous=*/false);
 
+    std::tie(resize_data->shift_x, resize_data->shift_y) = CanvasResizeShift(
+        resize_data->old_width, resize_data->old_height, new_width, new_height, anchor);
+    CanvasSheetGuideHandler::FollowSheet(widget, *resize_data, /*undo=*/false);
     widget.History().RecordCanvasResize(std::move(resize_data));
     widget.History().AttachSelectionToLast(
         selection_before, widget.canvas_->GetSelection().SharedSnapshot());
@@ -120,6 +127,8 @@ void CanvasSelectionHandler::ReorientCanvas(CanvasWidget& widget, CanvasOrientat
     }
     CaptureCanvasSizeSnapshot(*widget.canvas_, *data, /*previous=*/false);
 
+    data->turn = op;
+    CanvasSheetGuideHandler::FollowSheet(widget, *data, /*undo=*/false);
     widget.History().RecordCanvasResize(std::move(data), description);
     widget.History().AttachSelectionToLast(
         selection_before, widget.canvas_->GetSelection().SharedSnapshot());
@@ -147,7 +156,13 @@ void CanvasSelectionHandler::AbandonGestures(CanvasWidget& widget) {
 void CanvasWidget::ResizeCanvas(int32_t new_width, int32_t new_height, CanvasAnchor anchor,
                                 double dpi) {
     if (CoopInSession()) {
+        CropCanvasData change;
+        change.old_width = canvas_->Width();
+        change.old_height = canvas_->Height();
         if (coop_hooks_.resize_canvas && coop_hooks_.resize_canvas(new_width, new_height, anchor, dpi)) {
+            std::tie(change.shift_x, change.shift_y) =
+                CanvasResizeShift(change.old_width, change.old_height, new_width, new_height, anchor);
+            CanvasSheetGuideHandler::FollowSheet(*this, change, /*undo=*/false);
             emit canvasCropped();
         }
         return;

@@ -43,6 +43,11 @@ public:
     [[nodiscard]] bool IsActive() const noexcept {
         return is_active_;
     }
+    // Alça agarrada no arraste em andamento (None fora dele).
+    [[nodiscard]] TransformHandle DragHandle() const noexcept {
+        return current_handle_;
+    }
+    [[nodiscard]] QRectF GetHandleRect(TransformHandle handle) const;   // em px do canvas
     [[nodiscard]] QRectF GetBoundingBox() const {
         double min_x = corners_[0].x();
         double max_x = corners_[0].x();
@@ -154,7 +159,6 @@ private:
     void ResetFrameToSource();
 
     TransformHandle HitTest(Vec2 canvas_pos) const;
-    QRectF GetHandleRect(TransformHandle handle) const;
 
     double view_zoom_ = 1;   // px de tela por px de canvas (alças e clique com tamanho fixo na tela)
     bool is_active_ = false;

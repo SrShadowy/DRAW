@@ -3629,6 +3629,14 @@ Alt+click: view the mask only</translation>
         <translation>Detach Canvas to a Window</translation>
     </message>
     <message>
+        <source>Mostrar Réguas</source>
+        <translation>Show Rulers</translation>
+    </message>
+    <message>
+        <source>Mostrar Guias e Margens</source>
+        <translation>Show Guides and Margins</translation>
+    </message>
+    <message>
         <source>Usar Cor da Camada</source>
         <translation>Use Layer Color</translation>
     </message>
@@ -6157,6 +6165,14 @@ and %1 more</translation>
         <translation>B5 Official Manga (2079 × 2953, 300 DPI)</translation>
     </message>
     <message>
+        <source>Mangá B5 com sangria (2220 × 3106, 300 DPI)</source>
+        <translation>Manga B5 with bleed (2220 × 3106, 300 DPI)</translation>
+    </message>
+    <message>
+        <source>Mangá B4 com sangria (2717 × 3780, 300 DPI)</source>
+        <translation>Manga B4 with bleed (2717 × 3780, 300 DPI)</translation>
+    </message>
+    <message>
         <source>Quadrado HD (2048 × 2048, 300 DPI)</source>
         <translation>HD Square (2048 × 2048, 300 DPI)</translation>
     </message>
@@ -6167,6 +6183,10 @@ and %1 more</translation>
     <message>
         <source>Avatar / Ícone (512 × 512, 72 DPI)</source>
         <translation>Avatar / Icon (512 × 512, 72 DPI)</translation>
+    </message>
+    <message>
+        <source>Sem margem</source>
+        <translation>No margins</translation>
     </message>
     <message>
         <source>A parte tingida será descartada.</source>
@@ -7477,6 +7497,50 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <source>Falta uma camada de Referência</source>
         <translation>A Reference layer is missing</translation>
     </message>
+    <message>
+        <source>Arraste daqui para dentro do canvas para criar uma linha-guia. Para apagar, arraste a guia de volta com a ferramenta Mover ou Régua.</source>
+        <translation>Drag from here into the canvas to create a guide. To delete it, drag the guide back with the Move or Ruler tool.</translation>
+    </message>
+    <message>
+        <source>%1: %2 px</source>
+        <translation>%1: %2 px</translation>
+    </message>
+    <message>
+        <source>A4: 20 mm em volta</source>
+        <translation>A4: 20 mm all around</translation>
+    </message>
+    <message>
+        <source>A5: 15 mm em volta</source>
+        <translation>A5: 15 mm all around</translation>
+    </message>
+    <message>
+        <source>B5: 15 mm em volta</source>
+        <translation>B5: 15 mm all around</translation>
+    </message>
+    <message>
+        <source>Mangá B5: corte e quadro interno</source>
+        <translation>Manga B5: trim and inner frame</translation>
+    </message>
+    <message>
+        <source>Mangá B4: corte e quadro interno</source>
+        <translation>Manga B4: trim and inner frame</translation>
+    </message>
+    <message>
+        <source>As linhas são só referência na tela: não saem na imagem exportada.</source>
+        <translation>The lines are only an on-screen reference: they are not in the exported image.</translation>
+    </message>
+    <message>
+        <source>Estas medidas não cabem na folha.</source>
+        <translation>These measurements do not fit the sheet.</translation>
+    </message>
+    <message>
+        <source>Salvar Modelo de Margem</source>
+        <translation>Save Margin Template</translation>
+    </message>
+    <message>
+        <source>Nome do modelo:</source>
+        <translation>Template name:</translation>
+    </message>
 </context>
 <context>
     <name>FloatingCanvasHost</name>
@@ -7698,6 +7762,14 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Cor Personalizada...</source>
         <translation>Custom Color...</translation>
+    </message>
+    <message>
+        <source>Margens da Folha</source>
+        <translation>Sheet Margins</translation>
+    </message>
+    <message>
+        <source>Linhas de referência na tela: não aparecem na imagem exportada. Depois de criar, ajuste em Visualização, Réguas e Guias.</source>
+        <translation>On-screen reference lines: they are not in the exported image. After creating, adjust them in View, Rulers and Guides.</translation>
     </message>
 </context>
 <context>
@@ -7921,6 +7993,85 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Abrir &amp;recente</source>
         <translation>Open &amp;Recent</translation>
+    </message>
+</context>
+<context>
+    <name>SheetMarginsDialog</name>
+    <message>
+        <source>Margens da Folha</source>
+        <translation>Sheet Margins</translation>
+    </message>
+    <message>
+        <source>Modelo:</source>
+        <translation>Template:</translation>
+    </message>
+    <message>
+        <source>Guardar estas medidas como um modelo seu</source>
+        <translation>Keep these measurements as a template of your own</translation>
+    </message>
+    <message>
+        <source>Salvar...</source>
+        <translation>Save...</translation>
+    </message>
+    <message>
+        <source>Apagar o modelo escolhido (só os seus)</source>
+        <translation>Delete the chosen template (only your own)</translation>
+    </message>
+    <message>
+        <source>Excluir</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>Margens</source>
+        <translation>Margins</translation>
+    </message>
+    <message>
+        <source>Em cima:</source>
+        <translation>Top:</translation>
+    </message>
+    <message>
+        <source>Embaixo:</source>
+        <translation>Bottom:</translation>
+    </message>
+    <message>
+        <source>Esquerda:</source>
+        <translation>Left:</translation>
+    </message>
+    <message>
+        <source>Direita:</source>
+        <translation>Right:</translation>
+    </message>
+    <message>
+        <source>Unidade:</source>
+        <translation>Unit:</translation>
+    </message>
+    <message>
+        <source>Pixels</source>
+        <translation>Pixels</translation>
+    </message>
+    <message>
+        <source>Milímetros</source>
+        <translation>Millimeters</translation>
+    </message>
+    <message>
+        <source>Centímetros</source>
+        <translation>Centimeters</translation>
+    </message>
+    <message>
+        <source>Iguais nos quatro lados</source>
+        <translation>Same on all four sides</translation>
+    </message>
+    <message>
+        <source>Impressão com Corte</source>
+        <translation>Print with Trim</translation>
+    </message>
+    <message>
+        <source>Sangria:</source>
+        <translation>Bleed:</translation>
+    </message>
+    <message>
+        <source>Sobra que a gráfica corta fora: vai da borda da folha à linha de corte. Com ela, as margens contam a partir do corte.</source>
+        <translation>Extra area the print shop trims off: from the sheet edge to the trim line. With it, the margins are measured from the trim.</translation>
     </message>
 </context>
 <context>
@@ -8204,6 +8355,10 @@ Dock it back from its window or from the View menu.</translation>
         <translation>Rotate &amp;View</translation>
     </message>
     <message>
+        <source>Réguas e G&amp;uias</source>
+        <translation>R&amp;ulers and Guides</translation>
+    </message>
+    <message>
         <source>Sa&amp;ir</source>
         <translation>E&amp;xit</translation>
     </message>
@@ -8306,6 +8461,70 @@ Dock it back from its window or from the View menu.</translation>
     <message>
         <source>Trocar o desenho pela máscara da camada ativa: branco mostra, preto esconde</source>
         <translation>Show the active layer&apos;s mask instead of the drawing: white reveals, black hides</translation>
+    </message>
+    <message>
+        <source>Mostrar &amp;Réguas</source>
+        <translation>Show &amp;Rulers</translation>
+    </message>
+    <message>
+        <source>Réguas em cima e à esquerda do canvas; arraste delas para criar linhas-guia</source>
+        <translation>Rulers above and to the left of the canvas; drag from them to create guides</translation>
+    </message>
+    <message>
+        <source>Mostrar &amp;Guias e Margens</source>
+        <translation>Show &amp;Guides and Margins</translation>
+    </message>
+    <message>
+        <source>Mostrar ou ocultar as linhas-guia e as margens da folha</source>
+        <translation>Show or hide the guides and the sheet margins</translation>
+    </message>
+    <message>
+        <source>&amp;Travar Guias</source>
+        <translation>&amp;Lock Guides</translation>
+    </message>
+    <message>
+        <source>Impedir que as linhas-guia sejam arrastadas sem querer</source>
+        <translation>Keep guides from being dragged by accident</translation>
+    </message>
+    <message>
+        <source>&amp;Encaixar nas Guias</source>
+        <translation>&amp;Snap to Guides</translation>
+    </message>
+    <message>
+        <source>Mover, transformar, selecionar, recortar e desenhar formas encostando nas guias e margens</source>
+        <translation>Move, transform, select, crop and draw shapes snapping to the guides and margins</translation>
+    </message>
+    <message>
+        <source>Nova Guia &amp;Vertical no Centro</source>
+        <translation>New &amp;Vertical Guide at Center</translation>
+    </message>
+    <message>
+        <source>Criar uma linha-guia em pé no meio da folha</source>
+        <translation>Create an upright guide in the middle of the sheet</translation>
+    </message>
+    <message>
+        <source>Nova Guia &amp;Horizontal no Centro</source>
+        <translation>New &amp;Horizontal Guide at Center</translation>
+    </message>
+    <message>
+        <source>Criar uma linha-guia deitada no meio da folha</source>
+        <translation>Create a horizontal guide in the middle of the sheet</translation>
+    </message>
+    <message>
+        <source>&amp;Limpar Guias</source>
+        <translation>&amp;Clear Guides</translation>
+    </message>
+    <message>
+        <source>Apagar todas as linhas-guia deste documento; as margens ficam</source>
+        <translation>Delete all of this document&apos;s guides; the margins stay</translation>
+    </message>
+    <message>
+        <source>&amp;Margens da Folha...</source>
+        <translation>Sheet &amp;Margins...</translation>
+    </message>
+    <message>
+        <source>Definir as margens deste documento, com modelos prontos</source>
+        <translation>Set this document&apos;s margins, with ready-made templates</translation>
     </message>
     <message>
         <source>Abrir o quadro de referências: várias imagens, zoom, navegação e conta-gotas</source>

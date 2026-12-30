@@ -863,6 +863,25 @@ E. Teste `test_brush_organization`. O resto da F40 está no ROADMAP.
 - **Simetria na sala (F41f, 2026-12-17, protocolo 9).** A cópia virou tipo do motor
   (`brush/stroke_copy.*`); `STROKE_BEGIN` leva o centro e as cópias; o anfitrião (`CoopAuthority`)
   tem um motor por cópia e fecha o gesto num commit só. Testes `CoopSymmetry` e `SymmetryUi` [7].
+- **Réguas nas bordas e linhas-guia (F41h, 2026-12-30).** Visualização → Réguas e Guias (`Ctrl+R` as réguas,
+  `Ctrl+;` as guias). As réguas (`ui/canvas/canvas_rulers.*`) são irmãs do canvas dentro de quem o hospeda: ele
+  encolhe para dar lugar, então elas não cobrem a folha, vão junto para o canvas destacado e, no traço, só
+  repintam o marcador do ponteiro (conferido no teste). Com a vista girada, cada uma mostra o eixo que mais
+  anda na borda dela. Modelo sem Qt em `tools/sheet_guides.*`; estado, arraste e desenho em
+  `canvas_sheet_guide_handler.*`; encaixe em `canvas_sheet_snap.cpp`. Mover e Régua pegam as guias; soltar fora
+  do canvas apaga. Encaixam: seleção retangular, recorte, Formas, mover e Ctrl+T (não com o quadro girado, nem
+  com a proporção presa); o pincel, não. Recorte, tamanho, giro e espelho da folha levam as guias, também ao
+  desfazer (`CropCanvasData` guarda o deslocamento e o giro).
+  **Correção achada:** a ferramenta Recorte não marcava a área com o mouse, só com a caneta.
+- **Margens da folha (F41i, 2026-12-30).** Medida por lado em px, mm ou cm, sangria, modelos de fábrica
+  (`ui/dialogs/margin_models.*`) e da pessoa (anexo `DRAWGDS1` do settings.bin), no menu e no Novo Canvas, que
+  ganhou dois tamanhos de mangá já com sangria. Medidas de mangá: livro B5, corte 182 × 257 e quadro 150 × 220 mm;
+  revista B4, corte 220 × 310 e quadro 180 × 270 mm
+  ([guia de papel de mangá](https://uptogo.com.tw/?p=1695294)); sangria comum de 3 a 5 mm
+  ([Clip Studio](https://www.clipstudio.net/oekaki/archives/149920)). Não é norma: cada gráfica pede a sua. As
+  margens de A4, A5 e B5 são escolha nossa.
+  G7 de `tools` foi de 57 para 58: é `kMmPerInch` (25,4), constante com nome.
+  Testes `SheetGuides` e `SheetGuidesUi` (também `.Gpu`).
 - Limites e o que falta (replay, régua curva, board): no ROADMAP.
 
 ## F42 — Exportação: PNG transparente e camada por camada (2026-12-16)

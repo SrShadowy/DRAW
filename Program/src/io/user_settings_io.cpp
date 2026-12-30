@@ -75,6 +75,7 @@ void UserSettingsIO::Sanitize(UserSettings& s) noexcept {
     UserSettingsPaletteIO::Sanitize(s.palette);
     UserSettingsShapeIO::Sanitize(s.auto_shape);
     UserSettingsLineworkIO::Sanitize(s.linework_eraser);
+    UserSettingsGuidesIO::Sanitize(s.sheet_guides);      // F41h/F41i
     if (!IsValidInputSettings(s.input)) {
         std::vector<CurvePoint> curve = std::move(s.input.pressure_curve);   // anexo próprio (F49)
         s.input = InputSettings{};   // F48: tabela com conflito não chega ao canvas
@@ -164,6 +165,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsRoomsIO::Write(writer.Stream(), sane.coop_room_server);        // F66
     UserSettingsStartupIO::Write(writer.Stream(), sane.startup);               // tela inicial
     UserSettingsLineworkIO::Write(writer.Stream(), sane.linework_eraser);
+    UserSettingsGuidesIO::Write(writer.Stream(), sane.sheet_guides);           // F41h/F41i
     return writer.Commit() == Status::Success;
 }
 
@@ -314,6 +316,10 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     const size_t eraser_at = startup_at + UserSettingsStartupIO::ChunkBytes(bytes.data() + startup_at,
                                                                             bytes.size() - startup_at);
     UserSettingsLineworkIO::Read(bytes.data() + eraser_at, bytes.size() - eraser_at, s.linework_eraser);
+    // F41h/F41i: depois da borracha. Ausente/corrompido = sem réguas, guias à mostra e encaixando.
+    const size_t guides_at = eraser_at + UserSettingsLineworkIO::ChunkBytes(bytes.data() + eraser_at,
+                                                                            bytes.size() - eraser_at);
+    UserSettingsGuidesIO::Read(bytes.data() + guides_at, bytes.size() - guides_at, s.sheet_guides);
     Sanitize(s);
     out = std::move(s);
     return true;

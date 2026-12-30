@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>SheetMarginsDialog</class>
+ <widget class="QDialog" name="SheetMarginsDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>440</width>
+    <height>340</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Margens da Folha</string>
+  </property>
+  <layout class="QVBoxLayout" name="mainLayout">
+   <item>
+    <layout class="QHBoxLayout" name="modelLayout" stretch="0,1,0,0">
+     <item>
+      <widget class="QLabel" name="labelModel">
+       <property name="text">
+        <string>Modelo:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="comboModel">
+       <property name="sizeAdjustPolicy">
+        <enum>QComboBox::AdjustToMinimumContentsLengthWithIcon</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnSaveModel">
+       <property name="toolTip">
+        <string>Guardar estas medidas como um modelo seu</string>
+       </property>
+       <property name="text">
+        <string>Salvar...</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnDeleteModel">
+       <property name="toolTip">
+        <string>Apagar o modelo escolhido (só os seus)</string>
+       </property>
+       <property name="text">
+        <string>Excluir</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="groupSides">
+     <property name="title">
+      <string>Margens</string>
+     </property>
+     <layout class="QGridLayout" name="gridSides">
+      <item row="0" column="0">
+       <widget class="QLabel" name="labelTop">
+        <property name="text">
+         <string>Em cima:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QDoubleSpinBox" name="spinTop"/>
+      </item>
+      <item row="0" column="2">
+       <widget class="QLabel" name="labelBottom">
+        <property name="text">
+         <string>Embaixo:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="3">
+       <widget class="QDoubleSpinBox" name="spinBottom"/>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="labelLeft">
+        <property name="text">
+         <string>Esquerda:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QDoubleSpinBox" name="spinLeft"/>
+      </item>
+      <item row="1" column="2">
+       <widget class="QLabel" name="labelRight">
+        <property name="text">
+         <string>Direita:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="3">
+       <widget class="QDoubleSpinBox" name="spinRight"/>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="labelUnit">
+        <property name="text">
+         <string>Unidade:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QComboBox" name="comboUnit">
+        <item>
+         <property name="text">
+          <string>Pixels</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Milímetros</string>
+         </property>
+        </item>
+        <item>
+         <property name="text">
+          <string>Centímetros</string>
+         </property>
+        </item>
+       </widget>
+      </item>
+      <item row="2" column="2" colspan="2">
+       <widget class="QCheckBox" name="checkSame">
+        <property name="text">
+         <string>Iguais nos quatro lados</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="groupBleed">
+     <property name="title">
+      <string>Impressão com Corte</string>
+     </property>
+     <layout class="QHBoxLayout" name="bleedLayout" stretch="0,1">
+      <item>
+       <widget class="QLabel" name="labelBleed">
+        <property name="text">
+         <string>Sangria:</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QDoubleSpinBox" name="spinBleed">
+        <property name="toolTip">
+         <string>Sobra que a gráfica corta fora: vai da borda da folha à linha de corte. Com ela, as margens contam a partir do corte.</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="labelStatus">
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

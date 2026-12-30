@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>360</width>
-    <height>320</height>
+    <height>390</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -16,13 +16,13 @@
   <property name="minimumSize">
    <size>
     <width>360</width>
-    <height>320</height>
+    <height>390</height>
    </size>
   </property>
   <property name="maximumSize">
    <size>
     <width>360</width>
-    <height>320</height>
+    <height>390</height>
    </size>
   </property>
   <property name="modal">
@@ -210,6 +210,22 @@
           <width>32</width>
           <height>22</height>
          </size>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="groupMargins">
+     <property name="title">
+      <string>Margens da Folha</string>
+     </property>
+     <layout class="QHBoxLayout" name="marginsLayout">
+      <item>
+       <widget class="QComboBox" name="comboMargins">
+        <property name="toolTip">
+         <string>Linhas de referência na tela: não aparecem na imagem exportada. Depois de criar, ajuste em Visualização, Réguas e Guias.</string>
         </property>
        </widget>
       </item>

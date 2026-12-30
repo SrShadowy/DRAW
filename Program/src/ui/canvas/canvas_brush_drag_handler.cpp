@@ -2,10 +2,9 @@
 #include "canvas_stroke_queue.hpp"
 #include "canvas_key_handler.hpp"
 #include "canvas_pointer_handler.hpp"
+#include "canvas_readout.hpp"
 #include "canvas_widget.hpp"
 #include "../common/ui_text.hpp"
-#include <QFontMetrics>
-#include <QPainter>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -14,14 +13,6 @@ namespace Draw {
 
 namespace {
 
-// Indicador de tamanho e densidade (px de tela).
-constexpr int kReadoutGapPx = 8;          // entre o anel e o texto
-constexpr int kReadoutPaddingX = 8;
-constexpr int kReadoutPaddingY = 4;
-constexpr int kReadoutCornerRadius = 4;
-constexpr int kReadoutEdgeMarginPx = 4;   // distância mínima da borda do canvas
-constexpr int kReadoutBackgroundGray = 20;
-constexpr int kReadoutBackgroundAlpha = 200;
 constexpr double kReadoutDecimalBelowPx = 10.0;   // abaixo disso o tamanho mostra uma casa decimal
 constexpr int kPercentScale = 100;
 
@@ -94,25 +85,10 @@ void CanvasBrushDragHandler::DrawReadout(QPainter& painter, const CanvasWidget& 
         return;
     }
     const BrushParams& params = w.brush_engine_.Params();
-    const QString text = ReadoutText(params);
-    const QSize text_size = QFontMetrics(painter.font()).size(Qt::TextSingleLine, text);
-    QRect box(0, 0, text_size.width() + 2 * kReadoutPaddingX, text_size.height() + 2 * kReadoutPaddingY);
-
     // Logo abaixo do anel; com pincel maior que a tela, encosta na borda em vez de sumir.
     const int ring_radius = static_cast<int>(std::ceil(params.size * 0.5 * w.ViewportZoom()));
-    const int max_left = std::max(kReadoutEdgeMarginPx, w.width() - box.width() - kReadoutEdgeMarginPx);
-    const int max_top = std::max(kReadoutEdgeMarginPx, w.height() - box.height() - kReadoutEdgeMarginPx);
-    box.moveLeft(std::clamp(w.nav_.start_pos.x() - box.width() / 2, kReadoutEdgeMarginPx, max_left));
-    box.moveTop(std::clamp(w.nav_.start_pos.y() + ring_radius + kReadoutGapPx, kReadoutEdgeMarginPx, max_top));
-
-    painter.save();
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(kReadoutBackgroundGray, kReadoutBackgroundGray, kReadoutBackgroundGray,
-                            kReadoutBackgroundAlpha));
-    painter.drawRoundedRect(box, kReadoutCornerRadius, kReadoutCornerRadius);
-    painter.setPen(Qt::white);
-    painter.drawText(box, Qt::AlignCenter, text);
-    painter.restore();
+    DrawReadoutLabel(painter, w.nav_.start_pos + QPoint(0, ring_radius + kReadoutGapPx), w.size(),
+                     ReadoutText(params));
 }
 
 } // namespace Draw

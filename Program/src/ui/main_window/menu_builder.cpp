@@ -1,5 +1,6 @@
 #include "menu_builder.hpp"
 #include "recent_files_menu.hpp"
+#include "sheet_guides_menu.hpp"
 #include "../coop/coop_controller.hpp"
 #include "startmain.h"
 #include "ui_startmain.h"
@@ -277,6 +278,8 @@ void BindUiShortcuts(StartMain& window, Ui::StartMain* ui) {
         {ui->ActionViewGrayscale, ShortcutAction::ViewGrayscale},
         {ui->actionVerMascaraVermelho, ShortcutAction::ViewMaskTint},
         {ui->actionVerSoMascara, ShortcutAction::ViewMaskOnly},
+        {ui->actionMostrarReguas, ShortcutAction::ViewRulers},
+        {ui->actionMostrarGuias, ShortcutAction::ViewSheetGuides},
         {ui->actionCanvasFlutuante, ShortcutAction::ViewFloatingCanvas},
         {ui->actionNovaCamada, ShortcutAction::LayerNew},
         {ui->actionNovoGrupo, ShortcutAction::LayerNewGroup},
@@ -309,6 +312,7 @@ void MenuBuilder::BuildMenus(StartMain& window) {
     ConnectEditMenu(window, ui);
     ConnectSelectionMenu(window, ui);
     ConnectViewMenu(window, ui);
+    SheetGuidesMenu::Install(window, *ui);   // F41h/F41i
     ConnectLayerMenu(window, ui);
     ConnectFilterMenu(window, ui);
     // Draw Coop (F14/C1): menu "Conexão" antes de "Ajuda".

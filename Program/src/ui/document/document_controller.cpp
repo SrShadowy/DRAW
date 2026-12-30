@@ -20,6 +20,7 @@ namespace Draw {
 
 void DocumentController::NewFile(StartMain& window) {
     NewCanvasDialog dlg(&window);
+    dlg.SetMarginTemplates(window.settings_store_.Settings().sheet_guides.templates);
     if (dlg.exec() != QDialog::Accepted) {
         return;
     }
@@ -38,6 +39,9 @@ void DocumentController::NewFile(StartMain& window) {
     int new_idx = window.doc_tabs_->addTab(title);
     window.doc_tabs_->setCurrentIndex(new_idx);
     window.UpdateDocTitle(new_idx);
+    if (!dlg.Margins().Empty()) {   // F41i
+        CanvasSheetGuideHandler::SetMargins(*window.canvas_widget_, dlg.Margins());
+    }
 }
 
 void DocumentController::OpenFile(StartMain& window) {

@@ -1,10 +1,12 @@
 # Ferramentas: balde, gradiente, recorte, seleção, transformar, mover, formas, régua e simetria.
 
-# Detecção de áreas (sem Qt): no motor, porque o pincel também a usa (F65), e com ele a sala e a gravação.
+# Sem Qt, no motor: a detecção de áreas (o pincel também a usa, F65, e com ele a sala e a gravação) e o
+# modelo das guias da folha (gravado pelo settings.bin).
 target_sources(draw_engine PRIVATE
     bucket_detect.cpp
     bucket_fill_mask.cpp
     bucket_source.cpp
+    sheet_guides.cpp
     stroke_area.cpp
 )
 

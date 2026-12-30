@@ -136,6 +136,8 @@ enum class ShortcutAction : uint16_t {
     ViewGrayscale,
     ViewMaskTint,   // F25
     ViewMaskOnly,   // F25
+    ViewRulers,     // F41h
+    ViewSheetGuides,
     // Camadas
     LayerNew,
     LayerNewGroup,

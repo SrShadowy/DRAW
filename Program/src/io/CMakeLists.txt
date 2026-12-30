@@ -68,6 +68,7 @@ target_sources(draw_engine PRIVATE
     user_settings_language_io.cpp
     user_settings_linework_io.cpp
     user_settings_rooms_io.cpp
+    user_settings_guides_io.cpp
     user_settings_startup_io.cpp
     user_settings_gpu_io.cpp
     gradient_io.cpp

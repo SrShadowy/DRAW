@@ -10,6 +10,8 @@
 #include <QSize>
 #include <memory>
 #include "../../core/canvas/canvas.hpp"
+#include "../../tools/sheet_guides.hpp"
+#include <vector>
 
 namespace Ui {
 class NewCanvasDialog;
@@ -29,6 +31,10 @@ public:
     void ConfigureForResize(int width, int height, double dpi);
     // O desenho que aparece na prévia (sem ele, só as folhas).
     void SetPreviewDocument(const QImage& thumbnail, const QColor& paper);
+
+    // F41i: modelos de margem salvos pela pessoa, depois dos de fábrica.
+    void SetMarginTemplates(const std::vector<MarginTemplate>& own);
+    [[nodiscard]] SheetMargins Margins() const;   // vazias = sem margem
 
     [[nodiscard]] int CanvasWidth() const noexcept;
     [[nodiscard]] int CanvasHeight() const noexcept;
@@ -51,6 +57,7 @@ private:
     QComboBox* combo_bg_ = nullptr;
     QPushButton* btn_pick_color_ = nullptr;
 
+    std::vector<MarginTemplate> own_margins_;
     QColor custom_bg_color_{255, 255, 255};
 
     QSize original_size_;   // só ao redimensionar

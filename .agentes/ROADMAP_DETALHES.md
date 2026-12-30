@@ -303,7 +303,8 @@ apresentação (I7); simetria e encaixe mudam pixels e precisam ser determiníst
 
 **Já entregue** (ver [`done.md`](done.md), "F41"): perspectiva de 1, 2 e 3 pontos (F41c), régua reta
 e régua livre (parte da F41d) e simetria local com espelho livre (F41e), em 2026-12-12; simetria na
-sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17.
+sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17; réguas nas bordas,
+linhas-guia e margens da folha (F41h e F41i), em 2026-12-30.
 
 **Ponto de partida do que falta** (conferido no código em 2026-12-11):
 - `reference_window` (F29) abre **uma** `QImage`, com zoom, giro e conta-gotas
@@ -337,36 +338,11 @@ sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17.
   o resultado é o de hoje (hash); apagar e reordenar não toca o documento nem o histórico; o custo
   por cópia segue a medição da F41e. Decidir antes: como duas linhas de espelho soltas se combinam
   (cada uma copia só o original, ou as cópias se copiam entre si).
-- [ ] **F41h — Réguas nas bordas e linhas-guia**. São linhas de referência, separadas da ferramenta Régua: vertical e horizontal, sem
-  alças nem ângulo.
-  1. *Réguas nas bordas:* faixas graduadas em cima e à esquerda do canvas, que acompanham zoom e
-     movimento da vista e marcam onde o ponteiro está. Ligar e desligar no menu Visualização, com atalho.
-  2. *Linhas-guia:* puxar da régua de cima cria uma horizontal; da esquerda, uma vertical. Várias ao
-     mesmo tempo. Arrastar muda de lugar; levar de volta para a régua apaga. Durante o arraste
-     aparece a posição em pixels.
-  3. *Menu Visualização:* mostrar/esconder guias, travar guias, limpar guias, nova guia no centro.
-  - Só apresentação (I7): não muda pixels, não entra no histórico nem na exportação.
-  - Cuidados: com a folha girada a régua reta não representa os dois eixos; a caneta tem de
-    conseguir puxar a guia (não só o mouse); a faixa não pode encobrir a folha nem atrasar a
-    repintura do traço; vale também no canvas destacado e na vista pela placa.
-  - *Decisões em aberto*, com proposta: **encaixe** (proposta: mover, Ctrl+T, seleção, recorte e
-    Formas grudam na linha perto dela, com opção de desligar; o pincel não gruda, isso é da ferramenta
-    Régua); **onde ficam guardadas** (as guias da ferramenta Régua são globais por decisão de
-    2026-12-29; estas têm posição na folha, então a proposta é uma lista por documento, enquanto ele
-    está aberto, e salvar no `.draw` só se fizer falta); **unidade** (proposta: pixels, com cm depois).
-- [ ] **F41i — Margens da folha** (pedido do usuário, 2026-12-30: "fazer margem também para folhas
-  específicas"). Depois da F41h, com o mesmo desenho, o mesmo encaixe e as mesmas regras dela (I7).
-  1. *Margem por lado:* cima, baixo, esquerda e direita, em px, mm ou cm (a conversão usa o DPI do
-     documento), com opção de igualar os quatro lados.
-  2. *Modelos prontos* por tipo de folha (A4, A5, B5, página de mangá), e salvar o próprio modelo com nome.
-     Na página de mangá são três linhas: sangria, corte e área segura.
-  3. *Ao criar a folha:* escolher o modelo já no diálogo de novo canvas; numa folha aberta, pelo menu.
-  - Cuidados: a sangria passa da linha de corte, então a folha precisa já nascer com ela; conferir as
-    medidas de mangá numa fonte antes de gravar os modelos; mudar o tamanho ou o DPI da folha recalcula.
-  - *Decisão em aberto:* margem espelhada para página par e ímpar (lado da encadernação). Proposta:
-    ficar para depois.
 
 **Limites declarados que continuam valendo:**
+- *Linhas-guia e margens (F41h/F41i):* valem enquanto o documento está aberto e não vão no `.draw`; a régua
+  conta em pixels. Na sala cada pessoa tem as suas, e quando o anfitrião muda o tamanho do canvas a partir do
+  centro só as dele acompanham o desenho. Margem espelhada para página par e ímpar ficou para depois.
 - *Guias (F41c/F41d):* a guia é configuração global do programa (decisão do usuário, 2026-12-29),
   não por documento: não entra no `.draw` (I7) e vale para os documentos abertos. Só traço de pincel encaixa;
   Linework, reta com Shift, balde e seleção não. O anel do cursor segue o ponteiro, não o ponto

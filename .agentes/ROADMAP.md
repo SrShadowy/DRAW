@@ -23,8 +23,6 @@
 - [x] Exportar a biblioteca inteira (F40f)
 
 **Réguas e simetria**
-- [ ] Réguas graduadas nas bordas do canvas e linhas-guia puxadas delas (F41h, M)
-- [ ] Margens da folha, com medida por lado e modelos prontos (A4, página de mangá) (F41i, M)
 - [ ] Régua em elipse e em curva (F41d)
 - [ ] Várias réguas ao mesmo tempo (F41g)
 - [ ] Gravação de replay com simetria (F41e, F41f)

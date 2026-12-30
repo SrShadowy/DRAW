@@ -25,6 +25,11 @@ const char* SelectionHistoryDescription(ToolId tool_id) noexcept {
     }
 }
 
+// F41h: só o retângulo encaixa nas guias; laço, varinha e caneta de seleção seguem a mão.
+Vec2 SnapSelection(const CanvasWidget& w, Vec2 c_pos) {
+    return w.ActiveToolId() == ToolId::SelectRect ? CanvasSheetGuideHandler::Snap(w, c_pos) : c_pos;
+}
+
 } // namespace
 
 bool CanvasToolDispatcher::ApplyBucketToolFill(CanvasWidget& w, Vec2 c_pos) {
@@ -100,6 +105,7 @@ bool CanvasToolDispatcher::DispatchMoveAndSelectionPress(CanvasWidget& w, Vec2 c
         }
         w.coop_move_before_ = CanvasSelectionHandler::CoopGridsBefore(w, targets);
         if (w.move_tool_.MousePress(*w.canvas_, c_pos, targets)) {
+            CanvasSheetGuideHandler::GrabLayers(w, targets, c_pos);
             w.setCursor(Qt::SizeAllCursor);
         }
         return true;
@@ -112,7 +118,7 @@ bool CanvasToolDispatcher::DispatchMoveAndSelectionPress(CanvasWidget& w, Vec2 c
             // Caneta e borracha de seleção usam o tamanho do painel (o mesmo do anel do cursor).
             w.selection_tool_.SetBrushDiameter(w.brush_engine_.Params().size);
             w.selection_tool_.Begin(w.active_tool_id_,
-                                    c_pos,
+                                    SnapSelection(w, c_pos),
                                     *w.canvas_,
                                     w.wand_options_,
                                     CombineModeFromKeys(shift_held, ctrl_held));
@@ -137,6 +143,7 @@ bool CanvasToolDispatcher::DispatchTransformPress(CanvasWidget& w, Vec2 c_pos) {
     }
     w.transform_tool_.SetViewZoom(w.ViewportZoom());
     if (w.transform_tool_.MousePress(c_pos)) {
+        CanvasSheetGuideHandler::GrabTransform(w, c_pos);
         w.update();
         return true;
     }
@@ -153,7 +160,10 @@ bool CanvasToolDispatcher::DispatchTransformMove(
     }
     w.transform_tool_.SetViewZoom(w.ViewportZoom());
     w.setCursor(w.transform_tool_.GetCursor(c_pos));
-    if (w.transform_tool_.MouseMove(c_pos, keep_aspect, ctrl_held)) {
+    // Proporção presa ou canto livre (Ctrl) mandam mais que a guia; só mover encaixa com elas.
+    const bool snaps = w.transform_tool_.DragHandle() == TransformHandle::Move || (!keep_aspect && !ctrl_held);
+    const Vec2 to = snaps ? CanvasSheetGuideHandler::SnapGrab(w, c_pos) : c_pos;
+    if (w.transform_tool_.MouseMove(to, keep_aspect, ctrl_held)) {
         w.update();
         return true;
     }
@@ -206,7 +216,7 @@ bool CanvasToolDispatcher::DispatchToolPress(
         if (w.CoopBlocksEdit(UiText::tr("Recorte"))) {
             return true;
         }
-        w.crop_tool_.BeginDrag(c_pos);
+        w.crop_tool_.BeginDrag(CanvasSheetGuideHandler::Snap(w, c_pos));
         w.update();
         return true;
     }
@@ -253,8 +263,9 @@ bool CanvasToolDispatcher::DispatchToolMove(CanvasWidget& w, Vec2 c_pos, bool is
         return true;
     }
 
-    if (w.active_tool_id_ == ToolId::Crop && is_dragging) {
-        w.crop_tool_.UpdateDrag(c_pos);
+    // O mouse não marca is_mouse_drawing_ para estas ferramentas: vale o estado delas.
+    if (w.active_tool_id_ == ToolId::Crop && w.crop_tool_.IsDragging()) {
+        w.crop_tool_.UpdateDrag(CanvasSheetGuideHandler::Snap(w, c_pos));
         w.update();
         return true;
     }
@@ -263,9 +274,8 @@ bool CanvasToolDispatcher::DispatchToolMove(CanvasWidget& w, Vec2 c_pos, bool is
         return CanvasGuideHandler::HandleMove(w, c_pos);
     }
 
-    // O mouse nao marca is_mouse_drawing_ para o mover: vale o estado da propria ferramenta.
     if (w.active_tool_id_ == ToolId::Move && (is_dragging || w.move_tool_.IsActive())) {
-        if (w.move_tool_.RequestMove(c_pos)) {
+        if (w.move_tool_.RequestMove(CanvasSheetGuideHandler::SnapGrab(w, c_pos))) {
             w.update();   // o deslocamento sai na repintura (ApplyPendingMove)
             emit w.strokeUpdated();
         }
@@ -273,7 +283,7 @@ bool CanvasToolDispatcher::DispatchToolMove(CanvasWidget& w, Vec2 c_pos, bool is
     }
 
     if (w.selection_tool_.IsActive()) {
-        w.selection_tool_.Update(w.active_tool_id_, c_pos);
+        w.selection_tool_.Update(w.active_tool_id_, SnapSelection(w, c_pos));
         w.update();
         return true;
     }
@@ -315,6 +325,8 @@ bool CanvasToolDispatcher::DispatchToolRelease(CanvasWidget& w, Vec2 c_pos) {
     }
 
     if (w.active_tool_id_ == ToolId::Crop) {
+        w.crop_tool_.EndDrag();
+        w.update();
         return true;
     }
 
@@ -323,7 +335,7 @@ bool CanvasToolDispatcher::DispatchToolRelease(CanvasWidget& w, Vec2 c_pos) {
     }
 
     if (w.selection_tool_.IsActive()) {
-        w.selection_tool_.End(w.active_tool_id_, c_pos, *w.canvas_);
+        w.selection_tool_.End(w.active_tool_id_, SnapSelection(w, c_pos), *w.canvas_);
         w.RecordSelectionHistory(w.selection_tool_.BeforeSelection(),
                                  SelectionHistoryDescription(w.active_tool_id_));
         w.UpdateSelectionLauncher();

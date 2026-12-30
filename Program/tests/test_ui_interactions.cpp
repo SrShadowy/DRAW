@@ -541,7 +541,7 @@ void TestCanvasResizeUi() {
     NewCanvasDialog fresh;   // o de Novo Canvas não mudou
     fresh.show();
     assert(!fresh.findChild<QCheckBox*>("checkLockRatio")->isVisible());
-    assert(!fresh.findChild<QGroupBox*>("groupPreview")->isVisible() && fresh.height() == 320);
+    assert(!fresh.findChild<QGroupBox*>("groupPreview")->isVisible() && fresh.height() == 390);
     fresh.hide();
 
     // 2. CanvasWidget::ResizeCanvas registra um passo de desfazer e preserva o conteúdo.

@@ -69,6 +69,7 @@ void CanvasWidget::SetCanvas(
     }
     CanvasLineworkHandler::Cancel(*this);   // transação aberta aponta para o canvas antigo
     CanvasLiquifyHandler::Apply(*this);     // F22: a sessão aberta vira o passo dela no documento antigo
+    CanvasSheetGuideHandler::CancelDrag(*this);
     canvas_ = canvas;
     selection_tool_.Clear();
     crop_tool_.Clear();
@@ -83,6 +84,7 @@ void CanvasWidget::SetCanvas(
     RecompositeAll();
     UpdateCursorShape();
     update();
+    emit sheetGuidesChanged();   // cada documento tem as suas
 }
 
 void CanvasWidget::OnCatchUpTimer() {

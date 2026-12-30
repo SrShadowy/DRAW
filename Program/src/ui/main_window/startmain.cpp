@@ -223,7 +223,7 @@ void StartMain::UpdateEmptyDocumentState() {
                           ui->actionResetarVista, ui->actionEspelharHorizontal, ui->actionResetarRotacao,
                           ui->actionGirar90Horario, ui->actionGirar90AntiHorario, ui->ActionViewGrayscale,
                           ui->actionVerMascaraVermelho, ui->actionVerSoMascara, ui->actionCanvasFlutuante});
-    for (QMenu* menu : {ui->menuSelecao, ui->menuCamadas, ui->menuImagem, ui->menuOpc_e}) {
+    for (QMenu* menu : {ui->menuSelecao, ui->menuCamadas, ui->menuImagem, ui->menuOpc_e, ui->menuReguasGuias}) {
         if (menu) {
             menu->setEnabled(!empty);
         }

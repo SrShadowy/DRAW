@@ -42,6 +42,7 @@ public:
     // ultima mudanca (arrastar o slider nao vira uma gravacao por passo). Nao emite settingsChanged.
     void UpdateBucketOptions(const BucketSettings& options);
     void UpdateLineworkEraser(const LineworkEraserSettings& eraser);
+    void UpdateSheetGuides(const SheetGuideSettings& guides);   // F41h/F41i. Mesma regra.
     void UpdateWandOptions(const BucketSettings& options);   // F23f, mesma regra
     // F30: cores recentes e paleta extraida de imagem. Mesma regra de debounce das opcoes de ferramenta.
     void AddRecentColor(Draw::Color32 color);

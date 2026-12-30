@@ -327,6 +327,7 @@ void CanvasRenderHandler::DrawOverlays(CanvasWidget& w, QPainter& painter) {
     CanvasLineworkHandler::DrawOverlay(painter, w);
     // 4. Transformação Livre (Ctrl+T)
     w.transform_tool_.DrawOverlay(painter, *w.canvas_);
+    CanvasSheetGuideHandler::DrawOverlay(painter, w);   // F41h/F41i: linhas-guia e margens
     // 4b. Régua e guias de perspectiva (F41c/F41d)
     CanvasGuideHandler::DrawOverlay(painter, w);
     CanvasSymmetryHandler::DrawOverlay(painter, w);   // F41e
@@ -351,6 +352,7 @@ void CanvasRenderHandler::DrawOverlays(CanvasWidget& w, QPainter& painter) {
     const QTransform canvas_to_screen = painter.transform();
     painter.restore();
     CanvasBrushDragHandler::DrawReadout(painter, w);   // F36c: tamanho e densidade ao vivo
+    CanvasSheetGuideHandler::DrawReadout(painter, w);  // F41h: posição da guia arrastada
 
     // 7. Previews de tracos e cursores dos participantes do Draw Coop - em coordenadas de tela
     w.coop_strokes_.Draw(painter, canvas_to_screen, w.canvas_.get());

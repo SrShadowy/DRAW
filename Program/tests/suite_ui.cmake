@@ -182,6 +182,8 @@ draw_suite_test(test_suite_ui HistoryPanelUi test_history_panel_ui.cpp)
 draw_suite_test(test_suite_ui PressureCurveUi test_pressure_curve_ui.cpp)
 # F41c/F41d: régua reta e guias de perspectiva (modelo, ferramenta Régua e traço encaixado).
 draw_suite_test(test_suite_ui GuideUi test_guide_ui.cpp)
+# F41h/F41i: réguas, linhas-guia, encaixe e margens da folha na janela real, com mouse e caneta.
+draw_suite_test(test_suite_ui SheetGuidesUi test_sheet_guides_ui.cpp)
 # F22b: ferramenta Liquify na janela real (sessão, aplicar/cancelar, desfazer, travas e painel).
 draw_suite_test(test_suite_ui LiquifyUi test_liquify_ui.cpp)
 # F54: ferramenta Formas na janela real (contorno, preenchimento, gesto, pincel, simetria, sala).
@@ -204,4 +206,4 @@ draw_suite_test(test_suite_ui BrushEditor test_brush_editor.cpp)
 # tique de alcance e a contagem exata de pontos do teste muda sem que a tela esteja errada.
 draw_suite_gpu_variant(test_suite_ui
     GpuView StrokeRepaint GroupOutlineRepaint CursorRingRegion UiInteractions CanvasReorientUi
-    TransformFrameZoom ViewGrayscale LineworkUi GroupGesturesUi)
+    TransformFrameZoom ViewGrayscale LineworkUi GroupGesturesUi SheetGuidesUi)

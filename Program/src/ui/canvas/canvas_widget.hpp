@@ -10,6 +10,7 @@
 #include "canvas_liquify_handler.hpp"
 #include "canvas_navigation_handler.hpp"
 #include "canvas_shape_handler.hpp"
+#include "canvas_sheet_guide_handler.hpp"
 #include <QWidget>
 #include <functional>
 #include <QImage>
@@ -70,6 +71,7 @@ class CanvasWidget : public QWidget {
     friend class CanvasSymmetryHandler;
     friend class CanvasLiquifyHandler;
     friend class CanvasShapeHandler;
+    friend class CanvasSheetGuideHandler;
     friend class CanvasEyedropperHandler;
     friend class CanvasMaskOverlay;
     friend class LineworkOps;
@@ -284,6 +286,7 @@ signals:
     // F41c/F41d: o tipo da guia mudou pelo canvas (ferramenta Régua ou atalho de ligar/desligar).
     void guideKindChanged(GuideKind kind);
     void symmetryChanged(const SymmetrySettings& settings);   // F41e
+    void sheetGuidesChanged();   // F41h/F41i: linhas, margens, opções ou o documento à mostra
     // F22: dá para ajustar a intensidade da sessão de liquify? E em quanto ela está (0 a 1).
     void liquifyAdjustChanged(bool available, double amount);
     // Clique com o botão direito (sem arrastar) no canvas: a janela abre o menu de contexto.
@@ -358,6 +361,7 @@ private:
     BrushDragState brush_drag_;    // F36c: Ctrl+Alt + arrastar (Mode::BrushAdjust)
     CanvasGuideState guide_state_; // F41c/F41d: régua e perspectiva (da vista, I7)
     MaskViewState mask_view_;      // F25: como a máscara aparece na tela (da vista, I7)
+    CanvasSheetGuideState sheet_guides_;   // F41h/F41i: guias e margens de cada documento (da vista, I7)
     CanvasShapeState shape_;       // F54: arraste e opções das formas
     CanvasLiquifyState liquify_;   // F22: sessão de liquify e opções do pincel
 
