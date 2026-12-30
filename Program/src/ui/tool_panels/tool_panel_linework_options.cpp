@@ -82,8 +82,10 @@ QWidget* ToolPanelSections::BuildLineworkOptions(
     QObject::connect(size_slider, &QSlider::valueChanged, owner, notify);
 
     auto* lbl_hint = new QLabel(
-        UiText::tr("Pen: à mão livre · Curve/Line: clique para nós, Enter ou duplo clique termina, Esc cancela · "
+        UiText::tr("Pen: à mão livre · Curve/Line: clique para nós; na Curve, arraste antes de soltar para curvar; clique no "
+        "primeiro nó fecha; duplo clique, dois toques da caneta ou Enter termina; Esc cancela · "
         "Edit: arraste o nó; arraste a linha para puxá-la (cria um nó ali); Shift+arrastar move o traço; "
+        "o nó clicado mostra as alças de curva (Ctrl move uma só); duplo clique nele troca entre quina e curva; "
         "Ctrl+clique no nó o apaga, na linha corta o traço · Pressure: arraste o nó na horizontal · Eraser: Ctrl troca entre o traço inteiro e só onde passar"),
         container);
     lbl_hint->setWordWrap(true);

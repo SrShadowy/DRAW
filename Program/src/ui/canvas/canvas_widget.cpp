@@ -220,7 +220,7 @@ void CanvasWidget::mouseDoubleClickEvent(QMouseEvent* event) {
             event->accept();
             return;
         }
-        if (CanvasLineworkHandler::HandleDoubleClick(*this)) {
+        if (CanvasLineworkHandler::HandleDoubleClick(*this, event->modifiers())) {
             event->accept();
             return;
         }

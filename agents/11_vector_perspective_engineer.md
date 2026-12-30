@@ -7,6 +7,11 @@ Na camada Linework, o traço continua editável depois de desenhado.
   corte ou de um nó posto no meio da linha ela fica fixa, para a curva não mudar.
 - **Ferramentas**: caneta, curva, linha, editar nós, pressão, espessura, cor e borracha.
 - Os pixels da camada são gerados a partir do modelo; ferramentas raster não pintam nela.
+- **Curva e linha**: cada clique põe um nó. Na curva, arrastar antes de soltar curva a linha naquele nó. Terminam
+  com `Enter`, duplo clique ou dois toques da caneta no mesmo lugar; tocar no primeiro nó (com três ou mais) fecha a
+  forma.
+- **Alças de curva**: em Editar nós, o nó clicado mostra uma alça de cada lado. Arrastar uma gira a outra junto;
+  com `Ctrl`, só ela se move. Duplo clique (ou dois toques) no nó troca entre quina e curva. Traço de retas não tem alças.
 - **Editar nós**: arrastar um nó o leva; arrastar a linha a puxa por um nó novo, criado ali; `Shift` + arrastar
   move o traço inteiro. `Ctrl`+clique num nó o apaga; na linha, corta o traço naquele ponto (o X vermelho mostra
   onde). O nó novo e o corte não mudam a forma da curva.

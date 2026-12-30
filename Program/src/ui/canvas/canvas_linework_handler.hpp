@@ -16,7 +16,8 @@ public:
     static bool HandlePress(CanvasWidget& w, const CanvasPointerEvent& ev);
     static bool HandleMove(CanvasWidget& w, const CanvasPointerEvent& ev);
     static bool HandleRelease(CanvasWidget& w, const CanvasPointerEvent& ev);
-    static bool HandleDoubleClick(CanvasWidget& w);
+    // Do mouse; o da caneta é reconhecido em HandlePress, porque o Qt não o gera.
+    static bool HandleDoubleClick(CanvasWidget& w, Qt::KeyboardModifiers modifiers);
     // Enter conclui Curve/Line; Esc cancela o traço em andamento ou o arrasto.
     static bool HandleKey(CanvasWidget& w, int key);
     // Descarta traço em andamento e desfaz arrasto aberto (troca de ferramenta).

@@ -3,6 +3,7 @@
 #include "canvas_linework_pieces.hpp"
 #include "../../core/history/document_transaction.hpp"
 #include "../../core/linework/linework_editing.hpp"
+#include "../../core/linework/linework_handles.hpp"
 #include <algorithm>
 #include <memory>
 #include <optional>
@@ -20,6 +21,13 @@ struct LineworkToolState {
 
     std::vector<FreehandPoint> freehand;      // Pen: pontos do traço em andamento
     std::vector<ControlNode> pending_nodes;   // Curve/Line: nós já clicados
+    std::optional<Vec2> placing_from;         // Curve: onde (na tela) se apertou o último nó, ainda apertado
+    bool pulling = false;                     // e já se puxou o bastante para curvar
+    struct Tap {
+        Vec2 screen_pos{0, 0};
+        double time_ms = 0;
+    };
+    std::optional<Tap> last_tap;              // último toque da caneta, para reconhecer dois seguidos
     Vec2 hover{0, 0};                         // última posição do cursor (prévia e destaque)
 
     // Arrasto em andamento: Edit/Pressure movem um nó; Weight/Color/Eraser varrem traços.
@@ -29,6 +37,16 @@ struct LineworkToolState {
     size_t drag_node = 0;
     double drag_start_screen_x = 0;
     float drag_start_pressure = kLineworkDefaultPressure;
+    std::optional<Vec2> drag_from;            // Edit: onde (na tela) se pegou o nó, até o arraste sair do lugar
+    // Edit: o nó escolhido, que mostra as alças de curva; e a alça em arraste.
+    struct SelectedNode {
+        int layer_id = 0;
+        LineworkStrokeId stroke = kInvalidStrokeId;
+        size_t node = 0;
+    };
+    std::optional<SelectedNode> selected;
+    std::optional<LineworkSide> drag_side;
+    bool drag_smooth = true;                  // a alça do outro lado gira junto
     Vec2 drag_grab{0, 0};                     // Edit: do ponteiro até o nó, para ele não pular ao ser pego
     std::optional<LineworkStroke> moving;     // Edit com Shift: o traço inteiro, como era antes do arraste
     Vec2 moving_from{0, 0};
@@ -38,12 +56,19 @@ struct LineworkToolState {
     // Última posição do ponteiro ainda não aplicada ao nó (Edit/Pressure).
     struct PendingDrag {
         Vec2 canvas_pos{0, 0};
-        double screen_x = 0;
+        Vec2 screen_pos{0, 0};
     };
     std::optional<PendingDrag> pending_drag;
     std::vector<LineworkStrokeId> touched;    // traços já afetados neste arrasto (Weight/Color/Eraser)
 
+    void EndPlacing() noexcept {
+        placing_from.reset();
+        pulling = false;
+    }
+
     void ResetDrag() noexcept {
+        drag_side.reset();
+        drag_from.reset();
         drag_tx.reset();
         drag_stroke = kInvalidStrokeId;
         drag_node = 0;

@@ -113,8 +113,20 @@ struct SegmentCurve {
           linear(stroke.interpolation == LineworkInterpolation::Linear) {
         const double cap = std::clamp(kMaxSamplesPerStroke / static_cast<double>(SegmentCount(stroke)),
                                       kMinSegmentSampleCap, kMaxSamplesPerSegment);
-        const double chord = (n.to->position - n.from->position).Length();
-        steps = static_cast<int>(std::clamp(std::ceil(chord / kLineworkSampleSpacingPx), double{1}, cap));
+        steps = static_cast<int>(std::clamp(std::ceil(LengthEstimate() / kLineworkSampleSpacingPx), double{1}, cap));
+    }
+
+    // A corda; com direção fixa, a linha dos pontos de controle: puxada pelas alças, a curva pode andar
+    // muito mais do que a distância entre os nós.
+    [[nodiscard]] double LengthEstimate() const noexcept {
+        const Vec2 middle = n.to->position - n.from->position;
+        if (linear || (!n.from->tangent_out && !n.to->tangent_in)) {
+            return middle.Length();
+        }
+        constexpr double kBezierDegree = 3;
+        const Vec2 start = (n.to->position - p0) / (kBezierDegree * 2);
+        const Vec2 end = (p3 - n.from->position) / (kBezierDegree * 2);
+        return start.Length() + (middle - start - end).Length() + end.Length();
     }
 
     [[nodiscard]] double ParameterAt(int k) const noexcept { return static_cast<double>(k) / steps; }

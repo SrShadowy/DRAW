@@ -114,6 +114,15 @@ como fora da seleção. Na UI, os botões em Propriedades [Seleção] abrem `Sel
   automática. Sem corte, o arquivo é byte a byte o de antes.
 - Testes: `LineworkCut` e casos novos em `LineworkUi`, `LineworkIO`, `CoopLinework` e `CoopE2EUi`.
 
+### Linework: dois toques da caneta e alças de curva (2026-12-30)
+- **Defeito**: dois toques da caneta punham outro nó em vez de terminar a curva. O Qt só gera duplo clique para o
+  mouse, e o canvas aceita o evento da caneta. Agora `LineworkOps::TakePenDoubleTap` o reconhece (intervalo do
+  sistema, 16 px de tela). Tocar tremendo no Edit também não move mais o nó.
+- **Curvar**: puxar ao pôr o nó, fechar no primeiro nó, alças no Edit e quina/curva. Tudo em cima de
+  `tangent_in`/`tangent_out` (`linework_handles.*`): arquivo e sala não mudaram.
+- **Amostras**: com direção fixa, a quantidade sai do comprimento dos pontos de controle, não da corda; senão uma
+  curva longa entre nós próximos sairia facetada. Sem direção fixa, nada mudou.
+
 ### Caneta e Borracha de Seleção (2026-12-13; era a pendência SelPen/SelErs da F8)
 `ToolId::SelectPen`/`SelectEraser` (no fim do enum: o valor é persistido). `core/selection_stroke.*`
 transforma o caminho em máscara de borda dura, por ladrilho e limitada ao canvas;

@@ -9,7 +9,11 @@
 
 #include <QApplication>
 #include <QKeyEvent>
+#include <QGuiApplication>
 #include <QMouseEvent>
+#include <QPointingDevice>
+#include <QStyleHints>
+#include <QTabletEvent>
 #include <QTemporaryDir>
 #include <cassert>
 #include <cmath>
@@ -66,6 +70,24 @@ struct Rig {
         Mouse(QEvent::MouseButtonRelease, Screen(to.x, to.y), Qt::NoButton);
     }
 
+    void Pen(QEvent::Type type, QPointF pos, double pressure) {
+        QTabletEvent ev(type, QPointingDevice::primaryPointingDevice(), pos, widget->mapToGlobal(pos), pressure, 0, 0,
+                        0, 0, 0, Qt::NoModifier, Qt::LeftButton, pressure > 0 ? Qt::LeftButton : Qt::NoButton);
+        ev.setTimestamp(pen_time_ms);
+        QApplication::sendEvent(widget.get(), &ev);
+    }
+
+    // Um toque da caneta `wait_ms` depois do anterior, a `offset` pixels de tela do ponto.
+    void Tap(double x, double y, quint64 wait_ms, QPointF offset = {}) {
+        pen_time_ms += wait_ms;
+        const QPointF pos = Screen(x, y) + offset;
+        Pen(QEvent::TabletPress, pos, 0.5);
+        Pen(QEvent::TabletMove, pos + QPointF(2, 1), 0.5);   // a mão treme
+        Pen(QEvent::TabletRelease, pos + QPointF(2, 1), 0);
+    }
+
+    quint64 pen_time_ms = 1000;
+
     void Key(int key) {
         QKeyEvent ev(QEvent::KeyPress, key, Qt::NoModifier);
         QApplication::sendEvent(widget.get(), &ev);
@@ -83,6 +105,13 @@ bool SameGrid(const SparseGrid& a, const SparseGrid& b) {
         }
     }
     return true;
+}
+
+// Pixels da camada = o que o modelo dela dá.
+bool PixelsMatchModel(const Rig& r) {
+    SparseGrid expected;
+    RasterizeAllLinework(r.Model(), expected);
+    return SameGrid(r.linework->Grid(), expected);
 }
 
 } // namespace
@@ -187,6 +216,103 @@ static void TestUndoDuringCurveRemovesLastNode() {
     assert(r.Model().Empty());
 }
 
+static void TestPenDoubleTap() {
+    std::cout << "[Teste 3c] Dois toques da caneta terminam a curva; toques separados põem nós..." << std::endl;
+    const quint64 quick = static_cast<quint64>(QGuiApplication::styleHints()->mouseDoubleClickInterval()) / 2;
+    const quint64 slow = quick * 4;
+    for (const ToolId tool : {ToolId::LineworkCurve, ToolId::LineworkLine}) {
+        Rig r;
+        r.widget->SetActiveTool(tool);
+        r.Tap(40, 40, slow);
+        r.Tap(120, 100, quick);   // depressa, mas longe: é outro nó
+        r.Tap(200, 40, slow);
+        assert(r.Model().Empty());
+        r.Tap(200, 40, quick, QPointF(6, -5));
+        assert(r.Model().Strokes().size() == 1 && r.Model().Strokes()[0].nodes.size() == 3);
+        for (const ControlNode& node : r.Model().Strokes()[0].nodes) {
+            assert(!node.tangent_in && !node.tangent_out);   // tremer não curva
+        }
+        r.Tap(200, 40, quick);   // um terceiro toque não começa outro traço
+        r.Key(Qt::Key_Return);
+        r.Tap(200, 40, slow);
+        r.Tap(208, 40, slow);   // perto, mas devagar: dois nós
+        r.Key(Qt::Key_Return);
+        assert(r.Model().Strokes().size() == 2 && r.Model().Strokes()[1].nodes.size() == 2);
+    }
+}
+
+static void TestPullAndClose() {
+    std::cout << "[Teste 3d] Arrastar ao pôr o nó curva a linha; tocar no primeiro nó fecha..." << std::endl;
+    Rig r;
+    r.widget->SetActiveTool(ToolId::LineworkCurve);
+    r.Click(40, 128);
+    r.Drag(Vec2(128, 60), Vec2(168, 60));
+    if (const QString folder = qEnvironmentVariable("DRAW_TEST_SHOTS"); !folder.isEmpty()) {
+        r.Mouse(QEvent::MouseButtonPress, r.Screen(200, 128), Qt::LeftButton);
+        r.Mouse(QEvent::MouseMove, r.Screen(200, 170), Qt::LeftButton);
+        r.widget->grab().save(folder + "/linework_puxando.png");
+        r.Mouse(QEvent::MouseButtonRelease, r.Screen(200, 170), Qt::NoButton);
+        r.widget->Undo();
+    }
+    r.Click(200, 128);
+    r.Click(41, 129);
+    assert(r.Model().Strokes().size() == 1);
+    const LineworkStroke& shape = r.Model().Strokes()[0];
+    assert(shape.is_closed && shape.nodes.size() == 3 && PixelsMatchModel(r));
+    assert(!shape.nodes[0].tangent_out && shape.nodes[1].tangent_out);
+    assert(std::abs(shape.nodes[1].tangent_out->x - 120) < 3 && std::abs(shape.nodes[1].tangent_out->y) < 3);
+    r.Mouse(QEvent::MouseButtonDblClick, r.Screen(41, 129), Qt::LeftButton);
+    r.Mouse(QEvent::MouseButtonRelease, r.Screen(41, 129), Qt::NoButton);
+    r.Key(Qt::Key_Return);
+    assert(r.Model().Strokes().size() == 1);
+    r.widget->Undo();
+    assert(r.Model().Empty());
+}
+
+static void TestCurveHandles() {
+    std::cout << "[Teste 4b] Edit: alças de curva, alça solta com Ctrl, quina e curva..." << std::endl;
+    Rig r;
+    r.widget->SetActiveTool(ToolId::LineworkCurve);
+    r.Click(40, 128);
+    r.Click(128, 128);
+    r.Click(216, 128);
+    r.Key(Qt::Key_Return);
+    const LineworkStrokeId id = r.Model().Strokes()[0].id;
+    const auto node = [&] { return r.Model().FindStroke(id)->nodes[1]; };
+    const auto handles = [&] { return HandlesOf(*r.Model().FindStroke(id), 1); };
+    const SparseGrid straight = r.linework->Grid();
+
+    r.widget->SetActiveTool(ToolId::LineworkEdit);
+    r.Click(128, 128);   // escolhe
+    assert(SameGrid(r.linework->Grid(), straight));
+    r.Drag(*handles().out, Vec2(128, 60));   // a outra gira junto, com o comprimento dela
+    assert(std::abs(handles().out->x - 128) < 1.5 && std::abs(handles().out->y - 60) < 1.5);
+    assert(std::abs(handles().in->x - 128) < 1.5 && handles().in->y > 150);
+    assert(PixelsMatchModel(r));
+    r.widget->Undo();
+    assert(SameGrid(r.linework->Grid(), straight));
+
+    const Vec2 kept = *handles().in;
+    r.Drag(*handles().out, Vec2(128, 60), 12, Qt::ControlModifier);   // só uma
+    assert((*handles().in - kept).Length() < 1e-9 && !IsSmoothNode(*r.Model().FindStroke(id), 1));
+    if (const QString folder = qEnvironmentVariable("DRAW_TEST_SHOTS"); !folder.isEmpty()) {
+        r.widget->grab().save(folder + "/linework_alcas.png");
+    }
+    r.widget->Undo();
+
+    r.Drag(Vec2(128, 128), Vec2(128, 60));
+    const quint64 quick = static_cast<quint64>(QGuiApplication::styleHints()->mouseDoubleClickInterval()) / 2;
+    r.Tap(128, 60, quick * 4);
+    const Vec2 settled = node().position;   // tocar tremendo não move o nó
+    r.Tap(128, 60, quick);
+    assert(!IsSmoothNode(*r.Model().FindStroke(id), 1) && PixelsMatchModel(r));
+    assert((node().position - settled).Length() < 1e-9 && r.Model().FindStroke(id)->nodes.size() == 3);
+    r.Mouse(QEvent::MouseMove, r.Screen(128, 60), Qt::NoButton);
+    r.Mouse(QEvent::MouseButtonDblClick, r.Screen(128, 60), Qt::LeftButton);
+    r.Mouse(QEvent::MouseButtonRelease, r.Screen(128, 60), Qt::NoButton);
+    assert(!node().tangent_in && !node().tangent_out);
+}
+
 static void TestEditAndPressure() {
     std::cout << "[Teste 4] Edit arrasta/apaga nó; Pressure muda a pressão; cada um = 1 undo..." << std::endl;
     Rig r;
@@ -263,12 +389,6 @@ static void DrawTwoLines(Rig& r) {
     assert(r.Model().Strokes().size() == 2);
 }
 
-// Pixels da camada = o que o modelo dela dá.
-static bool PixelsMatchModel(const Rig& r) {
-    SparseGrid expected;
-    RasterizeAllLinework(r.Model(), expected);
-    return SameGrid(r.linework->Grid(), expected);
-}
 
 static void TestEraserBySegment() {
     std::cout << "[Teste 5b] Borracha por trecho: corta o traço clicado em dois; desfazer junta..." << std::endl;
@@ -672,6 +792,9 @@ int main(int argc, char* argv[]) {
     TestRasterToolsDoNotWrite();
     TestCurveAndLine();
     TestUndoDuringCurveRemovesLastNode();
+    TestPenDoubleTap();
+    TestPullAndClose();
+    TestCurveHandles();
     TestEditAndPressure();
     TestWeightColorEraser();
     TestEraserBySegment();

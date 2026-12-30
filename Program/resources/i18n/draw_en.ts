@@ -4489,8 +4489,8 @@ Use Ctrl+Z to undo.</translation>
         <translation>Eraser size (px):</translation>
     </message>
     <message>
-        <source>Pen: à mão livre · Curve/Line: clique para nós, Enter ou duplo clique termina, Esc cancela · Edit: arraste o nó; arraste a linha para puxá-la (cria um nó ali); Shift+arrastar move o traço; Ctrl+clique no nó o apaga, na linha corta o traço · Pressure: arraste o nó na horizontal · Eraser: Ctrl troca entre o traço inteiro e só onde passar</source>
-        <translation>Pen: freehand · Curve/Line: click to place nodes, Enter or double-click finishes, Esc cancels · Edit: drag a node; drag the line to pull it (adds a node there); Shift+drag moves the stroke; Ctrl+click deletes a node, or cuts the stroke on the line · Pressure: drag the node sideways · Eraser: hold Ctrl to switch between the whole stroke and only where it touches</translation>
+        <source>Pen: à mão livre · Curve/Line: clique para nós; na Curve, arraste antes de soltar para curvar; clique no primeiro nó fecha; duplo clique, dois toques da caneta ou Enter termina; Esc cancela · Edit: arraste o nó; arraste a linha para puxá-la (cria um nó ali); Shift+arrastar move o traço; o nó clicado mostra as alças de curva (Ctrl move uma só); duplo clique nele troca entre quina e curva; Ctrl+clique no nó o apaga, na linha corta o traço · Pressure: arraste o nó na horizontal · Eraser: Ctrl troca entre o traço inteiro e só onde passar</source>
+        <translation>Pen: freehand · Curve/Line: click to place nodes; with Curve, drag before releasing to bend the line; click the first node to close; double-click, double-tap the pen or press Enter to finish; Esc cancels · Edit: drag a node; drag the line to pull it (adds a node there); Shift+drag moves the stroke; the clicked node shows its curve handles (Ctrl moves just one); double-click it to switch between corner and curve; Ctrl+click deletes a node, or cuts the stroke on the line · Pressure: drag the node sideways · Eraser: hold Ctrl to switch between the whole stroke and only where it touches</translation>
     </message>
     <message>
         <source>Propriedades [Seleção]</source>
@@ -5455,6 +5455,10 @@ Undo/Redo history: %3 / %4 MB</translation>
     <message>
         <source>Linework: Curve</source>
         <translation>Linework: Curve</translation>
+    </message>
+    <message>
+        <source>Linework: quina ou curva</source>
+        <translation>Linework: corner or curve</translation>
     </message>
     <message>
         <source>Linework: Edit</source>

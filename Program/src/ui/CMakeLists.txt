@@ -217,6 +217,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_linework_handler.cpp
     canvas/canvas_linework_overlay.cpp
     canvas/canvas_linework_ops.cpp
+    canvas/canvas_linework_curve.cpp
     canvas/canvas_linework_pieces.cpp
     canvas/canvas_key_handler.cpp
     canvas/canvas_pointer_handler.cpp

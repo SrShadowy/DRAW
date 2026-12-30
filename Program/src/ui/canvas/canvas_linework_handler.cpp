@@ -40,9 +40,12 @@ bool CanvasLineworkHandler::HandlePress(CanvasWidget& w, const CanvasPointerEven
         st.freehand.clear();
         st.freehand.push_back({ev.canvas_pos, NodePressure(w, ev)});
     } else if (LineworkOps::IsPendingTool(tool)) {
-        LineworkOps::AddPendingNode(w, ev.canvas_pos);
+        LineworkOps::PressPending(w, ev);
     } else if (LineworkOps::IsNodeTool(tool)) {
-        LineworkOps::BeginNodeDrag(w, *layer, ev);
+        const bool twice = tool == ToolId::LineworkEdit && LineworkOps::TakePenDoubleTap(w, ev) && !ev.modifiers;
+        if (!twice || !LineworkOps::ToggleCorner(w, *layer, ev.canvas_pos)) {
+            LineworkOps::BeginNodeDrag(w, *layer, ev);
+        }
     } else if (LineworkOps::IsStrokeBrushTool(tool)) {
         st.drag_tx = std::make_unique<DocumentTransaction>(
             w.BeginTransaction(LineworkOps::StrokeBrushDescription(tool)));
@@ -65,8 +68,10 @@ bool CanvasLineworkHandler::HandleMove(CanvasWidget& w, const CanvasPointerEvent
     if (layer && IsDragging(ev)) {
         if (tool == ToolId::LineworkPen && !st.freehand.empty()) {
             st.freehand.push_back({ev.canvas_pos, NodePressure(w, ev)});
+        } else if (LineworkOps::IsPendingTool(tool)) {
+            LineworkOps::PullPending(w, ev);
         } else if (LineworkOps::IsNodeTool(tool)) {
-            st.pending_drag = LineworkToolState::PendingDrag{ev.canvas_pos, ev.screen_pos.x};   // sai na repintura (ApplyPendingDrag)
+            st.pending_drag = LineworkToolState::PendingDrag{ev.canvas_pos, ev.screen_pos};   // sai na repintura (ApplyPendingDrag)
         } else if (LineworkOps::IsStrokeBrushTool(tool)) {
             LineworkOps::ApplyStrokeBrush(w, *layer, ev.canvas_pos);
         }
@@ -86,7 +91,7 @@ void CanvasLineworkHandler::ApplyPendingDrag(CanvasWidget& w) {
         return;
     }
     if (pending) {
-        LineworkOps::UpdateNodeDrag(w, *layer, pending->canvas_pos, pending->screen_x);
+        LineworkOps::UpdateNodeDrag(w, *layer, pending->canvas_pos, pending->screen_pos);
     }
     if (st.drag_tx && !st.erase_works.empty()) {
         CanvasRenderHandler::MarkRectDirty(w, ApplyErased(*st.drag_tx, *layer, st.erase_works));
@@ -101,7 +106,9 @@ bool CanvasLineworkHandler::HandleRelease(CanvasWidget& w, const CanvasPointerEv
     w.linework_state_.hover = ev.canvas_pos;
     if (tool == ToolId::LineworkPen) {
         LineworkOps::FinishPen(w);
-    } else if (!LineworkOps::IsPendingTool(tool)) {
+    } else if (LineworkOps::IsPendingTool(tool)) {
+        w.linework_state_.EndPlacing();
+    } else {
         ApplyPendingDrag(w);
         LineworkOps::EndDrag(w);
     }
@@ -109,11 +116,13 @@ bool CanvasLineworkHandler::HandleRelease(CanvasWidget& w, const CanvasPointerEv
     return true;
 }
 
-bool CanvasLineworkHandler::HandleDoubleClick(CanvasWidget& w) {
-    if (!LineworkOps::IsPendingTool(w.active_tool_id_)) {
-        return false;
+bool CanvasLineworkHandler::HandleDoubleClick(CanvasWidget& w, Qt::KeyboardModifiers modifiers) {
+    if (LineworkOps::IsPendingTool(w.active_tool_id_)) {
+        LineworkOps::FinishPending(w);
+        return true;   // mesmo sem nada em andamento: senão o segundo clique começaria outro traço
     }
-    return LineworkOps::FinishPending(w);
+    Layer* layer = w.active_tool_id_ == ToolId::LineworkEdit ? LineworkOps::EditableLayer(w) : nullptr;
+    return layer && !modifiers && LineworkOps::ToggleCorner(w, *layer, w.linework_state_.hover);
 }
 
 bool CanvasLineworkHandler::HandleKey(CanvasWidget& w, int key) {
@@ -125,7 +134,7 @@ bool CanvasLineworkHandler::HandleKey(CanvasWidget& w, int key) {
     }
     if (key == Qt::Key_Escape) {
         const bool had_work = !w.linework_state_.pending_nodes.empty() || !w.linework_state_.freehand.empty() ||
-                              w.linework_state_.drag_tx;
+                              w.linework_state_.drag_tx || w.linework_state_.selected;
         Cancel(w);
         return had_work;
     }
@@ -138,6 +147,7 @@ bool CanvasLineworkHandler::UndoPendingNode(CanvasWidget& w) {
         return false;
     }
     nodes.pop_back();
+    w.linework_state_.EndPlacing();
     w.update();
     return true;
 }
@@ -146,6 +156,9 @@ void CanvasLineworkHandler::Cancel(CanvasWidget& w) {
     auto& st = w.linework_state_;
     st.freehand.clear();
     st.pending_nodes.clear();
+    st.EndPlacing();
+    st.last_tap.reset();
+    st.selected.reset();
     if (st.drag_tx) {
         // Sem Commit: o destrutor da transação faz rollback e re-rasteriza a área afetada.
         st.ResetDrag();

@@ -11,18 +11,17 @@ namespace Draw {
 namespace {
 
 // Tolerâncias em pixels de TELA (convertidas para canvas pelo zoom atual).
-constexpr double kHitTolerancePx = 6;
 constexpr double kFreehandSimplifyPx = 1.5;
-constexpr double kDuplicateNodePx = 2;
+constexpr double kNodeDragStartPx = 3;   // a caneta treme ao tocar: menos que isto não move o nó
 // Ferramenta Pressure: arrastar 100 px de tela para a direita soma uma unidade de pressão.
 constexpr double kPressurePerScreenPx = 0.01;
 constexpr size_t kMinNodesForStroke = 2;
 
-double ScreenToCanvasDistance(const CanvasWidget& w, double screen_px) {
+}  // namespace
+
+double LineworkOps::ScreenToCanvasDistance(const CanvasWidget& w, double screen_px) {
     return screen_px / std::max(w.ViewportZoom(), ViewState::kMinZoom);
 }
-
-}  // namespace
 
 Layer* LineworkOps::EditableLayer(CanvasWidget& w) {
     if (!w.canvas_) {
@@ -48,15 +47,11 @@ void LineworkOps::Finish(CanvasWidget& w, DocumentTransaction& tx) {
     w.update();
 }
 
-void LineworkOps::CommitNewStroke(CanvasWidget& w, std::vector<ControlNode> nodes,
-                            LineworkInterpolation interpolation, const char* description) {
+void LineworkOps::CommitNewStroke(CanvasWidget& w, LineworkStroke stroke, const char* description) {
     Layer* layer = EditableLayer(w);
-    if (!layer || nodes.empty()) {
+    if (!layer || stroke.nodes.empty()) {
         return;
     }
-    LineworkStroke stroke;
-    stroke.nodes = std::move(nodes);
-    stroke.interpolation = interpolation;
     auto tx = w.BeginTransaction(description);
     RectI dirty;
     if (tx.AddLineworkStroke(layer->Id(), std::move(stroke), &dirty) == kInvalidStrokeId) {
@@ -80,37 +75,11 @@ void LineworkOps::FinishPen(CanvasWidget& w) {
     if (st.freehand.empty()) {
         return;
     }
-    auto nodes = BuildNodesFromFreehand(st.freehand, st.weight_px, w.brush_engine_.ActiveColor(),
+    LineworkStroke stroke;
+    stroke.nodes = BuildNodesFromFreehand(st.freehand, st.weight_px, w.brush_engine_.ActiveColor(),
                                         ScreenToCanvasDistance(w, kFreehandSimplifyPx));
     st.freehand.clear();
-    CommitNewStroke(w, std::move(nodes), LineworkInterpolation::Smooth, DRAW_UI_TEXT("Draw::UiText", "Linework: Pen"));
-}
-
-void LineworkOps::AddPendingNode(CanvasWidget& w, Vec2 pos) {
-    auto& nodes = w.linework_state_.pending_nodes;
-    const double min_gap = ScreenToCanvasDistance(w, kDuplicateNodePx);
-    if (!nodes.empty() && (nodes.back().position - pos).Length() < min_gap) {
-        return;
-    }
-    nodes.push_back(NewNode(w, pos, kLineworkDefaultPressure));
-    w.update();
-}
-
-bool LineworkOps::FinishPending(CanvasWidget& w) {
-    auto& st = w.linework_state_;
-    if (st.pending_nodes.empty()) {
-        return false;
-    }
-    std::vector<ControlNode> nodes = std::move(st.pending_nodes);
-    st.pending_nodes.clear();
-    if (nodes.size() >= kMinNodesForStroke) {
-        const bool line = (w.active_tool_id_ == ToolId::LineworkLine);
-        CommitNewStroke(w, std::move(nodes),
-                        line ? LineworkInterpolation::Linear : LineworkInterpolation::Smooth,
-                        line ? DRAW_UI_TEXT("Draw::UiText", "Linework: Line") : DRAW_UI_TEXT("Draw::UiText", "Linework: Curve"));
-    }
-    w.update();
-    return true;
+    CommitNewStroke(w, std::move(stroke), DRAW_UI_TEXT("Draw::UiText", "Linework: Pen"));
 }
 
 void LineworkOps::BeginNodeDrag(CanvasWidget& w, Layer& layer, const CanvasPointerEvent& ev) {
@@ -121,6 +90,11 @@ void LineworkOps::BeginNodeDrag(CanvasWidget& w, Layer& layer, const CanvasPoint
     const auto point = editing ? FindCurvePoint(model, ev.canvas_pos, tolerance) : std::nullopt;
     if (editing && (ev.modifiers & Qt::ShiftModifier) && (node || point)) {
         BeginStrokeMove(w, *model.FindStroke(node ? node->stroke : point->stroke), ev.canvas_pos);
+        return;
+    }
+    const auto side = editing ? HandleAt(w, layer, ev.canvas_pos) : std::nullopt;
+    if (side) {
+        BeginHandleDrag(w, layer, *side, ev);
         return;
     }
     const bool cutting = editing && (ev.modifiers & Qt::ControlModifier);
@@ -136,6 +110,8 @@ void LineworkOps::BeginNodeDrag(CanvasWidget& w, Layer& layer, const CanvasPoint
         CanvasRenderHandler::MarkRectDirty(w, w.linework_state_.drag_tx->ReplaceLineworkStroke(
             layer.Id(), point->stroke, std::move(inserted.stroke)));
         StartNodeDrag(w, layer, NodeHit{point->stroke, inserted.node}, ev);
+    } else {
+        w.linework_state_.selected.reset();   // no vazio: as alças somem
     }
 }
 
@@ -155,6 +131,10 @@ void LineworkOps::StartNodeDrag(CanvasWidget& w, Layer& layer, const NodeHit& hi
     st.drag_grab = node.position - ev.canvas_pos;
     st.drag_start_screen_x = ev.screen_pos.x;
     st.drag_start_pressure = node.pressure;
+    if (w.active_tool_id_ == ToolId::LineworkEdit) {
+        st.selected = LineworkToolState::SelectedNode{layer.Id(), hit.stroke, hit.node};
+        st.drag_from = ev.screen_pos;
+    }
 }
 
 void LineworkOps::BeginStrokeMove(CanvasWidget& w, const LineworkStroke& stroke, Vec2 from) {
@@ -173,6 +153,7 @@ void LineworkOps::CutStroke(CanvasWidget& w, Layer& layer, const CurveHit& point
     }
     auto tx = w.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Linework: cortar traço"));
     CanvasRenderHandler::MarkRectDirty(w, ReplaceWithPieces(tx, layer, point.stroke, std::move(pieces)));
+    w.linework_state_.selected.reset();
     Finish(w, tx);
 }
 
@@ -183,11 +164,16 @@ void LineworkOps::DeleteNode(CanvasWidget& w, Layer& layer, const NodeHit& hit) 
         ? tx.RemoveLineworkStroke(layer.Id(), hit.stroke)
         : tx.ReplaceLineworkStroke(layer.Id(), hit.stroke, std::move(stroke));
     CanvasRenderHandler::MarkRectDirty(w, dirty);
+    w.linework_state_.selected.reset();
     Finish(w, tx);
 }
 
-void LineworkOps::UpdateNodeDrag(CanvasWidget& w, Layer& layer, Vec2 canvas_pos, double screen_x) {
+void LineworkOps::UpdateNodeDrag(CanvasWidget& w, Layer& layer, Vec2 canvas_pos, Vec2 screen_pos) {
     auto& st = w.linework_state_;
+    if (st.drag_from && (screen_pos - *st.drag_from).Length() < kNodeDragStartPx) {
+        return;
+    }
+    st.drag_from.reset();
     const LineworkStroke* current = layer.Linework()->FindStroke(st.drag_stroke);
     if (st.drag_tx && current && st.moving) {
         LineworkStroke moved = *st.moving;
@@ -202,10 +188,12 @@ void LineworkOps::UpdateNodeDrag(CanvasWidget& w, Layer& layer, Vec2 canvas_pos,
     }
     LineworkStroke updated = *current;
     ControlNode& node = updated.nodes[st.drag_node];
-    if (w.active_tool_id_ == ToolId::LineworkEdit) {
+    if (st.drag_side) {
+        MoveHandle(updated, st.drag_node, *st.drag_side, canvas_pos + st.drag_grab, st.drag_smooth);
+    } else if (w.active_tool_id_ == ToolId::LineworkEdit) {
         node.position = canvas_pos + st.drag_grab;
     } else {
-        const double delta = (screen_x - st.drag_start_screen_x) * kPressurePerScreenPx;
+        const double delta = (screen_pos.x - st.drag_start_screen_x) * kPressurePerScreenPx;
         node.pressure = static_cast<float>(std::clamp(st.drag_start_pressure + delta,
                                                       double{kLineworkMinPressure},
                                                       double{kLineworkMaxPressure}));

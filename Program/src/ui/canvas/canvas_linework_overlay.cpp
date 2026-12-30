@@ -1,6 +1,7 @@
 // Overlay das ferramentas Linework: prévia do traço em andamento, alças de nó e destaque do traço
 // sob o cursor. Desenhado em coordenadas de canvas; alças e contornos com tamanho fixo em TELA.
 #include "canvas_linework_handler.hpp"
+#include "canvas_linework_ops.hpp"
 #include "canvas_widget.hpp"
 #include "../../core/linework/linework_spline.hpp"
 #include <QPainterPath>
@@ -11,6 +12,7 @@ namespace {
 
 constexpr double kNodeHandlePx = 7;
 constexpr double kIdleHandlePx = 4;       // nós dos traços que não estão sob o cursor
+constexpr double kCurveHandlePx = 7;
 constexpr double kCutMarkPx = 7;
 constexpr double kHoverHitPx = 6;
 const QColor kHandleFill(20, 24, 32);
@@ -60,6 +62,23 @@ void DrawHandle(QPainter& p, Vec2 pos, double inv_zoom, bool hot, double side_px
     p.setPen(CosmeticPen(hot ? kHandleHot : kHandleEdge, 1));
     p.setBrush(kHandleFill);
     p.drawRect(QRectF(pos.x - side / 2, pos.y - side / 2, side, side));
+}
+
+// As alças de curva de um nó: uma haste de cada lado, com a bolinha que se arrasta.
+void DrawCurveHandles(QPainter& p, const LineworkStroke& stroke, size_t node, double inv_zoom,
+                      std::optional<LineworkSide> hot) {
+    const NodeHandles handles = HandlesOf(stroke, node);
+    const Vec2 center = stroke.nodes[node].position;
+    const double radius = kCurveHandlePx * inv_zoom / 2;
+    for (const auto& [side, at] : {std::pair{LineworkSide::In, handles.in}, std::pair{LineworkSide::Out, handles.out}}) {
+        if (!at) {
+            continue;
+        }
+        p.setPen(CosmeticPen(hot == side ? kHandleHot : kHandleEdge, 1));
+        p.setBrush(kHandleFill);
+        p.drawLine(QPointF(center.x, center.y), QPointF(at->x, at->y));
+        p.drawEllipse(QPointF(at->x, at->y), radius, radius);
+    }
 }
 
 // Onde o Ctrl+clique corta: um X em cima da linha.
@@ -138,20 +157,37 @@ void CanvasLineworkHandler::DrawOverlay(QPainter& painter, CanvasWidget& w) {
     if ((tool == ToolId::LineworkCurve || tool == ToolId::LineworkLine) && !st.pending_nodes.empty()) {
         LineworkStroke preview;
         preview.nodes = st.pending_nodes;
-        ControlNode cursor_node = st.pending_nodes.back();
-        cursor_node.position = st.hover;
-        preview.nodes.push_back(cursor_node);
+        const bool closing = !st.placing_from && LineworkOps::ClosesPending(w, st.hover);
+        if (closing) {
+            preview.is_closed = true;
+        } else if (!st.placing_from) {   // com o último nó ainda apertado, o cursor puxa a curva dele
+            ControlNode cursor_node = st.pending_nodes.back();
+            cursor_node.position = st.hover;
+            MakeAutomatic(cursor_node);
+            preview.nodes.push_back(cursor_node);
+        }
         preview.interpolation = (tool == ToolId::LineworkLine) ? LineworkInterpolation::Linear
                                                                : LineworkInterpolation::Smooth;
         painter.setPen(InkPen(ink, st.weight_px));
         painter.drawPath(SamplePath(preview));
-        for (const ControlNode& n : st.pending_nodes) {
-            DrawHandle(painter, n.position, inv_zoom, false);
+        if (st.pulling) {
+            // Um nó à frente só para a alça de saída, que ainda não tem para onde ir, também aparecer.
+            preview.nodes.push_back(st.pending_nodes.back());
+            DrawCurveHandles(painter, preview, st.pending_nodes.size() - 1, inv_zoom, LineworkSide::Out);
+        }
+        for (size_t i = 0; i < st.pending_nodes.size(); ++i) {
+            DrawHandle(painter, st.pending_nodes[i].position, inv_zoom, closing && i == 0);
         }
     }
 
     if (tool == ToolId::LineworkEdit || tool == ToolId::LineworkPressure) {
         DrawNodes(painter, model, st, inv_zoom, tool == ToolId::LineworkEdit, w.held_keys_.ctrl, w.held_keys_.shift);
+    }
+    const LineworkStroke* selected = tool == ToolId::LineworkEdit ? LineworkOps::SelectedStroke(st, *layer) : nullptr;
+    if (selected && !st.moving) {
+        const auto hot = st.drag_tx ? st.drag_side : LineworkOps::HandleAt(w, *layer, st.hover);
+        DrawCurveHandles(painter, *selected, st.selected->node, inv_zoom, hot);
+        DrawHandle(painter, selected->nodes[st.selected->node].position, inv_zoom, /*hot=*/true);
     }
 
     // Weight/Color/Eraser: destaca o traço que será afetado.

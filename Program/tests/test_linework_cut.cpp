@@ -3,6 +3,7 @@
 #include "../src/core/history/document_transaction.hpp"
 #include "../src/core/linework/linework_cut.hpp"
 #include "../src/core/linework/linework_editing.hpp"
+#include "../src/core/linework/linework_handles.hpp"
 #include "../src/core/linework/linework_spline.hpp"
 #include <algorithm>
 #include <cassert>
@@ -197,12 +198,45 @@ static void TestTangentsFollowTheDocument() {
     assert(!IsValidStroke(broken));
 }
 
+void TestHandles() {
+    std::cout << "Alças: lado, quina, volta ao automático e amostras juntas em laço grande..." << std::endl;
+    std::mt19937 random(11);
+    for (const bool closed : {false, true}) {
+        const LineworkStroke before = RandomStroke(random, closed, LineworkInterpolation::Smooth);
+        const NodeHandles start = HandlesOf(before, 0);
+        assert(start.out && start.in.has_value() == closed && IsSmoothNode(before, 2));
+        LineworkStroke moved = before;
+        const double kept = (*HandlesOf(before, 2).out - before.nodes[2].position).Length();
+        MoveHandle(moved, 2, LineworkSide::In, before.nodes[2].position + Vec2(30, 40), /*keep_smooth=*/true);
+        assert((*HandlesOf(moved, 2).in - before.nodes[2].position - Vec2(30, 40)).Length() < kSamePx);
+        assert(std::abs((*HandlesOf(moved, 2).out - before.nodes[2].position).Length() - kept) < kSamePx);
+        assert(IsSmoothNode(moved, 2));
+        MakeCorner(moved, 2);
+        assert(!IsSmoothNode(moved, 2));
+        MakeAutomatic(moved.nodes[2]);
+        assert(SameNodes(moved, before));
+    }
+    assert(!HandlesOf(RandomStroke(random, false, LineworkInterpolation::Linear), 2).out);
+
+    // Nós quase juntos e alças longas: a curva anda muito mais que a corda, e as amostras seguem juntas.
+    LineworkStroke loop;
+    loop.nodes.resize(2);
+    loop.nodes[1].position = Vec2(2, 0);
+    MoveHandle(loop, 0, LineworkSide::Out, Vec2(-200, 300), false);
+    MoveHandle(loop, 1, LineworkSide::In, Vec2(200, 300), false);
+    const std::vector<LineworkSample> samples = SampleStroke(loop);
+    for (size_t i = 1; i < samples.size(); ++i) {
+        assert((samples[i].position - samples[i - 1].position).Length() < 3 * kLineworkSampleSpacingPx);
+    }
+}
+
 int main(int, char**) {
     TestCutKeepsShape();
     TestInsertAndRemoveNode();
     TestEraserRanges();
     TestPaintOrderAndHistory();
     TestTangentsFollowTheDocument();
+    TestHandles();
     std::cout << "LineworkCut: todos os testes passaram." << std::endl;
     return 0;
 }
