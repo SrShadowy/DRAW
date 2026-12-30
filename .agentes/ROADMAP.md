@@ -23,6 +23,8 @@
 - [x] Exportar a biblioteca inteira (F40f)
 
 **Réguas e simetria**
+- [ ] Réguas graduadas nas bordas do canvas e linhas-guia puxadas delas (F41h, M)
+- [ ] Margens da folha, com medida por lado e modelos prontos (A4, página de mangá) (F41i, M)
 - [ ] Régua em elipse e em curva (F41d)
 - [ ] Várias réguas ao mesmo tempo (F41g)
 - [ ] Gravação de replay com simetria (F41e, F41f)
@@ -34,7 +36,6 @@
 **Outros**
 - [ ] Reamostrador próprio no Ctrl+T, sem depender do Qt (F58, M)
 - [ ] Traço que não atravessa as linhas (F65): pronto em todos os pincéis, também na placa de vídeo; falta o que o uso pedir
-- [ ] Forma automática (F26) com o canto limpo da ferramenta Formas (muda os pixels dela)
 - [ ] Atalhos do canvas que ainda são fixos (F12; a tecla da Mão já se escolhe em Preferências → Caneta e teclas)
 - [ ] Extras dos favoritos: ícone desenhado à mão e atalhos "Favorito 1..N" (F34)
 - [ ] PSD: abrir PSB, gravar 16 bits e efeitos (F24)

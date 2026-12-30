@@ -38,9 +38,15 @@ struct StrokeInputState {
 struct ContextClickState {
     QPoint pos;
     bool cancelled = true;
+    bool dragged = false;
+    // A caneta mandou eventos com o botão apertado: há driver que entrega o botão lateral como clique de um
+    // mouse virtual, e aí o ponteiro anda com a mão sem ser arrasto.
+    bool pen_moving = false;
+
+    [[nodiscard]] bool IsClick() const noexcept { return !cancelled && (!dragged || pen_moving); }
 };
 
 // F48: o que o gesto começado num botão lateral da caneta está fazendo.
-enum class PenButtonGesture : uint8_t { None, Swallow, Navigation, Eraser };
+enum class PenButtonGesture : uint8_t { None, Swallow, Menu, Navigation, Eraser };
 
 } // namespace Draw

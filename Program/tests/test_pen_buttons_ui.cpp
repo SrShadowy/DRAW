@@ -3,6 +3,7 @@
 // Aqui: a tabela pura (padrões, conflito, anexo do settings.bin), a página das Preferências e, na
 // StartMain real, que o botão lateral nunca pinta e faz a ação escolhida, e que tirar o Shift da
 // reta e pôr o Shift no conta-gotas vale no canvas.
+#include "../src/io/state_crc32.hpp"
 #include "../src/io/user_settings_io.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/main_window/startmain.h"
@@ -18,6 +19,7 @@
 #include <QStandardPaths>
 #include <QTabletEvent>
 #include <cassert>
+#include <cstring>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -40,7 +42,7 @@ void TestModelAndChunk() {
     assert(defaults.KeyOf(ModifierFunction::StraightLine) == ModifierKey::Shift);
     assert(defaults.KeyOf(ModifierFunction::TempEyedropper) == ModifierKey::Alt);
     assert(defaults.KeyOf(ModifierFunction::Pan) == ModifierKey::Space);
-    assert(defaults.Binding(PenButton::Lower).action == PenButtonAction::None);
+    assert(defaults.Binding(PenButton::Lower).action == PenButtonAction::ContextMenu);
     assert(defaults.Binding(PenButton::Upper).action == PenButtonAction::Pan);
 
     // Conta-gotas vale com qualquer ferramenta: briga com o Shift da reta. Reta e somar seleção
@@ -112,6 +114,27 @@ void TestModelAndChunk() {
     assert(UserSettingsInputIO::Read(reinterpret_cast<const uint8_t*>(worker_bytes.data()),
                                      worker_bytes.size(), worker_read) &&
            worker_read == worker_on);
+
+    // Arquivo de antes do menu na caneta: "Nenhum" era o padrão e vira o novo; escolhido agora, fica.
+    InputSettings none;
+    none.pen_buttons[0] = PenButtonBinding{};
+    std::ostringstream none_out;
+    UserSettingsInputIO::Write(none_out, none);
+    std::string none_bytes = none_out.str();
+    const auto read_none = [&none_bytes]() {
+        InputSettings result;
+        const bool ok = UserSettingsInputIO::Read(reinterpret_cast<const uint8_t*>(none_bytes.data()), none_bytes.size(), result);
+        assert(ok);
+        (void)ok;
+        return result.Binding(PenButton::Lower).action;
+    };
+    assert(read_none() == PenButtonAction::None);
+    constexpr size_t kTailBytes = 8;   // sentidos, opções, 2 reservados e o CRC
+    const size_t tail_at = none_bytes.size() - kTailBytes;
+    none_bytes[tail_at + 1] = 0;   // as opções como a versão anterior gravava
+    const uint32_t old_crc = ComputeCrc32(none_bytes.data() + tail_at, kTailBytes / 2);
+    std::memcpy(none_bytes.data() + tail_at + kTailBytes / 2, &old_crc, sizeof(old_crc));
+    assert(read_none() == PenButtonAction::ContextMenu);
 
     std::string corrupt = bytes;
     corrupt[corrupt.size() / 2] ^= 0x5A;
@@ -255,7 +278,7 @@ struct Window {
     uint64_t Hash() { return TestHash::HashCanvasPixels(*canvas.GetCanvas()); }
 };
 
-// Teste 3 — botões da caneta na janela real: de fábrica o de baixo não faz nada (antes pintava) e o
+// Teste 3 — botões da caneta na janela real: de fábrica o de baixo abre o menu (antes pintava) e o
 // de cima move a tela; Atalho = Desfazer desfaz; Borracha enquanto segura apaga e volta ao pincel.
 void TestPenButtons() {
     std::cout << "[3] botoes da caneta: nenhum, mao, atalho e borracha..." << std::endl;
@@ -289,6 +312,78 @@ void TestPenButtons() {
     const uint64_t erased = w.Hash();
     assert(erased != painted && erased != blank);
     assert(w.main.GetToolPanelWidget()->CurrentToolId() == ToolId::Pen);   // soltou: voltou ao pincel
+}
+
+// O botão de baixo abre o menu do canvas: pairando, com a ponta na mesa e com a mão andando; nunca no meio
+// de um traço. Com "Nenhum" não abre.
+void TestPenMenu() {
+    std::cout << "[3b] botao de baixo abre o menu do canvas..." << std::endl;
+    Window w;
+    const uint64_t blank = w.Hash();
+    const auto opened = []() {
+        QWidget* menu = QApplication::activePopupWidget();
+        if (menu) {
+            menu->close();
+            QApplication::processEvents();
+        }
+        return menu != nullptr;
+    };
+    for (const bool tip : {false, true}) {
+        for (const double drift : {0.0, 12.0, 60.0}) {
+            w.PenGesture(Vec2(200, 200), Vec2(200 + drift, 200), Qt::RightButton, tip);
+            assert(opened());
+        }
+    }
+    assert(w.Hash() == blank);
+
+    const auto send = [&w](QEvent::Type type, Vec2 c, double pressure, Qt::MouseButton button, Qt::MouseButtons held) {
+        const QPointF p = w.Screen(c);
+        QTabletEvent ev(type, &w.pen, p, p, pressure, 0.0f, 0.0f, 0.0f, 0.0, 0.0f, Qt::NoModifier, button, held);
+        QApplication::sendEvent(&w.canvas, &ev);
+    };
+    // Driver que manda o botão como clique de um mouse virtual, com a caneta andando no meio (log de uso
+    // real): abre. Sem a caneta, o mesmo movimento é arrasto; com a ponta encostando, é traço.
+    enum class During { PenHover, NoPen, PenTouch };
+    for (const During during : {During::PenHover, During::NoPen, During::PenTouch}) {
+        const QPointF from = w.Screen(Vec2(200, 200));
+        const QPointF to = from + QPointF(60, 0);
+        QMouseEvent press(QEvent::MouseButtonPress, from, from, Qt::RightButton, Qt::RightButton, Qt::NoModifier);
+        QApplication::sendEvent(&w.canvas, &press);
+        if (during != During::NoPen) {
+            send(QEvent::TabletMove, Vec2(220, 200), 0, Qt::NoButton, Qt::NoButton);
+        }
+        if (during == During::PenTouch) {
+            send(QEvent::TabletPress, Vec2(220, 200), kPenPressure, Qt::LeftButton, Qt::LeftButton);
+            send(QEvent::TabletRelease, Vec2(220, 200), 0, Qt::LeftButton, Qt::NoButton);
+        }
+        QMouseEvent move(QEvent::MouseMove, to, to, Qt::NoButton, Qt::RightButton, Qt::NoModifier);
+        QApplication::sendEvent(&w.canvas, &move);
+        QMouseEvent release(QEvent::MouseButtonRelease, to, to, Qt::RightButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(&w.canvas, &release);
+        QApplication::processEvents();
+        assert(opened() == (during == During::PenHover));
+    }
+
+    // Botão apertado sem querer no meio do traço.
+    send(QEvent::TabletPress, Vec2(40, 40), kPenPressure, Qt::LeftButton, Qt::LeftButton);
+    send(QEvent::TabletMove, Vec2(80, 40), kPenPressure, Qt::NoButton, Qt::LeftButton);
+    send(QEvent::TabletPress, Vec2(80, 40), kPenPressure, Qt::RightButton, Qt::LeftButton | Qt::RightButton);
+    send(QEvent::TabletRelease, Vec2(80, 40), kPenPressure, Qt::RightButton, Qt::LeftButton);
+    assert(!opened());
+    send(QEvent::TabletRelease, Vec2(80, 40), 0, Qt::LeftButton, Qt::NoButton);
+    QApplication::processEvents();
+
+    // O soltar do botão se perdeu (a caneta saiu da mesa): o traço seguinte pinta.
+    const uint64_t before = w.Hash();
+    send(QEvent::TabletPress, Vec2(200, 200), 0, Qt::RightButton, Qt::RightButton);
+    w.PenGesture(Vec2(40, 160), Vec2(200, 160), Qt::NoButton, true);
+    assert(!opened() && w.Hash() != before);
+
+    InputSettings none;
+    none.pen_buttons[static_cast<size_t>(PenButton::Lower)] = PenButtonBinding{};
+    w.Apply(none);
+    w.PenGesture(Vec2(200, 200), Vec2(200, 200), Qt::RightButton, false);
+    assert(!opened());
 }
 
 // Teste 4 — o pedido: tirar o Shift da reta e pôr o Shift no conta-gotas.
@@ -333,6 +428,7 @@ int main(int argc, char** argv) {
     TestModelAndChunk();
     TestPreferencesPage();
     TestPenButtons();
+    TestPenMenu();
     TestRemappedShift();
 
     std::cout << "[PASS] PenButtonsUi: all 4 checks passed." << std::endl;

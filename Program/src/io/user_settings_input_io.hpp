@@ -51,9 +51,10 @@ enum class PenButtonAction : uint8_t {
     EraserHold,    // alterna a borracha enquanto segura
     DragZoom,
     DragRotate,
-    Shortcut       // dispara um atalho do registro (ex.: Desfazer) ao apertar
+    Shortcut,      // dispara um atalho do registro (ex.: Desfazer) ao apertar
+    ContextMenu    // abre ao soltar o menu que o clique direito do mouse abre
 };
-inline constexpr size_t kPenButtonActionCount = 7;
+inline constexpr size_t kPenButtonActionCount = 8;
 
 // Teto do id textual do atalho ("edit.undo"); os ids do registro têm menos de 40 caracteres.
 inline constexpr size_t kPenShortcutKeyMax = 47;
@@ -94,14 +95,14 @@ struct InputSettings {
     // mas vai num anexo próprio do settings.bin (`user_settings_pressure_io.hpp`), não neste.
     std::vector<CurvePoint> pressure_curve = DefaultPressureCurve();
 
-    // Padrões = comportamento de antes da F48 (o botão direito da caneta, que pintava, vira Nenhum).
+    // Padrões = comportamento de antes da F48 (o botão direito da caneta, que pintava, abre o menu).
     [[nodiscard]] static constexpr std::array<ModifierKey, kModifierFunctionCount> DefaultModifiers() noexcept {
         return {ModifierKey::Shift, ModifierKey::Alt, ModifierKey::Space, ModifierKey::Ctrl,
                 ModifierKey::Shift, ModifierKey::Shift, ModifierKey::Ctrl, ModifierKey::Shift,
                 ModifierKey::Ctrl};
     }
     [[nodiscard]] static std::array<PenButtonBinding, kPenButtonCount> DefaultPenButtons() {
-        return {PenButtonBinding{PenButtonAction::None, {}}, PenButtonBinding{PenButtonAction::Pan, {}}};
+        return {PenButtonBinding{PenButtonAction::ContextMenu, {}}, PenButtonBinding{PenButtonAction::Pan, {}}};
     }
 
     [[nodiscard]] ModifierKey KeyOf(ModifierFunction function) const noexcept {

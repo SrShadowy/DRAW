@@ -6739,6 +6739,10 @@ Sent to the card: %5 screen tiles and %6 layer tiles · read back: %7 MB · vide
         <translation>Shortcut…</translation>
     </message>
     <message>
+        <source>Menu do canvas (clique direito)</source>
+        <translation>Canvas menu (right click)</translation>
+    </message>
+    <message>
         <source>Botão de baixo (clique direito)</source>
         <translation>Lower button (right click)</translation>
     </message>

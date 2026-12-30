@@ -211,6 +211,7 @@ target_sources(draw_ui PRIVATE
     gpu/gpu_dab_paint.cpp
     gpu/gpu_dab_stamp.cpp
     gpu/gpu_dab_tip_mix.cpp
+    canvas/canvas_pen_button.cpp
     canvas/canvas_perf_monitor.cpp
     canvas/canvas_render_handler.cpp
     canvas/canvas_render_dirty.cpp

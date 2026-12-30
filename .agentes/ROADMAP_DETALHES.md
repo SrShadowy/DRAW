@@ -337,6 +337,34 @@ sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17.
   o resultado é o de hoje (hash); apagar e reordenar não toca o documento nem o histórico; o custo
   por cópia segue a medição da F41e. Decidir antes: como duas linhas de espelho soltas se combinam
   (cada uma copia só o original, ou as cópias se copiam entre si).
+- [ ] **F41h — Réguas nas bordas e linhas-guia**. São linhas de referência, separadas da ferramenta Régua: vertical e horizontal, sem
+  alças nem ângulo.
+  1. *Réguas nas bordas:* faixas graduadas em cima e à esquerda do canvas, que acompanham zoom e
+     movimento da vista e marcam onde o ponteiro está. Ligar e desligar no menu Visualização, com atalho.
+  2. *Linhas-guia:* puxar da régua de cima cria uma horizontal; da esquerda, uma vertical. Várias ao
+     mesmo tempo. Arrastar muda de lugar; levar de volta para a régua apaga. Durante o arraste
+     aparece a posição em pixels.
+  3. *Menu Visualização:* mostrar/esconder guias, travar guias, limpar guias, nova guia no centro.
+  - Só apresentação (I7): não muda pixels, não entra no histórico nem na exportação.
+  - Cuidados: com a folha girada a régua reta não representa os dois eixos; a caneta tem de
+    conseguir puxar a guia (não só o mouse); a faixa não pode encobrir a folha nem atrasar a
+    repintura do traço; vale também no canvas destacado e na vista pela placa.
+  - *Decisões em aberto*, com proposta: **encaixe** (proposta: mover, Ctrl+T, seleção, recorte e
+    Formas grudam na linha perto dela, com opção de desligar; o pincel não gruda, isso é da ferramenta
+    Régua); **onde ficam guardadas** (as guias da ferramenta Régua são globais por decisão de
+    2026-12-29; estas têm posição na folha, então a proposta é uma lista por documento, enquanto ele
+    está aberto, e salvar no `.draw` só se fizer falta); **unidade** (proposta: pixels, com cm depois).
+- [ ] **F41i — Margens da folha** (pedido do usuário, 2026-12-30: "fazer margem também para folhas
+  específicas"). Depois da F41h, com o mesmo desenho, o mesmo encaixe e as mesmas regras dela (I7).
+  1. *Margem por lado:* cima, baixo, esquerda e direita, em px, mm ou cm (a conversão usa o DPI do
+     documento), com opção de igualar os quatro lados.
+  2. *Modelos prontos* por tipo de folha (A4, A5, B5, página de mangá), e salvar o próprio modelo com nome.
+     Na página de mangá são três linhas: sangria, corte e área segura.
+  3. *Ao criar a folha:* escolher o modelo já no diálogo de novo canvas; numa folha aberta, pelo menu.
+  - Cuidados: a sangria passa da linha de corte, então a folha precisa já nascer com ela; conferir as
+    medidas de mangá numa fonte antes de gravar os modelos; mudar o tamanho ou o DPI da folha recalcula.
+  - *Decisão em aberto:* margem espelhada para página par e ímpar (lado da encadernação). Proposta:
+    ficar para depois.
 
 **Limites declarados que continuam valendo:**
 - *Guias (F41c/F41d):* a guia é configuração global do programa (decisão do usuário, 2026-12-29),
@@ -503,7 +531,7 @@ Pedido de usuário em 2026-12-12 (mesa Huion H430P). Peso M. Não muda pixels do
 Conferido no Windows pelos testadores (2026-12-29).
 
 **Gate de saída:**
-- Padrões de fábrica = comportamento de hoje, exceto o botão direito da caneta (não pinta mais).
+- Padrões de fábrica = comportamento de hoje, exceto o botão direito da caneta (não pinta mais; abre o menu do canvas).
 - Tirar o Shift da reta e pôr o Shift no conta-gotas funciona e persiste entre aberturas.
 - Botão da caneta: Mão, Conta-gotas e Atalho (ex.: Desfazer) funcionam por evento de tablet no
   teste de UI; nenhum deles deixa traço.

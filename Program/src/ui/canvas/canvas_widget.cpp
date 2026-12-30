@@ -271,6 +271,9 @@ bool CanvasWidget::event(QEvent* event) {
         event->accept();
         return true;
     }
+    if (event->type() == QEvent::TabletMove) {
+        context_click_.pen_moving = true;   // aqui: pairando, o Qt não chama tabletEvent
+    }
     if (event->type() == QEvent::Show) {
         DisableWindowsInkFeedback(this);   // F45c; a janela muda ao flutuar o canvas
     }
@@ -285,11 +288,15 @@ void CanvasWidget::paintEvent(QPaintEvent* event) {
 void CanvasWidget::tabletEvent(QTabletEvent* event) {
     if (CanvasStrokeQueue::Defer(*this, event, CanvasStrokeHandler::PenInStroke(*this))) return;
     tablet_seen_ = true;
+    if (event->type() == QEvent::TabletPress) {
+        context_click_.cancelled = true;   // a ponta encostou com o botão apertado: é traço, não clique
+    }
     CanvasPointerHandler::HandleTabletEvent(*this, event);
 }
 
 void CanvasWidget::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::RightButton) {
+        context_click_ = {};
         context_click_.pos = event->position().toPoint();
         // Clique nascido dentro de um traço ou vindo de cópia de caneta não vira menu no soltar.
         context_click_.cancelled =
@@ -309,7 +316,7 @@ void CanvasWidget::mouseMoveEvent(QMouseEvent* event) {
     if (CanvasStrokeQueue::Defer(*this, event, CanvasStrokeHandler::PenInStroke(*this))) return;
     if ((event->buttons() & Qt::RightButton) &&
         (event->position().toPoint() - context_click_.pos).manhattanLength() > kContextClickSlopPx) {
-        context_click_.cancelled = true;   // arrastar com o direito não é clique
+        context_click_.dragged = true;   // arrastar com o direito não é clique
     }
     CanvasPointerHandler::HandleMouseMove(*this, event);
 }
@@ -318,10 +325,10 @@ void CanvasWidget::mouseReleaseEvent(QMouseEvent* event) {
     if (CanvasStrokeQueue::Defer(*this, event, CanvasStrokeHandler::PenInStroke(*this))) return;
     // Botão direito solto sem arrastar = menu de contexto do canvas (a folha, não a vista). Com um
     // traço aberto o clique não abre menu: o botão direito também é o botão inferior da caneta.
-    const bool open_context_menu = event->button() == Qt::RightButton && !context_click_.cancelled &&
+    const bool open_context_menu = event->button() == Qt::RightButton && context_click_.IsClick() &&
                                    !brush_engine_.IsInStroke() &&
                                    !ShouldIgnoreMouse(*event, tablet_seen_);
-    context_click_.cancelled = false;
+    context_click_ = {};
     CanvasPointerHandler::HandleMouseRelease(*this, event);
     if (open_context_menu) {
         emit canvasContextMenuRequested(event->globalPosition().toPoint());

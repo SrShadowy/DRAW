@@ -51,6 +51,7 @@ const char* PenActionLabel(PenButtonAction action) {
         case PenButtonAction::DragZoom:   return DRAW_UI_TEXT("Draw::UiText", "Zoom ao arrastar");
         case PenButtonAction::DragRotate: return DRAW_UI_TEXT("Draw::UiText", "Girar a vista ao arrastar");
         case PenButtonAction::Shortcut:   return DRAW_UI_TEXT("Draw::UiText", "Atalho…");
+        case PenButtonAction::ContextMenu: return DRAW_UI_TEXT("Draw::UiText", "Menu do canvas (clique direito)");
     }
     return "";
 }

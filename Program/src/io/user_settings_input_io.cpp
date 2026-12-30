@@ -93,6 +93,9 @@ constexpr uint8_t kInputOptionUseWinTab = 1u << 0;
 // Bit ligado = fila DESLIGADA: arquivo antigo (bit zerado) fica com o padrão, que é ligada.
 constexpr uint8_t kInputOptionNoStrokeQueue = 1u << 1;
 constexpr uint8_t kInputOptionStrokeWorker = 1u << 2;
+// Gravado por quem já conhece a ação ContextMenu. Sem ele, "Nenhum" no botão de baixo é o padrão antigo,
+// gravado junto com outra opção qualquer, e vira o padrão novo.
+constexpr uint8_t kInputOptionKnowsPenMenu = 1u << 3;
 
 struct InputChunkTailV2 {
     uint8_t brush_drag_flags = 0;
@@ -117,7 +120,7 @@ size_t ChunkBytesOfVersion(uint32_t version) noexcept {
     return 0;
 }
 
-bool ReadInputTail(const uint8_t* data, InputSettings& out) {
+bool ReadInputTail(const uint8_t* data, InputSettings& out, bool& knows_pen_menu) {
     InputChunkTailV2 tail{};
     std::memcpy(&tail, data, sizeof(tail));
     if (tail.crc32 != TailCrc(tail) || (tail.brush_drag_flags & ~kBrushDragKnownFlags) != 0) {
@@ -128,6 +131,7 @@ bool ReadInputTail(const uint8_t* data, InputSettings& out) {
     out.use_wintab = (tail.options & kInputOptionUseWinTab) != 0;
     out.stroke_queue = (tail.options & kInputOptionNoStrokeQueue) == 0;
     out.stroke_worker = (tail.options & kInputOptionStrokeWorker) != 0;
+    knows_pen_menu = (tail.options & kInputOptionKnowsPenMenu) != 0;
     return true;
 }
 
@@ -213,6 +217,7 @@ void UserSettingsInputIO::Write(std::ostream& out, const InputSettings& settings
     if (settings.stroke_worker) {
         tail.options |= kInputOptionStrokeWorker;
     }
+    tail.options |= kInputOptionKnowsPenMenu;
     tail.crc32 = TailCrc(tail);
     out.write(reinterpret_cast<const char*>(&tail), sizeof(tail));
 }
@@ -241,8 +246,9 @@ bool UserSettingsInputIO::Read(const uint8_t* data, size_t size, InputSettings& 
     }
     InputSettings settings;
     settings.pressure_curve = out.pressure_curve;   // F49: vem de outro anexo
+    bool knows_pen_menu = false;
     if (chunk.version == kInputChunkVersion &&
-        !ReadInputTail(data + sizeof(InputChunkV1), settings)) {
+        !ReadInputTail(data + sizeof(InputChunkV1), settings, knows_pen_menu)) {
         return false;
     }
     for (size_t i = 0; i < kModifierFunctionCount; ++i) {
@@ -262,6 +268,10 @@ bool UserSettingsInputIO::Read(const uint8_t* data, size_t size, InputSettings& 
         }
         settings.pen_buttons[i] = PenButtonBinding{static_cast<PenButtonAction>(chunk.pen_actions[i]),
                                                    std::string(text, length)};
+    }
+    PenButtonBinding& lower = settings.pen_buttons[static_cast<size_t>(PenButton::Lower)];
+    if (!knows_pen_menu && lower.action == PenButtonAction::None) {
+        lower.action = PenButtonAction::ContextMenu;
     }
     if (!IsValidInputSettings(settings)) {
         return false;

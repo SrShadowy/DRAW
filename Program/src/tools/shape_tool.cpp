@@ -10,32 +10,11 @@ namespace Draw {
 
 namespace {
 
-// A curva do motor sai de cada ponto com o embalo dos dois anteriores: chegando ao canto em passos de
-// 2 px, passava ~0,3 px dele antes de virar. Os passos finais de cada lado caem pela metade, um a um,
-// até este tamanho (px).
-constexpr double kCornerApproachPx = 0.02;
-
-// O lado `from` → `corner`, sem o primeiro ponto (já está no caminho).
-void AppendSideIntoCorner(std::vector<Vec2>& path, Vec2 from, Vec2 corner) {
-    const Vec2 side = corner - from;
-    const double length = side.Length();
-    if (length > 0) {
-        const Vec2 direction = side * (1.0 / length);
-        double left = std::min(AutoShapeDetail::kAutoShapeStepPx, length / 2);
-        AutoShapeDetail::AppendSegment(path, from, corner - direction * left);
-        while (left > kCornerApproachPx) {
-            left /= 2;
-            path.push_back(corner - direction * left);
-        }
-    }
-    path.push_back(corner);
-}
-
 // Contorno fechado de lados retos, começando em corners[0].
 std::vector<Vec2> ClosedPolygon(const std::vector<Vec2>& corners) {
     std::vector<Vec2> path = {corners.front()};
     for (size_t side = 0; side < corners.size(); ++side) {
-        AppendSideIntoCorner(path, corners[side], corners[(side + 1) % corners.size()]);
+        AutoShapeDetail::AppendSideIntoCorner(path, corners[side], corners[(side + 1) % corners.size()]);
     }
     return path;
 }

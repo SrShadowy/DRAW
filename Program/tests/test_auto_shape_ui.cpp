@@ -297,6 +297,72 @@ void TestAdjust() {
     }
 }
 
+// Retângulo à mão, com tremor de 1 px, fechando onde começou.
+std::vector<Vec2> HandRectangle() {
+    const Vec2 corners[] = {{110, 90}, {290, 90}, {290, 210}, {110, 210}, {110, 90}};
+    std::vector<Vec2> pts;
+    for (size_t side = 0; side + 1 < std::size(corners); ++side) {
+        for (int i = 0; i < 30; ++i) {
+            const double shake = (i * 7 % 5) / 2.0 - 1;
+            pts.push_back(corners[side] + (corners[side + 1] - corners[side]) * (i / 30.0) + Vec2(shake, -shake));
+        }
+    }
+    pts.push_back(corners[0]);
+    return pts;
+}
+
+// Quanta tinta (soma de alfa) passa da linha dos lados: perto do canto não pode haver mais que no meio.
+int InkBeyondSides(const Canvas& canvas) {
+    const auto alpha = [&](bool swap, int along, int across) {
+        return static_cast<int>(canvas.GetLayer(0)->Grid().GetPixel(swap ? across : along, swap ? along : across).a);
+    };
+    int beyond = 0;
+    for (const bool swap : {false, true}) {
+        const int length = swap ? canvas.Height() : canvas.Width();
+        const int depth = swap ? canvas.Width() : canvas.Height();
+        const int middle = length / 2;
+        for (const bool far_side : {false, true}) {
+            const auto line = [&](int i) { return far_side ? depth - 1 - i : i; };
+            int edge = 0;
+            while (edge < depth && alpha(swap, middle, line(edge)) < 128) {
+                ++edge;
+            }
+            for (int i = 0; i < edge; ++i) {
+                const int on_side = alpha(swap, middle, line(i));
+                for (int along = 0; along < length; ++along) {
+                    beyond += std::max(0, alpha(swap, along, line(i)) - on_side - 2);   // 2 em 255 não se vê
+                }
+            }
+        }
+    }
+    return beyond;
+}
+
+void TestCleanCorners() {
+    std::cout << "[5] cantos do retângulo sem ressalto, também depois de esticar\n";
+    constexpr int kHold = kMinAutoShapeHoldMs;
+    int beyond = 0;
+    {
+        Fixture f(true, kHold);
+        f.Draw(HandRectangle(), kHold + 120);
+        QApplication::processEvents();
+        assert(f.Notice() == QString::fromUtf8("Aplicado: Retângulo"));
+        beyond = InkBeyondSides(*f.canvas);
+    }
+    int stretched = 0;
+    {
+        Fixture f(true, kHold);
+        double t = f.DrawHolding(HandRectangle());
+        WaitMs(kHold + 120);
+        const Vec2 pen = HandRectangle().back();
+        f.Send(QEvent::MouseMove, pen + Vec2(-30, -25), Qt::LeftButton, t += kMoveMs);
+        f.Send(QEvent::MouseButtonRelease, pen + Vec2(-30, -25), Qt::NoButton, t += kMoveMs);
+        stretched = InkBeyondSides(*f.canvas);
+    }
+    std::cout << "    tinta além dos lados: " << beyond << ", esticado: " << stretched << std::endl;
+    assert(beyond == 0 && stretched == 0);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -306,6 +372,7 @@ int main(int argc, char** argv) {
     TestNoChange(freehand);
     TestOverlayHints();
     TestAdjust();
+    TestCleanCorners();
     std::cout << "OK\n";
     return 0;
 }

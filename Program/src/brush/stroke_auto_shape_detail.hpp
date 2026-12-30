@@ -49,6 +49,27 @@ inline void AppendSegment(std::vector<Vec2>& out, Vec2 a, Vec2 b) {
     }
 }
 
+// A curva do motor sai de cada ponto com o embalo dos dois anteriores: chegando ao canto em passos de
+// 2 px, passava ~0,3 px dele antes de virar. Os passos finais de cada lado caem pela metade, um a um,
+// até este tamanho (px).
+inline constexpr double kCornerApproachPx = 1 / double{50};
+
+// O lado `from` → `corner`, sem o primeiro ponto (já está no caminho).
+inline void AppendSideIntoCorner(std::vector<Vec2>& path, Vec2 from, Vec2 corner) {
+    const Vec2 side = corner - from;
+    const double length = side.Length();
+    if (length > 0) {
+        const Vec2 direction = side * (1 / length);
+        double left = std::min(kAutoShapeStepPx, length / 2);
+        AppendSegment(path, from, corner - direction * left);
+        while (left > kCornerApproachPx) {
+            left /= 2;
+            path.push_back(corner - direction * left);
+        }
+    }
+    path.push_back(corner);
+}
+
 // Em quantos trechos dividir a elipse de raios `a` e `b` para o passo ficar em ~kAutoShapeStepPx.
 [[nodiscard]] inline int EllipseSegments(double a, double b) noexcept {
     const double perimeter = std::numbers::pi * (a + b);
@@ -70,7 +91,7 @@ inline void AppendPolygon(std::vector<Vec2>& out, std::span<const Vec2> ccw_corn
     size_t at = first;
     for (size_t side = 0; side < n; ++side) {
         const size_t next = (at + dir) % n;
-        AppendSegment(out, ccw_corners[at], ccw_corners[next]);
+        AppendSideIntoCorner(out, ccw_corners[at], ccw_corners[next]);
         at = next;
     }
 }

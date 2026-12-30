@@ -54,8 +54,8 @@ interface está em [`docs/INTERFACE.md`](../docs/INTERFACE.md).
   temporário, mão, zoom/girar ao arrastar, proporção/distorcer no transformar, somar/subtrair
   seleção) escolhe Shift, Ctrl, Alt, Espaço (só a mão) ou Nenhuma; conflito é recusado com aviso.
   Os dois botões laterais da caneta (clique direito e do meio no driver) escolhem Nenhum, Mão,
-  Conta-gotas, Borracha enquanto segura, Zoom/Girar ao arrastar ou um atalho; botão lateral nunca
-  pinta. De fábrica: botão de baixo = Nenhum, de cima = Mão. Na mesma aba, a caixa "Em traço
+  Conta-gotas, Borracha enquanto segura, Zoom/Girar ao arrastar, Menu do canvas ou um atalho; botão lateral nunca
+  pinta. De fábrica: botão de baixo = Menu do canvas (o do clique direito), de cima = Mão. Na mesma aba, a caixa "Em traço
   pesado, não prender o cursor nem a janela" (de fábrica marcada) liga a fila do traço pesado
   (ver `08_viewport_render_optimizer.md`); "Restaurar teclas e botões padrão" a marca de novo.
   Logo abaixo, "Experimental: pincel de pigmento em segundo plano" (de fábrica desmarcada): com

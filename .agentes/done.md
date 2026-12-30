@@ -482,6 +482,11 @@ Pedido do usuário em 2026-12-26. Reconheceu a forma, a prévia dela aparece com
   arrastou. Os movimentos do ajuste não entram no traço à mão, e desfazer segue em dois passos.
 - **Traço atrasado (fila):** a forma só aparece depois de o traço alcançar a caneta.
 - **Prévia leve:** 0,5 a 1,4 ms por quadro com pincel de 6 a 1500 px (janela de 800×600, sem placa).
+- **Canto limpo:** a forma automática usa a mesma chegada ao canto da ferramenta Formas
+  (`AppendSideIntoCorner`, em `brush/stroke_auto_shape_detail.hpp`). Muda os pixels só de formas com canto;
+  reta, círculo e elipse saem como antes. Tinta além dos lados num retângulo com pincel de 4 px (soma de
+  alfa): 516 → 0; esticado, 194 → 0. O tempo dos pontos encolhe junto, para o sensor de velocidade não
+  ver uma parada em cada canto.
 - Testes: `AutoShape` (seis formas, quatro direções, folha girada e espelhada), `AutoShapeUi`.
 
 **F21 fechada em 2026-12-16** (editor de pincel completo, pedido de 2026-12-09): F21a–F21i e os
@@ -1119,6 +1124,16 @@ demorava a aparecer ao trocar de painel (F45) não voltou a ser relatado; a caus
   `CanvasPointerHandler::HandlePenButton`, `KeymapManager::Trigger`; aba "Teclas e caneta". Decisão
   do usuário: botão direito da caneta = Nenhum de fábrica, o do meio = Mão. Botão lateral nunca
   pinta. Teste `PenButtonsUi`.
+  - **2026-12-30:** o direito passou a abrir o menu do canvas de fábrica (`PenButtonAction::ContextMenu`),
+    a pedido do usuário: com Nenhum o clique era engolido e o menu quase nunca abria. Abre ao soltar, mesmo
+    que a mão tenha andado, e nunca no meio de um traço. Nenhum gravado por versão anterior vira o menu
+    (bit `kInputOptionKnowsPenMenu`); escolhido depois, fica. Se o soltar do botão se perde, o traço
+    seguinte não é mais engolido. Código em `ui/canvas/canvas_pen_button.cpp`.
+  - **2026-12-30, botão que chega como mouse:** há driver (visto no Linux do usuário) que entrega o botão
+    lateral como clique de um mouse virtual, enquanto a caneta segue mandando `TabletMove`. A mão andando
+    contava como arrasto: no log, 6 de 28 cliques não abriram. Com a caneta mandando eventos durante o
+    clique, o movimento não cancela (`ContextClickState::pen_moving`). Nesse driver a tabela de botões da
+    caneta não vale: o DRAW não tem como distinguir o clique do de um mouse.
 - **F59 — WinTab**: `InputSettings::use_wintab` e a caixa "Usar WinTab" (só no Windows);
   `ApplyWinTabPreference` chama `QWindowsApplication::setWinTabEnabled`; `draw_ui` liga
   `Qt6::GuiPrivate` apenas em `WIN32`.
@@ -1247,7 +1262,7 @@ fábrica). Arrastar mostra a prévia na espessura e na cor do pincel; soltar des
 - **Preenchimento:** o da forma à mão do balde (`BucketTool::FillShape`), por baixo do contorno, no mesmo passo de
   desfazer; só ele = cor principal, junto do contorno = secundária. Na sala vai em ladrilhos, um gesto só.
 - **Cantos:** a curva do motor passava ~0,3 px do canto. Os últimos passos de cada lado caem pela metade
-  (`tools/shape_tool.cpp`). A forma automática (F26) tem o mesmo ressalto e não foi mexida: mudaria os pixels.
+  (`AppendSideIntoCorner`). A forma automática passou a fazer o mesmo em 2026-12-30.
 - Teste `ShapeUi`. Conferido na janela real (offscreen) e no Wine. Testado à mão em 2026-12-24.
 
 ## F42e/F42f — Exportar num diálogo só (2026-12-24)

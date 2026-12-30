@@ -4,6 +4,7 @@
 #include "canvas_stroke_present.hpp"
 #include "canvas_stroke_queue.hpp"
 #include "canvas_widget.hpp"
+#include "../../brush/stroke_auto_shape_detail.hpp"
 #include "../../brush/stroke_auto_shape_stretch.hpp"
 #include "../common/ui_text.hpp"
 #include "../../core/base/ui_text_mark.hpp"
@@ -113,7 +114,11 @@ void DrawShapeStroke(CanvasWidget& w, BrushEngine& engine, Canvas& canvas, const
     engine.BeginStroke(canvas, StrokePoint(shape.path.front(), pressure, 0, 0, t));
     w.MarkTilesDirty(engine.LastDirtyTiles());
     for (size_t i = 1; i < shape.path.size(); ++i) {
-        t += kShapePointIntervalMs;
+        // Perto do canto os pontos se juntam: o tempo encolhe com eles, senão o sensor de velocidade
+        // veria a caneta quase parar ali.
+        const double step = (shape.path[i] - shape.path[i - 1]).Length();
+        const bool into_corner = step <= AutoShapeDetail::kAutoShapeStepPx / 2;
+        t += into_corner ? kShapePointIntervalMs * step / AutoShapeDetail::kAutoShapeStepPx : kShapePointIntervalMs;
         engine.UpdateStroke(canvas, StrokePoint(shape.path[i], pressure, 0, 0, t));
         w.MarkTilesDirty(engine.LastDirtyTiles());
     }
