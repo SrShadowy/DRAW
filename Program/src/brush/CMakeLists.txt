@@ -9,6 +9,7 @@ target_sources(draw_engine PRIVATE
     brush_param_catalog.cpp
     stroke_auto_shape.cpp
     stroke_auto_shape_polygon.cpp
+    stroke_auto_shape_stretch.cpp
     brush_preset_json.cpp
     brush_recipe_json.cpp
     mini_json.cpp

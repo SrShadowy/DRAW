@@ -3,18 +3,21 @@
 #include "../../brush/stroke_auto_shape.hpp"
 #include "../../brush/stroke_point.hpp"
 #include "../../core/tiles/tile.hpp"
+#include <QPainter>
 #include <QTimer>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
 namespace Draw {
 
 class CanvasWidget;
+struct CanvasPointerEvent;
 
 // Aviso no overlay enquanto a caneta está parada no fim do traço: na metade do tempo, "Identificando
-// forma…"; no tempo todo, a forma reconhecida ("solte para aplicar"); ao soltar, "Aplicado". O timer
+// forma…"; no tempo todo, a forma reconhecida ("solte para aplicar") e a prévia dela; ao soltar, "Aplicado". O timer
 // só MOSTRA o aviso: quem decide é o timestamp dos eventos (I8). Na mesa digitalizadora chegam eventos
 // com a caneta parada; o timer só recomeça quando a caneta sai do raio de tremor.
 struct AutoShapeHint {
@@ -24,9 +27,19 @@ struct AutoShapeHint {
     bool connected = false;
 };
 
+// F26b — a forma já apareceu e a caneta continua encostada: mover estica, soltar aplica.
+struct AutoShapeHold {
+    AutoShape recognized;
+    AutoShape fitted;        // como está agora
+    Vec2 grab{0, 0};         // onde a caneta estava quando ela apareceu
+    bool moving = false;     // saiu do raio de tremor: os movimentos não entram mais no traço à mão
+    bool dropped = false;    // Esc: fica o traço à mão
+};
+
 struct CanvasAutoShapeState {
     AutoShapeSettings settings;
     std::vector<StrokePoint> points;   // do traço em andamento
+    std::optional<AutoShapeHold> hold;
     AutoShapeHint hint;                // o aviso enquanto a caneta segura
 };
 
@@ -44,6 +57,12 @@ public:
     [[nodiscard]] static OldTiles CaptureFreehandOldTiles(const CanvasWidget& w);
     // Depois do commit do traço. `release_ms` = timestamp do evento de soltar. true = trocou.
     static bool TryApply(CanvasWidget& w, double release_ms, const OldTiles& freehand_old);
+
+    // F26b: com a forma na tela, o movimento a estica. true = consumido (não vai para o traço).
+    static bool HandleMove(CanvasWidget& w, const CanvasPointerEvent& ev);
+    // Esc com a caneta encostada: desiste da forma. false = não havia forma na tela.
+    static bool Drop(CanvasWidget& w);
+    static void DrawOverlay(QPainter& painter, const CanvasWidget& w);
 
 private:
     static void RestartHint(CanvasWidget& w, Vec2 anchor);

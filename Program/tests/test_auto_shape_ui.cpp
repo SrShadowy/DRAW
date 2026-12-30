@@ -9,6 +9,7 @@
 
 #include <QApplication>
 #include <QEventLoop>
+#include <QKeyEvent>
 #include <QTimer>
 #include <QMouseEvent>
 #include <cassert>
@@ -216,6 +217,86 @@ void TestOverlayHints() {
     assert(off.Notice().isEmpty());
 }
 
+// Risca o círculo, espera a forma aparecer e devolve o instante do último movimento.
+double HoldUntilShape(Fixture& f) {
+    const double last = f.DrawHolding(HandCircle());
+    WaitMs(kMinAutoShapeHoldMs + 120);
+    assert(f.Notice().contains("mova para ajustar"));
+    return last + kMinAutoShapeHoldMs + 120;
+}
+
+// O traço à mão com a caneta parada de verdade pelo mesmo tempo (o motor segue assentando a ponta).
+uint64_t HeldFreehandHash() {
+    Fixture f(false);
+    const double last = f.DrawHolding(HandCircle());
+    WaitMs(kMinAutoShapeHoldMs + 120);
+    f.Send(QEvent::MouseButtonRelease, HandCircle().back(), Qt::NoButton, last + kMinAutoShapeHoldMs + 120);
+    return Hash(*f.canvas);
+}
+
+void TestAdjust() {
+    std::cout << "[4] com a caneta encostada: mover estica, soltar aplica, Esc fica com o traço\n";
+    constexpr int kHold = kMinAutoShapeHoldMs;
+    const Vec2 pen = HandCircle().back();   // do lado direito, um pouco abaixo do centro
+    const uint64_t freehand = HeldFreehandHash();
+    uint64_t plain = 0;
+    {
+        Fixture f(true, kHold);   // o de sempre, sem esperar a forma aparecer
+        f.Draw(HandCircle(), kHold + 120);
+        plain = Hash(*f.canvas);
+    }
+    {
+        Fixture f(true, kHold);   // tremer e soltar: os mesmos pixels
+        const double t = HoldUntilShape(f);
+        f.Send(QEvent::MouseButtonRelease, pen, Qt::NoButton, t);
+        assert(Hash(*f.canvas) == plain && plain != freehand);
+    }
+    {
+        Fixture f(true, kHold);
+        const uint64_t empty = Hash(*f.canvas);
+        double t = HoldUntilShape(f);
+        for (int i = 2; i <= 10; ++i) {   // o 1º passo já sai do raio de tremor
+            f.Send(QEvent::MouseMove, pen + Vec2(4 * i, 0), Qt::LeftButton, t += kMoveMs);
+        }
+        if (const QString folder = qEnvironmentVariable("DRAW_TEST_SHOTS"); !folder.isEmpty()) {
+            f.widget->grab().save(folder + "/forma_ajustando.png");
+        }
+        f.Send(QEvent::MouseButtonRelease, pen + Vec2(40, 0), Qt::NoButton, t += kMoveMs);
+        const auto hit = [&](Vec2 at, Vec2 step) {
+            for (int i = -4; i <= 4; ++i) {
+                if (f.Inked(at + step * i)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        assert(hit(kCenter + Vec2(kRadius + 40, 0), Vec2(1, 0)) && hit(kCenter - Vec2(kRadius + 40, 0), Vec2(1, 0)));
+        assert(hit(kCenter + Vec2(0, kRadius), Vec2(0, 1)));   // a altura ficou
+        assert(!hit(kCenter - Vec2(kRadius, 0), Vec2(1, 0)));  // e o círculo antigo saiu
+        QApplication::processEvents();
+        assert(f.Notice() == QString::fromUtf8("Aplicado: Elipse"));
+        f.widget->Undo();
+        assert(Hash(*f.canvas) == freehand);   // o ajuste não riscou nada no traço à mão
+        f.widget->Undo();
+        assert(Hash(*f.canvas) == empty && !f.widget->History().CanUndo());
+        f.Draw(Scribble(), 50);   // o traço seguinte não herda a forma
+        assert(f.Inked(Scribble()[10]));
+    }
+    {
+        Fixture f(true, kHold);
+        const double t = HoldUntilShape(f);
+        f.Send(QEvent::MouseMove, pen + Vec2(40, 0), Qt::LeftButton, t + kMoveMs);
+        QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+        QApplication::sendEvent(f.widget.get(), &esc);
+        assert(f.Notice().isEmpty());
+        f.Send(QEvent::MouseMove, pen + Vec2(60, 0), Qt::LeftButton, t + 2 * kMoveMs);
+        f.Send(QEvent::MouseButtonRelease, pen + Vec2(60, 0), Qt::NoButton, t + 3 * kMoveMs);
+        assert(Hash(*f.canvas) == freehand);
+        f.widget->Undo();
+        assert(!f.widget->History().CanUndo());
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -224,6 +305,7 @@ int main(int argc, char** argv) {
     TestHoldMakesCircle(freehand);
     TestNoChange(freehand);
     TestOverlayHints();
+    TestAdjust();
     std::cout << "OK\n";
     return 0;
 }

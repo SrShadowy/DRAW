@@ -133,6 +133,11 @@ void StrokeWorker::WaitAllFinished() {
     done_.wait(lock, [this]() { return unfinished_ == 0; });
 }
 
+bool StrokeWorker::WaitAllFinishedFor(int ms) {
+    std::unique_lock<std::mutex> lock(mutex_);
+    return done_.wait_for(lock, std::chrono::milliseconds(ms), [this]() { return unfinished_ == 0; });
+}
+
 StrokeWorker::ProgressMap StrokeWorker::TakeProgress() {
     const std::lock_guard<std::mutex> lock(mutex_);
     progress_announced_ = false;

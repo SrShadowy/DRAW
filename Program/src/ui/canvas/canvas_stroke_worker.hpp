@@ -40,10 +40,13 @@ inline constexpr uint16_t kLocalStrokePreviewAuthor = 0xFFFF;
 // O que espera a pincelada terminar (ela é encerrada, calculada e publicada antes):
 //  - tudo o que vai ALTERAR o documento dela: toda transação (DocumentTransaction avisa antes de
 //    mexer), desfazer e refazer, clique na folha que vá para outra ferramenta, a reta do Shift;
-//  - salvar, exportar e fechar o documento; clique em menu ou no painel de camadas; tecla que não
-//    seja só de segurar (Shift, Ctrl, Alt, Espaço); botão lateral da caneta.
-// O que NÃO espera: roda e zoom, mover a vista, trocar de aba, clicar nos outros painéis, outro
-// traço de pigmento na mesma camada. O salvamento automático só roda com o canvas parado
+//  - salvar, exportar e fechar o documento; os botões do painel de camadas; item de menu e atalho que
+//    não estejam na lista de baixo; soltar algo arrastado; botão lateral da caneta.
+//    Se a espera durar, o aviso "Aplicando pincelada…" aparece antes de a janela parar.
+// O que NÃO espera: roda e zoom, mover a vista, trocar de aba, clicar nos outros painéis, abrir um menu,
+// escolher outra camada, os atalhos e itens de menu de ferramenta, pincel, cor e vista
+// (LeavesDocumentAlone, em shortcut_actions.hpp), escrever num campo de texto, outro traço de pigmento
+// na mesma camada. O salvamento automático só roda com o canvas parado
 // (CanvasStrokeHandler::StrokeBusy).
 //
 // Fora da prova (seguem o caminho de sempre): sala do Draw Coop, simetria, máscara, régua e
@@ -60,11 +63,14 @@ public:
 
     // Liga ou desliga a vigia das outras entradas (filtro na aplicação) enquanto há pincelada.
     void Watch(bool on);
+    // Espera o cálculo acabar; se demorar, mostra o aviso antes.
+    void WaitShowingNotice();
     [[nodiscard]] CanvasWidget& Widget() noexcept { return widget_; }
     // Põe o ladrilho na fila de revelação (uma vez só enquanto espera).
     void QueueReveal(uint64_t key);
-    // Quanto um evento tem de esperar a pincelada pendente.
-    enum class Wait : uint8_t { No, IfShownDocument, Always };
+    // Quanto um evento tem de esperar a pincelada pendente. CloseStroke: não espera o cálculo, só encerra
+    // o traço que estiver aberto (a caneta ainda na mesa).
+    enum class Wait : uint8_t { No, CloseStroke, IfShownDocument, Always };
 
     struct StrokeInfo {
         uint32_t stroke = 0;           // número do traço no trabalhador (e id da silhueta dele)

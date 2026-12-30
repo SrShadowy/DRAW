@@ -187,7 +187,8 @@ void CanvasPointerHandler::ProcessPointerMove(CanvasWidget& w, const CanvasPoint
     if (CanvasLineworkHandler::HandleMove(w, ev)) {
         return;
     }
-    if (CanvasLiquifyHandler::HandlePointer(w, ev) || CanvasShapeHandler::HandlePointer(w, ev)) return;
+    if (CanvasLiquifyHandler::HandlePointer(w, ev) || CanvasShapeHandler::HandlePointer(w, ev) ||
+        CanvasAutoShapeHandler::HandleMove(w, ev)) return;
     const bool is_active_drag = ev.is_tablet ? (ev.pressure > 0.0) : w.is_mouse_drawing_;
     if (CanvasToolDispatcher::DispatchToolMove(w, ev.canvas_pos, is_active_drag)) {
         return;

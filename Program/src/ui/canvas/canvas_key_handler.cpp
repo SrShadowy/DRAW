@@ -206,6 +206,9 @@ bool CanvasKeyHandler::HandleConfirmOrCancelKey(CanvasWidget& w, int key) {
         return false;
     }
 
+    if (CanvasAutoShapeHandler::Drop(w)) {
+        return true;   // F26b: fica o traço à mão
+    }
     if (CanvasShapeHandler::Cancel(w)) {
         return true;   // F54: larga a forma sem desenhar
     }

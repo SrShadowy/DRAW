@@ -139,6 +139,9 @@ draw_suite_test(test_suite_ui StrokeQueueUi test_stroke_queue_ui.cpp)
 # Pincelada em segundo plano (prova de conceito, DRAW_STROKE_WORKER=1): o traço de pigmento é
 # pintado por um trabalhador numa geração privada e publicado ao fim do traço; bytes iguais aos de sempre.
 draw_suite_test(test_suite_ui StrokeWorkerUi test_stroke_worker_ui.cpp)
+# A mesma pincelada na janela inteira: o que espera por ela (desfazer, botão de camada) e o que não
+# espera (ferramenta, vista, abrir menu, escolher camada).
+draw_suite_test(test_suite_ui StrokeWorkerWindowUi test_stroke_worker_window.cpp)
 draw_suite_test(test_suite_ui CanvasReorientUi test_canvas_reorient_ui.cpp)
 # Anel do cursor durante o traço: com pincel grande e pressão leve, repinta só as faixas do anel.
 draw_suite_test(test_suite_ui CursorRingRegion test_cursor_ring_region.cpp)

@@ -33,7 +33,6 @@
 
 **Outros**
 - [ ] Reamostrador próprio no Ctrl+T, sem depender do Qt (F58, M)
-- [ ] Forma automática: aplicar e ajustar o tamanho sem soltar a caneta (F26b, M)
 - [ ] Traço que não atravessa as linhas (F65): pronto em todos os pincéis, também na placa de vídeo; falta o que o uso pedir
 - [ ] Forma automática (F26) com o canto limpo da ferramenta Formas (muda os pixels dela)
 - [ ] Atalhos do canvas que ainda são fixos (F12; a tecla da Mão já se escolhe em Preferências → Caneta e teclas)
@@ -63,7 +62,7 @@
 - [ ] Óleo Real de 5000 px: ainda trava (~9% mais rápido em 2026-12-24)
 - [ ] Óleo Real médio: absorção da tinta
 - [ ] Forma automática com pincel gigante: fatiar o redesenho pela fila, em vez de não oferecer (decidido em 2026-12-29)
-- [ ] Pincelada em segundo plano (mantida em 2026-12-29): não travar o programa ao mexer em outras coisas
+- [ ] Pincelada em segundo plano: teto de memória, cancelar, e valer com máscara, simetria, régua e sala (continua desligada de fábrica)
 - [ ] Borda esfumada: contas que ainda são por pixel
 - [ ] Mover 3 camadas cheias de 4096² (~30 ms por quadro)
 - [ ] Criar ladrilho novo e compor gastando menos memória

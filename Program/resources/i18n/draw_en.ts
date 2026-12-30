@@ -2557,8 +2557,8 @@ Tags: </translation>
         <translation>No shape recognized</translation>
     </message>
     <message>
-        <source> — solte para aplicar</source>
-        <translation> — release to apply</translation>
+        <source> — mova para ajustar, solte para aplicar</source>
+        <translation> — move to adjust, release to apply</translation>
     </message>
     <message>
         <source>Forma Automática</source>

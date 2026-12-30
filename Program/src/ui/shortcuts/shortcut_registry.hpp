@@ -75,6 +75,7 @@ public:
     void ApplyAll(const ShortcutRegistry& registry) const;
     // QAction do menu ligada a `action` (nullptr se não houver), para disparar sem teclado (F48).
     [[nodiscard]] QAction* Find(ShortcutAction action) const;
+    [[nodiscard]] std::optional<ShortcutAction> ActionOf(const QAction* qaction) const;
 
 private:
     std::vector<std::pair<ShortcutAction, QPointer<QAction>>> bound_;

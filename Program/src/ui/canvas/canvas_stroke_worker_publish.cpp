@@ -171,7 +171,7 @@ void CanvasStrokeHandler::PublishWorkerStroke(CanvasWidget& w) {
 void CanvasStrokeHandler::SettleWorkerJob(CanvasWidget& w, CanvasStrokeJob& job) {
     if (job.publishing || !job.worker.HasPending()) return;
     EndWorkerStroke(w, w.cursor_canvas_pos_);   // caneta ainda na mesa: a pincelada fecha aqui
-    job.worker.WaitAllFinished();
+    job.WaitShowingNotice();
     PublishWorkerStroke(w);
     RevealWorkerTiles(w, true);   // quem age no documento vê a tela em dia
 }

@@ -1,12 +1,16 @@
 #include "canvas_auto_shape_handler.hpp"
 #include "canvas_busy_overlay.hpp"
+#include "canvas_pointer_handler.hpp"
 #include "canvas_stroke_present.hpp"
+#include "canvas_stroke_queue.hpp"
 #include "canvas_widget.hpp"
-#include "../../brush/stroke_auto_shape.hpp"
+#include "../../brush/stroke_auto_shape_stretch.hpp"
 #include "../common/ui_text.hpp"
 #include "../../core/base/ui_text_mark.hpp"
 
+#include <QPolygonF>
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace Draw {
@@ -19,6 +23,11 @@ constexpr double kHoldRadiusScreenPx = 4;
 constexpr double kShapePointIntervalMs = 1;
 // Quanto o "Aplicado" fica no overlay.
 constexpr int kAppliedNoticeMs = 1500;
+// Traço ainda alcançando a caneta quando a espera acaba: tenta de novo daqui a pouco.
+constexpr int kBehindRetryMs = 50;
+constexpr int kPreviewAlpha = 120;
+constexpr double kPreviewLinePx = 1;
+constexpr QColor kPreviewLine{74, 144, 226};
 
 QString ShapeName(AutoShapeKind kind) {
     switch (kind) {
@@ -118,6 +127,7 @@ void DrawShapeStroke(CanvasWidget& w, BrushEngine& engine, Canvas& canvas, const
 void CanvasAutoShapeHandler::RecordPoint(CanvasWidget& w, const StrokePoint& point, bool first) {
     if (first) {
         w.auto_shape_.points.clear();
+        w.auto_shape_.hold.reset();
     }
     if (!w.auto_shape_.settings.enabled) {
         return;
@@ -149,6 +159,10 @@ void CanvasAutoShapeHandler::OnHintTimer(CanvasWidget& w) {
         HideHint(w);
         return;
     }
+    if (hint.phase != 0 && CanvasStrokeQueue::PendingCount(w) > 0) {
+        hint.timer.start(kBehindRetryMs);
+        return;
+    }
     CanvasBusyOverlay* overlay = FreeOverlay(w);
     if (hint.phase == 0) {
         if (overlay) {
@@ -166,11 +180,80 @@ void CanvasAutoShapeHandler::OnHintTimer(CanvasWidget& w) {
             overlay->ShowNotice(UiText::tr("Nenhuma forma reconhecida"), BusyTone::Warning, 0,
                                 BusySource::AutoShape);
         } else {
-            overlay->ShowNotice(ShapeName(shape.kind) + UiText::tr(" — solte para aplicar"), BusyTone::Info, 0,
+            overlay->ShowNotice(ShapeName(shape.kind) + UiText::tr(" — mova para ajustar, solte para aplicar"), BusyTone::Info, 0,
                                 BusySource::AutoShape);
         }
     }
     hint.phase = 2;
+    if (shape.kind != AutoShapeKind::None) {
+        w.auto_shape_.hold = AutoShapeHold{shape, shape, w.cursor_canvas_pos_};
+        hint.anchor = w.auto_shape_.points.back().pos;   // o tremor passa a contar daqui, como o da forma
+        w.update();
+    }
+}
+
+bool CanvasAutoShapeHandler::HandleMove(CanvasWidget& w, const CanvasPointerEvent& ev) {
+    std::optional<AutoShapeHold>& hold = w.auto_shape_.hold;
+    const bool pressed = ev.is_tablet ? ev.pressure > 0 : w.is_mouse_drawing_;
+    if (!hold || !pressed || !w.brush_engine_.IsInStroke()) {
+        return false;
+    }
+    w.UpdateCursorAt(ev.screen_pt);
+    if (hold->dropped) {
+        return true;
+    }
+    if (!hold->moving && (ev.canvas_pos - hold->grab).Length() <= kHoldRadiusScreenPx / w.ViewportZoom()) {
+        return false;   // só tremor: segue como antes
+    }
+    if (!hold->moving) {
+        hold->moving = true;
+        w.catch_up_timer_.stop();   // o traço à mão para onde está
+    }
+    const Vec2 origin = w.MapScreenToCanvas(QPointF(0, 0));
+    const double zoom = w.ViewportZoom();
+    AutoShapeStretch stretch;
+    stretch.grab = hold->grab;
+    stretch.to = ev.canvas_pos;
+    stretch.screen_right = (w.MapScreenToCanvas(QPointF(1, 0)) - origin) * zoom;
+    stretch.screen_up = (origin - w.MapScreenToCanvas(QPointF(0, 1))) * zoom;
+    stretch.keep_proportion = w.ModifierHeld(ModifierFunction::TransformKeepAspect, ev.modifiers);
+    hold->fitted = StretchAutoShape(hold->recognized, stretch);
+    w.update();
+    return true;
+}
+
+bool CanvasAutoShapeHandler::Drop(CanvasWidget& w) {
+    std::optional<AutoShapeHold>& hold = w.auto_shape_.hold;
+    if (!hold || hold->dropped || !w.brush_engine_.IsInStroke()) {
+        return false;
+    }
+    hold->dropped = true;
+    w.catch_up_timer_.stop();
+    HideHint(w);
+    w.update();
+    return true;
+}
+
+void CanvasAutoShapeHandler::DrawOverlay(QPainter& painter, const CanvasWidget& w) {
+    const std::optional<AutoShapeHold>& hold = w.auto_shape_.hold;
+    if (!hold || hold->dropped) {
+        return;
+    }
+    QPolygonF outline;
+    for (const Vec2 p : hold->fitted.path) {
+        outline << QPointF(p.x, p.y);
+    }
+    const Color32 ink = w.brush_engine_.ActiveColor();
+    const QColor color = ink.a == 0 ? QColor(255, 255, 255, kPreviewAlpha) : QColor(ink.r, ink.g, ink.b, kPreviewAlpha);
+    painter.save();
+    painter.setBrush(Qt::NoBrush);
+    painter.setPen(QPen(color, w.brush_engine_.Params().size, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.drawPolyline(outline);
+    QPen line(kPreviewLine, kPreviewLinePx);
+    line.setCosmetic(true);
+    painter.setPen(line);
+    painter.drawPolyline(outline);
+    painter.restore();
 }
 
 void CanvasAutoShapeHandler::HideHint(CanvasWidget& w) {
@@ -195,15 +278,17 @@ bool CanvasAutoShapeHandler::TryApply(CanvasWidget& w, double release_ms, const 
     HideHint(w);
     std::vector<StrokePoint> points = std::move(w.auto_shape_.points);
     w.auto_shape_.points.clear();
+    const std::optional<AutoShapeHold> hold = std::exchange(w.auto_shape_.hold, std::nullopt);
     Layer* layer = w.canvas_ ? w.canvas_->ActiveLayer() : nullptr;
-    if (!w.auto_shape_.settings.enabled || !layer || freehand_old.empty() || points.size() < 2) {
+    if (!w.auto_shape_.settings.enabled || !layer || freehand_old.empty() || points.size() < 2 || (hold && hold->dropped)) {
         return false;
     }
     const HeldTail tail = FindHeldTail(points, release_ms, kHoldRadiusScreenPx / w.ViewportZoom());
-    if (tail.held_ms < w.auto_shape_.settings.hold_ms) {
+    const bool adjusted = hold && hold->moving;   // a pessoa já viu a forma e mexeu nela
+    if (!adjusted && tail.held_ms < w.auto_shape_.settings.hold_ms) {
         return false;
     }
-    const AutoShape shape = RecognizeAutoShape(PathBeforeTail(points, tail.begin));
+    const AutoShape shape = adjusted ? hold->fitted : RecognizeAutoShape(PathBeforeTail(points, tail.begin));
     if (shape.kind == AutoShapeKind::None) {
         return false;
     }

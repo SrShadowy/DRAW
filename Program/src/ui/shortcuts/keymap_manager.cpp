@@ -80,6 +80,18 @@ std::optional<ShortcutAction> FindShortcutAction(const ShortcutRegistry& registr
     return std::nullopt;
 }
 
+// Letra ou apagar num campo de texto: o valor só vale depois, por Enter ou ao sair do campo.
+bool IsTypingText(const QKeyEvent& event) {
+    const QWidget* focus = QApplication::focusWidget();
+    const bool text_field = focus && (focus->inherits("QLineEdit") || focus->inherits("QTextEdit") ||
+                                      focus->inherits("QPlainTextEdit"));
+    if (!text_field || (event.modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
+        return false;
+    }
+    const int key = event.key();
+    return key == Qt::Key_Backspace || key == Qt::Key_Delete || (!event.text().isEmpty() && event.text()[0].isPrint());
+}
+
 bool SelectToolShortcut(StartMain* window, ToolId tool) {
     auto* panel = window->GetToolPanelWidget();
     if (!panel) {
@@ -290,6 +302,24 @@ bool KeymapManager::Trigger(const QString& action_key) {
     }
     qaction->trigger();
     return true;
+}
+
+bool KeymapManager::KeyLeavesDocumentAlone(const QWidget& canvas, const QKeyEvent& event) {
+    const StartMain* window = FloatingCanvasHost::OwnerOf(&canvas);
+    if (!window) {
+        return false;
+    }
+    if (ShouldBypassGlobalShortcuts(window, nullptr)) {
+        return IsTypingText(event);
+    }
+    const auto action = FindShortcutAction(window->Shortcuts(), event.modifiers(), event.key());
+    return action && LeavesDocumentAlone(*action);
+}
+
+bool KeymapManager::ItemLeavesDocumentAlone(const QWidget& canvas, const QAction* item) {
+    const StartMain* window = FloatingCanvasHost::OwnerOf(&canvas);
+    const auto action = window ? window->shortcut_binder_.ActionOf(item) : std::nullopt;
+    return action && LeavesDocumentAlone(*action);
 }
 
 bool KeymapManager::HandleKeyPress(QKeyEvent* event) {

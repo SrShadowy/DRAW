@@ -200,5 +200,8 @@ struct ColorStep {
 [[nodiscard]] std::optional<ColorStep> ColorStepOfShortcutAction(ShortcutAction action) noexcept;
 // Densidade das acoes BrushDensity10..100 em [0.1, 1] (nullopt para as demais).
 [[nodiscard]] std::optional<double> DensityOfShortcutAction(ShortcutAction action) noexcept;
+// A ação só muda ferramenta, pincel, cor ou vista: não lê nem altera o documento, e por isso não precisa
+// esperar uma pincelada pendente. Ação nova que mexa no documento não entra aqui.
+[[nodiscard]] bool LeavesDocumentAlone(ShortcutAction action) noexcept;
 
 } // namespace Draw

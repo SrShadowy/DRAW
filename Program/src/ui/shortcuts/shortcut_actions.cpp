@@ -285,4 +285,17 @@ std::optional<ToolId> ToolOfShortcutAction(ShortcutAction action) noexcept {
     return it->tool;
 }
 
+bool LeavesDocumentAlone(ShortcutAction action) noexcept {
+    switch (InfoOf(action).category) {
+        case C::Tools:
+            return true;   // a troca que confirma uma transformação abre transação, e a transação espera
+        case C::Painting:
+            return action != A::ToggleGuide && action != A::ToggleSymmetry;
+        case C::View:
+            return action != A::ViewFloatingCanvas;
+        default:
+            return action == A::AppLogs;
+    }
+}
+
 } // namespace Draw

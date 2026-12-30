@@ -61,8 +61,12 @@ interface está em [`docs/INTERFACE.md`](../docs/INTERFACE.md).
   Logo abaixo, "Experimental: pincel de pigmento em segundo plano" (de fábrica desmarcada): com
   ela, o Óleo Real e os outros pincéis de pigmento mostram na hora uma faixa cinza do gesto e a
   tinta vai entrando aos poucos; dar zoom, mover a vista, trocar de aba, clicar nos painéis e
-  riscar outro traço não esperam o cálculo. Editar, salvar ou fechar esse documento espera, e o
-  salvamento automático só acontece depois que ele termina.
+  riscar outro traço não esperam o cálculo, nem trocar de ferramenta, pincel, cor ou vista (tecla ou
+  menu), abrir um menu ou escolher outra camada. Editar, salvar ou fechar esse documento espera, com
+  o aviso "Aplicando pincelada…", e o salvamento automático só acontece depois que ele termina.
+- **Forma automática** (segurar a caneta parada no fim do traço): a forma reconhecida aparece como
+  prévia; mover a caneta estica a partir do centro (na reta, a ponta segue a caneta), Shift mantém a
+  proporção, soltar aplica e Esc fica com o traço à mão. Ctrl+Z devolve o traço à mão.
 - **Pressão da caneta** (Preferências → Caneta e teclas): uma curva só, para todos os pincéis e
   qualquer mesa, entre a força feita na caneta e a pressão que o pincel recebe. Até 8 pontos,
   editados como a curva dos sensores do pincel; atalhos Linear (de fábrica), Suave e Firme; um

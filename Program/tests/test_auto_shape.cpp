@@ -1,6 +1,6 @@
 // F26 — forma automática no motor: tempo parado pelos timestamps e reconhecimento das formas a partir
 // de traços "à mão" (com tremor determinístico).
-#include "../src/brush/stroke_auto_shape.hpp"
+#include "../src/brush/stroke_auto_shape_stretch.hpp"
 #include "../src/io/user_settings_io.hpp"
 
 #include <cassert>
@@ -308,6 +308,112 @@ void TestSettingsChunk() {
     std::remove(path.c_str());
 }
 
+double Dot2(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
+
+// Metade do tamanho e meio do caminho na direção `axis`.
+std::pair<double, double> Extent(const std::vector<Vec2>& path, Vec2 axis) {
+    double low = Dot2(path.front(), axis);
+    double high = low;
+    for (const Vec2 p : path) {
+        low = std::min(low, Dot2(p, axis));
+        high = std::max(high, Dot2(p, axis));
+    }
+    return {(high - low) / 2, (high + low) / 2};
+}
+
+// Uma volta exata de elipse, como a que o reconhecimento devolve.
+std::vector<Vec2> Lap(double a, double b) {
+    std::vector<Vec2> out;
+    for (int i = 0; i <= 200; ++i) {
+        out.emplace_back(a * std::cos(2 * kPi * i / 200), b * std::sin(2 * kPi * i / 200));
+    }
+    return out;
+}
+
+// F26b: cada forma, puxada para os quatro lados da TELA, com a folha reta, girada e espelhada.
+void TestStretch() {
+    std::cout << "[esticar] pelo centro, no eixo puxado, com a folha girada e espelhada\n";
+    const Vec2 center(300, 260);
+    const std::vector<std::pair<AutoShapeKind, std::vector<Vec2>>> shapes = {
+        {AutoShapeKind::Rectangle, {{-90, -50}, {90, -50}, {90, 50}, {-90, 50}, {-90, -50}}},
+        {AutoShapeKind::Square, {{-70, -70}, {70, -70}, {70, 70}, {-70, 70}, {-70, -70}}},
+        {AutoShapeKind::Triangle, {{0, -80}, {90, 70}, {-90, 70}, {0, -80}}},
+        {AutoShapeKind::Quadrilateral, {{-60, -70}, {80, -50}, {100, 60}, {-90, 70}, {-60, -70}}},
+        {AutoShapeKind::Ellipse, Lap(110, 60)},
+        {AutoShapeKind::Circle, Lap(80, 80)},
+    };
+    constexpr double kPull = 25;
+    for (const double turn_deg : {0.0, 35.0, 90.0, 200.0}) {
+        for (const bool mirrored : {false, true}) {
+            const double turn = turn_deg * kPi / 180;
+            const auto to_canvas = [&](Vec2 screen) {
+                const double x = mirrored ? -screen.x : screen.x;
+                return Vec2(x * std::cos(turn) - screen.y * std::sin(turn), x * std::sin(turn) + screen.y * std::cos(turn));
+            };
+            for (const auto& [kind, outline] : shapes) {
+                AutoShape shape;
+                shape.kind = kind;
+                for (const Vec2 p : outline) {
+                    shape.path.push_back(center + to_canvas(p));   // alinhada com a tela
+                }
+                for (const Vec2 side : {Vec2(1, 0), Vec2(-1, 0), Vec2(0, 1), Vec2(0, -1)}) {
+                    const Vec2 pull = to_canvas(side);
+                    const Vec2 across = to_canvas(Vec2(side.y, side.x));
+                    AutoShapeStretch stretch;
+                    stretch.grab = center + pull * 60;
+                    stretch.to = stretch.grab + pull * kPull;
+                    stretch.screen_right = to_canvas({1, 0});
+                    stretch.screen_up = to_canvas({0, -1});
+                    const AutoShape out = StretchAutoShape(shape, stretch);
+                    const auto [before, middle] = Extent(shape.path, pull);
+                    const auto [after, new_middle] = Extent(out.path, pull);
+                    const auto [other_before, other_middle] = Extent(shape.path, across);
+                    const auto [other_after, other_new_middle] = Extent(out.path, across);
+                    assert(std::abs(after - before - kPull) < 0.2 && std::abs(new_middle - middle) < 0.2);
+                    assert(std::abs(other_after - other_before) < 0.2 && std::abs(other_new_middle - other_middle) < 0.2);
+                    for (size_t i = 1; i < out.path.size(); ++i) {
+                        assert((out.path[i] - out.path[i - 1]).Length() < 2.001);
+                    }
+                    stretch.keep_proportion = true;
+                    const AutoShape even = StretchAutoShape(shape, stretch);
+                    assert(even.kind == kind);
+                    assert(std::abs(Extent(even.path, across).first / other_before - after / before) < 0.01);
+                    stretch.keep_proportion = false;
+                    stretch.to = stretch.grab - pull * 1000;   // passar do centro não vira do avesso
+                    assert(Extent(StretchAutoShape(shape, stretch).path, pull).first <= 1.01);
+                }
+            }
+        }
+    }
+
+    // Retângulo inclinado em relação à tela: continua com cantos retos.
+    AutoShape tilted;
+    tilted.kind = AutoShapeKind::Rectangle;
+    const auto lean = [&](Vec2 p) {
+        const double a = 20 * kPi / 180;
+        return center + Vec2(p.x * std::cos(a) - p.y * std::sin(a), p.x * std::sin(a) + p.y * std::cos(a));
+    };
+    for (const Vec2 p : {Vec2(-90, -50), Vec2(90, -50), Vec2(90, 50), Vec2(-90, 50), Vec2(-90, -50)}) {
+        tilted.path.push_back(lean(p));
+    }
+    const AutoShapeStretch corner{lean({90, 50}), lean({120, 90}), {1, 0}, {0, -1}, false};
+    const AutoShape bigger = StretchAutoShape(tilted, corner);
+    double nearest = 1000;
+    for (const Vec2 p : bigger.path) {
+        nearest = std::min(nearest, (p - lean({120, 90})).Length());
+    }
+    assert(nearest < 0.01);   // o canto pego segue a caneta
+
+    AutoShape line;
+    line.kind = AutoShapeKind::Line;
+    line.path = {{10, 10}, {110, 10}};
+    AutoShape longer = StretchAutoShape(line, {{112, 10}, {132, 60}, {1, 0}, {0, -1}, false});
+    assert((longer.path.front() - Vec2(10, 10)).Length() < 1e-9 && (longer.path.back() - Vec2(130, 60)).Length() < 1e-9);
+    longer = StretchAutoShape(line, {{110, 10}, {110, 105}, {1, 0}, {0, -1}, true});   // ~43,5° vira 45°
+    const Vec2 reach = longer.path.back() - longer.path.front();
+    assert(std::abs(reach.x - reach.y) < 1e-6);
+}
+
 } // namespace
 
 int main(int, char**) {
@@ -319,6 +425,7 @@ int main(int, char**) {
     TestDirection();
     TestRejected();
     TestSettingsChunk();
+    TestStretch();
     std::cout << "OK\n";
     return 0;
 }

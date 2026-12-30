@@ -228,6 +228,15 @@ QAction* ShortcutActionBinder::Find(ShortcutAction action) const {
     return nullptr;
 }
 
+std::optional<ShortcutAction> ShortcutActionBinder::ActionOf(const QAction* qaction) const {
+    for (const auto& [action, bound_qaction] : bound_) {
+        if (qaction && bound_qaction == qaction) {
+            return action;
+        }
+    }
+    return std::nullopt;
+}
+
 void ShortcutActionBinder::ApplyAll(const ShortcutRegistry& registry) const {
     for (const auto& [action, qaction] : bound_) {
         if (qaction) {

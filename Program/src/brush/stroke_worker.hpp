@@ -92,6 +92,8 @@ public:
     void End();
     // Espera todos os traços já encerrados com End acabarem de ser pintados.
     void WaitAllFinished();
+    // O mesmo, por no máximo `ms`. false = ainda falta.
+    [[nodiscard]] bool WaitAllFinishedFor(int ms);
 
     // Há traço começado cujo resultado ainda não foi recolhido.
     [[nodiscard]] bool HasPending() const noexcept { return pending_strokes_ > 0; }

@@ -3,10 +3,16 @@
 #include "canvas_stroke_handler.hpp"
 #include "canvas_widget.hpp"
 #include "../common/ui_text.hpp"
+#include "../layers/layer_list_widgets.hpp"
+#include "../shortcuts/keymap_manager.hpp"
+#include <QAction>
 #include <QApplication>
 #include <QKeyEvent>
+#include <QMenu>
+#include <QShortcutEvent>
 #include <QSinglePointEvent>
 #include <QWidget>
+#include <QWindow>
 #include <algorithm>
 
 namespace Draw {
@@ -38,6 +44,42 @@ bool InsideLayerPanel(const QWidget* widget) {
         }
     }
     return false;
+}
+
+// Aperto que só escolhe uma camada: no corpo da linha (nome, miniatura) ou no botão da camada ativa. Os
+// outros botões da linha alteram a camada.
+bool PicksLayer(const QWidget* receiver, const QSinglePointEvent& press) {
+    if (press.button() != Qt::LeftButton || press.type() == QEvent::MouseButtonDblClick) {
+        return false;   // botão direito abre o menu da camada; o duplo clique renomeia
+    }
+    const bool is_button = receiver->inherits("QAbstractButton");
+    for (const QWidget* at = receiver; at; at = at->parentWidget()) {
+        if (const auto* row = dynamic_cast<const LayerRowWidget*>(at)) {
+            return !is_button || receiver == row->pen_btn;
+        }
+    }
+    return false;
+}
+
+// Menu, lista suspensa ou dica: fecha sozinho a toda hora, e não leva documento nenhum junto.
+bool IsPassingWindow(const QObject* target) {
+    Qt::WindowFlags type;
+    if (const auto* window = qobject_cast<const QWindow*>(target)) {
+        type = window->type();
+    } else if (target->isWidgetType()) {
+        type = static_cast<const QWidget*>(target)->windowType();
+    }
+    return type == Qt::Popup || type == Qt::ToolTip;
+}
+
+// Tecla que só anda pelo menu aberto ou o fecha.
+bool IsMenuNavigation(const QObject* target, const QKeyEvent& event) {
+    if (!target->inherits("QMenu") && !target->inherits("QMenuBar")) {
+        return false;
+    }
+    const int key = event.key();
+    return key == Qt::Key_Up || key == Qt::Key_Down || key == Qt::Key_Left || key == Qt::Key_Right ||
+           key == Qt::Key_Escape;
 }
 
 } // namespace
@@ -123,12 +165,35 @@ void CanvasStrokeJob::QueueReveal(uint64_t key) {
 CanvasStrokeJob::Wait CanvasStrokeJob::WaitFor(const QObject* target, const QEvent& event) const {
     switch (event.type()) {
         case QEvent::KeyPress:
-        case QEvent::ShortcutOverride:
-        case QEvent::Shortcut:
-            return IsHoldKey(event) ? Wait::No : Wait::Always;   // um atalho pode salvar, fechar, exportar
+        case QEvent::ShortcutOverride: {
+            const auto& key = static_cast<const QKeyEvent&>(event);
+            if (IsHoldKey(event) || IsMenuNavigation(target, key)) {
+                return Wait::No;
+            }
+            // Na dúvida espera: um atalho pode salvar, fechar, exportar.
+            return KeymapManager::KeyLeavesDocumentAlone(widget_, key) ? Wait::CloseStroke : Wait::Always;
+        }
+        case QEvent::Shortcut: {
+            const QKeySequence& keys = static_cast<const QShortcutEvent&>(event).key();
+            const QKeyCombination combo = keys.isEmpty() ? QKeyCombination() : keys[0];
+            const QKeyEvent key(QEvent::KeyPress, combo.key(), combo.keyboardModifiers());
+            return KeymapManager::KeyLeavesDocumentAlone(widget_, key) ? Wait::CloseStroke : Wait::Always;
+        }
         case QEvent::Close:
+            return IsPassingWindow(target) ? Wait::No : Wait::Always;
         case QEvent::Quit:
+        case QEvent::Drop:   // camada arrastada, imagem ou arquivo solto na janela
             return Wait::Always;
+        case QEvent::MouseButtonRelease: {
+            // É ao soltar que o item do menu dispara; abrir menu e submenu não mexe em nada.
+            const auto* menu = qobject_cast<const QMenu*>(target);
+            const QAction* item = menu ? menu->actionAt(static_cast<const QMouseEvent&>(event).position().toPoint())
+                                       : nullptr;
+            if (!item || item->menu() || item->isSeparator()) {
+                return Wait::No;
+            }
+            return KeymapManager::ItemLeavesDocumentAlone(widget_, item) ? Wait::CloseStroke : Wait::Always;
+        }
         case QEvent::TabletPress:
         case QEvent::MouseButtonPress:
         case QEvent::MouseButtonDblClick: {
@@ -144,10 +209,10 @@ CanvasStrokeJob::Wait CanvasStrokeJob::WaitFor(const QObject* target, const QEve
                                          (press.buttons() & (Qt::RightButton | Qt::MiddleButton));
                 return side_button ? Wait::Always : Wait::No;
             }
-            if (receiver->inherits("QMenu") || receiver->inherits("QMenuBar")) {
-                return Wait::Always;
+            if (!InsideLayerPanel(receiver)) {
+                return Wait::No;
             }
-            return InsideLayerPanel(receiver) ? Wait::IfShownDocument : Wait::No;
+            return PicksLayer(receiver, press) ? Wait::CloseStroke : Wait::IfShownDocument;
         }
         default:
             return Wait::No;   // roda, vista, foco, arrasto de controle, temporizadores, repintura
@@ -163,8 +228,21 @@ bool CanvasStrokeJob::eventFilter(QObject* target, QEvent* event) {
         CanvasStrokeHandler::SettleAllStrokes(widget_);
     } else if (wait == Wait::IfShownDocument) {
         CanvasStrokeHandler::SettlePendingStroke(widget_);
+    } else if (wait == Wait::CloseStroke) {
+        CanvasStrokeHandler::ReleaseOpenStroke(widget_);
     }
     return false;
+}
+
+void CanvasStrokeJob::WaitShowingNotice() {
+    if (worker.WaitAllFinishedFor(kNoticeDelayMs)) {
+        return;
+    }
+    if (CanvasBusyOverlay* overlay = widget_.BusyOverlay(); overlay && !overlay->IsBusy()) {
+        overlay->ShowBusy(UiText::tr("Aplicando pincelada…"), BusySource::Stroke);
+        overlay->repaint();   // já: a janela só volta a pintar quando a pincelada acabar
+    }
+    worker.WaitAllFinished();
 }
 
 } // namespace Draw

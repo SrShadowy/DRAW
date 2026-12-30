@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QWidget>
+#include <QLabel>
 #include <QListWidget>
 #include <QMouseEvent>
 #include <QDragEnterEvent>

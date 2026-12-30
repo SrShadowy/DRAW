@@ -470,6 +470,20 @@ Segurar parado no fim do traço vira reta, elipse, círculo, retângulo, quadrad
 quadrilátero em perspectiva. A decisão sai do `timestamp` dos eventos (I8); o timer só mostra o aviso.
 O 1º Ctrl+Z devolve o traço livre. Sem prévia da forma e com pressão constante.
 
+### F26b — Forma automática ajustável sem soltar a caneta (2026-12-30)
+Pedido do usuário em 2026-12-26. Reconheceu a forma, a prévia dela aparece com a caneta ainda encostada.
+- **Mover estica** (`brush/stroke_auto_shape_stretch.*`, sem Qt): largura e altura a partir do centro, nos
+  eixos da tela; retângulo e elipse inclinados esticam nos próprios eixos, sem entortar. Na reta o começo
+  fica parado e a ponta segue a caneta. Shift mantém a proporção (na reta, ângulos de 15°). Círculo vira
+  elipse e quadrado vira retângulo.
+- **Soltar aplica; Esc desiste** e fica com o traço à mão. Soltar sem sair do raio de tremor
+  (`kHoldRadiusScreenPx`) dá os mesmos pixels de antes.
+- **I8:** sem ajuste, quem decide continua sendo o `timestamp`. Com ajuste vale o que a pessoa viu e
+  arrastou. Os movimentos do ajuste não entram no traço à mão, e desfazer segue em dois passos.
+- **Traço atrasado (fila):** a forma só aparece depois de o traço alcançar a caneta.
+- **Prévia leve:** 0,5 a 1,4 ms por quadro com pincel de 6 a 1500 px (janela de 800×600, sem placa).
+- Testes: `AutoShape` (seis formas, quatro direções, folha girada e espelhada), `AutoShapeUi`.
+
 **F21 fechada em 2026-12-16** (editor de pincel completo, pedido de 2026-12-09): F21a–F21i e os
 blocos 1–7. Gate de toda sub-fase: parâmetro novo no padrão = traço bit a bit (GoldenReplay sem
 regenerar); pincel antigo abre igual; prévia e canvas geram os mesmos pixels.
@@ -1762,6 +1776,21 @@ ordem no documento é a mesma.
 
 Teste `StrokeQueueUi` (7 casos; peças em `tests/stroke_queue_fixture.hpp`). Não coberto:
 `QTabletEvent`, sala, relógio do airbrush parado com fila.
+
+### Pincelada em segundo plano: mexer em outras coisas não trava (2026-12-30)
+Antes, qualquer tecla que não fosse de segurar, qualquer clique em menu e qualquer clique no painel de
+camadas parava a janela até a pincelada terminar.
+- **Não esperam mais:** atalhos e itens de menu de ferramenta, pincel, cor e vista
+  (`LeavesDocumentAlone`, em `shortcuts/shortcut_actions.*`), abrir e fechar menu, escolher outra camada,
+  escrever num campo de texto. Com a caneta na mesa, esses encerram o traço sem esperar o cálculo.
+- **Continuam esperando:** desfazer, salvar, exportar, fechar, os botões do painel de camadas, soltar algo
+  arrastado, e toda tecla ou item fora da lista. Se passar de 150 ms, "Aplicando pincelada…" é pintado
+  antes de a janela parar.
+- **Medido** (Óleo Real 5000 px, build de desenvolvimento): espera de ~1200 ms; agora o item de menu de
+  vista leva ~1 ms e escolher camada ~1 ms. A tecla de ferramenta leva 45 a 150 ms, contra 25 a 95 ms
+  sem traço nenhum: é o custo da própria troca.
+- Achado pelo teste: fechar um menu também manda `QEvent::Close`, que contava como fechar o programa.
+- Teste: `StrokeWorkerWindowUi`.
 
 ### Pincelada em segundo plano: prova de conceito (2026-12-18)
 
