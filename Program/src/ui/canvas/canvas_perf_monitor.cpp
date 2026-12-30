@@ -351,7 +351,9 @@ void CanvasPerfMonitor::DrawOverlay(QPainter& painter, int widget_w, int widget_
     painter.setPen(QColor(110, 120, 140));
     QFont small_font("Monospace", 8);
     painter.setFont(small_font);
-    painter.drawText(text_x, text_y, UiText::tr("[F9] Fechar HUD de Perf"));
+    if (!close_key_.isEmpty()) {
+        painter.drawText(text_x, text_y, UiText::tr("[%1] Fechar HUD de Perf").arg(close_key_));
+    }
 
     painter.restore();
 }

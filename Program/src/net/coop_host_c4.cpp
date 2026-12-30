@@ -48,8 +48,7 @@ void CoopHost::PublishLayerChecksums() {
         // Com um traço aberto na camada, o documento daqui tem tinta que ninguém recebeu ainda: o
         // checksum não bateria em ninguém e todos pediriam a camada inteira.
         const bool pixels = layer && HoldsTiles(*layer, layer->Id());
-        const bool masked_folder = layer && layer->Type() == LayerType::Folder && layer->HasMask();
-        if ((pixels || masked_folder) && !authority_->HasOpenStroke(layer->Id())) {
+        if (layer && (pixels || layer->HasMask()) && !authority_->HasOpenStroke(layer->Id())) {
             next_checksum_layer_ = (idx + 1) % count;
             if (pixels) {
                 const uint32_t crc = ComputeLayerCrc32(*layer);

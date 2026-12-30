@@ -55,6 +55,13 @@ SparseGrid CropGridToCanvas(const SparseGrid& grid, int32_t off_x, int32_t off_y
     return new_grid;
 }
 
+void CropLayerMask(Layer& layer, int32_t off_x, int32_t off_y, int32_t new_w, int32_t new_h) {
+    if (layer.HasMask()) {
+        layer.MaskGrid() = CropGridToCanvas(layer.MaskGrid(), off_x, off_y, new_w, new_h);
+        layer.MaskGrid().PruneEmptyTiles();
+    }
+}
+
 void CropSingleLayerGrid(Layer& layer,
                          int32_t off_x,
                          int32_t off_y,
@@ -66,9 +73,6 @@ void CropSingleLayerGrid(Layer& layer,
         layer.WetGrid() = CropGridToCanvas(layer.WetGrid(), off_x, off_y, new_w, new_h);
     }
     layer.BumpRevision();
-    if (layer.HasMask()) {
-        layer.MaskGrid().PruneEmptyTiles();
-    }
 }
 
 void BakeMaskTile(Tile& color, const Tile& mask) noexcept {

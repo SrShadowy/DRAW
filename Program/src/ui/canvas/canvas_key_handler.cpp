@@ -22,60 +22,6 @@ constexpr double kBrushHardnessStep = 0.1;
 
 } // namespace
 
-bool CanvasKeyHandler::HandleCtrlKeyShortcut(CanvasWidget& w, Qt::KeyboardModifiers mods, int key) {
-    if ((mods & Qt::ShiftModifier) && key == Qt::Key_Z) {
-        w.Redo();
-        return true;
-    }
-    if ((mods & Qt::ShiftModifier) && key == Qt::Key_I) {
-        w.InvertSelection();
-        return true;
-    }
-
-    switch (key) {
-        case Qt::Key_Plus:
-        case Qt::Key_Equal:
-            w.ZoomIn();
-            return true;
-        case Qt::Key_Minus:
-        case Qt::Key_Underscore:
-            w.ZoomOut();
-            return true;
-        case Qt::Key_0:
-            w.ZoomReset();
-            return true;
-        case Qt::Key_Z:
-            w.Undo();
-            return true;
-        case Qt::Key_Y:
-            w.Redo();
-            return true;
-        case Qt::Key_T:
-            w.StartTransform();
-            return true;
-        case Qt::Key_D:
-            w.Deselect();
-            return true;
-        case Qt::Key_G:
-            emit w.groupShortcutRequested();
-            return true;
-        case Qt::Key_C:
-            w.Copy();
-            return true;
-        case Qt::Key_V:
-            w.Paste();
-            return true;
-        case Qt::Key_X:
-            w.Cut();
-            return true;
-        case Qt::Key_A:
-            w.SelectAll();
-            return true;
-        default:
-            return false;
-    }
-}
-
 void CanvasKeyHandler::ApplyBrushParams(CanvasWidget& w, const BrushParams& params) {
     w.brush_engine_.SetParams(params);
     emit w.brushParamsChanged(params);
@@ -261,25 +207,8 @@ bool CanvasKeyHandler::HandleKeyPress(CanvasWidget& w, QKeyEvent* event) {
         return true;
     }
 
-    if ((mods & Qt::ControlModifier) && HandleCtrlKeyShortcut(w, mods, k)) {
-        return true;
-    }
-
-    if (k == Qt::Key_Delete || k == Qt::Key_Backspace) {
-        if (mods & Qt::AltModifier) {
-            w.FillSelection();
-        } else {
-            w.ClearSelection();
-        }
-        return true;
-    }
-
-    if (k == Qt::Key_F9 || k == Qt::Key_F3) {
-        w.perf_monitor_.ToggleOverlay();
-        w.update();
-        return true;
-    }
-
+    // Teclas de acao (Ctrl+..., Del, F3/F9 etc.) vem do ShortcutRegistry pelo KeymapManager; aqui
+    // ficam os modificadores segurados, Espaco (pan) e Enter/Esc (confirmar/cancelar).
     if (HandleConfirmOrCancelKey(w, k)) {
         return true;
     }

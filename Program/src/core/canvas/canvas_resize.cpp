@@ -75,6 +75,9 @@ Status Canvas::ResizeCanvas(int32_t new_width, int32_t new_height, CanvasAnchor 
             continue;
         }
 
+        if (remap) {
+            CropLayerMask(*layer, off_x, off_y, new_width, new_height);
+        }
         if (LineworkModel* model = layer->Linework()) {
             // O grid de Linework é DERIVADO do modelo: nunca copiar tiles; deslocar os nós (quando
             // houver) e rasterizar de novo dentro do canvas novo. Crescer revela a parte do traço
@@ -87,11 +90,6 @@ Status Canvas::ResizeCanvas(int32_t new_width, int32_t new_height, CanvasAnchor 
         } else if (remap) {
             layer->Grid() = CropGridToCanvas(layer->Grid(), off_x, off_y, new_width, new_height);
             layer->Grid().PruneEmptyTiles();
-            if (layer->HasMask()) {
-                layer->MaskGrid() = CropGridToCanvas(layer->MaskGrid(), off_x, off_y,
-                                                     new_width, new_height);
-                layer->MaskGrid().PruneEmptyTiles();
-            }
             if (layer->WetGrid().ActiveTileCount() > 0) {
                 layer->WetGrid() = CropGridToCanvas(layer->WetGrid(), off_x, off_y,
                                                     new_width, new_height);

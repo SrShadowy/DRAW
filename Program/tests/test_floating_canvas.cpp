@@ -37,10 +37,10 @@ using namespace Draw;
 
 namespace {
 
-void SendKey(QWidget& target, int key) {
-    QKeyEvent press(QEvent::KeyPress, key, Qt::NoModifier);
+void SendKey(QWidget& target, int key, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+    QKeyEvent press(QEvent::KeyPress, key, mods);
     QApplication::sendEvent(&target, &press);
-    QKeyEvent release(QEvent::KeyRelease, key, Qt::NoModifier);
+    QKeyEvent release(QEvent::KeyRelease, key, mods);
     QApplication::sendEvent(&target, &release);
     QApplication::processEvents();
 }
@@ -218,6 +218,12 @@ static void TestShortcutsAndOwnerWhileFloating() {
     std::cout << "    ferramenta apos 'P' flutuando: " << static_cast<int>(panel->CurrentToolId())
               << " (esperado " << static_cast<int>(ToolId::Pen) << ")" << std::endl;
     assert(panel->CurrentToolId() == ToolId::Pen);
+
+    // Acoes de menu (Ctrl+A/Ctrl+D, que antes eram fixas no canvas) valem com a janela flutuante.
+    SendKey(*canvas, Qt::Key_A, Qt::ControlModifier);
+    assert(window.ActiveCanvas()->GetSelection().HasSelection());
+    SendKey(*canvas, Qt::Key_D, Qt::ControlModifier);
+    assert(!window.ActiveCanvas()->GetSelection().HasSelection());
 
     window.DockCanvas();
     QApplication::processEvents();

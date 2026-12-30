@@ -107,7 +107,7 @@ void LayerMaskActions::OnChipClicked(LayerPanelWidget& panel, Canvas& canvas, Hi
 
 void LayerMaskActions::AddMenuActions(QMenu& menu, LayerPanelWidget& panel, Canvas& canvas,
                                       HistoryManager* history, Layer* layer) {
-    if (!history || !layer || layer->IsLinework()) {
+    if (!history || !layer) {
         return;
     }
     menu.addSeparator();
@@ -160,7 +160,7 @@ void LayerMaskActions::AddMenuActions(QMenu& menu, LayerPanelWidget& panel, Canv
         });
     }
     sub->addSeparator();
-    if (layer->Type() != LayerType::Folder) {   // pasta não tem pixels onde unir
+    if (layer->Type() == LayerType::Raster) {   // pasta e Linework não têm pixels próprios onde unir
         add_operation(UiText::tr("Aplicar (Unir à Camada)"), accepts, &LayerMaskOps::Apply);
     }
     add_operation(UiText::tr("Excluir"), accepts, &LayerMaskOps::Remove);

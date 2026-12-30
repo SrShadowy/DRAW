@@ -1,7 +1,9 @@
 // F25 — máscara de camada na StartMain real, por eventos: criar pelo painel, pintar nela com o
 // pincel (esconde) e com a borracha (devolve) sem tocar os pixels, alternar o alvo pelo botão da
 // linha, mover a camada e desfazer levando a máscara junto, simetria na máscara e aplicar.
+#include "../src/core/history/document_transaction.hpp"
 #include "../src/core/layers/layer_mask.hpp"
+#include "../src/core/linework/linework_model.hpp"
 #include "../src/tools/bucket_tool.hpp"
 #include "../src/tools/gradient_tool.hpp"
 #include "../src/tools/selection_tool.hpp"
@@ -685,6 +687,130 @@ void TestColorWheelGrayscaleOnMask() {
     assert(wheel.CurrentColor() == kInk && w.engine.ActiveColor() == kInk);   // a cor de pintar volta, no pincel também
 }
 
+// Teste 14 — balde de borda suave na máscara: branco revela também na borda, e cinza por cima do que
+// estava todo escondido não deixa um contorno preto em volta.
+void TestSoftBucketOnMask() {
+    std::cout << "[14] balde de borda suave na mascara..." << std::endl;
+    constexpr int kSide = Tile::SIZE;
+    const std::vector<Vec2> outer = {Vec2(20.5, 20.5), Vec2(200.5, 20.5), Vec2(200.5, 200.5), Vec2(20.5, 200.5)};
+    const std::vector<Vec2> inner = {Vec2(60.5, 60.5), Vec2(140.5, 60.5), Vec2(140.5, 140.5), Vec2(60.5, 140.5)};
+    Canvas canvas(kSide, kSide, 300.0);
+    HistoryManager history;
+    Layer* layer = canvas.GetLayer(0);
+    assert(LayerMaskOps::Add(canvas, history, layer->Id()));
+    layer->SetMaskPaintTarget(true);
+    const auto hide = [&](int x, int y) { return static_cast<int>(layer->MaskGrid().GetPixel(x, y).a); };
+    const auto near = [](int value, int wanted) { return std::abs(value - wanted) <= kHideTolerance; };
+
+    assert(!BucketTool::FillShape(canvas, outer, kMaskBlack, /*antialias=*/true).IsEmpty());
+    assert(hide(100, 100) == 255 && hide(10, 10) == 0 && near(hide(20, 100), 127));
+
+    assert(!BucketTool::FillShape(canvas, inner, kMaskWhite, /*antialias=*/true).IsEmpty());
+    assert(hide(100, 100) == 0 && hide(40, 100) == 255);
+    assert(near(hide(60, 100), 127) && near(hide(140, 100), 127));
+
+    assert(!BucketTool::FillShape(canvas, inner, kMaskBlack, /*antialias=*/true).IsEmpty());
+    assert(!BucketTool::FillShape(canvas, outer, kMaskBlack, /*antialias=*/false).IsEmpty());
+    assert(!BucketTool::FillShape(canvas, inner, kMaskGray, /*antialias=*/true).IsEmpty());
+    assert(hide(100, 100) == kGrayHide && hide(40, 100) == 255);
+    assert(near(hide(60, 100), (255 + kGrayHide) / 2));   // meio caminho entre os dois valores
+
+    // Pela detecção de região (o clique do balde), com a borda suave ligada.
+    BucketSettings soft;
+    soft.antialias = true;
+    assert(!BucketTool::Fill(canvas, 100, 100, kMaskWhite, soft).IsEmpty());
+    assert(hide(100, 100) == 0);
+}
+
+// Teste 15 — máscara no Linework: criar troca a paleta para as ferramentas comuns, o pincel e o balde
+// escondem sem tocar os traços, e mover e Ctrl+T levam a máscara junto num passo só.
+void TestLineworkMaskUi() {
+    std::cout << "[15] mascara em camada de Linework: paleta, pintar, mover e Ctrl+T..." << std::endl;
+    constexpr int kShiftDown = 60;
+    Window w;
+    Layer* layer = w.Doc().AddLayer("Linhas", LayerType::VectorLinework).get();
+    const int id = layer->Id();
+    w.Doc().SetActiveLayerIndex(static_cast<size_t>(w.Doc().FindLayerIndexById(id)));
+    LineworkStroke stroke;
+    stroke.interpolation = LineworkInterpolation::Linear;
+    for (double dx : {-60.0, 60.0}) {
+        ControlNode node;
+        node.position = w.center + Vec2(dx, 0);
+        node.pressure = 1.0f;
+        node.weight = 14.0f;
+        node.color = kInk;
+        stroke.nodes.push_back(node);
+    }
+    {
+        DocumentTransaction tx(w.Doc(), *w.History(), "Linha");
+        assert(tx.AddLineworkStroke(id, stroke) != kInvalidStrokeId);
+        tx.Commit();
+    }
+    w.layers.RefreshList();
+    QApplication::processEvents();
+    assert(w.tools.IsVectorMode());
+
+    LayerMaskActions::Add(w.layers, w.Doc(), w.History(), layer);
+    QApplication::processEvents();
+    assert(layer->PaintsOnMask() && !w.tools.IsVectorMode() && w.MaskButton() != nullptr);
+
+    w.Select(ToolId::Pen);
+    w.engine.SetActiveColor(kMaskBlack);
+    const uint64_t pixels = w.Pixels();
+    size_t steps = w.UndoSteps();
+    w.Drag({w.center + Vec2(0, -40), w.center + Vec2(0, 0), w.center + Vec2(0, 40)});
+    assert(w.Active() == layer && w.Pixels() == pixels && w.UndoSteps() == steps + 1);
+    assert(w.MaskHide(Vec2(0, 0)) == 255 && w.MaskHide(Vec2(30, 0)) == 0);
+    const uint64_t mask = w.Mask();
+    const auto first_node = [&]() { return layer->Linework()->Strokes().front().nodes.front().position; };
+    const Vec2 home = first_node();
+
+    // Setas (dois toques), arraste com o Mover e Ctrl+T: nós e máscara descem juntos.
+    const auto expect_moved = [&]() {
+        assert(first_node().y > home.y + kShiftDown - 1 && first_node().y < home.y + kShiftDown + 1);
+        assert(w.MaskHide(Vec2(0, kShiftDown)) == 255);
+    };
+    const auto expect_home = [&]() {
+        assert(first_node().y == home.y && w.Mask() == mask && w.Pixels() == pixels);
+    };
+    steps = w.UndoSteps();
+    w.canvas.MoveActiveLayer(0, kShiftDown / 2);
+    w.canvas.MoveActiveLayer(0, kShiftDown / 2);
+    expect_moved();
+    assert(w.UndoSteps() == steps + 1);   // toques seguidos são um passo só
+    w.canvas.Undo();
+    expect_home();
+    w.canvas.Redo();
+    expect_moved();
+    w.canvas.Undo();
+
+    w.Select(ToolId::Move);
+    w.Drag({w.center, w.center + Vec2(0, 20), w.center + Vec2(0, kShiftDown)});
+    expect_moved();
+    w.canvas.Undo();
+    expect_home();
+
+    w.canvas.StartTransform();
+    assert(w.canvas.IsTransformActive());
+    CanvasKeyHandler::Nudge(w.canvas, 0, kShiftDown);
+    w.canvas.CancelTransform();
+    expect_home();
+    steps = w.UndoSteps();
+    w.canvas.StartTransform();
+    CanvasKeyHandler::Nudge(w.canvas, 0, kShiftDown);
+    w.canvas.ConfirmTransform();
+    QApplication::processEvents();
+    expect_moved();
+    assert(w.UndoSteps() == steps + 1);
+    w.canvas.Undo();
+    expect_home();
+
+    // De volta aos traços pelo botão da linha: as ferramentas de vetor voltam.
+    w.MaskButton()->click();
+    QApplication::processEvents();
+    assert(!layer->PaintsOnMask() && w.tools.IsVectorMode());
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -705,7 +831,9 @@ int main(int argc, char** argv) {
     TestTransformPreviewIsMasked();
     TestFolderMask();
     TestColorWheelGrayscaleOnMask();
+    TestSoftBucketOnMask();
+    TestLineworkMaskUi();
 
-    std::cout << "[PASS] LayerMaskUi: all 13 checks passed." << std::endl;
+    std::cout << "[PASS] LayerMaskUi: all 15 checks passed." << std::endl;
     return 0;
 }

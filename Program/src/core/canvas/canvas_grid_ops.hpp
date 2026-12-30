@@ -21,6 +21,9 @@ namespace Draw {
 // F51: onde o retângulo de pixels `rect` vai parar (mesma folha `width`×`height` de antes).
 [[nodiscard]] RectI ReorientRect(const RectI& rect, CanvasOrientation op, int32_t width, int32_t height) noexcept;
 
+// F25: a máscara acompanha a folha (mesma convenção de CropGridToCanvas).
+void CropLayerMask(Layer& layer, int32_t off_x, int32_t off_y, int32_t new_w, int32_t new_h);
+
 void CropSingleLayerGrid(Layer& layer,
                          int32_t off_x,
                          int32_t off_y,

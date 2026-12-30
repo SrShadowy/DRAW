@@ -109,6 +109,7 @@ void TransformTool::BeginGroup(Canvas& canvas, const std::vector<int>& layer_ids
         target.layer_id = layer->Id();
         if (!strokes[i].empty()) {
             ShowStrokes(*layer, paint_limits_, strokes[i], /*keep=*/false);
+            (void)CaptureLayerPlanes(*layer, src_rect_, selection, target.planes);
             target.strokes = std::move(strokes[i]);
             group_targets_.push_back(std::move(target));
             continue;
@@ -158,6 +159,17 @@ RectI TransformTool::TransformStrokes(Layer& layer, GroupTarget& target, const P
     return dirty;
 }
 
+void TransformTool::PlaceTargetMask(Layer& layer, GroupTarget& target, const Placement& place,
+                                    const Selection* selection) const {
+    if (!layer.HasMask()) {
+        return;
+    }
+    RestoreGridSnapshot(layer.MaskGrid(), target.planes.orig_mask_tiles);
+    const QImage mask = CaptureAndClearGridRegion(layer.MaskGrid(), src_rect_, selection);
+    const RectI destination(place.bounds.left(), place.bounds.top(), place.bounds.right(), place.bounds.bottom());
+    PlaceLayerMask(layer, Reshape(mask, place), destination, target.planes);
+}
+
 RectI TransformTool::ConfirmGroup(Canvas& canvas) {
     const Placement place = ComputePlacement();
     const int dx0 = place.bounds.left();
@@ -175,6 +187,11 @@ RectI TransformTool::ConfirmGroup(Canvas& canvas) {
         if (!target.strokes.empty()) {
             if (layer->Linework()) {
                 stroke_area = UnionRect(stroke_area, TransformStrokes(*layer, target, place));
+                if (target.linework_changes.Empty()) {   // os traços voltaram ao lugar: a máscara também
+                    RestoreLayerPlanes(*layer, target.planes);
+                } else {
+                    PlaceTargetMask(*layer, target, place, selection);
+                }
             }
             continue;
         }
@@ -185,13 +202,8 @@ RectI TransformTool::ConfirmGroup(Canvas& canvas) {
         const QImage captured = CaptureAndClearLayerRegion(*layer, src_rect_, selection);
         BlitImageToLayer(*layer, Reshape(captured, place), dx0, dy0);
         layer->Grid().PruneEmptyTiles();
-        if (layer->HasMask()) {
-            // A máscara refaz o mesmo caminho: volta ao estado do começo, é capturada e gravada
-            // transformada. A umidade fica como o começo do gesto a deixou (trecho seco).
-            RestoreGridSnapshot(layer->MaskGrid(), target.planes.orig_mask_tiles);
-            const QImage mask = CaptureAndClearGridRegion(layer->MaskGrid(), src_rect_, selection);
-            PlaceLayerMask(*layer, Reshape(mask, place), destination, target.planes);
-        }
+        // A umidade fica como o começo do gesto a deixou (trecho seco).
+        PlaceTargetMask(*layer, target, place, selection);
         layer->BumpRevision();
     }
     return UnionRect(FinishConfirm(canvas, place), stroke_area);
@@ -202,6 +214,7 @@ RectI TransformTool::CancelGroup(Canvas& canvas) {
         Layer* layer = canvas.FindLayerById(target.layer_id);
         if (layer && layer->Linework()) {
             ShowStrokes(*layer, paint_limits_, {}, /*keep=*/false);
+            RestoreLayerPlanes(*layer, target.planes);
         } else if (layer) {
             RestoreTileSnapshot(*layer, target.orig_tiles);
             layer->Grid().PruneEmptyTiles();

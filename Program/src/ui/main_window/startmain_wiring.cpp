@@ -78,7 +78,12 @@ void StartMain::ConnectCanvasAndBrushSignals() {
                 Draw::CanvasSelectionHandler::MorphSelection(
                     *canvas_widget_, expand ? pixels : -pixels, dialog.RoundCorner());
             });
-    connect(layer_panel_widget_, &Draw::LayerPanelWidget::activeLayerTypeChanged, tool_panel_widget_, &Draw::ToolPanelWidget::SetLayerMode);
+    connect(layer_panel_widget_, &Draw::LayerPanelWidget::activeLayerTypeChanged, tool_panel_widget_, [this](Draw::LayerType type) {
+        // F25: na máscara do Linework se pinta com as ferramentas comuns.
+        const auto canvas = canvas_widget_ ? canvas_widget_->GetCanvas() : nullptr;
+        const Draw::Layer* active = canvas ? canvas->ActiveLayer() : nullptr;
+        tool_panel_widget_->SetLayerMode(active && active->PaintsOnMask() ? Draw::LayerType::Raster : type);
+    });
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::lineworkWeightChanged, canvas_widget_, &Draw::CanvasWidget::SetLineworkWeight);
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::lineworkEraserChanged, this,
             [this](const Draw::LineworkEraserSettings& eraser) {
@@ -263,7 +268,6 @@ void StartMain::ConnectViewportAndMenuSignals() {
 
     connect(canvas_widget_, &Draw::CanvasWidget::historyChanged, layer_panel_widget_, &Draw::LayerPanelWidget::OnHistoryChanged);
     connect(canvas_widget_, &Draw::CanvasWidget::strokeFinished, layer_panel_widget_, &Draw::LayerPanelWidget::UpdateThumbnails);
-    connect(canvas_widget_, &Draw::CanvasWidget::groupShortcutRequested, layer_panel_widget_, &Draw::LayerPanelWidget::OnGroupToggleClicked);
 
     Draw::MenuBuilder::BuildMenus(*this);
     keymap_manager_ = new Draw::KeymapManager(this, this);

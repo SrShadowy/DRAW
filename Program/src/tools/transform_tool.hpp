@@ -154,6 +154,9 @@ private:
     [[nodiscard]] static QImage Reshape(const QImage& image, const Placement& place);
     // Ajusta a seleção, desliga a ferramenta e devolve a área a recompor.
     RectI FinishConfirm(Canvas& canvas, const Placement& place);
+    // A máscara da camada refaz o caminho dos pixels: volta ao estado do começo, é capturada e
+    // gravada transformada.
+    void PlaceTargetMask(Layer& layer, GroupTarget& target, const Placement& place, const Selection* selection) const;
     RectI ConfirmGroup(Canvas& canvas);
     RectI CancelGroup(Canvas& canvas);
     void ResetFrameToSource();

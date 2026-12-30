@@ -167,6 +167,41 @@ void TestHoldMakesCircle(uint64_t freehand) {
     assert(!f.Inked(OnCircle(kBumpDeg, kRadius + kBumpPx)));   // refazer volta a forma
 }
 
+// F25: pintando na máscara a forma sai nela; os pixels da camada nem são tocados.
+void TestShapeOnMask() {
+    std::cout << "[6] na mascara: a forma esconde no lugar do traco livre\n";
+    Fixture f(true);
+    Layer& layer = *f.canvas->GetLayer(0);
+    layer.Grid().SetPixel(5, 5, kInk);
+    layer.EnableMask();
+    layer.SetMaskPaintTarget(true);
+    f.engine.SetActiveColor(Color32(0, 0, 0, 255));
+    const uint64_t pixels = Hash(*f.canvas);
+    const auto hidden_near = [&layer](double deg, double radius) {
+        bool hit = false;
+        for (double r = radius - 3; r <= radius + 4; r += 1) {
+            const Vec2 p = OnCircle(deg, r);
+            hit = hit || layer.MaskGrid().GetPixel(static_cast<int>(p.x), static_cast<int>(p.y)).a > 0;
+        }
+        return hit;
+    };
+    const Vec2 bump = OnCircle(kBumpDeg, kRadius + kBumpPx);
+    const auto bump_hidden = [&]() {
+        return layer.MaskGrid().GetPixel(static_cast<int>(bump.x), static_cast<int>(bump.y)).a > 0;
+    };
+
+    f.Draw(HandCircle(), 800);
+    assert(!bump_hidden() && hidden_near(45, kRadius) && hidden_near(225, kRadius));
+    assert(Hash(*f.canvas) == pixels);
+    f.widget->Undo();
+    assert(bump_hidden());   // 1º Ctrl+Z: o traço livre
+    f.widget->Undo();
+    assert(layer.MaskGrid().ActiveTileCount() == 0 && !f.widget->History().CanUndo());
+    f.widget->Redo();
+    f.widget->Redo();
+    assert(!bump_hidden() && hidden_near(45, kRadius) && Hash(*f.canvas) == pixels);
+}
+
 void TestNoChange(uint64_t freehand) {
     std::cout << "[2] desligado ou rabisco: nada muda\n";
     Fixture off(false);
@@ -373,6 +408,7 @@ int main(int argc, char** argv) {
     TestOverlayHints();
     TestAdjust();
     TestCleanCorners();
+    TestShapeOnMask();
     std::cout << "OK\n";
     return 0;
 }

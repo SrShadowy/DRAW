@@ -6,7 +6,7 @@ Na camada Linework, o traço continua editável depois de desenhado.
 - A curva passa pelos nós (Catmull-Rom) ou os liga por retas. A direção em cada nó sai dos vizinhos; perto de um
   corte ou de um nó posto no meio da linha ela fica fixa, para a curva não mudar.
 - **Ferramentas**: caneta, curva, linha, editar nós, pressão, espessura, cor e borracha.
-- Os pixels da camada são gerados a partir do modelo; ferramentas raster não pintam nela.
+- Os pixels da camada são gerados a partir do modelo; ferramentas raster não pintam nela (só na máscara dela, ver `agents/10`).
 - **Curva e linha**: cada clique põe um nó. Na curva, arrastar antes de soltar curva a linha naquele nó. Terminam
   com `Enter`, duplo clique ou dois toques da caneta no mesmo lugar; tocar no primeiro nó (com três ou mais) fecha a
   forma.
@@ -99,4 +99,4 @@ gesto inteiro é um passo de desfazer.
 - A tecla de manter a proporção (Shift) faz quadrado, círculo e forma regular, ou linha e seta de 15 em 15 graus.
   Arrastar para cima deixa triângulo, polígono, estrela e coração de cabeça para baixo. "Começar pelo
   centro" fica no painel.
-- Vale com simetria, seleção, máscara e na sala do Draw Coop. Camada Linework não recebe formas; pasta, só na máscara dela.
+- Vale com simetria, seleção, máscara e na sala do Draw Coop. Camada Linework e pasta recebem formas só na máscara delas.

@@ -67,6 +67,9 @@ void AppendGridTiles(const SparseGrid& before, const SparseGrid& after,
     item.description = kMoveDescription;
     item.layer_id = moved.id;
     item.linework_change = std::make_shared<LineworkChangeLog>(std::move(log));
+    if (moved.has_mask) {
+        AppendGridTiles(moved.orig_mask_grid, layer.MaskGrid(), item.old_mask_tiles, item.new_mask_tiles);
+    }
     return item;
 }
 

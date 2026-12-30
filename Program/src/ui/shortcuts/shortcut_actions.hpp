@@ -138,6 +138,7 @@ enum class ShortcutAction : uint16_t {
     ViewMaskOnly,   // F25
     ViewRulers,     // F41h
     ViewSheetGuides,
+    ViewPerfMonitor,   // F12: HUD de diagnóstico (antes F3/F9 fixos no canvas)
     // Camadas
     LayerNew,
     LayerNewGroup,

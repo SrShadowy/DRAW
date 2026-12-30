@@ -82,8 +82,12 @@ void TestDefaultsMatchPreviousBehavior() {
         {"Ctrl+G", ShortcutAction::EditGroup},    {"Ctrl+A", ShortcutAction::SelectAll},
         {"Ctrl+D", ShortcutAction::SelectDeselect}, {"Ctrl+Shift+I", ShortcutAction::SelectInvert},
         {"Alt+Del", ShortcutAction::SelectFill},  {"Del", ShortcutAction::SelectClear},
-        {"Ctrl++", ShortcutAction::ViewZoomIn},   {"Ctrl+-", ShortcutAction::ViewZoomOut},
-        {"Home", ShortcutAction::ViewReset},      {"H", ShortcutAction::ViewFlip},
+        {"Ctrl++", ShortcutAction::ViewZoomIn},   {"Ctrl+=", ShortcutAction::ViewZoomIn},
+        {"Ctrl+-", ShortcutAction::ViewZoomOut},  {"Ctrl+_", ShortcutAction::ViewZoomOut},
+        {"Home", ShortcutAction::ViewReset},      {"Ctrl+0", ShortcutAction::ViewReset},
+        {"Backspace", ShortcutAction::SelectClear}, {"Alt+Backspace", ShortcutAction::SelectFill},
+        {"F3", ShortcutAction::ViewPerfMonitor},  {"F9", ShortcutAction::ViewPerfMonitor},
+        {"H", ShortcutAction::ViewFlip},
         {"Ctrl+Shift+F", ShortcutAction::ViewFloatingCanvas},
         {"Ctrl+Shift+K", ShortcutAction::ViewGrayscale},
         {"Ctrl+Shift+N", ShortcutAction::LayerNew}, {"Ctrl+Alt+B", ShortcutAction::LayerColor},
@@ -206,22 +210,42 @@ void TestOverridesRobustness() {
     records[0].action_key = "tool.que_nao_existe";
     records[0].keys = {"F2", "", ""};
     records[1].action_key = "tool.airbrush";
-    records[1].keys = {"F3", "", ""};
-    // Caneta pede B (padrao do Pincel, nao personalizado): recusado, o slot volta ao padrao P.
+    records[1].keys = {"F5", "", ""};
+    // Caneta pede F5, que o Aerografo (tambem personalizado) ja pegou: o slot volta ao padrao P.
     records[2].action_key = "tool.pen";
-    records[2].keys = {"B", "F4", ""};
+    records[2].keys = {"F5", "F4", ""};
     // Tecla reservada gravada a mao: recusada; o Desfoque fica sem tecla, como no padrao.
     records[3].action_key = "tool.blur";
     records[3].keys = {"Tab", "", ""};
 
     ShortcutRegistry reg;
     reg.ApplyOverrides(records);
-    assert(FindsAction(reg, "F3", ShortcutAction::ToolAirbrush));
+    assert(FindsAction(reg, "F5", ShortcutAction::ToolAirbrush));
     assert(FindsAction(reg, "B", ShortcutAction::ToolBrush));
     assert(FindsAction(reg, "P", ShortcutAction::ToolPen));
     assert(FindsAction(reg, "F4", ShortcutAction::ToolPen));
     assert(!reg.Find(Seq("F2")).has_value());
     assert(reg.ActiveSequences(ShortcutAction::ToolBlur).isEmpty());
+}
+
+// Teste 7b — a tecla que a pessoa escolheu ganha do padrao de fabrica de outra acao (uma versao nova
+// pode te-la dado a outra), e o padrao que cedeu nao volta ao gravar e reabrir.
+void TestCustomKeyBeatsNewDefault() {
+    std::cout << "[7b] tecla personalizada ganha de um padrao de fabrica novo..." << std::endl;
+    for (const char* key : {"F3", "F9", "Backspace", "Ctrl+0", "Ctrl+="}) {
+        const std::vector<ShortcutOverrideRecord> records = {{"tool.airbrush", {key, "", ""}}};
+        ShortcutRegistry reg;
+        const auto owner = reg.Find(Seq(key));
+        assert(owner.has_value());
+        const size_t before = static_cast<size_t>(reg.ActiveSequences(*owner).size());
+        reg.ApplyOverrides(records);
+        assert(FindsAction(reg, key, ShortcutAction::ToolAirbrush));
+        assert(static_cast<size_t>(reg.ActiveSequences(*owner).size()) == before - 1);   // so essa tecla sai
+
+        ShortcutRegistry reopened;
+        reopened.ApplyOverrides(reg.ToOverrides());
+        assert(reopened == reg);
+    }
 }
 
 // Teste 8 — apendice no settings.bin: v1 intacto, ida e volta, corrompido nao custa o resto.
@@ -355,6 +379,7 @@ int main(int argc, char** argv) {
     TestReservedAndInvalid();
     TestOverridesRoundTrip();
     TestOverridesRobustness();
+    TestCustomKeyBeatsNewDefault();
     TestSettingsFileAppendix();
     TestSanitizeShortcuts();
     TestBrushAndNudgeDefaults();

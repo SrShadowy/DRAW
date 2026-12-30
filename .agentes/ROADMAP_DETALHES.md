@@ -120,10 +120,9 @@ testes) está em [`done.md`](done.md), "F25".
 - Na sala do Draw Coop a máscara vale desde 2026-12-22 (protocolo 11, ver [`done.md`](done.md)) e
   foi testada à mão em 2026-12-29: criar, pintar, conferir dos dois lados e desfazer.
 - Ctrl+T em uma camada só: a prévia aplica a máscara dela (2026-12-24), mas não a da pasta em volta.
-- Sem máscara em Linework (em pasta vale desde 2026-12-24, ver `done.md`).
-- Ao pintar na máscara não há forma automática (F26).
-- Balde com borda suave na máscara: branco revela com borda dura, e cinza sobre área toda escondida
-  deixa um contorno de 1 px.
+- Linework (máscara desde 2026-12-30, ver `done.md`): não há "Aplicar", porque os pixels saem dos
+  traços. Na sala, mover ou transformar leva a máscara, mas o Ctrl+Z de lá só devolve a máscara: a
+  edição de traços ainda não se desfaz na sala (F14).
 - `.sai2` continua sem máscara (aviso ao salvar). Um build antigo que abra um `.draw` novo mostra a
   máscara desativada como ativa.
 - Fita (ribbon) na máscara segue acumulando como preto.
@@ -937,8 +936,6 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [ ] **F46 (`.kra`, entregue; leitura de arquivos reais corrigida em 2026-12-24, ver `done.md`):**
   mistura em luz linear não existe no DRAW. A máscara de transparência foi conferida contra o Krita 6
   em 2026-12-24 (0 de diferença).
-- [ ] **F12**: atalhos fixos do canvas fora do registry. A tecla da Mão já se escolhe em Preferências →
-  Caneta e teclas; os outros continuam fixos.
 - [ ] **Ctrl+T e Mover** (achados na análise da F39 em 2026-12-12; os três primeiros foram
   corrigidos, ver `done.md`). Sobra:
   - no Ctrl+T a tinta molhada do trecho seca (o plano de umidade guarda relógio, não cor); não há

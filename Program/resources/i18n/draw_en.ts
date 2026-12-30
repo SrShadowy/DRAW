@@ -3637,6 +3637,10 @@ Alt+click: view the mask only</translation>
         <translation>Show Guides and Margins</translation>
     </message>
     <message>
+        <source>Mostrar Medidor de Desempenho</source>
+        <translation>Show Performance Meter</translation>
+    </message>
+    <message>
         <source>Usar Cor da Camada</source>
         <translation>Use Layer Color</translation>
     </message>
@@ -5549,8 +5553,8 @@ Undo/Redo history: %3 / %4 MB</translation>
         <translation>Net: %1 ms · %2 %3</translation>
     </message>
     <message>
-        <source>[F9] Fechar HUD de Perf</source>
-        <translation>[F9] Close Perf HUD</translation>
+        <source>[%1] Fechar HUD de Perf</source>
+        <translation>[%1] Close Perf HUD</translation>
     </message>
     <message>
         <source>Inverter Seleção</source>

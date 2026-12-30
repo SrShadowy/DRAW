@@ -2,11 +2,14 @@
 
 #include <QObject>
 #include <QKeyEvent>
+#include <cstdint>
 
 class QAction;
 class StartMain;
 
 namespace Draw {
+
+enum class ShortcutAction : uint16_t;
 
 // Gerenciador centralizado e unificado de atalhos e despacho de teclas
 class KeymapManager : public QObject {
@@ -29,6 +32,7 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    bool TriggerAction(ShortcutAction action);
     StartMain* window_ = nullptr;
     bool HandleKeyPress(QKeyEvent* event);
 };

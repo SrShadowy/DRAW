@@ -53,7 +53,7 @@ bool CanvasShapeHandler::HandlePointer(CanvasWidget& w, const CanvasPointerEvent
     }
     if (ev.action == Action::Press) {
         const Layer* layer = w.canvas_ ? w.canvas_->ActiveLayer() : nullptr;
-        if (!layer || !layer->TakesPaint() || layer->IsLinework() || !w.CoopCanEditActive()) {
+        if (!layer || !layer->TakesPaint() || !w.CoopCanEditActive()) {
             return true;
         }
         state.dragging = true;

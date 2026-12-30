@@ -179,7 +179,8 @@ using TileList = std::vector<std::pair<uint64_t, TilePtr>>;
         const MovedLayer& moved = layers[i];
         if (const auto& log = parts[i].linework_change) {
             const Layer* layer = canvas.FindLayerById(moved.id);
-            if (parts[i].layer_id != moved.id || !layer || !layer->Linework() || !log->LeadsTo(*layer->Linework())) {
+            if (parts[i].layer_id != moved.id || !layer || !layer->Linework() || !log->LeadsTo(*layer->Linework()) ||
+                !GridIsStill(moved.orig_mask_grid, parts[i].new_mask_tiles)) {
                 return false;
             }
             continue;

@@ -298,7 +298,8 @@ bool CanvasAutoShapeHandler::TryApply(CanvasWidget& w, double release_ms, const 
         return false;
     }
 
-    OldTiles shape_old = RestoreFreehand(layer->Grid(), freehand_old);
+    const bool on_mask = w.brush_engine_.PaintsMask();   // F25: a forma sai onde o traço saiu
+    OldTiles shape_old = RestoreFreehand(on_mask ? layer->MaskGrid() : layer->Grid(), freehand_old);
     w.MarkTilesDirty(TileCoords(freehand_old));   // o traço à mão some já na primeira repintura
     w.update();
     DrawShapeStroke(w, w.brush_engine_, *w.canvas_, shape, MedianPressure(points, tail.begin + 1),
@@ -310,7 +311,11 @@ bool CanvasAutoShapeHandler::TryApply(CanvasWidget& w, double release_ms, const 
     w.brush_engine_.ClearStrokeOldTiles();
 
     DocumentTransaction tx = w.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Forma Automática"));
-    tx.AdoptOldTiles(layer->Id(), shape_old);
+    if (on_mask) {
+        tx.AdoptOldMaskTiles(layer->Id(), shape_old);
+    } else {
+        tx.AdoptOldTiles(layer->Id(), shape_old);
+    }
     tx.Commit();
     w.CoopSubmitTransaction(tx);
 

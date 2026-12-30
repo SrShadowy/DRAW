@@ -286,7 +286,7 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
         // fica fora da fila, senão o próximo Ctrl+Z seria gasto num pedido que ele recusa.
         // Traço numa máscara que saiu no meio dele também (o Host o descartou).
         const bool discarded = kind == CommitKind::Stroke && mask_state == MaskState::None;
-        const bool host_can_undo = !(layer && layer->IsLinework()) && !discarded;
+        const bool host_can_undo = !(layer && layer->IsLinework() && !IsMaskPlane(plane)) && !discarded;
         if (host_can_undo &&
             (kind == CommitKind::Stroke || kind == CommitKind::Delta || kind == CommitKind::Redo)) {
             own_undo_.Add(commit.header.client_ref, commit.header.seq);

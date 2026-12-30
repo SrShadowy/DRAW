@@ -225,7 +225,7 @@ como **uma** atualização atômica.
   que as versões dos tiles ainda batam (CAS). O UNDO guarda o tile retirado para o REDO poder
   devolvê-lo; um commit novo nos mesmos tiles descarta os REDOs pendentes.
 
-### 6g. Máscara de camada (F25, protocolo 11; de pasta, protocolo 14)
+### 6g. Máscara de camada (F25, protocolo 11; de pasta, protocolo 14; de Linework, protocolo 16)
 
 A máscara é um segundo **plano** da camada (`net/coop_plane.hpp`). O campo `layer_id` de traço,
 `COMMIT`/`COMMIT_TILE`, `DELTA_SUBMIT`, `TILE_VERSIONS`, `LAYER_CHECKSUM` e `RESYNC_REQUEST` endereça

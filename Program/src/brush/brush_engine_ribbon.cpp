@@ -128,8 +128,7 @@ void BrushEngine::ResetRibbon() noexcept {
 void BrushEngine::RibbonStep(Canvas& canvas, const StrokePoint& dab) {
     stroke_dab_count_++;
     Layer* layer = ResolveTargetLayer(canvas);
-    if (!layer || !layer->IsVisible() || (layer->Type() == LayerType::Folder && !paints_mask_) || layer->IsLocked() ||
-        layer->IsLinework()) {
+    if (!layer || !layer->IsVisible() || (layer->Type() != LayerType::Raster && !paints_mask_) || layer->IsLocked()) {
         return;
     }
     const double width = std::max(kMinWidthPx, PressureDiameter(params_, dab.pressure));

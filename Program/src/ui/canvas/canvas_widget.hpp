@@ -277,7 +277,6 @@ signals:
     void colorPreviewed(Color32 color);
     void canvasCropped();
     void historyChanged();
-    void groupShortcutRequested();
     void brushParamsChanged(const BrushParams& params);
     // F48: botão lateral da caneta configurado como atalho (id estável do registro).
     void penShortcutRequested(const QString& action_key);

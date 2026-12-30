@@ -22,7 +22,7 @@ bool CanvasWidget::CoopCanEditActive() const {
         return true;
     }
     const Layer* active = canvas_ ? canvas_->ActiveLayer() : nullptr;
-    if (!active || !active->TakesPaint() || active->IsLinework()) {
+    if (!active || !active->TakesPaint()) {
         return !CoopBlocksEdit(UiText::tr("Esta ferramenta na camada atual"));
     }
     return !coop_hooks_.allow_stroke || coop_hooks_.allow_stroke(active->Id());

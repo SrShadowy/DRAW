@@ -60,24 +60,35 @@ bool EraseCoverage(Color32& dst, uint32_t coverage) noexcept {
     return true;
 }
 
+// F25: branco revela e cinza esconde pela metade também em cima do que já estava escondido.
+void MoveMaskValue(Color32& dst, uint8_t hide_target, uint32_t coverage) noexcept {
+    const uint8_t hide = LerpChannel(dst.a, hide_target, coverage);
+    dst = hide == 0 ? Color32::Transparent() : Color32(0, 0, 0, hide);
+}
+
 // Escrita da região. Guarda o tile original antes da primeira escrita nele (desfazer) e só cria tile
 // quando há o que escrever.
 class FillWriter {
 public:
-    FillWriter(SparseGrid& grid, Color32 fill, bool lock_alpha,
+    FillWriter(SparseGrid& grid, Color32 fill, FillRule rule,
                std::unordered_map<uint64_t, TilePtr>* out_old_tiles)
-        : grid_(grid), fill_(fill), lock_alpha_(lock_alpha), out_old_tiles_(out_old_tiles) {}
+        : grid_(grid), fill_(fill), rule_(rule), out_old_tiles_(out_old_tiles) {}
 
     // Cobertura cheia sem bloqueio escreve sempre, como o balde fazia antes das opções; os demais
     // casos só quando o pixel muda.
     bool Write(int32_t x, int32_t y, uint32_t coverage) {
-        if (!lock_alpha_ && coverage == kFullCoverage) {
+        if (rule_ != FillRule::KeepAlpha && coverage == kFullCoverage) {
             Store(x, y, fill_);
             return true;
         }
         const Color32 before = Read(x, y);
         Color32 after = before;
-        if (!ComposeFill(after, fill_, coverage, lock_alpha_) || after == before) {
+        if (rule_ == FillRule::MaskValue) {
+            MoveMaskValue(after, fill_.a, coverage);
+        } else if (!ComposeFill(after, fill_, coverage, rule_ == FillRule::KeepAlpha)) {
+            return false;
+        }
+        if (after == before) {
             return false;
         }
         Store(x, y, after);
@@ -86,7 +97,7 @@ public:
 
     // F63: como Write, mas a cor transparente com cobertura parcial apaga em proporção.
     bool WriteCoverage(int32_t x, int32_t y, uint32_t coverage) {
-        if (fill_.a != 0 || lock_alpha_ || coverage == kFullCoverage) {
+        if (fill_.a != 0 || rule_ != FillRule::Paint || coverage == kFullCoverage) {
             return Write(x, y, coverage);
         }
         const Color32 before = Read(x, y);
@@ -141,7 +152,7 @@ private:
 
     SparseGrid& grid_;
     Color32 fill_;
-    bool lock_alpha_;
+    FillRule rule_;
     std::unordered_map<uint64_t, TilePtr>* out_old_tiles_;
     Tile* tile_ = nullptr;
     int32_t last_tx_ = -999999;
@@ -151,17 +162,17 @@ private:
 } // namespace
 
 RectI WriteBucketRegion(SparseGrid& grid, const Selection& sel, const FillMask& region, Color32 fill,
-                        bool antialias, bool lock_alpha, bool grew,
+                        bool antialias, FillRule rule, bool grew,
                         std::unordered_map<uint64_t, TilePtr>* out_old_tiles) {
     RectI dirty;
     if (region.IsEmpty()) {
         return dirty;
     }
     RectI area = region.SetBounds();
-    FillWriter writer(grid, fill, lock_alpha, out_old_tiles);
+    FillWriter writer(grid, fill, rule, out_old_tiles);
     // Caminho comum (o de antes das opções): cobertura cheia, trecho a trecho. Só a região que cresceu
     // pode sair da seleção; a detectada já respeita a seleção.
-    if (!antialias && !lock_alpha && (!grew || !sel.HasSelection())) {
+    if (!antialias && rule != FillRule::KeepAlpha && (!grew || !sel.HasSelection())) {
         for (int32_t y = area.y0; y < area.y1; ++y) {
             int32_t run_x0 = 0;
             int32_t run_x1 = 0;
@@ -198,15 +209,15 @@ RectI WriteBucketRegion(SparseGrid& grid, const Selection& sel, const FillMask& 
 }
 
 RectI WriteBucketCoverage(SparseGrid& grid, const Selection& sel, const RectI& area,
-                          const CoverageRowFn& coverage_row, Color32 fill, bool lock_alpha,
+                          const CoverageRowFn& coverage_row, Color32 fill, FillRule rule,
                           std::unordered_map<uint64_t, TilePtr>* out_old_tiles) {
     RectI dirty;
     if (area.IsEmpty()) {
         return dirty;
     }
-    FillWriter writer(grid, fill, lock_alpha, out_old_tiles);
+    FillWriter writer(grid, fill, rule, out_old_tiles);
     // Trechos inteiros sem seleção nem bloqueio vão direto na linha do tile, como o balde.
-    const bool spans = !lock_alpha && !sel.HasSelection();
+    const bool spans = rule != FillRule::KeepAlpha && !sel.HasSelection();
     std::vector<uint8_t> row;
     for (int32_t y = area.y0; y < area.y1; ++y) {
         coverage_row(y, row);

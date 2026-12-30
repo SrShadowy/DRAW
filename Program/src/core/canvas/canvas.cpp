@@ -66,6 +66,7 @@ Status Canvas::Crop(const RectI& crop_rect) noexcept {
     }
 
     for (auto& layer : layers_) {
+        CropLayerMask(*layer, crop_rect.x0, crop_rect.y0, new_w, new_h);
         if (LineworkModel* model = layer->Linework()) {
             // O grid e DERIVADO do modelo: copiar pixels para depois joga-los fora seria desperdicio.
             // Os nos precisam viajar com o recorte, senao a proxima edicao vetorial faria o traco

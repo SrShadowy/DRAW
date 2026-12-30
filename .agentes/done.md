@@ -165,7 +165,17 @@ aparece no painel, mas não age); a seleção só se atualiza ao soltar.
 - Até 3 combinações por ação; conflito é recusado com o nome da ação ocupante. Cada ação tem id textual
   estável (é ele que vai para o disco). TAB e Espaço são reservados.
 - `QKeySequenceEdit` emite sequência vazia no início da captura: não trate como "limpar".
-- Seguem fixos, fora do registry: atalhos Ctrl do canvas com foco, `[`/`]`, Del, F9/F3, Enter/Esc.
+- Seguem fixos, fora do registry: Enter/Esc (confirmar/cancelar), Espaço (pan) e Ctrl/Shift/Alt segurados.
+
+### Atalhos do canvas no registry (F12, 2026-12-30)
+O canvas não tem mais lista própria de teclas: Ctrl+Z/Y/T/G/C/V/X/A/D, Ctrl+Shift+Z/I, Ctrl++/- e Del
+vêm do `ShortcutRegistry`, e o `KeymapManager` dispara as QActions de menu (vale também com o canvas
+destacado). Teclas que só existiam no canvas entraram como padrão: `Ctrl+0` (segunda de ViewReset),
+`Ctrl+=`/`Ctrl+_` (zoom), `Backspace`/`Alt+Backspace` (apagar/preencher) e `F3`/`F9` em
+`ViewPerfMonitor` (ação nova). Com Shift segurado, `+`/`-`/`=`/`_` casam pelo símbolo. Testes
+`ShortcutsUi` [9] e [10], `ShortcutRegistry` [1] e [7b]. O rodapé do HUD mostra a tecla atual. Ao abrir as
+preferências gravadas, a tecla que a pessoa escolheu ganha do padrão de fábrica de outra ação: sem
+isso, quem usava F3, F9, Backspace, `Ctrl+0` ou `Ctrl+=` em outra coisa a perderia ao atualizar.
 
 ### F15 — Roda do mouse não altera o pincel
 - Slider sem foco ignora a roda (`SliderWheelGuard`): rolar o painel zerava a densidade em silêncio.
@@ -752,6 +762,22 @@ ROADMAP, com as decisões e os limites.
   devolve `false` em `LayerMaskOps` (não há passo a mandar).
 - Testes: `CoopMask` (rede, anfitrião e dois convidados), `CoopLiquify` [máscara], `CoopE2EUi` [6f]
   (duas janelas) e `LiquifyUi` [8].
+
+### Linework, forma automática e balde suave (2026-12-30)
+
+- **Máscara em camada de Linework:** `Layer::TakesPaint()` virou a pergunta única de quem pinta
+  (camada comum, ou a máscara quando é o alvo). Com a máscara como alvo a paleta mostra as ferramentas
+  comuns; nos traços, as de vetor. Mover e Ctrl+T levam a máscara no mesmo passo de desfazer. "Aplicar"
+  não existe (os pixels saem dos traços). Na sala, qualquer camada tem plano de máscara
+  (`HoldsTiles`), com desfazer. O `.draw` não mudou: o registro da camada já levava a máscara.
+- **Forma automática na máscara:** a forma sai onde o traço saiu (`AdoptOldMaskTiles`).
+- **Balde de borda suave na máscara:** `FillRule::MaskValue` leva o valor que já está lá até o da cor,
+  conforme a cobertura. Antes a tinta entrava por cima: branco não revelava na borda, e cinza sobre
+  área escondida deixava um contorno de 1 px.
+- **Corrigido junto:** recortar a folha deixava a máscara no lugar antigo, em qualquer camada
+  (`CropLayerMask`, usada também pelo redimensionar).
+- Testes: `LayerMask` [7] e [8], `LayerMaskUi` [14] e [15], `AutoShapeUi` [6] e o ciclo do `CoopMask`
+  com Linework.
 
 ## F28–F30 — Conforto
 

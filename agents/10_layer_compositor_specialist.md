@@ -37,7 +37,7 @@
   estavam; Achatar as descarta e sobra uma camada só. Um passo de desfazer devolve tudo. Numa sala
   do Draw Coop o anfitrião faz a operação para todos, se quem pediu pode editar todas as camadas
   que sairiam (a camada nova é dela); fora isso, recusa. Na sala não entra no desfazer.
-- **Máscara de camada** (camada raster e pasta): esconde partes da camada sem apagar os pixels. A
+- **Máscara de camada** (camada raster, Linework e pasta): esconde partes da camada sem apagar os pixels. A
   máscara guarda quanto esconde; camada sem nada pintado na máscara aparece inteira.
   - Pelo menu de contexto da camada, em "Máscara de Camada": criar mostrando tudo, escondendo tudo
     ou da seleção (esconde o que está fora dela); desativar e ativar; inverter; esconder ou mostrar
@@ -48,7 +48,7 @@
     ativa (X vermelho); Alt+clique mostra só a máscara.
   - Na máscara vale o valor da cor: **preto esconde, branco revela, cinza deixa meio à mostra**; a
     borracha revela. Balde, degradê, preencher e limpar seleção seguem a mesma regra, e a região do
-    balde continua saindo do desenho.
+    balde continua saindo do desenho. A forma automática também vale na máscara.
   - Com a máscara como alvo de pintura, a roda de cores vira um seletor de tons de cinza: só o
     valor importa (topo branco, base preto), também nos atalhos de cor. Ao voltar para os pixels, as
     cores de antes voltam: o tom escolhido na máscara fica nela.
@@ -62,10 +62,11 @@
   - O Ctrl+T leva a máscara junto, e a prévia já esconde o que ela esconde.
   - A máscara de uma **pasta** esconde tudo o que está dentro. Numa pasta isolada ou com contorno, a borda segue o
     que sobrou à mostra. Mover ou transformar a pasta leva a máscara dela; pasta não tem "unir".
+  - Numa camada **Linework**, com a máscara como alvo aparecem as ferramentas comuns de pintura; nos traços,
+    as de vetor. Editar os traços não mexe na máscara, e também não há "unir".
   - Numa sala do Draw Coop vale tudo isso, para quem pode editar a camada, e todos veem o resultado.
     Pintar na camada ou na máscara, o vermelho e "só a máscara" são de cada um. Excluir ou unir a
     máscara que outro acabou de pintar é recusado. Todos precisam da mesma versão.
-  - Ainda não: máscara em Linework.
 - **Modos de mesclagem** (`BlendMode` em `core/layers/layer.hpp`): Normal, Multiplicar, Tela, Sobrepor,
   Luminosidade (adição), Sombra, Cor, Limiar 1 bit, Escurecer, Clarear, Subexposição de cor,
   Superexposição de cor, Luz direta, Luz suave, Diferença, Luz linear, Matiz, Saturação, Luminância (só o

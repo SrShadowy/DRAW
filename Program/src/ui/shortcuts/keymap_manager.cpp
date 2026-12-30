@@ -77,6 +77,13 @@ std::optional<ShortcutAction> FindShortcutAction(const ShortcutRegistry& registr
     if (single_key && combo_mods != Qt::NoModifier) {
         return registry.Find(QKeySequence(QKeyCombination(qt_key)));
     }
+    // + e _ sao digitados com Shift em teclados comuns (Ctrl+Shift+= chega como Ctrl+'+'); o mesmo
+    // vale para = e -. A combinacao exata (Ctrl+Shift+Z) veio antes, entao sobra o simbolo.
+    const bool shifted_symbol = qt_key == Qt::Key_Plus || qt_key == Qt::Key_Equal ||
+                                qt_key == Qt::Key_Minus || qt_key == Qt::Key_Underscore;
+    if (shifted_symbol && (combo_mods & Qt::ShiftModifier)) {
+        return registry.Find(QKeySequence(QKeyCombination(combo_mods & ~Qt::ShiftModifier, qt_key)));
+    }
     return std::nullopt;
 }
 
@@ -211,6 +218,15 @@ bool DispatchShortcutAction(StartMain* window, ShortcutAction action) {
                 CanvasSymmetryHandler::Toggle(*canvas);
             }
             return true;
+        case ShortcutAction::ViewPerfMonitor:
+            if (auto* canvas = window->GetCanvasWidget()) {
+                const auto keys = window->Shortcuts().ActiveSequences(action);
+                canvas->PerfMonitor().SetCloseKey(
+                    keys.isEmpty() ? QString() : keys.front().toString(QKeySequence::NativeText));
+                canvas->PerfMonitor().ToggleOverlay();
+                canvas->update();
+            }
+            return true;
         case ShortcutAction::FileNew:
             window->OnNewFile();
             return true;
@@ -235,6 +251,21 @@ bool DispatchShortcutAction(StartMain* window, ShortcutAction action) {
 }
 
 } // namespace
+
+// Acoes de menu (Desfazer, Copiar, Zoom, Camadas...) sao disparadas pela QAction ligada ao
+// registry: a janela flutuante nao herda o atalho de janela da StartMain, mas o KeymapManager
+// ouve o aplicativo inteiro.
+bool KeymapManager::TriggerAction(ShortcutAction action) {
+    if (DispatchShortcutAction(window_, action)) {
+        return true;
+    }
+    QAction* qaction = window_->shortcut_binder_.Find(action);
+    if (!qaction || !qaction->isEnabled()) {
+        return false;
+    }
+    qaction->trigger();
+    return true;
+}
 
 KeymapManager::KeymapManager(StartMain* window, QObject* parent)
     : QObject(parent), window_(window) {
@@ -293,15 +324,7 @@ bool KeymapManager::Trigger(const QString& action_key) {
     if (!action || !window_) {
         return false;
     }
-    if (DispatchShortcutAction(window_, *action)) {
-        return true;
-    }
-    QAction* qaction = window_->shortcut_binder_.Find(*action);
-    if (!qaction || !qaction->isEnabled()) {
-        return false;
-    }
-    qaction->trigger();
-    return true;
+    return TriggerAction(*action);
 }
 
 bool KeymapManager::KeyLeavesDocumentAlone(const QWidget& canvas, const QKeyEvent& event) {
@@ -337,11 +360,12 @@ bool KeymapManager::HandleKeyPress(QKeyEvent* event) {
     }
 
     // F12: ferramentas, pintura e o fallback de documento vem do ShortcutRegistry (3 por acao).
+    // As acoes de menu tambem passam por aqui para valer com o canvas flutuante em foco.
     const auto action = FindShortcutAction(window_->Shortcuts(), mods, key);
     if (!action) {
         return false;
     }
-    return DispatchShortcutAction(window_, *action);
+    return TriggerAction(*action);
 }
 
 } // namespace Draw

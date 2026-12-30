@@ -27,14 +27,9 @@
 - [ ] Várias réguas ao mesmo tempo (F41g)
 - [ ] Gravação de replay com simetria (F41e, F41f)
 
-**Máscara (F25)**
-- [ ] Máscara em Linework
-- [ ] Forma automática e balde de borda suave pintando na máscara
-
 **Outros**
 - [ ] Reamostrador próprio no Ctrl+T, sem depender do Qt (F58, M)
 - [ ] Traço que não atravessa as linhas (F65): pronto em todos os pincéis, também na placa de vídeo; falta o que o uso pedir
-- [ ] Atalhos do canvas que ainda são fixos (F12; a tecla da Mão já se escolhe em Preferências → Caneta e teclas)
 - [ ] Extras dos favoritos: ícone desenhado à mão e atalhos "Favorito 1..N" (F34)
 - [ ] PSD: abrir PSB, gravar 16 bits e efeitos (F24)
 - [ ] `.sai2`: gravar a máscara (F25)

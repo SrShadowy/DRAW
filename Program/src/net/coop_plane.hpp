@@ -30,10 +30,9 @@ inline constexpr int32_t kMaskPlaneFlag = 1 << 30;   // id de camada nunca chega
 [[nodiscard]] inline const Layer* FindPlaneLayer(const Canvas& canvas, int32_t plane) {
     return canvas.FindLayerById(LayerOfPlane(plane));
 }
-// O plano existe para pintar: os pixels de uma camada raster, ou a máscara dela ou de uma pasta.
+// O plano existe para pintar: os pixels de uma camada raster, ou a máscara de qualquer camada.
 [[nodiscard]] inline bool HoldsTiles(const Layer& layer, int32_t plane) noexcept {
-    const bool masked_folder = IsMaskPlane(plane) && layer.Type() == LayerType::Folder;
-    return masked_folder || (layer.Type() == LayerType::Raster && !layer.IsLinework());
+    return IsMaskPlane(plane) || layer.Type() == LayerType::Raster;
 }
 [[nodiscard]] inline SparseGrid& PlaneGrid(Layer& layer, int32_t plane) noexcept {
     return IsMaskPlane(plane) ? layer.MaskGrid() : layer.Grid();

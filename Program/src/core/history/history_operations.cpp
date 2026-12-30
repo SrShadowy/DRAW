@@ -295,6 +295,9 @@ void ExecuteHistoryTransition(Canvas& canvas, const HistoryItem& item, bool is_u
         }
         case HistoryType::LineworkChange: {
             ExecuteLineworkTransition(canvas, item, is_undo);
+            if (!item.old_mask_tiles.empty()) {   // mover leva a máscara junto (F25)
+                ApplyMaskSnapshot(canvas, item, is_undo);
+            }
             break;
         }
         case HistoryType::SelectionChange: {

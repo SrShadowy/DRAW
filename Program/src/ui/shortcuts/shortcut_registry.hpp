@@ -55,7 +55,9 @@ public:
     void ResetToDefaults(ShortcutAction action);
 
     // Persistencia: so as acoes diferentes do padrao. Apply parte dos padroes; registro com acao
-    // desconhecida, texto invalido ou conflito e ignorado slot a slot (fica o padrao).
+    // desconhecida, texto invalido ou conflito entre duas personalizadas e ignorado slot a slot (fica
+    // o padrao). Contra um padrao de fabrica a escolha da pessoa ganha: uma versao nova pode ter
+    // dado a outra acao a tecla que ela ja usava.
     [[nodiscard]] std::vector<ShortcutOverrideRecord> ToOverrides() const;
     void ApplyOverrides(const std::vector<ShortcutOverrideRecord>& records);
 

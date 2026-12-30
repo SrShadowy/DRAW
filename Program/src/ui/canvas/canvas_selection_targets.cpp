@@ -50,10 +50,12 @@ std::vector<std::pair<int, SparseGrid>> CanvasSelectionHandler::CoopGridsBefore(
         return grids;
     }
     const auto add = [&grids](const Layer* layer) {
-        if (!layer || layer->IsLinework()) {   // Linework vai pelos traços (CoopSubmitLineworkOfLastStep)
+        if (!layer) {
             return;
         }
-        grids.emplace_back(layer->Id(), layer->Grid());
+        if (!layer->IsLinework()) {   // os traços do Linework vão por CoopSubmitLineworkOfLastStep
+            grids.emplace_back(layer->Id(), layer->Grid());
+        }
         if (layer->HasMask()) {
             grids.emplace_back(Coop::MaskPlaneOf(layer->Id()), layer->MaskGrid());
         }

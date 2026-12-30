@@ -298,7 +298,7 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
         return;
     }
     Layer* active = w.canvas_->ActiveLayer();
-    if (active && !active->TakesPaint()) {
+    if (active && active->Type() == LayerType::Folder && !active->TakesPaint()) {
         for (size_t i = 0; i < w.canvas_->LayerCount(); ++i) {
             if (w.canvas_->GetLayer(i)->Type() == LayerType::Raster) {
                 w.canvas_->SetActiveLayerIndex(i);
@@ -345,7 +345,7 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
         }
         w.brush_engine_.BeginStroke(*w.canvas_, pt);
         CanvasSymmetryHandler::BeginStroke(w, pt);   // F41e: as cópias começam junto
-        if (!CanvasSymmetryHandler::StrokeHasCopies(w) && !w.brush_engine_.PaintsMask()) {
+        if (!CanvasSymmetryHandler::StrokeHasCopies(w)) {
             CanvasAutoShapeHandler::RecordPoint(w, pt, true);
         }
         if (w.coop_hooks_.stroke_begin) {
@@ -360,7 +360,7 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
         }
         w.brush_engine_.UpdateStroke(*w.canvas_, pt);
         CanvasSymmetryHandler::UpdateStroke(w, pt);
-        if (!CanvasSymmetryHandler::StrokeHasCopies(w) && !w.brush_engine_.PaintsMask()) {
+        if (!CanvasSymmetryHandler::StrokeHasCopies(w)) {
             CanvasAutoShapeHandler::RecordPoint(w, pt, false);
         }
         if (w.coop_stroke_layer_id_ >= 0 && w.coop_hooks_.stroke_point) {

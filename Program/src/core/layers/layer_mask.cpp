@@ -190,7 +190,7 @@ bool SwitchActive(Canvas& canvas, HistoryManager& history, int layer_id, bool ac
 } // namespace
 
 bool LayerMaskOps::Accepts(const Layer* layer) noexcept {
-    return layer && !layer->IsLinework() && !layer->IsLocked();
+    return layer && !layer->IsLocked();
 }
 
 bool LayerMaskOps::Add(Canvas& canvas, HistoryManager& history, int layer_id) {
@@ -310,7 +310,8 @@ bool LayerMaskOps::Remove(Canvas& canvas, HistoryManager& history, int layer_id)
 
 bool LayerMaskOps::Apply(Canvas& canvas, HistoryManager& history, int layer_id) {
     Layer* layer = canvas.FindLayerById(layer_id);
-    if (!Accepts(layer) || !layer->HasMask() || layer->Type() == LayerType::Folder) {
+    // Só camada comum guarda pixels próprios: os do Linework seriam refeitos no próximo traço.
+    if (!Accepts(layer) || !layer->HasMask() || layer->Type() != LayerType::Raster) {
         return false;
     }
     HistoryItem item = MaskItem(*layer, DRAW_UI_TEXT("Draw::UiText", "Aplicar Máscara"), true, false);

@@ -6,6 +6,7 @@
 #include <deque>
 #include <utility>
 #include <QRect>
+#include <QString>
 #include <QTimer>
 
 class QPainter;
@@ -31,6 +32,8 @@ public:
 
     [[nodiscard]] bool IsOverlayVisible() const noexcept { return is_overlay_visible_; }
     void ToggleOverlay() noexcept;
+    // Tecla que o rodapé mostra para fechar (vem dos atalhos editáveis); vazia, a linha não aparece.
+    void SetCloseKey(const QString& key) { close_key_ = key; }
     void SetOverlayVisible(bool visible) noexcept;
 
     void RecordDabTime(double ms) noexcept;
@@ -81,6 +84,7 @@ public:
                      const Canvas* canvas, const Renderer* renderer);
 
 private:
+    QString close_key_;
     void OnTimerTick();
     static Clock::time_point SystemNow() noexcept { return Clock::now(); }
 

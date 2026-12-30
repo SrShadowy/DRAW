@@ -28,7 +28,8 @@ Layer* LineworkOps::EditableLayer(CanvasWidget& w) {
         return nullptr;
     }
     Layer* layer = w.canvas_->ActiveLayer();
-    const bool editable = layer && layer->IsLinework() && layer->IsVisible() && !layer->IsLocked();
+    const bool editable = layer && layer->IsLinework() && layer->IsVisible() && !layer->IsLocked() &&
+                          !layer->PaintsOnMask();
     return editable ? layer : nullptr;
 }
 

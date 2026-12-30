@@ -28,7 +28,6 @@ public:
     static void SetBrushSizeAndDensity(CanvasWidget& w, double size, double density);
 
 private:
-    static bool HandleCtrlKeyShortcut(CanvasWidget& w, Qt::KeyboardModifiers mods, int key);
     static bool NudgeSelection(CanvasWidget& w, int dx, int dy);
     static void ApplyBrushParams(CanvasWidget& w, const BrushParams& params);
     static bool HandleConfirmOrCancelKey(CanvasWidget& w, int key);

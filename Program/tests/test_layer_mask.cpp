@@ -1,11 +1,13 @@
 // F25 — máscara de camada no núcleo, sem tela: o compositor lê a máscara como "quanto esconde";
 // criar, criar pela seleção, excluir e aplicar são um passo de desfazer cada; o motor de pincel
 // pinta na máscara sem tocar os pixels; a transação do traço devolve a máscara no desfazer; mesclar
-// abaixo leva em conta as máscaras das duas camadas; desativar e inverter.
+// abaixo leva em conta as máscaras das duas camadas; desativar e inverter; máscara no Linework; e o
+// recorte da folha leva a máscara.
 #include "../src/brush/brush_engine.hpp"
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/core/history/document_transaction.hpp"
 #include "../src/core/layers/layer_mask.hpp"
+#include "../src/core/linework/linework_model.hpp"
 #include "../src/io/draw_io.hpp"
 #include "../src/render/renderer.hpp"
 #include "canvas_pixel_hash.hpp"
@@ -147,8 +149,6 @@ void TestOperationsAreUndoable() {
     // Camada bloqueada não aceita.
     layer->SetLocked(true);
     assert(!LayerMaskOps::Add(canvas, history, id));
-    // Linework não tem máscara (pasta tem, ver test_folder_mask.cpp).
-    assert(!LayerMaskOps::Add(canvas, history, canvas.AddLayer("Linhas", LayerType::VectorLinework)->Id()));
 }
 
 void Stroke(BrushEngine& engine, Canvas& canvas, double y) {
@@ -354,6 +354,118 @@ void TestEditMask() {
 
 } // namespace
 
+// Traço reto horizontal em `y`, de x = 20 a 200.
+LineworkStroke StraightLine(double y) {
+    constexpr float kWeight = 12.0f;
+    LineworkStroke stroke;
+    stroke.interpolation = LineworkInterpolation::Linear;
+    for (double x : {20.0, 200.0}) {
+        ControlNode node;
+        node.position = Vec2(x, y);
+        node.pressure = 1.0f;
+        node.weight = kWeight;
+        node.color = kPaint;
+        stroke.nodes.push_back(node);
+    }
+    return stroke;
+}
+
+LineworkStrokeId AddLine(Canvas& canvas, HistoryManager& history, int id, double y) {
+    DocumentTransaction tx(canvas, history, "Linha");
+    const LineworkStrokeId stroke = tx.AddLineworkStroke(id, StraightLine(y));
+    tx.Commit();
+    assert(stroke != kInvalidStrokeId);
+    return stroke;
+}
+
+// Teste 7 — Linework: o pincel esconde a linha sem tocar nela; editar os traços não mexe na máscara;
+// fora da máscara o pincel segue recusado; unir não existe; arquivo e mesclar levam a máscara.
+void TestLineworkMask() {
+    std::cout << "[7] mascara numa camada de Linework..." << std::endl;
+    constexpr double kLineY = 60;
+    Canvas canvas(kSide, kSide, 300.0);
+    HistoryManager history;
+    Layer* layer = canvas.AddLayer("Linhas", LayerType::VectorLinework).get();
+    const int id = layer->Id();
+    AddLine(canvas, history, id, kLineY);
+    assert(ShownAlpha(canvas, 70, 60) == 255);
+
+    assert(!layer->TakesPaint());
+    assert(LayerMaskOps::Add(canvas, history, id));
+    layer->SetMaskPaintTarget(true);
+    assert(layer->TakesPaint());
+    canvas.SetActiveLayerIndex(static_cast<size_t>(canvas.FindLayerIndexById(id)));
+
+    BrushEngine engine;
+    BrushParams pen;
+    pen.size = 24.0;
+    pen.hardness = 1.0;
+    pen.stabilizer = StabilizerLevel::Off;
+    engine.SetParams(pen);
+    engine.SetStabilizerLevel(0);
+    engine.SetActiveColor(Color32(0, 0, 0, 255));
+    const uint64_t pixels = TestHash::HashCanvasPixels(canvas);
+    const uint64_t empty_mask = MaskHash(*layer);
+    Stroke(engine, canvas, kLineY);   // alvo nos pixels: os do Linework não aceitam tinta
+    assert(TestHash::HashCanvasPixels(canvas) == pixels && MaskHash(*layer) == empty_mask);
+    engine.SetPaintsMask(true);
+    Stroke(engine, canvas, kLineY);
+    assert(TestHash::HashCanvasPixels(canvas) == pixels);
+    assert(ShownAlpha(canvas, 70, 60) == 0 && ShownAlpha(canvas, 180, 60) == 255);
+
+    // Um traço novo por cima: a linha é refeita e a máscara continua escondendo o mesmo lugar.
+    const uint64_t mask = MaskHash(*layer);
+    AddLine(canvas, history, id, kLineY + 4);
+    assert(MaskHash(*layer) == mask && ShownAlpha(canvas, 70, 60) == 0);
+    history.Undo(canvas);
+    assert(MaskHash(*layer) == mask && TestHash::HashCanvasPixels(canvas) == pixels);
+
+    assert(!LayerMaskOps::Apply(canvas, history, id) && layer->HasMask());
+
+    std::vector<uint8_t> bytes;
+    assert(IsOk(DrawIO::SaveToBuffer(canvas, bytes)));
+    Canvas loaded(1, 1, 300.0);
+    assert(IsOk(DrawIO::LoadFromBuffer(bytes.data(), bytes.size(), loaded)));
+    const Layer* back = loaded.FindLayerById(id);
+    assert(back && back->IsLinework() && back->Linework()->Strokes().size() == 1 && MaskHash(*back) == mask);
+    assert(ShownHash(loaded) == ShownHash(canvas));
+
+    // Mesclar na camada comum de baixo: some o que a máscara escondia, e o desfazer devolve os traços.
+    const uint64_t shown = ShownHash(canvas);
+    assert(IsOk(canvas.MergeLayerDown(static_cast<size_t>(canvas.FindLayerIndexById(id)))));
+    assert(ShownHash(canvas) == shown);
+}
+
+// Teste 8 — recortar a folha leva a máscara junto com o desenho (pixels e traços); redimensionar pelo
+// centro também.
+void TestCropCarriesMask() {
+    std::cout << "[8] recortar e redimensionar levam a mascara..." << std::endl;
+    constexpr int kCut = 40;
+    for (const bool linework : {false, true}) {
+        Canvas canvas(kSide, kSide, 300.0);
+        HistoryManager history;
+        Layer* layer = canvas.GetLayer(0);
+        if (linework) {
+            layer = canvas.AddLayer("Linhas", LayerType::VectorLinework).get();
+            AddLine(canvas, history, layer->Id(), 100);
+        } else {
+            FillRect(layer->Grid(), 20, 90, 200, 110, kPaint);
+        }
+        assert(LayerMaskOps::Add(canvas, history, layer->Id()));
+        FillRect(layer->MaskGrid(), 80, 80, 120, 120, Color32(0, 0, 0, 255));
+        assert(ShownAlpha(canvas, 100, 100) == 0 && ShownAlpha(canvas, 60, 100) == 255);
+
+        assert(IsOk(canvas.Crop(RectI(kCut, kCut, kSide - kCut, kSide - kCut))));
+        assert(ShownAlpha(canvas, 100 - kCut, 100 - kCut) == 0);
+        assert(ShownAlpha(canvas, 60 - kCut, 100 - kCut) == 255);
+        assert(ShownAlpha(canvas, 125 - kCut, 100 - kCut) == 255);
+
+        assert(IsOk(canvas.ResizeCanvas(kSide, kSide, CanvasAnchor::Center)));   // o mesmo tanto de volta
+        assert(ShownAlpha(canvas, 100, 100) == 0 && ShownAlpha(canvas, 60, 100) == 255);
+        assert(ShownAlpha(canvas, 125, 100) == 255);
+    }
+}
+
 int main(int, char**) {
     TestCompositorReadsHiddenAmount();
     TestOperationsAreUndoable();
@@ -361,7 +473,9 @@ int main(int, char**) {
     TestMergeDownRespectsMasks();
     TestDeactivate();
     TestEditMask();
+    TestLineworkMask();
+    TestCropCarriesMask();
 
-    std::cout << "[PASS] LayerMask: all 6 checks passed." << std::endl;
+    std::cout << "[PASS] LayerMask: all 8 checks passed." << std::endl;
     return 0;
 }

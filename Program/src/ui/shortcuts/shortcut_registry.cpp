@@ -198,12 +198,22 @@ void ShortcutRegistry::ApplyOverrides(const std::vector<ShortcutOverrideRecord>&
     for (const auto& [action, binds] : parsed) {
         binds_[static_cast<size_t>(action)] = ShortcutBinds{};
     }
+    const auto is_customized = [&parsed](ShortcutAction action) {
+        return std::any_of(parsed.begin(), parsed.end(),
+                           [action](const auto& entry) { return entry.first == action; });
+    };
     for (const auto& [action, binds] : parsed) {
         const ShortcutBinds defaults = DefaultBinds(action);
         for (size_t slot = 0; slot < kShortcutSlotsPerAction; ++slot) {
-            // Recusado (conflito com o padrao de outra acao, ou tecla reservada): o slot volta ao
-            // padrao de fabrica, se este ainda estiver livre.
-            if (!Assign(action, slot, binds[slot]).Ok()) {
+            ShortcutAssignResult result = Assign(action, slot, binds[slot]);
+            const auto located = Locate(binds[slot]);
+            if (result.status == ShortcutAssignStatus::Conflict && located && !is_customized(located->first)) {
+                Clear(located->first, located->second);   // o padrao de fabrica cede a tecla
+                result = Assign(action, slot, binds[slot]);
+            }
+            // Recusado (conflito com outra personalizada, ou tecla reservada): o slot volta ao padrao
+            // de fabrica, se este ainda estiver livre.
+            if (!result.Ok()) {
                 Assign(action, slot, defaults[slot]);
             }
         }

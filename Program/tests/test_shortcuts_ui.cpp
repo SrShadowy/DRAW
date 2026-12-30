@@ -280,7 +280,7 @@ void TestPreferencesPage() {
     page.ApplyFilter(QString());
     assert(page.IsRowVisible(ShortcutAction::ToolPen));
 
-    assert(page.TryAssign(ShortcutAction::ToolAirbrush, 0, Seq("F9")).Ok());
+    assert(page.TryAssign(ShortcutAction::ToolAirbrush, 0, Seq("F5")).Ok());
     QPushButton* reset = nullptr;
     for (QPushButton* button : page.findChildren<QPushButton*>()) {
         if (button->text().contains("padrão")) {
@@ -318,8 +318,8 @@ void TestPreferencesDialogAppliesOnOk() {
         assert(saw_page);
     };
 
-    run_dialog("F3", false);
-    assert(!window.Shortcuts().Find(Seq("F3")).has_value());
+    run_dialog("F5", false);
+    assert(!window.Shortcuts().Find(Seq("F5")).has_value());
     run_dialog("F4", true);
     const auto found = window.Shortcuts().Find(Seq("F4"));
     assert(found == ShortcutAction::ToolAirbrush);
@@ -495,7 +495,7 @@ void TestColorStepShortcuts() {
     assert(registry.Assign(ShortcutAction::ColorHueUp, 0, Seq("F6")).Ok());
     assert(registry.Assign(ShortcutAction::ColorHueDown, 0, Seq("F7")).Ok());
     assert(registry.Assign(ShortcutAction::ColorValueDown, 0, Seq("F8")).Ok());
-    assert(registry.Assign(ShortcutAction::ColorSaturationDown, 0, Seq("F9")).Ok());
+    assert(registry.Assign(ShortcutAction::ColorSaturationDown, 0, Seq("F5")).Ok());
     ApplyRegistry(window, registry);
 
     ColorWheelWidget& wheel = *window.GetColorWheelWidget();
@@ -518,7 +518,7 @@ void TestColorStepShortcuts() {
     SendKey(canvas, Qt::Key_F8);
     assert(hsv().value() < 255 && hsv().value() > 230);    // brilho −5%
     for (int i = 0; i < 30; ++i) {
-        SendKey(canvas, Qt::Key_F9);                       // saturação até o chão: não passa de 0
+        SendKey(canvas, Qt::Key_F5);                       // saturação até o chão: não passa de 0
     }
     assert(hsv().hsvSaturation() == 0);
 }
@@ -556,6 +556,91 @@ void TestStripTooltipsFollowRegistry() {
     assert(brush->toolTip().contains(QStringLiteral("[B]")));
 }
 
+// F12 — o canvas nao tem mais lista propria: as teclas que eram fixas vem do registry, com as
+// segundas teclas (Ctrl+=, Ctrl+_, Ctrl+0, Backspace, Alt+Backspace, F3/F9) iguais as de antes.
+void TestCanvasShortcutsFromRegistry() {
+    std::cout << "[9] teclas do canvas agora vem do registry (zoom, apagar, preencher, medidor)..."
+              << std::endl;
+    constexpr float kZoomProbe = 2.0f;
+    constexpr float kZoomTolerance = 1e-6f;
+    StartMain window;
+    window.SettingsStore().ResetToDefaults();
+    ShowWindow(window);
+    CanvasWidget& canvas = *window.GetCanvasWidget();
+    Canvas& doc = *canvas.GetCanvas();
+
+    SendKey(canvas, Qt::Key_A, Qt::ControlModifier);
+    assert(doc.GetSelection().HasSelection());
+    SendKey(canvas, Qt::Key_D, Qt::ControlModifier);
+    assert(!doc.GetSelection().HasSelection());
+
+    canvas.SetZoom(kZoomProbe);
+    SendKey(canvas, Qt::Key_Equal, Qt::ControlModifier);
+    assert(canvas.ViewportZoom() > kZoomProbe);
+    canvas.SetZoom(kZoomProbe);
+    SendKey(canvas, Qt::Key_Plus, Qt::ControlModifier | Qt::ShiftModifier);   // teclado comum
+    assert(canvas.ViewportZoom() > kZoomProbe);
+    canvas.SetZoom(kZoomProbe);
+    SendKey(canvas, Qt::Key_Minus, Qt::ControlModifier);
+    assert(canvas.ViewportZoom() < kZoomProbe);
+    canvas.SetZoom(kZoomProbe);
+    SendKey(canvas, Qt::Key_Underscore, Qt::ControlModifier | Qt::ShiftModifier);
+    assert(canvas.ViewportZoom() < kZoomProbe);
+    canvas.SetZoom(kZoomProbe);
+    SendKey(canvas, Qt::Key_0, Qt::ControlModifier);
+    assert(std::abs(canvas.ViewportZoom() - 1.0f) < kZoomTolerance);
+
+    constexpr int kStrokeX = 160;
+    constexpr int kStrokeY = 140;
+    window.GetToolPanelWidget()->SelectTool(ToolId::Pen);
+    DrawStroke(canvas, {Vec2(120, 120), Vec2(kStrokeX, kStrokeY), Vec2(200, 150)});
+    assert(doc.ActiveLayer()->Grid().GetPixel(kStrokeX, kStrokeY).a != 0);
+    SendKey(canvas, Qt::Key_A, Qt::ControlModifier);
+    SendKey(canvas, Qt::Key_Backspace);
+    assert(doc.ActiveLayer()->Grid().GetPixel(kStrokeX, kStrokeY).a == 0);
+    const Color32 kFill(255, 0, 0, 255);
+    window.GetBrushEngine().SetActiveColor(kFill);
+    SendKey(canvas, Qt::Key_Backspace, Qt::AltModifier);
+    assert(doc.ActiveLayer()->Grid().GetPixel(kStrokeX, kStrokeY) == kFill);
+    SendKey(canvas, Qt::Key_D, Qt::ControlModifier);
+
+    assert(!canvas.PerfMonitor().IsOverlayVisible());
+    SendKey(canvas, Qt::Key_F3);
+    assert(canvas.PerfMonitor().IsOverlayVisible());
+    SendKey(canvas, Qt::Key_F9);
+    assert(!canvas.PerfMonitor().IsOverlayVisible());
+    window.SettingsStore().ResetToDefaults();
+}
+
+// F12 — trocar a tecla do Desfazer tira o Ctrl+Z antigo do canvas e a nova tecla desfaz.
+void TestRemappedUndoOnCanvas() {
+    std::cout << "[10] trocar a tecla do Desfazer: Ctrl+Z nao faz mais nada, a nova desfaz..."
+              << std::endl;
+    StartMain window;
+    window.SettingsStore().ResetToDefaults();
+    ShowWindow(window);
+    constexpr int kStrokeX = 160;
+    constexpr int kStrokeY = 140;
+    CanvasWidget& canvas = *window.GetCanvasWidget();
+    window.GetToolPanelWidget()->SelectTool(ToolId::Pen);
+    DrawStroke(canvas, {Vec2(120, 120), Vec2(kStrokeX, kStrokeY), Vec2(200, 150)});
+    const size_t steps = canvas.History().UndoSteps();
+    assert(steps > 0);
+    assert(canvas.GetCanvas()->ActiveLayer()->Grid().GetPixel(kStrokeX, kStrokeY).a != 0);
+
+    ShortcutRegistry registry = window.Shortcuts();
+    assert(registry.Assign(ShortcutAction::EditUndo, 0, Seq("Ctrl+Alt+U")).Ok());
+    ApplyRegistry(window, registry);
+
+    SendKey(canvas, Qt::Key_Z, Qt::ControlModifier);
+    assert(canvas.History().UndoSteps() == steps);   // Ctrl+Z antigo nao desfaz mais
+    assert(canvas.GetCanvas()->ActiveLayer()->Grid().GetPixel(kStrokeX, kStrokeY).a != 0);
+    SendKey(canvas, Qt::Key_U, Qt::ControlModifier | Qt::AltModifier);
+    assert(canvas.History().UndoSteps() == steps - 1);
+    assert(canvas.GetCanvas()->ActiveLayer()->Grid().GetPixel(kStrokeX, kStrokeY).a == 0);
+    window.SettingsStore().ResetToDefaults();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -575,7 +660,9 @@ int main(int argc, char** argv) {
     TestNudgeBrushKeysAndShiftLine();
     TestColorStepShortcuts();
     TestStripTooltipsFollowRegistry();
+    TestCanvasShortcutsFromRegistry();
+    TestRemappedUndoOnCanvas();
 
-    std::cout << "[PASS] ShortcutsUi: all 8 checks passed." << std::endl;
+    std::cout << "[PASS] ShortcutsUi: all 10 checks passed." << std::endl;
     return 0;
 }

@@ -89,18 +89,17 @@ void TestCanvasPointerKeyCropAndUndoRedo() {
     assert(canvas->Width() == 256);
     assert(canvas->Height() == 256);
 
-    // [ e ] saíram do canvas para os atalhos editáveis (KeymapManager): sem a janela principal não
-    // há teclado de atalhos, então aqui vale o comando. A tecla na janela real: ShortcutsUi [6].
+    // [ e ] e as teclas Ctrl do canvas saíram para os atalhos editáveis (KeymapManager): sem a
+    // janela principal não há teclado de atalhos, então aqui valem os comandos. As teclas na
+    // janela real: ShortcutsUi [6] e [9].
     const double initial_size = engine.Params().size;
     CanvasKeyHandler::StepBrushSize(widget, true);
     assert(engine.Params().size > initial_size);
 
-    QKeyEvent key_select_all(QEvent::KeyPress, Qt::Key_A, Qt::ControlModifier);
-    QApplication::sendEvent(&widget, &key_select_all);
+    widget.SelectAll();
     assert(canvas->GetSelection().HasSelection());
 
-    QKeyEvent key_deselect(QEvent::KeyPress, Qt::Key_D, Qt::ControlModifier);
-    QApplication::sendEvent(&widget, &key_deselect);
+    widget.Deselect();
     assert(!canvas->GetSelection().HasSelection());
 
     // Selecionar tudo e desmarcar são passos do histórico, como qualquer outra mutação.

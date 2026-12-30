@@ -19,10 +19,17 @@ constexpr size_t kMinLassoPoints = 3;
 // Camada onde o balde pode escrever (visível, desbloqueada, raster), ou nullptr.
 Layer* PaintableLayer(Canvas& canvas) noexcept {
     Layer* layer = canvas.ActiveLayer();
-    if (!layer || !layer->IsVisible() || layer->IsLocked() || layer->IsLinework() || !layer->TakesPaint()) {
+    if (!layer || !layer->IsVisible() || layer->IsLocked() || !layer->TakesPaint()) {
         return nullptr;
     }
     return layer;
+}
+
+FillRule RuleOf(const WriteTarget& target) noexcept {
+    if (target.is_mask) {
+        return FillRule::MaskValue;
+    }
+    return target.lock_alpha ? FillRule::KeepAlpha : FillRule::Paint;
 }
 
 // Seleção → máscara sobre `extent`, lendo a máscara da seleção por tile (nunca pixel a pixel na tabela).
@@ -105,7 +112,7 @@ RectI BucketTool::Fill(Canvas& canvas,
 
     const FillMask region = MorphFillMask(*mask, opts.expand_px);
     const RectI dirty = WriteBucketRegion(target.grid, sel, region, target.Ink(fill_color), opts.antialias,
-                                          target.lock_alpha, opts.expand_px > 0, out_old_tiles);
+                                          RuleOf(target), opts.expand_px > 0, out_old_tiles);
     if (out_region) {
         *out_region = region;
     }
@@ -192,7 +199,7 @@ RectI BucketTool::FillLasso(Canvas& canvas, const std::vector<Vec2>& lasso, Colo
     }
     const FillMask region = MorphFillMask(paint, opts.expand_px);
     return WriteBucketRegion(target.grid, sel, region, target.Ink(fill_color), opts.antialias,
-                             target.lock_alpha, opts.expand_px > 0, out_old_tiles);
+                             RuleOf(target), opts.expand_px > 0, out_old_tiles);
 }
 
 RectI BucketTool::FillShape(Canvas& canvas, const std::vector<Vec2>& outline, Color32 fill_color,
@@ -203,11 +210,11 @@ RectI BucketTool::FillShape(Canvas& canvas, const std::vector<Vec2>& outline, Co
     }
     const WriteTarget target = WriteTarget::Of(*layer);
     const Selection& sel = canvas.GetSelection();
-    const bool lock_alpha = target.lock_alpha;
+    const FillRule rule = RuleOf(target);
     if (antialias) {
         const PolygonCoverage coverage(outline, RectI(0, 0, canvas.Width(), canvas.Height()));
         const auto row = [&coverage](int32_t y, std::vector<uint8_t>& out) { coverage.Row(y, out); };
-        return WriteBucketCoverage(target.grid, sel, coverage.Bounds(), row, target.Ink(fill_color), lock_alpha,
+        return WriteBucketCoverage(target.grid, sel, coverage.Bounds(), row, target.Ink(fill_color), rule,
                                    out_old_tiles);
     }
     Selection shape;
@@ -219,7 +226,7 @@ RectI BucketTool::FillShape(Canvas& canvas, const std::vector<Vec2>& outline, Co
     if (sel.HasSelection()) {
         region.IntersectWith(MaskFromSelection(sel, shape.Bounds()));
     }
-    return WriteBucketRegion(target.grid, sel, region, target.Ink(fill_color), /*antialias=*/false, lock_alpha,
+    return WriteBucketRegion(target.grid, sel, region, target.Ink(fill_color), /*antialias=*/false, rule,
                              /*grew=*/false, out_old_tiles);
 }
 

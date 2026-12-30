@@ -121,7 +121,7 @@ void CoopClient::EndLocalStroke(uint32_t client_ref, int32_t layer_id, const Old
     }
     std::string step_name = TakeEditName(kStrokeStepName);
     const Layer* layer = FindPlaneLayer(std::as_const(*document_), layer_id);
-    if (!layer || !layer->IsLinework()) {   // a edição de Linework não se desfaz na sala
+    if (!layer || !layer->IsLinework() || IsMaskPlane(layer_id)) {   // a edição de traços do Linework não se desfaz na sala
         replica_->TagUndoRef(client_ref, /*join_previous=*/false, {std::move(step_name), LayerOfPlane(layer_id)});
     }
     FlushStrokeBatch();   // TODOS os pontos saem antes do STROKE_END (o Host fecha o traco nele)

@@ -52,8 +52,7 @@ void BrushEngine::StampBristles(Canvas& canvas, const StrokePoint& dab) {
         bristles_.clear();   // primeiro carimbo do traço: começa com a cor ativa, carga cheia
     }
     Layer* layer = ResolveTargetLayer(canvas);
-    if (!layer || !layer->IsVisible() || (layer->Type() == LayerType::Folder && !paints_mask_) || layer->IsLocked() ||
-        layer->IsLinework()) {
+    if (!layer || !layer->IsVisible() || (layer->Type() != LayerType::Raster && !paints_mask_) || layer->IsLocked()) {
         return;
     }
     const Color32 active = BaseColor();
