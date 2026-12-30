@@ -93,7 +93,13 @@ CoopServerDialog::CoopServerDialog(const QUrl& in_use, QWidget* parent, const QS
     connect(ui_->editNewName, &QLineEdit::returnPressed, this, &CoopServerDialog::ConfirmAdd);
     connect(ui_->editNewAddress, &QLineEdit::textChanged, this, &CoopServerDialog::DescribeNewAddress);
     connect(ui_->buttonImport, &QPushButton::clicked, this, &CoopServerDialog::ChooseListFile);
-    connect(&probe_, &Coop::RoomServerProbe::Changed, this, &CoopServerDialog::ShowState);
+    connect(&probe_, &Coop::RoomServerProbe::Changed, this,
+            [this](const QUrl& url) {
+        ShowState(url);
+        if (checking_ == url) {
+            ShowCheck();
+        }
+    });
     FillRows();
 }
 
@@ -195,27 +201,82 @@ void CoopServerDialog::DescribeNewAddress() {
         note = UiText::tr("Peguei o servidor do convite: %1").arg(Coop::FormatRoomServer(typed->url));
         role = "good";
     }
-    ui_->labelAddNote->setText(note);
+    NoteAdd(note, role);
+    checking_.reset();   // mudou o endereço: a verificação de antes não vale mais
+    ui_->buttonConfirmAdd->setEnabled(true);
+    ui_->buttonUse->setEnabled(true);
+    ui_->buttonConfirmAdd->setText(UiText::tr("Adicionar"));
+}
+
+void CoopServerDialog::NoteAdd(const QString& text, const char* role) {
+    ui_->labelAddNote->setText(text);
     ThemeProject::CoopTheme::SetRole(ui_->labelAddNote, role);
 }
 
 void CoopServerDialog::ConfirmAdd() {
+    if (!ui_->buttonConfirmAdd->isEnabled()) {
+        return;   // Enter com a verificação ainda em andamento
+    }
     const auto typed = ReadTyped(ui_->editNewAddress->text());
     if (!typed) {
-        ui_->labelAddNote->setText(
-            UiText::tr("Não reconheci esse endereço. Ele costuma ser assim: salas.exemplo.com"));
-        ThemeProject::CoopTheme::SetRole(ui_->labelAddNote, "bad");
+        NoteAdd(UiText::tr("Não reconheci esse endereço. Ele costuma ser assim: salas.exemplo.com"), "bad");
         return;
     }
-    const auto result = list_.Add(ui_->editNewName->text(), typed->url);
+    const bool known = typed->url == Coop::RoomServerUrl() || list_.Find(typed->url);
+    const bool full = list_.Entries().size() >= kMaxCoopServers;
+    if (known || full || checking_ == typed->url) {
+        AddServer(typed->url);
+    } else {
+        CheckNewServer(typed->url);
+    }
+}
+
+void CoopServerDialog::CheckNewServer(const QUrl& url) {
+    checking_ = url;
+    probe_.Forget(url);
+    probe_.Measure(url);
+    ShowCheck();
+}
+
+void CoopServerDialog::ShowCheck() {
+    if (!checking_) {
+        return;
+    }
+    const ProbeState state = probe_.StateOf(*checking_);
+    if (state == ProbeState::Testing) {
+        ui_->buttonConfirmAdd->setEnabled(false);
+        ui_->buttonUse->setEnabled(false);   // fechar agora perderia o servidor que está entrando
+        NoteAdd(UiText::tr("Procurando o servidor…"), "hint");
+        return;
+    }
+    if (state == ProbeState::Waking) {
+        NoteAdd(UiText::tr("Está demorando: ele deve estar dormindo. Pode levar até 1 minuto."), "warn");
+    } else if (state == ProbeState::Silent) {
+        NoteAdd(UiText::tr("Nenhum servidor respondeu nesse endereço. Confira se ele está certo."), "bad");
+    } else if (!probe_.HealthOf(*checking_)) {
+        NoteAdd(UiText::tr("Esse endereço respondeu, mas não parece um servidor de salas do DRAW."), "bad");
+    } else {
+        AddServer(QUrl(*checking_));
+        return;
+    }
+    ui_->buttonConfirmAdd->setText(UiText::tr("Adicionar assim mesmo"));
+    ui_->buttonConfirmAdd->setEnabled(true);
+    ui_->buttonUse->setEnabled(true);
+}
+
+void CoopServerDialog::AddServer(const QUrl& url) {
+    QString new_name = CoopServerList::CleanName(ui_->editNewName->text());
+    const auto health = probe_.HealthOf(url);
+    if (new_name.isEmpty() && health) {
+        new_name = health->name;   // a lista limpa e corta, como faz com o digitado
+    }
+    const auto result = list_.Add(new_name, url);
     if (result == CoopServerList::AddState::Full) {
-        ui_->labelAddNote->setText(
-            UiText::tr("A lista está cheia: cabem %1 servidores. Tire um para pôr outro.").arg(kMaxCoopServers));
-        ThemeProject::CoopTheme::SetRole(ui_->labelAddNote, "bad");
+        NoteAdd(UiText::tr("A lista está cheia: cabem %1 servidores. Tire um para pôr outro.").arg(kMaxCoopServers), "bad");
         return;
     }
-    const QString name = list_.NameOf(typed->url);
-    selected_ = typed->url;
+    const QString name = list_.NameOf(url);
+    selected_ = url;
     OpenAdd(false);
     if (result == CoopServerList::AddState::Added) {
         Say(UiText::tr("%1 foi adicionado.").arg(name));

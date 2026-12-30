@@ -929,7 +929,9 @@ contrato (`docs/CONTRATO.md`) e as etapas S5 e S6, que são estas.
   até 50. É o mesmo formato de "Abrir uma lista". O do DRAW não entra no arquivo; estragado, vira
   `coop_servers.json.estragado` e a lista recomeça com o que está em uso. Importar nunca troca o servidor
   em uso. A situação (Rápido, Bom, Lento, Acordando, Não responde) vem do `GET /health`, só com a janela
-  aberta (`net/coop_room_probe`). Fora do
+  aberta (`net/coop_room_probe`). Ao adicionar, o DRAW consulta o mesmo `/health` antes: lê `SERVER: nome` e
+  `HEALTH: OK` (o servidor antigo diz só `ok`), e o nome vale quando a pessoa não digitou outro. Dormindo, fora do
+  ar ou site que não é servidor do DRAW: avisa e deixa adicionar assim mesmo. Fora do
   padrão, o convite leva o servidor junto (`KXPT-7M2Q@salas.exemplo.com`); sem nada, vale o padrão de
   fábrica (`kDefaultServer`, em `coop_room_server.cpp`).
 - `DRAW_ROOM_SERVER` troca o padrão. Com ela, `test_suite_net CoopOnlineRoom` roda a sessão completa

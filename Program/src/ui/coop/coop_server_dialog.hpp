@@ -56,6 +56,11 @@ private:
     void OpenAdd(bool open);
     void DescribeNewAddress();
     void ConfirmAdd();
+    // Pergunta ao servidor quem ele é antes de adicionar. Sem resposta boa, dá para adicionar assim mesmo.
+    void CheckNewServer(const QUrl& url);
+    void ShowCheck();
+    void NoteAdd(const QString& text, const char* role);
+    void AddServer(const QUrl& url);
     void Remove(const QUrl& url);
     void Undo();
     void ChooseListFile();
@@ -67,6 +72,7 @@ private:
     QUrl in_use_;
     QUrl selected_;
     std::optional<Snapshot> undo_;
+    std::optional<QUrl> checking_;   // o endereço novo que está sendo verificado
     Coop::RoomServerProbe probe_;
     QButtonGroup* group_ = nullptr;
     std::vector<QFrame*> rows_;

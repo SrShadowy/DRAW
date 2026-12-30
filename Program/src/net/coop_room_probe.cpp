@@ -9,8 +9,30 @@ namespace {
 constexpr int kFastRttMs = 200;
 constexpr int kGoodRttMs = 400;
 constexpr int kHttpOk = 200;
-constexpr qint64 kMaxAnswerBytes = 1024;   // a resposta é "ok"
+constexpr qint64 kMaxAnswerBytes = 1024;   // a resposta são duas linhas curtas
+constexpr char kNameField[] = "SERVER:";
+constexpr char kHealthField[] = "HEALTH:";
+constexpr char kHealthyWord[] = "ok";
 } // namespace
+
+std::optional<ServerHealth> ParseHealth(const QByteArray& body) {
+    const QString text = QString::fromUtf8(body).trimmed();
+    if (text.compare(QLatin1String(kHealthyWord), Qt::CaseInsensitive) == 0) {
+        return ServerHealth{{}, true};
+    }
+    ServerHealth health;
+    bool recognized = false;
+    for (const QString& line : text.split('\n')) {
+        if (line.startsWith(QLatin1String(kNameField))) {
+            health.name = line.mid(static_cast<qsizetype>(sizeof(kNameField)) - 1).trimmed();
+        } else if (line.startsWith(QLatin1String(kHealthField))) {
+            const QString word = line.mid(static_cast<qsizetype>(sizeof(kHealthField)) - 1).trimmed();
+            health.healthy = word.compare(QLatin1String(kHealthyWord), Qt::CaseInsensitive) == 0;
+            recognized = true;
+        }
+    }
+    return recognized ? std::optional(health) : std::nullopt;
+}
 
 RoomServerProbe::RoomServerProbe(QObject* parent, ProbeTimeouts timeouts) : QObject(parent), timeouts_(timeouts) {}
 
@@ -41,6 +63,12 @@ void RoomServerProbe::Measure(const QUrl& server) {
 
 void RoomServerProbe::Forget(const QUrl& server) {
     states_.erase(server);
+    healths_.erase(server);
+}
+
+std::optional<ServerHealth> RoomServerProbe::HealthOf(const QUrl& server) const {
+    const auto it = healths_.find(server);
+    return it == healths_.end() ? std::nullopt : std::optional(it->second);
 }
 
 void RoomServerProbe::Ask(const QUrl& server, bool second) {
@@ -76,6 +104,14 @@ void RoomServerProbe::OnFinished(const QUrl& server, QNetworkReply& reply, bool 
     const int status = reply.attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     if (reply.error() != QNetworkReply::NoError || status != kHttpOk) {
         Set(server, State::Silent);
+        return;
+    }
+    const auto health = ParseHealth(reply.readAll());
+    if (health && states_.contains(server)) {
+        healths_[server] = *health;
+    }
+    if (health && !health->healthy) {
+        Set(server, State::Silent);   // ele mesmo diz que não está bem
     } else if (second) {
         Set(server, Classify(elapsed_ms));
     } else if (states_.contains(server)) {

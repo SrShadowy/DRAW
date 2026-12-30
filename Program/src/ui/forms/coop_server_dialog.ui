@@ -300,7 +300,7 @@
            <string notr="true">section</string>
           </property>
           <property name="text">
-           <string>Nome para lembrar (opcional)</string>
+           <string>Nome para lembrar (vazio = o do servidor)</string>
           </property>
           <property name="textFormat">
            <enum>Qt::PlainText</enum>

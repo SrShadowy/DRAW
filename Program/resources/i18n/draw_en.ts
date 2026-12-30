@@ -1246,8 +1246,8 @@
         <translation>rooms.example.com</translation>
     </message>
     <message>
-        <source>Nome para lembrar (opcional)</source>
-        <translation>A name to remember it by (optional)</translation>
+        <source>Nome para lembrar (vazio = o do servidor)</source>
+        <translation>Name to remember (empty = the server&apos;s own)</translation>
     </message>
     <message>
         <source>Clube de ilustração</source>
@@ -7260,8 +7260,32 @@ Save your drawing and close other programs or documents.</translation>
         <translation>Took the server from the invite: %1</translation>
     </message>
     <message>
+        <source>Adicionar</source>
+        <translation>Add</translation>
+    </message>
+    <message>
         <source>Não reconheci esse endereço. Ele costuma ser assim: salas.exemplo.com</source>
         <translation>That address wasn&apos;t recognized. It usually looks like this: rooms.example.com</translation>
+    </message>
+    <message>
+        <source>Procurando o servidor…</source>
+        <translation>Looking for the server…</translation>
+    </message>
+    <message>
+        <source>Está demorando: ele deve estar dormindo. Pode levar até 1 minuto.</source>
+        <translation>It is taking a while: it is probably asleep. This can take up to 1 minute.</translation>
+    </message>
+    <message>
+        <source>Nenhum servidor respondeu nesse endereço. Confira se ele está certo.</source>
+        <translation>No server answered at that address. Check that it is right.</translation>
+    </message>
+    <message>
+        <source>Esse endereço respondeu, mas não parece um servidor de salas do DRAW.</source>
+        <translation>That address answered, but it does not look like a DRAW room server.</translation>
+    </message>
+    <message>
+        <source>Adicionar assim mesmo</source>
+        <translation>Add anyway</translation>
     </message>
     <message>
         <source>A lista está cheia: cabem %1 servidores. Tire um para pôr outro.</source>

@@ -166,6 +166,7 @@ public:
     QJsonObject last_create;
     bool silent = false;               // aceita a conexão e não responde (dormindo)
     bool broken = false;               // responde erro ao /health
+    QByteArray health_body = "ok";
     int health_checks = 0;
     int creates = 0;
     int closes = 0;                    // salas que o anfitrião mandou fechar
@@ -182,7 +183,8 @@ private:
             if (broken) {
                 socket->SendRaw("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
             } else if (!silent) {
-                socket->SendRaw("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok");
+                socket->SendRaw("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: " +
+                                QByteArray::number(health_body.size()) + "\r\n\r\n" + health_body);
             }
             return;
         }

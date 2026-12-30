@@ -210,6 +210,9 @@ void ChangeServer(CoopRoomsDialog& dialog, const QString& typed, const char* but
             Click(*server, "buttonAdd");
             Child<QLineEdit>(*server, "editNewAddress").setText(typed);
             Click(*server, "buttonConfirmAdd");
+            const auto url = Coop::ParseRoomServer(typed);
+            const bool added = WaitUntil([&]() { return server->Servers().Find(*url) != nullptr; });
+            assert(added);
         }
         Click(*server, "buttonUse");
     });
@@ -222,6 +225,11 @@ void TestCreateServer() {
     CoopRoomsDialog dialog(CoopRoomsDialog::Page::Create, "Ana", QString(), QString());
     dialog.show();
     const QString address = "servidor-da-comunidade-de-desenho.exemplo.com";
+    CoopServerList known;   // já guardado: adicionar de novo só o escolhe, sem ir à rede
+    known.Load(CoopServerList::DefaultPath());
+    known.Add({}, *Coop::ParseRoomServer(address));
+    const bool saved = known.Save();
+    assert(saved);
     ChangeServer(dialog, address, "buttonCreateServer");
     auto& button = Child<QPushButton>(dialog, "buttonCreateServer");
     assert(dialog.WantsToCreate() && button.isVisible());

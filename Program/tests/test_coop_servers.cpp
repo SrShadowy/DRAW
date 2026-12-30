@@ -125,6 +125,8 @@ void Shoot(QWidget& widget, const char* name) {
 void TestDialog(const QString& folder) {
     std::cout << "[janela] adicionar, repetido, tirar o que está em uso, desfazer e importar\n";
     const QString path = folder + "/janela.json";
+    DrawTest::FakeRoomServer club;
+    const QString club_address = Coop::FormatRoomServer(club.Url());
     CoopServerDialog dialog(Server("antigo.exemplo.com"), nullptr, path);
     const auto click = [&](const char* name) { dialog.findChild<QPushButton*>(name)->click(); };
     const auto rows = [&]() {
@@ -147,12 +149,14 @@ void TestDialog(const QString& folder) {
     address.setText("qualquercoisa");
     click("buttonConfirmAdd");
     assert(rows() == 2 && dialog.findChild<QLabel*>("labelAddNote")->property("role").toString() == "bad");
-    address.setText("KXPT-7M2Q@clube.exemplo.com");   // um convite serve: vale o servidor dele
+    address.setText("KXPT-7M2Q@" + club_address);   // um convite serve: vale o servidor dele
     dialog.findChild<QLineEdit*>("editNewName")->setText("Clube & amigos");
     click("buttonConfirmAdd");
+    const bool added = DrawTest::WaitFor([&]() { return rows() == 3; }, kWaitMs);
+    assert(added);
     assert(rows() == 3 && stored().size() == 2 && stored()[1].name == "Clube & amigos");
     click("buttonAdd");
-    address.setText("https://clube.exemplo.com/");
+    address.setText(club_address + "/");
     click("buttonConfirmAdd");
     assert(rows() == 3 && message.text().contains("já estava"));
     click("buttonAdd");
@@ -176,7 +180,7 @@ void TestDialog(const QString& folder) {
 
     const QString incoming = folder + "/lista.json";
     WriteFile(incoming, R"({"version":1,"servers":[{"name":"Maré","address":"mare.exemplo.com"},
-        {"name":"Repetido","address":"clube.exemplo.com"}]})");
+        {"name":"Repetido","address":")" + club_address.toUtf8() + R"("}]})");
     dialog.ImportFile(incoming);
     assert(rows() == 4 && dialog.InUse() == Server("antigo.exemplo.com"));   // importar não troca o servidor
     dialog.ImportFile(incoming);
@@ -186,6 +190,75 @@ void TestDialog(const QString& folder) {
     assert(rows() == 4);
     dialog.reject();
     assert(dialog.InUse() == Server("antigo.exemplo.com"));   // escolher sem confirmar não vale
+}
+
+void TestCheckOnAdd(const QString& folder) {
+    std::cout << "[verificar] nome vindo do /health; dormindo, fora do ar e site qualquer pedem confirmação\n";
+    const auto railway = Coop::ParseHealth("SERVER: DRAW railway\r\nHEALTH: OK\n");
+    assert(railway && railway->healthy && railway->name == "DRAW railway");
+    assert(Coop::ParseHealth("ok") && Coop::ParseHealth("ok")->name.isEmpty());   // o servidor antigo
+    assert(!Coop::ParseHealth("<html>oi</html>") && !Coop::ParseHealth("") && !Coop::ParseHealth("SERVER: x"));
+    assert(!Coop::ParseHealth("SERVER: x\nHEALTH: FALHOU")->healthy);
+
+    CoopServerDialog dialog(Coop::RoomServerUrl(), nullptr, folder + "/verificar.json");
+    auto& address = *dialog.findChild<QLineEdit*>("editNewAddress");
+    auto& name = *dialog.findChild<QLineEdit*>("editNewName");
+    auto& note = *dialog.findChild<QLabel*>("labelAddNote");
+    auto& confirm = *dialog.findChild<QPushButton*>("buttonConfirmAdd");
+    const auto type = [&](const QUrl& url) {
+        dialog.findChild<QPushButton*>("buttonAdd")->click();
+        address.setText(url.toString());
+    };
+    const auto waits_for = [&](const char* text) {
+        return DrawTest::WaitFor([&]() { return note.text().contains(text) && confirm.isEnabled(); }, kWaitMs);
+    };
+    const auto last = [&]() { return dialog.Servers().Entries().back(); };
+
+    DrawTest::FakeRoomServer named;
+    named.health_body = "SERVER: DRAW" + QString(QChar(0x202E)).toUtf8() + " railway\nHEALTH: OK\n";
+    type(named.Url());
+    assert(named.health_checks == 0);   // digitar não vai à rede
+    confirm.click();
+    auto& use = *dialog.findChild<QPushButton*>("buttonUse");
+    assert(!confirm.isEnabled() && !use.isEnabled() && dialog.Servers().Entries().empty());
+    const bool found = DrawTest::WaitFor([&]() { return dialog.Servers().Find(named.Url()) != nullptr; }, kWaitMs);
+    assert(found && last().name == "DRAW railway" && confirm.isEnabled() && use.isEnabled());
+
+    DrawTest::FakeRoomServer renamed;
+    renamed.health_body = named.health_body;
+    type(renamed.Url());
+    name.setText("Da Bia");   // o nome que a pessoa deu vale mais
+    confirm.click();
+    const bool kept = DrawTest::WaitFor([&]() { return dialog.Servers().Find(renamed.Url()) != nullptr; }, kWaitMs);
+    assert(kept && last().name == "Da Bia");
+
+    DrawTest::FakeRoomServer website;
+    website.health_body = "<html>oi</html>";
+    type(website.Url());
+    confirm.click();
+    const bool doubted = waits_for("não parece");
+    assert(doubted && dialog.Servers().Entries().size() == 2);
+    Shoot(dialog, "servidores_nao_parece");
+    address.setText("outro.exemplo.com");   // trocar o endereço recomeça
+    assert(!note.text().contains("não parece") && confirm.text() == "Adicionar");
+
+    DrawTest::FakeRoomServer broken;
+    broken.broken = true;
+    type(broken.Url());
+    confirm.click();
+    const bool silent = waits_for("Nenhum servidor respondeu");
+    assert(silent && dialog.Servers().Entries().size() == 2);
+    confirm.click();   // assim mesmo
+    assert(dialog.Servers().Entries().size() == 3 && last().name == Coop::FormatRoomServer(broken.Url()));
+
+    DrawTest::FakeRoomServer sleeping;
+    sleeping.silent = true;
+    type(sleeping.Url());
+    confirm.click();
+    const bool waking = waits_for("dormindo");
+    assert(waking);
+    dialog.findChild<QPushButton*>("buttonCancelAdd")->click();
+    assert(dialog.Servers().Entries().size() == 3);
 }
 
 void TestProbe(const QString& folder) {
@@ -265,6 +338,7 @@ int main(int argc, char** argv) {
     TestLimits();
     TestDamaged(home.path());
     TestDialog(home.path());
+    TestCheckOnAdd(home.path());
     TestProbe(home.path());
     std::cout << "OK\n";
     return 0;
