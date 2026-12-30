@@ -98,6 +98,15 @@ void CanvasGuideHandler::Toggle(CanvasWidget& w) {
     SetKind(w, state.guide.kind == GuideKind::Off ? state.last_on_kind : GuideKind::Off);
 }
 
+void CanvasGuideHandler::PlaceRuler(CanvasWidget& w, Vec2 a, Vec2 b) {
+    StrokeGuide& guide = w.guide_state_.guide;
+    guide.ruler_a = a;
+    guide.ruler_b = b;
+    guide.has_ruler = true;
+    SetKind(w, GuideKind::RulerOnLine);
+    w.update();
+}
+
 const StrokeGuide& CanvasGuideHandler::Guide(const CanvasWidget& w) {
     return w.guide_state_.guide;
 }

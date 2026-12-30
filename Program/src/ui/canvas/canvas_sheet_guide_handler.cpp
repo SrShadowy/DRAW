@@ -1,4 +1,5 @@
 #include "canvas_sheet_guide_handler.hpp"
+#include "canvas_guide_handler.hpp"
 #include "canvas_pointer_handler.hpp"
 #include "canvas_readout.hpp"
 #include "canvas_widget.hpp"
@@ -14,6 +15,10 @@ namespace {
 constexpr QColor kGuideColor{0, 170, 220};
 constexpr QColor kCutColor{220, 60, 120};
 constexpr QColor kSafeColor{70, 130, 230};
+constexpr QColor kMiddleColor{255, 130, 0};
+constexpr int kMiddleLinePx = 2;        // guia travada no meio: mais grossa
+constexpr double kMiddleMarkPx = 14;    // marca do meio nas bordas da folha, em px de tela
+constexpr int kRulerInsetParts = 4;     // as alças da régua ficam a um quarto da folha, longe da borda
 constexpr double kAxisAlignedEps = 1e-6;
 
 QPen LinePen(const QColor& color, Qt::PenStyle style = Qt::SolidLine) {
@@ -46,6 +51,21 @@ void DrawBox(QPainter& painter, const std::optional<SheetBox>& box, const QPen& 
         painter.setPen(pen);
         painter.drawRect(QRectF(QPointF(box->x0, box->y0), QPointF(box->x1, box->y1)));
     }
+}
+
+// Inteiro, como toda guia.
+double SheetMiddle(const Canvas& sheet, SheetAxis axis) {
+    const double size = axis == SheetAxis::Vertical ? sheet.Width() : sheet.Height();
+    return std::round(size / 2);
+}
+
+// Um risco curto em cada ponta do meio da folha: mostra para onde levar a guia.
+void DrawMiddleMarks(QPainter& painter, SheetAxis axis, const Canvas& sheet, double zoom) {
+    const double at = SheetMiddle(sheet, axis);
+    const double end = axis == SheetAxis::Vertical ? sheet.Height() : sheet.Width();
+    const double mark = std::min(kMiddleMarkPx / zoom, end / 2);
+    DrawGuide(painter, axis, at, QRectF(0, 0, mark, mark));
+    DrawGuide(painter, axis, at, QRectF(end - mark, end - mark, mark, mark));
 }
 
 bool TouchesGuides(ToolId tool) noexcept {
@@ -114,9 +134,8 @@ void CanvasSheetGuideHandler::AddAtCenter(CanvasWidget& w, SheetAxis axis) {
     if (!guides) {
         return;
     }
-    const double size = axis == SheetAxis::Vertical ? w.canvas_->Width() : w.canvas_->Height();
     std::vector<double>& lines = guides->Lines(axis);
-    const double center = std::round(size / 2);
+    const double center = SheetMiddle(*w.canvas_, axis);
     if (std::find(lines.begin(), lines.end(), center) == lines.end()) {
         lines.push_back(center);
     }
@@ -130,6 +149,30 @@ void CanvasSheetGuideHandler::ClearLines(CanvasWidget& w) {
         guides->horizontal.clear();
         Changed(w);
     }
+}
+
+void CanvasSheetGuideHandler::Remove(CanvasWidget& w, Hit guide) {
+    SheetGuides* guides = Edit(w);
+    if (!guides || guide.index >= guides->Lines(guide.axis).size()) {
+        return;
+    }
+    std::vector<double>& lines = guides->Lines(guide.axis);
+    lines.erase(lines.begin() + static_cast<std::ptrdiff_t>(guide.index));
+    Changed(w);
+    w.UpdateCursorShape();
+}
+
+void CanvasSheetGuideHandler::TurnIntoRuler(CanvasWidget& w, Hit guide) {
+    const std::vector<double>& lines = Guides(w).Lines(guide.axis);
+    if (!w.canvas_ || guide.index >= lines.size()) {
+        return;
+    }
+    const double at = lines[guide.index];
+    const bool upright = guide.axis == SheetAxis::Vertical;
+    const double length = upright ? w.canvas_->Height() : w.canvas_->Width();
+    const auto point = [at, upright](double along) { return upright ? Vec2(at, along) : Vec2(along, at); };
+    CanvasGuideHandler::PlaceRuler(w, point(length / kRulerInsetParts), point(length - length / kRulerInsetParts));
+    Remove(w, guide);
 }
 
 void CanvasSheetGuideHandler::BeginPull(CanvasWidget& w, SheetAxis axis) {
@@ -146,6 +189,12 @@ void CanvasSheetGuideHandler::DragTo(CanvasWidget& w, QPointF view_pos) {
     }
     const Vec2 at = w.MapScreenToCanvas(view_pos);
     drag->at = std::round(drag->axis == SheetAxis::Vertical ? at.x : at.y);
+    const double middle = w.canvas_ ? SheetMiddle(*w.canvas_, drag->axis) : drag->at;
+    drag->centered = w.canvas_ && w.sheet_guides_.snap &&
+                     std::abs(drag->at - middle) <= kSheetGuideSnapPx / w.ViewportZoom();
+    if (drag->centered) {
+        drag->at = middle;
+    }
     drag->screen = view_pos;
     drag->outside = !QRectF(w.rect()).contains(view_pos);
     w.update();
@@ -309,7 +358,13 @@ void CanvasSheetGuideHandler::DrawOverlay(QPainter& painter, const CanvasWidget&
         }
     }
     if (state.drag && !state.drag->outside) {
-        painter.setPen(LinePen(kGuideColor));
+        QPen pen = LinePen(kMiddleColor);
+        pen.setWidth(kMiddleLinePx);
+        painter.setPen(pen);
+        DrawMiddleMarks(painter, state.drag->axis, *w.canvas_, w.ViewportZoom());
+        if (!state.drag->centered) {
+            painter.setPen(LinePen(kGuideColor));
+        }
         DrawGuide(painter, state.drag->axis, state.drag->at, area);
     }
     painter.restore();
@@ -321,8 +376,9 @@ void CanvasSheetGuideHandler::DrawReadout(QPainter& painter, const CanvasWidget&
         return;
     }
     const QString axis = drag->axis == SheetAxis::Vertical ? QStringLiteral("X") : QStringLiteral("Y");
+    const QString text = drag->centered ? UiText::tr("%1: %2 px (meio da folha)") : UiText::tr("%1: %2 px");
     DrawReadoutLabel(painter, drag->screen.toPoint() + QPoint(0, kReadoutGapPx), w.size(),
-                     UiText::tr("%1: %2 px").arg(axis).arg(static_cast<int>(drag->at)));
+                     text.arg(axis).arg(static_cast<int>(drag->at)));
 }
 
 } // namespace Draw

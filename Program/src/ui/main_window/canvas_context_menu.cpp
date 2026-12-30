@@ -4,6 +4,7 @@
 // como a tecla E.
 
 #include "startmain.h"
+#include "sheet_guides_menu.hpp"
 #include "../brush/brush_icon_factory.hpp"
 #include "../canvas/canvas_widget.hpp"
 #include "../common/radial_menu.hpp"
@@ -48,6 +49,9 @@ void AddEraserToggle(Draw::RadialMenu& menu, Draw::ToolPanelWidget& panel) {
 
 void StartMain::ShowCanvasContextMenu(const QPoint& global_pos) {
     if (!ActiveCanvas() || !canvas_widget_) {
+        return;
+    }
+    if (Draw::SheetGuidesMenu::ShowForGuideAt(*canvas_widget_, global_pos)) {
         return;
     }
     using Draw::CanvasOrientation;

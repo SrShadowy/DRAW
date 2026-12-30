@@ -37,6 +37,7 @@ struct CanvasSheetGuideState {
         double at = 0;
         QPointF screen{};
         bool outside = true;   // fora do canvas: soltar ali apaga (ou não cria)
+        bool centered = false;   // travou no meio da folha
     };
     std::optional<Drag> drag;
 
@@ -64,6 +65,16 @@ public:
     static void AddAtCenter(CanvasWidget& w, SheetAxis axis);
     static void ClearLines(CanvasWidget& w);   // as margens ficam
 
+    struct Hit {
+        SheetAxis axis;
+        size_t index;
+    };
+    // Guia que se pega neste ponto: à mostra, destravada, com Mover ou Régua na mão.
+    [[nodiscard]] static std::optional<Hit> HitTest(const CanvasWidget& w, Vec2 canvas_pos);
+    static void Remove(CanvasWidget& w, Hit guide);
+    // A guia sai da lista e vira a régua livre da ferramenta Régua, onde o traço corre.
+    static void TurnIntoRuler(CanvasWidget& w, Hit guide);
+
     // Arrastar uma guia. `view_pos` em coordenadas do canvas_widget.
     static void BeginPull(CanvasWidget& w, SheetAxis axis);
     static void DragTo(CanvasWidget& w, QPointF view_pos);
@@ -90,11 +101,6 @@ public:
 private:
     [[nodiscard]] static SheetGuides* Edit(CanvasWidget& w);
     static void Changed(CanvasWidget& w);
-    struct Hit {
-        SheetAxis axis;
-        size_t index;
-    };
-    [[nodiscard]] static std::optional<Hit> HitTest(const CanvasWidget& w, Vec2 canvas_pos);
     static void SetDragCursor(CanvasWidget& w, SheetAxis axis);
     [[nodiscard]] static std::optional<SnapLines> ActiveLines(const CanvasWidget& w);
 };

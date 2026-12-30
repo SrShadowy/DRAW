@@ -38,6 +38,8 @@ public:
     static void SetKind(CanvasWidget& w, GuideKind kind);
     // Desliga a guia, ou religa no último tipo usado.
     static void Toggle(CanvasWidget& w);
+    // Põe a régua livre de `a` a `b` e a liga, no lugar da que houver.
+    static void PlaceRuler(CanvasWidget& w, Vec2 a, Vec2 b);
     [[nodiscard]] static const StrokeGuide& Guide(const CanvasWidget& w);
 
     // Ponto do traço já encaixado. Chamado para cada ponto cru, antes de virar StrokePoint.

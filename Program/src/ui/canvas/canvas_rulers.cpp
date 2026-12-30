@@ -39,7 +39,7 @@ public:
         setObjectName(side == Qt::Horizontal ? "canvasRulerTop" : "canvasRulerLeft");
         setCursor(side == Qt::Horizontal ? Qt::SplitVCursor : Qt::SplitHCursor);
         setToolTip(UiText::tr("Arraste daqui para dentro do canvas para criar uma linha-guia. "
-                              "Para apagar, arraste a guia de volta com a ferramenta Mover ou Régua."));
+                              "Para apagar, arraste a guia de volta com a ferramenta Mover ou Régua. O botão direito na guia a transforma em régua."));
     }
 
     void SetPointer(std::optional<QPointF> view_pos) {

@@ -1,7 +1,8 @@
 // F41h/F41i — réguas, linhas-guia e margens na janela real, por eventos de mouse e de caneta: puxar da régua,
-// arrastar, apagar voltando à régua, travar, esconder; graduação em qualquer giro; encaixe na seleção, no
+// arrastar, apagar voltando à régua, travar, esconder; travar no meio da folha; guia que vira régua; graduação em qualquer giro; encaixe na seleção, no
 // recorte, nas formas, no mover e no Ctrl+T; guias por documento e no canvas destacado; recorte e desfazer;
 // diálogo de margens e o de novo canvas. Nada disso muda pixels, histórico ou o "não salvo".
+#include "../src/ui/canvas/canvas_guide_handler.hpp"
 #include "../src/ui/canvas/canvas_rulers.hpp"
 #include "../src/ui/canvas/canvas_sheet_guide_handler.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
@@ -18,6 +19,7 @@
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QKeyEvent>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPointingDevice>
@@ -223,8 +225,78 @@ void TestPullAndDrag() {
     assert(w.canvas.History().UndoSteps() == steps && !w.canvas.GetCanvas()->IsModified());
 }
 
+void TestMiddleAndRuler() {
+    std::cout << "[2] travar no meio da folha e transformar a guia em régua" << std::endl;
+    Window w;
+    w.canvas.SetZoom(0.5F);
+    QApplication::processEvents();
+    const int middle = w.canvas.GetCanvas()->Width() / 2;
+    const QPoint near = w.Screen(middle + 12, 300);   // 6 px de tela depois do meio
+    // Puxando devagar para ver o aviso no meio do gesto.
+    const auto hold = [&w](QPoint at) {
+        Handler::BeginPull(w.canvas, SheetAxis::Vertical);
+        Handler::DragTo(w.canvas, at);
+    };
+    hold(near);
+    assert(Handler::State(w.canvas).drag->centered && Handler::State(w.canvas).drag->at == middle);
+    Shot(w.main, "guia_meio");
+    Handler::DragTo(w.canvas, w.Screen(middle + 40, 300));   // passou da folga: solta
+    assert(!Handler::State(w.canvas).drag->centered);
+    Shot(w.main, "guia_fora_do_meio");
+    Handler::CancelDrag(w.canvas);
+    w.Action("actionEncaixarGuias")->trigger();   // encaixe desligado: não trava
+    hold(near);
+    assert(!Handler::State(w.canvas).drag->centered);
+    Handler::CancelDrag(w.canvas);
+    w.Action("actionEncaixarGuias")->trigger();
+    w.Pull(Qt::Vertical, near);
+    assert(w.Guides().vertical.size() == 1 && w.Guides().vertical[0] == middle);
+
+    const auto menu_at = [&w](QPoint at) {
+        emit w.canvas.canvasContextMenuRequested(w.canvas.mapToGlobal(at));
+        auto* menu = w.canvas.findChild<QMenu*>("menuGuia");
+        QWidget* const popup = QApplication::activePopupWidget();
+        assert(popup && (!menu || popup == menu));
+        return menu;
+    };
+    const auto close_popup = []() {
+        QApplication::activePopupWidget()->close();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    };
+    // Com o pincel na mão, ou longe da guia, o menu é o de sempre.
+    assert(!menu_at(w.Screen(middle, 300)));
+    close_popup();
+    w.panel.SelectTool(ToolId::Move);
+    assert(!menu_at(w.Screen(middle + 60, 300)));
+    close_popup();
+
+    const size_t steps = w.canvas.History().UndoSteps();
+    QMenu* menu = menu_at(w.Screen(middle, 300));
+    assert(menu && menu->actions().size() == 2);
+    menu->actions()[0]->trigger();
+    close_popup();
+    const StrokeGuide& ruler = CanvasGuideHandler::Guide(w.canvas);
+    assert(w.Guides().vertical.empty() && ruler.has_ruler && ruler.kind == GuideKind::RulerOnLine);
+    assert(ruler.ruler_a.x == middle && ruler.ruler_b.x == middle && ruler.ruler_a.y < ruler.ruler_b.y);
+    assert(w.canvas.History().UndoSteps() == steps);
+    // O traço corre em cima dela, mesmo com a mão torta.
+    w.panel.SelectTool(ToolId::Pen);
+    w.Drag(w.Screen(middle + 50, 300), w.Screen(middle - 40, 500));
+    const RectI stroke = w.Content();
+    assert(!stroke.IsEmpty() && std::abs((stroke.x0 + stroke.x1) / 2 - middle) <= 1 && stroke.x1 - stroke.x0 <= 14);
+
+    w.Action("actionGuiaHorizontal")->trigger();
+    w.panel.SelectTool(ToolId::Ruler);
+    menu = menu_at(w.Screen(300, w.canvas.GetCanvas()->Height() / 2.0));
+    assert(menu);
+    menu->actions()[1]->trigger();
+    close_popup();
+    assert(w.Guides().Empty() && ruler.ruler_a.x == middle);
+    CanvasGuideHandler::SetKind(w.canvas, GuideKind::Off);
+}
+
 void TestTurnedView() {
-    std::cout << "[2] graduação e guia certas com a vista girada e espelhada" << std::endl;
+    std::cout << "[3] graduação e guia certas com a vista girada e espelhada" << std::endl;
     Window w;
     for (const float degrees : {0.0F, 90.0F, 180.0F, 270.0F}) {
         for (const bool flipped : {false, true}) {
@@ -257,7 +329,7 @@ void TestTurnedView() {
 }
 
 void TestSnapping() {
-    std::cout << "[3] encaixe em cada ferramenta, e desligado" << std::endl;
+    std::cout << "[4] encaixe em cada ferramenta, e desligado" << std::endl;
     Window w;
     w.canvas.SetZoom(1);
     QApplication::processEvents();
@@ -344,7 +416,7 @@ void TestSnapping() {
 }
 
 void TestDocumentsAndFloating() {
-    std::cout << "[4] guias por documento e réguas no canvas destacado" << std::endl;
+    std::cout << "[5] guias por documento e réguas no canvas destacado" << std::endl;
     Window w;
     w.Action("actionGuiaVertical")->trigger();
     QTimer::singleShot(0, [&w]() {
@@ -398,7 +470,7 @@ void TestDocumentsAndFloating() {
 }
 
 void TestMarginsDialog() {
-    std::cout << "[5] diálogo de margens: prévia, unidade, quatro lados, modelos, cancelar" << std::endl;
+    std::cout << "[6] diálogo de margens: prévia, unidade, quatro lados, modelos, cancelar" << std::endl;
     Window w;
     const auto with_dialog = [&w](auto use) {
         QTimer::singleShot(0, [&use]() {
@@ -459,10 +531,11 @@ int main(int argc, char** argv) {
     QStandardPaths::setTestModeEnabled(true);
     QApplication app(argc, argv);
     TestPullAndDrag();
+    TestMiddleAndRuler();
     TestTurnedView();
     TestSnapping();
     TestDocumentsAndFloating();
     TestMarginsDialog();
-    std::cout << "[PASS] SheetGuidesUi: 5 verificações." << std::endl;
+    std::cout << "[PASS] SheetGuidesUi: 6 verificações." << std::endl;
     return 0;
 }

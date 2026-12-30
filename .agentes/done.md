@@ -872,6 +872,8 @@ E. Teste `test_brush_organization`. O resto da F40 está no ROADMAP.
   do canvas apaga. Encaixam: seleção retangular, recorte, Formas, mover e Ctrl+T (não com o quadro girado, nem
   com a proporção presa); o pincel, não. Recorte, tamanho, giro e espelho da folha levam as guias, também ao
   desfazer (`CropCanvasData` guarda o deslocamento e o giro).
+  A guia trava no meio da folha ao ser arrastada, com aviso na tela, e pelo clique direito vira a régua livre
+  (`TurnIntoRuler`, que usa `CanvasGuideHandler::PlaceRuler`).
   **Correção achada:** a ferramenta Recorte não marcava a área com o mouse, só com a caneta.
 - **Margens da folha (F41i, 2026-12-30).** Medida por lado em px, mm ou cm, sangria, modelos de fábrica
   (`ui/dialogs/margin_models.*`) e da pessoa (anexo `DRAWGDS1` do settings.bin), no menu e no Novo Canvas, que

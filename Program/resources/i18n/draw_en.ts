@@ -7498,12 +7498,12 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>A Reference layer is missing</translation>
     </message>
     <message>
-        <source>Arraste daqui para dentro do canvas para criar uma linha-guia. Para apagar, arraste a guia de volta com a ferramenta Mover ou Régua.</source>
-        <translation>Drag from here into the canvas to create a guide. To delete it, drag the guide back with the Move or Ruler tool.</translation>
-    </message>
-    <message>
         <source>%1: %2 px</source>
         <translation>%1: %2 px</translation>
+    </message>
+    <message>
+        <source>%1: %2 px (meio da folha)</source>
+        <translation>%1: %2 px (sheet center)</translation>
     </message>
     <message>
         <source>A4: 20 mm em volta</source>
@@ -7540,6 +7540,18 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Nome do modelo:</source>
         <translation>Template name:</translation>
+    </message>
+    <message>
+        <source>Arraste daqui para dentro do canvas para criar uma linha-guia. Para apagar, arraste a guia de volta com a ferramenta Mover ou Régua. O botão direito na guia a transforma em régua.</source>
+        <translation>Drag from here into the canvas to create a guide. To delete it, drag the guide back with the Move or Ruler tool. Right-click the guide to turn it into a ruler.</translation>
+    </message>
+    <message>
+        <source>Transformar em Régua</source>
+        <translation>Turn into Ruler</translation>
+    </message>
+    <message>
+        <source>Excluir Guia</source>
+        <translation>Delete Guide</translation>
     </message>
 </context>
 <context>

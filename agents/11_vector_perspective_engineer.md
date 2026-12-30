@@ -53,6 +53,10 @@ imagem exportada, e não prendem o traço do pincel (isso é da ferramenta Régu
 - **Réguas** em cima e à esquerda do canvas, em pixels, com um marcador onde está o ponteiro (`Ctrl+R`).
 - **Linhas-guia**: puxar da régua de cima cria uma deitada; da esquerda, uma em pé. Com Mover ou Régua, arrastar
   a guia muda o lugar e soltar fora do canvas a apaga; `Esc` no meio devolve. A posição aparece no arraste.
+- **Meio da folha**: arrastando uma guia, dois riscos laranja nas bordas marcam o meio. A até 8 px de tela ela
+  trava ali, fica laranja e mais grossa, e a posição diz "meio da folha". Com o encaixe desligado não trava.
+- **Guia que vira régua**: com Mover ou Régua, o clique direito na guia oferece "Transformar em Régua" e "Excluir
+  Guia". A guia sai da lista e vira a régua livre, onde o traço corre, no lugar da régua que houver.
 - O menu mostra e esconde, trava, cria no centro e limpa. Puxar uma guia nova com elas escondidas as mostra.
 - **Encaixe** (dá para desligar): seleção retangular, recorte, Formas, mover e Ctrl+T encostam na guia ou na
   margem a até 8 px de tela. Guia escondida não puxa.

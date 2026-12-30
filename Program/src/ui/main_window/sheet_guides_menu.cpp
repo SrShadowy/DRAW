@@ -4,7 +4,9 @@
 #include "../canvas/canvas_rulers.hpp"
 #include "../canvas/canvas_sheet_guide_handler.hpp"
 #include "../canvas/canvas_widget.hpp"
+#include "../common/ui_text.hpp"
 #include "../dialogs/sheet_margins_dialog.hpp"
+#include <QMenu>
 
 namespace Draw {
 
@@ -91,6 +93,22 @@ void SheetGuidesMenu::Install(::StartMain& window, Ui::StartMain& ui) {
     QObject::connect(&window.SettingsStore(), &UserSettingsStore::settingsChanged, &window, apply);
     apply();
     sync();
+}
+
+bool SheetGuidesMenu::ShowForGuideAt(CanvasWidget& canvas, const QPoint& global_pos) {
+    const Vec2 at = canvas.MapScreenToCanvas(canvas.mapFromGlobal(QPointF(global_pos)));
+    const std::optional<Handler::Hit> guide = Handler::HitTest(canvas, at);
+    if (!guide) {
+        return false;
+    }
+    auto* menu = new QMenu(&canvas);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    menu->setObjectName(QStringLiteral("menuGuia"));
+    menu->addAction(UiText::tr("Transformar em Régua"), &canvas,
+                    [&canvas, guide]() { Handler::TurnIntoRuler(canvas, *guide); });
+    menu->addAction(UiText::tr("Excluir Guia"), &canvas, [&canvas, guide]() { Handler::Remove(canvas, *guide); });
+    menu->popup(global_pos);
+    return true;
 }
 
 } // namespace Draw
