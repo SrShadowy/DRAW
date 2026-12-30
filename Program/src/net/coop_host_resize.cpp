@@ -35,6 +35,8 @@ void CoopHost::RestartLink(LinkState& link) {
     link.rx_acked = 0;
     link.ack_due = false;
     link.partial_delta.reset();
+    link.pending_points = {};
+    link.ending_stroke.reset();
     link.document_replaced = true;
 }
 

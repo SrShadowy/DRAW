@@ -1036,9 +1036,9 @@ de 2026)".
     com carimbos de 100 ms ou mais ele anda no ritmo dos carimbos. Saída barata a decidir: mostrar
     o cursor do sistema (uma cruz, movida pelo compositor) enquanto a fila estiver atrasada.
   - *O aviso da forma automática* ("mova para ajustar, solte para aplicar") pode aparecer atrasado enquanto há fila.
-  - *Em sala do Draw Coop a fila não se forma* (a ordem com a rede não foi estudada), e no
-    anfitrião o traço pesado de um convidado é refeito fora do canvas (`net/coop_authority.cpp`),
-    sem repintura no meio: a janela do anfitrião ainda para.
+  - *Em sala do Draw Coop a fila não se forma* (a ordem com a rede não foi estudada). No
+    anfitrião o traço de um convidado já é pintado em fatias (`net/coop_host_stroke.cpp`, medições no
+    `done.md`); a menor fatia é um ponto do traço.
   - *Pincelada em segundo plano*: mantida por decisão do usuário (2026-12-29), desligada de fábrica
     (caixa experimental em Preferências → Desempenho, ou `DRAW_STROKE_WORKER=1`). Mexer em outras
     coisas deixou de travar a janela em 2026-12-30 (ver `done.md`). Falta para sair de prova: conferir

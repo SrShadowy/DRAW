@@ -31,6 +31,7 @@ target_sources(draw_net PRIVATE
     coop_host_layers.cpp
     coop_host_snapshot.cpp
     coop_host_resume.cpp
+    coop_host_stroke.cpp
     coop_host_resize.cpp
     coop_authority_layers.cpp
     coop_authority_limits.cpp
@@ -59,6 +60,7 @@ target_sources(draw_net PRIVATE
     coop_authority.cpp
     coop_authority_c4.cpp
     coop_authority_mask.cpp
+    coop_authority_stroke.cpp
     coop_replica.cpp
     coop_replica_history.cpp
     coop_replica_pending.cpp

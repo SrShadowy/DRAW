@@ -50,6 +50,9 @@ public:
     // na volta. Nada se perde nem muda de ordem; quem manda mais do que se consegue tratar espera do
     // lado de lá (o transporte segura). Sem isto, uma rajada é tratada inteira de uma vez.
     void SetReadSlice(int slice_ms);
+    // Um quadro que sozinho passa da fatia pode ficar pela metade: `finish` faz mais um pedaço e devolve
+    // true quando acabou. O próximo quadro só é lido depois disso.
+    void SetFinishHandler(std::function<bool()> finish) { finish_ = std::move(finish); }
     // Dali em diante tudo sai e entra cifrado; quadro que não abre derruba a conexão. Chamar com a fila
     // vazia, durante a entrada. `allow_plain_reject`: o anfitrião que não aceitou a prova ainda responde em
     // claro; vale até o primeiro quadro que abre.
@@ -90,6 +93,7 @@ private:
     void OnReadyRead();
     // Trata os quadros que já chegaram. false = a fatia acabou e ainda há o que tratar.
     [[nodiscard]] bool ReadSlice();
+    [[nodiscard]] bool FinishLastFrame();
     void OnTransportClosed();
     void Enqueue(SharedFrame frame);
     void WriteNow(const Bytes& frame);
@@ -109,6 +113,7 @@ private:
     FrameHandler on_frame_;
     ClosedHandler on_closed_;
     WrittenHandler on_written_;
+    std::function<bool()> finish_;
     QElapsedTimer since_connect_;
     QElapsedTimer last_frame_;
     QElapsedTimer last_activity_;

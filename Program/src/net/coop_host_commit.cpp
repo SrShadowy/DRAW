@@ -5,6 +5,8 @@
 #include "coop_host.hpp"
 #include "coop_tiles.hpp"
 
+#include <algorithm>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -16,6 +18,15 @@ namespace {
 // Abaixo disto esperando na fila, nem tenta trocar a diferença pelo ladrilho inteiro: compactar o
 // ladrilho custaria mais que o que sai da fila.
 constexpr size_t kSupersedeMinBytes = 16 * 1024;
+// Poucos ladrilhos comprimem mais rápido do que as threads acordam.
+constexpr int kParallelEncodeMinTiles = 4;
+constexpr int kMaxEncodeThreads = 8;
+
+int EncodeThreads() {
+    static const int threads =
+        std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, kMaxEncodeThreads);
+    return threads;
+}
 
 SharedFrame TileFrame(const CommitTileMsg& msg) {
     return std::make_shared<const Bytes>(EncodeFrame(MsgType::CommitTile, Encode(msg)));
@@ -79,22 +90,28 @@ void CoopHost::BroadcastCommit(const CommitResult& commit) {
     const Layer* layer = FindPlaneLayer(std::as_const(*config_.document), layer_id);
     const bool wet_plane = layer && !IsMaskPlane(layer_id);   // a máscara não tem umidade
     std::vector<CommitTileFrames> tiles(commit.tiles.size());
-    for (size_t i = 0; i < commit.tiles.size(); ++i) {
-        CommitTileFrames& t = tiles[i];
-        const auto [tx, ty] = commit.tiles[i];
+    // Cada ladrilho comprime sozinho: num traço largo são centenas, e um núcleo só levava 70 ms ou mais.
+    const int count = static_cast<int>(tiles.size());
+    #pragma omp parallel for schedule(dynamic, 1) num_threads(EncodeThreads()) if(count >= kParallelEncodeMinTiles)
+    for (int i = 0; i < count; ++i) {
+        const size_t index = static_cast<size_t>(i);
+        CommitTileFrames& t = tiles[index];
+        const auto [tx, ty] = commit.tiles[index];
         t.msg.seq = commit.header.seq;
         t.msg.layer_id = layer_id;
         t.msg.tx = tx;
         t.msg.ty = ty;
-        t.msg.version = commit.versions[i];
+        t.msg.version = commit.versions[index];
         t.tile = layer ? PlaneGrid(*layer, layer_id).GetTile(tx, ty) : nullptr;
         // Só a diferença, quando o commit traz o conteúdo de antes que todos têm (protocolo 9).
-        EncodeCommitPixels(t.tile, i < commit.previous.size() ? commit.previous[i].get() : nullptr, t.msg);
+        EncodeCommitPixels(t.tile, index < commit.previous.size() ? commit.previous[index].get() : nullptr, t.msg);
         EncodeTilePayload(wet_plane ? layer->WetGrid().GetTile(tx, ty) : nullptr, t.msg.wet_encoding, t.msg.wet_data);
         // Ladrilho que ficou vazio já vai em poucos bytes: não precisa de confirmação.
-        t.author_has = i < commit.author_has.size() && commit.author_has[i] != 0 &&
+        t.author_has = index < commit.author_has.size() && commit.author_has[index] != 0 &&
                        t.msg.encoding != TileEncoding::Empty;
         t.shared = TileFrame(t.msg);
+    }
+    for (const CommitTileFrames& t : tiles) {
         commit_counters_.pixel_bytes += t.msg.data.size();
         ++(t.SelfContained() ? commit_counters_.full_tiles : commit_counters_.diff_tiles);
     }

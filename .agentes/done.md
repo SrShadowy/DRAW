@@ -1984,6 +1984,29 @@ dividem uma entrada do CTest e um processo (lista no `AGENTS.md`). `test_suite_t
   (`DrawIOBuffer`: 5047 truncagens e 400 corrupções em 1,1 s).
 
 
+### Traço pesado de convidado sem travar o anfitrião (2026-12-30)
+
+O anfitrião pintava de uma vez tudo o que chegava num quadro, e no fim do traço soltava de uma vez o
+que o estabilizador segurava e comprimia os ladrilhos num núcleo só. Agora:
+
+- `CoopHost::ContinueStroke` (`net/coop_host_stroke.cpp`) pinta por até `kReadSliceMs` e devolve a vez; a
+  conexão só lê o próximo quadro daquele participante quando não sobra nada (`SetFinishHandler`).
+- `BrushEngine::StepStrokePath` solta o fim do traço um carimbo por vez, com o mesmo resultado.
+- `BroadcastCommit` comprime os ladrilhos em paralelo.
+- O que falta pintar fica em `LinkState`: sobrevive à queda e à retomada.
+
+Maior parada do laço do anfitrião, folha 6000×6000, pelo servidor de salas (sonda `coop_session_probe`
+`host-online`/`guest-online`, sem janela; antes → depois):
+
+| Pincel | Linux (convidado no Wine) | Wine (convidado no Linux) |
+|---|---|---|
+| Caneta 3000 px | 106 → 14 ms | 214 → 38 ms |
+| Pincel d'água 2000 px | 91 → 25 ms | 200 → 43 ms |
+| Óleo Real 1500 px | 865 → 73 ms | 797 → 69 ms |
+
+Com a janela inteira do anfitrião (rede local, 1920×1080, Óleo Real 1000 px): 140 → 24 ms, e o traço
+todo 233 → 253 ms. Os documentos terminam iguais nos dois lados. Teste: `CoopHeavyGuest`.
+
 ### O que cada entrega acrescentou aos testes (até 2026-12-29)
 
 Veio do `AGENTS.md` da raiz, que tinha virado um diário. O cadastro (`Program/tests/suite_*.cmake`)

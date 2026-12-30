@@ -165,6 +165,10 @@ void CoopHost::OnNewConnection() {
             [this, key]() { Drop(key); });
         peer.conn->SetUrgentPolicy(&IsUrgentFromHost);
         peer.conn->SetReadSlice(kReadSliceMs);
+        peer.conn->SetFinishHandler([this, key]() {
+            const auto found = peers_.find(key);
+            return found == peers_.end() || ContinueStroke(found->second);
+        });
         auto [it, inserted] = peers_.emplace(key, std::move(peer));
         // A contagem ja inclui este recem-chegado.
         if (ReadyOrJoiningCount() > config_.max_peers) {

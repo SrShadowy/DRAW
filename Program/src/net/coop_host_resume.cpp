@@ -119,6 +119,10 @@ void CoopHost::ExpireSuspendedPeers() {
         const uint16_t peer_id = it->first;
         const bool was_ready = it->second.was_ready;
         const QString nick = QString::fromStdString(it->second.info.nick);
+        TileList painted;
+        while (!PaintStrokeSlice(peer_id, it->second.link, painted)) {
+            // o que ele mandou antes de cair e ainda não tinha sido pintado entra no commit dele
+        }
         it = suspended_.erase(it);
         if (was_ready) {
             FinalizePeerLeft(peer_id, nick, /*announce_loss=*/true);
@@ -297,7 +301,10 @@ bool CoopHost::ResumeSession(uint64_t key, Peer& peer) {
     resumed.peers.push_back(peer.info);
     peer.link.rx_acked = peer.link.rx_count;
     if (!incremental) {
-        // Não há mais como completar o que ele perdeu: documento inteiro, fluxo novo.
+        // Não há mais como completar o que ele perdeu: documento inteiro, fluxo novo. O traço que ele já
+        // tinha mandado termina antes, para ir dentro do documento.
+        while (!ContinueStroke(peer)) {
+        }
         peer.stage = Stage::AwaitReady;
         peer.resumed = was_ready;
         peer.link.outbox.Reset();

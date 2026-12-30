@@ -75,3 +75,6 @@ draw_suite_test(test_suite_net CoopHardening test_coop_hardening.cpp)
 # F35 — retomar depois de queda de conexao: corte no meio de traco, de operacao de camada, do
 # snapshot e com fila; duplicata, historico estourado, prazo vencido e teto da fila.
 draw_suite_test(test_suite_net CoopResume test_coop_resume.cpp)
+# Traço pesado de convidado: pintado em fatias no anfitrião, com o laço rodando entre elas; queda no
+# meio das fatias, prazo vencido e outra pessoa pintando junto não mudam o resultado.
+draw_suite_test(test_suite_net CoopHeavyGuest test_coop_heavy_guest.cpp)

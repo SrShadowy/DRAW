@@ -31,6 +31,7 @@ private:
 void BrushEngine::BeginStroke(Canvas& canvas, const StrokePoint& initial_pt) {
     is_in_stroke_ = true;
     path_finished_ = false;
+    closing_dabs_.clear();
     stroke_start_time_ = std::chrono::steady_clock::now();
     stroke_paint_ms_ = 0;
     const PaintClock paint_clock(stroke_paint_ms_);
@@ -130,26 +131,38 @@ bool BrushEngine::StepCatchUp(Canvas& canvas) {
     return false;
 }
 
+bool BrushEngine::StampClosingDab(Canvas& canvas) {
+    const auto keep = [this](const StrokePoint& dab) { closing_dabs_.push_back(dab); };
+    while (closing_dabs_.empty() && !path_finished_) {
+        if (stabilizer_.HasPendingDistance()) {
+            interpolator_.AddPoint(stabilizer_.FlushStep(), params_.spacing, params_.size,
+                                   params_.min_size_ratio, keep);
+        } else {
+            interpolator_.Finish(keep);
+            path_finished_ = true;
+        }
+    }
+    if (closing_dabs_.empty()) {
+        return false;
+    }
+    StampDab(canvas, closing_dabs_.front());
+    closing_dabs_.pop_front();
+    return true;
+}
+
+bool BrushEngine::StepStrokePath(Canvas& canvas) {
+    last_dirty_rect_ = RectI();
+    last_dirty_tiles_.clear();
+    last_dirty_tile_rects_.clear();
+    return is_in_stroke_ && StampClosingDab(canvas);
+}
+
 void BrushEngine::FinishStrokePath(Canvas& canvas) {
     last_dirty_rect_ = RectI();
     last_dirty_tiles_.clear();
     last_dirty_tile_rects_.clear();
-    if (!is_in_stroke_ || path_finished_) {
-        return;
+    while (is_in_stroke_ && StampClosingDab(canvas)) {
     }
-    path_finished_ = true;
-
-    while (stabilizer_.HasPendingDistance()) {
-        const StrokePoint flushed = stabilizer_.FlushStep();
-        interpolator_.AddPoint(flushed, params_.spacing, params_.size, params_.min_size_ratio,
-                               [this, &canvas](const StrokePoint& dab) {
-                                   StampDab(canvas, dab);
-                               });
-    }
-
-    interpolator_.Finish([this, &canvas](const StrokePoint& dab) {
-        StampDab(canvas, dab);
-    });
 }
 
 void BrushEngine::EndStroke(Canvas& canvas) {

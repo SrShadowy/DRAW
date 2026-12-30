@@ -274,12 +274,27 @@ void CoopConnection::OnReadyRead() {
     }
 }
 
+bool CoopConnection::FinishLastFrame() {
+    if (!finish_ || finish_()) {
+        return true;
+    }
+    last_frame_.restart();   // quem está devendo é este lado: a outra ponta não está parada
+    last_activity_.restart();
+    return false;
+}
+
 bool CoopConnection::ReadSlice() {
     QElapsedTimer slice;
     slice.start();
     while (!closing_ && transport_) {
         Frame frame;
-        while (!closing_ && decoder_.Next(frame) == FrameDecoder::Result::FrameReady) {
+        while (!closing_) {
+            if (!FinishLastFrame()) {
+                return false;
+            }
+            if (decoder_.Next(frame) != FrameDecoder::Result::FrameReady) {
+                break;
+            }
             last_frame_.restart();
             last_activity_.restart();
             if (!Deliver(frame)) {
@@ -350,6 +365,7 @@ void RetireConnection(std::unique_ptr<CoopConnection> connection, int grace_ms) 
     };
     raw->on_frame_ = [](const Frame&) {};
     raw->on_written_ = nullptr;
+    raw->finish_ = nullptr;
     if (raw->closed_notified_ || !raw->transport_) {
         raw->on_closed_ = nullptr;
         destroy_later();

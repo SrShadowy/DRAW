@@ -12,6 +12,7 @@
 #include "../core/canvas/canvas.hpp"
 #include <unordered_map>
 #include <chrono>
+#include <deque>
 #include <functional>
 
 namespace Draw {
@@ -55,6 +56,8 @@ public:
     // fechar o traço. EndStroke faz isto sozinho; separado, serve a quem precisa de tempo entre o
     // último carimbo e o fechamento (a volta dos pixels da placa). Repetir não carimba de novo.
     void FinishStrokePath(Canvas& canvas);
+    // O mesmo fim, um carimbo por chamada (true = carimbou), para quem precisa devolver a vez no meio.
+    bool StepStrokePath(Canvas& canvas);
 
     [[nodiscard]] bool IsInStroke() const noexcept { return is_in_stroke_; }
     [[nodiscard]] size_t StrokeDabCount() const noexcept { return stroke_dab_count_; }
@@ -153,7 +156,9 @@ private:
     StrokeInterpolator interpolator_;
 
     bool is_in_stroke_ = false;
-    bool path_finished_ = false;   // FinishStrokePath já rodou neste traço
+    bool path_finished_ = false;   // o fim do traço já foi todo gerado; falta só o que está em closing_dabs_
+    std::deque<StrokePoint> closing_dabs_;
+    [[nodiscard]] bool StampClosingDab(Canvas& canvas);
     RectI last_dirty_rect_;
     std::vector<std::pair<int32_t, int32_t>> last_dirty_tiles_;
     std::vector<RectI> last_dirty_tile_rects_;

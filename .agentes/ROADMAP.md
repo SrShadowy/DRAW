@@ -52,7 +52,6 @@
 - [ ] Desfazer estrutura de camadas e Linework na sala (F14)
 - [ ] Mandar só a diferença em balde, mover, filtros e colar (F14)
 - [ ] Limpar a fila do convidado para o anfitrião (F14)
-- [ ] Traço pesado de convidado sem travar a janela do anfitrião
 - [ ] Fila de traço pesado também dentro da sala
 - [ ] Recortar o canvas e desfazer o redimensionamento na sala (F44, se fizer falta)
 - [ ] Liquify com sessão longa na sala (F22e, se fizer falta)

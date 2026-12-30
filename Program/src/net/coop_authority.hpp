@@ -71,7 +71,12 @@ public:
     // nullopt = aceito; senao o motivo da recusa (o resto do traco e ignorado).
     std::optional<RejectedReason> BeginRemoteStroke(uint16_t peer, const StrokeBeginMsg& begin);
     // Tiles tocados por estes pontos (para repintar a tela do Host). Vazio se nao ha traco ativo.
-    std::vector<std::pair<int32_t, int32_t>> AddRemotePoints(uint16_t peer, const StrokePointsMsg& points);
+    // `first` e `count`: só uma parte do lote, para quem o pinta em fatias.
+    std::vector<std::pair<int32_t, int32_t>> AddRemotePoints(uint16_t peer, const StrokePointsMsg& points,
+                                                             size_t first = 0, size_t count = SIZE_MAX);
+    // Antes do EndRemoteStroke: mais um carimbo do fim do traço (o que o estabilizador ainda segurava).
+    // false = não falta nenhum. Sem isto o EndRemoteStroke solta todos de uma vez.
+    bool StepRemoteStrokeEnd(uint16_t peer, uint32_t client_ref, std::vector<std::pair<int32_t, int32_t>>& dirty);
     std::optional<CommitResult> EndRemoteStroke(uint16_t peer, uint32_t client_ref);
     [[nodiscard]] bool HasRemoteStroke(uint16_t peer) const;
     // Camada do traco em andamento do peer (-1 se nao ha traco).

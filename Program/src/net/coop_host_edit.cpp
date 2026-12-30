@@ -238,16 +238,14 @@ void CoopHost::HandleStrokePoints(Peer& peer, const Frame& frame) {
     }
     ++stroke_point_frames_;
     stroke_points_ += points->points.size();
-    const TileList dirty = authority_->AddRemotePoints(peer.info.peer_id, *points);
-    if (!dirty.empty()) {
-        // A tela do anfitriao mostra o traco do convidado enquanto ele pinta.
-        emit tilesChanged(authority_->RemoteStrokeLayer(peer.info.peer_id), dirty);
-    }
     points->author = peer.info.peer_id;
     Broadcast(MsgType::StrokePoints, Encode(*points), peer.info.peer_id);
     if (!points->points.empty()) {
         emit remoteStrokePoints(points->author, points->client_ref, points->points);
     }
+    // A conexão chama ContinueStroke em seguida, antes de ler o próximo quadro.
+    peer.link.pending_points = std::move(*points);
+    peer.link.next_point = 0;
 }
 
 void CoopHost::HandleStrokeEnd(Peer& peer, const Frame& frame) {
@@ -259,10 +257,7 @@ void CoopHost::HandleStrokeEnd(Peer& peer, const Frame& frame) {
     end->author = peer.info.peer_id;
     Broadcast(MsgType::StrokeEnd, Encode(*end), peer.info.peer_id);
     emit remoteStrokeEnded(end->author, end->client_ref);
-    const auto commit = authority_->EndRemoteStroke(peer.info.peer_id, end->client_ref);
-    if (commit) {
-        BroadcastCommit(*commit);
-    }
+    peer.link.ending_stroke = end->client_ref;   // o resto fica com ContinueStroke
 }
 
 void CoopHost::HandleLayerOpRequest(Peer& peer, const Frame& frame) {

@@ -183,6 +183,9 @@ private:
         // Gesto de Linework em várias operações: a área suja e a primeira recusa até a última chegar.
         RectI linework_dirty;
         std::optional<RejectedReason> linework_rejection;
+        StrokePointsMsg pending_points;   // lote recebido e ainda não pintado por inteiro
+        size_t next_point = 0;
+        std::optional<uint32_t> ending_stroke;   // o fim chegou e o traço ainda não foi todo pintado
         bool ack_due = false;
         bool document_replaced = false;   // F44d: ele ainda não confirmou o documento redimensionado
     };
@@ -244,6 +247,10 @@ private:
     bool HandleEditFrame(Peer& peer, const Frame& frame);
     void HandleStrokeBegin(Peer& peer, const Frame& frame);
     void HandleStrokePoints(Peer& peer, const Frame& frame);
+    // coop_host_stroke.cpp: pinta uma fatia do que falta do traço deste participante e, no fim dele,
+    // manda o commit. true = não sobrou nada.
+    [[nodiscard]] bool ContinueStroke(Peer& peer);
+    [[nodiscard]] bool PaintStrokeSlice(uint16_t peer_id, LinkState& link, TileList& dirty);
     void HandleStrokeEnd(Peer& peer, const Frame& frame);
     void HandleCustomTipData(Peer& peer, const Frame& frame);
     void HandleLayerOpRequest(Peer& peer, const Frame& frame);
