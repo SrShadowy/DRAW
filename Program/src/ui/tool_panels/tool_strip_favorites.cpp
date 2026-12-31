@@ -46,6 +46,11 @@ void ToolStripWidget::SetFavorites(const std::vector<QString>& preset_ids) {
     SetOrder(EntriesWithFavorites(preset_ids));
 }
 
+void ToolStripWidget::SetShortcutHost(QWidget& host) {
+    shortcut_host_ = &host;
+    RebuildFavoriteShortcuts();
+}
+
 void ToolStripWidget::RebuildFavoriteShortcuts() {
     for (QShortcut* shortcut : shortcuts_) {
         delete shortcut;
@@ -75,7 +80,7 @@ void ToolStripWidget::RebuildFavoriteShortcuts() {
             } else {
                 title += QStringLiteral(" (%1)").arg(keys);
                 used.push_back(sequence);
-                auto* shortcut = new QShortcut(sequence, this);
+                auto* shortcut = new QShortcut(sequence, shortcut_host_);
                 shortcut->setContext(Qt::WindowShortcut);
                 const QString preset_id = info.entry.preset_id;
                 connect(shortcut, &QShortcut::activated, this,

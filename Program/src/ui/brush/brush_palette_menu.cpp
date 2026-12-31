@@ -38,6 +38,7 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
     QAction* show_preview = menu.addAction(UiText::tr("Mostrar Prévia do Pincel"), this, &BrushPaletteWidget::SetPreviewShown);
     show_preview->setCheckable(true);
     show_preview->setChecked(preview_shown_);
+    show_preview->setVisible(!stroke_params_of_);   // com o traço nas células, não há prévia embaixo
 
     if (preset_idx >= 0) {
         const auto* preset = BrushManager::Instance().GetPreset(preset_idx);

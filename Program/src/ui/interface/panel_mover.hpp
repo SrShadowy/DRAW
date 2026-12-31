@@ -33,6 +33,7 @@ private:
     void Begin(const QPoint& pos);
     void Update(const QPoint& pos);
     void Finish(const QPoint& pos);
+    void ShowTabLine();
     [[nodiscard]] QRect GhostAt(const QPoint& pos) const;
 
     LiveShell& shell_;
@@ -45,6 +46,7 @@ private:
     ZoneRects vacant_{};
     DropTarget target_;
     DropOverlay* overlay_ = nullptr;
+    QPointer<QWidget> tab_line_;   // na própria fileira de abas: ela pode estar em outra janela
 };
 
 } // namespace Draw::Zones

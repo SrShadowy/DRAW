@@ -215,6 +215,9 @@ void BrushPaletteWidget::RebuildGridCells() {
 
 void BrushPaletteWidget::AddGridCell() {
     auto* cell = new BrushCellWidget(grid_container_);
+    if (stroke_params_of_) {
+        MakeCellShowStroke(*cell);
+    }
     connect(cell, &BrushCellWidget::cellClicked, this, &BrushPaletteWidget::OnCellClicked);
     connect(cell, &BrushCellWidget::cellContextMenu, this, &BrushPaletteWidget::OnCellContextMenu);
     connect(cell, &BrushCellWidget::presetHovered, this, &BrushPaletteWidget::OnPresetHovered);

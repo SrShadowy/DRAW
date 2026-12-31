@@ -3,6 +3,7 @@
 #include "../common/ui_text.hpp"
 #include "../theme/theme.hpp"
 #include "live_shell.hpp"
+#include "tab_drop.hpp"
 #include <QAbstractButton>
 #include <QApplication>
 #include <QKeyEvent>
@@ -19,6 +20,7 @@ constexpr int kAimedAlpha = 90;
 constexpr int kGhostAlpha = 210;
 constexpr double kRoundPx = 8.0;
 constexpr int kTagPaddingPx = 8;
+constexpr QPoint kTagBelowPointer(12, 22);   // correndo pelas abas, a etiqueta não cobre os nomes
 
 QColor Faded(QColor color, int alpha) {
     color.setAlpha(alpha);
@@ -58,7 +60,9 @@ protected:
                 painter.drawRoundedRect(slot, kRoundPx, kRoundPx);
             }
         }
-        if (target_.kind != DropTarget::Kind::None) {
+        if (target_.tab_row) {
+            // A linha entre as abas é da fileira; aqui só a etiqueta.
+        } else if (target_.kind != DropTarget::Kind::None) {
             painter.setPen(QPen(accent, 2));
             painter.setBrush(Qt::NoBrush);
             painter.drawRect(target_.area.adjusted(1, 1, -1, -1));
@@ -69,7 +73,9 @@ protected:
             painter.setBrush(Faded(QColor(colors.surface.window), kGhostAlpha));
             painter.drawRoundedRect(ghost_, kRoundPx, kRoundPx);
         }
-        const QString text = target_.kind == DropTarget::Kind::Tab ? UiText::tr("%1: juntar em aba").arg(name_)
+        const bool joins = target_.kind == DropTarget::Kind::Tab ||
+                           (target_.kind == DropTarget::Kind::Color && !target_.tab_row);
+        const QString text = joins ? UiText::tr("%1: juntar em aba").arg(name_)
                              : target_.kind == DropTarget::Kind::None ? UiText::tr("%1: deixar solto").arg(name_)
                                                                       : name_;
         QRect tag(ghost_.topLeft(), QSize(painter.fontMetrics().horizontalAdvance(text) + 2 * kTagPaddingPx,
@@ -186,15 +192,38 @@ QRect PanelMover::GhostAt(const QPoint& pos) const {
 }
 
 void PanelMover::Update(const QPoint& pos) {
-    target_ = FindDropTarget(shell_, vacant_, pos);
-    if (pieces_.contains(target_.neighbour)) {
+    target_ = AimAtTabs(shell_, *pressed_grip_, pieces_, pos, FindDropTarget(shell_, vacant_, pos));
+    ShowTabLine();
+    if (!target_.tab_row && pieces_.contains(target_.neighbour)) {
         target_.mark = target_.area;   // em cima dele mesmo: fica onde está
     }
     QStringList names;
     for (const QString& id : pieces_) {
         names << UiText::tr(FindPiece(id)->name);
     }
-    overlay_->Show(vacant_, target_, GhostAt(pos), names.join(QStringLiteral(", ")));
+    const QRect ghost = target_.tab_row ? QRect(pos + kTagBelowPointer, size_) : GhostAt(pos);
+    overlay_->setVisible(!target_.tab_row || target_.tab_row->window() == shell_.window());
+    overlay_->Show(vacant_, target_, ghost, names.join(QStringLiteral(", ")));
+}
+
+void PanelMover::ShowTabLine() {
+    const bool wanted = target_.tab_row && !pieces_.contains(target_.neighbour);
+    if (tab_line_ && (!wanted || tab_line_->parentWidget() != target_.tab_row)) {
+        delete tab_line_;
+    }
+    if (!wanted) {
+        return;
+    }
+    if (!tab_line_) {
+        tab_line_ = new QWidget(target_.tab_row);
+        tab_line_->setObjectName(QStringLiteral("tabDropLine"));
+        tab_line_->setAttribute(Qt::WA_TransparentForMouseEvents);
+        tab_line_->setAttribute(Qt::WA_StyledBackground);
+        tab_line_->setStyleSheet(QStringLiteral("background: %1;").arg(Theme::Active().colors.brand.primary_action));
+    }
+    tab_line_->setGeometry(target_.mark);
+    tab_line_->show();
+    tab_line_->raise();
 }
 
 void PanelMover::Finish(const QPoint& pos) {
@@ -223,6 +252,7 @@ void PanelMover::Cancel() {
     overlay_->hide();
     overlay_->deleteLater();
     overlay_ = nullptr;
+    delete tab_line_;
     shell_.SetMoving(false);
 }
 

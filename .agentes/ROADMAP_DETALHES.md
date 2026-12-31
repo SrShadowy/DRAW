@@ -1011,12 +1011,25 @@ cada ferramenta; a que não serve fica no lugar dela, escondida, e não vai para
 em `SettingsOf`. Quem muda opção calando os sinais do controle avisa por `ToolPanelWidget::toolOptionsSynced`. A
 barra cabe inteira em 1366 px com qualquer ferramenta, e o desenho não sai do lugar. Prova: `InterfaceToolBarUi`.
 
-**Camadas e Cor limpas** (2026-12-31). `PieceBank::UseCleanPanels` liga o visual; a janela encaixada nunca liga e
+**Pincéis, Camadas e Cor limpas** (2026-12-31). `PieceBank::UseCleanPanels` liga o visual; a janela encaixada nunca liga e
 fica como era. Em Camadas (`LayerPanelWidget::UseCleanLook`), as travas são botões, a cor da camada e o contorno
 têm cada um o seu menu, e os controles são os MESMOS da barra de sempre, mudados de lugar
 (`layer_property_bar_clean`). O cadeado da linha usa a trava que o motor, o arquivo e a sala já tinham sem botão;
 na janela encaixada ele está no menu de contexto. Na Cor, `RecentColorStrip` fica entre a roda e os valores.
-Prova: `InterfaceCleanPanelsUi`.
+Nos pincéis (`ToolPanelWidget::UseCleanLook`), a célula pede o traço ao se pintar (`strokeNeeded`) e a paleta
+desenha um por volta do laço (`brush_palette_strokes`); quem sai da vista solta a imagem, então a memória é a de uma
+tela. Os tamanhos prontos (`BrushSizeStrip`) ficam no alto do Básico. As abas da Cor usam `UseSegmentedTabs`; a de
+Recentes sai arrastando, sem botão. Prova: `InterfaceCleanPanelsUi`.
+
+**Ordem das abas** (2026-12-31): `tab_drop` olha a fileira debaixo do ponteiro e responde antes do `drop_map`; uma
+linha na própria fileira mostra onde a aba entra. A ordem dentro da Cor fica em `InterfaceSpec::color_tabs`
+(`abas_da_cor` no arquivo; vazia = a de sempre). Navegador e Recentes soltos na fileira ou no meio da Cor voltam a ser
+abas dela; a aba da Roda, puxada para fora, leva a Cor inteira. Prova: `InterfaceTabOrderUi`.
+
+**Favoritos nas zonas** (2026-12-31): a barra antiga fica guardada, e com ela sumiam os favoritos e as teclas deles.
+`FavoriteTools` os mostra no fim da coluna das ferramentas, menos quando a interface já tem a peça "pinc"; quem guarda
+a lista continua sendo a `ToolStripWidget`, e as teclas passam a ser da janela (`SetShortcutHost`). Os tamanhos
+prontos mostram a ponta (`BrushTipSample`), sempre com tinta cheia. Prova: `InterfaceFavoritesUi`.
 
 **Boas-vindas** (`Program/src/ui/welcome/`). Abre antes de a janela existir, para ela já nascer no idioma, no
 tema e na interface escolhidos; por isso a chamada fica no `main.cpp`. Aparece quando não há `settings.bin` nem

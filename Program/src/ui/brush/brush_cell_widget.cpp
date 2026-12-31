@@ -77,6 +77,10 @@ void BrushCellWidget::SetContent(const Content& content) {
     if (content.preset_id != content_.preset_id) {
         drag_start_ = QPoint();   // o arraste começado aqui era do pincel que saiu da célula
     }
+    if (content.preset_id != content_.preset_id || content.tool_id != content_.tool_id) {
+        stroke_ = QPixmap();
+    }
+    stroke_state_ = Stroke::Waiting;   // mesmo pincel também: ele pode ter sido editado
     content_ = content;
     setToolTip(content.tooltip);
     update();
@@ -91,6 +95,10 @@ void BrushCellWidget::SetSelected(bool sel) {
 
 void BrushCellWidget::paintEvent(QPaintEvent* event) {
     Q_UNUSED(event);
+    if (stroke_look_) {
+        PaintStrokeLook();
+        return;
+    }
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
 

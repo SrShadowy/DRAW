@@ -2259,6 +2259,10 @@ Tags: </translation>
         <translation>Add to Favorites (left toolbar)</translation>
     </message>
     <message>
+        <source>Pôr nos Favoritos</source>
+        <translation>Add to Favorites</translation>
+    </message>
+    <message>
         <source>Nenhum pincel desta lista tem esse nome.</source>
         <translation>No brush in this list has that name.</translation>
     </message>
@@ -8344,6 +8348,10 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Open %1</translation>
     </message>
     <message>
+        <source>Arraste para tirar daqui</source>
+        <translation>Drag to take it out of here</translation>
+    </message>
+    <message>
         <source>P&amp;&amp;B</source>
         <translation>B&amp;&amp;W</translation>
     </message>
@@ -8902,6 +8910,10 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Dureza</source>
         <translation>Hardness</translation>
+    </message>
+    <message>
+        <source>Tamanhos prontos, em pixels</source>
+        <translation>Ready sizes, in pixels</translation>
     </message>
 </context>
 <context>

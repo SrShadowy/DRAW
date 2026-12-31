@@ -97,8 +97,11 @@ void BrushPaletteWidget::AddFavoriteAction(QMenu& menu, const BrushPreset& prese
     const std::vector<QString> favorites = favorite_ids_of_();
     const QString id = BrushPresetKey(preset);
     const bool is_favorite = std::find(favorites.begin(), favorites.end(), id) != favorites.end();
+    // Nas interfaces por zonas os favoritos podem estar na coluna das ferramentas ou na barra de cima.
+    const QString add = stroke_params_of_ ? UiText::tr("Pôr nos Favoritos")
+                                          : UiText::tr("Pôr nos Favoritos (barra da esquerda)");
     QAction* action = menu.addAction(
-        is_favorite ? UiText::tr("Tirar dos Favoritos") : UiText::tr("Pôr nos Favoritos (barra da esquerda)"),
+        is_favorite ? UiText::tr("Tirar dos Favoritos") : add,
         this, [this, id, is_favorite]() { emit favoriteToggled(id, !is_favorite); });
     action->setEnabled(is_favorite || favorites.size() < kMaxFavoritePresets);
 }

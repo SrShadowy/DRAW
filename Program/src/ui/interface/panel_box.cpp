@@ -125,6 +125,14 @@ QStringList PanelBox::Panels() const {
     return ids;
 }
 
+TabRects PanelBox::NameRects() const {
+    TabRects rects;
+    for (const Tab& tab : tabs_) {
+        rects.emplace_back(tab.id, QRect(tab.button->mapTo(header_, QPoint(0, 0)), tab.button->size()));
+    }
+    return rects;
+}
+
 QString PanelBox::Current() const {
     const auto found = std::find_if(tabs_.begin(), tabs_.end(), [this](const Tab& tab) {
         return tab.content == pages_->currentWidget();

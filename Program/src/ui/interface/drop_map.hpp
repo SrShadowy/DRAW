@@ -6,6 +6,8 @@
 #include "interface_spec.hpp"
 #include <array>
 
+class QWidget;
+
 namespace Draw::Zones {
 
 class LiveShell;
@@ -15,7 +17,9 @@ struct DropTarget {
         None,    // em cima do desenho: fica solto ali
         Zone,    // na zona, na posição `at`
         Beside,  // na janelinha de `neighbour`, antes ou depois dele
-        Tab      // em aba com `neighbour`
+        Tab,     // em aba com `neighbour`, no fim
+        TabRow,  // entre as abas de uma caixa, antes ou depois da de `neighbour`
+        Color    // aba de dentro da Cor, antes ou depois da de `neighbour`
     };
     Kind kind = Kind::None;
     ZoneId zone = ZoneId::Top1;
@@ -24,6 +28,7 @@ struct DropTarget {
     bool after = false;
     QRect mark;              // a linha de inserção ou a área que recebe
     QRect area;              // a zona ou a janelinha inteira
+    QWidget* tab_row = nullptr;   // a fileira de abas debaixo do ponteiro; `mark` fica nas coordenadas dela
 };
 
 using ZoneRects = std::array<QRect, kZoneCount>;

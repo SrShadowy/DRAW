@@ -37,7 +37,10 @@ struct ViewSwitch {
 // Deixa o espelho com os itens e a escolha da lista do painel, sem avisar ninguém.
 void CopyChoices(const QComboBox& source, QComboBox& mirror);
 
-// As ferramentas fixas em grade: quantas colunas couberem, com ou sem o nome embaixo do ícone.
+class FavoriteTools;
+
+// As ferramentas fixas em grade: quantas colunas couberem, com ou sem o nome embaixo do ícone. Numa
+// coluna, os pincéis favoritos vêm depois delas.
 class ToolGrid : public QWidget {
     Q_OBJECT
 
@@ -48,6 +51,8 @@ public:
     [[nodiscard]] bool HasNames() const noexcept { return names_; }
     // Uma linha só (barra) ou a largura dada (coluna).
     void SetSingleRow(bool single_row);
+    void ShowFavorites(bool shown);
+    [[nodiscard]] const FavoriteTools& Favorites() const noexcept { return *favorites_; }
     [[nodiscard]] int HeightFor(int width) const;
 
     [[nodiscard]] QSize sizeHint() const override;
@@ -55,8 +60,15 @@ public:
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
+    // Um pincel da gaveta solto aqui: numa ferramenta, muda de lista; nos favoritos, entra neles.
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragMoveEvent(QDragMoveEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
 
 private:
+    [[nodiscard]] const QToolButton* ToolAt(const QPoint& pos) const;
+    [[nodiscard]] bool Accepts(const QDropEvent& event) const;
+    [[nodiscard]] int ToolsHeight(int columns) const;
     [[nodiscard]] QSize Cell() const;
     [[nodiscard]] int Columns(int width) const;
     void PlaceButtons();
@@ -64,6 +76,7 @@ private:
 
     ToolPanelWidget& panel_;
     std::vector<QToolButton*> buttons_;
+    FavoriteTools* favorites_ = nullptr;
     bool names_ = true;
     bool single_row_ = false;
 };

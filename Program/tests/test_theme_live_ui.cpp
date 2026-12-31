@@ -1,6 +1,7 @@
 // Trocar de tema com o DRAW aberto tem de dar a mesma tela que abrir já nele, pixel a pixel, na janela de
 // sempre e nas interfaces por zonas, ida e volta. O que se pinta uma vez só aparece aqui como diferença.
 // E a leitura: os textos dos temas prontos têm contraste, e os ícones se veem no claro.
+#include "../src/ui/brush/brush_cell_widget.hpp"
 #include "../src/ui/brush/brush_icon_factory.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/common/app_appearance.hpp"
@@ -25,6 +26,7 @@
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <cmath>
+#include <algorithm>
 #include <iostream>
 #include <memory>
 
@@ -34,6 +36,7 @@ namespace {
 
 constexpr QSize kWindow(1500, 950);
 constexpr int kSettleMs = 400;
+constexpr int kStrokesMs = 5000;
 constexpr int kPaintMs = 200;
 constexpr double kReadable = 4.5;       // WCAG AA para texto pequeno
 constexpr double kVisibleIcon = 3.0;    // WCAG para desenho
@@ -62,8 +65,17 @@ std::unique_ptr<StartMain> OpenWindow(const QString& interface) {
     return window;
 }
 
+// Na gaveta de pincéis o traço de cada um chega aos poucos, depois de a janela aparecer.
+bool StrokesReady(const QWidget& window) {
+    const auto cells = window.findChildren<BrushCellWidget*>();
+    return std::none_of(cells.begin(), cells.end(), [](const BrushCellWidget* cell) {
+        return cell->WantsStroke() && !cell->visibleRegion().isEmpty();
+    });
+}
+
 QImage Picture(QWidget& window) {
     DrawTest::PumpEventsFor(kPaintMs);
+    Check(DrawTest::WaitFor([&window]() { return StrokesReady(window); }, kStrokesMs), "os traços dos pincéis ficam prontos");
     return window.grab().toImage().convertToFormat(QImage::Format_RGB32);
 }
 

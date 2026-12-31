@@ -85,6 +85,7 @@ struct InterfaceSpec {
     QMap<QString, int> panel_heights;  // px; valem como proporção entre os vizinhos
     // Altura exigida, e não só proporção: o usuário puxou além do que cabia e a coluna passou a rolar.
     QSet<QString> firm_heights;
+    QStringList color_tabs;            // ordem das abas de dentro da Cor; vazia = a de sempre
     QMap<QString, ZoneId> homes;       // de que zona saiu o painel que está solto
     bool tool_names = true;
     bool hide_while_painting = false;
@@ -104,7 +105,11 @@ struct InterfaceSpec {
     void Place(const QString& piece, ZoneId zone, int at = -1);
     // Várias de uma vez, na ordem, mantendo as abas entre elas.
     void PlaceAll(const QStringList& pieces, ZoneId zone, int at);
+    // No fim das abas da caixa de `onto`; com `beside`, logo antes ou depois daquela aba.
     void PlaceInTab(const QString& piece, const QString& onto);
+    void PlaceBesideTab(const QString& piece, const QString& beside, bool after);
+    // De volta para dentro da Cor (ou só trocando a ordem das abas de lá).
+    void PlaceInColor(const QString& piece, const QString& beside, bool after);
     void PlaceInFloating(const QString& piece, const QString& neighbour, bool after);
     // Solta as peças juntas; de onde saíram fica anotado para a volta.
     void Float(const QStringList& pieces, const QRect& rect, bool own_window);
@@ -121,8 +126,11 @@ struct InterfaceSpec {
 private:
     [[nodiscard]] QStringList* ListWith(const QString& piece);
     void InsertInto(QStringList& list, const QString& piece, int at) const;
+    void KeepHome(const QString& piece, int from);
 };
 
+// As abas de dentro da Cor, na ordem de sempre. "cor" é a da Roda, que não sai de lá.
+[[nodiscard]] const QStringList& ColorTabPieces();
 [[nodiscard]] bool IsHorizontal(ZoneId id);
 [[nodiscard]] bool IsLeftSide(ZoneId id);
 [[nodiscard]] QString ZoneName(ZoneId id);

@@ -44,6 +44,7 @@ public:
     [[nodiscard]] QTabBar* ColorTabBar() const;
     // A peça que mora naquela aba da Cor; vazio na roda, que não sai.
     [[nodiscard]] QString PieceOfColorTab(int tab) const;
+    void ShowColorTab(const QString& id);
     [[nodiscard]] static bool LeavesColorPanel(const QString& id);
 
 signals:
@@ -59,6 +60,8 @@ protected:
 private:
     void TakeFrameBars();
     void TakeDocks();
+    void UseCleanTabs();
+    void SortColorTabs(const QStringList& order);
     void UseCleanPanels();   // os visuais que a janela encaixada não liga
     [[nodiscard]] QWidget* MakeOwnPiece(const QString& id);
 

@@ -11,6 +11,7 @@
 #include <QSet>
 #include <QStandardPaths>
 #include <QUrl>
+#include <algorithm>
 
 namespace Draw::Zones {
 
@@ -154,9 +155,21 @@ QSet<QString> TabbedFromJson(const QJsonArray& array, const InterfaceSpec& spec)
     return tabbed;
 }
 
+// Só vale a lista completa; faltando ou sobrando alguma, fica a ordem de sempre.
+QStringList ColorTabsFromJson(const QJsonArray& array) {
+    QStringList asked;
+    for (const QJsonValue& value : array) {
+        asked << value.toString();
+    }
+    const QStringList& known = ColorTabPieces();
+    const bool complete = std::is_permutation(asked.begin(), asked.end(), known.begin(), known.end());
+    return complete && asked != known ? asked : QStringList();
+}
+
 void ReadArrangement(const QJsonObject& root, QSet<QString>& used, InterfaceSpec& spec) {
     spec.floating = FloatingFromJson(root["soltos"].toArray(), used);
     spec.tabbed = TabbedFromJson(root["em_abas"].toArray(), spec);
+    spec.color_tabs = ColorTabsFromJson(root["abas_da_cor"].toArray());
     const QJsonObject heights = root["alturas"].toObject();
     for (auto height = heights.begin(); height != heights.end(); ++height) {
         if (IsPanel(height.key())) {
@@ -214,6 +227,7 @@ QByteArray ToJson(const InterfaceSpec& spec) {
         {"zonas", zones},
         {"soltos", FloatingToJson(spec.floating)},
         {"em_abas", QJsonArray::fromStringList(tabbed)},
+        {"abas_da_cor", QJsonArray::fromStringList(spec.color_tabs)},
         {"alturas", heights},
         {"alturas_exigidas", QJsonArray::fromStringList(firm)},
         {"origem", HomesToJson(spec.homes)},

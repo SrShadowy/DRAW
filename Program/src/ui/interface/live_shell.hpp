@@ -57,6 +57,7 @@ public:
     [[nodiscard]] bool IsImmersive() const noexcept { return immersive_; }
 
     // Leitura para o Criador e para os testes.
+    [[nodiscard]] const PieceBank& Bank() const noexcept { return bank_; }
     [[nodiscard]] const ZoneFrame& Frame(ZoneId id) const { return *frames_[static_cast<size_t>(id)]; }
     [[nodiscard]] QRect ZoneRect(ZoneId id) const { return targets_[static_cast<size_t>(id)]; }
     [[nodiscard]] const std::vector<FloatFrame*>& Floats() const noexcept { return floats_; }

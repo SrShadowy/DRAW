@@ -61,6 +61,9 @@ public:
     bool RemoveFavorite(const QString& preset_id);
     // Põe o atalho na posição da lista (fim quando `insert_at` < 0). false = nada mudou.
     bool PlaceFavorite(const QString& preset_id, int insert_at);
+    // As teclas dos favoritos só valem com o dono delas à vista. Nas interfaces por zonas esta barra fica
+    // guardada, e o dono passa a ser a janela.
+    void SetShortcutHost(QWidget& host);
     // Marca o atalho do pincel escolhido (o mesmo destaque do botão da categoria).
     void SetActivePresetId(const QString& preset_id);
 
@@ -110,6 +113,7 @@ private:
     QString active_favorite_id_;
     // F34f: atalhos de teclado dos favoritos (recriados junto com os botões).
     std::vector<QShortcut*> shortcuts_;
+    QWidget* shortcut_host_ = this;
 
     // Arraste de um item da própria barra: mover na lista; solto fora, o atalho some (F34c).
     QToolButton* drag_button_ = nullptr;

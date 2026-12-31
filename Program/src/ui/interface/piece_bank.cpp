@@ -1,12 +1,16 @@
 #include "piece_bank.hpp"
 
 #include "../color/color_palette_widget.hpp"
+#include "../color/color_sliders_widget.hpp"
 #include "../color/color_wheel_widget.hpp"
 #include "../color/recent_color_strip.hpp"
+#include "../common/segmented_tabs.hpp"
 #include "../common/ui_text.hpp"
 #include "../layers/layer_panel_widget.hpp"
 #include "../main_window/startmain.h"
 #include "../workspace/window_layout_builder.hpp"
+#include "../tool_panels/tool_panel_widget.hpp"
+#include "../tool_panels/tool_strip_widget.hpp"
 #include "brush_chip.hpp"
 #include "brush_strip.hpp"
 #include "interface_spec.hpp"
@@ -17,6 +21,7 @@
 #include <QEvent>
 #include <QMenuBar>
 #include <QStatusBar>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTimer>
 #include <QToolButton>
@@ -115,7 +120,21 @@ void PieceBank::TakeDocks() {
     pieces_[QLatin1String(kRecentColors)] = recent_colors_;
 }
 
+void PieceBank::UseCleanTabs() {
+    if (!color_tabs_) {
+        return;
+    }
+    UseSegmentedTabs(*color_tabs_);
+    if (auto* models = window_.findChild<ColorSlidersWidget*>()->findChild<QTabWidget*>()) {
+        UseSegmentedTabs(*models);
+        models->setTabText(models->count() - 1, UiText::tr("Cinza"));   // "B/W" não diz nada em português
+    }
+}
+
 void PieceBank::UseCleanPanels() {
+    window_.GetToolPanelWidget()->UseCleanLook();
+    window_.GetToolPanelWidget()->GetToolStrip()->SetShortcutHost(window_);
+    UseCleanTabs();
     window_.GetLayerPanelWidget()->UseCleanLook();
     if (!recent_colors_) {
         return;
@@ -164,7 +183,36 @@ void PieceBank::PrepareFor(const InterfaceSpec& spec) {
     if (recent_colors_ && uses(kRecentColors)) {
         take_out(recent_colors_);
     } else if (recent_colors_ && color_tabs_->indexOf(recent_colors_) < 0) {
-        WindowLayoutBuilder::PlaceRecentColors(window_);   // a aba volta com o botão de destacar dela
+        WindowLayoutBuilder::PlaceRecentColors(window_);
+    }
+    if (const int tab = color_tabs_->indexOf(recent_colors_); tab >= 0) {
+        // Aqui a aba sai arrastando; o botão de destacar dela só apertaria o nome.
+        if (QWidget* detach = color_tabs_->tabBar()->tabButton(tab, QTabBar::RightSide)) {
+            color_tabs_->tabBar()->setTabButton(tab, QTabBar::RightSide, nullptr);
+            detach->deleteLater();
+        }
+        color_tabs_->setTabToolTip(tab, UiText::tr("Arraste para tirar daqui"));
+    }
+    SortColorTabs(spec.color_tabs.isEmpty() ? ColorTabPieces() : spec.color_tabs);
+}
+
+void PieceBank::SortColorTabs(const QStringList& order) {
+    int place = 0;
+    for (const QString& id : order) {
+        for (int tab = place; tab < color_tabs_->count(); ++tab) {
+            if (PieceOfColorTab(tab) == id) {
+                color_tabs_->tabBar()->moveTab(tab, place++);
+                break;
+            }
+        }
+    }
+}
+
+void PieceBank::ShowColorTab(const QString& id) {
+    for (int tab = 0; tab < color_tabs_->count(); ++tab) {
+        if (PieceOfColorTab(tab) == id) {
+            color_tabs_->setCurrentIndex(tab);
+        }
     }
 }
 
@@ -177,7 +225,10 @@ QString PieceBank::PieceOfColorTab(int tab) const {
     if (page && page == navigator_) {
         return QLatin1String(kNavigator);
     }
-    return page && page == recent_colors_ ? QLatin1String(kRecentColors) : QString();
+    if (page && page == recent_colors_) {
+        return QLatin1String(kRecentColors);
+    }
+    return page ? ColorTabPieces().front() : QString();   // a Roda leva a Cor inteira
 }
 
 bool PieceBank::LeavesColorPanel(const QString& id) {

@@ -1,25 +1,36 @@
-// F67 — Camadas e Cor nas interfaces por zonas: travas em botões, efeitos em menus, cadeado na linha e
+// F67 — Pincéis, Camadas e Cor nas interfaces por zonas: travas em botões, efeitos em menus, cadeado na linha e
 // as cores recentes embaixo da roda. A janela encaixada de sempre fica como era.
+#include "../src/ui/brush/brush_palette_widget.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
+#include "../src/ui/color/color_sliders_widget.hpp"
 #include "../src/ui/color/color_wheel_widget.hpp"
 #include "../src/ui/color/recent_color_strip.hpp"
 #include "../src/ui/common/app_appearance.hpp"
 #include "../src/ui/interface/interface_startup.hpp"
 #include "../src/ui/interface/live_shell.hpp"
+#include "../src/ui/interface/piece_bank.hpp"
 #include "../src/ui/layers/layer_panel_widget.hpp"
 #include "../src/ui/main_window/startmain.h"
 #include "../src/ui/theme/theme.hpp"
 #include "../src/ui/theme/theme_spec.hpp"
+#include "../src/ui/tool_panels/brush_size_strip.hpp"
+#include "../src/ui/tool_panels/tool_panel_widget.hpp"
 #include "event_wait.hpp"
 #include <QApplication>
 #include <QCheckBox>
 #include <QDir>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSlider>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QToolButton>
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 
 using namespace Draw;
@@ -28,6 +39,8 @@ using namespace Draw::Zones;
 namespace {
 
 constexpr int kSettleMs = 60;
+constexpr int kWaitMs = 5000;
+constexpr int kDrawerMs = 600;   // só nas imagens: a gaveta termina de deslizar
 int failures = 0;
 
 void Check(bool ok, const char* what) {
@@ -60,6 +73,10 @@ void TestDockedStaysTheSame() {
     Check(!panel.IsClean() && !LockOf(panel, 0), "as linhas são as de sempre");
     Check(panel.findChildren<QCheckBox*>().size() == 4, "as quatro caixas de marcar continuam");
     Check(!window.findChild<RecentColorStrip*>(), "sem fila de cores embaixo da roda");
+    Check(!window.findChild<BrushSizeStrip*>(), "sem tamanhos prontos no Básico");
+    const auto cells = window.GetToolPanelWidget()->BrushPalette().findChildren<BrushCellWidget*>();
+    Check(!cells.isEmpty() && std::none_of(cells.begin(), cells.end(), [](auto* cell) { return cell->WantsStroke(); }),
+          "a grade de pincéis continua com ícones");
 }
 
 void TestLocks(LayerPanelWidget& panel, CanvasWidget& canvas) {
@@ -157,6 +174,83 @@ void TestRecentColors(StartMain& window) {
     Check(window.GetColorWheelWidget()->PrimaryColor() == blue, "e ela passa para a frente");
 }
 
+// Todas as células à vista já têm o traço (ou o ícone, se não deixam traço)?
+bool AllDrawn(const BrushPaletteWidget& palette) {
+    const auto cells = palette.findChildren<BrushCellWidget*>();
+    return std::none_of(cells.begin(), cells.end(), [](const BrushCellWidget* cell) {
+        return cell->WantsStroke() && !cell->visibleRegion().isEmpty();
+    });
+}
+
+int CountStrokes(const BrushPaletteWidget& palette) {
+    const auto cells = palette.findChildren<BrushCellWidget*>();
+    return static_cast<int>(std::count_if(cells.begin(), cells.end(), [](auto* cell) { return cell->ShowsStroke(); }));
+}
+
+// Como o menu Painéis faz: a gaveta que tem os pincéis abre.
+void OpenBrushes(StartMain& window) {
+    emit window.findChild<PieceBank*>()->panelAsked(QStringLiteral("pinceis"));
+}
+
+void TestBrushStrokes(StartMain& window, LiveShell& shell) {
+    std::cout << "[6] Gaveta de pincéis" << std::endl;
+    BrushPaletteWidget& palette = window.GetToolPanelWidget()->BrushPalette();
+    palette.ChooseBrush(ToolId::Brush, -1);
+    Settle();
+    Check(CountStrokes(palette) == 0, "fechada, não desenha nada");
+    // Presa pelo alfinete: sem o ponteiro em cima, ela se recolheria no meio da conferência.
+    InterfaceSpec pinned = shell.Spec();
+    pinned.At(ZoneId::Left2).pinned = true;
+    shell.SetSpec(pinned);
+    Check(DrawTest::WaitFor([&]() { return CountStrokes(palette) > 2 && AllDrawn(palette); }, kWaitMs),
+          "aberta, cada pincel mostra o traço");
+    auto* list = palette.findChild<QScrollArea*>();
+    const int cells = static_cast<int>(palette.findChildren<BrushCellWidget*>().size());
+    if (list->verticalScrollBar()->maximum() > 0) {
+        list->verticalScrollBar()->setValue(list->verticalScrollBar()->maximum());
+        Settle();
+        DrawTest::WaitFor([&]() { return AllDrawn(palette); }, kWaitMs);
+        Check(CountStrokes(palette) < cells, "rolar solta os que saíram da vista");
+        list->verticalScrollBar()->setValue(0);
+        Settle();
+        DrawTest::WaitFor([&]() { return AllDrawn(palette); }, kWaitMs);
+    }
+    palette.ChooseBrush(ToolId::Hand, -1);
+    palette.ChooseBrush(ToolId::Brush, -1);
+}
+
+void TestReadySizes(StartMain& window) {
+    std::cout << "[7] Tamanhos prontos" << std::endl;
+    ToolPanelWidget& panel = *window.GetToolPanelWidget();
+    auto* sizes = window.findChild<BrushSizeStrip*>();
+    Check(sizes && sizes->isVisible(), "estão no Básico");
+    if (!sizes) {
+        return;
+    }
+    for (int i = 0; i < sizes->Count(); ++i) {
+        ClickOn(*sizes, sizes->ButtonRect(i).center());
+        const bool taken = std::abs(panel.CurrentParams().size - sizes->SizeAt(i)) < 0.01;
+        Check(taken && sizes->CurrentIndex() == i, qPrintable(QString("%1 px").arg(sizes->SizeAt(i))));
+    }
+    panel.SizeSlider()->setValue(ToolPanelWidget::BrushSizeToSlider(33));
+    Check(sizes->CurrentIndex() == -1, "outro tamanho apaga o aceso");
+    panel.BrushPalette().ChooseBrush(ToolId::Hand, -1);
+    Check(!sizes->isVisible(), "a Mão não tem tamanho");
+    panel.BrushPalette().ChooseBrush(ToolId::Brush, -1);
+    Check(sizes->isVisible(), "o pincel tem");
+}
+
+void TestTabs(StartMain& window) {
+    std::cout << "[8] Abas da Cor num trilho" << std::endl;
+    auto* models = window.findChild<ColorSlidersWidget*>()->findChild<QTabWidget*>();
+    for (QTabWidget* tabs : {window.findChild<QTabWidget*>("colorTabs"), models}) {
+        const QTabBar& bar = *tabs->tabBar();
+        const QRect last = bar.tabRect(bar.count() - 1);
+        Check(bar.width() >= tabs->width() - 4 && last.right() >= bar.width() - 4, "repartem a largura toda");
+        Check(!bar.tabButton(bar.count() - 1, QTabBar::RightSide), "sem botão espremido na aba");
+    }
+}
+
 void TakeShots(StartMain& window, LiveShell& shell) {
     const QString folder = qEnvironmentVariable("DRAW_TEST_SHOTS");
     if (folder.isEmpty()) {
@@ -173,6 +267,9 @@ void TakeShots(StartMain& window, LiveShell& shell) {
             Theme::ApplyToOpenApplication();
             Settle();
             const QString name = QString("painel_%1_%2").arg(QLatin1String(look), light ? "claro" : "escuro");
+            OpenBrushes(window);
+            DrawTest::WaitFor([&]() { return AllDrawn(window.GetToolPanelWidget()->BrushPalette()); }, kWaitMs);
+            DrawTest::WaitFor([]() { return false; }, kDrawerMs);
             window.grab().save(QDir(folder).filePath(name + ".png"));
             auto& bar = *panel.findChild<LayerPropertyBar*>();
             for (const auto& [text, file] : {std::pair("Contorno", "_contorno"), std::pair("Cor da camada", "_cor")}) {
@@ -210,6 +307,9 @@ int main(int argc, char** argv) {
         TestEffects(panel, canvas);
         TestLockButton(panel, canvas);
         TestRecentColors(window);
+        TestTabs(window);
+        TestBrushStrokes(window, *shell);
+        TestReadySizes(window);
         TakeShots(window, *shell);
     }
     std::cout << (failures ? "falhas: " + std::to_string(failures) : std::string("todos os testes passaram")) << std::endl;

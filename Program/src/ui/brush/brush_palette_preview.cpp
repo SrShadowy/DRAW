@@ -47,6 +47,7 @@ void BrushPaletteWidget::SetupPreview(QVBoxLayout* layout) {
 void BrushPaletteWidget::SetPreviewParams(const BrushParams& params) {
     preview_params_ = params;
     UpdatePreview();
+    AskActiveStroke();
 }
 
 void BrushPaletteWidget::SetPreviewAvailable(bool available) {
@@ -69,8 +70,10 @@ void BrushPaletteWidget::OnPresetHovered(int preset_idx) {
 }
 
 void BrushPaletteWidget::UpdatePreview() {
-    preview_->setVisible(preview_shown_ && preview_available_);
-    if (!preview_shown_ || !preview_available_) {
+    // Com o traço em cada célula, a prévia só repetiria o do pincel em uso.
+    const bool shown = preview_shown_ && preview_available_ && !stroke_params_of_;
+    preview_->setVisible(shown);
+    if (!shown) {
         return;
     }
     BrushParams params = preview_params_;

@@ -4,6 +4,8 @@
 
 #include "../main_window/startmain.h"
 #include "../common/ui_text.hpp"
+#include "../tool_panels/tool_panel_widget.hpp"
+#include "../tool_panels/tool_strip_widget.hpp"
 #include "float_frame.hpp"
 #include "panel_mover.hpp"
 #include "piece_bank.hpp"
@@ -84,6 +86,9 @@ LiveShell::LiveShell(StartMain& window, PieceBank& bank) : QWidget(&window), win
     connect(&bank_, &PieceBank::immersiveRequested, this, &LiveShell::ToggleImmersive);
     connect(&bank_, &PieceBank::panelAsked, this, &LiveShell::OpenAskedPanel);
     connect(&bank_, &PieceBank::piecesInUseChanged, this, &LiveShell::FollowTool);
+    // A coluna das ferramentas cresce e encolhe com os favoritos. Na fila: ela precisa atualizar antes.
+    connect(window_.GetToolPanelWidget()->GetToolStrip(), &ToolStripWidget::favoritesChanged, this,
+            &LiveShell::Relayout, Qt::QueuedConnection);
     away_timer_.setInterval(kAwayPollMs);
     connect(&away_timer_, &QTimer::timeout, this, &LiveShell::CloseIfAway);
 }

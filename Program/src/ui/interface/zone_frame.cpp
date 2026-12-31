@@ -248,6 +248,7 @@ void ZoneFrame::AddPiece(const QString& id, const InterfaceSpec& spec) {
     }
     stack_->Interrupt();
     if (auto* grid = qobject_cast<ToolGrid*>(widget)) {
+        grid->ShowFavorites(!IsHorizontal(id_) && !spec.Shows(QStringLiteral("pinc")));
         grid->SetSingleRow(IsHorizontal(id_));
         grid->SetNames(tool_names_ && !IsHorizontal(id_));
     }

@@ -5,6 +5,7 @@
 
 #include <QStringList>
 #include <QWidget>
+#include <utility>
 #include <vector>
 
 class QHBoxLayout;
@@ -16,6 +17,8 @@ namespace Draw::Zones {
 // O alfinete de quem está em volta: sem alfinete, solta ou presa.
 enum class PinState { None, Free, Held };
 
+using TabRects = std::vector<std::pair<QString, QRect>>;
+
 class PanelBox : public QWidget {
     Q_OBJECT
 
@@ -26,6 +29,9 @@ public:
     void AddPanel(const QString& id, QWidget* content);
     [[nodiscard]] QStringList Panels() const;
     [[nodiscard]] QString Current() const;
+    [[nodiscard]] QWidget* NameRow() const { return header_; }
+    // Onde está cada nome, nas coordenadas de NameRow.
+    [[nodiscard]] TabRects NameRects() const;
     // No cabeçalho do primeiro painel da coluna.
     void SetPin(PinState state, const QString& hint);
 

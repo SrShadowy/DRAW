@@ -11,4 +11,8 @@ namespace Draw {
 // Borracha, borrão e desfoque aparecem pela forma da ponta, já que sozinhos não deixam tinta.
 [[nodiscard]] QPixmap BrushSample(const BrushParams& params, const QSize& size, const QColor& ink, qreal pixel_ratio);
 
+// Um toque só, com `diameter` pixels, sempre com a tinta cheia: serve para reconhecer a ponta, não a
+// força do pincel. Vazio quando o pincel não deixa marca num toque.
+[[nodiscard]] QPixmap BrushTipSample(const BrushParams& params, double diameter, const QColor& ink, qreal pixel_ratio);
+
 } // namespace Draw

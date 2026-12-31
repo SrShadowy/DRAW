@@ -62,6 +62,8 @@ target_sources(draw_ui PRIVATE
     interface/interface_thumbnail.cpp
     interface/piece_icons.cpp
     interface/small_pieces.cpp
+    interface/tool_grid.cpp
+    interface/favorite_tools.cpp
     interface/tool_options.cpp
     interface/brush_adjust.cpp
     interface/brush_chip.cpp
@@ -77,6 +79,7 @@ target_sources(draw_ui PRIVATE
     interface/zone_frame_fit.cpp
     interface/zone_frame_pin.cpp
     interface/drop_map.cpp
+    interface/tab_drop.cpp
     interface/panel_mover.cpp
     interface/live_shell.cpp
     interface/live_shell_reveal.cpp
@@ -135,6 +138,8 @@ target_sources(draw_ui PRIVATE
     tool_panels/tool_panel_liquify.cpp
     tool_panels/tool_panel_shape.cpp
     tool_panels/tool_panel_visibility.cpp
+    tool_panels/tool_panel_clean.cpp
+    tool_panels/brush_size_strip.cpp
     tool_panels/tool_panel_sections.cpp
     tool_panels/tool_panel_page.cpp
     tool_panels/tool_panel_parts.cpp
@@ -155,10 +160,12 @@ target_sources(draw_ui PRIVATE
 target_sources(draw_ui PRIVATE
     brush/brush_icon_factory.cpp
     brush/brush_cell_widget.cpp
+    brush/brush_cell_stroke.cpp
     brush/brush_palette_widget.cpp
     brush/brush_palette_filter.cpp
     brush/brush_palette_grid.cpp
     brush/brush_palette_preview.cpp
+    brush/brush_palette_strokes.cpp
     brush/brush_palette_lists.cpp
     brush/brush_sample.cpp
     brush/brush_palette_restore.cpp
@@ -381,6 +388,7 @@ target_sources(draw_ui PRIVATE
     common/border_rect.hpp
     common/radial_menu.cpp
     common/radial_menu.hpp
+    common/segmented_tabs.cpp
     common/ui_icons.cpp
     common/session_marker.cpp
     common/session_marker.hpp

@@ -6,6 +6,11 @@
 
 namespace Draw::Zones {
 
+const QStringList& ColorTabPieces() {
+    static const QStringList pieces{QStringLiteral("cor"), QStringLiteral("naveg"), QStringLiteral("recentes")};
+    return pieces;
+}
+
 int InterfaceSpec::IndexOfZoneWith(const QString& piece) const {
     for (int i = 0; i < kZoneCount; ++i) {
         if (zones[static_cast<size_t>(i)].pieces.contains(piece)) {
@@ -88,12 +93,48 @@ void InterfaceSpec::PlaceInTab(const QString& piece, const QString& onto) {
     if (piece == onto || !ListWith(onto)) {
         return;
     }
+    const int from = IndexOfZoneWith(piece);
     Remove(piece);
     QStringList& list = *ListWith(onto);
     InsertInto(list, piece, static_cast<int>(list.indexOf(onto)) + 1);
     tabbed.insert(piece);
+    KeepHome(piece, from);
+}
+
+void InterfaceSpec::PlaceBesideTab(const QString& piece, const QString& beside, bool after) {
+    if (piece == beside || !ListWith(beside)) {
+        return;
+    }
+    const int from = IndexOfZoneWith(piece);
+    Remove(piece);
+    QStringList& list = *ListWith(beside);
+    list.insert(list.indexOf(beside) + (after ? 1 : 0), piece);
+    // Antes da primeira da caixa, quem chegou vira a primeira, e a outra passa a ser aba.
+    const bool becomes_first = !after && !tabbed.contains(beside);
+    tabbed.insert(becomes_first ? beside : piece);
+    KeepHome(piece, from);
+}
+
+void InterfaceSpec::PlaceInColor(const QString& piece, const QString& beside, bool after) {
+    QStringList order = color_tabs.isEmpty() ? ColorTabPieces() : color_tabs;
+    if (piece == beside || !order.contains(piece) || !order.contains(beside)) {
+        return;
+    }
+    if (piece != ColorTabPieces().front()) {
+        Remove(piece);   // quem não está em lugar nenhum volta a ser aba da Cor
+        homes.remove(piece);
+    }
+    order.removeAll(piece);
+    order.insert(order.indexOf(beside) + (after ? 1 : 0), piece);
+    color_tabs = order == ColorTabPieces() ? QStringList() : order;
+}
+
+// Numa zona, a casa é ali mesmo; numa janelinha, é a zona de onde o painel veio.
+void InterfaceSpec::KeepHome(const QString& piece, int from) {
     if (IndexOfZoneWith(piece) >= 0) {
         homes.remove(piece);
+    } else if (from >= 0) {
+        homes[piece] = static_cast<ZoneId>(from);
     }
 }
 

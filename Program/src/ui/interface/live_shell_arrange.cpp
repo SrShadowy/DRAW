@@ -47,7 +47,8 @@ void LiveShell::WatchPanel(QWidget* grip, const QString& id) {
     mover_->Watch(grip, [id](const QPoint&) { return QStringList{id}; });
 }
 
-// As abas de dentro da Cor que também existem sozinhas: puxar a aba tira o painel de lá.
+// Puxar uma aba de dentro da Cor tira o painel de lá; pela da Roda, vai a Cor inteira. Ao longo da
+// fileira, troca a ordem.
 void LiveShell::WatchColorTabs() {
     QTabBar* bar = bank_.ColorTabBar();
     if (bar) {
@@ -92,16 +93,25 @@ void LiveShell::DropPanels(const QStringList& ids, const DropTarget& target) {
     } else {
         QString neighbour = target.neighbour;
         for (const QString& id : ids) {
+            const bool after = target.after || neighbour != target.neighbour;
             if (target.kind == DropTarget::Kind::Tab) {
                 next.PlaceInTab(id, neighbour);
+            } else if (target.kind == DropTarget::Kind::TabRow) {
+                next.PlaceBesideTab(id, neighbour, after);
+            } else if (target.kind == DropTarget::Kind::Color) {
+                next.PlaceInColor(id, neighbour, after);
             } else {
-                next.PlaceInFloating(id, neighbour, target.after || neighbour != target.neighbour);
+                next.PlaceInFloating(id, neighbour, after);
             }
             neighbour = id;
         }
     }
     Arrange(std::move(next));
-    const int zone = spec_.IndexOfZoneWith(ids.front());
+    const bool in_color = target.kind == DropTarget::Kind::Color;
+    if (in_color) {
+        bank_.ShowColorTab(ids.back());
+    }
+    const int zone = spec_.IndexOfZoneWith(in_color ? ColorTabPieces().front() : ids.front());
     if (zone >= 0 && Hides(static_cast<ZoneId>(zone))) {
         SetOpen(static_cast<ZoneId>(zone), true);   // mostra onde ele foi parar antes de se recolher
     }

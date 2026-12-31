@@ -2,6 +2,7 @@
 
 #include <QWidget>
 #include <QIcon>
+#include <QPixmap>
 #include <QString>
 #include <QMouseEvent>
 #include <QDragEnterEvent>
@@ -41,12 +42,22 @@ public:
 
     void SetContent(const Content& content);
     [[nodiscard]] const Content& Shown() const noexcept { return content_; }
+    // Interfaces por zonas (brush_cell_stroke.cpp): célula alta, com o traço do pincel no lugar do ícone.
+    // Quem tem a paleta desenha o traço e o entrega; sem traço (Mão, laço...), a célula mostra o ícone.
+    void UseStrokeLook();
+    [[nodiscard]] bool WantsStroke() const noexcept { return stroke_look_ && stroke_state_ == Stroke::Waiting; }
+    [[nodiscard]] bool ShowsStroke() const noexcept { return !stroke_.isNull(); }
+    [[nodiscard]] QSize StrokeSize() const;
+    void SetStroke(const QPixmap& stroke);   // vazio = não deixa traço
+    void AskStroke();                        // o de agora fica até chegar o novo
+    void DropStroke();                       // fora da vista: solta a imagem
     void SetSelected(bool sel);
     [[nodiscard]] bool IsSelected() const noexcept { return is_selected_; }
     [[nodiscard]] ToolId GetToolId() const noexcept { return content_.tool_id; }
     [[nodiscard]] int GetPresetIdx() const noexcept { return content_.preset_idx; }
 
 signals:
+    void strokeNeeded();   // pintada sem o traço de agora: está à vista
     void cellClicked(ToolId id, int preset_idx);
     void cellContextMenu(const QPoint& global_pos, ToolId id, int preset_idx);
     // O ponteiro entrou na célula (índice do pincel) ou saiu dela (-1).
@@ -56,6 +67,7 @@ signals:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
     void enterEvent(QEnterEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
@@ -65,7 +77,13 @@ protected:
     void contextMenuEvent(QContextMenuEvent* event) override;
 
 private:
+    enum class Stroke { Waiting, Ready };
+    void PaintStrokeLook();
+
     Content content_;
+    QPixmap stroke_;
+    Stroke stroke_state_ = Stroke::Waiting;
+    bool stroke_look_ = false;
     QPoint drag_start_;
     bool is_selected_ = false;
 };

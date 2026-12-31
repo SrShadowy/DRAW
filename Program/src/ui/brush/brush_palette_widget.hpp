@@ -7,7 +7,9 @@
 #include <QLabel>
 #include <functional>
 #include <utility>
+#include <optional>
 #include <vector>
+#include <QTimer>
 #include "../tool_panels/tool_palette.hpp"
 #include "brush_cell_widget.hpp"
 #include "brush_selection_source.hpp"
@@ -112,6 +114,11 @@ public:
     void SetPreviewShown(bool shown);           // a escolha do usuário
     [[nodiscard]] bool IsPreviewShown() const noexcept { return preview_shown_; }
 
+    // Interfaces por zonas (brush_palette_strokes.cpp): cada célula mostra o traço do pincel. `params_of`
+    // diz com que ajustes ele viria se fosse escolhido; nada = a ferramenta não deixa traço.
+    using StrokeParamsSource = std::function<std::optional<BrushParams>(const BrushCellWidget::Content&)>;
+    void UseStrokeLook(StrokeParamsSource params_of);
+
 signals:
     void previewShownChanged(bool shown);
     void presetUsed(const QString& preset_id);   // F40b: escolhido; entra nos recentes
@@ -180,6 +187,14 @@ private:
     int hovered_preset_ = -1;
     bool preview_shown_ = true;
     bool preview_available_ = false;
+
+    StrokeParamsSource stroke_params_of_;   // vazio: a grade de sempre, com ícones
+    QTimer stroke_wait_;                    // junta os pedidos (deslizante, rolagem, largura)
+    QTimer stroke_drawer_;                  // um traço por volta do laço: a gaveta abre na hora
+    void MakeCellShowStroke(BrushCellWidget& cell);
+    void AskActiveStroke();
+    void StartDrawingStrokes();
+    void DrawNextStroke();
 
     void SetupPreview(QVBoxLayout* layout);         // brush_palette_preview.cpp
     void OnPresetHovered(int preset_idx);

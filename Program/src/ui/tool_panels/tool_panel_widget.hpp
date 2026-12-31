@@ -80,6 +80,9 @@ public:
     // Com que ajustes este pincel viria se fosse escolhido agora. Nada: a ferramenta não deixa traço.
     [[nodiscard]] std::optional<BrushParams> StrokeParamsOf(const BrushCellWidget::Content& brush) const;
 
+    // Interfaces por zonas (tool_panel_clean.cpp): pincéis pelo traço e tamanhos prontos no Básico.
+    void UseCleanLook();
+
     void SetBrushStateStore(BrushStateStore* store);
     bool RestoreSelection(ToolId id, const std::string& preset_id);
     void SelectTool(ToolId id);

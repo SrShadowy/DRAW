@@ -50,6 +50,9 @@
 - [x] Alfinete para prender e soltar gavetas e barras; estabilizador também no Essencial e no Imersivo
 - [x] Barra que muda com a ferramenta: seleção, balde, formas, régua, liquify e Linework com as opções deles
 - [x] Camadas mais limpa (travas em botões, contorno em menu, cadeado na linha) e cores recentes embaixo da roda
+- [x] Gaveta de pincéis com o traço de cada um e tamanhos prontos; abas da Cor num trilho só
+- [x] Trocar a ordem das abas puxando (caixas, janela separada e Cor) e devolver Navegador e Recentes para dentro da Cor
+- [x] Favoritos embaixo das ferramentas nas zonas (com as teclas deles) e a ponta do pincel nos tamanhos prontos
 - [ ] Menu com aparência mais comercial
 - [x] Criador de interface dentro do DRAW (`DRAW --criador`, aberto pelas Preferências ou pelo botão Interface)
 

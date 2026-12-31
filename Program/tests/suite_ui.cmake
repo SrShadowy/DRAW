@@ -186,9 +186,11 @@ draw_suite_test(test_suite_ui HistoryPanelUi test_history_panel_ui.cpp)
 draw_suite_test(test_suite_ui InterfaceZonesUi test_interface_zones_ui.cpp)
 # F67: o pincel em uso na barra, a janelinha de trocar (traço, busca, estrela) e os favoritos à mão.
 draw_suite_test(test_suite_ui InterfaceBrushUi test_interface_brush_ui.cpp)
+# F67: favoritos embaixo das ferramentas nas zonas: marcar, usar, ordenar, tirar e a tecla de cada um.
+draw_suite_test(test_suite_ui InterfaceFavoritesUi test_interface_favorites_ui.cpp)
 # F67: a barra muda com a ferramenta: o que não serve some e entram as opções dela, iguais às do painel.
 draw_suite_test(test_suite_ui InterfaceToolBarUi test_interface_tool_bar_ui.cpp)
-# F67: Camadas e Cor limpas nas zonas: travas em botões, contorno em menu, cadeado e cores recentes sob a roda.
+# F67: Pincéis, Camadas e Cor limpos nas zonas: traço na gaveta, tamanhos prontos, travas em botões, abas num trilho.
 draw_suite_test(test_suite_ui InterfaceCleanPanelsUi test_interface_clean_panels_ui.cpp)
 # F67: o alfinete que prende e solta gavetas e barras (gaveta, coluna fixa, borda, Tab) e o que fica salvo.
 draw_suite_test(test_suite_ui InterfacePinUi test_interface_pin_ui.cpp)
@@ -202,6 +204,8 @@ draw_suite_test(test_suite_ui InterfaceColorsUi test_interface_colors_ui.cpp)
 draw_suite_test(test_suite_ui InterfaceChoiceUi test_interface_choice_ui.cpp)
 # F67: painéis móveis nas zonas: arrastar, juntar em abas, janelinhas, tamanhos, e o arranjo lembrado.
 draw_suite_test(test_suite_ui InterfacePanelsUi test_interface_panels_ui.cpp)
+# F67: a ordem das abas muda puxando o nome (caixas, janela separada e Cor), e o que saiu da Cor volta para dentro.
+draw_suite_test(test_suite_ui InterfaceTabOrderUi test_interface_tab_order_ui.cpp)
 # F67: painéis móveis fora do caminho feliz: centenas de mudanças ao acaso sem perder nem repetir painel,
 # outro botão no meio do arrasto, foco perdido, modo recolhido, janela menor, janela separada ao reabrir.
 draw_suite_test(test_suite_ui InterfaceStressUi test_interface_stress_ui.cpp)
