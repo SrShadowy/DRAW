@@ -3323,6 +3323,14 @@ Radial: in a circle, from where the drag starts.</translation>
         <translation>Just the level, as a list.</translation>
     </message>
     <message>
+        <source>Opções da ferramenta</source>
+        <translation>Tool options</translation>
+    </message>
+    <message>
+        <source>Muda com a ferramenta: seleção, balde, formas... Some quando se pinta.</source>
+        <translation>Changes with the tool: selection, bucket, shapes... Hidden while painting.</translation>
+    </message>
+    <message>
         <source>Pincel em uso</source>
         <translation>Current brush</translation>
     </message>
@@ -5083,8 +5091,60 @@ Use Ctrl+Z to undo.</translation>
         <translation>Grows the border by N pixels; may round the corners.</translation>
     </message>
     <message>
+        <source>Formato</source>
+        <translation>Shape</translation>
+    </message>
+    <message>
+        <source>Degradê</source>
+        <translation>Gradient</translation>
+    </message>
+    <message>
+        <source>Detectar em</source>
+        <translation>Detect on</translation>
+    </message>
+    <message>
+        <source>Tolerância</source>
+        <translation>Tolerance</translation>
+    </message>
+    <message>
+        <source>Espessura</source>
+        <translation>Thickness</translation>
+    </message>
+    <message>
+        <source>Borracha apaga</source>
+        <translation>Eraser removes</translation>
+    </message>
+    <message>
+        <source>Guia</source>
+        <translation>Guide</translation>
+    </message>
+    <message>
+        <source>Simetria</source>
+        <translation>Symmetry</translation>
+    </message>
+    <message>
+        <source>Força</source>
+        <translation>Strength</translation>
+    </message>
+    <message>
+        <source>Pintar</source>
+        <translation>Paint</translation>
+    </message>
+    <message>
+        <source>Arraste no desenho para mover a camada</source>
+        <translation>Drag on the drawing to move the layer</translation>
+    </message>
+    <message>
+        <source>Clique no desenho para pegar a cor</source>
+        <translation>Click the drawing to pick a color</translation>
+    </message>
+    <message>
         <source>Encolhe a borda em N pixels; pode arredondar o canto.</source>
         <translation>Shrinks the border by N pixels; may round the corners.</translation>
+    </message>
+    <message>
+        <source>Todas as opções da ferramenta</source>
+        <translation>All tool options</translation>
     </message>
     <message>
         <source>Shift: adicionar · Ctrl: subtrair
@@ -8554,6 +8614,10 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Trocar ou ajustar</source>
         <translation>Switch or adjust</translation>
+    </message>
+    <message>
+        <source>Ver pincéis</source>
+        <translation>See brushes</translation>
     </message>
     <message>
         <source>Abre os ajustes do pincel em uso</source>

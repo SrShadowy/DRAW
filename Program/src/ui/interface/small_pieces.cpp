@@ -16,6 +16,8 @@
 #include <QMenuBar>
 #include <QSignalBlocker>
 #include <QSlider>
+#include <QStyleOptionComboBox>
+#include <QStylePainter>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QtMath>
@@ -34,8 +36,27 @@ constexpr int kNamedCellPaddingPx = 12;
 constexpr int kSliderPieceWidthPx = 170;
 constexpr int kComboPieceWidthPx = 122;
 constexpr int kComboHeightPx = 22;
+constexpr int kComboIconGapPx = 6;
 constexpr int kZoomLabelWidthPx = 44;
 constexpr float kPercent = 100.0f;
+
+// Com o estilo do tema, a lista do Qt corta o nome comprido no meio da letra; aqui ele termina em "…".
+class ElidedCombo : public QComboBox {
+public:
+    using QComboBox::QComboBox;
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QStylePainter painter(this);
+        QStyleOptionComboBox option;
+        initStyleOption(&option);
+        const QRect field = style()->subControlRect(QStyle::CC_ComboBox, &option, QStyle::SC_ComboBoxEditField, this);
+        const int icon_width = option.currentIcon.isNull() ? 0 : option.iconSize.width() + kComboIconGapPx;
+        option.currentText = fontMetrics().elidedText(option.currentText, Qt::ElideRight, field.width() - icon_width);
+        painter.drawComplexControl(QStyle::CC_ComboBox, option);
+        painter.drawControl(QStyle::CE_ComboBoxLabel, option);
+    }
+};
 
 QHBoxLayout* BarLayout(QWidget* host) {
     auto* layout = new QHBoxLayout(host);
@@ -179,6 +200,15 @@ QWidget* MakeSliderMirror(const QString& title, QSlider& source, QLineEdit& valu
     return host;
 }
 
+void CopyChoices(const QComboBox& source, QComboBox& mirror) {
+    const QSignalBlocker quiet(mirror);
+    mirror.clear();
+    for (int i = 0; i < source.count(); ++i) {
+        mirror.addItem(source.itemIcon(i), source.itemText(i), source.itemData(i));
+    }
+    mirror.setCurrentIndex(source.currentIndex());
+}
+
 QWidget* MakeComboMirror(const QString& title, QComboBox& source, QWidget* parent) {
     auto* host = new QWidget(parent);
     host->setFixedWidth(kComboPieceWidthPx);
@@ -187,18 +217,17 @@ QWidget* MakeComboMirror(const QString& title, QComboBox& source, QWidget* paren
     column->setSpacing(0);
     column->addStretch(1);
     column->addWidget(new QLabel(title, host));
-    auto* combo = new QComboBox(host);
+    auto* combo = new ElidedCombo(host);
     combo->setProperty("zoneCombo", true);
     combo->setAccessibleName(title);
     combo->setFocusPolicy(Qt::NoFocus);
-    for (int i = 0; i < source.count(); ++i) {
-        combo->addItem(source.itemText(i), source.itemData(i));
-    }
-    combo->setCurrentIndex(source.currentIndex());
+    CopyChoices(source, *combo);
     combo->setFixedHeight(kComboHeightPx);
     column->addWidget(combo);
     column->addStretch(1);
     QObject::connect(combo, &QComboBox::currentIndexChanged, &source, &QComboBox::setCurrentIndex);
+    // Há listas do painel que só ouvem a escolha da pessoa (`activated`), e não a troca pelo programa.
+    QObject::connect(combo, &QComboBox::activated, &source, [from = &source](int index) { emit from->activated(index); });
     QObject::connect(&source, &QComboBox::currentIndexChanged, combo, &QComboBox::setCurrentIndex);
     return host;
 }

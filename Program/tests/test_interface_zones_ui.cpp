@@ -338,7 +338,7 @@ void TestStudioBar(StartMain& window, LiveShell& shell) {
     const auto* arrow = tabs->findChild<QToolButton*>("ScrollRightButton");
     Check(arrow && arrow->isVisible(), "muitas abas: aparecem as setas");
     for (const ZoneFrame::ShownPiece& piece : shell.Frame(ZoneId::Top1).Pieces()) {
-        Check(piece.shown, piece.id + " continua na barra com muitas abas");
+        Check(piece.shown || piece.idle, piece.id + " continua na barra com muitas abas");
     }
     Check(tabs->width() > shell.width() / 3, QString("sem favoritos, a sobra é das abas (%1 px)").arg(tabs->width()));
     Shot(window, "barra_estudio_abas");

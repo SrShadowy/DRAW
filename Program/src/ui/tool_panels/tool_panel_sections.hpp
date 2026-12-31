@@ -101,6 +101,13 @@ public:
         const std::function<void(int)>& on_weight_changed,
         const std::function<void(const LineworkEraserSettings&)>& on_eraser_changed);
 
+    // Os controles de dentro dessa seção que uma barra pode repetir.
+    struct LineworkControls {
+        QSlider* weight = nullptr;
+        QLineEdit* weight_value = nullptr;
+        QComboBox* eraser_mode = nullptr;
+    };
+
     // F23b — opções do balde (tool_panel_bucket.cpp). Read() devolve o que está na tela; Sync() mostra
     // `settings` sem disparar `on_changed`.
     struct BucketControls {

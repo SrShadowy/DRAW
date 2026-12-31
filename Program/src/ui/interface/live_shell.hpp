@@ -96,6 +96,7 @@ private:
     [[nodiscard]] bool TakesSpace(ZoneId id) const;
     void Rebuild();
     void Relayout();
+    void FollowTool();
     void PlaceZones();
     void PlaceFixed(QRect& free);
     void PlaceOverlayBars();

@@ -36,12 +36,14 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
+    void FollowTool();
     void Refresh();
 
     ToolPanelWidget& panel_;
     QPointer<BrushPicker> picker_;
     QTimer refresh_;      // arrastar um deslizante não refaz o traço a cada passo
     QPixmap sample_;      // vazio: a ferramenta não deixa traço, vale o ícone
+    bool paints_ = true;
     QIcon icon_;
     QIcon arrow_;
     QColor ink_;          // a cor com que o traço foi desenhado

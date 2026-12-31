@@ -11,6 +11,8 @@ namespace Draw {
 
 namespace {
 
+constexpr char kWeightName[] = "lineworkWeight";
+constexpr char kWeightValueName[] = "lineworkWeightValue";
 constexpr char kEraserModeName[] = "lineworkEraserMode";
 constexpr char kEraserSizeName[] = "lineworkEraserSize";
 constexpr char kEraserSizeRowName[] = "lineworkEraserSizeRow";
@@ -51,6 +53,8 @@ QWidget* ToolPanelSections::BuildLineworkOptions(
     QSlider* weight_slider = BuildSliderRow(
         container, layout, UiText::tr("Espessura (px):"), kLineworkWeightSliderMin, kLineworkWeightSliderMax,
         initial_weight_px, weight_value, on_weight_changed);
+    weight_slider->setObjectName(kWeightName);
+    weight_value->setObjectName(kWeightValueName);
     ShowSliderValue(weight_slider, weight_value);
 
     auto* eraser_row = new QHBoxLayout();
@@ -96,6 +100,12 @@ QWidget* ToolPanelSections::BuildLineworkOptions(
     container->setVisible(false);
     parent_layout->addWidget(container);
     return container;
+}
+
+ToolPanelSections::LineworkControls ToolPanelWidget::LineworkOptions() const {
+    return {linework_controls_container_->findChild<QSlider*>(kWeightName),
+            linework_controls_container_->findChild<QLineEdit*>(kWeightValueName),
+            linework_controls_container_->findChild<QComboBox*>(kEraserModeName)};
 }
 
 void ToolPanelWidget::SetLineworkEraser(const LineworkEraserSettings& eraser) {

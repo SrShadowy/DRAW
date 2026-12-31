@@ -34,6 +34,7 @@ const QHash<QString, QString>& Strokes() {
         {"tam", "M3 12h18M9 8v8"},
         {"opa", "M3 12h18M16 8v8"},
         {"suav", "M3 15c4-8 7 6 11-2s5-3 7-3"},
+        {"ferr", "M4 8h10M18 8h2M4 16h2M10 16h10M16 6v4M8 14v4"},
         {"pinc", "M12 4l2.4 5.2 5.6.6-4.2 3.8 1.2 5.6-5-2.9-5 2.9 1.2-5.6L4 9.8l5.6-.6z"},
         {"atual", "M3 6h18v12H3zM6 13c2-4 4 2 6-1M15 11l2 2 2-2"},
         {"alfinete", "M9 4h6l-1 6 3 3H7l3-3zM12 13v7"},

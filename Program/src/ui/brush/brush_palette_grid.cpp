@@ -163,6 +163,16 @@ std::vector<BrushCellWidget::Content> BrushPaletteWidget::TopicTools() const {
     return contents;
 }
 
+std::vector<BrushCellWidget::Content> BrushPaletteWidget::SiblingTools() const {
+    std::vector<BrushCellWidget::Content> contents;
+    for (const auto& item : palette_.Tools()) {
+        if (GetToolCategory(item.id) == GetToolCategory(active_tool_id_)) {
+            contents.push_back(ToolContent(item.id));
+        }
+    }
+    return contents;
+}
+
 std::vector<BrushCellWidget::Content> BrushPaletteWidget::TopicBrushes(const QString& query, const QString& tag) const {
     std::vector<BrushCellWidget::Content> contents = TopicTools();
     const ToolCategory topic =

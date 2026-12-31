@@ -70,6 +70,8 @@ public:
     [[nodiscard]] std::vector<BrushCellWidget::Content> TopicBrushes(const QString& query, const QString& tag) const;
     [[nodiscard]] static std::vector<BrushCellWidget::Content> BrushesWithIds(const std::vector<QString>& ids);
     [[nodiscard]] BrushCellWidget::Content ActiveBrush() const;
+    // As ferramentas da mesma família da que está em uso (retângulo, laço, varinha...), na ordem do painel.
+    [[nodiscard]] std::vector<BrushCellWidget::Content> SiblingTools() const;
     void ChooseBrush(ToolId id, int preset_idx) { OnCellClicked(id, preset_idx); }
     // F21d: "Da seleção" no editor de pincel.
     void SetSelectionSource(BrushSelectionSource source) { selection_source_ = std::move(source); }

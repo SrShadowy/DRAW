@@ -153,6 +153,7 @@ void ToolPanelWidget::SetBucketOptions(const BucketSettings& options) {
     bucket_options_ = options;
     if (!bucket_section_for_wand_) {
         bucket_controls_.Sync(options);
+        emit toolOptionsSynced();
     }
 }
 
@@ -160,6 +161,7 @@ void ToolPanelWidget::SetWandOptions(const BucketSettings& options) {
     wand_options_ = options;
     if (bucket_section_for_wand_) {
         bucket_controls_.Sync(options);
+        emit toolOptionsSynced();
     }
 }
 

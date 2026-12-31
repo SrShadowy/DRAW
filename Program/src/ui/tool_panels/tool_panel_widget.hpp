@@ -125,6 +125,8 @@ public:
         return liquify_controls_;
     }
     [[nodiscard]] const ToolPanelSections::ShapeControls& ShapeOptions() const noexcept { return shape_controls_; }
+    [[nodiscard]] const ToolPanelSections::BucketControls& BucketOptions() const noexcept { return bucket_controls_; }
+    [[nodiscard]] ToolPanelSections::LineworkControls LineworkOptions() const;   // tool_panel_linework_options.cpp
     [[nodiscard]] GradientEditor* GradientOptions() const noexcept { return gradient_editor_; }   // F55
     [[nodiscard]] bool IsVectorMode() const noexcept { return vector_mode_; }
     // F21c: esconde no painel os controles listados no pincel ativo (lista vazia = todos aparecem).
@@ -145,6 +147,7 @@ signals:
     void brushPreviewShownChanged(bool shown);
     void presetUsed(const QString& preset_id);
     void toolChanged(ToolId id);
+    void toolOptionsSynced();   // o programa mudou opções da ferramenta sem passar pelos controles
     void swapColorsRequested();
     void transparentToggled();
     void primaryColorClicked();

@@ -9,6 +9,7 @@
 #include "interface_spec.hpp"
 #include "piece_icons.hpp"
 #include "small_pieces.hpp"
+#include "tool_options.hpp"
 #include <QDockWidget>
 #include <QEvent>
 #include <QMenuBar>
@@ -47,6 +48,9 @@ PieceBank::PieceBank(StartMain& window) : QObject(&window), window_(window), par
     }
     TakeFrameBars();
     TakeDocks();
+    pieces_changed_.setSingleShot(true);
+    connect(&pieces_changed_, &QTimer::timeout, this, &PieceBank::piecesInUseChanged);
+    connect(window_.GetToolPanelWidget(), &ToolPanelWidget::toolChanged, &pieces_changed_, qOverload<>(&QTimer::start));
 }
 
 PieceBank::~PieceBank() = default;
@@ -159,6 +163,10 @@ bool PieceBank::LeavesColorPanel(const QString& id) {
     return id == QLatin1String(kRecentColors);
 }
 
+bool PieceBank::IsInUse(const QString& id) const {
+    return PieceFitsTool(id, window_.GetToolPanelWidget()->CurrentToolId());
+}
+
 QWidget* PieceBank::Take(const QString& id) {
     if (IsSpacer(id)) {
         return nullptr;
@@ -202,6 +210,12 @@ QWidget* PieceBank::MakeOwnPiece(const QString& id) {
     }
     if (id == "suav") {
         return MakeComboMirror(UiText::tr("Estabilizador"), *panel.StabilizerCombo(), parking_);
+    }
+    if (id == "ferr") {
+        auto* options = new ToolOptions(panel, parking_);
+        connect(options, &ToolOptions::moreRequested, this, [this]() { emit panelAsked(QStringLiteral("basico")); });
+        connect(options, &ToolOptions::contentsChanged, &pieces_changed_, qOverload<>(&QTimer::start));
+        return options;
     }
     if (id == "pinc") {
         auto* strip = new BrushStrip(panel, parking_);

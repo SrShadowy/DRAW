@@ -7,6 +7,7 @@
 #include "piece_bank.hpp"
 #include "piece_icons.hpp"
 #include "small_pieces.hpp"
+#include "tool_options.hpp"
 #include <QEvent>
 #include <QPainter>
 #include <QScrollArea>
@@ -20,6 +21,7 @@ namespace Draw::Zones {
 
 namespace {
 
+constexpr int kLinePx = 1;
 constexpr int kPanelGapPx = 1;   // entre painéis já existe a beirada de puxar
 constexpr int kOverlayRadiusPx = 10;
 constexpr int kTabsStretch = 3;   // as abas ganham mais do que o espaço vazio ao lado
@@ -180,7 +182,9 @@ void ZoneFrame::SetContents(const InterfaceSpec& spec) {
     tool_names_ = spec.tool_names;
     const bool horizontal = IsHorizontal(id_);
     if (horizontal) {
-        layout_->setContentsMargins(kBarSideMarginPx, 0, kBarSideMarginPx, 0);
+        // A linha do lado do desenho (paintEvent) fica livre: as peças têm fundo e a cobririam aos pedaços.
+        const bool line_on_top = id_ == ZoneId::Bottom;
+        layout_->setContentsMargins(kBarSideMarginPx, line_on_top ? kLinePx : 0, kBarSideMarginPx, line_on_top ? 0 : kLinePx);
     }
     layout_->setSpacing(horizontal || zone_.size < kNarrowColumnPx ? kGapPx : kPanelGapPx);
     bool stretches = false;
@@ -247,6 +251,9 @@ void ZoneFrame::AddPiece(const QString& id, const InterfaceSpec& spec) {
         grid->SetSingleRow(IsHorizontal(id_));
         grid->SetNames(tool_names_ && !IsHorizontal(id_));
     }
+    if (auto* options = qobject_cast<ToolOptions*>(widget)) {
+        options->SetSingleRow(IsHorizontal(id_));
+    }
     const bool beside_brushes = zone_.pieces.contains(QStringLiteral("pinc"));
     if (auto* tabs = qobject_cast<QTabBar*>(widget)) {
         tabs->setExpanding(false);   // cada aba do tamanho do nome, não da barra
@@ -288,10 +295,10 @@ void ZoneFrame::paintEvent(QPaintEvent* event) {
     } else {
         painter.fillRect(rect(), painter.brush());
         // Uma linha só, do lado do desenho.
-        const QRect line = id_ == ZoneId::Bottom ? QRect(0, 0, width(), 1)
-                           : IsHorizontal(id_)   ? QRect(0, height() - 1, width(), 1)
-                           : IsLeftSide(id_)     ? QRect(width() - 1, 0, 1, height())
-                                                 : QRect(0, 0, 1, height());
+        const QRect line = id_ == ZoneId::Bottom ? QRect(0, 0, width(), kLinePx)
+                           : IsHorizontal(id_)   ? QRect(0, height() - kLinePx, width(), kLinePx)
+                           : IsLeftSide(id_)     ? QRect(width() - kLinePx, 0, kLinePx, height())
+                                                 : QRect(0, 0, kLinePx, height());
         painter.fillRect(line, QColor(colors.border.subtle));
     }
 }

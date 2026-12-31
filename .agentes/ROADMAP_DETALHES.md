@@ -1005,6 +1005,12 @@ ferramentas: tudo do pincel fica de um lado só. A janelinha ganhou a amostra gr
 (`interface/brush_adjust`, os mesmos deslizantes do Básico, repetidos) e o Editor de pincel. As cópias antigas
 são atualizadas em `interface/interface_upgrade`, e só nas zonas que a pessoa não arrumou.
 
+**A barra muda com a ferramenta** (2026-12-31). `PieceFitsTool` (`interface/tool_options`) diz que peça serve para
+cada ferramenta; a que não serve fica no lugar dela, escondida, e não vai para o "»" (`ShownPiece::idle`). A peça
+`ferr` traz as ferramentas irmãs e os ajustes principais, como espelhos dos controles do painel: ajuste novo entra
+em `SettingsOf`. Quem muda opção calando os sinais do controle avisa por `ToolPanelWidget::toolOptionsSynced`. A
+barra cabe inteira em 1366 px com qualquer ferramenta, e o desenho não sai do lugar. Prova: `InterfaceToolBarUi`.
+
 **Boas-vindas** (`Program/src/ui/welcome/`). Abre antes de a janela existir, para ela já nascer no idioma, no
 tema e na interface escolhidos; por isso a chamada fica no `main.cpp`. Aparece quando não há `settings.bin` nem
 `workspaces.bin`; terminar ou pular grava o idioma, e é isso que faz não voltar. Quem abre pela primeira vez

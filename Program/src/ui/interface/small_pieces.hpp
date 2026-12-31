@@ -34,6 +34,8 @@ struct ViewSwitch {
 [[nodiscard]] QWidget* MakeSliderMirror(const QString& title, QSlider& source, QLineEdit& value, QWidget* parent);
 // O mesmo para uma lista de escolha: os níveis e o escolhido são os do painel.
 [[nodiscard]] QWidget* MakeComboMirror(const QString& title, QComboBox& source, QWidget* parent);
+// Deixa o espelho com os itens e a escolha da lista do painel, sem avisar ninguém.
+void CopyChoices(const QComboBox& source, QComboBox& mirror);
 
 // As ferramentas fixas em grade: quantas colunas couberem, com ou sem o nome embaixo do ícone.
 class ToolGrid : public QWidget {

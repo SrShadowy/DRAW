@@ -78,7 +78,7 @@ InterfaceSpec Classic() {
 InterfaceSpec Studio() {
     InterfaceSpec s = Blank("estudio", "Estúdio", QStringLiteral("escuro"));
     s.At(ZoneId::Top1) = Zone(ZoneMode::Fixed, 52,
-        {"menub", "abas", "pinc", "atual", "tam", "opa", "suav", "interface", "desf", "imers"});
+        {"menub", "abas", "pinc", "atual", "tam", "opa", "suav", "ferr", "interface", "desf", "imers"});
     s.At(ZoneId::Left1) = Zone(ZoneMode::Fixed, 78, {"tools"});
     s.At(ZoneId::Left2) = Zone(ZoneMode::Drawer, 300, {"pinceis", "basico", "mais", "rasc"});
     s.At(ZoneId::Right1) = Zone(ZoneMode::Drawer, 330, {"cor", "camadas", "hist"});
@@ -90,7 +90,7 @@ InterfaceSpec Studio() {
 InterfaceSpec Essential() {
     InterfaceSpec s = Blank("essencial", "Essencial", QStringLiteral("escuro"));
     s.At(ZoneId::Top1) = Zone(ZoneMode::Fixed, 44, {"menu", "esp1", "abas", "esp2", "interface", "desf", "imers"});
-    s.At(ZoneId::Top2) = Zone(ZoneMode::Fixed, 52, {"atual", "tam", "opa", "suav"});
+    s.At(ZoneId::Top2) = Zone(ZoneMode::Fixed, 52, {"atual", "tam", "opa", "suav", "ferr"});
     s.At(ZoneId::Left1) = Zone(ZoneMode::Fixed, 82, {"tools"});
     // O pincel e tudo dele do mesmo lado: em cima para trocar, na gaveta para ajustar a fundo.
     s.At(ZoneId::Left2) = Zone(ZoneMode::Drawer, 300, {"pinceis", "basico", "mais"});
@@ -103,7 +103,7 @@ InterfaceSpec Essential() {
 InterfaceSpec Immersive() {
     InterfaceSpec s = Blank("imersivo", "Imersivo", QStringLiteral("escuro"));
     s.At(ZoneId::Top1) = Zone(ZoneMode::Edge, 50,
-        {"menub", "abas", "esp1", "pinceis", "tam", "opa", "suav", "cor", "esp2", "desf", "interface"});
+        {"menub", "abas", "esp1", "pinceis", "tam", "opa", "suav", "ferr", "cor", "esp2", "desf", "interface"});
     s.At(ZoneId::Left1) = Zone(ZoneMode::Edge, 82, {"tools"});
     s.At(ZoneId::Right1) = Zone(ZoneMode::Edge, 300, {"camadas"});
     s.At(ZoneId::Float) = Zone(ZoneMode::Edge, 44, {"vista"});
@@ -180,6 +180,9 @@ const std::vector<PieceInfo>& PieceCatalog() {
          QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
         {"suav", QT_TRANSLATE_NOOP("Draw::UiText", "Nível do estabilizador"),
          QT_TRANSLATE_NOOP("Draw::UiText", "Só o nível, numa lista."),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
+        {"ferr", QT_TRANSLATE_NOOP("Draw::UiText", "Opções da ferramenta"),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Muda com a ferramenta: seleção, balde, formas... Some quando se pinta."),
          QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
         {"atual", QT_TRANSLATE_NOOP("Draw::UiText", "Pincel em uso"),
          QT_TRANSLATE_NOOP("Draw::UiText", "O traço do pincel; o clique abre a lista para trocar."),

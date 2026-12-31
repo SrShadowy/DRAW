@@ -16,6 +16,7 @@ namespace Draw::Zones {
 namespace {
 
 constexpr QSize kChipSize(204, 42);
+constexpr QSize kToolChipSize(158, 42);   // sem traço para mostrar: o lugar é das opções da ferramenta
 constexpr QSize kSampleSize(66, 28);
 constexpr int kToolIconPx = 22;
 constexpr int kPaddingPx = 8;
@@ -36,6 +37,7 @@ BrushChip::BrushChip(ToolPanelWidget& panel, QWidget* parent) : QToolButton(pare
     connect(&refresh_, &QTimer::timeout, this, &BrushChip::Refresh);
     const auto later = [this]() { refresh_.start(); };
     connect(&panel, &ToolPanelWidget::paramsChanged, this, later);
+    connect(&panel, &ToolPanelWidget::toolChanged, this, &BrushChip::FollowTool);
     BrushPaletteWidget& palette = panel.BrushPalette();
     connect(&palette, &BrushPaletteWidget::selectionChanged, this, later);
     connect(&palette, &BrushPaletteWidget::brushPresetModified, this, later);
@@ -43,11 +45,18 @@ BrushChip::BrushChip(ToolPanelWidget& panel, QWidget* parent) : QToolButton(pare
 }
 
 QSize BrushChip::sizeHint() const {
-    return kChipSize;
+    return paints_ ? kChipSize : kToolChipSize;
 }
 
 QSize BrushChip::minimumSizeHint() const {
-    return kChipSize;
+    return sizeHint();
+}
+
+// Na hora, e não no próximo refresco: a barra vai se arrumar com esta largura.
+void BrushChip::FollowTool() {
+    paints_ = panel_.StrokeParamsOf(panel_.BrushPalette().ActiveBrush()).has_value();
+    updateGeometry();
+    Refresh();
 }
 
 void BrushChip::showEvent(QShowEvent* event) {
@@ -73,7 +82,8 @@ void BrushChip::Refresh() {
     const QColor soft(Theme::Active().colors.text.secondary);
     arrow_ = PieceIcon(QStringLiteral("abrir"), soft, kArrowPx);
     ink_ = QColor(Theme::Active().colors.text.primary);
-    sample_ = panel_.StrokeParamsOf(brush) ? BrushSample(panel_.CurrentParams(), kSampleSize, ink_,
+    paints_ = panel_.StrokeParamsOf(brush).has_value();
+    sample_ = paints_ ? BrushSample(panel_.CurrentParams(), kSampleSize, ink_,
                                    devicePixelRatioF())
                      : QPixmap();
     update();
@@ -118,7 +128,7 @@ void BrushChip::paintEvent(QPaintEvent*) {
     painter.setFont(font());
     painter.setPen(QColor(c.text.secondary));
     painter.drawText(QRect(x, half, text_width, half), Qt::AlignLeft | Qt::AlignTop,
-                     fontMetrics().elidedText(UiText::tr("Trocar ou ajustar"), Qt::ElideRight, text_width));
+                     fontMetrics().elidedText(paints_ ? UiText::tr("Trocar ou ajustar") : UiText::tr("Ver pincéis"), Qt::ElideRight, text_width));
     arrow_.paint(&painter, QRect(width() - kPaddingPx - kArrowPx, (height() - kArrowPx) / 2, kArrowPx, kArrowPx));
 }
 

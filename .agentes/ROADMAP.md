@@ -48,6 +48,7 @@
 - [x] Barra do Estúdio com estabilizador, pincel em uso (com a janelinha de trocar) e favoritos à mão; colunas soltas com altura ajustável
 - [x] Novo Canvas com a folha desenhada; setas de volta nas listas e campos de número (temas DRAW)
 - [x] Alfinete para prender e soltar gavetas e barras; estabilizador também no Essencial e no Imersivo
+- [x] Barra que muda com a ferramenta: seleção, balde, formas, régua, liquify e Linework com as opções deles
 - [ ] Menu com aparência mais comercial
 - [x] Criador de interface dentro do DRAW (`DRAW --criador`, aberto pelas Preferências ou pelo botão Interface)
 

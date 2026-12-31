@@ -83,6 +83,7 @@ LiveShell::LiveShell(StartMain& window, PieceBank& bank) : QWidget(&window), win
     connect(&bank_, &PieceBank::interfacePickRequested, this, &LiveShell::interfacePickRequested);
     connect(&bank_, &PieceBank::immersiveRequested, this, &LiveShell::ToggleImmersive);
     connect(&bank_, &PieceBank::panelAsked, this, &LiveShell::OpenAskedPanel);
+    connect(&bank_, &PieceBank::piecesInUseChanged, this, &LiveShell::FollowTool);
     away_timer_.setInterval(kAwayPollMs);
     connect(&away_timer_, &QTimer::timeout, this, &LiveShell::CloseIfAway);
 }
@@ -162,6 +163,15 @@ void LiveShell::Rebuild() {
         }
     }
     RebuildFloats();
+    Relayout();
+}
+
+// Outra ferramenta: as barras trocam de peças. O que saltou do "»" volta antes, para ser contado de novo.
+void LiveShell::FollowTool() {
+    const QStringList left_over = frames_[static_cast<size_t>(popup_zone_)]->OverflowPieces();
+    if (popup_ && !left_over.isEmpty() && popup_ids_ == left_over) {
+        ClosePanel();
+    }
     Relayout();
 }
 

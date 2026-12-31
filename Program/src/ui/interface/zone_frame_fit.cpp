@@ -4,6 +4,7 @@
 #include "../common/ui_text.hpp"
 #include "brush_strip.hpp"
 #include "drag_strip.hpp"
+#include "piece_bank.hpp"
 #include "small_pieces.hpp"
 #include <QBoxLayout>
 #include <QScrollArea>
@@ -72,7 +73,7 @@ int ZoneFrame::ColumnHeight() const {
     int total = 2 * kColumnMarginPx + PinLength();
     const int inner = std::max(1, width() - 2 * kColumnMarginPx - (overlay_ ? 2 * kOverlayMarginPx : 0));
     for (const ShownPiece& piece : shown_) {
-        if (!piece.widget || piece.tabbed) {
+        if (!piece.widget || piece.tabbed || !bank_.IsInUse(piece.id)) {
             continue;
         }
         const auto* grid = qobject_cast<const ToolGrid*>(piece.widget.data());
@@ -91,7 +92,7 @@ int ZoneFrame::WantedLength() const {
     }
     int total = 2 * kBarSideMarginPx + margins + PinLength();
     for (const ShownPiece& piece : shown_) {
-        if (piece.widget) {
+        if (piece.widget && bank_.IsInUse(piece.id)) {
             total += BarWidthOf(piece.id, *piece.widget) + kGapPx;
         }
     }
@@ -124,7 +125,18 @@ int ZoneFrame::LooseHeight(int room) const {
     return zone_.height > 0 ? std::min(room, zone_.height) : room;
 }
 
+void ZoneFrame::HideIdlePieces() {
+    for (ShownPiece& piece : shown_) {
+        const bool idle = !bank_.IsInUse(piece.id);
+        if (piece.widget && (idle || piece.idle)) {
+            piece.widget->setVisible(!idle);
+        }
+        piece.idle = idle;
+    }
+}
+
 void ZoneFrame::FitContents() {
+    HideIdlePieces();
     if (IsHorizontal(id_)) {
         FitBar();
     } else {
@@ -143,10 +155,10 @@ void ZoneFrame::FitBar() {
         missing += kMoreButtonWidthPx + kGapPx;
     }
     for (ShownPiece& piece : shown_) {
-        piece.shown = true;
+        piece.shown = !piece.idle;
     }
     for (auto it = shown_.rbegin(); it != shown_.rend() && missing > 0; ++it) {
-        if (IsSpacer(it->id) || AlwaysShown(it->id) || !it->widget) {
+        if (it->idle || IsSpacer(it->id) || AlwaysShown(it->id) || !it->widget) {
             continue;
         }
         it->shown = false;
@@ -188,7 +200,7 @@ void ZoneFrame::FitColumn() {
 QStringList ZoneFrame::OverflowPieces() const {
     QStringList ids;
     for (const ShownPiece& piece : shown_) {
-        if (!piece.shown) {
+        if (!piece.shown && !piece.idle) {
             ids << piece.id;
         }
     }

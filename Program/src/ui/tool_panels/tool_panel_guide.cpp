@@ -168,11 +168,13 @@ void ToolPanelWidget::SetGuideKind(GuideKind kind) {
     const QSignalBlocker blocker(guide_controls_.kind);
     const int index = guide_controls_.kind->findData(static_cast<int>(kind));
     guide_controls_.kind->setCurrentIndex(index < 0 ? 0 : index);
+    emit toolOptionsSynced();
 }
 
 void ToolPanelWidget::SetSymmetry(const SymmetrySettings& settings) {
     if (guide_controls_.symmetry) {
         guide_controls_.SyncSymmetry(settings);
+        emit toolOptionsSynced();
     }
 }
 

@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QObject>
 #include <QString>
+#include <QTimer>
 
 class QDockWidget;
 class QMenuBar;
@@ -31,6 +32,8 @@ public:
     // O widget da peça, sem dono de layout. nullptr para espaço e para id desconhecido.
     [[nodiscard]] QWidget* Take(const QString& id);
     void Park(QWidget* widget);
+    // Serve para a ferramenta em uso? A que não serve fica no lugar dela, escondida.
+    [[nodiscard]] bool IsInUse(const QString& id) const;
     [[nodiscard]] QWidget* CanvasSlot() const noexcept { return canvas_slot_; }
     // Navegador e Recentes são abas da Cor; viram peça à parte só quando a interface pede.
     void PrepareFor(const InterfaceSpec& spec);
@@ -44,6 +47,7 @@ signals:
     void panelAsked(const QString& id);
     void interfacePickRequested(QWidget* anchor);
     void immersiveRequested();
+    void piecesInUseChanged();   // outra ferramenta: há peça para mostrar, esconder ou mudar de tamanho
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -63,6 +67,7 @@ private:
     QString navigator_title_;
     QHash<QString, QWidget*> pieces_;
     QHash<QObject*, QString> dock_pieces_;
+    QTimer pieces_changed_;   // junta os avisos da mesma troca de ferramenta
 };
 
 } // namespace Draw::Zones

@@ -63,6 +63,7 @@ public:
         bool as_button = false;
         bool shown = true;
         bool tabbed = false;   // na mesma caixa da peça anterior
+        bool idle = false;     // não serve para a ferramenta em uso: nem na barra, nem no "»"
     };
     [[nodiscard]] const std::vector<ShownPiece>& Pieces() const noexcept { return shown_; }
     [[nodiscard]] QStringList OverflowPieces() const;
@@ -102,6 +103,7 @@ private:
     void ApplyPieceStyle();
     void FitBar();
     void FitColumn();
+    void HideIdlePieces();
     [[nodiscard]] int ColumnHeight() const;
 
     ZoneId id_;

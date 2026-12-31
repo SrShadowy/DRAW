@@ -61,6 +61,7 @@ target_sources(draw_ui PRIVATE
     interface/interface_thumbnail.cpp
     interface/piece_icons.cpp
     interface/small_pieces.cpp
+    interface/tool_options.cpp
     interface/brush_adjust.cpp
     interface/brush_chip.cpp
     interface/brush_picker.cpp
