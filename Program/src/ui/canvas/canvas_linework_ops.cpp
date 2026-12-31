@@ -1,6 +1,7 @@
 #include "canvas_linework_ops.hpp"
 #include "canvas_render_handler.hpp"
 #include "../../core/base/ui_text_mark.hpp"
+#include "../../core/layers/layer_tree.hpp"
 #include <algorithm>
 #include <memory>
 #include <optional>
@@ -28,7 +29,7 @@ Layer* LineworkOps::EditableLayer(CanvasWidget& w) {
         return nullptr;
     }
     Layer* layer = w.canvas_->ActiveLayer();
-    const bool editable = layer && layer->IsLinework() && layer->IsVisible() && !layer->IsLocked() &&
+    const bool editable = layer && layer->IsLinework() && layer->IsVisible() && !IsLayerLocked(*w.canvas_, *layer) &&
                           !layer->PaintsOnMask();
     return editable ? layer : nullptr;
 }

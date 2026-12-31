@@ -7589,6 +7589,10 @@ Sent to the card: %5 screen tiles and %6 layer tiles · read back: %7 MB · vide
         <translation>Large</translation>
     </message>
     <message>
+        <source>No DRAW, este botão troca entre o seu tema claro e o escuro.</source>
+        <translation>In DRAW, this button switches between your light and dark themes.</translation>
+    </message>
+    <message>
         <source>Manter esta interface? Volta sozinha em %1 s.</source>
         <translation>Keep this interface? It goes back on its own in %1 s.</translation>
     </message>
@@ -8994,6 +8998,10 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Traço bem lento, para contornos longos</source>
         <translation>Very slow stroke, for long outlines</translation>
+    </message>
+    <message>
+        <source>A camada, ou uma pasta em volta dela, está travada. Destrave para usar o filtro.</source>
+        <translation>The layer, or a folder around it, is locked. Unlock it to use the filter.</translation>
     </message>
 </context>
 <context>

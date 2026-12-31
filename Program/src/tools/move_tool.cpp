@@ -1,6 +1,7 @@
 #include "move_tool.hpp"
 #include "move_tool_step.hpp"
 #include "../core/base/ui_text_mark.hpp"
+#include "../core/layers/layer_tree.hpp"
 #include "../core/linework/linework_rasterizer.hpp"
 #include <unordered_set>
 #include <cmath>
@@ -25,8 +26,8 @@ void KeysToCoords(const std::unordered_set<uint64_t>& keys, TileCoords& out) {
 }
 
 // A camada pode andar sozinha? (as guardas do mover de uma camada só)
-[[nodiscard]] bool CanMoveAlone(const Layer* layer) noexcept {
-    return layer && !layer->IsLocked() && layer->IsVisible();
+[[nodiscard]] bool CanMoveAlone(const Canvas& canvas, const Layer* layer) noexcept {
+    return layer && !IsLayerLocked(canvas, *layer) && layer->IsVisible();
 }
 
 // Tem o que andar? Linework: traços (os pixels saem deles). Pasta: só a máscara dela.
@@ -44,7 +45,7 @@ void KeysToCoords(const std::unordered_set<uint64_t>& keys, TileCoords& out) {
     std::vector<Layer*> layers;
     if (target_ids.empty()) {
         Layer* active = canvas.ActiveLayer();
-        if (CanMoveAlone(active)) {
+        if (CanMoveAlone(canvas, active)) {
             layers.push_back(active);
         }
     } else {

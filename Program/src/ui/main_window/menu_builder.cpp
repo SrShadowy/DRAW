@@ -12,6 +12,8 @@
 #include "../dialogs/gaussian_blur_dialog.hpp"
 #include "../document/document_controller.hpp"
 #include "../../core/canvas/canvas.hpp"
+#include "../../core/layers/layer_tree.hpp"
+#include "../common/ui_text.hpp"
 #include "../welcome/first_opening.hpp"
 #include <QCoreApplication>
 #include <QMenuBar>
@@ -37,6 +39,11 @@ void RunLayerFilterDialog(StartMain& window) {
     }
     if (auto canvas = window.ActiveCanvas()) {
         const Layer* active = canvas->ActiveLayer();
+        if (active && IsLayerLocked(*canvas, *active)) {
+            emit window.GetLayerPanelWidget()->actionRefused(
+                UiText::tr("A camada, ou uma pasta em volta dela, está travada. Destrave para usar o filtro."));
+            return;
+        }
         if (active && !active->IsLinework()) {
             DialogT dlg(window, &window);
             dlg.exec();

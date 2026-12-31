@@ -79,7 +79,7 @@ void LayerActionHandler::MergeDown(LayerPanelWidget& panel, Canvas& canvas, Hist
         return;
     }
     if (idx == 0) {
-        emit panel.mergeRefused(MergeDownRefusal(canvas, idx));
+        emit panel.actionRefused(MergeDownRefusal(canvas, idx));
         return;
     }
 
@@ -94,7 +94,7 @@ void LayerActionHandler::MergeDown(LayerPanelWidget& panel, Canvas& canvas, Hist
         panel.RefreshList();
         emit panel.layerChanged();
     } else {
-        emit panel.mergeRefused(MergeDownRefusal(canvas, idx));
+        emit panel.actionRefused(MergeDownRefusal(canvas, idx));
     }
 }
 
@@ -106,7 +106,7 @@ void LayerActionHandler::MergeShown(LayerPanelWidget& panel, Canvas& canvas, His
         return;
     }
     if (!MergeLayers(canvas, history, flatten ? MergeScope::Flatten : MergeScope::Visible)) {
-        emit panel.mergeRefused(flatten ? UiText::tr("Nada para achatar: a imagem já é uma camada só, ou não há camada visível.")
+        emit panel.actionRefused(flatten ? UiText::tr("Nada para achatar: a imagem já é uma camada só, ou não há camada visível.")
                                         : UiText::tr("Mesclar Visíveis precisa de pelo menos duas camadas visíveis."));
         return;
     }

@@ -83,6 +83,7 @@ LiveShell::LiveShell(StartMain& window, PieceBank& bank) : QWidget(&window), win
         handles_[index] = handle;
     }
     connect(&bank_, &PieceBank::interfacePickRequested, this, &LiveShell::interfacePickRequested);
+    connect(&bank_, &PieceBank::themeSwitchRequested, this, &LiveShell::themeSwitchRequested);
     connect(&bank_, &PieceBank::immersiveRequested, this, &LiveShell::ToggleImmersive);
     connect(&bank_, &PieceBank::panelAsked, this, &LiveShell::OpenAskedPanel);
     connect(&bank_, &PieceBank::piecesInUseChanged, this, &LiveShell::FollowTool);

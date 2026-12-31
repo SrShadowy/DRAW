@@ -1,14 +1,13 @@
 #include "theme_switch.hpp"
 
 #include "../../core/base/logger.hpp"
-#include "../common/ui_text.hpp"
 #include "../theme/live_theme.hpp"
 #include "../theme/theme_storage.hpp"
 #include "interface_colors.hpp"
-#include "piece_icons.hpp"
 #include <QDir>
 #include <QFileInfo>
 #include <QToolTip>
+#include <QWidget>
 
 namespace Draw::Zones {
 
@@ -48,17 +47,12 @@ bool SwitchLightDark(QString* error) {
     return true;
 }
 
-QToolButton* MakeThemeButton(QWidget* parent) {
-    auto* button = new PieceButton(QStringLiteral("tema"), QString(), UiText::tr("Trocar entre tema claro e escuro"), parent);
-    // Na volta do laço de eventos: a troca refaz o estilo da janela inteira, o do botão clicado também.
-    QObject::connect(button, &QToolButton::clicked, button, [button]() {
-        QString error;
-        if (!SwitchLightDark(&error)) {
-            LOG_WARN("Interface", "Tema não trocado: {}", error.toStdString());
-            QToolTip::showText(button->mapToGlobal(button->rect().bottomLeft()), error, button);
-        }
-    }, Qt::QueuedConnection);
-    return button;
+void SwitchLightDarkFrom(QWidget& button) {
+    QString error;
+    if (!SwitchLightDark(&error)) {
+        LOG_WARN("Interface", "Tema não trocado: {}", error.toStdString());
+        QToolTip::showText(button.mapToGlobal(button.rect().bottomLeft()), error, &button);
+    }
 }
 
 } // namespace Draw::Zones

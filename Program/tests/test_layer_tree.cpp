@@ -1,7 +1,10 @@
 // F38 — visibilidade e opacidade em grupos aninhados: ocultar o grupo de cima esconde tudo o que
 // está dentro, em qualquer profundidade, no compositor e no conta-gotas. F39a — quais camadas um
 // gesto de mover/transformar alcança (seleção do painel + conteúdo de grupo).
+#include "../src/brush/brush_engine.hpp"
 #include "../src/core/canvas/canvas.hpp"
+#include "../src/core/history/history_manager.hpp"
+#include "../src/core/layers/layer_mask.hpp"
 #include "../src/core/layers/layer_tree.hpp"
 #include "../src/io/image_exporter.hpp"
 
@@ -151,6 +154,38 @@ void TestGestureTargets() {
     assert(CollectGestureTargets(t.canvas, {}).empty());
 }
 
+// Travar a pasta vale para o que está dentro, em qualquer profundidade: nem pincel, nem máscara.
+// Balde, degradê e preencher estão em test_bucket_shape.cpp.
+void TestLockedFolderTakesNoInk() {
+    std::cout << "[6] dentro de pasta travada nada pinta\n";
+    Tree t;                                              // C dentro de B, dentro de A
+    Layer& inside = *t.c;
+    t.canvas.SetActiveLayerIndex(static_cast<size_t>(t.canvas.FindLayerIndexById(inside.Id())));
+    inside.Grid().Clear();
+    const Color32 red(255, 0, 0, 255);
+    const auto stroke = [&]() {
+        BrushEngine engine;
+        engine.SetStabilizerLevel(0);
+        engine.SetActiveColor(red);
+        engine.BeginStroke(t.canvas, StrokePoint(Vec2(4, 4), 1, 0, 0, 1));
+        engine.UpdateStroke(t.canvas, StrokePoint(Vec2(12, 12), 1, 0, 0, 20));
+        engine.EndStroke(t.canvas);
+    };
+    const auto untouched = [&]() { return inside.Grid().ActiveTileCount() == 0; };
+
+    t.a->SetLocked(true);                                // a de fora, não a pasta direta
+    assert(!inside.IsLocked() && IsLayerLocked(t.canvas, inside) && IsLayerLocked(t.canvas, *t.b));
+    stroke();
+    assert(untouched());
+    HistoryManager history;
+    assert(!LayerMaskOps::Add(t.canvas, history, inside.Id()));
+
+    t.a->SetLocked(false);
+    assert(!IsLayerLocked(t.canvas, inside));
+    stroke();
+    assert(!untouched());                                // destravou: volta a pintar
+}
+
 } // namespace
 
 int main(int, char**) {
@@ -159,6 +194,7 @@ int main(int, char**) {
     TestCycleDoesNotHang();
     TestInsideFolder();
     TestGestureTargets();
+    TestLockedFolderTakesNoInk();
     std::cout << "OK\n";
     return 0;
 }

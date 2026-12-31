@@ -1,4 +1,5 @@
 #include "layer_mask.hpp"
+#include "layer_tree.hpp"
 #include "../canvas/canvas_grid_ops.hpp"
 #include "../base/ui_text_mark.hpp"
 #include <algorithm>
@@ -164,7 +165,7 @@ void WriteWhere(SparseGrid& mask, const SparseGrid& selected, Color32 value) {
 
 bool WriteSelection(Canvas& canvas, HistoryManager& history, int layer_id, const char* description, Color32 value) {
     Layer* layer = canvas.FindLayerById(layer_id);
-    if (!LayerMaskOps::Accepts(layer) || !layer->HasMask() || !canvas.GetSelection().HasSelection()) {
+    if (!LayerMaskOps::Accepts(canvas, layer) || !layer->HasMask() || !canvas.GetSelection().HasSelection()) {
         return false;
     }
     const SparseGrid selected = HiddenFrom(canvas.GetSelection());
@@ -173,7 +174,7 @@ bool WriteSelection(Canvas& canvas, HistoryManager& history, int layer_id, const
 
 bool SwitchActive(Canvas& canvas, HistoryManager& history, int layer_id, bool active) {
     Layer* layer = canvas.FindLayerById(layer_id);
-    if (!LayerMaskOps::Accepts(layer) || !layer->HasMask() || layer->IsMaskActive() == active) {
+    if (!LayerMaskOps::Accepts(canvas, layer) || !layer->HasMask() || layer->IsMaskActive() == active) {
         return false;
     }
     HistoryItem item;
@@ -189,13 +190,13 @@ bool SwitchActive(Canvas& canvas, HistoryManager& history, int layer_id, bool ac
 
 } // namespace
 
-bool LayerMaskOps::Accepts(const Layer* layer) noexcept {
-    return layer && !layer->IsLocked();
+bool LayerMaskOps::Accepts(const Canvas& canvas, const Layer* layer) noexcept {
+    return layer && !IsLayerLocked(canvas, *layer);
 }
 
 bool LayerMaskOps::Add(Canvas& canvas, HistoryManager& history, int layer_id) {
     Layer* layer = canvas.FindLayerById(layer_id);
-    if (!Accepts(layer) || layer->HasMask()) {
+    if (!Accepts(canvas, layer) || layer->HasMask()) {
         return false;
     }
     layer->MaskGrid().Clear();
@@ -207,7 +208,7 @@ bool LayerMaskOps::Add(Canvas& canvas, HistoryManager& history, int layer_id) {
 
 bool LayerMaskOps::AddHidingAll(Canvas& canvas, HistoryManager& history, int layer_id) {
     Layer* layer = canvas.FindLayerById(layer_id);
-    if (!Accepts(layer) || layer->HasMask()) {
+    if (!Accepts(canvas, layer) || layer->HasMask()) {
         return false;
     }
     layer->MaskGrid().Clear();
@@ -222,7 +223,7 @@ bool LayerMaskOps::AddHidingAll(Canvas& canvas, HistoryManager& history, int lay
 
 bool LayerMaskOps::AddFromSelection(Canvas& canvas, HistoryManager& history, int layer_id) {
     Layer* layer = canvas.FindLayerById(layer_id);
-    if (!Accepts(layer) || layer->HasMask() || !canvas.GetSelection().HasSelection()) {
+    if (!Accepts(canvas, layer) || layer->HasMask() || !canvas.GetSelection().HasSelection()) {
         return false;
     }
     Selection outside = canvas.GetSelection();
@@ -246,7 +247,7 @@ bool LayerMaskOps::Deactivate(Canvas& canvas, HistoryManager& history, int layer
 
 bool LayerMaskOps::Invert(Canvas& canvas, HistoryManager& history, int layer_id) {
     Layer* layer = canvas.FindLayerById(layer_id);
-    if (!Accepts(layer) || !layer->HasMask()) {
+    if (!Accepts(canvas, layer) || !layer->HasMask()) {
         return false;
     }
     return EditMask(*layer, history, DRAW_UI_TEXT("Draw::UiText", "Inverter Máscara"),
@@ -294,7 +295,7 @@ Selection LayerMaskOps::ShownSelection(const Canvas& canvas, const Layer& layer)
 
 bool LayerMaskOps::Remove(Canvas& canvas, HistoryManager& history, int layer_id) {
     Layer* layer = canvas.FindLayerById(layer_id);
-    if (!Accepts(layer) || !layer->HasMask()) {
+    if (!Accepts(canvas, layer) || !layer->HasMask()) {
         return false;
     }
     HistoryItem item = MaskItem(*layer, DRAW_UI_TEXT("Draw::UiText", "Excluir Máscara"), true, false);
@@ -311,7 +312,7 @@ bool LayerMaskOps::Remove(Canvas& canvas, HistoryManager& history, int layer_id)
 bool LayerMaskOps::Apply(Canvas& canvas, HistoryManager& history, int layer_id) {
     Layer* layer = canvas.FindLayerById(layer_id);
     // Só camada comum guarda pixels próprios: os do Linework seriam refeitos no próximo traço.
-    if (!Accepts(layer) || !layer->HasMask() || layer->Type() != LayerType::Raster) {
+    if (!Accepts(canvas, layer) || !layer->HasMask() || layer->Type() != LayerType::Raster) {
         return false;
     }
     HistoryItem item = MaskItem(*layer, DRAW_UI_TEXT("Draw::UiText", "Aplicar Máscara"), true, false);

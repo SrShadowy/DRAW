@@ -5,6 +5,7 @@
 #include "brush_tile_stamper.hpp"
 #include "../core/base/logger.hpp"
 #include "../core/base/types.hpp"
+#include "../core/layers/layer_tree.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -63,6 +64,12 @@ Layer* BrushEngine::ResolveTargetLayer(Canvas& canvas) const noexcept {
                                                     : canvas.FindLayerById(target_layer_id_);
 }
 
+Layer* BrushEngine::PaintableTarget(Canvas& canvas) const noexcept {
+    Layer* layer = ResolveTargetLayer(canvas);
+    const bool takes_ink = layer && layer->IsVisible() && (layer->Type() == LayerType::Raster || paints_mask_);
+    return takes_ink && !IsLayerLocked(canvas, *layer) ? layer : nullptr;
+}
+
 void BrushEngine::StampDab(Canvas& canvas, const StrokePoint& dab) {
     airbrush_point_ = dab;
     has_airbrush_point_ = true;
@@ -95,8 +102,8 @@ bool BrushEngine::PrepareDab(Canvas& canvas, const StrokePoint& dab, const DabVa
                              const DabInkOverride* ink_override, DabContext& ctx, RectI& bounds,
                              std::vector<TileWorkItem>& work) {
     stroke_dab_count_++;
-    Layer* layer = ResolveTargetLayer(canvas);
-    if (!layer || !layer->IsVisible() || (layer->Type() != LayerType::Raster && !paints_mask_) || layer->IsLocked()) {
+    Layer* layer = PaintableTarget(canvas);
+    if (!layer) {
         return false;
     }
 

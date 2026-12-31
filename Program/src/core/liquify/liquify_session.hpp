@@ -46,7 +46,7 @@ struct LiquifyLayerChange {
 class LiquifySession {
 public:
     // A camada aceita liquify: existe, é raster e não está bloqueada (Linework fica de fora).
-    [[nodiscard]] static bool Accepts(const Layer* layer) noexcept;
+    [[nodiscard]] static bool Accepts(const Canvas& canvas, const Layer* layer) noexcept;
 
     // Abre a sessão nas camadas de `layer_ids` que aceitam liquify, com a seleção do momento.
     // Fecha sem gravar a sessão anterior, se houver. false = nenhuma camada serviu.

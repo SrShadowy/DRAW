@@ -29,13 +29,13 @@ namespace {
     }
     std::vector<int> group = CanvasSelectionHandler::GestureTargets(w);
     group.erase(std::remove_if(group.begin(), group.end(),
-                               [&canvas](int id) { return !LiquifySession::Accepts(canvas.FindLayerById(id)); }),
+                               [&canvas](int id) { return !LiquifySession::Accepts(canvas, canvas.FindLayerById(id)); }),
                 group.end());
     if (!group.empty()) {
         return group;
     }
     const Layer* active = canvas.ActiveLayer();
-    if (!LiquifySession::Accepts(active) || !IsLayerEffectivelyVisible(canvas, *active)) {
+    if (!LiquifySession::Accepts(canvas, active) || !IsLayerEffectivelyVisible(canvas, *active)) {
         return {};
     }
     return {active->Id()};

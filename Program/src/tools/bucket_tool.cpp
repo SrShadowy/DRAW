@@ -1,5 +1,6 @@
 #include "bucket_tool.hpp"
 #include "write_target.hpp"
+#include "../core/layers/layer_tree.hpp"
 #include "bucket_detect.hpp"
 #include "bucket_fill_mask.hpp"
 #include "bucket_fill_writer.hpp"
@@ -19,7 +20,7 @@ constexpr size_t kMinLassoPoints = 3;
 // Camada onde o balde pode escrever (visível, desbloqueada, raster), ou nullptr.
 Layer* PaintableLayer(Canvas& canvas) noexcept {
     Layer* layer = canvas.ActiveLayer();
-    if (!layer || !layer->IsVisible() || layer->IsLocked() || !layer->TakesPaint()) {
+    if (!layer || !layer->IsVisible() || IsLayerLocked(canvas, *layer) || !layer->TakesPaint()) {
         return nullptr;
     }
     return layer;

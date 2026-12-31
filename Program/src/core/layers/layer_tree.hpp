@@ -32,6 +32,10 @@ struct EffectiveLayerState {
 
 [[nodiscard]] bool IsLayerEffectivelyVisible(const Canvas& canvas, const Layer& layer) noexcept;
 
+// A camada está travada, por ela mesma ou por qualquer pasta acima: não aceita tinta, filtro, mover nem
+// transformar. É a pergunta de quem vai mudar pixels; `Layer::IsLocked` diz só o cadeado da própria.
+[[nodiscard]] bool IsLayerLocked(const Canvas& canvas, const Layer& layer) noexcept;
+
 // `layer` está dentro da pasta `folder_id`, em qualquer profundidade?
 [[nodiscard]] bool IsInsideFolder(const Canvas& canvas, const Layer& layer, int folder_id) noexcept;
 

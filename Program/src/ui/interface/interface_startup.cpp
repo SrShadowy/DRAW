@@ -8,6 +8,7 @@
 #include "interface_colors.hpp"
 #include "interface_file.hpp"
 #include "live_shell.hpp"
+#include "theme_switch.hpp"
 #include <QMenu>
 #include <QStatusBar>
 #include <QTimer>
@@ -146,6 +147,9 @@ LiveShell* InstallInterface(StartMain& window, const QString& requested) {
         shell = LiveShell::Install(window);
         QObject::connect(shell, &LiveShell::interfacePickRequested, shell,
                          [&window, shell](QWidget* anchor) { OfferInterfaces(window, *shell, *anchor); });
+        // Na volta do laço de eventos: a troca refaz o estilo da janela inteira, o do botão clicado também.
+        QObject::connect(shell, &LiveShell::themeSwitchRequested, shell,
+                         [](QWidget* button) { SwitchLightDarkFrom(*button); }, Qt::QueuedConnection);
         QObject::connect(shell, &LiveShell::arrangementChanged, shell,
                          [&window, shell]() { KeepArrangement(window, *shell); });
     }

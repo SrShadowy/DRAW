@@ -51,6 +51,7 @@ signals:
     // Alguém abriu um painel pelo menu Painéis da janela.
     void panelAsked(const QString& id);
     void interfacePickRequested(QWidget* anchor);
+    void themeSwitchRequested(QWidget* button);   // quem monta a janela decide: a do Criador é só amostra
     void immersiveRequested();
     void piecesInUseChanged();   // outra ferramenta: há peça para mostrar, esconder ou mudar de tamanho
 

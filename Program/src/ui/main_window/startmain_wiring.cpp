@@ -22,7 +22,7 @@
 
 namespace {
 
-constexpr int kMergeRefusedNoticeMs = 5000;
+constexpr int kRefusedNoticeMs = 5000;
 
 } // namespace
 
@@ -165,11 +165,11 @@ void StartMain::ConnectCanvasAndBrushSignals() {
     });
 
     connect(layer_panel_widget_, &Draw::LayerPanelWidget::layerChanged, canvas_widget_, &Draw::CanvasWidget::RecompositeAll);
-    connect(layer_panel_widget_, &Draw::LayerPanelWidget::mergeRefused, this, [this](const QString& reason) {
-        statusBar()->showMessage(reason, kMergeRefusedNoticeMs);
+    connect(layer_panel_widget_, &Draw::LayerPanelWidget::actionRefused, this, [this](const QString& reason) {
+        statusBar()->showMessage(reason, kRefusedNoticeMs);
         Draw::CanvasBusyOverlay* overlay = canvas_widget_->BusyOverlay();
         if (overlay && overlay->ProgressPercent() < 0) {   // não cobre um progresso em andamento
-            overlay->ShowNotice(reason, Draw::BusyTone::Warning, kMergeRefusedNoticeMs);
+            overlay->ShowNotice(reason, Draw::BusyTone::Warning, kRefusedNoticeMs);
         }
     });
     // F25: a máscara na tela acompanha a camada ativa e o alvo do pincel.

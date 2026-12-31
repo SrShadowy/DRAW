@@ -5,6 +5,7 @@
 #include "../src/io/user_settings_bucket_io.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/tools/bucket_tool.hpp"
+#include "../src/tools/gradient_tool.hpp"
 #include "../src/tools/polygon_coverage.hpp"
 #include "../src/tools/selection_tool.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
@@ -125,6 +126,22 @@ void TestRespectsSelectionAndLocks() {
     Canvas locked(kWidth, kHeight, 300.0);
     locked.ActiveLayer()->SetLocked(true);
     assert(BucketTool::FillShape(locked, square, kRed, true).IsEmpty());
+    // Travar só a pasta em volta vale o mesmo, para o balde, o degradê, preencher e limpar.
+    Canvas inside(kWidth, kHeight, 300.0);
+    Layer& layer = *inside.ActiveLayer();
+    layer.Grid().SetPixel(5, 5, kRed);
+    Layer& folder = *inside.AddFolder("Travada");
+    layer.SetParentFolderId(folder.Id());
+    inside.SetActiveLayerIndex(static_cast<size_t>(inside.FindLayerIndexById(layer.Id())));
+    folder.SetLocked(true);
+    const auto before = HashCanvasPixels(inside);
+    assert(BucketTool::FillShape(inside, square, kRed, true).IsEmpty());
+    assert(GradientTool::Apply(inside, Vec2(0, 0), Vec2(50, 50), kRed, kRed, GradientType::Linear).IsEmpty());
+    assert(SelectionTool::FillSelection(inside, kRed).IsEmpty());
+    assert(SelectionTool::ClearSelectedPixels(inside).IsEmpty());
+    assert(HashCanvasPixels(inside) == before);
+    folder.SetLocked(false);
+    assert(!BucketTool::FillShape(inside, square, kRed, true).IsEmpty());
 
     Canvas alpha(kWidth, kHeight, 300.0);
     alpha.ActiveLayer()->Grid().SetPixel(30, 40, Color32(0, 0, 255, 255));

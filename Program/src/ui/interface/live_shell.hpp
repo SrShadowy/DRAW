@@ -74,6 +74,7 @@ public:
 
 signals:
     void interfacePickRequested(QWidget* anchor);
+    void themeSwitchRequested(QWidget* button);
     void immersiveChanged(bool on);
     void laidOut();
     void arrangementChanged();   // o usuário mudou a montagem com a janela aberta

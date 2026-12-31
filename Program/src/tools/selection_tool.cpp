@@ -1,5 +1,6 @@
 #include "selection_tool.hpp"
 #include "write_target.hpp"
+#include "../core/layers/layer_tree.hpp"
 #include "bucket_tool.hpp"
 #include "../core/selection/selection_stroke.hpp"
 #include "../core/base/tool_category.hpp"
@@ -204,7 +205,7 @@ void SelectionTool::Clear() noexcept {
 RectI SelectionTool::ClearSelectedPixels(Canvas& canvas,
                                          std::unordered_map<uint64_t, TilePtr>* out_old_tiles) {
     Layer* layer = canvas.ActiveLayer();
-    if (!layer || !layer->IsVisible() || layer->IsLocked() || !layer->TakesPaint()) {
+    if (!layer || !layer->IsVisible() || IsLayerLocked(canvas, *layer) || !layer->TakesPaint()) {
         return RectI();
     }
 
@@ -231,7 +232,7 @@ RectI SelectionTool::FillSelection(Canvas& canvas,
                                    Color32 color,
                                    std::unordered_map<uint64_t, TilePtr>* out_old_tiles) {
     Layer* layer = canvas.ActiveLayer();
-    if (!layer || !layer->IsVisible() || layer->IsLocked() || !layer->TakesPaint()) {
+    if (!layer || !layer->IsVisible() || IsLayerLocked(canvas, *layer) || !layer->TakesPaint()) {
         return RectI();
     }
 

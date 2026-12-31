@@ -11,6 +11,7 @@
 #include "../src/ui/main_window/startmain.h"
 #include "../src/ui/qt_bridge/qt_raster_codec.hpp"
 #include "../src/ui/theme/theme.hpp"
+#include "../src/ui/theme/theme_storage.hpp"
 #include "../src/ui/interface/theme_shades.hpp"
 #include <QApplication>
 #include <QCheckBox>
@@ -18,6 +19,7 @@
 #include <QDropEvent>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileInfo>
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPushButton>
@@ -257,6 +259,32 @@ void TestTestingAndUse(CreatorWindow& window, const QString& folder) {
     Shot(window, folder, "10_classico");
 }
 
+// O tema na tela do Criador é o da interface em edição: o botão da amostra não pode gravar o da pessoa.
+void TestThemeButtonIsOnlyASample(CreatorWindow& window) {
+    Draw::ThemeSpec mine = Draw::ThemePresets::SoftGraphite();
+    mine.colors.brand.primary = "#AA3377";
+    const QString file = Draw::ThemeStorage::DefaultFilePath();
+    Check(Draw::ThemeStorage::SaveToFile(file, mine), "a pessoa tem um tema dela");
+    const QStringList before = QFileInfo(file).dir().entryList(QDir::Files);
+    window.Editing().Open(*FindFactory("essencial"));
+    window.SetTesting(true);
+    Settle();
+    QToolButton* button = nullptr;
+    for (const ZoneFrame::ShownPiece& piece : window.Shell().Frame(ZoneId::Top1).Pieces()) {
+        button = piece.id == "tema" ? qobject_cast<QToolButton*>(piece.widget) : button;
+    }
+    Check(button, "a amostra tem o botão de tema");
+    if (button) {
+        button->click();
+        Settle();
+    }
+    Draw::ThemeSpec kept;
+    Check(Draw::ThemeStorage::LoadFromFile(file, kept).ok && Draw::SameTheme(kept, mine), "o tema dela continua igual");
+    Check(QFileInfo(file).dir().entryList(QDir::Files) == before, "e nada mais foi gravado ao lado");
+    window.SetTesting(false);
+    Settle();
+}
+
 void TestFiles(CreatorWindow& window) {
     Model& model = window.Editing();
     model.Open(*FindFactory("estudio"));
@@ -354,6 +382,7 @@ int main(int argc, char** argv) {
         TestFindings(window);
         TestThemes(window, folder);
         TestTestingAndUse(window, folder);
+        TestThemeButtonIsOnlyASample(window);
         TestFiles(window);
         TestImport(window);
         TestTellsDraw(window);

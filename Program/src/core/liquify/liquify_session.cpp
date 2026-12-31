@@ -1,4 +1,5 @@
 #include "liquify_session.hpp"
+#include "../layers/layer_tree.hpp"
 #include <algorithm>
 #include <cstring>
 #include <utility>
@@ -52,15 +53,15 @@ void RestoreTile(const SparseGrid& original, SparseGrid& live, uint64_t key) {
 
 } // namespace
 
-bool LiquifySession::Accepts(const Layer* layer) noexcept {
-    return layer && layer->Type() == LayerType::Raster && !layer->IsLocked();
+bool LiquifySession::Accepts(const Canvas& canvas, const Layer* layer) noexcept {
+    return layer && layer->Type() == LayerType::Raster && !IsLayerLocked(canvas, *layer);
 }
 
 bool LiquifySession::Begin(const Canvas& canvas, const std::vector<int>& layer_ids, bool with_wet) {
     Close();
     for (const int id : layer_ids) {
         const Layer* layer = canvas.FindLayerById(id);
-        if (!Accepts(layer)) {
+        if (!Accepts(canvas, layer)) {
             continue;
         }
         Target target;

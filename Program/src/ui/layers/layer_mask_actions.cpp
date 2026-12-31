@@ -112,7 +112,7 @@ void LayerMaskActions::AddMenuActions(QMenu& menu, LayerPanelWidget& panel, Canv
     }
     menu.addSeparator();
     QMenu* sub = menu.addMenu(layer->Type() == LayerType::Folder ? UiText::tr("Máscara de Pasta") : UiText::tr("Máscara de Camada"));
-    const bool accepts = LayerMaskOps::Accepts(layer);
+    const bool accepts = LayerMaskOps::Accepts(canvas, layer);
     const bool has_selection = canvas.GetSelection().HasSelection();
     const auto add = [&](const QString& text, bool enabled, auto action) {
         QAction* item = sub->addAction(text, &panel, std::move(action));

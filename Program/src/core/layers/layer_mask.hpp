@@ -32,8 +32,8 @@ public:
     // Grava a máscara nos pixels (o que ela esconde é apagado de verdade) e a remove. Pasta não tem pixels: false.
     static bool Apply(Canvas& canvas, HistoryManager& history, int layer_id);
 
-    // A camada pode ter máscara criada, excluída ou editada (existe, é raster ou pasta e não está bloqueada).
-    [[nodiscard]] static bool Accepts(const Layer* layer) noexcept;
+    // A camada pode ter máscara criada, excluída ou editada (existe, é raster ou pasta e não está travada).
+    [[nodiscard]] static bool Accepts(const Canvas& canvas, const Layer* layer) noexcept;
 };
 
 } // namespace Draw

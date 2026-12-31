@@ -3,6 +3,7 @@
 #include "transform_geometry.hpp"
 #include "transform_overlay.hpp"
 #include "../core/base/types.hpp"
+#include "../core/layers/layer_tree.hpp"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -49,7 +50,7 @@ void TransformTool::Begin(Canvas& canvas) {
         return;
     }
     Layer* layer = canvas.ActiveLayer();
-    if (!layer || layer->IsLocked() || layer->Type() == LayerType::Folder) {
+    if (!layer || IsLayerLocked(canvas, *layer) || layer->Type() == LayerType::Folder) {
         return;
     }
     if (layer->IsLinework()) {

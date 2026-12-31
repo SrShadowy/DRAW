@@ -1,6 +1,7 @@
 #include "layer_clipboard.hpp"
 #include "../../core/canvas/canvas.hpp"
 #include "../../core/layers/layer.hpp"
+#include "../../core/layers/layer_tree.hpp"
 #include "../../core/history/history_manager.hpp"
 #include "../../core/base/logger.hpp"
 #include "../../core/base/ui_text_mark.hpp"
@@ -140,7 +141,7 @@ bool LayerClipboard::Copy(Canvas& canvas) {
 
 bool LayerClipboard::CutLayer(Canvas& canvas, HistoryManager* history) {
     const Layer* active = canvas.ActiveLayer();
-    if (!active || active->IsLocked() || !Copy(canvas) || canvas.LayerCount() <= 1) {
+    if (!active || IsLayerLocked(canvas, *active) || !Copy(canvas) || canvas.LayerCount() <= 1) {
         return false;
     }
 

@@ -411,7 +411,7 @@ void TestRefusedMergeSaysWhy() {
     LayerPanelWidget& panel = *window.GetLayerPanelWidget();
     CanvasBusyOverlay& overlay = *window.GetCanvasWidget()->BusyOverlay();
     QStringList reasons;
-    QObject::connect(&panel, &LayerPanelWidget::mergeRefused, &panel, [&](const QString& reason) { reasons << reason; });
+    QObject::connect(&panel, &LayerPanelWidget::actionRefused, &panel, [&](const QString& reason) { reasons << reason; });
 
     const auto refuse_at = [&](size_t index) {
         canvas->SetActiveLayerIndex(index);

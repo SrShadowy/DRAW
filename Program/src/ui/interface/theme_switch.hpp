@@ -6,7 +6,6 @@
 #include "../theme/theme_spec.hpp"
 #include <QString>
 
-class QToolButton;
 class QWidget;
 
 namespace Draw::Zones {
@@ -14,6 +13,7 @@ namespace Draw::Zones {
 // Troca o que está na tela pelo tema do outro lado e grava como o tema da pessoa. Sem conseguir
 // guardar o atual, não troca nada.
 [[nodiscard]] bool SwitchLightDark(QString* error = nullptr);
-[[nodiscard]] QToolButton* MakeThemeButton(QWidget* parent);
+// A pedido do botão da barra: se não der, o motivo aparece embaixo dele.
+void SwitchLightDarkFrom(QWidget& button);
 
 } // namespace Draw::Zones

@@ -115,6 +115,8 @@ public:
 private:
     std::function<void()> stamp_observer_;
     [[nodiscard]] Layer* ResolveTargetLayer(Canvas& canvas) const noexcept;
+    // A mesma, ou nullptr se ela não aceita tinta: oculta, travada (ela ou uma pasta acima) ou sem pixels.
+    [[nodiscard]] Layer* PaintableTarget(Canvas& canvas) const noexcept;
     // A grade em que o traço escreve: os pixels da camada, ou a máscara dela (F25).
     [[nodiscard]] SparseGrid& TargetGrid(Layer& layer) const noexcept {
         return paints_mask_ ? layer.MaskGrid() : layer.Grid();

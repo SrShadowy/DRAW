@@ -11,7 +11,6 @@
 #include "small_pieces.hpp"
 #include "stabilizer_piece.hpp"
 #include "stroke_aids.hpp"
-#include "theme_switch.hpp"
 #include "tool_options.hpp"
 #include <QAction>
 #include <QMenuBar>
@@ -36,7 +35,9 @@ QWidget* PieceBank::MakeProgramPiece(const QString& id) {
         return button;
     }
     if (id == "tema") {
-        return MakeThemeButton(parking_);
+        QToolButton* button = new PieceButton(id, QString(), UiText::tr("Trocar entre tema claro e escuro"), parking_);
+        connect(button, &QToolButton::clicked, this, [this, button]() { emit themeSwitchRequested(button); });
+        return button;
     }
     if (id == "desf") {
         return MakeUndoRedo(*window_.GetCanvasWidget(), parking_);

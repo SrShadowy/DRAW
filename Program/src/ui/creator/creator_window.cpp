@@ -193,6 +193,10 @@ void CreatorWindow::ConnectAll() {
         model_.Edit([this](InterfaceSpec& s) { s.CopyLayoutFrom(shell_->Spec()); });
     });
     connect(shell_, &LiveShell::interfacePickRequested, this, &CreatorWindow::PickInterface);
+    // Aqui o tema na tela é o da interface em edição: trocar gravaria por cima do tema da pessoa.
+    connect(shell_, &LiveShell::themeSwitchRequested, this, [this]() {
+        statusBar()->showMessage(UiText::tr("No DRAW, este botão troca entre o seu tema claro e o escuro."), kMessageMs);
+    });
     countdown_.setInterval(1000);
     connect(&countdown_, &QTimer::timeout, this, [this]() {
         --seconds_left_;

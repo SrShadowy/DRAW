@@ -3,6 +3,7 @@
 // e gravada de volta nela mesma. Separado de transform_tool.cpp (teto G5).
 #include "transform_tool.hpp"
 #include "transform_capture.hpp"
+#include "../core/layers/layer_tree.hpp"
 #include "../core/linework/linework_mapping.hpp"
 #include "../core/linework/linework_rasterizer.hpp"
 #include <algorithm>
@@ -60,11 +61,11 @@ void TransformTool::BeginGroup(Canvas& canvas, const std::vector<int>& layer_ids
     for (int id : layer_ids) {
         Layer* layer = canvas.FindLayerById(id);
         const bool masked_folder = layer && layer->Type() == LayerType::Folder && layer->HasMask();
-        if (layer && (layer->Type() == LayerType::Raster || masked_folder) && !layer->IsLocked()) {
+        if (layer && (layer->Type() == LayerType::Raster || masked_folder) && !IsLayerLocked(canvas, *layer)) {
             layers.push_back(layer);
             ids.push_back(id);
             strokes.emplace_back();
-        } else if (layer && layer->Linework() && !layer->IsLocked()) {
+        } else if (layer && layer->Linework() && !IsLayerLocked(canvas, *layer)) {
             std::vector<LineworkStrokeId> picked = StrokesOfGesture(*layer->Linework(), selection);
             if (picked.empty()) {
                 continue;

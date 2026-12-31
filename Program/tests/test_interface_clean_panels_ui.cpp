@@ -18,6 +18,7 @@
 #include "event_wait.hpp"
 #include <QApplication>
 #include <QCheckBox>
+#include <QDialog>
 #include <QDir>
 #include <QMenu>
 #include <QMouseEvent>
@@ -146,6 +147,37 @@ void TestLockButton(LayerPanelWidget& panel, CanvasWidget& canvas) {
     Settle();
     Check(!layer->IsLocked() && static_cast<int>(canvas.GetCanvas()->LayerCount()) == steps, "desfazer destrava");
     Check(LockOf(panel, 0)->toolTip().startsWith("Travar"), "e a linha acompanha");
+}
+
+// Travada, ou dentro de pasta travada: o filtro nem abre a janela dele, e diz o motivo.
+void TestLockedTakesNoFilter(StartMain& window, LayerPanelWidget& panel, CanvasWidget& canvas) {
+    Canvas& document = *canvas.GetCanvas();
+    Layer* layer = document.ActiveLayer();
+    Layer* folder = document.AddFolder("Travada").get();
+    document.SetActiveLayerIndex(static_cast<size_t>(document.FindLayerIndexById(layer->Id())));
+    layer->SetParentFolderId(folder->Id());
+    int refusals = 0;
+    QObject::connect(&panel, &LayerPanelWidget::actionRefused, &window, [&refusals]() { ++refusals; });
+    const auto opens = [&window]() {
+        bool opened = false;
+        QTimer closer;   // sem isto, a janela do filtro prenderia o teste
+        QObject::connect(&closer, &QTimer::timeout, &window, [&opened]() {
+            if (auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget())) {
+                opened = true;
+                dialog->reject();
+            }
+        });
+        closer.start(0);
+        window.findChild<QAction*>("actionBrilhoContraste")->trigger();
+        return opened;
+    };
+    folder->SetLocked(true);
+    Check(!opens() && refusals == 1, "pasta travada: o filtro não abre e avisa");
+    folder->SetLocked(false);
+    layer->SetLocked(true);
+    Check(!opens() && refusals == 2, "camada travada também");
+    layer->SetLocked(false);
+    Check(opens() && refusals == 2, "destravada, o filtro abre");
 }
 
 void ClickOn(QWidget& widget, const QPoint& at) {
@@ -306,6 +338,7 @@ int main(int argc, char** argv) {
         TestLocks(panel, canvas);
         TestEffects(panel, canvas);
         TestLockButton(panel, canvas);
+        TestLockedTakesNoFilter(window, panel, canvas);
         TestRecentColors(window);
         TestTabs(window);
         TestBrushStrokes(window, *shell);

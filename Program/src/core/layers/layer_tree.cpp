@@ -102,6 +102,14 @@ bool IsLayerEffectivelyVisible(const Canvas& canvas, const Layer& layer) noexcep
     return ResolveEffectiveLayerState(canvas, layer).visible;
 }
 
+bool IsLayerLocked(const Canvas& canvas, const Layer& layer) noexcept {
+    if (layer.IsLocked() || layer.ParentFolderId() == 0) {
+        return layer.IsLocked();
+    }
+    const FolderChain folders(canvas, layer);
+    return std::any_of(folders.begin(), folders.end(), [](const Layer* folder) { return folder->IsLocked(); });
+}
+
 bool IsInsideFolder(const Canvas& canvas, const Layer& layer, int folder_id) noexcept {
     if (folder_id == 0) {
         return false;
@@ -126,16 +134,14 @@ std::vector<int> CollectGestureTargets(const Canvas& canvas, const std::vector<i
         // Pasta só entra pela máscara dela, que acompanha o que está dentro.
         const bool has_plane = layer && (layer->Type() == LayerType::Raster || layer->IsLinework() ||
                                          (layer->Type() == LayerType::Folder && layer->HasMask()));
-        if (!has_plane || layer->IsLocked()) {
+        if (!has_plane || IsLayerLocked(canvas, *layer)) {
             continue;
         }
         bool reached = ContainsId(roots, layer->Id());
-        bool locked_above = false;
         for (const Layer* folder : FolderChain(canvas, *layer)) {
             reached = reached || ContainsId(roots, folder->Id());
-            locked_above = locked_above || folder->IsLocked();
         }
-        if (reached && !locked_above) {
+        if (reached) {
             targets.push_back(layer->Id());
         }
     }
@@ -146,14 +152,10 @@ std::vector<int> CollectVisibleRasterTargets(const Canvas& canvas) {
     std::vector<int> targets;
     for (size_t index = 0; index < canvas.LayerCount(); ++index) {
         const Layer* layer = canvas.GetLayer(index);
-        if (!layer || layer->Type() != LayerType::Raster || layer->IsLocked() || !layer->IsVisible()) {
+        if (!layer || layer->Type() != LayerType::Raster) {
             continue;
         }
-        bool reachable = true;
-        for (const Layer* folder : FolderChain(canvas, *layer)) {
-            reachable = reachable && folder->IsVisible() && !folder->IsLocked();
-        }
-        if (reachable) {
+        if (!IsLayerLocked(canvas, *layer) && IsLayerEffectivelyVisible(canvas, *layer)) {
             targets.push_back(layer->Id());
         }
     }

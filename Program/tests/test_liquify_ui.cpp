@@ -98,7 +98,7 @@ struct Window {
         QApplication::processEvents();
         center = canvas.rect().center();
         layer = canvas.GetCanvas()->ActiveLayer();
-        assert(layer && LiquifySession::Accepts(layer));
+        assert(layer && LiquifySession::Accepts(*canvas.GetCanvas(), layer));
         PaintBlock();
         Select(ToolId::Liquify);
     }
