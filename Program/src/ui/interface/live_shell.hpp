@@ -102,6 +102,11 @@ private:
     void PlaceOverlayColumns();
     void ApplyGeometry(bool animate);
     [[nodiscard]] QRect HiddenRect(ZoneId id) const;
+    // O desenho sem as réguas: o que abre por cima dele fica ao lado delas, nunca em cima.
+    [[nodiscard]] QRect BesideRulers() const;
+    void FollowRulers();   // foram ligadas ou desligadas
+    [[nodiscard]] bool IsOnRuler(const QWidget& target, const QPoint& pos) const;
+    void CloseAll();
     void SetOpen(ZoneId id, bool open);
     [[nodiscard]] int DistanceToEdge(ZoneId id, const QPoint& pos) const;
     void UpdateHandles();
@@ -141,6 +146,7 @@ private:
     std::vector<FloatFrame*> floats_;   // na ordem de spec_.floating
     PanelMover* mover_ = nullptr;
     QRect center_;
+    QRect beside_rulers_;   // center_ sem as réguas
     QPointer<QFrame> popup_;
     QStringList popup_ids_;
     ZoneId popup_zone_ = ZoneId::Top1;

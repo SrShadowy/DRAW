@@ -190,6 +190,7 @@ void LiveShell::PlaceZones() {
     QRect free = rect();
     PlaceFixed(free);
     center_ = free;
+    beside_rulers_ = BesideRulers();
     PlaceOverlayBars();
     PlaceOverlayColumns();
     ApplyGeometry(false);
@@ -236,19 +237,19 @@ void LiveShell::PlaceFixed(QRect& free) {
 }
 
 void LiveShell::PlaceOverlayBars() {
-    int top = center_.top() + kOverlayGapPx;
-    int bottom = center_.bottom() - kOverlayGapPx;
+    int top = beside_rulers_.top() + kOverlayGapPx;
+    int bottom = beside_rulers_.bottom() - kOverlayGapPx;
     for (const ZoneId id : {ZoneId::Top1, ZoneId::Top2, ZoneId::Top3, ZoneId::Bottom, ZoneId::Float}) {
         if (!spec_.At(id).on || TakesSpace(id)) {
             continue;
         }
         const ZoneFrame& frame = *frames_[static_cast<size_t>(id)];
-        const int room = std::max(1, center_.width() - 2 * kOverlayGapPx);
+        const int room = std::max(1, beside_rulers_.width() - 2 * kOverlayGapPx);
         const int width = frame.Stretches() ? room : std::min(room, frame.WantedLength());
         const int height = frame.Thickness();
         const bool from_top = id != ZoneId::Bottom && id != ZoneId::Float;
         const int y = from_top ? top : bottom - height + 1;
-        targets_[static_cast<size_t>(id)] = QRect(center_.left() + (center_.width() - width) / 2, y, width, height);
+        targets_[static_cast<size_t>(id)] = QRect(beside_rulers_.left() + (beside_rulers_.width() - width) / 2, y, width, height);
         if (from_top) {
             top += height + kOverlayGapPx;
         } else {
@@ -258,11 +259,11 @@ void LiveShell::PlaceOverlayBars() {
 }
 
 void LiveShell::PlaceOverlayColumns() {
-    int left = center_.left();
-    int right = center_.right() + 1;
+    int left = beside_rulers_.left();
+    int right = beside_rulers_.right() + 1;
     const int top_bar = targets_[static_cast<size_t>(ZoneId::Top1)].bottom() + 1;
     const bool bar_on_top = spec_.At(ZoneId::Top1).on && !TakesSpace(ZoneId::Top1);
-    const int top_limit = std::max(center_.top(), bar_on_top ? top_bar : 0) + kOverlayGapPx;
+    const int top_limit = std::max(beside_rulers_.top(), bar_on_top ? top_bar : 0) + kOverlayGapPx;
     for (const ZoneId id : kColumnsFromOutside) {
         if (!spec_.At(id).on || TakesSpace(id)) {
             continue;
@@ -270,14 +271,14 @@ void LiveShell::PlaceOverlayColumns() {
         ZoneFrame& frame = *frames_[static_cast<size_t>(id)];
         const bool drawer = ModeOf(id) == ZoneMode::Drawer;
         const int gap = drawer ? 0 : kOverlayGapPx;
-        const int width = std::min(frame.Thickness(), std::max(1, center_.width() - 2 * gap));
+        const int width = std::min(frame.Thickness(), std::max(1, beside_rulers_.width() - 2 * gap));
         frame.resize(width, frame.height());   // a altura pedida depende da largura (ferramentas em grade)
-        const int room = std::max(1, center_.bottom() - kOverlayGapPx - top_limit);
-        const int height = drawer ? center_.height() : frame.LooseHeight(room);
+        const int room = std::max(1, beside_rulers_.bottom() - kOverlayGapPx - top_limit);
+        const int height = drawer ? beside_rulers_.height() : frame.LooseHeight(room);
         // Painéis: no meio do que há para eles, para as duas beiradas andarem igual.
         const int centered = frame.HoldsPanels() ? top_limit + (room - height) / 2
-                                                 : center_.top() + (center_.height() - height) / 2;
-        const int y = drawer ? center_.top() : std::max(top_limit, centered);
+                                                 : beside_rulers_.top() + (beside_rulers_.height() - height) / 2;
+        const int y = drawer ? beside_rulers_.top() : std::max(top_limit, centered);
         const int x = IsLeftSide(id) ? left + gap : right - gap - width;
         targets_[static_cast<size_t>(id)] = QRect(x, y, width, height);
         if (IsLeftSide(id)) {

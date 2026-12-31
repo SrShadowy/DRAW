@@ -36,14 +36,30 @@ int GapTo(const QRect& area, const QPoint& pos) {
 
 } // namespace
 
+QRect LiveShell::BesideRulers() const {
+    const QWidget* canvas = bank_.CanvasSlot();
+    return canvas && canvas->layout() ? center_.marginsRemoved(canvas->layout()->contentsMargins()) : center_;
+}
+
+void LiveShell::FollowRulers() {
+    if (BesideRulers() != beside_rulers_) {
+        Relayout();
+    }
+}
+
+bool LiveShell::IsOnRuler(const QWidget& target, const QPoint& pos) const {
+    const QWidget* canvas = bank_.CanvasSlot();
+    return canvas && canvas->isAncestorOf(&target) && center_.contains(pos) && !beside_rulers_.contains(pos);
+}
+
 int LiveShell::DistanceToEdge(ZoneId id, const QPoint& pos) const {
     if (id == ZoneId::Bottom || id == ZoneId::Float) {
-        return center_.bottom() - pos.y();
+        return beside_rulers_.bottom() - pos.y();
     }
     if (IsHorizontal(id)) {
-        return pos.y() - center_.top();
+        return pos.y() - beside_rulers_.top();
     }
-    return IsLeftSide(id) ? pos.x() - center_.left() : center_.right() - pos.x();
+    return IsLeftSide(id) ? pos.x() - beside_rulers_.left() : beside_rulers_.right() - pos.x();
 }
 
 void LiveShell::UpdateHandles() {
@@ -59,11 +75,11 @@ void LiveShell::UpdateHandles() {
         const QRect& zone = targets_[index];
         if (IsHorizontal(id)) {
             const bool bottom = id == ZoneId::Bottom || id == ZoneId::Float;
-            const int y = bottom ? center_.bottom() - kHandleThinPx - kHandleInsetPx : center_.top() + kHandleInsetPx;
+            const int y = bottom ? beside_rulers_.bottom() - kHandleThinPx - kHandleInsetPx : beside_rulers_.top() + kHandleInsetPx;
             handle->setGeometry(zone.center().x() - kHandleLongPx / 2, y, kHandleLongPx, kHandleThinPx);
         } else {
-            const int x = IsLeftSide(id) ? center_.left() + kHandleInsetPx
-                                         : center_.right() - kHandleThinPx - kHandleInsetPx;
+            const int x = IsLeftSide(id) ? beside_rulers_.left() + kHandleInsetPx
+                                         : beside_rulers_.right() - kHandleThinPx - kHandleInsetPx;
             handle->setGeometry(x, zone.center().y() - kHandleLongPx / 2, kHandleThinPx, kHandleLongPx);
         }
         handle->setStyleSheet(QStringLiteral("QToolButton { background: %1; border: none; border-radius: %2px; }")
@@ -80,7 +96,7 @@ void LiveShell::PointerAt(const QPoint& pos, bool pressed) {
     for (const ZoneId id : kAllZones) {
         const bool closed = spec_.At(id).on && Hides(id) && !IsOpen(id);
         const int distance = DistanceToEdge(id, pos);
-        if (closed && distance >= 0 && distance < spec_.edge_px) {
+        if (closed && distance < spec_.edge_px) {   // negativa: em cima da régua, antes da borda
             SetOpen(id, true);
         }
     }
@@ -101,6 +117,12 @@ void LiveShell::SetOpen(ZoneId id, bool open) {
         away_timer_.start();
     }
     ApplyGeometry(true);
+}
+
+void LiveShell::CloseAll() {
+    for (const ZoneId id : kAllZones) {
+        SetOpen(id, false);
+    }
 }
 
 void LiveShell::CloseIfAway() {
@@ -282,6 +304,9 @@ void LiveShell::HandlePointer(QObject* watched, QEvent* event) {
     }
     if (press) {
         BringFloatForward(*target);
+        if (IsOnRuler(*target, pos)) {
+            CloseAll();   // vai puxar uma guia: precisa ver o desenho inteiro
+        }
     }
     const QWidget* canvas = window_.GetCanvasWidget();
     if (spec_.hide_while_painting && !editing_ && target == canvas && (press || release)) {
@@ -299,6 +324,11 @@ bool LiveShell::eventFilter(QObject* watched, QEvent* event) {
     case QEvent::TabletPress:
     case QEvent::TabletRelease:
         HandlePointer(watched, event);
+        break;
+    case QEvent::LayoutRequest:
+        if (watched == bank_.CanvasSlot()) {
+            FollowRulers();
+        }
         break;
     default:
         break;

@@ -1,4 +1,8 @@
-// F67 — o alfinete: prender uma gaveta ou uma barra da borda, soltar, e o que fica guardado.
+// F67 — o alfinete: prender uma gaveta ou uma barra da borda, soltar, e o que fica guardado; e as
+// réguas livres com as gavetas abertas.
+#include "../src/ui/canvas/canvas_rulers.hpp"
+#include "../src/ui/canvas/canvas_sheet_guide_handler.hpp"
+#include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/common/app_appearance.hpp"
 #include "../src/ui/interface/interface_file.hpp"
 #include "../src/ui/interface/interface_startup.hpp"
@@ -11,6 +15,7 @@
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMouseEvent>
 #include <QTemporaryDir>
 #include <QToolButton>
 #include <functional>
@@ -149,6 +154,54 @@ void TestTab(LiveShell& shell) {
     shell.ToggleImmersive();
 }
 
+void SendMouse(QWidget& target, QEvent::Type type, const QPoint& pos, Qt::MouseButtons buttons) {
+    const Qt::MouseButton button = type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton;
+    QMouseEvent event(type, pos, target.mapToGlobal(pos), button, buttons, Qt::NoModifier);
+    QApplication::sendEvent(&target, &event);
+}
+
+void TestRulers(StartMain& window, LiveShell& shell) {
+    std::cout << "[5] Réguas com o que abre por cima do desenho" << std::endl;
+    CanvasWidget& canvas = *window.GetCanvasWidget();
+    auto* rulers = canvas.findChild<CanvasRulers*>();
+    Check(canvas.GetCanvas() != nullptr, "há um desenho aberto");
+    const auto area = [&](Qt::Orientation side) {
+        const QWidget* strip = rulers->Strip(side);
+        return QRect(strip->mapTo(&shell, QPoint(0, 0)), strip->size());
+    };
+    for (const char* key : {"estudio", "essencial", "imersivo"}) {
+        shell.SetSpec(*FindFactory(key));
+        QApplication::processEvents();
+        const QRect before = shell.ZoneRect(ZoneId::Left2);
+        rulers->SetShown(true);
+        QApplication::processEvents();
+        for (const ZoneId id : kAllZones) {
+            const bool over = shell.Spec().At(id).on && shell.Spec().At(id).ModeInUse() != ZoneMode::Fixed;
+            Check(!over || (!shell.ZoneRect(id).intersects(area(Qt::Horizontal)) && !shell.ZoneRect(id).intersects(area(Qt::Vertical))),
+                  QString("%1: %2 não cobre as réguas").arg(key, ZoneName(id)));
+        }
+        rulers->SetShown(false);
+        QApplication::processEvents();
+        Check(shell.ZoneRect(ZoneId::Left2) == before, QString("%1: sem réguas, tudo no lugar de sempre").arg(key));
+    }
+    shell.SetSpec(*FindFactory("estudio"));
+    rulers->SetShown(true);
+    QApplication::processEvents();
+    Open(shell, ZoneId::Left2);
+    Shot(window, "reguas_estudio");
+    Check(shell.IsOpen(ZoneId::Left2), "a gaveta abre com a régua à vista");
+    QWidget& left = *rulers->Strip(Qt::Vertical);
+    const QPoint start(left.width() / 2, left.height() / 2);
+    Check(shell.childAt(left.mapTo(&shell, start)) == &left, "e o toque na régua chega nela");
+    SendMouse(left, QEvent::MouseButtonPress, start, Qt::LeftButton);
+    Check(!shell.IsOpen(ZoneId::Left2), "puxar da régua recolhe a gaveta");
+    const QPoint middle = left.mapFrom(&canvas, canvas.rect().center());
+    SendMouse(left, QEvent::MouseMove, middle, Qt::LeftButton);
+    SendMouse(left, QEvent::MouseButtonRelease, middle, Qt::NoButton);
+    Check(CanvasSheetGuideHandler::Guides(canvas).vertical.size() == 1, "e a guia nasce no desenho");
+    rulers->SetShown(false);
+}
+
 // Como o Essencial de fábrica era antes de o pincel ir para a barra.
 InterfaceSpec OldEssential() {
     InterfaceSpec old = *FindFactory("essencial");
@@ -168,7 +221,7 @@ QByteArray WithRevision(const InterfaceSpec& spec, int revision) {
 }
 
 void TestStabilizerInAll() {
-    std::cout << "[5] Estabilizador nas barras, também em cópia antiga" << std::endl;
+    std::cout << "[6] Estabilizador nas barras, também em cópia antiga" << std::endl;
     for (const auto& [key, zone] : {std::pair("estudio", ZoneId::Top1), {"essencial", ZoneId::Top2}, {"imersivo", ZoneId::Top1}}) {
         Check(FindFactory(key)->At(zone).pieces.contains("suav"), QString("%1 tem").arg(key));
     }
@@ -179,7 +232,7 @@ void TestStabilizerInAll() {
 }
 
 void TestOldEssentialCopy() {
-    std::cout << "[6] Cópia antiga do Essencial: o pincel vai para cima e os ajustes para o lado dele" << std::endl;
+    std::cout << "[7] Cópia antiga do Essencial: o pincel vai para cima e os ajustes para o lado dele" << std::endl;
     const InterfaceSpec& factory = *FindFactory("essencial");
     const InterfaceSpec fresh = *FromJson(WithRevision(OldEssential(), 2));
     for (const ZoneId id : {ZoneId::Top1, ZoneId::Top2, ZoneId::Left2, ZoneId::Right2}) {
@@ -218,6 +271,7 @@ int main(int argc, char** argv) {
         TestFixedColumn(*shell);
         TestEdges(window, *shell);
         TestTab(*shell);
+        TestRulers(window, *shell);
     }
     Check(shell != nullptr, "a interface foi montada");
     std::cout << (failures ? "falhas: " + std::to_string(failures) : std::string("todos os testes passaram")) << std::endl;
