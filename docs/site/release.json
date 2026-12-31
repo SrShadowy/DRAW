@@ -1,27 +1,6 @@
 {
-  "tag": "v0.2.27",
-  "published": "2026-12-28T04:08:41Z",
-  "notesUrl": "https://github.com/SrShadowy/DRAW/releases/tag/v0.2.27",
-  "assets": [
-    {
-      "name": "DRAW-Windows-x64.zip",
-      "size": 20535322,
-      "url": "https://github.com/SrShadowy/DRAW/releases/download/v0.2.27/DRAW-Windows-x64.zip"
-    },
-    {
-      "name": "DRAW-avx2-x86_64.AppImage",
-      "size": 36444664,
-      "url": "https://github.com/SrShadowy/DRAW/releases/download/v0.2.27/DRAW-avx2-x86_64.AppImage"
-    },
-    {
-      "name": "DRAW-sse4-x86_64.AppImage",
-      "size": 36358648,
-      "url": "https://github.com/SrShadowy/DRAW/releases/download/v0.2.27/DRAW-sse4-x86_64.AppImage"
-    },
-    {
-      "name": "DRAW-standard-x86_64.AppImage",
-      "size": 36370936,
-      "url": "https://github.com/SrShadowy/DRAW/releases/download/v0.2.27/DRAW-standard-x86_64.AppImage"
-    }
-  ]
+  "tag": "v0.3.0",
+  "published": "2026-12-31T19:12:17Z",
+  "notesUrl": "https://github.com/SrShadowy/DRAW/releases/tag/v0.3.0",
+  "assets": []
 }
