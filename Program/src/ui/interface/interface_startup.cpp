@@ -119,6 +119,13 @@ LiveShell* InstallInterface(StartMain& window, const QString& requested) {
     if (!spec) {
         return nullptr;
     }
+    if (!HasMenu(*spec)) {
+        // Editada fora daqui (Criador, arquivo trocado): montá-la deixaria a pessoa sem como voltar.
+        LOG_WARN("Interface", "'{}' está sem menu e não foi montada.", requested.toStdString());
+        window.statusBar()->showMessage(
+            UiText::tr("\"%1\" está sem o menu e não pode ser usada. Ponha o menu nela pelo Criador.").arg(spec->name), kMessageMs);
+        return nullptr;
+    }
     LiveShell* shell = InstalledShell(window);
     if (!shell) {
         shell = LiveShell::Install(window);

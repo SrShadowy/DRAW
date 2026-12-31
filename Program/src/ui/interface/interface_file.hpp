@@ -24,6 +24,8 @@ void SetInterfacesFolder(const QString& folder);
 [[nodiscard]] QString InterfacesFolder();
 // "Meu Essencial", "Meu Essencial 2"...: uma cópia nova nunca cai por cima de uma já salva.
 [[nodiscard]] QString FreeCopyName(const QString& factory_name);
+// O próprio nome, ou "nome 2", "nome 3"... se já houver uma salva com ele.
+[[nodiscard]] QString FreeName(const QString& wanted);
 [[nodiscard]] QString PathFor(const QString& name);
 [[nodiscard]] std::vector<InterfaceSpec> LoadSaved();
 

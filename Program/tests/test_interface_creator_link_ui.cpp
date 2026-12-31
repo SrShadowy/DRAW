@@ -3,12 +3,15 @@
 #include "../src/ui/common/app_appearance.hpp"
 #include "../src/ui/creator/creator_link.hpp"
 #include "../src/ui/creator/creator_program.hpp"
+#include "../src/ui/interface/interface_choice.hpp"
 #include "../src/ui/interface/interface_file.hpp"
 #include "../src/ui/interface/interface_startup.hpp"
 #include "../src/ui/interface/live_shell.hpp"
 #include "../src/ui/main_window/startmain.h"
 #include "event_wait.hpp"
 #include <QApplication>
+#include <QLocalSocket>
+#include <QStatusBar>
 #include <QTemporaryDir>
 #include <functional>
 #include <iostream>
@@ -55,8 +58,36 @@ void TestUseAndSave(StartMain& window, DrawLink& link) {
     Check(WaitUntil([&]() { return InstalledShell(window)->Spec().SameLayout(mine); }), "salvar a que está em uso atualiza na hora");
 }
 
+void TestWithoutMenu(StartMain& window, DrawLink& link) {
+    std::cout << "[2] Salvar sem menu a que está em uso" << std::endl;
+    const QString path = InstalledRequest(window);
+    const InterfaceSpec before = InstalledShell(window)->Spec();
+    InterfaceSpec no_menu = before;
+    no_menu.Remove("menu");
+    no_menu.Remove("menub");
+    Check(SaveInterface(path, no_menu), "grava sem menu");
+    link.SaySaved(path);
+    Check(WaitUntil([&]() { return window.statusBar()->currentMessage().contains(before.name); }), "o DRAW avisa");
+    Check(HasMenu(InstalledShell(window)->Spec()), "e fica com o menu que tinha");
+    StartMain reopened;
+    Check(!InstallInterface(reopened, path) && !InstalledShell(reopened), "ao reabrir, vêm os painéis de sempre");
+}
+
+// O server_ derruba a conexão na destruição do CreatorHost: isso já corrompeu a memória.
+void TestCloseWithCreatorOpen() {
+    std::cout << "[5] Fechar o DRAW com o Criador aberto" << std::endl;
+    auto window = std::make_unique<StartMain>();
+    window->show();
+    QLocalSocket creator;
+    creator.connectToServer(CreatorHost::Of(*window).Listen());
+    creator.write("usar\tclassico\n");
+    Check(WaitUntil([&]() { return Shown(*window) == FindFactory("classico")->name; }), "o Criador conecta e é ouvido");
+    window.reset();
+    Check(WaitUntil([&]() { return creator.state() == QLocalSocket::UnconnectedState; }), "o DRAW fecha e o Criador percebe");
+}
+
 void TestIgnored(StartMain& window, DrawLink& link) {
-    std::cout << "[2] O que não deve mexer no DRAW" << std::endl;
+    std::cout << "[3] O que não deve mexer no DRAW" << std::endl;
     InterfaceSpec other = *FindFactory("imersivo");
     other.factory_key.clear();
     other.name = "Outra";
@@ -70,7 +101,7 @@ void TestIgnored(StartMain& window, DrawLink& link) {
 }
 
 void TestAgainAndGone(StartMain& window, const QString& server) {
-    std::cout << "[3] Criador já aberto, e canal que cai" << std::endl;
+    std::cout << "[4] Criador já aberto, e canal que cai" << std::endl;
     auto link = std::make_unique<DrawLink>(server);
     int asked = 0;
     QObject::connect(link.get(), &DrawLink::showAsked, &window, [&asked]() { ++asked; });
@@ -115,10 +146,12 @@ int main(int argc, char** argv) {
                   return Shown(window) == FindFactory("essencial")->name;
               }), "o Criador conecta");
         TestUseAndSave(window, link);
+        TestWithoutMenu(window, link);
         TestIgnored(window, link);
     }
     QApplication::processEvents();
     TestAgainAndGone(window, server);
+    TestCloseWithCreatorOpen();
     std::cout << (failures ? "falhas: " + std::to_string(failures) : std::string("todos os testes passaram")) << std::endl;
     return failures ? 1 : 0;
 }

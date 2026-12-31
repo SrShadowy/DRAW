@@ -13,6 +13,8 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <optional>
+#include <utility>
 
 namespace Draw::Creator {
 
@@ -30,7 +32,9 @@ bool CreatorWindow::SaveAs(const QString& name) {
     if (saved) {
         tabs_->RefreshGallery();
         emit this->saved(PathFor(spec.name));
-        statusBar()->showMessage(UiText::tr("\"%1\" salva.").arg(spec.name), kMessageMs);
+        statusBar()->showMessage(HasMenu(spec) ? UiText::tr("\"%1\" salva.").arg(spec.name)
+                                               : UiText::tr("\"%1\" salva, mas sem o menu o DRAW não a usa.").arg(spec.name),
+                                 kMessageMs);
     } else {
         QMessageBox::warning(this, UiText::tr("Não deu para salvar"), error);
     }
@@ -63,15 +67,27 @@ void CreatorWindow::Save() {
 void CreatorWindow::Import() {
     const QString path = QFileDialog::getOpenFileName(this, UiText::tr("Importar interface"), {},
                                                       UiText::tr("Interfaces (*.interface)"));
-    if (path.isEmpty()) {
+    if (!path.isEmpty()) {
+        ImportFrom(path);
+    }
+}
+
+void CreatorWindow::ImportFrom(const QString& path) {
+    QString error;
+    std::optional<InterfaceSpec> spec = LoadInterface(path, &error);
+    if (!spec) {
+        QMessageBox::warning(this, UiText::tr("Não deu para abrir"), error);
         return;
     }
-    QString error;
-    if (const auto spec = LoadInterface(path, &error)) {
-        model_.Open(*spec);
-    } else {
-        QMessageBox::warning(this, UiText::tr("Não deu para abrir"), error);
+    const std::optional<InterfaceSpec> mine = LoadInterface(PathFor(spec->name));
+    if (!mine || !mine->SameDesign(*spec)) {
+        const QString asked = std::exchange(spec->name, FreeName(spec->name));
+        if (spec->name != asked) {
+            statusBar()->showMessage(UiText::tr("Você já tem uma \"%1\". Esta entrou como \"%2\".").arg(asked, spec->name),
+                                     kMessageMs);
+        }
     }
+    model_.Open(*spec);
 }
 
 void CreatorWindow::Export() {

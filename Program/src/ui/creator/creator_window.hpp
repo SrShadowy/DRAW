@@ -43,6 +43,8 @@ public:
     [[nodiscard]] bool IsTesting() const noexcept { return testing_; }
     void SetScreen(int index);
     bool SaveAs(const QString& name);
+    // Se já houver outra salva com o mesmo nome, a que chega ganha um número: Salvar não apaga a da pessoa.
+    void ImportFrom(const QString& path);
     // Passa a valer e pergunta se fica: sem resposta em 15 s, volta a de antes.
     void Use();
     void FinishUse(bool keep);

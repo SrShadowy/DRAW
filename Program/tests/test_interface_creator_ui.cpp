@@ -207,6 +207,9 @@ void TestThemes(CreatorWindow& window, const QString& folder) {
         s.theme.radius_percent = 200;
         s.theme.font_percent = 125;
     });
+    ThemeChoice yellow = model.Spec().theme;
+    yellow.accent = "#FFD400";
+    Check(FindWeakText(BuildTheme(yellow)).empty(), "destaque amarelo no tema escuro continua legível");
     const Draw::ThemeSpec theme = BuildTheme(model.Spec().theme);
     Check(theme.metrics.typography.base_font_px > Draw::ThemePresets::SoftGraphite().metrics.typography.base_font_px,
           "letras maiores chegam ao tema");
@@ -279,6 +282,31 @@ void TestFiles(CreatorWindow& window) {
     QFile::remove(PathFor("Conferência do teste"));
 }
 
+// A de um amigo com o mesmo nome da minha: importar e salvar guarda as duas.
+void TestImport(CreatorWindow& window) {
+    Model& model = window.Editing();
+    InterfaceSpec mine = *FindFactory("estudio");
+    mine.factory_key.clear();
+    mine.name = "Do amigo";
+    InterfaceSpec other = *FindFactory("imersivo");
+    other.factory_key.clear();
+    other.name = mine.name;
+    QTemporaryDir downloads;
+    const QString file = downloads.filePath("chegou.interface");
+    Check(SaveInterface(PathFor(mine.name), mine) && SaveInterface(file, other), "grava a minha e a que chegou");
+    window.ImportFrom(file);
+    Check(model.Spec().name == "Do amigo 2" && model.Spec().SameLayout(other), "a que chega ganha outro nome");
+    Check(window.SaveAs(model.Spec().name), "salva a que chegou");
+    const auto kept = LoadInterface(PathFor(mine.name));
+    Check(kept && kept->SameDesign(mine), "a minha continua igual");
+    const QString back = downloads.filePath("minha.interface");
+    Check(SaveInterface(back, mine), "exporta a minha");
+    window.ImportFrom(back);
+    Check(model.Spec().name == mine.name, "importar a mesma de volta não faz cópia");
+    QFile::remove(PathFor(mine.name));
+    QFile::remove(PathFor("Do amigo 2"));
+}
+
 // O que o DRAW aberto fica sabendo, e o aviso de trabalho não salvo.
 void TestTellsDraw(CreatorWindow& window) {
     Model& model = window.Editing();
@@ -327,6 +355,7 @@ int main(int argc, char** argv) {
         TestThemes(window, folder);
         TestTestingAndUse(window, folder);
         TestFiles(window);
+        TestImport(window);
         TestTellsDraw(window);
     }
     std::cout << g_checks << " conferências, " << g_failures << " falha(s)" << std::endl;

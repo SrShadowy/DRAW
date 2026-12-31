@@ -1,6 +1,7 @@
 #include "theme_shades.hpp"
 
 #include "../common/ui_text.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/theme_storage.hpp"
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -206,6 +207,9 @@ std::vector<WeakText> FindWeakText(const Draw::ThemeSpec& theme) {
         {QT_TRANSLATE_NOOP("Draw::UiText", "textos de apoio"), c.text.secondary, c.surface.panel},
         {QT_TRANSLATE_NOOP("Draw::UiText", "nomes dos menus"), c.text.menu_bar, c.surface.window},
         {QT_TRANSLATE_NOOP("Draw::UiText", "texto do que está escolhido"), c.brand.primary_soft_text, c.brand.primary_soft_bg},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "item escolhido nos menus"), Draw::LiveTheme::TextOnSoftFill(theme), c.brand.primary_menu_selected},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "item escolhido nas listas"), Draw::LiveTheme::TextOnSoftFill(theme), c.brand.primary_soft_bg},
+        {QT_TRANSLATE_NOOP("Draw::UiText", "pincel escolhido"), Draw::LiveTheme::TextOnSoftFill(theme), c.semantic.raster_active_bg},
         {QT_TRANSLATE_NOOP("Draw::UiText", "botão de ação"), c.text.on_accent, c.brand.primary_action},
     };
     std::vector<WeakText> weak;

@@ -11,7 +11,7 @@ QString BuildSliderStyle(const ThemeSpec& spec) {
     // O botão é claro nos dois temas: no claro o texto é escuro e viraria uma bola preta na barra.
     const bool light = LiveTheme::IsLight(spec);
     const QString& knob = light ? c.surface.deep : c.text.primary;
-    const QString& knob_hover = light ? c.brand.primary_soft_bg : c.text.on_accent;
+    const QString knob_hover = light ? c.brand.primary_soft_bg : LiveTheme::TextOnSoftFill(spec);
 
     const QString groove_sub = QString(
         "/* Sliders */\n"

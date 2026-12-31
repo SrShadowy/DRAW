@@ -88,7 +88,9 @@ bool LiveTheme::IsLight(const ThemeSpec& spec) {
 }
 
 QString LiveTheme::TextOnSoftFill(const ThemeSpec& spec) {
-    return IsLight(spec) ? spec.colors.text.bright : spec.colors.text.on_accent;
+    // Com destaque claro (amarelo), o texto dos botões é escuro e também sumiria no fundo escuro.
+    const bool dark_ink = QColor(spec.colors.text.on_accent).lightnessF() < kHalf;
+    return IsLight(spec) || dark_ink ? spec.colors.text.bright : spec.colors.text.on_accent;
 }
 
 QColor LiveTheme::Tone(const QColor& on_dark) {

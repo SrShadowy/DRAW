@@ -38,8 +38,9 @@ private:
     void Obey(const QByteArray& line);
 
     StartMain& window_;
-    QLocalServer server_;
+    // Antes do server_: ao fechar o DRAW, o server_ derruba a conexão, e o aviso disso ainda mexe aqui.
     QPointer<QLocalSocket> creator_;
+    QLocalServer server_;
     QElapsedTimer launched_;   // dois cliques seguidos não abrem dois
 };
 

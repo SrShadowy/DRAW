@@ -60,7 +60,7 @@ void ApplyColorsOf(const InterfaceSpec& spec) {
 }
 
 void ApplyColorsOf(const QString& request) {
-    if (const std::optional<InterfaceSpec> spec = FindInterface(request)) {
+    if (const std::optional<InterfaceSpec> spec = FindInterface(request); spec && HasMenu(*spec)) {   // sem menu ela não é montada
         ApplyColorsOf(*spec);
     } else {
         ReturnToOwnTheme();

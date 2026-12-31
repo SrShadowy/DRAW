@@ -309,10 +309,13 @@ QString InterfacesFolder() {
 }
 
 QString FreeCopyName(const QString& factory_name) {
-    const QString base = UiText::tr("Meu %1").arg(factory_name);
-    QString name = base;
+    return FreeName(UiText::tr("Meu %1").arg(factory_name));
+}
+
+QString FreeName(const QString& wanted) {
+    QString name = wanted;
     for (int number = 2; QFile::exists(PathFor(name)); ++number) {
-        name = QStringLiteral("%1 %2").arg(base).arg(number);
+        name = QStringLiteral("%1 %2").arg(wanted).arg(number);
     }
     return name;
 }

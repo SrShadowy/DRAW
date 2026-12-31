@@ -8180,6 +8180,10 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>&quot;%1&quot; saved.</translation>
     </message>
     <message>
+        <source>&quot;%1&quot; salva, mas sem o menu o DRAW não a usa.</source>
+        <translation>&quot;%1&quot; saved, but DRAW will not use it without the menu.</translation>
+    </message>
+    <message>
         <source>Não deu para salvar</source>
         <translation>Could not save</translation>
     </message>
@@ -8206,6 +8210,10 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Não deu para abrir</source>
         <translation>Could not open</translation>
+    </message>
+    <message>
+        <source>Você já tem uma &quot;%1&quot;. Esta entrou como &quot;%2&quot;.</source>
+        <translation>You already have a &quot;%1&quot;. This one was added as &quot;%2&quot;.</translation>
     </message>
     <message>
         <source>Exportar interface</source>
@@ -8372,6 +8380,10 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Create or edit…</translation>
     </message>
     <message>
+        <source>&quot;%1&quot; está sem o menu e não pode ser usada. Ponha o menu nela pelo Criador.</source>
+        <translation>&quot;%1&quot; has no menu and cannot be used. Add the menu to it in the Creator.</translation>
+    </message>
+    <message>
         <source>Soltar por cima do desenho</source>
         <translation>Float over the drawing</translation>
     </message>
@@ -8466,6 +8478,18 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>texto do que está escolhido</source>
         <translation>text of what is selected</translation>
+    </message>
+    <message>
+        <source>item escolhido nos menus</source>
+        <translation>selected menu item</translation>
+    </message>
+    <message>
+        <source>item escolhido nas listas</source>
+        <translation>selected list item</translation>
+    </message>
+    <message>
+        <source>pincel escolhido</source>
+        <translation>selected brush</translation>
     </message>
     <message>
         <source>botão de ação</source>
