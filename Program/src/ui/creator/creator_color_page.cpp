@@ -6,10 +6,12 @@
 #include "creator_look.hpp"
 #include "../preferences/theme_editor_page.hpp"
 #include "../theme/theme_storage.hpp"
-#include "theme_shades.hpp"
+#include "../interface/interface_choice.hpp"
+#include "../interface/theme_shades.hpp"
 #include <QColorDialog>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QMessageBox>
 #include <QPainter>
 #include <QSignalBlocker>
 #include <QToolButton>
@@ -73,6 +75,7 @@ ColorPage::ColorPage(Model& model, QWidget* parent)
     connect(ui_->allColors, &QPushButton::clicked, this, &ColorPage::EditAllColors);
     connect(&model_, &Model::changed, this, &ColorPage::ShowReadable);
     ShowReadable();
+    OfferColorsToDraw();
 }
 
 ColorPage::~ColorPage() = default;
@@ -184,6 +187,17 @@ void ColorPage::ShowReadable() {
     ui_->readable->setText(
         good ? QStringLiteral("<span style='color:%1'>✓</span> ").arg(Look::kGood) + UiText::tr("Todos os textos estão fáceis de ler.")
              : QStringLiteral("<span style='color:%1'>●</span> ").arg(Look::kDanger) + UiText::tr("Há texto difícil de ler. Veja a Conferência."));
+}
+
+// A mesma opção de Preferências → Interface; o DRAW aberto a lê quando recebe o "Usar".
+void ColorPage::OfferColorsToDraw() {
+    ui_->colorsInDraw->setChecked(UsesInterfaceColors());
+    connect(ui_->colorsInDraw, &QAbstractButton::toggled, this, [this](bool on) {
+        QString error;
+        if (!RememberInterfaceColors(on, &error)) {
+            QMessageBox::warning(this, UiText::tr("Não deu para gravar"), error);
+        }
+    });
 }
 
 void ColorPage::PickAccent() {

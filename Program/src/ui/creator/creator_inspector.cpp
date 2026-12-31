@@ -5,7 +5,7 @@
 #include "creator_look.hpp"
 #include "../interface/piece_icons.hpp"
 #include "../interface/live_shell.hpp"
-#include "theme_shades.hpp"
+#include "../interface/theme_shades.hpp"
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>

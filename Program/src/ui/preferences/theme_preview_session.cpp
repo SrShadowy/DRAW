@@ -43,6 +43,10 @@ bool ThemePreviewSession::Commit(const QString& path, QString* out_error) {
     return true;
 }
 
+void ThemePreviewSession::Keep() {
+    original_ = Theme::Active();
+}
+
 void ThemePreviewSession::ApplyActive() {
     Theme::ApplyToOpenApplication();
     if (refresh_) {

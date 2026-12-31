@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../theme/theme_spec.hpp"
 #include <QString>
 #include <QWidget>
 #include <memory>
@@ -30,19 +31,27 @@ public:
     void Select(const QString& request);
     [[nodiscard]] QString Selected() const;
     [[nodiscard]] bool Changed() const { return Selected() != chosen_; }
+    // Pintar o DRAW com as cores da interface escolhida, em vez do tema da pessoa.
+    [[nodiscard]] bool UsesColors() const;
+    void SetUsesColors(bool on);
+    [[nodiscard]] bool ColorsOptionChanged() const { return UsesColors() != used_colors_; }
     [[nodiscard]] QListWidget* List() const noexcept;
 
 signals:
     void creatorRequested(const QString& request);   // criar ou editar a partir da escolhida
+    void colorsChanged();   // a opção mudou, ou a escolhida mudou com ela ligada
 
 private:
     void Fill();
+    void Refill();
     void AddChoice(const Zones::InterfaceSpec& spec, const QString& name, const QString& request);
     void ShowDetails();
 
     std::unique_ptr<Ui::InterfacePreferencesPage> ui_;
     QString chosen_;
     bool zones_on_ = false;
+    ThemeSpec own_theme_;        // para a miniatura dos painéis, com as cores da interface na tela
+    bool used_colors_ = false;   // como estava ao abrir
 };
 
 } // namespace Draw

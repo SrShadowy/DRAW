@@ -192,6 +192,8 @@ draw_suite_test(test_suite_ui InterfacePinUi test_interface_pin_ui.cpp)
 draw_suite_test(test_suite_ui InterfaceCreatorUi test_interface_creator_ui.cpp)
 # F67: o DRAW aberto obedece ao Criador (outro processo): usar, salvar a que está em uso, canal que cai.
 draw_suite_test(test_suite_ui InterfaceCreatorLinkUi test_interface_creator_link_ui.cpp)
+# F67: as cores da interface no DRAW: opção, prévia, Criador ao mesmo tempo, e o draw.theme da pessoa intacto.
+draw_suite_test(test_suite_ui InterfaceColorsUi test_interface_colors_ui.cpp)
 # F67: escolher a interface nas Preferências: lembra, troca com a janela aberta e volta aos painéis.
 draw_suite_test(test_suite_ui InterfaceChoiceUi test_interface_choice_ui.cpp)
 # F67: painéis móveis nas zonas: arrastar, juntar em abas, janelinhas, tamanhos, e o arranjo lembrado.

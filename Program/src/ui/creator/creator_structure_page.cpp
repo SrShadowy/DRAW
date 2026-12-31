@@ -7,7 +7,7 @@
 #include "../interface/interface_choice.hpp"
 #include "../interface/interface_file.hpp"
 #include "../interface/interface_thumbnail.hpp"
-#include "theme_shades.hpp"
+#include "../interface/theme_shades.hpp"
 #include <QSignalBlocker>
 #include <QToolButton>
 #include <algorithm>

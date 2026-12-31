@@ -11,7 +11,7 @@
 #include "../src/ui/main_window/startmain.h"
 #include "../src/ui/qt_bridge/qt_raster_codec.hpp"
 #include "../src/ui/theme/theme.hpp"
-#include "../src/ui/creator/theme_shades.hpp"
+#include "../src/ui/interface/theme_shades.hpp"
 #include <QApplication>
 #include <QCheckBox>
 #include <QDir>
@@ -175,6 +175,22 @@ void TestFindings(CreatorWindow& window) {
     Check(problems() == 0, "os botões da conferência consertam");
 }
 
+// As listas se pintam fora da folha de estilos da janela: ficavam escuras num tema claro.
+void CheckListsFollow(CreatorWindow& window, const ThemePreset& preset) {
+    for (const ZoneId id : {ZoneId::Left2, ZoneId::Right1}) {
+        const QImage zone = const_cast<ZoneFrame&>(window.Shell().Frame(id)).grab().toImage();
+        int same = 0;
+        int all = 0;
+        for (int y = 0; y < zone.height(); y += 4) {
+            for (int x = 0; x < zone.width(); x += 4) {
+                same += (zone.pixelColor(x, y).lightnessF() > 0.5) == preset.light;
+                ++all;
+            }
+        }
+        Check(same > all * 3 / 4, QString("tema %1: %2 acompanha (%3%)").arg(preset.name, ZoneName(id)).arg(100 * same / std::max(1, all)));
+    }
+}
+
 void TestThemes(CreatorWindow& window, const QString& folder) {
     Model& model = window.Editing();
     model.Open(*FindFactory("essencial"));
@@ -183,6 +199,7 @@ void TestThemes(CreatorWindow& window, const QString& folder) {
         const auto weak = FindWeakText(BuildTheme(model.Spec().theme));
         Check(weak.empty(), QString("tema %1 legível%2").arg(preset.name, weak.empty() ? "" : ": " + weak.front().where));
         Shot(window, folder, QString("6_tema_%1").arg(preset.key));
+        CheckListsFollow(window, preset);
     }
     model.Edit([](InterfaceSpec& s) {
         s.theme.preset = "escuro";

@@ -14,6 +14,7 @@
 #include <vector>
 
 class QCheckBox;
+class QLabel;
 class StartMain;
 
 namespace Ui {
@@ -49,13 +50,18 @@ private:
     void CheckUpdatesNow(); // F37 (funciona com a checagem ao abrir desligada)
     void ResetToDefaults();
     void CommitChanges();
+    void CommitTheme();
     void CommitInterface();   // F67
+    // As cores da interface escolhida, ou o tema da página Tema.
+    [[nodiscard]] bool ColorsComeFromInterface() const;
+    void PreviewColors();
 
     StartMain& window_;
     Ui::PreferencesDialog* ui;
     UserSettings settings_;
     InterfacePreferencesPage* interface_page_ = nullptr;   // F67
     ThemeEditorPage* theme_page_ = nullptr;
+    QLabel* interface_colors_note_ = nullptr;
     ShortcutsPreferencesPage* shortcuts_page_ = nullptr;
     GpuPreferencesPage* gpu_page_ = nullptr;       // F64
     InputPreferencesPage* input_page_ = nullptr;   // F48

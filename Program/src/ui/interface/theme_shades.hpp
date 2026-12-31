@@ -1,14 +1,14 @@
 #pragma once
 
 // Do tema escolhido na interface (um pronto + destaque + medidas) para o ThemeSpec completo do DRAW.
-// Só o Criador usa: no DRAW, o tema das Preferências continua sendo o que manda.
+// O Criador mostra; o DRAW usa quando a pessoa liga as cores da interface (interface_colors.hpp).
 
-#include "../interface/interface_spec.hpp"
+#include "interface_spec.hpp"
 #include "../theme/theme_spec.hpp"
 #include <QColor>
 #include <vector>
 
-namespace Draw::Creator {
+namespace Draw::Zones {
 
 struct ThemePreset {
     const char* key;
@@ -21,7 +21,7 @@ struct ThemePreset {
 [[nodiscard]] const std::vector<ThemePreset>& ThemePresetList();
 // O primeiro da lista quando a chave não existe.
 [[nodiscard]] const ThemePreset& FindPreset(const QString& key);
-[[nodiscard]] Draw::ThemeSpec BuildTheme(const Draw::Zones::ThemeChoice& choice);
+[[nodiscard]] Draw::ThemeSpec BuildTheme(const ThemeChoice& choice);
 
 // Contraste WCAG entre duas cores (1 a 21).
 [[nodiscard]] double Contrast(const QColor& a, const QColor& b);
@@ -33,4 +33,4 @@ struct WeakText {
 // Textos abaixo do mínimo confortável de leitura.
 [[nodiscard]] std::vector<WeakText> FindWeakText(const Draw::ThemeSpec& theme);
 
-} // namespace Draw::Creator
+} // namespace Draw::Zones

@@ -56,6 +56,8 @@ target_sources(draw_ui PRIVATE
     interface/interface_file.cpp
     interface/interface_upgrade.cpp
     interface/interface_choice.cpp
+    interface/interface_colors.cpp
+    interface/theme_shades.cpp
     interface/interface_thumbnail.cpp
     interface/piece_icons.cpp
     interface/small_pieces.cpp
@@ -296,6 +298,7 @@ target_sources(draw_ui PRIVATE
 # preferences/
 target_sources(draw_ui PRIVATE
     preferences/preferences_dialog.cpp
+    preferences/preferences_dialog_commit.cpp
     preferences/shortcuts_preferences_page.cpp
     preferences/gpu_preferences_page.cpp
     preferences/interface_preferences_page.cpp
@@ -431,7 +434,6 @@ target_sources(draw_ui PRIVATE
     creator/creator_window_files.cpp
     creator/edit_overlay.cpp
     creator/piece_list.cpp
-    creator/theme_shades.cpp
 )
 
 # welcome/: a tela da primeira abertura.

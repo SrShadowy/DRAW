@@ -9,7 +9,7 @@
 #include <functional>
 #include <tuple>
 
-namespace Draw::Creator {
+namespace Draw::Zones {
 
 namespace {
 
@@ -93,7 +93,7 @@ QJsonObject ShadeGroup(QJsonObject group, const std::function<QColor(const QStri
     return group;
 }
 
-void ScaleMetrics(QJsonObject& object, const Draw::Zones::ThemeChoice& choice) {
+void ScaleMetrics(QJsonObject& object, const ThemeChoice& choice) {
     constexpr double kWhole = 100.0;
     for (auto it = object.begin(); it != object.end(); ++it) {
         if (it.value().isObject()) {
@@ -133,7 +133,7 @@ const std::vector<ThemePreset>& ThemePresetList() {
     return all;
 }
 
-Draw::ThemeSpec BuildTheme(const Draw::Zones::ThemeChoice& choice) {
+Draw::ThemeSpec BuildTheme(const ThemeChoice& choice) {
     // Escuro e Claro são os temas do DRAW, iguais aos das Preferências, até a pessoa escolher outro fundo.
     const bool own_background = QColor(choice.background).isValid();
     const bool ready = !own_background && (choice.preset == QLatin1String(kDark) || choice.preset == QLatin1String(kLight));
@@ -218,4 +218,4 @@ std::vector<WeakText> FindWeakText(const Draw::ThemeSpec& theme) {
     return weak;
 }
 
-} // namespace Draw::Creator
+} // namespace Draw::Zones

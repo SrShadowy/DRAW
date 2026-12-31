@@ -37,6 +37,8 @@ public:
     void PreviewTheme(const ThemeSpec& spec);
     // Sem isto, o tema volta ao que era quando a tela fecha.
     [[nodiscard]] bool SaveTheme(QString* error);
+    // Escolheu um tema diferente do que estava na tela.
+    [[nodiscard]] bool PickedTheme() const { return theme_.HasChanges(); }
 
 protected:
     void changeEvent(QEvent* event) override;

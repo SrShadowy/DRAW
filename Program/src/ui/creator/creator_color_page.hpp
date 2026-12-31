@@ -24,6 +24,7 @@ private:
     void AddTints();
     void BindLightness();
     void ShowReadable();
+    void OfferColorsToDraw();
     void SetBackground(const QColor& color);
     void EditAllColors();
     void PickAccent();

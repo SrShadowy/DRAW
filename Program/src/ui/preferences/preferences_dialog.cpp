@@ -11,6 +11,8 @@
 #include "theme_preview_session.hpp"
 #include "../creator/creator_link.hpp"
 #include "../interface/interface_choice.hpp"
+#include "../interface/interface_colors.hpp"
+#include "../interface/theme_shades.hpp"
 #include "../interface/interface_startup.hpp"
 #include "../theme/theme_storage.hpp"
 #include "../workspace/window_layout_builder.hpp"
@@ -22,12 +24,12 @@
 #include <QDialogButtonBox>
 #include <QInputDialog>
 #include <QLineEdit>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
-#include <QTimer>
 #include <QVBoxLayout>
 #include <utility>
 #include <vector>
@@ -133,13 +135,23 @@ void PreferencesDialog::SetupPages() {
 
     // F16 — prévia ao vivo; o tema só vai para o draw.theme no OK. Qualquer outra saída
     // (Cancelar/Esc) reverte no destrutor da sessão.
-    theme_page_ = new ThemeEditorPage(Theme::Active(), ui->interfaceTab);
+    theme_page_ = new ThemeEditorPage(Zones::OwnTheme(), ui->interfaceTab);
+    interface_colors_note_ = new QLabel(tr("As cores agora vêm da interface. Mudar algo aqui volta para o seu tema."), ui->interfaceTab);
+    interface_colors_note_->setWordWrap(true);
+    ui->interfaceLayout->addWidget(interface_colors_note_);
     ui->interfaceLayout->addWidget(theme_page_);
     theme_session_ = std::make_unique<ThemePreviewSession>([this]() {
         ThemeProject::FilterModalTheme::Apply(this);
     });
     connect(theme_page_, &ThemeEditorPage::specChanged, this,
-            [this](const ThemeSpec& spec) { theme_session_->Preview(spec); });
+            [this](const ThemeSpec& spec) {
+                interface_page_->SetUsesColors(false);
+                theme_session_->Preview(spec);
+            });
+    // Na volta do laço: a troca de cores refaz a lista de interfaces, que ainda está avisando a mudança.
+    connect(interface_page_, &InterfacePreferencesPage::colorsChanged, this, &PreferencesDialog::PreviewColors,
+            Qt::QueuedConnection);
+    interface_colors_note_->setVisible(ColorsComeFromInterface());
 
     // F12 — edita uma cópia; só vale ao confirmar (OK).
     shortcuts_page_ = new ShortcutsPreferencesPage(window_.Shortcuts(), ui->shortcutsTab);
@@ -329,68 +341,6 @@ void PreferencesDialog::ResetToDefaults() {
     pressure_page_->SetCurve(DefaultPressureCurve());
     theme_page_->SetSpec(ThemePresets::SoftGraphite());
     interface_page_->Select(QString());
-}
-
-void PreferencesDialog::CommitChanges() {
-    settings_.autosave_enabled = ui->autosaveEnabled->isChecked();
-    settings_.autosave_interval_seconds =
-        static_cast<uint32_t>(ui->autosaveInterval->value());
-    settings_.history_max_megabytes = static_cast<uint32_t>(ui->historyMb->value());
-    settings_.history_max_steps = static_cast<uint32_t>(ui->historySteps->value());
-    settings_.floating_always_on_top = ui->alwaysOnTop->isChecked();
-    settings_.updates.check_on_startup = ui->checkUpdatesOnStartup->isChecked();
-    if (ui->startupNothing->isChecked()) {
-        settings_.startup.open = StartupOpenMode::Nothing;
-    } else if (ui->startupNewCanvas->isChecked()) {
-        settings_.startup.open = StartupOpenMode::NewCanvasDialog;
-    } else if (ui->startupLastWork->isChecked()) {
-        settings_.startup.open = StartupOpenMode::LastWork;
-    } else {
-        settings_.startup.open = StartupOpenMode::DefaultCanvas;
-    }
-    settings_.language = static_cast<UiLanguage>(ui->language->currentData().toInt());
-    // F25/F40c: o vermelho da máscara e a prévia do pincel são de outros menus, não desta página.
-    const DisplaySettings before = settings_.display;
-    settings_.display = gpu_page_->EditedDisplay();
-    settings_.display.mask_tint = before.mask_tint;
-    settings_.display.brush_preview = before.brush_preview;
-    settings_.gpu_device = gpu_page_->EditedDevice();
-    settings_.auto_shape.enabled = ui->autoShapeEnabled->isChecked();
-    settings_.auto_shape.hold_ms = ui->autoShapeHold->value();
-    settings_.shortcut_overrides = shortcuts_page_->Edited().ToOverrides();
-    settings_.input = input_page_->Edited();
-    settings_.input.pressure_curve = pressure_page_->Edited();   // F49: página própria
-    window_.SettingsStore().SetSettings(settings_);
-
-    QString theme_error;
-    if (!theme_session_->Commit(ThemeStorage::DefaultFilePath(), &theme_error)) {
-        QMessageBox::warning(&window_, tr("Tema não salvo"),
-                             theme_error + tr("\nO tema anterior foi restaurado."));
-    }
-    WorkspaceProfilesUi::ApplyFloatingAlwaysOnTop(window_);
-    CommitInterface();
-}
-
-void PreferencesDialog::CommitInterface() {
-    if (!interface_page_->Changed()) {
-        return;
-    }
-    const QString request = interface_page_->Selected();
-    QString error;
-    if (!Zones::RememberInterface(request, &error)) {
-        QMessageBox::warning(&window_, tr("Interface não salva"), error);
-    }
-    // Na volta do laço de eventos: o diálogo pode ter sido aberto por um menu que a troca muda de lugar.
-    QTimer::singleShot(0, &window_, [&window = window_, request]() { Zones::InstallInterface(window, request); });
-}
-
-bool PreferencesDialog::Show(StartMain& window) {
-    PreferencesDialog dlg(window, &window);   // filho da janela: abre centrado e na frente dela
-    const bool accepted = dlg.exec() == QDialog::Accepted;
-    if (accepted) {
-        dlg.CommitChanges();
-    }
-    return accepted;
 }
 
 } // namespace Draw

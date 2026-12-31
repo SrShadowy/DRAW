@@ -43,7 +43,7 @@
 - [x] Painéis móveis: arrastar, juntar em abas, soltar, várias peças numa janelinha, tamanhos lembrados
 - [ ] Clássico igual ao de hoje em tudo, para poder virar o caminho padrão
 - [x] Temas novos (DRAW escuro e DRAW claro) e troca com o programa aberto, em todos os painéis
-- [ ] Tema próprio de cada interface
+- [x] Tema próprio de cada interface (Preferências → Interface, "Usar também as cores da interface"; desligado de fábrica)
 - [x] Tela de boas-vindas na primeira vez: idioma, claro/escuro, interface, Sumi
 - [x] Barra do Estúdio com estabilizador, pincel em uso (com a janelinha de trocar) e favoritos à mão; colunas soltas com altura ajustável
 - [x] Novo Canvas com a folha desenhada; setas de volta nas listas e campos de número (temas DRAW)

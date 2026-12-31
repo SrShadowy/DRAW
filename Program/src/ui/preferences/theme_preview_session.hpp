@@ -28,6 +28,8 @@ public:
     void Revert();
     // Sem mudancas nao toca no disco. Falha de gravacao mantem a sessao aberta (devolve false).
     [[nodiscard]] bool Commit(const QString& path, QString* out_error = nullptr);
+    // O que está na tela passa a ser o original, sem gravar: as cores são da interface, não do tema.
+    void Keep();
 
 private:
     void ApplyActive();

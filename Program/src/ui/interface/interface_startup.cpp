@@ -5,6 +5,7 @@
 #include "../creator/creator_link.hpp"
 #include "../main_window/startmain.h"
 #include "interface_choice.hpp"
+#include "interface_colors.hpp"
 #include "interface_file.hpp"
 #include "live_shell.hpp"
 #include <QMenu>
@@ -18,11 +19,8 @@ namespace {
 constexpr int kMessageMs = 6000;
 
 std::optional<InterfaceSpec> FindRequested(const QString& requested) {
-    if (const InterfaceSpec* factory = FindFactory(requested)) {
-        return *factory;
-    }
     QString error;
-    std::optional<InterfaceSpec> spec = LoadInterface(requested, &error);
+    std::optional<InterfaceSpec> spec = FindInterface(requested, &error);
     if (!spec) {
         LOG_WARN("Interface", "'{}' não é uma interface de fábrica (classico, estudio, essencial, imersivo) nem "
                               "um arquivo que dê para usar: {}. Abrindo como sempre.",
@@ -82,6 +80,7 @@ void OfferInterfaces(StartMain& window, LiveShell& shell, QWidget& anchor) {
         action->setEnabled(HasMenu(choice));
         // Na volta do laço de eventos: o botão clicado é uma das peças que a troca desmonta.
         QObject::connect(action, &QAction::triggered, &shell, [&shell, choice]() {
+            ApplyColorsOf(choice);
             shell.SetSpec(choice);
             shell.setProperty(kSourceProperty, RequestFor(choice));
             Remember(RequestFor(choice));
@@ -128,6 +127,7 @@ LiveShell* InstallInterface(StartMain& window, const QString& requested) {
         QObject::connect(shell, &LiveShell::arrangementChanged, shell,
                          [&window, shell]() { KeepArrangement(window, *shell); });
     }
+    ApplyColorsOf(*spec);
     shell->SetSpec(*spec);
     shell->setProperty(kSourceProperty, requested);
     LOG_INFO("Interface", "Janela montada por zonas: {}", spec->name.toStdString());

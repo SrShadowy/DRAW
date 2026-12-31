@@ -1327,8 +1327,12 @@
         <translation>All colors…</translation>
     </message>
     <message>
-        <source>O DRAW ainda usa o tema das Preferências dele; estas cores ficam guardadas na interface.</source>
-        <translation>DRAW still uses the theme from its Preferences; these colors are stored in the interface.</translation>
+        <source>Usar estas cores no DRAW</source>
+        <translation>Use these colors in DRAW</translation>
+    </message>
+    <message>
+        <source>Vale quando você clicar em Usar. Desligado, o DRAW fica com o tema das Preferências; estas cores continuam guardadas na interface.</source>
+        <translation>Takes effect when you click Use. When off, DRAW keeps the theme from Preferences; these colors stay stored in the interface.</translation>
     </message>
 </context>
 <context>
@@ -1678,6 +1682,10 @@
     <message>
         <source>Não foi possível verificar agora. Confira a conexão.</source>
         <translation>Could not check right now. Please check your connection.</translation>
+    </message>
+    <message>
+        <source>As cores agora vêm da interface. Mudar algo aqui volta para o seu tema.</source>
+        <translation>The colors now come from the interface. Changing anything here goes back to your theme.</translation>
     </message>
     <message>
         <source>Atalho não atribuído</source>
@@ -7465,12 +7473,20 @@ Sent to the card: %5 screen tiles and %6 layer tiles · read back: %7 MB · vide
         <translation>Back to editing</translation>
     </message>
     <message>
+        <source>Ponha o menu numa zona ligada antes de usar: sem ele não há como voltar às Preferências do DRAW.</source>
+        <translation>Put the menu in an active zone before using it: without the menu there is no way back to DRAW&apos;s Preferences.</translation>
+    </message>
+    <message>
         <source>Voltou a interface de antes.</source>
         <translation>The previous interface is back.</translation>
     </message>
     <message>
-        <source>&quot;%1&quot; está em uso no DRAW.</source>
-        <translation>&quot;%1&quot; is now in use in DRAW.</translation>
+        <source>&quot;%1&quot; está em uso no DRAW, com as cores dela.</source>
+        <translation>&quot;%1&quot; is in use in DRAW, with its own colors.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; está em uso no DRAW, com o tema das Preferências.</source>
+        <translation>&quot;%1&quot; is in use in DRAW, with the theme from Preferences.</translation>
     </message>
     <message>
         <source>De volta ao Clássico.</source>
@@ -8328,6 +8344,10 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>The panels come back the next time you open DRAW, just as they were.</translation>
     </message>
     <message>
+        <source>Vale ao confirmar com OK. O seu tema fica guardado.</source>
+        <translation>Takes effect when you confirm with OK. Your theme is kept.</translation>
+    </message>
+    <message>
         <source>Vale ao confirmar com OK. As cores continuam as do seu tema.</source>
         <translation>Takes effect when you click OK. The colors stay those of your theme.</translation>
     </message>
@@ -8854,6 +8874,14 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Interfaces</source>
         <translation>Interfaces</translation>
+    </message>
+    <message>
+        <source>Cada interface guarda as próprias cores, escolhidas na aba Cor do Criador.</source>
+        <translation>Each interface stores its own colors, chosen in the Creator&apos;s Color tab.</translation>
+    </message>
+    <message>
+        <source>Usar também as cores da interface</source>
+        <translation>Also use the interface&apos;s colors</translation>
     </message>
     <message>
         <source>Abre o Criador de interface: escolha onde fica cada peça, começando por esta.</source>

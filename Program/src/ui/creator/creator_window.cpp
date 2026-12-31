@@ -13,8 +13,9 @@
 #include "../interface/interface_file.hpp"
 #include "../interface/live_shell.hpp"
 #include "../main_window/startmain.h"
+#include "../theme/live_theme.hpp"
 #include "../theme/theme.hpp"
-#include "theme_shades.hpp"
+#include "../interface/theme_shades.hpp"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
@@ -53,16 +54,9 @@ QString ScreenText(const ScreenSize& screen, bool with_size) {
     return with_size ? QStringLiteral("%1  %2 × %3").arg(name).arg(screen.size.width()).arg(screen.size.height()) : name;
 }
 
-std::optional<InterfaceSpec> Find(const QString& request) {
-    if (const InterfaceSpec* factory = FindFactory(request)) {
-        return *factory;
-    }
-    return request.isEmpty() ? std::nullopt : LoadInterface(request);
-}
-
 // A que o DRAW usa; com os painéis de sempre, um bom ponto de partida.
 InterfaceSpec InUseNow() {
-    return Find(ChosenInterface()).value_or(*FindFactory(QStringLiteral("essencial")));
+    return FindInterface(ChosenInterface()).value_or(*FindFactory(QStringLiteral("essencial")));
 }
 
 } // namespace
@@ -76,7 +70,7 @@ CreatorWindow::CreatorWindow(const QString& request) : ui_(std::make_unique<Ui::
     Dress(*statusBar(), Look::kBar);   // o estilo vai em cada parte, nunca na janela: dali desceria para o DRAW
     in_use_ = InUseNow();
     // Antes de criar a janela do DRAW: parte dos painéis lê o tema uma vez só, quando nasce.
-    const InterfaceSpec start = Find(request).value_or(in_use_);
+    const InterfaceSpec start = FindInterface(request).value_or(in_use_);
     Draw::Theme::SetActive(BuildTheme(start.theme));
     draw_ = new StartMain();
     OpenSample();
@@ -233,6 +227,7 @@ void CreatorWindow::ShowSpec() {
 void CreatorWindow::ShowTheme() {
     Draw::Theme::SetActive(BuildTheme(model_.Spec().theme));
     Draw::Theme::Apply(draw_);
+    LiveTheme::NotifyChanged();   // listas e ícones que se pintam fora da folha de estilos
 }
 
 void CreatorWindow::SetTesting(bool on) {
@@ -256,7 +251,7 @@ void CreatorWindow::SetScreen(int index) {
 
 void CreatorWindow::Use() {
     if (!HasMenu(model_.Spec())) {
-        statusBar()->showMessage(QStringLiteral("Ponha o menu numa zona ligada antes de usar: sem ele não há como "
+        statusBar()->showMessage(UiText::tr("Ponha o menu numa zona ligada antes de usar: sem ele não há como "
                                                 "voltar às Preferências do DRAW."), kMessageMs);
         return;
     }
@@ -278,7 +273,9 @@ void CreatorWindow::FinishUse(bool keep) {
         model_.Open(in_use_);
         statusBar()->showMessage(UiText::tr("Voltou a interface de antes."), kMessageMs);
     } else if (KeepInUse()) {
-        statusBar()->showMessage(UiText::tr("\"%1\" está em uso no DRAW.").arg(in_use_.name));
+        statusBar()->showMessage((UsesInterfaceColors() ? UiText::tr("\"%1\" está em uso no DRAW, com as cores dela.")
+                                                        : UiText::tr("\"%1\" está em uso no DRAW, com o tema das Preferências."))
+                                     .arg(ShownName(in_use_)));
     }
     SetTesting(false);
 }

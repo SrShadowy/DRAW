@@ -916,7 +916,7 @@ uma e o que cada zona faz (fixa, some, borda, flutua). Clássico, Estúdio, Esse
 valores de fábrica; o usuário faz os dele. O editor disso é o Criador de interface.
 
 **Regra desta frente:** quem abre o DRAW sem pedir nada vê a janela de sempre, com o tema de sempre. Nada
-das zonas é criado. O campo de tema do arquivo `.interface` é guardado e ignorado até a etapa 4.
+das zonas é criado. O campo de tema do arquivo `.interface` só vale com a opção da etapa 4 ligada.
 
 **O que já existe** (`Program/src/ui/interface/`)
 
@@ -968,14 +968,16 @@ das zonas é criado. O campo de tema do arquivo `.interface` é guardado e ignor
    (`theme/theme_presets_draw.cpp`, escolhidos em Preferências → Tema). Quem se pinta fora da folha da janela
    usa `theme/live_theme`: `Style` (estilo próprio), `Icon` (ícone que se redesenha) e `Tone` (cor pensada
    para fundo escuro). `theme/app_palette` leva as cores aos diálogos. Prova: `ThemeLiveUi` (trocar = abrir já
-   nele). Os tamanhos ainda pedem reabrir. Falta: o tema da interface passar a valer.
+   nele). Os tamanhos ainda pedem reabrir.
+   [FEITO em 2026-12-31] As cores da interface valem no DRAW com a opção de Preferências → Interface (também na
+   aba Cor do Criador), desligada de fábrica (`interface/interface_colors`). O `draw.theme` da pessoa nunca
+   recebe essas cores; mexer na aba Tema desliga a opção. Prova: `InterfaceColorsUi`.
 5. **Criador dentro do DRAW.** [FEITO em 2026-12-31] `Program/src/ui/creator/`. É o mesmo executável com
    `--criador <interface>`, noutro processo: ele monta uma segunda `StartMain` para fotografar, e duas no mesmo
    processo dividiriam ajustes, recuperação e log. Peça nova do DRAW aparece nele sozinha. `creator_link` leva
    "usar" e "salva" ao DRAW aberto (QLocalSocket); se um fechar, o outro segue, e a escolha está em disco.
    Testes: `InterfaceCreatorUi` e `InterfaceCreatorLinkUi`.
-   Falta: a cor da interface valer no DRAW (etapa 4) e, se o uso aprovar, o Clássico por zonas no lugar dos
-   painéis encaixados.
+   Falta: se o uso aprovar, o Clássico por zonas no lugar dos painéis encaixados.
    *Pronto quando:* nada que dá para fazer hoje com os painéis se perde (soltar, empilhar, lembrar).
 
 **Riscos a olhar cedo:** a placa de vídeo (a vista muda de pai ao montar as zonas), dois monitores, letra

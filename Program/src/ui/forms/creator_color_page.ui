@@ -211,12 +211,30 @@
     </widget>
    </item>
    <item>
+    <layout class="QHBoxLayout" name="colorsRow">
+     <item>
+      <widget class="QLabel" name="colorsLabel">
+       <property name="text">
+        <string>Usar estas cores no DRAW</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="Draw::Creator::Switch" name="colorsInDraw">
+       <property name="accessibleName">
+        <string>Usar estas cores no DRAW</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
     <widget class="QLabel" name="scope">
      <property name="role" stdset="0">
       <string notr="true">hint</string>
      </property>
      <property name="text">
-      <string>O DRAW ainda usa o tema das Preferências dele; estas cores ficam guardadas na interface.</string>
+      <string>Vale quando você clicar em Usar. Desligado, o DRAW fica com o tema das Preferências; estas cores continuam guardadas na interface.</string>
      </property>
      <property name="wordWrap">
       <bool>true</bool>
@@ -238,4 +256,11 @@
    </item>
   </layout>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>Draw::Creator::Switch</class>
+   <extends>QPushButton</extends>
+   <header>src/ui/creator/creator_look.hpp</header>
+  </customwidget>
+ </customwidgets>
 </ui>

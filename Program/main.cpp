@@ -4,6 +4,7 @@
 #include "src/ui/common/app_language.hpp"
 #include "src/ui/common/session_marker.hpp"
 #include "src/ui/creator/creator_program.hpp"
+#include "src/ui/interface/interface_colors.hpp"
 #include "src/ui/interface/interface_startup.hpp"
 #include "src/ui/gpu/gpu_surface_setup.hpp"
 #include "src/ui/document/document_controller.hpp"
@@ -113,6 +114,7 @@ int main(int argc, char *argv[])
         Draw::Welcome::RunOnFirstOpening();
     }
 
+    Draw::Zones::ApplyColorsOf(Draw::Zones::RequestedInterface());   // antes da janela, para ela já nascer nas cores
     StartMain w;
     if (!opts.record_path.empty() && w.GetCanvasWidget()) {
         w.GetCanvasWidget()->SetRecordFilePath(opts.record_path);

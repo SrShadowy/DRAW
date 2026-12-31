@@ -4,6 +4,7 @@
 #include "../common/app_language.hpp"
 #include "../common/ui_text.hpp"
 #include "../interface/interface_choice.hpp"
+#include "../interface/interface_colors.hpp"
 #include "../interface/interface_startup.hpp"
 #include "../main_window/startmain.h"
 #include "../theme/theme.hpp"
@@ -43,8 +44,11 @@ void SaveLanguage(UserSettingsStore& store, UiLanguage language) {
 QString SaveThemeAndInterface(WelcomeDialog& dialog, const QString& interface) {
     QString theme_error;
     QString interface_error;
+    const bool picked = dialog.PickedTheme();
     if (!dialog.SaveTheme(&theme_error)) {
         LOG_WARN("Boas-vindas", "Tema não gravado: {}", theme_error.toStdString());
+    } else if (picked) {
+        Zones::ChooseOwnTheme(Theme::Active());   // escolheu um tema: ele passa na frente das cores da interface
     }
     if (!Zones::RememberInterface(interface, &interface_error)) {
         LOG_WARN("Boas-vindas", "Interface não gravada: {}", interface_error.toStdString());

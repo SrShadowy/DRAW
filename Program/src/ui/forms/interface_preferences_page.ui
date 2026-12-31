@@ -60,6 +60,16 @@
     </widget>
    </item>
    <item>
+    <widget class="QCheckBox" name="useColors">
+     <property name="toolTip">
+      <string>Cada interface guarda as próprias cores, escolhidas na aba Cor do Criador.</string>
+     </property>
+     <property name="text">
+      <string>Usar também as cores da interface</string>
+     </property>
+    </widget>
+   </item>
+   <item>
     <layout class="QHBoxLayout" name="footer">
      <item>
       <widget class="QLabel" name="when">
