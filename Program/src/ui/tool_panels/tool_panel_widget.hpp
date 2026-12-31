@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -70,6 +71,10 @@ public:
     [[nodiscard]] QLineEdit* SizeValue() const noexcept { return label_size_val_; }
     [[nodiscard]] QSlider* DensitySlider() const noexcept { return slider_density_; }
     [[nodiscard]] QLineEdit* DensityValue() const noexcept { return label_density_val_; }
+    [[nodiscard]] QComboBox* StabilizerCombo() const noexcept { return combo_stabilizer_; }
+    [[nodiscard]] BrushPaletteWidget& BrushPalette() const noexcept { return *brush_palette_; }
+    // Com que ajustes este pincel viria se fosse escolhido agora. Nada: a ferramenta não deixa traço.
+    [[nodiscard]] std::optional<BrushParams> StrokeParamsOf(const BrushCellWidget::Content& brush) const;
 
     void SetBrushStateStore(BrushStateStore* store);
     bool RestoreSelection(ToolId id, const std::string& preset_id);

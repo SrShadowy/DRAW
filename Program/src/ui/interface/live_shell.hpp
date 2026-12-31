@@ -44,6 +44,7 @@ public:
     void FloatPanels(const QStringList& ids, const QRect& rect, bool own_window);
     void ReturnPanels(const QStringList& ids);
     void ResizeColumn(ZoneId id, int px);
+    void ResizeLooseColumn(ZoneId id, int px);
     // Enquanto um painel é arrastado, o que se esconde aparece para poder recebê-lo.
     void SetMoving(bool moving);
     // Criador: o DRAW está dentro de outra janela, as janelas separadas aparecem por cima do desenho.

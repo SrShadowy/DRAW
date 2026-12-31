@@ -2,6 +2,7 @@
 #include "zone_frame.hpp"
 
 #include "../common/ui_text.hpp"
+#include "brush_strip.hpp"
 #include "drag_strip.hpp"
 #include "small_pieces.hpp"
 #include <QBoxLayout>
@@ -27,6 +28,9 @@ int BarWidthOf(const QString& id, const QWidget& widget) {
     if (id == "abas" || id == "status" || id == "rapida") {
         return std::max(kMinBarTabsPx, widget.minimumWidth());   // encolhem e rolam sozinhas
     }
+    if (id == "pinc") {
+        return 0;   // fica com a sobra: nunca manda outra peça para o "»"
+    }
     return std::max(widget.sizeHint().width(), widget.minimumWidth());
 }
 
@@ -34,7 +38,8 @@ int BarWidthOf(const QString& id, const QWidget& widget) {
 
 bool IsElastic(const QString& id) {
     const PieceInfo* info = FindPiece(id);
-    return (info && info->shape == PieceShape::Panel) || id == "abas" || id == "status" || id == "rapida";
+    return (info && info->shape == PieceShape::Panel) || id == "abas" || id == "status" ||
+           id == "rapida" || id == "pinc";
 }
 
 int ZoneFrame::Thickness() const {
@@ -100,6 +105,20 @@ bool ZoneFrame::Stretches() const {
     });
 }
 
+bool ZoneFrame::HoldsPanels() const {
+    return std::any_of(shown_.begin(), shown_.end(), [](const ShownPiece& piece) {
+        return !piece.as_button && IsPanel(piece.id);
+    });
+}
+
+int ZoneFrame::LooseHeight(int room) const {
+    if (!HoldsPanels()) {
+        return std::min(room, WantedLength());
+    }
+    // Sem escolha, tudo o que há: no mínimo de cada painel não dá para usar nenhum.
+    return zone_.height > 0 ? std::min(room, zone_.height) : room;
+}
+
 void ZoneFrame::FitContents() {
     if (IsHorizontal(id_)) {
         FitBar();
@@ -110,6 +129,11 @@ void ZoneFrame::FitContents() {
 
 void ZoneFrame::FitBar() {
     int missing = WantedLength() - width();
+    for (const ShownPiece& piece : shown_) {
+        if (auto* favorites = qobject_cast<BrushStrip*>(piece.widget.data())) {
+            favorites->SetRoom(std::max(0, -missing));
+        }
+    }
     if (missing > 0) {
         missing += kMoreButtonWidthPx + kGapPx;
     }

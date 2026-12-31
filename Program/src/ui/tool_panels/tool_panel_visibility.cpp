@@ -1,6 +1,7 @@
 #include "tool_panel_widget.hpp"
 #include "tool_panel_page.hpp"
 #include "tool_panel_state_sync.hpp"
+#include "../../brush/brush_manager.hpp"
 
 #include <algorithm>
 
@@ -89,6 +90,16 @@ bool ToolPanelWidget::IsToolPanelRowVisible(BrushParamId pid) const {
         }
     }
     return false;
+}
+
+std::optional<BrushParams> ToolPanelWidget::StrokeParamsOf(const BrushCellWidget::Content& brush) const {
+    if (brush.preset_idx >= 0) {
+        const BrushPreset* preset = BrushManager::Instance().GetPreset(static_cast<size_t>(brush.preset_idx));
+        return preset ? std::optional(ToolPanelStateSync::PeekPreset(*preset, palette_, state_store_)) : std::nullopt;
+    }
+    const bool paints = ToolPanelStateSync::IsBrushLikeTool(brush.tool_id) && !UsesBrushSizeOnly(brush.tool_id) &&
+                        GetToolCategory(brush.tool_id) != ToolCategory::Shape;
+    return paints ? std::optional(ToolPanelStateSync::PeekTool(brush.tool_id, palette_, state_store_)) : std::nullopt;
 }
 
 } // namespace Draw

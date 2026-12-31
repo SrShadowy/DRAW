@@ -44,7 +44,10 @@
 - [ ] Clássico igual ao de hoje em tudo, para poder virar o caminho padrão
 - [x] Temas novos (DRAW escuro e DRAW claro) e troca com o programa aberto, em todos os painéis
 - [ ] Tema próprio de cada interface
-- [ ] Tela de boas-vindas na primeira vez: idioma, claro/escuro, interface, Sumi
+- [x] Tela de boas-vindas na primeira vez: idioma, claro/escuro, interface, Sumi
+- [x] Barra do Estúdio com estabilizador, pincel em uso (com a janelinha de trocar) e favoritos à mão; colunas soltas com altura ajustável
+- [x] Novo Canvas com a folha desenhada; setas de volta nas listas e campos de número (temas DRAW)
+- [ ] Menu com aparência mais comercial
 - [ ] Criador de interface dentro do DRAW
 
 ## 3. Draw Coop

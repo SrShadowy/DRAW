@@ -1,5 +1,6 @@
 #include "input_field.hpp"
 #include "../live_theme.hpp"
+#include "../theme_storage.hpp"
 
 namespace Draw::ThemeFields {
 
@@ -63,6 +64,32 @@ QString BuildComboAndSpinRules(const ThemeSpec& spec) {
           QString::number(in.combo_popup_pad_px));
 
     return base_rule + states_rule + popup_rule;
+}
+
+// As setas de listas e campos de número. O Soft Graphite fica como sempre foi, sem elas.
+QString BuildArrowRules(const ThemeSpec& spec) {
+    if (SameTheme(spec, ThemePresets::SoftGraphite())) {
+        return {};
+    }
+    constexpr int kArrowPx = 12;
+    constexpr int kStepWidthPx = 20;
+    return QString(
+        "QComboBox::down-arrow { image: url(:/icons/arrow-down.png); width: %1px; height: %1px; }\n"
+        "QSpinBox::up-button, QDoubleSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::down-button {\n"
+        "    subcontrol-origin: border; width: %2px; border: none; background: transparent; margin: 1px;\n"
+        "}\n"
+        "QSpinBox::up-button, QDoubleSpinBox::up-button { subcontrol-position: top right; }\n"
+        "QSpinBox::down-button, QDoubleSpinBox::down-button { subcontrol-position: bottom right; }\n"
+        "QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,\n"
+        "QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover { background: %3; border-radius: %4px; }\n"
+        "QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {\n"
+        "    image: url(:/icons/arrow-up.png); width: %1px; height: %1px;\n"
+        "}\n"
+        "QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {\n"
+        "    image: url(:/icons/arrow-down.png); width: %1px; height: %1px;\n"
+        "}\n"
+    ).arg(QString::number(kArrowPx), QString::number(kStepWidthPx), spec.colors.surface.control_hover,
+          QString::number(spec.metrics.shape.radius_sm_px));
 }
 
 QString BuildLineEditRules(const ThemeSpec& spec) {
@@ -166,7 +193,7 @@ QString BuildRadioButtonStyle(const ThemeSpec& spec) {
 }
 
 QString BuildInputStyle(const ThemeSpec& spec) {
-    return BuildComboAndSpinRules(spec) + BuildLineEditRules(spec) + BuildCheckBoxStyle(spec) +
+    return BuildComboAndSpinRules(spec) + BuildArrowRules(spec) + BuildLineEditRules(spec) + BuildCheckBoxStyle(spec) +
            BuildRadioButtonStyle(spec);
 }
 

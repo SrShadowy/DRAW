@@ -12,6 +12,7 @@
 #include "../dialogs/gaussian_blur_dialog.hpp"
 #include "../document/document_controller.hpp"
 #include "../../core/canvas/canvas.hpp"
+#include "../welcome/first_opening.hpp"
 #include <QCoreApplication>
 #include <QMenuBar>
 #include <QMenu>
@@ -221,6 +222,7 @@ void ConnectAboutAndQuickBar(StartMain& window, Ui::StartMain* ui) {
             PreferencesDialog::Show(window);
         });
     }
+    QObject::connect(ui->actionBoasVindas, &QAction::triggered, [&window]() { Welcome::ShowAgain(window); });
     if (ui->actionSobre_o_Programa) {
         QObject::connect(ui->actionSobre_o_Programa, &QAction::triggered, [&window]() {
             AboutDialog::ShowProgramAbout(&window);

@@ -15,5 +15,17 @@
         <file alias="check.png">icons/check.png</file>
         <file alias="check@2x.png">icons/check@2x.png</file>
         <file alias="check@3x.png">icons/check@3x.png</file>
+        <file alias="arrow-up.png">icons/arrow-up.png</file>
+        <file alias="arrow-up@2x.png">icons/arrow-up@2x.png</file>
+        <file alias="arrow-up@3x.png">icons/arrow-up@3x.png</file>
+        <file alias="arrow-down.png">icons/arrow-down.png</file>
+        <file alias="arrow-down@2x.png">icons/arrow-down@2x.png</file>
+        <file alias="arrow-down@3x.png">icons/arrow-down@3x.png</file>
+        <file alias="arrow-left.png">icons/arrow-left.png</file>
+        <file alias="arrow-left@2x.png">icons/arrow-left@2x.png</file>
+        <file alias="arrow-left@3x.png">icons/arrow-left@3x.png</file>
+        <file alias="arrow-right.png">icons/arrow-right.png</file>
+        <file alias="arrow-right@2x.png">icons/arrow-right@2x.png</file>
+        <file alias="arrow-right@3x.png">icons/arrow-right@3x.png</file>
     </qresource>
 </RCC>

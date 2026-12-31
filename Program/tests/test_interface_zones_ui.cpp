@@ -9,13 +9,16 @@
 #include "../src/ui/interface/interface_file.hpp"
 #include "../src/ui/interface/interface_startup.hpp"
 #include "../src/ui/interface/live_shell.hpp"
+#include "../src/ui/document/doc_tab_bar.hpp"
 #include "../src/ui/layers/layer_panel_widget.hpp"
+#include "../src/ui/tool_panels/tool_panel_widget.hpp"
 #include "../src/ui/main_window/startmain.h"
 #include "../src/ui/theme/theme.hpp"
 #include "../src/ui/theme/theme_storage.hpp"
 #include "canvas_pixel_hash.hpp"
 #include "event_wait.hpp"
 #include <QApplication>
+#include <QComboBox>
 #include <QDir>
 #include <QDockWidget>
 #include <QKeyEvent>
@@ -239,6 +242,99 @@ void TestHideWhilePainting(StartMain& window, LiveShell& shell) {
           }), "volta ao soltar");
 }
 
+void TestStudioBar(StartMain& window, LiveShell& shell) {
+    std::cout << "[8] Barra do Estúdio: estabilizador e muitas abas" << std::endl;
+    window.resize(kScreens[1]);
+    shell.SetSpec(*FindFactory("estudio"));
+    ToolPanelWidget& panel = *window.GetToolPanelWidget();
+    panel.SelectTool(ToolId::Brush);
+    QApplication::processEvents();
+    QComboBox* level = nullptr;
+    for (QComboBox* combo : shell.Frame(ZoneId::Top1).findChildren<QComboBox*>()) {
+        level = combo->property("zoneCombo").toBool() ? combo : level;
+    }
+    Check(level != nullptr, "a lista do estabilizador está na barra");
+    if (!level) {
+        return;
+    }
+    level->setCurrentIndex(9);
+    Check(static_cast<int>(panel.CurrentParams().stabilizer) == 9, "a lista da barra muda o estabilizador");
+    panel.SetStabilizerLevel(2);
+    Check(level->currentIndex() == 2, "e acompanha quem o muda por fora");
+    Shot(window, "barra_estudio");
+    auto* tabs = window.findChild<DocTabBar*>("DocTabBar");
+    const int documents = tabs->count();
+    const QSignalBlocker quiet(tabs);
+    for (int i = 0; i < 9; ++i) {
+        tabs->addTab(QString("Desenho %1.draw").arg(i));
+    }
+    QApplication::processEvents();
+    const auto* arrow = tabs->findChild<QToolButton*>("ScrollRightButton");
+    Check(arrow && arrow->isVisible(), "muitas abas: aparecem as setas");
+    for (const ZoneFrame::ShownPiece& piece : shell.Frame(ZoneId::Top1).Pieces()) {
+        Check(piece.shown, piece.id + " continua na barra com muitas abas");
+    }
+    Check(tabs->width() > shell.width() / 3, QString("sem favoritos, a sobra é das abas (%1 px)").arg(tabs->width()));
+    Shot(window, "barra_estudio_abas");
+    while (tabs->count() > documents) {
+        tabs->removeTab(tabs->count() - 1);
+    }
+}
+
+void TestOldStudioCopy() {
+    std::cout << "[9] Cópia antiga do Estúdio ganha a barra nova; barra arrumada fica como está" << std::endl;
+    const QByteArray start = R"({"formato":"draw-interface","versao":1,%1"zonas":{"topo1":{"ligada":true,"pecas":[%2]}}})";
+    const QString old_bar = R"("menub","abas","esp1","tam","opa","esp2","interface","desf","imers")";
+    const auto bar = [&](const QString& revision, const QString& pieces) {
+        return FromJson(QString::fromUtf8(start).arg(revision, pieces).toUtf8())->At(ZoneId::Top1).pieces;
+    };
+    Check(bar("", old_bar) == FindFactory("estudio")->At(ZoneId::Top1).pieces, "a de antes vira a nova");
+    Check(bar("\"revisao\":1,", old_bar).size() == 9, "quem tirou as peças de propósito não as ganha de volta");
+    Check(bar("", R"("menub","tam")") == QStringList({"menub", "tam"}), "barra própria não muda");
+}
+
+void TestHiddenColumnHeight(StartMain& window, LiveShell& shell) {
+    std::cout << "[10] Imersivo: coluna com painéis usa a altura que há" << std::endl;
+    InterfaceSpec spec = *FindFactory("estudio");
+    for (ZoneSpec& zone : spec.zones) {
+        zone.mode = ZoneMode::Edge;
+    }
+    shell.SetSpec(spec);
+    QApplication::processEvents();
+    for (const ZoneId id : {ZoneId::Left2, ZoneId::Right1}) {
+        Check(shell.ZoneRect(id).height() > shell.height() * 0.8, ZoneName(id) + ": alta");
+        Check(shell.rect().contains(shell.ZoneRect(id)), ZoneName(id) + ": dentro da janela");
+    }
+    shell.PointerAt(QPoint(5, shell.height() / 2), false);
+    Check(WaitUntil([&]() { return shell.Frame(ZoneId::Left2).geometry() == shell.ZoneRect(ZoneId::Left2); }),
+          "a coluna de painéis abre inteira");
+    Shot(window, "imersivo_paineis");
+    const ZoneFrame& column = shell.Frame(ZoneId::Left2);
+    const auto pull = [&](const char* name, int by) {
+        auto* strip = column.findChild<QWidget*>(name);
+        Check(strip && strip->isVisible(), QString("há a beirada %1").arg(name));
+        const QPointF from = strip->rect().center();
+        const QPointF to = strip->mapToGlobal(from) + QPointF(0, by);
+        Mouse(*strip, QEvent::MouseButtonPress, from, Qt::LeftButton);
+        Mouse(*strip, QEvent::MouseMove, strip->mapFromGlobal(to), Qt::LeftButton);
+        Mouse(*strip, QEvent::MouseButtonRelease, strip->mapFromGlobal(to), Qt::NoButton);
+        QApplication::processEvents();
+    };
+    const QRect tall = shell.ZoneRect(ZoneId::Left2);
+    pull("columnTopStrip", 100);
+    const QRect lower = shell.ZoneRect(ZoneId::Left2);
+    Check(std::abs(lower.top() - (tall.top() + 100)) <= 6 && lower.height() < tall.height(), "a beirada de cima segue a mão");
+    pull("columnBottomStrip", 60);
+    const QRect grown = shell.ZoneRect(ZoneId::Left2);
+    Check(std::abs(grown.bottom() - (lower.bottom() + 60)) <= 6, "a de baixo também");
+    Check(shell.Spec().At(ZoneId::Left2).height == grown.height(), "e a altura fica guardada");
+    const auto copy = FromJson(ToJson(shell.Spec()));
+    Check(copy && copy->At(ZoneId::Left2).height == grown.height(), "no arquivo também");
+    pull("columnBottomStrip", -5000);
+    Check(shell.ZoneRect(ZoneId::Left2).height() == kMinLooseColumnHeightPx, "não some de tão baixa");
+    Check(!column.findChild<QWidget*>("columnTopStrip")->isHidden(), "e dá para puxar de volta");
+}
+
 // Usar as zonas não pode custar o arranjo de painéis de quem volta para a janela de sempre.
 struct DockPicture {
     std::map<QString, QRect> places;
@@ -319,6 +415,7 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     InstallAppAppearance();
     TestFileRoundTrip();
+    TestOldStudioCopy();
     TestNothingChangesWithoutRequest();
     {
         const QByteArray theme = ThemeNow();
@@ -334,6 +431,8 @@ int main(int argc, char** argv) {
             TestEdges(window, *shell);
             TestTabAndPanels(window, *shell);
             TestHideWhilePainting(window, *shell);
+            TestStudioBar(window, *shell);
+            TestHiddenColumnHeight(window, *shell);
         }
         Check(ThemeNow() == theme && window.styleSheet() == style, "o tema não mudou");
     }

@@ -4,6 +4,8 @@
 #include "../common/ui_text.hpp"
 #include "../main_window/startmain.h"
 #include "../workspace/window_layout_builder.hpp"
+#include "brush_chip.hpp"
+#include "brush_strip.hpp"
 #include "interface_spec.hpp"
 #include "piece_icons.hpp"
 #include "small_pieces.hpp"
@@ -191,6 +193,21 @@ QWidget* PieceBank::MakeOwnPiece(const QString& id) {
     }
     if (id == "opa") {
         return MakeSliderMirror(UiText::tr("Densidade"), *panel.DensitySlider(), *panel.DensityValue(), parking_);
+    }
+    if (id == "suav") {
+        return MakeComboMirror(UiText::tr("Estabilizador"), *panel.StabilizerCombo(), parking_);
+    }
+    if (id == "pinc") {
+        auto* strip = new BrushStrip(panel, parking_);
+        connect(strip, &BrushStrip::brushesWanted, this, [this](QWidget* anchor) {
+            static_cast<BrushChip*>(Take(QStringLiteral("atual")))->OpenPicker(*anchor);
+        });
+        return strip;
+    }
+    if (id == "atual") {
+        auto* chip = new BrushChip(panel, parking_);
+        connect(chip, &BrushChip::advancedRequested, this, [this]() { emit panelAsked(QStringLiteral("basico")); });
+        return chip;
     }
     if (id == "tools") {
         return new ToolGrid(panel, parking_);

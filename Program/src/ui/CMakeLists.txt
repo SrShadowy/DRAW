@@ -39,6 +39,7 @@ target_sources(draw_ui PRIVATE
     theme/fields/list_field.cpp
     theme/fields/tooltip_field.cpp
     theme/project/about_modal_theme.cpp
+    theme/project/welcome_theme.cpp
     theme/project/filter_modal_theme.cpp
     theme/project/coop_theme.cpp
     theme/project/brush_settings_modal_theme.cpp
@@ -57,6 +58,9 @@ target_sources(draw_ui PRIVATE
     interface/interface_thumbnail.cpp
     interface/piece_icons.cpp
     interface/small_pieces.cpp
+    interface/brush_chip.cpp
+    interface/brush_picker.cpp
+    interface/brush_strip.cpp
     interface/piece_bank.cpp
     interface/interface_arrange.cpp
     interface/drag_strip.cpp
@@ -147,6 +151,7 @@ target_sources(draw_ui PRIVATE
     brush/brush_palette_grid.cpp
     brush/brush_palette_preview.cpp
     brush/brush_palette_lists.cpp
+    brush/brush_sample.cpp
     brush/brush_palette_restore.cpp
     brush/brush_palette_import.cpp
     brush/brush_palette_menu.cpp
@@ -332,6 +337,7 @@ target_sources(draw_ui PRIVATE
     dialogs/margin_models.cpp
     dialogs/sheet_margins_dialog.cpp
     dialogs/canvas_resize_preview.cpp
+    dialogs/sheet_preview.cpp
     dialogs/selection_morph_dialog.cpp
     dialogs/export_dialog.cpp
     dialogs/export_dialog_run.cpp
@@ -405,6 +411,14 @@ target_sources(draw_ui PRIVATE
     coop/coop_controller_panel.cpp
 )
 
+# welcome/: a tela da primeira abertura.
+target_sources(draw_ui PRIVATE
+    welcome/floating_picture.cpp
+    welcome/choice_cards.cpp
+    welcome/welcome_dialog.cpp
+    welcome/first_opening.cpp
+)
+
 # forms/: Formulários do Qt Designer (AUTOUIC procura em ui/forms).
 target_sources(draw_ui PRIVATE
     forms/startmain.ui
@@ -416,6 +430,7 @@ target_sources(draw_ui PRIVATE
     forms/preferences_dialog.ui
     forms/interface_preferences_page.ui
     forms/about_dialog.ui
+    forms/welcome_dialog.ui
     forms/brightness_contrast_dialog.ui
     forms/hue_saturation_dialog.ui
     forms/gaussian_blur_dialog.ui

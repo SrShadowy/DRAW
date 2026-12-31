@@ -13,6 +13,8 @@ class BrushStateStore;
 class ToolPanelStateSync {
 public:
     [[nodiscard]] static bool IsBrushLikeTool(ToolId id) noexcept;
+    // O mesmo que PeekPreset, para uma ferramenta fixa: lê o que ela guarda sem mudar nada.
+    [[nodiscard]] static BrushParams PeekTool(ToolId id, const ToolPalette& palette, const BrushStateStore* store);
     [[nodiscard]] static std::string ResolvePresetKeyId(const BrushPreset& preset);
 
     static void HydrateTool(

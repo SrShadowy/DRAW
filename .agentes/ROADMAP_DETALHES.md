@@ -975,6 +975,21 @@ das zonas é criado. O campo de tema do arquivo `.interface` é guardado e ignor
 **Riscos a olhar cedo:** a placa de vídeo (a vista muda de pai ao montar as zonas), dois monitores, letra
 grande no Windows.
 
+**Barra do Estúdio** (2026-12-31). Peças `atual`
+(`interface/brush_chip`: o pincel em uso, com o traço dele; o clique abre `brush_picker`, com busca, tag,
+traço de cada pincel e a estrela de favorito), `pinc` (`interface/brush_strip`: um atalho para cada favorito,
+os que couberem, o resto num menu) e `suav` (o nível do estabilizador). Os traços vêm do motor
+(`brush/brush_sample`), um por volta do laço de eventos, e só vivem enquanto a janelinha está aberta. Cópia do Estúdio com a barra intocada
+ganha a nova ao abrir (`revisao` no arquivo); barra que a pessoa arrumou fica como está. Coluna de painéis
+solta usa toda a altura e se puxa por cima e por baixo (`altura` da zona). As setas de listas e campos de
+número (`BuildArrowRules`) valem em todo tema menos no Soft Graphite, que fica como sempre foi.
+
+**Boas-vindas** (`Program/src/ui/welcome/`). Abre antes de a janela existir, para ela já nascer no idioma, no
+tema e na interface escolhidos; por isso a chamada fica no `main.cpp`. Aparece quando não há `settings.bin` nem
+`workspaces.bin`; terminar ou pular grava o idioma, e é isso que faz não voltar. Quem abre pela primeira vez
+começa no DRAW claro ou escuro, conforme o sistema; quem já usava não é tocado. Ajuda → Boas-vindas mostra de
+novo, e ali fechar no meio devolve tudo. Sem tela (`offscreen`) ela não aparece. Prova: `WelcomeUi`.
+
 ## F68 — Dispositivos locais como participantes (coop local sem sala) [IDEIA — 2026-12-31, não esclarecida]
 
 > Registrado a pedido do usuário. Ainda **não** é um plano fechado, não tem contrato nem gate, e não

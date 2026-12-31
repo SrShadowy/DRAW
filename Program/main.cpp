@@ -10,6 +10,7 @@
 #include "src/ui/qt_bridge/qt_raster_codec.hpp"
 #include "src/ui/qt_bridge/brush_tip_qt_adapter.hpp"
 #include "src/ui/theme/theme_storage.hpp"
+#include "src/ui/welcome/first_opening.hpp"
 #include "src/brush/brush_manager.hpp"
 #include "src/brush/brush_tip.hpp"
 #include "src/core/base/crash_log.hpp"
@@ -103,6 +104,10 @@ int main(int argc, char *argv[])
     }
 
     const Draw::ThemeLoadResult theme_result = Draw::ThemeStorage::LoadOrCreateActive();
+
+    if (opts.record_path.empty()) {
+        Draw::Welcome::RunOnFirstOpening();
+    }
 
     StartMain w;
     if (!opts.record_path.empty() && w.GetCanvasWidget()) {

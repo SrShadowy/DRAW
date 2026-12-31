@@ -18,4 +18,8 @@ namespace Draw::Zones {
 // Sem o menu à vista não há como chegar às Preferências e desfazer a escolha.
 [[nodiscard]] bool HasMenu(const InterfaceSpec& spec);
 
+// O nome e a frase que o usuário lê, no idioma dele; a interface criada por ele fica com o nome que deu.
+[[nodiscard]] QString ShownName(const InterfaceSpec& spec);
+[[nodiscard]] QString DetailsOf(const InterfaceSpec& spec);
+
 } // namespace Draw::Zones

@@ -78,26 +78,13 @@ void BrushPaletteWidget::RefreshTagList() {
     if (!combo_tag_) {
         return;
     }
-    std::vector<QString> tags;
-    for (const BrushPreset& preset : BrushManager::Instance().Presets()) {
-        for (const std::string& tag : preset.tags) {
-            const QString text = QString::fromStdString(tag);
-            if (std::find(tags.begin(), tags.end(), text) == tags.end()) {
-                tags.push_back(text);
-            }
-        }
-    }
-    std::sort(tags.begin(), tags.end(), [](const QString& a, const QString& b) {
-        return QString::compare(a, b, Qt::CaseInsensitive) < 0;
-    });
-
     const QString current = combo_tag_->currentData().toString();
     const List list = ShownList();
     const QSignalBlocker blocker(combo_tag_);
     combo_tag_->clear();
     combo_tag_->addItem(UiText::tr("Todas as tags"), QString());
     AddListItems();
-    for (const QString& tag : tags) {
+    for (const QString& tag : AllBrushTags()) {
         combo_tag_->addItem(UiText::FromEngine(tag.toStdString()), tag);
     }
     const int index = list != List::Topic ? static_cast<int>(list) : combo_tag_->findData(current);
@@ -122,6 +109,24 @@ BrushCellWidget::Content PresetContent(const BrushPreset& preset, int index) {
     return content;
 }
 
+BrushCellWidget::Content ToolContent(ToolId id) {
+    BrushCellWidget::Content content;
+    content.tool_id = id;
+    content.display_name = BrushPaletteWidget::GetToolShortName(id);
+    content.icon = BrushIconFactory::GetIcon(id, kToolIconPx);
+    content.is_selection_tool = IsSelectionTool(id);
+    return content;
+}
+
+void AddMatching(const BrushPresetFilter& filter, std::vector<BrushCellWidget::Content>& contents) {
+    const auto& presets = BrushManager::Instance().Presets();
+    for (size_t i = 0; i < presets.size(); ++i) {
+        if (PresetMatchesFilter(presets[i], filter)) {
+            contents.push_back(PresetContent(presets[i], static_cast<int>(i)));
+        }
+    }
+}
+
 } // namespace
 
 std::vector<BrushCellWidget::Content> BrushPaletteWidget::GridContents() const {
@@ -139,29 +144,45 @@ std::vector<BrushCellWidget::Content> BrushPaletteWidget::GridContents() const {
         return contents;
     }
 
-    for (const auto& item : palette_.Tools()) {
-        if (!CategoryShowsTool(item.id)) {
-            continue;
-        }
-        BrushCellWidget::Content content;
-        content.tool_id = item.id;
-        content.display_name = GetToolShortName(item.id);
-        content.icon = BrushIconFactory::GetIcon(item.id, kToolIconPx);
-        content.is_selection_tool = IsSelectionTool(item.id);
-        contents.push_back(content);
-    }
+    contents = TopicTools();
     if (current_category_ != ToolCategory::All && !IsPresetPlatformCategory(current_category_)) {
         return contents;
     }
-
     const QString tag = combo_tag_ ? combo_tag_->currentData().toString() : QString();
-    const BrushPresetFilter filter = MakeBrushPresetFilter(current_category_, query, tag);
-    for (size_t i = 0; i < presets.size(); ++i) {
-        if (PresetMatchesFilter(presets[i], filter)) {
-            contents.push_back(PresetContent(presets[i], static_cast<int>(i)));
+    AddMatching(MakeBrushPresetFilter(current_category_, query, tag), contents);
+    return contents;
+}
+
+std::vector<BrushCellWidget::Content> BrushPaletteWidget::TopicTools() const {
+    std::vector<BrushCellWidget::Content> contents;
+    for (const auto& item : palette_.Tools()) {
+        if (CategoryShowsTool(item.id)) {
+            contents.push_back(ToolContent(item.id));
         }
     }
     return contents;
+}
+
+std::vector<BrushCellWidget::Content> BrushPaletteWidget::TopicBrushes(const QString& query, const QString& tag) const {
+    std::vector<BrushCellWidget::Content> contents = TopicTools();
+    const ToolCategory topic =
+        IsPresetPlatformCategory(current_category_) ? current_category_ : ToolCategory::All;
+    AddMatching(MakeBrushPresetFilter(topic, query, tag), contents);
+    return contents;
+}
+
+std::vector<BrushCellWidget::Content> BrushPaletteWidget::BrushesWithIds(const std::vector<QString>& ids) {
+    std::vector<BrushCellWidget::Content> contents;
+    for (const int index : PresetsWithIds(ids)) {
+        contents.push_back(PresetContent(BrushManager::Instance().Presets()[static_cast<size_t>(index)], index));
+    }
+    return contents;
+}
+
+BrushCellWidget::Content BrushPaletteWidget::ActiveBrush() const {
+    const BrushPreset* preset =
+        active_preset_idx_ >= 0 ? BrushManager::Instance().GetPreset(static_cast<size_t>(active_preset_idx_)) : nullptr;
+    return preset ? PresetContent(*preset, active_preset_idx_) : ToolContent(active_tool_id_);
 }
 
 // A posição na grade fica com o mesmo widget; só o conteúdo muda. Recriar todos custava dezenas de
@@ -210,6 +231,7 @@ void BrushPaletteWidget::UpdateSelectionStyles() {
             cell->SetSelected(cell->GetToolId() == active_tool_id_ && cell->GetPresetIdx() < 0);
         }
     }
+    emit selectionChanged();
 }
 
 } // namespace Draw

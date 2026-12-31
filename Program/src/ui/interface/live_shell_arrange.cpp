@@ -38,6 +38,7 @@ void LiveShell::ConnectFrame(ZoneFrame& frame) {
     connect(&frame, &ZoneFrame::menuRequested, this, &LiveShell::OfferPanelMenu);
     connect(&frame, &ZoneFrame::heightsChanged, this, &LiveShell::KeepHeights);
     connect(&frame, &ZoneFrame::widthDragged, this, [this, id](int px) { ResizeColumn(id, px); });
+    connect(&frame, &ZoneFrame::heightDragged, this, [this, id](int px) { ResizeLooseColumn(id, px); });
     connect(&frame, &ZoneFrame::widthSettled, this, &LiveShell::arrangementChanged);
 }
 
@@ -198,6 +199,17 @@ void LiveShell::ResizeColumn(ZoneId id, int px) {
         return;
     }
     frames_[static_cast<size_t>(id)]->SetSize(zone.size);
+    Relayout();
+}
+
+void LiveShell::ResizeLooseColumn(ZoneId id, int px) {
+    // Até onde ela consegue ir: acima disso a beirada pararia e a conta continuaria correndo.
+    const int height = std::clamp(px, kMinLooseColumnHeightPx, std::max(kMinLooseColumnHeightPx, center_.height()));
+    if (spec_.At(id).height == height) {
+        return;
+    }
+    spec_.At(id).height = height;
+    frames_[static_cast<size_t>(id)]->SetColumnHeight(height);
     Relayout();
 }
 

@@ -75,7 +75,7 @@ void OfferInterfaces(LiveShell& shell, QWidget& anchor) {
         choices.push_back(std::move(saved));
     }
     for (const InterfaceSpec& choice : choices) {
-        QAction* action = menu.addAction(choice.name);
+        QAction* action = menu.addAction(ShownName(choice));
         action->setCheckable(true);
         action->setChecked(choice.name == shell.Spec().name);
         action->setEnabled(HasMenu(choice));

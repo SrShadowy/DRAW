@@ -17,6 +17,8 @@ namespace {
 
 constexpr char kFormat[] = "draw-interface";
 constexpr int kVersion = 1;
+// Sobe quando uma interface de fábrica ganha peças que as cópias dela também devem ganhar.
+constexpr int kRevision = 1;
 constexpr qint64 kMaxFileBytes = 1024 * 1024;
 constexpr int kMaxPiecesPerZone = 40;
 constexpr int kMinFloatingPx = 120;
@@ -41,6 +43,7 @@ QJsonObject ZoneToJson(const ZoneSpec& zone) {
         {"ligada", zone.on},
         {"modo", QLatin1String(kModeKeys[static_cast<size_t>(zone.mode)])},
         {"tamanho", zone.size},
+        {"altura", zone.height},
         {"so_no_meio", zone.center_only},
         {"pecas", QJsonArray::fromStringList(zone.pieces)},
     };
@@ -75,6 +78,8 @@ ZoneSpec ZoneFromJson(ZoneId id, const QJsonObject& object, const ZoneSpec& base
     zone.mode = ModeFromKey(object["modo"].toString(), base.mode);
     zone.size = qBound(horizontal ? kMinBarPx : kMinColumnPx, object["tamanho"].toInt(base.size),
                        horizontal ? kMaxBarPx : kMaxColumnPx);
+    const int height = object["altura"].toInt();
+    zone.height = height > 0 ? qBound(kMinLooseColumnHeightPx, height, kMaxScreenPx) : 0;
     zone.center_only = object["so_no_meio"].toBool();
     zone.pieces = PiecesFromJson(object["pecas"].toArray(), used);
     return zone;
@@ -170,6 +175,16 @@ void ReadArrangement(const QJsonObject& root, QSet<QString>& used, InterfaceSpec
     }
 }
 
+// Cópia do Estúdio de antes do estabilizador e dos pincéis na barra: quem não mexeu na barra ganha a
+// nova; quem já arrumou a sua fica com ela.
+void AdoptNewStudioBar(InterfaceSpec& spec) {
+    static const QStringList kOldBar{"menub", "abas", "esp1", "tam", "opa", "esp2", "interface", "desf", "imers"};
+    ZoneSpec& bar = spec.At(ZoneId::Top1);
+    if (bar.pieces == kOldBar) {
+        bar.pieces = FindFactory(QStringLiteral("estudio"))->At(ZoneId::Top1).pieces;
+    }
+}
+
 } // namespace
 
 QByteArray ToJson(const InterfaceSpec& spec) {
@@ -197,6 +212,7 @@ QByteArray ToJson(const InterfaceSpec& spec) {
     const QJsonObject root{
         {"formato", QLatin1String(kFormat)},
         {"versao", kVersion},
+        {"revisao", kRevision},
         {"nome", spec.name},
         {"feita_de", spec.based_on},
         {"nomes_nas_ferramentas", spec.tool_names},
@@ -242,6 +258,9 @@ std::optional<InterfaceSpec> FromJson(const QByteArray& bytes, QString* error) {
                                          spec.zones[index], used);
     }
     ReadArrangement(root, used, spec);
+    if (root["revisao"].toInt() < kRevision) {
+        AdoptNewStudioBar(spec);
+    }
     const QJsonObject theme = root["tema"].toObject();
     spec.theme.preset = theme["base"].toString(QStringLiteral("grafite"));
     spec.theme.accent = theme["destaque"].toString();

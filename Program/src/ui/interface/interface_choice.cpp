@@ -75,4 +75,36 @@ bool HasMenu(const InterfaceSpec& spec) {
     return false;
 }
 
+QString ShownName(const InterfaceSpec& spec) {
+    if (spec.factory_key == "classico") {
+        return UiText::tr("Clássico");
+    }
+    if (spec.factory_key == "estudio") {
+        return UiText::tr("Estúdio");
+    }
+    if (spec.factory_key == "essencial") {
+        return UiText::tr("Essencial");
+    }
+    if (spec.factory_key == "imersivo") {
+        return UiText::tr("Imersivo");
+    }
+    return spec.name;
+}
+
+QString DetailsOf(const InterfaceSpec& spec) {
+    if (spec.factory_key == "classico") {
+        return UiText::tr("Tudo à vista, com os painéis dos dois lados.");
+    }
+    if (spec.factory_key == "estudio") {
+        return UiText::tr("Mais controle: colunas completas que se recolhem e voltam quando a caneta chega perto.");
+    }
+    if (spec.factory_key == "essencial") {
+        return UiText::tr("O desenho em primeiro lugar: ferramentas, cor e camadas; o resto abre num toque.");
+    }
+    if (spec.factory_key == "imersivo") {
+        return UiText::tr("Só o desenho. Tudo fica escondido nas bordas e aparece quando a caneta chega perto.");
+    }
+    return UiText::tr("Criada por você.");
+}
+
 } // namespace Draw::Zones

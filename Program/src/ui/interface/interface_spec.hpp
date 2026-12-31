@@ -32,6 +32,7 @@ inline constexpr int kMinBarPx = 26;
 inline constexpr int kMaxBarPx = 90;
 inline constexpr int kMinColumnPx = 46;
 inline constexpr int kMaxColumnPx = 460;
+inline constexpr int kMinLooseColumnHeightPx = 200;
 // Coluna mais estreita que isto mostra os painéis como botões que abrem ao lado.
 inline constexpr int kNarrowColumnPx = 150;
 inline constexpr int kMinEdgePx = 8;
@@ -42,6 +43,7 @@ struct ZoneSpec {
     bool on = false;
     ZoneMode mode = ZoneMode::Fixed;
     int size = 0;
+    int height = 0;             // coluna de painéis solta sobre o desenho; 0 = toda a altura que há
     bool center_only = false;   // topos e base: só entre as colunas, sem cobrir a janela toda
     QStringList pieces;
 

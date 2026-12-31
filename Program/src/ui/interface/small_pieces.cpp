@@ -7,6 +7,7 @@
 #include "../tool_panels/tool_strip_order.hpp"
 #include "../tool_panels/tool_strip_widget.hpp"
 #include "piece_icons.hpp"
+#include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -29,6 +30,8 @@ constexpr int kIconCellPx = 38;
 constexpr int kNamedCellWidthPx = 66;
 constexpr int kNamedCellPaddingPx = 12;
 constexpr int kSliderPieceWidthPx = 170;
+constexpr int kComboPieceWidthPx = 122;
+constexpr int kComboHeightPx = 22;
 constexpr int kZoomLabelWidthPx = 44;
 constexpr float kPercent = 100.0f;
 
@@ -146,6 +149,30 @@ QWidget* MakeSliderMirror(const QString& title, QSlider& source, QLineEdit& valu
         slider->setValue(from->value());
     });
     QObject::connect(&source, &QSlider::valueChanged, slider, &QSlider::setValue);
+    return host;
+}
+
+QWidget* MakeComboMirror(const QString& title, QComboBox& source, QWidget* parent) {
+    auto* host = new QWidget(parent);
+    host->setFixedWidth(kComboPieceWidthPx);
+    auto* column = new QVBoxLayout(host);
+    column->setContentsMargins(6, 0, 6, 0);
+    column->setSpacing(0);
+    column->addStretch(1);
+    column->addWidget(new QLabel(title, host));
+    auto* combo = new QComboBox(host);
+    combo->setProperty("zoneCombo", true);
+    combo->setAccessibleName(title);
+    combo->setFocusPolicy(Qt::NoFocus);
+    for (int i = 0; i < source.count(); ++i) {
+        combo->addItem(source.itemText(i), source.itemData(i));
+    }
+    combo->setCurrentIndex(source.currentIndex());
+    combo->setFixedHeight(kComboHeightPx);
+    column->addWidget(combo);
+    column->addStretch(1);
+    QObject::connect(combo, &QComboBox::currentIndexChanged, &source, &QComboBox::setCurrentIndex);
+    QObject::connect(&source, &QComboBox::currentIndexChanged, combo, &QComboBox::setCurrentIndex);
     return host;
 }
 

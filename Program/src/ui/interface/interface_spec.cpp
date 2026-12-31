@@ -78,7 +78,7 @@ InterfaceSpec Classic() {
 InterfaceSpec Studio() {
     InterfaceSpec s = Blank("estudio", "Estúdio", QStringLiteral("escuro"));
     s.At(ZoneId::Top1) = Zone(ZoneMode::Fixed, 52,
-        {"menub", "abas", "esp1", "tam", "opa", "esp2", "interface", "desf", "imers"});
+        {"menub", "abas", "pinc", "atual", "tam", "opa", "suav", "interface", "desf", "imers"});
     s.At(ZoneId::Left1) = Zone(ZoneMode::Fixed, 78, {"tools"});
     s.At(ZoneId::Left2) = Zone(ZoneMode::Drawer, 300, {"pinceis", "basico", "mais", "rasc"});
     s.At(ZoneId::Right1) = Zone(ZoneMode::Drawer, 330, {"cor", "camadas", "hist"});
@@ -168,6 +168,15 @@ const std::vector<PieceInfo>& PieceCatalog() {
          QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
         {"opa", QT_TRANSLATE_NOOP("Draw::UiText", "Densidade"),
          QT_TRANSLATE_NOOP("Draw::UiText", "A densidade do pincel."),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
+        {"suav", QT_TRANSLATE_NOOP("Draw::UiText", "Nível do estabilizador"),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Só o nível, numa lista."),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
+        {"atual", QT_TRANSLATE_NOOP("Draw::UiText", "Pincel em uso"),
+         QT_TRANSLATE_NOOP("Draw::UiText", "O traço do pincel; o clique abre a lista para trocar."),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
+        {"pinc", QT_TRANSLATE_NOOP("Draw::UiText", "Pincéis favoritos"),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Um atalho para cada favorito, os que couberem."),
          QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
         {kSpacerId, QT_TRANSLATE_NOOP("Draw::UiText", "Espaço que estica"),
          QT_TRANSLATE_NOOP("Draw::UiText", "Empurra as peças para os cantos."),

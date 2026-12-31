@@ -10,4 +10,7 @@ namespace Draw::ThemeProject::NewCanvasModalTheme {
 [[nodiscard]] QString ColorSwatchButtonStyle(const QColor& color,
                                              const ThemeSpec& spec = Theme::Active());
 
+/// O botão que cria (ou aplica) o canvas.
+[[nodiscard]] QString ConfirmButtonStyle(const ThemeSpec& spec = Theme::Active());
+
 } // namespace Draw::ThemeProject::NewCanvasModalTheme

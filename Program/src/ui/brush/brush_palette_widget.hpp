@@ -65,6 +65,12 @@ public:
         }
         return false;
     }
+    // Para quem escolhe pincel fora do painel (ui/interface/brush_picker, brush_chip e brush_strip).
+    // `TopicBrushes`: as ferramentas e os pincéis do tópico; se o tópico não pinta, todos os pincéis.
+    [[nodiscard]] std::vector<BrushCellWidget::Content> TopicBrushes(const QString& query, const QString& tag) const;
+    [[nodiscard]] static std::vector<BrushCellWidget::Content> BrushesWithIds(const std::vector<QString>& ids);
+    [[nodiscard]] BrushCellWidget::Content ActiveBrush() const;
+    void ChooseBrush(ToolId id, int preset_idx) { OnCellClicked(id, preset_idx); }
     // F21d: "Da seleção" no editor de pincel.
     void SetSelectionSource(BrushSelectionSource source) { selection_source_ = std::move(source); }
     // F55: os degradês da pessoa vão no pacote exportado; os de um pacote importado entram na lista dela
@@ -113,6 +119,7 @@ signals:
     void brushPresetModified(const BrushPreset& preset);
     // F34c: pincel criado, importado, duplicado ou apagado (os atalhos favoritos se atualizam).
     void presetsChanged();
+    void selectionChanged();   // outro pincel ou outra ferramenta em uso
 
 private slots:
     void OnCellClicked(ToolId id, int preset_idx);
@@ -154,6 +161,7 @@ private:
     void SetupLists(QVBoxLayout* layout);           // brush_palette_lists.cpp
     void AddListItems();
     [[nodiscard]] std::vector<int> ListedPresets() const;
+    [[nodiscard]] static std::vector<int> PresetsWithIds(const std::vector<QString>& ids);
     void LeaveList();                               // volta aos pincéis da sub-ferramenta
     void AddFavoriteAction(QMenu& menu, const BrushPreset& preset);
     // brush_palette_restore.cpp: só aparece no pincel de fábrica que o usuário alterou.
@@ -180,6 +188,7 @@ private:
     void BuildToolGrid();                           // brush_palette_grid.cpp
     void RebuildGridCells();                        // brush_palette_grid.cpp
     [[nodiscard]] std::vector<BrushCellWidget::Content> GridContents() const;
+    [[nodiscard]] std::vector<BrushCellWidget::Content> TopicTools() const;
     void AddGridCell();
     void UpdateSelectionStyles();
     void UpdateHeaderTitle();

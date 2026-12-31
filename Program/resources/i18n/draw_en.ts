@@ -3169,6 +3169,30 @@ Radial: in a circle, from where the drag starts.</translation>
         <translation>The brush density.</translation>
     </message>
     <message>
+        <source>Nível do estabilizador</source>
+        <translation>Stabilizer level</translation>
+    </message>
+    <message>
+        <source>Só o nível, numa lista.</source>
+        <translation>Just the level, as a list.</translation>
+    </message>
+    <message>
+        <source>Pincel em uso</source>
+        <translation>Current brush</translation>
+    </message>
+    <message>
+        <source>O traço do pincel; o clique abre a lista para trocar.</source>
+        <translation>The brush stroke; click it to open the list and switch.</translation>
+    </message>
+    <message>
+        <source>Pincéis favoritos</source>
+        <translation>Favorite brushes</translation>
+    </message>
+    <message>
+        <source>Um atalho para cada favorito, os que couberem.</source>
+        <translation>One shortcut per favorite, as many as fit.</translation>
+    </message>
+    <message>
         <source>Espaço que estica</source>
         <translation>Stretching space</translation>
     </message>
@@ -6469,8 +6493,16 @@ and %1 more</translation>
         <translation>Avatar / Icon (512 × 512, 72 DPI)</translation>
     </message>
     <message>
+        <source>Criar</source>
+        <translation>Create</translation>
+    </message>
+    <message>
         <source>Sem margem</source>
         <translation>No margins</translation>
+    </message>
+    <message>
+        <source>Impresso: %1 × %2 cm</source>
+        <translation>Printed: %1 × %2 cm</translation>
     </message>
     <message>
         <source>A parte tingida será descartada.</source>
@@ -7890,8 +7922,28 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Drag to change the width</translation>
     </message>
     <message>
+        <source>Arraste para mudar a altura</source>
+        <translation>Drag to change the height</translation>
+    </message>
+    <message>
         <source>Não couberam: %1</source>
         <translation>Did not fit: %1</translation>
+    </message>
+    <message>
+        <source>Clássico</source>
+        <translation>Classic</translation>
+    </message>
+    <message>
+        <source>Estúdio</source>
+        <translation>Studio</translation>
+    </message>
+    <message>
+        <source>Essencial</source>
+        <translation>Essential</translation>
+    </message>
+    <message>
+        <source>Imersivo</source>
+        <translation>Immersive</translation>
     </message>
     <message>
         <source>Tudo à vista, com os painéis dos dois lados.</source>
@@ -7992,6 +8044,110 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Soft Graphite</source>
         <translation>Soft Graphite</translation>
+    </message>
+    <message>
+        <source>O idioma muda quando você abrir o DRAW de novo.</source>
+        <translation>The language changes the next time you open DRAW.</translation>
+    </message>
+    <message>
+        <source>Nem tudo foi salvo</source>
+        <translation>Not everything was saved</translation>
+    </message>
+    <message>
+        <source>Boas-vindas</source>
+        <translation>Welcome</translation>
+    </message>
+    <message>
+        <source>Escuro</source>
+        <translation>Dark</translation>
+    </message>
+    <message>
+        <source>Claro</source>
+        <translation>Light</translation>
+    </message>
+    <message>
+        <source>Montar a minha</source>
+        <translation>Build my own</translation>
+    </message>
+    <message>
+        <source>Janelas que você solta, empilha e muda de lugar.</source>
+        <translation>Windows you can detach, stack and move around.</translation>
+    </message>
+    <message>
+        <source>Abre o Clássico para você arrumar: puxe um painel pelo nome para mudar de lugar, juntar em abas ou soltar. O DRAW guarda o seu arranjo.</source>
+        <translation>Opens Classic for you to arrange: drag a panel by its name to move it, group it in tabs or detach it. DRAW remembers your layout.</translation>
+    </message>
+    <message>
+        <source>Fica a interface que você criou.</source>
+        <translation>Keeps the interface you created.</translation>
+    </message>
+    <message>
+        <source>Boas-vindas ao DRAW</source>
+        <translation>Welcome to DRAW</translation>
+    </message>
+    <message>
+        <source>Em que idioma você quer usar?</source>
+        <translation>Which language do you want to use?</translation>
+    </message>
+    <message>
+        <source>Claro ou escuro?</source>
+        <translation>Light or dark?</translation>
+    </message>
+    <message>
+        <source>Clique para ver como fica.</source>
+        <translation>Click to see how it looks.</translation>
+    </message>
+    <message>
+        <source>Como você gosta de trabalhar?</source>
+        <translation>How do you like to work?</translation>
+    </message>
+    <message>
+        <source>Em todas dá para mudar os painéis de lugar depois.</source>
+        <translation>You can move the panels around later in any of them.</translation>
+    </message>
+    <message>
+        <source>Vamos desenhar, então!</source>
+        <translation>Let&apos;s draw, then!</translation>
+    </message>
+    <message>
+        <source>Para mudar de ideia: Editar → Preferências.</source>
+        <translation>Changed your mind? Edit → Preferences.</translation>
+    </message>
+    <message>
+        <source>Trocar de pincel ou ajustar o que está em uso</source>
+        <translation>Switch brushes or adjust the current one</translation>
+    </message>
+    <message>
+        <source>Pincel em uso: %1</source>
+        <translation>Current brush: %1</translation>
+    </message>
+    <message>
+        <source>Trocar ou ajustar</source>
+        <translation>Switch or adjust</translation>
+    </message>
+    <message>
+        <source>Ajustes avançados</source>
+        <translation>Advanced settings</translation>
+    </message>
+    <message>
+        <source>Abre os ajustes do pincel em uso</source>
+        <translation>Opens the settings of the current brush</translation>
+    </message>
+    <message>
+        <source>Pincel ou tag</source>
+        <translation>Brush or tag</translation>
+    </message>
+    <message>
+        <source>Nenhum pincel com esse nome.</source>
+        <translation>No brush with that name.</translation>
+    </message>
+    <message>
+        <source>Todos os favoritos</source>
+        <translation>All favorites</translation>
+    </message>
+    <message>
+        <source>Marque a estrela de um pincel para tê-lo sempre aqui</source>
+        <translation>Star a brush to keep it here</translation>
     </message>
 </context>
 <context>
@@ -8167,28 +8323,12 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>New Canvas</translation>
     </message>
     <message>
-        <source>Predefinição:</source>
-        <translation>Preset:</translation>
-    </message>
-    <message>
-        <source>Dimensões da Tela</source>
-        <translation>Canvas Dimensions</translation>
-    </message>
-    <message>
-        <source>Largura (px):</source>
-        <translation>Width (px):</translation>
-    </message>
-    <message>
         <source>Inverter Largura e Altura (Retrato / Paisagem)</source>
         <translation>Swap Width and Height (Portrait / Landscape)</translation>
     </message>
     <message>
         <source>Inverter</source>
         <translation>Swap</translation>
-    </message>
-    <message>
-        <source>Altura (px):</source>
-        <translation>Height (px):</translation>
     </message>
     <message>
         <source>Mudar a largura muda a altura junto, e vice-versa</source>
@@ -8199,12 +8339,32 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Lock aspect ratio</translation>
     </message>
     <message>
-        <source>Resolução (DPI):</source>
-        <translation>Resolution (DPI):</translation>
+        <source>Predefinição</source>
+        <translation>Preset</translation>
     </message>
     <message>
-        <source>Âncora:</source>
-        <translation>Anchor:</translation>
+        <source>Largura</source>
+        <translation>Width</translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation> px</translation>
+    </message>
+    <message>
+        <source>Altura</source>
+        <translation>Height</translation>
+    </message>
+    <message>
+        <source>Resolução</source>
+        <translation>Resolution</translation>
+    </message>
+    <message>
+        <source> DPI</source>
+        <translation> DPI</translation>
+    </message>
+    <message>
+        <source>Âncora</source>
+        <translation>Anchor</translation>
     </message>
     <message>
         <source>Superior Esquerdo</source>
@@ -8215,12 +8375,20 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Center</translation>
     </message>
     <message>
-        <source>Prévia</source>
-        <translation>Preview</translation>
+        <source>Fundo</source>
+        <translation>Background</translation>
     </message>
     <message>
-        <source>Fundo Inicial</source>
-        <translation>Initial Background</translation>
+        <source>Escolher a cor do fundo</source>
+        <translation>Choose the background colour</translation>
+    </message>
+    <message>
+        <source>Margens</source>
+        <translation>Margins</translation>
+    </message>
+    <message>
+        <source>Prévia</source>
+        <translation>Preview</translation>
     </message>
     <message>
         <source>Branco (Papel)</source>
@@ -8233,10 +8401,6 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Cor Personalizada...</source>
         <translation>Custom Color...</translation>
-    </message>
-    <message>
-        <source>Margens da Folha</source>
-        <translation>Sheet Margins</translation>
     </message>
     <message>
         <source>Linhas de referência na tela: não aparecem na imagem exportada. Depois de criar, ajuste em Visualização, Réguas e Guias.</source>
@@ -8890,6 +9054,10 @@ Dock it back from its window or from the View menu.</translation>
         <translation>&amp;Delete Layer</translation>
     </message>
     <message>
+        <source>&amp;Boas-vindas...</source>
+        <translation>&amp;Welcome...</translation>
+    </message>
+    <message>
         <source>Sobre o &amp;Programa</source>
         <translation>About the &amp;Program</translation>
     </message>
@@ -9024,6 +9192,29 @@ Dock it back from its window or from the View menu.</translation>
     <message>
         <source>Abre a janela de logs do sistema</source>
         <translation>Opens the system log window</translation>
+    </message>
+</context>
+<context>
+    <name>WelcomeDialog</name>
+    <message>
+        <source>Boas-vindas</source>
+        <translation>Welcome</translation>
+    </message>
+    <message>
+        <source>Começar</source>
+        <translation>Start</translation>
+    </message>
+    <message>
+        <source>Pular</source>
+        <translation>Skip</translation>
+    </message>
+    <message>
+        <source>Voltar</source>
+        <translation>Back</translation>
+    </message>
+    <message>
+        <source>Continuar</source>
+        <translation>Continue</translation>
     </message>
 </context>
 <context>

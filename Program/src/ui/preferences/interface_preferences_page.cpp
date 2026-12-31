@@ -18,22 +18,6 @@ constexpr int kRequestRole = Qt::UserRole;
 constexpr int kDetailsRole = Qt::UserRole + 1;
 constexpr char kPanelsLookLike[] = "classico";
 
-QString DetailsOf(const Zones::InterfaceSpec& spec) {
-    if (spec.factory_key == "classico") {
-        return UiText::tr("Tudo à vista, com os painéis dos dois lados.");
-    }
-    if (spec.factory_key == "estudio") {
-        return UiText::tr("Mais controle: colunas completas que se recolhem e voltam quando a caneta chega perto.");
-    }
-    if (spec.factory_key == "essencial") {
-        return UiText::tr("O desenho em primeiro lugar: ferramentas, cor e camadas; o resto abre num toque.");
-    }
-    if (spec.factory_key == "imersivo") {
-        return UiText::tr("Só o desenho. Tudo fica escondido nas bordas e aparece quando a caneta chega perto.");
-    }
-    return UiText::tr("Criada por você.");
-}
-
 } // namespace
 
 InterfacePreferencesPage::InterfacePreferencesPage(const QString& chosen, bool zones_on, QWidget* parent)
@@ -62,7 +46,7 @@ void InterfacePreferencesPage::Fill() {
     AddChoice(*Zones::FindFactory(QLatin1String(kPanelsLookLike)), UiText::tr("Painéis (atual)"), QString());
     ui_->interfaces->item(0)->setData(kDetailsRole, UiText::tr("O DRAW de sempre: painéis que você solta, empilha e muda de lugar."));
     for (const Zones::InterfaceSpec& factory : Zones::FactoryInterfaces()) {
-        AddChoice(factory, factory.name, Zones::RequestFor(factory));
+        AddChoice(factory, Zones::ShownName(factory), Zones::RequestFor(factory));
     }
     for (const Zones::InterfaceSpec& saved : Zones::LoadSaved()) {
         AddChoice(saved, saved.name, Zones::RequestFor(saved));
@@ -76,7 +60,7 @@ void InterfacePreferencesPage::AddChoice(const Zones::InterfaceSpec& spec, const
     icon.addPixmap(picture, QIcon::Selected);   // sem o tom de seleção por cima: as cores são a informação
     auto* item = new QListWidgetItem(icon, name, list);
     item->setData(kRequestRole, request);
-    item->setData(kDetailsRole, DetailsOf(spec));
+    item->setData(kDetailsRole, Zones::DetailsOf(spec));
     if (!Zones::HasMenu(spec)) {
         item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
         item->setToolTip(UiText::tr("Sem o menu não haveria como voltar aqui. Ponha o menu nela pelo Criador."));

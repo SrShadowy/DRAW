@@ -7,6 +7,7 @@
 #include "../src/ui/canvas/canvas_key_handler.hpp"
 #include "../src/ui/document/document_controller.hpp"
 #include "../src/ui/dialogs/canvas_resize_preview.hpp"
+#include "../src/ui/dialogs/sheet_preview.hpp"
 #include "../src/ui/dialogs/new_canvas_dialog.hpp"
 #include "../src/ui/layers/layer_action_handler.hpp"
 #include "../src/ui/layers/layer_batch_actions.hpp"
@@ -465,8 +466,10 @@ void TestCanvasResizeUi() {
     anchor->setCurrentIndex(1);
     assert(dlg.SelectedAnchor() == CanvasAnchor::Center);
 
-    auto* bg_group = dlg.findChild<QGroupBox*>("groupBackground");
-    assert(bg_group != nullptr && !bg_group->isVisibleTo(&dlg));
+    for (const char* only_new : {"comboBackground", "comboMargins", "sheetPreview"}) {
+        auto* field = dlg.findChild<QWidget*>(only_new);
+        assert(field != nullptr && !field->isVisibleTo(&dlg));
+    }
 
     // 1b. F44c: trava de proporção (nos dois campos, no inverter e na predefinição) e prévia.
     dlg.show();
@@ -537,10 +540,21 @@ void TestCanvasResizeUi() {
     assert(color_at(sheets.now.center().x(), middle) == QColor(Qt::green));
     assert(color_at(sheets.resized.left() + 6, middle) == QColor(Qt::white));   // papel novo
     dlg.hide();
-    NewCanvasDialog fresh;   // o de Novo Canvas não mudou
+    NewCanvasDialog fresh;   // o de Novo Canvas mostra a folha, não a comparação
     fresh.show();
     assert(!fresh.findChild<QCheckBox*>("checkLockRatio")->isVisible());
-    assert(!fresh.findChild<QGroupBox*>("groupPreview")->isVisible() && fresh.height() == 390);
+    assert(!fresh.findChild<QGroupBox*>("groupPreview")->isVisible());
+    auto* sheet = fresh.findChild<SheetPreview*>("sheetPreview");
+    auto* fresh_presets = fresh.findChild<QComboBox*>("comboPresets");
+    assert(sheet->isVisible() && sheet->SheetRect().width() > sheet->SheetRect().height());
+    click(*fresh.findChild<QPushButton*>("btnSwap"));   // de pé: já não é a predefinição Full HD
+    assert(fresh.CanvasWidth() == 1080 && fresh.CanvasHeight() == 1920 && fresh_presets->currentIndex() == 0);
+    assert(sheet->SheetRect().width() < sheet->SheetRect().height());
+    assert(QRectF(sheet->rect()).contains(sheet->SheetRect()));
+    fresh_presets->setCurrentIndex(2);
+    assert(fresh.CanvasWidth() == 3840 && fresh_presets->currentIndex() == 2);
+    fresh.findChild<QComboBox*>("comboBackground")->setCurrentIndex(1);
+    assert(fresh.BackgroundColor().alpha() == 0);
     fresh.hide();
 
     // 2. CanvasWidget::ResizeCanvas registra um passo de desfazer e preserva o conteúdo.

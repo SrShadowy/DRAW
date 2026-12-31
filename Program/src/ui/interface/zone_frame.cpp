@@ -41,10 +41,18 @@ QString PieceStyle() {
         "#zoneToolGrid QToolButton { padding: 2px; }"
         "#DocTabBar::tab { background: transparent; color: %6; border: none; border-radius: %2px;"
         " margin: 5px 2px; padding: 5px 10px; }"
-        "#DocTabBar::tab:selected { background: %7; color: %1; border: none; }")
+        "#DocTabBar::tab:selected { background: %7; color: %1; border: none; }"
+        // As setas de rolar as abas: fundo cheio, para a aba cortada sumir por baixo delas.
+        "#DocTabBar::scroller { width: 48px; }"
+        "#ScrollLeftButton, #ScrollRightButton { background: %8; border: none; padding: 0; }"
+        "#ScrollLeftButton:hover:enabled, #ScrollRightButton:hover:enabled { background: %3; border-radius: %2px; }"
+        "#ScrollLeftButton::left-arrow { image: url(:/icons/arrow-left.png); width: 12px; height: 12px; }"
+        "#ScrollRightButton::right-arrow { image: url(:/icons/arrow-right.png); width: 12px; height: 12px; }"
+        "#ScrollLeftButton::left-arrow:disabled, #ScrollRightButton::right-arrow:disabled { image: none; }"
+        "QComboBox[zoneCombo=\"true\"] { padding: 1px 6px; }")
         .arg(c.text.primary, QString::number(theme.metrics.shape.radius_lg_px + kButtonRadiusExtraPx),
              c.surface.control_hover, c.brand.primary_soft_bg, c.brand.primary_soft_text, c.text.secondary,
-             c.surface.control);
+             c.surface.control, c.surface.window);
 }
 
 } // namespace
@@ -85,6 +93,8 @@ ZoneFrame::ZoneFrame(ZoneId id, PieceBank& bank, QWidget* parent) : QFrame(paren
     connect(stack_, &PanelStack::heightsChanged, this, &ZoneFrame::heightsChanged);
     if (!IsHorizontal(id)) {
         MakeWidthStrip();
+        top_strip_ = MakeHeightStrip(-1);
+        bottom_strip_ = MakeHeightStrip(1);
     }
     more_ = MakeBarButton(QStringLiteral("»"), QString(), this);
     more_->setFixedWidth(kMoreButtonWidthPx);
@@ -103,11 +113,37 @@ void ZoneFrame::MakeWidthStrip() {
     connect(width_strip_, &DragStrip::finished, this, &ZoneFrame::widthSettled);
 }
 
+// `direction`: para onde se puxa para crescer (-1 = para cima).
+DragStrip* ZoneFrame::MakeHeightStrip(int direction) {
+    auto* strip = new DragStrip(Qt::Vertical, this);
+    strip->setObjectName(direction < 0 ? QStringLiteral("columnTopStrip") : QStringLiteral("columnBottomStrip"));
+    strip->setToolTip(UiText::tr("Arraste para mudar a altura"));
+    connect(strip, &DragStrip::started, this, [this]() { height_at_start_ = height(); });
+    // A coluna fica no meio da tela e cresce para os dois lados: em dobro, a beirada segue a mão.
+    connect(strip, &DragStrip::dragged, this, [this, direction](int delta) {
+        emit heightDragged(height_at_start_ + 2 * direction * delta);
+    });
+    connect(strip, &DragStrip::finished, this, &ZoneFrame::widthSettled);
+    return strip;
+}
+
 void ZoneFrame::resizeEvent(QResizeEvent* event) {
     QFrame::resizeEvent(event);
-    if (width_strip_) {   // do lado do desenho
-        width_strip_->setGeometry(IsLeftSide(id_) ? width() - kDragStripPx : 0, 0, kDragStripPx, height());
-        width_strip_->raise();
+    PlaceStrips();
+}
+
+void ZoneFrame::PlaceStrips() {
+    if (!width_strip_) {
+        return;
+    }
+    const int drawing_side = IsLeftSide(id_) ? width() - kDragStripPx : 0;
+    width_strip_->setGeometry(drawing_side, 0, kDragStripPx, height());
+    width_strip_->raise();
+    top_strip_->setGeometry(0, 0, width(), kDragStripPx);
+    bottom_strip_->setGeometry(0, height() - kDragStripPx, width(), kDragStripPx);
+    for (DragStrip* strip : {top_strip_, bottom_strip_}) {
+        strip->setVisible(overlay_ && HoldsPanels());
+        strip->raise();
     }
 }
 
@@ -203,12 +239,21 @@ void ZoneFrame::AddPiece(const QString& id, const InterfaceSpec& spec) {
         grid->SetSingleRow(IsHorizontal(id_));
         grid->SetNames(tool_names_ && !IsHorizontal(id_));
     }
+    const bool beside_brushes = zone_.pieces.contains(QStringLiteral("pinc"));
     if (auto* tabs = qobject_cast<QTabBar*>(widget)) {
         tabs->setExpanding(false);   // cada aba do tamanho do nome, não da barra
         tabs->setDrawBase(false);
+        // Com os pincéis ao lado, as abas pegam só o que precisam e a sobra é deles.
+        QSizePolicy policy = tabs->sizePolicy();
+        policy.setHorizontalPolicy(beside_brushes ? QSizePolicy::Maximum : QSizePolicy::Preferred);
+        tabs->setSizePolicy(policy);
     }
     const bool centered = IsHorizontal(id_) && (id == "menu" || id == "menub");
-    layout_->addWidget(widget, id == "abas" ? kTabsStretch : IsElastic(id) ? 1 : 0, centered ? Qt::AlignVCenter : Qt::Alignment());
+    // Ao lado dos favoritos cada um pede a sua largura, sem proporção fixa: faltando espaço, quem encolhe
+    // é o maior (as abas, que rolam).
+    const bool asks_width = beside_brushes && (id == "abas" || id == "pinc");
+    const int stretch = asks_width ? 0 : id == "abas" ? kTabsStretch : IsElastic(id) ? 1 : 0;
+    layout_->addWidget(widget, stretch, centered ? Qt::AlignVCenter : Qt::Alignment());
     widget->show();
     shown_.push_back({id, widget, false, true, false});
 }
@@ -217,6 +262,7 @@ void ZoneFrame::SetOverlay(bool overlay) {
     overlay_ = overlay;
     const int margin = overlay ? kOverlayMarginPx : 0;
     layout()->setContentsMargins(margin, margin, margin, margin);
+    PlaceStrips();
     update();
 }
 

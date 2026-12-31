@@ -263,8 +263,10 @@ void LiveShell::PlaceOverlayColumns() {
         const int width = std::min(frame.Thickness(), std::max(1, center_.width() - 2 * gap));
         frame.resize(width, frame.height());   // a altura pedida depende da largura (ferramentas em grade)
         const int room = std::max(1, center_.bottom() - kOverlayGapPx - top_limit);
-        const int height = drawer ? center_.height() : std::min(room, frame.WantedLength());
-        const int centered = center_.top() + (center_.height() - height) / 2;
+        const int height = drawer ? center_.height() : frame.LooseHeight(room);
+        // Painéis: no meio do que há para eles, para as duas beiradas andarem igual.
+        const int centered = frame.HoldsPanels() ? top_limit + (room - height) / 2
+                                                 : center_.top() + (center_.height() - height) / 2;
         const int y = drawer ? center_.top() : std::max(top_limit, centered);
         const int x = IsLeftSide(id) ? left + gap : right - gap - width;
         targets_[static_cast<size_t>(id)] = QRect(x, y, width, height);

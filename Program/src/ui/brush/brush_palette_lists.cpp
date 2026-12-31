@@ -50,6 +50,10 @@ std::vector<int> BrushPaletteWidget::ListedPresets() const {
             ids.push_back(QString::fromStdString(id));
         }
     }
+    return PresetsWithIds(ids);
+}
+
+std::vector<int> BrushPaletteWidget::PresetsWithIds(const std::vector<QString>& ids) {
     std::vector<int> listed;
     const auto& presets = BrushManager::Instance().Presets();
     for (const QString& id : ids) {

@@ -64,6 +64,9 @@ private:
     QSize ratio_;           // largura : altura presas; vazio = trava desligada
 
     void SetupUI();
+    void SetupButtons(const QString& action);
+    void KeepPresetHonest();
+    void UpdateSheet();
     void SetDimensions(int width, int height);   // as duas de uma vez, sem a trava mexer
     void OnWidthChanged(int width);
     void OnHeightChanged(int height);

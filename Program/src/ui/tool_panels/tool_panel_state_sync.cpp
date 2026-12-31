@@ -79,6 +79,18 @@ BrushParams ToolPanelStateSync::PeekPreset(const BrushPreset& preset, const Tool
     return params;
 }
 
+BrushParams ToolPanelStateSync::PeekTool(ToolId id, const ToolPalette& palette, const BrushStateStore* store) {
+    if (const BrushParams* working = palette.FindToolParams(id)) {
+        return *working;
+    }
+    BrushParams params = palette.DefaultToolParams(id);
+    BrushStateRecord rec{};
+    if (store && store->IsOpen() && store->LoadLatest(BrushStateStore::ToolKey(static_cast<uint8_t>(id)), rec)) {
+        BrushStateStore::ApplyToBrushParams(rec, params);
+    }
+    return params;
+}
+
 void ToolPanelStateSync::Persist(
     ToolPalette& palette,
     const std::string& active_preset_id,

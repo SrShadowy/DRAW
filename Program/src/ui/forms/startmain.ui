@@ -221,6 +221,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <property name="title">
      <string>Aj&amp;uda</string>
     </property>
+    <addaction name="actionBoasVindas"/>
     <addaction name="actionSobre_o_Programa"/>
     <addaction name="actionSobre_a_Sumi"/>
     <addaction name="actionCreditos"/>
@@ -570,6 +571,11 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
   <action name="actionExcluirCamada">
    <property name="text">
     <string>&amp;Excluir Camada</string>
+   </property>
+  </action>
+  <action name="actionBoasVindas">
+   <property name="text">
+    <string>&amp;Boas-vindas...</string>
    </property>
   </action>
   <action name="actionSobre_o_Programa">

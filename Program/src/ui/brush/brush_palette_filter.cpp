@@ -2,6 +2,9 @@
 // widgets e para brush_palette_widget.cpp continuar dentro do teto de linhas.
 #include "brush_palette_filter.hpp"
 #include "brush_display_name.hpp"
+#include "../../brush/brush_manager.hpp"
+
+#include <algorithm>
 
 namespace Draw {
 
@@ -15,6 +18,22 @@ QString BrushSearchFold(const QString& text) {
         }
     }
     return out;
+}
+
+std::vector<QString> AllBrushTags() {
+    std::vector<QString> tags;
+    for (const BrushPreset& preset : BrushManager::Instance().Presets()) {
+        for (const std::string& tag : preset.tags) {
+            const QString text = QString::fromStdString(tag);
+            if (std::find(tags.begin(), tags.end(), text) == tags.end()) {
+                tags.push_back(text);
+            }
+        }
+    }
+    std::sort(tags.begin(), tags.end(), [](const QString& a, const QString& b) {
+        return QString::compare(a, b, Qt::CaseInsensitive) < 0;
+    });
+    return tags;
 }
 
 BrushPresetFilter MakeBrushPresetFilter(ToolCategory category,

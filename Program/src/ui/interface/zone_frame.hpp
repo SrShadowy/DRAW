@@ -37,6 +37,9 @@ public:
     [[nodiscard]] ZoneId Id() const noexcept { return id_; }
     void SetContents(const InterfaceSpec& spec);
     void SetSize(int px) { zone_.size = px; }
+    void SetColumnHeight(int px) { zone_.height = px; }
+    // Altura da coluna solta, no espaço que há para ela.
+    [[nodiscard]] int LooseHeight(int room) const;
     // Devolve as peças ao banco.
     void Clear();
     // Solta (cantos redondos e sombra leve) ou encostada.
@@ -46,6 +49,8 @@ public:
     // Comprimento que as peças pedem (largura da barra solta, altura da coluna solta).
     [[nodiscard]] int WantedLength() const;
     [[nodiscard]] bool Stretches() const;
+    // Algum painel aberto dentro dela (e não só o botão dele).
+    [[nodiscard]] bool HoldsPanels() const;
     // Depois do tamanho final: o que não cabe sai para o "»".
     void FitContents();
 
@@ -72,6 +77,8 @@ signals:
     // A beirada da coluna: largura pedida, enquanto arrasta e ao soltar.
     void widthDragged(int px);
     void widthSettled();
+    // O mesmo para a altura, nas colunas de painéis soltas sobre o desenho.
+    void heightDragged(int px);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -84,6 +91,8 @@ private:
     void AddPiece(const QString& id, const InterfaceSpec& spec);
     void AddButton(const PieceInfo& info, const QString& id);
     void MakeWidthStrip();
+    [[nodiscard]] DragStrip* MakeHeightStrip(int direction);
+    void PlaceStrips();
     void ApplyPieceStyle();
     void FitBar();
     void FitColumn();
@@ -101,7 +110,10 @@ private:
     QToolButton* more_ = nullptr;
     PanelStack* stack_ = nullptr;
     DragStrip* width_strip_ = nullptr;   // só nas colunas
+    DragStrip* top_strip_ = nullptr;
+    DragStrip* bottom_strip_ = nullptr;
     int width_at_start_ = 0;
+    int height_at_start_ = 0;
     std::vector<ShownPiece> shown_;
     std::vector<QPointer<QWidget>> borrowed_;
 };

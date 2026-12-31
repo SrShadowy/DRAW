@@ -8,6 +8,7 @@
 #include <vector>
 
 class QBoxLayout;
+class QComboBox;
 class QLineEdit;
 class QMenuBar;
 class QSlider;
@@ -26,6 +27,8 @@ namespace Draw::Zones {
 [[nodiscard]] QWidget* MakeViewControls(CanvasWidget& canvas, QWidget* parent);
 // Espelho de um deslizante do painel: mexer em qualquer um dos dois muda os dois.
 [[nodiscard]] QWidget* MakeSliderMirror(const QString& title, QSlider& source, QLineEdit& value, QWidget* parent);
+// O mesmo para uma lista de escolha: os níveis e o escolhido são os do painel.
+[[nodiscard]] QWidget* MakeComboMirror(const QString& title, QComboBox& source, QWidget* parent);
 
 // As ferramentas fixas em grade: quantas colunas couberem, com ou sem o nome embaixo do ícone.
 class ToolGrid : public QWidget {

@@ -40,6 +40,7 @@ public:
     explicit BrushCellWidget(QWidget* parent = nullptr);
 
     void SetContent(const Content& content);
+    [[nodiscard]] const Content& Shown() const noexcept { return content_; }
     void SetSelected(bool sel);
     [[nodiscard]] bool IsSelected() const noexcept { return is_selected_; }
     [[nodiscard]] ToolId GetToolId() const noexcept { return content_.tool_id; }
