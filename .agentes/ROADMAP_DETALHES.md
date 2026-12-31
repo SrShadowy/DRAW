@@ -938,8 +938,8 @@ das zonas é criado. O campo de tema do arquivo `.interface` é guardado e ignor
 | `interface_startup` | monta a escolhida ao abrir ou com a janela aberta; `DRAW_INTERFACE` passa por cima |
 
 - Página: `preferences/interface_preferences_page` + `forms/interface_preferences_page.ui`.
-- Pasta: `<dados do DRAW>/interface` (`*.interface` e `em_uso.json`), a mesma do Criador, que guarda as
-  configurações dele em `<dados do DRAW>/criador`.
+- Pasta: `<dados do DRAW>/interface` (`*.interface` e `em_uso.json`), a mesma do Criador, que guarda
+  configurações, recuperação e log dele em `<dados do DRAW>/criador`.
 - Interface sem menu numa zona ligada não pode ser escolhida: não haveria como voltar às Preferências.
 - `DRAW_INTERFACE=paineis` abre com os painéis de sempre, seja qual for a escolha.
 
@@ -952,7 +952,7 @@ das zonas é criado. O campo de tema do arquivo `.interface` é guardado e ignor
 - No Wayland o programa não escolhe onde uma janela do sistema aparece: por isso o solto fica dentro do DRAW
   de fábrica, e a janela separada pode reabrir em outro ponto.
 - Testes: `InterfaceZonesUi`, `InterfaceChoiceUi`, `InterfacePanelsUi` e `InterfaceStressUi` (gestos ao acaso,
-  arrasto interrompido, reabrir). Protótipo do Criador: `Program/devtools/criador_interface/` (fora do git).
+  arrasto interrompido, reabrir).
 
 **Etapas** (uma por vez; a janela de sempre continua sendo o padrão até a 5)
 
@@ -969,7 +969,13 @@ das zonas é criado. O campo de tema do arquivo `.interface` é guardado e ignor
    usa `theme/live_theme`: `Style` (estilo próprio), `Icon` (ícone que se redesenha) e `Tone` (cor pensada
    para fundo escuro). `theme/app_palette` leva as cores aos diálogos. Prova: `ThemeLiveUi` (trocar = abrir já
    nele). Os tamanhos ainda pedem reabrir. Falta: o tema da interface passar a valer.
-5. **Criador dentro do DRAW** e, se o uso aprovar, o Clássico por zonas no lugar dos painéis encaixados.
+5. **Criador dentro do DRAW.** [FEITO em 2026-12-31] `Program/src/ui/creator/`. É o mesmo executável com
+   `--criador <interface>`, noutro processo: ele monta uma segunda `StartMain` para fotografar, e duas no mesmo
+   processo dividiriam ajustes, recuperação e log. Peça nova do DRAW aparece nele sozinha. `creator_link` leva
+   "usar" e "salva" ao DRAW aberto (QLocalSocket); se um fechar, o outro segue, e a escolha está em disco.
+   Testes: `InterfaceCreatorUi` e `InterfaceCreatorLinkUi`.
+   Falta: a cor da interface valer no DRAW (etapa 4) e, se o uso aprovar, o Clássico por zonas no lugar dos
+   painéis encaixados.
    *Pronto quando:* nada que dá para fazer hoje com os painéis se perde (soltar, empilhar, lembrar).
 
 **Riscos a olhar cedo:** a placa de vídeo (a vista muda de pai ao montar as zonas), dois monitores, letra

@@ -188,6 +188,10 @@ draw_suite_test(test_suite_ui InterfaceZonesUi test_interface_zones_ui.cpp)
 draw_suite_test(test_suite_ui InterfaceBrushUi test_interface_brush_ui.cpp)
 # F67: o alfinete que prende e solta gavetas e barras (gaveta, coluna fixa, borda, Tab) e o que fica salvo.
 draw_suite_test(test_suite_ui InterfacePinUi test_interface_pin_ui.cpp)
+# F67: o Criador de interface: montar arrastando, abas, Conferência, temas, testar, usar e arquivos.
+draw_suite_test(test_suite_ui InterfaceCreatorUi test_interface_creator_ui.cpp)
+# F67: o DRAW aberto obedece ao Criador (outro processo): usar, salvar a que está em uso, canal que cai.
+draw_suite_test(test_suite_ui InterfaceCreatorLinkUi test_interface_creator_link_ui.cpp)
 # F67: escolher a interface nas Preferências: lembra, troca com a janela aberta e volta aos painéis.
 draw_suite_test(test_suite_ui InterfaceChoiceUi test_interface_choice_ui.cpp)
 # F67: painéis móveis nas zonas: arrastar, juntar em abas, janelinhas, tamanhos, e o arranjo lembrado.

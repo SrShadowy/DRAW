@@ -1278,6 +1278,144 @@
     </message>
 </context>
 <context>
+    <name>CreatorBehaviourPage</name>
+    <message>
+        <source>O que cada zona faz</source>
+        <translation>What each zone does</translation>
+    </message>
+    <message>
+        <source>Ao desenhar</source>
+        <translation>While drawing</translation>
+    </message>
+    <message>
+        <source>Esconder tudo enquanto pinta</source>
+        <translation>Hide everything while painting</translation>
+    </message>
+    <message>
+        <source>Nome embaixo das ferramentas</source>
+        <translation>Name under the tools</translation>
+    </message>
+</context>
+<context>
+    <name>CreatorColorPage</name>
+    <message>
+        <source>Tema</source>
+        <translation>Theme</translation>
+    </message>
+    <message>
+        <source>Cor de destaque</source>
+        <translation>Accent color</translation>
+    </message>
+    <message>
+        <source>Fundo</source>
+        <translation>Background</translation>
+    </message>
+    <message>
+        <source>Mais escuro ou mais claro</source>
+        <translation>Darker or lighter</translation>
+    </message>
+    <message>
+        <source>Mais escuro</source>
+        <translation>Darker</translation>
+    </message>
+    <message>
+        <source>Mais claro</source>
+        <translation>Lighter</translation>
+    </message>
+    <message>
+        <source>Todas as cores…</source>
+        <translation>All colors…</translation>
+    </message>
+    <message>
+        <source>O DRAW ainda usa o tema das Preferências dele; estas cores ficam guardadas na interface.</source>
+        <translation>DRAW still uses the theme from its Preferences; these colors are stored in the interface.</translation>
+    </message>
+</context>
+<context>
+    <name>CreatorMeasuresPage</name>
+    <message>
+        <source>Tamanho das zonas</source>
+        <translation>Zone sizes</translation>
+    </message>
+    <message>
+        <source>Aparência</source>
+        <translation>Appearance</translation>
+    </message>
+</context>
+<context>
+    <name>CreatorPiecesPage</name>
+    <message>
+        <source>Buscar peça…</source>
+        <translation>Search piece…</translation>
+    </message>
+    <message>
+        <source>Arraste para a tela, ou dê dois cliques para pôr na zona escolhida. Para tirar, arraste a peça para fora da tela.</source>
+        <translation>Drag onto the screen, or double-click to put it in the chosen zone. To remove it, drag the piece off the screen.</translation>
+    </message>
+</context>
+<context>
+    <name>CreatorStructurePage</name>
+    <message>
+        <source>Começar de</source>
+        <translation>Start from</translation>
+    </message>
+    <message>
+        <source>Zonas</source>
+        <translation>Zones</translation>
+    </message>
+</context>
+<context>
+    <name>CreatorWindow</name>
+    <message>
+        <source>Criador de interface</source>
+        <translation>Interface Creator</translation>
+    </message>
+    <message>
+        <source>Desfazer (Ctrl+Z)</source>
+        <translation>Undo (Ctrl+Z)</translation>
+    </message>
+    <message>
+        <source>Refazer (Ctrl+Shift+Z)</source>
+        <translation>Redo (Ctrl+Shift+Z)</translation>
+    </message>
+    <message>
+        <source>Usar o DRAW de verdade com esta interface</source>
+        <translation>Use the real DRAW with this interface</translation>
+    </message>
+    <message>
+        <source>Testar</source>
+        <translation>Test</translation>
+    </message>
+    <message>
+        <source>Importar…</source>
+        <translation>Import…</translation>
+    </message>
+    <message>
+        <source>Exportar…</source>
+        <translation>Export…</translation>
+    </message>
+    <message>
+        <source>Salvar</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <source>Salva e passa a ser a interface do DRAW</source>
+        <translation>Saves and becomes DRAW&apos;s interface</translation>
+    </message>
+    <message>
+        <source>Usar</source>
+        <translation>Use</translation>
+    </message>
+    <message>
+        <source>Manter</source>
+        <translation>Keep</translation>
+    </message>
+    <message>
+        <source>Voltar a de antes</source>
+        <translation>Go back to the previous one</translation>
+    </message>
+</context>
+<context>
     <name>Draw::BrushEditorDialog</name>
     <message>
         <source>Salvar Pincel</source>
@@ -3297,8 +3435,32 @@ Radial: in a circle, from where the drag starts.</translation>
         <translation>Shade</translation>
     </message>
     <message>
+        <source>Estrutura</source>
+        <translation>Structure</translation>
+    </message>
+    <message>
+        <source>Peças</source>
+        <translation>Pieces</translation>
+    </message>
+    <message>
         <source>Cor</source>
         <translation>Color</translation>
+    </message>
+    <message>
+        <source>Medidas</source>
+        <translation>Sizes</translation>
+    </message>
+    <message>
+        <source>Distância que abre a borda</source>
+        <translation>Distance that opens the edge</translation>
+    </message>
+    <message>
+        <source>Cantos</source>
+        <translation>Corners</translation>
+    </message>
+    <message>
+        <source>Letras</source>
+        <translation>Text</translation>
     </message>
     <message>
         <source>Binário (1-bit)</source>
@@ -3569,6 +3731,14 @@ Alt+click: view the mask only</translation>
         <translation>Blue</translation>
     </message>
     <message>
+        <source>Verde-água</source>
+        <translation>Teal</translation>
+    </message>
+    <message>
+        <source>Âmbar</source>
+        <translation>Amber</translation>
+    </message>
+    <message>
         <source>Roxo</source>
         <translation>Purple</translation>
     </message>
@@ -3579,6 +3749,50 @@ Alt+click: view the mask only</translation>
     <message>
         <source>Cinza</source>
         <translation>Gray</translation>
+    </message>
+    <message>
+        <source>Outra cor…</source>
+        <translation>Other color…</translation>
+    </message>
+    <message>
+        <source>Neutro</source>
+        <translation>Neutral</translation>
+    </message>
+    <message>
+        <source>Azulado</source>
+        <translation>Bluish</translation>
+    </message>
+    <message>
+        <source>Esverdeado</source>
+        <translation>Greenish</translation>
+    </message>
+    <message>
+        <source>Arroxeado</source>
+        <translation>Purplish</translation>
+    </message>
+    <message>
+        <source>Avermelhado</source>
+        <translation>Reddish</translation>
+    </message>
+    <message>
+        <source>Amarelado</source>
+        <translation>Yellowish</translation>
+    </message>
+    <message>
+        <source>Todos os textos estão fáceis de ler.</source>
+        <translation>All text is easy to read.</translation>
+    </message>
+    <message>
+        <source>Há texto difícil de ler. Veja a Conferência.</source>
+        <translation>Some text is hard to read. See the Checkup.</translation>
+    </message>
+    <message>
+        <source>Cor de destaque</source>
+        <translation>Accent color</translation>
+    </message>
+    <message>
+        <source>Todas as cores</source>
+        <translation>All colors</translation>
     </message>
     <message>
         <source>Renomear Camada...</source>
@@ -4466,8 +4680,28 @@ only painting stays on the active layer. Reference: mark the line layer as
         <translation>Guide:</translation>
     </message>
     <message>
+        <source>1 peça</source>
+        <translation>1 piece</translation>
+    </message>
+    <message>
+        <source>%1 peças</source>
+        <translation>%1 pieces</translation>
+    </message>
+    <message>
         <source>Desligada</source>
         <translation>Off</translation>
+    </message>
+    <message>
+        <source>Ligar %1</source>
+        <translation>Turn on %1</translation>
+    </message>
+    <message>
+        <source>De fábrica. Ao mexer, vira uma cópia sua.</source>
+        <translation>Built in. Changing it makes a copy of your own.</translation>
+    </message>
+    <message>
+        <source>Sua. Botão direito apaga.</source>
+        <translation>Yours. Right-click to delete.</translation>
     </message>
     <message>
         <source>Régua reta (traços paralelos)</source>
@@ -7199,8 +7433,48 @@ Sent to the card: %5 screen tiles and %6 layer tiles · read back: %7 MB · vide
         <translation>You need to press harder for the stroke to thicken.</translation>
     </message>
     <message>
+        <source>Notebook</source>
+        <translation>Laptop</translation>
+    </message>
+    <message>
+        <source>Tablet</source>
+        <translation>Tablet</translation>
+    </message>
+    <message>
+        <source>Grande</source>
+        <translation>Large</translation>
+    </message>
+    <message>
+        <source>Manter esta interface? Volta sozinha em %1 s.</source>
+        <translation>Keep this interface? It goes back on its own in %1 s.</translation>
+    </message>
+    <message>
+        <source>Sua interface</source>
+        <translation>Your interface</translation>
+    </message>
+    <message>
+        <source>Feita a partir de %1</source>
+        <translation>Made from %1</translation>
+    </message>
+    <message>
         <source>Testar</source>
         <translation>Test</translation>
+    </message>
+    <message>
+        <source>Voltar a editar</source>
+        <translation>Back to editing</translation>
+    </message>
+    <message>
+        <source>Voltou a interface de antes.</source>
+        <translation>The previous interface is back.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; está em uso no DRAW.</source>
+        <translation>&quot;%1&quot; is now in use in DRAW.</translation>
+    </message>
+    <message>
+        <source>De volta ao Clássico.</source>
+        <translation>Back to Classic.</translation>
     </message>
     <message>
         <source>Risque com a caneta para ver a pressão.</source>
@@ -7886,8 +8160,68 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Unnamed</translation>
     </message>
     <message>
+        <source>&quot;%1&quot; salva.</source>
+        <translation>&quot;%1&quot; saved.</translation>
+    </message>
+    <message>
+        <source>Não deu para salvar</source>
+        <translation>Could not save</translation>
+    </message>
+    <message>
+        <source>Salvar interface</source>
+        <translation>Save interface</translation>
+    </message>
+    <message>
         <source>Meu %1</source>
         <translation>My %1</translation>
+    </message>
+    <message>
+        <source>Já existe &quot;%1&quot;. Trocar por esta?</source>
+        <translation>&quot;%1&quot; already exists. Replace it with this one?</translation>
+    </message>
+    <message>
+        <source>Importar interface</source>
+        <translation>Import interface</translation>
+    </message>
+    <message>
+        <source>Interfaces (*.interface)</source>
+        <translation>Interfaces (*.interface)</translation>
+    </message>
+    <message>
+        <source>Não deu para abrir</source>
+        <translation>Could not open</translation>
+    </message>
+    <message>
+        <source>Exportar interface</source>
+        <translation>Export interface</translation>
+    </message>
+    <message>
+        <source>Não deu para exportar</source>
+        <translation>Could not export</translation>
+    </message>
+    <message>
+        <source>Apagar interface</source>
+        <translation>Delete interface</translation>
+    </message>
+    <message>
+        <source>Apagar &quot;%1&quot;? Não dá para desfazer.</source>
+        <translation>Delete &quot;%1&quot;? This cannot be undone.</translation>
+    </message>
+    <message>
+        <source>Não deu para apagar</source>
+        <translation>Could not delete</translation>
+    </message>
+    <message>
+        <source>Não deu para gravar</source>
+        <translation>Could not write</translation>
+    </message>
+    <message>
+        <source>Fechar o Criador</source>
+        <translation>Close the Creator</translation>
+    </message>
+    <message>
+        <source>Salvar &quot;%1&quot; antes de fechar?</source>
+        <translation>Save &quot;%1&quot; before closing?</translation>
     </message>
     <message>
         <source>Não deu para apagar %1.</source>
@@ -8014,6 +8348,10 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Your arrangement was saved as &quot;%1&quot;. The built-in interface stays the same.</translation>
     </message>
     <message>
+        <source>Criar ou editar…</source>
+        <translation>Create or edit…</translation>
+    </message>
+    <message>
         <source>Soltar por cima do desenho</source>
         <translation>Float over the drawing</translation>
     </message>
@@ -8074,8 +8412,44 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Dark</translation>
     </message>
     <message>
+        <source>Meia-noite</source>
+        <translation>Midnight</translation>
+    </message>
+    <message>
         <source>Claro</source>
         <translation>Light</translation>
+    </message>
+    <message>
+        <source>Papel</source>
+        <translation>Paper</translation>
+    </message>
+    <message>
+        <source>Alto contraste</source>
+        <translation>High contrast</translation>
+    </message>
+    <message>
+        <source>textos nos painéis</source>
+        <translation>text in panels</translation>
+    </message>
+    <message>
+        <source>textos nos botões</source>
+        <translation>text on buttons</translation>
+    </message>
+    <message>
+        <source>textos de apoio</source>
+        <translation>supporting text</translation>
+    </message>
+    <message>
+        <source>nomes dos menus</source>
+        <translation>menu names</translation>
+    </message>
+    <message>
+        <source>texto do que está escolhido</source>
+        <translation>text of what is selected</translation>
+    </message>
+    <message>
+        <source>botão de ação</source>
+        <translation>action button</translation>
     </message>
     <message>
         <source>Montar a minha</source>
@@ -8205,6 +8579,182 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <source>nítida</source>
         <translation>crisp</translation>
     </message>
+    <message>
+        <source>Comportamento de %1</source>
+        <translation>Behavior of %1</translation>
+    </message>
+    <message>
+        <source>Não há menu: abrir, exportar e preferências só por atalho.</source>
+        <translation>There is no menu: opening, exporting and preferences only by shortcut.</translation>
+    </message>
+    <message>
+        <source>Pôr o menu</source>
+        <translation>Add the menu</translation>
+    </message>
+    <message>
+        <source>Nenhuma ferramenta à vista.</source>
+        <translation>No tools in sight.</translation>
+    </message>
+    <message>
+        <source>Pôr ferramentas</source>
+        <translation>Add tools</translation>
+    </message>
+    <message>
+        <source>Não há como trocar de cor na tela.</source>
+        <translation>There is no way to change color on screen.</translation>
+    </message>
+    <message>
+        <source>Pôr a cor</source>
+        <translation>Add color</translation>
+    </message>
+    <message>
+        <source>As camadas não aparecem em lugar nenhum.</source>
+        <translation>Layers do not appear anywhere.</translation>
+    </message>
+    <message>
+        <source>Pôr as camadas</source>
+        <translation>Add layers</translation>
+    </message>
+    <message>
+        <source>Sem botão para trocar de interface.</source>
+        <translation>No button to switch interface.</translation>
+    </message>
+    <message>
+        <source>Pôr o botão</source>
+        <translation>Add the button</translation>
+    </message>
+    <message>
+        <source>%1 está vazia.</source>
+        <translation>%1 is empty.</translation>
+    </message>
+    <message>
+        <source>Desligar</source>
+        <translation>Turn off</translation>
+    </message>
+    <message>
+        <source>%1: não couberam e foram para o botão »: %2.</source>
+        <translation>%1: did not fit and went to the » button: %2.</translation>
+    </message>
+    <message>
+        <source>%1 vai rolar: faltam %2 px de altura.</source>
+        <translation>%1 will scroll: it is %2 px short in height.</translation>
+    </message>
+    <message>
+        <source>%1: nesta altura, as ferramentas ficam só com o ícone.</source>
+        <translation>%1: at this height, tools show only the icon.</translation>
+    </message>
+    <message>
+        <source>Sobram só %1% da tela para o desenho.</source>
+        <translation>Only %1% of the screen is left for the drawing.</translation>
+    </message>
+    <message>
+        <source>Difícil de ler: %1 (contraste %2).</source>
+        <translation>Hard to read: %1 (contrast %2).</translation>
+    </message>
+    <message>
+        <source>Ligar esta zona</source>
+        <translation>Turn on this zone</translation>
+    </message>
+    <message>
+        <source>Altura</source>
+        <translation>Height</translation>
+    </message>
+    <message>
+        <source>Largura</source>
+        <translation>Width</translation>
+    </message>
+    <message>
+        <source>Ocupa</source>
+        <translation>Takes up</translation>
+    </message>
+    <message>
+        <source>Janela toda</source>
+        <translation>Whole window</translation>
+    </message>
+    <message>
+        <source>Só o meio</source>
+        <translation>Only the middle</translation>
+    </message>
+    <message>
+        <source>Peças, na ordem</source>
+        <translation>Pieces, in order</translation>
+    </message>
+    <message>
+        <source>Nenhuma ainda. Arraste da aba Peças.</source>
+        <translation>None yet. Drag from the Pieces tab.</translation>
+    </message>
+    <message>
+        <source>Tirar %1</source>
+        <translation>Remove %1</translation>
+    </message>
+    <message>
+        <source>← Antes</source>
+        <translation>← Before</translation>
+    </message>
+    <message>
+        <source>Depois →</source>
+        <translation>After →</translation>
+    </message>
+    <message>
+        <source>↑ Subir</source>
+        <translation>↑ Up</translation>
+    </message>
+    <message>
+        <source>↓ Descer</source>
+        <translation>↓ Down</translation>
+    </message>
+    <message>
+        <source>Zona da peça</source>
+        <translation>Zone of the piece</translation>
+    </message>
+    <message>
+        <source>Em %1</source>
+        <translation>In %1</translation>
+    </message>
+    <message>
+        <source>Tirar da interface</source>
+        <translation>Remove from the interface</translation>
+    </message>
+    <message>
+        <source>Conferência</source>
+        <translation>Checkup</translation>
+    </message>
+    <message>
+        <source>Tudo certo</source>
+        <translation>All good</translation>
+    </message>
+    <message>
+        <source>1 ponto</source>
+        <translation>1 item</translation>
+    </message>
+    <message>
+        <source>%1 pontos</source>
+        <translation>%1 items</translation>
+    </message>
+    <message>
+        <source>Tela livre para desenhar: &lt;b style=&apos;color:%1&apos;&gt;%2%&lt;/b&gt; em %3 × %4.</source>
+        <translation>Free screen for drawing: &lt;b style=&apos;color:%1&apos;&gt;%2%&lt;/b&gt; on %3 × %4.</translation>
+    </message>
+    <message>
+        <source>O Criador de interface já está aberto.</source>
+        <translation>The Interface Creator is already open.</translation>
+    </message>
+    <message>
+        <source>Não deu para abrir o Criador de interface.</source>
+        <translation>Could not open the Interface Creator.</translation>
+    </message>
+    <message>
+        <source>Abrindo o Criador de interface…</source>
+        <translation>Opening the Interface Creator…</translation>
+    </message>
+    <message>
+        <source>Interface atualizada pelo Criador.</source>
+        <translation>Interface updated by the Creator.</translation>
+    </message>
+    <message>
+        <source>Solta</source>
+        <translation>Floating</translation>
+    </message>
 </context>
 <context>
     <name>FloatingCanvasHost</name>
@@ -8304,6 +8854,14 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Interfaces</source>
         <translation>Interfaces</translation>
+    </message>
+    <message>
+        <source>Abre o Criador de interface: escolha onde fica cada peça, começando por esta.</source>
+        <translation>Opens the Interface Creator: choose where each piece goes, starting from this one.</translation>
+    </message>
+    <message>
+        <source>Criar ou editar…</source>
+        <translation>Create or edit…</translation>
     </message>
     <message>
         <source>Onde ficam as interfaces que você criou.</source>

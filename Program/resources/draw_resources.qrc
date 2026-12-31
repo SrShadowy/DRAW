@@ -6,6 +6,11 @@
     <qresource prefix="/mascot">
         <file alias="sumi-chibi.png">mascot/sumi-chibi.png</file>
     </qresource>
+    <qresource prefix="/creator">
+        <file alias="sample.png">creator/sample.png</file>
+        <file alias="arrow.svg">creator/arrow.svg</file>
+        <file alias="creator.qss">creator/creator.qss</file>
+    </qresource>
     <qresource prefix="/i18n">
         <file alias="draw_en.qm">i18n/draw_en.qm</file>
         <file alias="qt_pt.qm">i18n/qt_pt.qm</file>

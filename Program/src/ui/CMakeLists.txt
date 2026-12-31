@@ -415,6 +415,25 @@ target_sources(draw_ui PRIVATE
     coop/coop_controller_panel.cpp
 )
 
+# creator/: o Criador de interface (DRAW --criador), aberto por Preferências → Interface.
+target_sources(draw_ui PRIVATE
+    creator/creator_color_page.cpp
+    creator/creator_controls.cpp
+    creator/creator_inspector.cpp
+    creator/creator_link.cpp
+    creator/creator_look.cpp
+    creator/creator_model.cpp
+    creator/creator_program.cpp
+    creator/creator_stage.cpp
+    creator/creator_structure_page.cpp
+    creator/creator_tabs.cpp
+    creator/creator_window.cpp
+    creator/creator_window_files.cpp
+    creator/edit_overlay.cpp
+    creator/piece_list.cpp
+    creator/theme_shades.cpp
+)
+
 # welcome/: a tela da primeira abertura.
 target_sources(draw_ui PRIVATE
     welcome/floating_picture.cpp
@@ -433,6 +452,14 @@ target_sources(draw_ui PRIVATE
     forms/brush_sensors_form.ui
     forms/preferences_dialog.ui
     forms/interface_preferences_page.ui
+    forms/creator_behaviour_page.ui
+    forms/creator_color_page.ui
+    forms/creator_measures_page.ui
+    forms/creator_pieces_page.ui
+    forms/creator_structure_page.ui
+    forms/creator_value_row.ui
+    forms/creator_window.ui
+    forms/creator_zone_row.ui
     forms/about_dialog.ui
     forms/welcome_dialog.ui
     forms/brightness_contrast_dialog.ui

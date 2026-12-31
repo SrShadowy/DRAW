@@ -9,6 +9,7 @@
 #include "pressure_preferences_page.hpp"
 #include "theme_editor_page.hpp"
 #include "theme_preview_session.hpp"
+#include "../creator/creator_link.hpp"
 #include "../interface/interface_choice.hpp"
 #include "../interface/interface_startup.hpp"
 #include "../theme/theme_storage.hpp"
@@ -127,6 +128,8 @@ void PreferencesDialog::SetupPages() {
     interface_page_ = new InterfacePreferencesPage(Zones::ChosenInterface(),
                                                    Zones::InstalledShell(window_) != nullptr, ui->zonesTab);
     ui->zonesLayout->addWidget(interface_page_);
+    connect(interface_page_, &InterfacePreferencesPage::creatorRequested, this,
+            [this](const QString& request) { Creator::CreatorHost::Open(window_, request); });
 
     // F16 — prévia ao vivo; o tema só vai para o draw.theme no OK. Qualquer outra saída
     // (Cancelar/Esc) reverte no destrutor da sessão.

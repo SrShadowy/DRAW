@@ -32,6 +32,9 @@ public:
     [[nodiscard]] bool Changed() const { return Selected() != chosen_; }
     [[nodiscard]] QListWidget* List() const noexcept;
 
+signals:
+    void creatorRequested(const QString& request);   // criar ou editar a partir da escolhida
+
 private:
     void Fill();
     void AddChoice(const Zones::InterfaceSpec& spec, const QString& name, const QString& request);

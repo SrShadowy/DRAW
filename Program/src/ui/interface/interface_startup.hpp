@@ -23,6 +23,9 @@ inline constexpr char kDockPanelsRequest[] = "paineis";
 // Nulo quando a janela está com os painéis encaixados.
 [[nodiscard]] LiveShell* InstalledShell(const StartMain& window);
 
+// O pedido da interface montada agora; vazio com os painéis encaixados.
+[[nodiscard]] QString InstalledRequest(const StartMain& window);
+
 // Monta, ou troca se a janela já está por zonas; também com ela aberta. Vazio ou inválido: devolve
 // nullptr e a janela fica exatamente como estava.
 LiveShell* InstallInterface(StartMain& window, const QString& requested);

@@ -35,6 +35,7 @@ InterfacePreferencesPage::InterfacePreferencesPage(const QString& chosen, bool z
     connect(ui_->openFolder, &QPushButton::clicked, this, []() {
         QDesktopServices::openUrl(QUrl::fromLocalFile(Zones::InterfacesFolder()));
     });
+    connect(ui_->openCreator, &QPushButton::clicked, this, [this]() { emit creatorRequested(Selected()); });
     Select(chosen_);
     chosen_ = Selected();   // a gravada pode ter sido apagada: aí a página abre nos painéis
     ShowDetails();

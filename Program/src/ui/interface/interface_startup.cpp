@@ -2,6 +2,7 @@
 
 #include "../../core/base/logger.hpp"
 #include "../common/ui_text.hpp"
+#include "../creator/creator_link.hpp"
 #include "../main_window/startmain.h"
 #include "interface_choice.hpp"
 #include "interface_file.hpp"
@@ -67,8 +68,8 @@ void KeepArrangement(StartMain& window, LiveShell& shell) {
     }
 }
 
-// "Trocar de interface" sem o Criador: as de fábrica e as que o usuário salvou.
-void OfferInterfaces(LiveShell& shell, QWidget& anchor) {
+// As de fábrica, as que o usuário salvou e a entrada do Criador.
+void OfferInterfaces(StartMain& window, LiveShell& shell, QWidget& anchor) {
     QMenu menu(&anchor);
     std::vector<InterfaceSpec> choices = FactoryInterfaces();
     for (InterfaceSpec& saved : LoadSaved()) {
@@ -86,6 +87,9 @@ void OfferInterfaces(LiveShell& shell, QWidget& anchor) {
             Remember(RequestFor(choice));
         }, Qt::QueuedConnection);
     }
+    menu.addSeparator();
+    QObject::connect(menu.addAction(UiText::tr("Criar ou editar…")), &QAction::triggered, &shell,
+                     [&window]() { Creator::CreatorHost::Open(window, InstalledRequest(window)); }, Qt::QueuedConnection);
     menu.exec(anchor.mapToGlobal(QPoint(0, anchor.height())));
 }
 
@@ -103,6 +107,11 @@ LiveShell* InstalledShell(const StartMain& window) {
     return qobject_cast<LiveShell*>(window.centralWidget());
 }
 
+QString InstalledRequest(const StartMain& window) {
+    const LiveShell* shell = InstalledShell(window);
+    return shell ? shell->property(kSourceProperty).toString() : QString();
+}
+
 LiveShell* InstallInterface(StartMain& window, const QString& requested) {
     if (requested.isEmpty()) {
         return nullptr;
@@ -115,7 +124,7 @@ LiveShell* InstallInterface(StartMain& window, const QString& requested) {
     if (!shell) {
         shell = LiveShell::Install(window);
         QObject::connect(shell, &LiveShell::interfacePickRequested, shell,
-                         [shell](QWidget* anchor) { OfferInterfaces(*shell, *anchor); });
+                         [&window, shell](QWidget* anchor) { OfferInterfaces(window, *shell, *anchor); });
         QObject::connect(shell, &LiveShell::arrangementChanged, shell,
                          [&window, shell]() { KeepArrangement(window, *shell); });
     }

@@ -75,6 +75,16 @@
       </widget>
      </item>
      <item>
+      <widget class="QPushButton" name="openCreator">
+       <property name="toolTip">
+        <string>Abre o Criador de interface: escolha onde fica cada peça, começando por esta.</string>
+       </property>
+       <property name="text">
+        <string>Criar ou editar…</string>
+       </property>
+      </widget>
+     </item>
+     <item>
       <widget class="QPushButton" name="openFolder">
        <property name="toolTip">
         <string>Onde ficam as interfaces que você criou.</string>

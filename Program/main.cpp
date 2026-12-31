@@ -3,6 +3,7 @@
 #include "src/ui/common/app_appearance.hpp"
 #include "src/ui/common/app_language.hpp"
 #include "src/ui/common/session_marker.hpp"
+#include "src/ui/creator/creator_program.hpp"
 #include "src/ui/interface/interface_startup.hpp"
 #include "src/ui/gpu/gpu_surface_setup.hpp"
 #include "src/ui/document/document_controller.hpp"
@@ -74,6 +75,9 @@ int main(int argc, char *argv[])
     Draw::Gpu::PrepareSurfaceBeforeApplication(argc, argv);   // F64b: só vale antes do QApplication
     QApplication a(argc, argv);
     QApplication::setApplicationVersion(QString::fromLatin1(DRAW_APP_VERSION));
+    if (Draw::Creator::Asked(QApplication::arguments())) {
+        return Draw::Creator::Run(QApplication::arguments());
+    }
     Draw::InstallAppAppearance();
     Draw::InstallSavedUiLanguage();
 
