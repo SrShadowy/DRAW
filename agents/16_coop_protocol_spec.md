@@ -68,7 +68,7 @@ se aumenta o limite.
    `Ready`** são recusados pelo Host (`ProtocolError`) e descartados pelo Cliente — um intruso não
    usa ping para segurar vaga nem para fazer o outro lado ecoar payload. O relógio do handshake
    conta desde a **conexão** (`MsSinceConnect()`), não desde o último quadro.
-2. **Snapshot** — `SNAPSHOT_BEGIN{total_bytes u64, crc32, base_seq u64}` + `SNAPSHOT_CHUNK`* +
+2. **Snapshot** — `SNAPSHOT_BEGIN{total_bytes u64, crc32, base_seq u64, origin_x i32, origin_y i32}` (`origin`, protocolo 16: quanto o desenho já andou na folha desde que a sala abriu, para as guias do convidado seguirem) + `SNAPSHOT_CHUNK`* +
    `SNAPSHOT_END`. O conteúdo é o `.draw` do Host serializado em memória (`DrawIO` em buffer, C0).
    `base_seq` = `CoopAuthority::LastSeq()` **no instante da cópia** (não no envio): a réplica
    nasce com `last_seq_ = base_seq`, então recusa qualquer commit com `seq <= base_seq`. Commits
@@ -109,7 +109,7 @@ alterado, repetido, fora de ordem ou em claro derruba a conexão; quem caiu volt
 | 41 | `COMMIT_TILE` | H→* | `seq`, `tx,ty i32`, `version u32`, `enc u8`, dados | C2 |
 | 42 | `REJECTED` | H→C | `client_ref`, motivo | C2 |
 | 50–51 | `LAYER_OP_REQUEST` / `LAYER_OP` | C→H / H→* | `Add` (C2, com `layer_type` desde C3b); `MergeDown` e `Duplicate` (C3a: o Host responde com `LAYER_TREE` + `COMMIT` dos tiles) | C2/C3a/C3b |
-| 52 | `LINEWORK_OP` | H→* | `seq u64`, `author u16`, `client_ref u32`, `layer_id i32`, **`n × LineworkStroke` com id definitivo** — estado completo do modelo vetorial, não diferença (§6d) | C3b |
+| 52 | `LINEWORK_OP` | H→* | `seq u64`, `author u16`, `client_ref u32`, `layer_id i32`, **`n × LineworkStroke` com id definitivo** — estado completo do modelo vetorial, não diferença (§6d). Vai em pedaços de até 512 KiB (`último u8`, bytes), seguidos e na ordem (protocolo 16) | C3b |
 | 57 | `LINEWORK_OP_REQUEST` | C→H | `client_ref`, `layer_id`, `kind` (Add/Remove/Replace), `stroke_id`, `more_follow u8` (protocolo 14: há mais operações do mesmo gesto; o Host só difunde na última), `LineworkStroke` (nós, cor, flags) | C3b |
 | 60 | `DELTA_SUBMIT` | C→H | `client_ref`, `layer_id`, tiles com `base_version` | C4 |
 | 61 | `UNDO_REQUEST` | C→H | `seq` do próprio commit | C4 |
@@ -299,7 +299,7 @@ de filhas contíguas; repetir a lógica da UI em cada máquina diverge. Então:
 | Pixels | chegam no `COMMIT` seguinte (seq maior), sempre do Host — a rasterização usa `double`/`float`/`lround` e pode divergir 1 canal entre Linux e Windows |
 | Camada Linework nova | `LAYER_OP_REQUEST.layer_type` (C3b); `LAYER_TREE` já carrega o `type` |
 | Duplicar camada Linework | `LAYER_TREE` cria a camada, `LINEWORK_OP` leva o modelo clonado, `COMMIT` leva os tiles |
-| Limites | o Host não confia no tamanho do traço: pinta só dentro da folha, lê o pedido sem calcular a curva e recusa (`Invalid`) o que faria o estado da camada passar de 4096 traços ou de um quadro (1 MiB). Teste `CoopLineworkLimits` |
+| Limites | o Host não confia no tamanho do traço: pinta só dentro da folha, lê o pedido sem calcular a curva e recusa (`Invalid`) o que faria o estado da camada passar de 4 MiB. A camada do próprio anfitrião vai até 32 MiB; acima disso, só os ladrilhos. Teste `CoopLineworkLimits` |
 | Mesclar | continua **recusado** para Linework (não há mescla vetorial → raster sem perda) |
 
 **Por que estado e não replay:** dois participantes podem gerar o mesmo id provisório ao mesmo tempo; só

@@ -188,6 +188,8 @@ Bytes Encode(const SnapshotBeginMsg& m) {
     w.U64(m.total_bytes);
     w.U32(m.crc32);
     w.U64(m.base_seq);
+    w.I32(m.origin.x);
+    w.I32(m.origin.y);
     return w.Take();
 }
 
@@ -279,6 +281,8 @@ std::optional<SnapshotBeginMsg> DecodeSnapshotBegin(const Bytes& p) {
     m.total_bytes = r.U64();
     m.crc32 = r.U32();
     m.base_seq = r.U64();
+    m.origin.x = r.I32();
+    m.origin.y = r.I32();
     return Finish(r, m, m.total_bytes <= kMaxSnapshotBytes);
 }
 

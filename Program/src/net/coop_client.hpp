@@ -188,6 +188,8 @@ private:
     uint64_t snapshot_expected_ = 0;
     uint32_t snapshot_crc_ = 0;
     uint64_t snapshot_base_seq_ = 0;
+    SheetOrigin snapshot_origin_;   // a do documento que está chegando
+    SheetOrigin sheet_origin_;      // a do que está aberto
     uint64_t ping_token_ = 0;
     uint64_t pending_ping_token_ = 0;
     QElapsedTimer ping_rtt_timer_;

@@ -171,6 +171,7 @@ void CoopClient::HandleSnapshotBegin(const Frame& frame) {
     snapshot_expected_ = begin->total_bytes;
     snapshot_crc_ = begin->crc32;
     snapshot_base_seq_ = begin->base_seq;
+    snapshot_origin_ = begin->origin;
     snapshot_.clear();   // sem reserve(): o tamanho declarado nao e confiavel ate chegar
     stage_ = Stage::Snapshot;
     last_snapshot_percent_ = 0;
@@ -209,7 +210,12 @@ void CoopClient::HandleSnapshotEnd() {
     }
     stage_ = Stage::Ready;
     resuming_ = false;
+    const SheetOrigin before = std::exchange(sheet_origin_, snapshot_origin_);
     if (reloading) {
+        if (before.x != sheet_origin_.x || before.y != sheet_origin_.y) {
+            emit sheetShifted(static_cast<double>(sheet_origin_.x) - before.x,
+                              static_cast<double>(sheet_origin_.y) - before.y);
+        }
         emit documentReloaded();
     } else {
         emit snapshotReceived(snapshot_);

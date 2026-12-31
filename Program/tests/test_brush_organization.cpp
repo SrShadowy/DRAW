@@ -20,6 +20,9 @@
 #include "../src/ui/tool_panels/tool_strip_widget.hpp"
 
 #include <QApplication>
+#include <QMessageBox>
+#include <QKeyEvent>
+#include <QAction>
 #include <QBuffer>
 #include <QComboBox>
 #include <QContextMenuEvent>
@@ -942,6 +945,60 @@ void TestBuiltinOrderAndRemovalSurviveRestart() {
     assert(broken.PresetCount() == manager.PresetCount() && broken.Presets().front().id == "builtin_pen");
 }
 
+// Excluir pelo menu da grade pergunta antes: "Não" deixa tudo como estava.
+void TestDeleteAsksFirst() {
+    std::cout << "[17] excluir pincel pergunta antes\n";
+    auto& manager = BrushManager::Instance();
+    BrushPreset mine;
+    mine.id = "user_delete_me";
+    mine.name = "Meu Pincel";
+    const int index = static_cast<int>(manager.AddPreset(mine));
+    const auto exists = [&manager](const std::string& id) {
+        return std::ranges::any_of(manager.Presets(), [&id](const BrushPreset& preset) { return preset.id == id; });
+    };
+    BrushPaletteWidget palette;
+    int changes = 0;
+    QObject::connect(&palette, &BrushPaletteWidget::presetsChanged, [&changes]() { ++changes; });
+    const auto cells = palette.findChildren<BrushCellWidget*>();
+    assert(!cells.empty());
+    const auto answer = [&](int preset_idx, QMessageBox::StandardButton button) {
+        QString text;
+        QTimer::singleShot(0, [&text, button]() {
+            auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+            assert(menu);
+            QTimer::singleShot(0, [&text, button]() {
+                auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+                assert(box);
+                text = box->text();
+                box->button(button)->click();
+            });
+            for (QAction* action : menu->actions()) {
+                if (action->text() == QStringLiteral("Excluir Pincel...")) {
+                    menu->setActiveAction(action);
+                    QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+                    QApplication::sendEvent(menu, &enter);
+                    return;
+                }
+            }
+            assert(false);
+        });
+        emit cells.front()->cellContextMenu(QPoint(10, 10), ToolId::Brush, preset_idx);
+        return text;
+    };
+    const size_t count = manager.PresetCount();
+    assert(answer(index, QMessageBox::No).contains(QStringLiteral("Meu Pincel")));
+    assert(manager.PresetCount() == count && changes == 0);
+    assert(answer(index, QMessageBox::Yes).contains(QStringLiteral("Não dá para desfazer")));
+    assert(manager.PresetCount() == count - 1 && !exists("user_delete_me") && changes == 1);
+
+    // O de fábrica: o aviso diz que há volta, e há mesmo.
+    assert(manager.RemovedBuiltinCount() == 0);
+    assert(answer(PresetIndex("builtin_chain"), QMessageBox::Yes).contains(QStringLiteral("de fábrica")));
+    assert(!exists("builtin_chain") && manager.RemovedBuiltinCount() == 1);
+    manager.RestoreRemovedBuiltins();
+    assert(exists("builtin_chain"));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -973,6 +1030,7 @@ int main(int argc, char** argv) {
     TestFavoritesAndRecents();
     TestEditedBuiltinSurvivesRestart();
     TestBuiltinOrderAndRemovalSurviveRestart();
+    TestDeleteAsksFirst();
 
     std::cout << "Organização de pincéis (tópico + tags): todos os testes passaram." << std::endl;
     return 0;

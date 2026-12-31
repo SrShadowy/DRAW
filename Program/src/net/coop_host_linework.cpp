@@ -4,6 +4,7 @@
 
 #include "coop_host.hpp"
 
+#include "../core/base/logger.hpp"
 #include "../core/linework/linework_model.hpp"
 
 #include <utility>
@@ -23,7 +24,15 @@ void CoopHost::BroadcastLineworkState(int32_t layer_id, uint16_t author, uint32_
     if (layer && layer->Linework()) {
         state.strokes = CaptureLinework(*layer->Linework());
     }
-    BroadcastEdit(MsgType::LineworkOp, Encode(state));
+    const Bytes whole = Encode(state);
+    if (whole.size() <= kMaxLineworkStateBytes) {
+        for (const Bytes& part : SplitLineworkState(whole)) {
+            BroadcastEdit(MsgType::LineworkOp, part);
+        }
+    } else {
+        // Os convidados seguem com os traços de antes; o desenho chega certo, pelo COMMIT.
+        LOG_WARN("Coop", "Camada de Linework {} grande demais para a sala: {} bytes", layer_id, whole.size());
+    }
     emit lineworkChanged(layer_id);
 }
 

@@ -25,7 +25,7 @@ std::optional<RectI> CoopAuthority::ApplyLineworkOp(
         return std::nullopt;
     }
     LineworkModel& model = *layer->Linework();
-    // O estado inteiro da camada volta para todos num quadro só: o que não coubesse derrubaria a sala.
+    // O estado inteiro da camada volta para todos a cada pedido: um convidado não a faz crescer sem fim.
     if (request.kind != LineworkOpKind::Remove && !LineworkStateFits(model, request)) {
         rejection = RejectedReason::Invalid;
         return std::nullopt;

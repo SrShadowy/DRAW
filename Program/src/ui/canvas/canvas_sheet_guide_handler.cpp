@@ -321,6 +321,15 @@ void CanvasSheetGuideHandler::FollowSheet(CanvasWidget& w, const CropCanvasData&
     Changed(w);
 }
 
+void CanvasSheetGuideHandler::FollowShift(CanvasWidget& w, const std::shared_ptr<Canvas>& document, double dx,
+                                          double dy) {
+    const auto it = w.sheet_guides_.documents.find(document);
+    if (it != w.sheet_guides_.documents.end()) {
+        ApplySheetChange(it->second, SheetChange{.shift_x = dx, .shift_y = dy});
+        Changed(w);
+    }
+}
+
 void CanvasSheetGuideHandler::FollowHistoryStep(CanvasWidget& w, bool undo) {
     // O passo que acabou de ser desfeito é o próximo a refazer, e vice-versa.
     const std::vector<HistoryItem>& items = undo ? w.History().RedoItems() : w.History().UndoItems();

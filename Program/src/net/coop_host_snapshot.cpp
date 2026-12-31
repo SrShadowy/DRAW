@@ -109,7 +109,7 @@ void CoopHost::OnSnapshotSerialized(uint64_t key, uint64_t snapshot_id, std::sha
                                               peer.snapshot->data->size()),
                        0);
     peer.conn->Send(MsgType::SnapshotBegin,
-                    Encode(SnapshotBeginMsg{peer.snapshot->data->size(), crc, peer.snapshot->base_seq}));
+                    Encode(SnapshotBeginMsg{peer.snapshot->data->size(), crc, peer.snapshot->base_seq, sheet_origin_}));
     peer.conn->SetWrittenHandler([this, key]() { PumpSnapshot(key); });
     PumpSnapshot(key);
 }

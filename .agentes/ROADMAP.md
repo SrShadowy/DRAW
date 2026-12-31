@@ -41,7 +41,8 @@
 **Interfaces por zonas** (F67, G; desligado de fábrica; escolhe em Preferências → Interface)
 - [x] Escolher a interface dentro do programa e lembrar da escolha
 - [x] Painéis móveis: arrastar, juntar em abas, soltar, várias peças numa janelinha, tamanhos lembrados
-- [ ] Clássico igual ao de hoje em tudo, para poder virar o caminho padrão
+- [x] Clássico igual ao de hoje em tudo (testado pelo usuário em 2026-12-31)
+- [ ] Clássico como padrão de fábrica
 - [x] Temas novos (DRAW escuro e DRAW claro) e troca com o programa aberto, em todos os painéis
 - [x] Tema próprio de cada interface (Preferências → Interface, "Usar também as cores da interface"; desligado de fábrica)
 - [x] Tela de boas-vindas na primeira vez: idioma, claro/escuro, interface, Sumi

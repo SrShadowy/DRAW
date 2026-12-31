@@ -93,6 +93,8 @@ public:
 
     // A folha mudou de tamanho ou de lado: as guias seguem o desenho, também ao desfazer e refazer.
     static void FollowSheet(CanvasWidget& w, const CropCanvasData& change, bool undo);
+    // O mesmo na sala, onde só o deslocamento chega; o documento pode não ser o que está à mostra.
+    static void FollowShift(CanvasWidget& w, const std::shared_ptr<Canvas>& document, double dx, double dy);
     static void FollowHistoryStep(CanvasWidget& w, bool undo);
 
     static void DrawOverlay(QPainter& painter, const CanvasWidget& w);   // em coordenadas de canvas

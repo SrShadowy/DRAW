@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <unordered_set>
 
 namespace Draw {
 
@@ -161,6 +162,23 @@ bool LineworkModel::InsertStroke(LineworkStroke stroke, size_t index) {
     next_id_ = std::max(next_id_, stroke.id + 1);
     const size_t at = std::min(index, strokes_.size());
     strokes_.insert(strokes_.begin() + static_cast<std::ptrdiff_t>(at), std::move(stroke));
+    return true;
+}
+
+bool LineworkModel::Assign(std::vector<LineworkStroke> strokes) {
+    std::unordered_set<LineworkStrokeId> ids;
+    ids.reserve(strokes.size());
+    LineworkStrokeId next_id = next_id_;
+    for (LineworkStroke& stroke : strokes) {
+        if (stroke.id == kInvalidStrokeId || stroke.id >= kLineworkMaxStrokeId || !IsValidStroke(stroke) ||
+            !ids.insert(stroke.id).second) {
+            return false;
+        }
+        stroke.bounds = ComputeStrokeBounds(stroke);
+        next_id = std::max(next_id, stroke.id + 1);
+    }
+    strokes_ = std::move(strokes);
+    next_id_ = next_id;
     return true;
 }
 

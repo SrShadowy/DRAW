@@ -127,6 +127,8 @@ struct Guest {
     bool ended = false;
     QString end_reason;
     int reloads = 0;
+    double shift_x = 0;   // soma do que o desenho andou na folha
+    double shift_y = 0;
     bool rtt_measured = false;
     int rejections = 0;
     int peers_left = 0;
@@ -143,6 +145,10 @@ struct Guest {
             end_reason = reason;
         });
         QObject::connect(client.get(), &CoopSession::documentReloaded, [this]() { ++reloads; });
+        QObject::connect(client.get(), &CoopSession::sheetShifted, [this](double dx, double dy) {
+            shift_x += dx;
+            shift_y += dy;
+        });
         QObject::connect(client.get(), &CoopSession::editRejected, [this](const QString&) { ++rejections; });
         QObject::connect(client.get(), &CoopSession::remotePeerLeft, [this](quint16) { ++peers_left; });
         QObject::connect(client.get(), &CoopSession::remotePeerLink,
@@ -248,6 +254,7 @@ void TestGrowWhilePainting() {
     assert(WaitUntil([&]() { return ana.reloads == 1 && bia.reloads == 1; }));
     assert(WaitSame(*doc, ana) && WaitSame(*doc, bia));
     assert(ana.client->Document()->DPI() == 150.0);
+    assert(ana.shift_x == 200 && ana.shift_y == 200 && bia.shift_x == 200);
     assert(!ana.client->CanUndoInSession() && !host.CanUndoInSession());
     assert(ana.links.empty() && ana.peers_left == 0 && bia.peers_left == 0);
     assert(ana.client->OwnerOf(layer) == ana.client->LocalPeerId() && ana.client->CanEditLayer(layer));
@@ -316,10 +323,13 @@ void TestResizeWhileOffline() {
     host.DebugDropPeer(id);
     assert(WaitUntil([&]() { return ana.client->IsReconnecting(); }));
     PaintViaSession(*ana.client, layer, MakeStroke(100, 300, 8, 1), kRed);
-    const bool resized = host.ResizeDocument(900, 700, CanvasAnchor::Center, 300.0);
+    // Dois seguidos: ela só recebe a folha final e tem de saber a soma.
+    const bool resized = host.ResizeDocument(800, 600, CanvasAnchor::Center, 300.0) &&
+                         host.ResizeDocument(900, 700, CanvasAnchor::Center, 300.0);
     assert(resized);
     const uint64_t official = TestHash::HashCanvasPixels(*doc);
     assert(WaitSame(*doc, ana));
+    assert(ana.shift_x == 100 && ana.shift_y == 100);
     // O traço da fila tinha as coordenadas antigas: sai, e ela é avisada.
     assert(TestHash::HashCanvasPixels(*doc) == official);
     assert(ana.rejections == 1 && ana.client->LocalPeerId() == id && !ana.ended);

@@ -16,9 +16,12 @@ bool CoopHost::ResizeDocument(int32_t width, int32_t height, CanvasAnchor anchor
     emit documentAboutToReload();   // a UI encerra o traço do próprio anfitrião pelo caminho normal
     authority_->CloseRemoteStrokes();
     Canvas& canvas = *config_.document;
+    const auto [shift_x, shift_y] = CanvasResizeShift(canvas.Width(), canvas.Height(), width, height, anchor);
     if (!IsOk(canvas.ResizeCanvas(width, height, anchor))) {
         return false;
     }
+    sheet_origin_.x += shift_x;
+    sheet_origin_.y += shift_y;
     canvas.SetDPI(dpi);
     authority_->RestartDocument();
     host_undo_ = CoopUndoUnits{};

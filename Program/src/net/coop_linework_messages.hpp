@@ -17,9 +17,13 @@
 
 namespace Draw::Coop {
 
-// Teto de nos por traco e de tracos por estado (o .draw aceita bem mais; na rede nao ha motivo).
+// Teto de nos por traco no PEDIDO de um convidado (o .draw aceita bem mais; na rede nao ha motivo).
 inline constexpr size_t kMaxLineworkOpNodes = 4096;
-inline constexpr size_t kMaxLineworkStateStrokes = 4096;
+// Até que tamanho os pedidos dos convidados deixam uma camada crescer (~110 mil âncoras). Só a deles:
+// o anfitrião pode ter aberto ou desenhado mais do que isso.
+inline constexpr size_t kMaxLineworkRequestStateBytes = 4u * 1024u * 1024u;
+// O maior estado que se manda e se aceita (~900 mil âncoras): quem recebe junta os pedaços na memória.
+inline constexpr size_t kMaxLineworkStateBytes = 32u * 1024u * 1024u;
 inline constexpr uint8_t kMaxLineworkInterpolation = 1;
 
 enum class LineworkOpKind : uint8_t { Add = 1, Remove = 2, Replace = 3 };
@@ -65,7 +69,19 @@ struct LineworkDelta {
 [[nodiscard]] std::optional<LineworkOpRequestMsg> DecodeLineworkOpRequest(const Bytes& p);
 [[nodiscard]] std::optional<LineworkOpMsg> DecodeLineworkOp(const Bytes& p);
 
-// O modelo, já com o traço de `request` (Add ou Replace), ainda cabe no quadro de LineworkOpMsg?
+// O estado não tem de caber num quadro: vai em pedaços, seguidos e na ordem, com a mensagem 52.
+[[nodiscard]] std::vector<Bytes> SplitLineworkState(const Bytes& state);
+// Junta os pedaços do outro lado.
+class LineworkStateJoiner {
+public:
+    // false = pedaço incoerente ou estado grande demais. `whole` só vem com o último pedaço.
+    [[nodiscard]] bool Add(const Bytes& part, std::optional<LineworkOpMsg>& whole);
+
+private:
+    Bytes gathered_;
+};
+
+// O modelo, já com o traço de `request` (Add ou Replace), fica em kMaxLineworkRequestStateBytes?
 [[nodiscard]] bool LineworkStateFits(const LineworkModel& model, const LineworkOpRequestMsg& request) noexcept;
 
 [[nodiscard]] std::vector<LineworkStroke> CaptureLinework(const LineworkModel& model);
@@ -78,7 +94,6 @@ struct LineworkDelta {
 [[nodiscard]] bool ApplyLineworkDelta(LineworkModel& model, const LineworkDelta& delta,
                                       uint32_t force_id = 0);
 // Substitui o modelo inteiro pelo estado oficial (sem rasterizar).
-[[nodiscard]] bool ReplaceLineworkModel(LineworkModel& model,
-                                        const std::vector<LineworkStroke>& strokes);
+[[nodiscard]] bool ReplaceLineworkModel(LineworkModel& model, std::vector<LineworkStroke> strokes);
 
 } // namespace Draw::Coop

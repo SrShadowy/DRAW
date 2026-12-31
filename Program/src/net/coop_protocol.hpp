@@ -43,6 +43,7 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 // 16 (F65): StrokeBegin diz se o traço fica na área onde começou e que vão da linha fecha; quem aplica calcula a área no
 //     documento dele, e o que vale é o do anfitrião. O traço novo de Linework diz a posição na ordem de
 //     pintura e os nós levam as direções fixas, quando têm. A camada de Linework ganha o plano de máscara (F25).
+//     O estado dela (LineworkOp) vai em pedaços e pode passar de um quadro. SnapshotBegin diz quanto o desenho andou.
 inline constexpr uint16_t kProtocolVersion = 16;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
@@ -240,7 +241,15 @@ struct WelcomeMsg {
 };
 struct RejectMsg { RejectReason reason = RejectReason::ProtocolError; std::string detail; };
 struct PingMsg { uint64_t token = 0; };
-struct SnapshotBeginMsg { uint64_t total_bytes = 0; uint32_t crc32 = 0; uint64_t base_seq = 0; };
+// Quanto o desenho já andou dentro da folha desde que a sala abriu (redimensionar pelo centro). É a soma, e
+// não o último passo: quem estava fora do ar em algum deles também acerta as próprias guias.
+struct SheetOrigin { int32_t x = 0; int32_t y = 0; };
+struct SnapshotBeginMsg {
+    uint64_t total_bytes = 0;
+    uint32_t crc32 = 0;
+    uint64_t base_seq = 0;
+    SheetOrigin origin{};
+};
 struct PeerLeftMsg { uint16_t peer_id = 0; };
 
 // --- Retomar depois de queda (F35) ------------------------------------------------------------

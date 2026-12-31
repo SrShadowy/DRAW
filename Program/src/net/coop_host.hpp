@@ -368,6 +368,7 @@ private:
     std::deque<uint64_t> tip_cache_order_;
     QTimer checksum_timer_;
     size_t next_checksum_layer_ = 0;
+    SheetOrigin sheet_origin_;
     CoopUndoUnits host_undo_;   // F39d: por gesto
     CoopUndoUnits host_redo_;
     bool host_join_next_ = false;   // o próximo commit do anfitrião entra no gesto do anterior

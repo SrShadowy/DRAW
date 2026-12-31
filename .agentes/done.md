@@ -897,7 +897,8 @@ E. Teste `test_brush_organization`. O resto da F40 está no ROADMAP.
   `canvas_sheet_guide_handler.*`; encaixe em `canvas_sheet_snap.cpp`. Mover e Régua pegam as guias; soltar fora
   do canvas apaga. Encaixam: seleção retangular, recorte, Formas, mover e Ctrl+T (não com o quadro girado, nem
   com a proporção presa); o pincel, não. Recorte, tamanho, giro e espelho da folha levam as guias, também ao
-  desfazer (`CropCanvasData` guarda o deslocamento e o giro).
+  desfazer (`CropCanvasData` guarda o deslocamento e o giro). Na sala, as do convidado também seguem
+  (2026-12-31): o documento novo traz a soma dos deslocamentos (`SheetOrigin`), que vale até para quem caiu no meio.
   A guia trava no meio da folha ao ser arrastada, com aviso na tela, e pelo clique direito vira a régua livre
   (`TurnIntoRuler`, que usa `CanvasGuideHandler::PlaceRuler`).
   **Correção achada:** a ferramenta Recorte não marcava a área com o mouse, só com a caneta.
@@ -1152,7 +1153,11 @@ pela sala ou por um arquivo.
 - Linha do ladrilho já coberta é pulada: traço grosso custa menos.
 - Na sala, o Host recusa o traço que faria o estado da camada não caber num quadro; antes todos caíam.
 - Medido em Debug, Linux: o pior ataque leva 2,1 s (rabisco com 1,9 milhão de pixels de comprimento); os demais, até 0,25 s.
-- Aberto: o anfitrião ainda pode, desenhando ele mesmo, passar do tamanho que cabe no quadro.
+- **Camada grande do próprio anfitrião (2026-12-31).** Desenhando, ou abrindo um arquivo, ele passava de 1 MiB e todos os
+  convidados caíam na edição seguinte. O estado agora vai em pedaços (`SplitLineworkState`, `LineworkStateJoiner`),
+  até 32 MiB; acima disso o desenho chega certo e só os traços editáveis do convidado ficam os de antes. O pedido de um
+  convidado pode levar a camada a 4 MiB. Trocar o modelo inteiro (`LineworkModel::Assign`) deixou de ser quadrático.
+  Medido em Debug, com dois convidados na mesma máquina: 5000 traços e 40 mil âncoras em 21 ms (antes, 2 quedas).
 
 Testes: `CoopResize` (crescer com traço aberto, encolher duas vezes com gente entrando, fora do ar, cair no meio),
 `CoopResumeUi` [5] (pelo menu, duas janelas) e `NetProtocol`.

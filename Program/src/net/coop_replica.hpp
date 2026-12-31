@@ -83,6 +83,10 @@ public:
     [[nodiscard]] bool ApplyLayerTree(const LayerTreeMsg& tree);
     // Linework (C3b): aplica a operacao no MODELO sem rasterizar (tiles vem no COMMIT, seq maior).
     [[nodiscard]] bool ApplyLineworkOp(const LineworkOpMsg& op);
+    // Um pedaço do estado (LineworkStateJoiner). Fica aqui para recomeçar vazio com o documento recarregado.
+    [[nodiscard]] bool GatherLineworkState(const Bytes& part, std::optional<LineworkOpMsg>& whole) {
+        return linework_parts_.Add(part, whole);
+    }
 
     // --- Previa do meu traco ----------------------------------------------------------
     // Traco local EM ANDAMENTO. `live_old_tiles` = BrushEngine::StrokeOldTiles() do motor que
@@ -156,6 +160,7 @@ private:
     std::map<int32_t, uint16_t> owners_;
     std::map<std::tuple<int32_t, int32_t, int32_t>, uint32_t> tile_versions_;
     std::optional<PendingCommit> pending_commit_;
+    LineworkStateJoiner linework_parts_;
     uint64_t last_seq_ = 0;
     std::map<uint32_t, PendingStroke> pending_strokes_;
     CoopUndoUnits own_undo_;

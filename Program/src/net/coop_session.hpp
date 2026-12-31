@@ -128,6 +128,8 @@ signals:
     // (`documentReloaded`) camadas, ladrilhos e ponteiros de antes não valem mais.
     void documentAboutToReload();
     void documentReloaded();
+    // Só no convidado, logo antes de `documentReloaded`: a folha mudou de tamanho e o desenho andou isto.
+    void sheetShifted(double dx, double dy);
     // Fim definitivo da sessao (saida, queda, recusa). `reason` e legivel para o usuario.
     void ended(const QString& reason);
     // Pixels do Document() mudaram por acao remota: repintar estes tiles desta camada.

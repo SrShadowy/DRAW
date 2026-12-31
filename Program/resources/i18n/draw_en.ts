@@ -2579,7 +2579,19 @@ Tags: </translation>
         <translation>Export Brush (.drawbrush)...</translation>
     </message>
     <message>
-        <source>Excluir Pincel</source>
+        <source>Excluir Pincel...</source>
+        <translation>Delete Brush...</translation>
+    </message>
+    <message>
+        <source>Excluir o pincel &quot;%1&quot;? Ele é de fábrica: dá para trazê-lo de volta pelo menu dos pincéis, sem as suas mudanças.</source>
+        <translation>Delete the brush &quot;%1&quot;? It is a default brush: you can bring it back from the brushes menu, without your changes.</translation>
+    </message>
+    <message>
+        <source>Excluir o pincel &quot;%1&quot;? Não dá para desfazer.</source>
+        <translation>Delete the brush &quot;%1&quot;? This cannot be undone.</translation>
+    </message>
+    <message>
+        <source>Excluir pincel</source>
         <translation>Delete Brush</translation>
     </message>
     <message>

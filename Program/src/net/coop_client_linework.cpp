@@ -26,8 +26,12 @@ void CoopClient::PublishLocalLineworkEdits(int32_t layer_id, const std::vector<L
 }
 
 void CoopClient::HandleLineworkOp(const Frame& frame) {
-    const auto op = DecodeLineworkOp(frame.payload);
-    if (!op || !replica_->ApplyLineworkOp(*op)) {
+    std::optional<LineworkOpMsg> op;
+    const bool readable = replica_->GatherLineworkState(frame.payload, op);
+    if (readable && !op) {
+        return;   // faltam pedaços
+    }
+    if (!readable || !replica_->ApplyLineworkOp(*op)) {
         Fail(NetText::tr("A sala enviou uma edição inválida."));
         return;
     }

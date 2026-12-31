@@ -981,7 +981,7 @@ das zonas é criado. O campo de tema do arquivo `.interface` só vale com a opç
    processo dividiriam ajustes, recuperação e log. Peça nova do DRAW aparece nele sozinha. `creator_link` leva
    "usar" e "salva" ao DRAW aberto (QLocalSocket); se um fechar, o outro segue, e a escolha está em disco.
    Testes: `InterfaceCreatorUi` e `InterfaceCreatorLinkUi`.
-   Falta: se o uso aprovar, o Clássico por zonas no lugar dos painéis encaixados.
+   Falta: o Clássico por zonas no lugar dos painéis encaixados.
    *Pronto quando:* nada que dá para fazer hoje com os painéis se perde (soltar, empilhar, lembrar).
 
 **Gates** (2026-12-31): G5 vazio de novo (`ui_icons.cpp` dividido; os botões das Camadas foram para
@@ -1047,8 +1047,9 @@ em 1366 px), alturas de fábrica que favorecem Pincéis e Básico, `×` nos pain
 lugar: `ClosePanelAt`/`ReopenPanel`) e a grade de tamanhos virou o "…" das bolinhas. Nas
 zonas a lista Layout mostra as interfaces (`interface/layout_picker`): o `+` guarda a atual com um nome, "Arrumar painéis
 como de fábrica" volta à de origem, e Preferências → Painéis explica. Telas de 1280×720 a 1024×600: as quatro cabem; sem
-lugar, saem para o "»" primeiro tema, interface e imersivo, e o desfazer por último. Falta para virar o padrão:
-o uso real com caneta e a aprovação do usuário. Prova: `InterfaceClassicUi`.
+lugar, saem para o "»" primeiro tema, interface e imersivo, e o desfazer por último. Uso real testado e
+aprovado pelo usuário em 2026-12-31. Falta só trocar o padrão: hoje quem não escolheu nada abre nos painéis encaixados
+(`ChosenInterface` vazio), igual a quem os escolheu de propósito. Prova: `InterfaceClassicUi`.
 
 **Boas-vindas** (`Program/src/ui/welcome/`). Abre antes de a janela existir, para ela já nascer no idioma, no
 tema e na interface escolhidos; por isso a chamada fica no `main.cpp`. Aparece quando não há `settings.bin` nem

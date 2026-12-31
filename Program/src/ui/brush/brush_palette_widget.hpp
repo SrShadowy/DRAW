@@ -142,6 +142,7 @@ private slots:
 private:
     // F34f: editor de um preset existente (menu da paleta e do atalho da barra).
     void OpenPresetEditor(int preset_idx);
+    void DeletePreset(int preset_idx);   // pergunta antes
     ToolPalette palette_;
     ToolId active_tool_id_ = ToolId::Pen;
     ToolCategory current_category_ = ToolCategory::Pen;

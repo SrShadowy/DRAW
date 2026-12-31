@@ -4,12 +4,14 @@
 //  - milhares de nós distantes (147 KB que viravam gigabytes de amostras já na leitura);
 //  - o traço que ficou na camada não pode estourar depois, ao ser editado, apagado ou desfeito;
 //  - rabisco grosso cobrindo a folha inteira;
-//  - camada grande demais para caber no quadro que o Host difunde: recusada, ninguém cai.
+//  - camada grande demais para a sala: o pedido é recusado, ninguém cai;
+//  - camada do próprio anfitrião maior que um quadro: chega inteira.
 
 #include "canvas_pixel_hash.hpp"
 #include "core/canvas/canvas.hpp"
 #include "core/history/document_transaction.hpp"
 #include "core/history/history_manager.hpp"
+#include "core/linework/linework_rasterizer.hpp"
 #include "event_wait.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
@@ -20,6 +22,7 @@
 #include <QHostAddress>
 #include <QString>
 #include <QTcpServer>
+#include <algorithm>
 #include <cassert>
 #include <functional>
 #include <iostream>
@@ -209,10 +212,19 @@ void TestRoom() {
 }
 
 void TestStateFits() {
-    std::cout << "[3] Camada que não caberia no quadro difundido é recusada, e ninguém cai..." << std::endl;
+    std::cout << "[3] Pedido que faria a camada passar do teto é recusado, e ninguém cai..." << std::endl;
     Room room;
     room.Open();
-    constexpr int kTooMany = 9;   // 8 traços de 4096 nós já passam de 1 MiB
+    // O anfitrião já tem a camada quase no teto dos pedidos: 26 traços de 4096 nós, de 151 KB cada.
+    constexpr int kAlready = 26;
+    LineworkModel& lines = *room.doc->FindLayerById(room.layer)->Linework();
+    for (int i = 0; i < kAlready; ++i) {
+        std::vector<ControlNode> nodes(kMaxLineworkOpNodes, Node(50, 50 + i * 20));
+        const LineworkStrokeId id = lines.AddStroke(Stroke(std::move(nodes), LineworkInterpolation::Linear));
+        assert(id != kInvalidStrokeId);
+        (void)id;
+    }
+    constexpr int kTooMany = 3;
     for (int i = 0; i < kTooMany; ++i) {
         std::vector<ControlNode> nodes;
         for (size_t n = 0; n < kMaxLineworkOpNodes; ++n) {
@@ -222,10 +234,52 @@ void TestStateFits() {
     }
     assert(room.rejections > 0);
     const size_t kept = room.Lines().Strokes().size();
-    assert(kept > 0 && kept < static_cast<size_t>(kTooMany));
+    assert(kept >= static_cast<size_t>(kAlready) && kept < static_cast<size_t>(kAlready + kTooMany));
     const uint32_t first = room.Lines().Strokes().front().id;
     room.Attack("apagar abre espaço", LineworkOpKind::Remove, first, {});
     assert(room.Lines().Strokes().size() == kept - 1);
+    AssertRoomStillWorks(room);
+}
+
+// O anfitrião não pede licença a ninguém: a camada dele cresce além de um quadro (ou já veio assim do
+// arquivo) e os convidados têm de receber tudo, sem cair.
+void TestHostBigLayer() {
+    std::cout << "[5] Camada do anfitrião maior que um quadro chega inteira..." << std::endl;
+    Room room;
+    room.Open();
+    Layer& layer = *room.doc->FindLayerById(room.layer);
+    const auto add = [&](size_t nodes, double y) {
+        std::vector<ControlNode> line;
+        for (size_t n = 0; n < nodes; ++n) {
+            line.push_back(Node(50 + static_cast<double>(n % 1000), y + static_cast<double>(n % 7)));
+        }
+        LineworkStroke stroke = Stroke(std::move(line), LineworkInterpolation::Linear);
+        stroke.id = layer.Linework()->AddStroke(stroke);
+        stroke.bounds = ComputeStrokeBounds(stroke);
+        RasterizeLineworkArea(layer, stroke.bounds, stroke.bounds);
+        return LineworkDelta{LineworkOpKind::Add, stroke.id, stroke, stroke.bounds};
+    };
+    const auto same = [&](const CoopClient& guest) {
+        const Layer* theirs = guest.Document() ? guest.Document()->FindLayerById(room.layer) : nullptr;
+        const auto& mine = room.Lines().Strokes();
+        return theirs && std::ranges::equal(mine, theirs->Linework()->Strokes(), SameLineworkStroke) &&
+               TestHash::HashCanvasPixels(*room.doc) == TestHash::HashCanvasPixels(*guest.Document());
+    };
+    const auto publish = [&](const char* name, const LineworkDelta& delta) {
+        QElapsedTimer t;
+        t.start();
+        room.host.PublishLocalLineworkEdits(room.layer, {delta});
+        const bool arrived = WaitUntil([&]() { return room.drops > 0 || (same(room.ana) && same(room.mallory)); });
+        std::cout << "    " << name << ": " << t.elapsed() << " ms, quedas " << room.drops << std::endl;
+        assert(arrived && room.drops == 0);
+    };
+    constexpr int kManyStrokes = 5000;   // mais traços do que o pedido de um convidado criaria
+    LineworkDelta last;
+    for (int i = 0; i < kManyStrokes; ++i) {
+        last = add(8, 40 + i % 900);
+    }
+    publish("5000 traços, 40 mil âncoras", last);
+    publish("um traço de 20 mil âncoras", add(20000, 500));
     AssertRoomStillWorks(room);
 }
 
@@ -267,6 +321,7 @@ int main(int argc, char* argv[]) {
     if (only.empty() || only == "2") TestRoom();
     if (only.empty() || only == "3") TestStateFits();
     if (only.empty() || only == "4") TestLocalEdits();
+    if (only.empty() || only == "5") TestHostBigLayer();
     std::cout << "CoopLineworkLimits: todos os testes passaram." << std::endl;
     return 0;
 }

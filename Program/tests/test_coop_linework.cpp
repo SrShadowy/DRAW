@@ -132,6 +132,21 @@ static void TestStrictValidation() {
     Bytes state_extra = state_payload;
     state_extra.push_back(0xFF);
     assert(!DecodeLineworkOp(state_extra));
+    LineworkStateJoiner joiner;
+    std::optional<LineworkOpMsg> whole;
+    for (const Bytes& part : SplitLineworkState(state_payload)) {
+        assert(joiner.Add(part, whole));
+    }
+    assert(whole && Encode(*whole) == state_payload);
+    assert(!joiner.Add({}, whole));            // sem o byte que diz se é o último
+    assert(!joiner.Add({2, 0}, whole));        // marca desconhecida
+    assert(joiner.Add({0, 1, 2, 3}, whole) && !whole);
+    assert(!joiner.Add({1, 4}, whole));        // juntou, mas não é um estado
+    // Quantidade de nós maior do que os bytes que restam: recusada antes de reservar memória.
+    Bytes huge_count = state_payload;
+    constexpr size_t kNodeCountAt = 22 + 4 + 2;
+    std::fill_n(huge_count.begin() + kNodeCountAt, 4, uint8_t{0xFF});
+    assert(!DecodeLineworkOp(huge_count));
     assert(!DecodeLineworkOp(Bytes(state_payload.begin(), state_payload.end() - 1)));
     LineworkOpMsg bad_id = state;
     bad_id.strokes[0].id = kInvalidStrokeId;

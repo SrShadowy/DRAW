@@ -87,6 +87,10 @@ public:
     // (limitada ao fim). Recusa id inválido, id já presente ou traço inválido. Nunca faz next_id recuar.
     bool InsertStroke(LineworkStroke stroke, size_t index);
 
+    // Troca todos os traços de uma vez, com os ids que trazem (o estado oficial da sala). Traço
+    // inválido ou id repetido: false, modelo inalterado. Nunca faz next_id recuar.
+    bool Assign(std::vector<LineworkStroke> strokes);
+
     [[nodiscard]] std::optional<size_t> IndexOfStroke(LineworkStrokeId id) const noexcept;
     [[nodiscard]] const LineworkStroke* FindStroke(LineworkStrokeId id) const noexcept;
     [[nodiscard]] const std::vector<LineworkStroke>& Strokes() const noexcept { return strokes_; }

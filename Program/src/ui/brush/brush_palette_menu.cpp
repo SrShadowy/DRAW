@@ -2,12 +2,14 @@
 #include "brush_palette_widget.hpp"
 #include "assets_pack_ui.hpp"
 #include "brush_export.hpp"
+#include "brush_display_name.hpp"
 #include "texture_library_dialog.hpp"
 #include "../../brush/brush_manager.hpp"
 #include "../common/ui_text.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 
 #include <QMenu>
+#include <QMessageBox>
 
 namespace Draw {
 
@@ -60,26 +62,41 @@ void BrushPaletteWidget::OnCellContextMenu(const QPoint& pos, ToolId id, int pre
             menu.addAction(UiText::tr("Exportar Pincel (.drawbrush)..."), this,
                            [this, preset]() { ExportBrushFileInteractive(this, *preset); });
 
-            menu.addAction(UiText::tr("Excluir Pincel"), this, [this, preset_idx]() {
-                const int active_before = active_preset_idx_;
-                BrushManager::Instance().RemovePreset(preset_idx);
-                if (active_before == preset_idx) {
-                    active_preset_idx_ = -1;
-                    active_tool_id_ = GetDefaultToolForCategory(current_category_);
-                    BuildToolGrid();
-                    emit toolSelected(active_tool_id_);
-                } else {
-                    if (active_before > preset_idx) {
-                        --active_preset_idx_;
-                    }
-                    BuildToolGrid();
-                }
-                emit presetsChanged();   // F34c: o atalho do pincel apagado some
-            });
+            menu.addAction(UiText::tr("Excluir Pincel..."), this, [this, preset_idx]() { DeletePreset(preset_idx); });
         }
     }
 
     menu.exec(pos);
+}
+
+void BrushPaletteWidget::DeletePreset(int preset_idx) {
+    const BrushPreset* preset = BrushManager::Instance().GetPreset(static_cast<size_t>(preset_idx));
+    if (!preset) {
+        return;
+    }
+    // O de fábrica volta pelo menu; o da pessoa não tem volta.
+    const QString question =
+        preset->is_builtin
+            ? UiText::tr("Excluir o pincel \"%1\"? Ele é de fábrica: dá para trazê-lo de volta pelo menu dos pincéis, sem as suas mudanças.")
+            : UiText::tr("Excluir o pincel \"%1\"? Não dá para desfazer.");
+    if (QMessageBox::question(this, UiText::tr("Excluir pincel"), question.arg(BrushDisplayName(*preset))) !=
+        QMessageBox::Yes) {
+        return;
+    }
+    const int active_before = active_preset_idx_;
+    BrushManager::Instance().RemovePreset(static_cast<size_t>(preset_idx));
+    if (active_before == preset_idx) {
+        active_preset_idx_ = -1;
+        active_tool_id_ = GetDefaultToolForCategory(current_category_);
+        BuildToolGrid();
+        emit toolSelected(active_tool_id_);
+    } else {
+        if (active_before > preset_idx) {
+            --active_preset_idx_;
+        }
+        BuildToolGrid();
+    }
+    emit presetsChanged();   // F34c: o atalho do pincel apagado some
 }
 
 } // namespace Draw

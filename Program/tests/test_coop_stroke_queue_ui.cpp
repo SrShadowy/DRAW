@@ -4,6 +4,7 @@
 #include "../src/net/coop_client.hpp"
 #include "../src/net/coop_host.hpp"
 #include "../src/ui/canvas/canvas_auto_shape_redraw.hpp"
+#include "../src/ui/canvas/canvas_sheet_guide_handler.hpp"
 #include "../src/ui/canvas/canvas_stroke_queue.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/coop/coop_rooms_dialog.hpp"
@@ -549,6 +550,31 @@ void TestRoomOpensMidQueue() {
     desk.window.findChild<CoopHost*>()->Leave();
 }
 
+// A folha cresce pelo centro: as guias do convidado seguem o desenho, também com outra aba à mostra.
+void TestGuidesFollowSheet() {
+    VisitedRoom room;
+    CanvasWidget& view = room.desk.View();
+    const std::shared_ptr<Canvas> doc = room.desk.window.ActiveCanvas();
+    CanvasSheetGuideHandler::AddAtCenter(view, SheetAxis::Vertical);
+    CanvasSheetGuideHandler::AddAtCenter(view, SheetAxis::Horizontal);
+    const double x = CanvasSheetGuideHandler::Guides(view).vertical.front();
+    const double y = CanvasSheetGuideHandler::Guides(view).horizontal.front();
+    const auto grow = [&]() {
+        const int32_t width = room.doc->Width() + 200;
+        Check(room.host.ResizeDocument(width, room.doc->Height() + 100, CanvasAnchor::Center, 300.0), "a folha cresce");
+        Wait([&]() { return doc->Width() == width; }, "a folha nova chega");
+    };
+    grow();
+    Check(CanvasSheetGuideHandler::Guides(view).vertical.front() == x + 100 &&
+              CanvasSheetGuideHandler::Guides(view).horizontal.front() == y + 50,
+          "as guias seguem");
+    DocumentController::OpenCanvasAsDocument(room.desk.window, std::make_shared<Canvas>(400, 300), "Outra");
+    CanvasSheetGuideHandler::AddAtCenter(view, SheetAxis::Vertical);
+    grow();
+    Check(CanvasSheetGuideHandler::Guides(view).vertical.front() == 200, "a outra folha não muda");
+    Check(CanvasSheetGuideHandler::State(view).documents.at(doc).vertical.front() == x + 200, "e as da sala seguem");
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -579,6 +605,8 @@ int main(int argc, char** argv) {
     TestShapeInterrupted(Interruption::SheetReplaced, "a folha troca");
     TestShapeInterrupted(Interruption::LayerRemoved, "a camada é apagada");
     TestShapeInterrupted(Interruption::RoomEnds, "a sala acaba");
+    std::cout << "[7] guias do convidado quando a folha cresce" << std::endl;
+    TestGuidesFollowSheet();
     std::cout << "CoopStrokeQueueUi: todos os testes passaram." << std::endl;
     return 0;
 }

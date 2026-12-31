@@ -10,11 +10,14 @@ namespace Draw::Coop {
 
 namespace {
 
-// Tamanhos no fio (WriteNodes e Encode, logo abaixo). O cabeçalho leva folga para o do canal confiável.
-constexpr size_t kStateHeaderBytes = 64;
+// Tamanhos no fio (WriteNodes e Encode, logo abaixo).
+constexpr size_t kStateHeaderBytes = 22;    // seq, autor, referência, camada e quantidade de traços
 constexpr size_t kStrokeHeaderBytes = 10;   // id, fechado, interpolação e quantidade de nós
 constexpr size_t kNodeBytes = 37;           // quatro F64, a cor e quais direções seguem
 constexpr size_t kTangentBytes = 16;
+// Pedaço do estado: um byte (é o último?) e os bytes. A folga é para o cabeçalho do canal confiável.
+constexpr size_t kStatePartBytes = kMaxFramePayload / 2;
+constexpr uint8_t kLastPart = 1;
 constexpr uint8_t kHasTangentIn = 1;
 constexpr uint8_t kHasTangentOut = 2;
 
@@ -50,12 +53,12 @@ void WriteNodes(Writer& w, const LineworkStroke& s) {
     }
 }
 
-bool ReadNodes(Reader& r, LineworkStroke& s) {
+bool ReadNodes(Reader& r, LineworkStroke& s, size_t max_nodes) {
     const uint8_t closed = r.U8();
     const uint8_t interpolation = r.U8();
     const uint32_t count = r.U32();
     if (!r.Ok() || closed > 1 || interpolation > kMaxLineworkInterpolation ||
-        count == 0 || count > kMaxLineworkOpNodes) {
+        count == 0 || count > max_nodes) {
         return false;
     }
     // NAO resetar `s`: o chamador pode ja ter preenchido o id (estado H→*).
@@ -144,7 +147,7 @@ std::optional<LineworkOpRequestMsg> DecodeLineworkOpRequest(const Bytes& p) {
     bool ok = r.Ok() && raw_more <= 1 && raw_kind >= static_cast<uint8_t>(LineworkOpKind::Add) &&
               raw_kind <= kMaxLineworkOpKind;
     if (ok && m.kind != LineworkOpKind::Remove) {
-        ok = ReadNodes(r, m.stroke);
+        ok = ReadNodes(r, m.stroke, kMaxLineworkOpNodes);
         m.stroke.id = m.stroke_id;
     }
     return Finish(r, std::move(m), ok);
@@ -158,27 +161,55 @@ std::optional<LineworkOpMsg> DecodeLineworkOp(const Bytes& p) {
     m.client_ref = r.U32();
     m.layer_id = r.I32();
     const uint32_t count = r.U32();
-    bool ok = r.Ok() && count <= kMaxLineworkStateStrokes;
+    bool ok = r.Ok();
     for (uint32_t i = 0; ok && i < count; ++i) {
         LineworkStroke s;
         s.id = r.U32();
-        ok = r.Ok() && s.id != kInvalidStrokeId && ReadNodes(r, s);
+        // Quantos nós ainda cabem no que falta ler: a quantidade declarada não reserva memória à toa.
+        ok = r.Ok() && s.id != kInvalidStrokeId && ReadNodes(r, s, (p.size() - r.Position()) / kNodeBytes);
         m.strokes.push_back(std::move(s));
     }
     return Finish(r, std::move(m), ok);
 }
 
+std::vector<Bytes> SplitLineworkState(const Bytes& state) {
+    std::vector<Bytes> parts;
+    for (size_t sent = 0; sent < state.size();) {
+        const size_t length = std::min(kStatePartBytes, state.size() - sent);
+        const auto begin = state.begin() + static_cast<std::ptrdiff_t>(sent);
+        sent += length;
+        Bytes part;
+        part.reserve(length + 1);
+        part.push_back(sent == state.size() ? kLastPart : 0);
+        part.insert(part.end(), begin, begin + static_cast<std::ptrdiff_t>(length));
+        parts.push_back(std::move(part));
+    }
+    return parts;
+}
+
+bool LineworkStateJoiner::Add(const Bytes& part, std::optional<LineworkOpMsg>& whole) {
+    whole.reset();
+    if (part.size() < 2 || part.front() > kLastPart ||
+        gathered_.size() + part.size() - 1 > kMaxLineworkStateBytes) {
+        return false;
+    }
+    gathered_.insert(gathered_.end(), part.begin() + 1, part.end());
+    if (part.front() != kLastPart) {
+        return true;
+    }
+    whole = DecodeLineworkOp(std::exchange(gathered_, {}));
+    return whole.has_value();
+}
+
 bool LineworkStateFits(const LineworkModel& model, const LineworkOpRequestMsg& request) noexcept {
-    size_t strokes = 1;
     size_t bytes = kStateHeaderBytes + StrokeWireBytes(request.stroke);
     for (const LineworkStroke& stroke : model.Strokes()) {
         if (request.kind == LineworkOpKind::Replace && stroke.id == request.stroke_id) {
             continue;
         }
-        ++strokes;
         bytes += StrokeWireBytes(stroke);
     }
-    return strokes <= kMaxLineworkStateStrokes && bytes <= kMaxFramePayload;
+    return bytes <= kMaxLineworkRequestStateBytes;
 }
 
 std::vector<LineworkStroke> CaptureLinework(const LineworkModel& model) {
@@ -233,22 +264,8 @@ bool ApplyLineworkDelta(LineworkModel& model, const LineworkDelta& delta, uint32
     return false;
 }
 
-bool ReplaceLineworkModel(LineworkModel& model, const std::vector<LineworkStroke>& strokes) {
-    std::vector<LineworkStrokeId> ids;
-    ids.reserve(model.Strokes().size());
-    for (const LineworkStroke& s : model.Strokes()) {
-        ids.push_back(s.id);
-    }
-    for (LineworkStrokeId id : ids) {
-        model.RemoveStroke(id);
-    }
-    for (size_t i = 0; i < strokes.size(); ++i) {
-        LineworkStroke s = strokes[i];
-        if (!model.InsertStroke(std::move(s), i)) {
-            return false;
-        }
-    }
-    return true;
+bool ReplaceLineworkModel(LineworkModel& model, std::vector<LineworkStroke> strokes) {
+    return model.Assign(std::move(strokes));
 }
 
 } // namespace Draw::Coop

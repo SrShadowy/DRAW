@@ -102,7 +102,7 @@ static void TestMessageRoundTrips() {
     const auto ping = DecodePing(Encode(PingMsg{0x0102030405060708ull}));
     assert(ping && ping->token == 0x0102030405060708ull);
 
-    const SnapshotBeginMsg snap{123456789ull, 0xDEADBEEFu, 42ull};
+    const SnapshotBeginMsg snap{123456789ull, 0xDEADBEEFu, 42ull, {-7, 200}};
     const auto s = DecodeSnapshotBegin(Encode(snap));
     assert(s && s->total_bytes == snap.total_bytes && s->crc32 == snap.crc32 && s->base_seq == 42ull);
     AssertStrict(Encode(snap), DecodeSnapshotBegin);

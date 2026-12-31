@@ -9,6 +9,7 @@
 #include "../main_window/startmain.h"
 #include "../canvas/canvas_pointer_handler.hpp"
 #include "../canvas/canvas_selection_handler.hpp"
+#include "../canvas/canvas_sheet_guide_handler.hpp"
 #include "../canvas/canvas_stroke_queue.hpp"
 #include "../canvas/canvas_widget.hpp"
 #include "../layers/layer_panel_widget.hpp"
@@ -29,6 +30,9 @@ void CoopController::AttachResumeSession(Coop::CoopSession* session) {
     connect(session, &Coop::CoopSession::documentAboutToReload, this,
             &CoopController::OnDocumentAboutToReload);
     connect(session, &Coop::CoopSession::documentReloaded, this, &CoopController::OnDocumentReloaded);
+    connect(session, &Coop::CoopSession::sheetShifted, this, [this](double dx, double dy) {
+        CanvasSheetGuideHandler::FollowShift(*window_.GetCanvasWidget(), session_canvas_, dx, dy);
+    });
 }
 
 void CoopController::OnPeerLink(quint16 peer_id, bool online) {
