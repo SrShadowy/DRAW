@@ -1011,6 +1011,13 @@ cada ferramenta; a que não serve fica no lugar dela, escondida, e não vai para
 em `SettingsOf`. Quem muda opção calando os sinais do controle avisa por `ToolPanelWidget::toolOptionsSynced`. A
 barra cabe inteira em 1366 px com qualquer ferramenta, e o desenho não sai do lugar. Prova: `InterfaceToolBarUi`.
 
+**Camadas e Cor limpas** (2026-12-31). `PieceBank::UseCleanPanels` liga o visual; a janela encaixada nunca liga e
+fica como era. Em Camadas (`LayerPanelWidget::UseCleanLook`), as travas são botões, a cor da camada e o contorno
+têm cada um o seu menu, e os controles são os MESMOS da barra de sempre, mudados de lugar
+(`layer_property_bar_clean`). O cadeado da linha usa a trava que o motor, o arquivo e a sala já tinham sem botão;
+na janela encaixada ele está no menu de contexto. Na Cor, `RecentColorStrip` fica entre a roda e os valores.
+Prova: `InterfaceCleanPanelsUi`.
+
 **Boas-vindas** (`Program/src/ui/welcome/`). Abre antes de a janela existir, para ela já nascer no idioma, no
 tema e na interface escolhidos; por isso a chamada fica no `main.cpp`. Aparece quando não há `settings.bin` nem
 `workspaces.bin`; terminar ou pular grava o idioma, e é isso que faz não voltar. Quem abre pela primeira vez

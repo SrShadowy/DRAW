@@ -121,6 +121,14 @@ QIcon UiIcons::Lock(const QColor& color, int size) {
     }, color);
 }
 
+QIcon UiIcons::LockOpen(const QColor& color, int size) {
+    return PaintOnGrid(size, [](QPainter& p) {
+        p.drawRoundedRect(3, 7, 10, 7, 1, 1);
+        p.drawArc(5, 1, 6, 8, 0, 2 * kQuarterTurnDeg * kQtAngleUnits);   // a alça só presa do lado esquerdo
+        p.drawLine(5, 5, 5, 7);
+    }, color);
+}
+
 QIcon UiIcons::Blocked(const QColor& color, int size) {
     return PaintOnGrid(size, [](QPainter& p) {
         p.drawEllipse(3, 3, 10, 10);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QWidget>
+#include <QLabel>
 #include <QListWidget>
 #include <QLineEdit>
 #include <QPushButton>
@@ -38,6 +39,9 @@ public:
     void SetHistoryManager(HistoryManager* h) noexcept { history_ = h; }
     void PromptRenameLayer(Layer* layer);
     void OnRowsReordered(int from_idx, const LayerDrop& drop);
+    // Visual das interfaces por zonas: linhas mais altas e sem moldura, cadeado à vista, menos caixas.
+    void UseCleanLook();
+    [[nodiscard]] bool IsClean() const noexcept { return clean_; }
     [[nodiscard]] QListWidget* GetListLayers() noexcept { return list_layers_; }
 
     // Draw Coop (F14/C2, ficha 16 §6b). Vazio fora de sala: o painel funciona como sempre.
@@ -120,6 +124,8 @@ private:
     HistoryManager* history_ = nullptr;
     LayerSelectionState selection_state_;
 
+    bool clean_ = false;
+    QLabel* title_ = nullptr;
     QLineEdit* search_edit_ = nullptr;
     LayerPropertyBar* property_bar_ = nullptr;
     QPushButton* btn_group_ = nullptr;

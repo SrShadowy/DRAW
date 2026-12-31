@@ -1,7 +1,10 @@
 #include "piece_bank.hpp"
 
 #include "../color/color_palette_widget.hpp"
+#include "../color/color_wheel_widget.hpp"
+#include "../color/recent_color_strip.hpp"
 #include "../common/ui_text.hpp"
+#include "../layers/layer_panel_widget.hpp"
 #include "../main_window/startmain.h"
 #include "../workspace/window_layout_builder.hpp"
 #include "brush_chip.hpp"
@@ -17,6 +20,7 @@
 #include <QTabWidget>
 #include <QTimer>
 #include <QToolButton>
+#include <QVBoxLayout>
 
 namespace Draw::Zones {
 
@@ -34,6 +38,7 @@ constexpr DockPiece kDockPieces[] = {
 };
 constexpr char kNavigator[] = "naveg";
 constexpr char kRecentColors[] = "recentes";
+constexpr int kLargeSwatchPx = 26;
 
 } // namespace
 
@@ -48,6 +53,7 @@ PieceBank::PieceBank(StartMain& window) : QObject(&window), window_(window), par
     }
     TakeFrameBars();
     TakeDocks();
+    UseCleanPanels();
     pieces_changed_.setSingleShot(true);
     connect(&pieces_changed_, &QTimer::timeout, this, &PieceBank::piecesInUseChanged);
     connect(window_.GetToolPanelWidget(), &ToolPanelWidget::toolChanged, &pieces_changed_, qOverload<>(&QTimer::start));
@@ -107,6 +113,21 @@ void PieceBank::TakeDocks() {
     pieces_[QLatin1String(kNavigator)] = navigator_;
     recent_colors_ = window_.findChild<ColorPaletteWidget*>();
     pieces_[QLatin1String(kRecentColors)] = recent_colors_;
+}
+
+void PieceBank::UseCleanPanels() {
+    window_.GetLayerPanelWidget()->UseCleanLook();
+    if (!recent_colors_) {
+        return;
+    }
+    recent_colors_->SetSwatchSize(kLargeSwatchPx);
+    ColorWheelWidget* wheel = window_.GetColorWheelWidget();
+    auto* page = wheel ? qobject_cast<QVBoxLayout*>(wheel->parentWidget()->layout()) : nullptr;
+    if (page) {
+        auto* strip = new RecentColorStrip(window_.SettingsStore(), wheel->parentWidget());
+        page->insertWidget(page->indexOf(wheel) + 1, strip);
+        connect(strip, &RecentColorStrip::colorPicked, recent_colors_, &ColorPaletteWidget::colorPicked);
+    }
 }
 
 bool PieceBank::eventFilter(QObject* watched, QEvent* event) {

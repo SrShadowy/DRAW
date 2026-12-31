@@ -35,7 +35,6 @@ namespace Draw {
 
 namespace {
 
-constexpr int kSwatchSize = 20;
 constexpr int kSwatchSpacing = 2;
 constexpr int kPanelMargin = 6;
 
@@ -156,7 +155,7 @@ void ColorPaletteWidget::FillGrid(QGridLayout* grid, const std::vector<Color32>&
     for (size_t i = 0; i < colors.size(); ++i) {
         const Color32 c = colors[i];
         auto* swatch = new QToolButton(this);
-        swatch->setFixedSize(kSwatchSize, kSwatchSize);
+        swatch->setFixedSize(swatch_px_, swatch_px_);
         swatch->setStyleSheet(SwatchStyle(c));
         swatch->setToolTip(QStringLiteral("R%1 G%2 B%3").arg(c.r).arg(c.g).arg(c.b));
         connect(swatch, &QToolButton::clicked, this, [this, c]() { emit colorPicked(c); });
@@ -172,7 +171,7 @@ int ColorPaletteWidget::ColumnsThatFit() const {
     const int bar_width =
         scroll_->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, scroll_);
     const int width = scroll_->width() - bar_width - 2 * kPanelMargin + kSwatchSpacing;
-    return std::max(1, width / (kSwatchSize + kSwatchSpacing));
+    return std::max(1, width / (swatch_px_ + kSwatchSpacing));
 }
 
 bool ColorPaletteWidget::eventFilter(QObject* watched, QEvent* event) {

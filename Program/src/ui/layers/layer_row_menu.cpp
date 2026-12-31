@@ -121,6 +121,11 @@ void LayerRowMenu::ShowContextMenu(
     menu.addAction(UiText::tr("Etiqueta de Cor..."), &panel, [&panel, &canvas, layer]() {
         ShowColorTagMenu(panel, canvas, layer, QCursor::pos());
     });
+    const bool lock = !layer->IsLocked();
+    menu.addAction(lock ? UiText::tr("Travar Camada") : UiText::tr("Destravar Camada"), &panel,
+                   [&panel, &canvas, history, layer, lock]() {
+        LayerBatchActions::ApplyLocked(panel, canvas, history, layer, lock);
+    });
     menu.addSeparator();
 
     AddContextGroupingActions(menu, panel, layer, multi);

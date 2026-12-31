@@ -35,6 +35,7 @@ public:
     // Situação de uma sala, na cor do texto ao lado.
     static QIcon Check(const QColor& color, int size = 16);
     static QIcon Lock(const QColor& color, int size = 16);
+    static QIcon LockOpen(const QColor& color, int size = 16);
     static QIcon Blocked(const QColor& color, int size = 16);
 };
 

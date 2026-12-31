@@ -4,6 +4,7 @@
 #include <QComboBox>
 #include <QSlider>
 #include <QLabel>
+#include <QAbstractButton>
 #include <QCheckBox>
 #include <QToolButton>
 #include <QPushButton>
@@ -23,6 +24,9 @@ public:
     ~LayerPropertyBar() override = default;
 
     void SyncActiveLayer(const Layer* active);
+    // Interfaces por zonas: as três travas viram botões, e a cor da camada e o contorno (cor, tamanho e
+    // suavização) vão cada um para o seu menu. Sem volta: a janela encaixada nunca liga.
+    void UseCleanLook();
 
 signals:
     void blendModeChanged(int mode);   // BlendMode, ou kPassThroughFolder
@@ -54,10 +58,11 @@ private slots:
 private:
     QComboBox* combo_blend_ = nullptr;
     QSlider* slider_opacity_ = nullptr;
+    QLabel* label_opacity_name_ = nullptr;
     QLabel* label_opacity_val_ = nullptr;
-    QCheckBox* check_lock_alpha_ = nullptr;
-    QCheckBox* check_clipping_ = nullptr;
-    QCheckBox* check_reference_ = nullptr;
+    QAbstractButton* check_lock_alpha_ = nullptr;   // caixa de marcar ou, no visual limpo, botão
+    QAbstractButton* check_clipping_ = nullptr;
+    QAbstractButton* check_reference_ = nullptr;
     QToolButton* btn_layer_color_ = nullptr;
     QPushButton* swatch_main_color_ = nullptr;
     QPushButton* swatch_sub_color_ = nullptr;
@@ -65,6 +70,8 @@ private:
     QPushButton* swatch_border_color_ = nullptr;
     QSlider* slider_border_width_ = nullptr;
     QSlider* slider_border_hardness_ = nullptr;
+    QToolButton* menu_layer_color_ = nullptr;   // só no visual limpo, como o de baixo
+    QToolButton* menu_border_ = nullptr;
 
     Color32 cur_main_color_{43, 130, 232, 255};
     Color32 cur_sub_color_{255, 255, 255, 255};
@@ -73,6 +80,12 @@ private:
     void SetupUI();
     void UpdateColorSwatches();
     void SyncBlendCombo(const Layer& active);
+    // layer_property_bar_clean.cpp
+    [[nodiscard]] QAbstractButton* ReplaceWithChip(QAbstractButton* old);
+    [[nodiscard]] QToolButton* MakeEffectMenu(const QString& name, QWidget* content);
+    [[nodiscard]] QWidget* MakeLayerColorPage();
+    [[nodiscard]] QWidget* MakeBorderPage();
+    void SyncEffectMenus();
 };
 
 } // namespace Draw

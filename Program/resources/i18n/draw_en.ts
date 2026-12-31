@@ -3107,6 +3107,10 @@ Radial: in a circle, from where the drag starts.</translation>
         <translation>Lock Transparency</translation>
     </message>
     <message>
+        <source>Trava da Camada</source>
+        <translation>Layer Lock</translation>
+    </message>
+    <message>
         <source>Camada de Referência</source>
         <translation>Reference Layer</translation>
     </message>
@@ -3683,6 +3687,14 @@ Alt+click: view the mask only</translation>
         <translation>Visibility</translation>
     </message>
     <message>
+        <source>Destravar Camada</source>
+        <translation>Unlock Layer</translation>
+    </message>
+    <message>
+        <source>Travar Camada: nem pintar, nem mover</source>
+        <translation>Lock Layer: no painting, no moving</translation>
+    </message>
+    <message>
         <source>Expandir Grupo</source>
         <translation>Expand Group</translation>
     </message>
@@ -3817,6 +3829,10 @@ Alt+click: view the mask only</translation>
     <message>
         <source>Etiqueta de Cor...</source>
         <translation>Color Tag...</translation>
+    </message>
+    <message>
+        <source>Travar Camada</source>
+        <translation>Lock Layer</translation>
     </message>
     <message>
         <source>Copiar Camada	Ctrl+C</source>
@@ -8862,6 +8878,30 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Solta</source>
         <translation>Floating</translation>
+    </message>
+    <message>
+        <source>Opacidade</source>
+        <translation>Opacity</translation>
+    </message>
+    <message>
+        <source>Cor da camada</source>
+        <translation>Layer color</translation>
+    </message>
+    <message>
+        <source>Usar cor da camada</source>
+        <translation>Use layer color</translation>
+    </message>
+    <message>
+        <source>Linhas e tons escuros</source>
+        <translation>Lines and dark tones</translation>
+    </message>
+    <message>
+        <source>Fundo e tons claros</source>
+        <translation>Background and light tones</translation>
+    </message>
+    <message>
+        <source>Dureza</source>
+        <translation>Hardness</translation>
     </message>
 </context>
 <context>

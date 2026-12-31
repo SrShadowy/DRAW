@@ -19,10 +19,13 @@ class ColorPaletteWidget : public QWidget {
     Q_OBJECT
 
 public:
+    static constexpr int kDefaultSwatchPx = 20;
+
     explicit ColorPaletteWidget(UserSettingsStore& store, QWidget* parent = nullptr);
 
     // Recria as amostras a partir do settings.bin em memoria.
     void Refresh();
+    void SetSwatchSize(int side_px) { swatch_px_ = side_px; Refresh(); }
 
 signals:
     void colorPicked(Draw::Color32 color);
@@ -47,6 +50,7 @@ private:
 
     UserSettingsStore& store_;
     QScrollArea* scroll_ = nullptr;
+    int swatch_px_ = kDefaultSwatchPx;
     int columns_ = 1;
     bool refresh_queued_ = false;   // no máximo um Refresh por turno durante redimensionamento
     QGridLayout* recent_grid_ = nullptr;

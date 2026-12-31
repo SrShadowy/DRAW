@@ -46,6 +46,7 @@ target_sources(draw_ui PRIVATE
     theme/project/log_viewer_modal_theme.cpp
     theme/project/new_canvas_modal_theme.cpp
     theme/project/layer_panel_theme.cpp
+    theme/project/layer_panel_clean_theme.cpp
     theme/project/tool_panel_theme.cpp
     theme/project/workspace_widgets_theme.cpp
 )
@@ -118,6 +119,7 @@ target_sources(draw_ui PRIVATE
     color/scratchpad_widget.cpp
     color/color_palette_widget.cpp
     color/recent_color_tracker.cpp
+    color/recent_color_strip.cpp
     color/gradient_bar.cpp
     color/gradient_editor.cpp
 )
@@ -314,7 +316,9 @@ target_sources(draw_ui PRIVATE
 # layers/
 target_sources(draw_ui PRIVATE
     layers/layer_property_bar.cpp
+    layers/layer_property_bar_clean.cpp
     layers/layer_row_builder.cpp
+    layers/layer_row_buttons.cpp
     layers/layer_row_menu.cpp
     layers/layer_thumbnail_service.cpp
     layers/layer_action_handler.cpp

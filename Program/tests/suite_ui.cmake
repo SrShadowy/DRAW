@@ -188,6 +188,8 @@ draw_suite_test(test_suite_ui InterfaceZonesUi test_interface_zones_ui.cpp)
 draw_suite_test(test_suite_ui InterfaceBrushUi test_interface_brush_ui.cpp)
 # F67: a barra muda com a ferramenta: o que não serve some e entram as opções dela, iguais às do painel.
 draw_suite_test(test_suite_ui InterfaceToolBarUi test_interface_tool_bar_ui.cpp)
+# F67: Camadas e Cor limpas nas zonas: travas em botões, contorno em menu, cadeado e cores recentes sob a roda.
+draw_suite_test(test_suite_ui InterfaceCleanPanelsUi test_interface_clean_panels_ui.cpp)
 # F67: o alfinete que prende e solta gavetas e barras (gaveta, coluna fixa, borda, Tab) e o que fica salvo.
 draw_suite_test(test_suite_ui InterfacePinUi test_interface_pin_ui.cpp)
 # F67: o Criador de interface: montar arrastando, abas, Conferência, temas, testar, usar e arquivos.

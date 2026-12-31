@@ -98,6 +98,7 @@ std::vector<LayerRowState> LayerRowBuilder::CaptureRowStates(const LayerPanelWid
         state.is_visible = layer->IsVisible();
         state.is_collapsed = layer->IsCollapsed();
         state.is_clipping = layer->IsClippingGroup();
+        state.is_locked = layer->IsLocked();
         state.has_mask = layer->HasMask();
         state.mask_active = layer->IsMaskActive();
         state.paints_mask = layer->PaintsOnMask();
@@ -134,22 +135,7 @@ void LayerRowBuilder::BuildLeftButtonsColumn(
     left_box->setSpacing(1);
     left_box->setAlignment(Qt::AlignCenter);
 
-    auto* btn_vis = new QPushButton(row_w);
-    btn_vis->setFixedSize(list_m.layer_btn_w_px, list_m.layer_btn_h_px);
-    btn_vis->setIcon(UiIcons::Eye(layer->IsVisible(), 14));
-    btn_vis->setIconSize(QSize(14, 14));
-    btn_vis->setToolTip(UiText::tr("Visibilidade"));
-    btn_vis->setStyleSheet(ThemeProject::LayerPanelTheme::MiniIconButtonStyle(true));
-    btn_vis->setContextMenuPolicy(Qt::CustomContextMenu);
-
-    QObject::connect(btn_vis, &QPushButton::clicked, &panel, [&panel, &canvas, layer]() {
-        LayerBatchActions::ApplyVisibility(panel, canvas, panel.history_, layer, !layer->IsVisible());
-    });
-    QObject::connect(btn_vis, &QPushButton::customContextMenuRequested, &panel,
-                     [&panel, &canvas, layer, btn_vis](const QPoint& pt) {
-        LayerRowMenu::ShowColorTagMenu(panel, canvas, layer, btn_vis->mapToGlobal(pt));
-    });
-    left_box->addWidget(btn_vis);
+    left_box->addWidget(MakeEyeButton(panel, canvas, layer, row_w));
 
     auto* btn_pen = new QPushButton(row_w);
     btn_pen->setFixedSize(list_m.layer_btn_w_px, list_m.layer_btn_h_px);
@@ -284,6 +270,7 @@ QWidget* LayerRowBuilder::BuildRowWidget(
     auto* row_w = new LayerRowWidget();
     row_w->setObjectName("LayerRow");
     row_w->layer_idx = static_cast<int>(layer_idx);
+    row_w->clean = panel.IsClean();
     row_w->SetSelectionVisual(is_active, is_selected, layer->Type() == LayerType::Folder);
     row_w->has_multi_selection_fn = [&panel]() {
         return panel.SelectionState().Count() > 1;
@@ -336,9 +323,16 @@ QWidget* LayerRowBuilder::BuildRowWidget(
                          .arg(owner_color.name(), owner_nick.toHtmlEscaped());
     }
 
-    BuildLeftButtonsColumn(panel, canvas, layer, layer_idx, is_active, row_w, hl, row_w);
+    if (panel.IsClean()) {
+        BuildCleanEye(panel, canvas, layer, row_w, hl);
+    } else {
+        BuildLeftButtonsColumn(panel, canvas, layer, layer_idx, is_active, row_w, hl, row_w);
+    }
     BuildCenterPreviewColumn(panel, canvas, layer, row_w, hl, row_w);
     BuildTextInfoColumn(layer, row_w, hl, owner_html);
+    if (panel.IsClean()) {
+        BuildLockButton(panel, canvas, layer, row_w, hl);
+    }
     return row_w;
 }
 

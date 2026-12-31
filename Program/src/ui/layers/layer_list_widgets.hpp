@@ -32,6 +32,7 @@ public:
     std::function<void(int, Qt::KeyboardModifiers)> click_fn;
     std::function<void(int)> dbl_fn;
     std::function<bool()> has_multi_selection_fn;
+    bool clean = false;   // visual das interfaces por zonas: linha sem moldura
     QPushButton* pen_btn = nullptr;
     QLabel* thumb_label = nullptr;
     QPushButton* mask_btn = nullptr;   // F25: só em camada com máscara
@@ -42,7 +43,8 @@ public:
 
     void SetSelectionVisual(bool is_active, bool is_selected, bool is_folder) {
         is_selected_ = is_selected || is_active;
-        setStyleSheet(ThemeProject::LayerPanelTheme::RowStyle(is_active, is_selected, is_folder));
+        setStyleSheet(clean ? ThemeProject::LayerPanelTheme::CleanRowStyle(is_active, is_selected)
+                            : ThemeProject::LayerPanelTheme::RowStyle(is_active, is_selected, is_folder));
         if (pen_btn) {
             pen_btn->setIcon(is_active ? UiIcons::PenNib(14) : QIcon());
             pen_btn->setToolTip(is_active ? UiText::tr("Camada Ativa para Edição") : UiText::tr("Clique para Ativar Camada"));

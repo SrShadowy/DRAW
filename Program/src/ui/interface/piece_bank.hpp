@@ -17,6 +17,10 @@ class QTabWidget;
 class QWidget;
 class StartMain;
 
+namespace Draw {
+class ColorPaletteWidget;
+}
+
 namespace Draw::Zones {
 
 struct InterfaceSpec;
@@ -55,6 +59,7 @@ protected:
 private:
     void TakeFrameBars();
     void TakeDocks();
+    void UseCleanPanels();   // os visuais que a janela encaixada não liga
     [[nodiscard]] QWidget* MakeOwnPiece(const QString& id);
 
     StartMain& window_;
@@ -63,7 +68,7 @@ private:
     QMenuBar* menu_bar_ = nullptr;
     QTabWidget* color_tabs_ = nullptr;
     QWidget* navigator_ = nullptr;
-    QWidget* recent_colors_ = nullptr;
+    ColorPaletteWidget* recent_colors_ = nullptr;
     QString navigator_title_;
     QHash<QString, QWidget*> pieces_;
     QHash<QObject*, QString> dock_pieces_;

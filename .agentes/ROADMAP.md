@@ -49,6 +49,7 @@
 - [x] Novo Canvas com a folha desenhada; setas de volta nas listas e campos de número (temas DRAW)
 - [x] Alfinete para prender e soltar gavetas e barras; estabilizador também no Essencial e no Imersivo
 - [x] Barra que muda com a ferramenta: seleção, balde, formas, régua, liquify e Linework com as opções deles
+- [x] Camadas mais limpa (travas em botões, contorno em menu, cadeado na linha) e cores recentes embaixo da roda
 - [ ] Menu com aparência mais comercial
 - [x] Criador de interface dentro do DRAW (`DRAW --criador`, aberto pelas Preferências ou pelo botão Interface)
 

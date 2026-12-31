@@ -46,6 +46,25 @@ void LayerBatchActions::ApplyVisibility(LayerPanelWidget& panel, Canvas& canvas,
     }
 }
 
+void LayerBatchActions::ApplyLocked(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history,
+                                    Layer* clicked_layer, bool locked) {
+    bool changed = false;
+    for (Layer* l : ResolveTargetLayers(panel, canvas, clicked_layer)) {
+        if (l->IsLocked() == locked) {
+            continue;
+        }
+        if (history) {
+            history->RecordLocked(l->Id(), l->IsLocked(), locked);
+        }
+        l->SetLocked(locked);
+        changed = true;
+    }
+    if (changed) {
+        panel.RefreshList();
+        emit panel.layerMetadataChanged();
+    }
+}
+
 void LayerBatchActions::ApplyOpacity(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, int value) {
     Layer* active = canvas.ActiveLayer();
     if (!active) {

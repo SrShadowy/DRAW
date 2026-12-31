@@ -2,6 +2,7 @@
 
 #include <QWidget>
 #include <QHBoxLayout>
+#include <QPushButton>
 #include <QPixmap>
 #include <QListWidget>
 #include <QListWidgetItem>
@@ -28,6 +29,7 @@ struct LayerRowState {
     bool is_visible = false;
     bool is_collapsed = false;
     bool is_clipping = false;
+    bool is_locked = false;
     bool has_mask = false;          // F25: a linha mostra o botão da máscara
     bool mask_active = true;        // F25: desativada = X na miniatura
     bool paints_mask = false;       // F25: o pincel pinta na máscara desta camada
@@ -60,6 +62,14 @@ public:
     static void UpdateListThumbnails(QListWidget& list_layers, const Canvas& canvas);
 
 private:
+    // layer_row_buttons.cpp
+    [[nodiscard]] static QPushButton* MakeEyeButton(LayerPanelWidget& panel, Canvas& canvas, Layer* layer,
+                                                    QWidget* row_w);
+    // Visual limpo: só o olho, sem moldura (a camada ativa já se vê pelo fundo da linha)...
+    static void BuildCleanEye(LayerPanelWidget& panel, Canvas& canvas, Layer* layer, QWidget* row_w, QHBoxLayout* hl);
+    // ...e o cadeado no fim da linha, apagado enquanto está aberto.
+    static void BuildLockButton(LayerPanelWidget& panel, Canvas& canvas, Layer* layer, QWidget* row_w,
+                                QHBoxLayout* hl);
     static void BuildLeftButtonsColumn(
         LayerPanelWidget& panel,
         Canvas& canvas,

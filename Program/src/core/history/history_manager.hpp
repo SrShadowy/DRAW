@@ -207,6 +207,7 @@ public:
     void RecordVisibility(int layer_id, bool old_v, bool new_v);
     void RecordClipping(int layer_id, bool old_c, bool new_c);
     void RecordLockAlpha(int layer_id, bool old_l, bool new_l);
+    void RecordLocked(int layer_id, bool old_l, bool new_l);
     void RecordReference(int layer_id, bool old_r, bool new_r);
     void RecordRenameLayer(int layer_id, std::string old_name, std::string new_name);
     void RecordLayerColorEnabled(int layer_id, bool old_val, bool new_val);

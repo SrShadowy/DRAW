@@ -2,6 +2,7 @@
 #include "../theme/live_theme.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
 #include "../common/ui_text.hpp"
+#include <QApplication>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QColorDialog>
@@ -25,6 +26,13 @@ static QIcon CreateLayerColorIcon(QColor main_col, QColor sub_col) {
     p.setPen(QColor(30, 30, 30));
     p.drawRect(1, 1, 8, 8);
     return QIcon(pix);
+}
+
+// No visual limpo a amostra mora num menu, que ficaria aberto por cima da janela de escolher a cor.
+static void CloseOpenMenu() {
+    if (QWidget* menu = QApplication::activePopupWidget()) {
+        menu->close();
+    }
 }
 
 LayerPropertyBar::LayerPropertyBar(QWidget* parent)
@@ -82,9 +90,9 @@ void LayerPropertyBar::SetupUI() {
     connect(combo_blend_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &LayerPropertyBar::OnBlendIndexChanged);
     blend_row->addWidget(combo_blend_, 1);
 
-    auto* lbl_op = new QLabel(UiText::tr("Opac:"), this);
-    LiveTheme::Style(*lbl_op, []() { return ThemeProject::LayerPanelTheme::OpacityLabelStyle(); });
-    blend_row->addWidget(lbl_op);
+    label_opacity_name_ = new QLabel(UiText::tr("Opac:"), this);
+    LiveTheme::Style(*label_opacity_name_, []() { return ThemeProject::LayerPanelTheme::OpacityLabelStyle(); });
+    blend_row->addWidget(label_opacity_name_);
 
     slider_opacity_ = new QSlider(Qt::Horizontal, this);
     slider_opacity_->setRange(0, 100);
@@ -108,19 +116,19 @@ void LayerPropertyBar::SetupUI() {
     check_lock_alpha_ = new QCheckBox(UiText::tr("Travar Alfa"), this);
     check_lock_alpha_->setToolTip(UiText::tr("Bloqueia a transparência da camada"));
     LiveTheme::Style(*check_lock_alpha_, []() { return ThemeProject::LayerPanelTheme::LockAlphaCheckStyle(); });
-    connect(check_lock_alpha_, &QCheckBox::toggled, this, &LayerPropertyBar::OnLockAlphaBoxToggled);
+    connect(check_lock_alpha_, &QAbstractButton::toggled, this, &LayerPropertyBar::OnLockAlphaBoxToggled);
     lock_row->addWidget(check_lock_alpha_);
 
     check_clipping_ = new QCheckBox(UiText::tr("Corte"), this);
     check_clipping_->setToolTip(UiText::tr("Recorta à camada de baixo"));
     LiveTheme::Style(*check_clipping_, []() { return ThemeProject::LayerPanelTheme::ClippingCheckStyle(); });
-    connect(check_clipping_, &QCheckBox::toggled, this, &LayerPropertyBar::OnClippingBoxToggled);
+    connect(check_clipping_, &QAbstractButton::toggled, this, &LayerPropertyBar::OnClippingBoxToggled);
     lock_row->addWidget(check_clipping_);
 
     check_reference_ = new QCheckBox(UiText::tr("Referência"), this);
     check_reference_->setToolTip(UiText::tr("O balde pode detectar a área a pintar olhando só as camadas de referência"));
     LiveTheme::Style(*check_reference_, []() { return ThemeProject::LayerPanelTheme::ClippingCheckStyle(); });
-    connect(check_reference_, &QCheckBox::toggled, this, &LayerPropertyBar::OnReferenceBoxToggled);
+    connect(check_reference_, &QAbstractButton::toggled, this, &LayerPropertyBar::OnReferenceBoxToggled);
     lock_row->addWidget(check_reference_);
     lock_row->addStretch();
 
@@ -274,6 +282,7 @@ void LayerPropertyBar::SyncActiveLayer(const Layer* active) {
             QStringLiteral("background-color: rgb(%1,%2,%3);")
                 .arg(cur_border_color_.r).arg(cur_border_color_.g).arg(cur_border_color_.b));
     }
+    SyncEffectMenus();
 }
 
 void LayerPropertyBar::OnBlendIndexChanged(int index) {
@@ -299,10 +308,12 @@ void LayerPropertyBar::OnReferenceBoxToggled(bool checked) {
 
 void LayerPropertyBar::OnLayerColorToggled(bool checked) {
     UpdateColorSwatches();
+    SyncEffectMenus();
     emit layerColorToggled(checked);
 }
 
 void LayerPropertyBar::OnPickMainColor() {
+    CloseOpenMenu();
     QColor cur(cur_main_color_.r, cur_main_color_.g, cur_main_color_.b);
     QColor chosen = QColorDialog::getColor(cur, this, UiText::tr("Cor da Camada (Tons Escuros / Linhas)"));
     if (chosen.isValid()) {
@@ -313,6 +324,7 @@ void LayerPropertyBar::OnPickMainColor() {
 }
 
 void LayerPropertyBar::OnPickSubColor() {
+    CloseOpenMenu();
     QColor cur(cur_sub_color_.r, cur_sub_color_.g, cur_sub_color_.b);
     QColor chosen = QColorDialog::getColor(cur, this, UiText::tr("Sub Cor (Tons Claros / Fundo)"));
     if (chosen.isValid()) {
@@ -323,10 +335,12 @@ void LayerPropertyBar::OnPickSubColor() {
 }
 
 void LayerPropertyBar::OnBorderToggled(bool checked) {
+    SyncEffectMenus();
     emit borderToggled(checked);
 }
 
 void LayerPropertyBar::OnPickBorderColor() {
+    CloseOpenMenu();
     const QColor cur(cur_border_color_.r, cur_border_color_.g, cur_border_color_.b, cur_border_color_.a);
     const QColor chosen = QColorDialog::getColor(cur, this, UiText::tr("Cor do Contorno do Grupo"),
                                                  QColorDialog::ShowAlphaChannel);

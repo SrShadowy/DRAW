@@ -21,6 +21,13 @@ namespace Draw::ThemeProject::LayerPanelTheme {
                                bool is_folder,
                                const ThemeSpec& spec = Theme::Active());
 
+/// Visual limpo das interfaces por zonas (layer_panel_clean_theme.cpp): linha e lista sem moldura.
+[[nodiscard]] QString CleanRowStyle(bool is_active, bool is_selected, const ThemeSpec& spec = Theme::Active());
+[[nodiscard]] QString CleanListStyle(const ThemeSpec& spec = Theme::Active());
+
+/// Botão que fica marcado (travas da camada) ou que abre o menu de um efeito, no visual limpo.
+[[nodiscard]] QString ChipButtonStyle(const ThemeSpec& spec = Theme::Active());
+
 /// Estilo da etiqueta lateral de cor de uma camada.
 [[nodiscard]] QString ColorTagStyle(const QString& color_hex,
                                     const ThemeSpec& spec = Theme::Active());

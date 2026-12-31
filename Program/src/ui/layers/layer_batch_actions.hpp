@@ -13,6 +13,9 @@ class LayerBatchActions {
 public:
     static void ApplyVisibility(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history,
                                 Layer* clicked_layer, bool new_visible);
+    // Camada travada não aceita tinta, mover nem transformar.
+    static void ApplyLocked(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history,
+                            Layer* clicked_layer, bool locked);
     static void ApplyOpacity(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, int value);
     // A escolha do seletor de modo: um BlendMode ou LayerPropertyBar::kPassThroughFolder.
     static void ApplyBlendChoice(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, int choice);

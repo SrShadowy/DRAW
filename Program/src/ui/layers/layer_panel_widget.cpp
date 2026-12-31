@@ -18,6 +18,14 @@
 
 namespace Draw {
 
+namespace {
+
+constexpr int kRowHintWidthPx = 200;   // só pista: a linha ocupa a largura da lista
+constexpr int kRowHeightPx = 40;
+constexpr int kCleanRowHeightPx = 46;
+
+} // namespace
+
 LayerPanelWidget::LayerPanelWidget(std::shared_ptr<Canvas> canvas, QWidget* parent)
     : QWidget(parent), canvas_(canvas) {
     SetupUI();
@@ -53,9 +61,9 @@ void LayerPanelWidget::SetupHeaderAndList(QVBoxLayout* main_layout) {
     auto* head_l = new QHBoxLayout();
     head_l->setSpacing(panel_m.panel_spacing_px);
 
-    auto* lbl_title = new QLabel(UiText::tr("Camadas"), this);
-    LiveTheme::Style(*lbl_title, []() { return ThemeProject::LayerPanelTheme::PanelTitleStyle(); });
-    head_l->addWidget(lbl_title);
+    title_ = new QLabel(UiText::tr("Camadas"), this);
+    LiveTheme::Style(*title_, []() { return ThemeProject::LayerPanelTheme::PanelTitleStyle(); });
+    head_l->addWidget(title_);
 
     search_edit_ = new QLineEdit(this);
     search_edit_->setPlaceholderText(UiText::tr("Buscar camadas..."));
@@ -91,10 +99,18 @@ void LayerPanelWidget::SetupHeaderAndList(QVBoxLayout* main_layout) {
     main_layout->addWidget(list_layers_, 1);
 }
 
+void LayerPanelWidget::UseCleanLook() {
+    clean_ = true;
+    title_->hide();   // a zona já escreve o nome do painel
+    property_bar_->UseCleanLook();
+    LiveTheme::Style(*list_layers_, []() { return ThemeProject::LayerPanelTheme::CleanListStyle(); });
+    RefreshList();
+}
+
 void LayerPanelWidget::AppendLayerItem(const LayerRowState& state, int& selected_row) {
     auto* item = new QListWidgetItem();
     item->setData(Qt::UserRole, static_cast<int>(state.index));
-    item->setSizeHint(QSize(200, 40));
+    item->setSizeHint(QSize(kRowHintWidthPx, clean_ ? kCleanRowHeightPx : kRowHeightPx));
     list_layers_->addItem(item);
 
     if (state.is_active) {
