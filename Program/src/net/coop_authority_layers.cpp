@@ -4,6 +4,7 @@
 #include "coop_authority.hpp"
 
 #include "../core/canvas/canvas_grid_ops.hpp"
+#include "../core/layers/layer_tree.hpp"
 #include "../core/tiles/sparse_grid.hpp"
 #include "../render/layer_merge.hpp"
 #include "../core/base/ui_text_mark.hpp"
@@ -58,6 +59,10 @@ std::optional<CommitResult> CoopAuthority::MergeDown(uint16_t peer, uint32_t cli
     }
     if (!CanEdit(peer, upper->Id()) || !CanEdit(peer, lower->Id())) {
         rejection = RejectedReason::NotAllowed;   // precisa poder editar as duas (§6c)
+        return std::nullopt;
+    }
+    if (IsLayerLocked(canvas_, *upper) || IsLayerLocked(canvas_, *lower)) {
+        rejection = RejectedReason::Invalid;   // o painel já recusa; aqui é quem pediu antes de saber da trava
         return std::nullopt;
     }
     // Tiles que mudam na de baixo = onde a de cima tem conteudo, e onde a máscara da de baixo escondia

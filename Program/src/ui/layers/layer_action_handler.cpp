@@ -2,15 +2,14 @@
 #include "layer_panel_widget.hpp"
 #include "../../render/layer_merge.hpp"
 #include "../../core/base/ui_text_mark.hpp"
+#include "../../core/layers/layer_tree.hpp"
 #include "../common/ui_text.hpp"
 
 namespace Draw {
 
-namespace {
-
-// Por que Canvas::MergeLayerDown recusaria a camada `index` (as mesmas condições de lá).
-QString MergeDownRefusal(const Canvas& canvas, size_t index) {
-    if (index == 0) {
+QString LayerActionHandler::MergeDownRefusal(const Canvas& canvas) {
+    const size_t index = canvas.ActiveLayerIndex();
+    if (index == 0 || index >= canvas.LayerCount()) {
         return UiText::tr("Não há camada abaixo para mesclar.");
     }
     if (canvas.GetLayer(index)->Type() == LayerType::Folder) {
@@ -19,10 +18,15 @@ QString MergeDownRefusal(const Canvas& canvas, size_t index) {
     if (canvas.GetLayer(index - 1)->Type() == LayerType::Folder) {
         return UiText::tr("Não dá para mesclar: o item de baixo é uma pasta.");
     }
-    return UiText::tr("Não dá para mesclar: a camada de baixo é Linework e guarda só os traços.");
+    if (canvas.GetLayer(index - 1)->IsLinework()) {
+        return UiText::tr("Não dá para mesclar: a camada de baixo é Linework e guarda só os traços.");
+    }
+    // Por último: destravar só adianta se o resto deixa mesclar.
+    if (IsLayerLocked(canvas, *canvas.GetLayer(index)) || IsLayerLocked(canvas, *canvas.GetLayer(index - 1))) {
+        return UiText::tr("Não dá para mesclar: uma das duas camadas, ou uma pasta em volta delas, está travada.");
+    }
+    return {};
 }
-
-} // namespace
 
 void LayerActionHandler::NewLayer(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history, LayerType type) {
     Layer* active = canvas.ActiveLayer();
@@ -75,11 +79,7 @@ void LayerActionHandler::AddFolder(LayerPanelWidget& panel, Canvas& canvas, Hist
 
 void LayerActionHandler::MergeDown(LayerPanelWidget& panel, Canvas& canvas, HistoryManager* history) {
     const size_t idx = canvas.ActiveLayerIndex();
-    if (idx >= canvas.LayerCount()) {
-        return;
-    }
-    if (idx == 0) {
-        emit panel.actionRefused(MergeDownRefusal(canvas, idx));
+    if (idx == 0 || idx >= canvas.LayerCount()) {
         return;
     }
 
@@ -93,8 +93,6 @@ void LayerActionHandler::MergeDown(LayerPanelWidget& panel, Canvas& canvas, Hist
         panel.SelectionState().SelectSingle(new_active ? new_active->Id() : 0);
         panel.RefreshList();
         emit panel.layerChanged();
-    } else {
-        emit panel.actionRefused(MergeDownRefusal(canvas, idx));
     }
 }
 

@@ -7285,6 +7285,10 @@ Save as .psd anyway?</translation>
         <translation>Cannot merge: the layer below is a Linework layer, which only stores strokes.</translation>
     </message>
     <message>
+        <source>Não dá para mesclar: uma das duas camadas, ou uma pasta em volta delas, está travada.</source>
+        <translation>Can&apos;t merge: one of the two layers, or a folder around them, is locked.</translation>
+    </message>
+    <message>
         <source>Grupo </source>
         <translation>Group </translation>
     </message>

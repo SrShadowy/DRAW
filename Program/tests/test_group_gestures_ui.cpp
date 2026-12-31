@@ -403,7 +403,7 @@ void TestMergeMenuActions() {
 
 // Mesclar que não pode ser feito diz por quê, e o documento fica como estava.
 void TestRefusedMergeSaysWhy() {
-    std::cout << "[8] mesclagem recusada avisa o motivo (pasta, Linework, sem camada abaixo)..." << std::endl;
+    std::cout << "[8] mesclagem recusada avisa o motivo (pasta, Linework, trava, sem camada abaixo)..." << std::endl;
     StartMain window;
     window.show();
     QApplication::processEvents();
@@ -445,9 +445,25 @@ void TestRefusedMergeSaysWhy() {
     assert(reasons.size() == 6);                                    // cada caso com o seu texto
 
     add(LayerType::Raster);
+    Layer& upper = *canvas->GetLayer(5);
+    Layer& lower = *canvas->GetLayer(4);
+    Layer& folder = *canvas->GetLayer(1);
+    lower.SetLocked(true);
+    refuse_at(5);                                                   // a de baixo travada
+    lower.SetLocked(false);
+    upper.SetLocked(true);
+    refuse_at(5);                                                   // a de cima travada
+    upper.SetLocked(false);
+    lower.SetParentFolderId(folder.Id());
+    folder.SetLocked(true);
+    refuse_at(5);                                                   // só a pasta em volta travada
+    folder.SetLocked(false);
+    lower.SetParentFolderId(0);
+    reasons.removeDuplicates();
+    assert(reasons.size() == 7);
     canvas->SetActiveLayerIndex(5);
     panel.OnMergeDownClicked();
-    assert(reasons.size() == 6 && canvas->LayerCount() == 5);       // a que pode, mescla sem aviso
+    assert(reasons.size() == 7 && canvas->LayerCount() == 5);       // a que pode, mescla sem aviso
 }
 
 } // namespace

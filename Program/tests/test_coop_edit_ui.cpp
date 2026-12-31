@@ -186,6 +186,8 @@ static void TestLayerPanelHooks() {
     panel.resize(300, 400);
     panel.show();
     QApplication::processEvents();
+    canvas->AddLayer("De cima");   // com uma embaixo, para ter o que mesclar
+    panel.RefreshList();
     const size_t layers_before = canvas->LayerCount();
     const int base_id = canvas->ActiveLayer()->Id();
 
@@ -221,6 +223,11 @@ static void TestLayerPanelHooks() {
     assert(canvas->LayerCount() == layers_before);   // quem cria e o Host, nao o painel
 
     // C3a: mesclar e duplicar mexem em pixels — pedido ao Host, nada muda aqui ate a resposta.
+    // O que não pode ser mesclado nem vira pedido: o painel já diz o motivo.
+    canvas->ActiveLayer()->SetLocked(true);
+    panel.OnMergeDownClicked();
+    assert(merged == -1);
+    canvas->ActiveLayer()->SetLocked(false);
     panel.OnMergeDownClicked();
     assert(merged == base_id && canvas->LayerCount() == layers_before);
     assert(panel.CoopRequestsDuplicate(canvas->ActiveLayer()));

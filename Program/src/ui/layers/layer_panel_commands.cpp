@@ -125,6 +125,10 @@ void LayerPanelWidget::OnAddFolderClicked() {
 }
 
 void LayerPanelWidget::OnMergeDownClicked() {
+    if (const QString refusal = canvas_ ? LayerActionHandler::MergeDownRefusal(*canvas_) : QString(); !refusal.isEmpty()) {
+        emit actionRefused(refusal);
+        return;
+    }
     if (CoopRequestsMergeDown()) return;
     if (canvas_) {
         LayerActionHandler::MergeDown(*this, *canvas_, history_);

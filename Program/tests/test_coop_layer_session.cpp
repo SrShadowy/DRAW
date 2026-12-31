@@ -210,6 +210,14 @@ int main(int argc, char* argv[]) {
         c.FindLayerById(ana1)->SetOpacity(0.5f);
     }));
     assert(WaitUntil([&]() { return doc->FindLayerById(copy)->IsClippingGroup() && Same(host, {&ana, &bia}); }));
+    // Travada, o Host não mescla nem a pedido da dona.
+    const int ana_rejections = ana.rejections;
+    assert(GuestEdits(*ana.client, [&](Canvas& c) { c.FindLayerById(ana1)->SetLocked(true); }));
+    assert(WaitUntil([&]() { return doc->FindLayerById(ana1)->IsLocked() && Same(host, {&ana, &bia}); }));
+    ana.client->RequestMergeDown(copy);
+    assert(WaitUntil([&]() { return ana.rejections > ana_rejections; }) && IdOf(*doc, "Ana 1 (cópia)") == copy);
+    assert(GuestEdits(*ana.client, [&](Canvas& c) { c.FindLayerById(ana1)->SetLocked(false); }));
+    assert(WaitUntil([&]() { return !doc->FindLayerById(ana1)->IsLocked() && Same(host, {&ana, &bia}); }));
     ana.client->RequestMergeDown(copy);
     assert(WaitUntil([&]() { return IdOf(*doc, "Ana 1 (cópia)") < 0 && Same(host, {&ana, &bia}); }));
     const Layer* merged = ana.Doc().FindLayerById(ana1);
