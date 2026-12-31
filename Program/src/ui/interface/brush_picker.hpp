@@ -1,7 +1,7 @@
 #pragma once
 
 // A janelinha de trocar de pincel: busca, tag e os pincéis da ferramenta em uso mostrados pelo traço.
-// A estrela de cada um põe ou tira dos favoritos.
+// A estrela de cada um põe ou tira dos favoritos. Embaixo, os ajustes do pincel em uso.
 
 #include "../brush/brush_cell_widget.hpp"
 #include <QFrame>
@@ -65,6 +65,7 @@ signals:
 private:
     void MakeFilters(QLayout& layout);
     void MakeGrid(QLayout& layout);
+    void MakeButtons(QLayout& layout);
     void Fill();
     void AddCard(const BrushCellWidget::Content& content);
     void DrawNextSample();

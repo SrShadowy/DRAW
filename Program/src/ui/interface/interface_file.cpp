@@ -1,6 +1,7 @@
 #include "interface_file.hpp"
 
 #include "../common/ui_text.hpp"
+#include "interface_upgrade.hpp"
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -17,8 +18,6 @@ namespace {
 
 constexpr char kFormat[] = "draw-interface";
 constexpr int kVersion = 1;
-// Sobe quando uma interface de fábrica ganha peças que as cópias dela também devem ganhar.
-constexpr int kRevision = 2;
 constexpr qint64 kMaxFileBytes = 1024 * 1024;
 constexpr int kMaxPiecesPerZone = 40;
 constexpr int kMinFloatingPx = 120;
@@ -179,36 +178,6 @@ void ReadArrangement(const QJsonObject& root, QSet<QString>& used, InterfaceSpec
     }
 }
 
-// Barras de fábrica que ganharam peças. A cópia que ainda tem a antiga, sem nenhuma mudança, ganha a
-// nova; quem já arrumou a sua fica com ela.
-struct ReplacedBar {
-    int revision;   // a partir de qual a antiga só existe se a pessoa a montou assim
-    ZoneId zone;
-    const char* factory;
-    QStringList pieces;
-};
-
-const std::vector<ReplacedBar>& ReplacedBars() {
-    static const std::vector<ReplacedBar> bars{
-        {1, ZoneId::Top1, "estudio", {"menub", "abas", "esp1", "tam", "opa", "esp2", "interface", "desf", "imers"}},
-        {2, ZoneId::Top1, "estudio", {"menub", "abas", "pinc", "tam", "opa", "suav", "interface", "desf", "imers"}},
-        {2, ZoneId::Top2, "essencial", {"desf", "tam", "opa"}},
-        {2, ZoneId::Top1, "imersivo",
-         {"menub", "abas", "esp1", "pinceis", "tam", "opa", "cor", "esp2", "desf", "interface"}},
-    };
-    return bars;
-}
-
-void AdoptNewBars(InterfaceSpec& spec, int revision) {
-    for (const ReplacedBar& bar : ReplacedBars()) {
-        ZoneSpec& zone = spec.At(bar.zone);
-        if (revision < bar.revision && zone.pieces == bar.pieces) {
-            zone.pieces = FindFactory(QString::fromLatin1(bar.factory))->At(bar.zone).pieces;
-            return;
-        }
-    }
-}
-
 } // namespace
 
 QByteArray ToJson(const InterfaceSpec& spec) {
@@ -236,7 +205,7 @@ QByteArray ToJson(const InterfaceSpec& spec) {
     const QJsonObject root{
         {"formato", QLatin1String(kFormat)},
         {"versao", kVersion},
-        {"revisao", kRevision},
+        {"revisao", kInterfaceRevision},
         {"nome", spec.name},
         {"feita_de", spec.based_on},
         {"nomes_nas_ferramentas", spec.tool_names},
@@ -282,9 +251,7 @@ std::optional<InterfaceSpec> FromJson(const QByteArray& bytes, QString* error) {
                                          spec.zones[index], used);
     }
     ReadArrangement(root, used, spec);
-    if (root["revisao"].toInt() < kRevision) {
-        AdoptNewBars(spec, root["revisao"].toInt());
-    }
+    AdoptNewZones(spec, root["revisao"].toInt());
     const QJsonObject theme = root["tema"].toObject();
     spec.theme.preset = theme["base"].toString(QStringLiteral("grafite"));
     spec.theme.accent = theme["destaque"].toString();

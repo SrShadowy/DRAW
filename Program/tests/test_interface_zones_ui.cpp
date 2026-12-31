@@ -253,6 +253,7 @@ void TestNarrowToolsGrow(StartMain& window, LiveShell& shell) {
     spec.At(ZoneId::Left1).size = kMinColumnPx;
     spec.Place("pinceis", ZoneId::Left2);   // a paleta na largura mínima dela
     spec.At(ZoneId::Left2).size = kNarrowColumnPx;
+    spec.At(ZoneId::Left2).mode = ZoneMode::Fixed;
     shell.SetSpec(spec);
     const ZoneFrame& tools = shell.Frame(ZoneId::Left1);
     for (const QSize& size : {QSize(1366, 500), QSize(1920, 1040), QSize(1366, 500), QSize(1920, 1040)}) {

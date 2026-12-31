@@ -2,6 +2,7 @@
 #include "../src/ui/brush/brush_sample.hpp"
 #include "../src/ui/common/app_appearance.hpp"
 #include "../src/ui/document/doc_tab_bar.hpp"
+#include "../src/ui/interface/brush_adjust.hpp"
 #include "../src/ui/interface/brush_chip.hpp"
 #include "../src/ui/interface/brush_picker.hpp"
 #include "../src/ui/interface/brush_strip.hpp"
@@ -18,9 +19,11 @@
 #include <QImage>
 #include <QLineEdit>
 #include <QMouseEvent>
+#include <QSlider>
 #include <QTemporaryDir>
 #include <QToolButton>
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <iostream>
 
@@ -231,6 +234,36 @@ void TestAdvanced(const LiveShell& shell, const Bar& bar) {
     Check(WaitUntil([&shell]() { return shell.IsOpen(ZoneId::Left2); }), "a gaveta com o Básico abre");
 }
 
+void TestAdjust(const Bar& bar) {
+    std::cout << "[8] Ajustes do pincel dentro da janelinha" << std::endl;
+    BrushPicker* picker = bar.Open();
+    auto* adjust = picker ? picker->findChild<BrushAdjust*>() : nullptr;
+    const QList<QSlider*> sliders = adjust ? adjust->findChildren<QSlider*>() : QList<QSlider*>();
+    Check(sliders.size() == 2, "tamanho mínimo e dureza");
+    if (sliders.size() == 2) {
+        const double hardness = bar.panel.CurrentParams().hardness;
+        sliders[1]->setValue(hardness > 0.5 ? 20 : 80);
+        Check(std::abs(bar.panel.CurrentParams().hardness - (hardness > 0.5 ? 0.2 : 0.8)) < 0.001, "o deslizante muda o pincel de verdade");
+        Check(picker->isVisible(), "e a janelinha continua aberta");
+        sliders[1]->setValue(static_cast<int>(std::lround(hardness * 100)));
+    }
+    if (picker) {
+        Check(picker->findChild<QToolButton*>("brushPickerEditor") == nullptr || !bar.panel.ActivePresetId().empty(),
+              "editor só para pincel que tem editor");
+        Check(picker->height() <= 640, QString("cabe numa tela baixa (%1 px)").arg(picker->height()));
+        picker->close();
+        QApplication::processEvents();
+    }
+    bar.panel.SelectTool(ToolId::Hand);
+    picker = bar.Open();
+    Check(picker && !picker->findChild<BrushAdjust*>(), "ferramenta sem traço não mostra ajustes");
+    if (picker) {
+        picker->close();
+    }
+    bar.panel.SelectTool(ToolId::Brush);
+    QApplication::processEvents();
+}
+
 // 1: há tinta clara no lugar do traço; 0: há tinta escura.
 int InkOf(QWidget& chip) {
     const QImage shot = chip.grab().toImage();
@@ -287,6 +320,7 @@ int main(int argc, char** argv) {
         TestFavorites(bar);
         TestManyDocuments(window, bar);
         TestOtherTools(bar);
+        TestAdjust(bar);
         TestSamples(bar);
         TestAdvanced(*shell, bar);
         TestThemes(window, bar);

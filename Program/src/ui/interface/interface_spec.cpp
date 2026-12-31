@@ -89,10 +89,12 @@ InterfaceSpec Studio() {
 
 InterfaceSpec Essential() {
     InterfaceSpec s = Blank("essencial", "Essencial", QStringLiteral("escuro"));
-    s.At(ZoneId::Top1) = Zone(ZoneMode::Fixed, 44, {"menu", "esp1", "abas", "esp2", "interface", "imers"});
-    s.At(ZoneId::Top2) = Zone(ZoneMode::Fixed, 52, {"desf", "tam", "opa", "suav"});
+    s.At(ZoneId::Top1) = Zone(ZoneMode::Fixed, 44, {"menu", "esp1", "abas", "esp2", "interface", "desf", "imers"});
+    s.At(ZoneId::Top2) = Zone(ZoneMode::Fixed, 52, {"atual", "tam", "opa", "suav"});
     s.At(ZoneId::Left1) = Zone(ZoneMode::Fixed, 82, {"tools"});
-    s.At(ZoneId::Right2) = Zone(ZoneMode::Fixed, 80, {"pinceis", "basico", "mais", "hist", "rasc", "naveg"});
+    // O pincel e tudo dele do mesmo lado: em cima para trocar, na gaveta para ajustar a fundo.
+    s.At(ZoneId::Left2) = Zone(ZoneMode::Drawer, 300, {"pinceis", "basico", "mais"});
+    s.At(ZoneId::Right2) = Zone(ZoneMode::Fixed, 80, {"hist", "rasc", "naveg"});
     s.At(ZoneId::Right1) = Zone(ZoneMode::Fixed, 320, {"cor", "camadas"});
     s.At(ZoneId::Float) = Zone(ZoneMode::Floating, 44, {"vista"});
     return s;

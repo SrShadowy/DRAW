@@ -8138,10 +8138,6 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Switch or adjust</translation>
     </message>
     <message>
-        <source>Ajustes avançados</source>
-        <translation>Advanced settings</translation>
-    </message>
-    <message>
         <source>Abre os ajustes do pincel em uso</source>
         <translation>Opens the settings of the current brush</translation>
     </message>
@@ -8152,6 +8148,14 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Nenhum pincel com esse nome.</source>
         <translation>No brush with that name.</translation>
+    </message>
+    <message>
+        <source>Editor de pincel</source>
+        <translation>Brush editor</translation>
+    </message>
+    <message>
+        <source>Abre o pincel em uso no editor</source>
+        <translation>Opens the current brush in the editor</translation>
     </message>
     <message>
         <source>Todos os favoritos</source>
@@ -8176,6 +8180,30 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Prender: a coluna fica sempre aberta</source>
         <translation>Pin: the column always stays open</translation>
+    </message>
+    <message>
+        <source>Tamanho mínimo (%)</source>
+        <translation>Minimum size (%)</translation>
+    </message>
+    <message>
+        <source>afina bem</source>
+        <translation>very thin</translation>
+    </message>
+    <message>
+        <source>sempre igual</source>
+        <translation>always the same</translation>
+    </message>
+    <message>
+        <source>Dureza da borda (%)</source>
+        <translation>Edge hardness (%)</translation>
+    </message>
+    <message>
+        <source>macia</source>
+        <translation>soft</translation>
+    </message>
+    <message>
+        <source>nítida</source>
+        <translation>crisp</translation>
     </message>
 </context>
 <context>

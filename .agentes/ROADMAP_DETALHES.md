@@ -986,6 +986,12 @@ solta usa toda a altura e se puxa por cima e por baixo (`altura` da zona). **Alf
 o Tab tem o seu, separado (`pinned_in_immersive`). Coluna fixa com painéis também pode ser solta. As setas de listas e campos de
 número (`BuildArrowRules`) valem em todo tema menos no Soft Graphite, que fica como sempre foi.
 
+**Essencial com o pincel em cima** (2026-12-31). `atual` abre a segunda barra; Desfazer foi para a de cima.
+Pincéis, Básico e Mais ajustes saíram da coluna da direita para uma gaveta à esquerda, ao lado das
+ferramentas: tudo do pincel fica de um lado só. A janelinha ganhou a amostra grande, tamanho mínimo e dureza
+(`interface/brush_adjust`, os mesmos deslizantes do Básico, repetidos) e o Editor de pincel. As cópias antigas
+são atualizadas em `interface/interface_upgrade`, e só nas zonas que a pessoa não arrumou.
+
 **Boas-vindas** (`Program/src/ui/welcome/`). Abre antes de a janela existir, para ela já nascer no idioma, no
 tema e na interface escolhidos; por isso a chamada fica no `main.cpp`. Aparece quando não há `settings.bin` nem
 `workspaces.bin`; terminar ou pular grava o idioma, e é isso que faz não voltar. Quem abre pela primeira vez

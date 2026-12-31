@@ -9,6 +9,8 @@
 #include "event_wait.hpp"
 #include <QApplication>
 #include <QDir>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTemporaryDir>
 #include <QToolButton>
 #include <functional>
@@ -147,17 +149,51 @@ void TestTab(LiveShell& shell) {
     shell.ToggleImmersive();
 }
 
+// Como o Essencial de fábrica era antes de o pincel ir para a barra.
+InterfaceSpec OldEssential() {
+    InterfaceSpec old = *FindFactory("essencial");
+    old.At(ZoneId::Top1).pieces = QStringList{"menu", "esp1", "abas", "esp2", "interface", "imers"};
+    old.At(ZoneId::Top2).pieces = QStringList{"desf", "tam", "opa", "suav"};
+    old.At(ZoneId::Left2) = FindFactory("classico")->At(ZoneId::Top3);
+    old.At(ZoneId::Left2).on = false;
+    old.At(ZoneId::Left2).pieces.clear();
+    old.At(ZoneId::Right2).pieces = QStringList{"pinceis", "basico", "mais", "hist", "rasc", "naveg"};
+    return old;
+}
+
+QByteArray WithRevision(const InterfaceSpec& spec, int revision) {
+    QJsonObject root = QJsonDocument::fromJson(ToJson(spec)).object();
+    root["revisao"] = revision;
+    return QJsonDocument(root).toJson();
+}
+
 void TestStabilizerInAll() {
     std::cout << "[5] Estabilizador nas barras, também em cópia antiga" << std::endl;
     for (const auto& [key, zone] : {std::pair("estudio", ZoneId::Top1), {"essencial", ZoneId::Top2}, {"imersivo", ZoneId::Top1}}) {
         Check(FindFactory(key)->At(zone).pieces.contains("suav"), QString("%1 tem").arg(key));
     }
-    InterfaceSpec old = *FindFactory("essencial");
+    InterfaceSpec old = OldEssential();
     old.At(ZoneId::Top2).pieces = QStringList{"desf", "tam", "opa"};
-    const QByteArray now = ToJson(old);
-    Check(FromJson(now)->At(ZoneId::Top2).pieces.size() == 3, "quem o tirou não o ganha de volta");
-    const QByteArray before = QByteArray(now).replace("\"revisao\": 2", "\"revisao\": 1");
-    Check(before != now && FromJson(before)->At(ZoneId::Top2).pieces.contains("suav"), "cópia de antes ganha");
+    Check(FromJson(ToJson(old))->At(ZoneId::Top2).pieces.size() == 3, "quem o tirou não o ganha de volta");
+    Check(FromJson(WithRevision(old, 1))->At(ZoneId::Top2).pieces.contains("suav"), "cópia de antes ganha");
+}
+
+void TestOldEssentialCopy() {
+    std::cout << "[6] Cópia antiga do Essencial: o pincel vai para cima e os ajustes para o lado dele" << std::endl;
+    const InterfaceSpec& factory = *FindFactory("essencial");
+    const InterfaceSpec fresh = *FromJson(WithRevision(OldEssential(), 2));
+    for (const ZoneId id : {ZoneId::Top1, ZoneId::Top2, ZoneId::Left2, ZoneId::Right2}) {
+        Check(fresh.At(id).pieces == factory.At(id).pieces, ZoneName(id) + ": como a de fábrica");
+    }
+    Check(fresh.At(ZoneId::Left2).on && fresh.At(ZoneId::Left2).mode == ZoneMode::Drawer, "a gaveta nova vem ligada");
+    InterfaceSpec mine = OldEssential();
+    mine.At(ZoneId::Right2).pieces = QStringList{"pinceis", "hist"};
+    const InterfaceSpec kept = *FromJson(WithRevision(mine, 2));
+    Check(kept.At(ZoneId::Right2).pieces.size() == 2 && !kept.At(ZoneId::Left2).on, "coluna arrumada pela pessoa não muda");
+    InterfaceSpec doubled = OldEssential();
+    doubled.At(ZoneId::Float).pieces.append("atual");
+    const InterfaceSpec single = *FromJson(WithRevision(doubled, 2));
+    Check(!single.At(ZoneId::Top2).pieces.contains("atual"), "peça que já está em outro lugar não se repete");
 }
 
 } // namespace
@@ -171,6 +207,7 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     InstallAppAppearance();
     TestStabilizerInAll();
+    TestOldEssentialCopy();
     StartMain window;
     LiveShell* shell = InstallInterface(window, "estudio");
     window.resize(1600, 900);

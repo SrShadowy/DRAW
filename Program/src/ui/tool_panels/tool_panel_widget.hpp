@@ -71,6 +71,10 @@ public:
     [[nodiscard]] QLineEdit* SizeValue() const noexcept { return label_size_val_; }
     [[nodiscard]] QSlider* DensitySlider() const noexcept { return slider_density_; }
     [[nodiscard]] QLineEdit* DensityValue() const noexcept { return label_density_val_; }
+    [[nodiscard]] QSlider* MinSizeSlider() const noexcept { return slider_min_size_; }
+    [[nodiscard]] QLineEdit* MinSizeValue() const noexcept { return label_min_size_val_; }
+    [[nodiscard]] QSlider* HardnessSlider() const noexcept { return slider_hardness_; }
+    [[nodiscard]] QLineEdit* HardnessValue() const noexcept { return label_hardness_val_; }
     [[nodiscard]] QComboBox* StabilizerCombo() const noexcept { return combo_stabilizer_; }
     [[nodiscard]] BrushPaletteWidget& BrushPalette() const noexcept { return *brush_palette_; }
     // Com que ajustes este pincel viria se fosse escolhido agora. Nada: a ferramenta não deixa traço.

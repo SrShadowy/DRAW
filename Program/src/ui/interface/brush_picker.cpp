@@ -7,6 +7,7 @@
 #include "../theme/theme.hpp"
 #include "../tool_panels/tool_panel_widget.hpp"
 #include "../tool_panels/tool_strip_widget.hpp"
+#include "brush_adjust.hpp"
 #include "small_pieces.hpp"
 #include <QComboBox>
 #include <QGridLayout>
@@ -39,7 +40,7 @@ constexpr double kStarInnerShare = 0.42;
 constexpr int kGapPx = 6;
 constexpr int kPaddingPx = 10;
 constexpr int kSpacingPx = 6;
-constexpr int kListHeightPx = 330;
+constexpr int kListHeightPx = 212;   // três linhas e a ponta da quarta: dá para ver que rola
 constexpr int kScrollBarRoomPx = 14;
 constexpr int kTagWidthPx = 124;
 
@@ -49,9 +50,11 @@ QString PickerStyle() {
         "#brushPicker { background: %1; border: 1px solid %2; }"
         "#brushPickerList, #brushPickerGrid { background: transparent; border: none; }"
         "QToolButton[zoneButton=\"true\"] { background: %3; color: %4; border: none; border-radius: %6px; padding: 7px; }"
-        "QToolButton[zoneButton=\"true\"]:hover { background: %5; }")
+        "QToolButton[zoneButton=\"true\"]:hover { background: %5; }"
+        "#brushAdjustSample { background: %3; border-radius: %6px; }"
+        "#brushAdjustHint { color: %7; }")
         .arg(c.surface.window, c.border.standard, c.surface.control, c.text.primary, c.surface.control_hover,
-             QString::number(kCardRadiusPx));
+             QString::number(kCardRadiusPx), c.text.secondary);
 }
 
 QPolygonF StarShape(const QRectF& box) {
@@ -147,14 +150,10 @@ BrushPicker::BrushPicker(ToolPanelWidget& panel, QWidget* parent) : QFrame(paren
     column->setSpacing(kPaddingPx);
     MakeFilters(*column);
     MakeGrid(*column);
-    QToolButton* more = MakeBarButton(UiText::tr("Ajustes avançados"), UiText::tr("Abre os ajustes do pincel em uso"), this);
-    more->setObjectName(QStringLiteral("brushPickerAdvanced"));
-    more->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    column->addWidget(more);
-    connect(more, &QToolButton::clicked, this, [this]() {
-        emit advancedRequested();
-        close();
-    });
+    if (panel.StrokeParamsOf(panel.BrushPalette().ActiveBrush())) {
+        column->addWidget(new BrushAdjust(panel, this));   // a Mão e outras não têm traço para ajustar
+    }
+    MakeButtons(*column);
     sampler_.setInterval(0);
     connect(&sampler_, &QTimer::timeout, this, &BrushPicker::DrawNextSample);
     Fill();
@@ -209,6 +208,33 @@ void BrushPicker::MakeGrid(QLayout& layout) {
     column->addStretch(1);
     list->setWidget(grid_host_);
     layout.addWidget(list);
+}
+
+void BrushPicker::MakeButtons(QLayout& layout) {
+    auto* row = new QHBoxLayout();
+    row->setSpacing(kSpacingPx);
+    const auto add = [this, row](const QString& text, const QString& hint, const QString& name) {
+        QToolButton* button = MakeBarButton(text, hint, this);
+        button->setObjectName(name);
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        row->addWidget(button);
+        return button;
+    };
+    QToolButton* more = add(UiText::tr("Mais ajustes"), UiText::tr("Abre os ajustes do pincel em uso"), QStringLiteral("brushPickerAdvanced"));
+    connect(more, &QToolButton::clicked, this, [this]() {
+        emit advancedRequested();
+        close();
+    });
+    const std::string preset = panel_.ActivePresetId();
+    if (!preset.empty()) {   // as ferramentas fixas não têm editor
+        QToolButton* editor = add(UiText::tr("Editor de pincel"), UiText::tr("Abre o pincel em uso no editor"), QStringLiteral("brushPickerEditor"));
+        connect(editor, &QToolButton::clicked, this, [this, preset]() {
+            // Depois de fechar: o editor segura a janela até a pessoa terminar.
+            QTimer::singleShot(0, &panel_, [panel = &panel_, preset]() { panel->BrushPalette().EditPresetById(preset); });
+            close();
+        });
+    }
+    static_cast<QVBoxLayout&>(layout).addLayout(row);
 }
 
 void BrushPicker::Fill() {
