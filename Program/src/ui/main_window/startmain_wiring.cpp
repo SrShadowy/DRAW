@@ -7,6 +7,7 @@
 #include "menu_builder.hpp"
 #include "../preferences/preferences_dialog.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
+#include "../interface/layout_picker.hpp"
 #include "../color/color_palette_widget.hpp"
 #include "../color/recent_color_tracker.hpp"
 #include "../brush/brush_selection_source.hpp"
@@ -245,9 +246,14 @@ void StartMain::ConnectViewportAndMenuSignals() {
 
     // F9b: seletor de Layout na QuickBar. A lista e sempre relida do WorkspaceProfileStore.
     connect(quick_bar_widget_, &Draw::QuickBarWidget::profileSelected, this, [this](int index) {
-        ApplyWorkspaceProfile(static_cast<uint32_t>(index));
+        if (!Draw::Zones::PickLayout(*this, index)) {
+            ApplyWorkspaceProfile(static_cast<uint32_t>(index));
+        }
     });
     connect(quick_bar_widget_, &Draw::QuickBarWidget::saveProfileRequested, this, [this]() {
+        if (Draw::Zones::AskAndSaveLayout(*this)) {
+            return;
+        }
         bool ok = false;
         const QString name = QInputDialog::getText(
             this, Draw::UiText::tr("Salvar layout como"), Draw::UiText::tr("Nome do perfil:"), QLineEdit::Normal, QString(), &ok);
@@ -263,7 +269,7 @@ void StartMain::ConnectViewportAndMenuSignals() {
         Draw::WorkspaceProfilesUi::RefreshProfileSelector(*this);
     });
     connect(quick_bar_widget_, &Draw::QuickBarWidget::manageProfilesRequested, this, [this]() {
-        Draw::PreferencesDialog::Show(*this);
+        Draw::PreferencesDialog::Show(*this, Draw::PreferencesDialog::Opening::Layouts);
     });
 
     connect(canvas_widget_, &Draw::CanvasWidget::historyChanged, layer_panel_widget_, &Draw::LayerPanelWidget::OnHistoryChanged);

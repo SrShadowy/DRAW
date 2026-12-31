@@ -180,7 +180,25 @@ void PreferencesDialog::SetupPages() {
     }
 }
 
+// Os perfis guardam só os painéis encaixados; mexer neles aqui abriria painéis no meio do desenho.
+void PreferencesDialog::ExplainLayoutsInZones() {
+    const std::initializer_list<QWidget*> only_docked{ui->activeProfileLabel, ui->profiles, ui->btnSaveAs, ui->btnRename,
+                                                      ui->btnDelete, ui->btnDefault, ui->profileNote, ui->visibilityGroup};
+    for (QWidget* widget : only_docked) {
+        widget->hide();
+    }
+    auto* note = new QLabel(tr("Na interface em uso, cada layout guardado é uma interface: escolha na aba Interface, ou escolha e "
+                               "guarde na lista Layout da barra rápida."), ui->layoutsPage);
+    note->setObjectName(QStringLiteral("zonesLayoutNote"));
+    note->setWordWrap(true);
+    ui->layoutsLayout->insertWidget(0, note);
+}
+
 void PreferencesDialog::SetupLayouts() {
+    if (Zones::InstalledShell(window_)) {
+        ExplainLayoutsInZones();
+        return;
+    }
     const auto& profiles = window_.ProfileStore().Profiles();
     for (const auto& profile : profiles) {
         ui->profiles->addItem(QString::fromStdString(profile.name));

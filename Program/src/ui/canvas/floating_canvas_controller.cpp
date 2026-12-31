@@ -82,6 +82,9 @@ void FloatingCanvasController::SetTabHidden(StartMain& window, int index, bool h
     if (current >= 0 && window.doc_tabs_->currentIndex() != current) {
         window.doc_tabs_->setCurrentIndex(current);
     }
+    if (!hidden) {
+        window.doc_tabs_->updateGeometry();   // o Qt não avisa: medida sem abas, a barra ficaria com altura zero
+    }
 }
 
 FloatingCanvasHost* FloatingCanvasController::EnsureHost(StartMain& window, int index) {

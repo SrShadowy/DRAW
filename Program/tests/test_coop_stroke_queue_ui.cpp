@@ -22,6 +22,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSpinBox>
+#include <QPointer>
 #include <QTcpServer>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -31,6 +32,7 @@
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <optional>
 
 // Entrega um evento de mouse como o sistema entrega (QEvent::spontaneous). O QtGui a exporta.
 Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, const QPointF& global,
@@ -231,6 +233,30 @@ void HoldLine(Desk& desk) {
     desk.System(QEvent::MouseButtonRelease, at, Qt::NoButton);
 }
 
+// Segura as fatias da forma enquanto existe: o que chega da sala cai no meio dela em qualquer máquina.
+class ShapeHeld {
+public:
+    explicit ShapeHeld(const Desk& desk) {
+        for (QObject* child : desk.View().children()) {
+            if (dynamic_cast<CanvasAutoShapeRedraw*>(child)) {
+                pump_ = child->findChild<QTimer*>();
+            }
+        }
+        Check(pump_ && pump_->isActive(), "a forma está sendo pintada");
+        pump_->stop();
+    }
+    ~ShapeHeld() {
+        if (pump_) {
+            pump_->start();
+        }
+    }
+    ShapeHeld(const ShapeHeld&) = delete;
+    ShapeHeld& operator=(const ShapeHeld&) = delete;
+
+private:
+    QPointer<QTimer> pump_;   // some se a forma acabar antes
+};
+
 // A maior espera do laço de eventos enquanto existe.
 class Freeze {
 public:
@@ -406,9 +432,12 @@ void TestShapeTogether(const char* who) {
                          [&, bia = room.bia->client.LocalPeerId()](quint16 author, quint32) {
                              crossed_midway = crossed_midway || (author == bia && room.desk.DrawingShape());
                          });
-        room.bia->Cross(kSheetW * 0.5);
+        {
+            const ShapeHeld held(room.desk);
+            room.bia->Cross(kSheetW * 0.5);
+            Wait([&]() { return crossed_midway; }, "o risco da Bia chega no meio da forma");
+        }
         Wait([&]() { return room.desk.Idle(); }, "a forma termina");
-        Check(crossed_midway, "o risco da Bia chega no meio da forma");
         room.WaitSame("e todos terminam iguais");
     }
     Check(shape[0] == shape[1], "em fatias sai a mesma forma");
@@ -429,9 +458,7 @@ void TestShapeInterrupted(Interruption what, const char* name) {
     Wait([&]() { return room.desk.DrawingShape(); }, "a forma é pintada em fatias");
     const uint64_t before = Hash(room.desk.Doc());
     const size_t layers = room.doc->LayerCount();
-    bool removed_midway = false;   // sem a camada, o que falta da forma acaba num instante
-    QObject::connect(&room.Session(), &CoopSession::layersChanged, &room.desk.window,
-                     [&]() { removed_midway = removed_midway || room.desk.DrawingShape(); });
+    std::optional<ShapeHeld> held(std::in_place, room.desk);
     switch (what) {
         case Interruption::SheetReplaced:
             Check(room.host.ResizeDocument(kSheetW + 256, kSheetH, CanvasAnchor::TopLeft, 300.0), "a folha cresce");
@@ -442,17 +469,19 @@ void TestShapeInterrupted(Interruption what, const char* name) {
             Check(IsOk(room.doc->RemoveLayer(0)), "a camada sai");
             room.host.PublishLocalLayerEdits();
             Wait([&]() { return room.desk.Doc().LayerCount() == layers - 1; }, "a janela perde a camada");
-            Check(removed_midway, "no meio da forma");
+            Check(room.desk.DrawingShape(), "no meio da forma");
             break;
         case Interruption::RoomEnds:
             room.host.Leave();
             Wait([&]() { return !room.desk.View().CoopInSession(); }, "a janela percebe o fim da sala");
             Check(room.desk.DrawingShape(), "no meio da forma");
+            held.reset();
             Wait([&]() { return room.desk.Idle(); }, "a forma termina sem a sala");
             Check(Hash(room.desk.Doc()) != before, "e fica na folha");
             DrawTest::PumpEventsFor(3 * kModalPollMs);   // o aviso de sala encerrada
             return;
     }
+    held.reset();
     room.WaitSame("todos com o mesmo desenho");
     const uint64_t settled = Hash(room.desk.Doc());
     DrawTest::PumpEventsFor(100);

@@ -176,8 +176,10 @@ void TestSwitchWithWindowOpen() {
             Shot(window, key);
         }
         Pick(window, QStringLiteral("Painéis (atual)"), true);
-        Check(ChosenInterface().isEmpty(), "painéis: vale na próxima abertura");
-        Check(InstalledShell(window) != nullptr, "e a janela de agora não se desmonta");
+        Check(ChosenInterface().isEmpty() && !InstalledShell(window), "painéis: voltam na hora");
+        Check(!window.findChild<QDockWidget*>("DockScratchpad")->isVisible(), "o painel fechado volta fechado");
+        Check(window.findChild<QDockWidget*>("DockLayer")->width() == layer_width, "e a largura é a de antes");
+        CheckDraws(window, "de volta aos painéis");
         CloseDiscarding(window);
     }
     StartMain window;

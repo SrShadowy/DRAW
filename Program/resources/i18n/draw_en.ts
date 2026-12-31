@@ -1696,6 +1696,10 @@
         <translation>Key Not Assigned</translation>
     </message>
     <message>
+        <source>Na interface em uso, cada layout guardado é uma interface: escolha na aba Interface, ou escolha e guarde na lista Layout da barra rápida.</source>
+        <translation>In the current interface, each saved layout is an interface: choose one in the Interface tab, or choose and save from the Layout list in the quick bar.</translation>
+    </message>
+    <message>
         <source>Salvar layout como</source>
         <translation>Save Layout As</translation>
     </message>
@@ -8496,8 +8500,8 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Without the menu there would be no way back here. Add the menu to it in the Interface Creator.</translation>
     </message>
     <message>
-        <source>Os painéis voltam quando você abrir o DRAW de novo, do jeito que estavam.</source>
-        <translation>The panels come back the next time you open DRAW, just as they were.</translation>
+        <source>Ao confirmar com OK, os painéis voltam do jeito que estavam.</source>
+        <translation>When you confirm with OK, the panels come back just as they were.</translation>
     </message>
     <message>
         <source>Vale ao confirmar com OK. O seu tema fica guardado.</source>

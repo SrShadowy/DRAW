@@ -26,12 +26,20 @@ inline constexpr char kDockPanelsRequest[] = "paineis";
 // O pedido da interface montada agora; vazio com os painéis encaixados.
 [[nodiscard]] QString InstalledRequest(const StartMain& window);
 
-// Monta, ou troca se a janela já está por zonas; também com ela aberta. Vazio ou inválido: devolve
-// nullptr e a janela fica exatamente como estava.
+// Monta, ou troca se a janela já está por zonas; também com ela aberta. Vazio: volta aos painéis
+// encaixados, se já não está neles, e devolve nullptr. Inválido: nullptr e a janela fica como estava.
 LiveShell* InstallInterface(StartMain& window, const QString& requested);
 
 // A saída de quem se perdeu numa interface: monta a Clássico de fábrica. Falso, sem fazer nada, com
 // os painéis encaixados e na janela de amostra do Criador (ele tem a volta dele).
 bool ReturnToClassic(StartMain& window);
+
+// As de baixo só servem com a janela por zonas; devolvem falso, sem mudar nada, quando não dá.
+// Troca e lembra a escolha para a próxima abertura.
+bool UseInterface(StartMain& window, const QString& request);
+// Guarda o arranjo de agora com um nome novo, que passa a ser o em uso. O anterior fica como estava.
+bool SaveArrangementAs(StartMain& window, const QString& name, QString* error);
+// Volta à de fábrica de onde a atual saiu; a cópia do usuário continua salva.
+bool ArrangeAsFactory(StartMain& window);
 
 } // namespace Draw::Zones

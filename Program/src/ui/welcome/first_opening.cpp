@@ -56,13 +56,6 @@ QString SaveThemeAndInterface(WelcomeDialog& dialog, const QString& interface) {
     return QStringList{theme_error, interface_error}.join(QLatin1Char('\n')).trimmed();
 }
 
-QString NeedsReopening(bool language, bool panels) {
-    if (language) {
-        return UiText::tr("O idioma muda quando você abrir o DRAW de novo.");
-    }
-    return panels ? UiText::tr("Os painéis voltam quando você abrir o DRAW de novo, do jeito que estavam.") : QString();
-}
-
 } // namespace
 
 bool IsFirstOpening(const QString& data_folder) {
@@ -107,10 +100,9 @@ void ShowAgain(StartMain& window) {
     if (!problem.isEmpty()) {
         QMessageBox::warning(&window, UiText::tr("Nem tudo foi salvo"), problem);
     }
-    const bool panels_later = choices.interface.isEmpty() && Zones::InstalledShell(window) != nullptr;
-    const QString later = NeedsReopening(choices.language != language, panels_later);
-    if (!later.isEmpty()) {
-        QMessageBox::information(&window, UiText::tr("Boas-vindas"), later);
+    if (choices.language != language) {
+        QMessageBox::information(&window, UiText::tr("Boas-vindas"),
+                                 UiText::tr("O idioma muda quando você abrir o DRAW de novo."));
     }
     if (choices.interface != interface) {
         // Na volta do laço de eventos: o menu que abriu esta tela muda de lugar com a troca.

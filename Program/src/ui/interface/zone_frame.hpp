@@ -52,6 +52,8 @@ public:
     // Comprimento que as peças pedem (largura da barra solta, altura da coluna solta).
     [[nodiscard]] int WantedLength() const;
     [[nodiscard]] int FavoritesLength() const;   // fora do WantedLength: eles só ficam com a sobra
+    // O comprimento da barra solta no espaço que há: sem lugar, os botões que têm ícone largam o nome.
+    [[nodiscard]] int LooseLength(int room);
     [[nodiscard]] bool Stretches() const;
     // Algum painel aberto dentro dela (e não só o botão dele).
     [[nodiscard]] bool HoldsPanels() const;

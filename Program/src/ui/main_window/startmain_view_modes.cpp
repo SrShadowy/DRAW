@@ -2,6 +2,7 @@
 // referência (F29) e modo imersivo do TAB (F10).
 
 #include "startmain.h"
+#include "../interface/interface_startup.hpp"
 #include "../dialogs/reference_window.h"
 #include "../layers/layer_mask_actions.hpp"
 #include "../layers/layer_panel_widget.hpp"
@@ -200,7 +201,38 @@ void StartMain::HandDockLayoutOver(std::function<void()> on_toggle_immersive) {
     on_toggle_immersive_ = std::move(on_toggle_immersive);
 }
 
+void StartMain::TakeDockLayoutBack() {
+    if (!kept_dock_layout_) {
+        return;
+    }
+    const KeptDockLayout kept = *std::exchange(kept_dock_layout_, std::nullopt);
+    on_toggle_immersive_ = nullptr;
+    const bool previous_guard = is_restoring_layout_;
+    is_restoring_layout_ = true;
+    const bool room_open = !dock_room_->isHidden();   // a sala acompanha a conexão, não o arranjo
+    // Primeiro o de fábrica: põe todos na janela, também um painel que o arranjo guardado não conheça.
+    ArrangeDocksAsFactory();
+    // As barras à vista e tudo medido antes: as alturas guardadas valem para esta área, e não para a maior.
+    Draw::WindowLayoutBuilder::ApplyVisibility(*this, kept.visible_components);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+    layout()->activate();
+    const std::vector<uint8_t>& state = kept.layout.qt_window_state;
+    if (!state.empty()) {
+        restoreState(QByteArray(reinterpret_cast<const char*>(state.data()), static_cast<qsizetype>(state.size())));
+    }
+    dock_room_->setVisible(room_open);
+    if (kept.layout.color_tab_index < color_tabs_->count()) {
+        color_tabs_->setCurrentIndex(kept.layout.color_tab_index);
+    }
+    Draw::WindowLayoutBuilder::ApplyVisibility(*this, kept.visible_components);
+    is_restoring_layout_ = previous_guard;
+    layout_store_.ScheduleSave();
+}
+
 void StartMain::ArrangeDocksAsFactory() {
+    if (Draw::Zones::ArrangeAsFactory(*this)) {
+        return;
+    }
     if (factory_dock_state_.isEmpty() || kept_dock_layout_) {
         return;
     }

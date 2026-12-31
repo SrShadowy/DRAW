@@ -1,5 +1,6 @@
 #include "workspace_profiles_ui.hpp"
 #include "../canvas/floating_canvas_host.hpp"
+#include "../interface/layout_picker.hpp"
 #include "../tool_panels/quick_bar_widget.hpp"
 #include "window_layout_builder.hpp"
 #include "../main_window/startmain.h"
@@ -62,6 +63,9 @@ void WorkspaceProfilesUi::PersistActiveProfile(StartMain& window) {
 }
 
 void WorkspaceProfilesUi::RefreshProfileSelector(StartMain& window) {
+    if (Zones::RefreshLayoutPicker(window)) {
+        return;
+    }
     auto* quick = window.GetQuickBarWidget();
     if (!quick) {
         return;

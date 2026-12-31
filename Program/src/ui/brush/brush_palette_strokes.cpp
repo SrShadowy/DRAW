@@ -6,6 +6,7 @@
 #include "brush_palette_widget.hpp"
 #include "brush_sample.hpp"
 #include <algorithm>
+#include <utility>
 
 namespace Draw {
 
@@ -27,10 +28,11 @@ void BrushPaletteWidget::UseStrokeLook(StrokeParamsSource params_of) {
     grid_layout_->setSpacing(kGridGapPx);
     stroke_wait_.setSingleShot(true);
     stroke_wait_.setInterval(kStrokeWaitMs);
-    connect(&stroke_wait_, &QTimer::timeout, this, &BrushPaletteWidget::StartDrawingStrokes);
+    stroke_look_ = new QObject(this);
+    connect(&stroke_wait_, &QTimer::timeout, stroke_look_, [this]() { StartDrawingStrokes(); });
     stroke_drawer_.setInterval(0);
-    connect(&stroke_drawer_, &QTimer::timeout, this, &BrushPaletteWidget::DrawNextStroke);
-    LiveTheme::OnChange(*this, [this]() {   // a tinta é a cor do texto
+    connect(&stroke_drawer_, &QTimer::timeout, stroke_look_, [this]() { DrawNextStroke(); });
+    LiveTheme::OnChange(*stroke_look_, [this]() {   // a tinta é a cor do texto
         for (BrushCellWidget* cell : cells_) {
             cell->AskStroke();
         }
@@ -38,6 +40,19 @@ void BrushPaletteWidget::UseStrokeLook(StrokeParamsSource params_of) {
     for (BrushCellWidget* cell : cells_) {
         MakeCellShowStroke(*cell);
     }
+    UpdatePreview();
+}
+
+void BrushPaletteWidget::LeaveStrokeLook() {
+    delete std::exchange(stroke_look_, nullptr);
+    stroke_wait_.stop();
+    stroke_drawer_.stop();
+    stroke_params_of_ = nullptr;
+    StyleIconGrid();
+    // Células novas: as de traço têm outra altura e guardam a imagem.
+    qDeleteAll(cells_);
+    cells_.clear();
+    RebuildGridCells();
     UpdatePreview();
 }
 
@@ -63,12 +78,16 @@ void BrushPaletteWidget::AskActiveStroke() {
     }
 }
 
-void BrushPaletteWidget::StartDrawingStrokes() {
+void BrushPaletteWidget::DropHiddenStrokes() {
     for (BrushCellWidget* cell : cells_) {
         if (cell->ShowsStroke() && cell->visibleRegion().isEmpty()) {
             cell->DropStroke();
         }
     }
+}
+
+void BrushPaletteWidget::StartDrawingStrokes() {
+    DropHiddenStrokes();
     stroke_drawer_.start();
 }
 
@@ -78,6 +97,7 @@ void BrushPaletteWidget::DrawNextStroke() {
     });
     if (next == cells_.end()) {
         stroke_drawer_.stop();
+        DropHiddenStrokes();   // a lista pode ter rolado enquanto os últimos eram desenhados
         return;
     }
     const std::optional<BrushParams> params = stroke_params_of_((*next)->Shown());

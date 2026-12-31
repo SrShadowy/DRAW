@@ -3,6 +3,7 @@
 #include "../../core/base/logger.hpp"
 #include "../common/ui_text.hpp"
 #include "../interface/interface_startup.hpp"
+#include "../interface/layout_picker.hpp"
 #include "../main_window/startmain.h"
 #include <QCoreApplication>
 #include <QProcess>
@@ -100,6 +101,9 @@ void CreatorHost::Obey(const QByteArray& line) {
     const QByteArray verb = line.left(cut);
     const QString what = cut < 0 ? QString() : QString::fromUtf8(line.mid(cut + 1));
     const bool in_use = !what.isEmpty() && Zones::InstalledRequest(window_) == what;
+    if (verb == kSaved) {
+        Zones::RefreshLayoutPicker(window_);
+    }
     if (verb != kUsed && !(verb == kSaved && in_use)) {
         return;   // salvar uma que não está em uso não muda nada aqui
     }

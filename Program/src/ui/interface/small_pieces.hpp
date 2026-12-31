@@ -21,6 +21,9 @@ class ToolPanelWidget;
 
 namespace Draw::Zones {
 
+// O nome do objeto de quem se entende só pelo ícone quando falta lugar na barra.
+inline constexpr char kNamedButton[] = "zoneNamedButton";
+
 [[nodiscard]] QToolButton* MakeBarButton(const QString& text, const QString& hint, QWidget* parent);
 [[nodiscard]] QWidget* MakeMenuButton(QMenuBar& menu_bar, QWidget* parent);
 [[nodiscard]] QWidget* MakeUndoRedo(CanvasWidget& canvas, QWidget* parent);

@@ -56,17 +56,15 @@ void BrushPaletteWidget::SetupUI() {
     scroll_area_->setFixedHeight(panel_m.brush_grid_height_px);
     scroll_area_->setWidgetResizable(true);
     scroll_area_->setFrameShape(QFrame::NoFrame);
-    LiveTheme::Style(*scroll_area_, []() { return ThemeProject::ToolPanelTheme::BrushGridScrollStyle(); });
 
     grid_container_ = new QWidget(scroll_area_);
-    LiveTheme::Style(*grid_container_, []() { return ThemeProject::ToolPanelTheme::BrushGridContainerStyle(); });
     grid_layout_ = new QGridLayout(grid_container_);
     grid_layout_->setContentsMargins(
         panel_m.brush_grid_margin_px,
         panel_m.brush_grid_margin_px,
         panel_m.brush_grid_margin_px,
         panel_m.brush_grid_margin_px);
-    grid_layout_->setSpacing(panel_m.brush_grid_spacing_px);
+    StyleIconGrid();
     // Lista mais alta que as linhas (painel esticado): as linhas ficam no topo, sem espaçar.
     grid_layout_->setAlignment(Qt::AlignTop);
 
@@ -77,6 +75,12 @@ void BrushPaletteWidget::SetupUI() {
     SetupPreview(main_layout);
 
     BuildToolGrid();
+}
+
+void BrushPaletteWidget::StyleIconGrid() {
+    LiveTheme::Style(*scroll_area_, []() { return ThemeProject::ToolPanelTheme::BrushGridScrollStyle(); });
+    LiveTheme::Style(*grid_container_, []() { return ThemeProject::ToolPanelTheme::BrushGridContainerStyle(); });
+    grid_layout_->setSpacing(Theme::Active().metrics.panel.brush_grid_spacing_px);
 }
 
 void BrushPaletteWidget::SetGridStretch(bool stretch) {

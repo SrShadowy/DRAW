@@ -29,9 +29,11 @@ class LiveShell : public QWidget {
     Q_OBJECT
 
 public:
-    // Toma o centro da janela. Não tem volta com a janela aberta: o arranjo por painéis encaixados
-    // reaparece quando o DRAW abre sem interface pedida.
+    // Toma o centro da janela. Em live_shell_install.cpp, como a volta.
     static LiveShell* Install(StartMain& window);
+    // Devolve a janela aos painéis encaixados, no arranjo em que estavam. Depois disto a casca não serve
+    // mais. Quem chama espera a volta do laço de eventos: o que foi clicado pode ser uma das peças.
+    void Uninstall();
     ~LiveShell() override;
 
     void SetSpec(const InterfaceSpec& spec);
@@ -94,6 +96,7 @@ private:
     [[nodiscard]] ZoneMode ModeOf(ZoneId id) const;
     [[nodiscard]] PinState PinOf(ZoneId id) const;
     void TogglePin(ZoneId id);
+    [[nodiscard]] bool CanvasIsAway() const;
     [[nodiscard]] bool Hides(ZoneId id) const;
     [[nodiscard]] bool TakesSpace(ZoneId id) const;
     void Rebuild();

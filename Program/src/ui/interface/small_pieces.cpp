@@ -143,6 +143,7 @@ QWidget* MakeViewControls(CanvasWidget& canvas, const std::vector<ViewSwitch>& s
     QObject::connect(AddIconButton(layout, QStringLiteral("girar-dir"), UiText::tr("Girar para a direita")),
                      &QToolButton::clicked, &canvas, &CanvasWidget::RotateCW);
     auto* flip = new PieceButton(QStringLiteral("virar"), UiText::tr("Espelho"), UiText::tr("Espelhar a vista"), host);
+    flip->setObjectName(QString::fromLatin1(kNamedButton));
     layout->addWidget(flip);
     QObject::connect(flip, &QToolButton::clicked, &canvas, &CanvasWidget::ToggleFlip);
     flip->setCheckable(true);

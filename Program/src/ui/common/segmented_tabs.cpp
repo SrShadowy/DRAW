@@ -4,6 +4,7 @@
 #include "../theme/theme.hpp"
 #include <QTabBar>
 #include <QTabWidget>
+#include <utility>
 
 namespace Draw {
 
@@ -40,6 +41,12 @@ void UseSegmentedTabs(QTabWidget& tabs) {
     bar->setDrawBase(false);      // depois: o modo documento mexe nestes dois
     bar->setExpanding(true);
     LiveTheme::Style(tabs, SegmentedStyle);
+}
+
+void LeaveSegmentedTabs(QTabWidget& tabs, std::function<QString()> own_style) {
+    tabs.setDocumentMode(false);
+    tabs.tabBar()->setAttribute(Qt::WA_StyledBackground, false);
+    LiveTheme::Style(tabs, std::move(own_style));
 }
 
 } // namespace Draw

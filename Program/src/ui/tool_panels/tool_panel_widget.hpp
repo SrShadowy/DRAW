@@ -82,6 +82,7 @@ public:
 
     // Interfaces por zonas (tool_panel_clean.cpp): pincéis pelo traço e tamanhos prontos no Básico.
     void UseCleanLook();
+    void LeaveCleanLook();   // volta a ser o da janela encaixada
     void AddStabilizerPhrase();
 
     void SetBrushStateStore(BrushStateStore* store);

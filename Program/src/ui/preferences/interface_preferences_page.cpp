@@ -119,8 +119,8 @@ void InterfacePreferencesPage::ShowDetails() {
     const QListWidgetItem* item = ui_->interfaces->currentItem();
     ui_->details->setText(item ? item->data(kDetailsRole).toString() : QString());
     ui_->useColors->setEnabled(!Selected().isEmpty());   // os painéis de sempre não têm cores próprias
-    const bool needs_restart = zones_on_ && Selected().isEmpty();
-    ui_->when->setText(needs_restart ? UiText::tr("Os painéis voltam quando você abrir o DRAW de novo, do jeito que estavam.")
+    const bool panels_return = zones_on_ && Selected().isEmpty();
+    ui_->when->setText(panels_return ? UiText::tr("Ao confirmar com OK, os painéis voltam do jeito que estavam.")
                                      : UsesColors() ? UiText::tr("Vale ao confirmar com OK. O seu tema fica guardado.")
                                      : UiText::tr("Vale ao confirmar com OK. As cores continuam as do seu tema."));
 }

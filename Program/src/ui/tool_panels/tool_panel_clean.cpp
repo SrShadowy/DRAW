@@ -25,6 +25,16 @@ void ToolPanelWidget::UseCleanLook() {
     Page(ToolPanelPart::Stabilizer)->findChild<QWidget*>(QStringLiteral("sizePresets"))->hide();
 }
 
+void ToolPanelWidget::LeaveCleanLook() {
+    brush_palette_->LeaveStrokeLook();
+    auto* sizes = brush_basic_box_->findChild<BrushSizeStrip*>();
+    std::erase_if(tool_panel_rows_, [sizes](const auto& row) { return row.second == sizes; });
+    delete sizes;
+    const ToolPanelPage* stabilizer = Page(ToolPanelPart::Stabilizer);
+    delete stabilizer->findChild<QLabel*>(QStringLiteral("stabilizerPhrase"));
+    stabilizer->findChild<QWidget*>(QStringLiteral("sizePresets"))->show();
+}
+
 // Embaixo da lista de níveis.
 void ToolPanelWidget::AddStabilizerPhrase() {
     auto* phrase = new QLabel(this);

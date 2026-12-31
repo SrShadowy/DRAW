@@ -37,12 +37,15 @@ public:
     ~PreferencesDialog() override;
 
     // Abre modalmente e aplica o que o usuário confirmar. Devolve true se houve "OK".
-    static bool Show(StartMain& window);
+    // Layouts: já na aba que cuida deles, a das interfaces quando a janela está por zonas.
+    enum class Opening { Default, Layouts };
+    static bool Show(StartMain& window, Opening opening = Opening::Default);
 
 private:
     void SetupGeneral();
     void SetupPages();
     void SetupLayouts();
+    void ExplainLayoutsInZones();
     void SetupFooter();
     void LoadVisibility(int index);
     void LoadAutoShape();   // F26

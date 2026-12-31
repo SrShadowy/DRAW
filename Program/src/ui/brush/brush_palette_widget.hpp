@@ -118,6 +118,7 @@ public:
     // diz com que ajustes ele viria se fosse escolhido; nada = a ferramenta não deixa traço.
     using StrokeParamsSource = std::function<std::optional<BrushParams>(const BrushCellWidget::Content&)>;
     void UseStrokeLook(StrokeParamsSource params_of);
+    void LeaveStrokeLook();   // de volta à grade de ícones
 
 signals:
     void previewShownChanged(bool shown);
@@ -189,11 +190,14 @@ private:
     bool preview_available_ = false;
 
     StrokeParamsSource stroke_params_of_;   // vazio: a grade de sempre, com ícones
+    QObject* stroke_look_ = nullptr;        // dono das ligações do visual de traço: vão embora com ele
     QTimer stroke_wait_;                    // junta os pedidos (deslizante, rolagem, largura)
     QTimer stroke_drawer_;                  // um traço por volta do laço: a gaveta abre na hora
+    void StyleIconGrid();
     void MakeCellShowStroke(BrushCellWidget& cell);
     void AskActiveStroke();
     void StartDrawingStrokes();
+    void DropHiddenStrokes();
     void DrawNextStroke();
 
     void SetupPreview(QVBoxLayout* layout);         // brush_palette_preview.cpp

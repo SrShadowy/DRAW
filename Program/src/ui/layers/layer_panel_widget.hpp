@@ -41,6 +41,7 @@ public:
     void OnRowsReordered(int from_idx, const LayerDrop& drop);
     // Visual das interfaces por zonas: linhas mais altas e sem moldura, cadeado à vista, menos caixas.
     void UseCleanLook();
+    void LeaveCleanLook();
     [[nodiscard]] bool IsClean() const noexcept { return clean_; }
     [[nodiscard]] QListWidget* GetListLayers() noexcept { return list_layers_; }
 
@@ -138,6 +139,7 @@ private:
     bool thumbnails_refresh_pending_ = false;
 
     void SetupUI();
+    void MakePropertyBar();
     void SetupHeaderAndList(QVBoxLayout* main_layout);
     void SetupActionToolbar(QVBoxLayout* main_layout);
     void AppendLayerItem(const LayerRowState& state, int& selected_row);

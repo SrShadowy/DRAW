@@ -94,10 +94,13 @@ void PreferencesDialog::CommitInterface() {
     QTimer::singleShot(0, &window_, [&window = window_, request]() { Zones::InstallInterface(window, request); });
 }
 
-bool PreferencesDialog::Show(StartMain& window) {
+bool PreferencesDialog::Show(StartMain& window, Opening opening) {
     bool accepted = false;
     {
         PreferencesDialog dlg(window, &window);   // filho da janela: abre centrado e na frente dela
+        if (opening == Opening::Layouts) {
+            dlg.ui->tabs->setCurrentWidget(Zones::InstalledShell(window) ? dlg.ui->zonesTab : dlg.ui->layoutsTab);
+        }
         accepted = dlg.exec() == QDialog::Accepted;
         if (accepted) {
             dlg.CommitChanges();

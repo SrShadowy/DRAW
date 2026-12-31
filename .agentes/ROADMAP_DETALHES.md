@@ -956,10 +956,14 @@ das zonas é criado. O campo de tema do arquivo `.interface` só vale com a opç
 
 **Etapas** (uma por vez; a janela de sempre continua sendo o padrão até a 5)
 
-1. **Escolher no programa.** [FEITA em 2026-12-31] Preferências → Interface; vale no OK. Voltar aos painéis
-   vale na próxima abertura: desmontar as zonas com a janela aberta ainda não existe.
-2. **O que ainda não acompanha as zonas.** Perfis de layout e a visibilidade nas Preferências (hoje só
-   guardam, sem efeito na tela), canvas solto numa janela, painel da Sala.
+1. **Escolher no programa.** [FEITA em 2026-12-31] Preferências → Interface; vale no OK, também a volta
+   aos painéis de sempre: `LiveShell::Uninstall` devolve cada peça (`piece_bank_return.cpp`, o construtor do
+   `PieceBank` ao contrário), desliga os visuais limpos (`LeaveCleanLook`) e `StartMain::TakeDockLayoutBack` repõe o
+   arranjo guardado. Visual novo que só as zonas ligam precisa da volta dele. Prova: `InterfaceReturnUi` (a janela
+   fica igual à de antes, ponto por ponto).
+2. **O que ainda não acompanha as zonas.** [FEITO em 2026-12-31] Layouts, Preferências, Sala e o
+   canvas solto numa janela: com ele fora, nenhuma zona se esconde (`LiveShell::CanvasIsAway`), porque a principal
+   vira só painéis. Prova: `InterfaceFloatingCanvasUi`.
    *Pronto quando:* cada um funciona nas quatro ou some do menu com explicação.
 3. **Uso real.** Desenhar com caneta em Essencial e Estúdio; ajustar distância da borda, tempo de fechar e
    o que cada uma traz. Bordas e gavetas precisam de caneta de verdade: o teste só imita o ponteiro.
@@ -1040,8 +1044,11 @@ interface por zonas. A barra de menus do Qt esconde todos os nomes quando fica m
 
 **Clássico no nível da janela de sempre** (2026-12-31): colunas com a largura das antigas (o desenho não perde lugar
 em 1366 px), alturas de fábrica que favorecem Pincéis e Básico, `×` nos painéis (reabrir pelo menu Painéis devolve ao
-lugar: `ClosePanelAt`/`ReopenPanel`) e a grade de tamanhos virou o "…" das bolinhas. Falta para virar o padrão: o
-seletor de Layout, que nas zonas não muda nada, e desmontar as zonas sem reabrir. Prova: `InterfaceClassicUi`.
+lugar: `ClosePanelAt`/`ReopenPanel`) e a grade de tamanhos virou o "…" das bolinhas. Nas
+zonas a lista Layout mostra as interfaces (`interface/layout_picker`): o `+` guarda a atual com um nome, "Arrumar painéis
+como de fábrica" volta à de origem, e Preferências → Painéis explica. Telas de 1280×720 a 1024×600: as quatro cabem; sem
+lugar, saem para o "»" primeiro tema, interface e imersivo, e o desfazer por último. Falta para virar o padrão:
+o uso real com caneta e a aprovação do usuário. Prova: `InterfaceClassicUi`.
 
 **Boas-vindas** (`Program/src/ui/welcome/`). Abre antes de a janela existir, para ela já nascer no idioma, no
 tema e na interface escolhidos; por isso a chamada fica no `main.cpp`. Aparece quando não há `settings.bin` nem

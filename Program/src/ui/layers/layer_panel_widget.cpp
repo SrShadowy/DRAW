@@ -72,18 +72,7 @@ void LayerPanelWidget::SetupHeaderAndList(QVBoxLayout* main_layout) {
     head_l->addWidget(search_edit_, 1);
     main_layout->addLayout(head_l);
 
-    property_bar_ = new LayerPropertyBar(this);
-    connect(property_bar_, &LayerPropertyBar::blendModeChanged, this, &LayerPanelWidget::OnBlendModeChanged);
-    connect(property_bar_, &LayerPropertyBar::opacityChanged, this, &LayerPanelWidget::OnOpacityChanged);
-    connect(property_bar_, &LayerPropertyBar::lockAlphaToggled, this, &LayerPanelWidget::OnLockAlphaToggled);
-    connect(property_bar_, &LayerPropertyBar::clippingToggled, this, &LayerPanelWidget::OnClippingToggled);
-    connect(property_bar_, &LayerPropertyBar::referenceToggled, this, &LayerPanelWidget::OnReferenceToggled);
-    connect(property_bar_, &LayerPropertyBar::layerColorToggled, this, &LayerPanelWidget::OnLayerColorToggled);
-    connect(property_bar_, &LayerPropertyBar::layerColorChanged, this, &LayerPanelWidget::OnLayerColorChanged);
-    connect(property_bar_, &LayerPropertyBar::borderToggled, this, &LayerPanelWidget::OnBorderToggled);
-    connect(property_bar_, &LayerPropertyBar::borderColorChanged, this, &LayerPanelWidget::OnBorderColorChanged);
-    connect(property_bar_, &LayerPropertyBar::borderWidthChanged, this, &LayerPanelWidget::OnBorderWidthChanged);
-    connect(property_bar_, &LayerPropertyBar::borderHardnessChanged, this, &LayerPanelWidget::OnBorderHardnessChanged);
+    MakePropertyBar();
     main_layout->addWidget(property_bar_);
 
     auto* l_list = new LayerListWidget(this);
@@ -99,11 +88,38 @@ void LayerPanelWidget::SetupHeaderAndList(QVBoxLayout* main_layout) {
     main_layout->addWidget(list_layers_, 1);
 }
 
+void LayerPanelWidget::MakePropertyBar() {
+    property_bar_ = new LayerPropertyBar(this);
+    connect(property_bar_, &LayerPropertyBar::blendModeChanged, this, &LayerPanelWidget::OnBlendModeChanged);
+    connect(property_bar_, &LayerPropertyBar::opacityChanged, this, &LayerPanelWidget::OnOpacityChanged);
+    connect(property_bar_, &LayerPropertyBar::lockAlphaToggled, this, &LayerPanelWidget::OnLockAlphaToggled);
+    connect(property_bar_, &LayerPropertyBar::clippingToggled, this, &LayerPanelWidget::OnClippingToggled);
+    connect(property_bar_, &LayerPropertyBar::referenceToggled, this, &LayerPanelWidget::OnReferenceToggled);
+    connect(property_bar_, &LayerPropertyBar::layerColorToggled, this, &LayerPanelWidget::OnLayerColorToggled);
+    connect(property_bar_, &LayerPropertyBar::layerColorChanged, this, &LayerPanelWidget::OnLayerColorChanged);
+    connect(property_bar_, &LayerPropertyBar::borderToggled, this, &LayerPanelWidget::OnBorderToggled);
+    connect(property_bar_, &LayerPropertyBar::borderColorChanged, this, &LayerPanelWidget::OnBorderColorChanged);
+    connect(property_bar_, &LayerPropertyBar::borderWidthChanged, this, &LayerPanelWidget::OnBorderWidthChanged);
+    connect(property_bar_, &LayerPropertyBar::borderHardnessChanged, this, &LayerPanelWidget::OnBorderHardnessChanged);
+}
+
 void LayerPanelWidget::UseCleanLook() {
     clean_ = true;
     title_->hide();   // a zona já escreve o nome do painel
     property_bar_->UseCleanLook();
     LiveTheme::Style(*list_layers_, []() { return ThemeProject::LayerPanelTheme::CleanListStyle(); });
+    RefreshList();
+}
+
+void LayerPanelWidget::LeaveCleanLook() {
+    clean_ = false;
+    title_->show();
+    // O visual limpo desmonta a barra de propriedades; a de sempre nasce de novo no mesmo lugar.
+    LayerPropertyBar* clean_bar = property_bar_;
+    MakePropertyBar();
+    delete layout()->replaceWidget(clean_bar, property_bar_);
+    delete clean_bar;
+    LiveTheme::Style(*list_layers_, []() { return ThemeProject::LayerPanelTheme::LayerListStyle(); });
     RefreshList();
 }
 

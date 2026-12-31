@@ -241,8 +241,8 @@ void TestBrushStrokes(StartMain& window, LiveShell& shell) {
     if (list->verticalScrollBar()->maximum() > 0) {
         list->verticalScrollBar()->setValue(list->verticalScrollBar()->maximum());
         Settle();
-        DrawTest::WaitFor([&]() { return AllDrawn(palette); }, kWaitMs);
-        Check(CountStrokes(palette) < cells, "rolar solta os que saíram da vista");
+        Check(DrawTest::WaitFor([&]() { return CountStrokes(palette) < cells && AllDrawn(palette); }, kWaitMs),
+              "rolar solta os que saíram da vista");
         list->verticalScrollBar()->setValue(0);
         Settle();
         DrawTest::WaitFor([&]() { return AllDrawn(palette); }, kWaitMs);

@@ -74,6 +74,7 @@ target_sources(draw_ui PRIVATE
     interface/brush_picker.cpp
     interface/brush_strip.cpp
     interface/piece_bank.cpp
+    interface/piece_bank_return.cpp
     interface/interface_arrange.cpp
     interface/drag_strip.cpp
     interface/panel_box.cpp
@@ -86,10 +87,12 @@ target_sources(draw_ui PRIVATE
     interface/tab_drop.cpp
     interface/panel_mover.cpp
     interface/live_shell.cpp
+    interface/live_shell_install.cpp
     interface/live_shell_reveal.cpp
     interface/live_shell_arrange.cpp
     interface/live_shell_pin.cpp
     interface/interface_startup.cpp
+    interface/layout_picker.cpp
 )
 
 # document/

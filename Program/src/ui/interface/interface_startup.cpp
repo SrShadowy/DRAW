@@ -4,15 +4,18 @@
 #include "../common/ui_text.hpp"
 #include "../creator/creator_link.hpp"
 #include "../main_window/startmain.h"
+#include "../workspace/workspace_profiles_ui.hpp"
 #include "interface_choice.hpp"
 #include "interface_colors.hpp"
 #include "interface_file.hpp"
+#include "layout_picker.hpp"
 #include "live_shell.hpp"
 #include "theme_switch.hpp"
 #include <QMenu>
 #include <QStatusBar>
 #include <QTimer>
 #include <QWidget>
+#include <algorithm>
 
 namespace Draw::Zones {
 
@@ -41,6 +44,14 @@ void Remember(const QString& request) {
 // O arquivo da interface em uso; chave de fábrica quando ainda é uma delas.
 constexpr char kSourceProperty[] = "interfaceSource";
 
+// O arranjo na tela passa a ser o desta interface, já gravada.
+void Adopt(StartMain& window, LiveShell& shell, const InterfaceSpec& saved) {
+    shell.AdoptIdentity(saved);
+    shell.setProperty(kSourceProperty, PathFor(saved.name));
+    Remember(PathFor(saved.name));
+    RefreshLayoutPicker(window);
+}
+
 // Quem mexe numa de fábrica ganha uma cópia, como no Criador: a original fica para recomeçar.
 void KeepArrangement(StartMain& window, LiveShell& shell) {
     InterfaceSpec spec = shell.Spec();
@@ -59,20 +70,19 @@ void KeepArrangement(StartMain& window, LiveShell& shell) {
         return;
     }
     if (copy) {
-        shell.AdoptIdentity(spec);
-        shell.setProperty(kSourceProperty, path);
-        Remember(path);
+        Adopt(window, shell, spec);
         window.statusBar()->showMessage(
             UiText::tr("Seu arranjo ficou guardado em \"%1\". A interface de fábrica continua igual.").arg(spec.name),
             kMessageMs);
     }
 }
 
-void Use(LiveShell& shell, const InterfaceSpec& choice) {
+void Use(StartMain& window, LiveShell& shell, const InterfaceSpec& choice) {
     ApplyColorsOf(choice);
     shell.SetSpec(choice);
     shell.setProperty(kSourceProperty, RequestFor(choice));
     Remember(RequestFor(choice));
+    RefreshLayoutPicker(window);
 }
 
 // As de fábrica, as que o usuário salvou e a entrada do Criador.
@@ -88,12 +98,21 @@ void OfferInterfaces(StartMain& window, LiveShell& shell, QWidget& anchor) {
         action->setChecked(choice.name == shell.Spec().name);
         action->setEnabled(HasMenu(choice));
         // Na volta do laço de eventos: o botão clicado é uma das peças que a troca desmonta.
-        QObject::connect(action, &QAction::triggered, &shell, [&shell, choice]() { Use(shell, choice); }, Qt::QueuedConnection);
+        QObject::connect(action, &QAction::triggered, &shell, [&window, &shell, choice]() { Use(window, shell, choice); }, Qt::QueuedConnection);
     }
     menu.addSeparator();
     QObject::connect(menu.addAction(UiText::tr("Criar ou editar…")), &QAction::triggered, &shell,
                      [&window]() { Creator::CreatorHost::Open(window, InstalledRequest(window)); }, Qt::QueuedConnection);
     menu.exec(anchor.mapToGlobal(QPoint(0, anchor.height())));
+}
+
+void ReturnToPanels(StartMain& window) {
+    if (LiveShell* shell = InstalledShell(window)) {
+        ApplyColorsOf(QString());
+        shell->Uninstall();
+        WorkspaceProfilesUi::RefreshProfileSelector(window);
+        LOG_INFO("Interface", "Janela de volta aos painéis encaixados.");
+    }
 }
 
 } // namespace
@@ -121,14 +140,58 @@ bool ReturnToClassic(StartMain& window) {
     }
     // Na volta do laço de eventos: a tecla pode ter chegado por uma peça que a troca desmonta.
     QTimer::singleShot(0, InstalledShell(window), [&window]() {
-        Use(*InstalledShell(window), *FindFactory(QStringLiteral("classico")));
+        UseInterface(window, QStringLiteral("classico"));
         window.statusBar()->showMessage(UiText::tr("De volta ao Clássico."), kMessageMs);
     });
     return true;
 }
 
+bool UseInterface(StartMain& window, const QString& request) {
+    LiveShell* shell = InstalledShell(window);
+    const std::optional<InterfaceSpec> spec = shell ? FindInterface(request) : std::nullopt;
+    if (!spec || !HasMenu(*spec)) {
+        return false;
+    }
+    Use(window, *shell, *spec);
+    return true;
+}
+
+bool SaveArrangementAs(StartMain& window, const QString& name, QString* error) {
+    LiveShell* shell = InstalledShell(window);
+    if (!shell) {
+        return false;
+    }
+    InterfaceSpec spec = shell->Spec();
+    if (spec.IsFactory()) {
+        spec.based_on = spec.name;
+        spec.factory_key.clear();
+    }
+    spec.name = FreeName(name);   // nome já usado ganha um número: nada salvo se perde
+    if (!SaveInterface(PathFor(spec.name), spec, error)) {
+        return false;
+    }
+    Adopt(window, *shell, spec);
+    return true;
+}
+
+bool ArrangeAsFactory(StartMain& window) {
+    const LiveShell* shell = InstalledShell(window);
+    if (InstalledRequest(window).isEmpty()) {
+        return false;
+    }
+    const InterfaceSpec& now = shell->Spec();
+    const QString origin = now.IsFactory() ? now.name : now.based_on;
+    const std::vector<InterfaceSpec>& all = FactoryInterfaces();
+    const auto found = std::find_if(all.begin(), all.end(), [&origin](const InterfaceSpec& factory) { return factory.name == origin; });
+    const QString request = found == all.end() ? QStringLiteral("classico") : found->factory_key;
+    // Na volta do laço de eventos: a barra de menus clicada é uma das peças que a troca desmonta.
+    QTimer::singleShot(0, shell, [&window, request]() { UseInterface(window, request); });
+    return true;
+}
+
 LiveShell* InstallInterface(StartMain& window, const QString& requested) {
     if (requested.isEmpty()) {
+        ReturnToPanels(window);
         return nullptr;
     }
     const std::optional<InterfaceSpec> spec = FindRequested(requested);
@@ -156,6 +219,7 @@ LiveShell* InstallInterface(StartMain& window, const QString& requested) {
     ApplyColorsOf(*spec);
     shell->SetSpec(*spec);
     shell->setProperty(kSourceProperty, requested);
+    RefreshLayoutPicker(window);
     LOG_INFO("Interface", "Janela montada por zonas: {}", spec->name.toStdString());
     return shell;
 }

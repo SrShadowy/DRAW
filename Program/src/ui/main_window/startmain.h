@@ -128,6 +128,8 @@ public:
     // Interface por zonas (ui/interface/): os painéis encaixados saem de cena, mas o arranjo deles
     // continua gravado como estava, e o Tab passa a ser atendido por quem montou as zonas.
     void HandDockLayoutOver(std::function<void()> on_toggle_immersive);
+    // O contrário, com os painéis já devolvidos à janela: eles voltam ao arranjo guardado.
+    void TakeDockLayoutBack();
     [[nodiscard]] bool IsDockLayoutHandedOver() const noexcept { return kept_dock_layout_.has_value(); }
     // F10: o que a gravacao de layout/perfil deve ver. No modo imersivo a HUD so esta escondida na
     // tela; vale o estado de antes do TAB (senao um resize ou fechar grava tudo escondido).

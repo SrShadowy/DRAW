@@ -14,7 +14,6 @@
 #include <QPropertyAnimation>
 #include <QToolButton>
 #include <algorithm>
-#include <memory>
 
 namespace Draw::Zones {
 
@@ -28,22 +27,6 @@ constexpr std::array<ZoneId, 3> kTops{ZoneId::Top1, ZoneId::Top2, ZoneId::Top3};
 constexpr std::array<ZoneId, 4> kColumnsFromOutside{ZoneId::Left1, ZoneId::Left2, ZoneId::Right1, ZoneId::Right2};
 
 } // namespace
-
-LiveShell* LiveShell::Install(StartMain& window) {
-    // Antes de mexer em qualquer painel: a partir daqui as gravações repetem o arranjo que já existia.
-    const auto shell_of_window = std::make_shared<QPointer<LiveShell>>();
-    window.HandDockLayoutOver([shell_of_window]() {
-        if (*shell_of_window) {
-            (*shell_of_window)->ToggleImmersive();
-        }
-    });
-    auto* bank = new PieceBank(window);
-    auto* shell = new LiveShell(window, *bank);
-    *shell_of_window = shell;
-    window.setCentralWidget(shell);
-    qApp->installEventFilter(shell);
-    return shell;
-}
 
 LiveShell::LiveShell(StartMain& window, PieceBank& bank) : QWidget(&window), window_(window), bank_(bank) {
     setObjectName(QStringLiteral("zoneShell"));
@@ -87,6 +70,7 @@ LiveShell::LiveShell(StartMain& window, PieceBank& bank) : QWidget(&window), win
     connect(&bank_, &PieceBank::immersiveRequested, this, &LiveShell::ToggleImmersive);
     connect(&bank_, &PieceBank::panelAsked, this, &LiveShell::OpenAskedPanel);
     connect(&bank_, &PieceBank::piecesInUseChanged, this, &LiveShell::FollowTool);
+    connect(&window_, &StartMain::floatingCanvasChanged, this, &LiveShell::Relayout, Qt::QueuedConnection);
     // A coluna das ferramentas cresce e encolhe com os favoritos. Na fila: ela precisa atualizar antes.
     connect(window_.GetToolPanelWidget()->GetToolStrip(), &ToolStripWidget::favoritesChanged, this,
             &LiveShell::Relayout, Qt::QueuedConnection);
@@ -138,12 +122,17 @@ ZoneMode LiveShell::ModeOf(ZoneId id) const {
     return LivesHidden() || spec_.At(id).pinned_in_immersive ? ZoneMode::Floating : ZoneMode::Edge;
 }
 
+// Solto numa janela própria, não sobra desenho aqui para as zonas saírem da frente.
+bool LiveShell::CanvasIsAway() const {
+    return window_.GetCanvasWidget()->window() != window_.window();
+}
+
 bool LiveShell::Hides(ZoneId id) const {
     if (painting_hidden_) {
         return true;
     }
     const ZoneMode mode = ModeOf(id);
-    return !editing_ && !moving_ && (mode == ZoneMode::Edge || mode == ZoneMode::Drawer);
+    return !editing_ && !moving_ && !CanvasIsAway() && (mode == ZoneMode::Edge || mode == ZoneMode::Drawer);
 }
 
 bool LiveShell::TakesSpace(ZoneId id) const {
@@ -259,9 +248,8 @@ void LiveShell::PlaceOverlayBars() {
         if (!spec_.At(id).on || TakesSpace(id)) {
             continue;
         }
-        const ZoneFrame& frame = *frames_[static_cast<size_t>(id)];
-        const int room = std::max(1, beside_rulers_.width() - 2 * kOverlayGapPx);
-        const int width = frame.Stretches() ? room : std::min(room, frame.WantedLength() + frame.FavoritesLength());
+        ZoneFrame& frame = *frames_[static_cast<size_t>(id)];
+        const int width = frame.LooseLength(std::max(1, beside_rulers_.width() - 2 * kOverlayGapPx));
         const int height = frame.Thickness();
         const bool from_top = id != ZoneId::Bottom && id != ZoneId::Float;
         const int y = from_top ? top : bottom - height + 1;

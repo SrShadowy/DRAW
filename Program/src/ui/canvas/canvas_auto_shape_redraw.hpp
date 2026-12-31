@@ -87,7 +87,7 @@ private:
     int prev_stabilizer_ = 0;
     bool sliced_ = false;
     const bool in_room_;
-    QTimer pump_;
+    QTimer pump_{this};
 };
 
 } // namespace Draw

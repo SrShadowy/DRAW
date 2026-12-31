@@ -11,6 +11,7 @@
 #include "../workspace/window_layout_builder.hpp"
 #include "../tool_panels/tool_panel_widget.hpp"
 #include "../tool_panels/tool_strip_widget.hpp"
+#include "dock_pieces.hpp"
 #include "interface_spec.hpp"
 #include "tool_options.hpp"
 #include <QDockWidget>
@@ -27,16 +28,6 @@ namespace Draw::Zones {
 
 namespace {
 
-struct DockPiece {
-    const char* dock;
-    const char* piece;
-};
-// A Sala fica de fora: ela abre e fecha sozinha com a conexão e continua sendo um painel encaixado.
-constexpr DockPiece kDockPieces[] = {
-    {"DockTool", "pinceis"},   {"DockBrushStabilizer", "estab"}, {"DockBrushBasic", "basico"},
-    {"DockBrushMore", "mais"}, {"DockScratchpad", "rasc"},       {"DockColor", "cor"},
-    {"DockLayer", "camadas"},  {"DockHistory", "hist"},          {"DockRecentColors", "recentes"},
-};
 constexpr char kNavigator[] = "naveg";
 constexpr char kRecentColors[] = "recentes";
 constexpr int kLargeSwatchPx = 26;
@@ -46,11 +37,16 @@ constexpr int kLargeSwatchPx = 26;
 PieceBank::PieceBank(StartMain& window) : QObject(&window), window_(window), parking_(new QWidget(&window)) {
     parking_->setObjectName(QStringLiteral("zoneParking"));
     parking_->hide();
-    if (QWidget* old_center = window_.takeCentralWidget()) {
-        old_center->setParent(parking_);
-        pieces_["rapida"] = old_center->findChild<QWidget*>("QuickBarScrollArea");
-        pieces_["abas"] = old_center->findChild<QWidget*>("DocTabBar");
-        canvas_slot_ = old_center->findChild<QWidget*>("canvasSlot");
+    old_center_ = window_.takeCentralWidget();
+    if (old_center_) {
+        old_center_->setParent(parking_);
+        pieces_["rapida"] = old_center_->findChild<QWidget*>("QuickBarScrollArea");
+        pieces_["abas"] = old_center_->findChild<QWidget*>("DocTabBar");
+        const auto* tabs = static_cast<const QTabBar*>(pieces_["abas"]);
+        tabs_policy_ = tabs->sizePolicy();
+        tabs_expanding_ = tabs->expanding();
+        tabs_draw_base_ = tabs->drawBase();
+        canvas_slot_ = old_center_->findChild<QWidget*>("canvasSlot");
     }
     TakeFrameBars();
     TakeDocks();
@@ -64,6 +60,7 @@ PieceBank::~PieceBank() = default;
 
 void PieceBank::TakeFrameBars() {
     menu_bar_ = window_.menuBar();
+    native_menu_bar_ = menu_bar_->isNativeMenuBar();
     menu_bar_->setNativeMenuBar(false);
     menu_bar_->setParent(parking_);
     pieces_["menu"] = menu_bar_;
@@ -123,6 +120,7 @@ void PieceBank::UseCleanTabs() {
     UseSegmentedTabs(*color_tabs_);
     if (auto* models = window_.findChild<ColorSlidersWidget*>()->findChild<QTabWidget*>()) {
         UseSegmentedTabs(*models);
+        gray_title_ = models->tabText(models->count() - 1);
         models->setTabText(models->count() - 1, UiText::tr("Cinza"));   // "B/W" não diz nada em português
     }
 }

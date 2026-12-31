@@ -26,6 +26,16 @@ bool AlwaysShown(const QString& id) {
     return id == "menu" || id == "menub";
 }
 
+// A ordem de sair para o "»": primeiro o que se usa de vez em quando, por último o desfazer.
+enum class Leaves { First, Middle, Last };
+
+Leaves WhenLeaves(const QString& id) {
+    if (id == "tema" || id == "interface" || id == "imers") {
+        return Leaves::First;
+    }
+    return id == "desf" ? Leaves::Last : Leaves::Middle;
+}
+
 // Mais baixa do que pede, a barra de menus do Qt esconde todos os nomes.
 int LeastHeightOf(const QWidget& widget) {
     const int least = std::max(widget.minimumSizeHint().height(), widget.minimumHeight());
@@ -116,6 +126,26 @@ int ZoneFrame::WantedLength() const {
     return total;
 }
 
+int ZoneFrame::LooseLength(int room) {
+    if (Stretches()) {
+        return room;
+    }
+    const QList<QToolButton*> named = findChildren<QToolButton*>(QString::fromLatin1(kNamedButton));
+    for (QToolButton* button : named) {
+        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    }
+    if (WantedLength() > room) {
+        for (QToolButton* button : named) {
+            button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        }
+    }
+    const int wanted = WantedLength();
+    const bool alone = shown_.size() == 1;
+    // Nem assim: a única peça vai para o "»", e uma faixa vazia só cobriria o desenho.
+    return wanted > room && alone ? kMoreButtonWidthPx + 2 * (kBarSideMarginPx + kOverlayMarginPx)
+                                  : std::min(room, wanted + FavoritesLength());
+}
+
 int ZoneFrame::FavoritesLength() const {
     for (const ShownPiece& piece : shown_) {
         if (const auto* favorites = qobject_cast<const BrushStrip*>(piece.widget.data()); favorites && bank_.IsInUse(piece.id)) {
@@ -183,12 +213,15 @@ void ZoneFrame::FitBar() {
     for (ShownPiece& piece : shown_) {
         piece.shown = !piece.idle;
     }
-    for (auto it = shown_.rbegin(); it != shown_.rend() && missing > 0; ++it) {
-        if (it->idle || IsSpacer(it->id) || AlwaysShown(it->id) || !it->widget) {
-            continue;
+    for (const Leaves turn : {Leaves::First, Leaves::Middle, Leaves::Last}) {
+        for (auto it = shown_.rbegin(); it != shown_.rend() && missing > 0; ++it) {
+            const bool stays = it->idle || IsSpacer(it->id) || AlwaysShown(it->id) || !it->widget;
+            if (stays || WhenLeaves(it->id) != turn) {
+                continue;
+            }
+            it->shown = false;
+            missing -= RoomFor(*it) + kGapPx;
         }
-        it->shown = false;
-        missing -= RoomFor(*it) + kGapPx;
     }
     for (const ShownPiece& piece : shown_) {
         if (piece.widget) {

@@ -25,7 +25,7 @@ public:
 
     void SyncActiveLayer(const Layer* active);
     // Interfaces por zonas: as três travas viram botões, e a cor da camada e o contorno (cor, tamanho e
-    // suavização) vão cada um para o seu menu. Sem volta: a janela encaixada nunca liga.
+    // suavização) vão cada um para o seu menu. Sem volta: quem quer a barra de sempre cria outra.
     void UseCleanLook();
 
 signals:
