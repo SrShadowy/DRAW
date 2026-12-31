@@ -1829,7 +1829,7 @@ ordem no documento é a mesma.
   todo teste de equivalência do traço precisa de um caso com estabilizador e o laço rodando.
 - **Anel do cursor**: cada movimento guardado leva o anel na hora (`LiveCursor`).
 - Opção em Preferências → Teclas e caneta (`InputSettings::stroke_queue`, de fábrica ligada);
-  `DRAW_STROKE_QUEUE=0` desliga por cima. Em sala a fila não se forma.
+  `DRAW_STROKE_QUEUE=0` desliga por cima. Em sala, desde 2026-12-31 (abaixo).
 
 | Cenário | Janela presa pelos eventos | Traço pronto em | Repinturas | Maior intervalo sem repintura |
 |---|---|---|---|---|
@@ -2068,6 +2068,21 @@ Maior parada do laço do anfitrião, folha 6000×6000, pelo servidor de salas (s
 
 Com a janela inteira do anfitrião (rede local, 1920×1080, Óleo Real 1000 px): 140 → 24 ms, e o traço
 todo 233 → 253 ms. Os documentos terminam iguais nos dois lados. Teste: `CoopHeavyGuest`.
+
+### Traço pesado: a fila também na sala (2026-12-31)
+
+Quem pintava com pincel pesado numa sala ficava com a janela presa, porque ali a fila era desligada.
+- **Por que pode:** cada ponto vai para a rede no momento em que é pintado, então a sala vê a mesma ordem. O
+  que chega dos outros no meio cai num traço em andamento, caso que a réplica e o anfitrião já tratavam.
+- **O que precisou de cuidado:** a troca do documento inteiro (mudar o tamanho da folha, voltar de uma queda)
+  encerra o traço; agora esvazia a fila antes, senão ele saía cortado (`OnDocumentAboutToReload`).
+- **Medido** (Óleo Real 1000 px, 3840×2160, 40 movimentos de uma vez, Debug, rede local, sem placa), maior
+  parada da janela: anfitrião 365–395 → 49–59 ms, com o traço no mesmo tempo; convidado 342–385 → 82–87 ms;
+  convidado com estabilizador 353–356 → 104–106 ms. No convidado o traço passou de ~375 para ~655 ms, mas o
+  anfitrião do teste roda no mesmo processo e pinta junto: esse tempo não é só da janela.
+- **Continua de uma vez na sala:** o redesenho da forma automática.
+- Teste: `CoopStrokeQueueUi` (outra pessoa pintando por cima, desfazer, troca da folha, sala que acaba e que
+  abre com fila pendente). Não coberto: caneta de verdade e servidor de salas.
 
 ### O que cada entrega acrescentou aos testes (até 2026-12-29)
 

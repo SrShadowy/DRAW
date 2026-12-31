@@ -9,6 +9,7 @@
 #include "../main_window/startmain.h"
 #include "../canvas/canvas_pointer_handler.hpp"
 #include "../canvas/canvas_selection_handler.hpp"
+#include "../canvas/canvas_stroke_queue.hpp"
 #include "../canvas/canvas_widget.hpp"
 #include "../layers/layer_panel_widget.hpp"
 #include "../layers/layer_thumbnail_service.hpp"
@@ -50,6 +51,8 @@ void CoopController::OnPeerLink(quint16 peer_id, bool online) {
 
 void CoopController::OnDocumentAboutToReload() {
     if (ShowingSessionCanvas()) {
+        // O que a caneta já fez e ainda espera na fila faz parte do traço: sem isto ele sairia cortado.
+        CanvasStrokeQueue::Flush(*window_.GetCanvasWidget());
         // O traço em andamento termina pelo caminho normal, ainda sobre o conteúdo antigo: o fim
         // dele entra na fila da sessão e o Host fecha o traço.
         CanvasPointerHandler::EndStrokeNow(*window_.GetCanvasWidget());

@@ -133,6 +133,9 @@ draw_suite_test(test_suite_ui GroupOutlineRepaint test_group_outline_repaint.cpp
 # Traço pesado (pincel gigante, ou eventos da caneta acumulados): a tela repinta durante o traço,
 # com o documento, o desfazer e os ganchos da sala iguais. Mede tempo: processo próprio.
 draw_suite_test(test_suite_ui HeavyStrokePresent test_heavy_stroke_present.cpp)
+# A mesma fila dentro de uma sala: o laço (e a rede) roda no meio do traço, outra pessoa pinta junto, e
+# todos terminam com o mesmo desenho; troca do documento e fim da sala com fila pendente.
+draw_suite_test(test_suite_ui CoopStrokeQueueUi test_coop_stroke_queue_ui.cpp)
 # Fila do traço pesado: eventos vindos do sistema ficam guardados e são pintados em fatias, com a
 # janela atendendo o laço de eventos; qualquer outra entrada esvazia a fila antes.
 draw_suite_test(test_suite_ui StrokeQueueUi test_stroke_queue_ui.cpp)

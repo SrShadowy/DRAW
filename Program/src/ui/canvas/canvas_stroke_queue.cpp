@@ -93,12 +93,6 @@ bool CanvasStrokeQueue::Defer(CanvasWidget& widget, QEvent* event, bool in_strok
         return false;   // é a vez dele: segue pelo caminho normal
     }
     const bool has_queue = queue && (!queue->items_.empty() || queue->running_ > 0);
-    if (widget.CoopInSession()) {
-        if (has_queue) {
-            queue->Process(kStrokeNoBudget);   // a sala começou com fila pendente: ela não cresce mais
-        }
-        return false;
-    }
     // Uma fila só começa com a opção das Preferências ligada; a que já existe é pintada até o fim.
     const bool may_start = in_stroke && EnabledFor(widget) && StrokeIsBehind(widget);
     if (!has_queue && !may_start) {

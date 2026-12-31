@@ -33,7 +33,9 @@ inline constexpr double kStrokeNoBudget = -1.0;
 //   mexem no documento também (Flush): ninguém age sobre um traço pela metade;
 // - só entram na fila eventos vindos do sistema (QEvent::spontaneous): quem chama sendEvent
 //   continua vendo o efeito na volta da chamada;
-// - em sala do Draw Coop a fila não se forma.
+// - em sala do Draw Coop cada ponto vai para a rede quando é pintado, então a sala vê a mesma ordem.
+//   O que chega dos outros no meio cai num traço em andamento, como sempre; só a troca do documento
+//   inteiro esvazia a fila antes (CoopController::OnDocumentAboutToReload).
 // Liga e desliga em Preferências (InputSettings::stroke_queue; de fábrica, ligada). Com
 // DRAW_STROKE_QUEUE=0 no ambiente fica desligada seja qual for a opção (diagnóstico).
 class CanvasStrokeQueue : public QObject {
