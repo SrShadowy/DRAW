@@ -87,6 +87,8 @@ QToolButton* LayerPropertyBar::MakeEffectMenu(const QString& name, QWidget* cont
     menu->addAction(action);
     button->setMenu(menu);
     connect(menu, &QMenu::aboutToHide, this, &LayerPropertyBar::SyncEffectMenus);
+    // Conforme a versão do Qt, o botão alterna sozinho só depois de o menu fechar.
+    connect(button, &QToolButton::clicked, this, &LayerPropertyBar::SyncEffectMenus);
     return button;
 }
 
