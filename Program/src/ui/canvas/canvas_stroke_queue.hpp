@@ -17,6 +17,8 @@ class CanvasWidget;
 
 // Quanto o canvas pinta de traço antes de devolver a vez à janela (cabe num quadro de 60 Hz).
 inline constexpr double kStrokeQueueBudgetMs = 12.0;
+// Sem limite de tempo: pinta tudo o que falta.
+inline constexpr double kStrokeNoBudget = -1.0;
 
 // Fila do traço pesado. Quando o motor é mais lento que a caneta, os movimentos e o soltar da
 // caneta que chegam do sistema deixam de ser pintados na hora: ficam guardados, na ordem, e um
@@ -40,6 +42,8 @@ public:
     // em andamento (`in_stroke`) estiver atrasando a tela. true = guardado: quem chamou não o
     // processa agora.
     static bool Defer(CanvasWidget& widget, QEvent* event, bool in_stroke);
+    // Pintar em fatias está ligado (Preferências e DRAW_STROKE_QUEUE)?
+    [[nodiscard]] static bool EnabledFor(const CanvasWidget& widget);
     // Tique do estabilizador com movimentos guardados: é descartado (true = não rodar agora). A
     // caneta andou depois dele, e são os movimentos guardados que levam o estabilizador; um tique
     // no meio deles daria um passo a mais, fora do relógio dos eventos, e mudaria o traço. É o que

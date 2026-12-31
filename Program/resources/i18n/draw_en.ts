@@ -2561,6 +2561,10 @@ Tags: </translation>
         <translation> — move to adjust, release to apply</translation>
     </message>
     <message>
+        <source> — desenhando...</source>
+        <translation> — drawing...</translation>
+    </message>
+    <message>
         <source>Forma Automática</source>
         <translation>Auto Shape</translation>
     </message>

@@ -240,7 +240,8 @@ void TestLightStrokeUntouched() {
 
 // Teste 4: forma automática com o pincel gigante. Segurar a caneta no fim de um risco reto desfaz
 // o traço à mão e o redesenha como reta: é um traço inteiro pintado dentro do soltar, e a tela tem
-// de acompanhá-lo. O documento é o mesmo de uma janela que nunca repinta.
+// de acompanhá-lo. O documento é o mesmo de uma janela que nunca repinta. É o caminho com a opção de
+// pintar em fatias desligada; em fatias, quem confere é o AutoShapeRedraw.
 void TestAutoShapeRedrawPresents() {
     constexpr int kEvents = 8;
     constexpr double kReach = 0.3;
@@ -251,6 +252,9 @@ void TestAutoShapeRedrawPresents() {
     params.size = kMaxBrushSizePx;
     // Risca, segura e solta; devolve quantas repinturas aconteceram durante o soltar.
     const auto draw_held_line = [](StrokeView& view) {
+        InputSettings input = view.widget.GetInputSettings();
+        input.stroke_queue = false;
+        view.widget.SetInputSettings(input);
         quint64 clock = 0;
         QPointF pos;
         for (int i = 0; i <= kEvents; ++i) {

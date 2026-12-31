@@ -5,6 +5,7 @@
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_busy_overlay.hpp"
+#include "../src/ui/canvas/canvas_stroke_handler.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 
 #include <QApplication>
@@ -93,6 +94,9 @@ struct Fixture {
         QMouseEvent ev(type, p, p, Qt::LeftButton, buttons, Qt::NoModifier);
         ev.setTimestamp(static_cast<quint64>(ms));
         QApplication::sendEvent(widget.get(), &ev);
+        if (type == QEvent::MouseButtonRelease) {
+            CanvasStrokeHandler::SettlePendingStroke(*widget);   // máquina ocupada: a forma pode sair em fatias
+        }
     }
 
     // Desenha o caminho e solta `hold_ms` depois de chegar ao último ponto (sem mexer).

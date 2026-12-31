@@ -1,5 +1,6 @@
 // Pincelada em segundo plano (prova de conceito): o caminho de volta do trabalhador para o
 // documento e para a tela. Separado de canvas_stroke_worker.cpp (teto G5).
+#include "canvas_auto_shape_redraw.hpp"
 #include "canvas_busy_overlay.hpp"
 #include "canvas_stroke_handler.hpp"
 #include "canvas_stroke_landing.hpp"
@@ -179,6 +180,7 @@ void CanvasStrokeHandler::SettleWorkerJob(CanvasWidget& w, CanvasStrokeJob& job)
 void CanvasStrokeHandler::SettlePendingStroke(CanvasWidget& w) {
     CanvasStrokeLanding::FinishNow();
     CanvasStrokeQueue::Flush(w);
+    CanvasAutoShapeRedraw::FinishNow();
     CanvasStrokeJob* job = CanvasStrokeJob::Find(w);
     if (job && job->ConcernsShownDocument()) {
         SettleWorkerJob(w, *job);
@@ -188,6 +190,7 @@ void CanvasStrokeHandler::SettlePendingStroke(CanvasWidget& w) {
 void CanvasStrokeHandler::SettleAllStrokes(CanvasWidget& w) {
     CanvasStrokeLanding::FinishNow();
     CanvasStrokeQueue::Flush(w);
+    CanvasAutoShapeRedraw::FinishNow();
     if (CanvasStrokeJob* job = CanvasStrokeJob::Find(w)) {
         SettleWorkerJob(w, *job);
     }
@@ -196,11 +199,13 @@ void CanvasStrokeHandler::SettleAllStrokes(CanvasWidget& w) {
 void CanvasStrokeHandler::ReleaseOpenStroke(CanvasWidget& w) {
     CanvasStrokeLanding::FinishNow();
     CanvasStrokeQueue::Flush(w);
+    CanvasAutoShapeRedraw::FinishNow();
     EndWorkerStroke(w, w.cursor_canvas_pos_);
 }
 
 void CanvasStrokeHandler::SettleStrokesOn(Canvas& canvas) {
     CanvasStrokeLanding::FinishOn(canvas);
+    CanvasAutoShapeRedraw::FinishOn(canvas);
     for (CanvasStrokeJob* job : CanvasStrokeJob::All()) {
         if (job->document.get() == &canvas) {
             SettleWorkerJob(job->Widget(), *job);

@@ -54,7 +54,6 @@
 
 - [ ] Óleo Real de 5000 px: ainda trava (~9% mais rápido em 2026-12-24)
 - [ ] Óleo Real médio: absorção da tinta
-- [ ] Forma automática com pincel gigante: fatiar o redesenho pela fila, em vez de não oferecer (decidido em 2026-12-29)
 - [ ] Pincelada em segundo plano: teto de memória, cancelar, e valer com máscara, simetria, régua e sala (continua desligada de fábrica)
 - [ ] Borda esfumada: contas que ainda são por pixel
 - [ ] Mover 3 camadas cheias de 4096² (~30 ms por quadro)

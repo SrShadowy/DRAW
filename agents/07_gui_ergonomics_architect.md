@@ -66,7 +66,9 @@ interface está em [`docs/INTERFACE.md`](../docs/INTERFACE.md).
   o aviso "Aplicando pincelada…", e o salvamento automático só acontece depois que ele termina.
 - **Forma automática** (segurar a caneta parada no fim do traço): a forma reconhecida aparece como
   prévia; mover a caneta estica a partir do centro (na reta, a ponta segue a caneta), Shift mantém a
-  proporção, soltar aplica e Esc fica com o traço à mão. Ctrl+Z devolve o traço à mão.
+  proporção, soltar aplica e Esc fica com o traço à mão. Ctrl+Z devolve o traço à mão. Com pincel
+  gigante a forma vai aparecendo aos poucos, com o aviso "desenhando...": dá para dar zoom e mover a
+  vista enquanto isso, e qualquer outra ação espera a forma terminar.
 - **Pressão da caneta** (Preferências → Caneta e teclas): uma curva só, para todos os pincéis e
   qualquer mesa, entre a força feita na caneta e a pressão que o pincel recebe. Até 8 pontos,
   editados como a curva dos sensores do pincel; atalhos Linear (de fábrica), Suave e Firme; um

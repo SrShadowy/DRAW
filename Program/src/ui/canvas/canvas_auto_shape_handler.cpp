@@ -1,13 +1,11 @@
 #include "canvas_auto_shape_handler.hpp"
+#include "canvas_auto_shape_redraw.hpp"
 #include "canvas_busy_overlay.hpp"
 #include "canvas_pointer_handler.hpp"
-#include "canvas_stroke_present.hpp"
 #include "canvas_stroke_queue.hpp"
 #include "canvas_widget.hpp"
-#include "../../brush/stroke_auto_shape_detail.hpp"
 #include "../../brush/stroke_auto_shape_stretch.hpp"
 #include "../common/ui_text.hpp"
-#include "../../core/base/ui_text_mark.hpp"
 
 #include <QPolygonF>
 #include <algorithm>
@@ -20,8 +18,6 @@ namespace {
 
 // Raio da "caneta parada" na TELA (o tremor da mão não depende do zoom).
 constexpr double kHoldRadiusScreenPx = 4;
-// Tempo entre os pontos da forma desenhada (ms): só o airbrush usa, e fica determinístico.
-constexpr double kShapePointIntervalMs = 1;
 // Quanto o "Aplicado" fica no overlay.
 constexpr int kAppliedNoticeMs = 1500;
 // Traço ainda alcançando a caneta quando a espera acaba: tenta de novo daqui a pouco.
@@ -72,59 +68,6 @@ double MedianPressure(const std::vector<StrokePoint>& points, size_t count) {
     const auto middle = pressures.begin() + static_cast<std::ptrdiff_t>(count / 2);
     std::nth_element(pressures.begin(), middle, pressures.end());
     return pressures[count / 2];
-}
-
-// Estado atual dos tiles do traço (o "antes" da forma) e volta o grid para antes do traço.
-CanvasAutoShapeHandler::OldTiles RestoreFreehand(SparseGrid& grid,
-                                                 const CanvasAutoShapeHandler::OldTiles& freehand_old) {
-    CanvasAutoShapeHandler::OldTiles current;
-    for (const auto& [key, before] : freehand_old) {
-        const int32_t tx = SparseGrid::KeyToTileX(key);
-        const int32_t ty = SparseGrid::KeyToTileY(key);
-        current.emplace(key, grid.SnapshotTile(key));
-        if (!before) {
-            grid.RemoveTile(tx, ty);
-        } else if (Tile* dst = grid.GetOrCreateTile(tx, ty)) {
-            *dst = *before;
-            dst->MarkDirty();
-        }
-    }
-    return current;
-}
-
-// Os ladrilhos de `tiles`, como coordenadas.
-std::vector<std::pair<int32_t, int32_t>> TileCoords(const CanvasAutoShapeHandler::OldTiles& tiles) {
-    std::vector<std::pair<int32_t, int32_t>> coords;
-    coords.reserve(tiles.size());
-    for (const auto& [key, _] : tiles) {
-        coords.emplace_back(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
-    }
-    return coords;
-}
-
-// A forma com o mesmo pincel, sem estabilizador (o caminho já é limpo), pressão constante. É um
-// traço inteiro pintado de uma vez: com pincel pesado a tela acompanha (StrokePresentScope), e
-// cada passo deixa marcado o que pintou para a repintura do meio mostrar tudo.
-void DrawShapeStroke(CanvasWidget& w, BrushEngine& engine, Canvas& canvas, const AutoShape& shape, double pressure,
-                     double start_ms) {
-    const int prev_stabilizer = engine.StabilizerLevel();
-    engine.SetStabilizerLevel(0);
-    const StrokePresentScope present(w, engine);
-    double t = start_ms;
-    engine.BeginStroke(canvas, StrokePoint(shape.path.front(), pressure, 0, 0, t));
-    w.MarkTilesDirty(engine.LastDirtyTiles());
-    for (size_t i = 1; i < shape.path.size(); ++i) {
-        // Perto do canto os pontos se juntam: o tempo encolhe com eles, senão o sensor de velocidade
-        // veria a caneta quase parar ali.
-        const double step = (shape.path[i] - shape.path[i - 1]).Length();
-        const bool into_corner = step <= AutoShapeDetail::kAutoShapeStepPx / 2;
-        t += into_corner ? kShapePointIntervalMs * step / AutoShapeDetail::kAutoShapeStepPx : kShapePointIntervalMs;
-        engine.UpdateStroke(canvas, StrokePoint(shape.path[i], pressure, 0, 0, t));
-        w.MarkTilesDirty(engine.LastDirtyTiles());
-    }
-    engine.EndStroke(canvas);
-    w.MarkTilesDirty(engine.LastDirtyTiles());
-    engine.SetStabilizerLevel(prev_stabilizer);
 }
 
 } // namespace
@@ -272,6 +215,19 @@ void CanvasAutoShapeHandler::HideHint(CanvasWidget& w) {
     hint.phase = 0;
 }
 
+void CanvasAutoShapeHandler::NotifyDrawing(CanvasWidget& w, AutoShapeKind kind) {
+    if (CanvasBusyOverlay* overlay = FreeOverlay(w)) {
+        overlay->ShowBusy(ShapeName(kind) + UiText::tr(" — desenhando..."), BusySource::AutoShape);
+    }
+}
+
+void CanvasAutoShapeHandler::NotifyApplied(CanvasWidget& w, AutoShapeKind kind) {
+    if (CanvasBusyOverlay* overlay = FreeOverlay(w)) {
+        overlay->ShowNotice(UiText::tr("Aplicado: ") + ShapeName(kind), BusyTone::Info, kAppliedNoticeMs,
+                            BusySource::AutoShape);
+    }
+}
+
 CanvasAutoShapeHandler::OldTiles CanvasAutoShapeHandler::CaptureFreehandOldTiles(const CanvasWidget& w) {
     if (!w.auto_shape_.settings.enabled) {
         return {};
@@ -298,34 +254,13 @@ bool CanvasAutoShapeHandler::TryApply(CanvasWidget& w, double release_ms, const 
         return false;
     }
 
-    const bool on_mask = w.brush_engine_.PaintsMask();   // F25: a forma sai onde o traço saiu
-    OldTiles shape_old = RestoreFreehand(on_mask ? layer->MaskGrid() : layer->Grid(), freehand_old);
-    w.MarkTilesDirty(TileCoords(freehand_old));   // o traço à mão some já na primeira repintura
-    w.update();
-    DrawShapeStroke(w, w.brush_engine_, *w.canvas_, shape, MedianPressure(points, tail.begin + 1),
-                    points.front().timestamp);
-    // Tiles que só a forma tocou: o "antes" deles é o de antes do traço (o motor guardou).
-    for (const auto& [key, tile] : w.brush_engine_.StrokeOldTiles()) {
-        shape_old.try_emplace(key, tile);
-    }
-    w.brush_engine_.ClearStrokeOldTiles();
-
-    DocumentTransaction tx = w.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Forma Automática"));
-    if (on_mask) {
-        tx.AdoptOldMaskTiles(layer->Id(), shape_old);
-    } else {
-        tx.AdoptOldTiles(layer->Id(), shape_old);
-    }
-    tx.Commit();
-    w.CoopSubmitTransaction(tx);
-
-    w.UpdateCompositeTiles(TileCoords(shape_old));
-    w.viewport_cache_.Invalidate();
-    emit w.historyChanged();
-    if (CanvasBusyOverlay* overlay = FreeOverlay(w)) {
-        overlay->ShowNotice(UiText::tr("Aplicado: ") + ShapeName(shape.kind), BusyTone::Info, kAppliedNoticeMs,
-                            BusySource::AutoShape);
-    }
+    CanvasAutoShapeRedraw::Plan plan;
+    plan.shape = shape;
+    plan.pressure = MedianPressure(points, tail.begin + 1);
+    plan.start_ms = points.front().timestamp;
+    plan.layer_id = layer->Id();
+    plan.on_mask = w.brush_engine_.PaintsMask();   // F25: a forma sai onde o traço saiu
+    CanvasAutoShapeRedraw::Start(w, std::move(plan), freehand_old);
     return true;
 }
 

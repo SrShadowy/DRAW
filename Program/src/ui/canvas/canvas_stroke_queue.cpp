@@ -1,4 +1,5 @@
 #include "canvas_stroke_queue.hpp"
+#include "canvas_auto_shape_redraw.hpp"
 #include "canvas_stroke_handler.hpp"
 #include "canvas_widget.hpp"
 #include <QCoreApplication>
@@ -12,7 +13,6 @@ namespace {
 constexpr const char* kQueueObjectName = "draw_stroke_queue";
 constexpr const char* kQueueEnv = "DRAW_STROKE_QUEUE";
 constexpr double kNsPerMs = 1e6;
-constexpr double kNoBudget = -1.0;
 
 bool QueueEnabled() {
     static const bool enabled = qgetenv(kQueueEnv) != "0";
@@ -43,6 +43,10 @@ CanvasStrokeQueue::CanvasStrokeQueue(CanvasWidget& widget) : QObject(&widget), w
 CanvasStrokeQueue* CanvasStrokeQueue::Find(const CanvasWidget& widget) {
     return static_cast<CanvasStrokeQueue*>(
         widget.findChild<QObject*>(QLatin1String(kQueueObjectName), Qt::FindDirectChildrenOnly));
+}
+
+bool CanvasStrokeQueue::EnabledFor(const CanvasWidget& widget) {
+    return QueueEnabled() && widget.GetInputSettings().stroke_queue;
 }
 
 size_t CanvasStrokeQueue::PendingCount(const CanvasWidget& widget) {
@@ -91,12 +95,12 @@ bool CanvasStrokeQueue::Defer(CanvasWidget& widget, QEvent* event, bool in_strok
     const bool has_queue = queue && (!queue->items_.empty() || queue->running_ > 0);
     if (widget.CoopInSession()) {
         if (has_queue) {
-            queue->Process(kNoBudget);   // a sala começou com fila pendente: ela não cresce mais
+            queue->Process(kStrokeNoBudget);   // a sala começou com fila pendente: ela não cresce mais
         }
         return false;
     }
     // Uma fila só começa com a opção das Preferências ligada; a que já existe é pintada até o fim.
-    const bool may_start = in_stroke && widget.GetInputSettings().stroke_queue && StrokeIsBehind(widget);
+    const bool may_start = in_stroke && EnabledFor(widget) && StrokeIsBehind(widget);
     if (!has_queue && !may_start) {
         return false;
     }
@@ -119,7 +123,7 @@ void CanvasStrokeQueue::Flush(CanvasWidget& widget) {
     // Chamado de dentro de um item (o soltar guardado troca a ferramenta, por exemplo), não há o
     // que esperar: o que está na fila veio DEPOIS dele e não pode passar na frente.
     if (queue && queue->running_ == 0 && !queue->items_.empty()) {
-        queue->Process(kNoBudget);
+        queue->Process(kStrokeNoBudget);
     }
 }
 
@@ -226,7 +230,8 @@ bool CanvasStrokeQueue::eventFilter(QObject* target, QEvent* event) {
         return false;
     }
     if (IsOtherInput(widget_, target, *event)) {
-        Process(kNoBudget);
+        Process(kStrokeNoBudget);
+        CanvasAutoShapeRedraw::SettleBefore(target, *event);   // o soltar guardado pode ter virado forma
     }
     return false;
 }

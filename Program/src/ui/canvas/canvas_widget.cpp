@@ -1,3 +1,4 @@
+#include "canvas_auto_shape_redraw.hpp"
 #include "canvas_widget.hpp"
 #include "canvas_gpu_surface.hpp"
 #include "canvas_input_filter.hpp"
@@ -57,6 +58,10 @@ CanvasWidget::CanvasWidget(
 
     RecompositeAll();
     UpdateCursorShape();
+}
+
+CanvasWidget::~CanvasWidget() {
+    CanvasAutoShapeRedraw::Abandon(*this);
 }
 
 void CanvasWidget::SetCanvas(

@@ -1001,10 +1001,8 @@ de 2026)".
   - *Caminho da mesa digitalizadora sem teste automático*: a fila trata `QTabletEvent` igual ao
     mouse (guarda uma cópia e reentrega), mas o teste só injeta eventos de mouse do sistema.
     Conferir com a mesa de verdade.
-  - *Forma automática com pincel pesado pinta o traço duas vezes*: o redesenho da forma agora
-    aparece na tela enquanto é pintado (antes eram 10,8 s parados numa folha 9999×9999), mas
-    dobra a espera e a janela não atende entrada enquanto ele dura. **Decidido pelo usuário
-    (2026-12-29): fatiar o redesenho pela fila** (não deixar de oferecer a forma).
+  - *Forma automática com pincel pesado*: o redesenho sai em fatias desde 2026-12-30 (ver `done.md`). A
+    menor fatia é um carimbo, e em sala ele continua sendo pintado de uma vez.
   - *O anel do cursor* já fica na caneta enquanto há fila, mas só é repintado entre dois itens:
     com carimbos de 100 ms ou mais ele anda no ritmo dos carimbos. Saída barata a decidir: mostrar
     o cursor do sistema (uma cruz, movida pelo compositor) enquanto a fila estiver atrasada.

@@ -1,5 +1,6 @@
 #include "canvas_pointer_handler.hpp"
 #include "canvas_auto_shape_handler.hpp"
+#include "canvas_auto_shape_redraw.hpp"
 #include "canvas_brush_drag_handler.hpp"
 #include "canvas_stroke_handler.hpp"
 #include "canvas_stroke_landing.hpp"
@@ -63,9 +64,11 @@ void CanvasPointerHandler::UpdatePointerCursorAndEmit(
 
 void CanvasPointerHandler::EndStrokeNow(CanvasWidget& w) {
     CanvasStrokeLanding::FinishNow();
+    CanvasAutoShapeRedraw::FinishNow();
     if (w.canvas_ && CanvasStrokeHandler::StrokeOpen(w)) {
         // O tempo do último ponto: sem espera no fim do traço, a forma automática não entra.
         DispatchStrokeEnd(w, w.cursor_canvas_pos_, w.stroke_input_.last.timestamp);
+        CanvasAutoShapeRedraw::FinishNow();   // forma já ajustada pela pessoa: sai inteira
         return;
     }
     // Sem traço no motor, mas o estado do mouse ainda pode ter ficado preso (ex.: traço
@@ -197,7 +200,7 @@ void CanvasPointerHandler::ProcessPointerMove(CanvasWidget& w, const CanvasPoint
         return;
     }
 
-    if (CanvasStrokeHandler::StrokeOpen(w) && !CanvasStrokeLanding::Active(w)) {
+    if (CanvasStrokeHandler::StrokeOpen(w) && !CanvasStrokeLanding::Active(w) && !CanvasAutoShapeRedraw::Active(w)) {
         if (is_active_drag) {
             if (!w.catch_up_timer_.isActive()) {
                 w.catch_up_timer_.start(kCatchUpIntervalMs);

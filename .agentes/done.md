@@ -1839,6 +1839,21 @@ ordem no documento é a mesma.
 Teste `StrokeQueueUi` (7 casos; peças em `tests/stroke_queue_fixture.hpp`). Não coberto:
 `QTabletEvent`, sala, relógio do airbrush parado com fila.
 
+### Forma automática com pincel gigante em fatias (2026-12-30)
+
+O redesenho da forma era um traço inteiro pintado dentro do soltar: a tela acompanhava, mas a janela não
+atendia nada até o fim. Agora (`ui/canvas/canvas_auto_shape_redraw.*`) ele passa de 12 ms e continua por
+um temporizador, com a janela livre entre as fatias.
+- **Mesmos pixels e mesmo histórico:** pontos, ordem e relógio não mudaram. O passo "Forma Automática" só
+  entra com a forma pronta; se alguém agir antes, ela termina primeiro.
+- **O que não espera:** roda, arrastar a vista (botão do meio, Espaço, ferramenta Mão) e segurar Shift,
+  Ctrl ou Alt. O resto termina a forma antes de ser atendido, como na fila do traço pesado.
+- **Mesma opção da fila** nas Preferências; desligada, ou em sala, pinta de uma vez.
+- **Medido** (Óleo Real 5000 px, 3840×2160, reta de 60% da folha, Debug, sem placa): o soltar prende a
+  janela por 1065–1137 ms → 140–151 ms. A forma inteira leva o mesmo (1065–1137 → 1074–1208 ms). No meio, a
+  maior espera foi de 262 a 350 ms: um carimbo de folha inteira custa 150 a 200 ms e não se divide.
+- Testes: `AutoShapeRedraw`; `HeavyStrokePresent` [4] ficou com o caminho de uma vez.
+
 ### Pincelada em segundo plano: mexer em outras coisas não trava (2026-12-30)
 Antes, qualquer tecla que não fosse de segurar, qualquer clique em menu e qualquer clique no painel de
 camadas parava a janela até a pincelada terminar.

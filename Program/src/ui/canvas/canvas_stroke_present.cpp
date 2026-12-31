@@ -1,4 +1,5 @@
 #include "canvas_stroke_present.hpp"
+#include "canvas_auto_shape_redraw.hpp"
 #include "canvas_stroke_handler.hpp"
 #include "canvas_stroke_landing.hpp"
 #include "canvas_widget.hpp"
@@ -47,7 +48,7 @@ void CanvasStrokeHandler::FinishEnginePath(CanvasWidget& w) {
 }
 
 bool CanvasStrokeHandler::PenInStroke(const CanvasWidget& w) {
-    return w.brush_engine_.IsInStroke() && !CanvasStrokeLanding::Active(w);
+    return w.brush_engine_.IsInStroke() && !CanvasStrokeLanding::Active(w) && !CanvasAutoShapeRedraw::Active(w);
 }
 
 QRect CanvasStrokeHandler::CursorRingScreenRectNow(const CanvasWidget& w) {

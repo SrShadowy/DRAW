@@ -66,6 +66,7 @@ class CanvasWidget : public QWidget {
     friend class CanvasLineworkHandler;
     friend class CanvasBucketHandler;
     friend class CanvasAutoShapeHandler;
+    friend class CanvasAutoShapeRedraw;
     friend class CanvasBrushDragHandler;
     friend class CanvasGuideHandler;
     friend class CanvasSymmetryHandler;
@@ -79,7 +80,7 @@ class CanvasWidget : public QWidget {
 public:
     explicit CanvasWidget(std::shared_ptr<Canvas> canvas, BrushEngine& brush_engine, 
                           Renderer& renderer, QWidget* parent = nullptr);
-    ~CanvasWidget() override = default;
+    ~CanvasWidget() override;
     void SetCanvas(std::shared_ptr<Canvas> canvas, std::shared_ptr<HistoryManager> history = nullptr);
     [[nodiscard]] std::shared_ptr<Canvas> GetCanvas() const noexcept { return canvas_; }
     void RecompositeAll();

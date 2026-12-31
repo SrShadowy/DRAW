@@ -55,7 +55,8 @@ public:
     static void RecordPoint(CanvasWidget& w, const StrokePoint& point, bool first);
     // Tiles de antes do traço, copiados ANTES do commit (o commit limpa os do motor).
     [[nodiscard]] static OldTiles CaptureFreehandOldTiles(const CanvasWidget& w);
-    // Depois do commit do traço. `release_ms` = timestamp do evento de soltar. true = trocou.
+    // Depois do commit do traço. `release_ms` = timestamp do evento de soltar. true = trocou (com
+    // pincel pesado a forma ainda está sendo pintada: canvas_auto_shape_redraw.hpp).
     static bool TryApply(CanvasWidget& w, double release_ms, const OldTiles& freehand_old);
 
     // F26b: com a forma na tela, o movimento a estica. true = consumido (não vai para o traço).
@@ -63,6 +64,9 @@ public:
     // Esc com a caneta encostada: desiste da forma. false = não havia forma na tela.
     static bool Drop(CanvasWidget& w);
     static void DrawOverlay(QPainter& painter, const CanvasWidget& w);
+    // Avisos do redesenho (canvas_auto_shape_redraw.hpp): ainda pintando a forma, e pronta.
+    static void NotifyDrawing(CanvasWidget& w, AutoShapeKind kind);
+    static void NotifyApplied(CanvasWidget& w, AutoShapeKind kind);
 
 private:
     static void RestartHint(CanvasWidget& w, Vec2 anchor);

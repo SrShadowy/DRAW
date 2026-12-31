@@ -1,4 +1,5 @@
 #include "canvas_stroke_landing.hpp"
+#include "canvas_auto_shape_redraw.hpp"
 #include "canvas_pointer_handler.hpp"
 #include "canvas_render_handler.hpp"
 #include "canvas_stroke_handler.hpp"
@@ -105,7 +106,7 @@ void CanvasStrokeLanding::FinishOn(const Canvas& canvas) {
     }
 }
 
-bool CanvasStrokeLanding::eventFilter(QObject* /*target*/, QEvent* event) {
+bool CanvasStrokeLanding::eventFilter(QObject* target, QEvent* event) {
     switch (event->type()) {
         case QEvent::MouseButtonPress:
         case QEvent::MouseButtonDblClick:
@@ -119,6 +120,7 @@ bool CanvasStrokeLanding::eventFilter(QObject* /*target*/, QEvent* event) {
         case QEvent::Close:
         case QEvent::Quit:
             Complete();
+            CanvasAutoShapeRedraw::SettleBefore(target, *event);   // o traço pode ter virado forma
             break;
         default:
             break;

@@ -228,6 +228,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_tool_dispatcher.cpp
     canvas/canvas_bucket_handler.cpp
     canvas/canvas_auto_shape_handler.cpp
+    canvas/canvas_auto_shape_redraw.cpp
     canvas/canvas_brush_drag_handler.cpp
     canvas/canvas_eyedropper_handler.cpp
     canvas/canvas_guide_handler.cpp

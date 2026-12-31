@@ -168,6 +168,8 @@ draw_suite_test(test_suite_ui CoopRoomsUi test_coop_rooms_ui.cpp)
 draw_suite_test(test_suite_ui CoopResumeUi test_coop_resume_ui.cpp)
 # F26 — forma automática no CanvasWidget real (tempo dos eventos, histórico de dois passos).
 draw_suite_test(test_suite_ui AutoShapeUi test_auto_shape_ui.cpp)
+# Forma automática com pincel gigante: redesenho em fatias, com a janela livre e o mesmo documento.
+draw_suite_test(test_suite_ui AutoShapeRedraw test_auto_shape_redraw.cpp)
 draw_suite_test(test_suite_ui PenButtonsUi test_pen_buttons_ui.cpp)
 # F36c: Ctrl+Alt + arrastar muda tamanho e densidade do pincel.
 draw_suite_test(test_suite_ui BrushDragUi test_brush_drag_ui.cpp)
