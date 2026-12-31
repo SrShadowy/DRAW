@@ -7,6 +7,7 @@
 #include "../tool_panels/tool_strip_order.hpp"
 #include "../tool_panels/tool_strip_widget.hpp"
 #include "piece_icons.hpp"
+#include <QAction>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -26,6 +27,7 @@ namespace Draw::Zones {
 namespace {
 
 constexpr int kToolIconPx = 22;
+constexpr int kMenuIconPx = 24;
 constexpr int kIconCellPx = 38;
 constexpr int kNamedCellWidthPx = 66;
 constexpr int kNamedCellPaddingPx = 12;
@@ -63,7 +65,9 @@ QToolButton* MakeBarButton(const QString& text, const QString& hint, QWidget* pa
 
 QWidget* MakeMenuButton(QMenuBar& menu_bar, QWidget* parent) {
     QToolButton* button = MakeBarButton(UiText::tr("Menu"), UiText::tr("Todos os menus"), parent);
+    button->setObjectName(QStringLiteral("zoneMenuButton"));   // maior que os vizinhos (ver PieceStyle)
     button->setIcon(QIcon(QStringLiteral(":/icons/draw.png")));
+    button->setIconSize(QSize(kMenuIconPx, kMenuIconPx));
     button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     button->setPopupMode(QToolButton::InstantPopup);
     auto* menu = new QMenu(button);
@@ -86,7 +90,27 @@ QWidget* MakeUndoRedo(CanvasWidget& canvas, QWidget* parent) {
     return host;
 }
 
-QWidget* MakeViewControls(CanvasWidget& canvas, QWidget* parent) {
+namespace {
+
+// O menu, o atalho e o botão são o mesmo comando: ligar em um acende os outros.
+void AddSwitch(QHBoxLayout& layout, const ViewSwitch& item) {
+    QToolButton* button = MakeBarButton(item.name, QString(), layout.parentWidget());
+    button->setCheckable(true);
+    layout.addWidget(button);
+    const auto show = [button, action = item.action]() {
+        const QString keys = action->shortcut().toString(QKeySequence::NativeText);
+        button->setChecked(action->isChecked());
+        button->setEnabled(action->isEnabled());
+        button->setToolTip(keys.isEmpty() ? action->statusTip() : QStringLiteral("%1 (%2)").arg(action->statusTip(), keys));
+    };
+    QObject::connect(button, &QToolButton::clicked, item.action, &QAction::trigger);
+    QObject::connect(item.action, &QAction::changed, button, show);
+    show();
+}
+
+} // namespace
+
+QWidget* MakeViewControls(CanvasWidget& canvas, const std::vector<ViewSwitch>& switches, QWidget* parent) {
     auto* host = new QWidget(parent);
     QHBoxLayout* layout = BarLayout(host);
     const auto add = [&](const QString& text, const QString& hint, void (CanvasWidget::*command)()) {
@@ -109,6 +133,9 @@ QWidget* MakeViewControls(CanvasWidget& canvas, QWidget* parent) {
     layout->addWidget(flip);
     QObject::connect(flip, &QToolButton::clicked, &canvas, &CanvasWidget::ToggleFlip);
     flip->setCheckable(true);
+    for (const ViewSwitch& item : switches) {
+        AddSwitch(*layout, item);
+    }
     const auto show = [zoom, angle, flip](float zoom_value, float degrees, bool flipped) {
         zoom->setText(QStringLiteral("%1%").arg(std::lround(zoom_value * kPercent)));
         angle->setText(QStringLiteral("%1°").arg(std::lround(degrees)));

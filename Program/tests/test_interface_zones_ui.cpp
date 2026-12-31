@@ -17,6 +17,7 @@
 #include "../src/ui/theme/theme_storage.hpp"
 #include "canvas_pixel_hash.hpp"
 #include "event_wait.hpp"
+#include <QAction>
 #include <QApplication>
 #include <QComboBox>
 #include <QDir>
@@ -266,6 +267,46 @@ void TestNarrowToolsGrow(StartMain& window, LiveShell& shell) {
     }
 }
 
+void TestViewSwitches(StartMain& window, LiveShell& shell) {
+    std::cout << "[12] P&B, réguas e guias na barra da vista" << std::endl;
+    shell.SetSpec(*FindFactory("estudio"));
+    QApplication::processEvents();
+    const ZoneFrame& bar = shell.Frame(ZoneId::Float);
+    const auto button = [&bar](const QString& name) -> QToolButton* {
+        for (QToolButton* each : bar.findChildren<QToolButton*>()) {
+            if (each->text() == name) {
+                return each;
+            }
+        }
+        return nullptr;
+    };
+    for (const auto& [name, command] : {std::pair("P&&B", "ActionViewGrayscale"), std::pair("Réguas", "actionMostrarReguas"),
+                                        std::pair("Guias", "actionMostrarGuias")}) {
+        QToolButton* each = button(QString::fromUtf8(name));
+        auto* action = window.findChild<QAction*>(command);
+        Check(each && action && each->isVisible() && each->isChecked() == action->isChecked(), QString("%1 está na barra").arg(name));
+        if (!each || !action) {
+            continue;
+        }
+        const bool before = action->isChecked();
+        each->click();
+        Check(action->isChecked() != before && each->isChecked() != before, QString("%1: o botão muda o menu").arg(name));
+        action->trigger();
+        Check(each->isChecked() == before, QString("%1: o menu muda o botão").arg(name));
+    }
+    CanvasWidget& canvas = *window.GetCanvasWidget();
+    if (QToolButton* gray = button("P&&B")) {
+        gray->click();
+        Check(canvas.IsGrayscaleView(), "o desenho aparece em preto e branco");
+        window.findChild<QAction*>("actionMostrarReguas")->trigger();
+        QApplication::processEvents();
+        Shot(window, "vista_ligados");
+        window.findChild<QAction*>("actionMostrarReguas")->trigger();
+        gray->click();
+        Check(!canvas.IsGrayscaleView(), "e volta às cores");
+    }
+}
+
 void TestStudioBar(StartMain& window, LiveShell& shell) {
     std::cout << "[8] Barra do Estúdio: estabilizador e muitas abas" << std::endl;
     window.resize(kScreens[1]);
@@ -456,6 +497,7 @@ int main(int argc, char** argv) {
             TestTabAndPanels(window, *shell);
             TestHideWhilePainting(window, *shell);
             TestStudioBar(window, *shell);
+            TestViewSwitches(window, *shell);
             TestNarrowToolsGrow(window, *shell);
             TestHiddenColumnHeight(window, *shell);
         }

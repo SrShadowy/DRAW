@@ -24,7 +24,12 @@ namespace Draw::Zones {
 [[nodiscard]] QToolButton* MakeBarButton(const QString& text, const QString& hint, QWidget* parent);
 [[nodiscard]] QWidget* MakeMenuButton(QMenuBar& menu_bar, QWidget* parent);
 [[nodiscard]] QWidget* MakeUndoRedo(CanvasWidget& canvas, QWidget* parent);
-[[nodiscard]] QWidget* MakeViewControls(CanvasWidget& canvas, QWidget* parent);
+// Item de menu que liga e desliga, repetido num botão com um nome curto.
+struct ViewSwitch {
+    QString name;
+    QAction* action;
+};
+[[nodiscard]] QWidget* MakeViewControls(CanvasWidget& canvas, const std::vector<ViewSwitch>& switches, QWidget* parent);
 // Espelho de um deslizante do painel: mexer em qualquer um dos dois muda os dois.
 [[nodiscard]] QWidget* MakeSliderMirror(const QString& title, QSlider& source, QLineEdit& value, QWidget* parent);
 // O mesmo para uma lista de escolha: os níveis e o escolhido são os do painel.

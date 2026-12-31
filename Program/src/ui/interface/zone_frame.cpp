@@ -38,6 +38,7 @@ QString PieceStyle() {
         "QToolButton[zoneButton=\"true\"]:checked, QToolButton[zoneButton=\"true\"]:pressed"
         " { background: %4; color: %5; }"
         "QToolButton[zoneButton=\"true\"]::menu-indicator { image: none; }"
+        "QToolButton#zoneMenuButton { padding: 7px 12px; font-size: %9px; font-weight: 600; }"
         "#zoneToolGrid QToolButton { padding: 2px; }"
         "#DocTabBar::tab { background: transparent; color: %6; border: none; border-radius: %2px;"
         " margin: 5px 2px; padding: 5px 10px; }"
@@ -52,7 +53,8 @@ QString PieceStyle() {
         "QComboBox[zoneCombo=\"true\"] { padding: 1px 6px; }")
         .arg(c.text.primary, QString::number(theme.metrics.shape.radius_lg_px + kButtonRadiusExtraPx),
              c.surface.control_hover, c.brand.primary_soft_bg, c.brand.primary_soft_text, c.text.secondary,
-             c.surface.control, c.surface.window);
+             c.surface.control, c.surface.window)
+        .arg(theme.metrics.typography.subtitle_font_px);
 }
 
 } // namespace

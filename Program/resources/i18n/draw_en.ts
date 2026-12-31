@@ -3153,8 +3153,8 @@ Radial: in a circle, from where the drag starts.</translation>
         <translation>Zoom and rotation</translation>
     </message>
     <message>
-        <source>Zoom, giro e espelho da vista.</source>
-        <translation>Zoom, rotation and mirroring of the view.</translation>
+        <source>Zoom, giro, espelho, preto e branco, réguas e guias.</source>
+        <translation>Zoom, rotation, mirror, black and white, rulers and guides.</translation>
     </message>
     <message>
         <source>O tamanho do pincel.</source>
@@ -7908,6 +7908,18 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Abrir %1</source>
         <translation>Open %1</translation>
+    </message>
+    <message>
+        <source>P&amp;&amp;B</source>
+        <translation>B&amp;&amp;W</translation>
+    </message>
+    <message>
+        <source>Réguas</source>
+        <translation>Rulers</translation>
+    </message>
+    <message>
+        <source>Guias</source>
+        <translation>Guides</translation>
     </message>
     <message>
         <source>Interface</source>

@@ -168,7 +168,7 @@ const std::vector<PieceInfo>& PieceCatalog() {
          QT_TRANSLATE_NOOP("Draw::UiText", "Numa zona larga, viram várias colunas."),
          QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Tools},
         {"vista", QT_TRANSLATE_NOOP("Draw::UiText", "Zoom e giro"),
-         QT_TRANSLATE_NOOP("Draw::UiText", "Zoom, giro e espelho da vista."),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Zoom, giro, espelho, preto e branco, réguas e guias."),
          QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
         {"tam", QT_TRANSLATE_NOOP("Draw::UiText", "Tamanho"),
          QT_TRANSLATE_NOOP("Draw::UiText", "O tamanho do pincel."),

@@ -186,7 +186,13 @@ QWidget* PieceBank::MakeOwnPiece(const QString& id) {
         return MakeUndoRedo(canvas, parking_);
     }
     if (id == "vista") {
-        return MakeViewControls(canvas, parking_);
+        std::vector<ViewSwitch> switches;
+        for (const auto& [name, action] : {std::pair(UiText::tr("P&&B"), "ActionViewGrayscale"),
+                                           std::pair(UiText::tr("Réguas"), "actionMostrarReguas"),
+                                           std::pair(UiText::tr("Guias"), "actionMostrarGuias")}) {
+            switches.push_back({name, window_.findChild<QAction*>(QLatin1String(action))});
+        }
+        return MakeViewControls(canvas, switches, parking_);
     }
     if (id == "tam") {
         return MakeSliderMirror(UiText::tr("Tamanho"), *panel.SizeSlider(), *panel.SizeValue(), parking_);
