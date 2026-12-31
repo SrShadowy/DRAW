@@ -37,7 +37,7 @@ namespace {
 // anti-offscreen de ApplySnapshot nunca redimensione a janela no meio de um teste.
 constexpr int kTestWindowWidth = 720;
 constexpr int kTestWindowHeight = 620;
-constexpr int kPreferencesTabs = 7;   // Geral, Tela inicial, Tema, Painéis, Atalhos, Caneta e teclas, Desempenho
+constexpr int kPreferencesTabs = 8;   // Geral, Tela inicial, Interface, Tema, Painéis, Atalhos, Caneta e teclas, Desempenho
 // Diferenca de largura usada para provar que a geometria volta (cabe na tela virtual).
 constexpr int kTestResizeDelta = 90;
 

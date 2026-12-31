@@ -183,6 +183,15 @@ draw_suite_test(test_suite_ui HistoryPanelUi test_history_panel_ui.cpp)
 # F67: janela montada por zonas (DRAW_INTERFACE). Sem pedido nada muda; as quatro de fábrica montam e
 # desenham; bordas, Tab, arquivo .interface; o arranjo de painéis gravado volta intacto.
 draw_suite_test(test_suite_ui InterfaceZonesUi test_interface_zones_ui.cpp)
+# F67: escolher a interface nas Preferências: lembra, troca com a janela aberta e volta aos painéis.
+draw_suite_test(test_suite_ui InterfaceChoiceUi test_interface_choice_ui.cpp)
+# F67: painéis móveis nas zonas: arrastar, juntar em abas, janelinhas, tamanhos, e o arranjo lembrado.
+draw_suite_test(test_suite_ui InterfacePanelsUi test_interface_panels_ui.cpp)
+# F67: painéis móveis fora do caminho feliz: centenas de mudanças ao acaso sem perder nem repetir painel,
+# outro botão no meio do arrasto, foco perdido, modo recolhido, janela menor, janela separada ao reabrir.
+draw_suite_test(test_suite_ui InterfaceStressUi test_interface_stress_ui.cpp)
+# Tema: trocar com o DRAW aberto dá a mesma tela que abrir já nele, pixel a pixel; contraste dos prontos.
+draw_suite_test(test_suite_ui ThemeLiveUi test_theme_live_ui.cpp)
 # F49: curva de pressão da caneta (modelo, settings.bin, página e traço na janela real).
 draw_suite_test(test_suite_ui PressureCurveUi test_pressure_curve_ui.cpp)
 # F41c/F41d: régua reta e guias de perspectiva (modelo, ferramenta Régua e traço encaixado).
@@ -211,4 +220,5 @@ draw_suite_test(test_suite_ui BrushEditor test_brush_editor.cpp)
 # tique de alcance e a contagem exata de pontos do teste muda sem que a tela esteja errada.
 draw_suite_gpu_variant(test_suite_ui
     GpuView StrokeRepaint GroupOutlineRepaint CursorRingRegion UiInteractions CanvasReorientUi
-    TransformFrameZoom ViewGrayscale LineworkUi GroupGesturesUi SheetGuidesUi)
+    TransformFrameZoom ViewGrayscale LineworkUi GroupGesturesUi SheetGuidesUi InterfaceChoiceUi InterfacePanelsUi
+    ThemeLiveUi)

@@ -1,6 +1,7 @@
 // Ícones que antes eram caracteres de fonte ("⇄", "⧉", "▲"): desenhados aqui para não depender
 // de a fonte do sistema ter o glifo. Coordenadas inteiras numa malha fixa, escalada para o tamanho.
 #include "ui_icons.hpp"
+#include "../theme/live_theme.hpp"
 #include <QPainter>
 #include <QPolygon>
 
@@ -14,10 +15,10 @@ constexpr int kStrokeTenths = 13;   // espessura do traço em décimos de unidad
 constexpr int kTenthsPerUnit = 10;
 constexpr int kQuarterTurnDeg = 90;
 constexpr int kQtAngleUnits = 16;   // o QPainter mede arcos em 1/16 de grau
-const QColor kGlyphColor(180, 190, 205);
+const QColor kGlyphColor(180, 190, 205);   // no tema escuro
 
 template <typename DrawFn>
-QIcon PaintOnGrid(int size, DrawFn&& draw, const QColor& color = kGlyphColor) {
+QIcon PaintOnGrid(int size, DrawFn&& draw, const QColor& color = LiveTheme::Tone(kGlyphColor)) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
@@ -43,7 +44,7 @@ int QuarterTurns(Qt::ArrowType direction) noexcept {
 
 } // namespace
 
-QIcon UiIcons::Swap(int size) {
+static QIcon DrawSwap(int size) {
     return PaintOnGrid(size, [](QPainter& p) {
         // Seta para a direita em cima, para a esquerda embaixo.
         p.drawLine(3, 6, 13, 6);
@@ -53,7 +54,7 @@ QIcon UiIcons::Swap(int size) {
     });
 }
 
-QIcon UiIcons::Detach(int size) {
+static QIcon DrawDetach(int size) {
     return PaintOnGrid(size, [](QPainter& p) {
         // Quadrado da frente inteiro; do de trás, só a parte que aparece.
         p.drawRect(3, 6, 7, 7);
@@ -61,20 +62,20 @@ QIcon UiIcons::Detach(int size) {
     });
 }
 
-QIcon UiIcons::Close(int size) {
+static QIcon DrawClose(int size) {
     return PaintOnGrid(size, [](QPainter& p) {
         p.drawLine(4, 4, 12, 12);
         p.drawLine(12, 4, 4, 12);
     });
 }
 
-QIcon UiIcons::Triangle(Qt::ArrowType direction, int size) {
+static QIcon DrawTriangle(Qt::ArrowType direction, int size) {
     return PaintOnGrid(size, [direction](QPainter& p) {
         p.translate(kGridCenter, kGridCenter);
         p.rotate(QuarterTurns(direction) * kQuarterTurnDeg);
         p.translate(-kGridCenter, -kGridCenter);
         p.setPen(Qt::NoPen);
-        p.setBrush(kGlyphColor);
+        p.setBrush(LiveTheme::Tone(kGlyphColor));
         p.drawPolygon(QPolygon({QPoint(8, 4), QPoint(13, 11), QPoint(3, 11)}));
     });
 }
@@ -125,6 +126,23 @@ QIcon UiIcons::Blocked(const QColor& color, int size) {
         p.drawEllipse(3, 3, 10, 10);
         p.drawLine(5, 5, 11, 11);
     }, color);
+}
+
+// O que o programa usa: desenhados na hora, com as cores do tema do momento.
+QIcon UiIcons::Swap(int size) {
+    return LiveTheme::Icon([=]() { return DrawSwap(size); });
+}
+
+QIcon UiIcons::Detach(int size) {
+    return LiveTheme::Icon([=]() { return DrawDetach(size); });
+}
+
+QIcon UiIcons::Close(int size) {
+    return LiveTheme::Icon([=]() { return DrawClose(size); });
+}
+
+QIcon UiIcons::Triangle(Qt::ArrowType direction, int size) {
+    return LiveTheme::Icon([=]() { return DrawTriangle(direction, size); });
 }
 
 } // namespace Draw

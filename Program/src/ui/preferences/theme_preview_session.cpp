@@ -5,10 +5,6 @@
 
 namespace Draw {
 
-bool SameTheme(const ThemeSpec& a, const ThemeSpec& b) {
-    return ThemeStorage::Serialize(a) == ThemeStorage::Serialize(b);
-}
-
 ThemePreviewSession::ThemePreviewSession(std::function<void()> refresh)
     : original_(Theme::Active()), refresh_(std::move(refresh)) {}
 

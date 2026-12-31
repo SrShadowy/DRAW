@@ -6,6 +6,8 @@
 #include <QWidget>
 #include <vector>
 
+class QComboBox;
+class QLayout;
 class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
@@ -58,6 +60,8 @@ private:
         QWidget* editor = nullptr;   // o que vai na celula (linha + amostra de cor, ou o spin)
     };
 
+    [[nodiscard]] QLayout* MakePresetRow();
+    void ShowPreset();
     void BuildTree();
     void AddGroup(QTreeWidgetItem* parent, const QString& path, const QJsonObject& object);
     void AddField(QTreeWidgetItem* parent, const QString& path, const QString& key,
@@ -71,6 +75,7 @@ private:
     ThemeSpec current_;
     QString last_error_;
     bool loading_ = false;
+    QComboBox* presets_ = nullptr;
     QLineEdit* search_ = nullptr;
     QTreeWidget* tree_ = nullptr;
     QLabel* error_label_ = nullptr;

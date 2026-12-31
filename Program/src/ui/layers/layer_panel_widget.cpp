@@ -3,6 +3,7 @@
 #include "layer_row_menu.hpp"
 #include "layer_list_widgets.hpp"
 #include "layer_list_scroll.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
 #include "../common/ui_icons.hpp"
 #include "../common/ui_text.hpp"
@@ -21,6 +22,7 @@ LayerPanelWidget::LayerPanelWidget(std::shared_ptr<Canvas> canvas, QWidget* pare
     : QWidget(parent), canvas_(canvas) {
     SetupUI();
     RefreshList();
+    LiveTheme::OnChange(*this, [this]() { RefreshList(); });   // cada linha tem estilo próprio
 }
 
 void LayerPanelWidget::SetCanvas(std::shared_ptr<Canvas> canvas) {
@@ -52,12 +54,12 @@ void LayerPanelWidget::SetupHeaderAndList(QVBoxLayout* main_layout) {
     head_l->setSpacing(panel_m.panel_spacing_px);
 
     auto* lbl_title = new QLabel(UiText::tr("Camadas"), this);
-    lbl_title->setStyleSheet(ThemeProject::LayerPanelTheme::PanelTitleStyle());
+    LiveTheme::Style(*lbl_title, []() { return ThemeProject::LayerPanelTheme::PanelTitleStyle(); });
     head_l->addWidget(lbl_title);
 
     search_edit_ = new QLineEdit(this);
     search_edit_->setPlaceholderText(UiText::tr("Buscar camadas..."));
-    search_edit_->setStyleSheet(ThemeProject::LayerPanelTheme::SearchInputStyle());
+    LiveTheme::Style(*search_edit_, []() { return ThemeProject::LayerPanelTheme::SearchInputStyle(); });
     connect(search_edit_, &QLineEdit::textChanged, this, &LayerPanelWidget::OnSearchChanged);
     head_l->addWidget(search_edit_, 1);
     main_layout->addLayout(head_l);
@@ -82,7 +84,7 @@ void LayerPanelWidget::SetupHeaderAndList(QVBoxLayout* main_layout) {
         OnRowsReordered(from_idx, drop);
     };
     list_layers_ = l_list;
-    list_layers_->setStyleSheet(ThemeProject::LayerPanelTheme::LayerListStyle());
+    LiveTheme::Style(*list_layers_, []() { return ThemeProject::LayerPanelTheme::LayerListStyle(); });
     list_layers_->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(list_layers_, &QListWidget::currentRowChanged, this, &LayerPanelWidget::OnLayerSelected);
     connect(list_layers_, &QListWidget::customContextMenuRequested, this, &LayerPanelWidget::OnContextMenu);

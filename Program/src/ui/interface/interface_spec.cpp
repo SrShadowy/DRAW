@@ -110,41 +110,6 @@ InterfaceSpec Immersive() {
 
 } // namespace
 
-int InterfaceSpec::IndexOfZoneWith(const QString& piece) const {
-    for (int i = 0; i < kZoneCount; ++i) {
-        if (zones[static_cast<size_t>(i)].pieces.contains(piece)) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-void InterfaceSpec::Remove(const QString& piece) {
-    for (ZoneSpec& zone : zones) {
-        zone.pieces.removeAll(piece);
-    }
-}
-
-void InterfaceSpec::Place(const QString& piece, ZoneId zone, int at) {
-    ZoneSpec& target = At(zone);
-    const int before = static_cast<int>(target.pieces.indexOf(piece));
-    int index = at < 0 ? static_cast<int>(target.pieces.size()) : at;
-    if (before >= 0 && before < index) {
-        --index;   // a própria peça sai da lista antes de voltar
-    }
-    Remove(piece);
-    target.on = true;
-    target.pieces.insert(qBound(0, index, static_cast<int>(target.pieces.size())), piece);
-}
-
-bool InterfaceSpec::SameDesign(const InterfaceSpec& other) const {
-    InterfaceSpec copy = other;
-    copy.name = name;
-    copy.based_on = based_on;
-    copy.factory_key = factory_key;
-    return copy == *this;
-}
-
 bool IsHorizontal(ZoneId id) {
     return id == ZoneId::Top1 || id == ZoneId::Top2 || id == ZoneId::Top3 || id == ZoneId::Bottom ||
            id == ZoneId::Float;
@@ -234,12 +199,20 @@ const std::vector<PieceInfo>& PieceCatalog() {
         {"naveg", QT_TRANSLATE_NOOP("Draw::UiText", "Navegador"),
          QT_TRANSLATE_NOOP("Draw::UiText", "A miniatura do desenho."),
          QT_TRANSLATE_NOOP("Draw::UiText", "Painéis"), PieceShape::Panel},
+        {"recentes", QT_TRANSLATE_NOOP("Draw::UiText", "Cores recentes"),
+         QT_TRANSLATE_NOOP("Draw::UiText", "As últimas cores e as paletas."),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Painéis"), PieceShape::Panel},
     };
     return catalog;
 }
 
 bool IsSpacer(const QString& id) {
     return id.startsWith(QLatin1String(kSpacerId));
+}
+
+bool IsPanel(const QString& id) {
+    const PieceInfo* info = FindPiece(id);
+    return info && info->shape == PieceShape::Panel;
 }
 
 const PieceInfo* FindPiece(const QString& id) {

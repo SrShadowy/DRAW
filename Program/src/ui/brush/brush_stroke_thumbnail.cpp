@@ -1,5 +1,6 @@
 #include "brush_stroke_thumbnail.hpp"
 #include "brush_preview_canvas.hpp"
+#include "../theme/live_theme.hpp"
 #include "../../brush/brush_engine.hpp"
 #include "../../core/canvas/canvas.hpp"
 
@@ -160,7 +161,7 @@ void BrushStrokeThumbnail::paintEvent(QPaintEvent*) {
     p.setPen(kFrame);
     p.drawRect(dab_rect);
     p.drawRect(strip_rect);
-    p.setPen(kText);
+    p.setPen(LiveTheme::Tone(kText));
     const QString note = !caption_.isEmpty() ? caption_ : (shown_size_ < params_.size)
         ? tr("Tamanho real %1 px (miniatura em %2 px)").arg(params_.size, 0, 'f', 0).arg(shown_size_, 0, 'f', 0)
         : tr("Tamanho %1 px").arg(params_.size, 0, 'f', 0);

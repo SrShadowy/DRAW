@@ -1,4 +1,5 @@
 #include "brush_icon_factory.hpp"
+#include "../theme/live_theme.hpp"
 #include "brush_icon_options.hpp"
 #include "../qt_bridge/brush_tip_qt_adapter.hpp"
 #include "../../brush/brush_preset.hpp"
@@ -182,6 +183,32 @@ private:
     QIcon icon_;
 };
 
+// A amostra do traço, para o pincel sem ícone nem ponta próprios.
+QIcon DrawStrokeSample(BrushPaintMode mode, double size) {
+    QPixmap pix(kPresetIconWidth, kPresetIconHeight);
+    pix.fill(Qt::transparent);
+
+    QPainter p(&pix);
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    QPainterPath path;
+    path.moveTo(kStrokeStartX, kStrokeStartY);
+    path.cubicTo(kStrokeCtrl1X, kStrokeCtrl1Y, kStrokeCtrl2X, kStrokeCtrl2Y, kStrokeEndX, kStrokeEndY);
+
+    const double pen_width = std::clamp(
+        size * kStrokeWidthScale,
+        kStrokeMinWidth,
+        static_cast<double>(kStrokeMaxWidth));
+    p.setPen(QPen(
+        LiveTheme::Tone(PresetStrokeColor(mode)),
+        pen_width,
+        Qt::SolidLine,
+        Qt::RoundCap,
+        Qt::RoundJoin));
+    p.drawPath(path);
+    return QIcon(pix);
+}
+
 } // namespace
 
 QIcon BrushIconFactory::GetPresetIcon(const BrushPreset& preset) {
@@ -198,28 +225,7 @@ QIcon BrushIconFactory::GetPresetIcon(const BrushPreset& preset) {
         return QIcon(new TipIconEngine(preset.params.custom_tip));
     }
 
-    QPixmap pix(kPresetIconWidth, kPresetIconHeight);
-    pix.fill(Qt::transparent);
-
-    QPainter p(&pix);
-    p.setRenderHint(QPainter::Antialiasing, true);
-
-    QPainterPath path;
-    path.moveTo(kStrokeStartX, kStrokeStartY);
-    path.cubicTo(kStrokeCtrl1X, kStrokeCtrl1Y, kStrokeCtrl2X, kStrokeCtrl2Y, kStrokeEndX, kStrokeEndY);
-
-    const double pen_width = std::clamp(
-        preset.params.size * kStrokeWidthScale,
-        kStrokeMinWidth,
-        static_cast<double>(kStrokeMaxWidth));
-    p.setPen(QPen(
-        PresetStrokeColor(preset.params.mode),
-        pen_width,
-        Qt::SolidLine,
-        Qt::RoundCap,
-        Qt::RoundJoin));
-    p.drawPath(path);
-    return QIcon(pix);
+    return LiveTheme::Icon([mode = preset.params.mode, size = preset.params.size]() { return DrawStrokeSample(mode, size); });
 }
 
 QIcon BrushIconFactory::GetCustomPresetIcon(const std::vector<uint8_t>& image_bytes) {

@@ -315,4 +315,8 @@ bool ThemeStorage::SaveActiveToFile(
     return SaveToFile(target_path, Theme::Active(), out_error);
 }
 
+bool SameTheme(const ThemeSpec& a, const ThemeSpec& b) {
+    return ThemeStorage::Serialize(a) == ThemeStorage::Serialize(b);
+}
+
 } // namespace Draw

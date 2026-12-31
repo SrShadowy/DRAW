@@ -11,6 +11,7 @@
 class QDockWidget;
 class QMenuBar;
 class QStatusBar;
+class QTabBar;
 class QTabWidget;
 class QWidget;
 class StartMain;
@@ -31,8 +32,12 @@ public:
     [[nodiscard]] QWidget* Take(const QString& id);
     void Park(QWidget* widget);
     [[nodiscard]] QWidget* CanvasSlot() const noexcept { return canvas_slot_; }
-    // O navegador é uma aba da cor; vira peça à parte só quando a interface pede.
+    // Navegador e Recentes são abas da Cor; viram peça à parte só quando a interface pede.
     void PrepareFor(const InterfaceSpec& spec);
+    [[nodiscard]] QTabBar* ColorTabBar() const;
+    // A peça que mora naquela aba da Cor; vazio na roda, que não sai.
+    [[nodiscard]] QString PieceOfColorTab(int tab) const;
+    [[nodiscard]] static bool LeavesColorPanel(const QString& id);
 
 signals:
     // Alguém abriu um painel pelo menu Painéis da janela.
@@ -54,6 +59,7 @@ private:
     QMenuBar* menu_bar_ = nullptr;
     QTabWidget* color_tabs_ = nullptr;
     QWidget* navigator_ = nullptr;
+    QWidget* recent_colors_ = nullptr;
     QString navigator_title_;
     QHash<QString, QWidget*> pieces_;
     QHash<QObject*, QString> dock_pieces_;

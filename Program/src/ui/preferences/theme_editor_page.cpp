@@ -5,6 +5,7 @@
 #include "../../core/base/ui_text_mark.hpp"
 #include "../common/ui_text.hpp"
 #include <QColorDialog>
+#include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QHBoxLayout>
@@ -17,6 +18,7 @@
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
+#include <algorithm>
 
 namespace Draw {
 
@@ -41,12 +43,13 @@ ThemeEditorPage::ThemeEditorPage(const ThemeSpec& initial, QWidget* parent)
     auto* layout = new QVBoxLayout(this);
 
     auto* note = new QLabel(
-        UiText::tr("As mudanças aparecem na hora. OK grava no draw.theme; Cancelar volta ao tema anterior. "
-        "Alguns painéis (linhas de camada, paleta de pincéis, QuickBar) só refletem tudo depois "
-        "de reiniciar o app."),
+        UiText::tr("As mudanças aparecem na hora. OK guarda; Cancelar volta ao tema anterior. "
+        "Alguns tamanhos e espaços só mudam por inteiro ao reabrir o DRAW."),
         this);
     note->setWordWrap(true);
     layout->addWidget(note);
+
+    layout->addLayout(MakePresetRow());
 
     search_ = new QLineEdit(this);
     search_->setPlaceholderText(UiText::tr("Buscar campo (ex.: button, radius, text)..."));
@@ -95,6 +98,32 @@ ThemeEditorPage::ThemeEditorPage(const ThemeSpec& initial, QWidget* parent)
             ExportTo(path);
         }
     });
+}
+
+QLayout* ThemeEditorPage::MakePresetRow() {
+    auto* row = new QHBoxLayout();
+    row->addWidget(new QLabel(UiText::tr("Tema:"), this));
+    presets_ = new QComboBox(this);
+    presets_->setObjectName(QStringLiteral("themePresets"));
+    for (const ThemePresets::Entry& preset : ThemePresets::All()) {
+        presets_->addItem(UiText::tr(preset.name));
+    }
+    presets_->setPlaceholderText(UiText::tr("Personalizado"));
+    row->addWidget(presets_, 1);
+    ShowPreset();
+    connect(presets_, &QComboBox::activated, this, [this](int index) {
+        SetSpec(ThemePresets::All()[static_cast<size_t>(index)].build());
+    });
+    return row;
+}
+
+// Mexeu num campo, deixa de ser um dos prontos.
+void ThemeEditorPage::ShowPreset() {
+    const auto& all = ThemePresets::All();
+    const auto found = std::find_if(all.begin(), all.end(), [this](const ThemePresets::Entry& preset) {
+        return SameTheme(preset.build(), current_);
+    });
+    presets_->setCurrentIndex(found == all.end() ? -1 : static_cast<int>(found - all.begin()));
 }
 
 void ThemeEditorPage::BuildTree() {
@@ -238,6 +267,7 @@ void ThemeEditorPage::CommitEdits() {
         return;
     }
     current_ = candidate;
+    ShowPreset();
     emit specChanged(current_);
 }
 
@@ -249,6 +279,7 @@ void ThemeEditorPage::ShowError(const QString& message) {
 
 void ThemeEditorPage::SetSpec(const ThemeSpec& spec) {
     current_ = spec;
+    ShowPreset();
     LoadValues(current_);
     ShowError(QString());
     emit specChanged(current_);

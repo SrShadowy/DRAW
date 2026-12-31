@@ -1,4 +1,5 @@
 #include "quick_bar_widget.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/project/workspace_widgets_theme.hpp"
 #include "../common/ui_icons.hpp"
 #include "../common/ui_text.hpp"
@@ -148,7 +149,7 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
 
     // 5. Suavização / Estabilizador
     auto* stab_lbl = new QLabel(UiText::tr("Suavização:"), this);
-    stab_lbl->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::QuickBarStabilizerLabelStyle());
+    LiveTheme::Style(*stab_lbl, []() { return ThemeProject::WorkspaceWidgetsTheme::QuickBarStabilizerLabelStyle(); });
     stabilizer_combo_ = new QComboBox(this);
     stabilizer_combo_->setFixedHeight(24);
     stabilizer_combo_->setMinimumWidth(58);
@@ -169,7 +170,7 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
 
     // 6. Layout: perfis de workspace (F9b). O combo lista os perfis; os botoes pedem salvar/gerir.
     auto* layout_lbl = new QLabel(UiText::tr("Layout:"), this);
-    layout_lbl->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::QuickBarStabilizerLabelStyle());
+    LiveTheme::Style(*layout_lbl, []() { return ThemeProject::WorkspaceWidgetsTheme::QuickBarStabilizerLabelStyle(); });
     profile_combo_ = new QComboBox(this);
     profile_combo_->setFixedHeight(24);
     profile_combo_->setMinimumWidth(90);

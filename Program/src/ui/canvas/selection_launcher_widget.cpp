@@ -1,6 +1,7 @@
 #include "selection_launcher_widget.hpp"
 #include "canvas_input_filter.hpp"
 #include <QMouseEvent>
+#include "../theme/live_theme.hpp"
 #include "../theme/project/workspace_widgets_theme.hpp"
 #include "../common/ui_text.hpp"
 #include <algorithm>
@@ -13,7 +14,7 @@ SelectionLauncherWidget::SelectionLauncherWidget(QWidget* parent)
     : QWidget(parent) {
     const auto& panel_m = Theme::Active().metrics.panel;
     setFixedHeight(panel_m.launcher_height_px);
-    setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::SelectionLauncherStyle());
+    LiveTheme::Style(*this, []() { return ThemeProject::WorkspaceWidgetsTheme::SelectionLauncherStyle(); });
 
     auto* layout = new QHBoxLayout(this);
     layout->setContentsMargins(
@@ -50,7 +51,7 @@ SelectionLauncherWidget::SelectionLauncherWidget(QWidget* parent)
     // Controles ativos durante Transformação Livre (Ctrl+T)
     btn_confirm_ = new QPushButton(UiText::tr("Aplicar"), this);
     btn_confirm_->setToolTip(UiText::tr("Confirmar transformação (Enter)"));
-    btn_confirm_->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::LauncherConfirmButtonStyle());
+    LiveTheme::Style(*btn_confirm_, []() { return ThemeProject::WorkspaceWidgetsTheme::LauncherConfirmButtonStyle(); });
     connect(btn_confirm_, &QPushButton::clicked, this, &SelectionLauncherWidget::confirmTransformRequested);
 
     btn_cancel_ = new QPushButton(UiText::tr("Cancelar"), this);
@@ -101,7 +102,7 @@ void SelectionLauncherWidget::SetTransformActive(bool active, bool is_skew) {
     btn_rot_->setVisible(active);
     if (active) {
         btn_skew_->setText(is_skew ? UiText::tr("Modo: Inclinar") : UiText::tr("Modo: Escalar"));
-        btn_skew_->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::LauncherSkewButtonStyle(is_skew));
+        LiveTheme::Style(*btn_skew_, [is_skew]() { return ThemeProject::WorkspaceWidgetsTheme::LauncherSkewButtonStyle(is_skew); });
     }
     adjustSize();
 }

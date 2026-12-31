@@ -1,7 +1,9 @@
 #include "piece_bank.hpp"
 
+#include "../color/color_palette_widget.hpp"
 #include "../common/ui_text.hpp"
 #include "../main_window/startmain.h"
+#include "../workspace/window_layout_builder.hpp"
 #include "interface_spec.hpp"
 #include "piece_icons.hpp"
 #include "small_pieces.hpp"
@@ -25,8 +27,10 @@ struct DockPiece {
 constexpr DockPiece kDockPieces[] = {
     {"DockTool", "pinceis"},   {"DockBrushStabilizer", "estab"}, {"DockBrushBasic", "basico"},
     {"DockBrushMore", "mais"}, {"DockScratchpad", "rasc"},       {"DockColor", "cor"},
-    {"DockLayer", "camadas"},  {"DockHistory", "hist"},          {"DockRecentColors", "cor"},
+    {"DockLayer", "camadas"},  {"DockHistory", "hist"},          {"DockRecentColors", "recentes"},
 };
+constexpr char kNavigator[] = "naveg";
+constexpr char kRecentColors[] = "recentes";
 
 } // namespace
 
@@ -74,6 +78,9 @@ void PieceBank::TakeFrameBars() {
 void PieceBank::TakeDocks() {
     color_tabs_ = window_.findChild<QTabWidget*>("colorTabs");
     navigator_ = window_.findChild<QWidget*>("navigator");
+    if (color_tabs_) {
+        color_tabs_->setTabBarAutoHide(true);   // a Roda não sai da Cor: sozinha, dispensa a aba
+    }
     if (color_tabs_ && navigator_) {
         navigator_title_ = color_tabs_->tabText(color_tabs_->indexOf(navigator_));
     }
@@ -91,7 +98,9 @@ void PieceBank::TakeDocks() {
         dock_pieces_[dock] = QLatin1String(entry.piece);
         dock->installEventFilter(this);
     }
-    pieces_["naveg"] = navigator_;
+    pieces_[QLatin1String(kNavigator)] = navigator_;
+    recent_colors_ = window_.findChild<ColorPaletteWidget*>();
+    pieces_[QLatin1String(kRecentColors)] = recent_colors_;
 }
 
 bool PieceBank::eventFilter(QObject* watched, QEvent* event) {
@@ -107,17 +116,45 @@ bool PieceBank::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void PieceBank::PrepareFor(const InterfaceSpec& spec) {
-    if (!color_tabs_ || !navigator_) {
+    if (!color_tabs_) {
         return;
     }
-    const int tab = color_tabs_->indexOf(navigator_);
-    const bool apart = spec.IndexOfZoneWith(QStringLiteral("naveg")) >= 0;
-    if (apart && tab >= 0) {
-        color_tabs_->removeTab(tab);
-        Park(navigator_);
-    } else if (!apart && tab < 0) {
+    const auto uses = [&spec](const char* id) {
+        const QString piece = QLatin1String(id);
+        return spec.IndexOfZoneWith(piece) >= 0 || spec.IndexOfFloatingWith(piece) >= 0;
+    };
+    const auto take_out = [this](QWidget* page) {
+        if (const int tab = color_tabs_->indexOf(page); tab >= 0) {
+            color_tabs_->removeTab(tab);
+            Park(page);
+        }
+    };
+    if (navigator_ && uses(kNavigator)) {
+        take_out(navigator_);
+    } else if (navigator_ && color_tabs_->indexOf(navigator_) < 0) {
         color_tabs_->insertTab(1, navigator_, navigator_title_);
     }
+    if (recent_colors_ && uses(kRecentColors)) {
+        take_out(recent_colors_);
+    } else if (recent_colors_ && color_tabs_->indexOf(recent_colors_) < 0) {
+        WindowLayoutBuilder::PlaceRecentColors(window_);   // a aba volta com o botão de destacar dela
+    }
+}
+
+QTabBar* PieceBank::ColorTabBar() const {
+    return color_tabs_ ? color_tabs_->tabBar() : nullptr;
+}
+
+QString PieceBank::PieceOfColorTab(int tab) const {
+    const QWidget* page = tab >= 0 ? color_tabs_->widget(tab) : nullptr;
+    if (page && page == navigator_) {
+        return QLatin1String(kNavigator);
+    }
+    return page && page == recent_colors_ ? QLatin1String(kRecentColors) : QString();
+}
+
+bool PieceBank::LeavesColorPanel(const QString& id) {
+    return id == QLatin1String(kRecentColors);
 }
 
 QWidget* PieceBank::Take(const QString& id) {

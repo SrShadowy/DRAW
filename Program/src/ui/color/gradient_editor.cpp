@@ -1,5 +1,6 @@
 #include "gradient_editor.hpp"
 #include "gradient_bar.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../common/ui_text.hpp"
@@ -57,7 +58,7 @@ GradientEditor::GradientEditor(QWidget* parent) : QWidget(parent) {
                                panel_m.size_preset_spacing_px, panel_m.panel_margin_px);
     layout->setSpacing(panel_m.panel_spacing_px + 1);
     auto* title = new QLabel(UiText::tr("Propriedades [Gradiente]"), this);
-    title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
+    LiveTheme::Style(*title, []() { return ThemeProject::ToolPanelTheme::MoveTitleStyle(); });
     layout->addWidget(title);
 
     auto* type_row = new QHBoxLayout();
@@ -122,7 +123,7 @@ GradientEditor::GradientEditor(QWidget* parent) : QWidget(parent) {
         UiText::tr("Arraste no canvas para pintar. Com todas as cores opacas, o degradê troca o que havia na área; "
         "com alguma translúcida, entra por cima da pintura."), this);
     description->setWordWrap(true);
-    description->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
+    LiveTheme::Style(*description, []() { return ThemeProject::ToolPanelTheme::MoveDescriptionStyle(); });
     layout->addWidget(description);
 
     connect(type_, &QComboBox::activated, this, [this]() {

@@ -3,6 +3,7 @@
 #include "tool_panel_sections.hpp"
 #include "tool_panel_state_sync.hpp"
 #include "tool_panel_widget.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../../brush/brush_manager.hpp"
@@ -25,7 +26,7 @@ ToolPanelSections::ShapeControls ToolPanelSections::BuildShapeOptions(
                                panel_m.size_preset_spacing_px, panel_m.panel_margin_px);
     layout->setSpacing(panel_m.panel_spacing_px + 1);
     auto* title = new QLabel(UiText::tr("Propriedades [Formas]"), controls.container);
-    title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
+    LiveTheme::Style(*title, []() { return ThemeProject::ToolPanelTheme::MoveTitleStyle(); });
     layout->addWidget(title);
 
     const ShapeSettings defaults;
@@ -96,7 +97,7 @@ ToolPanelSections::ShapeControls ToolPanelSections::BuildShapeOptions(
         "manter a proporção (Shift) faz quadrado, círculo e forma regular, ou linha e seta de 15 em 15 graus. Esc cancela."),
         controls.container);
     description->setWordWrap(true);
-    description->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
+    LiveTheme::Style(*description, []() { return ThemeProject::ToolPanelTheme::MoveDescriptionStyle(); });
     layout->addWidget(description);
 
     parent_layout->addWidget(controls.container);

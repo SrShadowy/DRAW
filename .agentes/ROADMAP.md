@@ -38,10 +38,13 @@
 - [ ] Alguém que fale inglês perfeitamente revisar os textos
 - [x] Conferir a troca de idioma no Windows
 
-**Interfaces por zonas** (F67, G; motor pronto e desligado de fábrica: `DRAW_INTERFACE=essencial ./run.sh`)
-- [ ] Escolher a interface dentro do programa e lembrar da escolha
+**Interfaces por zonas** (F67, G; desligado de fábrica; escolhe em Preferências → Interface)
+- [x] Escolher a interface dentro do programa e lembrar da escolha
+- [x] Painéis móveis: arrastar, juntar em abas, soltar, várias peças numa janelinha, tamanhos lembrados
 - [ ] Clássico igual ao de hoje em tudo, para poder virar o caminho padrão
-- [ ] Tema trocando com o programa aberto, em todos os painéis
+- [x] Temas novos (DRAW escuro e DRAW claro) e troca com o programa aberto, em todos os painéis
+- [ ] Tema próprio de cada interface
+- [ ] Tela de boas-vindas na primeira vez: idioma, claro/escuro, interface, Sumi
 - [ ] Criador de interface dentro do DRAW
 
 ## 3. Draw Coop
@@ -75,6 +78,7 @@ Nada no momento.
 ## 6. Guardado para depois
 
 - Plugins (F61): ainda é só uma ideia para o futuro; o usuário não sabe bem como produzi-los (2026-12-29)
+- Dispositivos locais como participantes, sem sala (F68): ideia de 2026-12-31, ainda não esclarecida; detalhes em `ROADMAP_DETALHES.md`
 - Timelapse (F33 e vai ficar aqui até um futuro bem futuroso)
 - Transformação que não altera os pixels, como o Smart Object
 - Escala da imagem inteira, além do tamanho do canvas (F44e)

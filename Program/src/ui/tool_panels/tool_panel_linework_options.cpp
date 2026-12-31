@@ -1,6 +1,7 @@
 #include "tool_panel_widget.hpp"
 #include "tool_panel_sections.hpp"
 #include "../common/ui_text.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include <QHBoxLayout>
 #include <QLabel>
@@ -43,7 +44,7 @@ QWidget* ToolPanelSections::BuildLineworkOptions(
     layout->setSpacing(panel_m.panel_spacing_px + 1);
 
     auto* lbl_title = new QLabel(UiText::tr("Propriedades [Linework]"), container);
-    lbl_title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
+    LiveTheme::Style(*lbl_title, []() { return ThemeProject::ToolPanelTheme::MoveTitleStyle(); });
     layout->addWidget(lbl_title);
 
     QLineEdit* weight_value = nullptr;
@@ -89,7 +90,7 @@ QWidget* ToolPanelSections::BuildLineworkOptions(
         "Ctrl+clique no nó o apaga, na linha corta o traço · Pressure: arraste o nó na horizontal · Eraser: Ctrl troca entre o traço inteiro e só onde passar"),
         container);
     lbl_hint->setWordWrap(true);
-    lbl_hint->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
+    LiveTheme::Style(*lbl_hint, []() { return ThemeProject::ToolPanelTheme::MoveDescriptionStyle(); });
     layout->addWidget(lbl_hint);
 
     container->setVisible(false);

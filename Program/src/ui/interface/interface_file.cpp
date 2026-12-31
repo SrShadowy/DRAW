@@ -19,6 +19,8 @@ constexpr char kFormat[] = "draw-interface";
 constexpr int kVersion = 1;
 constexpr qint64 kMaxFileBytes = 1024 * 1024;
 constexpr int kMaxPiecesPerZone = 40;
+constexpr int kMinFloatingPx = 120;
+constexpr int kMaxScreenPx = 16384;   // nenhuma tela passa disso; segura número estragado
 constexpr int kMinPercent = 0;
 constexpr int kMaxPercent = 200;
 constexpr int kMinFontPercent = 80;
@@ -78,6 +80,96 @@ ZoneSpec ZoneFromJson(ZoneId id, const QJsonObject& object, const ZoneSpec& base
     return zone;
 }
 
+QJsonArray FloatingToJson(const std::vector<FloatingGroup>& floating) {
+    QJsonArray all;
+    for (const FloatingGroup& group : floating) {
+        all.append(QJsonObject{{"pecas", QJsonArray::fromStringList(group.pieces)},
+                               {"x", group.rect.x()},
+                               {"y", group.rect.y()},
+                               {"largura", group.rect.width()},
+                               {"altura", group.rect.height()},
+                               {"janela", group.own_window}});
+    }
+    return all;
+}
+
+std::vector<FloatingGroup> FloatingFromJson(const QJsonArray& array, QSet<QString>& used) {
+    std::vector<FloatingGroup> all;
+    for (const QJsonValue& value : array) {
+        const QJsonObject object = value.toObject();
+        FloatingGroup group;
+        group.pieces = PiecesFromJson(object["pecas"].toArray(), used);
+        group.pieces.removeIf([](const QString& id) { return !IsPanel(id); });
+        const auto size = [&object](const char* key) {
+            return qBound(kMinFloatingPx, object[QLatin1String(key)].toInt(), kMaxScreenPx);
+        };
+        const auto place = [&object](const char* key) {
+            return qBound(-kMaxScreenPx, object[QLatin1String(key)].toInt(), kMaxScreenPx);
+        };
+        group.rect = QRect(place("x"), place("y"), size("largura"), size("altura"));
+        group.own_window = object["janela"].toBool();
+        if (!group.pieces.isEmpty()) {
+            all.push_back(std::move(group));
+        }
+    }
+    return all;
+}
+
+QJsonObject HomesToJson(const QMap<QString, ZoneId>& homes) {
+    QJsonObject object;
+    for (auto home = homes.begin(); home != homes.end(); ++home) {
+        object[home.key()] = QLatin1String(kZoneKeys[static_cast<size_t>(home.value())]);
+    }
+    return object;
+}
+
+// Aba só existe atrás de outro painel da mesma lista; o resto do que vier escrito é ignorado.
+QSet<QString> TabbedFromJson(const QJsonArray& array, const InterfaceSpec& spec) {
+    QSet<QString> asked;
+    for (const QJsonValue& value : array) {
+        asked.insert(value.toString());
+    }
+    QSet<QString> tabbed;
+    const auto look = [&](const QStringList& pieces) {
+        for (qsizetype i = 1; i < pieces.size(); ++i) {
+            if (asked.contains(pieces[i]) && IsPanel(pieces[i]) && IsPanel(pieces[i - 1])) {
+                tabbed.insert(pieces[i]);
+            }
+        }
+    };
+    for (const ZoneSpec& zone : spec.zones) {
+        look(zone.pieces);
+    }
+    for (const FloatingGroup& group : spec.floating) {
+        look(group.pieces);
+    }
+    return tabbed;
+}
+
+void ReadArrangement(const QJsonObject& root, QSet<QString>& used, InterfaceSpec& spec) {
+    spec.floating = FloatingFromJson(root["soltos"].toArray(), used);
+    spec.tabbed = TabbedFromJson(root["em_abas"].toArray(), spec);
+    const QJsonObject heights = root["alturas"].toObject();
+    for (auto height = heights.begin(); height != heights.end(); ++height) {
+        if (IsPanel(height.key())) {
+            spec.panel_heights[height.key()] = qBound(1, height.value().toInt(), kMaxScreenPx);
+        }
+    }
+    for (const QJsonValue& value : root["alturas_exigidas"].toArray()) {
+        if (spec.panel_heights.contains(value.toString())) {
+            spec.firm_heights.insert(value.toString());
+        }
+    }
+    const QJsonObject homes = root["origem"].toObject();
+    for (auto home = homes.begin(); home != homes.end(); ++home) {
+        for (const ZoneId id : kAllZones) {
+            if (IsPanel(home.key()) && home.value().toString() == QLatin1String(kZoneKeys[static_cast<size_t>(id)])) {
+                spec.homes[home.key()] = id;
+            }
+        }
+    }
+}
+
 } // namespace
 
 QByteArray ToJson(const InterfaceSpec& spec) {
@@ -93,6 +185,15 @@ QByteArray ToJson(const InterfaceSpec& spec) {
         {"letra", spec.theme.font_percent},
         {"completo", QString::fromUtf8(spec.theme.custom)},
     };
+    QJsonObject heights;
+    for (auto height = spec.panel_heights.begin(); height != spec.panel_heights.end(); ++height) {
+        heights[height.key()] = height.value();
+    }
+    // Em ordem: o mesmo arranjo grava sempre o mesmo arquivo.
+    QStringList tabbed = spec.tabbed.values();
+    tabbed.sort();
+    QStringList firm = spec.firm_heights.values();
+    firm.sort();
     const QJsonObject root{
         {"formato", QLatin1String(kFormat)},
         {"versao", kVersion},
@@ -102,6 +203,11 @@ QByteArray ToJson(const InterfaceSpec& spec) {
         {"esconder_pintando", spec.hide_while_painting},
         {"distancia_da_borda", spec.edge_px},
         {"zonas", zones},
+        {"soltos", FloatingToJson(spec.floating)},
+        {"em_abas", QJsonArray::fromStringList(tabbed)},
+        {"alturas", heights},
+        {"alturas_exigidas", QJsonArray::fromStringList(firm)},
+        {"origem", HomesToJson(spec.homes)},
         {"tema", theme},
     };
     return QJsonDocument(root).toJson();
@@ -135,6 +241,7 @@ std::optional<InterfaceSpec> FromJson(const QByteArray& bytes, QString* error) {
         spec.zones[index] = ZoneFromJson(id, zones[QLatin1String(kZoneKeys[index])].toObject(),
                                          spec.zones[index], used);
     }
+    ReadArrangement(root, used, spec);
     const QJsonObject theme = root["tema"].toObject();
     spec.theme.preset = theme["base"].toString(QStringLiteral("grafite"));
     spec.theme.accent = theme["destaque"].toString();
@@ -168,11 +275,36 @@ std::optional<InterfaceSpec> LoadInterface(const QString& path, QString* error) 
     return FromJson(file.readAll(), error);
 }
 
+namespace {
+
+QString& FolderStorage() {
+    static QString folder;
+    return folder;
+}
+
+} // namespace
+
+void SetInterfacesFolder(const QString& folder) {
+    FolderStorage() = folder;
+}
+
 QString InterfacesFolder() {
-    const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
-    const QString folder = data.filePath(QStringLiteral("interfaces"));
+    QString folder = FolderStorage();
+    if (folder.isEmpty()) {
+        const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+        folder = data.filePath(QLatin1String(kInterfacesFolderName));
+    }
     QDir().mkpath(folder);
     return folder;
+}
+
+QString FreeCopyName(const QString& factory_name) {
+    const QString base = UiText::tr("Meu %1").arg(factory_name);
+    QString name = base;
+    for (int number = 2; QFile::exists(PathFor(name)); ++number) {
+        name = QStringLiteral("%1 %2").arg(base).arg(number);
+    }
+    return name;
 }
 
 QString PathFor(const QString& name) {
@@ -186,14 +318,12 @@ std::vector<InterfaceSpec> LoadSaved() {
     const QDir folder(InterfacesFolder());
     for (const QString& file : folder.entryList({QStringLiteral("*") + QLatin1String(kInterfaceSuffix)}, QDir::Files)) {
         if (std::optional<InterfaceSpec> spec = LoadInterface(folder.filePath(file))) {
+            // Vale o nome do arquivo: quem copia ou renomeia na pasta espera ver esse nome.
+            spec->name = QUrl::fromPercentEncoding(file.chopped(qsizetype(sizeof(kInterfaceSuffix)) - 1).toUtf8());
             saved.push_back(*std::move(spec));
         }
     }
     return saved;
-}
-
-QString CurrentPath() {
-    return QDir(InterfacesFolder()).filePath(QStringLiteral("em_uso.json"));
 }
 
 } // namespace Draw::Zones

@@ -1,6 +1,7 @@
 #include "color_sliders_widget.hpp"
 #include "color_lab.hpp"
 #include "../../core/effects/blend_modes.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/project/workspace_widgets_theme.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -116,7 +117,7 @@ ColorSlidersWidget::ColorSlidersWidget(QWidget* parent)
     main_layout->setSpacing(panel_m.brush_grid_spacing_px);
 
     auto* tabs = new ColorModelTabs(this);
-    tabs->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::ColorSlidersTabsStyle());
+    LiveTheme::Style(*tabs, []() { return ThemeProject::WorkspaceWidgetsTheme::ColorSlidersTabsStyle(); });
 
     auto* rgb_tab = new QWidget();
     SetupRgbTab(rgb_tab);

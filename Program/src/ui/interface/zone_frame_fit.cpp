@@ -1,0 +1,173 @@
+// O tamanho que a zona pede e o que fazer quando não cabe.
+#include "zone_frame.hpp"
+
+#include "../common/ui_text.hpp"
+#include "drag_strip.hpp"
+#include "small_pieces.hpp"
+#include <QBoxLayout>
+#include <QToolButton>
+#include <algorithm>
+
+namespace Draw::Zones {
+
+namespace {
+
+constexpr int kMinSpacerPx = 12;
+constexpr int kMinBarTabsPx = 240;
+
+// Peças que nunca vão para o "»": sem elas não há como chegar ao resto do programa.
+bool AlwaysShown(const QString& id) {
+    return id == "menu" || id == "menub";
+}
+
+int BarWidthOf(const QString& id, const QWidget& widget) {
+    if (IsSpacer(id)) {
+        return kMinSpacerPx;
+    }
+    if (id == "abas" || id == "status" || id == "rapida") {
+        return std::max(kMinBarTabsPx, widget.minimumWidth());   // encolhem e rolam sozinhas
+    }
+    return std::max(widget.sizeHint().width(), widget.minimumWidth());
+}
+
+} // namespace
+
+bool IsElastic(const QString& id) {
+    const PieceInfo* info = FindPiece(id);
+    return (info && info->shape == PieceShape::Panel) || id == "abas" || id == "status" || id == "rapida";
+}
+
+int ZoneFrame::Thickness() const {
+    const int margins = overlay_ ? 2 * kOverlayMarginPx : 0;
+    if (IsHorizontal(id_)) {
+        int needed = 0;
+        for (const ShownPiece& piece : shown_) {
+            if (piece.widget && !IsSpacer(piece.id)) {
+                needed = std::max(needed, piece.widget->minimumSizeHint().height());
+                needed = std::max(needed, piece.widget->minimumHeight());
+            }
+        }
+        return std::max(zone_.size, needed + margins);
+    }
+    int needed = 0;
+    for (const ShownPiece& piece : shown_) {
+        if (piece.widget) {
+            needed = std::max(needed, piece.widget->minimumSizeHint().width());
+        }
+    }
+    return std::clamp(needed + 2 * kColumnMarginPx + margins, zone_.size, std::max(zone_.size, kMaxColumnPx));
+}
+
+int ZoneFrame::ColumnHeight() const {
+    int total = 2 * kColumnMarginPx;
+    const int inner = std::max(1, width() - 2 * kColumnMarginPx - (overlay_ ? 2 * kOverlayMarginPx : 0));
+    for (const ShownPiece& piece : shown_) {
+        if (!piece.widget || piece.tabbed) {
+            continue;
+        }
+        const auto* grid = qobject_cast<const ToolGrid*>(piece.widget.data());
+        const int wanted = grid ? grid->HeightFor(inner)
+                                : std::max(piece.widget->minimumSizeHint().height(), piece.widget->minimumHeight());
+        const bool panel = IsPanel(piece.id) && !piece.as_button;
+        total += wanted + layout_->spacing() + (panel ? kDragStripPx + layout_->spacing() : 0);
+    }
+    return total;
+}
+
+int ZoneFrame::WantedLength() const {
+    const int margins = overlay_ ? 2 * kOverlayMarginPx : 0;
+    if (!IsHorizontal(id_)) {
+        return ColumnHeight() + margins;
+    }
+    int total = 2 * kBarSideMarginPx + margins;
+    for (const ShownPiece& piece : shown_) {
+        if (piece.widget) {
+            total += BarWidthOf(piece.id, *piece.widget) + kGapPx;
+        }
+    }
+    return total;
+}
+
+bool ZoneFrame::HasElasticPiece() const {
+    return std::any_of(shown_.begin(), shown_.end(), [](const ShownPiece& piece) {
+        return !piece.as_button && IsElastic(piece.id);
+    });
+}
+
+bool ZoneFrame::Stretches() const {
+    return std::any_of(shown_.begin(), shown_.end(), [](const ShownPiece& piece) {
+        return IsSpacer(piece.id) || piece.id == "status" || piece.id == "rapida";
+    });
+}
+
+void ZoneFrame::FitContents() {
+    if (IsHorizontal(id_)) {
+        FitBar();
+    } else {
+        FitColumn();
+    }
+}
+
+void ZoneFrame::FitBar() {
+    int missing = WantedLength() - width();
+    if (missing > 0) {
+        missing += kMoreButtonWidthPx + kGapPx;
+    }
+    for (ShownPiece& piece : shown_) {
+        piece.shown = true;
+    }
+    for (auto it = shown_.rbegin(); it != shown_.rend() && missing > 0; ++it) {
+        if (IsSpacer(it->id) || AlwaysShown(it->id) || !it->widget) {
+            continue;
+        }
+        it->shown = false;
+        missing -= BarWidthOf(it->id, *it->widget) + kGapPx;
+    }
+    for (const ShownPiece& piece : shown_) {
+        if (piece.widget) {
+            piece.widget->setVisible(piece.shown);
+        }
+    }
+    QStringList names;
+    for (const QString& id : OverflowPieces()) {
+        names << UiText::tr(FindPiece(id)->name);
+    }
+    more_->setVisible(!names.isEmpty());
+    more_->setToolTip(UiText::tr("Não couberam: %1").arg(names.join(QStringLiteral(", "))));
+}
+
+void ZoneFrame::FitColumn() {
+    names_dropped_ = false;
+    ToolGrid* grid = nullptr;
+    for (const ShownPiece& piece : shown_) {
+        if (auto* found = qobject_cast<ToolGrid*>(piece.widget.data())) {
+            grid = found;
+        }
+    }
+    if (!grid) {
+        return;
+    }
+    grid->SetNames(tool_names_);
+    if (tool_names_ && MissingHeight() > 0) {
+        grid->SetNames(false);
+        names_dropped_ = true;
+    }
+    const int margins = 2 * kColumnMarginPx + (overlay_ ? 2 * kOverlayMarginPx : 0);
+    grid->setFixedHeight(grid->HeightFor(std::max(1, width() - margins)));
+}
+
+QStringList ZoneFrame::OverflowPieces() const {
+    QStringList ids;
+    for (const ShownPiece& piece : shown_) {
+        if (!piece.shown) {
+            ids << piece.id;
+        }
+    }
+    return ids;
+}
+
+int ZoneFrame::MissingHeight() const {
+    return IsHorizontal(id_) ? 0 : std::max(0, WantedLength() - height());
+}
+
+} // namespace Draw::Zones

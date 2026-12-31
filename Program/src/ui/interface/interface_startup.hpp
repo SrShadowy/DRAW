@@ -8,17 +8,23 @@ namespace Draw::Zones {
 
 class LiveShell;
 
-// Migração das interfaces por zonas (etapas em F67 no .agentes/ROADMAP_DETALHES.md). Desligada de fábrica: sem pedido, a
-// janela abre com os painéis encaixados de sempre e nada daqui é criado.
+// Migração das interfaces por zonas (etapas em F67 no .agentes/ROADMAP_DETALHES.md). Desligada de
+// fábrica: sem pedido, a janela abre com os painéis encaixados de sempre e nada daqui é criado.
 //
-// O pedido vem da variável de ambiente DRAW_INTERFACE: "classico", "estudio", "essencial",
-// "imersivo" ou o caminho de um arquivo .interface. O tema NÃO é tocado: o que a interface diz sobre
-// cor fica guardado nela, sem efeito, até a etapa do tema.
+// O pedido vem de Preferências → Interface ou, com prioridade, da variável de ambiente
+// DRAW_INTERFACE: "classico", "estudio", "essencial", "imersivo", o caminho de um arquivo .interface
+// ou "paineis" (os encaixados, seja qual for a escolha gravada: a saída se uma interface não servir).
+// O tema NÃO é tocado: o que a interface diz sobre cor fica guardado nela até a etapa do tema.
 inline constexpr char kInterfaceEnvVar[] = "DRAW_INTERFACE";
+inline constexpr char kDockPanelsRequest[] = "paineis";
 
 [[nodiscard]] QString RequestedInterface();
 
-// Vazio ou inválido: devolve nullptr e a janela fica exatamente como estava.
+// Nulo quando a janela está com os painéis encaixados.
+[[nodiscard]] LiveShell* InstalledShell(const StartMain& window);
+
+// Monta, ou troca se a janela já está por zonas; também com ela aberta. Vazio ou inválido: devolve
+// nullptr e a janela fica exatamente como estava.
 LiveShell* InstallInterface(StartMain& window, const QString& requested);
 
 } // namespace Draw::Zones

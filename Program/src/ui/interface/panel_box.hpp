@@ -1,0 +1,51 @@
+#pragma once
+
+// Um painel com o nome em cima; juntando outro, os nomes viram abas. Cada nome é por onde se arrasta
+// aquele painel.
+
+#include <QStringList>
+#include <QWidget>
+#include <vector>
+
+class QHBoxLayout;
+class QStackedWidget;
+class QToolButton;
+
+namespace Draw::Zones {
+
+class PanelBox : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit PanelBox(QWidget* parent);
+
+    // `content` continua sendo do banco: quem desmonta a caixa o devolve antes.
+    void AddPanel(const QString& id, QWidget* content);
+    [[nodiscard]] QStringList Panels() const;
+    [[nodiscard]] QString Current() const;
+
+signals:
+    void gripMade(QWidget* grip, const QString& id);
+    void floatRequested(const QString& id);
+    void menuRequested(const QString& id, const QPoint& global_pos);
+
+protected:
+    void changeEvent(QEvent* event) override;
+
+private:
+    struct Tab {
+        QString id;
+        QToolButton* button;
+        QWidget* content;
+    };
+    void Select(int index);
+    void ApplyStyle();
+
+    QWidget* header_ = nullptr;
+    QHBoxLayout* names_ = nullptr;
+    QToolButton* detach_ = nullptr;
+    QStackedWidget* pages_ = nullptr;
+    std::vector<Tab> tabs_;
+};
+
+} // namespace Draw::Zones

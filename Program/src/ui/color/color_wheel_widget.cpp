@@ -1,4 +1,5 @@
 #include "color_wheel_widget.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/project/workspace_widgets_theme.hpp"
 #include "../../core/base/types.hpp"
 #include "../../core/effects/blend_pixel_math.hpp"
@@ -22,7 +23,7 @@ ColorWheelWidget::ColorWheelWidget(QWidget* parent)
     hex_input_ = new QLineEdit(this);
     hex_input_->setAlignment(Qt::AlignCenter);
     hex_input_->setMaxLength(7);
-    hex_input_->setStyleSheet(ThemeProject::WorkspaceWidgetsTheme::ColorWheelHexInputStyle());
+    LiveTheme::Style(*hex_input_, []() { return ThemeProject::WorkspaceWidgetsTheme::ColorWheelHexInputStyle(); });
     connect(hex_input_, &QLineEdit::textEdited, this, &ColorWheelWidget::OnHexEdited);
     SetupShapeMenu();
 

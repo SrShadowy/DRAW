@@ -1,4 +1,5 @@
 #include "menu_field.hpp"
+#include "../live_theme.hpp"
 
 namespace Draw::ThemeFields {
 
@@ -67,7 +68,7 @@ QString BuildMenuStyle(const ThemeSpec& spec) {
           QString::number(m.popup_item_pad_left_px),
           QString::number(sh.radius_md_px),
           c.brand.primary_menu_selected,
-          c.text.on_accent);
+          LiveTheme::TextOnSoftFill(spec));
 
     const QString separator_rule = QString(
         "QMenu::separator {\n"
@@ -110,7 +111,7 @@ QString BuildContextMenuStyle(const ThemeSpec& spec) {
           QString::number(m.popup_pad_px),
           QString::number(ty.base_font_px),
           c.brand.primary_menu_selected,
-          c.text.on_accent);
+          LiveTheme::TextOnSoftFill(spec));
 }
 
 } // namespace Draw::ThemeFields

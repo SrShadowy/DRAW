@@ -1,4 +1,5 @@
 #include "tool_panel_theme.hpp"
+#include "../live_theme.hpp"
 #include "../fields/button_field.hpp"
 #include "../fields/menu_field.hpp"
 #include "../fields/scrollbar_field.hpp"
@@ -122,7 +123,7 @@ QString SizePresetButtonStyle(const ThemeSpec& spec) {
           c.text.secondary,
           QString::number(ty.preset_font_pt),
           c.surface.control_hover,
-          c.text.on_accent,
+          LiveTheme::TextOnSoftFill(spec),
           c.semantic.accent_info);
 }
 
@@ -175,7 +176,7 @@ QString NudgeButtonStyle(const ThemeSpec& spec) {
           QString::number(sh.radius_sm_px),
           c.text.secondary,
           c.surface.control_hover,
-          c.text.on_accent,
+          LiveTheme::TextOnSoftFill(spec),
           c.semantic.accent_info);
 }
 
@@ -200,7 +201,7 @@ BrushCellColors CellPaintColors(bool is_selected,
     if (is_selection_tool) {
         out.label_text = ThemeColors::ToQColor(c.semantic.accent_info);
     } else if (is_selected) {
-        out.label_text = ThemeColors::ToQColor(c.text.on_accent);
+        out.label_text = ThemeColors::ToQColor(LiveTheme::TextOnSoftFill(spec));
     } else {
         out.label_text = ThemeColors::ToQColor(c.text.secondary);
     }

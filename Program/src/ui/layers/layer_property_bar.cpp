@@ -1,4 +1,5 @@
 #include "layer_property_bar.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/project/layer_panel_theme.hpp"
 #include "../common/ui_text.hpp"
 #include <QVBoxLayout>
@@ -29,6 +30,7 @@ static QIcon CreateLayerColorIcon(QColor main_col, QColor sub_col) {
 LayerPropertyBar::LayerPropertyBar(QWidget* parent)
     : QWidget(parent) {
     SetupUI();
+    LiveTheme::OnChange(*this, [this]() { UpdateColorSwatches(); });
 }
 
 void LayerPropertyBar::SetupUI() {
@@ -76,12 +78,12 @@ void LayerPropertyBar::SetupUI() {
         combo_blend_->setItemData(mode, mode);   // a posição muda quando entra "Passar através"
     }
     combo_blend_->setObjectName("comboLayerBlend");
-    combo_blend_->setStyleSheet(ThemeProject::LayerPanelTheme::BlendComboStyle());
+    LiveTheme::Style(*combo_blend_, []() { return ThemeProject::LayerPanelTheme::BlendComboStyle(); });
     connect(combo_blend_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &LayerPropertyBar::OnBlendIndexChanged);
     blend_row->addWidget(combo_blend_, 1);
 
     auto* lbl_op = new QLabel(UiText::tr("Opac:"), this);
-    lbl_op->setStyleSheet(ThemeProject::LayerPanelTheme::OpacityLabelStyle());
+    LiveTheme::Style(*lbl_op, []() { return ThemeProject::LayerPanelTheme::OpacityLabelStyle(); });
     blend_row->addWidget(lbl_op);
 
     slider_opacity_ = new QSlider(Qt::Horizontal, this);
@@ -94,7 +96,7 @@ void LayerPropertyBar::SetupUI() {
     label_opacity_val_ = new QLabel("100%", this);
     label_opacity_val_->setFixedWidth(32);
     label_opacity_val_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    label_opacity_val_->setStyleSheet(ThemeProject::LayerPanelTheme::OpacityValueStyle());
+    LiveTheme::Style(*label_opacity_val_, []() { return ThemeProject::LayerPanelTheme::OpacityValueStyle(); });
     blend_row->addWidget(label_opacity_val_);
 
     main_layout->addLayout(blend_row);
@@ -105,19 +107,19 @@ void LayerPropertyBar::SetupUI() {
 
     check_lock_alpha_ = new QCheckBox(UiText::tr("Travar Alfa"), this);
     check_lock_alpha_->setToolTip(UiText::tr("Bloqueia a transparência da camada"));
-    check_lock_alpha_->setStyleSheet(ThemeProject::LayerPanelTheme::LockAlphaCheckStyle());
+    LiveTheme::Style(*check_lock_alpha_, []() { return ThemeProject::LayerPanelTheme::LockAlphaCheckStyle(); });
     connect(check_lock_alpha_, &QCheckBox::toggled, this, &LayerPropertyBar::OnLockAlphaBoxToggled);
     lock_row->addWidget(check_lock_alpha_);
 
     check_clipping_ = new QCheckBox(UiText::tr("Corte"), this);
     check_clipping_->setToolTip(UiText::tr("Recorta à camada de baixo"));
-    check_clipping_->setStyleSheet(ThemeProject::LayerPanelTheme::ClippingCheckStyle());
+    LiveTheme::Style(*check_clipping_, []() { return ThemeProject::LayerPanelTheme::ClippingCheckStyle(); });
     connect(check_clipping_, &QCheckBox::toggled, this, &LayerPropertyBar::OnClippingBoxToggled);
     lock_row->addWidget(check_clipping_);
 
     check_reference_ = new QCheckBox(UiText::tr("Referência"), this);
     check_reference_->setToolTip(UiText::tr("O balde pode detectar a área a pintar olhando só as camadas de referência"));
-    check_reference_->setStyleSheet(ThemeProject::LayerPanelTheme::ClippingCheckStyle());
+    LiveTheme::Style(*check_reference_, []() { return ThemeProject::LayerPanelTheme::ClippingCheckStyle(); });
     connect(check_reference_, &QCheckBox::toggled, this, &LayerPropertyBar::OnReferenceBoxToggled);
     lock_row->addWidget(check_reference_);
     lock_row->addStretch();
@@ -126,7 +128,7 @@ void LayerPropertyBar::SetupUI() {
     btn_layer_color_->setCheckable(true);
     btn_layer_color_->setText(UiText::tr(" Cor"));
     btn_layer_color_->setToolTip(UiText::tr("Alterar cor da camada (Efeito Clip Studio Paint)"));
-    btn_layer_color_->setStyleSheet(ThemeProject::LayerPanelTheme::LayerColorToggleStyle());
+    LiveTheme::Style(*btn_layer_color_, []() { return ThemeProject::LayerPanelTheme::LayerColorToggleStyle(); });
     connect(btn_layer_color_, &QToolButton::toggled, this, &LayerPropertyBar::OnLayerColorToggled);
     lock_row->addWidget(btn_layer_color_);
 

@@ -1,5 +1,6 @@
 #include "tool_panel_sections.hpp"
 #include "tool_panel_widget.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../common/ui_text.hpp"
@@ -36,7 +37,7 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     layout->setSpacing(panel_m.panel_spacing_px + 1);
 
     auto* title = new QLabel(UiText::tr("Propriedades [Régua]"), controls.container);
-    title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
+    LiveTheme::Style(*title, []() { return ThemeProject::ToolPanelTheme::MoveTitleStyle(); });
     layout->addWidget(title);
 
     auto* kind_row = new QHBoxLayout();
@@ -61,7 +62,7 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
         "movimento."),
         controls.container);
     description->setWordWrap(true);
-    description->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
+    LiveTheme::Style(*description, []() { return ThemeProject::ToolPanelTheme::MoveDescriptionStyle(); });
     layout->addWidget(description);
 
     QComboBox* combo = controls.kind;

@@ -1,5 +1,6 @@
 #include "tool_panel_sections.hpp"
 #include "tool_panel_widget.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../common/ui_text.hpp"
@@ -26,7 +27,7 @@ ToolPanelSections::BucketControls ToolPanelSections::BuildBucketOptions(
     layout->setSpacing(panel_m.panel_spacing_px + 1);
 
     controls.title = new QLabel(UiText::tr("Propriedades [Balde]"), controls.container);
-    controls.title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
+    LiveTheme::Style(*controls.title, []() { return ThemeProject::ToolPanelTheme::MoveTitleStyle(); });
     layout->addWidget(controls.title);
 
     const BucketSettings defaults;
@@ -101,7 +102,7 @@ ToolPanelSections::BucketControls ToolPanelSections::BuildBucketOptions(
 
     auto* lbl_hint = new QLabel(UiText::tr("Expandir passa por baixo da linha; contrair afasta dela."), detect);
     lbl_hint->setWordWrap(true);
-    lbl_hint->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
+    LiveTheme::Style(*lbl_hint, []() { return ThemeProject::ToolPanelTheme::MoveDescriptionStyle(); });
     detect_layout->addWidget(lbl_hint);
 
     parent_layout->addWidget(controls.container);

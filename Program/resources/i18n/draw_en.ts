@@ -1615,6 +1615,10 @@ O tema anterior foi restaurado.</source>
         <translation>
 The previous theme was restored.</translation>
     </message>
+    <message>
+        <source>Interface não salva</source>
+        <translation>Interface not saved</translation>
+    </message>
 </context>
 <context>
     <name>Draw::UiText</name>
@@ -3231,6 +3235,14 @@ Radial: in a circle, from where the drag starts.</translation>
     <message>
         <source>A miniatura do desenho.</source>
         <translation>A thumbnail of the drawing.</translation>
+    </message>
+    <message>
+        <source>Cores recentes</source>
+        <translation>Recent colors</translation>
+    </message>
+    <message>
+        <source>As últimas cores e as paletas.</source>
+        <translation>Your latest colors and the palettes.</translation>
     </message>
     <message>
         <source>Buscar camadas...</source>
@@ -7223,8 +7235,8 @@ Sent to the card: %5 screen tiles and %6 layer tiles · read back: %7 MB · vide
         <translation>DRAW Theme (*.theme);;All files (*)</translation>
     </message>
     <message>
-        <source>As mudanças aparecem na hora. OK grava no draw.theme; Cancelar volta ao tema anterior. Alguns painéis (linhas de camada, paleta de pincéis, QuickBar) só refletem tudo depois de reiniciar o app.</source>
-        <translation>Changes show right away. OK saves to draw.theme; Cancel goes back to the previous theme. Some panels (layer rows, brush palette, QuickBar) only fully reflect it after restarting the app.</translation>
+        <source>As mudanças aparecem na hora. OK guarda; Cancelar volta ao tema anterior. Alguns tamanhos e espaços só mudam por inteiro ao reabrir o DRAW.</source>
+        <translation>Changes show right away. OK keeps them; Cancel goes back to the previous theme. Some sizes and spacings only fully change after reopening DRAW.</translation>
     </message>
     <message>
         <source>Buscar campo (ex.: button, radius, text)...</source>
@@ -7257,6 +7269,10 @@ Sent to the card: %5 screen tiles and %6 layer tiles · read back: %7 MB · vide
     <message>
         <source>Exportar tema</source>
         <translation>Export theme</translation>
+    </message>
+    <message>
+        <source>Tema:</source>
+        <translation>Theme:</translation>
     </message>
     <message>
         <source>Escolher cor...</source>
@@ -7838,6 +7854,14 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Unnamed</translation>
     </message>
     <message>
+        <source>Meu %1</source>
+        <translation>My %1</translation>
+    </message>
+    <message>
+        <source>Não deu para apagar %1.</source>
+        <translation>Could not delete %1.</translation>
+    </message>
+    <message>
         <source>Não deu para gravar %1: %2</source>
         <translation>Could not save %1: %2</translation>
     </message>
@@ -7862,8 +7886,112 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Tuck everything into the edges (Tab)</translation>
     </message>
     <message>
+        <source>Arraste para mudar a largura</source>
+        <translation>Drag to change the width</translation>
+    </message>
+    <message>
         <source>Não couberam: %1</source>
         <translation>Did not fit: %1</translation>
+    </message>
+    <message>
+        <source>Tudo à vista, com os painéis dos dois lados.</source>
+        <translation>Everything in view, with panels on both sides.</translation>
+    </message>
+    <message>
+        <source>Mais controle: colunas completas que se recolhem e voltam quando a caneta chega perto.</source>
+        <translation>More control: full columns that tuck away and come back when the pen gets close.</translation>
+    </message>
+    <message>
+        <source>O desenho em primeiro lugar: ferramentas, cor e camadas; o resto abre num toque.</source>
+        <translation>The drawing comes first: tools, color and layers; everything else opens with one tap.</translation>
+    </message>
+    <message>
+        <source>Só o desenho. Tudo fica escondido nas bordas e aparece quando a caneta chega perto.</source>
+        <translation>Just the drawing. Everything hides at the edges and appears when the pen gets close.</translation>
+    </message>
+    <message>
+        <source>Criada por você.</source>
+        <translation>Created by you.</translation>
+    </message>
+    <message>
+        <source>Painéis (atual)</source>
+        <translation>Panels (current)</translation>
+    </message>
+    <message>
+        <source>O DRAW de sempre: painéis que você solta, empilha e muda de lugar.</source>
+        <translation>The DRAW you know: panels you can float, stack and move around.</translation>
+    </message>
+    <message>
+        <source>Sem o menu não haveria como voltar aqui. Ponha o menu nela pelo Criador.</source>
+        <translation>Without the menu there would be no way back here. Add the menu to it in the Interface Creator.</translation>
+    </message>
+    <message>
+        <source>Os painéis voltam quando você abrir o DRAW de novo, do jeito que estavam.</source>
+        <translation>The panels come back the next time you open DRAW, just as they were.</translation>
+    </message>
+    <message>
+        <source>Vale ao confirmar com OK. As cores continuam as do seu tema.</source>
+        <translation>Takes effect when you click OK. The colors stay those of your theme.</translation>
+    </message>
+    <message>
+        <source>Arraste para mover a janelinha toda</source>
+        <translation>Drag to move the whole floating panel</translation>
+    </message>
+    <message>
+        <source>Abrir numa janela separada (dá para levar a outro monitor)</source>
+        <translation>Open in a separate window (you can take it to another monitor)</translation>
+    </message>
+    <message>
+        <source>Fechar: os painéis voltam para o lugar deles</source>
+        <translation>Close: the panels go back to their place</translation>
+    </message>
+    <message>
+        <source>Seu arranjo ficou guardado em &quot;%1&quot;. A interface de fábrica continua igual.</source>
+        <translation>Your arrangement was saved as &quot;%1&quot;. The built-in interface stays the same.</translation>
+    </message>
+    <message>
+        <source>Soltar por cima do desenho</source>
+        <translation>Float over the drawing</translation>
+    </message>
+    <message>
+        <source>Abrir numa janela separada</source>
+        <translation>Open in a separate window</translation>
+    </message>
+    <message>
+        <source>Devolver para o lugar</source>
+        <translation>Send back to its place</translation>
+    </message>
+    <message>
+        <source>Tirar daqui (volta pelo menu Painéis)</source>
+        <translation>Remove from here (bring it back from the Panels menu)</translation>
+    </message>
+    <message>
+        <source>Soltar: vira uma janelinha que se move</source>
+        <translation>Detach: becomes a floating panel you can move</translation>
+    </message>
+    <message>
+        <source>Arraste para mudar de lugar: %1</source>
+        <translation>Drag to move: %1</translation>
+    </message>
+    <message>
+        <source>%1: juntar em aba</source>
+        <translation>%1: join as a tab</translation>
+    </message>
+    <message>
+        <source>%1: deixar solto</source>
+        <translation>%1: leave floating</translation>
+    </message>
+    <message>
+        <source>DRAW escuro</source>
+        <translation>DRAW Dark</translation>
+    </message>
+    <message>
+        <source>DRAW claro</source>
+        <translation>DRAW Light</translation>
+    </message>
+    <message>
+        <source>Soft Graphite</source>
+        <translation>Soft Graphite</translation>
     </message>
 </context>
 <context>
@@ -7953,6 +8081,25 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>OK</source>
         <translation>OK</translation>
+    </message>
+</context>
+<context>
+    <name>InterfacePreferencesPage</name>
+    <message>
+        <source>Como a janela do DRAW é montada (BETA):</source>
+        <translation>How the DRAW window is laid out (BETA):</translation>
+    </message>
+    <message>
+        <source>Interfaces</source>
+        <translation>Interfaces</translation>
+    </message>
+    <message>
+        <source>Onde ficam as interfaces que você criou.</source>
+        <translation>Where the interfaces you created are kept.</translation>
+    </message>
+    <message>
+        <source>Abrir a pasta</source>
+        <translation>Open Folder</translation>
     </message>
 </context>
 <context>
@@ -8169,6 +8316,10 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>O último trabalho</source>
         <translation>The last work</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Interface</translation>
     </message>
     <message>
         <source>Tema</source>

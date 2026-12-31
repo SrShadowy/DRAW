@@ -1,4 +1,5 @@
 #include "slider_field.hpp"
+#include "../live_theme.hpp"
 
 namespace Draw::ThemeFields {
 
@@ -6,6 +7,11 @@ QString BuildSliderStyle(const ThemeSpec& spec) {
     const auto& c = spec.colors;
     const auto& sl = spec.metrics.slider;
     const auto& sh = spec.metrics.shape;
+
+    // O botão é claro nos dois temas: no claro o texto é escuro e viraria uma bola preta na barra.
+    const bool light = LiveTheme::IsLight(spec);
+    const QString& knob = light ? c.surface.deep : c.text.primary;
+    const QString& knob_hover = light ? c.brand.primary_soft_bg : c.text.on_accent;
 
     const QString groove_sub = QString(
         "/* Sliders */\n"
@@ -39,10 +45,10 @@ QString BuildSliderStyle(const ThemeSpec& spec) {
     ).arg(QString::number(sl.handle_size_px),
           QString::number(sl.handle_margin_v_px),
           QString::number(sl.handle_radius_px),
-          c.text.primary,
+          knob,
           QString::number(sh.border_thin_px),
           c.brand.primary,
-          c.text.on_accent,
+          knob_hover,
           c.brand.primary_hover);
 
     return groove_sub + handle_rules;
@@ -75,7 +81,7 @@ QString BuildFilterSliderStyle(const ThemeSpec& spec) {
           c.brand.primary_action_hover,
           QString::number(sl.filter_handle_size_px),
           QString::number(sl.filter_handle_margin_v_px),
-          c.text.primary,
+          LiveTheme::IsLight(spec) ? c.brand.primary_action : c.text.primary,
           QString::number(sl.filter_handle_radius_px));
 }
 

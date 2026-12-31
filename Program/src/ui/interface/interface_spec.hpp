@@ -4,6 +4,9 @@
 // aqui: Clássico, Estúdio, Essencial e Imersivo são só valores diferentes desta estrutura.
 
 #include <QByteArray>
+#include <QMap>
+#include <QRect>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <array>
@@ -56,11 +59,26 @@ struct ThemeChoice {
     bool operator==(const ThemeChoice&) const = default;
 };
 
+// Painéis soltos numa janelinha: por cima do desenho ou numa janela do sistema (outro monitor).
+struct FloatingGroup {
+    QStringList pieces;
+    QRect rect;                 // dentro da janela do DRAW; na própria, a posição na tela
+    bool own_window = false;
+
+    bool operator==(const FloatingGroup&) const = default;
+};
+
 struct InterfaceSpec {
     QString name;
     QString based_on;
     QString factory_key;   // "classico", "estudio"...; vazio nas do usuário
     std::array<ZoneSpec, kZoneCount> zones;
+    std::vector<FloatingGroup> floating;
+    QSet<QString> tabbed;              // cada um divide a caixa, em abas, com o painel anterior da lista
+    QMap<QString, int> panel_heights;  // px; valem como proporção entre os vizinhos
+    // Altura exigida, e não só proporção: o usuário puxou além do que cabia e a coluna passou a rolar.
+    QSet<QString> firm_heights;
+    QMap<QString, ZoneId> homes;       // de que zona saiu o painel que está solto
     bool tool_names = true;
     bool hide_while_painting = false;
     int edge_px = kDefaultEdgePx;
@@ -71,13 +89,31 @@ struct InterfaceSpec {
     [[nodiscard]] const ZoneSpec& At(ZoneId id) const { return zones[static_cast<size_t>(id)]; }
     // A zona LIGADA ou não que guarda a peça; -1 se ela está fora da interface.
     [[nodiscard]] int IndexOfZoneWith(const QString& piece) const;
+    [[nodiscard]] int IndexOfFloatingWith(const QString& piece) const;
+    // À vista: numa zona ligada ou solta.
+    [[nodiscard]] bool Shows(const QString& piece) const;
     void Remove(const QString& piece);
     // Põe (ou muda) a peça na posição; at < 0 = no fim. Liga a zona.
     void Place(const QString& piece, ZoneId zone, int at = -1);
+    // Várias de uma vez, na ordem, mantendo as abas entre elas.
+    void PlaceAll(const QStringList& pieces, ZoneId zone, int at);
+    void PlaceInTab(const QString& piece, const QString& onto);
+    void PlaceInFloating(const QString& piece, const QString& neighbour, bool after);
+    // Solta as peças juntas; de onde saíram fica anotado para a volta.
+    void Float(const QStringList& pieces, const QRect& rect, bool own_window);
+    // De volta à zona de origem. Quem não tem origem (aba da Cor, painel do menu) só sai.
+    void ReturnHome(const QStringList& pieces);
     // Mesma montagem e mesmo tema, sem olhar o nome.
     [[nodiscard]] bool SameDesign(const InterfaceSpec& other) const;
+    // Só a montagem, sem nome nem tema.
+    [[nodiscard]] bool SameLayout(const InterfaceSpec& other) const;
+    void CopyLayoutFrom(const InterfaceSpec& other);
 
     bool operator==(const InterfaceSpec&) const = default;
+
+private:
+    [[nodiscard]] QStringList* ListWith(const QString& piece);
+    void InsertInto(QStringList& list, const QString& piece, int at) const;
 };
 
 [[nodiscard]] bool IsHorizontal(ZoneId id);
@@ -106,6 +142,7 @@ struct PieceInfo {
 // Espaços se repetem ("esp1", "esp2"): todos respondem pela entrada "esp".
 [[nodiscard]] const PieceInfo* FindPiece(const QString& id);
 [[nodiscard]] bool IsSpacer(const QString& id);
+[[nodiscard]] bool IsPanel(const QString& id);
 // "esp" vira o próximo número livre; o resto volta como veio.
 [[nodiscard]] QString FreshPieceId(const InterfaceSpec& spec, const QString& id);
 

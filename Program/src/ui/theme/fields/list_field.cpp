@@ -1,4 +1,5 @@
 #include "list_field.hpp"
+#include "../live_theme.hpp"
 
 namespace Draw::ThemeFields {
 
@@ -27,7 +28,7 @@ QString BuildListStyle(const ThemeSpec& spec) {
           c.border.subtle,
           QString::number(sh.radius_md_px),
           c.brand.primary_soft_bg,
-          c.text.on_accent);
+          LiveTheme::TextOnSoftFill(spec));
 }
 
 } // namespace Draw::ThemeFields

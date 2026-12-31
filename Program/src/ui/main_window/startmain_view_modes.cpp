@@ -170,6 +170,19 @@ void StartMain::showEvent(QShowEvent* event) {
 }
 
 void StartMain::HandDockLayoutOver(std::function<void()> on_toggle_immersive) {
+    if (isVisible()) {
+        // Trocada com o programa aberto: o arranjo de agora é o que tem de voltar depois.
+        if (immersive_mode_) {
+            ToggleImmersiveMode();
+        }
+        KeptDockLayout now;
+        now.layout = Draw::WindowLayoutBuilder::CaptureSnapshot(*this);
+        now.visible_components = Draw::WindowLayoutBuilder::CaptureVisibility(*this);
+        layout_store_.SaveLayoutNow(now.layout);
+        kept_dock_layout_ = std::move(now);
+        on_toggle_immersive_ = std::move(on_toggle_immersive);
+        return;
+    }
     layout_store_.FlushPendingSave();
     // O que está GRAVADO, e não um retrato da janela: antes do primeiro show ela ainda não tem as
     // medidas nem a visibilidade de verdade. Mesma escolha de quando a janela abre.

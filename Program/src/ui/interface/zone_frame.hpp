@@ -4,6 +4,7 @@
 // últimas peças vão para o botão "»"; na coluna, as ferramentas perdem o nome e o resto rola.
 
 #include "interface_spec.hpp"
+#include "panel_stack.hpp"
 #include <QFrame>
 #include <QPointer>
 #include <vector>
@@ -14,7 +15,18 @@ class QToolButton;
 
 namespace Draw::Zones {
 
+class DragStrip;
 class PieceBank;
+
+// Folgas que a montagem e a conta de tamanho usam juntas.
+inline constexpr int kBarSideMarginPx = 6;
+inline constexpr int kColumnMarginPx = 4;
+inline constexpr int kGapPx = 6;
+inline constexpr int kOverlayMarginPx = 6;
+inline constexpr int kMoreButtonWidthPx = 40;
+
+// Peça que ocupa o que sobrar, em vez de ter um tamanho só dela.
+[[nodiscard]] bool IsElastic(const QString& id);
 
 class ZoneFrame : public QFrame {
     Q_OBJECT
@@ -23,7 +35,8 @@ public:
     ZoneFrame(ZoneId id, PieceBank& bank, QWidget* parent);
 
     [[nodiscard]] ZoneId Id() const noexcept { return id_; }
-    void SetContents(const ZoneSpec& zone, bool tool_names);
+    void SetContents(const InterfaceSpec& spec);
+    void SetSize(int px) { zone_.size = px; }
     // Devolve as peças ao banco.
     void Clear();
     // Solta (cantos redondos e sombra leve) ou encostada.
@@ -41,6 +54,7 @@ public:
         QPointer<QWidget> widget;
         bool as_button = false;
         bool shown = true;
+        bool tabbed = false;   // na mesma caixa da peça anterior
     };
     [[nodiscard]] const std::vector<ShownPiece>& Pieces() const noexcept { return shown_; }
     [[nodiscard]] QStringList OverflowPieces() const;
@@ -51,16 +65,25 @@ public:
 signals:
     void panelRequested(const QString& id, QWidget* anchor);
     void overflowRequested(const QStringList& ids, QWidget* anchor);
+    void gripMade(QWidget* grip, const QString& id);
+    void floatRequested(const QString& id);
+    void menuRequested(const QString& id, const QPoint& global_pos);
+    void heightsChanged(const PanelHeights& heights);
+    // A beirada da coluna: largura pedida, enquanto arrasta e ao soltar.
+    void widthDragged(int px);
+    void widthSettled();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
     void changeEvent(QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
 private:
     [[nodiscard]] bool ShowsAsButton(const PieceInfo& info) const;
     [[nodiscard]] bool HasElasticPiece() const;
-    void AddPiece(const QString& id);
-    [[nodiscard]] QWidget* WrapPanel(const PieceInfo& info, QWidget* content);
+    void AddPiece(const QString& id, const InterfaceSpec& spec);
+    void AddButton(const PieceInfo& info, const QString& id);
+    void MakeWidthStrip();
     void ApplyPieceStyle();
     void FitBar();
     void FitColumn();
@@ -76,6 +99,9 @@ private:
     QWidget* content_ = nullptr;
     QBoxLayout* layout_ = nullptr;
     QToolButton* more_ = nullptr;
+    PanelStack* stack_ = nullptr;
+    DragStrip* width_strip_ = nullptr;   // só nas colunas
+    int width_at_start_ = 0;
     std::vector<ShownPiece> shown_;
     std::vector<QPointer<QWidget>> borrowed_;
 };

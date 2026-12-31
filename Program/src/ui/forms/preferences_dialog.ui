@@ -176,6 +176,12 @@
        </item>
       </layout>
      </widget>
+     <widget class="QWidget" name="zonesTab">
+      <attribute name="title">
+       <string>Interface</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="zonesLayout" />
+     </widget>
      <widget class="QWidget" name="interfaceTab">
       <attribute name="title">
        <string>Tema</string>

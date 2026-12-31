@@ -86,4 +86,7 @@ public:
         QString* out_error = nullptr);
 };
 
+// Igualdade de tema pelo conteúdo gravado (ThemeSpec não tem operator==).
+[[nodiscard]] bool SameTheme(const ThemeSpec& a, const ThemeSpec& b);
+
 } // namespace Draw

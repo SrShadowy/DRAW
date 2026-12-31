@@ -9,6 +9,7 @@
 #include "../canvas/canvas_stroke_handler.hpp"
 #include "../color/recent_color_tracker.hpp"
 #include "ui_startmain.h"
+#include "../theme/app_palette.hpp"
 #include "../theme/theme.hpp"
 #include "../workspace/window_layout_builder.hpp"
 #include "../document/document_controller.hpp"
@@ -243,5 +244,6 @@ void StartMain::UpdateEmptyDocumentState() {
 }
 
 void StartMain::ApplySaiStyleSheet() {
+    Draw::AppPalette::ApplyToApplication(Draw::Theme::Active());
     Draw::Theme::Apply(this);
 }

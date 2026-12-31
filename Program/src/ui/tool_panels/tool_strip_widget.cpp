@@ -1,4 +1,5 @@
 #include "tool_strip_widget.hpp"
+#include "../theme/live_theme.hpp"
 #include "../brush/brush_icon_factory.hpp"
 #include "../brush/brush_preset_drag.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
@@ -40,6 +41,10 @@ ToolStripWidget::ToolStripWidget(QWidget* parent)
     setAcceptDrops(true);   // F34a: alvo do arraste de um preset da paleta
     entries_ = DefaultToolStripEntries();
     SetupUI();
+    LiveTheme::OnChange(*this, [this]() {
+        UpdateButtonStyles();
+        UpdateActiveFavoriteStyle();
+    });
 }
 
 void ToolStripWidget::SetupUI() {

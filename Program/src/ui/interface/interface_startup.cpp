@@ -1,15 +1,20 @@
 #include "interface_startup.hpp"
 
 #include "../../core/base/logger.hpp"
+#include "../common/ui_text.hpp"
 #include "../main_window/startmain.h"
+#include "interface_choice.hpp"
 #include "interface_file.hpp"
 #include "live_shell.hpp"
 #include <QMenu>
+#include <QStatusBar>
 #include <QWidget>
 
 namespace Draw::Zones {
 
 namespace {
+
+constexpr int kMessageMs = 6000;
 
 std::optional<InterfaceSpec> FindRequested(const QString& requested) {
     if (const InterfaceSpec* factory = FindFactory(requested)) {
@@ -25,6 +30,43 @@ std::optional<InterfaceSpec> FindRequested(const QString& requested) {
     return spec;
 }
 
+void Remember(const QString& request) {
+    QString error;
+    if (!RememberInterface(request, &error)) {
+        LOG_WARN("Interface", "A escolha vale só até fechar o DRAW. {}", error.toStdString());
+    }
+}
+
+// O arquivo da interface em uso; chave de fábrica quando ainda é uma delas.
+constexpr char kSourceProperty[] = "interfaceSource";
+
+// Quem mexe numa de fábrica ganha uma cópia, como no Criador: a original fica para recomeçar.
+void KeepArrangement(StartMain& window, LiveShell& shell) {
+    InterfaceSpec spec = shell.Spec();
+    const bool copy = spec.IsFactory();
+    QString path = shell.property(kSourceProperty).toString();
+    if (copy) {
+        spec.based_on = spec.name;
+        spec.name = FreeCopyName(spec.name);
+        spec.factory_key.clear();
+        path = PathFor(spec.name);
+    }
+    QString error;
+    if (!SaveInterface(path, spec, &error)) {
+        LOG_WARN("Interface", "O arranjo vale só até fechar o DRAW. {}", error.toStdString());
+        window.statusBar()->showMessage(error, kMessageMs);
+        return;
+    }
+    if (copy) {
+        shell.AdoptIdentity(spec);
+        shell.setProperty(kSourceProperty, path);
+        Remember(path);
+        window.statusBar()->showMessage(
+            UiText::tr("Seu arranjo ficou guardado em \"%1\". A interface de fábrica continua igual.").arg(spec.name),
+            kMessageMs);
+    }
+}
+
 // "Trocar de interface" sem o Criador: as de fábrica e as que o usuário salvou.
 void OfferInterfaces(LiveShell& shell, QWidget& anchor) {
     QMenu menu(&anchor);
@@ -36,9 +78,13 @@ void OfferInterfaces(LiveShell& shell, QWidget& anchor) {
         QAction* action = menu.addAction(choice.name);
         action->setCheckable(true);
         action->setChecked(choice.name == shell.Spec().name);
+        action->setEnabled(HasMenu(choice));
         // Na volta do laço de eventos: o botão clicado é uma das peças que a troca desmonta.
-        QObject::connect(action, &QAction::triggered, &shell, [&shell, choice]() { shell.SetSpec(choice); },
-                         Qt::QueuedConnection);
+        QObject::connect(action, &QAction::triggered, &shell, [&shell, choice]() {
+            shell.SetSpec(choice);
+            shell.setProperty(kSourceProperty, RequestFor(choice));
+            Remember(RequestFor(choice));
+        }, Qt::QueuedConnection);
     }
     menu.exec(anchor.mapToGlobal(QPoint(0, anchor.height())));
 }
@@ -46,7 +92,15 @@ void OfferInterfaces(LiveShell& shell, QWidget& anchor) {
 } // namespace
 
 QString RequestedInterface() {
-    return qEnvironmentVariable(kInterfaceEnvVar).trimmed();
+    const QString asked = qEnvironmentVariable(kInterfaceEnvVar).trimmed();
+    if (asked == QLatin1String(kDockPanelsRequest)) {
+        return {};
+    }
+    return asked.isEmpty() ? ChosenInterface() : asked;
+}
+
+LiveShell* InstalledShell(const StartMain& window) {
+    return qobject_cast<LiveShell*>(window.centralWidget());
 }
 
 LiveShell* InstallInterface(StartMain& window, const QString& requested) {
@@ -57,10 +111,16 @@ LiveShell* InstallInterface(StartMain& window, const QString& requested) {
     if (!spec) {
         return nullptr;
     }
-    LiveShell* shell = LiveShell::Install(window);
+    LiveShell* shell = InstalledShell(window);
+    if (!shell) {
+        shell = LiveShell::Install(window);
+        QObject::connect(shell, &LiveShell::interfacePickRequested, shell,
+                         [shell](QWidget* anchor) { OfferInterfaces(*shell, *anchor); });
+        QObject::connect(shell, &LiveShell::arrangementChanged, shell,
+                         [&window, shell]() { KeepArrangement(window, *shell); });
+    }
     shell->SetSpec(*spec);
-    QObject::connect(shell, &LiveShell::interfacePickRequested, shell,
-                     [shell](QWidget* anchor) { OfferInterfaces(*shell, *anchor); });
+    shell->setProperty(kSourceProperty, requested);
     LOG_INFO("Interface", "Janela montada por zonas: {}", spec->name.toStdString());
     return shell;
 }

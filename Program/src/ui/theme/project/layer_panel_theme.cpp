@@ -1,4 +1,5 @@
 #include "layer_panel_theme.hpp"
+#include "../live_theme.hpp"
 #include "../fields/menu_field.hpp"
 #include "../../common/ui_text.hpp"
 
@@ -341,7 +342,7 @@ QString ColorSwatchStyle(const QColor& color, const ThemeSpec& spec) {
           QString::number(sh.border_active_px),
           c.border.swatch,
           QString::number(sh.radius_xs_px),
-          c.text.on_accent);
+          LiveTheme::TextOnSoftFill(spec));
 }
 
 } // namespace Draw::ThemeProject::LayerPanelTheme

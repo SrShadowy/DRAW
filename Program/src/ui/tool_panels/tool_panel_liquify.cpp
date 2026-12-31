@@ -1,5 +1,6 @@
 #include "tool_panel_sections.hpp"
 #include "tool_panel_widget.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../common/ui_text.hpp"
@@ -55,7 +56,7 @@ ToolPanelSections::LiquifyControls ToolPanelSections::BuildLiquifyOptions(
     layout->setSpacing(panel_m.panel_spacing_px + 1);
 
     auto* title = new QLabel(UiText::tr("Propriedades [Liquify]"), controls.container);
-    title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
+    LiveTheme::Style(*title, []() { return ThemeProject::ToolPanelTheme::MoveTitleStyle(); });
     layout->addWidget(title);
 
     auto* mode_row = new QHBoxLayout();
@@ -149,7 +150,7 @@ ToolPanelSections::LiquifyControls ToolPanelSections::BuildLiquifyOptions(
         "Em sala do Draw Coop cada gesto é aplicado ao soltar."),
         controls.container);
     description->setWordWrap(true);
-    description->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
+    LiveTheme::Style(*description, []() { return ThemeProject::ToolPanelTheme::MoveDescriptionStyle(); });
     layout->addWidget(description);
 
     parent_layout->addWidget(controls.container);

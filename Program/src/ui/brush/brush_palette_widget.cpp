@@ -2,6 +2,7 @@
 #include "../shortcuts/shortcut_registry.hpp"
 #include "brush_icon_factory.hpp"
 #include "brush_editor_dialog.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../../brush/brush_manager.hpp"
 #include "../common/ui_text.hpp"
@@ -28,14 +29,14 @@ void BrushPaletteWidget::SetupUI() {
     head_l->setContentsMargins(panel_m.brush_grid_margin_px, 0, panel_m.brush_grid_margin_px, 0);
 
     lbl_title_ = new QLabel(GetCategoryTitle(current_category_), this);
-    lbl_title_->setStyleSheet(ThemeProject::ToolPanelTheme::PaletteHeaderTitleStyle());
+    LiveTheme::Style(*lbl_title_, []() { return ThemeProject::ToolPanelTheme::PaletteHeaderTitleStyle(); });
     head_l->addWidget(lbl_title_);
     head_l->addStretch();
 
     btn_create_brush_ = new QPushButton(UiText::tr("+ Pincel"), this);
     btn_create_brush_->setFixedHeight(18);
     btn_create_brush_->setToolTip(UiText::tr("Criar novo pincel com imagem de ponta personalizada"));
-    btn_create_brush_->setStyleSheet(ThemeProject::ToolPanelTheme::CreateBrushButtonStyle());
+    LiveTheme::Style(*btn_create_brush_, []() { return ThemeProject::ToolPanelTheme::CreateBrushButtonStyle(); });
     connect(btn_create_brush_, &QPushButton::clicked, this, &BrushPaletteWidget::OnCreateBrushClicked);
     head_l->addWidget(btn_create_brush_);
 
@@ -44,7 +45,7 @@ void BrushPaletteWidget::SetupUI() {
     btn_import_brushes_->setFixedHeight(btn_create_brush_->maximumHeight());
     btn_import_brushes_->setToolTip(
         UiText::tr("Importar pincéis do Photoshop (.abr), GIMP/Krita (.gbr, .gih) e do Krita (.kpp, .bundle)"));
-    btn_import_brushes_->setStyleSheet(ThemeProject::ToolPanelTheme::CreateBrushButtonStyle());
+    LiveTheme::Style(*btn_import_brushes_, []() { return ThemeProject::ToolPanelTheme::CreateBrushButtonStyle(); });
     connect(btn_import_brushes_, &QPushButton::clicked, this, &BrushPaletteWidget::OnImportBrushesClicked);
     head_l->addWidget(btn_import_brushes_);
     main_layout->addLayout(head_l);
@@ -53,10 +54,10 @@ void BrushPaletteWidget::SetupUI() {
     scroll_area_->setFixedHeight(panel_m.brush_grid_height_px);
     scroll_area_->setWidgetResizable(true);
     scroll_area_->setFrameShape(QFrame::NoFrame);
-    scroll_area_->setStyleSheet(ThemeProject::ToolPanelTheme::BrushGridScrollStyle());
+    LiveTheme::Style(*scroll_area_, []() { return ThemeProject::ToolPanelTheme::BrushGridScrollStyle(); });
 
     grid_container_ = new QWidget(scroll_area_);
-    grid_container_->setStyleSheet(ThemeProject::ToolPanelTheme::BrushGridContainerStyle());
+    LiveTheme::Style(*grid_container_, []() { return ThemeProject::ToolPanelTheme::BrushGridContainerStyle(); });
     grid_layout_ = new QGridLayout(grid_container_);
     grid_layout_->setContentsMargins(
         panel_m.brush_grid_margin_px,

@@ -1,4 +1,5 @@
 #include "canvas_auto_shape_redraw.hpp"
+#include "../theme/live_theme.hpp"
 #include "canvas_widget.hpp"
 #include "canvas_gpu_surface.hpp"
 #include "canvas_input_filter.hpp"
@@ -51,6 +52,10 @@ CanvasWidget::CanvasWidget(
     perf_monitor_.Attach(this);
 
     gpu_surface_ = CanvasGpuSurface::CreateFor(*this);   // antes das outras filhas: fica embaixo delas
+    LiveTheme::OnChange(*this, [this]() {   // o fundo em volta da folha está pintado na imagem da vista
+        viewport_cache_.Invalidate();
+        update();
+    });
     selection_launcher_ = new SelectionLauncherWidget(this);
     CanvasSelectionHandler::ConnectLauncher(*this, *selection_launcher_);
 

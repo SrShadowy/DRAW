@@ -1,5 +1,6 @@
 #include "tool_panel_sections.hpp"
 #include "slider_value_edit.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../common/ui_icons.hpp"
 #include "../common/ui_text.hpp"
@@ -62,7 +63,7 @@ QComboBox* ToolPanelSections::BuildStabilizerRow(
     const std::function<void(int)>& on_changed) {
     auto* stab_box = new QHBoxLayout();
     auto* lbl_stab = new QLabel(UiText::tr("Estabilizador:"), owner);
-    lbl_stab->setStyleSheet(ThemeProject::ToolPanelTheme::StabilizerLabelStyle());
+    LiveTheme::Style(*lbl_stab, []() { return ThemeProject::ToolPanelTheme::StabilizerLabelStyle(); });
     stab_box->addWidget(lbl_stab);
 
     auto* combo = new QComboBox(owner);
@@ -145,7 +146,6 @@ void ToolPanelSections::BuildSizePresets(
     QBoxLayout* parent_layout,
     const std::function<void(double)>& on_size_clicked) {
     const auto& panel_m = Theme::Active().metrics.panel;
-    const QString btn_style = ThemeProject::ToolPanelTheme::SizePresetButtonStyle();
 
     const std::vector<double> presets = {
         1.0, 2.0, 3.0, 5.0, 8.0,
@@ -164,7 +164,7 @@ void ToolPanelSections::BuildSizePresets(
         }
         auto* btn = new QPushButton(s_txt, owner);
         btn->setFixedHeight(panel_m.size_preset_height_px);
-        btn->setStyleSheet(btn_style);
+        LiveTheme::Style(*btn, []() { return ThemeProject::ToolPanelTheme::SizePresetButtonStyle(); });
         QObject::connect(btn, &QPushButton::clicked, owner, [on_size_clicked, s]() {
             if (on_size_clicked) {
                 on_size_clicked(s);
@@ -196,29 +196,28 @@ QWidget* ToolPanelSections::BuildMoveOptions(
     move_l->setSpacing(panel_m.panel_spacing_px + 2);
 
     auto* lbl_title = new QLabel(UiText::tr("Propriedades [Mover]"), move_container);
-    lbl_title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
+    LiveTheme::Style(*lbl_title, []() { return ThemeProject::ToolPanelTheme::MoveTitleStyle(); });
     move_l->addWidget(lbl_title);
 
     auto* lbl_desc = new QLabel(
         UiText::tr("Arraste no canvas para mover a camada ativa livremente.\nUse Ctrl+Z para desfazer."),
         move_container);
     lbl_desc->setWordWrap(true);
-    lbl_desc->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
+    LiveTheme::Style(*lbl_desc, []() { return ThemeProject::ToolPanelTheme::MoveDescriptionStyle(); });
     move_l->addWidget(lbl_desc);
 
     auto* lbl_nudge = new QLabel(UiText::tr("Ajuste Fino (Nudge 1px):"), move_container);
-    lbl_nudge->setStyleSheet(ThemeProject::ToolPanelTheme::NudgeHeadingStyle());
+    LiveTheme::Style(*lbl_nudge, []() { return ThemeProject::ToolPanelTheme::NudgeHeadingStyle(); });
     move_l->addWidget(lbl_nudge);
 
     auto* grid_nudge = new QGridLayout();
     grid_nudge->setSpacing(panel_m.strip_margin_h_px);
 
-    const QString nudge_style = ThemeProject::ToolPanelTheme::NudgeButtonStyle();
-    auto make_nudge_btn = [owner, on_nudge, &panel_m, &nudge_style](Qt::ArrowType direction, int dx, int dy) -> QPushButton* {
+    auto make_nudge_btn = [owner, on_nudge, &panel_m](Qt::ArrowType direction, int dx, int dy) -> QPushButton* {
         auto* btn = new QPushButton(owner);
         btn->setIcon(UiIcons::Triangle(direction));
         btn->setFixedSize(panel_m.nudge_btn_w_px, panel_m.nudge_btn_h_px);
-        btn->setStyleSheet(nudge_style);
+        LiveTheme::Style(*btn, []() { return ThemeProject::ToolPanelTheme::NudgeButtonStyle(); });
         QObject::connect(btn, &QPushButton::clicked, owner, [on_nudge, dx, dy]() {
             if (on_nudge) {
                 on_nudge(dx, dy);
@@ -259,11 +258,11 @@ QWidget* ToolPanelSections::BuildSelectionOptions(
     layout->setSpacing(panel_m.panel_spacing_px + 1);
 
     auto* lbl_title = new QLabel(UiText::tr("Propriedades [Seleção]"), container);
-    lbl_title->setStyleSheet(ThemeProject::ToolPanelTheme::MoveTitleStyle());
+    LiveTheme::Style(*lbl_title, []() { return ThemeProject::ToolPanelTheme::MoveTitleStyle(); });
     layout->addWidget(lbl_title);
 
     auto* lbl_display = new QLabel(UiText::tr("Exibição da seleção:"), container);
-    lbl_display->setStyleSheet(ThemeProject::ToolPanelTheme::NudgeHeadingStyle());
+    LiveTheme::Style(*lbl_display, []() { return ThemeProject::ToolPanelTheme::NudgeHeadingStyle(); });
     layout->addWidget(lbl_display);
 
     auto* radio_outline = new QRadioButton(UiText::tr("Transparente (só contorno)"), container);
@@ -280,7 +279,7 @@ QWidget* ToolPanelSections::BuildSelectionOptions(
     });
 
     auto* lbl_border = new QLabel(UiText::tr("Borda da seleção:"), container);
-    lbl_border->setStyleSheet(ThemeProject::ToolPanelTheme::NudgeHeadingStyle());
+    LiveTheme::Style(*lbl_border, []() { return ThemeProject::ToolPanelTheme::NudgeHeadingStyle(); });
     layout->addWidget(lbl_border);
 
     auto* morph_row = new QHBoxLayout();
@@ -307,7 +306,7 @@ QWidget* ToolPanelSections::BuildSelectionOptions(
         "A varinha detecta por padrão nas camadas visíveis; mude em Propriedades [Varinha]."),
         container);
     lbl_hint->setWordWrap(true);
-    lbl_hint->setStyleSheet(ThemeProject::ToolPanelTheme::MoveDescriptionStyle());
+    LiveTheme::Style(*lbl_hint, []() { return ThemeProject::ToolPanelTheme::MoveDescriptionStyle(); });
     layout->addWidget(lbl_hint);
 
     container->setVisible(false);

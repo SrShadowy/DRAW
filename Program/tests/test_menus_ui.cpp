@@ -27,7 +27,7 @@ constexpr int kMinMenuItems = 2;
 // Num notebook de 768 px de altura sobram uns 680 para a janela.
 constexpr int kMaxMenuHeight = 300;
 constexpr int kMaxPreferencesHeight = 500;
-constexpr int kPreferencesTabs = 7;
+constexpr int kPreferencesTabs = 8;
 
 QChar AccessLetter(const QString& text) {
     const QString plain = QString(text).remove(QStringLiteral("&&"));

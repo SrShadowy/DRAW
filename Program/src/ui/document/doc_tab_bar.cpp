@@ -1,4 +1,5 @@
 #include "doc_tab_bar.hpp"
+#include "../theme/live_theme.hpp"
 #include "../canvas/floating_canvas_host.hpp"
 #include "../common/ui_icons.hpp"
 #include "../common/ui_text.hpp"
@@ -18,11 +19,14 @@ void DocTabBar::tabInserted(int index) {
 
     auto* holder = new QWidget(this);
     holder->setObjectName("DocTabButtons");
-    holder->setStyleSheet(
-        "QWidget#DocTabButtons { background: transparent; }"
-        "QToolButton { background: transparent; border: none; border-radius: 3px; padding: 1px; }"
-        "QToolButton:hover { background: rgba(255, 255, 255, 0.14); }"
-        "QToolButton:pressed { background: rgba(255, 255, 255, 0.22); }");
+    LiveTheme::Style(*holder, []() {
+        const int veil = LiveTheme::Tone(Qt::white).red();   // clareia no escuro, escurece no claro
+        return QStringLiteral(
+            "QWidget#DocTabButtons { background: transparent; }"
+            "QToolButton { background: transparent; border: none; border-radius: 3px; padding: 1px; }"
+            "QToolButton:hover { background: rgba(%1, %1, %1, 0.14); }"
+            "QToolButton:pressed { background: rgba(%1, %1, %1, 0.22); }").arg(veil);
+    });
     auto* row = new QHBoxLayout(holder);
     row->setContentsMargins(2, 0, 4, 0);
     row->setSpacing(2);

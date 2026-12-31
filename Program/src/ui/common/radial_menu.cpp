@@ -1,4 +1,5 @@
 #include "radial_menu.hpp"
+#include "../theme/live_theme.hpp"
 #include "../theme/theme.hpp"
 #include <QAction>
 #include <QFontMetrics>
@@ -235,7 +236,7 @@ void RadialMenu::paintEvent(QPaintEvent*) {
         QRectF icon_box(0, 0, kIconPx, kIconPx);
         icon_box.moveCenter(SliceCenter(i));
         if (items[i]->icon().isNull()) {
-            painter.setPen(QColor(lit ? colors.text.on_accent : colors.text.primary));
+            painter.setPen(QColor(lit ? LiveTheme::TextOnSoftFill(spec) : colors.text.primary));
             painter.drawText(icon_box, Qt::AlignCenter | Qt::TextDontClip, items[i]->iconText());
         } else {
             items[i]->icon().paint(&painter, icon_box.toRect());

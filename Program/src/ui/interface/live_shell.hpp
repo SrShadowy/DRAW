@@ -20,7 +20,10 @@ class StartMain;
 
 namespace Draw::Zones {
 
+class FloatFrame;
+class PanelMover;
 class PieceBank;
+struct DropTarget;
 
 class LiveShell : public QWidget {
     Q_OBJECT
@@ -36,6 +39,18 @@ public:
 
     // Modo de edição (Criador): tudo à vista, inclusive o que se esconde na borda.
     void SetEditing(bool editing);
+    // Mudar um painel de lugar, como o usuário faz arrastando. Avisam por arrangementChanged.
+    void DropPanels(const QStringList& ids, const DropTarget& target);
+    void FloatPanels(const QStringList& ids, const QRect& rect, bool own_window);
+    void ReturnPanels(const QStringList& ids);
+    void ResizeColumn(ZoneId id, int px);
+    // Enquanto um painel é arrastado, o que se esconde aparece para poder recebê-lo.
+    void SetMoving(bool moving);
+    // Criador: o DRAW está dentro de outra janela, as janelas separadas aparecem por cima do desenho.
+    void KeepFloatsInside() { floats_inside_ = true; }
+    // Só o nome mudou (virou uma cópia do usuário): nada é remontado.
+    void AdoptIdentity(const InterfaceSpec& spec) { spec_ = spec; }
+
     // Tab: recolhe a interface inteira para as bordas e devolve no segundo toque.
     void ToggleImmersive();
     [[nodiscard]] bool IsImmersive() const noexcept { return immersive_; }
@@ -43,6 +58,9 @@ public:
     // Leitura para o Criador e para os testes.
     [[nodiscard]] const ZoneFrame& Frame(ZoneId id) const { return *frames_[static_cast<size_t>(id)]; }
     [[nodiscard]] QRect ZoneRect(ZoneId id) const { return targets_[static_cast<size_t>(id)]; }
+    [[nodiscard]] const std::vector<FloatFrame*>& Floats() const noexcept { return floats_; }
+    // De onde o painel arrastado sai e o tamanho que ele teria solto.
+    [[nodiscard]] QRect PanelsRect(const QStringList& ids) const;
     [[nodiscard]] QRect PieceRect(ZoneId id, int index) const;
     [[nodiscard]] QRect CenterRect() const noexcept { return center_; }
     [[nodiscard]] bool IsOpen(ZoneId id) const { return open_[static_cast<size_t>(id)]; }
@@ -56,13 +74,18 @@ signals:
     void interfacePickRequested(QWidget* anchor);
     void immersiveChanged(bool on);
     void laidOut();
+    void arrangementChanged();   // o usuário mudou a montagem com a janela aberta
 
 protected:
+    void showEvent(QShowEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void changeEvent(QEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    // Na janelinha: os painéis que ela mostrava, para reconhecê-la na montagem seguinte.
+    static constexpr char kGroupProperty[] = "floatGroup";
+
     LiveShell(StartMain& window, PieceBank& bank);
 
     [[nodiscard]] ZoneMode ModeOf(ZoneId id) const;
@@ -80,6 +103,21 @@ private:
     void UpdateHandles();
     void CloseIfAway();
 
+    // live_shell_arrange.cpp
+    void ConnectFrame(ZoneFrame& frame);
+    void WatchPanel(QWidget* grip, const QString& id);
+    void WatchColorTabs();
+    void Arrange(InterfaceSpec next);
+    void FloatFromButton(const QString& id);
+    void OfferPanelMenu(const QString& id, const QPoint& global_pos);
+    void KeepHeights(const PanelHeights& heights);
+    [[nodiscard]] FloatFrame* MakeFloat(bool own_window);
+    void RebuildFloats();
+    void PlaceFloats();
+    void BringFloatForward(const QWidget& touched);
+    [[nodiscard]] bool LivesHidden() const;   // interface só de bordas e gavetas
+    void PlaceOwnWindow(FloatFrame& frame, const QRect& rect) const;
+
     void OpenAskedPanel(const QString& id);
     void ShowPanel(const QStringList& ids, QWidget* anchor);
     void ClosePanel();
@@ -96,6 +134,8 @@ private:
     std::array<bool, kZoneCount> open_{};
     std::array<QToolButton*, kZoneCount> handles_{};
     std::array<QPropertyAnimation*, kZoneCount> slides_{};
+    std::vector<FloatFrame*> floats_;   // na ordem de spec_.floating
+    PanelMover* mover_ = nullptr;
     QRect center_;
     QPointer<QFrame> popup_;
     QStringList popup_ids_;
@@ -103,8 +143,11 @@ private:
     QTimer away_timer_;
     QPoint pointer_{-1, -1};
     bool editing_ = false;
+    bool moving_ = false;
+    bool floats_inside_ = false;
     bool immersive_ = false;
     bool painting_hidden_ = false;
+    bool floats_hidden_ = false;   // recolhidas pelo Tab
 };
 
 } // namespace Draw::Zones

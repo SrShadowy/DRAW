@@ -1,4 +1,6 @@
 #include "layer_thumbnail_service.hpp"
+#include "../theme/live_theme.hpp"
+#include "../theme/theme.hpp"
 #include "../../core/canvas/canvas.hpp"
 #include "../../core/layers/layer.hpp"
 #include "../../render/blend_modes.hpp"
@@ -51,6 +53,11 @@ struct SharedTile {
     std::shared_ptr<const Tile> tile;
 };
 
+struct ThumbnailBackdrop {
+    QImage checker;
+    QColor frame;
+};
+
 // O que a tarefa precisa da camada. É só para leitura e deve ser liberado na thread da interface,
 // entre um evento e outro (mesma regra de ShareCanvasSnapshot).
 struct ThumbnailJobData {
@@ -60,6 +67,7 @@ struct ThumbnailJobData {
     Color32 layer_color;
     Color32 sub_color;
     std::vector<SharedTile> tiles;
+    ThumbnailBackdrop backdrop;
 };
 
 std::unordered_map<CacheKey, CacheEntry, CacheKeyHash> s_thumb_cache;
@@ -67,41 +75,40 @@ std::unordered_map<int, uint64_t> s_layer_invalidated_seq;
 uint64_t s_next_request_seq = 0;
 uint64_t s_clear_epoch_seq = 0;
 
+QColor ThumbnailFrameColor() {
+    return LiveTheme::Tone(QColor(55, 58, 70));
+}
+
 void PaintCheckerboardBackground(QPainter& p) {
     for (int y = 0; y < kThumbHeight; y += kCheckerCellPx) {
         for (int x = 0; x < kThumbWidth; x += kCheckerCellPx) {
             const bool even = ((x / kCheckerCellPx + y / kCheckerCellPx) % 2 == 0);
             p.fillRect(x, y, kCheckerCellPx, kCheckerCellPx,
-                       even ? QColor(42, 42, 46) : QColor(32, 32, 35));
+                       LiveTheme::Tone(even ? QColor(42, 42, 46) : QColor(32, 32, 35)));
         }
     }
-    p.setPen(QColor(55, 58, 70));
+    p.setPen(ThumbnailFrameColor());
     p.drawRect(0, 0, kThumbWidth - 1, kThumbHeight - 1);
 }
 
-const QImage& MakeBaseCheckerboardImage() {
-    static const QImage s_checker_img = []() {
+// O fundo da miniatura, nas cores do tema. Só na thread da interface: as outras recebem a cópia pronta.
+ThumbnailBackdrop MakeBackdrop() {
+    static ThumbnailBackdrop s_backdrop;
+    static quint64 s_revision = 0;
+    if (s_revision != Theme::Revision()) {
         QImage img(kThumbWidth, kThumbHeight, QImage::Format_ARGB32_Premultiplied);
         img.fill(Qt::transparent);
         QPainter p(&img);
         PaintCheckerboardBackground(p);
         p.end();
-        return img;
-    }();
-    return s_checker_img;
+        s_backdrop = {img, ThumbnailFrameColor()};
+        s_revision = Theme::Revision();
+    }
+    return s_backdrop;
 }
 
 QPixmap MakeBaseCheckerboard() {
-    static QPixmap s_checker;
-    if (!s_checker.isNull()) {
-        return s_checker;
-    }
-    s_checker = QPixmap(kThumbWidth, kThumbHeight);
-    s_checker.fill(Qt::transparent);
-    QPainter p(&s_checker);
-    PaintCheckerboardBackground(p);
-    p.end();
-    return s_checker;
+    return QPixmap::fromImage(MakeBackdrop().checker);
 }
 
 uint64_t ComputeFingerprint(const Layer* layer) {
@@ -132,6 +139,7 @@ uint64_t ComputeFingerprint(const Layer* layer) {
               (static_cast<uint64_t>(layer->LayerColor().g) << 16) |
               (static_cast<uint64_t>(layer->LayerColor().b) << 8);
     }
+    fp = fp * 1000003u + (LiveTheme::IsLight() ? 1u : 0u);   // o fundo é outro
     return (fp == 0) ? 1u : fp;
 }
 
@@ -181,9 +189,10 @@ void ComputeThumbTransform(int32_t canvas_w, int32_t canvas_h,
 }
 
 template <typename EmitTilesFn>
-QImage RenderThumbnailWithTileFn(int32_t canvas_w, int32_t canvas_h, EmitTilesFn&& emit_tiles) {
+QImage RenderThumbnailWithTileFn(int32_t canvas_w, int32_t canvas_h, const ThumbnailBackdrop& backdrop,
+                                 EmitTilesFn&& emit_tiles) {
     if (canvas_w <= 0 || canvas_h <= 0) {
-        return MakeBaseCheckerboardImage();
+        return backdrop.checker;
     }
 
     QImage thumb(kThumbWidth, kThumbHeight, QImage::Format_ARGB32_Premultiplied);
@@ -191,7 +200,7 @@ QImage RenderThumbnailWithTileFn(int32_t canvas_w, int32_t canvas_h, EmitTilesFn
 
     QPainter p(&thumb);
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    p.drawImage(0, 0, MakeBaseCheckerboardImage());
+    p.drawImage(0, 0, backdrop.checker);
 
     double scale{};
     double off_x{};
@@ -199,7 +208,7 @@ QImage RenderThumbnailWithTileFn(int32_t canvas_w, int32_t canvas_h, EmitTilesFn
     ComputeThumbTransform(canvas_w, canvas_h, scale, off_x, off_y);
     emit_tiles(p, off_x, off_y, scale);
 
-    p.setPen(QColor(55, 58, 70));
+    p.setPen(backdrop.frame);
     p.drawRect(0, 0, kThumbWidth - 1, kThumbHeight - 1);
     p.end();
     return thumb;
@@ -207,13 +216,13 @@ QImage RenderThumbnailWithTileFn(int32_t canvas_w, int32_t canvas_h, EmitTilesFn
 
 QImage GenerateThumbnailImageSync(const Canvas* canvas, const Layer* layer) {
     if (!layer || layer->Type() == LayerType::Folder || !canvas) {
-        return MakeBaseCheckerboardImage();
+        return MakeBackdrop().checker;
     }
     const bool has_lc = layer->HasLayerColor();
     const Color32 lc = layer->LayerColor();
     const Color32 sc = layer->SubColor();
 
-    return RenderThumbnailWithTileFn(canvas->Width(), canvas->Height(),
+    return RenderThumbnailWithTileFn(canvas->Width(), canvas->Height(), MakeBackdrop(),
         [&](QPainter& p, double off_x, double off_y, double scale) {
             layer->Grid().ForEachTileConst([&](int32_t tx, int32_t ty, const Tile& t) {
                 if (t.IsCompletelyTransparent()) {
@@ -225,7 +234,7 @@ QImage GenerateThumbnailImageSync(const Canvas* canvas, const Layer* layer) {
 }
 
 QImage RenderThumbnailFromSnapshot(const ThumbnailJobData& job) {
-    return RenderThumbnailWithTileFn(job.canvas_width, job.canvas_height,
+    return RenderThumbnailWithTileFn(job.canvas_width, job.canvas_height, job.backdrop,
         [&](QPainter& p, double off_x, double off_y, double scale) {
             for (const SharedTile& shared : job.tiles) {
                 DrawTileIntoThumbnail(p, shared.tx, shared.ty, shared.tile->Data(),
@@ -243,6 +252,7 @@ std::shared_ptr<const ThumbnailJobData> CaptureJobData(const Canvas& canvas, con
     job->has_layer_color = layer.HasLayerColor();
     job->layer_color = layer.LayerColor();
     job->sub_color = layer.SubColor();
+    job->backdrop = MakeBackdrop();
     job->tiles.reserve(layer.Grid().ActiveTileCount());
 
     for (const auto& [key, tile] : layer.Grid().Tiles()) {

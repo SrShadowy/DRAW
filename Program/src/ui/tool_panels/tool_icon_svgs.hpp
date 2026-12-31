@@ -11,6 +11,7 @@
 // Embutidos como texto (e não como .qrc) para os executáveis de teste, que compilam as fontes
 // de UI à mão, enxergarem os mesmos ícones sem plumbing extra de recursos.
 
+#include "../theme/live_theme.hpp"
 #include <QByteArray>
 #include <QIcon>
 #include <QPainter>
@@ -252,7 +253,15 @@ inline constexpr SvgStroke kSvgStrokes[] = {
 };
 inline constexpr int kSvgOversample = 2;
 
-inline QIcon RenderToolSvg(const char* body, int size) {
+// As cores dos corpos são as do tema escuro; no claro, cada uma vira a equivalente.
+inline QByteArray WithThemeColors(QByteArray doc) {
+    for (const char* color : {"#D5DBE8", "#38BDF8", "#1B1F2A", "#F59E0B", "#F472B6", "#F87171"}) {
+        doc.replace(color, LiveTheme::Tone(QColor(QLatin1String(color))).name().toLatin1());
+    }
+    return doc;
+}
+
+inline QIcon DrawToolSvg(const char* body, int size) {
     const SvgStroke* stroke = kSvgStrokes;
     while (size > stroke->max_size_px) {
         ++stroke;
@@ -267,7 +276,7 @@ inline QIcon RenderToolSvg(const char* body, int size) {
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" "
         "stroke=\"#D5DBE8\" stroke-width=\"") + stroke->base +
         "\" stroke-linecap=\"round\" stroke-linejoin=\"round\">" + inner + "</svg>";
-    QSvgRenderer renderer(doc);
+    QSvgRenderer renderer(WithThemeColors(doc));
     QPixmap pix(size * kSvgOversample, size * kSvgOversample);
     pix.fill(Qt::transparent);
     pix.setDevicePixelRatio(kSvgOversample);
@@ -276,6 +285,11 @@ inline QIcon RenderToolSvg(const char* body, int size) {
     renderer.render(&p, QRectF(0, 0, size, size));
     p.end();
     return QIcon(pix);
+}
+
+// `body` é uma das constantes deste arquivo: vive enquanto o programa viver.
+inline QIcon RenderToolSvg(const char* body, int size) {
+    return LiveTheme::Icon([body, size]() { return DrawToolSvg(body, size); });
 }
 
 } // namespace Draw::ToolSvg

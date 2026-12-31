@@ -9,6 +9,8 @@
 #include "pressure_preferences_page.hpp"
 #include "theme_editor_page.hpp"
 #include "theme_preview_session.hpp"
+#include "../interface/interface_choice.hpp"
+#include "../interface/interface_startup.hpp"
 #include "../theme/theme_storage.hpp"
 #include "../workspace/window_layout_builder.hpp"
 #include "../workspace/workspace_profiles_ui.hpp"
@@ -24,6 +26,7 @@
 #include <QRadioButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <utility>
 #include <vector>
@@ -121,15 +124,16 @@ void PreferencesDialog::LoadAutoShape() {
 }
 
 void PreferencesDialog::SetupPages() {
+    interface_page_ = new InterfacePreferencesPage(Zones::ChosenInterface(),
+                                                   Zones::InstalledShell(window_) != nullptr, ui->zonesTab);
+    ui->zonesLayout->addWidget(interface_page_);
+
     // F16 — prévia ao vivo; o tema só vai para o draw.theme no OK. Qualquer outra saída
     // (Cancelar/Esc) reverte no destrutor da sessão.
     theme_page_ = new ThemeEditorPage(Theme::Active(), ui->interfaceTab);
     ui->interfaceLayout->addWidget(theme_page_);
     theme_session_ = std::make_unique<ThemePreviewSession>([this]() {
         ThemeProject::FilterModalTheme::Apply(this);
-        if (auto* layers = window_.GetLayerPanelWidget()) {
-            layers->RefreshList();
-        }
     });
     connect(theme_page_, &ThemeEditorPage::specChanged, this,
             [this](const ThemeSpec& spec) { theme_session_->Preview(spec); });
@@ -156,7 +160,7 @@ void PreferencesDialog::SetupPages() {
     ui->performanceLayout->addWidget(input_page_->HeavyStrokeBox());
     gpu_page_ = new GpuPreferencesPage(settings_.display, settings_.gpu_device, ui->performancePage);
     ui->performanceLayout->addWidget(gpu_page_);
-    for (QLayout* embedded : {pressure_page_->layout(), input_page_->layout(), gpu_page_->layout()}) {
+    for (QLayout* embedded : {interface_page_->layout(), pressure_page_->layout(), input_page_->layout(), gpu_page_->layout()}) {
         embedded->setContentsMargins(0, 0, 0, 0);   // a margem já é a da aba
     }
 }
@@ -321,6 +325,7 @@ void PreferencesDialog::ResetToDefaults() {
     input_page_->SetSettings(InputSettings{});
     pressure_page_->SetCurve(DefaultPressureCurve());
     theme_page_->SetSpec(ThemePresets::SoftGraphite());
+    interface_page_->Select(QString());
 }
 
 void PreferencesDialog::CommitChanges() {
@@ -360,6 +365,20 @@ void PreferencesDialog::CommitChanges() {
                              theme_error + tr("\nO tema anterior foi restaurado."));
     }
     WorkspaceProfilesUi::ApplyFloatingAlwaysOnTop(window_);
+    CommitInterface();
+}
+
+void PreferencesDialog::CommitInterface() {
+    if (!interface_page_->Changed()) {
+        return;
+    }
+    const QString request = interface_page_->Selected();
+    QString error;
+    if (!Zones::RememberInterface(request, &error)) {
+        QMessageBox::warning(&window_, tr("Interface não salva"), error);
+    }
+    // Na volta do laço de eventos: o diálogo pode ter sido aberto por um menu que a troca muda de lugar.
+    QTimer::singleShot(0, &window_, [&window = window_, request]() { Zones::InstallInterface(window, request); });
 }
 
 bool PreferencesDialog::Show(StartMain& window) {

@@ -909,7 +909,7 @@ Por IP continua só TCP: certificado é de domínio, e a conexão já é cifrada
 
 ---
 
-## F67 — Interfaces por zonas [EM ANDAMENTO — motor pronto, desligado de fábrica]
+## F67 — Interfaces por zonas [EM ANDAMENTO — dá para escolher nas Preferências, desligado de fábrica]
 
 **O que é:** uma interface é um valor (`InterfaceSpec`): nove zonas em volta do desenho, as peças de cada
 uma e o que cada zona faz (fixa, some, borda, flutua). Clássico, Estúdio, Essencial e Imersivo são quatro
@@ -928,30 +928,105 @@ das zonas é criado. O campo de tema do arquivo `.interface` é guardado e ignor
 | `small_pieces` | peças que só repetem um comando: desfazer, zoom, tamanho, ferramentas em grade |
 | `zone_frame` | uma zona: o que não cabe vai para o "»" |
 | `live_shell` | reparte a janela, abre bordas e gavetas, Tab |
-| `interface_startup` | liga tudo a partir de `DRAW_INTERFACE` (nome de fábrica ou caminho de arquivo) |
+| `interface_arrange` | as mudanças de lugar no valor: pôr, juntar em aba, soltar, devolver |
+| `panel_box`, `panel_stack`, `drag_strip` | a caixa com nomes em aba, a pilha com alturas e a beirada de puxar |
+| `float_frame` | a janelinha, por cima do desenho ou janela do sistema |
+| `drop_map`, `panel_mover` | onde cairia e quem arrasta (sem o arrastar do sistema) |
+| `live_shell_arrange` | aplica o gesto na janela e avisa `arrangementChanged` |
+| `interface_choice` | a escolha gravada: chave de fábrica ou nome do arquivo |
+| `interface_thumbnail` | a miniatura, usada nas Preferências e no Criador |
+| `interface_startup` | monta a escolhida ao abrir ou com a janela aberta; `DRAW_INTERFACE` passa por cima |
+
+- Página: `preferences/interface_preferences_page` + `forms/interface_preferences_page.ui`.
+- Pasta: `<dados do DRAW>/interface` (`*.interface` e `em_uso.json`), a mesma do Criador, que guarda as
+  configurações dele em `<dados do DRAW>/criador`.
+- Interface sem menu numa zona ligada não pode ser escolhida: não haveria como voltar às Preferências.
+- `DRAW_INTERFACE=paineis` abre com os painéis de sempre, seja qual for a escolha.
 
 - `StartMain::HandDockLayoutOver`: com as zonas ligadas, as gravações repetem o arranjo de painéis que já
   existia. Sem isso, abrir uma vez por zonas gravaria todos os painéis como fechados.
-- Teste: `InterfaceZonesUi`. Protótipo do Criador: `Program/devtools/criador_interface/` (fora do git).
+- **Painéis móveis** (2026-12-31): pelo nome, vai para outra coluna, em aba com outro ou solto; a janelinha
+  guarda vários. Navegador e Recentes saem da Cor puxando a aba. Mexer numa de fábrica cria a cópia
+  "Meu …"; escolher a de fábrica de novo é o "restaurar". Altura é proporção entre vizinhos; só quem foi
+  puxado além do que cabe tem altura exigida, e a coluna rola.
+- No Wayland o programa não escolhe onde uma janela do sistema aparece: por isso o solto fica dentro do DRAW
+  de fábrica, e a janela separada pode reabrir em outro ponto.
+- Testes: `InterfaceZonesUi`, `InterfaceChoiceUi`, `InterfacePanelsUi` e `InterfaceStressUi` (gestos ao acaso,
+  arrasto interrompido, reabrir). Protótipo do Criador: `Program/devtools/criador_interface/` (fora do git).
 
 **Etapas** (uma por vez; a janela de sempre continua sendo o padrão até a 5)
 
-1. **Escolher no programa.** Visualização → Interface, com as de fábrica e as salvas; a escolha vai para as
-   configurações e vale na próxima abertura. A primeira opção é "Painéis (atual)".
-   *Pronto quando:* dá para ir e voltar sem variável de ambiente e sem perder o arranjo de painéis.
+1. **Escolher no programa.** [FEITA em 2026-12-31] Preferências → Interface; vale no OK. Voltar aos painéis
+   vale na próxima abertura: desmontar as zonas com a janela aberta ainda não existe.
 2. **O que ainda não acompanha as zonas.** Perfis de layout e a visibilidade nas Preferências (hoje só
-   guardam, sem efeito na tela), canvas solto numa janela, painel da Sala, cores recentes soltas.
+   guardam, sem efeito na tela), canvas solto numa janela, painel da Sala.
    *Pronto quando:* cada um funciona nas quatro ou some do menu com explicação.
 3. **Uso real.** Desenhar com caneta em Essencial e Estúdio; ajustar distância da borda, tempo de fechar e
    o que cada uma traz. Bordas e gavetas precisam de caneta de verdade: o teste só imita o ponteiro.
-4. **Tema por interface.** Vários painéis leem o tema uma vez, ao nascer (Camadas, código da cor): trocar de
-   escuro para claro com o programa aberto deixa partes no tema antigo. Corrigir isso primeiro, que já vale
-   para o editor de tema de hoje. Só depois o tema da interface passa a valer.
+4. **Tema por interface.** Primeira parte feita: a troca com o programa aberto alcança todos os painéis, e há
+   dois temas novos ao lado do Soft Graphite, que segue de fábrica e igual pixel a pixel
+   (`theme/theme_presets_draw.cpp`, escolhidos em Preferências → Tema). Quem se pinta fora da folha da janela
+   usa `theme/live_theme`: `Style` (estilo próprio), `Icon` (ícone que se redesenha) e `Tone` (cor pensada
+   para fundo escuro). `theme/app_palette` leva as cores aos diálogos. Prova: `ThemeLiveUi` (trocar = abrir já
+   nele). Os tamanhos ainda pedem reabrir. Falta: o tema da interface passar a valer.
 5. **Criador dentro do DRAW** e, se o uso aprovar, o Clássico por zonas no lugar dos painéis encaixados.
    *Pronto quando:* nada que dá para fazer hoje com os painéis se perde (soltar, empilhar, lembrar).
 
 **Riscos a olhar cedo:** a placa de vídeo (a vista muda de pai ao montar as zonas), dois monitores, letra
 grande no Windows.
+
+## F68 — Dispositivos locais como participantes (coop local sem sala) [IDEIA — 2026-12-31, não esclarecida]
+
+> Registrado a pedido do usuário. Ainda **não** é um plano fechado, não tem contrato nem gate, e não
+> está na lista do `ROADMAP.md` para programar. Antes de virar frente, responder as decisões em aberto.
+
+**A ideia:** detectar os eventos de cada dispositivo de entrada como um **participante cooperativo local**,
+sem a sala aberta. Mouse, caneta, controle estilo Xbox, volante com pedais e marcha, manche/HOTAS e afins
+seriam coisas separadas: cada um com cursor, ferramenta/cor e traço próprios no mesmo documento, podendo
+desenhar junto. Botões e eixos teriam mapeamento editável, com um padrão por classe para os aparelhos mais
+comuns (Xbox-like; volante; manche).
+
+**O que já existe para reaproveitar:**
+- `CanvasPointerEvent` / `CanvasPointerHandler` já unificam mouse e tablet (pressão, tilt, timestamp).
+- `ui/canvas/canvas_input_filter` já separa `Mouse`/`Pen`/`Touch` por `QPointerDevice`; falta a identidade
+  do dispositivo individual.
+- `BrushEngine` já aceita camada alvo explícita e roda vários motores por gesto (simetria F41e; Host do Coop).
+- `CoopCursorOverlay` já desenha cursores de outros participantes; serve de molde para os locais (só vista, I7).
+- `ShortcutRegistry` já tem ações com id textual estável para mapear botões (ex.: `edit.undo`).
+- O padrão de botão da caneta (`DRAWINP1`, F48) e os anexos com magic+CRC do `settings.bin` servem de molde
+  para os perfis de dispositivo (ex.: um `DRAWDEV1`, a definir; o `.draw` não mudaria).
+
+**O que embala (nada decidido):**
+- **Identidade por SO:** Windows (Raw Input/XInput), X11 (XInput2); **Wayland agrega** mouse/caneta (libinput
+  não entrega qual aparelho gerou o evento); ler evdev direto pede regra udev/permissão. Gamepad/joystick via
+  evdev/js é por dispositivo.
+- **Backend de controle/volante/manche:** o build não liga módulo de gamepad; ou APIs nativas por SO ou
+  vendorizar lib (SDL3/HIDAPI) — decisão de dependência, pesa no Windows/Wine.
+- **Analógico é relativo:** controle/volante não têm posição absoluta; exige cursor virtual com deadzone/curva
+  no `ui/`, gerando `StrokePoint` com timestamp do evento (motor determinístico I8; GoldenReplay não muda).
+- **Concorrência e undo:** hoje há um traço aberto por vez e transação/histórico global; dois desenhando junto
+  pedem estado de preview por dispositivo e regra de desfazer.
+- **Sala aberta:** o que um dispositivo local faz dentro de uma sala (bloquear, ou contar como o participante
+  local).
+- **Toque continua fora** (F45), a menos que se decida o contrário.
+
+**Decisões em aberto:**
+1. Ferramenta/cor/camada: por dispositivo (sugerido: ferramenta e cor próprias, camada ativa compartilhada)
+   ou tudo compartilhado?
+2. Desfazer: um `Ctrl+Z` global (último gesto de qualquer aparelho) ou desfazer por dispositivo?
+3. Mouse + caneta: dois participantes por padrão, ou opção em Preferências ("usar como dispositivo separado")
+   para não quebrar o cursor único no uso normal?
+4. Em sala: bloqueia dispositivos extras ou agrupa como o participante local?
+5. Dependência: só APIs nativas ou vendorizar SDL3/HIDAPI?
+6. Escopo da primeira entrega: controle genérico + mouse/caneta, ou já incluir volante e manche?
+
+**Limites e riscos já vistos:** Wayland limita identidade; volante/manche não têm mapeamento universal (Xbox é
+o mais padronizado, o resto é por classe HID + calibrável); polling analógico (até ~1000 Hz) precisa coalescer
+na UI; testes automatizados só com eventos sintéticos (hardware real vira conferência à mão no Windows/Wine).
+Tamanho aproximado se virar frente: **G** (dá para fatiar; rascunho: detecção+mapeamento → cursor/preview por
+dispositivo → perfis padrão e Preferências → relação com a sala/replay).
+
+---
 
 ## Pendências herdadas de fases concluídas
 

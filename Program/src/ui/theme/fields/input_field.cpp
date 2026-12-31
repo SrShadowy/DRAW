@@ -1,4 +1,5 @@
 #include "input_field.hpp"
+#include "../live_theme.hpp"
 
 namespace Draw::ThemeFields {
 
@@ -102,6 +103,8 @@ QString BuildCheckBoxStyle(const ThemeSpec& spec) {
 
     constexpr int kIndicatorPx = 14;
     constexpr int kSpacingPx = 6;
+    // A marca é branca: no tema claro a caixa marcada leva a cor cheia, ou a marca some.
+    const QString& checked_fill = LiveTheme::IsLight(spec) ? c.brand.primary_action : c.brand.primary_soft_bg;
     // A marca é PNG de propósito: imagem SVG em folha de estilo depende de um plugin do Qt que o pacote
     // do Windows não leva. Os PNGs (1x, 2x e 3x de kIndicatorPx) saem de resources/icons/check.svg.
     return QString(
@@ -142,7 +145,7 @@ QString BuildCheckBoxStyle(const ThemeSpec& spec) {
           c.surface.control,
           c.surface.control_hover,
           c.border.hover,
-          c.brand.primary_soft_bg,
+          checked_fill,
           c.brand.primary_soft_border,
           c.surface.disabled,
           c.border.subtle);

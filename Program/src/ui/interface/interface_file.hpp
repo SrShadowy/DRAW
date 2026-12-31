@@ -10,6 +10,7 @@
 namespace Draw::Zones {
 
 inline constexpr char kInterfaceSuffix[] = ".interface";
+inline constexpr char kInterfacesFolderName[] = "interface";
 
 [[nodiscard]] QByteArray ToJson(const InterfaceSpec& spec);
 [[nodiscard]] std::optional<InterfaceSpec> FromJson(const QByteArray& bytes, QString* error = nullptr);
@@ -17,11 +18,13 @@ inline constexpr char kInterfaceSuffix[] = ".interface";
 [[nodiscard]] bool SaveInterface(const QString& path, const InterfaceSpec& spec, QString* error = nullptr);
 [[nodiscard]] std::optional<InterfaceSpec> LoadInterface(const QString& path, QString* error = nullptr);
 
-// As do usuário, na pasta de dados do programa.
+// As do usuário: a pasta "interface" dentro da pasta de dados do DRAW. O Criador, que é outro
+// programa, aponta para a mesma.
+void SetInterfacesFolder(const QString& folder);
 [[nodiscard]] QString InterfacesFolder();
+// "Meu Essencial", "Meu Essencial 2"...: uma cópia nova nunca cai por cima de uma já salva.
+[[nodiscard]] QString FreeCopyName(const QString& factory_name);
 [[nodiscard]] QString PathFor(const QString& name);
 [[nodiscard]] std::vector<InterfaceSpec> LoadSaved();
-// A que está "em uso": é ela que abre na próxima vez.
-[[nodiscard]] QString CurrentPath();
 
 } // namespace Draw::Zones

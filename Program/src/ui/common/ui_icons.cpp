@@ -1,10 +1,11 @@
 #include "ui_icons.hpp"
+#include "../theme/live_theme.hpp"
 #include <QPainter>
 #include <QPainterPath>
 
 namespace Draw {
 
-QIcon UiIcons::Eye(bool visible, int size) {
+static QIcon DrawEye(bool visible, int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
@@ -18,13 +19,13 @@ QIcon UiIcons::Eye(bool visible, int size) {
         path.quadTo(s * 0.5f, s * 0.12f, s * 0.9f, s * 0.5f);
         path.quadTo(s * 0.5f, s * 0.88f, s * 0.1f, s * 0.5f);
 
-        p.setPen(QPen(QColor(56, 189, 248), 1.4f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setPen(QPen(LiveTheme::Tone(QColor(56, 189, 248)), 1.4f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
         p.drawPath(path);
 
         // Íris / Pupila
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(56, 189, 248));
+        p.setBrush(LiveTheme::Tone(QColor(56, 189, 248)));
         p.drawEllipse(QPointF(s * 0.5f, s * 0.5f), s * 0.2f, s * 0.2f);
 
         // Brilho especular
@@ -32,7 +33,7 @@ QIcon UiIcons::Eye(bool visible, int size) {
         p.drawEllipse(QPointF(s * 0.44f, s * 0.44f), s * 0.07f, s * 0.07f);
     } else {
         // Olho fechado elegante (pálpebra curva + cílios)
-        p.setPen(QPen(QColor(90, 100, 120), 1.3f, Qt::SolidLine, Qt::RoundCap));
+        p.setPen(QPen(LiveTheme::Tone(QColor(90, 100, 120)), 1.3f, Qt::SolidLine, Qt::RoundCap));
         p.setBrush(Qt::NoBrush);
 
         QPainterPath path;
@@ -49,7 +50,7 @@ QIcon UiIcons::Eye(bool visible, int size) {
     return QIcon(pix);
 }
 
-QIcon UiIcons::Folder(bool open, int size) {
+static QIcon DrawFolder(bool open, int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
@@ -57,8 +58,8 @@ QIcon UiIcons::Folder(bool open, int size) {
     p.setRenderHint(QPainter::Antialiasing, true);
 
     float s = static_cast<float>(size);
-    p.setPen(QPen(QColor(230, 175, 80), 1.2f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.setBrush(QColor(230, 175, 80, 45));
+    p.setPen(QPen(LiveTheme::Tone(QColor(230, 175, 80)), 1.2f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(LiveTheme::Tone(QColor(230, 175, 80, 45)));
 
     QPainterPath path;
     path.moveTo(s * 0.12f, s * 0.28f);
@@ -77,20 +78,20 @@ QIcon UiIcons::Folder(bool open, int size) {
         front.lineTo(s * 0.94f, s * 0.52f);
         front.lineTo(s * 0.82f, s * 0.84f);
         front.closeSubpath();
-        p.setBrush(QColor(245, 190, 95, 120));
+        p.setBrush(LiveTheme::Tone(QColor(245, 190, 95, 120)));
         p.drawPath(front);
     }
 
     return QIcon(pix);
 }
 
-QIcon UiIcons::Chevron(bool expanded, int size) {
+static QIcon DrawChevron(bool expanded, int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
     QPainter p(&pix);
     p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen(QColor(160, 170, 190), 1.5f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(LiveTheme::Tone(QColor(160, 170, 190)), 1.5f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.setBrush(Qt::NoBrush);
 
     float s = static_cast<float>(size);
@@ -111,7 +112,7 @@ QIcon UiIcons::Chevron(bool expanded, int size) {
     return QIcon(pix);
 }
 
-QIcon UiIcons::Clipping(bool active, int size) {
+static QIcon DrawClipping(bool active, int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
@@ -121,7 +122,7 @@ QIcon UiIcons::Clipping(bool active, int size) {
     float s = static_cast<float>(size);
     if (active) {
         // Seta de recorte angular estilo SAI2
-        p.setPen(QPen(QColor(80, 176, 255), 1.6f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setPen(QPen(LiveTheme::Tone(QColor(80, 176, 255)), 1.6f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
 
         QPainterPath path;
@@ -138,14 +139,14 @@ QIcon UiIcons::Clipping(bool active, int size) {
     } else {
         // Ponto discreto inativo
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(70, 75, 90));
+        p.setBrush(LiveTheme::Tone(QColor(70, 75, 90)));
         p.drawEllipse(QPointF(s * 0.5f, s * 0.5f), 1.5f, 1.5f);
     }
 
     return QIcon(pix);
 }
 
-QIcon UiIcons::NewLayer(int size) {
+static QIcon DrawNewLayer(int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
@@ -153,8 +154,8 @@ QIcon UiIcons::NewLayer(int size) {
     p.setRenderHint(QPainter::Antialiasing, true);
 
     float s = static_cast<float>(size);
-    p.setPen(QPen(QColor(180, 190, 205), 1.2f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.setBrush(QColor(38, 42, 54));
+    p.setPen(QPen(LiveTheme::Tone(QColor(180, 190, 205)), 1.2f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(LiveTheme::Tone(QColor(38, 42, 54)));
 
     // Folha de documento com dobra superior direita
     QPainterPath path;
@@ -174,14 +175,14 @@ QIcon UiIcons::NewLayer(int size) {
     p.drawPath(fold);
 
     // Sinal de adição (+) em destaque ciano
-    p.setPen(QPen(QColor(56, 189, 248), 1.6f, Qt::SolidLine, Qt::RoundCap));
+    p.setPen(QPen(LiveTheme::Tone(QColor(56, 189, 248)), 1.6f, Qt::SolidLine, Qt::RoundCap));
     p.drawLine(QPointF(s * 0.36f, s * 0.58f), QPointF(s * 0.66f, s * 0.58f));
     p.drawLine(QPointF(s * 0.51f, s * 0.43f), QPointF(s * 0.51f, s * 0.73f));
 
     return QIcon(pix);
 }
 
-QIcon UiIcons::NewFolder(int size) {
+static QIcon DrawNewFolder(int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
@@ -189,8 +190,8 @@ QIcon UiIcons::NewFolder(int size) {
     p.setRenderHint(QPainter::Antialiasing, true);
 
     float s = static_cast<float>(size);
-    p.setPen(QPen(QColor(230, 175, 80), 1.2f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.setBrush(QColor(45, 40, 30));
+    p.setPen(QPen(LiveTheme::Tone(QColor(230, 175, 80)), 1.2f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(LiveTheme::Tone(QColor(45, 40, 30)));
 
     QPainterPath path;
     path.moveTo(s * 0.14f, s * 0.28f);
@@ -203,14 +204,14 @@ QIcon UiIcons::NewFolder(int size) {
     p.drawPath(path);
 
     // Sinal de adição (+) dourado
-    p.setPen(QPen(QColor(250, 204, 21), 1.6f, Qt::SolidLine, Qt::RoundCap));
+    p.setPen(QPen(LiveTheme::Tone(QColor(250, 204, 21)), 1.6f, Qt::SolidLine, Qt::RoundCap));
     p.drawLine(QPointF(s * 0.35f, s * 0.61f), QPointF(s * 0.65f, s * 0.61f));
     p.drawLine(QPointF(s * 0.50f, s * 0.46f), QPointF(s * 0.50f, s * 0.76f));
 
     return QIcon(pix);
 }
 
-QIcon UiIcons::GroupToggle(int size) {
+static QIcon DrawGroupToggle(int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
@@ -218,7 +219,7 @@ QIcon UiIcons::GroupToggle(int size) {
     p.setRenderHint(QPainter::Antialiasing, true);
 
     float s = static_cast<float>(size);
-    p.setPen(QPen(QColor(180, 190, 205), 1.3f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(LiveTheme::Tone(QColor(180, 190, 205)), 1.3f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
 
     // Duas setas horizontais bidirecionais
     // Seta para a direita ->
@@ -234,13 +235,13 @@ QIcon UiIcons::GroupToggle(int size) {
     return QIcon(pix);
 }
 
-QIcon UiIcons::ArrowUp(int size) {
+static QIcon DrawArrowUp(int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
     QPainter p(&pix);
     p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen(QColor(180, 190, 205), 1.5f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(LiveTheme::Tone(QColor(180, 190, 205)), 1.5f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
 
     float s = static_cast<float>(size);
     QPainterPath path;
@@ -252,13 +253,13 @@ QIcon UiIcons::ArrowUp(int size) {
     return QIcon(pix);
 }
 
-QIcon UiIcons::ArrowDown(int size) {
+static QIcon DrawArrowDown(int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
     QPainter p(&pix);
     p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen(QColor(180, 190, 205), 1.5f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(LiveTheme::Tone(QColor(180, 190, 205)), 1.5f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
 
     float s = static_cast<float>(size);
     QPainterPath path;
@@ -270,7 +271,7 @@ QIcon UiIcons::ArrowDown(int size) {
     return QIcon(pix);
 }
 
-QIcon UiIcons::MergeDown(int size) {
+static QIcon DrawMergeDown(int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
@@ -278,7 +279,7 @@ QIcon UiIcons::MergeDown(int size) {
     p.setRenderHint(QPainter::Antialiasing, true);
 
     float s = static_cast<float>(size);
-    p.setPen(QPen(QColor(180, 190, 205), 1.3f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(LiveTheme::Tone(QColor(180, 190, 205)), 1.3f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
 
     // Barra da camada superior e inferior
     p.drawLine(QPointF(s * 0.20f, s * 0.22f), QPointF(s * 0.80f, s * 0.22f));
@@ -292,13 +293,13 @@ QIcon UiIcons::MergeDown(int size) {
     return QIcon(pix);
 }
 
-QIcon UiIcons::Trash(int size) {
+static QIcon DrawTrash(int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
     QPainter p(&pix);
     p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(QPen(QColor(239, 68, 68), 1.3f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(LiveTheme::Tone(QColor(239, 68, 68)), 1.3f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.setBrush(Qt::NoBrush);
 
     float s = static_cast<float>(size);
@@ -322,7 +323,7 @@ QIcon UiIcons::Trash(int size) {
     return QIcon(pix);
 }
 
-QIcon UiIcons::BrushNib(int size) {
+static QIcon DrawBrushNib(int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
@@ -331,13 +332,13 @@ QIcon UiIcons::BrushNib(int size) {
 
     float s = static_cast<float>(size);
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(56, 189, 248));
+    p.setBrush(LiveTheme::Tone(QColor(56, 189, 248)));
     p.drawEllipse(QPointF(s * 0.5f, s * 0.5f), s * 0.32f, s * 0.32f);
 
     return QIcon(pix);
 }
 
-QIcon UiIcons::PenNib(int size) {
+static QIcon DrawPenNib(int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
@@ -345,8 +346,8 @@ QIcon UiIcons::PenNib(int size) {
     p.setRenderHint(QPainter::Antialiasing, true);
 
     float s = static_cast<float>(size);
-    p.setPen(QPen(QColor(180, 190, 210), 1.2f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.setBrush(QColor(38, 42, 54));
+    p.setPen(QPen(LiveTheme::Tone(QColor(180, 190, 210)), 1.2f, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(LiveTheme::Tone(QColor(38, 42, 54)));
 
     QPainterPath path;
     path.moveTo(s * 0.20f, s * 0.80f);
@@ -364,7 +365,7 @@ QIcon UiIcons::PenNib(int size) {
     return QIcon(pix);
 }
 
-QIcon UiIcons::FolderArrow(bool expanded, int size) {
+static QIcon DrawFolderArrow(bool expanded, int size) {
     QPixmap pix(size, size);
     pix.fill(Qt::transparent);
 
@@ -373,7 +374,7 @@ QIcon UiIcons::FolderArrow(bool expanded, int size) {
 
     float s = static_cast<float>(size);
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(180, 190, 205));
+    p.setBrush(LiveTheme::Tone(QColor(180, 190, 205)));
 
     QPainterPath path;
     if (expanded) {
@@ -390,6 +391,63 @@ QIcon UiIcons::FolderArrow(bool expanded, int size) {
     p.drawPath(path);
 
     return QIcon(pix);
+}
+
+// O que o programa usa: desenhados na hora, com as cores do tema do momento.
+QIcon UiIcons::Eye(bool visible, int size) {
+    return LiveTheme::Icon([=]() { return DrawEye(visible, size); });
+}
+
+QIcon UiIcons::Folder(bool open, int size) {
+    return LiveTheme::Icon([=]() { return DrawFolder(open, size); });
+}
+
+QIcon UiIcons::Chevron(bool expanded, int size) {
+    return LiveTheme::Icon([=]() { return DrawChevron(expanded, size); });
+}
+
+QIcon UiIcons::Clipping(bool active, int size) {
+    return LiveTheme::Icon([=]() { return DrawClipping(active, size); });
+}
+
+QIcon UiIcons::NewLayer(int size) {
+    return LiveTheme::Icon([=]() { return DrawNewLayer(size); });
+}
+
+QIcon UiIcons::NewFolder(int size) {
+    return LiveTheme::Icon([=]() { return DrawNewFolder(size); });
+}
+
+QIcon UiIcons::GroupToggle(int size) {
+    return LiveTheme::Icon([=]() { return DrawGroupToggle(size); });
+}
+
+QIcon UiIcons::ArrowUp(int size) {
+    return LiveTheme::Icon([=]() { return DrawArrowUp(size); });
+}
+
+QIcon UiIcons::ArrowDown(int size) {
+    return LiveTheme::Icon([=]() { return DrawArrowDown(size); });
+}
+
+QIcon UiIcons::MergeDown(int size) {
+    return LiveTheme::Icon([=]() { return DrawMergeDown(size); });
+}
+
+QIcon UiIcons::Trash(int size) {
+    return LiveTheme::Icon([=]() { return DrawTrash(size); });
+}
+
+QIcon UiIcons::BrushNib(int size) {
+    return LiveTheme::Icon([=]() { return DrawBrushNib(size); });
+}
+
+QIcon UiIcons::PenNib(int size) {
+    return LiveTheme::Icon([=]() { return DrawPenNib(size); });
+}
+
+QIcon UiIcons::FolderArrow(bool expanded, int size) {
+    return LiveTheme::Icon([=]() { return DrawFolderArrow(expanded, size); });
 }
 
 } // namespace Draw

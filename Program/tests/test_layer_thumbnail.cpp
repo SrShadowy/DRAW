@@ -13,6 +13,21 @@
 
 using namespace Draw;
 
+namespace {
+
+// Um bloco, não um pixel: um pixel só some na redução para a miniatura e não prova nada.
+void PaintBlock(Layer& layer, Color32 color) {
+    constexpr int kBlockPx = 200;
+    constexpr int kStartPx = 400;
+    for (int y = kStartPx; y < kStartPx + kBlockPx; ++y) {
+        for (int x = kStartPx; x < kStartPx + kBlockPx; ++x) {
+            layer.Grid().SetPixel(x, y, color);
+        }
+    }
+}
+
+} // namespace
+
 int main(int argc, char** argv) {
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
@@ -33,7 +48,7 @@ int main(int argc, char** argv) {
         std::cout << "[Teste 1] Camada vazia exibe miniatura base limpa: SUCESSO!" << std::endl;
 
         // Teste 2: Desenho na camada reflete na miniatura
-        layer->Grid().SetPixel(960, 540, Color32(255, 0, 0, 255));
+        PaintBlock(*layer, Color32(255, 0, 0, 255));
         layer->BumpRevision();
 
         LayerThumbnailService::UpdateThumbnail(&label, &canvas, layer);
@@ -65,7 +80,7 @@ int main(int argc, char** argv) {
         assert(l1->Id() == l2->Id());
 
         // Pinta em l1
-        l1->Grid().SetPixel(500, 500, Color32(0, 0, 255, 255));
+        PaintBlock(*l1, Color32(0, 0, 255, 255));
         l1->BumpRevision();
 
         QLabel lbl1, lbl2;

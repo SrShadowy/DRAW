@@ -43,6 +43,7 @@ const QHash<QString, QString>& Strokes() {
         {"hist", "M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2"},
         {"rasc", "M4 17c3-9 6-9 6-3s3 5 5-1 3-5 5-5"},
         {"naveg", "M4 5h16v14H4zM8 9h6v5H8z"},
+        {"recentes", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"},
         {"tirar", "M6 6l12 12M18 6L6 18"},
     };
     return all;

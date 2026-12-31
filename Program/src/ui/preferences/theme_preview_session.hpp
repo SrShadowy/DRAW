@@ -36,7 +36,4 @@ private:
     std::function<void()> refresh_;
 };
 
-// Igualdade de tema pelo conteudo serializado (ThemeSpec nao tem operator==).
-[[nodiscard]] bool SameTheme(const ThemeSpec& a, const ThemeSpec& b);
-
 } // namespace Draw

@@ -18,6 +18,9 @@ target_sources(draw_ui PRIVATE
 # theme/: Temas: núcleo, campos visuais e temas próprios de cada janela.
 target_sources(draw_ui PRIVATE
     theme/theme_presets.cpp
+    theme/theme_presets_draw.cpp
+    theme/live_theme.cpp
+    theme/app_palette.cpp
     theme/theme.cpp
     theme/theme_schema_validation.cpp
     theme/theme_palette_codec.cpp
@@ -50,12 +53,23 @@ target_sources(draw_ui PRIVATE
 target_sources(draw_ui PRIVATE
     interface/interface_spec.cpp
     interface/interface_file.cpp
+    interface/interface_choice.cpp
+    interface/interface_thumbnail.cpp
     interface/piece_icons.cpp
     interface/small_pieces.cpp
     interface/piece_bank.cpp
+    interface/interface_arrange.cpp
+    interface/drag_strip.cpp
+    interface/panel_box.cpp
+    interface/panel_stack.cpp
+    interface/float_frame.cpp
     interface/zone_frame.cpp
+    interface/zone_frame_fit.cpp
+    interface/drop_map.cpp
+    interface/panel_mover.cpp
     interface/live_shell.cpp
     interface/live_shell_reveal.cpp
+    interface/live_shell_arrange.cpp
     interface/interface_startup.cpp
 )
 
@@ -275,6 +289,7 @@ target_sources(draw_ui PRIVATE
     preferences/preferences_dialog.cpp
     preferences/shortcuts_preferences_page.cpp
     preferences/gpu_preferences_page.cpp
+    preferences/interface_preferences_page.cpp
     preferences/input_preferences_page.cpp
     preferences/pressure_preferences_page.cpp
     preferences/pressure_test_pad.cpp
@@ -399,6 +414,7 @@ target_sources(draw_ui PRIVATE
     forms/brush_tip_recipe.ui
     forms/brush_sensors_form.ui
     forms/preferences_dialog.ui
+    forms/interface_preferences_page.ui
     forms/about_dialog.ui
     forms/brightness_contrast_dialog.ui
     forms/hue_saturation_dialog.ui

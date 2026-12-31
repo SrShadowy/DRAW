@@ -1,4 +1,6 @@
 #include "theme.hpp"
+#include "app_palette.hpp"
+#include "live_theme.hpp"
 #include "fields/window_field.hpp"
 #include "fields/menu_field.hpp"
 #include "fields/dock_field.hpp"
@@ -21,7 +23,13 @@ ThemeSpec& ActiveSpecStorage() {
     return instance;
 }
 
+quint64 g_revision = 1;
+
 } // namespace
+
+quint64 Theme::Revision() {
+    return g_revision;
+}
 
 const ThemeSpec& Theme::Active() {
     return ActiveSpecStorage();
@@ -29,10 +37,11 @@ const ThemeSpec& Theme::Active() {
 
 void Theme::SetActive(const ThemeSpec& spec) {
     ActiveSpecStorage() = spec;
+    ++g_revision;
 }
 
 void Theme::ResetDefault() {
-    ActiveSpecStorage() = ThemePresets::SoftGraphite();
+    SetActive(ThemePresets::SoftGraphite());
 }
 
 QString Theme::BuildStyleSheet(const ThemeSpec& spec) {
@@ -79,12 +88,14 @@ void Theme::ApplyToOpenApplication() {
     if (!QApplication::instance()) {
         return;
     }
+    AppPalette::ApplyToApplication(Active());
     const QString qss = InkStyleSheet();
     for (QWidget* top : QApplication::topLevelWidgets()) {
         if (top && top->inherits("QMainWindow")) {
             top->setStyleSheet(qss);
         }
     }
+    LiveTheme::NotifyChanged();
 }
 
 } // namespace Draw

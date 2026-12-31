@@ -4,6 +4,7 @@
 #include "../../io/workspace_profile_io.hpp"
 #include "gpu_preferences_page.hpp"
 #include "input_preferences_page.hpp"
+#include "interface_preferences_page.hpp"
 #include "shortcuts_preferences_page.hpp"
 #include "theme_editor_page.hpp"
 #include "theme_preview_session.hpp"
@@ -24,7 +25,7 @@ namespace Draw {
 class UpdateChecker;
 class PressurePreferencesPage;
 
-// F9a — diálogo "Preferências..." (menu Editar / Ctrl+,). Abas: Geral, Tema (editor, F16),
+// F9a — diálogo "Preferências..." (menu Editar / Ctrl+,). Abas: Geral, Interface (F67), Tema (editor, F16),
 // Painéis (layouts e canvas em janela), Atalhos (F12), Caneta e teclas (F48/F49) e Desempenho (F64).
 // O layout vive em preferences_dialog.ui; aqui só ficam o estado e a ligação com os subsistemas.
 class PreferencesDialog : public QDialog {
@@ -48,10 +49,12 @@ private:
     void CheckUpdatesNow(); // F37 (funciona com a checagem ao abrir desligada)
     void ResetToDefaults();
     void CommitChanges();
+    void CommitInterface();   // F67
 
     StartMain& window_;
     Ui::PreferencesDialog* ui;
     UserSettings settings_;
+    InterfacePreferencesPage* interface_page_ = nullptr;   // F67
     ThemeEditorPage* theme_page_ = nullptr;
     ShortcutsPreferencesPage* shortcuts_page_ = nullptr;
     GpuPreferencesPage* gpu_page_ = nullptr;       // F64

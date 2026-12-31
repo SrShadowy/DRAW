@@ -3,9 +3,10 @@
 
 #include "../common/ui_text.hpp"
 #include "../main_window/startmain.h"
+#include "float_frame.hpp"
+#include "panel_box.hpp"
 #include "piece_bank.hpp"
 #include <QApplication>
-#include <QLabel>
 #include <QMouseEvent>
 #include <QTabletEvent>
 #include <QToolButton>
@@ -96,6 +97,22 @@ void LiveShell::CloseIfAway() {
 
 // Pedido pelo menu Painéis da janela.
 void LiveShell::OpenAskedPanel(const QString& id) {
+    if (bank_.LeavesColorPanel(id)) {
+        // A janela pôs o painel de volta como aba da Cor ao fechar o encaixe: refaz ou solta.
+        if (spec_.Shows(id)) {
+            Rebuild();
+        } else {
+            FloatFromButton(id);
+        }
+        return;
+    }
+    const int loose = spec_.IndexOfFloatingWith(id);
+    if (loose >= 0) {
+        floats_[static_cast<size_t>(loose)]->show();
+        floats_[static_cast<size_t>(loose)]->raise();
+        floats_[static_cast<size_t>(loose)]->activateWindow();
+        return;
+    }
     const int index = spec_.IndexOfZoneWith(id);
     if (index < 0 || !spec_.zones[static_cast<size_t>(index)].on) {
         ShowPanel({id}, nullptr);   // fora da interface: abre no meio
@@ -134,9 +151,15 @@ void LiveShell::ShowPanel(const QStringList& ids, QWidget* anchor) {
             continue;
         }
         if (info->shape == PieceShape::Panel) {
-            column->addWidget(new QLabel(UiText::tr(info->name), panel));
+            auto* box = new PanelBox(panel);
+            connect(box, &PanelBox::gripMade, this, &LiveShell::WatchPanel);
+            connect(box, &PanelBox::floatRequested, this, &LiveShell::FloatFromButton);
+            connect(box, &PanelBox::menuRequested, this, &LiveShell::OfferPanelMenu);
+            box->AddPanel(id, widget);
+            column->addWidget(box, 1);
+            continue;
         }
-        column->addWidget(widget, info->shape == PieceShape::Panel ? 1 : 0);
+        column->addWidget(widget);
         widget->show();
     }
     popup_ = panel;
@@ -197,7 +220,7 @@ void LiveShell::ClosePanel() {
         return zone.pieces.contains(id) && frames_[static_cast<size_t>(popup_zone_)]->OverflowPieces().contains(id);
     });
     if (from_overflow) {
-        frames_[static_cast<size_t>(popup_zone_)]->SetContents(zone, spec_.tool_names);
+        frames_[static_cast<size_t>(popup_zone_)]->SetContents(spec_);
         frames_[static_cast<size_t>(popup_zone_)]->FitContents();
     }
     away_timer_.start();
@@ -226,6 +249,9 @@ void LiveShell::HandlePointer(QObject* watched, QEvent* event) {
         if (!zone->geometry().contains(pos)) {
             ClosePanel();
         }
+    }
+    if (press) {
+        BringFloatForward(*target);
     }
     const QWidget* canvas = window_.GetCanvasWidget();
     if (spec_.hide_while_painting && !editing_ && target == canvas && (press || release)) {

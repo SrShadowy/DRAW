@@ -5,6 +5,8 @@
 #include "../main_window/startmain.h"
 #include "../theme/theme.hpp"
 #include "../common/ui_text.hpp"
+#include "float_frame.hpp"
+#include "panel_mover.hpp"
 #include "piece_bank.hpp"
 #include "small_pieces.hpp"
 #include <QApplication>
@@ -52,11 +54,14 @@ LiveShell::LiveShell(StartMain& window, PieceBank& bank) : QWidget(&window), win
         canvas->setParent(this);
         canvas->show();
     }
+    mover_ = new PanelMover(*this);
+    WatchColorTabs();
     for (const ZoneId id : kAllZones) {
         const auto index = static_cast<size_t>(id);
         auto* frame = new ZoneFrame(id, bank_, this);
         frame->hide();
         frames_[index] = frame;
+        ConnectFrame(*frame);
         slides_[index] = new QPropertyAnimation(frame, "geometry", this);
         slides_[index]->setDuration(kSlideMs);
         slides_[index]->setEasingCurve(QEasingCurve::OutCubic);
@@ -95,6 +100,7 @@ LiveShell::~LiveShell() {
 void LiveShell::SetSpec(const InterfaceSpec& spec) {
     spec_ = spec;
     immersive_ = false;
+    floats_hidden_ = false;
     Rebuild();
 }
 
@@ -107,10 +113,18 @@ void LiveShell::SetEditing(bool editing) {
 
 void LiveShell::ToggleImmersive() {
     immersive_ = !immersive_;
+    floats_hidden_ = immersive_ && !LivesHidden();
     open_.fill(false);
     ClosePanel();
     Relayout();
     emit immersiveChanged(immersive_);
+}
+
+bool LiveShell::LivesHidden() const {
+    return std::all_of(kAllZones.begin(), kAllZones.end(), [this](ZoneId id) {
+        const ZoneSpec& zone = spec_.At(id);
+        return !zone.on || zone.mode == ZoneMode::Edge || zone.mode == ZoneMode::Drawer;
+    });
 }
 
 ZoneMode LiveShell::ModeOf(ZoneId id) const {
@@ -118,12 +132,8 @@ ZoneMode LiveShell::ModeOf(ZoneId id) const {
     if (!immersive_) {
         return mode;
     }
-    const bool already_hidden = std::all_of(kAllZones.begin(), kAllZones.end(), [this](ZoneId other) {
-        const ZoneSpec& zone = spec_.At(other);
-        return !zone.on || zone.mode == ZoneMode::Edge || zone.mode == ZoneMode::Drawer;
-    });
     // Numa interface que já vive nas bordas, o Tab faz o contrário: deixa tudo à vista.
-    return already_hidden ? ZoneMode::Floating : ZoneMode::Edge;
+    return LivesHidden() ? ZoneMode::Floating : ZoneMode::Edge;
 }
 
 bool LiveShell::Hides(ZoneId id) const {
@@ -131,7 +141,7 @@ bool LiveShell::Hides(ZoneId id) const {
         return true;
     }
     const ZoneMode mode = ModeOf(id);
-    return !editing_ && (mode == ZoneMode::Edge || mode == ZoneMode::Drawer);
+    return !editing_ && !moving_ && (mode == ZoneMode::Edge || mode == ZoneMode::Drawer);
 }
 
 bool LiveShell::TakesSpace(ZoneId id) const {
@@ -140,18 +150,23 @@ bool LiveShell::TakesSpace(ZoneId id) const {
 
 void LiveShell::Rebuild() {
     ClosePanel();
+    mover_->Cancel();
     open_.fill(false);
     // Todas devolvem antes de alguma pegar: a peça pode ter mudado de zona.
     for (ZoneFrame* frame : frames_) {
+        frame->Clear();
+    }
+    for (FloatFrame* frame : floats_) {
         frame->Clear();
     }
     bank_.PrepareFor(spec_);
     for (const ZoneId id : kAllZones) {
         const ZoneSpec& zone = spec_.At(id);
         if (zone.on) {
-            frames_[static_cast<size_t>(id)]->SetContents(zone, spec_.tool_names);
+            frames_[static_cast<size_t>(id)]->SetContents(spec_);
         }
     }
+    RebuildFloats();
     Relayout();
 }
 
@@ -306,6 +321,7 @@ void LiveShell::ApplyGeometry(bool animate) {
         frame->FitContents();
     }
     UpdateHandles();
+    PlaceFloats();
 }
 
 void LiveShell::UpdateHandles() {
@@ -350,6 +366,12 @@ QRect LiveShell::PieceRect(ZoneId id, int index) const {
 double LiveShell::FreeShare() const {
     const double whole = static_cast<double>(width()) * height();
     return whole > 0 ? static_cast<double>(center_.width()) * center_.height() / whole : 0;
+}
+
+void LiveShell::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+    // As janelas separadas esperam a do DRAW. Na volta do laço: aqui ela ainda está aparecendo.
+    QMetaObject::invokeMethod(this, &LiveShell::PlaceFloats, Qt::QueuedConnection);
 }
 
 void LiveShell::resizeEvent(QResizeEvent* event) {

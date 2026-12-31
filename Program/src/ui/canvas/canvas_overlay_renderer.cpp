@@ -1,4 +1,5 @@
 #include "canvas_overlay_renderer.hpp"
+#include "../theme/live_theme.hpp"
 #include "canvas_display_filter.hpp"
 #include "canvas_selection_preview.hpp"
 #include "../../render/tile_projection_cache.hpp"
@@ -138,7 +139,7 @@ void CanvasOverlayRenderer::DrawBackground(QPainter& painter, const Canvas& canv
 }
 
 QColor CanvasOverlayRenderer::WorkspaceColor() {
-    return QColor(50, 50, 50);
+    return LiveTheme::Tone(QColor(50, 50, 50));
 }
 
 void CanvasOverlayRenderer::PaintCanvasContent(QPainter& painter,

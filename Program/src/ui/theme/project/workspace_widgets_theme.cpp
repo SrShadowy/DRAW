@@ -1,4 +1,5 @@
 #include "workspace_widgets_theme.hpp"
+#include "../live_theme.hpp"
 #include "../fields/tab_field.hpp"
 
 namespace Draw::ThemeProject::WorkspaceWidgetsTheme {
@@ -130,7 +131,7 @@ QString ColorWheelHexInputStyle(const ThemeSpec& spec) {
         "    background: %9;\n"
         "}"
     ).arg(c.surface.panel,
-          c.text.on_accent,
+          LiveTheme::TextOnSoftFill(spec),
           QString::number(sh.border_thin_px),
           c.border.standard,
           QString::number(sh.radius_sm_px),
