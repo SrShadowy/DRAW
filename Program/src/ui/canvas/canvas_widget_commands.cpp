@@ -235,6 +235,13 @@ void CanvasWidget::UpdateCursorAt(QPoint screen_pt) {
     CanvasStrokeHandler::UpdateCursorAt(*this, screen_pt);
 }
 
+double CanvasWidget::PenPressure(double raw) const noexcept {
+    if (pen_pressure_on_) {
+        return ApplyPressureCurve(input_settings_.pressure_curve, raw);
+    }
+    return raw > 0 ? 1 : 0;
+}
+
 void CanvasWidget::ProcessStrokeInput(
     Vec2 screen_pos,
     double pressure,

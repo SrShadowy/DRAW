@@ -1,7 +1,11 @@
 // O painel de ferramentas nas interfaces por zonas. A janela encaixada não liga nada disto.
 
 #include "brush_size_strip.hpp"
+#include "stabilizer_phrase.hpp"
+#include "tool_panel_page.hpp"
 #include "tool_panel_widget.hpp"
+#include <QComboBox>
+#include <QLabel>
 #include <QVBoxLayout>
 
 namespace Draw {
@@ -16,6 +20,18 @@ void ToolPanelWidget::UseCleanLook() {
     // Pincel que esconde o tamanho esconde os prontos junto.
     tool_panel_rows_.push_back({BrushParamId::Size, sizes});
     sizes->setVisible(IsToolPanelRowVisible(BrushParamId::Size));
+    AddStabilizerPhrase();
+}
+
+// Embaixo da lista de níveis.
+void ToolPanelWidget::AddStabilizerPhrase() {
+    auto* phrase = new QLabel(this);
+    phrase->setObjectName(QStringLiteral("stabilizerPhrase"));
+    phrase->setWordWrap(true);
+    const auto show = [phrase](int level) { phrase->setText(StabilizerPhrase(static_cast<StabilizerLevel>(level))); };
+    connect(combo_stabilizer_, &QComboBox::currentIndexChanged, phrase, show);
+    show(combo_stabilizer_->currentIndex());
+    Page(ToolPanelPart::Stabilizer)->ContentLayout()->insertWidget(1, phrase);
 }
 
 } // namespace Draw

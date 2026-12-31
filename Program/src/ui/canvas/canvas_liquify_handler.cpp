@@ -14,7 +14,7 @@ namespace {
 
 // A pressão que vira força: a da caneta passa pela curva das Preferências; o mouse vale 1.
 [[nodiscard]] double GesturePressure(const CanvasWidget& w, const CanvasPointerEvent& ev) noexcept {
-    return ev.is_tablet ? ApplyPressureCurve(w.GetInputSettings().pressure_curve, ev.pressure) : 1;
+    return ev.is_tablet ? w.PenPressure(ev.pressure) : 1;
 }
 
 // As camadas do gesto, pela escolha do painel.

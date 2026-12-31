@@ -10,6 +10,7 @@
 #include "live_shell.hpp"
 #include <QMenu>
 #include <QStatusBar>
+#include <QTimer>
 #include <QWidget>
 
 namespace Draw::Zones {
@@ -66,6 +67,13 @@ void KeepArrangement(StartMain& window, LiveShell& shell) {
     }
 }
 
+void Use(LiveShell& shell, const InterfaceSpec& choice) {
+    ApplyColorsOf(choice);
+    shell.SetSpec(choice);
+    shell.setProperty(kSourceProperty, RequestFor(choice));
+    Remember(RequestFor(choice));
+}
+
 // As de fábrica, as que o usuário salvou e a entrada do Criador.
 void OfferInterfaces(StartMain& window, LiveShell& shell, QWidget& anchor) {
     QMenu menu(&anchor);
@@ -79,12 +87,7 @@ void OfferInterfaces(StartMain& window, LiveShell& shell, QWidget& anchor) {
         action->setChecked(choice.name == shell.Spec().name);
         action->setEnabled(HasMenu(choice));
         // Na volta do laço de eventos: o botão clicado é uma das peças que a troca desmonta.
-        QObject::connect(action, &QAction::triggered, &shell, [&shell, choice]() {
-            ApplyColorsOf(choice);
-            shell.SetSpec(choice);
-            shell.setProperty(kSourceProperty, RequestFor(choice));
-            Remember(RequestFor(choice));
-        }, Qt::QueuedConnection);
+        QObject::connect(action, &QAction::triggered, &shell, [&shell, choice]() { Use(shell, choice); }, Qt::QueuedConnection);
     }
     menu.addSeparator();
     QObject::connect(menu.addAction(UiText::tr("Criar ou editar…")), &QAction::triggered, &shell,
@@ -109,6 +112,18 @@ LiveShell* InstalledShell(const StartMain& window) {
 QString InstalledRequest(const StartMain& window) {
     const LiveShell* shell = InstalledShell(window);
     return shell ? shell->property(kSourceProperty).toString() : QString();
+}
+
+bool ReturnToClassic(StartMain& window) {
+    if (InstalledRequest(window).isEmpty()) {
+        return false;
+    }
+    // Na volta do laço de eventos: a tecla pode ter chegado por uma peça que a troca desmonta.
+    QTimer::singleShot(0, InstalledShell(window), [&window]() {
+        Use(*InstalledShell(window), *FindFactory(QStringLiteral("classico")));
+        window.statusBar()->showMessage(UiText::tr("De volta ao Clássico."), kMessageMs);
+    });
+    return true;
 }
 
 LiveShell* InstallInterface(StartMain& window, const QString& requested) {

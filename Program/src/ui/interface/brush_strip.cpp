@@ -50,9 +50,14 @@ QSize BrushStrip::minimumSizeHint() const {
     return {std::min({wanted_width_, room_, kKeptWidthPx}), kButtonHeightPx};
 }
 
+int BrushStrip::ComfortableWidth() const {
+    return std::min(wanted_width_, kKeptWidthPx);
+}
+
 void BrushStrip::SetRoom(int px) {
     if (room_ != px) {
         room_ = px;
+        setMaximumWidth(px);   // sem sobra, some: não rouba o lugar das abas
         updateGeometry();
     }
 }

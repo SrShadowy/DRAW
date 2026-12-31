@@ -11,11 +11,7 @@
 #include "../workspace/window_layout_builder.hpp"
 #include "../tool_panels/tool_panel_widget.hpp"
 #include "../tool_panels/tool_strip_widget.hpp"
-#include "brush_chip.hpp"
-#include "brush_strip.hpp"
 #include "interface_spec.hpp"
-#include "piece_icons.hpp"
-#include "small_pieces.hpp"
 #include "tool_options.hpp"
 #include <QDockWidget>
 #include <QEvent>
@@ -162,6 +158,11 @@ bool PieceBank::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void PieceBank::PrepareFor(const InterfaceSpec& spec) {
+    // Sem o botão à vista não haveria como religar a pressão.
+    if (auto* pressure = qobject_cast<QToolButton*>(pieces_.value(QStringLiteral("press")));
+        pressure && !spec.Shows(QStringLiteral("press"))) {
+        pressure->setChecked(true);
+    }
     if (!color_tabs_) {
         return;
     }
@@ -254,67 +255,6 @@ void PieceBank::Park(QWidget* widget) {
     if (widget && widget->parentWidget() != parking_) {
         widget->setParent(parking_);
     }
-}
-
-QWidget* PieceBank::MakeOwnPiece(const QString& id) {
-    ToolPanelWidget& panel = *window_.GetToolPanelWidget();
-    CanvasWidget& canvas = *window_.GetCanvasWidget();
-    if (id == "menub") {
-        return MakeMenuButton(*menu_bar_, parking_);
-    }
-    if (id == "desf") {
-        return MakeUndoRedo(canvas, parking_);
-    }
-    if (id == "vista") {
-        std::vector<ViewSwitch> switches;
-        for (const auto& [name, action] : {std::pair(UiText::tr("P&&B"), "ActionViewGrayscale"),
-                                           std::pair(UiText::tr("Réguas"), "actionMostrarReguas"),
-                                           std::pair(UiText::tr("Guias"), "actionMostrarGuias")}) {
-            switches.push_back({name, window_.findChild<QAction*>(QLatin1String(action))});
-        }
-        return MakeViewControls(canvas, switches, parking_);
-    }
-    if (id == "tam") {
-        return MakeSliderMirror(UiText::tr("Tamanho"), *panel.SizeSlider(), *panel.SizeValue(), parking_);
-    }
-    if (id == "opa") {
-        return MakeSliderMirror(UiText::tr("Densidade"), *panel.DensitySlider(), *panel.DensityValue(), parking_);
-    }
-    if (id == "suav") {
-        return MakeComboMirror(UiText::tr("Estabilizador"), *panel.StabilizerCombo(), parking_);
-    }
-    if (id == "ferr") {
-        auto* options = new ToolOptions(panel, parking_);
-        connect(options, &ToolOptions::moreRequested, this, [this]() { emit panelAsked(QStringLiteral("basico")); });
-        connect(options, &ToolOptions::contentsChanged, &pieces_changed_, qOverload<>(&QTimer::start));
-        return options;
-    }
-    if (id == "pinc") {
-        auto* strip = new BrushStrip(panel, parking_);
-        connect(strip, &BrushStrip::brushesWanted, this, [this](QWidget* anchor) {
-            static_cast<BrushChip*>(Take(QStringLiteral("atual")))->OpenPicker(*anchor);
-        });
-        return strip;
-    }
-    if (id == "atual") {
-        auto* chip = new BrushChip(panel, parking_);
-        connect(chip, &BrushChip::advancedRequested, this, [this]() { emit panelAsked(QStringLiteral("basico")); });
-        return chip;
-    }
-    if (id == "tools") {
-        return new ToolGrid(panel, parking_);
-    }
-    if (id == "interface") {
-        QToolButton* button = new PieceButton(id, UiText::tr("Interface"), UiText::tr("Trocar de interface"), parking_);
-        connect(button, &QToolButton::clicked, this, [this, button]() { emit interfacePickRequested(button); });
-        return button;
-    }
-    if (id == "imers") {
-        QToolButton* button = new PieceButton(id, QString(), UiText::tr("Recolher tudo para as bordas (Tab)"), parking_);
-        connect(button, &QToolButton::clicked, this, &PieceBank::immersiveRequested);
-        return button;
-    }
-    return nullptr;
 }
 
 } // namespace Draw::Zones

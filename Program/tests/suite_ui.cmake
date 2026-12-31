@@ -188,6 +188,9 @@ draw_suite_test(test_suite_ui InterfaceZonesUi test_interface_zones_ui.cpp)
 draw_suite_test(test_suite_ui InterfaceBrushUi test_interface_brush_ui.cpp)
 # F67: favoritos embaixo das ferramentas nas zonas: marcar, usar, ordenar, tirar e a tecla de cada um.
 draw_suite_test(test_suite_ui InterfaceFavoritesUi test_interface_favorites_ui.cpp)
+# F67: retoques das barras: + ao lado das abas, claro/escuro sem perder o tema da pessoa, frase do
+# estabilizador, pressão/simetria/guia e Ctrl+Alt+Home.
+draw_suite_test(test_suite_ui InterfaceTouchesUi test_interface_touches_ui.cpp)
 # F67: a barra muda com a ferramenta: o que não serve some e entram as opções dela, iguais às do painel.
 draw_suite_test(test_suite_ui InterfaceToolBarUi test_interface_tool_bar_ui.cpp)
 # F67: Pincéis, Camadas e Cor limpos nas zonas: traço na gaveta, tamanhos prontos, travas em botões, abas num trilho.

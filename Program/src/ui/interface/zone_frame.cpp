@@ -41,6 +41,9 @@ QString PieceStyle() {
         "QToolButton[zoneButton=\"true\"]:checked, QToolButton[zoneButton=\"true\"]:pressed"
         " { background: %4; color: %5; }"
         "QToolButton[zoneButton=\"true\"]::menu-indicator { image: none; }"
+        // Liga e desliga com setinha de escolher o tipo: a setinha não ganha moldura nem fundo próprios.
+        "QToolButton[zoneButton=\"true\"][popupMode=\"1\"] { padding-right: 20px; }"
+        "QToolButton[zoneButton=\"true\"]::menu-button { background: transparent; border: none; width: 18px; }"
         "QToolButton#zoneMenuButton { padding: 7px 12px; font-size: %9px; font-weight: 600; }"
         "#zoneToolGrid QToolButton { padding: 2px; }"
         "#DocTabBar::tab { background: transparent; color: %6; border: none; border-radius: %2px;"
@@ -195,8 +198,9 @@ void ZoneFrame::SetContents(const InterfaceSpec& spec) {
     if (horizontal) {
         layout_->addWidget(more_);
     }
-    // Painéis enchem a coluna; só ferramentas ou botões ficam juntos no começo.
-    if (!stretches && !HasElasticPiece()) {
+    // Painéis enchem a coluna; só ferramentas ou botões ficam juntos no começo, como as abas com o + delas.
+    const bool tabs_alone = TabsHugContents() && !zone_.pieces.contains(QStringLiteral("pinc"));
+    if (!stretches && (!HasElasticPiece() || tabs_alone)) {
         layout_->addStretch(1);
     }
     layout_->addWidget(pin_, 0, Qt::AlignCenter);
@@ -255,19 +259,18 @@ void ZoneFrame::AddPiece(const QString& id, const InterfaceSpec& spec) {
     if (auto* options = qobject_cast<ToolOptions*>(widget)) {
         options->SetSingleRow(IsHorizontal(id_));
     }
-    const bool beside_brushes = zone_.pieces.contains(QStringLiteral("pinc"));
+    const bool tabs_hug = TabsHugContents();
     if (auto* tabs = qobject_cast<QTabBar*>(widget)) {
         tabs->setExpanding(false);   // cada aba do tamanho do nome, não da barra
         tabs->setDrawBase(false);
-        // Com os pincéis ao lado, as abas pegam só o que precisam e a sobra é deles.
         QSizePolicy policy = tabs->sizePolicy();
-        policy.setHorizontalPolicy(beside_brushes ? QSizePolicy::Maximum : QSizePolicy::Preferred);
+        policy.setHorizontalPolicy(tabs_hug ? QSizePolicy::Maximum : QSizePolicy::Preferred);
         tabs->setSizePolicy(policy);
     }
     const bool centered = IsHorizontal(id_) && (id == "menu" || id == "menub");
     // Ao lado dos favoritos cada um pede a sua largura, sem proporção fixa: faltando espaço, quem encolhe
     // é o maior (as abas, que rolam).
-    const bool asks_width = beside_brushes && (id == "abas" || id == "pinc");
+    const bool asks_width = tabs_hug && (id == "abas" || id == "pinc");
     const int stretch = asks_width ? 0 : id == "abas" ? kTabsStretch : IsElastic(id) ? 1 : 0;
     layout_->addWidget(widget, stretch, centered ? Qt::AlignVCenter : Qt::Alignment());
     widget->show();

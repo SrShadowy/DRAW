@@ -30,4 +30,8 @@ inline constexpr char kDockPanelsRequest[] = "paineis";
 // nullptr e a janela fica exatamente como estava.
 LiveShell* InstallInterface(StartMain& window, const QString& requested);
 
+// A saída de quem se perdeu numa interface: monta a Clássico de fábrica. Falso, sem fazer nada, com
+// os painéis encaixados e na janela de amostra do Criador (ele tem a volta dele).
+bool ReturnToClassic(StartMain& window);
+
 } // namespace Draw::Zones

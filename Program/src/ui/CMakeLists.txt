@@ -61,7 +61,11 @@ target_sources(draw_ui PRIVATE
     interface/theme_shades.cpp
     interface/interface_thumbnail.cpp
     interface/piece_icons.cpp
+    interface/piece_bank_own.cpp
     interface/small_pieces.cpp
+    interface/stabilizer_piece.cpp
+    interface/stroke_aids.cpp
+    interface/theme_switch.cpp
     interface/tool_grid.cpp
     interface/favorite_tools.cpp
     interface/tool_options.cpp
@@ -138,6 +142,7 @@ target_sources(draw_ui PRIVATE
     tool_panels/tool_panel_liquify.cpp
     tool_panels/tool_panel_shape.cpp
     tool_panels/tool_panel_visibility.cpp
+    tool_panels/stabilizer_phrase.cpp
     tool_panels/tool_panel_clean.cpp
     tool_panels/brush_size_strip.cpp
     tool_panels/tool_panel_sections.cpp

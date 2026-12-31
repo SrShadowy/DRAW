@@ -236,7 +236,9 @@ void TestOldCopies() {
     std::cout << "[9] Cópia de antes ganha as opções da ferramenta; a arrumada fica como está" << std::endl;
     for (const auto& [key, zone] : {std::pair("estudio", ZoneId::Top1), {"essencial", ZoneId::Top2}, {"imersivo", ZoneId::Top1}}) {
         InterfaceSpec old = *FindFactory(key);
-        old.At(zone).pieces.removeAll("ferr");
+        for (const char* newer : {"ferr", "novo", "tema", "esp3", "press", "simet", "guia"}) {
+            old.At(zone).pieces.removeAll(QLatin1String(newer));
+        }
         const auto read = [&old](int revision) {
             QJsonObject root = QJsonDocument::fromJson(ToJson(old)).object();
             root["revisao"] = revision;

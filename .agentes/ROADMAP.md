@@ -53,6 +53,7 @@
 - [x] Gaveta de pincéis com o traço de cada um e tamanhos prontos; abas da Cor num trilho só
 - [x] Trocar a ordem das abas puxando (caixas, janela separada e Cor) e devolver Navegador e Recentes para dentro da Cor
 - [x] Favoritos embaixo das ferramentas nas zonas (com as teclas deles) e a ponta do pincel nos tamanhos prontos
+- [x] Retoques: + ao lado das abas, botão claro/escuro, frase do estabilizador, Pressão/Simetria/Guia na barra, Ctrl+Alt+Home volta à Clássico
 - [ ] Menu com aparência mais comercial
 - [x] Criador de interface dentro do DRAW (`DRAW --criador`, aberto pelas Preferências ou pelo botão Interface)
 

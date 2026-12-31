@@ -7,6 +7,7 @@
 #include "piece_bank.hpp"
 #include "small_pieces.hpp"
 #include <QBoxLayout>
+#include <QMenuBar>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QToolButton>
@@ -18,10 +19,17 @@ namespace {
 
 constexpr int kMinSpacerPx = 12;
 constexpr int kMinBarTabsPx = 240;
+constexpr int kBarLinePx = 1;   // a linha do lado do desenho sai da altura das peças
 
 // Peças que nunca vão para o "»": sem elas não há como chegar ao resto do programa.
 bool AlwaysShown(const QString& id) {
     return id == "menu" || id == "menub";
+}
+
+// Mais baixa do que pede, a barra de menus do Qt esconde todos os nomes.
+int LeastHeightOf(const QWidget& widget) {
+    const int least = std::max(widget.minimumSizeHint().height(), widget.minimumHeight());
+    return qobject_cast<const QMenuBar*>(&widget) ? std::max(least, widget.sizeHint().height() + kBarLinePx) : least;
 }
 
 int BarWidthOf(const QString& id, const QWidget& widget) {
@@ -45,14 +53,23 @@ bool IsElastic(const QString& id) {
            id == "rapida" || id == "pinc";
 }
 
+bool ZoneFrame::TabsHugContents() const {
+    return zone_.pieces.contains(QStringLiteral("pinc")) || zone_.pieces.contains(QStringLiteral("novo"));
+}
+
+int ZoneFrame::RoomFor(const ShownPiece& piece) const {
+    const int width = BarWidthOf(piece.id, *piece.widget);
+    // Poucos desenhos abertos: o que as abas não usam é das outras peças.
+    return piece.id == "abas" && TabsHugContents() ? std::min(width, piece.widget->sizeHint().width()) : width;
+}
+
 int ZoneFrame::Thickness() const {
     const int margins = overlay_ ? 2 * kOverlayMarginPx : 0;
     if (IsHorizontal(id_)) {
         int needed = 0;
         for (const ShownPiece& piece : shown_) {
             if (piece.widget && !IsSpacer(piece.id)) {
-                needed = std::max(needed, piece.widget->minimumSizeHint().height());
-                needed = std::max(needed, piece.widget->minimumHeight());
+                needed = std::max(needed, LeastHeightOf(*piece.widget));
             }
         }
         return std::max(zone_.size, needed + margins);
@@ -93,10 +110,19 @@ int ZoneFrame::WantedLength() const {
     int total = 2 * kBarSideMarginPx + margins + PinLength();
     for (const ShownPiece& piece : shown_) {
         if (piece.widget && bank_.IsInUse(piece.id)) {
-            total += BarWidthOf(piece.id, *piece.widget) + kGapPx;
+            total += RoomFor(piece) + kGapPx;
         }
     }
     return total;
+}
+
+int ZoneFrame::FavoritesLength() const {
+    for (const ShownPiece& piece : shown_) {
+        if (const auto* favorites = qobject_cast<const BrushStrip*>(piece.widget.data()); favorites && bank_.IsInUse(piece.id)) {
+            return favorites->ComfortableWidth();
+        }
+    }
+    return 0;
 }
 
 bool ZoneFrame::HasElasticPiece() const {
@@ -162,7 +188,7 @@ void ZoneFrame::FitBar() {
             continue;
         }
         it->shown = false;
-        missing -= BarWidthOf(it->id, *it->widget) + kGapPx;
+        missing -= RoomFor(*it) + kGapPx;
     }
     for (const ShownPiece& piece : shown_) {
         if (piece.widget) {

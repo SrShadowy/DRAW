@@ -82,6 +82,7 @@ public:
 
     // Interfaces por zonas (tool_panel_clean.cpp): pincéis pelo traço e tamanhos prontos no Básico.
     void UseCleanLook();
+    void AddStabilizerPhrase();
 
     void SetBrushStateStore(BrushStateStore* store);
     bool RestoreSelection(ToolId id, const std::string& preset_id);

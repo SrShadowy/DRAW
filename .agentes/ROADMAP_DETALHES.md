@@ -1031,6 +1031,13 @@ abas dela; a aba da Roda, puxada para fora, leva a Cor inteira. Prova: `Interfac
 a lista continua sendo a `ToolStripWidget`, e as teclas passam a ser da janela (`SetShortcutHost`). Os tamanhos
 prontos mostram a ponta (`BrushTipSample`), sempre com tinta cheia. Prova: `InterfaceFavoritesUi`.
 
+**Retoques das barras** (2026-12-31, revisão 5 das de fábrica). Peças novas: `novo` (+), `tema`, `press`, `simet`,
+`guia`. Com o + ou os favoritos na barra, as abas só ocupam o que usam (`ZoneFrame::TabsHugContents`). O botão de tema
+guarda o tema de cada lado em `draw-claro.theme` e `draw-escuro.theme`, para a volta devolver o da pessoa. A pressão
+desligada vale só na sessão e religa em interface sem o botão. Ctrl+Alt+Home está no registro de atalhos e só age com
+interface por zonas. A barra de menus do Qt esconde todos os nomes quando fica mais baixa do que pede: ver
+`LeastHeightOf`. Testes gravam tema em pasta própria (`DRAW_THEME_FOLDER`). Prova: `InterfaceTouchesUi`.
+
 **Boas-vindas** (`Program/src/ui/welcome/`). Abre antes de a janela existir, para ela já nascer no idioma, no
 tema e na interface escolhidos; por isso a chamada fica no `main.cpp`. Aparece quando não há `settings.bin` nem
 `workspaces.bin`; terminar ou pular grava o idioma, e é isso que faz não voltar. Quem abre pela primeira vez

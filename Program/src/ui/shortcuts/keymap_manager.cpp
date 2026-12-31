@@ -2,6 +2,7 @@
 #include "../canvas/canvas_key_handler.hpp"
 #include "../canvas/canvas_widget.hpp"
 #include "../canvas/floating_canvas_host.hpp"
+#include "../interface/interface_startup.hpp"
 #include "shortcut_registry.hpp"
 #include "../tool_panels/tool_palette.hpp"
 #include "../main_window/startmain.h"
@@ -227,6 +228,8 @@ bool DispatchShortcutAction(StartMain* window, ShortcutAction action) {
                 canvas->update();
             }
             return true;
+        case ShortcutAction::ViewClassicInterface:
+            return Zones::ReturnToClassic(*window);
         case ShortcutAction::FileNew:
             window->OnNewFile();
             return true;

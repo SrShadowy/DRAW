@@ -51,6 +51,7 @@ public:
     [[nodiscard]] int Thickness() const;
     // Comprimento que as peças pedem (largura da barra solta, altura da coluna solta).
     [[nodiscard]] int WantedLength() const;
+    [[nodiscard]] int FavoritesLength() const;   // fora do WantedLength: eles só ficam com a sobra
     [[nodiscard]] bool Stretches() const;
     // Algum painel aberto dentro dela (e não só o botão dele).
     [[nodiscard]] bool HoldsPanels() const;
@@ -93,6 +94,9 @@ protected:
 private:
     [[nodiscard]] bool ShowsAsButton(const PieceInfo& info) const;
     [[nodiscard]] bool HasElasticPiece() const;
+    // Com os pincéis ou o + ao lado, as abas pegam só o que precisam.
+    [[nodiscard]] bool TabsHugContents() const;
+    [[nodiscard]] int RoomFor(const ShownPiece& piece) const;   // largura que a peça pede à barra
     void AddPiece(const QString& id, const InterfaceSpec& spec);
     void AddButton(const PieceInfo& info, const QString& id);
     void MakeWidthStrip();

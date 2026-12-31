@@ -63,7 +63,11 @@ private:
     void UseCleanTabs();
     void SortColorTabs(const QStringList& order);
     void UseCleanPanels();   // os visuais que a janela encaixada não liga
+    // piece_bank_own.cpp
     [[nodiscard]] QWidget* MakeOwnPiece(const QString& id);
+    [[nodiscard]] QWidget* MakeProgramPiece(const QString& id);
+    [[nodiscard]] QWidget* MakeStrokePiece(const QString& id);   // os ajustes e as ajudas do traço
+    [[nodiscard]] QWidget* MakeToolPiece(const QString& id);
 
     StartMain& window_;
     QWidget* parking_ = nullptr;

@@ -260,7 +260,7 @@ void LiveShell::PlaceOverlayBars() {
         }
         const ZoneFrame& frame = *frames_[static_cast<size_t>(id)];
         const int room = std::max(1, beside_rulers_.width() - 2 * kOverlayGapPx);
-        const int width = frame.Stretches() ? room : std::min(room, frame.WantedLength());
+        const int width = frame.Stretches() ? room : std::min(room, frame.WantedLength() + frame.FavoritesLength());
         const int height = frame.Thickness();
         const bool from_top = id != ZoneId::Bottom && id != ZoneId::Float;
         const int y = from_top ? top : bottom - height + 1;

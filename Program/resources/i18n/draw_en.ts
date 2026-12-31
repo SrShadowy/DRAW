@@ -3255,6 +3255,14 @@ Radial: in a circle, from where the drag starts.</translation>
         <translation>The drawing tabs.</translation>
     </message>
     <message>
+        <source>Novo desenho</source>
+        <translation>New drawing</translation>
+    </message>
+    <message>
+        <source>O + que abre um desenho novo, ao lado das abas.</source>
+        <translation>The + that opens a new drawing, next to the tabs.</translation>
+    </message>
+    <message>
         <source>Barra rápida</source>
         <translation>Quick bar</translation>
     </message>
@@ -3269,6 +3277,14 @@ Radial: in a circle, from where the drag starts.</translation>
     <message>
         <source>Passa para outra interface.</source>
         <translation>Switches to another interface.</translation>
+    </message>
+    <message>
+        <source>Tema claro ou escuro</source>
+        <translation>Light or dark theme</translation>
+    </message>
+    <message>
+        <source>Troca de um para o outro e lembra o seu de cada lado.</source>
+        <translation>Switches between them and remembers yours on each side.</translation>
     </message>
     <message>
         <source>Desfazer e refazer</source>
@@ -3329,6 +3345,26 @@ Radial: in a circle, from where the drag starts.</translation>
     <message>
         <source>Só o nível, numa lista.</source>
         <translation>Just the level, as a list.</translation>
+    </message>
+    <message>
+        <source>Pressão da caneta</source>
+        <translation>Pen pressure</translation>
+    </message>
+    <message>
+        <source>Liga e desliga a força da caneta no traço.</source>
+        <translation>Turns pen force on and off for strokes.</translation>
+    </message>
+    <message>
+        <source>Repete o traço do outro lado.</source>
+        <translation>Repeats the stroke on the other side.</translation>
+    </message>
+    <message>
+        <source>Guia do traço</source>
+        <translation>Stroke guide</translation>
+    </message>
+    <message>
+        <source>Prende o traço à régua ou à perspectiva.</source>
+        <translation>Locks the stroke to the ruler or the perspective.</translation>
     </message>
     <message>
         <source>Opções da ferramenta</source>
@@ -4157,6 +4193,10 @@ Alt+click: view the mask only</translation>
     <message>
         <source>Mostrar Medidor de Desempenho</source>
         <translation>Show Performance Meter</translation>
+    </message>
+    <message>
+        <source>Voltar à Interface Clássico</source>
+        <translation>Back to the Classic Interface</translation>
     </message>
     <message>
         <source>Usar Cor da Camada</source>
@@ -5135,8 +5175,24 @@ Use Ctrl+Z to undo.</translation>
         <translation>Eraser removes</translation>
     </message>
     <message>
+        <source>Pressão</source>
+        <translation>Pressure</translation>
+    </message>
+    <message>
+        <source>A força da caneta muda o traço. Desligada, ele sai sempre cheio.</source>
+        <translation>Pen force changes the stroke. When off, it always comes out full.</translation>
+    </message>
+    <message>
+        <source>Repete cada traço do outro lado. A setinha escolhe o tipo.</source>
+        <translation>Repeats each stroke on the other side. The small arrow picks the type.</translation>
+    </message>
+    <message>
         <source>Guia</source>
         <translation>Guide</translation>
+    </message>
+    <message>
+        <source>Prende o traço à régua ou à perspectiva. A setinha escolhe o tipo.</source>
+        <translation>Locks the stroke to the ruler or the perspective. The small arrow picks the type.</translation>
     </message>
     <message>
         <source>Simetria</source>
@@ -8914,6 +8970,30 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Tamanhos prontos, em pixels</source>
         <translation>Ready sizes, in pixels</translation>
+    </message>
+    <message>
+        <source>Trocar entre tema claro e escuro</source>
+        <translation>Switch between light and dark theme</translation>
+    </message>
+    <message>
+        <source>A linha sai como a mão fez</source>
+        <translation>The line comes out just as your hand made it</translation>
+    </message>
+    <message>
+        <source>Tira o tremor leve</source>
+        <translation>Removes slight shaking</translation>
+    </message>
+    <message>
+        <source>Linha firme, com um pouco de atraso</source>
+        <translation>Steady line, with a little lag</translation>
+    </message>
+    <message>
+        <source>Curvas lisas; a linha vem atrás da mão</source>
+        <translation>Smooth curves; the line trails your hand</translation>
+    </message>
+    <message>
+        <source>Traço bem lento, para contornos longos</source>
+        <translation>Very slow stroke, for long outlines</translation>
     </message>
 </context>
 <context>

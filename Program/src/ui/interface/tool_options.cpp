@@ -121,6 +121,12 @@ bool PieceFitsTool(const QString& id, ToolId tool) {
     if (id == "opa" || id == "suav") {
         return strokes;
     }
+    if (id == "press") {
+        return strokes;
+    }
+    if (id == "simet" || id == "guia") {
+        return strokes || tool == ToolId::Ruler;   // é com a Régua que se arrumam as duas
+    }
     return id != "ferr" || !strokes;   // para o pincel, a barra já tem os ajustes dele
 }
 

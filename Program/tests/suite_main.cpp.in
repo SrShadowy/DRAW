@@ -11,6 +11,12 @@
 #include <string>
 #include <system_error>
 
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
+
 namespace {
 
 using TestMain = int (*)(int, char**);
@@ -55,6 +61,33 @@ void ResetAppDataForTest(const char* argv0) {
     std::filesystem::remove_all(std::filesystem::path(home) / ".qttest" / "share" / name, ignored);
 }
 #endif
+
+// O tema fica ao lado do executável, e o de teste mora na mesma pasta do DRAW de quem compila: cada
+// processo de teste ganha a sua, para não gravar por cima do tema da pessoa nem no do vizinho.
+class ThemeFolder {
+public:
+    ThemeFolder() {
+#ifdef _WIN32
+        path_ = "/tmp/DRAW/tema-" + std::to_string(_getpid());
+        _putenv_s("DRAW_THEME_FOLDER", path_.c_str());
+#else
+        path_ = "/tmp/DRAW/tema-" + std::to_string(getpid());
+        setenv("DRAW_THEME_FOLDER", path_.c_str(), 1);
+#endif
+        std::error_code ignored;
+        std::filesystem::remove_all(path_, ignored);
+        std::filesystem::create_directories(path_, ignored);
+    }
+    ~ThemeFolder() {
+        std::error_code ignored;
+        std::filesystem::remove_all(path_, ignored);
+    }
+    ThemeFolder(const ThemeFolder&) = delete;
+    ThemeFolder& operator=(const ThemeFolder&) = delete;
+
+private:
+    std::string path_;
+};
 
 struct GroupMember {
     const char* name;
@@ -101,6 +134,7 @@ const SuiteCase kCases[] = {
 
 int main(int argc, char** argv) {
     EnsureScratchFolder();
+    const ThemeFolder theme_folder;
     if (argc >= 2) {
         for (const SuiteCase& c : kCases) {
             if (std::strcmp(c.name, argv[1]) == 0) {

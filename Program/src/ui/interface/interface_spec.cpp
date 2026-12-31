@@ -67,7 +67,7 @@ InterfaceSpec Classic() {
     s.tool_names = false;
     s.At(ZoneId::Top1) = Zone(ZoneMode::Fixed, 30, {"menu"});
     s.At(ZoneId::Top2) = Zone(ZoneMode::Fixed, 40, {"rapida"}, true);
-    s.At(ZoneId::Top3) = Zone(ZoneMode::Fixed, 32, {"abas"}, true);
+    s.At(ZoneId::Top3) = Zone(ZoneMode::Fixed, 32, {"abas", "novo"}, true);
     s.At(ZoneId::Left1) = Zone(ZoneMode::Fixed, 48, {"tools"});
     s.At(ZoneId::Left2) = Zone(ZoneMode::Fixed, 290, {"pinceis", "estab", "basico", "mais", "rasc"});
     s.At(ZoneId::Right1) = Zone(ZoneMode::Fixed, 320, {"cor", "camadas"});
@@ -78,7 +78,7 @@ InterfaceSpec Classic() {
 InterfaceSpec Studio() {
     InterfaceSpec s = Blank("estudio", "Estúdio", QStringLiteral("escuro"));
     s.At(ZoneId::Top1) = Zone(ZoneMode::Fixed, 52,
-        {"menub", "abas", "pinc", "atual", "tam", "opa", "suav", "ferr", "interface", "desf", "imers"});
+        {"menub", "abas", "novo", "pinc", "atual", "tam", "opa", "suav", "ferr", "tema", "interface", "desf", "imers"});
     s.At(ZoneId::Left1) = Zone(ZoneMode::Fixed, 78, {"tools"});
     s.At(ZoneId::Left2) = Zone(ZoneMode::Drawer, 300, {"pinceis", "basico", "mais", "rasc"});
     s.At(ZoneId::Right1) = Zone(ZoneMode::Drawer, 330, {"cor", "camadas", "hist"});
@@ -89,8 +89,10 @@ InterfaceSpec Studio() {
 
 InterfaceSpec Essential() {
     InterfaceSpec s = Blank("essencial", "Essencial", QStringLiteral("escuro"));
-    s.At(ZoneId::Top1) = Zone(ZoneMode::Fixed, 44, {"menu", "esp1", "abas", "esp2", "interface", "desf", "imers"});
-    s.At(ZoneId::Top2) = Zone(ZoneMode::Fixed, 52, {"atual", "tam", "opa", "suav", "ferr"});
+    s.At(ZoneId::Top1) = Zone(ZoneMode::Fixed, 44,
+        {"menu", "esp1", "abas", "novo", "esp2", "tema", "interface", "desf", "imers"});
+    s.At(ZoneId::Top2) = Zone(ZoneMode::Fixed, 52,
+        {"atual", "tam", "opa", "suav", "ferr", "esp3", "press", "simet", "guia"});
     s.At(ZoneId::Left1) = Zone(ZoneMode::Fixed, 82, {"tools"});
     // O pincel e tudo dele do mesmo lado: em cima para trocar, na gaveta para ajustar a fundo.
     s.At(ZoneId::Left2) = Zone(ZoneMode::Drawer, 300, {"pinceis", "basico", "mais"});
@@ -103,7 +105,7 @@ InterfaceSpec Essential() {
 InterfaceSpec Immersive() {
     InterfaceSpec s = Blank("imersivo", "Imersivo", QStringLiteral("escuro"));
     s.At(ZoneId::Top1) = Zone(ZoneMode::Edge, 50,
-        {"menub", "abas", "esp1", "pinceis", "tam", "opa", "suav", "ferr", "cor", "esp2", "desf", "interface"});
+        {"menub", "abas", "novo", "esp1", "pinceis", "tam", "opa", "suav", "ferr", "cor", "esp2", "desf", "tema", "interface"});
     s.At(ZoneId::Left1) = Zone(ZoneMode::Edge, 82, {"tools"});
     s.At(ZoneId::Right1) = Zone(ZoneMode::Edge, 300, {"camadas"});
     s.At(ZoneId::Float) = Zone(ZoneMode::Edge, 44, {"vista"});
@@ -151,11 +153,17 @@ const std::vector<PieceInfo>& PieceCatalog() {
         {"abas", QT_TRANSLATE_NOOP("Draw::UiText", "Desenhos abertos"),
          QT_TRANSLATE_NOOP("Draw::UiText", "As abas dos desenhos."),
          QT_TRANSLATE_NOOP("Draw::UiText", "Programa"), PieceShape::Strip},
+        {"novo", QT_TRANSLATE_NOOP("Draw::UiText", "Novo desenho"),
+         QT_TRANSLATE_NOOP("Draw::UiText", "O + que abre um desenho novo, ao lado das abas."),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Programa"), PieceShape::Strip},
         {"rapida", QT_TRANSLATE_NOOP("Draw::UiText", "Barra rápida"),
          QT_TRANSLATE_NOOP("Draw::UiText", "A barra de hoje inteira: arquivo, zoom, giro e layout."),
          QT_TRANSLATE_NOOP("Draw::UiText", "Programa"), PieceShape::Strip},
         {"interface", QT_TRANSLATE_NOOP("Draw::UiText", "Trocar de interface"),
          QT_TRANSLATE_NOOP("Draw::UiText", "Passa para outra interface."),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Programa"), PieceShape::Strip},
+        {"tema", QT_TRANSLATE_NOOP("Draw::UiText", "Tema claro ou escuro"),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Troca de um para o outro e lembra o seu de cada lado."),
          QT_TRANSLATE_NOOP("Draw::UiText", "Programa"), PieceShape::Strip},
         {"desf", QT_TRANSLATE_NOOP("Draw::UiText", "Desfazer e refazer"),
          QT_TRANSLATE_NOOP("Draw::UiText", "Os dois botões."),
@@ -180,6 +188,15 @@ const std::vector<PieceInfo>& PieceCatalog() {
          QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
         {"suav", QT_TRANSLATE_NOOP("Draw::UiText", "Nível do estabilizador"),
          QT_TRANSLATE_NOOP("Draw::UiText", "Só o nível, numa lista."),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
+        {"press", QT_TRANSLATE_NOOP("Draw::UiText", "Pressão da caneta"),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Liga e desliga a força da caneta no traço."),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
+        {"simet", QT_TRANSLATE_NOOP("Draw::UiText", "Simetria"),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Repete o traço do outro lado."),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
+        {"guia", QT_TRANSLATE_NOOP("Draw::UiText", "Guia do traço"),
+         QT_TRANSLATE_NOOP("Draw::UiText", "Prende o traço à régua ou à perspectiva."),
          QT_TRANSLATE_NOOP("Draw::UiText", "Desenho"), PieceShape::Strip},
         {"ferr", QT_TRANSLATE_NOOP("Draw::UiText", "Opções da ferramenta"),
          QT_TRANSLATE_NOOP("Draw::UiText", "Muda com a ferramenta: seleção, balde, formas... Some quando se pinta."),

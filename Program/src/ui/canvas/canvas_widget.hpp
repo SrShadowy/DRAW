@@ -197,6 +197,8 @@ public:
     [[nodiscard]] CoopStrokeOverlay& CoopStrokes() noexcept { return coop_strokes_; }
     // F48 (fora de slots: o moc não devolve referência e geraria aviso de nodiscard).
     [[nodiscard]] const InputSettings& GetInputSettings() const noexcept { return input_settings_; }
+    // A pressão da caneta que vira traço: pela curva da mesa ou, com ela desligada, sempre cheia.
+    [[nodiscard]] double PenPressure(double raw) const noexcept;
 public slots:
     void SetActiveTool(ToolId id) noexcept;
     void SetSecondaryColor(Color32 color) noexcept {
@@ -219,6 +221,7 @@ public slots:
     void SetAutoShapeSettings(const AutoShapeSettings& settings) noexcept { auto_shape_.settings = settings; }   // F26
     // F48: teclas modificadoras e botões da caneta vindos das Preferências.
     void SetInputSettings(const InputSettings& settings) noexcept { input_settings_ = settings; }
+    void SetPenPressureOn(bool on) noexcept { pen_pressure_on_ = on; }   // só desta sessão
     // A tecla que a tabela dá a `function` está segurada (teclas acompanhadas pelo canvas ou os
     // modificadores do evento em `event_mods`).
     [[nodiscard]] bool ModifierHeld(ModifierFunction function,
@@ -366,6 +369,7 @@ private:
     CanvasLiquifyState liquify_;   // F22: sessão de liquify e opções do pincel
 
     InputSettings input_settings_;   // F48
+    bool pen_pressure_on_ = true;
     // F45: a caneta já chegou como tablet; o mouse que ela gerar em seguida é cópia e é ignorado.
     bool tablet_seen_ = false;
     PenButtonGesture pen_button_gesture_ = PenButtonGesture::None;

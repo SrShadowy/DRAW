@@ -102,6 +102,11 @@ namespace {
     return true;
 }
 
+QString ProgramFolder() {
+    const QString asked = qEnvironmentVariable(kThemeFolderEnvVar);
+    return asked.isEmpty() ? QCoreApplication::applicationDirPath() : asked;
+}
+
 } // namespace
 
 QString ThemeLoadResult::FormattedSummary() const {
@@ -118,7 +123,7 @@ QString ThemeLoadResult::FormattedSummary() const {
 }
 
 QString ThemeStorage::DefaultFilePath() {
-    return FilePathToSave(QCoreApplication::applicationDirPath(), UserDataFolder());
+    return FilePathToSave(ProgramFolder(), UserDataFolder());
 }
 
 QString ThemeStorage::FilePathToSave(const QString& app_dir, const QString& data_dir) {
@@ -273,7 +278,7 @@ bool ThemeStorage::SaveToFile(
 
 ThemeLoadResult ThemeStorage::LoadOrCreateActive(const QString& path) {
     const QString target_path = path.isEmpty()
-        ? FilePathToLoad(QCoreApplication::applicationDirPath(), UserDataFolder())
+        ? FilePathToLoad(ProgramFolder(), UserDataFolder())
         : path;
 
     if (!QFileInfo::exists(target_path)) {

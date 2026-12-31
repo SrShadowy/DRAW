@@ -23,8 +23,7 @@ constexpr int kCatchUpIntervalMs = 16;
 // aqui: "caneta encostada" continua sendo a pressão crua acima de zero, então uma curva que leve o
 // começo a zero não corta o traço.
 double StrokePressure(const CanvasWidget& w, const CanvasPointerEvent& ev) noexcept {
-    return ev.is_tablet ? ApplyPressureCurve(w.GetInputSettings().pressure_curve, ev.pressure)
-                        : ev.pressure;
+    return ev.is_tablet ? w.PenPressure(ev.pressure) : ev.pressure;
 }
 
 CanvasPointerEvent BuildMousePointerEvent(

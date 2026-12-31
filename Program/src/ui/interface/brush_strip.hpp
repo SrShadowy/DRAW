@@ -24,6 +24,8 @@ public:
     [[nodiscard]] QSize sizeHint() const override;
     // Quanto sobra na barra depois das outras peças: dentro disso, as abas não tomam o lugar dos favoritos.
     void SetRoom(int px);
+    // O que uma barra solta reserva para os favoritos.
+    [[nodiscard]] int ComfortableWidth() const;
     // Some sem empurrar ninguém quando a barra fica sem espaço.
     [[nodiscard]] QSize minimumSizeHint() const override;
 

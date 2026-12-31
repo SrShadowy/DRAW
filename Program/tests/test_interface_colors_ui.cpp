@@ -94,6 +94,7 @@ void TestOffByDefault(StartMain& window, const ThemeSpec& own) {
     std::cout << "[1] De fábrica, desligado" << std::endl;
     Check(!UsesInterfaceColors(), "a opção nasce desligada");
     InstallInterface(window, "estudio");
+    Check(RememberInterface("estudio"), "como quem a escolheu");
     Check(Wears(own), "trocar de interface não mexe no tema");
 }
 

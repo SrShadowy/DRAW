@@ -125,6 +125,7 @@ constexpr ShortcutActionInfo kActions[] = {
     {A::ViewRulers, "view.rulers", DRAW_UI_TEXT("Draw::UiText", "Mostrar Réguas"), C::View, {"Ctrl+R", nullptr, nullptr}},
     {A::ViewSheetGuides, "view.sheet_guides", DRAW_UI_TEXT("Draw::UiText", "Mostrar Guias e Margens"), C::View, {"Ctrl+;", nullptr, nullptr}},
     {A::ViewPerfMonitor, "view.perf_monitor", DRAW_UI_TEXT("Draw::UiText", "Mostrar Medidor de Desempenho"), C::View, {"F3", "F9", nullptr}},
+    {A::ViewClassicInterface, "view.classic_interface", DRAW_UI_TEXT("Draw::UiText", "Voltar à Interface Clássico"), C::View, {"Ctrl+Alt+Home", nullptr, nullptr}},
 
     {A::LayerNew, "layer.new", DRAW_UI_TEXT("Draw::UiText", "Nova Camada"), C::Layers, {"Ctrl+Shift+N", nullptr, nullptr}},
     {A::LayerNewGroup, "layer.new_group", DRAW_UI_TEXT("Draw::UiText", "Novo Grupo"), C::Layers, {}},
@@ -295,7 +296,7 @@ bool LeavesDocumentAlone(ShortcutAction action) noexcept {
         case C::Painting:
             return action != A::ToggleGuide && action != A::ToggleSymmetry;
         case C::View:
-            return action != A::ViewFloatingCanvas;
+            return action != A::ViewFloatingCanvas && action != A::ViewClassicInterface;
         default:
             return action == A::AppLogs;
     }

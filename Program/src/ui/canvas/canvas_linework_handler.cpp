@@ -19,7 +19,7 @@ float NodePressure(const CanvasWidget& w, const CanvasPointerEvent& ev) {
     if (!ev.is_tablet) {
         return kLineworkDefaultPressure;
     }
-    return static_cast<float>(ApplyPressureCurve(w.GetInputSettings().pressure_curve, ev.pressure));
+    return static_cast<float>(w.PenPressure(ev.pressure));
 }
 
 } // namespace

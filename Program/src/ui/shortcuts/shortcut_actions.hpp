@@ -139,6 +139,7 @@ enum class ShortcutAction : uint16_t {
     ViewRulers,     // F41h
     ViewSheetGuides,
     ViewPerfMonitor,   // F12: HUD de diagnóstico (antes F3/F9 fixos no canvas)
+    ViewClassicInterface,   // F67: volta à Clássico nas interfaces por zonas
     // Camadas
     LayerNew,
     LayerNewGroup,

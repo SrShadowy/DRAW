@@ -37,6 +37,14 @@ const std::vector<ReplacedZones>& AllReplacedZones() {
         {4, "essencial", {{ZoneId::Top2, {"atual", "tam", "opa", "suav"}}}},
         {4, "imersivo",
          {{ZoneId::Top1, {"menub", "abas", "esp1", "pinceis", "tam", "opa", "suav", "cor", "esp2", "desf", "interface"}}}},
+        {5, "classico", {{ZoneId::Top3, {"abas"}}}},
+        {5, "estudio",
+         {{ZoneId::Top1, {"menub", "abas", "pinc", "atual", "tam", "opa", "suav", "ferr", "interface", "desf", "imers"}}}},
+        {5, "essencial", {{ZoneId::Top1, {"menu", "esp1", "abas", "esp2", "interface", "desf", "imers"}}}},
+        {5, "essencial", {{ZoneId::Top2, {"atual", "tam", "opa", "suav", "ferr"}}}},
+        {5, "imersivo",
+         {{ZoneId::Top1,
+           {"menub", "abas", "esp1", "pinceis", "tam", "opa", "suav", "ferr", "cor", "esp2", "desf", "interface"}}}},
     };
     return all;
 }

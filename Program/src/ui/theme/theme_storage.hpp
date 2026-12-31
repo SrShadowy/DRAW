@@ -9,6 +9,10 @@ namespace Draw {
 /// Nome padrão do arquivo .theme criado e carregado na inicialização.
 inline constexpr char kDefaultThemeFileName[] = "draw.theme";
 
+/// Pasta do tema no lugar da do executável. Os testes a usam: o executável deles mora ao lado do DRAW
+/// de quem compila, e sem isto gravariam por cima do tema da pessoa.
+inline constexpr char kThemeFolderEnvVar[] = "DRAW_THEME_FOLDER";
+
 /// Metadados de formato e versão do esquema de persistência .theme.
 inline constexpr char kThemeFileFormatId[] = "draw-theme";
 inline constexpr int kThemeFileFormatVersion = 1;

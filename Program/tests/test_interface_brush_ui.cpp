@@ -178,7 +178,7 @@ void TestManyDocuments(StartMain& window, const Bar& bar) {
     for (const int width : {1366, 1600, 1920}) {
         window.resize(width, 1000);
         QApplication::processEvents();
-        const size_t least = width >= 1600 ? 2 : 0;
+        const size_t least = width >= 1900 ? 2 : width >= 1600 ? 1 : 0;
         Check(Shortcuts(bar.strip).size() >= least && tabs->width() >= 200,
               QString("%1 px: %2 favoritos, abas com %3 px").arg(width).arg(Shortcuts(bar.strip).size()).arg(tabs->width()));
         Check(bar.chip.isVisible(), "o pincel em uso continua na barra");
