@@ -38,6 +38,12 @@
 - [ ] Alguém que fale inglês perfeitamente revisar os textos
 - [x] Conferir a troca de idioma no Windows
 
+**Interfaces por zonas** (F67, G; motor pronto e desligado de fábrica: `DRAW_INTERFACE=essencial ./run.sh`)
+- [ ] Escolher a interface dentro do programa e lembrar da escolha
+- [ ] Clássico igual ao de hoje em tudo, para poder virar o caminho padrão
+- [ ] Tema trocando com o programa aberto, em todos os painéis
+- [ ] Criador de interface dentro do DRAW
+
 ## 3. Draw Coop
 
 - [ ] Salas online: medir atraso e tráfego, denunciar sala (F66)

@@ -32,6 +32,16 @@ namespace {
         static_cast<uint8_t>((rgba >> 24) & 0xFFu));
 }
 
+// Só o que é dos painéis encaixados; janela, cor, pincel e canvas solto ficam como estão em `to`.
+void CopyDockLayout(const LayoutSnapshot& from, LayoutSnapshot& to) {
+    to.color_tab_index = from.color_tab_index;
+    to.dock_layer_width = from.dock_layer_width;
+    to.dock_tool_width = from.dock_tool_width;
+    to.dock_color_width = from.dock_color_width;
+    to.dock_scratchpad_width = from.dock_scratchpad_width;
+    to.qt_window_state = from.qt_window_state;
+}
+
 } // namespace
 
 LayoutSnapshot WindowLayoutBuilder::FactorySnapshot() {
@@ -59,6 +69,9 @@ LayoutSnapshot WindowLayoutBuilder::FactorySnapshot() {
 }
 
 uint16_t WindowLayoutBuilder::CaptureVisibility(const StartMain& window) {
+    if (window.kept_dock_layout_) {
+        return window.kept_dock_layout_->visible_components;
+    }
     using CV = ComponentVisibility;
     uint16_t mask = 0;
     // No modo imersivo vale a visibilidade de antes do TAB (ver StartMain::IsShownOutsideImmersive).
@@ -79,6 +92,10 @@ uint16_t WindowLayoutBuilder::CaptureVisibility(const StartMain& window) {
 }
 
 void WindowLayoutBuilder::ApplyVisibility(StartMain& window, uint16_t visible_components) {
+    if (window.kept_dock_layout_) {
+        window.kept_dock_layout_->visible_components = visible_components;
+        return;
+    }
     const bool guard = window.is_restoring_layout_;
     window.is_restoring_layout_ = true;
 
@@ -220,10 +237,21 @@ LayoutSnapshot WindowLayoutBuilder::CaptureSnapshot(const StartMain& window) {
         reinterpret_cast<const uint8_t*>(st.constData()),
         reinterpret_cast<const uint8_t*>(st.constData()) + st.size());
 
+    if (window.kept_dock_layout_) {
+        CopyDockLayout(window.kept_dock_layout_->layout, s);
+    }
     return s;
 }
 
-void WindowLayoutBuilder::ApplySnapshot(StartMain& window, const LayoutSnapshot& s) {
+void WindowLayoutBuilder::ApplySnapshot(StartMain& window, const LayoutSnapshot& snapshot) {
+    LayoutSnapshot s = snapshot;
+    if (window.kept_dock_layout_) {
+        // Troca de perfil com a interface por zonas: os painéis do perfil novo ficam guardados, e na
+        // janela só entram o lugar dela, a cor e o pincel.
+        CopyDockLayout(s, window.kept_dock_layout_->layout);
+        CopyDockLayout(LayoutSnapshot{}, s);
+        s.color_tab_index = static_cast<uint8_t>(std::max(0, window.color_tabs_->currentIndex()));
+    }
     const bool previous_guard = window.is_restoring_layout_;
     window.is_restoring_layout_ = true;
     if (!s.qt_window_state.empty()) {

@@ -65,6 +65,12 @@ public:
         return pages_[static_cast<std::size_t>(part)];
     }
 
+    // Controles que as interfaces por zonas (ui/interface/) repetem numa barra.
+    [[nodiscard]] QSlider* SizeSlider() const noexcept { return slider_size_; }
+    [[nodiscard]] QLineEdit* SizeValue() const noexcept { return label_size_val_; }
+    [[nodiscard]] QSlider* DensitySlider() const noexcept { return slider_density_; }
+    [[nodiscard]] QLineEdit* DensityValue() const noexcept { return label_density_val_; }
+
     void SetBrushStateStore(BrushStateStore* store);
     bool RestoreSelection(ToolId id, const std::string& preset_id);
     void SelectTool(ToolId id);

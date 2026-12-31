@@ -1,0 +1,62 @@
+#pragma once
+
+// Tira da janela principal os painéis e barras de verdade e os empresta às zonas. Cada widget tem
+// UM dono por vez: quem pede leva, quem termina devolve (Park). Nada é recriado: o painel de camadas
+// da zona é o mesmo objeto que a janela já conhece.
+
+#include <QHash>
+#include <QObject>
+#include <QString>
+
+class QDockWidget;
+class QMenuBar;
+class QStatusBar;
+class QTabWidget;
+class QWidget;
+class StartMain;
+
+namespace Draw::Zones {
+
+struct InterfaceSpec;
+
+class PieceBank : public QObject {
+    Q_OBJECT
+
+public:
+    // Depois disto a janela fica sem centro e sem painéis encaixados: quem chama põe o novo centro.
+    explicit PieceBank(StartMain& window);
+    ~PieceBank() override;
+
+    // O widget da peça, sem dono de layout. nullptr para espaço e para id desconhecido.
+    [[nodiscard]] QWidget* Take(const QString& id);
+    void Park(QWidget* widget);
+    [[nodiscard]] QWidget* CanvasSlot() const noexcept { return canvas_slot_; }
+    // O navegador é uma aba da cor; vira peça à parte só quando a interface pede.
+    void PrepareFor(const InterfaceSpec& spec);
+
+signals:
+    // Alguém abriu um painel pelo menu Painéis da janela.
+    void panelAsked(const QString& id);
+    void interfacePickRequested(QWidget* anchor);
+    void immersiveRequested();
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+    void TakeFrameBars();
+    void TakeDocks();
+    [[nodiscard]] QWidget* MakeOwnPiece(const QString& id);
+
+    StartMain& window_;
+    QWidget* parking_ = nullptr;
+    QWidget* canvas_slot_ = nullptr;
+    QMenuBar* menu_bar_ = nullptr;
+    QTabWidget* color_tabs_ = nullptr;
+    QWidget* navigator_ = nullptr;
+    QString navigator_title_;
+    QHash<QString, QWidget*> pieces_;
+    QHash<QObject*, QString> dock_pieces_;
+};
+
+} // namespace Draw::Zones

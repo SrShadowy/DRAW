@@ -909,6 +909,50 @@ Por IP continua só TCP: certificado é de domínio, e a conexão já é cifrada
 
 ---
 
+## F67 — Interfaces por zonas [EM ANDAMENTO — motor pronto, desligado de fábrica]
+
+**O que é:** uma interface é um valor (`InterfaceSpec`): nove zonas em volta do desenho, as peças de cada
+uma e o que cada zona faz (fixa, some, borda, flutua). Clássico, Estúdio, Essencial e Imersivo são quatro
+valores de fábrica; o usuário faz os dele. O editor disso é o Criador de interface.
+
+**Regra desta frente:** quem abre o DRAW sem pedir nada vê a janela de sempre, com o tema de sempre. Nada
+das zonas é criado. O campo de tema do arquivo `.interface` é guardado e ignorado até a etapa 4.
+
+**O que já existe** (`Program/src/ui/interface/`)
+
+| Arquivo | Papel |
+|---|---|
+| `interface_spec` | o valor, o catálogo de peças e as quatro de fábrica |
+| `interface_file` | `.interface` (JSON); arquivo estranho é recusado ou preso nas faixas |
+| `piece_bank` | empresta os painéis de verdade da janela às zonas (nada é recriado) |
+| `small_pieces` | peças que só repetem um comando: desfazer, zoom, tamanho, ferramentas em grade |
+| `zone_frame` | uma zona: o que não cabe vai para o "»" |
+| `live_shell` | reparte a janela, abre bordas e gavetas, Tab |
+| `interface_startup` | liga tudo a partir de `DRAW_INTERFACE` (nome de fábrica ou caminho de arquivo) |
+
+- `StartMain::HandDockLayoutOver`: com as zonas ligadas, as gravações repetem o arranjo de painéis que já
+  existia. Sem isso, abrir uma vez por zonas gravaria todos os painéis como fechados.
+- Teste: `InterfaceZonesUi`. Protótipo do Criador: `Program/devtools/criador_interface/` (fora do git).
+
+**Etapas** (uma por vez; a janela de sempre continua sendo o padrão até a 5)
+
+1. **Escolher no programa.** Visualização → Interface, com as de fábrica e as salvas; a escolha vai para as
+   configurações e vale na próxima abertura. A primeira opção é "Painéis (atual)".
+   *Pronto quando:* dá para ir e voltar sem variável de ambiente e sem perder o arranjo de painéis.
+2. **O que ainda não acompanha as zonas.** Perfis de layout e a visibilidade nas Preferências (hoje só
+   guardam, sem efeito na tela), canvas solto numa janela, painel da Sala, cores recentes soltas.
+   *Pronto quando:* cada um funciona nas quatro ou some do menu com explicação.
+3. **Uso real.** Desenhar com caneta em Essencial e Estúdio; ajustar distância da borda, tempo de fechar e
+   o que cada uma traz. Bordas e gavetas precisam de caneta de verdade: o teste só imita o ponteiro.
+4. **Tema por interface.** Vários painéis leem o tema uma vez, ao nascer (Camadas, código da cor): trocar de
+   escuro para claro com o programa aberto deixa partes no tema antigo. Corrigir isso primeiro, que já vale
+   para o editor de tema de hoje. Só depois o tema da interface passa a valer.
+5. **Criador dentro do DRAW** e, se o uso aprovar, o Clássico por zonas no lugar dos painéis encaixados.
+   *Pronto quando:* nada que dá para fazer hoje com os painéis se perde (soltar, empilhar, lembrar).
+
+**Riscos a olhar cedo:** a placa de vídeo (a vista muda de pai ao montar as zonas), dois monitores, letra
+grande no Windows.
+
 ## Pendências herdadas de fases concluídas
 
 Itens que continuam abertos. O contexto, as medições e o que já foi **tentado e recusado** estão

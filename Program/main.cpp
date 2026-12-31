@@ -3,6 +3,7 @@
 #include "src/ui/common/app_appearance.hpp"
 #include "src/ui/common/app_language.hpp"
 #include "src/ui/common/session_marker.hpp"
+#include "src/ui/interface/interface_startup.hpp"
 #include "src/ui/gpu/gpu_surface_setup.hpp"
 #include "src/ui/document/document_controller.hpp"
 #include "src/ui/qt_bridge/qt_logger_bridge.hpp"
@@ -117,6 +118,7 @@ int main(int argc, char *argv[])
             Draw::Logger::Instance().Flush();
         }
     });
+    Draw::Zones::InstallInterface(w, Draw::Zones::RequestedInterface());   // sem pedido, não faz nada
     w.show();
     Draw::RearmCrashLog();   // a janela já carregou o driver da placa e o estilo
 

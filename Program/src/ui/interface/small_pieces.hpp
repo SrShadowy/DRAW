@@ -1,0 +1,61 @@
+#pragma once
+
+// Peças pequenas que não existem como widget próprio no DRAW: cada uma só repete, numa barra, um
+// controle ou comando que já existe (o de verdade continua mandando).
+
+#include <QString>
+#include <QWidget>
+#include <vector>
+
+class QBoxLayout;
+class QLineEdit;
+class QMenuBar;
+class QSlider;
+class QToolButton;
+
+namespace Draw {
+class CanvasWidget;
+class ToolPanelWidget;
+}
+
+namespace Draw::Zones {
+
+[[nodiscard]] QToolButton* MakeBarButton(const QString& text, const QString& hint, QWidget* parent);
+[[nodiscard]] QWidget* MakeMenuButton(QMenuBar& menu_bar, QWidget* parent);
+[[nodiscard]] QWidget* MakeUndoRedo(CanvasWidget& canvas, QWidget* parent);
+[[nodiscard]] QWidget* MakeViewControls(CanvasWidget& canvas, QWidget* parent);
+// Espelho de um deslizante do painel: mexer em qualquer um dos dois muda os dois.
+[[nodiscard]] QWidget* MakeSliderMirror(const QString& title, QSlider& source, QLineEdit& value, QWidget* parent);
+
+// As ferramentas fixas em grade: quantas colunas couberem, com ou sem o nome embaixo do ícone.
+class ToolGrid : public QWidget {
+    Q_OBJECT
+
+public:
+    ToolGrid(ToolPanelWidget& panel, QWidget* parent);
+
+    void SetNames(bool shown);
+    [[nodiscard]] bool HasNames() const noexcept { return names_; }
+    // Uma linha só (barra) ou a largura dada (coluna).
+    void SetSingleRow(bool single_row);
+    [[nodiscard]] int HeightFor(int width) const;
+
+    [[nodiscard]] QSize sizeHint() const override;
+    [[nodiscard]] QSize minimumSizeHint() const override;
+
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+
+private:
+    [[nodiscard]] QSize Cell() const;
+    [[nodiscard]] int Columns(int width) const;
+    void PlaceButtons();
+    void SyncActive();
+
+    ToolPanelWidget& panel_;
+    std::vector<QToolButton*> buttons_;
+    bool names_ = true;
+    bool single_row_ = false;
+};
+
+} // namespace Draw::Zones

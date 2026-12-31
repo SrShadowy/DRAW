@@ -3001,8 +3001,236 @@ Radial: in a circle, from where the drag starts.</translation>
         <translation>Delete Layer</translation>
     </message>
     <message>
+        <source>Topo 1</source>
+        <translation>Top 1</translation>
+    </message>
+    <message>
+        <source>Topo 2</source>
+        <translation>Top 2</translation>
+    </message>
+    <message>
+        <source>Topo 3</source>
+        <translation>Top 3</translation>
+    </message>
+    <message>
+        <source>Esquerda 1</source>
+        <translation>Left 1</translation>
+    </message>
+    <message>
+        <source>Esquerda 2</source>
+        <translation>Left 2</translation>
+    </message>
+    <message>
+        <source>Direita 2</source>
+        <translation>Right 2</translation>
+    </message>
+    <message>
+        <source>Direita 1</source>
+        <translation>Right 1</translation>
+    </message>
+    <message>
+        <source>Base</source>
+        <translation>Bottom</translation>
+    </message>
+    <message>
+        <source>Flutuante</source>
+        <translation>Floating bar</translation>
+    </message>
+    <message>
+        <source>Fixa</source>
+        <translation>Fixed</translation>
+    </message>
+    <message>
+        <source>Sempre à vista. O desenho fica com o que sobra.</source>
+        <translation>Always visible. The drawing gets the space that is left.</translation>
+    </message>
+    <message>
+        <source>Some</source>
+        <translation>Drawer</translation>
+    </message>
+    <message>
+        <source>Gaveta: recolhe sozinha e volta quando a caneta chega no lado.</source>
+        <translation>Drawer: hides by itself and comes back when the pen reaches that side.</translation>
+    </message>
+    <message>
+        <source>Borda</source>
+        <translation>Edge</translation>
+    </message>
+    <message>
+        <source>Fica só uma marquinha. Abre ao chegar perto ou tocar.</source>
+        <translation>Only a small mark stays. Opens when you get close or tap it.</translation>
+    </message>
+    <message>
+        <source>Flutua</source>
+        <translation>Floats</translation>
+    </message>
+    <message>
+        <source>Sempre à vista, por cima do desenho.</source>
+        <translation>Always visible, on top of the drawing.</translation>
+    </message>
+    <message>
+        <source>Menu por nomes</source>
+        <translation>Menu bar</translation>
+    </message>
+    <message>
+        <source>Os menus do DRAW, um ao lado do outro.</source>
+        <translation>The DRAW menus, side by side.</translation>
+    </message>
+    <message>
+        <source>Programa</source>
+        <translation>Program</translation>
+    </message>
+    <message>
+        <source>Menu num botão</source>
+        <translation>Menu button</translation>
+    </message>
+    <message>
+        <source>Os mesmos menus dentro de um botão só.</source>
+        <translation>The same menus inside a single button.</translation>
+    </message>
+    <message>
+        <source>Desenhos abertos</source>
+        <translation>Open drawings</translation>
+    </message>
+    <message>
+        <source>As abas dos desenhos.</source>
+        <translation>The drawing tabs.</translation>
+    </message>
+    <message>
+        <source>Barra rápida</source>
+        <translation>Quick bar</translation>
+    </message>
+    <message>
+        <source>A barra de hoje inteira: arquivo, zoom, giro e layout.</source>
+        <translation>The whole current bar: file, zoom, rotation and layout.</translation>
+    </message>
+    <message>
+        <source>Trocar de interface</source>
+        <translation>Switch interface</translation>
+    </message>
+    <message>
+        <source>Passa para outra interface.</source>
+        <translation>Switches to another interface.</translation>
+    </message>
+    <message>
+        <source>Desfazer e refazer</source>
+        <translation>Undo and redo</translation>
+    </message>
+    <message>
+        <source>Os dois botões.</source>
+        <translation>Both buttons.</translation>
+    </message>
+    <message>
+        <source>Modo imersivo</source>
+        <translation>Immersive mode</translation>
+    </message>
+    <message>
+        <source>Recolhe tudo para as bordas. O mesmo que Tab.</source>
+        <translation>Tucks everything into the edges. Same as Tab.</translation>
+    </message>
+    <message>
+        <source>Barra de informações</source>
+        <translation>Information bar</translation>
+    </message>
+    <message>
+        <source>Tamanho, memória, posição e zoom.</source>
+        <translation>Size, memory, position and zoom.</translation>
+    </message>
+    <message>
+        <source>Numa zona larga, viram várias colunas.</source>
+        <translation>In a wide zone they become several columns.</translation>
+    </message>
+    <message>
+        <source>Desenho</source>
+        <translation>Drawing</translation>
+    </message>
+    <message>
+        <source>Zoom e giro</source>
+        <translation>Zoom and rotation</translation>
+    </message>
+    <message>
+        <source>Zoom, giro e espelho da vista.</source>
+        <translation>Zoom, rotation and mirroring of the view.</translation>
+    </message>
+    <message>
+        <source>O tamanho do pincel.</source>
+        <translation>The brush size.</translation>
+    </message>
+    <message>
+        <source>Densidade</source>
+        <translation>Density</translation>
+    </message>
+    <message>
+        <source>A densidade do pincel.</source>
+        <translation>The brush density.</translation>
+    </message>
+    <message>
+        <source>Espaço que estica</source>
+        <translation>Stretching space</translation>
+    </message>
+    <message>
+        <source>Empurra as peças para os cantos.</source>
+        <translation>Pushes the pieces to the ends.</translation>
+    </message>
+    <message>
+        <source>Pincéis</source>
+        <translation>Brushes</translation>
+    </message>
+    <message>
+        <source>A lista de pincéis e as opções da ferramenta.</source>
+        <translation>The brush list and the tool options.</translation>
+    </message>
+    <message>
+        <source>Estabilizador e tamanhos rápidos.</source>
+        <translation>Stabilizer and quick sizes.</translation>
+    </message>
+    <message>
+        <source>Tamanho, densidade e dureza.</source>
+        <translation>Size, density and hardness.</translation>
+    </message>
+    <message>
+        <source>Mais ajustes</source>
+        <translation>More settings</translation>
+    </message>
+    <message>
+        <source>O resto dos ajustes do pincel.</source>
+        <translation>The rest of the brush settings.</translation>
+    </message>
+    <message>
+        <source>A roda, os deslizantes e as cores recentes.</source>
+        <translation>The wheel, the sliders and the recent colors.</translation>
+    </message>
+    <message>
         <source>Camadas</source>
         <translation>Layers</translation>
+    </message>
+    <message>
+        <source>O painel de camadas.</source>
+        <translation>The layers panel.</translation>
+    </message>
+    <message>
+        <source>Histórico</source>
+        <translation>History</translation>
+    </message>
+    <message>
+        <source>Os passos do desenho.</source>
+        <translation>The steps of the drawing.</translation>
+    </message>
+    <message>
+        <source>Rascunho</source>
+        <translation>Scratchpad</translation>
+    </message>
+    <message>
+        <source>Um cantinho para experimentar a cor.</source>
+        <translation>A small area to try out the color.</translation>
+    </message>
+    <message>
+        <source>Navegador</source>
+        <translation>Navigator</translation>
+    </message>
+    <message>
+        <source>A miniatura do desenho.</source>
+        <translation>A thumbnail of the drawing.</translation>
     </message>
     <message>
         <source>Buscar camadas...</source>
@@ -3869,8 +4097,44 @@ Do you want to recover them now?</translation>
         <translation>Reset Rotation to 0°</translation>
     </message>
     <message>
+        <source>Menu</source>
+        <translation>Menu</translation>
+    </message>
+    <message>
+        <source>Todos os menus</source>
+        <translation>All menus</translation>
+    </message>
+    <message>
+        <source>Afastar</source>
+        <translation>Zoom out</translation>
+    </message>
+    <message>
+        <source>Ajustar à tela</source>
+        <translation>Fit to screen</translation>
+    </message>
+    <message>
+        <source>Aproximar</source>
+        <translation>Zoom in</translation>
+    </message>
+    <message>
+        <source>Girar para a esquerda</source>
+        <translation>Rotate left</translation>
+    </message>
+    <message>
+        <source>Tirar o giro</source>
+        <translation>Reset rotation</translation>
+    </message>
+    <message>
+        <source>Girar para a direita</source>
+        <translation>Rotate right</translation>
+    </message>
+    <message>
         <source>Espelho</source>
         <translation>Flip</translation>
+    </message>
+    <message>
+        <source>Espelhar a vista</source>
+        <translation>Mirror the view</translation>
     </message>
     <message>
         <source>Espelho da visualização horizontal</source>
@@ -7560,6 +7824,50 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Excluir Guia</source>
         <translation>Delete Guide</translation>
+    </message>
+    <message>
+        <source>O arquivo não é um JSON válido: %1</source>
+        <translation>The file is not valid JSON: %1</translation>
+    </message>
+    <message>
+        <source>O arquivo não é uma interface do DRAW que esta versão entenda.</source>
+        <translation>The file is not a DRAW interface that this version understands.</translation>
+    </message>
+    <message>
+        <source>Sem nome</source>
+        <translation>Unnamed</translation>
+    </message>
+    <message>
+        <source>Não deu para gravar %1: %2</source>
+        <translation>Could not save %1: %2</translation>
+    </message>
+    <message>
+        <source>Não deu para abrir %1: %2</source>
+        <translation>Could not open %1: %2</translation>
+    </message>
+    <message>
+        <source>%1 é grande demais para ser uma interface.</source>
+        <translation>%1 is too large to be an interface.</translation>
+    </message>
+    <message>
+        <source>Abrir %1</source>
+        <translation>Open %1</translation>
+    </message>
+    <message>
+        <source>Interface</source>
+        <translation>Interface</translation>
+    </message>
+    <message>
+        <source>Imersivo</source>
+        <translation>Immersive</translation>
+    </message>
+    <message>
+        <source>Recolher tudo para as bordas (Tab)</source>
+        <translation>Tuck everything into the edges (Tab)</translation>
+    </message>
+    <message>
+        <source>Não couberam: %1</source>
+        <translation>Did not fit: %1</translation>
     </message>
 </context>
 <context>

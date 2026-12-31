@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+#include <functional>
 #include <QMainWindow>
 #include <QPointer>
 #include <QDockWidget>
@@ -123,6 +125,10 @@ public:
         return navigator_widget_;
     }
     [[nodiscard]] bool IsImmersiveMode() const noexcept { return immersive_mode_; }
+    // Interface por zonas (ui/interface/): os painéis encaixados saem de cena, mas o arranjo deles
+    // continua gravado como estava, e o Tab passa a ser atendido por quem montou as zonas.
+    void HandDockLayoutOver(std::function<void()> on_toggle_immersive);
+    [[nodiscard]] bool IsDockLayoutHandedOver() const noexcept { return kept_dock_layout_.has_value(); }
     // F10: o que a gravacao de layout/perfil deve ver. No modo imersivo a HUD so esta escondida na
     // tela; vale o estado de antes do TAB (senao um resize ou fechar grava tudo escondido).
     [[nodiscard]] bool IsShownOutsideImmersive(const QWidget* widget) const;
@@ -294,6 +300,13 @@ private:
     bool pending_factory_dock_heights_ = true;   // sem layout salvo: alturas de fábrica no 1º show
     QTabWidget* color_tabs_ = nullptr;
     bool is_restoring_layout_ = false;
+    // Presente só com a interface por zonas: o que as gravações repetem no lugar dos painéis.
+    struct KeptDockLayout {
+        Draw::LayoutSnapshot layout;
+        uint16_t visible_components = 0;
+    };
+    std::optional<KeptDockLayout> kept_dock_layout_;
+    std::function<void()> on_toggle_immersive_;
 
     bool immersive_mode_ = false;
     QByteArray immersive_saved_state_;

@@ -180,6 +180,9 @@ draw_suite_test(test_suite_ui ToolPanelDocksUi test_tool_panel_docks_ui.cpp)
 draw_suite_test(test_suite_ui RecentColorsUi test_recent_colors_ui.cpp)
 # Painel de histórico: passos, grupos, ir até um passo, documentos, sala entre duas janelas.
 draw_suite_test(test_suite_ui HistoryPanelUi test_history_panel_ui.cpp)
+# F67: janela montada por zonas (DRAW_INTERFACE). Sem pedido nada muda; as quatro de fábrica montam e
+# desenham; bordas, Tab, arquivo .interface; o arranjo de painéis gravado volta intacto.
+draw_suite_test(test_suite_ui InterfaceZonesUi test_interface_zones_ui.cpp)
 # F49: curva de pressão da caneta (modelo, settings.bin, página e traço na janela real).
 draw_suite_test(test_suite_ui PressureCurveUi test_pressure_curve_ui.cpp)
 # F41c/F41d: régua reta e guias de perspectiva (modelo, ferramenta Régua e traço encaixado).

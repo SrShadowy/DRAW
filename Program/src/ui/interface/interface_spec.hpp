@@ -1,0 +1,114 @@
+#pragma once
+
+// O que uma interface É: zonas com peças, o comportamento de cada zona e o tema. Sem widget nenhum
+// aqui: Clássico, Estúdio, Essencial e Imersivo são só valores diferentes desta estrutura.
+
+#include <QByteArray>
+#include <QString>
+#include <QStringList>
+#include <array>
+#include <vector>
+
+namespace Draw::Zones {
+
+enum class ZoneId { Top1, Top2, Top3, Left1, Left2, Right2, Right1, Bottom, Float };
+inline constexpr int kZoneCount = 9;
+inline constexpr std::array<ZoneId, kZoneCount> kAllZones{
+    ZoneId::Top1, ZoneId::Top2, ZoneId::Top3, ZoneId::Left1, ZoneId::Left2,
+    ZoneId::Right2, ZoneId::Right1, ZoneId::Bottom, ZoneId::Float};
+
+enum class ZoneMode {
+    Fixed,     // sempre à vista, o desenho fica com o que sobra
+    Drawer,    // gaveta da altura toda: recolhe e volta quando a caneta chega no lado
+    Edge,      // só uma marquinha na borda
+    Floating   // sempre à vista, por cima do desenho
+};
+inline constexpr int kModeCount = 4;
+
+inline constexpr int kMinBarPx = 26;
+inline constexpr int kMaxBarPx = 90;
+inline constexpr int kMinColumnPx = 46;
+inline constexpr int kMaxColumnPx = 460;
+// Coluna mais estreita que isto mostra os painéis como botões que abrem ao lado.
+inline constexpr int kNarrowColumnPx = 150;
+inline constexpr int kMinEdgePx = 8;
+inline constexpr int kMaxEdgePx = 80;
+inline constexpr int kDefaultEdgePx = 24;
+
+struct ZoneSpec {
+    bool on = false;
+    ZoneMode mode = ZoneMode::Fixed;
+    int size = 0;
+    bool center_only = false;   // topos e base: só entre as colunas, sem cobrir a janela toda
+    QStringList pieces;
+
+    bool operator==(const ZoneSpec&) const = default;
+};
+
+struct ThemeChoice {
+    QString preset = QStringLiteral("grafite");
+    QString accent;             // "#RRGGBB"; vazio = o do tema
+    int radius_percent = 100;
+    int font_percent = 100;
+    QByteArray custom;          // .theme completo, quando alguém mexe em "Todas as cores"
+
+    bool operator==(const ThemeChoice&) const = default;
+};
+
+struct InterfaceSpec {
+    QString name;
+    QString based_on;
+    QString factory_key;   // "classico", "estudio"...; vazio nas do usuário
+    std::array<ZoneSpec, kZoneCount> zones;
+    bool tool_names = true;
+    bool hide_while_painting = false;
+    int edge_px = kDefaultEdgePx;
+    ThemeChoice theme;
+
+    [[nodiscard]] bool IsFactory() const { return !factory_key.isEmpty(); }
+    [[nodiscard]] ZoneSpec& At(ZoneId id) { return zones[static_cast<size_t>(id)]; }
+    [[nodiscard]] const ZoneSpec& At(ZoneId id) const { return zones[static_cast<size_t>(id)]; }
+    // A zona LIGADA ou não que guarda a peça; -1 se ela está fora da interface.
+    [[nodiscard]] int IndexOfZoneWith(const QString& piece) const;
+    void Remove(const QString& piece);
+    // Põe (ou muda) a peça na posição; at < 0 = no fim. Liga a zona.
+    void Place(const QString& piece, ZoneId zone, int at = -1);
+    // Mesma montagem e mesmo tema, sem olhar o nome.
+    [[nodiscard]] bool SameDesign(const InterfaceSpec& other) const;
+
+    bool operator==(const InterfaceSpec&) const = default;
+};
+
+[[nodiscard]] bool IsHorizontal(ZoneId id);
+[[nodiscard]] bool IsLeftSide(ZoneId id);
+[[nodiscard]] QString ZoneName(ZoneId id);
+[[nodiscard]] QString ModeName(ZoneMode mode);
+[[nodiscard]] QString ModeHint(ZoneMode mode);
+
+enum class PieceShape {
+    Strip,     // peça de barra, com altura de barra
+    Panel,     // painel: numa barra ou coluna estreita vira botão
+    Tools,     // grade de ferramentas
+    Spacer
+};
+
+// Os textos saem marcados para tradução: mostre com UiText::tr.
+struct PieceInfo {
+    const char* id;
+    const char* name;
+    const char* hint;
+    const char* group;
+    PieceShape shape;
+};
+
+[[nodiscard]] const std::vector<PieceInfo>& PieceCatalog();
+// Espaços se repetem ("esp1", "esp2"): todos respondem pela entrada "esp".
+[[nodiscard]] const PieceInfo* FindPiece(const QString& id);
+[[nodiscard]] bool IsSpacer(const QString& id);
+// "esp" vira o próximo número livre; o resto volta como veio.
+[[nodiscard]] QString FreshPieceId(const InterfaceSpec& spec, const QString& id);
+
+[[nodiscard]] const std::vector<InterfaceSpec>& FactoryInterfaces();
+[[nodiscard]] const InterfaceSpec* FindFactory(const QString& key);
+
+} // namespace Draw::Zones

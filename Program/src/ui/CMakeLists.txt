@@ -46,6 +46,18 @@ target_sources(draw_ui PRIVATE
     theme/project/workspace_widgets_theme.cpp
 )
 
+# interface/: a janela montada por zonas (F67 no .agentes/ROADMAP_DETALHES.md). Desligada de fábrica.
+target_sources(draw_ui PRIVATE
+    interface/interface_spec.cpp
+    interface/interface_file.cpp
+    interface/small_pieces.cpp
+    interface/piece_bank.cpp
+    interface/zone_frame.cpp
+    interface/live_shell.cpp
+    interface/live_shell_reveal.cpp
+    interface/interface_startup.cpp
+)
+
 # document/
 target_sources(draw_ui PRIVATE
     document/autosave_manager.cpp

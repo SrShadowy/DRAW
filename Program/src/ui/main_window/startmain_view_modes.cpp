@@ -169,8 +169,26 @@ void StartMain::showEvent(QShowEvent* event) {
     }
 }
 
+void StartMain::HandDockLayoutOver(std::function<void()> on_toggle_immersive) {
+    layout_store_.FlushPendingSave();
+    // O que está GRAVADO, e não um retrato da janela: antes do primeiro show ela ainda não tem as
+    // medidas nem a visibilidade de verdade. Mesma escolha de quando a janela abre.
+    KeptDockLayout kept;
+    const Draw::WorkspaceProfile* active = profile_store_.ActiveProfile();
+    if (active) {
+        kept.layout = active->layout;
+        kept.visible_components = active->visible_components;
+    }
+    Draw::LayoutSnapshot saved;
+    if (profile_store_.ActiveIndex() == 0 && layout_store_.LoadWithLegacyFallback(saved)) {
+        kept.layout = saved;
+    }
+    kept_dock_layout_ = std::move(kept);
+    on_toggle_immersive_ = std::move(on_toggle_immersive);
+}
+
 void StartMain::ArrangeDocksAsFactory() {
-    if (factory_dock_state_.isEmpty()) {
+    if (factory_dock_state_.isEmpty() || kept_dock_layout_) {
         return;
     }
     restoreState(factory_dock_state_);
@@ -191,6 +209,11 @@ QByteArray StartMain::DockStateOutsideImmersive() const {
 }
 
 void StartMain::ToggleImmersiveMode() {
+    if (on_toggle_immersive_) {
+        DockAllCanvases();   // com o canvas solto não há o que recolher em volta
+        on_toggle_immersive_();
+        return;
+    }
     // F9c: o perfil ativo e o que o 2o TAB restaura. Um painel escondido ha pouco ainda pode
     // estar so no debounce de gravacao — fechamos a janela de perda ANTES de fotografar o estado
     // (fora da guarda, para a gravacao valer), senao o TAB ressuscitaria o painel.

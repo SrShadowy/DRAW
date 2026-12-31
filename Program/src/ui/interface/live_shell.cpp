@@ -1,0 +1,369 @@
+// Montagem: criar as zonas, repartir o espaço e devolver a geometria. O que reage ao ponteiro, ao
+// teclado e aos painéis que abrem fica em live_shell_reveal.cpp.
+#include "live_shell.hpp"
+
+#include "../main_window/startmain.h"
+#include "../theme/theme.hpp"
+#include "../common/ui_text.hpp"
+#include "piece_bank.hpp"
+#include "small_pieces.hpp"
+#include <QApplication>
+#include <QPropertyAnimation>
+#include <QToolButton>
+#include <algorithm>
+#include <memory>
+
+namespace Draw::Zones {
+
+namespace {
+
+constexpr int kOverlayGapPx = 10;
+constexpr int kSlideMs = 170;
+constexpr int kHandleLongPx = 110;
+constexpr int kHandleThinPx = 8;
+constexpr int kHandleInsetPx = 3;
+constexpr int kAwayPollMs = 120;
+
+constexpr std::array<ZoneId, 3> kTops{ZoneId::Top1, ZoneId::Top2, ZoneId::Top3};
+constexpr std::array<ZoneId, 4> kColumnsFromOutside{ZoneId::Left1, ZoneId::Left2, ZoneId::Right1, ZoneId::Right2};
+
+} // namespace
+
+LiveShell* LiveShell::Install(StartMain& window) {
+    // Antes de mexer em qualquer painel: a partir daqui as gravações repetem o arranjo que já existia.
+    const auto shell_of_window = std::make_shared<QPointer<LiveShell>>();
+    window.HandDockLayoutOver([shell_of_window]() {
+        if (*shell_of_window) {
+            (*shell_of_window)->ToggleImmersive();
+        }
+    });
+    auto* bank = new PieceBank(window);
+    auto* shell = new LiveShell(window, *bank);
+    *shell_of_window = shell;
+    window.setCentralWidget(shell);
+    qApp->installEventFilter(shell);
+    return shell;
+}
+
+LiveShell::LiveShell(StartMain& window, PieceBank& bank) : QWidget(&window), window_(window), bank_(bank) {
+    setObjectName(QStringLiteral("zoneShell"));
+    setMouseTracking(true);
+    if (QWidget* canvas = bank_.CanvasSlot()) {
+        canvas->setParent(this);
+        canvas->show();
+    }
+    for (const ZoneId id : kAllZones) {
+        const auto index = static_cast<size_t>(id);
+        auto* frame = new ZoneFrame(id, bank_, this);
+        frame->hide();
+        frames_[index] = frame;
+        slides_[index] = new QPropertyAnimation(frame, "geometry", this);
+        slides_[index]->setDuration(kSlideMs);
+        slides_[index]->setEasingCurve(QEasingCurve::OutCubic);
+        connect(slides_[index], &QPropertyAnimation::finished, frame, [this, id, frame]() {
+            if (Hides(id) && !IsOpen(id)) {
+                frame->hide();
+            }
+        });
+        connect(frame, &ZoneFrame::panelRequested, this, [this, id](const QString& piece, QWidget* anchor) {
+            popup_zone_ = id;
+            ShowPanel({piece}, anchor);
+        });
+        connect(frame, &ZoneFrame::overflowRequested, this, [this, id](const QStringList& pieces, QWidget* anchor) {
+            popup_zone_ = id;
+            ShowPanel(pieces, anchor);
+        });
+        QToolButton* handle = MakeBarButton(QString(), UiText::tr("Abrir %1").arg(ZoneName(id)), this);
+        handle->setObjectName(QStringLiteral("zoneHandle"));
+        handle->hide();
+        connect(handle, &QToolButton::clicked, this, [this, id]() { SetOpen(id, true); });
+        handles_[index] = handle;
+    }
+    connect(&bank_, &PieceBank::interfacePickRequested, this, &LiveShell::interfacePickRequested);
+    connect(&bank_, &PieceBank::immersiveRequested, this, &LiveShell::ToggleImmersive);
+    connect(&bank_, &PieceBank::panelAsked, this, &LiveShell::OpenAskedPanel);
+    away_timer_.setInterval(kAwayPollMs);
+    connect(&away_timer_, &QTimer::timeout, this, &LiveShell::CloseIfAway);
+}
+
+LiveShell::~LiveShell() {
+    if (qApp) {
+        qApp->removeEventFilter(this);
+    }
+}
+
+void LiveShell::SetSpec(const InterfaceSpec& spec) {
+    spec_ = spec;
+    immersive_ = false;
+    Rebuild();
+}
+
+void LiveShell::SetEditing(bool editing) {
+    editing_ = editing;
+    open_.fill(false);
+    ClosePanel();
+    Relayout();
+}
+
+void LiveShell::ToggleImmersive() {
+    immersive_ = !immersive_;
+    open_.fill(false);
+    ClosePanel();
+    Relayout();
+    emit immersiveChanged(immersive_);
+}
+
+ZoneMode LiveShell::ModeOf(ZoneId id) const {
+    const ZoneMode mode = spec_.At(id).mode;
+    if (!immersive_) {
+        return mode;
+    }
+    const bool already_hidden = std::all_of(kAllZones.begin(), kAllZones.end(), [this](ZoneId other) {
+        const ZoneSpec& zone = spec_.At(other);
+        return !zone.on || zone.mode == ZoneMode::Edge || zone.mode == ZoneMode::Drawer;
+    });
+    // Numa interface que já vive nas bordas, o Tab faz o contrário: deixa tudo à vista.
+    return already_hidden ? ZoneMode::Floating : ZoneMode::Edge;
+}
+
+bool LiveShell::Hides(ZoneId id) const {
+    if (painting_hidden_) {
+        return true;
+    }
+    const ZoneMode mode = ModeOf(id);
+    return !editing_ && (mode == ZoneMode::Edge || mode == ZoneMode::Drawer);
+}
+
+bool LiveShell::TakesSpace(ZoneId id) const {
+    return spec_.At(id).on && ModeOf(id) == ZoneMode::Fixed;
+}
+
+void LiveShell::Rebuild() {
+    ClosePanel();
+    open_.fill(false);
+    // Todas devolvem antes de alguma pegar: a peça pode ter mudado de zona.
+    for (ZoneFrame* frame : frames_) {
+        frame->Clear();
+    }
+    bank_.PrepareFor(spec_);
+    for (const ZoneId id : kAllZones) {
+        const ZoneSpec& zone = spec_.At(id);
+        if (zone.on) {
+            frames_[static_cast<size_t>(id)]->SetContents(zone, spec_.tool_names);
+        }
+    }
+    Relayout();
+}
+
+void LiveShell::Relayout() {
+    for (const ZoneId id : kAllZones) {
+        const bool drawer = ModeOf(id) == ZoneMode::Drawer;
+        frames_[static_cast<size_t>(id)]->SetOverlay(!TakesSpace(id) && !drawer);
+    }
+    targets_.fill(QRect());
+    QRect free = rect();
+    PlaceFixed(free);
+    center_ = free;
+    PlaceOverlayBars();
+    PlaceOverlayColumns();
+    ApplyGeometry(false);
+    emit laidOut();
+}
+
+void LiveShell::PlaceFixed(QRect& free) {
+    const auto take_top = [&](ZoneId id) {
+        const int height = std::min(frames_[static_cast<size_t>(id)]->Thickness(), free.height());
+        targets_[static_cast<size_t>(id)] = QRect(free.left(), free.top(), free.width(), height);
+        free.setTop(free.top() + height);
+    };
+    const auto take_bottom = [&]() {
+        const auto index = static_cast<size_t>(ZoneId::Bottom);
+        const int height = std::min(frames_[index]->Thickness(), free.height());
+        targets_[index] = QRect(free.left(), free.bottom() - height + 1, free.width(), height);
+        free.setBottom(free.bottom() - height);
+    };
+    for (const bool center_only : {false, true}) {
+        for (const ZoneId id : kTops) {
+            if (TakesSpace(id) && spec_.At(id).center_only == center_only) {
+                take_top(id);
+            }
+        }
+        if (TakesSpace(ZoneId::Bottom) && spec_.At(ZoneId::Bottom).center_only == center_only) {
+            take_bottom();
+        }
+        if (center_only) {
+            break;
+        }
+        for (const ZoneId id : kColumnsFromOutside) {
+            if (!TakesSpace(id)) {
+                continue;
+            }
+            const int width = std::min(frames_[static_cast<size_t>(id)]->Thickness(), free.width());
+            const int left = IsLeftSide(id) ? free.left() : free.right() - width + 1;
+            targets_[static_cast<size_t>(id)] = QRect(left, free.top(), width, free.height());
+            if (IsLeftSide(id)) {
+                free.setLeft(free.left() + width);
+            } else {
+                free.setRight(free.right() - width);
+            }
+        }
+    }
+}
+
+void LiveShell::PlaceOverlayBars() {
+    int top = center_.top() + kOverlayGapPx;
+    int bottom = center_.bottom() - kOverlayGapPx;
+    for (const ZoneId id : {ZoneId::Top1, ZoneId::Top2, ZoneId::Top3, ZoneId::Bottom, ZoneId::Float}) {
+        if (!spec_.At(id).on || TakesSpace(id)) {
+            continue;
+        }
+        const ZoneFrame& frame = *frames_[static_cast<size_t>(id)];
+        const int room = std::max(1, center_.width() - 2 * kOverlayGapPx);
+        const int width = frame.Stretches() ? room : std::min(room, frame.WantedLength());
+        const int height = frame.Thickness();
+        const bool from_top = id != ZoneId::Bottom && id != ZoneId::Float;
+        const int y = from_top ? top : bottom - height + 1;
+        targets_[static_cast<size_t>(id)] = QRect(center_.left() + (center_.width() - width) / 2, y, width, height);
+        if (from_top) {
+            top += height + kOverlayGapPx;
+        } else {
+            bottom -= height + kOverlayGapPx;
+        }
+    }
+}
+
+void LiveShell::PlaceOverlayColumns() {
+    int left = center_.left();
+    int right = center_.right() + 1;
+    const int top_bar = targets_[static_cast<size_t>(ZoneId::Top1)].bottom() + 1;
+    const bool bar_on_top = spec_.At(ZoneId::Top1).on && !TakesSpace(ZoneId::Top1);
+    const int top_limit = std::max(center_.top(), bar_on_top ? top_bar : 0) + kOverlayGapPx;
+    for (const ZoneId id : kColumnsFromOutside) {
+        if (!spec_.At(id).on || TakesSpace(id)) {
+            continue;
+        }
+        ZoneFrame& frame = *frames_[static_cast<size_t>(id)];
+        const bool drawer = ModeOf(id) == ZoneMode::Drawer;
+        const int gap = drawer ? 0 : kOverlayGapPx;
+        const int width = std::min(frame.Thickness(), std::max(1, center_.width() - 2 * gap));
+        frame.resize(width, frame.height());   // a altura pedida depende da largura (ferramentas em grade)
+        const int room = std::max(1, center_.bottom() - kOverlayGapPx - top_limit);
+        const int height = drawer ? center_.height() : std::min(room, frame.WantedLength());
+        const int centered = center_.top() + (center_.height() - height) / 2;
+        const int y = drawer ? center_.top() : std::max(top_limit, centered);
+        const int x = IsLeftSide(id) ? left + gap : right - gap - width;
+        targets_[static_cast<size_t>(id)] = QRect(x, y, width, height);
+        if (IsLeftSide(id)) {
+            left += width + gap;
+        } else {
+            right -= width + gap;
+        }
+    }
+}
+
+QRect LiveShell::HiddenRect(ZoneId id) const {
+    QRect area = targets_[static_cast<size_t>(id)];
+    if (id == ZoneId::Bottom || id == ZoneId::Float) {
+        area.moveTop(height());
+    } else if (IsHorizontal(id)) {
+        area.moveBottom(-1);
+    } else if (IsLeftSide(id)) {
+        area.moveRight(-1);
+    } else {
+        area.moveLeft(width());
+    }
+    return area;
+}
+
+void LiveShell::ApplyGeometry(bool animate) {
+    if (QWidget* canvas = bank_.CanvasSlot()) {
+        canvas->setGeometry(center_);
+        canvas->lower();
+    }
+    for (const ZoneId id : kAllZones) {
+        const auto index = static_cast<size_t>(id);
+        ZoneFrame* frame = frames_[index];
+        if (!spec_.At(id).on) {
+            slides_[index]->stop();
+            frame->hide();
+            continue;
+        }
+        const bool hidden = Hides(id) && !open_[index];
+        const QRect goal = hidden ? HiddenRect(id) : targets_[index];
+        if (slides_[index]->state() == QAbstractAnimation::Running && slides_[index]->endValue().toRect() == goal) {
+            continue;
+        }
+        slides_[index]->stop();
+        if (animate && frame->geometry() != goal && (frame->isVisible() || !hidden)) {
+            frame->show();
+            slides_[index]->setStartValue(frame->geometry());
+            slides_[index]->setEndValue(goal);
+            slides_[index]->start();
+        } else {
+            frame->setGeometry(goal);
+            frame->setVisible(!hidden);
+        }
+        frame->FitContents();
+    }
+    UpdateHandles();
+}
+
+void LiveShell::UpdateHandles() {
+    const QString color = Theme::Active().colors.text.muted;
+    for (const ZoneId id : kAllZones) {
+        const auto index = static_cast<size_t>(id);
+        QToolButton* handle = handles_[index];
+        const bool shown = spec_.At(id).on && Hides(id) && !open_[index] && !painting_hidden_;
+        handle->setVisible(shown);
+        if (!shown) {
+            continue;
+        }
+        const QRect& zone = targets_[index];
+        if (IsHorizontal(id)) {
+            const bool bottom = id == ZoneId::Bottom || id == ZoneId::Float;
+            const int y = bottom ? center_.bottom() - kHandleThinPx - kHandleInsetPx : center_.top() + kHandleInsetPx;
+            handle->setGeometry(zone.center().x() - kHandleLongPx / 2, y, kHandleLongPx, kHandleThinPx);
+        } else {
+            const int x = IsLeftSide(id) ? center_.left() + kHandleInsetPx
+                                         : center_.right() - kHandleThinPx - kHandleInsetPx;
+            handle->setGeometry(x, zone.center().y() - kHandleLongPx / 2, kHandleThinPx, kHandleLongPx);
+        }
+        handle->setStyleSheet(QStringLiteral("QToolButton { background: %1; border: none; border-radius: %2px; }")
+                                  .arg(color).arg(kHandleThinPx / 2));
+        handle->raise();
+    }
+}
+
+QRect LiveShell::PieceRect(ZoneId id, int index) const {
+    const ZoneFrame& frame = Frame(id);
+    if (index < 0 || index >= static_cast<int>(frame.Pieces().size())) {
+        return {};
+    }
+    const ZoneFrame::ShownPiece& piece = frame.Pieces()[static_cast<size_t>(index)];
+    if (!piece.widget || !piece.shown) {
+        return {};
+    }
+    const QRect in_shell(piece.widget->mapTo(this, QPoint(0, 0)), piece.widget->size());
+    return in_shell.intersected(ZoneRect(id));
+}
+
+double LiveShell::FreeShare() const {
+    const double whole = static_cast<double>(width()) * height();
+    return whole > 0 ? static_cast<double>(center_.width()) * center_.height() / whole : 0;
+}
+
+void LiveShell::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    ClosePanel();
+    Relayout();
+}
+
+void LiveShell::changeEvent(QEvent* event) {
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::StyleChange) {
+        // Tema novo pode trazer letra maior. Na volta do laço: as peças ainda estão recebendo o estilo.
+        QMetaObject::invokeMethod(this, &LiveShell::Relayout, Qt::QueuedConnection);
+    }
+}
+
+} // namespace Draw::Zones
