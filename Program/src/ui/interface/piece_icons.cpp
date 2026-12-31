@@ -1,18 +1,14 @@
 #include "piece_icons.hpp"
 
+#include "../common/stroke_icon.hpp"
 #include "../theme/theme.hpp"
 #include "interface_spec.hpp"
 #include <QEvent>
 #include <QHash>
-#include <QPainter>
-#include <QPixmap>
-#include <QSvgRenderer>
 
 namespace Draw::Zones {
 
 namespace {
-
-constexpr int kOversample = 3;   // nítido também em tela com escala
 
 // Traços numa caixa de 24 × 24.
 const QHash<QString, QString>& Strokes() {
@@ -67,18 +63,7 @@ QIcon PieceIcon(const QString& name, const QColor& ink, int size) {
     if (stroke == Strokes().constEnd()) {
         return {};
     }
-    const QString picture = QStringLiteral(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%1' "
-        "stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='%2'/></svg>")
-        .arg(ink.name(), *stroke);
-    QSvgRenderer renderer(picture.toUtf8());
-    QPixmap pixels(size * kOversample, size * kOversample);
-    pixels.fill(Qt::transparent);
-    pixels.setDevicePixelRatio(kOversample);
-    QPainter painter(&pixels);
-    renderer.render(&painter, QRectF(0, 0, size, size));
-    painter.end();
-    return QIcon(pixels);
+    return StrokeIcon(*stroke, ink, size);
 }
 
 PieceButton::PieceButton(const QString& icon, const QString& text, const QString& hint, QWidget* parent)

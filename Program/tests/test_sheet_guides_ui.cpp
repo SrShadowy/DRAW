@@ -37,7 +37,8 @@ using Handler = CanvasSheetGuideHandler;
 
 namespace {
 
-constexpr int kWindowWidth = 1100;
+// Larga: no Wine sem tela não há fonte, os painéis dobram de largura, e a folha precisa caber no que sobra.
+constexpr int kWindowWidth = 1600;
 constexpr int kWindowHeight = 800;
 constexpr Color32 kInk{10, 20, 200, 255};
 

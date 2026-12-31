@@ -41,7 +41,8 @@ Get the latest version from the [releases page](https://github.com/SrShadowy/DRA
 
 | System | File | How to run |
 |---|---|---|
-| **Windows** (64-bit) | `DRAW-Windows-x64.zip` | Extract it and open `DRAW.exe`; nothing to install |
+| **Windows** (64-bit) | `DRAW-Windows-x64-Setup.exe` | Run the installer; it also updates an older version |
+| **Windows**, portable | `DRAW-Windows-x64.zip` | Extract it and open `DRAW.exe`; nothing to install |
 | **Linux** (x86-64) | `DRAW-standard-x86_64.AppImage` | Mark it as executable and open it |
 
 On Linux, newer processors can use the `avx2` AppImage (roughly 2013 and later) or the `sse4` one (2008 and later). If unsure, take `standard`.

@@ -18,7 +18,8 @@
   // Qual arquivo do release vai em cada botão (data-asset). Pelo padrão do nome, não pelo nome
   // exato: os nomes já mudaram entre versões (antes levavam a versão do AppImage).
   const ASSET_PATTERNS = {
-    windows: /windows.*\.zip$/i,
+    windows: /windows.*setup.*\.exe$/i,
+    portable: /windows.*\.zip$/i,
     standard: /standard.*\.appimage$/i,
     avx2: /avx2.*\.appimage$/i,
     sse4: /sse4.*\.appimage$/i,
@@ -127,10 +128,12 @@
       button.querySelector('.dl-size').textContent = formatSize(asset.size);
       button.title = asset.name;
     }
-    const variants = page.querySelector('.dl-variants');
-    const anyVariant = [...variants.children].some((b) => !b.hidden);
-    variants.hidden = !anyVariant;
-    page.querySelector('.dl-more').hidden = !anyVariant;
+    // Um grupo de alternativas por sistema: sem nenhum arquivo, a frase de cima some junto.
+    for (const variants of page.querySelectorAll('.dl-variants')) {
+      const anyVariant = [...variants.children].some((b) => !b.hidden);
+      variants.hidden = !anyVariant;
+      variants.previousElementSibling.hidden = !anyVariant;
+    }
   }
 
   function isRelease(release) {

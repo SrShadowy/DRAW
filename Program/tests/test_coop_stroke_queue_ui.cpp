@@ -331,6 +331,16 @@ struct VisitedRoom {
     }
     ~VisitedRoom() { host.Leave(); }
     CoopSession& Session() { return *desk.window.findChild<CoopClient*>(); }
+    // Encerra a sala e devolve o que `look` viu na janela naquele instante. Depois dele vem o aviso, e
+    // fechá-lo (Answers) é ação da pessoa: termina na hora o traço ou a forma que faltava.
+    template <typename Look>
+    auto EndRoom(Look&& look) {
+        std::optional<decltype(look())> seen;
+        QObject::connect(&Session(), &CoopSession::ended, &desk.window, [&](const QString&) { seen = look(); });
+        host.Leave();
+        Wait([&]() { return seen && !desk.View().CoopInSession(); }, "a janela percebe o fim da sala");
+        return *seen;
+    }
     void WaitSame(const char* what) {
         Wait([this]() {
             const uint64_t official = Hash(*doc);
@@ -473,9 +483,7 @@ void TestShapeInterrupted(Interruption what, const char* name) {
             Check(room.desk.DrawingShape(), "no meio da forma");
             break;
         case Interruption::RoomEnds:
-            room.host.Leave();
-            Wait([&]() { return !room.desk.View().CoopInSession(); }, "a janela percebe o fim da sala");
-            Check(room.desk.DrawingShape(), "no meio da forma");
+            Check(room.EndRoom([&]() { return room.desk.DrawingShape(); }), "no meio da forma");
             held.reset();
             Wait([&]() { return room.desk.Idle(); }, "a forma termina sem a sala");
             Check(Hash(room.desk.Doc()) != before, "e fica na folha");
@@ -524,9 +532,7 @@ void TestRoomEndsMidQueue() {
     const uint64_t before = Hash(room.desk.Doc());
     room.desk.Sweep(true);
     const size_t queued = room.desk.Queued();
-    room.host.Leave();
-    Wait([&]() { return !room.desk.View().CoopInSession(); }, "a janela percebe o fim da sala");
-    const size_t left = room.desk.Queued();
+    const size_t left = room.EndRoom([&]() { return room.desk.Queued(); });
     Wait([&]() { return room.desk.Idle(); }, "o traço termina sem a sala");
     std::cout << "  " << queued << " itens guardados, " << left << " ainda lá quando a sala acabou" << std::endl;
     Check(queued > 0 && left > 0, "a sala acabou no meio da fila");

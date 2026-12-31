@@ -46,6 +46,9 @@ add_library(draw_net STATIC)
 target_include_directories(draw_net PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(draw_net PUBLIC draw_engine Qt6::Core Qt6::Network)
 target_link_libraries(draw_net PRIVATE monocypher)
+if(WIN32)
+    target_link_libraries(draw_net PRIVATE ws2_32)   # shutdown() do coop_tcp_transport
+endif()
 
 # Interface inteira (janela principal, widgets, temas e ferramentas) numa biblioteca: o DRAW e os
 # testes de interface ligam o MESMO codigo objeto. Antes cada teste recompilava ~265 fontes.

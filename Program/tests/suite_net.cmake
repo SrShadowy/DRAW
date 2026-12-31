@@ -43,6 +43,8 @@ draw_suite_member(test_suite_net CoopLoopback CoopCommitDiff test_coop_commit_di
 draw_suite_member(test_suite_net CoopLoopback CoopOnlineRoom test_coop_online_room.cpp)
 # Protocolo 9 — duas pistas de envio: urgente passa à frente, quadro grande viaja em pedaços.
 draw_suite_member(test_suite_net CoopLoopback CoopConnectionLanes test_coop_connection_lanes.cpp)
+# A última mensagem chega mesmo a quem ainda mandava dados quando a conexão fechou.
+draw_suite_member(test_suite_net CoopLoopback CoopLastWord test_coop_last_word.cpp)
 # Protocolo 10 — confirmação ao autor, ladrilho ultrapassado fora da fila, desfazer por diferença.
 draw_suite_member(test_suite_net CoopLoopback CoopQueue test_coop_queue.cpp)
 # O convidado diante de um anfitrião falso: rajada em fatias, conferências com teto, documento enorme.

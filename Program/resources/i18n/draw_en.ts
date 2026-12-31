@@ -8500,10 +8500,6 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Created by you.</translation>
     </message>
     <message>
-        <source>Painéis (atual)</source>
-        <translation>Panels (current)</translation>
-    </message>
-    <message>
         <source>O DRAW de sempre: painéis que você solta, empilha e muda de lugar.</source>
         <translation>The DRAW you know: panels you can float, stack and move around.</translation>
     </message>

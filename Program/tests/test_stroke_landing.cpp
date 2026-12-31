@@ -33,7 +33,9 @@ namespace {
 
 constexpr int kSheet = 4096;       // 16 × 16 ladrilhos
 constexpr int kWindowSide = 800;
-constexpr double kBrushPx = 1500;
+// Só a pegada já passa, com folga, dos ladrilhos que fazem o soltar esperar em passos (kMinTilesToLand).
+// Menor, dependia do rastro ainda não ter voltado, e com a máquina ocupada ele volta durante o traço.
+constexpr double kBrushPx = 3000;
 constexpr int kEvents = 14;
 constexpr int kWaitMs = 10000;
 constexpr int kSliceMs = 10;

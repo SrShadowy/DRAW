@@ -1,4 +1,5 @@
 #include "menu_builder.hpp"
+#include "menu_icons.hpp"
 #include "recent_files_menu.hpp"
 #include "sheet_guides_menu.hpp"
 #include "../coop/coop_controller.hpp"
@@ -13,6 +14,7 @@
 #include "../document/document_controller.hpp"
 #include "../../core/canvas/canvas.hpp"
 #include "../../core/layers/layer_tree.hpp"
+#include "../common/menu_finish.hpp"
 #include "../common/ui_text.hpp"
 #include "../welcome/first_opening.hpp"
 #include <QCoreApplication>
@@ -328,6 +330,12 @@ void MenuBuilder::BuildMenus(StartMain& window) {
     CoopController::Install(window, ui->menuSobre ? ui->menuSobre->menuAction() : nullptr);
     ConnectAboutAndQuickBar(window, ui);
     BindUiShortcuts(window, ui);
+    InstallMenuIcons(*window.menuBar());
+    for (const QAction* top : window.menuBar()->actions()) {
+        if (QMenu* menu = top->menu()) {
+            FinishMenu(*menu);
+        }
+    }
 }
 
 } // namespace Draw

@@ -178,4 +178,6 @@ jobs:
             artifacts/DRAW-Windows-x64.zip/*.zip
             artifacts/DRAW-Windows-x64-Setup.exe/*.exe
           draft: false
-          prerelease: false
+          # Tag de beta sai como pré-lançamento: como estável, ela viraria "Latest", e o aviso de
+          # atualização e o site a ofereceriam a todo mundo.
+          prerelease: ${{ contains(github.ref_name, 'beta') }}

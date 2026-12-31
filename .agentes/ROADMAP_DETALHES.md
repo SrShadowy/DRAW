@@ -1051,6 +1051,15 @@ lugar, saem para o "»" primeiro tema, interface e imersivo, e o desfazer por ú
 aprovado pelo usuário em 2026-12-31. Falta só trocar o padrão: hoje quem não escolheu nada abre nos painéis encaixados
 (`ChosenInterface` vazio), igual a quem os escolheu de propósito. Prova: `InterfaceClassicUi`.
 
+**Padrão de fábrica** (2026-12-31, decisão do usuário): `Welcome::FirstChoices` já marca a Clássico na primeira
+abertura, e pular fica com ela. Quem já usava não muda: sem escolha gravada, continuam os painéis.
+
+**Menus** (2026-12-31): em todo tema menos o Soft Graphite, que fica idêntico (`ThemeFields::HasRoomyMenus`). A folha
+dá o respiro; `common/menu_finish` faz o que ela não alcança (canto transparente e atalho cinza à direita, pintado por
+cima do que o Qt desenhou); `main_window/menu_icons` põe ícone só nos comandos principais. Os ícones são traçados na
+hora (`ThemedStrokeIcon`): com imagem guardada, os menus já abertos somavam 1,3 MB; assim, 0,5 MB. Prova: `MenusUi`.
+Para depois: busca de comandos e recentes com miniatura.
+
 **Boas-vindas** (`Program/src/ui/welcome/`). Abre antes de a janela existir, para ela já nascer no idioma, no
 tema e na interface escolhidos; por isso a chamada fica no `main.cpp`. Aparece quando não há `settings.bin` nem
 `workspaces.bin`; terminar ou pular grava o idioma, e é isso que faz não voltar. Quem abre pela primeira vez

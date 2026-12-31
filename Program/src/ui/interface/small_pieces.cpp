@@ -1,6 +1,7 @@
 #include "small_pieces.hpp"
 
 #include "../canvas/canvas_widget.hpp"
+#include "../common/menu_finish.hpp"
 #include "../common/ui_text.hpp"
 #include "piece_icons.hpp"
 #include <QAction>
@@ -89,6 +90,7 @@ QWidget* MakeMenuButton(QMenuBar& menu_bar, QWidget* parent) {
         menu->clear();
         menu->addActions(bar->actions());
     });
+    FinishMenu(*menu);
     button->setMenu(menu);
     return button;
 }

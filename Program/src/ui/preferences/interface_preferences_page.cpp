@@ -71,7 +71,7 @@ void InterfacePreferencesPage::SetUsesColors(bool on) {
 }
 
 void InterfacePreferencesPage::Fill() {
-    AddChoice(*Zones::FindFactory(QLatin1String(kPanelsLookLike)), UiText::tr("Painéis (atual)"), QString());
+    AddChoice(*Zones::FindFactory(QLatin1String(kPanelsLookLike)), UiText::tr("Painéis"), QString());
     ui_->interfaces->item(0)->setData(kDetailsRole, UiText::tr("O DRAW de sempre: painéis que você solta, empilha e muda de lugar."));
     for (const Zones::InterfaceSpec& factory : Zones::FactoryInterfaces()) {
         AddChoice(factory, Zones::ShownName(factory), Zones::RequestFor(factory));

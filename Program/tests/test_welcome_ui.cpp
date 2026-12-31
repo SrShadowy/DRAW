@@ -146,6 +146,20 @@ void TestChoosing() {
     Check(SameTheme(Theme::Active(), ThemePresets::SoftGraphite()), "desistir devolve o tema");
 }
 
+void TestClassicFirst() {
+    std::cout << "[5] Quem abre pela primeira vez: a pergunta aparece com a Clássico marcada" << std::endl;
+    Theme::SetActive(ThemePresets::DrawDark());
+    WelcomeDialog skipped(Welcome::FirstChoices());
+    Check(skipped.Choices().interface == "classico", "pular fica com a Clássico");
+    WelcomeDialog dialog(Welcome::FirstChoices());
+    dialog.show();
+    Press(dialog, "next");
+    Press(dialog, "next");
+    Shot(dialog, "primeira_vez");
+    Press(dialog, "paineis");
+    Check(dialog.Choices().interface.isEmpty(), "e os painéis de sempre continuam à escolha");
+}
+
 void TestKeepsWhatIsMine() {
     std::cout << "[4] A interface e o tema do usuário não se perdem ao rever" << std::endl;
     ThemeSpec mine = ThemePresets::DrawDark();
@@ -176,6 +190,7 @@ int main(int argc, char** argv) {
     TestWalk(UiLanguage::English, ThemePresets::DrawLight(), "en_claro");
     TestChoosing();
     TestKeepsWhatIsMine();
+    TestClassicFirst();
     if (g_failures > 0) {
         std::cerr << "WelcomeUi: " << g_failures << " falha(s)" << std::endl;
         return 1;

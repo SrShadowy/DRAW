@@ -2,6 +2,12 @@
 
 #include <utility>
 
+#ifdef Q_OS_WIN
+#include <winsock2.h>
+#else
+#include <sys/socket.h>
+#endif
+
 namespace Draw::Coop {
 
 namespace {
@@ -12,6 +18,15 @@ constexpr int kTcpNoDelayEnabled = 1;
 // (este buffer / ida e volta da conexão) — com 60 ms de ida e volta, perto de 1 a 2 MB/s, o que
 // também vale para o documento enviado a quem entra na sala.
 constexpr int kSendBufferBytes = 64 * 1024;
+// O Qt só fecha os dois sentidos juntos.
+void ShutdownSending(qintptr descriptor) {
+#ifdef Q_OS_WIN
+    ::shutdown(static_cast<SOCKET>(descriptor), SD_SEND);
+#else
+    ::shutdown(static_cast<int>(descriptor), SHUT_WR);
+#endif
+}
+
 } // namespace
 
 void ApplyCoopSocketOptions(QAbstractSocket& socket) {
@@ -71,8 +86,31 @@ void TcpTransport::SetReadBufferBytes(qint64 bytes) {
     socket_->setReadBufferSize(bytes);
 }
 
+// Fechar com bytes por ler faz o sistema CORTAR a conexão, e a outra ponta perde o que ainda não tinha lido:
+// a última mensagem ("a sala foi encerrada"). O convidado que pintava naquele instante ficava tentando
+// voltar para uma sala que já não existe. Então só o envio termina aqui: o que chegar é lido e jogado fora
+// até a outra ponta fechar também. Quem não fecha cai pelo prazo da CoopConnection.
 void TcpTransport::Finish() {
-    socket_->disconnectFromHost();   // envia a fila pendente antes de fechar
+    if (finishing_) {
+        return;
+    }
+    if (!IsOpen()) {
+        socket_->disconnectFromHost();
+        return;
+    }
+    finishing_ = true;
+    disconnect(socket_, &QTcpSocket::readyRead, this, nullptr);
+    connect(socket_, &QTcpSocket::readyRead, this, [this]() { socket_->readAll(); });
+    connect(socket_, &QTcpSocket::bytesWritten, this, &TcpTransport::EndSending);
+    socket_->setReadBufferSize(0);   // com teto, a leitura parava cheia
+    socket_->readAll();
+    EndSending();
+}
+
+void TcpTransport::EndSending() {
+    if (socket_->bytesToWrite() == 0) {
+        ShutdownSending(socket_->socketDescriptor());
+    }
 }
 
 void TcpTransport::Abort() {

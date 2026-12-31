@@ -29,7 +29,10 @@ public:
     [[nodiscard]] QString PeerKey() const override;   // o IP
 
 private:
+    void EndSending();   // com a fila já entregue ao sistema: avisa que daqui não sai mais nada
+
     QTcpSocket* socket_;   // filho deste objeto
+    bool finishing_ = false;
     QString host_;
     uint16_t port_ = 0;
 };

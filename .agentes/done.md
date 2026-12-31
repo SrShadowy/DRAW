@@ -1142,6 +1142,12 @@ versão diferente não entra na mesma sala.
   e a recusa se perde.
 - Depois de receber o documento inteiro de novo, o convidado mantém o modo da sala e os donos das camadas até a
   lista nova chegar. Antes, pintar nesse instante era recusado na própria camada (`CoopResumeUi` caía por isso).
+- **Fim da sala com alguém pintando (2026-12-31).** Na conexão direta, fechar com dados do convidado por ler fazia o
+  sistema cortar a conexão; ele perdia o "sala encerrada" e ficava 1 minuto tentando voltar. `TcpTransport::Finish` agora
+  só termina o envio (`shutdown`), e joga fora o que chega até a outra ponta fechar. Pelo servidor de salas já era assim.
+  Achado pela suíte com o PC carregado (3 de 5 processos). Teste `CoopLastWord`.
+- **Gates da 0.3.0 (2026-12-31).** G7 de `ui` foi de 1321 a 1347, e a alta fica declarada: são as coordenadas dos
+  desenhos em SVG dos ícones de menu (`menu_icons.cpp`). As outras pastas não cresceram.
 - Teste `CoopSecure`: valores oficiais do CPace, quadro alterado/repetido/fora de ordem, escuta, impostor.
 
 **Linework com limites (2026-12-25).** Um traço com nós muito longe ou demais travava ou derrubava quem o pintasse,

@@ -16,3 +16,6 @@ include(own_executables.cmake)
 draw_finalize_suite(test_suite_engine "")
 draw_finalize_suite(test_suite_net Qt6::Network draw_net)
 draw_finalize_suite(test_suite_ui Qt6::Widgets draw_ui)
+
+# Compara a maior parada com e sem a fila: outro teste ao lado disputa o processador e inverte a conta.
+set_tests_properties(CoopStrokeQueueUi PROPERTIES RUN_SERIAL TRUE)

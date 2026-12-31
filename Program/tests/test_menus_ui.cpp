@@ -9,6 +9,7 @@
 #include "../src/ui/common/app_language.hpp"
 #include "../src/ui/main_window/startmain.h"
 #include "../src/ui/preferences/preferences_dialog.hpp"
+#include "../src/ui/theme/theme.hpp"
 
 #include <QAction>
 #include <QApplication>
@@ -18,6 +19,7 @@
 #include <QTemporaryDir>
 #include <iostream>
 #include <set>
+#include <vector>
 
 using namespace Draw;
 
@@ -26,6 +28,7 @@ namespace {
 constexpr int kMinMenuItems = 2;
 // Num notebook de 768 px de altura sobram uns 680 para a janela.
 constexpr int kMaxMenuHeight = 300;
+constexpr int kMaxRoomyMenuHeight = 380;   // nos temas DRAW as linhas têm mais respiro
 constexpr int kMaxPreferencesHeight = 500;
 constexpr int kPreferencesTabs = 8;
 
@@ -49,6 +52,51 @@ bool LettersAreUnique(const QList<QAction*>& actions, const QString& where) {
         }
     }
     return unique;
+}
+
+// Nos temas DRAW os comandos principais têm ícone; no Soft Graphite, trocado com a janela aberta, nenhum.
+void TestRoomyMenus() {
+    const bool installed = InstallUiLanguage(UiLanguage::PortugueseBrazil);
+    assert(installed);
+    StartMain window;
+    window.show();
+    const QString shots = qEnvironmentVariable("DRAW_TEST_SHOTS");
+    std::vector<QSize> as_always;   // aberta no Soft Graphite, antes de qualquer troca
+    for (const QAction* top : window.menuBar()->actions()) {
+        as_always.push_back(top->menu()->sizeHint());
+    }
+    const auto check = [&](const ThemeSpec& theme, const char* name, bool roomy) {
+        Theme::SetActive(theme);
+        Theme::ApplyToOpenApplication();
+        const QList<QAction*> bar = window.menuBar()->actions();
+        for (const QAction* top : bar) {
+            QMenu* menu = top->menu();
+            assert(menu->sizeHint().height() <= (roomy ? kMaxRoomyMenuHeight : kMaxMenuHeight));
+            assert(roomy || menu->sizeHint() == as_always[static_cast<size_t>(bar.indexOf(top))]);
+            menu->resize(menu->sizeHint());
+            for (const QAction* action : menu->actions()) {
+                assert(action->isCheckable() ? action->icon().isNull() : true);
+                assert(action->icon().isNull() || roomy);
+            }
+            menu->setActiveAction(menu->actions().front());   // a linha escolhida sai na imagem
+            if (!shots.isEmpty()) {
+                menu->grab().save(QString("%1/menu_%2_%3.png").arg(shots, name).arg(bar.indexOf(top)));
+            }
+            menu->hide();
+        }
+        assert(window.findChild<QAction*>("actionSalvar")->icon().isNull() != roomy);
+        // O canto é transparente só com cantos redondos.
+        QMenu& file = *bar.front()->menu();
+        QImage picture(file.sizeHint(), QImage::Format_ARGB32);
+        picture.fill(Qt::transparent);
+        file.resize(picture.size());
+        file.render(&picture, QPoint(), QRegion(), QWidget::DrawChildren);
+        assert(!roomy || qAlpha(picture.pixel(0, 0)) == 0);
+        assert(file.testAttribute(Qt::WA_TranslucentBackground) == roomy);
+    };
+    check(ThemePresets::DrawDark(), "escuro", true);
+    check(ThemePresets::DrawLight(), "claro", true);
+    check(ThemePresets::SoftGraphite(), "graphite", false);
 }
 
 void CheckMenus(UiLanguage language, const char* suffix) {
@@ -114,6 +162,8 @@ int main(int argc, char** argv) {
     std::cout << "[2] sem menu de um item só nem letra repetida, nas duas línguas\n";
     CheckMenus(UiLanguage::PortugueseBrazil, "pt");
     CheckMenus(UiLanguage::English, "en");
+    std::cout << "[3] ícones, respiro e cantos redondos nos temas DRAW; o Soft Graphite como sempre\n";
+    TestRoomyMenus();
     std::cout << "OK\n";
     return 0;
 }

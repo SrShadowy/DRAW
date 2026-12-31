@@ -10,6 +10,7 @@ target_sources(draw_ui PRIVATE
     main_window/startmain_wiring.cpp
     main_window/startmain.h
     main_window/menu_builder.cpp
+    main_window/menu_icons.cpp
     main_window/recent_files_menu.cpp
     main_window/sheet_guides_menu.cpp
     main_window/canvas_context_menu.cpp
@@ -397,6 +398,8 @@ target_sources(draw_ui PRIVATE
     common/radial_menu.cpp
     common/radial_menu.hpp
     common/segmented_tabs.cpp
+    common/menu_finish.cpp
+    common/stroke_icon.cpp
     common/ui_icons.cpp
     common/session_marker.cpp
     common/session_marker.hpp

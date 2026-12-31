@@ -42,7 +42,7 @@
 - [x] Escolher a interface dentro do programa e lembrar da escolha
 - [x] Painéis móveis: arrastar, juntar em abas, soltar, várias peças numa janelinha, tamanhos lembrados
 - [x] Clássico igual ao de hoje em tudo (testado pelo usuário em 2026-12-31)
-- [ ] Clássico como padrão de fábrica
+- [x] Clássico já marcado para quem abre o DRAW pela primeira vez (quem já usa fica como está)
 - [x] Temas novos (DRAW escuro e DRAW claro) e troca com o programa aberto, em todos os painéis
 - [x] Tema próprio de cada interface (Preferências → Interface, "Usar também as cores da interface"; desligado de fábrica)
 - [x] Tela de boas-vindas na primeira vez: idioma, claro/escuro, interface, Sumi
@@ -55,7 +55,7 @@
 - [x] Trocar a ordem das abas puxando (caixas, janela separada e Cor) e devolver Navegador e Recentes para dentro da Cor
 - [x] Favoritos embaixo das ferramentas nas zonas (com as teclas deles) e a ponta do pincel nos tamanhos prontos
 - [x] Retoques: + ao lado das abas, botão claro/escuro, frase do estabilizador, Pressão/Simetria/Guia na barra, Ctrl+Alt+Home volta à Clássico
-- [ ] Menu com aparência mais comercial
+- [x] Menu com aparência mais comercial nos temas DRAW (o Soft Graphite fica como sempre foi)
 - [x] Criador de interface dentro do DRAW (`DRAW --criador`, aberto pelas Preferências ou pelo botão Interface)
 
 ## 3. Draw Coop

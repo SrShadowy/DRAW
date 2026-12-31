@@ -24,6 +24,8 @@ namespace Draw::Welcome {
 
 namespace {
 
+constexpr char kFirstInterface[] = "classico";
+
 // Rodar sem tela é teste ou automação: não há quem responda.
 bool SomeoneIsWatching() {
     const QString platform = QGuiApplication::platformName();
@@ -63,6 +65,11 @@ bool IsFirstOpening(const QString& data_folder) {
     return !folder.exists(QLatin1String(kUserSettingsFileName)) && !folder.exists(QLatin1String(kWorkspaceStoreFileName));
 }
 
+WelcomeChoices FirstChoices() {
+    const QString chosen = Zones::ChosenInterface();
+    return {UiLanguage::Unset, chosen.isEmpty() ? QString::fromLatin1(kFirstInterface) : chosen};
+}
+
 void RunOnFirstOpening() {
     if (!SomeoneIsWatching() || !IsFirstOpening(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))) {
         return;
@@ -71,7 +78,7 @@ void RunOnFirstOpening() {
     const bool quits = QGuiApplication::quitOnLastWindowClosed();
     QGuiApplication::setQuitOnLastWindowClosed(false);
     {
-        WelcomeDialog dialog({UiLanguage::Unset, Zones::ChosenInterface()});
+        WelcomeDialog dialog(FirstChoices());
         if (SameTheme(Theme::Active(), ThemePresets::SoftGraphite())) {   // quem já tem um tema seu fica com ele
             dialog.PreviewTheme(LikeTheSystem());
         }

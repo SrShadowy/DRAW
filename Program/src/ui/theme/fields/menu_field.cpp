@@ -1,7 +1,37 @@
 #include "menu_field.hpp"
 #include "../live_theme.hpp"
+#include "../theme_storage.hpp"
 
 namespace Draw::ThemeFields {
+
+namespace {
+
+// Somado às medidas do tema, que o editor continua podendo mudar.
+constexpr int kRoomyPopupPadPx = 2;
+constexpr int kRoomyItemPadPx = 1;
+constexpr int kIconGapPx = 8;
+constexpr int kItemLinePx = 18;   // com ou sem ícone, a mesma altura
+
+QString RoomyMenuRules(const ThemeSpec& spec) {
+    const auto& m = spec.metrics.menu;
+    return QString(
+        "QMenu { padding: %1px; }\n"
+        "QMenu::item { padding-top: %2px; padding-bottom: %3px; min-height: %6px; }\n"
+        "QMenu::item:disabled { background: transparent; color: %4; }\n"
+        "QMenu::icon { padding-left: %5px; }\n"
+    ).arg(QString::number(m.popup_pad_px + kRoomyPopupPadPx),
+          QString::number(m.popup_item_pad_top_px + kRoomyItemPadPx),
+          QString::number(m.popup_item_pad_bottom_px + kRoomyItemPadPx),
+          spec.colors.text.disabled,
+          QString::number(kIconGapPx),
+          QString::number(kItemLinePx));
+}
+
+} // namespace
+
+bool HasRoomyMenus(const ThemeSpec& spec) {
+    return !SameTheme(spec, ThemePresets::SoftGraphite());
+}
 
 QString BuildMenuStyle(const ThemeSpec& spec) {
     const auto& c = spec.colors;
@@ -81,7 +111,8 @@ QString BuildMenuStyle(const ThemeSpec& spec) {
           QString::number(m.separator_margin_v_px),
           QString::number(m.separator_margin_h_px));
 
-    return menu_bar_rule + menu_bar_selected + menu_popup + menu_items + separator_rule;
+    return menu_bar_rule + menu_bar_selected + menu_popup + menu_items + separator_rule +
+           (HasRoomyMenus(spec) ? RoomyMenuRules(spec) : QString());
 }
 
 QString BuildContextMenuStyle(const ThemeSpec& spec) {

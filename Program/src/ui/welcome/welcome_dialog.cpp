@@ -157,10 +157,10 @@ void WelcomeDialog::FillThemeCards() {
 void WelcomeDialog::FillInterfaceCards() {
     const QString classic = QLatin1String(kClassicKey);
     const auto picture = [](const QString& key) { return InterfacePicture(key, Theme::Active(), kInterfaceCard); };
-    interfaces_->SetCard(QLatin1String(kPanelsKey), UiText::tr("Painéis"), picture(classic));
     for (const Zones::InterfaceSpec& factory : Zones::FactoryInterfaces()) {
         interfaces_->SetCard(factory.factory_key, Zones::ShownName(factory), picture(factory.factory_key));
     }
+    interfaces_->SetCard(QLatin1String(kPanelsKey), UiText::tr("Painéis"), picture(classic));
     interfaces_->SetCard(QLatin1String(kMineKey), UiText::tr("Montar a minha"), picture(classic));
     ShowInterfaceDetails();
 }

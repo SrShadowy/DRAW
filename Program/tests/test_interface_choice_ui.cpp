@@ -175,7 +175,7 @@ void TestSwitchWithWindowOpen() {
             CheckDraws(window, name);
             Shot(window, key);
         }
-        Pick(window, QStringLiteral("Painéis (atual)"), true);
+        Pick(window, QStringLiteral("Painéis"), true);
         Check(ChosenInterface().isEmpty() && !InstalledShell(window), "painéis: voltam na hora");
         Check(!window.findChild<QDockWidget*>("DockScratchpad")->isVisible(), "o painel fechado volta fechado");
         Check(window.findChild<QDockWidget*>("DockLayer")->width() == layer_width, "e a largura é a de antes");
