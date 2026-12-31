@@ -48,6 +48,7 @@ struct ZoneSpec {
 struct ThemeChoice {
     QString preset = QStringLiteral("grafite");
     QString accent;             // "#RRGGBB"; vazio = o do tema
+    QString background;         // "#RRGGBB" de onde saem os fundos; vazio = o do tema
     int radius_percent = 100;
     int font_percent = 100;
     QByteArray custom;          // .theme completo, quando alguém mexe em "Todas as cores"

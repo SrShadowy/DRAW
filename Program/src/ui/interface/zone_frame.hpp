@@ -54,12 +54,14 @@ signals:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void changeEvent(QEvent* event) override;
 
 private:
     [[nodiscard]] bool ShowsAsButton(const PieceInfo& info) const;
     [[nodiscard]] bool HasElasticPiece() const;
     void AddPiece(const QString& id);
     [[nodiscard]] QWidget* WrapPanel(const PieceInfo& info, QWidget* content);
+    void ApplyPieceStyle();
     void FitBar();
     void FitColumn();
     [[nodiscard]] int ColumnHeight() const;

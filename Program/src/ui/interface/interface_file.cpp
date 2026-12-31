@@ -88,6 +88,7 @@ QByteArray ToJson(const InterfaceSpec& spec) {
     const QJsonObject theme{
         {"base", spec.theme.preset},
         {"destaque", spec.theme.accent},
+        {"fundo", spec.theme.background},
         {"cantos", spec.theme.radius_percent},
         {"letra", spec.theme.font_percent},
         {"completo", QString::fromUtf8(spec.theme.custom)},
@@ -137,6 +138,7 @@ std::optional<InterfaceSpec> FromJson(const QByteArray& bytes, QString* error) {
     const QJsonObject theme = root["tema"].toObject();
     spec.theme.preset = theme["base"].toString(QStringLiteral("grafite"));
     spec.theme.accent = theme["destaque"].toString();
+    spec.theme.background = theme["fundo"].toString();
     spec.theme.radius_percent = qBound(kMinPercent, theme["cantos"].toInt(100), kMaxPercent);
     spec.theme.font_percent = qBound(kMinFontPercent, theme["letra"].toInt(100), kMaxFontPercent);
     spec.theme.custom = theme["completo"].toString().toUtf8();

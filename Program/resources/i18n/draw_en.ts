@@ -4109,8 +4109,8 @@ Do you want to recover them now?</translation>
         <translation>Zoom out</translation>
     </message>
     <message>
-        <source>Ajustar à tela</source>
-        <translation>Fit to screen</translation>
+        <source>Zoom em 100%</source>
+        <translation>Zoom to 100%</translation>
     </message>
     <message>
         <source>Aproximar</source>
@@ -7856,10 +7856,6 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Interface</source>
         <translation>Interface</translation>
-    </message>
-    <message>
-        <source>Imersivo</source>
-        <translation>Immersive</translation>
     </message>
     <message>
         <source>Recolher tudo para as bordas (Tab)</source>

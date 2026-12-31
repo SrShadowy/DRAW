@@ -3,6 +3,7 @@
 #include "../common/ui_text.hpp"
 #include "../main_window/startmain.h"
 #include "interface_spec.hpp"
+#include "piece_icons.hpp"
 #include "small_pieces.hpp"
 #include <QDockWidget>
 #include <QEvent>
@@ -158,13 +159,12 @@ QWidget* PieceBank::MakeOwnPiece(const QString& id) {
         return new ToolGrid(panel, parking_);
     }
     if (id == "interface") {
-        QToolButton* button = MakeBarButton(UiText::tr("Interface"), UiText::tr("Trocar de interface"), parking_);
+        QToolButton* button = new PieceButton(id, UiText::tr("Interface"), UiText::tr("Trocar de interface"), parking_);
         connect(button, &QToolButton::clicked, this, [this, button]() { emit interfacePickRequested(button); });
         return button;
     }
     if (id == "imers") {
-        QToolButton* button = MakeBarButton(UiText::tr("Imersivo"), UiText::tr("Recolher tudo para as bordas (Tab)"),
-                                            parking_);
+        QToolButton* button = new PieceButton(id, QString(), UiText::tr("Recolher tudo para as bordas (Tab)"), parking_);
         connect(button, &QToolButton::clicked, this, &PieceBank::immersiveRequested);
         return button;
     }

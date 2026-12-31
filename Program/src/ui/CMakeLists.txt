@@ -50,6 +50,7 @@ target_sources(draw_ui PRIVATE
 target_sources(draw_ui PRIVATE
     interface/interface_spec.cpp
     interface/interface_file.cpp
+    interface/piece_icons.cpp
     interface/small_pieces.cpp
     interface/piece_bank.cpp
     interface/zone_frame.cpp

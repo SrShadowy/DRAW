@@ -3,11 +3,14 @@
 #include "../common/ui_text.hpp"
 #include "../theme/theme.hpp"
 #include "piece_bank.hpp"
+#include "piece_icons.hpp"
 #include "small_pieces.hpp"
+#include <QEvent>
 #include <QLabel>
 #include <QPainter>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QTabBar>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -25,7 +28,9 @@ constexpr int kMoreButtonWidthPx = 40;
 constexpr int kMinSpacerPx = 12;
 // Painel sem altura mínima própria (lista) ainda precisa mostrar alguma coisa.
 constexpr int kMinPanelHeightPx = 110;
-constexpr int kMinBarTabsPx = 160;
+constexpr int kMinBarTabsPx = 240;
+constexpr int kTabsStretch = 3;   // as abas ganham mais do que o espaço vazio ao lado
+constexpr int kButtonRadiusExtraPx = 2;
 
 // Peças que nunca vão para o "»": sem elas não há como chegar ao resto do programa.
 bool AlwaysShown(const QString& id) {
@@ -45,6 +50,29 @@ int BarWidthOf(const QString& id, const QWidget& widget) {
         return std::max(kMinBarTabsPx, widget.minimumWidth());   // encolhem e rolam sozinhas
     }
     return std::max(widget.sizeHint().width(), widget.minimumWidth());
+}
+
+// O tema da janela continua mandando nas cores; aqui só muda a FORMA das peças soltas numa zona: sem
+// moldura em volta de cada uma e com o destaque suave no que está ligado.
+QString PieceStyle() {
+    const ThemeSpec& theme = Theme::Active();
+    const auto& c = theme.colors;
+    return QStringLiteral(
+        "#zoneContent { background: transparent; }"
+        "QMenuBar, QStatusBar { background: transparent; border: none; }"
+        "QToolButton[zoneButton=\"true\"] { background: transparent; color: %1; border: none; border-radius: %2px;"
+        " padding: 5px 8px; }"
+        "QToolButton[zoneButton=\"true\"]:hover { background: %3; }"
+        "QToolButton[zoneButton=\"true\"]:checked, QToolButton[zoneButton=\"true\"]:pressed"
+        " { background: %4; color: %5; }"
+        "QToolButton[zoneButton=\"true\"]::menu-indicator { image: none; }"
+        "#zoneToolGrid QToolButton { padding: 2px; }"
+        "#DocTabBar::tab { background: transparent; color: %6; border: none; border-radius: %2px;"
+        " margin: 5px 2px; padding: 5px 10px; }"
+        "#DocTabBar::tab:selected { background: %7; color: %1; border: none; }")
+        .arg(c.text.primary, QString::number(theme.metrics.shape.radius_lg_px + kButtonRadiusExtraPx),
+             c.surface.control_hover, c.brand.primary_soft_bg, c.brand.primary_soft_text, c.text.secondary,
+             c.surface.control);
 }
 
 } // namespace
@@ -71,8 +99,7 @@ ZoneFrame::ZoneFrame(ZoneId id, PieceBank& bank, QWidget* parent) : QFrame(paren
         outer->addWidget(scroll_);
     }
     content_->setObjectName(QStringLiteral("zoneContent"));
-    // Quem pinta o fundo é a moldura (paintEvent), senão os cantos redondos saem quadrados.
-    content_->setStyleSheet(QStringLiteral("#zoneContent { background: transparent; }"));
+    ApplyPieceStyle();   // quem pinta o fundo é a moldura (paintEvent), senão os cantos saem quadrados
     layout_->setContentsMargins(kColumnMarginPx, kColumnMarginPx, kColumnMarginPx, kColumnMarginPx);
     layout_->setSpacing(kGapPx);
     more_ = MakeBarButton(QStringLiteral("»"), QString(), this);
@@ -139,7 +166,10 @@ void ZoneFrame::AddPiece(const QString& id) {
         return;
     }
     if (ShowsAsButton(*info)) {
-        QToolButton* button = MakeBarButton(UiText::tr(info->name), UiText::tr(info->hint), content_);
+        auto* button = new PieceButton(id, UiText::tr(info->name), UiText::tr(info->hint), content_);
+        if (!IsHorizontal(id_)) {
+            button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        }
         button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
         connect(button, &QToolButton::clicked, this, [this, id, button]() { emit panelRequested(id, button); });
         layout_->addWidget(button);
@@ -155,10 +185,14 @@ void ZoneFrame::AddPiece(const QString& id) {
         grid->SetSingleRow(IsHorizontal(id_));
         grid->SetNames(tool_names_ && !IsHorizontal(id_));
     }
+    if (auto* tabs = qobject_cast<QTabBar*>(widget)) {
+        tabs->setExpanding(false);   // cada aba do tamanho do nome, não da barra
+        tabs->setDrawBase(false);
+    }
     const bool panel = info->shape == PieceShape::Panel;
     QWidget* placed = panel ? WrapPanel(*info, widget) : widget;
     const bool centered = IsHorizontal(id_) && (id == "menu" || id == "menub");
-    layout_->addWidget(placed, IsElastic(id) ? 1 : 0, centered ? Qt::AlignVCenter : Qt::Alignment());
+    layout_->addWidget(placed, id == "abas" ? kTabsStretch : IsElastic(id) ? 1 : 0, centered ? Qt::AlignVCenter : Qt::Alignment());
     placed->show();
     widget->show();
     shown_.push_back({id, placed, false, true});
@@ -324,13 +358,35 @@ void ZoneFrame::paintEvent(QPaintEvent* event) {
     const ThemePalette& colors = Theme::Active().colors;
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, overlay_);
-    painter.setBrush(QColor(colors.surface.panel));
+    // A mesma cor do fundo das peças: com outra, cada uma aparece como um remendo.
+    painter.setBrush(QColor(colors.surface.window));
     painter.setPen(overlay_ ? QPen(QColor(colors.border.standard)) : QPen(Qt::NoPen));
     const QRectF area = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
     if (overlay_) {
         painter.drawRoundedRect(area, kOverlayRadiusPx, kOverlayRadiusPx);
     } else {
         painter.fillRect(rect(), painter.brush());
+        // Uma linha só, do lado do desenho.
+        const QRect line = id_ == ZoneId::Bottom ? QRect(0, 0, width(), 1)
+                           : IsHorizontal(id_)   ? QRect(0, height() - 1, width(), 1)
+                           : IsLeftSide(id_)     ? QRect(width() - 1, 0, 1, height())
+                                                 : QRect(0, 0, 1, height());
+        painter.fillRect(line, QColor(colors.border.subtle));
+    }
+}
+
+void ZoneFrame::ApplyPieceStyle() {
+    const QString style = PieceStyle();
+    if (content_->styleSheet() != style) {
+        content_->setStyleSheet(style);
+    }
+}
+
+void ZoneFrame::changeEvent(QEvent* event) {
+    QFrame::changeEvent(event);
+    if (event->type() == QEvent::StyleChange && content_) {
+        ApplyPieceStyle();
+        update();
     }
 }
 

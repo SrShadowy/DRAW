@@ -2,13 +2,11 @@
 
 #include "../brush/brush_icon_factory.hpp"
 #include "../canvas/canvas_widget.hpp"
-#include "../common/ui_icons.hpp"
 #include "../common/ui_text.hpp"
-#include "../theme/theme.hpp"
 #include "../tool_panels/tool_panel_widget.hpp"
 #include "../tool_panels/tool_strip_order.hpp"
 #include "../tool_panels/tool_strip_widget.hpp"
-#include <QEvent>
+#include "piece_icons.hpp"
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -26,7 +24,6 @@ namespace Draw::Zones {
 
 namespace {
 
-constexpr int kBarIconPx = 16;
 constexpr int kToolIconPx = 22;
 constexpr int kIconCellPx = 38;
 constexpr int kNamedCellWidthPx = 66;
@@ -42,47 +39,17 @@ QHBoxLayout* BarLayout(QWidget* host) {
     return layout;
 }
 
-QToolButton* AddIconButton(QHBoxLayout* layout, const QIcon& icon, const QString& hint) {
-    QToolButton* button = MakeBarButton(QString(), hint, layout->parentWidget());
-    button->setIcon(icon);
-    button->setIconSize(QSize(kBarIconPx, kBarIconPx));
+QToolButton* AddIconButton(QHBoxLayout* layout, const QString& icon, const QString& hint) {
+    auto* button = new PieceButton(icon, QString(), hint, layout->parentWidget());
     layout->addWidget(button);
     return button;
 }
-
-// As setas são desenhadas na cor do texto: trocou o tema, desenha de novo.
-class UndoRedoPiece : public QWidget {
-public:
-    explicit UndoRedoPiece(QWidget* parent) : QWidget(parent) {
-        QHBoxLayout* layout = BarLayout(this);
-        undo = AddIconButton(layout, QIcon(), UiText::tr("Desfazer"));
-        redo = AddIconButton(layout, QIcon(), UiText::tr("Refazer"));
-        Paint();
-    }
-
-    QToolButton* undo = nullptr;
-    QToolButton* redo = nullptr;
-
-protected:
-    void changeEvent(QEvent* event) override {
-        QWidget::changeEvent(event);
-        if (event->type() == QEvent::StyleChange) {
-            Paint();
-        }
-    }
-
-private:
-    void Paint() {
-        const QColor ink(Theme::Active().colors.text.primary);
-        undo->setIcon(UiIcons::QuarterTurn(false, ink, kBarIconPx));
-        redo->setIcon(UiIcons::QuarterTurn(true, ink, kBarIconPx));
-    }
-};
 
 } // namespace
 
 QToolButton* MakeBarButton(const QString& text, const QString& hint, QWidget* parent) {
     auto* button = new QToolButton(parent);
+    button->setProperty("zoneButton", true);
     button->setText(text);
     button->setToolTip(hint);
     button->setAccessibleName(text.isEmpty() ? hint : text);
@@ -107,9 +74,12 @@ QWidget* MakeMenuButton(QMenuBar& menu_bar, QWidget* parent) {
 }
 
 QWidget* MakeUndoRedo(CanvasWidget& canvas, QWidget* parent) {
-    auto* host = new UndoRedoPiece(parent);
-    QObject::connect(host->undo, &QToolButton::clicked, &canvas, &CanvasWidget::Undo);
-    QObject::connect(host->redo, &QToolButton::clicked, &canvas, &CanvasWidget::Redo);
+    auto* host = new QWidget(parent);
+    QHBoxLayout* layout = BarLayout(host);
+    QObject::connect(AddIconButton(layout, QStringLiteral("desf"), UiText::tr("Desfazer")), &QToolButton::clicked,
+                     &canvas, &CanvasWidget::Undo);
+    QObject::connect(AddIconButton(layout, QStringLiteral("refazer"), UiText::tr("Refazer")), &QToolButton::clicked,
+                     &canvas, &CanvasWidget::Redo);
     return host;
 }
 
@@ -123,14 +93,18 @@ QWidget* MakeViewControls(CanvasWidget& canvas, QWidget* parent) {
         return button;
     };
     add(QStringLiteral("−"), UiText::tr("Afastar"), &CanvasWidget::ZoomOut);
-    QToolButton* zoom = add(QString(), UiText::tr("Ajustar à tela"), &CanvasWidget::ZoomReset);
+    QToolButton* zoom = add(QString(), UiText::tr("Zoom em 100%"), &CanvasWidget::ZoomReset);
     zoom->setMinimumWidth(kZoomLabelWidthPx);
     add(QStringLiteral("+"), UiText::tr("Aproximar"), &CanvasWidget::ZoomIn);
-    add(QStringLiteral("↺"), UiText::tr("Girar para a esquerda"), &CanvasWidget::RotateCCW);
+    QObject::connect(AddIconButton(layout, QStringLiteral("girar-esq"), UiText::tr("Girar para a esquerda")),
+                     &QToolButton::clicked, &canvas, &CanvasWidget::RotateCCW);
     QToolButton* angle = add(QString(), UiText::tr("Tirar o giro"), &CanvasWidget::RotateReset);
     angle->setMinimumWidth(kZoomLabelWidthPx);
-    add(QStringLiteral("↻"), UiText::tr("Girar para a direita"), &CanvasWidget::RotateCW);
-    QToolButton* flip = add(UiText::tr("Espelho"), UiText::tr("Espelhar a vista"), &CanvasWidget::ToggleFlip);
+    QObject::connect(AddIconButton(layout, QStringLiteral("girar-dir"), UiText::tr("Girar para a direita")),
+                     &QToolButton::clicked, &canvas, &CanvasWidget::RotateCW);
+    auto* flip = new PieceButton(QStringLiteral("virar"), UiText::tr("Espelho"), UiText::tr("Espelhar a vista"), host);
+    layout->addWidget(flip);
+    QObject::connect(flip, &QToolButton::clicked, &canvas, &CanvasWidget::ToggleFlip);
     flip->setCheckable(true);
     const auto show = [zoom, angle, flip](float zoom_value, float degrees, bool flipped) {
         zoom->setText(QStringLiteral("%1%").arg(std::lround(zoom_value * kPercent)));
