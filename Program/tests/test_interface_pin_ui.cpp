@@ -1,0 +1,188 @@
+// F67 — o alfinete: prender uma gaveta ou uma barra da borda, soltar, e o que fica guardado.
+#include "../src/ui/common/app_appearance.hpp"
+#include "../src/ui/interface/interface_file.hpp"
+#include "../src/ui/interface/interface_startup.hpp"
+#include "../src/ui/interface/live_shell.hpp"
+#include "../src/ui/main_window/startmain.h"
+#include "../src/ui/theme/theme.hpp"
+#include "../src/ui/theme/theme_spec.hpp"
+#include "event_wait.hpp"
+#include <QApplication>
+#include <QDir>
+#include <QTemporaryDir>
+#include <QToolButton>
+#include <functional>
+#include <iostream>
+
+using namespace Draw;
+using namespace Draw::Zones;
+
+namespace {
+
+constexpr int kWaitMs = 5000;
+constexpr int kAwayMs = 1500;   // mais que o tempo que uma gaveta solta leva para se recolher
+int failures = 0;
+
+void Check(bool ok, const QString& what) {
+    std::cout << (ok ? "  ok: " : "  FALHOU: ") << what.toStdString() << std::endl;
+    failures += ok ? 0 : 1;
+}
+
+bool WaitUntil(const std::function<bool()>& condition, int ms = kWaitMs) {
+    return DrawTest::WaitFor(condition, ms);
+}
+
+void Shot(QWidget& window, const QString& name) {
+    const QString folder = qEnvironmentVariable("DRAW_TEST_SHOTS");
+    if (!folder.isEmpty()) {
+        window.grab().save(QDir(folder).filePath("alfinete_" + name + ".png"));
+    }
+}
+
+QToolButton* PinOf(const LiveShell& shell, ZoneId id) {
+    for (const char* name : {"panelPin", "zonePin"}) {
+        for (QToolButton* pin : shell.Frame(id).findChildren<QToolButton*>(name)) {
+            // À vista na zona: a caixa da interface anterior já saiu, mas o Qt a apaga depois.
+            if (pin->isVisibleTo(&shell.Frame(id))) {
+                return pin;
+            }
+        }
+    }
+    return nullptr;
+}
+
+void Open(LiveShell& shell, ZoneId id) {
+    const QRect zone = shell.ZoneRect(id);
+    const QRect center = shell.CenterRect();
+    const QPoint edge = IsHorizontal(id) ? QPoint(zone.center().x(), center.top() + 2)
+                        : IsLeftSide(id) ? QPoint(center.left() + 2, center.center().y())
+                                         : QPoint(center.right() - 2, center.center().y());
+    shell.PointerAt(edge, false);
+    WaitUntil([&]() { return shell.Frame(id).geometry() == zone; });
+}
+
+// Prende, afasta a caneta, confere que ficou; solta, e confere que some.
+void PinAndRelease(LiveShell& shell, ZoneId id, const QString& where) {
+    const QPoint far_away = shell.CenterRect().center();
+    Open(shell, id);
+    QToolButton* pin = PinOf(shell, id);
+    const auto area = [&]() { return pin ? QRect(pin->mapTo(&shell.Frame(id), QPoint(0, 0)), pin->size()) : QRect(); };
+    Check(pin && !pin->isChecked(), where + ": o alfinete aparece solto");
+    Check(WaitUntil([&]() { return shell.Frame(id).rect().contains(area()); }), where + ": e inteiro na zona");
+    Shot(shell, where);
+    if (!pin) {
+        return;
+    }
+    pin->click();
+    shell.PointerAt(far_away, false);
+    Check(!WaitUntil([&]() { return !shell.Frame(id).isVisible(); }, kAwayMs), where + ": presa, fica com a caneta longe");
+    Check(pin->isChecked() && shell.rect().contains(shell.Frame(id).geometry()), where + ": e inteira na janela");
+    pin->click();
+    Check(shell.Frame(id).isVisible() && !pin->isChecked(), where + ": soltar não some debaixo da mão");
+    shell.PointerAt(shell.CenterRect().center(), false);
+    Check(WaitUntil([&]() { return !shell.Frame(id).isVisible(); }), where + ": solta, volta a sumir");
+}
+
+void TestDrawers(StartMain& window, LiveShell& shell) {
+    std::cout << "[1] Gavetas do Estúdio" << std::endl;
+    PinAndRelease(shell, ZoneId::Left2, "esquerda");
+    PinAndRelease(shell, ZoneId::Right1, "direita");
+    const int whole = shell.CenterRect().width();
+    Open(shell, ZoneId::Right1);
+    PinOf(shell, ZoneId::Right1)->click();
+    Check(shell.CenterRect().width() == whole - shell.ZoneRect(ZoneId::Right1).width(), "presa, o desenho fica ao lado");
+    const auto copy = FromJson(ToJson(shell.Spec()));
+    Check(copy && copy->At(ZoneId::Right1).pinned && copy->At(ZoneId::Right1).mode == ZoneMode::Drawer,
+          "o arquivo guarda que está presa e que é gaveta");
+    for (const ThemeSpec& theme : {ThemePresets::DrawDark(), ThemePresets::DrawLight()}) {
+        Theme::SetActive(theme);
+        Theme::ApplyToOpenApplication();
+        QApplication::processEvents();
+        Shot(window, "estudio_" + QString(theme.colors.surface.window).remove('#'));
+    }
+}
+
+void TestFixedColumn(LiveShell& shell) {
+    std::cout << "[2] Coluna que nasceu fixa" << std::endl;
+    shell.SetSpec(*FindFactory("classico"));
+    QApplication::processEvents();
+    QToolButton* pin = PinOf(shell, ZoneId::Right1);
+    Check(pin && pin->isChecked(), "já aparece presa");
+    Check(!PinOf(shell, ZoneId::Top1) && !PinOf(shell, ZoneId::Left1), "menu e ferramentas fixas não têm alfinete");
+    if (!pin) {
+        return;
+    }
+    pin->click();
+    shell.PointerAt(shell.CenterRect().center(), false);
+    Check(WaitUntil([&]() { return !shell.Frame(ZoneId::Right1).isVisible(); }), "solta, vira gaveta e some");
+}
+
+void TestEdges(StartMain& window, LiveShell& shell) {
+    std::cout << "[3] Bordas do Imersivo" << std::endl;
+    shell.SetSpec(*FindFactory("imersivo"));
+    QApplication::processEvents();
+    PinAndRelease(shell, ZoneId::Top1, "barra de cima");
+    PinAndRelease(shell, ZoneId::Left1, "ferramentas");
+    PinAndRelease(shell, ZoneId::Right1, "painéis");
+    for (const ZoneId id : {ZoneId::Top1, ZoneId::Left1}) {
+        Open(shell, id);
+        PinOf(shell, id)->click();
+    }
+    QApplication::processEvents();
+    Shot(window, "imersivo");
+}
+
+void TestTab(LiveShell& shell) {
+    std::cout << "[4] Tab no Estúdio: cada situação tem o seu alfinete" << std::endl;
+    shell.SetSpec(*FindFactory("estudio"));
+    shell.ToggleImmersive();
+    QApplication::processEvents();
+    PinAndRelease(shell, ZoneId::Top1, "barra de cima");
+    Open(shell, ZoneId::Top1);
+    PinOf(shell, ZoneId::Top1)->click();
+    shell.ToggleImmersive();
+    Check(!PinOf(shell, ZoneId::Top1) && shell.Spec().At(ZoneId::Top1).mode == ZoneMode::Fixed, "fora do Tab a barra é a de sempre");
+    shell.ToggleImmersive();
+    Check(shell.Frame(ZoneId::Top1).isVisible() && !shell.Frame(ZoneId::Left1).isVisible(), "no próximo Tab ela continua presa");
+    shell.ToggleImmersive();
+}
+
+void TestStabilizerInAll() {
+    std::cout << "[5] Estabilizador nas barras, também em cópia antiga" << std::endl;
+    for (const auto& [key, zone] : {std::pair("estudio", ZoneId::Top1), {"essencial", ZoneId::Top2}, {"imersivo", ZoneId::Top1}}) {
+        Check(FindFactory(key)->At(zone).pieces.contains("suav"), QString("%1 tem").arg(key));
+    }
+    InterfaceSpec old = *FindFactory("essencial");
+    old.At(ZoneId::Top2).pieces = QStringList{"desf", "tam", "opa"};
+    const QByteArray now = ToJson(old);
+    Check(FromJson(now)->At(ZoneId::Top2).pieces.size() == 3, "quem o tirou não o ganha de volta");
+    const QByteArray before = QByteArray(now).replace("\"revisao\": 2", "\"revisao\": 1");
+    Check(before != now && FromJson(before)->At(ZoneId::Top2).pieces.contains("suav"), "cópia de antes ganha");
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    QTemporaryDir temp_home;
+    for (const char* variable : {"HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA"}) {
+        qputenv(variable, temp_home.path().toUtf8());
+    }
+    qputenv("DRAW_ROOM_SERVER", "http://127.0.0.1:9");   // o teste nunca fala com o servidor de verdade
+    QApplication app(argc, argv);
+    InstallAppAppearance();
+    TestStabilizerInAll();
+    StartMain window;
+    LiveShell* shell = InstallInterface(window, "estudio");
+    window.resize(1600, 900);
+    window.show();
+    QApplication::processEvents();
+    if (shell) {
+        TestDrawers(window, *shell);
+        TestFixedColumn(*shell);
+        TestEdges(window, *shell);
+        TestTab(*shell);
+    }
+    Check(shell != nullptr, "a interface foi montada");
+    std::cout << (failures ? "falhas: " + std::to_string(failures) : std::string("todos os testes passaram")) << std::endl;
+    return failures ? 1 : 0;
+}

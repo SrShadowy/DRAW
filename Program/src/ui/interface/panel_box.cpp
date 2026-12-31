@@ -4,6 +4,7 @@
 #include "../common/ui_text.hpp"
 #include "../theme/theme.hpp"
 #include "interface_spec.hpp"
+#include "piece_icons.hpp"
 #include "small_pieces.hpp"
 #include <QEvent>
 #include <QHBoxLayout>
@@ -17,6 +18,7 @@ namespace {
 
 constexpr int kNameGapPx = 2;
 constexpr int kDetachIconPx = 12;
+constexpr int kPinIconPx = 16;
 constexpr int kMinTabPx = 36;   // coluna estreita com várias abas: o nome corta, a coluna não alarga
 // Fica no painel: ele passa de caixa em caixa, e a aba que estava aberta continua aberta.
 constexpr char kActiveProperty[] = "zoneTabActive";
@@ -53,6 +55,12 @@ PanelBox::PanelBox(QWidget* parent) : QWidget(parent) {
     detach_->setIcon(UiIcons::Detach(kDetachIconPx));
     connect(detach_, &QToolButton::clicked, this, [this]() { emit floatRequested(Current()); });
     row->addWidget(detach_);
+    pin_ = MakeBarButton(QString(), QString(), header_);
+    pin_->setObjectName(QStringLiteral("panelPin"));
+    pin_->setCheckable(true);
+    pin_->hide();
+    connect(pin_, &QToolButton::clicked, this, &PanelBox::pinToggled);
+    row->addWidget(pin_);
     column->addWidget(header_);
     pages_ = new QStackedWidget(this);
     column->addWidget(pages_, 1);
@@ -95,6 +103,20 @@ void PanelBox::Select(int index) {
     }
 }
 
+void PanelBox::SetPin(PinState state, const QString& hint) {
+    pin_->setVisible(state != PinState::None);
+    pin_->setChecked(state == PinState::Held);
+    pin_->setToolTip(hint);
+    pin_->setAccessibleName(hint);
+    PaintPin();
+}
+
+void PanelBox::PaintPin() {
+    const auto& c = Theme::Active().colors;
+    const QColor ink(pin_->isChecked() ? c.brand.primary_soft_text : c.text.primary);
+    pin_->setIcon(PieceIcon(QStringLiteral("alfinete"), ink, kPinIconPx));
+}
+
 QStringList PanelBox::Panels() const {
     QStringList ids;
     for (const Tab& tab : tabs_) {
@@ -115,6 +137,7 @@ void PanelBox::ApplyStyle() {
     if (header_->styleSheet() != style) {
         header_->setStyleSheet(style);
         detach_->setIcon(UiIcons::Detach(kDetachIconPx));
+        PaintPin();
     }
 }
 

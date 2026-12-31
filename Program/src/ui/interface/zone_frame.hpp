@@ -4,6 +4,7 @@
 // últimas peças vão para o botão "»"; na coluna, as ferramentas perdem o nome e o resto rola.
 
 #include "interface_spec.hpp"
+#include "panel_box.hpp"
 #include "panel_stack.hpp"
 #include <QFrame>
 #include <QPointer>
@@ -42,6 +43,8 @@ public:
     [[nodiscard]] int LooseHeight(int room) const;
     // Devolve as peças ao banco.
     void Clear();
+    void SetPin(PinState state);
+    [[nodiscard]] PinState Pin() const noexcept { return pin_state_; }
     // Solta (cantos redondos e sombra leve) ou encostada.
     void SetOverlay(bool overlay);
     // Altura da barra / largura da coluna: a pedida, ou mais quando a peça de verdade não cabe nela.
@@ -79,6 +82,7 @@ signals:
     void widthSettled();
     // O mesmo para a altura, nas colunas de painéis soltas sobre o desenho.
     void heightDragged(int px);
+    void pinToggled();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -91,6 +95,8 @@ private:
     void AddPiece(const QString& id, const InterfaceSpec& spec);
     void AddButton(const PieceInfo& info, const QString& id);
     void MakeWidthStrip();
+    void MakePin();
+    [[nodiscard]] int PinLength() const;
     [[nodiscard]] DragStrip* MakeHeightStrip(int direction);
     void PlaceStrips();
     void ApplyPieceStyle();
@@ -108,6 +114,8 @@ private:
     QWidget* content_ = nullptr;
     QBoxLayout* layout_ = nullptr;
     QToolButton* more_ = nullptr;
+    QToolButton* pin_ = nullptr;   // vale quando a zona não tem o cabeçalho de um painel
+    PinState pin_state_ = PinState::None;
     PanelStack* stack_ = nullptr;
     DragStrip* width_strip_ = nullptr;   // só nas colunas
     DragStrip* top_strip_ = nullptr;

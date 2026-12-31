@@ -13,6 +13,9 @@ class QToolButton;
 
 namespace Draw::Zones {
 
+// O alfinete de quem está em volta: sem alfinete, solta ou presa.
+enum class PinState { None, Free, Held };
+
 class PanelBox : public QWidget {
     Q_OBJECT
 
@@ -23,8 +26,11 @@ public:
     void AddPanel(const QString& id, QWidget* content);
     [[nodiscard]] QStringList Panels() const;
     [[nodiscard]] QString Current() const;
+    // No cabeçalho do primeiro painel da coluna.
+    void SetPin(PinState state, const QString& hint);
 
 signals:
+    void pinToggled();
     void gripMade(QWidget* grip, const QString& id);
     void floatRequested(const QString& id);
     void menuRequested(const QString& id, const QPoint& global_pos);
@@ -40,10 +46,12 @@ private:
     };
     void Select(int index);
     void ApplyStyle();
+    void PaintPin();
 
     QWidget* header_ = nullptr;
     QHBoxLayout* names_ = nullptr;
     QToolButton* detach_ = nullptr;
+    QToolButton* pin_ = nullptr;
     QStackedWidget* pages_ = nullptr;
     std::vector<Tab> tabs_;
 };

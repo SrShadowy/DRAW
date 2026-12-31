@@ -47,6 +47,7 @@
 - [x] Tela de boas-vindas na primeira vez: idioma, claro/escuro, interface, Sumi
 - [x] Barra do Estúdio com estabilizador, pincel em uso (com a janelinha de trocar) e favoritos à mão; colunas soltas com altura ajustável
 - [x] Novo Canvas com a folha desenhada; setas de volta nas listas e campos de número (temas DRAW)
+- [x] Alfinete para prender e soltar gavetas e barras; estabilizador também no Essencial e no Imersivo
 - [ ] Menu com aparência mais comercial
 - [ ] Criador de interface dentro do DRAW
 

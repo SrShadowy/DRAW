@@ -90,10 +90,13 @@ private:
     LiveShell(StartMain& window, PieceBank& bank);
 
     [[nodiscard]] ZoneMode ModeOf(ZoneId id) const;
+    [[nodiscard]] PinState PinOf(ZoneId id) const;
+    void TogglePin(ZoneId id);
     [[nodiscard]] bool Hides(ZoneId id) const;
     [[nodiscard]] bool TakesSpace(ZoneId id) const;
     void Rebuild();
     void Relayout();
+    void PlaceZones();
     void PlaceFixed(QRect& free);
     void PlaceOverlayBars();
     void PlaceOverlayColumns();

@@ -23,6 +23,8 @@
 #include <QDockWidget>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QStatusBar>
 #include <QTemporaryDir>
 #include <QToolButton>
@@ -242,6 +244,28 @@ void TestHideWhilePainting(StartMain& window, LiveShell& shell) {
           }), "volta ao soltar");
 }
 
+// O programa abre pequeno e depois maximiza: os nomes das ferramentas saem e voltam, e a coluna tem de
+// acompanhar na mesma hora.
+void TestNarrowToolsGrow(StartMain& window, LiveShell& shell) {
+    std::cout << "[11] Coluna de ferramentas estreita quando a janela cresce" << std::endl;
+    InterfaceSpec spec = *FindFactory("essencial");
+    spec.At(ZoneId::Left1).size = kMinColumnPx;
+    spec.Place("pinceis", ZoneId::Left2);   // a paleta na largura mínima dela
+    spec.At(ZoneId::Left2).size = kNarrowColumnPx;
+    shell.SetSpec(spec);
+    const ZoneFrame& tools = shell.Frame(ZoneId::Left1);
+    for (const QSize& size : {QSize(1366, 500), QSize(1920, 1040), QSize(1366, 500), QSize(1920, 1040)}) {
+        window.resize(size);
+        QApplication::processEvents();
+        Check(tools.width() == tools.Thickness(), QString("%1x%2: a coluna tem %3 px e pede %4 px")
+                  .arg(size.width()).arg(size.height()).arg(tools.width()).arg(tools.Thickness()));
+        for (const QScrollArea* area : shell.findChildren<QScrollArea*>()) {
+            Check(!area->isVisible() || area->horizontalScrollBar()->maximum() == 0, QString("%1x%2: nada rola para o lado (%3, %4 em %5)").arg(size.width()).arg(size.height()).arg(area->parentWidget()->objectName()).arg(area->widget()->minimumSizeHint().width()).arg(area->viewport()->width()));
+        }
+        Check(tools.ToolNamesDropped() == (size.height() < 600), "os nomes só saem na janela baixa");
+    }
+}
+
 void TestStudioBar(StartMain& window, LiveShell& shell) {
     std::cout << "[8] Barra do Estúdio: estabilizador e muitas abas" << std::endl;
     window.resize(kScreens[1]);
@@ -432,6 +456,7 @@ int main(int argc, char** argv) {
             TestTabAndPanels(window, *shell);
             TestHideWhilePainting(window, *shell);
             TestStudioBar(window, *shell);
+            TestNarrowToolsGrow(window, *shell);
             TestHiddenColumnHeight(window, *shell);
         }
         Check(ThemeNow() == theme && window.styleSheet() == style, "o tema não mudou");

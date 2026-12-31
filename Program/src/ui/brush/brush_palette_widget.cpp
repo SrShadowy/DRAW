@@ -5,6 +5,7 @@
 #include "../theme/live_theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
 #include "../../brush/brush_manager.hpp"
+#include "../common/elided_label.hpp"
 #include "../common/ui_text.hpp"
 #include "../../core/base/ui_text_mark.hpp"
 #include <QVBoxLayout>
@@ -28,7 +29,8 @@ void BrushPaletteWidget::SetupUI() {
     auto* head_l = new QHBoxLayout();
     head_l->setContentsMargins(panel_m.brush_grid_margin_px, 0, panel_m.brush_grid_margin_px, 0);
 
-    lbl_title_ = new QLabel(GetCategoryTitle(current_category_), this);
+    // No painel estreito o título cede, em vez de criar uma barra de rolagem.
+    lbl_title_ = new ElidedLabel(GetCategoryTitle(current_category_), this);
     LiveTheme::Style(*lbl_title_, []() { return ThemeProject::ToolPanelTheme::PaletteHeaderTitleStyle(); });
     head_l->addWidget(lbl_title_);
     head_l->addStretch();

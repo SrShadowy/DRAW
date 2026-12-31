@@ -8149,6 +8149,22 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <source>Marque a estrela de um pincel para tê-lo sempre aqui</source>
         <translation>Star a brush to keep it here</translation>
     </message>
+    <message>
+        <source>Soltar: esta barra volta a se esconder</source>
+        <translation>Unpin: this bar hides again</translation>
+    </message>
+    <message>
+        <source>Prender: esta barra fica sempre à vista</source>
+        <translation>Pin: this bar always stays visible</translation>
+    </message>
+    <message>
+        <source>Soltar: a coluna volta a sumir sozinha</source>
+        <translation>Unpin: the column hides on its own again</translation>
+    </message>
+    <message>
+        <source>Prender: a coluna fica sempre aberta</source>
+        <translation>Pin: the column always stays open</translation>
+    </message>
 </context>
 <context>
     <name>FloatingCanvasHost</name>

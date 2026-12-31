@@ -96,6 +96,7 @@ ZoneFrame::ZoneFrame(ZoneId id, PieceBank& bank, QWidget* parent) : QFrame(paren
         top_strip_ = MakeHeightStrip(-1);
         bottom_strip_ = MakeHeightStrip(1);
     }
+    MakePin();
     more_ = MakeBarButton(QStringLiteral("»"), QString(), this);
     more_->setFixedWidth(kMoreButtonWidthPx);
     more_->hide();
@@ -157,10 +158,12 @@ void ZoneFrame::Clear() {
     borrowed_.clear();
     shown_.clear();
     stack_->Clear();
-    more_->setParent(this);
-    more_->hide();
+    for (QToolButton* own : {more_, pin_}) {
+        own->setParent(this);
+        own->hide();
+    }
     while (QLayoutItem* item = layout_->takeAt(0)) {
-        if (QWidget* widget = item->widget(); widget && widget != more_ && content_->isAncestorOf(widget)) {
+        if (QWidget* widget = item->widget(); widget && widget != more_ && widget != pin_ && content_->isAncestorOf(widget)) {
             widget->hide();
             widget->deleteLater();
         }
@@ -189,6 +192,8 @@ void ZoneFrame::SetContents(const InterfaceSpec& spec) {
     if (!stretches && !HasElasticPiece()) {
         layout_->addStretch(1);
     }
+    layout_->addWidget(pin_, 0, Qt::AlignCenter);
+    pin_->hide();   // quem mostra é o SetPin
 }
 
 bool ZoneFrame::ShowsAsButton(const PieceInfo& info) const {

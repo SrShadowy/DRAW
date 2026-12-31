@@ -39,6 +39,7 @@ void LiveShell::ConnectFrame(ZoneFrame& frame) {
     connect(&frame, &ZoneFrame::heightsChanged, this, &LiveShell::KeepHeights);
     connect(&frame, &ZoneFrame::widthDragged, this, [this, id](int px) { ResizeColumn(id, px); });
     connect(&frame, &ZoneFrame::heightDragged, this, [this, id](int px) { ResizeLooseColumn(id, px); });
+    connect(&frame, &ZoneFrame::pinToggled, this, [this, id]() { TogglePin(id); });
     connect(&frame, &ZoneFrame::widthSettled, this, &LiveShell::arrangementChanged);
 }
 
@@ -85,6 +86,7 @@ void LiveShell::DropPanels(const QStringList& ids, const DropTarget& target) {
         if (!zone.on && !IsHorizontal(target.zone)) {
             zone.size = std::max(zone.size, kNewColumnPx);   // estreita, mostraria só o botão do painel
             zone.mode = ZoneMode::Fixed;
+            zone.pinned = false;
         }
         next.PlaceAll(ids, target.zone, target.at);
     } else {

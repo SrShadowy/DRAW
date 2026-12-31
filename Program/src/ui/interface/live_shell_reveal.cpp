@@ -3,6 +3,7 @@
 
 #include "../common/ui_text.hpp"
 #include "../main_window/startmain.h"
+#include "../theme/theme.hpp"
 #include "float_frame.hpp"
 #include "panel_box.hpp"
 #include "piece_bank.hpp"
@@ -18,6 +19,9 @@ namespace Draw::Zones {
 namespace {
 
 constexpr int kAwayPx = 60;            // folga além da zona antes de ela fechar
+constexpr int kHandleLongPx = 110;
+constexpr int kHandleThinPx = 8;
+constexpr int kHandleInsetPx = 3;
 constexpr int kPanelMinWidthPx = 260;
 constexpr int kPanelMinHeightPx = 200;
 constexpr int kPanelMaxWidthPx = 380;
@@ -40,6 +44,32 @@ int LiveShell::DistanceToEdge(ZoneId id, const QPoint& pos) const {
         return pos.y() - center_.top();
     }
     return IsLeftSide(id) ? pos.x() - center_.left() : center_.right() - pos.x();
+}
+
+void LiveShell::UpdateHandles() {
+    const QString color = Theme::Active().colors.text.muted;
+    for (const ZoneId id : kAllZones) {
+        const auto index = static_cast<size_t>(id);
+        QToolButton* handle = handles_[index];
+        const bool shown = spec_.At(id).on && Hides(id) && !open_[index] && !painting_hidden_;
+        handle->setVisible(shown);
+        if (!shown) {
+            continue;
+        }
+        const QRect& zone = targets_[index];
+        if (IsHorizontal(id)) {
+            const bool bottom = id == ZoneId::Bottom || id == ZoneId::Float;
+            const int y = bottom ? center_.bottom() - kHandleThinPx - kHandleInsetPx : center_.top() + kHandleInsetPx;
+            handle->setGeometry(zone.center().x() - kHandleLongPx / 2, y, kHandleLongPx, kHandleThinPx);
+        } else {
+            const int x = IsLeftSide(id) ? center_.left() + kHandleInsetPx
+                                         : center_.right() - kHandleThinPx - kHandleInsetPx;
+            handle->setGeometry(x, zone.center().y() - kHandleLongPx / 2, kHandleThinPx, kHandleLongPx);
+        }
+        handle->setStyleSheet(QStringLiteral("QToolButton { background: %1; border: none; border-radius: %2px; }")
+                                  .arg(color).arg(kHandleThinPx / 2));
+        handle->raise();
+    }
 }
 
 void LiveShell::PointerAt(const QPoint& pos, bool pressed) {

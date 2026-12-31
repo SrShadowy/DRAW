@@ -62,7 +62,7 @@ std::vector<Area> Split(const InterfaceSpec& spec, QRectF& free) {
         if (!zone.on) {
             continue;
         }
-        const bool fixed = zone.mode == ZoneMode::Fixed;
+        const bool fixed = zone.ModeInUse() == ZoneMode::Fixed;
         QRectF rect = AreaOf(id, zone.size, free);
         if (fixed) {
             free = Without(id, zone.size, free);
@@ -70,7 +70,7 @@ std::vector<Area> Split(const InterfaceSpec& spec, QRectF& free) {
             const double inset = rect.width() * kHiddenBarInset;
             rect.adjust(inset, 0, -inset, 0);
         }
-        areas.push_back({rect, fixed || zone.mode == ZoneMode::Floating});
+        areas.push_back({rect, fixed || zone.ModeInUse() == ZoneMode::Floating});
     }
     return areas;
 }

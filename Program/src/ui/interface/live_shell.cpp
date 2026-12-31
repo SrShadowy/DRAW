@@ -3,7 +3,6 @@
 #include "live_shell.hpp"
 
 #include "../main_window/startmain.h"
-#include "../theme/theme.hpp"
 #include "../common/ui_text.hpp"
 #include "float_frame.hpp"
 #include "panel_mover.hpp"
@@ -21,9 +20,6 @@ namespace {
 
 constexpr int kOverlayGapPx = 10;
 constexpr int kSlideMs = 170;
-constexpr int kHandleLongPx = 110;
-constexpr int kHandleThinPx = 8;
-constexpr int kHandleInsetPx = 3;
 constexpr int kAwayPollMs = 120;
 
 constexpr std::array<ZoneId, 3> kTops{ZoneId::Top1, ZoneId::Top2, ZoneId::Top3};
@@ -128,12 +124,11 @@ bool LiveShell::LivesHidden() const {
 }
 
 ZoneMode LiveShell::ModeOf(ZoneId id) const {
-    const ZoneMode mode = spec_.At(id).mode;
     if (!immersive_) {
-        return mode;
+        return spec_.At(id).ModeInUse();
     }
     // Numa interface que já vive nas bordas, o Tab faz o contrário: deixa tudo à vista.
-    return LivesHidden() ? ZoneMode::Floating : ZoneMode::Edge;
+    return LivesHidden() || spec_.At(id).pinned_in_immersive ? ZoneMode::Floating : ZoneMode::Edge;
 }
 
 bool LiveShell::Hides(ZoneId id) const {
@@ -174,7 +169,23 @@ void LiveShell::Relayout() {
     for (const ZoneId id : kAllZones) {
         const bool drawer = ModeOf(id) == ZoneMode::Drawer;
         frames_[static_cast<size_t>(id)]->SetOverlay(!TakesSpace(id) && !drawer);
+        frames_[static_cast<size_t>(id)]->SetPin(PinOf(id));
     }
+    const auto thickness = [this]() {
+        std::array<int, kZoneCount> all{};
+        std::transform(frames_.begin(), frames_.end(), all.begin(), [](const ZoneFrame* frame) { return frame->Thickness(); });
+        return all;
+    };
+    const auto before = thickness();
+    PlaceZones();
+    if (thickness() != before) {
+        // Com a altura nova, os nomes das ferramentas saíram ou voltaram: a coluna pede outra largura.
+        PlaceZones();
+    }
+    emit laidOut();
+}
+
+void LiveShell::PlaceZones() {
     targets_.fill(QRect());
     QRect free = rect();
     PlaceFixed(free);
@@ -182,7 +193,6 @@ void LiveShell::Relayout() {
     PlaceOverlayBars();
     PlaceOverlayColumns();
     ApplyGeometry(false);
-    emit laidOut();
 }
 
 void LiveShell::PlaceFixed(QRect& free) {
@@ -324,32 +334,6 @@ void LiveShell::ApplyGeometry(bool animate) {
     }
     UpdateHandles();
     PlaceFloats();
-}
-
-void LiveShell::UpdateHandles() {
-    const QString color = Theme::Active().colors.text.muted;
-    for (const ZoneId id : kAllZones) {
-        const auto index = static_cast<size_t>(id);
-        QToolButton* handle = handles_[index];
-        const bool shown = spec_.At(id).on && Hides(id) && !open_[index] && !painting_hidden_;
-        handle->setVisible(shown);
-        if (!shown) {
-            continue;
-        }
-        const QRect& zone = targets_[index];
-        if (IsHorizontal(id)) {
-            const bool bottom = id == ZoneId::Bottom || id == ZoneId::Float;
-            const int y = bottom ? center_.bottom() - kHandleThinPx - kHandleInsetPx : center_.top() + kHandleInsetPx;
-            handle->setGeometry(zone.center().x() - kHandleLongPx / 2, y, kHandleLongPx, kHandleThinPx);
-        } else {
-            const int x = IsLeftSide(id) ? center_.left() + kHandleInsetPx
-                                         : center_.right() - kHandleThinPx - kHandleInsetPx;
-            handle->setGeometry(x, zone.center().y() - kHandleLongPx / 2, kHandleThinPx, kHandleLongPx);
-        }
-        handle->setStyleSheet(QStringLiteral("QToolButton { background: %1; border: none; border-radius: %2px; }")
-                                  .arg(color).arg(kHandleThinPx / 2));
-        handle->raise();
-    }
 }
 
 QRect LiveShell::PieceRect(ZoneId id, int index) const {

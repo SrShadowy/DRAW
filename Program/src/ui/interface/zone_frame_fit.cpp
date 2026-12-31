@@ -6,6 +6,8 @@
 #include "drag_strip.hpp"
 #include "small_pieces.hpp"
 #include <QBoxLayout>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QToolButton>
 #include <algorithm>
 
@@ -60,11 +62,14 @@ int ZoneFrame::Thickness() const {
             needed = std::max(needed, piece.widget->minimumSizeHint().width());
         }
     }
+    if (MissingHeight() > 0) {
+        needed += scroll_->verticalScrollBar()->sizeHint().width();   // a barra de rolar não come as peças
+    }
     return std::clamp(needed + 2 * kColumnMarginPx + margins, zone_.size, std::max(zone_.size, kMaxColumnPx));
 }
 
 int ZoneFrame::ColumnHeight() const {
-    int total = 2 * kColumnMarginPx;
+    int total = 2 * kColumnMarginPx + PinLength();
     const int inner = std::max(1, width() - 2 * kColumnMarginPx - (overlay_ ? 2 * kOverlayMarginPx : 0));
     for (const ShownPiece& piece : shown_) {
         if (!piece.widget || piece.tabbed) {
@@ -84,7 +89,7 @@ int ZoneFrame::WantedLength() const {
     if (!IsHorizontal(id_)) {
         return ColumnHeight() + margins;
     }
-    int total = 2 * kBarSideMarginPx + margins;
+    int total = 2 * kBarSideMarginPx + margins + PinLength();
     for (const ShownPiece& piece : shown_) {
         if (piece.widget) {
             total += BarWidthOf(piece.id, *piece.widget) + kGapPx;

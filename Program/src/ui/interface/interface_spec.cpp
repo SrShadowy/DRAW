@@ -90,7 +90,7 @@ InterfaceSpec Studio() {
 InterfaceSpec Essential() {
     InterfaceSpec s = Blank("essencial", "Essencial", QStringLiteral("escuro"));
     s.At(ZoneId::Top1) = Zone(ZoneMode::Fixed, 44, {"menu", "esp1", "abas", "esp2", "interface", "imers"});
-    s.At(ZoneId::Top2) = Zone(ZoneMode::Fixed, 52, {"desf", "tam", "opa"});
+    s.At(ZoneId::Top2) = Zone(ZoneMode::Fixed, 52, {"desf", "tam", "opa", "suav"});
     s.At(ZoneId::Left1) = Zone(ZoneMode::Fixed, 82, {"tools"});
     s.At(ZoneId::Right2) = Zone(ZoneMode::Fixed, 80, {"pinceis", "basico", "mais", "hist", "rasc", "naveg"});
     s.At(ZoneId::Right1) = Zone(ZoneMode::Fixed, 320, {"cor", "camadas"});
@@ -101,7 +101,7 @@ InterfaceSpec Essential() {
 InterfaceSpec Immersive() {
     InterfaceSpec s = Blank("imersivo", "Imersivo", QStringLiteral("escuro"));
     s.At(ZoneId::Top1) = Zone(ZoneMode::Edge, 50,
-        {"menub", "abas", "esp1", "pinceis", "tam", "opa", "cor", "esp2", "desf", "interface"});
+        {"menub", "abas", "esp1", "pinceis", "tam", "opa", "suav", "cor", "esp2", "desf", "interface"});
     s.At(ZoneId::Left1) = Zone(ZoneMode::Edge, 82, {"tools"});
     s.At(ZoneId::Right1) = Zone(ZoneMode::Edge, 300, {"camadas"});
     s.At(ZoneId::Float) = Zone(ZoneMode::Edge, 44, {"vista"});
@@ -109,6 +109,13 @@ InterfaceSpec Immersive() {
 }
 
 } // namespace
+
+ZoneMode ZoneSpec::ModeInUse() const {
+    if (pinned && mode == ZoneMode::Drawer) {
+        return ZoneMode::Fixed;
+    }
+    return pinned && mode == ZoneMode::Edge ? ZoneMode::Floating : mode;
+}
 
 bool IsHorizontal(ZoneId id) {
     return id == ZoneId::Top1 || id == ZoneId::Top2 || id == ZoneId::Top3 || id == ZoneId::Bottom ||

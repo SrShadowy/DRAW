@@ -3,6 +3,7 @@
 // O pincel em uso, com o traço e o nome dele. O clique abre a janelinha de trocar.
 
 #include "brush_picker.hpp"
+#include <QColor>
 #include <QPointer>
 #include <QTimer>
 #include <QToolButton>
@@ -43,6 +44,7 @@ private:
     QPixmap sample_;      // vazio: a ferramenta não deixa traço, vale o ícone
     QIcon icon_;
     QIcon arrow_;
+    QColor ink_;          // a cor com que o traço foi desenhado
     QString name_;
 };
 

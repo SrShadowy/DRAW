@@ -22,7 +22,7 @@ QRect FreeOfOverlays(const LiveShell& shell) {
     QRect free = shell.CenterRect().adjusted(kSlotGapPx, kSlotGapPx, -kSlotGapPx, -kSlotGapPx);
     for (const ZoneId id : kAllZones) {
         const ZoneSpec& zone = shell.Spec().At(id);
-        if (!zone.on || zone.mode == ZoneMode::Fixed) {
+        if (!zone.on || zone.ModeInUse() == ZoneMode::Fixed) {
             continue;
         }
         const QRect area = shell.ZoneRect(id).adjusted(-kSlotGapPx, -kSlotGapPx, kSlotGapPx, kSlotGapPx);
@@ -175,7 +175,7 @@ DropTarget FindDropTarget(const LiveShell& shell, const ZoneRects& vacant, const
     for (const bool overlay : {true, false}) {
         for (const ZoneId id : kAllZones) {
             const ZoneSpec& zone = shell.Spec().At(id);
-            if (zone.on && (zone.mode != ZoneMode::Fixed) == overlay && shell.ZoneRect(id).contains(pos)) {
+            if (zone.on && (zone.ModeInUse() != ZoneMode::Fixed) == overlay && shell.ZoneRect(id).contains(pos)) {
                 return InZone(shell, id, pos);
             }
         }

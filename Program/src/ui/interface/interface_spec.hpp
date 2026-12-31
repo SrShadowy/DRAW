@@ -44,8 +44,13 @@ struct ZoneSpec {
     ZoneMode mode = ZoneMode::Fixed;
     int size = 0;
     int height = 0;             // coluna de painéis solta sobre o desenho; 0 = toda a altura que há
+    bool pinned = false;                // o alfinete: gaveta fica encostada, borda fica à vista
+    bool pinned_in_immersive = false;   // o mesmo enquanto o Tab recolhe tudo
     bool center_only = false;   // topos e base: só entre as colunas, sem cobrir a janela toda
     QStringList pieces;
+
+    // O comportamento que vale agora, já contando o alfinete.
+    [[nodiscard]] ZoneMode ModeInUse() const;
 
     bool operator==(const ZoneSpec&) const = default;
 };

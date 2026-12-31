@@ -69,11 +69,13 @@ target_sources(draw_ui PRIVATE
     interface/float_frame.cpp
     interface/zone_frame.cpp
     interface/zone_frame_fit.cpp
+    interface/zone_frame_pin.cpp
     interface/drop_map.cpp
     interface/panel_mover.cpp
     interface/live_shell.cpp
     interface/live_shell_reveal.cpp
     interface/live_shell_arrange.cpp
+    interface/live_shell_pin.cpp
     interface/interface_startup.cpp
 )
 

@@ -57,8 +57,8 @@ void BrushChip::showEvent(QShowEvent* event) {
 
 void BrushChip::changeEvent(QEvent* event) {
     QToolButton::changeEvent(event);
-    if (event->type() == QEvent::StyleChange) {
-        refresh_.start();   // o traço está na cor do texto do tema
+    if (event->type() == QEvent::StyleChange && ink_ != QColor(Theme::Active().colors.text.primary)) {
+        Refresh();   // na hora: o traço está na cor do texto do tema
     }
 }
 
@@ -72,7 +72,8 @@ void BrushChip::Refresh() {
     setAccessibleName(UiText::tr("Pincel em uso: %1").arg(name_));
     const QColor soft(Theme::Active().colors.text.secondary);
     arrow_ = PieceIcon(QStringLiteral("abrir"), soft, kArrowPx);
-    sample_ = panel_.StrokeParamsOf(brush) ? BrushSample(panel_.CurrentParams(), kSampleSize, QColor(Theme::Active().colors.text.primary),
+    ink_ = QColor(Theme::Active().colors.text.primary);
+    sample_ = panel_.StrokeParamsOf(brush) ? BrushSample(panel_.CurrentParams(), kSampleSize, ink_,
                                    devicePixelRatioF())
                      : QPixmap();
     update();

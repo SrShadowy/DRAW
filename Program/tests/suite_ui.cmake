@@ -186,6 +186,8 @@ draw_suite_test(test_suite_ui HistoryPanelUi test_history_panel_ui.cpp)
 draw_suite_test(test_suite_ui InterfaceZonesUi test_interface_zones_ui.cpp)
 # F67: o pincel em uso na barra, a janelinha de trocar (traço, busca, estrela) e os favoritos à mão.
 draw_suite_test(test_suite_ui InterfaceBrushUi test_interface_brush_ui.cpp)
+# F67: o alfinete que prende e solta gavetas e barras (gaveta, coluna fixa, borda, Tab) e o que fica salvo.
+draw_suite_test(test_suite_ui InterfacePinUi test_interface_pin_ui.cpp)
 # F67: escolher a interface nas Preferências: lembra, troca com a janela aberta e volta aos painéis.
 draw_suite_test(test_suite_ui InterfaceChoiceUi test_interface_choice_ui.cpp)
 # F67: painéis móveis nas zonas: arrastar, juntar em abas, janelinhas, tamanhos, e o arranjo lembrado.

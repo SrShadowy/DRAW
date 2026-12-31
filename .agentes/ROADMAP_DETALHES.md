@@ -981,7 +981,9 @@ traço de cada pincel e a estrela de favorito), `pinc` (`interface/brush_strip`:
 os que couberem, o resto num menu) e `suav` (o nível do estabilizador). Os traços vêm do motor
 (`brush/brush_sample`), um por volta do laço de eventos, e só vivem enquanto a janelinha está aberta. Cópia do Estúdio com a barra intocada
 ganha a nova ao abrir (`revisao` no arquivo); barra que a pessoa arrumou fica como está. Coluna de painéis
-solta usa toda a altura e se puxa por cima e por baixo (`altura` da zona). As setas de listas e campos de
+solta usa toda a altura e se puxa por cima e por baixo (`altura` da zona). **Alfinete**
+(`zone_frame_pin`, `live_shell_pin`): presa, a gaveta encosta e a borda fica à vista (`ZoneSpec::ModeInUse`);
+o Tab tem o seu, separado (`pinned_in_immersive`). Coluna fixa com painéis também pode ser solta. As setas de listas e campos de
 número (`BuildArrowRules`) valem em todo tema menos no Soft Graphite, que fica como sempre foi.
 
 **Boas-vindas** (`Program/src/ui/welcome/`). Abre antes de a janela existir, para ela já nascer no idioma, no

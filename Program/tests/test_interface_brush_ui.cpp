@@ -219,6 +219,18 @@ void TestSamples(const Bar& bar) {
     }
 }
 
+void TestAdvanced(const LiveShell& shell, const Bar& bar) {
+    std::cout << "[7] Ajustes avançados abre os ajustes do pincel" << std::endl;
+    BrushPicker* picker = bar.Open();
+    auto* more = picker ? picker->findChild<QToolButton*>("brushPickerAdvanced") : nullptr;
+    if (!more) {
+        Check(false, "há o botão");
+        return;
+    }
+    more->click();
+    Check(WaitUntil([&shell]() { return shell.IsOpen(ZoneId::Left2); }), "a gaveta com o Básico abre");
+}
+
 // 1: há tinta clara no lugar do traço; 0: há tinta escura.
 int InkOf(QWidget& chip) {
     const QImage shot = chip.grab().toImage();
@@ -259,7 +271,7 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     InstallAppAppearance();
     StartMain window;
-    InstallInterface(window, "estudio");
+    LiveShell* shell = InstallInterface(window, "estudio");
     window.resize(1920, 1000);
     window.show();
     QApplication::processEvents();
@@ -268,7 +280,7 @@ int main(int argc, char** argv) {
     auto* chip = window.findChild<BrushChip*>();
     auto* strip = window.findChild<BrushStrip*>();
     Check(chip && strip && chip->isVisible(), "o pincel em uso e os favoritos estão na barra");
-    if (chip && strip) {
+    if (shell && chip && strip) {
         const Bar bar{panel, *chip, *strip};
         TestChoosing(bar);
         TestSearch(bar);
@@ -276,6 +288,7 @@ int main(int argc, char** argv) {
         TestManyDocuments(window, bar);
         TestOtherTools(bar);
         TestSamples(bar);
+        TestAdvanced(*shell, bar);
         TestThemes(window, bar);
     }
     std::cout << (failures ? "falhas: " + std::to_string(failures) : std::string("todos os testes passaram")) << std::endl;
