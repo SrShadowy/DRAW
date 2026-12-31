@@ -2,6 +2,7 @@
 // Separado de coop_controller.cpp (teto G5).
 
 #include "coop_controller.hpp"
+#include "../canvas/canvas_auto_shape_redraw.hpp"
 #include "../canvas/canvas_busy_overlay.hpp"
 #include "coop_dialogs.hpp"
 #include "../../brush/brush_tile_stamper.hpp"
@@ -101,13 +102,17 @@ void CoopController::InstallEditHooks() {
             session_->AddLocalPoint(local_stroke_ref_, point);
         }
     };
-    hooks.stroke_end = [this](int /*layer_id*/, const Coop::OldTiles& old_tiles) {
+    const auto end_stroke = [this](const Coop::OldTiles& old_tiles, bool join_previous) {
         if (session_ && local_stroke_ref_ != 0) {
             const ToolId tool = window_.GetCanvasWidget()->ActiveToolId();
             session_->NameNextEdit(ToolCategoryShortName(GetToolCategory(tool)));
-            session_->EndLocalStroke(local_stroke_ref_, local_stroke_plane_, old_tiles);
+            session_->EndLocalStroke(local_stroke_ref_, local_stroke_plane_, old_tiles, join_previous);
         }
         local_stroke_ref_ = 0;
+    };
+    hooks.stroke_end = [end_stroke](int /*layer_id*/, const Coop::OldTiles& old_tiles) { end_stroke(old_tiles, false); };
+    hooks.joined_stroke_end = [end_stroke](int /*layer_id*/, const Coop::OldTiles& old_tiles) {
+        end_stroke(old_tiles, true);
     };
     hooks.blocks_edit = [this](const QString& what) { return BlocksEdit(what); };
     hooks.linework_changed = [this](int layer_id, const LineworkChangeLog& log) {
@@ -117,9 +122,14 @@ void CoopController::InstallEditHooks() {
     hooks.submit_delta = [this](int layer_id, const Coop::TileList& tiles, const Coop::OldTiles& old_tiles,
                                 bool join_previous) {
         if (session_ && joined_ && ShowingSessionCanvas()) {
-            // O passo local já foi gravado (Commit antes do envio): o nome dele vale na sala.
-            const auto& steps = window_.GetCanvasWidget()->History().UndoItems();
-            session_->NameNextEdit(steps.empty() ? std::string() : steps.back().description);
+            // O passo local já foi gravado (Commit antes do envio): o nome dele vale na sala. A forma
+            // automática é gravada só quando fica pronta, depois do primeiro envio dela.
+            const CanvasWidget& canvas = *window_.GetCanvasWidget();
+            const auto& steps = canvas.History().UndoItems();
+            const bool drawing_shape = CanvasAutoShapeRedraw::Active(canvas);
+            session_->NameNextEdit(drawing_shape    ? CanvasAutoShapeRedraw::kStepName
+                                   : steps.empty() ? std::string()
+                                                   : steps.back().description);
             session_->SubmitDelta(layer_id, tiles, old_tiles, join_previous);
         }
     };

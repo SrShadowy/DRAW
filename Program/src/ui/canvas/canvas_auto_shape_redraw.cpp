@@ -5,7 +5,7 @@
 #include "canvas_stroke_queue.hpp"
 #include "canvas_widget.hpp"
 #include "../../brush/stroke_auto_shape_detail.hpp"
-#include "../../core/base/ui_text_mark.hpp"
+#include "../../net/coop_plane.hpp"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -53,7 +53,7 @@ void CanvasAutoShapeRedraw::Start(CanvasWidget& widget, Plan plan, const OldTile
     FinishNow();
     g_redraw = new CanvasAutoShapeRedraw(widget, std::move(plan));
     g_redraw->RestoreFreehand(freehand_old);
-    const bool may_slice = CanvasStrokeQueue::EnabledFor(widget) && widget.isVisible() && !widget.CoopInSession();
+    const bool may_slice = CanvasStrokeQueue::EnabledFor(widget) && widget.isVisible();
     if (g_redraw->Paint(may_slice ? kStrokeQueueBudgetMs : kStrokeNoBudget)) {
         g_redraw->Complete();
     } else {
@@ -63,8 +63,12 @@ void CanvasAutoShapeRedraw::Start(CanvasWidget& widget, Plan plan, const OldTile
 
 CanvasAutoShapeRedraw::CanvasAutoShapeRedraw(CanvasWidget& widget, Plan plan)
     : QObject(&widget), widget_(widget), plan_(std::move(plan)), clock_ms_(plan_.start_ms),
-      prev_stabilizer_(widget.brush_engine_.StabilizerLevel()) {
+      prev_stabilizer_(widget.brush_engine_.StabilizerLevel()), in_room_(widget.CoopInSession()) {
     widget_.brush_engine_.SetStabilizerLevel(0);   // o caminho já é limpo
+    if (in_room_) {
+        // Entre as fatias outra pessoa pode trocar ou tirar camadas: a forma não muda de camada.
+        widget_.brush_engine_.SetTargetLayerId(plan_.layer_id);
+    }
     pump_.setInterval(0);
     pump_.callOnTimeout(this, [this]() {
         if (Paint(kStrokeQueueBudgetMs)) {
@@ -95,6 +99,10 @@ void CanvasAutoShapeRedraw::RestoreFreehand(const OldTiles& freehand_old) {
             *dst = *before;
             dst->MarkDirty();
         }
+    }
+    if (in_room_) {
+        widget_.CoopSubmitTiles(plan_.on_mask ? Coop::MaskPlaneOf(plan_.layer_id) : plan_.layer_id, shape_old_,
+                                /*join_previous=*/false);
     }
     widget_.MarkTilesDirty(TileCoords(freehand_old));   // o traço à mão some já na primeira repintura
     widget_.update();
@@ -132,7 +140,9 @@ void CanvasAutoShapeRedraw::PaintNextPoint() {
     BrushEngine& engine = widget_.brush_engine_;
     const size_t i = next_point_++;
     if (i == 0) {
-        engine.BeginStroke(*widget_.canvas_, StrokePoint(path.front(), plan_.pressure, 0, 0, clock_ms_));
+        const StrokePoint first(path.front(), plan_.pressure, 0, 0, clock_ms_);
+        engine.BeginStroke(*widget_.canvas_, first);
+        SendPoint(first);
         return;
     }
     // Perto do canto os pontos se juntam: o tempo encolhe com eles, senão o sensor de velocidade
@@ -140,7 +150,27 @@ void CanvasAutoShapeRedraw::PaintNextPoint() {
     const double step = (path[i] - path[i - 1]).Length();
     const bool into_corner = step <= AutoShapeDetail::kAutoShapeStepPx / 2;
     clock_ms_ += into_corner ? kShapePointIntervalMs * step / AutoShapeDetail::kAutoShapeStepPx : kShapePointIntervalMs;
-    engine.UpdateStroke(*widget_.canvas_, StrokePoint(path[i], plan_.pressure, 0, 0, clock_ms_));
+    const StrokePoint point(path[i], plan_.pressure, 0, 0, clock_ms_);
+    engine.UpdateStroke(*widget_.canvas_, point);
+    SendPoint(point);
+}
+
+// A sala refaz a forma com os mesmos pontos, como um traço comum.
+void CanvasAutoShapeRedraw::SendPoint(const StrokePoint& point) {
+    const auto& hooks = widget_.coop_hooks_;
+    if (!in_room_) {
+        return;
+    }
+    if (next_point_ > 1) {
+        if (hooks.stroke_point) {
+            hooks.stroke_point(point);
+        }
+    } else if (hooks.stroke_begin) {
+        const BrushEngine& engine = widget_.brush_engine_;
+        BrushParams params = engine.Params();
+        params.stabilizer = StabilizerLevel::Off;   // o do motor durante a forma
+        hooks.stroke_begin(plan_.layer_id, params, engine.ActiveColor(), point);
+    }
 }
 
 // Cada passo deixa marcado o que pintou, para a próxima repintura mostrar tudo.
@@ -169,21 +199,27 @@ void CanvasAutoShapeRedraw::Complete() {
         QCoreApplication::instance()->removeEventFilter(this);
     }
     CanvasWidget& w = widget_;
+    if (in_room_ && w.coop_hooks_.joined_stroke_end) {
+        w.coop_hooks_.joined_stroke_end(plan_.layer_id, w.brush_engine_.StrokeOldTiles());
+    }
     // Ladrilhos que só a forma tocou: o "antes" deles é o de antes do traço (o motor guardou).
     for (const auto& [key, tile] : w.brush_engine_.StrokeOldTiles()) {
         shape_old_.try_emplace(key, tile);
     }
     w.brush_engine_.ClearStrokeOldTiles();
     w.brush_engine_.SetStabilizerLevel(prev_stabilizer_);
+    w.brush_engine_.SetTargetLayerId(BrushEngine::kActiveLayerTarget);
 
-    DocumentTransaction tx = w.BeginTransaction(DRAW_UI_TEXT("Draw::UiText", "Forma Automática"));
+    DocumentTransaction tx = w.BeginTransaction(kStepName);
     if (plan_.on_mask) {
         tx.AdoptOldMaskTiles(plan_.layer_id, shape_old_);
     } else {
         tx.AdoptOldTiles(plan_.layer_id, shape_old_);
     }
     tx.Commit();
-    w.CoopSubmitTransaction(tx);
+    if (!in_room_) {
+        w.CoopSubmitTransaction(tx);   // a sala abriu com a forma pela metade
+    }
 
     w.UpdateCompositeTiles(TileCoords(shape_old_));
     w.viewport_cache_.Invalidate();

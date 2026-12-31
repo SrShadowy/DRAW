@@ -70,7 +70,10 @@ public:
                                   const OldTiles* /*live_old_tiles*/) {}
     // `old_tiles`: tiles de ANTES do traco (BrushEngine::StrokeOldTiles), para o Host saber o que
     // difundir e o Cliente poder desfazer a previa se for recusado.
-    virtual void EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles& old_tiles) = 0;
+    // `join_previous` = faz parte do mesmo gesto do envio anterior, como em SubmitDelta (F26: a forma
+    // automática tira o traço à mão e pinta a forma).
+    virtual void EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles& old_tiles,
+                                bool join_previous = false) = 0;
     virtual void RequestAddLayer(const std::string& name, int32_t above_layer_id,
                                  LayerType type = LayerType::Raster) = 0;
 

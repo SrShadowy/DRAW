@@ -22,6 +22,8 @@ struct CanvasCoopHooks {
                        const StrokePoint& first)> stroke_begin;
     std::function<void(const StrokePoint& point)> stroke_point;
     std::function<void(int layer_id, const std::unordered_map<uint64_t, TilePtr>& old_tiles)> stroke_end;
+    // Como stroke_end, mas o traço entra no mesmo passo de desfazer do submit_delta anterior.
+    std::function<void(int layer_id, const std::unordered_map<uint64_t, TilePtr>& old_tiles)> joined_stroke_end;
     // true = `what` ainda nao sincroniza nesta sala: a UI avisa e NAO executa.
     std::function<bool(const QString& what)> blocks_edit;
     // Linework (C3b): transacao vetorial prestes a commitar. layer_id + log de mudancas.

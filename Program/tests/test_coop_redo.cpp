@@ -169,6 +169,35 @@ static void TestRedoChain() {
                                        room.Same(); }, 3000));
     }
     std::cout << "  3 redos na ordem, documentos identicos nos tres" << std::endl;
+    // Refeitos, os traços saem de novo um a um, inclusive os de baixo.
+    for (int i = 2; i >= 0; --i) {
+        room.ana.client->RequestUndo();
+        assert(WaitUntil([&]() { return HashCanvas(*room.doc) == states[static_cast<size_t>(i)] &&
+                                       room.Same(); }, 3000));
+    }
+    assert(room.ana.rejections == 0);
+    std::cout << "  e 3 desfazeres depois deles" << std::endl;
+    room.host.Leave();
+}
+
+// O traço da Bia, desfeito e refeito, está por cima do da Ana: o Ctrl+Z da Ana não pode apagá-lo.
+static void TestRedoneStrokeProtectsTheOneAbove() {
+    std::cout << "[por cima] Desfazer por baixo de um traço refeito é recusado... " << std::endl;
+    Room room;
+    const uint64_t before = HashCanvas(*room.doc);
+    PaintViaSession(*room.ana.client, room.Layer(), 40, 40, Color32(200, 30, 30, 255));
+    assert(WaitUntil([&]() { return HashCanvas(*room.doc) != before && room.Same(); }));
+    const uint64_t under = HashCanvas(*room.doc);
+    PaintViaSession(*room.bia.client, room.Layer(), 40, 54, Color32(20, 160, 60, 255));
+    assert(WaitUntil([&]() { return HashCanvas(*room.doc) != under && room.Same(); }));
+    const uint64_t both = HashCanvas(*room.doc);
+    room.bia.client->RequestUndo();
+    assert(WaitUntil([&]() { return HashCanvas(*room.doc) == under && room.Same(); }));
+    room.bia.client->RequestRedo();
+    assert(WaitUntil([&]() { return HashCanvas(*room.doc) == both && room.Same(); }));
+    room.ana.client->RequestUndo();
+    assert(WaitUntil([&]() { return room.ana.rejections == 1; }));
+    assert(HashCanvas(*room.doc) == both && room.Same());
     room.host.Leave();
 }
 
@@ -205,6 +234,7 @@ int main(int argc, char* argv[]) {
     if (only.empty() || only == "basico") TestBasicRedo();
     if (only.empty() || only == "cadeia") TestRedoChain();
     if (only.empty() || only == "invalida") TestRedoInvalidatedByNewCommit();
+    if (only.empty() || only == "por_cima") TestRedoneStrokeProtectsTheOneAbove();
     std::cout << "CoopRedo: todos os testes passaram." << std::endl;
     return 0;
 }

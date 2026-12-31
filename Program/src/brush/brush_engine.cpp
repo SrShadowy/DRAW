@@ -73,7 +73,9 @@ Layer* BrushEngine::PaintableTarget(Canvas& canvas) const noexcept {
 void BrushEngine::StampDab(Canvas& canvas, const StrokePoint& dab) {
     airbrush_point_ = dab;
     has_airbrush_point_ = true;
-    if (params_.mode == BrushPaintMode::Smudge && has_last_dab_pos_) {
+    // Só com camada para pintar: ela pode sumir, ser escondida ou travada no meio do traço (na sala, por
+    // outra pessoa). Sem ela o ponto anterior não anda, e os sub-passos se chamariam sem fim.
+    if (params_.mode == BrushPaintMode::Smudge && has_last_dab_pos_ && PaintableTarget(canvas)) {
         const double step = (dab.pos - last_dab_pos_).Length();
         const double max_step = SmudgeMaxStepForDiameter(PressureDiameter(params_, dab.pressure));
         if (step > max_step * 1.001) {

@@ -208,6 +208,37 @@ static void TestBlurIsNotRegressed() {
     assert(blur.At(220).r < 40);
 }
 
+// A camada some, é escondida ou travada no meio do traço (na sala, por outra pessoa): o dedo para de
+// pintar e o traço fecha.
+void TestLayerGoesAwayMidStroke() {
+    enum class Loss { Hidden, Locked, Removed };
+    for (const Loss loss : {Loss::Hidden, Loss::Locked, Loss::Removed}) {
+        Canvas canvas(400, 200, 300.0);
+        Setup(canvas, false);
+        Layer& layer = *canvas.ActiveLayer();
+        canvas.AddLayer("Outra");
+        BrushEngine engine;
+        BrushParams params{};
+        params.mode = BrushPaintMode::Smudge;
+        params.size = 40.0;
+        engine.SetParams(params);
+        engine.SetTargetLayerId(layer.Id());
+        engine.BeginStroke(canvas, P(150, 100, 0));
+        engine.UpdateStroke(canvas, P(180, 100, 8));
+        const Color32 before = layer.Grid().GetPixel(260, 100);
+        switch (loss) {
+            case Loss::Hidden: layer.SetVisible(false); break;
+            case Loss::Locked: layer.SetLocked(true); break;
+            case Loss::Removed: assert(IsOk(canvas.RemoveLayer(0))); break;
+        }
+        engine.UpdateStroke(canvas, P(300, 100, 16));
+        engine.EndStroke(canvas);
+        if (loss != Loss::Removed) {
+            assert(layer.Grid().GetPixel(260, 100) == before);
+        }
+    }
+}
+
 int main(int, char**) {
     std::cout << "Borda nitida em x=200: vermelho(220,20,20) | azul(20,20,220) ou vazio. Traco 150->300, y=100.\n";
     TestDirectionAndProgressiveMix();
@@ -216,6 +247,7 @@ int main(int, char**) {
     TestPersistenceControlsReach();
     TestBlurIsNotRegressed();
     TestNoBandingOnLargeBrush();
+    TestLayerGoesAwayMidStroke();
     std::cout << "SmudgeDirection: todos os testes passaram." << std::endl;
     return 0;
 }

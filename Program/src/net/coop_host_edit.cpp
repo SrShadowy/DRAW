@@ -49,7 +49,8 @@ void CoopHost::TrackLocalStroke(uint32_t /*client_ref*/, int32_t layer_id, const
     }
 }
 
-void CoopHost::EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles& old_tiles) {
+void CoopHost::EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles& old_tiles,
+                              bool join_previous) {
     if (authority_) {
         authority_->SetHostLiveStroke(-1, nullptr);
     }
@@ -65,7 +66,9 @@ void CoopHost::EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTi
     const CommitResult commit =
         authority_->CommitLocal(layer_id, tiles, &old_tiles, CommitKind::Stroke, &local_stroke_base_);
     host_step_ = {TakeEditName(kStrokeStepName), LayerOfPlane(layer_id)};
+    host_join_next_ = join_previous;
     RecordHostUndo(commit);
+    host_join_next_ = false;
     BroadcastCommit(commit);
 }
 

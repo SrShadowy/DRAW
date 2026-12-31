@@ -1848,7 +1848,7 @@ um temporizador, com a janela livre entre as fatias.
   entra com a forma pronta; se alguém agir antes, ela termina primeiro.
 - **O que não espera:** roda, arrastar a vista (botão do meio, Espaço, ferramenta Mão) e segurar Shift,
   Ctrl ou Alt. O resto termina a forma antes de ser atendido, como na fila do traço pesado.
-- **Mesma opção da fila** nas Preferências; desligada, ou em sala, pinta de uma vez.
+- **Mesma opção da fila** nas Preferências; desligada, pinta de uma vez. Em sala, em fatias desde 2026-12-31.
 - **Medido** (Óleo Real 5000 px, 3840×2160, reta de 60% da folha, Debug, sem placa): o soltar prende a
   janela por 1065–1137 ms → 140–151 ms. A forma inteira leva o mesmo (1065–1137 → 1074–1208 ms). No meio, a
   maior espera foi de 262 a 350 ms: um carimbo de folha inteira custa 150 a 200 ms e não se divide.
@@ -2080,9 +2080,25 @@ Quem pintava com pincel pesado numa sala ficava com a janela presa, porque ali a
   parada da janela: anfitrião 365–395 → 49–59 ms, com o traço no mesmo tempo; convidado 342–385 → 82–87 ms;
   convidado com estabilizador 353–356 → 104–106 ms. No convidado o traço passou de ~375 para ~655 ms, mas o
   anfitrião do teste roda no mesmo processo e pinta junto: esse tempo não é só da janela.
-- **Continua de uma vez na sala:** o redesenho da forma automática.
 - Teste: `CoopStrokeQueueUi` (outra pessoa pintando por cima, desfazer, troca da folha, sala que acaba e que
   abre com fila pendente). Não coberto: caneta de verdade e servidor de salas.
+
+### Forma automática em fatias também na sala (2026-12-31)
+
+- **Como vai para a sala:** em dois envios, que são um passo só de desfazer. Primeiro os ladrilhos sem o traço
+  à mão (`SubmitDelta`), depois a forma como um traço ao vivo, com os mesmos pontos (`joined_stroke_end`). O
+  que os outros pintam no meio cai num traço em andamento, como sempre. A versão do protocolo não mudou.
+- **Medido** (Óleo Real 1000 px, 3840×2160, Debug, rede local, sem placa), maior parada da janela: anfitrião
+  679–698 → 64–67 ms; convidado 663–683 → 93–96 ms.
+- **Se outra pessoa pintar no mesmo lugar no instante de soltar**, o anfitrião pode recusar a retirada do traço
+  à mão do convidado: ficam os dois, traço e forma. Antes a forma inteira era recusada.
+- **Pincel de borrar sem camada:** a camada apagada, escondida ou travada no meio do traço fazia os sub-passos
+  se chamarem sem fim (`BrushEngine::StampDab`). O traço agora só deixa de pintar.
+- **Refazer na sala:** desfazer, refazer e desfazer de novo deixava o traço de baixo sem volta ("Outro
+  participante alterou essa área"), e um Ctrl+Z por baixo de um traço refeito por outra pessoa o apagava
+  (`CoopAuthority::ApplyRedoRequest`).
+- Testes: `CoopStrokeQueueUi` (forma com outra pessoa pintando no meio, desfazer e refazer, folha trocada, camada
+  apagada, sala que acaba), `CoopRedo`, `SmudgeDirection`. Não coberto: caneta de verdade e servidor de salas.
 
 ### O que cada entrega acrescentou aos testes (até 2026-12-29)
 

@@ -283,21 +283,9 @@ std::optional<CommitResult> CoopAuthority::ApplyRedoRequest(
     result.previous = std::move(previous);
     RestampPendingRedos(it->layer_id, coords, result.versions, &*it);
 
-    // Registros de undo mais antigos apontavam para a versao deixada pelo UNDO; agora apontam
-    // para a versao nova do REDO, senao desfazer de novo falharia no CAS.
-    for (size_t i = 0; i < coords.size() && i < it->tiles.size(); ++i) {
-        for (UndoRecord& rec : undo_history_) {
-            if (rec.layer_id != it->layer_id) {
-                continue;
-            }
-            for (UndoTile& older : rec.tiles) {
-                if (older.tx == coords[i].first && older.ty == coords[i].second &&
-                    older.committed_version == it->tiles[i].undone_version) {
-                    older.committed_version = result.versions[i];
-                }
-            }
-        }
-    }
+    // Os traços de baixo seguem apontando a versão que o desfazer deixou: é a ela que este volta quando
+    // for desfeito de novo (previous_version), e RestampPreviousUndo os encontra por ela. Enquanto o
+    // refeito estiver por cima, desfazer um de baixo é conflito.
     // O proprio REDO tambem precisa ser desfazivel.
     UndoRecord restored = it->undone;
     restored.seq = result.header.seq;

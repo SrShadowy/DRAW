@@ -1189,15 +1189,15 @@ de 2026)".
   - *Caminho da mesa digitalizadora sem teste automático*: a fila trata `QTabletEvent` igual ao
     mouse (guarda uma cópia e reentrega), mas o teste só injeta eventos de mouse do sistema.
     Conferir com a mesa de verdade.
-  - *Forma automática com pincel pesado*: o redesenho sai em fatias desde 2026-12-30 (ver `done.md`). A
-    menor fatia é um carimbo, e em sala ele continua sendo pintado de uma vez.
+  - *Forma automática com pincel pesado*: o redesenho sai em fatias desde 2026-12-30 (ver `done.md`),
+    e em sala desde 2026-12-31. A menor fatia é um carimbo.
   - *O anel do cursor* já fica na caneta enquanto há fila, mas só é repintado entre dois itens:
     com carimbos de 100 ms ou mais ele anda no ritmo dos carimbos. Saída barata a decidir: mostrar
     o cursor do sistema (uma cruz, movida pelo compositor) enquanto a fila estiver atrasada.
   - *O aviso da forma automática* ("mova para ajustar, solte para aplicar") pode aparecer atrasado enquanto há fila.
   - *Em sala do Draw Coop* a fila vale desde 2026-12-31, e no anfitrião o traço de um convidado é
     pintado em fatias (`net/coop_host_stroke.cpp`, medições no `done.md`); a menor fatia é um ponto do
-    traço. Só a forma automática ainda é pintada de uma vez na sala.
+    traço.
   - *Pincelada em segundo plano*: mantida por decisão do usuário (2026-12-29), desligada de fábrica
     (caixa experimental em Preferências → Desempenho, ou `DRAW_STROKE_WORKER=1`). Mexer em outras
     coisas deixou de travar a janela em 2026-12-30 (ver `done.md`). Falta para sair de prova: conferir

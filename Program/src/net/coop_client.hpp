@@ -63,7 +63,8 @@ public:
                               const StrokePoint& first, const StrokeCopies& copies = {}) override;
     void AddLocalPoint(uint32_t client_ref, const StrokePoint& point) override;
     void TrackLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles* live_old_tiles) override;
-    void EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles& old_tiles) override;
+    void EndLocalStroke(uint32_t client_ref, int32_t layer_id, const OldTiles& old_tiles,
+                        bool join_previous = false) override;
     void RequestAddLayer(const std::string& name, int32_t above_layer_id,
                          LayerType type = LayerType::Raster) override;
     [[nodiscard]] std::optional<RejectedReason> CheckLocalLayerEdits() const override;

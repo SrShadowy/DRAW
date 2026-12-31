@@ -3,6 +3,7 @@
 #include "../src/brush/brush_engine.hpp"
 #include "../src/net/coop_client.hpp"
 #include "../src/net/coop_host.hpp"
+#include "../src/ui/canvas/canvas_auto_shape_redraw.hpp"
 #include "../src/ui/canvas/canvas_stroke_queue.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
 #include "../src/ui/coop/coop_rooms_dialog.hpp"
@@ -178,6 +179,7 @@ struct Desk {
     [[nodiscard]] Canvas& Doc() const { return *window.ActiveCanvas(); }
     [[nodiscard]] size_t Queued() const { return CanvasStrokeQueue::PendingCount(View()); }
     [[nodiscard]] bool Idle() { return Queued() == 0 && !window.GetBrushEngine().IsInStroke(); }
+    [[nodiscard]] bool DrawingShape() const { return CanvasAutoShapeRedraw::Active(View()); }
 
     void TakeHeavyBrush(int stabilizer) {
         View().SetActiveTool(ToolId::Pen);
@@ -212,6 +214,22 @@ struct Desk {
         }
     }
 };
+
+// Uma reta à mão, tremida, segurada no fim: ao soltar vira a forma automática.
+void HoldLine(Desk& desk) {
+    constexpr int kMoves = 12;
+    constexpr double kShakePx = 4;
+    constexpr int kHoldMs = 900;   // mais que o tempo de segurar
+    QPointF at;
+    for (int i = 0; i <= kMoves; ++i) {
+        const double t = static_cast<double>(i) / kMoves;
+        at = QPointF(desk.View().width() * (0.25 + 0.5 * t),
+                     desk.View().height() * (0.35 + 0.3 * t) + (i % 2 == 0 ? 0.0 : kShakePx));
+        desk.System(i == 0 ? QEvent::MouseButtonPress : QEvent::MouseMove, at, Qt::LeftButton);
+    }
+    desk.clock_ms += kHoldMs;
+    desk.System(QEvent::MouseButtonRelease, at, Qt::NoButton);
+}
 
 // A maior espera do laço de eventos enquanto existe.
 class Freeze {
@@ -254,6 +272,7 @@ struct HostedRoom {
         Check(desk.View().CoopInSession(), "a janela está na sala");
     }
     ~HostedRoom() { host->Leave(); }
+    CoopSession& Session() { return *host; }
     void WaitSame(const char* what) {
         Wait([this]() { return desk.Idle() && Hash(desk.Doc()) == Hash(*bia->client.Document()); }, what);
     }
@@ -284,6 +303,7 @@ struct VisitedRoom {
         bia = std::make_unique<Bia>(port);
     }
     ~VisitedRoom() { host.Leave(); }
+    CoopSession& Session() { return *desk.window.findChild<CoopClient*>(); }
     void WaitSame(const char* what) {
         Wait([this]() {
             const uint64_t official = Hash(*doc);
@@ -334,6 +354,109 @@ void TestStrokeTogether(const char* who, int stabilizer) {
         room.WaitSame("e o desfeito também é igual em todos");
     }
     Check(frozen_ms[1] < frozen_ms[0], "com a fila a janela para menos");
+}
+
+// A forma automática com a opção desligada (de uma vez) e ligada (em fatias, com a Bia pintando no
+// meio): todos com o mesmo desenho, e um Ctrl+Z tira só a forma, outro tira o traço à mão.
+template <typename Room>
+void TestShapeTogether(const char* who) {
+    double frozen_ms[2] = {};
+    uint64_t shape[2] = {};
+    for (const bool sliced : {false, true}) {
+        Room room;
+        room.desk.TakeHeavyBrush(0);
+        room.desk.UseQueue(sliced);
+        const uint64_t before = Hash(room.desk.Doc());
+        int refused = 0;
+        QObject::connect(&room.Session(), &CoopSession::editRejected, &room.desk.window, [&refused]() { ++refused; });
+        const auto steps = [&room]() { return room.Session().OwnHistory().done; };
+        Freeze freeze;
+        HoldLine(room.desk);
+        Wait([&]() { return room.desk.Idle(); }, "a forma fica pronta");
+        frozen_ms[sliced ? 1 : 0] = freeze.LongestMs();
+        std::cout << "  " << who << (sliced ? ", em fatias" : ", de uma vez") << ": maior parada "
+                  << frozen_ms[sliced ? 1 : 0] << " ms" << std::endl;
+        room.WaitSame("a forma é igual em todos");
+        shape[sliced ? 1 : 0] = Hash(room.desk.Doc());
+        Check(steps().size() == 2 && steps().back().name == CanvasAutoShapeRedraw::kStepName, "dois passos: traço e forma");
+        room.desk.View().Undo();
+        Wait([&]() { return steps().size() == 1; }, "um desfazer tira a forma inteira");
+        // O convidado espera a resposta do anfitrião, que vem em duas partes.
+        Wait([&]() { return Hash(room.desk.Doc()) != shape[sliced ? 1 : 0] && Hash(room.desk.Doc()) != before; },
+             "e o traço à mão volta");
+        room.WaitSame("igual em todos");
+        const uint64_t freehand = Hash(room.desk.Doc());
+        room.desk.View().Redo();
+        Wait([&]() { return Hash(room.desk.Doc()) == shape[sliced ? 1 : 0]; }, "refazer devolve a forma");
+        room.WaitSame("igual em todos");
+        room.desk.View().Undo();
+        Wait([&]() { return Hash(room.desk.Doc()) == freehand; }, "a forma refeita sai de novo");
+        room.desk.View().Undo();
+        Wait([&]() { return steps().empty() && Hash(room.desk.Doc()) == before; }, "dois desfazeres limpam tudo");
+        room.WaitSame("a folha de antes, em todos");
+        Check(refused == 0, "e nenhum pedido foi recusado");
+
+        if (!sliced) {
+            continue;
+        }
+        HoldLine(room.desk);
+        Wait([&]() { return room.desk.DrawingShape(); }, "a forma é pintada em fatias");
+        bool crossed_midway = false;
+        QObject::connect(&room.Session(), &CoopSession::remoteStrokeCommitted, &room.desk.window,
+                         [&, bia = room.bia->client.LocalPeerId()](quint16 author, quint32) {
+                             crossed_midway = crossed_midway || (author == bia && room.desk.DrawingShape());
+                         });
+        room.bia->Cross(kSheetW * 0.5);
+        Wait([&]() { return room.desk.Idle(); }, "a forma termina");
+        Check(crossed_midway, "o risco da Bia chega no meio da forma");
+        room.WaitSame("e todos terminam iguais");
+    }
+    Check(shape[0] == shape[1], "em fatias sai a mesma forma");
+    Check(frozen_ms[1] < frozen_ms[0], "em fatias a janela para menos");
+}
+
+// O que pode acontecer na sala com a forma do convidado pela metade.
+enum class Interruption { SheetReplaced, LayerRemoved, RoomEnds };
+
+void TestShapeInterrupted(Interruption what, const char* name) {
+    std::cout << "  " << name << std::endl;
+    VisitedRoom room;
+    room.host.RequestAddLayer("Outra", room.doc->GetLayer(0)->Id());
+    Wait([&]() { return room.desk.Doc().LayerCount() == room.doc->LayerCount(); }, "a segunda camada chega");
+    room.desk.Doc().SetActiveLayerIndex(0);
+    room.desk.TakeHeavyBrush(0);
+    HoldLine(room.desk);
+    Wait([&]() { return room.desk.DrawingShape(); }, "a forma é pintada em fatias");
+    const uint64_t before = Hash(room.desk.Doc());
+    const size_t layers = room.doc->LayerCount();
+    bool removed_midway = false;   // sem a camada, o que falta da forma acaba num instante
+    QObject::connect(&room.Session(), &CoopSession::layersChanged, &room.desk.window,
+                     [&]() { removed_midway = removed_midway || room.desk.DrawingShape(); });
+    switch (what) {
+        case Interruption::SheetReplaced:
+            Check(room.host.ResizeDocument(kSheetW + 256, kSheetH, CanvasAnchor::TopLeft, 300.0), "a folha cresce");
+            Wait([&]() { return room.desk.Doc().Width() == kSheetW + 256; }, "a janela recebe a folha nova");
+            Check(!room.desk.DrawingShape(), "a forma acabou antes da troca");
+            break;
+        case Interruption::LayerRemoved:
+            Check(IsOk(room.doc->RemoveLayer(0)), "a camada sai");
+            room.host.PublishLocalLayerEdits();
+            Wait([&]() { return room.desk.Doc().LayerCount() == layers - 1; }, "a janela perde a camada");
+            Check(removed_midway, "no meio da forma");
+            break;
+        case Interruption::RoomEnds:
+            room.host.Leave();
+            Wait([&]() { return !room.desk.View().CoopInSession(); }, "a janela percebe o fim da sala");
+            Check(room.desk.DrawingShape(), "no meio da forma");
+            Wait([&]() { return room.desk.Idle(); }, "a forma termina sem a sala");
+            Check(Hash(room.desk.Doc()) != before, "e fica na folha");
+            DrawTest::PumpEventsFor(3 * kModalPollMs);   // o aviso de sala encerrada
+            return;
+    }
+    room.WaitSame("todos com o mesmo desenho");
+    const uint64_t settled = Hash(room.desk.Doc());
+    DrawTest::PumpEventsFor(100);
+    Check(Hash(room.desk.Doc()) == settled && room.desk.Idle(), "e nada mais cai nele");
 }
 
 // O anfitrião muda o tamanho da folha com a fila da janela pendente (ou, com `finish_first`, já vazia):
@@ -420,6 +543,13 @@ int main(int argc, char** argv) {
     TestRoomEndsMidQueue();
     std::cout << "[4] a sala abre com fila pendente" << std::endl;
     TestRoomOpensMidQueue();
+    std::cout << "[5] forma automática com pincel pesado" << std::endl;
+    TestShapeTogether<HostedRoom>("anfitrião");
+    TestShapeTogether<VisitedRoom>("convidado");
+    std::cout << "[6] a sala muda com a forma do convidado pela metade" << std::endl;
+    TestShapeInterrupted(Interruption::SheetReplaced, "a folha troca");
+    TestShapeInterrupted(Interruption::LayerRemoved, "a camada é apagada");
+    TestShapeInterrupted(Interruption::RoomEnds, "a sala acaba");
     std::cout << "CoopStrokeQueueUi: todos os testes passaram." << std::endl;
     return 0;
 }

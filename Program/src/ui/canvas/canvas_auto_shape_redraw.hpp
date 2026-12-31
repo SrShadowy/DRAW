@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../brush/stroke_auto_shape.hpp"
+#include "../../core/base/ui_text_mark.hpp"
 #include "../../core/tiles/tile.hpp"
 #include <QObject>
 #include <QTimer>
@@ -26,11 +27,16 @@ class CanvasWidget;
 //
 // Enquanto falta pintar, dá para olhar em volta (roda, mover a vista, teclas que só se seguram).
 // Qualquer outra entrada termina o redesenho antes de ser atendida, como na fila: ninguém age sobre
-// uma forma pela metade. Em sala do Draw Coop não há fatias. O motor é um só, então há no máximo um
-// redesenho por vez.
+// uma forma pela metade. O motor é um só, então há no máximo um redesenho por vez.
+//
+// Em sala do Draw Coop vão dois envios, que são um passo só de desfazer: os ladrilhos sem o traço à
+// mão, e a forma como um traço ao vivo. Assim o que os outros pintam no meio cai num traço em andamento,
+// como sempre, e ninguém recebe uma forma pela metade como se estivesse pronta.
 class CanvasAutoShapeRedraw : public QObject {
 public:
     using OldTiles = std::unordered_map<uint64_t, TilePtr>;
+    // O nome no histórico.
+    static constexpr const char* kStepName = DRAW_UI_TEXT("Draw::UiText", "Forma Automática");
 
     struct Plan {
         AutoShape shape;
@@ -65,6 +71,7 @@ private:
     // Pinta por `budget_ms` (negativo = tudo). true = a forma está inteira.
     bool Paint(double budget_ms);
     void PaintNextPoint();
+    void SendPoint(const StrokePoint& point);
     void ShowPainted();
     void ContinueLater();
     void Complete();
@@ -79,6 +86,7 @@ private:
     double clock_ms_ = 0;       // relógio dos pontos da forma
     int prev_stabilizer_ = 0;
     bool sliced_ = false;
+    const bool in_room_;
     QTimer pump_;
 };
 
