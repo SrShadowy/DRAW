@@ -35,6 +35,7 @@ void LiveShell::ConnectFrame(ZoneFrame& frame) {
     const ZoneId id = frame.Id();
     connect(&frame, &ZoneFrame::gripMade, this, &LiveShell::WatchPanel);
     connect(&frame, &ZoneFrame::floatRequested, this, &LiveShell::FloatFromButton);
+    connect(&frame, &ZoneFrame::closeRequested, this, &LiveShell::ClosePanelAt, Qt::QueuedConnection);
     connect(&frame, &ZoneFrame::menuRequested, this, &LiveShell::OfferPanelMenu);
     connect(&frame, &ZoneFrame::heightsChanged, this, &LiveShell::KeepHeights);
     connect(&frame, &ZoneFrame::widthDragged, this, [this, id](int px) { ResizeColumn(id, px); });
@@ -188,12 +189,25 @@ void LiveShell::OfferPanelMenu(const QString& id, const QPoint& global_pos) {
         add(UiText::tr("Devolver para o lugar"), [this, id]() { ReturnPanels({id}); });
     }
     menu.addSeparator();
-    add(UiText::tr("Tirar daqui (volta pelo menu Painéis)"), [this, id]() {
-        InterfaceSpec next = spec_;
-        next.Remove(id);
-        Arrange(std::move(next));
-    });
+    add(UiText::tr("Tirar daqui (volta pelo menu Painéis)"), [this, id]() { ClosePanelAt(id); });
     menu.exec(global_pos);
+}
+
+// Fechado, ele guarda a casa: reabrir pelo menu Painéis o devolve para onde estava.
+void LiveShell::ClosePanelAt(const QString& id) {
+    InterfaceSpec next = spec_;
+    if (const int zone = spec_.IndexOfZoneWith(id); zone >= 0) {
+        next.homes[id] = static_cast<ZoneId>(zone);
+        closed_at_[id] = static_cast<int>(spec_.zones[static_cast<size_t>(zone)].pieces.indexOf(id));
+    }
+    next.Remove(id);
+    Arrange(std::move(next));
+}
+
+void LiveShell::ReopenPanel(const QString& id) {
+    InterfaceSpec next = spec_;
+    next.Place(id, spec_.homes.value(id), closed_at_.value(id, -1));
+    Arrange(std::move(next));
 }
 
 void LiveShell::ResizeColumn(ZoneId id, int px) {
@@ -242,6 +256,7 @@ void LiveShell::SetMoving(bool moving) {
 FloatFrame* LiveShell::MakeFloat(bool own_window) {
     auto* frame = new FloatFrame(bank_, own_window, own_window ? static_cast<QWidget*>(&window_) : this);
     connect(frame, &FloatFrame::gripMade, this, &LiveShell::WatchPanel);
+    connect(frame, &FloatFrame::closeRequested, this, &LiveShell::ClosePanelAt, Qt::QueuedConnection);
     connect(frame, &FloatFrame::menuRequested, this, &LiveShell::OfferPanelMenu);
     connect(frame, &FloatFrame::heightsChanged, this, &LiveShell::KeepHeights);
     connect(frame, &FloatFrame::floatRequested, this, &LiveShell::FloatFromButton);

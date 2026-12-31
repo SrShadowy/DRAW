@@ -77,6 +77,7 @@ signals:
     void overflowRequested(const QStringList& ids, QWidget* anchor);
     void gripMade(QWidget* grip, const QString& id);
     void floatRequested(const QString& id);
+    void closeRequested(const QString& id);
     void menuRequested(const QString& id, const QPoint& global_pos);
     void heightsChanged(const PanelHeights& heights);
     // A beirada da coluna: largura pedida, enquanto arrasta e ao soltar.

@@ -165,6 +165,9 @@ void LiveShell::OpenAskedPanel(const QString& id) {
         floats_[static_cast<size_t>(loose)]->activateWindow();
         return;
     }
+    if (!spec_.Shows(id) && spec_.homes.contains(id)) {
+        ReopenPanel(id);
+    }
     const int index = spec_.IndexOfZoneWith(id);
     if (index < 0 || !spec_.zones[static_cast<size_t>(index)].on) {
         ShowPanel({id}, nullptr);   // fora da interface: abre no meio
@@ -206,6 +209,7 @@ void LiveShell::ShowPanel(const QStringList& ids, QWidget* anchor) {
             auto* box = new PanelBox(panel);
             connect(box, &PanelBox::gripMade, this, &LiveShell::WatchPanel);
             connect(box, &PanelBox::floatRequested, this, &LiveShell::FloatFromButton);
+            connect(box, &PanelBox::closeRequested, this, &LiveShell::ClosePanel, Qt::QueuedConnection);
             connect(box, &PanelBox::menuRequested, this, &LiveShell::OfferPanelMenu);
             box->AddPanel(id, widget);
             column->addWidget(box, 1);

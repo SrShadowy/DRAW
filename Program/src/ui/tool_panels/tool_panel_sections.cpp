@@ -1,4 +1,5 @@
 #include "tool_panel_sections.hpp"
+#include "size_presets.hpp"
 #include "slider_value_edit.hpp"
 #include "../theme/live_theme.hpp"
 #include "../theme/project/tool_panel_theme.hpp"
@@ -147,22 +148,20 @@ void ToolPanelSections::BuildSizePresets(
     const std::function<void(double)>& on_size_clicked) {
     const auto& panel_m = Theme::Active().metrics.panel;
 
-    const std::vector<double> presets = {
-        1.0, 2.0, 3.0, 5.0, 8.0,
-        12.0, 20.0, 35.0, 50.0, 80.0,
-        150.0, 300.0, 600.0, 1500.0, 5000.0
-    };
-    auto* preset_grid = new QGridLayout();
+    auto* presets = new QWidget(owner);
+    presets->setObjectName(QStringLiteral("sizePresets"));
+    auto* preset_grid = new QGridLayout(presets);
+    preset_grid->setContentsMargins(0, 0, 0, 0);
     preset_grid->setSpacing(panel_m.size_preset_spacing_px);
 
     int row = 0;
     int col = 0;
-    for (double s : presets) {
+    for (const double s : kSizePresetsPx) {
         QString s_txt = (s >= 1000.0) ? QString("%1k").arg(static_cast<int>(s / 1000)) : QString::number(s);
         if (s == 1500.0) {
             s_txt = "1.5k";
         }
-        auto* btn = new QPushButton(s_txt, owner);
+        auto* btn = new QPushButton(s_txt, presets);
         btn->setFixedHeight(panel_m.size_preset_height_px);
         LiveTheme::Style(*btn, []() { return ThemeProject::ToolPanelTheme::SizePresetButtonStyle(); });
         QObject::connect(btn, &QPushButton::clicked, owner, [on_size_clicked, s]() {
@@ -178,7 +177,7 @@ void ToolPanelSections::BuildSizePresets(
             ++row;
         }
     }
-    parent_layout->addLayout(preset_grid);
+    parent_layout->addWidget(presets);
 }
 
 QWidget* ToolPanelSections::BuildMoveOptions(

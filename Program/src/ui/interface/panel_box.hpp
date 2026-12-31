@@ -39,6 +39,7 @@ signals:
     void pinToggled();
     void gripMade(QWidget* grip, const QString& id);
     void floatRequested(const QString& id);
+    void closeRequested(const QString& id);
     void menuRequested(const QString& id, const QPoint& global_pos);
 
 protected:
@@ -57,6 +58,7 @@ private:
     QWidget* header_ = nullptr;
     QHBoxLayout* names_ = nullptr;
     QToolButton* detach_ = nullptr;
+    QToolButton* close_ = nullptr;
     QToolButton* pin_ = nullptr;
     QStackedWidget* pages_ = nullptr;
     std::vector<Tab> tabs_;

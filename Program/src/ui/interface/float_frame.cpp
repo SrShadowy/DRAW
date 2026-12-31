@@ -72,6 +72,7 @@ FloatFrame::FloatFrame(PieceBank& bank, bool own_window, QWidget* parent)
     stack_ = new PanelStack(*column_, *content_, false, this);
     connect(stack_, &PanelStack::gripMade, this, &FloatFrame::gripMade);
     connect(stack_, &PanelStack::floatRequested, this, &FloatFrame::floatRequested);
+    connect(stack_, &PanelStack::closeRequested, this, &FloatFrame::closeRequested);
     connect(stack_, &PanelStack::menuRequested, this, &FloatFrame::menuRequested);
     connect(stack_, &PanelStack::heightsChanged, this, &FloatFrame::heightsChanged);
     settled_.setSingleShot(true);

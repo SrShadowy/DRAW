@@ -22,7 +22,7 @@ public:
     [[nodiscard]] int Count() const;
     [[nodiscard]] double SizeAt(int index) const;
     [[nodiscard]] int CurrentIndex() const;   // -1: o tamanho de agora não é um dos prontos
-    [[nodiscard]] QRect ButtonRect(int index) const;
+    [[nodiscard]] QRect ButtonRect(int index) const;   // index == Count(): o "…" com todos os tamanhos
 
 signals:
     void sizePicked(double size_px);
@@ -37,6 +37,7 @@ protected:
 private:
     [[nodiscard]] int IndexAt(const QPoint& pos) const;
     void SetHovered(int index);
+    void OfferAllSizes();
 
     void DrawTips();
 

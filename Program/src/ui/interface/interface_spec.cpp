@@ -68,10 +68,12 @@ InterfaceSpec Classic() {
     s.At(ZoneId::Top1) = Zone(ZoneMode::Fixed, 30, {"menu"});
     s.At(ZoneId::Top2) = Zone(ZoneMode::Fixed, 40, {"rapida"}, true);
     s.At(ZoneId::Top3) = Zone(ZoneMode::Fixed, 32, {"abas", "novo"}, true);
-    s.At(ZoneId::Left1) = Zone(ZoneMode::Fixed, 48, {"tools"});
-    s.At(ZoneId::Left2) = Zone(ZoneMode::Fixed, 290, {"pinceis", "estab", "basico", "mais", "rasc"});
-    s.At(ZoneId::Right1) = Zone(ZoneMode::Fixed, 320, {"cor", "camadas"});
+    s.At(ZoneId::Left1) = Zone(ZoneMode::Fixed, kMinColumnPx, {"tools"});
+    s.At(ZoneId::Left2) = Zone(ZoneMode::Fixed, 262, {"pinceis", "estab", "basico", "mais", "rasc"});
+    s.At(ZoneId::Right1) = Zone(ZoneMode::Fixed, 308, {"cor", "camadas"});
     s.At(ZoneId::Bottom) = Zone(ZoneMode::Fixed, 28, {"status"});
+    // Proporção entre os vizinhos: a lista de pincéis e o Básico são os que mais se usam.
+    s.panel_heights = {{"pinceis", 230}, {"estab", 80}, {"basico", 190}, {"mais", 110}, {"rasc", 110}};
     return s;
 }
 

@@ -8552,6 +8552,10 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <translation>Detach: becomes a floating panel you can move</translation>
     </message>
     <message>
+        <source>Fechar (volta pelo menu Visualização, em Painéis)</source>
+        <translation>Close (comes back from the View menu, under Panels)</translation>
+    </message>
+    <message>
         <source>Arraste para mudar de lugar: %1</source>
         <translation>Drag to move: %1</translation>
     </message>

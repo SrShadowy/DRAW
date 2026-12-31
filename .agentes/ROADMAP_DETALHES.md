@@ -1038,6 +1038,11 @@ desligada vale só na sessão e religa em interface sem o botão. Ctrl+Alt+Home 
 interface por zonas. A barra de menus do Qt esconde todos os nomes quando fica mais baixa do que pede: ver
 `LeastHeightOf`. Testes gravam tema em pasta própria (`DRAW_THEME_FOLDER`). Prova: `InterfaceTouchesUi`.
 
+**Clássico no nível da janela de sempre** (2026-12-31): colunas com a largura das antigas (o desenho não perde lugar
+em 1366 px), alturas de fábrica que favorecem Pincéis e Básico, `×` nos painéis (reabrir pelo menu Painéis devolve ao
+lugar: `ClosePanelAt`/`ReopenPanel`) e a grade de tamanhos virou o "…" das bolinhas. Falta para virar o padrão: o
+seletor de Layout, que nas zonas não muda nada, e desmontar as zonas sem reabrir. Prova: `InterfaceClassicUi`.
+
 **Boas-vindas** (`Program/src/ui/welcome/`). Abre antes de a janela existir, para ela já nascer no idioma, no
 tema e na interface escolhidos; por isso a chamada fica no `main.cpp`. Aparece quando não há `settings.bin` nem
 `workspaces.bin`; terminar ou pular grava o idioma, e é isso que faz não voltar. Quem abre pela primeira vez

@@ -249,6 +249,7 @@ std::optional<InterfaceSpec> FromJson(const QByteArray& bytes, QString* error) {
     }
     InterfaceSpec spec = FactoryInterfaces().front();   // só para os tamanhos padrão das zonas
     spec.factory_key.clear();
+    spec.panel_heights.clear();   // as alturas são só as que o arquivo traz
     spec.name = root["nome"].toString().trimmed();
     if (spec.name.isEmpty()) {
         spec.name = UiText::tr("Sem nome");

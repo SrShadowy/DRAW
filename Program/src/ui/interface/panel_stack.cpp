@@ -28,6 +28,7 @@ QWidget* PanelStack::Add(const QString& id, QWidget* content, const InterfaceSpe
     auto* box = new PanelBox(&content_);
     connect(box, &PanelBox::gripMade, this, &PanelStack::gripMade);
     connect(box, &PanelBox::floatRequested, this, &PanelStack::floatRequested);
+    connect(box, &PanelBox::closeRequested, this, &PanelStack::closeRequested);
     connect(box, &PanelBox::menuRequested, this, &PanelStack::menuRequested);
     box->AddPanel(id, content);
     const int height = std::max(1, spec.panel_heights.value(id, kUnmeasuredHeightPx));

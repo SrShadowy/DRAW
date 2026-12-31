@@ -55,6 +55,11 @@ PanelBox::PanelBox(QWidget* parent) : QWidget(parent) {
     detach_->setIcon(UiIcons::Detach(kDetachIconPx));
     connect(detach_, &QToolButton::clicked, this, [this]() { emit floatRequested(Current()); });
     row->addWidget(detach_);
+    close_ = MakeBarButton(QString(), UiText::tr("Fechar (volta pelo menu Visualização, em Painéis)"), header_);
+    close_->setObjectName(QStringLiteral("panelClose"));
+    close_->setIcon(UiIcons::Close(kDetachIconPx));
+    connect(close_, &QToolButton::clicked, this, [this]() { emit closeRequested(Current()); });
+    row->addWidget(close_);
     pin_ = MakeBarButton(QString(), QString(), header_);
     pin_->setObjectName(QStringLiteral("panelPin"));
     pin_->setCheckable(true);
@@ -145,6 +150,7 @@ void PanelBox::ApplyStyle() {
     if (header_->styleSheet() != style) {
         header_->setStyleSheet(style);
         detach_->setIcon(UiIcons::Detach(kDetachIconPx));
+        close_->setIcon(UiIcons::Close(kDetachIconPx));
         PaintPin();
     }
 }

@@ -97,6 +97,7 @@ ZoneFrame::ZoneFrame(ZoneId id, PieceBank& bank, QWidget* parent) : QFrame(paren
     stack_ = new PanelStack(*layout_, *content_, true, this);
     connect(stack_, &PanelStack::gripMade, this, &ZoneFrame::gripMade);
     connect(stack_, &PanelStack::floatRequested, this, &ZoneFrame::floatRequested);
+    connect(stack_, &PanelStack::closeRequested, this, &ZoneFrame::closeRequested);
     connect(stack_, &PanelStack::menuRequested, this, &ZoneFrame::menuRequested);
     connect(stack_, &PanelStack::heightsChanged, this, &ZoneFrame::heightsChanged);
     if (!IsHorizontal(id)) {

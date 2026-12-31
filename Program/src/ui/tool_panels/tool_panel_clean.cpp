@@ -21,6 +21,8 @@ void ToolPanelWidget::UseCleanLook() {
     tool_panel_rows_.push_back({BrushParamId::Size, sizes});
     sizes->setVisible(IsToolPanelRowVisible(BrushParamId::Size));
     AddStabilizerPhrase();
+    // Os tamanhos já estão no Básico, com a ponta do pincel; o espaço da grade fica para os vizinhos.
+    Page(ToolPanelPart::Stabilizer)->findChild<QWidget*>(QStringLiteral("sizePresets"))->hide();
 }
 
 // Embaixo da lista de níveis.

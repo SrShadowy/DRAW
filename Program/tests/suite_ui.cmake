@@ -194,6 +194,9 @@ draw_suite_test(test_suite_ui InterfaceFavoritesUi test_interface_favorites_ui.c
 # F67: retoques das barras: + ao lado das abas, claro/escuro sem perder o tema da pessoa, frase do
 # estabilizador, pressão/simetria/guia e Ctrl+Alt+Home.
 draw_suite_test(test_suite_ui InterfaceTouchesUi test_interface_touches_ui.cpp)
+# F67: a Clássico por zonas no nível da janela de sempre: espaço do desenho, nada cortado, fechar e reabrir
+# painel no lugar, seletor de Layout inofensivo e a volta depois de fechar o programa.
+draw_suite_test(test_suite_ui InterfaceClassicUi test_interface_classic_ui.cpp)
 # F67: a barra muda com a ferramenta: o que não serve some e entram as opções dela, iguais às do painel.
 draw_suite_test(test_suite_ui InterfaceToolBarUi test_interface_tool_bar_ui.cpp)
 # F67: Pincéis, Camadas e Cor limpos nas zonas: traço na gaveta, tamanhos prontos, travas em botões, abas num trilho.

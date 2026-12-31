@@ -121,6 +121,9 @@ private:
     void WatchColorTabs();
     void Arrange(InterfaceSpec next);
     void FloatFromButton(const QString& id);
+    void ClosePanelAt(const QString& id);
+    void ReopenPanel(const QString& id);
+    QHash<QString, int> closed_at_;   // a posição na coluna; reaberto o DRAW, volta no fim dela
     void OfferPanelMenu(const QString& id, const QPoint& global_pos);
     void KeepHeights(const PanelHeights& heights);
     [[nodiscard]] FloatFrame* MakeFloat(bool own_window);

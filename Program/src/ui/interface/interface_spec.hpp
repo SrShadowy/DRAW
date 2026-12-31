@@ -86,7 +86,7 @@ struct InterfaceSpec {
     // Altura exigida, e não só proporção: o usuário puxou além do que cabia e a coluna passou a rolar.
     QSet<QString> firm_heights;
     QStringList color_tabs;            // ordem das abas de dentro da Cor; vazia = a de sempre
-    QMap<QString, ZoneId> homes;       // de que zona saiu o painel que está solto
+    QMap<QString, ZoneId> homes;       // de que zona saiu o painel solto ou fechado
     bool tool_names = true;
     bool hide_while_painting = false;
     int edge_px = kDefaultEdgePx;

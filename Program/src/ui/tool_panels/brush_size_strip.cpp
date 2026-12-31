@@ -4,6 +4,8 @@
 #include "../common/ui_text.hpp"
 #include "../theme/live_theme.hpp"
 #include "../theme/theme.hpp"
+#include "size_presets.hpp"
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
 #include <array>
@@ -56,12 +58,13 @@ int BrushSizeStrip::CurrentIndex() const {
 }
 
 QRect BrushSizeStrip::ButtonRect(int index) const {
-    const int left = width() * index / Count();
-    return {left, 0, width() * (index + 1) / Count() - left, height()};
+    const int columns = Count() + 1;
+    const int left = width() * index / columns;
+    return {left, 0, width() * (index + 1) / columns - left, height()};
 }
 
 int BrushSizeStrip::IndexAt(const QPoint& pos) const {
-    for (int i = 0; i < Count(); ++i) {
+    for (int i = 0; i <= Count(); ++i) {
         if (ButtonRect(i).contains(pos)) {
             return i;
         }
@@ -131,13 +134,37 @@ void BrushSizeStrip::paintEvent(QPaintEvent*) {
         p.drawText(button.adjusted(0, kTipAreaPx - kLabelBottomPx, 0, -kLabelBottomPx), Qt::AlignCenter,
                    QString::number(SizeAt(i)));
     }
+    const QRect more = ButtonRect(Count());
+    if (hovered_ == Count()) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(c.surface.control));
+        p.drawRoundedRect(more, radius, radius);
+    }
+    p.setPen(QColor(c.text.primary));
+    p.drawText(more, Qt::AlignCenter, QStringLiteral("…"));
 }
 
 void BrushSizeStrip::mousePressEvent(QMouseEvent* event) {
     const int index = IndexAt(event->position().toPoint());
     if (event->button() == Qt::LeftButton && index >= 0) {
-        emit sizePicked(SizeAt(index));
+        if (index == Count()) {
+            OfferAllSizes();
+        } else {
+            emit sizePicked(SizeAt(index));
+        }
     }
+}
+
+void BrushSizeStrip::OfferAllSizes() {
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    for (const double px : kSizePresetsPx) {
+        QAction* action = menu->addAction(QStringLiteral("%1 px").arg(px, 0, 'f', 0));
+        action->setCheckable(true);
+        action->setChecked(std::abs(px - current_px_) < kSameSizePx);
+        connect(action, &QAction::triggered, this, [this, px]() { emit sizePicked(px); });
+    }
+    menu->popup(mapToGlobal(ButtonRect(Count()).bottomLeft()));
 }
 
 void BrushSizeStrip::mouseMoveEvent(QMouseEvent* event) {

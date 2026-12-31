@@ -38,6 +38,7 @@ public:
 signals:
     void gripMade(QWidget* grip, const QString& id);
     void floatRequested(const QString& id);
+    void closeRequested(const QString& id);
     void menuRequested(const QString& id, const QPoint& global_pos);
     // O gesto terminou: alturas de cada painel da coluna.
     void heightsChanged(const PanelHeights& heights);

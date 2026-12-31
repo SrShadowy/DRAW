@@ -33,6 +33,7 @@ public:
 signals:
     void gripMade(QWidget* grip, const QString& id);
     void floatRequested(const QString& id);
+    void closeRequested(const QString& id);
     void menuRequested(const QString& id, const QPoint& global_pos);
     void heightsChanged(const PanelHeights& heights);
     void placeChanged(const QRect& rect);
