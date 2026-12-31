@@ -17,6 +17,7 @@ constexpr int kOutOfSightPx = 64;
 constexpr int kPictureDelayMs = 25;
 constexpr int kSettleMs = 260;       // o desenho e as miniaturas das camadas chegam um pouco depois
 constexpr double kDrawingShare = 0.94;
+constexpr double kSameZoom = 0.001;   // diferença que não se vê: não recentra à toa
 
 } // namespace
 
@@ -85,7 +86,7 @@ void Stage::FitDrawing() {
     }
     const double zoom = std::min(static_cast<double>(canvas.width()) / drawing->Width(),
                                  static_cast<double>(canvas.height()) / drawing->Height()) * kDrawingShare;
-    if (std::abs(zoom - canvas.ViewportZoom()) > 0.001) {
+    if (std::abs(zoom - canvas.ViewportZoom()) > kSameZoom) {
         canvas.ZoomReset();   // de volta ao centro
         canvas.SetZoom(static_cast<float>(zoom));
     }

@@ -66,13 +66,14 @@ void FloatingPicture::paintEvent(QPaintEvent*) {
         scaled_ = original_.scaledToHeight(physical, Qt::SmoothTransformation);
         scaled_.setDevicePixelRatio(dpr);
     }
-    const double turn = std::sin(sway_.currentValue().toDouble() * 2.0 * std::numbers::pi);
+    const double turn = std::sin(sway_.currentValue().toDouble() * 2 * std::numbers::pi);
     const QSizeF size = scaled_.deviceIndependentSize();
     QPainter painter(this);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    painter.translate(width() / 2.0, height() / 2.0 - turn * kRisePx);
+    const QPointF middle = QRectF(rect()).center();
+    painter.translate(middle.x(), middle.y() - turn * kRisePx);
     painter.rotate(turn * kTiltDegrees);
-    painter.drawPixmap(QPointF(-size.width() / 2.0, -size.height() / 2.0), scaled_);
+    painter.drawPixmap(QPointF(-size.width() / 2, -size.height() / 2), scaled_);
 }
 
 void FloatingPicture::showEvent(QShowEvent* event) {

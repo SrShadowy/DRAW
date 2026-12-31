@@ -18,6 +18,7 @@ constexpr double kPointIntervalMs = 8;
 constexpr double kSideMarginPx = 5;
 constexpr double kMinBrushPx = 1.5;
 constexpr double kThickestShare = 0.5;   // da altura: sobra lugar para a onda
+constexpr double kMiddle = 0.5;          // da altura: a onda passa pelo meio
 constexpr double kWaveShare = 0.16;
 constexpr double kLeastPressure = 0.15;
 constexpr double kPressureRise = 1.6;    // cheio antes do meio, fino só nas pontas
@@ -29,7 +30,7 @@ std::vector<StrokePoint> Wave(const QSize& area, double scale) {
     for (int i = 0; i <= kPoints; ++i) {
         const double t = static_cast<double>(i) / kPoints;
         const double x = margin + t * (area.width() - 2 * margin);
-        const double y = area.height() * (0.5 - kWaveShare * std::sin(t * 2 * std::numbers::pi));
+        const double y = area.height() * (kMiddle - kWaveShare * std::sin(t * 2 * std::numbers::pi));
         const double pressure = std::clamp(kPressureRise * std::sin(t * std::numbers::pi), kLeastPressure, 1.0);
         path.emplace_back(Vec2(x, y), pressure, 0, 0, 1 + i * kPointIntervalMs);
     }

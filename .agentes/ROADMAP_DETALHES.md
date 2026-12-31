@@ -980,6 +980,11 @@ das zonas é criado. O campo de tema do arquivo `.interface` só vale com a opç
    Falta: se o uso aprovar, o Clássico por zonas no lugar dos painéis encaixados.
    *Pronto quando:* nada que dá para fazer hoje com os painéis se perde (soltar, empilhar, lembrar).
 
+**Gates** (2026-12-31): G5 vazio de novo (`ui_icons.cpp` dividido; os botões das Camadas foram para
+`common/ui_icons_layer_buttons.cpp`). G7 de `ui` foi de 1221 a 1330 nesta frente, e essa alta fica declarada: são
+constantes com nome (cores derivadas em `theme_shades`, miniatura, amostra do pincel), a tabela de matizes do
+Criador, o desenho dos ícones em SVG (`piece_icons`) e metades triviais. A borda de 1 px usa `common/border_rect.hpp`.
+
 **Riscos a olhar cedo:** a placa de vídeo (a vista muda de pai ao montar as zonas), dois monitores, letra
 grande no Windows.
 

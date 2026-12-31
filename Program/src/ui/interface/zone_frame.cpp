@@ -1,4 +1,5 @@
 #include "zone_frame.hpp"
+#include "../common/border_rect.hpp"
 
 #include "../common/ui_text.hpp"
 #include "../theme/theme.hpp"
@@ -281,7 +282,7 @@ void ZoneFrame::paintEvent(QPaintEvent* event) {
     // A mesma cor do fundo das peças: com outra, cada uma aparece como um remendo.
     painter.setBrush(QColor(colors.surface.window));
     painter.setPen(overlay_ ? QPen(QColor(colors.border.standard)) : QPen(Qt::NoPen));
-    const QRectF area = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+    const QRectF area = BorderRect(rect());
     if (overlay_) {
         painter.drawRoundedRect(area, kOverlayRadiusPx, kOverlayRadiusPx);
     } else {

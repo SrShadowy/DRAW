@@ -1,6 +1,7 @@
 #include "creator_color_page.hpp"
 #include "ui_creator_color_page.h"
 
+#include "../common/border_rect.hpp"
 #include "../common/ui_text.hpp"
 #include "creator_controls.hpp"
 #include "creator_look.hpp"
@@ -45,7 +46,7 @@ QIcon ThemeCard(const Draw::ThemeSpec& theme) {
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(QPen(QColor(Look::kLine), 1));
     painter.setBrush(QColor(theme.colors.surface.window));
-    const QRectF whole = QRectF(QPointF(), kThemeCard).adjusted(0.5, 0.5, -0.5, -0.5);
+    const QRectF whole = BorderRect(QRectF(QPointF(), kThemeCard));
     painter.drawRoundedRect(whole, 6, 6);
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(theme.colors.surface.deep));

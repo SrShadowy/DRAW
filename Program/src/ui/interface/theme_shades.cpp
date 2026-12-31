@@ -17,26 +17,48 @@ namespace {
 constexpr char kDark[] = "escuro";
 constexpr char kLight[] = "claro";
 constexpr double kGraphiteWindowLightness = 0.13;
-constexpr double kReadable = 4.5;
+constexpr double kReadable = 4.5;          // o mínimo da WCAG para texto comum
 constexpr double kLightnessStep = 0.02;
+constexpr double kLightBackground = 0.5;   // daqui para cima o fundo pede texto escuro
+
+// Quanto cada coisa se afasta do fundo, e até onde o texto pode clarear ou escurecer.
+constexpr double kLightSurfaceSpread = 0.75;     // no claro, as superfícies ficam mais juntas
+constexpr double kLightestTextOnLight = 0.60;
+constexpr double kTextLiftOnDark = 0.04;
+constexpr double kTextTint = 0.5;                // do tom do fundo que passa para o texto
+
+// Cores com sentido próprio, no claro.
+constexpr double kMeaningBackgroundFade = 0.6;
+constexpr double kLightestMeaningOnLight = 0.36;
+
+// A cor de destaque: botões de ação, fundo do que está escolhido, texto por cima dele, linhas e marcas.
+constexpr double kActionStep = 0.06;             // mais clara sob o ponteiro, mais escura apertada
+constexpr double kSoftFillSaturation = 0.5;
+constexpr double kSoftFillOnLight = 0.88;
+constexpr double kSoftFillOnDark = 0.24;
+constexpr double kSoftTextSaturation = 0.6;
+constexpr double kSoftTextOnLight = 0.22;
+constexpr double kSoftTextOnDark = 0.90;
+constexpr double kLightestAccentOnLight = 0.45;
+constexpr double kDarkestAccentOnDark = 0.58;
 
 QColor Hsl(double hue, double saturation, double lightness) {
-    return QColor::fromHslF(static_cast<float>(std::max(0.0, hue)), static_cast<float>(std::clamp(saturation, 0.0, 1.0)),
-                            static_cast<float>(std::clamp(lightness, 0.0, 1.0)));
+    const auto share = [](double value) { return static_cast<float>(std::clamp<double>(value, 0, 1)); };
+    return QColor::fromHslF(static_cast<float>(std::max<double>(0, hue)), share(saturation), share(lightness));
 }
 
 // Fundo e borda: no claro, invertidos; no escuro, só deslocados. Os dois ganham o tom do tema.
 QColor ShadeSurface(const QColor& from, const ThemePreset& preset) {
     const double l = double(from.lightnessF());
     const double base = double(preset.background.lightnessF());
-    const double moved = preset.light ? base - (l - kGraphiteWindowLightness) * 0.75
+    const double moved = preset.light ? base - (l - kGraphiteWindowLightness) * kLightSurfaceSpread
                                       : base + (l - kGraphiteWindowLightness);
     return Hsl(double(preset.background.hslHueF()), double(preset.background.hslSaturationF()), moved);
 }
 
 QColor ShadeText(const QColor& from, const ThemePreset& preset) {
-    const double l = preset.light ? std::min(0.60, 1.0 - double(from.lightnessF())) : std::min(1.0, double(from.lightnessF()) + 0.04);
-    return Hsl(double(preset.background.hslHueF()), double(preset.background.hslSaturationF()) * 0.5, l);
+    const double l = preset.light ? std::min(kLightestTextOnLight, 1 - double(from.lightnessF())) : double(from.lightnessF()) + kTextLiftOnDark;
+    return Hsl(double(preset.background.hslHueF()), double(preset.background.hslSaturationF()) * kTextTint, l);
 }
 
 // Cor com sentido próprio (verde de confirmar, vermelho de apagar): muda só o quanto é clara.
@@ -45,8 +67,8 @@ QColor ShadeMeaning(const QString& key, const QColor& from, const ThemePreset& p
     if (!preset.light) {
         return from;
     }
-    return background ? Hsl(double(from.hslHueF()), double(from.hslSaturationF()), 1.0 - double(from.lightnessF()) * 0.6)
-                      : Hsl(double(from.hslHueF()), double(from.hslSaturationF()), std::min(double(from.lightnessF()), 0.36));
+    return background ? Hsl(double(from.hslHueF()), double(from.hslSaturationF()), 1 - double(from.lightnessF()) * kMeaningBackgroundFade)
+                      : Hsl(double(from.hslHueF()), double(from.hslSaturationF()), std::min(double(from.lightnessF()), kLightestMeaningOnLight));
 }
 
 // Amarelo e outras claras: o texto por cima vira escuro, e a cor fica como a pessoa escolheu.
@@ -72,16 +94,17 @@ QColor ShadeBrand(const QString& key, const QColor& from, const QColor& accent, 
         if (WantsDarkText(accent)) {
             return accent;
         }
-        const double lift = key.endsWith("hover") ? 0.06 : key.endsWith("pressed") ? -0.06 : 0.0;
+        const double lift = key.endsWith("hover") ? kActionStep : key.endsWith("pressed") ? -kActionStep : 0;
         return ForWhiteText(Hsl(hue, saturation, double(accent.lightnessF()) + lift));
     }
     if (key.contains("_bg") || key.contains("selected")) {
-        return Hsl(hue, saturation * 0.5, light ? 0.88 : 0.24);
+        return Hsl(hue, saturation * kSoftFillSaturation, light ? kSoftFillOnLight : kSoftFillOnDark);
     }
     if (key.contains("soft_text")) {
-        return Hsl(hue, saturation * 0.6, light ? 0.22 : 0.90);
+        return Hsl(hue, saturation * kSoftTextSaturation, light ? kSoftTextOnLight : kSoftTextOnDark);
     }
-    return Hsl(hue, saturation, light ? std::min(0.45, double(accent.lightnessF())) : std::max(0.58, double(accent.lightnessF())));
+    return Hsl(hue, saturation, light ? std::min(kLightestAccentOnLight, double(accent.lightnessF()))
+                                       : std::max(kDarkestAccentOnDark, double(accent.lightnessF())));
 }
 
 QJsonObject ShadeGroup(QJsonObject group, const std::function<QColor(const QString&, const QColor&)>& shade) {
@@ -95,7 +118,7 @@ QJsonObject ShadeGroup(QJsonObject group, const std::function<QColor(const QStri
 }
 
 void ScaleMetrics(QJsonObject& object, const ThemeChoice& choice) {
-    constexpr double kWhole = 100.0;
+    constexpr double kWhole = 100;
     for (auto it = object.begin(); it != object.end(); ++it) {
         if (it.value().isObject()) {
             QJsonObject inner = it.value().toObject();
@@ -150,7 +173,7 @@ Draw::ThemeSpec BuildTheme(const ThemeChoice& choice) {
     ThemePreset preset = FindPreset(choice.preset);
     if (own_background) {
         preset.background = QColor(choice.background);
-        preset.light = preset.background.lightnessF() > 0.5;
+        preset.light = preset.background.lightnessF() > kLightBackground;
     }
     QJsonObject root = QJsonDocument::fromJson(Draw::ThemeStorage::Serialize(spec)).object();
     QJsonObject colors = root["colors"].toObject();
@@ -189,14 +212,25 @@ Draw::ThemeSpec BuildTheme(const ThemeChoice& choice) {
     return ok ? shaded : spec;
 }
 
+// A conta da WCAG 2: luminância relativa em sRGB e a razão entre a mais clara e a mais escura.
 double Contrast(const QColor& a, const QColor& b) {
-    const auto luminance = [](const QColor& c) {
-        const auto linear = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
-        return 0.2126 * linear(c.redF()) + 0.7152 * linear(c.greenF()) + 0.0722 * linear(c.blueF());
+    constexpr double kLinearUntil = 0.04045;
+    constexpr double kLinearSlope = 12.92;
+    constexpr double kCurveOffset = 0.055;
+    constexpr double kCurvePower = 2.4;
+    constexpr double kRedWeight = 0.2126;
+    constexpr double kGreenWeight = 0.7152;
+    constexpr double kBlueWeight = 0.0722;
+    constexpr double kFlare = 0.05;   // a luz do ambiente refletida na tela
+    const auto linear = [](double v) {
+        return v <= kLinearUntil ? v / kLinearSlope : std::pow((v + kCurveOffset) / (1 + kCurveOffset), kCurvePower);
+    };
+    const auto luminance = [&linear](const QColor& c) {
+        return kRedWeight * linear(c.redF()) + kGreenWeight * linear(c.greenF()) + kBlueWeight * linear(c.blueF());
     };
     const double la = luminance(a);
     const double lb = luminance(b);
-    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+    return (std::max(la, lb) + kFlare) / (std::min(la, lb) + kFlare);
 }
 
 std::vector<WeakText> FindWeakText(const Draw::ThemeSpec& theme) {

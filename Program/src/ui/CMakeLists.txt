@@ -373,6 +373,7 @@ target_sources(draw_ui PRIVATE
     common/app_appearance.cpp
     common/app_appearance.hpp
     common/app_language.cpp
+    common/border_rect.hpp
     common/radial_menu.cpp
     common/radial_menu.hpp
     common/ui_icons.cpp
@@ -383,6 +384,7 @@ target_sources(draw_ui PRIVATE
     common/window_system_flush.cpp
     common/wintab_support.cpp
     common/ui_icons_glyphs.cpp
+    common/ui_icons_layer_buttons.cpp
     common/ui_icons_linework.cpp
 )
 

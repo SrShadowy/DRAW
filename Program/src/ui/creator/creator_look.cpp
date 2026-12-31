@@ -1,4 +1,5 @@
 #include "creator_look.hpp"
+#include "../common/border_rect.hpp"
 
 #include <QButtonGroup>
 #include <QConicalGradient>
@@ -15,6 +16,7 @@ constexpr QSize kSwitch(36, 20);
 constexpr int kKnobGapPx = 3;
 constexpr int kSwatchPx = 32;
 constexpr int kSwatchRingPx = 2;
+constexpr int kRainbowSteps = 6;   // uma cor pura a cada 60° do círculo
 
 // Recurso embutido: só falta se o arquivo sair do CMakeLists.
 QString StyleText() {
@@ -105,14 +107,15 @@ void Switch::paintEvent(QPaintEvent*) {
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(Qt::NoPen);
     painter.setBrush(QColor(isChecked() ? Look::kAccent : Look::kLine));
-    painter.drawRoundedRect(rect(), height() / 2.0, height() / 2.0);
+    const double round = kSwitch.height() / 2;
+    painter.drawRoundedRect(rect(), round, round);
     const int knob = height() - 2 * kKnobGapPx;
     painter.setBrush(Qt::white);
     painter.drawEllipse(isChecked() ? width() - knob - kKnobGapPx : kKnobGapPx, kKnobGapPx, knob, knob);
     if (hasFocus()) {
         painter.setBrush(Qt::NoBrush);
         painter.setPen(QColor(Look::kSoftInk));
-        painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), height() / 2.0, height() / 2.0);
+        painter.drawRoundedRect(BorderRect(rect()), round, round);
     }
 }
 
@@ -136,13 +139,13 @@ void Swatch::paintEvent(QPaintEvent*) {
         painter.setBrush(color_);
     } else {
         QConicalGradient rainbow(whole.center(), 0);
-        for (int step = 0; step <= 6; ++step) {
-            rainbow.setColorAt(step / 6.0, QColor::fromHsvF((step % 6) / 6.0f, 1.0f, 1.0f));
+        for (int step = 0; step <= kRainbowSteps; ++step) {
+            rainbow.setColorAt(double(step) / kRainbowSteps, QColor::fromHsvF(float(step % kRainbowSteps) / kRainbowSteps, 1, 1));
         }
         painter.setBrush(rainbow);
     }
     painter.setPen(Qt::NoPen);
-    const double gap = 2.0 * kSwatchRingPx;
+    const int gap = 2 * kSwatchRingPx;
     painter.drawEllipse(whole.adjusted(gap, gap, -gap, -gap));
     if (isChecked() || hasFocus()) {
         painter.setBrush(Qt::NoBrush);

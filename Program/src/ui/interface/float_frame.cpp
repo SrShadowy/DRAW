@@ -1,4 +1,5 @@
 #include "float_frame.hpp"
+#include "../common/border_rect.hpp"
 
 #include "../common/ui_icons.hpp"
 #include "../common/ui_text.hpp"
@@ -198,7 +199,7 @@ void FloatFrame::paintEvent(QPaintEvent*) {
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setBrush(QColor(colors.surface.window));
     painter.setPen(QColor(colors.border.standard));
-    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), kRadiusPx, kRadiusPx);
+    painter.drawRoundedRect(BorderRect(rect()), kRadiusPx, kRadiusPx);
 }
 
 } // namespace Draw::Zones
