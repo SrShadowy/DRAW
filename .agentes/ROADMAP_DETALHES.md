@@ -293,7 +293,7 @@ resolvidas na F40d–F40f):
 
 ---
 
-## F41 — Referência integrada: board, conta-gotas, guias e simetria [EM ANDAMENTO — faltam board, conta-gotas, replay da simetria e F41g]
+## F41 — Referência integrada: board, conta-gotas, guias e simetria [EM ANDAMENTO — faltam board, conta-gotas, replay da simetria e linhas de espelho soltas]
 
 Pedido do usuário em 2026-12-11: "Referência integrada. Board de referências, conta-gotas de imagem,
 grade de perspectiva, régua, simetria — sem sair do app." Peso M/G. Reaproveita a janela de
@@ -304,7 +304,7 @@ apresentação (I7); simetria e encaixe mudam pixels e precisam ser determiníst
 e régua livre (parte da F41d) e simetria local com espelho livre (F41e), em 2026-12-12; simetria na
 sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17; réguas nas bordas,
 linhas-guia e margens da folha (F41h e F41i), em 2026-12-30; régua em elipse e em curva (fim da
-F41d), em 2027-01-01.
+F41d) e várias réguas ao mesmo tempo (parte da F41g), em 2027-01-01.
 
 **Ponto de partida do que falta** (conferido no código em 2026-12-11):
 - `reference_window` (F29) abre **uma** `QImage`, com zoom, giro e conta-gotas
@@ -324,14 +324,12 @@ F41d), em 2027-01-01.
 - [ ] **F41f — Coop e persistência (resta a persistência).** Simetria e encaixe já chegam iguais
   aos dois lados da sala; falta a gravação de replay levar as cópias. Guias e board são locais
   (não entram no `.draw`).
-- [ ] **F41g — Várias réguas e linhas de simetria independentes** (registrada em 2026-12-12).
-  Hoje há uma régua por vez (`StrokeGuide` guarda um par de pontos) e as linhas do espelho livre
-  passam todas pelo mesmo centro, igualmente espaçadas (`SymmetrySettings`). Entrega: uma lista de
-  réguas, cada uma com lugar e ângulo próprios (o traço encaixa na mais próxima de onde começa), e
-  linhas de espelho soltas, cada uma com centro e ângulo próprios. Gate: com uma régua e uma linha
-  o resultado é o de hoje (hash); apagar e reordenar não toca o documento nem o histórico; o custo
-  por cópia segue a medição da F41e. Decidir antes: como duas linhas de espelho soltas se combinam
-  (cada uma copia só o original, ou as cópias se copiam entre si).
+- [ ] **F41g — Linhas de simetria independentes** (registrada em 2026-12-12; as várias réguas foram entregues em
+  2027-01-01). Hoje as linhas do espelho livre passam todas pelo mesmo centro, igualmente espaçadas
+  (`SymmetrySettings`). Entrega: linhas de espelho soltas, cada uma com centro e ângulo próprios. Gate: com uma
+  linha o resultado é o de hoje (hash); apagar não toca o documento nem o histórico; o custo por cópia segue a
+  medição da F41e. Decidir antes: como duas linhas soltas se combinam (cada uma copia só o original, ou as cópias
+  se copiam entre si).
 
 **Limites declarados que continuam valendo:**
 - *Linhas-guia e margens (F41h/F41i):* valem enquanto o documento está aberto e não vão no `.draw`; a régua
@@ -340,7 +338,8 @@ F41d), em 2027-01-01.
 - *Guias (F41c/F41d):* a guia é configuração global do programa (decisão do usuário, 2026-12-29),
   não por documento: não entra no `.draw` (I7) e vale para os documentos abertos. Só traço de pincel encaixa;
   Linework, reta com Shift, balde e seleção não. O anel do cursor segue o ponteiro, não o ponto
-  encaixado. Na elipse e na curva não há forma automática (F26), e o estabilizador fica desligado no traço.
+  encaixado. Com várias réguas, vale a mais próxima do começo do traço: duas que se cruzam ficam ambíguas perto do
+  cruzamento. Excluir uma régua não tem desfazer. Na elipse e na curva não há forma automática (F26), e o estabilizador fica desligado no traço.
 - *Simetria (F41e):* com cópias não há forma automática (F26) nem a reta com Shift é copiada; a
   ponta do pincel é girada, não espelhada como imagem (ponta assimétrica não sai refletida de
   verdade); variação de cor por traço e espalhamento são sorteados por cópia (a semente vem do

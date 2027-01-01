@@ -238,7 +238,8 @@ draw_suite_test(test_suite_ui WelcomeUi test_welcome_ui.cpp)
 draw_suite_test(test_suite_ui PressureCurveUi test_pressure_curve_ui.cpp)
 # F41c/F41d: régua reta e guias de perspectiva (modelo, ferramenta Régua e traço encaixado).
 draw_suite_test(test_suite_ui GuideUi test_guide_ui.cpp)
-# F41d: régua em elipse e em curva (caminho, gesto, traço sem cortar por dentro, gravação e sala).
+# F41d/F41g: régua em elipse e em curva (caminho, gesto, traço sem cortar por dentro, gravação e sala) e
+# várias réguas ao mesmo tempo (a mais próxima do começo, escolher e excluir).
 draw_suite_test(test_suite_ui GuidePathUi test_guide_path_ui.cpp)
 # F41h/F41i: réguas, linhas-guia, encaixe e margens da folha na janela real, com mouse e caneta.
 draw_suite_test(test_suite_ui SheetGuidesUi test_sheet_guides_ui.cpp)

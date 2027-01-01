@@ -893,6 +893,14 @@ E. Teste `test_brush_organization`. O resto da F40 está no ROADMAP.
   377 pontos: 3,9 e 4,1 ms com 4 px; 12,9 e 13,8 ms com 200 px. Repintar um trecho de 60 px: sem guia 0,002 ms, elipse
   0,024, um ponto de fuga 0,039, três 0,099.
   G7: `tools` 58 → 65 e `ui` 1400 → 1401, alta declarada: cinco constantes com nome e três zeros em `GuidePath`.
+- **Várias réguas ao mesmo tempo (parte da F41g, 2027-01-01).** `StrokeGuide` guarda uma lista de `GuideRuler`, de
+  tipos misturados, e a escolhida. O traço segue a mais próxima do primeiro ponto (`RulerFor`) até acabar; a reta
+  conta como a linha inteira, como aparece na tela. Arrastar no vazio cria mais uma (antes trocava a única), e pegar
+  numa a escolhe e mostra o tipo dela no painel. Trocar o tipo entre reta e livre muda a escolhida; nos outros casos
+  vale para a próxima. Excluir: clique direito (`SheetGuidesMenu::ShowForRulerAt`), botões em Propriedades [Régua] e a
+  setinha da Guia. `tools/guide_path_edit.*` virou `tools/ruler_edit.*`, que agora cuida também da reta. "Transformar em
+  Régua" acrescenta em vez de trocar. Com uma régua só, e com várias, o traço é igual bit a bit ao feito só com a
+  dele. Testes `GuideUi` [6] e `GuidePathUi` [6] e [7]. G7 sem crescimento.
 - **Simetria local (F41e).** Espelhos, quatro cantos, radial (2 a 16) e espelho livre
   (`SymmetryMode::FreeLines`, 1 a 8 linhas) em Propriedades [Régua]; atalho
   `paint.toggle_symmetry`. Cada cópia tem um `BrushEngine` próprio
@@ -2172,7 +2180,7 @@ diz em que conjunto cada um está; teste novo se explica lá, não aqui.
 - Balde: `test_bucket_options` (F23a/F23b), `test_bucket_reference` (F23c), `test_bucket_gestures` (F23e) e
   `BucketShape` (F63, forma à mão preenchida).
 - `ShapeUi` (F54), `Gradient` e `GradientUi` (F55), `SymmetryUi` (F41e, espelho e radial), `GuideUi` (F41c/F41d, régua
-  e perspectiva), `GuidePathUi` (F41d, elipse e curva), `SelectionStroke` e `SelectionBrushUi` (caneta e borracha de seleção).
+  e perspectiva), `GuidePathUi` (F41d/F41g, elipse, curva e várias réguas), `SelectionStroke` e `SelectionBrushUi` (caneta e borracha de seleção).
 - Ctrl+T: `TransformFrameZoom` (quadro com tamanho fixo na tela) e `TransformEdge` (a borda).
 - Caneta: `InputFilter` (F45, toque e cópia da caneta não pintam), `PenButtonsUi` (F48), `PressureCurveUi` (F49).
 - Memória de seleção por categoria: `test_tool_selection_memory`.

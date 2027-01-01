@@ -1,6 +1,5 @@
 #include "canvas_guide_handler.hpp"
 #include "canvas_widget.hpp"
-#include "../../core/linework/linework_editing.hpp"
 #include <QPainter>
 #include <QPolygonF>
 #include <algorithm>
@@ -65,29 +64,40 @@ void DrawHandle(QPainter& painter, Vec2 at, const QColor& color, double radius_p
     painter.setBrush(Qt::NoBrush);
 }
 
-// A elipse ou a curva, do mesmo jeito que o traço a percorre; com a Régua, as alças dela.
-void DrawGuidePath(QPainter& painter, const StrokeGuide& guide, bool editing, double zoom) {
-    const QColor color = VanishingColor(0, kGuideMainLineAlpha);
-    const GuidePath path = guide.Path();
+// Uma régua, do mesmo jeito que o traço a percorre. Com a ferramenta Régua, mostra as alças, e a
+// escolhida se destaca das outras.
+void DrawRuler(QPainter& painter, const GuideRuler& ruler, const Canvas& canvas, bool editing, bool selected,
+               double zoom) {
+    const QColor color = VanishingColor(0, editing && !selected ? kGuideLineAlpha : kGuideMainLineAlpha);
+    const double handle_radius = selected ? kGuideEditHandleRadiusPx : kGuideHandleRadiusPx;
+    painter.setPen(CosmeticPen(color));
+    if (IsStraightRuler(ruler.kind)) {
+        DrawLineAcross(painter, ruler.a, ruler.b, canvas);
+        if (editing) {
+            DrawHandle(painter, ruler.a, color, handle_radius, zoom);
+            DrawHandle(painter, ruler.b, color, handle_radius, zoom);
+        }
+        return;
+    }
+    const GuidePath path = ruler.Path();
     QPolygonF line;
     line.reserve(static_cast<qsizetype>(path.Points().size()));
     for (const Vec2& point : path.Points()) {
         line << QPointF(point.x, point.y);
     }
-    painter.setPen(CosmeticPen(color));
     painter.drawPolyline(line);
-    if (!editing || path.Empty()) {
+    if (!editing) {
         return;
     }
-    if (guide.kind == GuideKind::Curve) {
-        for (const Vec2& node : guide.curve_nodes) {
-            DrawHandle(painter, node, color, kGuideEditHandleRadiusPx, zoom);
+    if (ruler.kind == GuideKind::Curve) {
+        for (const Vec2& node : ruler.curve_nodes) {
+            DrawHandle(painter, node, color, handle_radius, zoom);
         }
         return;
     }
-    DrawHandle(painter, guide.ellipse.center, color, kGuideHandleRadiusPx, zoom);
-    for (const Vec2& handle : EllipseRimHandles(guide.ellipse)) {
-        DrawHandle(painter, handle, color, kGuideEditHandleRadiusPx, zoom);
+    DrawHandle(painter, ruler.ellipse.center, color, kGuideHandleRadiusPx, zoom);
+    for (const Vec2& handle : EllipseRimHandles(ruler.ellipse)) {
+        DrawHandle(painter, handle, color, handle_radius, zoom);
     }
 }
 
@@ -110,14 +120,24 @@ void CanvasGuideHandler::SetKind(CanvasWidget& w, GuideKind kind) {
     if (state.guide.kind == kind) {
         return;
     }
-    state.guide.kind = kind;
-    if (kind != GuideKind::Off) {
-        state.last_on_kind = kind;
-    }
+    const GuideKind before = state.guide.kind;
+    state.guide.ChooseKind(kind);
     if (VanishingCountOf(kind) > 0 && state.guide.vanishing_kind != kind && w.canvas_) {
         PlaceDefaultVanishingPoints(state.guide, kind, w.canvas_->Width(), w.canvas_->Height());
     }
+    GuideChanged(w, before);
+}
+
+void CanvasGuideHandler::GuideChanged(CanvasWidget& w, GuideKind before) {
+    CanvasGuideState& state = w.guide_state_;
+    const GuideKind kind = state.guide.kind;
     w.update();
+    if (kind == before) {
+        return;
+    }
+    if (kind != GuideKind::Off) {
+        state.last_on_kind = kind;
+    }
     emit w.guideKindChanged(kind);
 }
 
@@ -128,11 +148,43 @@ void CanvasGuideHandler::Toggle(CanvasWidget& w) {
 
 void CanvasGuideHandler::PlaceRuler(CanvasWidget& w, Vec2 a, Vec2 b) {
     StrokeGuide& guide = w.guide_state_.guide;
-    guide.ruler_a = a;
-    guide.ruler_b = b;
-    guide.has_ruler = true;
-    SetKind(w, GuideKind::RulerOnLine);
-    w.update();
+    const GuideKind before = guide.kind;
+    GuideRuler ruler;
+    ruler.kind = GuideKind::RulerOnLine;
+    ruler.a = a;
+    ruler.b = b;
+    guide.Add(std::move(ruler));
+    GuideChanged(w, before);
+}
+
+std::optional<size_t> CanvasGuideHandler::RulerAt(const CanvasWidget& w, Vec2 canvas_pos) {
+    if (w.active_tool_id_ != ToolId::Ruler) {
+        return std::nullopt;
+    }
+    return RulerEdit::RulerAt(w.guide_state_.guide, canvas_pos, kGuideHandleHitRadiusPx / w.ViewportZoom());
+}
+
+void CanvasGuideHandler::RemoveRuler(CanvasWidget& w, size_t index) {
+    StrokeGuide& guide = w.guide_state_.guide;
+    const GuideKind before = guide.kind;
+    guide.Remove(index);
+    GuideChanged(w, before);
+}
+
+void CanvasGuideHandler::RemoveSelectedRuler(CanvasWidget& w) {
+    const StrokeGuide& guide = w.guide_state_.guide;
+    // Desligada ou em perspectiva as réguas estão escondidas: nada a excluir às cegas.
+    if (IsRuler(guide.kind) && guide.Selected()) {
+        RemoveRuler(w, *guide.selected);
+    }
+}
+
+void CanvasGuideHandler::RemoveAllRulers(CanvasWidget& w) {
+    StrokeGuide& guide = w.guide_state_.guide;
+    if (IsRuler(guide.kind)) {
+        guide.RemoveAll();
+        w.update();
+    }
 }
 
 const StrokeGuide& CanvasGuideHandler::Guide(const CanvasWidget& w) {
@@ -185,11 +237,6 @@ bool CanvasGuideHandler::HandlePress(CanvasWidget& w, Vec2 canvas_pos) {
     CanvasGuideState& state = w.guide_state_;
     StrokeGuide& guide = state.guide;
     const double hit = kGuideHandleHitRadiusPx / w.ViewportZoom();
-    if (guide.UsesPath()) {
-        state.path_edit.Press(guide, canvas_pos, hit);
-        return true;
-    }
-
     const size_t points = guide.Snaps() ? guide.VanishingCount() : 0;
     if (points > 0) {
         // Perspectiva: pega o ponto de fuga mais próximo; fora das alças, ele pula para o clique.
@@ -199,8 +246,7 @@ bool CanvasGuideHandler::HandlePress(CanvasWidget& w, Vec2 canvas_pos) {
                 nearest = i;
             }
         }
-        state.drag = CanvasGuideState::Drag::Vanishing;
-        state.drag_index = nearest;
+        state.dragged_vanishing = nearest;
         if (Distance(guide.vanishing[nearest], canvas_pos) > hit) {
             guide.vanishing[nearest] = canvas_pos;
         }
@@ -208,83 +254,40 @@ bool CanvasGuideHandler::HandlePress(CanvasWidget& w, Vec2 canvas_pos) {
         return true;
     }
 
-    if (guide.has_ruler && Distance(guide.ruler_a, canvas_pos) <= hit) {
-        state.drag = CanvasGuideState::Drag::RulerA;
-    } else if (guide.has_ruler && Distance(guide.ruler_b, canvas_pos) <= hit) {
-        state.drag = CanvasGuideState::Drag::RulerB;
-    } else if (guide.has_ruler && DistanceToSegment(canvas_pos, guide.ruler_a, guide.ruler_b) <= hit) {
-        // Pelo corpo da régua: ela anda inteira, sem mudar de ângulo.
-        state.drag = CanvasGuideState::Drag::RulerBody;
-        state.drag_start = canvas_pos;
-    } else {
-        // Régua nova: só substitui a atual depois de um arraste de verdade (ver HandleMove).
-        state.drag = CanvasGuideState::Drag::NewRuler;
-        state.drag_start = canvas_pos;
-    }
+    const GuideKind before = guide.kind;
+    state.ruler_edit.Press(guide, canvas_pos, hit);
+    GuideChanged(w, before);   // pegar outra régua troca a escolhida, e o tipo no painel
     return true;
 }
 
 bool CanvasGuideHandler::HandleMove(CanvasWidget& w, Vec2 canvas_pos) {
-    using Drag = CanvasGuideState::Drag;
     if (CanvasSymmetryHandler::HandleMove(w, canvas_pos)) {
         return true;
     }
     CanvasGuideState& state = w.guide_state_;
     StrokeGuide& guide = state.guide;
-    // shortcut: Shift fixo prende a régua em passos de 15° (a tabela de modificadoras da F48 não
-    // tem essa função); rever junto com a tabela.
-    const bool step_angle = w.held_keys_.shift;
-    if (guide.UsesPath()) {
-        if (state.path_edit.Move(guide, canvas_pos, kGuideClickSlackPx / w.ViewportZoom(), step_angle)) {
+    if (state.dragged_vanishing) {
+        if (*state.dragged_vanishing < guide.VanishingCount()) {   // senão o tipo mudou no meio do arraste
+            guide.vanishing[*state.dragged_vanishing] = canvas_pos;
             w.update();
         }
         return true;
     }
-
-    switch (state.drag) {
-        case Drag::None:
-            return true;
-        case Drag::Vanishing:
-            if (state.drag_index >= guide.VanishingCount()) {
-                return true;   // o tipo da guia mudou no meio do arraste
-            }
-            guide.vanishing[state.drag_index] = canvas_pos;
-            break;
-        case Drag::NewRuler: {
-            if (Distance(state.drag_start, canvas_pos) < kMinRulerLengthPx) {
-                return true;
-            }
-            guide.ruler_a = state.drag_start;
-            guide.ruler_b = step_angle ? SnapRulerAngle(guide.ruler_a, canvas_pos, kRulerAngleStepDeg) : canvas_pos;
-            guide.has_ruler = true;
-            if (guide.kind == GuideKind::Off) {
-                SetKind(w, GuideKind::Ruler);
-            }
-            break;
-        }
-        case Drag::RulerBody: {
-            const Vec2 delta = canvas_pos - state.drag_start;
-            guide.ruler_a = guide.ruler_a + delta;
-            guide.ruler_b = guide.ruler_b + delta;
-            state.drag_start = canvas_pos;
-            break;
-        }
-        case Drag::RulerA:
-            guide.ruler_a = step_angle ? SnapRulerAngle(guide.ruler_b, canvas_pos, kRulerAngleStepDeg) : canvas_pos;
-            break;
-        case Drag::RulerB:
-            guide.ruler_b = step_angle ? SnapRulerAngle(guide.ruler_a, canvas_pos, kRulerAngleStepDeg) : canvas_pos;
-            break;
+    // shortcut: Shift fixo prende a régua em passos de 15° (a tabela de modificadoras da F48 não
+    // tem essa função); rever junto com a tabela.
+    const bool step_angle = w.held_keys_.shift;
+    const GuideKind before = guide.kind;
+    if (state.ruler_edit.Move(guide, canvas_pos, kGuideClickSlackPx / w.ViewportZoom(), step_angle)) {
+        GuideChanged(w, before);
     }
-    w.update();
     return true;
 }
 
 bool CanvasGuideHandler::HandleRelease(CanvasWidget& w) {
     CanvasSymmetryHandler::HandleRelease(w);
     CanvasGuideState& state = w.guide_state_;
-    state.drag = CanvasGuideState::Drag::None;
-    if (state.path_edit.Release(state.guide)) {
+    state.dragged_vanishing.reset();
+    if (state.ruler_edit.Release(state.guide)) {
         w.update();
     }
     return true;
@@ -302,19 +305,9 @@ void CanvasGuideHandler::DrawOverlay(QPainter& painter, const CanvasWidget& w) {
 
     painter.save();
     painter.setBrush(Qt::NoBrush);
-    if (guide.UsesPath()) {
-        DrawGuidePath(painter, guide, editing, zoom);
-        painter.restore();
-        return;
-    }
-    if (guide.UsesRuler()) {
-        if (guide.has_ruler) {
-            painter.setPen(CosmeticPen(VanishingColor(0, kGuideMainLineAlpha)));
-            DrawLineAcross(painter, guide.ruler_a, guide.ruler_b, canvas);
-            if (editing) {
-                DrawHandle(painter, guide.ruler_a, VanishingColor(0, kGuideMainLineAlpha), handle_radius, zoom);
-                DrawHandle(painter, guide.ruler_b, VanishingColor(0, kGuideMainLineAlpha), handle_radius, zoom);
-            }
+    if (IsRuler(guide.kind)) {
+        for (size_t i = 0; i < guide.rulers.size(); ++i) {
+            DrawRuler(painter, guide.rulers[i], canvas, editing, guide.selected == i, zoom);
         }
         painter.restore();
         return;

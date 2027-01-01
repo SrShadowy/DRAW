@@ -51,7 +51,8 @@ void StartMain::ShowCanvasContextMenu(const QPoint& global_pos) {
     if (!ActiveCanvas() || !canvas_widget_) {
         return;
     }
-    if (Draw::SheetGuidesMenu::ShowForGuideAt(*canvas_widget_, global_pos)) {
+    if (Draw::SheetGuidesMenu::ShowForGuideAt(*canvas_widget_, global_pos) ||
+        Draw::SheetGuidesMenu::ShowForRulerAt(*canvas_widget_, global_pos)) {
         return;
     }
     using Draw::CanvasOrientation;

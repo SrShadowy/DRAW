@@ -277,8 +277,8 @@ void TestMiddleAndRuler() {
     menu->actions()[0]->trigger();
     close_popup();
     const StrokeGuide& ruler = CanvasGuideHandler::Guide(w.canvas);
-    assert(w.Guides().vertical.empty() && ruler.has_ruler && ruler.kind == GuideKind::RulerOnLine);
-    assert(ruler.ruler_a.x == middle && ruler.ruler_b.x == middle && ruler.ruler_a.y < ruler.ruler_b.y);
+    assert(w.Guides().vertical.empty() && ruler.Selected() && ruler.kind == GuideKind::RulerOnLine);
+    assert(ruler.Selected()->a.x == middle && ruler.Selected()->b.x == middle && ruler.Selected()->a.y < ruler.Selected()->b.y);
     assert(w.canvas.History().UndoSteps() == steps);
     // O traço corre em cima dela, mesmo com a mão torta.
     w.panel.SelectTool(ToolId::Pen);
@@ -292,7 +292,7 @@ void TestMiddleAndRuler() {
     assert(menu);
     menu->actions()[1]->trigger();
     close_popup();
-    assert(w.Guides().Empty() && ruler.ruler_a.x == middle);
+    assert(w.Guides().Empty() && ruler.Selected()->a.x == middle);
     CanvasGuideHandler::SetKind(w.canvas, GuideKind::Off);
 }
 

@@ -27,6 +27,6 @@ target_sources(draw_ui PRIVATE
     shape_tool.cpp
     stroke_guide.cpp
     guide_path.cpp
-    guide_path_edit.cpp
+    ruler_edit.cpp
     stroke_symmetry.cpp
 )

@@ -96,6 +96,10 @@ void StartMain::ConnectCanvasAndBrushSignals() {
             [this](Draw::GuideKind kind) { Draw::CanvasGuideHandler::SetKind(*canvas_widget_, kind); });
     connect(canvas_widget_, &Draw::CanvasWidget::guideKindChanged, tool_panel_widget_,
             &Draw::ToolPanelWidget::SetGuideKind);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::rulerRemovalRequested, canvas_widget_, [this](bool all) {
+        all ? Draw::CanvasGuideHandler::RemoveAllRulers(*canvas_widget_)
+            : Draw::CanvasGuideHandler::RemoveSelectedRuler(*canvas_widget_);
+    });
     // F41e: o mesmo para a simetria.
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::symmetryChanged, canvas_widget_,
             [this](const Draw::SymmetrySettings& settings) {

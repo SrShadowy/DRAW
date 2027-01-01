@@ -1,5 +1,7 @@
 #include "stroke_guide.hpp"
+#include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace Draw {
 
@@ -45,24 +47,99 @@ size_t StrokeGuide::VanishingCount() const noexcept {
     return VanishingCountOf(kind);
 }
 
-bool StrokeGuide::Snaps() const noexcept {
-    if (UsesRuler()) {
-        return has_ruler;
-    }
-    if (kind == GuideKind::Ellipse) {
-        return has_ellipse;
-    }
-    if (kind == GuideKind::Curve) {
-        return curve_nodes.size() >= 2;
-    }
-    return VanishingCount() > 0 && vanishing_kind == kind;
-}
-
-GuidePath StrokeGuide::Path() const {
-    if (!UsesPath() || !Snaps()) {
+GuidePath GuideRuler::Path() const {
+    if (IsStraightRuler(kind)) {
         return {};
     }
     return kind == GuideKind::Ellipse ? GuidePath::OfEllipse(ellipse) : GuidePath::OfCurve(curve_nodes);
+}
+
+double GuideRuler::DistanceTo(Vec2 p) const {
+    if (!IsStraightRuler(kind)) {
+        const GuidePath path = Path();
+        return (p - path.At(path.Nearest(p))).Length();
+    }
+    const Vec2 run = b - a;
+    const Vec2 delta = p - a;
+    const double length = run.Length();
+    if (length < kGuideEpsilonPx) {
+        return delta.Length();
+    }
+    return std::abs(run.x * delta.y - run.y * delta.x) / length;
+}
+
+bool StrokeGuide::Snaps() const noexcept {
+    return IsRuler(kind) ? !rulers.empty() : VanishingCount() > 0 && vanishing_kind == kind;
+}
+
+bool StrokeGuide::AwaitsRuler() const noexcept {
+    return IsRuler(kind) && std::ranges::none_of(rulers, [this](const GuideRuler& r) { return r.kind == kind; });
+}
+
+const GuideRuler* StrokeGuide::Selected() const noexcept {
+    return selected && *selected < rulers.size() ? &rulers[*selected] : nullptr;
+}
+
+const GuideRuler* StrokeGuide::RulerFor(Vec2 start) const {
+    if (!IsRuler(kind)) {
+        return nullptr;
+    }
+    const GuideRuler* nearest = nullptr;
+    double best = 0;
+    for (const GuideRuler& ruler : rulers) {
+        const double distance = ruler.DistanceTo(start);
+        if (!nearest || distance < best) {
+            nearest = &ruler;
+            best = distance;
+        }
+    }
+    return nearest;
+}
+
+void StrokeGuide::ChooseKind(GuideKind next) {
+    kind = next;
+    if (!IsRuler(next)) {
+        return;   // desligada ou em perspectiva, as réguas esperam como estão
+    }
+    if (Selected() && rulers[*selected].kind == next) {
+        return;   // religar a guia mantém a escolha
+    }
+    if (Selected() && IsStraightRuler(next) && IsStraightRuler(rulers[*selected].kind)) {
+        rulers[*selected].kind = next;
+        return;
+    }
+    selected.reset();
+    for (size_t i = 0; i < rulers.size(); ++i) {
+        if (rulers[i].kind == next) {
+            selected = i;
+        }
+    }
+}
+
+void StrokeGuide::Add(GuideRuler ruler) {
+    rulers.push_back(std::move(ruler));
+    Select(rulers.size() - 1);
+}
+
+void StrokeGuide::Select(size_t index) {
+    selected = index;
+    kind = rulers[index].kind;
+}
+
+void StrokeGuide::Remove(size_t index) {
+    if (index >= rulers.size()) {
+        return;
+    }
+    rulers.erase(rulers.begin() + static_cast<std::ptrdiff_t>(index));
+    selected.reset();
+    if (!rulers.empty()) {
+        Select(rulers.size() - 1);
+    }
+}
+
+void StrokeGuide::RemoveAll() noexcept {
+    rulers.clear();
+    selected.reset();
 }
 
 void PlaceDefaultVanishingPoints(StrokeGuide& guide, GuideKind kind, int32_t width, int32_t height) noexcept {
@@ -79,13 +156,13 @@ void PlaceDefaultVanishingPoints(StrokeGuide& guide, GuideKind kind, int32_t wid
     guide.vanishing_kind = kind;
 }
 
-GuideDirections DirectionsFrom(const StrokeGuide& guide, Vec2 origin) noexcept {
+GuideDirections DirectionsFrom(const StrokeGuide& guide, Vec2 origin) {
     GuideDirections out;
     if (!guide.Snaps()) {
         return out;
     }
-    if (guide.UsesRuler()) {
-        PushDirection(out, guide.ruler_b - guide.ruler_a);
+    if (const GuideRuler* ruler = guide.RulerFor(origin)) {
+        PushDirection(out, ruler->b - ruler->a);
         return out;
     }
     const size_t points = guide.VanishingCount();
@@ -117,7 +194,8 @@ Vec2 SnapRulerAngle(Vec2 a, Vec2 b, double step_deg) noexcept {
 
 void GuideSnap::Begin(const StrokeGuide& guide, Vec2 start, double decide_distance) {
     passed_.clear();
-    path_ = guide.Path();
+    const GuideRuler* ruler = guide.RulerFor(start);
+    path_ = ruler ? ruler->Path() : GuidePath();
     if (!path_.Empty()) {
         along_ = path_.Nearest(start);
         origin_ = path_.At(along_);
@@ -132,9 +210,9 @@ void GuideSnap::Begin(const StrokeGuide& guide, Vec2 start, double decide_distan
     if (decided_) {
         direction_ = directions_.dirs[0];
     }
-    if (active_ && guide.kind == GuideKind::RulerOnLine) {
+    if (active_ && ruler && ruler->kind == GuideKind::RulerOnLine) {
         // Régua livre: a reta do traço é a própria régua, não a paralela que passa pelo começo.
-        origin_ = guide.ruler_a + direction_ * Dot(start - guide.ruler_a, direction_);
+        origin_ = ruler->a + direction_ * Dot(start - ruler->a, direction_);
     }
 }
 

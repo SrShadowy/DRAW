@@ -116,6 +116,7 @@ public:
     void SetWandOptions(const BucketSettings& options);
     // F41c/F41d: mostra o tipo da guia sem emitir guideKindChanged (tool_panel_guide.cpp).
     void SetGuideKind(GuideKind kind);
+    [[nodiscard]] const ToolPanelSections::GuideControls& GuideOptions() const noexcept { return guide_controls_; }
     [[nodiscard]] QComboBox* GuideKindCombo() const noexcept { return guide_controls_.kind; }
     // F41e: idem para a simetria.
     void SetSymmetry(const SymmetrySettings& settings);
@@ -165,6 +166,7 @@ signals:
     void bucketOptionsChanged(const BucketSettings& options);   // F23b
     void wandOptionsChanged(const BucketSettings& options);     // F23f
     void guideKindChanged(GuideKind kind);                      // F41c/F41d
+    void rulerRemovalRequested(bool all);                       // F41g: a escolhida, ou todas
     void symmetryChanged(const SymmetrySettings& settings);     // F41e
     void liquifyBrushChanged(const LiquifyBrush& brush);        // F22
     void liquifyCommandRequested(LiquifyCommand command);       // F22

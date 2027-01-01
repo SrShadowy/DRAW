@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../../brush/stroke_point.hpp"
-#include "../../tools/guide_path_edit.hpp"
+#include "../../tools/ruler_edit.hpp"
 #include "../../tools/stroke_guide.hpp"
 #include "canvas_symmetry_handler.hpp"
 #include <cstddef>
@@ -17,7 +17,7 @@ class CanvasWidget;
 // F41c/F41d — a guia do traço no canvas: a ferramenta Régua a desenha e ajusta, os pincéis
 // encaixam nela e o overlay a mostra. A guia é da vista (I7): não toca documento nem histórico.
 
-// Quanto o ponteiro anda (px de tela) até um clique na elipse ou na curva virar arraste.
+// Quanto o ponteiro anda (px de tela) até um clique na régua virar arraste.
 inline constexpr double kGuideClickSlackPx = 4.0;
 // Raio de acerto das alças da régua e dos pontos de fuga, em px de tela.
 inline constexpr double kGuideHandleHitRadiusPx = 9.0;
@@ -29,13 +29,10 @@ struct CanvasGuideState {
     GuideSnap snap;                              // encaixe do traço em andamento
     GuideKind last_on_kind = GuideKind::Ruler;   // o tipo que o atalho de ligar/desligar devolve
 
-    // Gesto da ferramenta Régua em andamento.
-    enum class Drag : uint8_t { None, NewRuler, RulerA, RulerB, RulerBody, Vanishing };
-    Drag drag = Drag::None;
-    size_t drag_index = 0;   // ponto de fuga arrastado
-    Vec2 drag_start;         // onde a régua nova começou; ao mover a régua, o último ponto do arraste
+    // Gesto da ferramenta Régua em andamento: numa régua, ou num ponto de fuga.
+    RulerEdit ruler_edit;
+    std::optional<size_t> dragged_vanishing;
 
-    GuidePathEdit path_edit;   // o gesto na elipse e na curva
     // Traço em andamento na elipse ou na curva: o último ponto entregue e o nível do estabilizador
     // a devolver no fim.
     StrokePoint path_last;
@@ -49,8 +46,13 @@ public:
     static void SetKind(CanvasWidget& w, GuideKind kind);
     // Desliga a guia, ou religa no último tipo usado.
     static void Toggle(CanvasWidget& w);
-    // Põe a régua livre de `a` a `b` e a liga, no lugar da que houver.
+    // Acrescenta uma régua livre de `a` a `b` e a liga.
     static void PlaceRuler(CanvasWidget& w, Vec2 a, Vec2 b);
+    // F41g: a régua debaixo do ponteiro, com a ferramenta Régua na mão.
+    [[nodiscard]] static std::optional<size_t> RulerAt(const CanvasWidget& w, Vec2 canvas_pos);
+    static void RemoveRuler(CanvasWidget& w, size_t index);
+    static void RemoveSelectedRuler(CanvasWidget& w);
+    static void RemoveAllRulers(CanvasWidget& w);
     [[nodiscard]] static const StrokeGuide& Guide(const CanvasWidget& w);
 
     // Ponto do traço já encaixado. Chamado para cada ponto cru, antes de virar StrokePoint.
@@ -69,6 +71,10 @@ public:
 
     // Desenha a guia com o pintor já em coordenadas de canvas.
     static void DrawOverlay(QPainter& painter, const CanvasWidget& w);
+
+private:
+    // A guia mudou fora do painel: repinta e, se o tipo já não é `before`, avisa.
+    static void GuideChanged(CanvasWidget& w, GuideKind before);
 };
 
 } // namespace Draw

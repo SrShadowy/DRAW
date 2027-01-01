@@ -1,13 +1,14 @@
-// F41d — régua em elipse e em curva. No modelo: o caminho passa onde devia, andar por ele não corta
+// F41d/F41g — régua em elipse e em curva, e várias réguas ao mesmo tempo. No modelo: o caminho passa onde devia, andar por ele não corta
 // por dentro nem pula para outro trecho, e o gesto desenha, estica, move e cria/tira nós. No
 // CanvasWidget real, por eventos de mouse: a ferramenta Régua não toca documento nem histórico, o
 // traço fica em cima da guia mesmo com poucos eventos e estabilizador alto, a gravação e a sala
-// recebem os mesmos pontos, e a forma automática não entra por cima.
+// recebem os mesmos pontos, e a forma automática não entra por cima. Com várias réguas, cada traço
+// segue a mais próxima do começo, até o fim, e sai igual ao feito só com ela.
 #include "../src/brush/brush_engine.hpp"
 #include "../src/brush/stroke_session.hpp"
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/render/renderer.hpp"
-#include "../src/tools/guide_path_edit.hpp"
+#include "../src/tools/ruler_edit.hpp"
 #include "../src/ui/canvas/canvas_guide_handler.hpp"
 #include "../src/ui/canvas/canvas_stroke_handler.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
@@ -98,9 +99,8 @@ void TestSnap() {
     std::cout << "[2] encaixe: passa por todo o arco, sem cortar por dentro..." << std::endl;
     StrokeGuide guide;
     guide.kind = GuideKind::Ellipse;
-    assert(!guide.Snaps() && guide.Path().Empty());
-    guide.has_ellipse = true;
-    guide.ellipse = {Vec2(300, 300), 100, 100, 0};
+    assert(!guide.Snaps());
+    guide.rulers.push_back({.kind = GuideKind::Ellipse, .ellipse = {Vec2(300, 300), 100, 100, 0}});
     assert(guide.Snaps());
     GuideSnap snap;
     snap.Begin(guide, Vec2(450, 300), 6);
@@ -124,15 +124,15 @@ void TestSnap() {
     // A régua reta segue sem caminho nenhum.
     StrokeGuide ruler;
     ruler.kind = GuideKind::Ruler;
-    ruler.has_ruler = true;
-    ruler.ruler_b = Vec2(100, 0);
+    ruler.rulers.push_back({.kind = ruler.kind});
+    ruler.rulers[0].b = Vec2(100, 0);
     snap.Begin(ruler, Vec2(0, 50), 6);
     assert(snap.Active() && !snap.OnPath());
     (void)snap.Apply(Vec2(80, 60));
     assert(snap.Passed().empty());
 }
 
-void Gesture(GuidePathEdit& edit, StrokeGuide& guide, Vec2 from, Vec2 to, bool constrain = false) {
+void Gesture(RulerEdit& edit, StrokeGuide& guide, Vec2 from, Vec2 to, bool constrain = false) {
     edit.Press(guide, from, kHit);
     edit.Move(guide, to, kSlack, constrain);
     edit.Release(guide);
@@ -140,46 +140,46 @@ void Gesture(GuidePathEdit& edit, StrokeGuide& guide, Vec2 from, Vec2 to, bool c
 
 void TestEdit() {
     std::cout << "[3] gesto: desenhar, esticar, girar, mover, criar e tirar nos..." << std::endl;
-    GuidePathEdit edit;
+    RulerEdit edit;
     StrokeGuide guide;
     guide.kind = GuideKind::Ellipse;
     Gesture(edit, guide, Vec2(10, 10), Vec2(12, 11));
-    assert(!guide.has_ellipse);   // clique não desenha
+    assert(guide.rulers.empty());   // clique não desenha
     Gesture(edit, guide, Vec2(100, 100), Vec2(300, 200));
-    assert(guide.has_ellipse && Distance(guide.ellipse.center, Vec2(200, 150)) < 1e-9);
-    assert(guide.ellipse.radius_x == 100 && guide.ellipse.radius_y == 50);
+    assert(guide.Selected() && Distance(guide.Selected()->ellipse.center, Vec2(200, 150)) < 1e-9);
+    assert(guide.Selected()->ellipse.radius_x == 100 && guide.Selected()->ellipse.radius_y == 50);
     Gesture(edit, guide, Vec2(300, 150), Vec2(200, 290));   // a alça da direita, para baixo
-    assert(std::abs(guide.ellipse.radius_x - 140) < 1e-9 && guide.ellipse.radius_y == 50);
-    assert(std::abs(RadToDeg(guide.ellipse.angle_rad) - 90) < 1e-6);
+    assert(std::abs(guide.Selected()->ellipse.radius_x - 140) < 1e-9 && guide.Selected()->ellipse.radius_y == 50);
+    assert(std::abs(RadToDeg(guide.Selected()->ellipse.angle_rad) - 90) < 1e-6);
     Gesture(edit, guide, Vec2(200, 150), Vec2(260, 170));   // pelo meio
-    assert(Distance(guide.ellipse.center, Vec2(260, 170)) < 1e-9 && guide.ellipse.radius_y == 50);
-    const Vec2 rim = guide.ellipse.At(kPi / 4);
+    assert(Distance(guide.Selected()->ellipse.center, Vec2(260, 170)) < 1e-9 && guide.Selected()->ellipse.radius_y == 50);
+    const Vec2 rim = guide.Selected()->ellipse.At(kPi / 4);
     Gesture(edit, guide, rim, rim + Vec2(-30, 10));         // pelo contorno
-    assert(Distance(guide.ellipse.center, Vec2(230, 180)) < 1e-9);
+    assert(Distance(guide.Selected()->ellipse.center, Vec2(230, 180)) < 1e-9);
     Gesture(edit, guide, Vec2(600, 600), Vec2(700, 640), true);   // outra, com Shift: círculo
-    assert(guide.ellipse.radius_x == 50 && guide.ellipse.radius_y == 50);
-    assert(Distance(guide.ellipse.center, Vec2(650, 650)) < 1e-9);
+    assert(guide.Selected()->ellipse.radius_x == 50 && guide.Selected()->ellipse.radius_y == 50);
+    assert(Distance(guide.Selected()->ellipse.center, Vec2(650, 650)) < 1e-9);
 
     StrokeGuide curve;
     curve.kind = GuideKind::Curve;
     Gesture(edit, curve, Vec2(100, 100), Vec2(300, 100));
-    assert(curve.Snaps() && curve.curve_nodes.size() == 3);
+    assert(curve.Snaps() && curve.Selected()->curve_nodes.size() == 3);
     Gesture(edit, curve, Vec2(200, 100), Vec2(200, 180));   // entorta pelo meio
-    assert(Distance(curve.curve_nodes[1], Vec2(200, 180)) < 1e-9);
-    const GuidePath path = curve.Path();
+    assert(Distance(curve.Selected()->curve_nodes[1], Vec2(200, 180)) < 1e-9);
+    const GuidePath path = curve.Selected()->Path();
     const Vec2 click = path.At(path.Length() * 3 / 4);
     Gesture(edit, curve, click, click);                     // clique na linha: nó novo ali
-    assert(curve.curve_nodes.size() == 4 && Distance(curve.curve_nodes[2], click) < kOnPathPx);
+    assert(curve.Selected()->curve_nodes.size() == 4 && Distance(curve.Selected()->curve_nodes[2], click) < kOnPathPx);
     Gesture(edit, curve, click, click);                     // clique nele: sai
-    assert(curve.curve_nodes.size() == 3 && Distance(curve.curve_nodes[1], Vec2(200, 180)) < 1e-9);
+    assert(curve.Selected()->curve_nodes.size() == 3 && Distance(curve.Selected()->curve_nodes[1], Vec2(200, 180)) < 1e-9);
     Gesture(edit, curve, Vec2(100, 100), Vec2(100, 100));   // a ponta não sai
-    assert(curve.curve_nodes.size() == 3);
+    assert(curve.Selected()->curve_nodes.size() == 3);
     Gesture(edit, curve, click, click + Vec2(15, 25));      // pelo corpo: todos andam
-    assert(Distance(curve.curve_nodes[0], Vec2(115, 125)) < 1e-9);
-    assert(Distance(curve.curve_nodes[2], Vec2(315, 125)) < 1e-9);
+    assert(Distance(curve.Selected()->curve_nodes[0], Vec2(115, 125)) < 1e-9);
+    assert(Distance(curve.Selected()->curve_nodes[2], Vec2(315, 125)) < 1e-9);
 
     // O tipo muda no meio do arraste: nada é mexido.
-    edit.Press(curve, curve.curve_nodes[1], kHit);
+    edit.Press(curve, curve.Selected()->curve_nodes[1], kHit);
     curve.kind = GuideKind::Ellipse;
     assert(!edit.Move(curve, Vec2(0, 0), kSlack, false) && !edit.Release(curve));
 }
@@ -239,7 +239,7 @@ struct Fixture {
         }
     }
 
-    [[nodiscard]] GuidePath Path() const { return CanvasGuideHandler::Guide(*widget).Path(); }
+    [[nodiscard]] GuidePath Path() const { return CanvasGuideHandler::Guide(*widget).Selected()->Path(); }
     [[nodiscard]] uint64_t Hash() const { return TestHash::HashCanvasPixels(*canvas); }
 };
 
@@ -363,6 +363,103 @@ void TestEveryoneGetsTheSamePoints() {
     assert(held.Hash() == painted && held.widget->History().UndoSteps() == 1);
 }
 
+void TestRulerList() {
+    std::cout << "[6] varias reguas: a mais proxima, o tipo da escolhida, tirar..." << std::endl;
+    StrokeGuide guide;
+    guide.ChooseKind(GuideKind::RulerOnLine);
+    assert(guide.AwaitsRuler() && !guide.Snaps() && !guide.RulerFor(Vec2(0, 0)));
+    guide.Add({.kind = GuideKind::RulerOnLine, .a = Vec2(50, 0), .b = Vec2(50, 100)});
+    guide.Add({.kind = GuideKind::Ellipse, .ellipse = {Vec2(300, 300), 100, 100, 0}});
+    assert(guide.kind == GuideKind::Ellipse && guide.selected == 1);
+    assert(guide.RulerFor(Vec2(60, 900))->kind == GuideKind::RulerOnLine);   // a reta atravessa a folha
+    assert(guide.RulerFor(Vec2(210, 300))->kind == GuideKind::Ellipse);
+    GuideSnap snap;
+    snap.Begin(guide, Vec2(70, 300), 6);
+    assert(!snap.OnPath() && snap.Origin().x == 50);
+    assert(snap.Apply(Vec2(200, 310)).x == 50);   // passar perto da elipse não troca de régua
+    snap.Begin(guide, Vec2(190, 300), 6);
+    assert(snap.OnPath());
+
+    // Com a elipse escolhida, pedir uma reta não mexe em régua nenhuma: é o tipo da próxima.
+    guide.ChooseKind(GuideKind::Ruler);
+    assert(guide.AwaitsRuler() && guide.Snaps() && !guide.Selected());
+    assert(guide.rulers[0].kind == GuideKind::RulerOnLine);
+    guide.ChooseKind(GuideKind::RulerOnLine);
+    assert(guide.selected == 0);
+    guide.ChooseKind(GuideKind::Ruler);   // com a livre escolhida, ela vira paralela
+    assert(guide.rulers[0].kind == GuideKind::Ruler && guide.selected == 0);
+    guide.ChooseKind(GuideKind::Off);
+    assert(!guide.Snaps() && !guide.RulerFor(Vec2(50, 50)) && guide.rulers.size() == 2);
+    guide.ChooseKind(GuideKind::Ruler);
+    assert(guide.selected == 0);
+
+    guide.Remove(7);
+    assert(guide.rulers.size() == 2);
+    guide.Remove(0);
+    assert(guide.selected == 0 && guide.kind == GuideKind::Ellipse);   // a que sobrou, com o tipo dela
+    guide.RemoveAll();
+    assert(!guide.Snaps() && !guide.Selected() && guide.AwaitsRuler());
+
+    // O gesto: pegar outra a escolhe; o primeiro clique numa curva só escolhe, não cria nó.
+    RulerEdit edit;
+    StrokeGuide drawn;
+    Gesture(edit, drawn, Vec2(0, 10), Vec2(200, 10));   // desligada: liga na régua reta
+    assert(drawn.kind == GuideKind::Ruler && drawn.rulers.size() == 1);
+    drawn.ChooseKind(GuideKind::Curve);
+    Gesture(edit, drawn, Vec2(0, 100), Vec2(200, 100));
+    assert(drawn.rulers.size() == 2 && drawn.selected == 1);
+    Gesture(edit, drawn, Vec2(100, 12), Vec2(100, 32));
+    assert(drawn.selected == 0 && drawn.kind == GuideKind::Ruler && drawn.rulers[0].a.y == 30);
+    Gesture(edit, drawn, Vec2(50, 100), Vec2(50, 100));
+    assert(drawn.selected == 1 && drawn.rulers[1].curve_nodes.size() == 3);
+    Gesture(edit, drawn, Vec2(50, 100), Vec2(50, 100));
+    assert(drawn.rulers[1].curve_nodes.size() == 4);
+    // Excluída no meio do arraste: o resto do gesto não faz nada.
+    edit.Press(drawn, Vec2(100, 30), kHit);
+    assert(edit.Move(drawn, Vec2(100, 60), kSlack, false));
+    drawn.RemoveAll();
+    assert(!edit.Move(drawn, Vec2(100, 90), kSlack, false) && !edit.Release(drawn));
+}
+
+void TestSeveralRulersOnCanvas() {
+    std::cout << "[7] na janela: cada traco igual ao feito so com a regua dele..." << std::endl;
+    const Vec2 ring_a(40, 60);
+    const Vec2 ring_b(240, 260);
+    const Vec2 line_a(400, 50);
+    const Vec2 line_b(400, 350);
+    const std::vector<Vec2> near_ring = {Vec2(250, 160), Vec2(140, 280), Vec2(20, 160), Vec2(140, 40), Vec2(390, 160)};
+    const std::vector<Vec2> near_line = {Vec2(420, 60), Vec2(380, 150), Vec2(245, 200), Vec2(430, 320)};
+    const auto only = [](GuideKind kind, Vec2 a, Vec2 b, const std::vector<Vec2>& path) {
+        Fixture f;
+        f.DrawGuide(kind, a, b);
+        f.ms = 50000;
+        f.Drag(path);
+        return f.Hash();
+    };
+    const uint64_t ring_only = only(GuideKind::Ellipse, ring_a, ring_b, near_ring);
+    const uint64_t line_only = only(GuideKind::RulerOnLine, line_a, line_b, near_line);
+
+    Fixture f;
+    const uint64_t blank = f.Hash();
+    f.DrawGuide(GuideKind::Ellipse, ring_a, ring_b);
+    f.DrawGuide(GuideKind::RulerOnLine, line_a, line_b);
+    f.DrawGuide(GuideKind::Curve, Vec2(450, 380), Vec2(580, 380));
+    assert(CanvasGuideHandler::Guide(*f.widget).rulers.size() == 3);
+    f.widget->SetActiveTool(ToolId::Ruler);
+    f.Shot(QStringLiteral("guide_several"));
+    f.widget->SetActiveTool(ToolId::Pen);
+    assert(f.Hash() == blank && f.widget->History().UndoSteps() == 0);
+    f.ms = 50000;
+    f.Drag(near_ring);
+    assert(f.Hash() == ring_only && f.Hash() != blank);
+    f.widget->Undo();
+    f.ms = 50000;
+    f.Drag(near_line);
+    assert(f.Hash() == line_only && f.Hash() != blank);
+    f.widget->Undo();
+    assert(f.Hash() == blank);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -373,6 +470,8 @@ int main(int argc, char** argv) {
     TestEdit();
     TestStroke();
     TestEveryoneGetsTheSamePoints();
-    std::cout << "[PASS] GuidePathUi: all 5 checks passed." << std::endl;
+    TestRulerList();
+    TestSeveralRulersOnCanvas();
+    std::cout << "[PASS] GuidePathUi: all 7 checks passed." << std::endl;
     return 0;
 }

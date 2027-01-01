@@ -142,6 +142,8 @@ public:
     struct GuideControls {
         QWidget* container = nullptr;
         QComboBox* kind = nullptr;
+        QPushButton* remove_ruler = nullptr;
+        QPushButton* remove_all_rulers = nullptr;
         QComboBox* symmetry = nullptr;
         QSpinBox* radial_count = nullptr;
         QWidget* radial_row = nullptr;   // só com a simetria radial
@@ -157,6 +159,7 @@ public:
         QWidget* owner,
         QVBoxLayout* parent_layout,
         const std::function<void(GuideKind)>& on_changed,
+        const std::function<void(bool all)>& on_remove_rulers,
         const std::function<void(const SymmetrySettings&)>& on_symmetry_changed);
 
     // F22 — opções do liquify (tool_panel_liquify.cpp). O dado de cada modo é o LiquifyMode; os

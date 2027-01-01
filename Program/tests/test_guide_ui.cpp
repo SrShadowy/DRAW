@@ -14,7 +14,9 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QKeyEvent>
+#include <QMenu>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QStandardPaths>
 #include <cassert>
 #include <cmath>
@@ -59,9 +61,9 @@ void TestModel() {
     StrokeGuide ruler;
     ruler.kind = GuideKind::Ruler;
     assert(!ruler.Snaps());   // sem régua desenhada
-    ruler.has_ruler = true;
-    ruler.ruler_a = Vec2(10, 10);
-    ruler.ruler_b = Vec2(110, 10);
+    ruler.rulers.push_back({.kind = ruler.kind});
+    ruler.rulers[0].a = Vec2(10, 10);
+    ruler.rulers[0].b = Vec2(110, 10);
     GuideSnap snap;
     snap.Begin(ruler, Vec2(50, 80), kDecideDistance);
     assert(snap.Active());
@@ -72,7 +74,7 @@ void TestModel() {
     snap.End();
     assert(!snap.Active());
 
-    ruler.ruler_b = Vec2(110, 110);   // 45 graus
+    ruler.rulers[0].b = Vec2(110, 110);   // 45 graus
     snap.Begin(ruler, Vec2(0, 0), kDecideDistance);
     p = snap.Apply(Vec2(30, 10));
     assert(std::abs(p.x - 20) < kEps && std::abs(p.y - 20) < kEps);
@@ -141,9 +143,9 @@ void TestModel() {
     // Régua livre: o traço corre SOBRE a régua, onde quer que comece.
     StrokeGuide on_line;
     on_line.kind = GuideKind::RulerOnLine;
-    on_line.has_ruler = true;
-    on_line.ruler_a = Vec2(10, 10);
-    on_line.ruler_b = Vec2(110, 10);
+    on_line.rulers.push_back({.kind = on_line.kind});
+    on_line.rulers[0].a = Vec2(10, 10);
+    on_line.rulers[0].b = Vec2(110, 10);
     snap.Begin(on_line, Vec2(50, 80), kDecideDistance);
     assert(snap.Active() && snap.Origin().x == 50 && snap.Origin().y == 10);
     p = snap.Apply(Vec2(90, 95));
@@ -271,21 +273,21 @@ void TestRulerTool() {
     const QPoint a = w.center + QPoint(-120, -40);
     const QPoint b = w.center + QPoint(90, 30);
     w.Drag({a});   // clique sem arrastar
-    assert(w.Guide().kind == GuideKind::Off && !w.Guide().has_ruler);
+    assert(w.Guide().kind == GuideKind::Off && !w.Guide().Selected());
 
     w.Drag({a, w.center, b});
-    assert(w.Guide().kind == GuideKind::Ruler && w.Guide().has_ruler && w.Guide().Snaps());
-    assert(SamePoint(w.Guide().ruler_a, w.ToCanvas(a)) && SamePoint(w.Guide().ruler_b, w.ToCanvas(b)));
+    assert(w.Guide().kind == GuideKind::Ruler && w.Guide().Selected() && w.Guide().Snaps());
+    assert(SamePoint(w.Guide().Selected()->a, w.ToCanvas(a)) && SamePoint(w.Guide().Selected()->b, w.ToCanvas(b)));
     assert(w.PanelKind() == GuideKind::Ruler);   // o painel acompanha o canvas
 
     const QPoint b2 = w.center + QPoint(100, -90);
     w.Drag({b, b2});   // pela alça: só a ponta B muda
-    assert(SamePoint(w.Guide().ruler_a, w.ToCanvas(a)) && SamePoint(w.Guide().ruler_b, w.ToCanvas(b2)));
+    assert(SamePoint(w.Guide().Selected()->a, w.ToCanvas(a)) && SamePoint(w.Guide().Selected()->b, w.ToCanvas(b2)));
 
     w.Shift(true);
     w.Drag({w.center + QPoint(-200, 100), w.center + QPoint(-90, 112)});   // régua nova, quase horizontal
     w.Shift(false);
-    const Vec2 run = w.Guide().ruler_b - w.Guide().ruler_a;
+    const Vec2 run = w.Guide().Selected()->b - w.Guide().Selected()->a;
     const double steps_of_angle = RadToDeg(std::atan2(run.y, run.x)) / kRulerAngleStepDeg;
     assert(std::abs(steps_of_angle - std::round(steps_of_angle)) < kEps);
     assert(std::abs(run.y) < kEps);   // o múltiplo de 15 graus mais próximo é a horizontal
@@ -457,8 +459,8 @@ void TestFreeRuler() {
     w.Select(ToolId::Ruler);
     const QPoint delta(20, 45);
     w.Drag({w.center + QPoint(10, -30), w.center + QPoint(10, -30) + delta});
-    assert(SamePoint(w.Guide().ruler_a, w.ToCanvas(left + delta)));
-    assert(SamePoint(w.Guide().ruler_b, w.ToCanvas(right + delta)));
+    assert(SamePoint(w.Guide().Selected()->a, w.ToCanvas(left + delta)));
+    assert(SamePoint(w.Guide().Selected()->b, w.ToCanvas(right + delta)));
     assert(w.Guide().kind == GuideKind::RulerOnLine && w.Hash() == blank);
 
     // A régua reta de antes segue valendo: com ela o traço fica na altura em que começou.
@@ -468,6 +470,53 @@ void TestFreeRuler() {
             w.center + QPoint(50, -20)});
     assert(w.Hash() == on_the_ruler);
     w.canvas.Undo();
+}
+
+// Teste 6 — F41g: cada arraste no vazio é mais uma régua; o clique direito numa exclui só ela, e os
+// botões do painel excluem a escolhida e todas, sem tocar documento nem histórico.
+void TestSeveralRulers() {
+    std::cout << "[6] varias reguas: desenhar, clique direito e botoes do painel..." << std::endl;
+    Window w;
+    const uint64_t blank = w.Hash();
+    const size_t steps = w.UndoSteps();
+    w.Select(ToolId::Ruler);
+    for (const int y : {-120, -40, 40}) {
+        w.Drag({w.center + QPoint(-100, y), w.center + QPoint(100, y)});
+    }
+    assert(w.Guide().rulers.size() == 3 && w.Guide().selected == 2);
+
+    const auto menu_at = [&w](QPoint at) {
+        emit w.canvas.canvasContextMenuRequested(w.canvas.mapToGlobal(at));
+        QApplication::processEvents();
+        return qobject_cast<QMenu*>(QApplication::activePopupWidget());
+    };
+    const auto close_popup = []() {
+        QApplication::activePopupWidget()->close();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    };
+    QMenu* menu = menu_at(w.center + QPoint(0, -40));
+    assert(menu && menu->objectName() == "menuRegua" && menu->actions().size() == 2);
+    menu->actions()[0]->trigger();
+    close_popup();
+    assert(w.Guide().rulers.size() == 2);   // foi a do meio
+    assert(SamePoint(w.Guide().rulers[0].a, w.ToCanvas(w.center + QPoint(-100, -120))));
+    assert(SamePoint(w.Guide().rulers[1].a, w.ToCanvas(w.center + QPoint(-100, 40))));
+    menu = menu_at(w.center + QPoint(0, -40));   // ali não há mais régua: o menu de sempre
+    assert(!menu || menu->objectName() != "menuRegua");
+    close_popup();
+
+    w.Drag({w.center + QPoint(0, -120), w.center + QPoint(0, -150)});   // pegar uma a escolhe
+    assert(w.Guide().selected == 0);
+    w.panel.GuideOptions().remove_ruler->click();
+    assert(w.Guide().rulers.size() == 1 && SamePoint(w.Guide().rulers[0].a, w.ToCanvas(w.center + QPoint(-100, 40))));
+    w.Drag({w.center + QPoint(-100, 90), w.center + QPoint(100, 90)});
+    w.ChooseGuide(GuideKind::Off);
+    w.panel.GuideOptions().remove_all_rulers->click();   // escondidas não se apagam às cegas
+    assert(w.Guide().rulers.size() == 2);
+    w.ChooseGuide(GuideKind::Ruler);
+    w.panel.GuideOptions().remove_all_rulers->click();
+    assert(w.Guide().rulers.empty() && !w.Guide().Snaps());
+    assert(w.Hash() == blank && w.UndoSteps() == steps);
 }
 
 } // namespace
@@ -482,7 +531,8 @@ int main(int argc, char** argv) {
     TestStrokeFollowsRuler();
     TestPerspective();
     TestFreeRuler();
+    TestSeveralRulers();
 
-    std::cout << "[PASS] GuideUi: all 5 checks passed." << std::endl;
+    std::cout << "[PASS] GuideUi: all 6 checks passed." << std::endl;
     return 0;
 }

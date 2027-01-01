@@ -25,7 +25,7 @@
 - [x] Exportar a biblioteca inteira (F40f)
 
 **Réguas e simetria**
-- [ ] Várias réguas ao mesmo tempo (F41g)
+- [ ] Linhas de espelho soltas na simetria, cada uma com seu centro (F41g)
 - [ ] Gravação de replay com simetria (F41e, F41f)
 
 **Outros**

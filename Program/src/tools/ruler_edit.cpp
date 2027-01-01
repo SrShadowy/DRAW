@@ -1,7 +1,10 @@
-#include "guide_path_edit.hpp"
+#include "ruler_edit.hpp"
+#include "../core/linework/linework_editing.hpp"
 #include <algorithm>
 #include <cmath>
 #include <numeric>
+#include <utility>
+#include <vector>
 
 namespace Draw {
 
@@ -27,91 +30,128 @@ std::array<Vec2, kEllipseRimHandles> EllipseRimHandles(const GuideEllipse& ellip
     return handles;
 }
 
-void GuidePathEdit::Press(const StrokeGuide& guide, Vec2 at, double hit) {
-    kind_ = guide.kind;
-    start_ = at;
-    last_ = at;
-    dragging_ = false;
-    grab_ = Grab::New;
-    if (!guide.Snaps()) {
-        return;
+std::optional<size_t> RulerEdit::RulerAt(const StrokeGuide& guide, Vec2 at, double hit) {
+    const std::optional<Hit> found = HitTest(guide, at, hit);
+    return found ? std::optional<size_t>(found->ruler) : std::nullopt;
+}
+
+// As alças de todas valem antes do corpo de qualquer uma; em cada passada, a escolhida primeiro e
+// depois da mais nova para a mais antiga.
+std::optional<RulerEdit::Hit> RulerEdit::HitTest(const StrokeGuide& guide, Vec2 at, double hit) {
+    if (!IsRuler(guide.kind) || guide.rulers.empty()) {
+        return std::nullopt;
     }
-    const auto grab_nearest = [&](const auto& handles, Grab grab) {
+    std::vector<size_t> order;
+    if (guide.Selected()) {
+        order.push_back(*guide.selected);
+    }
+    for (size_t i = guide.rulers.size(); i-- > 0;) {
+        if (guide.selected != i) {
+            order.push_back(i);
+        }
+    }
+    for (const size_t i : order) {
+        if (std::optional<Hit> handle = HitHandle(guide.rulers[i], at, hit)) {
+            handle->ruler = i;
+            return handle;
+        }
+    }
+    for (const size_t i : order) {
+        const GuideRuler& ruler = guide.rulers[i];
+        // Na reta, o corpo é o trecho entre as alças, não a linha que atravessa a folha.
+        const double distance =
+            IsStraightRuler(ruler.kind) ? DistanceToSegment(at, ruler.a, ruler.b) : ruler.DistanceTo(at);
+        if (distance <= hit) {
+            return Hit{i, Part::Body, 0};
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<RulerEdit::Hit> RulerEdit::HitHandle(const GuideRuler& ruler, Vec2 at, double hit) {
+    std::optional<Hit> found;
+    const auto nearest_of = [&](const auto& handles, Part part) {
         double best = hit;
         for (size_t i = 0; i < handles.size(); ++i) {
             const double distance = Distance(handles[i], at);
             if (distance <= best) {
                 best = distance;
-                index_ = i;
-                grab_ = grab;
+                found = Hit{0, part, i};
             }
         }
     };
-    if (kind_ == GuideKind::Ellipse) {
-        grab_nearest(EllipseRimHandles(guide.ellipse), Grab::EllipseRim);
-        if (grab_ == Grab::New && Distance(guide.ellipse.center, at) <= hit) {
-            grab_ = Grab::EllipseCenter;
-        }
+    if (IsStraightRuler(ruler.kind)) {
+        nearest_of(std::array{ruler.a, ruler.b}, Part::StraightEnd);
+    } else if (ruler.kind == GuideKind::Curve) {
+        nearest_of(ruler.curve_nodes, Part::CurveNode);
     } else {
-        grab_nearest(guide.curve_nodes, Grab::CurveNode);
-    }
-    if (grab_ == Grab::New) {
-        const GuidePath path = guide.Path();
-        if (Distance(path.At(path.Nearest(at)), at) <= hit) {
-            grab_ = Grab::Body;
+        nearest_of(EllipseRimHandles(ruler.ellipse), Part::EllipseRim);
+        if (!found) {
+            nearest_of(std::array{ruler.ellipse.center}, Part::EllipseCenter);
         }
     }
+    return found;
 }
 
-bool GuidePathEdit::Move(StrokeGuide& guide, Vec2 at, double slack, bool constrain) {
-    if (grab_ == Grab::None || guide.kind != kind_) {
+void RulerEdit::Press(StrokeGuide& guide, Vec2 at, double hit) {
+    start_ = at;
+    last_ = at;
+    dragging_ = false;
+    grab_ = Hit{0, Part::New, 0};
+    if (const std::optional<Hit> found = HitTest(guide, at, hit)) {
+        grab_ = *found;
+        was_selected_ = guide.selected == found->ruler;
+        guide.Select(found->ruler);
+    }
+    kind_ = guide.kind;
+}
+
+bool RulerEdit::Move(StrokeGuide& guide, Vec2 at, double slack, bool constrain) {
+    if (grab_.part == Part::None || guide.kind != kind_) {
         return false;   // o tipo da guia mudou no meio do arraste
     }
-    if (!dragging_ && Distance(start_, at) < slack) {
+    const bool drawing = grab_.part == Part::New;
+    if (!dragging_ && Distance(start_, at) < (drawing ? std::max(slack, kMinRulerLengthPx) : slack)) {
         return false;
     }
-    dragging_ = true;
-    const Vec2 delta = at - last_;
-    last_ = at;
-    switch (grab_) {
-        case Grab::None:
-            return false;
-        case Grab::New:
-            DrawNew(guide, at, constrain);
-            break;
-        case Grab::EllipseCenter:
-            guide.ellipse.center = at;
-            break;
-        case Grab::EllipseRim:
-            DragRim(guide.ellipse, at, constrain);
-            break;
-        case Grab::CurveNode:
-            guide.curve_nodes[index_] = at;
-            break;
-        case Grab::Body:
-            if (kind_ == GuideKind::Ellipse) {
-                guide.ellipse.center = guide.ellipse.center + delta;
-                break;
-            }
-            for (Vec2& node : guide.curve_nodes) {
-                node = node + delta;
-            }
-            break;
+    if (drawing && !dragging_) {
+        GuideRuler ruler;
+        ruler.kind = IsRuler(kind_) ? kind_ : GuideKind::Ruler;
+        guide.Add(std::move(ruler));
+        grab_.ruler = *guide.selected;
+        kind_ = guide.kind;
     }
+    dragging_ = true;
+    if (grab_.ruler >= guide.rulers.size()) {
+        return false;   // excluída no meio do arraste
+    }
+    GuideRuler& ruler = guide.rulers[grab_.ruler];
+    if (drawing) {
+        Shape(ruler, at, constrain);
+    } else {
+        DragPart(ruler, at, at - last_, constrain);
+    }
+    last_ = at;
     return true;
 }
 
-bool GuidePathEdit::Release(StrokeGuide& guide) {
-    const bool clicked = !dragging_ && guide.kind == kind_ && kind_ == GuideKind::Curve;
-    const bool changed = clicked && ClickCurve(guide);
-    grab_ = Grab::None;
+bool RulerEdit::Release(StrokeGuide& guide) {
+    const bool clicked = !dragging_ && was_selected_ && guide.kind == kind_ && grab_.ruler < guide.rulers.size();
+    const bool changed = clicked && ClickCurve(guide.rulers[grab_.ruler]);
+    grab_ = Hit{};
+    was_selected_ = false;
     return changed;
 }
 
-void GuidePathEdit::DrawNew(StrokeGuide& guide, Vec2 at, bool constrain) const {
-    if (kind_ == GuideKind::Curve) {
+// A régua nova, do lugar do aperto até `at`.
+void RulerEdit::Shape(GuideRuler& ruler, Vec2 at, bool constrain) const {
+    if (ruler.kind != GuideKind::Ellipse) {
         const Vec2 end = constrain ? SnapRulerAngle(start_, at, kRulerAngleStepDeg) : at;
-        guide.curve_nodes = {start_, Middle(start_, end), end};
+        ruler.a = start_;
+        ruler.b = end;
+        if (ruler.kind == GuideKind::Curve) {
+            ruler.curve_nodes = {start_, Middle(start_, end), end};
+        }
         return;
     }
     Vec2 radii = (at - start_) / 2;
@@ -119,31 +159,62 @@ void GuidePathEdit::DrawNew(StrokeGuide& guide, Vec2 at, bool constrain) const {
         const double side = std::max(std::abs(radii.x), std::abs(radii.y));
         radii = Vec2(std::copysign(side, radii.x), std::copysign(side, radii.y));
     }
-    guide.ellipse.center = start_ + radii;
-    guide.ellipse.radius_x = std::max(std::abs(radii.x), kMinEllipseRadiusPx);
-    guide.ellipse.radius_y = std::max(std::abs(radii.y), kMinEllipseRadiusPx);
-    guide.ellipse.angle_rad = 0;
-    guide.has_ellipse = true;
+    ruler.ellipse.center = start_ + radii;
+    ruler.ellipse.radius_x = std::max(std::abs(radii.x), kMinEllipseRadiusPx);
+    ruler.ellipse.radius_y = std::max(std::abs(radii.y), kMinEllipseRadiusPx);
+    ruler.ellipse.angle_rad = 0;
 }
 
-void GuidePathEdit::DragRim(GuideEllipse& ellipse, Vec2 at, bool constrain) const noexcept {
+void RulerEdit::DragPart(GuideRuler& ruler, Vec2 at, Vec2 delta, bool constrain) const {
+    switch (grab_.part) {
+        case Part::None:
+        case Part::New:
+            return;
+        case Part::StraightEnd: {
+            Vec2& moved = grab_.index == 0 ? ruler.a : ruler.b;
+            const Vec2 fixed = grab_.index == 0 ? ruler.b : ruler.a;
+            moved = constrain ? SnapRulerAngle(fixed, at, kRulerAngleStepDeg) : at;
+            return;
+        }
+        case Part::EllipseCenter:
+            ruler.ellipse.center = at;
+            return;
+        case Part::EllipseRim:
+            DragRim(ruler.ellipse, at, constrain);
+            return;
+        case Part::CurveNode:
+            ruler.curve_nodes[grab_.index] = at;
+            return;
+        case Part::Body:
+            // Só a parte do tipo da régua aparece; mover todas não custa e dispensa escolher.
+            ruler.a = ruler.a + delta;
+            ruler.b = ruler.b + delta;
+            ruler.ellipse.center = ruler.ellipse.center + delta;
+            for (Vec2& node : ruler.curve_nodes) {
+                node = node + delta;
+            }
+            return;
+    }
+}
+
+void RulerEdit::DragRim(GuideEllipse& ellipse, Vec2 at, bool constrain) const noexcept {
     const Vec2 arm = (constrain ? SnapRulerAngle(ellipse.center, at, kRulerAngleStepDeg) : at) - ellipse.center;
     const double length = arm.Length();
     if (length < kMinEllipseRadiusPx) {
         return;   // em cima do meio não há direção
     }
-    (index_ % 2 == 0 ? ellipse.radius_x : ellipse.radius_y) = length;
-    ellipse.angle_rad = std::atan2(arm.y, arm.x) - kQuarterTurn * static_cast<double>(index_);
+    (grab_.index % 2 == 0 ? ellipse.radius_x : ellipse.radius_y) = length;
+    ellipse.angle_rad = std::atan2(arm.y, arm.x) - kQuarterTurn * static_cast<double>(grab_.index);
 }
 
-bool GuidePathEdit::ClickCurve(StrokeGuide& guide) const {
-    std::vector<Vec2>& nodes = guide.curve_nodes;
-    if (grab_ == Grab::CurveNode && index_ > 0 && index_ + 1 < nodes.size()) {
-        nodes.erase(nodes.begin() + static_cast<std::ptrdiff_t>(index_));
+bool RulerEdit::ClickCurve(GuideRuler& ruler) const {
+    std::vector<Vec2>& nodes = ruler.curve_nodes;
+    if (grab_.part == Part::CurveNode && grab_.index > 0 && grab_.index + 1 < nodes.size()) {
+        nodes.erase(nodes.begin() + static_cast<std::ptrdiff_t>(grab_.index));
         return true;
     }
-    if (grab_ == Grab::Body && nodes.size() < kMaxCurveNodes) {
-        const GuidePath path = guide.Path();
+    if (ruler.kind == GuideKind::Curve && grab_.part == Part::Body && nodes.size() < kMaxCurveNodes) {
+        const GuidePath path = ruler.Path();
         const double along = path.Nearest(start_);
         const size_t before = path.CurveSpanAt(along) + 1;
         nodes.insert(nodes.begin() + static_cast<std::ptrdiff_t>(before), path.At(along));

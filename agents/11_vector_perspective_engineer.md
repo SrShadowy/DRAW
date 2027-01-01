@@ -33,6 +33,11 @@ entra no documento, no desfazer nem no arquivo.
 
 - **Tipos** (Propriedades [Régua]): Desligada, Régua reta, Régua livre, Elipse, Curva,
   Perspectiva de 1, 2 ou 3 pontos.
+- **Várias réguas**: cada arraste no vazio cria mais uma, e elas podem ser de tipos diferentes. Cada traço segue a
+  mais próxima de onde começa, até o fim. Pegar numa a escolhe (fica mais forte no desenho), e a lista de tipos passa
+  a mostrar o dela; trocar entre reta e livre muda a escolhida, e os outros tipos valem para a próxima.
+- **Excluir**: clique direito na régua, com a ferramenta Régua, ou os botões "Excluir Régua" e "Excluir Todas" (também
+  na setinha da Guia). Não há desfazer para isso. Desligar a guia ou usar a perspectiva só esconde as réguas.
 - **Desenhar a régua**: arrastar no canvas. As pontas são alças que giram e esticam; arrastar pelo
   corpo move a régua inteira. `Shift` prende o ângulo de 15 em 15 graus.
 - **Régua reta**: os traços correm paralelos à régua, a partir do ponto onde começaram.
@@ -40,7 +45,7 @@ entra no documento, no desfazer nem no arquivo.
 - **Elipse**: arrastar de canto a canto a desenha; `Shift` faz um círculo. As quatro alças do contorno esticam e
   giram (`Shift` prende o giro de 15 em 15 graus); o meio e o contorno movem. O traço corre sobre ela.
 - **Curva**: arrastar de ponta a ponta cria uma linha com três pontos; puxar um ponto a entorta e a linha move
-  tudo. Clicar na linha cria um ponto; clicar num ponto de dentro o tira (as pontas ficam). O traço corre sobre ela.
+  tudo. Com ela já escolhida, clicar na linha cria um ponto; clicar num ponto de dentro o tira (as pontas ficam). O traço corre sobre ela.
 - Na elipse e na curva o traço percorre a guia inteira entre um evento e outro, sem cortar caminho. O estabilizador
   fica desligado nesse traço e a forma automática não entra.
 - **Perspectiva**: os pontos de fuga se arrastam com a Régua (clicar longe faz o mais próximo pular
@@ -61,7 +66,7 @@ imagem exportada, e não prendem o traço do pincel (isso é da ferramenta Régu
 - **Meio da folha**: arrastando uma guia, dois riscos laranja nas bordas marcam o meio. A até 8 px de tela ela
   trava ali, fica laranja e mais grossa, e a posição diz "meio da folha". Com o encaixe desligado não trava.
 - **Guia que vira régua**: com Mover ou Régua, o clique direito na guia oferece "Transformar em Régua" e "Excluir
-  Guia". A guia sai da lista e vira a régua livre, onde o traço corre, no lugar da régua que houver.
+  Guia". A guia sai da lista e vira mais uma régua livre, onde o traço corre.
 - O menu mostra e esconde, trava, cria no centro e limpa. Puxar uma guia nova com elas escondidas as mostra.
 - **Encaixe** (dá para desligar): seleção retangular, recorte, Formas, mover e Ctrl+T encostam na guia ou na
   margem a até 8 px de tela. Guia escondida não puxa.

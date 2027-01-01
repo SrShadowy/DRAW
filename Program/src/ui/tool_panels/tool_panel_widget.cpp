@@ -116,6 +116,7 @@ void ToolPanelWidget::SetupUI() {
     });
     guide_controls_ = ToolPanelSections::BuildGuideOptions(
         this, options_layout, [this](GuideKind kind) { emit guideKindChanged(kind); },
+        [this](bool all) { emit rulerRemovalRequested(all); },
         [this](const SymmetrySettings& settings) { emit symmetryChanged(settings); });
     liquify_controls_ = ToolPanelSections::BuildLiquifyOptions(
         this, options_layout, [this]() { emit liquifyBrushChanged(liquify_controls_.Read()); },

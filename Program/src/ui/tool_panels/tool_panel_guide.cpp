@@ -6,6 +6,7 @@
 #include "../common/ui_text.hpp"
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPushButton>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 #include <cmath>
@@ -24,6 +25,7 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     QWidget* owner,
     QVBoxLayout* parent_layout,
     const std::function<void(GuideKind)>& on_changed,
+    const std::function<void(bool all)>& on_remove_rulers,
     const std::function<void(const SymmetrySettings&)>& on_symmetry_changed) {
     const auto& panel_m = Theme::Active().metrics.panel;
     GuideControls controls;
@@ -56,10 +58,23 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     kind_row->addWidget(controls.kind, 1);
     layout->addLayout(kind_row);
 
+    auto* remove_row = new QHBoxLayout();
+    controls.remove_ruler = new QPushButton(UiText::tr("Excluir Régua"), controls.container);
+    controls.remove_ruler->setToolTip(UiText::tr("Tira a régua escolhida, a que aparece mais forte no desenho."));
+    controls.remove_all_rulers = new QPushButton(UiText::tr("Excluir Todas"), controls.container);
+    controls.remove_all_rulers->setToolTip(UiText::tr("Tira todas as réguas do desenho."));
+    remove_row->addWidget(controls.remove_ruler);
+    remove_row->addWidget(controls.remove_all_rulers);
+    layout->addLayout(remove_row);
+    QObject::connect(controls.remove_ruler, &QPushButton::clicked, owner, [on_remove_rulers]() { on_remove_rulers(false); });
+    QObject::connect(controls.remove_all_rulers, &QPushButton::clicked, owner,
+                     [on_remove_rulers]() { on_remove_rulers(true); });
+
     auto* description = new QLabel(
         UiText::tr("Régua: arraste no canvas para desenhá-la. As pontas giram, o corpo move a régua inteira "
         "e Shift prende o ângulo de 15 em 15 graus. Na régua reta os traços correm paralelos a ela; "
         "na régua livre, em cima dela.\n"
+        "Cada arraste no vazio cria mais uma régua, e cada traço segue a mais próxima de onde começa.\n"
         "Elipse: arraste de canto a canto (Shift faz um círculo). As alças do contorno esticam e giram; "
         "o meio e o contorno movem.\n"
         "Curva: arraste de ponta a ponta e puxe os pontos para entortá-la. Clicar na linha cria um "

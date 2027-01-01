@@ -21,9 +21,11 @@ QToolButton* MakeSwitch(const QString& icon, const QString& name, const QString&
 }
 
 // Os tipos do painel, menos o "Desligada" (que é o próprio botão).
-void AddKinds(QToolButton& button, QComboBox& kinds, const std::function<void()>& picked) {
+// `more` acrescenta o que mais o menu tiver, depois dos tipos.
+void AddKinds(QToolButton& button, QComboBox& kinds, const std::function<void()>& picked,
+              const std::function<void(QMenu&)>& more = {}) {
     auto* menu = new QMenu(&button);
-    QObject::connect(menu, &QMenu::aboutToShow, menu, [menu, picked, list = &kinds]() {
+    QObject::connect(menu, &QMenu::aboutToShow, menu, [menu, picked, more, list = &kinds]() {
         menu->clear();
         for (int i = 1; i < list->count(); ++i) {
             QAction* action = menu->addAction(list->itemText(i));
@@ -34,6 +36,9 @@ void AddKinds(QToolButton& button, QComboBox& kinds, const std::function<void()>
                 emit list->activated(i);   // o painel só ouve a escolha da pessoa
                 picked();
             });
+        }
+        if (more) {
+            more(*menu);
         }
     });
     button.setMenu(menu);
@@ -72,11 +77,23 @@ QToolButton* MakeGuideSwitch(CanvasWidget& canvas, ToolPanelWidget& panel, QWidg
     const auto show = [button](GuideKind kind) { button->setChecked(kind != GuideKind::Off); };
     const auto offer_ruler = [&canvas, &panel]() {
         const StrokeGuide& guide = CanvasGuideHandler::Guide(canvas);
-        if (guide.kind != GuideKind::Off && !guide.Snaps()) {
+        if (guide.AwaitsRuler()) {
             panel.SelectTool(ToolId::Ruler);
         }
     };
-    AddKinds(*button, *panel.GuideKindCombo(), offer_ruler);
+    const auto removals = [&canvas](QMenu& menu) {
+        const StrokeGuide& guide = CanvasGuideHandler::Guide(canvas);
+        if (!IsRuler(guide.kind) || guide.rulers.empty()) {
+            return;
+        }
+        menu.addSeparator();
+        QAction* one = menu.addAction(UiText::tr("Excluir Régua Escolhida"), &canvas,
+                                      [&canvas]() { CanvasGuideHandler::RemoveSelectedRuler(canvas); });
+        one->setEnabled(guide.Selected() != nullptr);
+        menu.addAction(UiText::tr("Excluir Todas as Réguas"), &canvas,
+                       [&canvas]() { CanvasGuideHandler::RemoveAllRulers(canvas); });
+    };
+    AddKinds(*button, *panel.GuideKindCombo(), offer_ruler, removals);
     QObject::connect(button, &QToolButton::clicked, &canvas, [&canvas, show, offer_ruler]() {
         CanvasGuideHandler::Toggle(canvas);
         show(CanvasGuideHandler::Guide(canvas).kind);
