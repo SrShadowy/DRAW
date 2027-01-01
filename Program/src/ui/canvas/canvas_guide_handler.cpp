@@ -2,9 +2,11 @@
 #include "canvas_widget.hpp"
 #include "../../core/linework/linework_editing.hpp"
 #include <QPainter>
+#include <QPolygonF>
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
 
 namespace Draw {
 
@@ -61,6 +63,32 @@ void DrawHandle(QPainter& painter, Vec2 at, const QColor& color, double radius_p
     painter.setBrush(color);
     painter.drawEllipse(QPointF(at.x, at.y), radius, radius);
     painter.setBrush(Qt::NoBrush);
+}
+
+// A elipse ou a curva, do mesmo jeito que o traço a percorre; com a Régua, as alças dela.
+void DrawGuidePath(QPainter& painter, const StrokeGuide& guide, bool editing, double zoom) {
+    const QColor color = VanishingColor(0, kGuideMainLineAlpha);
+    const GuidePath path = guide.Path();
+    QPolygonF line;
+    line.reserve(static_cast<qsizetype>(path.Points().size()));
+    for (const Vec2& point : path.Points()) {
+        line << QPointF(point.x, point.y);
+    }
+    painter.setPen(CosmeticPen(color));
+    painter.drawPolyline(line);
+    if (!editing || path.Empty()) {
+        return;
+    }
+    if (guide.kind == GuideKind::Curve) {
+        for (const Vec2& node : guide.curve_nodes) {
+            DrawHandle(painter, node, color, kGuideEditHandleRadiusPx, zoom);
+        }
+        return;
+    }
+    DrawHandle(painter, guide.ellipse.center, color, kGuideHandleRadiusPx, zoom);
+    for (const Vec2& handle : EllipseRimHandles(guide.ellipse)) {
+        DrawHandle(painter, handle, color, kGuideEditHandleRadiusPx, zoom);
+    }
 }
 
 void DrawVanishingFan(QPainter& painter, Vec2 vanishing, const Canvas& canvas) {
@@ -125,6 +153,24 @@ Vec2 CanvasGuideHandler::SnapStrokePoint(CanvasWidget& w, Vec2 canvas_pos) {
     return state.snap.Active() ? state.snap.Origin() : canvas_pos;
 }
 
+void CanvasGuideHandler::BeginPathStroke(CanvasWidget& w, const StrokePoint& first) {
+    CanvasGuideState& state = w.guide_state_;
+    if (!state.snap.OnPath()) {
+        return;
+    }
+    state.path_last = first;
+    state.held_stabilizer = w.brush_engine_.StabilizerLevel();
+    w.brush_engine_.SetStabilizerLevel(static_cast<int>(StabilizerLevel::Off));
+}
+
+void CanvasGuideHandler::EndPathStroke(CanvasWidget& w) {
+    const std::optional<int> level = std::exchange(w.guide_state_.held_stabilizer, std::nullopt);
+    // Trocado no meio do traço, vale o que a pessoa escolheu.
+    if (level && w.brush_engine_.StabilizerLevel() == static_cast<int>(StabilizerLevel::Off)) {
+        w.brush_engine_.SetStabilizerLevel(*level);
+    }
+}
+
 Vec2 CanvasGuideHandler::EndStroke(CanvasWidget& w, Vec2 canvas_pos) {
     CanvasGuideState& state = w.guide_state_;
     const Vec2 last = state.snap.Apply(canvas_pos);
@@ -139,6 +185,10 @@ bool CanvasGuideHandler::HandlePress(CanvasWidget& w, Vec2 canvas_pos) {
     CanvasGuideState& state = w.guide_state_;
     StrokeGuide& guide = state.guide;
     const double hit = kGuideHandleHitRadiusPx / w.ViewportZoom();
+    if (guide.UsesPath()) {
+        state.path_edit.Press(guide, canvas_pos, hit);
+        return true;
+    }
 
     const size_t points = guide.Snaps() ? guide.VanishingCount() : 0;
     if (points > 0) {
@@ -184,6 +234,12 @@ bool CanvasGuideHandler::HandleMove(CanvasWidget& w, Vec2 canvas_pos) {
     // shortcut: Shift fixo prende a régua em passos de 15° (a tabela de modificadoras da F48 não
     // tem essa função); rever junto com a tabela.
     const bool step_angle = w.held_keys_.shift;
+    if (guide.UsesPath()) {
+        if (state.path_edit.Move(guide, canvas_pos, kGuideClickSlackPx / w.ViewportZoom(), step_angle)) {
+            w.update();
+        }
+        return true;
+    }
 
     switch (state.drag) {
         case Drag::None:
@@ -226,7 +282,11 @@ bool CanvasGuideHandler::HandleMove(CanvasWidget& w, Vec2 canvas_pos) {
 
 bool CanvasGuideHandler::HandleRelease(CanvasWidget& w) {
     CanvasSymmetryHandler::HandleRelease(w);
-    w.guide_state_.drag = CanvasGuideState::Drag::None;
+    CanvasGuideState& state = w.guide_state_;
+    state.drag = CanvasGuideState::Drag::None;
+    if (state.path_edit.Release(state.guide)) {
+        w.update();
+    }
     return true;
 }
 
@@ -242,6 +302,11 @@ void CanvasGuideHandler::DrawOverlay(QPainter& painter, const CanvasWidget& w) {
 
     painter.save();
     painter.setBrush(Qt::NoBrush);
+    if (guide.UsesPath()) {
+        DrawGuidePath(painter, guide, editing, zoom);
+        painter.restore();
+        return;
+    }
     if (guide.UsesRuler()) {
         if (guide.has_ruler) {
             painter.setPen(CosmeticPen(VanishingColor(0, kGuideMainLineAlpha)));

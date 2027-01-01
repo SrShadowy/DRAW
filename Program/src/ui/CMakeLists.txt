@@ -235,6 +235,7 @@ target_sources(draw_ui PRIVATE
     canvas/canvas_stroke_handler.cpp
     canvas/canvas_stroke_landing.cpp
     canvas/canvas_stroke_present.cpp
+    canvas/canvas_stroke_extend.cpp
     canvas/canvas_stroke_queue.cpp
     canvas/canvas_stroke_worker.cpp
     canvas/canvas_stroke_worker_job.cpp

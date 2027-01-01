@@ -879,6 +879,20 @@ E. Teste `test_brush_organization`. O resto da F40 está no ROADMAP.
   `ui/canvas/canvas_guide_handler.*`. O encaixe é uma chamada em
   `CanvasStrokeHandler::ProcessStrokeInput`, antes do `StrokePoint`: motor, replay e coop recebem
   o ponto já encaixado. Teste `GuideUi`.
+- **Régua em elipse e em curva (fim da F41d, 2027-01-01).** Dois tipos novos (`GuideKind::Ellipse` e
+  `GuideKind::Curve`), os dois com o traço em cima da guia. As duas viram um `GuidePath`
+  (`tools/guide_path.*`, sem Qt): linha quebrada a no máximo 0,05 px da curva, medida por comprimento. O traço anda
+  por esse comprimento e entrega um ponto a cada 3 px (`CanvasStrokeHandler::ExtendAlongGuide`), então motor,
+  gravação, simetria e sala recebem os mesmos pontos, sem mudar protocolo nem motor. `Follow` só alcança o que está
+  perto ao longo do caminho: não pula entre as pernas de um "U". No traço o estabilizador fica desligado (puxaria em
+  linha reta, por dentro da curva) e volta no fim; a forma automática não entra. O gesto está em
+  `tools/guide_path_edit.*`: elipse de canto a canto com quatro alças; curva centrípeta de até 32 nós, em que clicar
+  na linha cria e clicar num nó de dentro tira. A gravação passou a guardar o estabilizador em uso no motor (antes, o do
+  pincel). Teste `GuidePathUi`.
+  Medição (Debug `-O3`, 800 × 600, melhor de 9): volta de ~1130 px em 12 eventos, guiada contra a mesma à mão com
+  377 pontos: 3,9 e 4,1 ms com 4 px; 12,9 e 13,8 ms com 200 px. Repintar um trecho de 60 px: sem guia 0,002 ms, elipse
+  0,024, um ponto de fuga 0,039, três 0,099.
+  G7: `tools` 58 → 65 e `ui` 1400 → 1401, alta declarada: cinco constantes com nome e três zeros em `GuidePath`.
 - **Simetria local (F41e).** Espelhos, quatro cantos, radial (2 a 16) e espelho livre
   (`SymmetryMode::FreeLines`, 1 a 8 linhas) em Propriedades [Régua]; atalho
   `paint.toggle_symmetry`. Cada cópia tem um `BrushEngine` próprio
@@ -911,7 +925,7 @@ E. Teste `test_brush_organization`. O resto da F40 está no ROADMAP.
   margens de A4, A5 e B5 são escolha nossa.
   G7 de `tools` foi de 57 para 58: é `kMmPerInch` (25,4), constante com nome.
   Testes `SheetGuides` e `SheetGuidesUi` (também `.Gpu`).
-- Limites e o que falta (replay, régua curva, board): no ROADMAP.
+- Limites e o que falta (replay, board): no ROADMAP.
 
 ## F42 — Exportação: PNG transparente e camada por camada (2026-12-16)
 
@@ -2158,7 +2172,7 @@ diz em que conjunto cada um está; teste novo se explica lá, não aqui.
 - Balde: `test_bucket_options` (F23a/F23b), `test_bucket_reference` (F23c), `test_bucket_gestures` (F23e) e
   `BucketShape` (F63, forma à mão preenchida).
 - `ShapeUi` (F54), `Gradient` e `GradientUi` (F55), `SymmetryUi` (F41e, espelho e radial), `GuideUi` (F41c/F41d, régua
-  e perspectiva), `SelectionStroke` e `SelectionBrushUi` (caneta e borracha de seleção).
+  e perspectiva), `GuidePathUi` (F41d, elipse e curva), `SelectionStroke` e `SelectionBrushUi` (caneta e borracha de seleção).
 - Ctrl+T: `TransformFrameZoom` (quadro com tamanho fixo na tela) e `TransformEdge` (a borda).
 - Caneta: `InputFilter` (F45, toque e cópia da caneta não pintam), `PenButtonsUi` (F48), `PressureCurveUi` (F49).
 - Memória de seleção por categoria: `test_tool_selection_memory`.

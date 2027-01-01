@@ -264,6 +264,9 @@ void TestRulerTool() {
     w.Select(ToolId::Ruler);
     assert(w.canvas.ActiveToolId() == ToolId::Ruler);
     assert(!w.panel.GuideKindCombo()->parentWidget()->isHidden());
+    for (size_t kind = 0; kind < kGuideKindCount; ++kind) {
+        assert(w.panel.GuideKindCombo()->findData(static_cast<int>(kind)) >= 0);   // todos no painel
+    }
 
     const QPoint a = w.center + QPoint(-120, -40);
     const QPoint b = w.center + QPoint(90, 30);

@@ -293,7 +293,7 @@ resolvidas na F40d–F40f):
 
 ---
 
-## F41 — Referência integrada: board, conta-gotas, guias e simetria [EM ANDAMENTO — faltam board, conta-gotas, régua curva, replay da simetria e F41g]
+## F41 — Referência integrada: board, conta-gotas, guias e simetria [EM ANDAMENTO — faltam board, conta-gotas, replay da simetria e F41g]
 
 Pedido do usuário em 2026-12-11: "Referência integrada. Board de referências, conta-gotas de imagem,
 grade de perspectiva, régua, simetria — sem sair do app." Peso M/G. Reaproveita a janela de
@@ -303,7 +303,8 @@ apresentação (I7); simetria e encaixe mudam pixels e precisam ser determiníst
 **Já entregue** (ver [`done.md`](done.md), "F41"): perspectiva de 1, 2 e 3 pontos (F41c), régua reta
 e régua livre (parte da F41d) e simetria local com espelho livre (F41e), em 2026-12-12; simetria na
 sala do Draw Coop (parte da F41f, protocolo 9), em 2026-12-17; réguas nas bordas,
-linhas-guia e margens da folha (F41h e F41i), em 2026-12-30.
+linhas-guia e margens da folha (F41h e F41i), em 2026-12-30; régua em elipse e em curva (fim da
+F41d), em 2027-01-01.
 
 **Ponto de partida do que falta** (conferido no código em 2026-12-11):
 - `reference_window` (F29) abre **uma** `QImage`, com zoom, giro e conta-gotas
@@ -317,12 +318,6 @@ linhas-guia e margens da folha (F41h e F41i), em 2026-12-30.
   para reordenar, fechar), cada uma com zoom e giro próprios, e escolher uma imagem para o
   conta-gotas. A F60 já entregou várias imagens, arrastar arquivos para dentro e pegar cor. O quadro fica
   guardado entre aberturas desde 2026-12-24 (`<AppData>/references/`), nunca no `.draw`.
-- [ ] **F41d — Régua (restam elipse/círculo e curva).** O traço segue a guia como se fosse uma
-  máscara, sem mudar o motor; encaixe antes de `StrokePoint`. O estabilizador fica dentro do motor
-  e puxa o traço em linha reta até o alvo, o que cortaria uma curva por dentro: a saída sem mexer
-  no motor é gerar pontos densos ao longo do arco antes do `StrokePoint`, com o estabilizador
-  desligado no traço. Falta também medir o custo do desenho das linhas de fuga durante o traço e
-  testar no Windows/Wine e com mesa de verdade. Ainda é uma régua só por vez (ver F41g).
 - [ ] **F41e — Simetria (resta o replay).** A gravação de replay guarda só o traço original: o
   replay precisa saber que o traço era simétrico (anda junto com a F41f). O custo por cópia com
   pincel grande não foi medido.
@@ -345,7 +340,7 @@ linhas-guia e margens da folha (F41h e F41i), em 2026-12-30.
 - *Guias (F41c/F41d):* a guia é configuração global do programa (decisão do usuário, 2026-12-29),
   não por documento: não entra no `.draw` (I7) e vale para os documentos abertos. Só traço de pincel encaixa;
   Linework, reta com Shift, balde e seleção não. O anel do cursor segue o ponteiro, não o ponto
-  encaixado.
+  encaixado. Na elipse e na curva não há forma automática (F26), e o estabilizador fica desligado no traço.
 - *Simetria (F41e):* com cópias não há forma automática (F26) nem a reta com Shift é copiada; a
   ponta do pincel é girada, não espelhada como imagem (ponta assimétrica não sai refletida de
   verdade); variação de cor por traço e espalhamento são sorteados por cópia (a semente vem do
@@ -369,8 +364,7 @@ linhas-guia e margens da folha (F41h e F41i), em 2026-12-30.
 1. Guias: **preferência global do programa**, não por documento (sem entrar no `.draw`).
 2. Simetria vale para seleção, transformação, balde e Linework? Proposta: só traço de pincel na
    primeira versão. *(em aberto)*
-3. Régua curva: spline livre ou arcos/elipses apenas? Proposta: reta + elipse na primeira versão.
-   *(em aberto)*
+3. Régua curva: **as duas**, elipse e curva livre por pontos (pedido do usuário, 2027-01-01).
 4. Board de referências: **janela própria** (como a F60/F29).
 
 ---

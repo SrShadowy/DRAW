@@ -334,10 +334,11 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
         if (TryBeginWorkerStroke(w, pt, cursor_pt)) {
             return;
         }
+        CanvasGuideHandler::BeginPathStroke(w, pt);
         BeginStrokeTransaction(w);
         if (!w.record_file_path_.empty()) {
             RecordedStroke rec;
-            rec.params = w.brush_engine_.Params();
+            rec.params = EffectiveParams(w.brush_engine_);
             rec.color = w.brush_engine_.ActiveColor();
             rec.target_layer_id = w.canvas_->ActiveLayer() ? w.canvas_->ActiveLayer()->Id() : -1;
             rec.points.push_back(pt);
@@ -345,7 +346,7 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
         }
         w.brush_engine_.BeginStroke(*w.canvas_, pt);
         CanvasSymmetryHandler::BeginStroke(w, pt);   // F41e: as cópias começam junto
-        if (!CanvasSymmetryHandler::StrokeHasCopies(w)) {
+        if (RecordsAutoShape(w)) {
             CanvasAutoShapeHandler::RecordPoint(w, pt, true);
         }
         if (w.coop_hooks_.stroke_begin) {
@@ -355,18 +356,8 @@ void CanvasStrokeHandler::ProcessStrokeInput(CanvasWidget& w, Vec2 screen_pos, d
                                        w.brush_engine_.ActiveColor(), pt);
         }
     } else {
-        if (!w.record_file_path_.empty() && !w.recorded_session_.strokes.empty()) {
-            w.recorded_session_.strokes.back().points.push_back(pt);
-        }
-        w.brush_engine_.UpdateStroke(*w.canvas_, pt);
-        CanvasSymmetryHandler::UpdateStroke(w, pt);
-        if (!CanvasSymmetryHandler::StrokeHasCopies(w)) {
-            CanvasAutoShapeHandler::RecordPoint(w, pt, false);
-        }
-        if (w.coop_stroke_layer_id_ >= 0 && w.coop_hooks_.stroke_point) {
-            w.coop_last_raw_point_ = pt;
-            w.coop_hooks_.stroke_point(pt);
-        }
+        ExtendAlongGuide(w, pt);
+        ExtendStroke(w, pt);
     }
     const auto t1 = std::chrono::high_resolution_clock::now();
     // O tempo do carimbo no HUD é o do motor: a repintura feita no meio do passo sai da conta.

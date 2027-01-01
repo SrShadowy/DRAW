@@ -90,6 +90,7 @@ void CanvasPointerHandler::DispatchStrokeEnd(CanvasWidget& w, Vec2 c_pos, double
 void CanvasPointerHandler::CompleteStroke(CanvasWidget& w, Vec2 c_pos, double release_ms) {
     CanvasStrokeHandler::EndEngineStroke(w);
     const bool mirrored = CanvasSymmetryHandler::EndStroke(w);   // F41e
+    CanvasGuideHandler::EndPathStroke(w);
     if (w.coop_stroke_layer_id_ >= 0 && w.coop_hooks_.stroke_end) {
         w.coop_hooks_.stroke_end(w.coop_stroke_layer_id_, w.LiveStrokeOldTiles());
     }

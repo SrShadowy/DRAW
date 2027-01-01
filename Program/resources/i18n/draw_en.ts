@@ -4804,6 +4804,14 @@ only painting stays on the active layer. Reference: mark the line layer as
         <translation>Free ruler (stroke along it)</translation>
     </message>
     <message>
+        <source>Elipse (traço sobre ela)</source>
+        <translation>Ellipse (stroke runs on it)</translation>
+    </message>
+    <message>
+        <source>Curva (traço sobre ela)</source>
+        <translation>Curve (stroke runs on it)</translation>
+    </message>
+    <message>
         <source>Perspectiva: 1 ponto</source>
         <translation>Perspective: 1 point</translation>
     </message>
@@ -4823,8 +4831,12 @@ The guide is only on screen: it is not part of the document or the undo history.
     </message>
     <message>
         <source>Régua: arraste no canvas para desenhá-la. As pontas giram, o corpo move a régua inteira e Shift prende o ângulo de 15 em 15 graus. Na régua reta os traços correm paralelos a ela; na régua livre, em cima dela.
+Elipse: arraste de canto a canto (Shift faz um círculo). As alças do contorno esticam e giram; o meio e o contorno movem.
+Curva: arraste de ponta a ponta e puxe os pontos para entortá-la. Clicar na linha cria um ponto; clicar num ponto de dentro tira.
 Perspectiva: arraste os pontos de fuga; cada traço segue a linha mais próxima do seu movimento.</source>
         <translation>Ruler: drag on the canvas to draw it. The ends rotate it, the body moves the whole ruler, and Shift snaps the angle to 15-degree steps. With the straight ruler, strokes run parallel to it; with the free ruler, along it.
+Ellipse: drag from corner to corner (Shift makes a circle). The handles on the outline stretch and rotate it; the center and the outline move it.
+Curve: drag from end to end, then pull the points to bend it. Clicking the line adds a point; clicking an inner point removes it.
 Perspective: drag the vanishing points; each stroke follows the line closest to its movement.</translation>
     </message>
     <message>
@@ -5207,8 +5219,8 @@ Use Ctrl+Z to undo.</translation>
         <translation>Guide</translation>
     </message>
     <message>
-        <source>Prende o traço à régua ou à perspectiva. A setinha escolhe o tipo.</source>
-        <translation>Locks the stroke to the ruler or the perspective. The small arrow picks the type.</translation>
+        <source>Prende o traço à régua, à elipse, à curva ou à perspectiva. A setinha escolhe o tipo.</source>
+        <translation>Locks the stroke to the ruler, the ellipse, the curve or the perspective. The small arrow picks the type.</translation>
     </message>
     <message>
         <source>Simetria</source>

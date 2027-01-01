@@ -25,7 +25,6 @@
 - [x] Exportar a biblioteca inteira (F40f)
 
 **Réguas e simetria**
-- [ ] Régua em elipse e em curva (F41d)
 - [ ] Várias réguas ao mesmo tempo (F41g)
 - [ ] Gravação de replay com simetria (F41e, F41f)
 

@@ -46,6 +46,8 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     controls.kind->addItem(UiText::tr("Desligada"), static_cast<int>(GuideKind::Off));
     controls.kind->addItem(UiText::tr("Régua reta (traços paralelos)"), static_cast<int>(GuideKind::Ruler));
     controls.kind->addItem(UiText::tr("Régua livre (traço sobre ela)"), static_cast<int>(GuideKind::RulerOnLine));
+    controls.kind->addItem(UiText::tr("Elipse (traço sobre ela)"), static_cast<int>(GuideKind::Ellipse));
+    controls.kind->addItem(UiText::tr("Curva (traço sobre ela)"), static_cast<int>(GuideKind::Curve));
     controls.kind->addItem(UiText::tr("Perspectiva: 1 ponto"), static_cast<int>(GuideKind::Perspective1));
     controls.kind->addItem(UiText::tr("Perspectiva: 2 pontos"), static_cast<int>(GuideKind::Perspective2));
     controls.kind->addItem(UiText::tr("Perspectiva: 3 pontos"), static_cast<int>(GuideKind::Perspective3));
@@ -58,6 +60,10 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
         UiText::tr("Régua: arraste no canvas para desenhá-la. As pontas giram, o corpo move a régua inteira "
         "e Shift prende o ângulo de 15 em 15 graus. Na régua reta os traços correm paralelos a ela; "
         "na régua livre, em cima dela.\n"
+        "Elipse: arraste de canto a canto (Shift faz um círculo). As alças do contorno esticam e giram; "
+        "o meio e o contorno movem.\n"
+        "Curva: arraste de ponta a ponta e puxe os pontos para entortá-la. Clicar na linha cria um "
+        "ponto; clicar num ponto de dentro tira.\n"
         "Perspectiva: arraste os pontos de fuga; cada traço segue a linha mais próxima do seu "
         "movimento."),
         controls.container);

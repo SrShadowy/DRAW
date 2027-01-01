@@ -31,19 +31,24 @@ Na camada Linework, o traço continua editável depois de desenhado.
 A ferramenta **Régua** define uma guia que prende os traços de pincel. A guia é só da tela: não
 entra no documento, no desfazer nem no arquivo.
 
-- **Tipos** (Propriedades [Régua]): Desligada, Régua reta, Régua livre, Perspectiva de 1, 2 ou 3
-  pontos.
+- **Tipos** (Propriedades [Régua]): Desligada, Régua reta, Régua livre, Elipse, Curva,
+  Perspectiva de 1, 2 ou 3 pontos.
 - **Desenhar a régua**: arrastar no canvas. As pontas são alças que giram e esticam; arrastar pelo
   corpo move a régua inteira. `Shift` prende o ângulo de 15 em 15 graus.
 - **Régua reta**: os traços correm paralelos à régua, a partir do ponto onde começaram.
 - **Régua livre**: os traços correm em cima da régua, onde ela foi posta, comecem onde começarem.
+- **Elipse**: arrastar de canto a canto a desenha; `Shift` faz um círculo. As quatro alças do contorno esticam e
+  giram (`Shift` prende o giro de 15 em 15 graus); o meio e o contorno movem. O traço corre sobre ela.
+- **Curva**: arrastar de ponta a ponta cria uma linha com três pontos; puxar um ponto a entorta e a linha move
+  tudo. Clicar na linha cria um ponto; clicar num ponto de dentro o tira (as pontas ficam). O traço corre sobre ela.
+- Na elipse e na curva o traço percorre a guia inteira entre um evento e outro, sem cortar caminho. O estabilizador
+  fica desligado nesse traço e a forma automática não entra.
 - **Perspectiva**: os pontos de fuga se arrastam com a Régua (clicar longe faz o mais próximo pular
   para lá) e podem ficar fora da folha. Cada traço segue a linha de fuga mais alinhada com o
   movimento; a direção é escolhida nos primeiros pixels e não muda até o traço acabar. Com um
   ponto vale também horizontal e vertical; com dois, a perpendicular ao horizonte.
 - Só traço de pincel encaixa. Linework, reta com `Shift`, balde e seleção ignoram a guia.
 - "Ligar/desligar guia do traço" é atalho editável (sem tecla de fábrica) e devolve o último tipo.
-- Régua em elipse e em curva ainda não existem.
 
 ## Réguas nas bordas, linhas-guia e margens (F41h, F41i)
 

@@ -59,6 +59,16 @@ public:
     static QRect MapCanvasRectToScreen(const CanvasWidget& widget, const RectI& canvas_rect);
     static void UpdateCursorAt(CanvasWidget& widget, QPoint screen_pt);
 
+    // Mais um ponto do traço aberto, para todos que o acompanham: motor, gravação, cópias da
+    // simetria, forma automática e sala (canvas_stroke_extend.cpp).
+    static void ExtendStroke(CanvasWidget& widget, const StrokePoint& point);
+    // F41d, elipse e curva: antes de o traço chegar a `to`, entrega os pontos do caminho da guia por
+    // onde ele passou, para não cortar a curva em linha reta. Sem essas guias não faz nada.
+    static void ExtendAlongGuide(CanvasWidget& widget, const StrokePoint& to);
+    // O traço em andamento pode virar forma automática: sem cópias da simetria e fora da elipse e da
+    // curva da guia, que já dão a forma.
+    [[nodiscard]] static bool RecordsAutoShape(const CanvasWidget& widget);
+
     // Traço pesado (canvas_stroke_present.cpp). Fim do traço no motor principal, com a tela
     // acompanhando os carimbos que o fim ainda solta.
     static void EndEngineStroke(CanvasWidget& widget);

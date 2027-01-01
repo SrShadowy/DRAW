@@ -168,7 +168,7 @@ void TestSymmetryAndGuide(Panels& p) {
     CanvasSymmetryHandler::Toggle(canvas);
     Check(!symmetry.isChecked(), "o atalho apaga o botão");
     QToolButton& guide = Button(p, "guia");
-    Choose(guide, 2);
+    Choose(guide, 4);   // depois das quatro réguas: reta, livre, elipse e curva
     Check(CanvasGuideHandler::Guide(canvas).kind == GuideKind::Perspective1 && guide.isChecked(), "liga a perspectiva");
     Check(panel.CurrentToolId() == ToolId::Brush, "a perspectiva já vale: continua no pincel");
     Shot(p.window, "retoques_ajudas");

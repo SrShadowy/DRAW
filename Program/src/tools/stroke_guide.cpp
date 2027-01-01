@@ -34,6 +34,8 @@ size_t VanishingCountOf(GuideKind kind) noexcept {
         case GuideKind::Off:
         case GuideKind::Ruler:
         case GuideKind::RulerOnLine:
+        case GuideKind::Ellipse:
+        case GuideKind::Curve:
             return 0;
     }
     return 0;
@@ -47,7 +49,20 @@ bool StrokeGuide::Snaps() const noexcept {
     if (UsesRuler()) {
         return has_ruler;
     }
+    if (kind == GuideKind::Ellipse) {
+        return has_ellipse;
+    }
+    if (kind == GuideKind::Curve) {
+        return curve_nodes.size() >= 2;
+    }
     return VanishingCount() > 0 && vanishing_kind == kind;
+}
+
+GuidePath StrokeGuide::Path() const {
+    if (!UsesPath() || !Snaps()) {
+        return {};
+    }
+    return kind == GuideKind::Ellipse ? GuidePath::OfEllipse(ellipse) : GuidePath::OfCurve(curve_nodes);
 }
 
 void PlaceDefaultVanishingPoints(StrokeGuide& guide, GuideKind kind, int32_t width, int32_t height) noexcept {
@@ -100,7 +115,15 @@ Vec2 SnapRulerAngle(Vec2 a, Vec2 b, double step_deg) noexcept {
     return a + Vec2(std::cos(angle), std::sin(angle)) * length;
 }
 
-void GuideSnap::Begin(const StrokeGuide& guide, Vec2 start, double decide_distance) noexcept {
+void GuideSnap::Begin(const StrokeGuide& guide, Vec2 start, double decide_distance) {
+    passed_.clear();
+    path_ = guide.Path();
+    if (!path_.Empty()) {
+        along_ = path_.Nearest(start);
+        origin_ = path_.At(along_);
+        active_ = true;
+        return;
+    }
     directions_ = DirectionsFrom(guide, start);
     origin_ = start;
     decide_distance_ = decide_distance;
@@ -115,9 +138,24 @@ void GuideSnap::Begin(const StrokeGuide& guide, Vec2 start, double decide_distan
     }
 }
 
-Vec2 GuideSnap::Apply(Vec2 raw) noexcept {
+Vec2 GuideSnap::WalkPath(Vec2 raw) {
+    const double from = along_;
+    along_ = path_.Follow(from, raw);
+    const double walked = along_ - from;
+    const int steps = static_cast<int>(std::ceil(std::abs(walked) / kGuidePathStepPx));
+    passed_.clear();
+    for (int i = 1; i < steps; ++i) {
+        passed_.push_back(path_.At(from + walked * i / steps));
+    }
+    return path_.At(along_);
+}
+
+Vec2 GuideSnap::Apply(Vec2 raw) {
     if (!active_) {
         return raw;
+    }
+    if (!path_.Empty()) {
+        return WalkPath(raw);
     }
     const Vec2 delta = raw - origin_;
     if (!decided_) {

@@ -68,7 +68,7 @@ QToolButton* MakeSymmetrySwitch(CanvasWidget& canvas, ToolPanelWidget& panel, QW
 
 QToolButton* MakeGuideSwitch(CanvasWidget& canvas, ToolPanelWidget& panel, QWidget* parent) {
     QToolButton* button = MakeSwitch(QStringLiteral("guia"), UiText::tr("Guia"),
-                                     UiText::tr("Prende o traço à régua ou à perspectiva. A setinha escolhe o tipo."), parent);
+                                     UiText::tr("Prende o traço à régua, à elipse, à curva ou à perspectiva. A setinha escolhe o tipo."), parent);
     const auto show = [button](GuideKind kind) { button->setChecked(kind != GuideKind::Off); };
     const auto offer_ruler = [&canvas, &panel]() {
         const StrokeGuide& guide = CanvasGuideHandler::Guide(canvas);
