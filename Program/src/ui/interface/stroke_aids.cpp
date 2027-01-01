@@ -61,7 +61,17 @@ QToolButton* MakeSymmetrySwitch(CanvasWidget& canvas, ToolPanelWidget& panel, QW
     const auto show = [button](const SymmetrySettings& settings) {
         button->setChecked(settings.mode != SymmetryMode::Off);
     };
-    AddKinds(*button, *panel.SymmetryCombo(), []() {});
+    const auto lines = [&canvas](QMenu& menu) {
+        if (CanvasSymmetryHandler::Settings(canvas).mode != SymmetryMode::LooseLines) {
+            return;
+        }
+        menu.addSeparator();
+        menu.addAction(UiText::tr("Nova Linha de Espelho"), &canvas,
+                       [&canvas]() { CanvasSymmetryHandler::AddLooseLine(canvas); });
+        menu.addAction(UiText::tr("Excluir Linha Escolhida"), &canvas,
+                       [&canvas]() { CanvasSymmetryHandler::RemoveSelectedLooseLine(canvas); });
+    };
+    AddKinds(*button, *panel.SymmetryCombo(), []() {}, lines);
     QObject::connect(button, &QToolButton::clicked, &canvas, [&canvas, show]() {
         CanvasSymmetryHandler::Toggle(canvas);
         show(CanvasSymmetryHandler::Settings(canvas));

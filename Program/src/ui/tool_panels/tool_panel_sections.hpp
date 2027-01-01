@@ -150,6 +150,9 @@ public:
         QSpinBox* line_count = nullptr;
         QDoubleSpinBox* axis_angle = nullptr;   // graus, de 0 a 180 (é uma linha, não uma seta)
         QWidget* free_row = nullptr;     // só com o espelho livre
+        QPushButton* add_line = nullptr;
+        QPushButton* remove_line = nullptr;
+        QWidget* loose_row = nullptr;    // só com as linhas soltas
         // O que está na tela (o centro não é do painel).
         [[nodiscard]] SymmetrySettings ReadSymmetry() const;
         // Mostra `settings` sem disparar sinais.
@@ -160,7 +163,8 @@ public:
         QVBoxLayout* parent_layout,
         const std::function<void(GuideKind)>& on_changed,
         const std::function<void(bool all)>& on_remove_rulers,
-        const std::function<void(const SymmetrySettings&)>& on_symmetry_changed);
+        const std::function<void(const SymmetrySettings&)>& on_symmetry_changed,
+        const std::function<void(bool add)>& on_loose_line);
 
     // F22 — opções do liquify (tool_panel_liquify.cpp). O dado de cada modo é o LiquifyMode; os
     // sliders são em %. O tamanho não está aqui: é o do pincel.

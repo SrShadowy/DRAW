@@ -37,7 +37,7 @@ Cabeçalho fixo de **12 bytes**, seguido de `payload_len` bytes:
 | Campo | Tipo | Valor |
 |---|---|---|
 | `magic` | `u32` | `0x504F4344` (`"DCOP"`) |
-| `version` | `u16` | `16` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
+| `version` | `u16` | `17` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
 | `type` | `u16` | tabela §5 |
 | `payload_len` | `u32` | `≤ kMaxFramePayload` |
 
@@ -158,7 +158,8 @@ como **uma** atualização atômica.
   versões batem (compare-and-swap), senão `REJECTED(conflito)` + reenvio dos tiles atuais.
 - **Simetria do traço (F41f, protocolo 9)**: `STROKE_BEGIN` leva, no fim, as cópias da simetria:
   o centro (`f64 x, y`), a quantidade (`u8`, no máximo 15) e, por cópia, os quatro coeficientes da
-  transformação (`f64`, nenhum passa de 1), se é espelho (`u8`) e o ângulo (`f64`). Sem simetria a
+  transformação (`f64`, nenhum passa de 1), se é espelho (`u8`), o ângulo (`f64`) e, desde o protocolo
+  17, o deslocamento (`f64 x, y`) do espelho cuja linha não passa pelo centro. Sem simetria a
   quantidade é 0. O Host tem um motor por cópia e entrega cada ponto ao original e depois a cada
   cópia, a mesma ordem de quem pintou (`brush/stroke_copy.hpp` nos dois lados). O gesto inteiro é
   um `COMMIT` só, com os retratos de antes do gesto: um desfazer na sala tira o original e as

@@ -63,6 +63,10 @@ double SymmetrySettings::LineAngle(int index) const noexcept {
     return axis_angle_rad + kPi * index / ClampFreeLineCount(line_count);
 }
 
+double MirrorLine::DistanceTo(Vec2 p) const noexcept {
+    return std::abs(std::cos(angle_rad) * (p.y - at.y) - std::sin(angle_rad) * (p.x - at.x));
+}
+
 std::vector<SymmetryCopy> SymmetryCopies(const SymmetrySettings& settings) {
     std::vector<SymmetryCopy> copies;
     switch (settings.mode) {
@@ -98,6 +102,16 @@ std::vector<SymmetryCopy> SymmetryCopies(const SymmetrySettings& settings) {
             }
             break;
         }
+        case SymmetryMode::LooseLines:
+            // Cada linha espelha só o traço original: N linhas são N cópias. O espelho é calculado em
+            // torno do centro comum, e o deslocamento leva o resultado para a linha de verdade.
+            for (size_t i = 0; i < std::min(settings.loose_lines.size(), kMaxLooseLines); ++i) {
+                const MirrorLine& line = settings.loose_lines[i];
+                SymmetryCopy copy = MirrorAcross(line.angle_rad);
+                copy.offset = line.at - copy.Apply(line.at, settings.center);
+                copies.push_back(copy);
+            }
+            break;
     }
     return copies;
 }

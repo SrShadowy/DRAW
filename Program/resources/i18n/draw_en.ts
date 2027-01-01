@@ -4874,12 +4874,36 @@ Perspective: drag the vanishing points; each stroke follows the line closest to 
         <translation>Free mirror</translation>
     </message>
     <message>
+        <source>Linhas soltas</source>
+        <translation>Loose lines</translation>
+    </message>
+    <message>
         <source>Cada traço de pincel é repetido em volta do centro, num passo só de desfazer.
 Com a Régua, arraste o ponto do centro para mudá-lo de lugar. No espelho
-livre, arraste o anel para girar as linhas (Shift: de 15 em 15 graus).</source>
+livre, arraste o anel para girar as linhas (Shift: de 15 em 15 graus).
+Nas linhas soltas, cada uma tem seu lugar e ângulo e copia só o traço original;
+com a guia desligada, arrastar no vazio desenha mais uma.</source>
         <translation>Each brush stroke is repeated around the center, as a single undo step.
 With the Ruler, drag the center point to move it. In the free mirror,
-drag the ring to rotate the lines (Shift: 15-degree steps).</translation>
+drag the ring to rotate the lines (Shift: 15-degree steps).
+With loose lines, each one has its own place and angle and copies only the original stroke;
+with the guide off, dragging on an empty spot draws another one.</translation>
+    </message>
+    <message>
+        <source>Nova Linha</source>
+        <translation>New Line</translation>
+    </message>
+    <message>
+        <source>Cria mais uma linha de espelho, em pé, perto do meio da folha.</source>
+        <translation>Creates another mirror line, upright, near the middle of the sheet.</translation>
+    </message>
+    <message>
+        <source>Excluir Linha</source>
+        <translation>Delete Line</translation>
+    </message>
+    <message>
+        <source>Tira a linha escolhida, a da alça cheia. Sem linhas, a simetria desliga.</source>
+        <translation>Removes the selected line, the one with the filled handle. With no lines left, symmetry turns off.</translation>
     </message>
     <message>
         <source>Traços:</source>
@@ -5227,6 +5251,14 @@ Use Ctrl+Z to undo.</translation>
     <message>
         <source>Repete cada traço do outro lado. A setinha escolhe o tipo.</source>
         <translation>Repeats each stroke on the other side. The small arrow picks the type.</translation>
+    </message>
+    <message>
+        <source>Nova Linha de Espelho</source>
+        <translation>New Mirror Line</translation>
+    </message>
+    <message>
+        <source>Excluir Linha Escolhida</source>
+        <translation>Delete Selected Line</translation>
     </message>
     <message>
         <source>Guia</source>
@@ -8394,6 +8426,10 @@ The lines are those of the layers marked as Reference; with none marked, the str
     <message>
         <source>Excluir Régua</source>
         <translation>Delete Ruler</translation>
+    </message>
+    <message>
+        <source>Excluir Linha de Espelho</source>
+        <translation>Delete Mirror Line</translation>
     </message>
     <message>
         <source>O arquivo não é um JSON válido: %1</source>

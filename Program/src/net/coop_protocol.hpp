@@ -44,7 +44,8 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 //     documento dele, e o que vale é o do anfitrião. O traço novo de Linework diz a posição na ordem de
 //     pintura e os nós levam as direções fixas, quando têm. A camada de Linework ganha o plano de máscara (F25).
 //     O estado dela (LineworkOp) vai em pedaços e pode passar de um quadro. SnapshotBegin diz quanto o desenho andou.
-inline constexpr uint16_t kProtocolVersion = 16;
+// 17 (F41g): cada cópia da simetria leva também um deslocamento (espelho cuja linha não passa pelo centro das cópias).
+inline constexpr uint16_t kProtocolVersion = 17;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
 // valer tambem em sondas, testes e usos programaticos.

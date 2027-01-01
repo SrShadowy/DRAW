@@ -9,7 +9,7 @@
 namespace Draw {
 
 // Cópia de um traço: a mesma transformação linear (giro ou espelho) aplicada a cada ponto do
-// original, em torno de um centro. É o que a simetria (F41e) pinta na tela e o que vai para a sala
+// original, em torno de um centro, e um deslocamento. É o que a simetria (F41e) pinta na tela e o que vai para a sala
 // do Draw Coop (F41f): quem pinta e o anfitrião refazem o original e as cópias com este mesmo
 // código, na mesma ordem (o original e depois cada cópia), e chegam aos mesmos pixels (I8).
 struct StrokeCopy {
@@ -19,6 +19,7 @@ struct StrokeCopy {
     double m11 = 1;
     bool reflects = false;
     double angle_rad = 0;   // giro da cópia; no espelho, o ângulo do eixo
+    Vec2 offset{};          // espelho cuja linha não passa pelo centro das cópias (F41g); senão, zero
 
     [[nodiscard]] Vec2 Apply(Vec2 point, Vec2 center) const noexcept;
     // Direção da caneta (StrokePoint::azimuth) vista pela cópia.
@@ -38,6 +39,9 @@ struct StrokeCopy {
 inline constexpr size_t kMaxStrokeCopies = 15;
 // Coeficientes de um giro ou de um espelho nunca passam disto.
 inline constexpr double kMaxStrokeCopyCoefficient = 1;
+// O deslocamento é no máximo o dobro da distância entre a linha e o centro; com os dois dentro de
+// um limite de coordenada, não passa de 4·√2 vezes esse limite.
+inline constexpr double kMaxStrokeCopyOffsetFactor = 6;
 
 // As cópias de um traço e o centro delas, em px de canvas (sem cópias = traço comum).
 struct StrokeCopies {

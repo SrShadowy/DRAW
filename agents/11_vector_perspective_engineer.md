@@ -81,11 +81,17 @@ Na mesma seção Propriedades [Régua]. Cada traço de pincel é repetido em vol
 gesto inteiro é um passo de desfazer.
 
 - **Modos**: Desligada, Espelho esquerda ↔ direita, Espelho cima ↔ baixo, Quatro cantos, Radial
-  (2 a 16 traços) e Espelho livre.
+  (2 a 16 traços), Espelho livre e Linhas soltas.
 - **Espelho livre**: de 1 a 8 linhas de espelho pelo centro, em qualquer ângulo. Com a Régua, o
   anel sobre a primeira linha gira todas (`Shift`: de 15 em 15 graus); o painel tem "Linhas" e
   "Ângulo". Uma linha em pé é o espelho esquerda ↔ direita; N linhas dão 2N traços.
-- O centro nasce no meio da folha; com a Régua, arrasta-se o ponto do centro. Ao trocar de
+- **Linhas soltas**: até 15 linhas de espelho, cada uma com seu lugar e ângulo. Cada uma copia só o traço
+  original, sem cópia de cópia. O modo começa com uma em pé no meio da folha. Com a Régua, o ponto do meio move a
+  linha e o anel a gira (`Shift`: de 15 em 15 graus); arrastar no vazio desenha mais uma, se a guia estiver
+  desligada (com ela ligada, o arraste é da régua). A de alça cheia é a escolhida. "Nova Linha" e "Excluir Linha"
+  ficam no painel e na setinha da Simetria, e o clique direito na linha a exclui. Tirar a última desliga a simetria.
+  Ao trocar de documento, as linhas ficam no mesmo lugar em relação ao meio da folha.
+- Nos outros modos, o centro nasce no meio da folha; com a Régua, arrasta-se o ponto do centro. Ao trocar de
   documento ele volta ao meio.
 - Combina com a régua e a perspectiva: o traço é encaixado e depois copiado.
 - "Ligar/desligar simetria do traço" é atalho editável (sem tecla de fábrica) e devolve o último
@@ -93,7 +99,7 @@ gesto inteiro é um passo de desfazer.
 - Em sala do Draw Coop a simetria vale (F41f, 2026-12-17): o traço vai para a sala com as cópias, o
   anfitrião refaz o original e cada cópia na mesma ordem, e os dois lados terminam com os mesmos
   pixels. O `Ctrl+Z` da sala tira o gesto inteiro. Quem assiste vê, durante o traço, a linha do
-  original e a de cada cópia. Todos na sala precisam da mesma versão do programa (protocolo 9).
+  original e a de cada cópia. Todos na sala precisam da mesma versão do programa (protocolo 17).
 - Com simetria ligada não há forma automática.
 - A reta com `Shift` (do último ponto até o clique) também sai em todas as cópias; a reta e as
   cópias dela são um passo de desfazer, "Linha Reta" (pedido de 2026-12-17; antes só a original

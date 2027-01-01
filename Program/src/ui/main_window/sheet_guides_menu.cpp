@@ -4,6 +4,7 @@
 #include "../canvas/canvas_rulers.hpp"
 #include "../canvas/canvas_guide_handler.hpp"
 #include "../canvas/canvas_sheet_guide_handler.hpp"
+#include "../canvas/canvas_symmetry_handler.hpp"
 #include "../canvas/canvas_widget.hpp"
 #include "../common/ui_text.hpp"
 #include "../dialogs/sheet_margins_dialog.hpp"
@@ -115,16 +116,23 @@ bool SheetGuidesMenu::ShowForGuideAt(CanvasWidget& canvas, const QPoint& global_
 bool SheetGuidesMenu::ShowForRulerAt(CanvasWidget& canvas, const QPoint& global_pos) {
     const Vec2 at = canvas.MapScreenToCanvas(canvas.mapFromGlobal(QPointF(global_pos)));
     const std::optional<size_t> ruler = CanvasGuideHandler::RulerAt(canvas, at);
-    if (!ruler) {
+    const std::optional<size_t> mirror = CanvasSymmetryHandler::LooseLineAt(canvas, at);
+    if (!ruler && !mirror) {
         return false;
     }
     auto* menu = new QMenu(&canvas);
     menu->setAttribute(Qt::WA_DeleteOnClose);
     menu->setObjectName(QStringLiteral("menuRegua"));
-    menu->addAction(UiText::tr("Excluir Régua"), &canvas,
-                    [&canvas, ruler]() { CanvasGuideHandler::RemoveRuler(canvas, *ruler); });
-    menu->addAction(UiText::tr("Excluir Todas as Réguas"), &canvas,
-                    [&canvas]() { CanvasGuideHandler::RemoveAllRulers(canvas); });
+    if (ruler) {
+        menu->addAction(UiText::tr("Excluir Régua"), &canvas,
+                        [&canvas, ruler]() { CanvasGuideHandler::RemoveRuler(canvas, *ruler); });
+        menu->addAction(UiText::tr("Excluir Todas as Réguas"), &canvas,
+                        [&canvas]() { CanvasGuideHandler::RemoveAllRulers(canvas); });
+    }
+    if (mirror) {
+        menu->addAction(UiText::tr("Excluir Linha de Espelho"), &canvas,
+                        [&canvas, mirror]() { CanvasSymmetryHandler::RemoveLooseLine(canvas, *mirror); });
+    }
     menu->popup(global_pos);
     return true;
 }

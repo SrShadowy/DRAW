@@ -18,7 +18,8 @@ enum class SymmetryMode : uint8_t {
     TopBottom,   // espelho num eixo horizontal
     Quadrants,   // os dois espelhos: quatro traços
     Radial,      // N traços girados em volta do centro
-    FreeLines    // espelho livre: N linhas de espelho pelo centro, em qualquer ângulo
+    FreeLines,   // espelho livre: N linhas de espelho pelo centro, em qualquer ângulo
+    LooseLines   // linhas soltas (F41g): cada uma com seu lugar e ângulo, copiando só o original
 };
 
 // Radial: total de traços (o original mais as cópias).
@@ -29,6 +30,17 @@ inline constexpr int kDefaultRadialCount = 6;
 inline constexpr int kMinFreeLineCount = 1;
 inline constexpr int kMaxFreeLineCount = 8;
 
+// Linhas soltas: cada uma é uma cópia do traço.
+inline constexpr size_t kMaxLooseLines = kMaxStrokeCopies;
+
+// Uma linha de espelho solta: passa por `at` no ângulo `angle_rad`.
+struct MirrorLine {
+    Vec2 at;
+    double angle_rad = kPi / 2;
+
+    [[nodiscard]] double DistanceTo(Vec2 p) const noexcept;
+};
+
 struct SymmetrySettings {
     SymmetryMode mode = SymmetryMode::Off;
     int radial_count = kDefaultRadialCount;
@@ -37,6 +49,7 @@ struct SymmetrySettings {
     // De fábrica uma linha em pé, como o espelho esquerda ↔ direita.
     int line_count = kMinFreeLineCount;
     double axis_angle_rad = kPi * 0.5;
+    std::vector<MirrorLine> loose_lines{};
 
     // Ângulo de cada linha do espelho livre (só faz sentido nesse modo).
     [[nodiscard]] double LineAngle(int index) const noexcept;

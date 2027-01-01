@@ -34,7 +34,12 @@ void CanvasSymmetryHandler::EnsureCenter(CanvasWidget& w) {
     if (!w.canvas_ || state.centered_for == w.canvas_.get()) {
         return;
     }
-    state.settings.center = Vec2(w.canvas_->Width() * 0.5, w.canvas_->Height() * 0.5);
+    const Vec2 middle(w.canvas_->Width() * 0.5, w.canvas_->Height() * 0.5);
+    for (MirrorLine& line : state.settings.loose_lines) {
+        line.at = line.at + (middle - state.sheet_middle);
+    }
+    state.settings.center = middle;
+    state.sheet_middle = middle;
     state.centered_for = w.canvas_.get();
 }
 
@@ -67,6 +72,9 @@ void CanvasSymmetryHandler::Apply(CanvasWidget& w, const SymmetrySettings& setti
         state.last_on_mode = current.mode;
     }
     EnsureCenter(w);
+    if (current.mode == SymmetryMode::LooseLines && current.loose_lines.empty()) {
+        AddLooseLine(w);   // o modo já começa valendo, com um espelho em pé no meio
+    }
     w.update();
     emit w.symmetryChanged(current);
 }
@@ -216,6 +224,9 @@ bool CanvasSymmetryHandler::HandlePress(CanvasWidget& w, Vec2 canvas_pos) {
         return false;
     }
     EnsureCenter(w);
+    if (state.settings.mode == SymmetryMode::LooseLines) {
+        return PressLooseLines(w, canvas_pos);
+    }
     const double hit = kCenterHitRadiusPx / w.ViewportZoom();
     if ((state.settings.center - canvas_pos).Length() <= hit) {
         state.drag = CanvasSymmetryState::Drag::Center;
@@ -236,6 +247,10 @@ bool CanvasSymmetryHandler::HandleMove(CanvasWidget& w, Vec2 canvas_pos) {
     if (state.drag == CanvasSymmetryState::Drag::Center) {
         state.settings.center = canvas_pos;
         w.update();
+        return true;
+    }
+    if (state.drag != CanvasSymmetryState::Drag::Angle) {
+        MoveLooseLine(w, canvas_pos);
         return true;
     }
     // Ângulo: a primeira linha do espelho passa pelo ponteiro.
@@ -293,6 +308,11 @@ void CanvasSymmetryHandler::DrawOverlay(QPainter& painter, CanvasWidget& w) {
     }
     const bool editing = w.active_tool_id_ == ToolId::Ruler;
     const double radius = (editing ? kCenterEditHandleRadiusPx : kCenterHandleRadiusPx) / w.ViewportZoom();
+    if (mode == SymmetryMode::LooseLines) {   // cada uma tem o seu meio: não há centro a mostrar
+        DrawLooseLines(painter, w, radius);
+        painter.restore();
+        return;
+    }
     if (mode == SymmetryMode::FreeLines) {
         const int lines = ClampFreeLineCount(state.settings.line_count);
         for (int i = 0; i < lines; ++i) {

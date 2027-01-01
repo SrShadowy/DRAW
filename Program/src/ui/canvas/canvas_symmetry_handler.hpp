@@ -2,7 +2,9 @@
 
 #include "../../brush/brush_engine.hpp"
 #include "../../tools/stroke_symmetry.hpp"
+#include <cstddef>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -26,9 +28,13 @@ struct CanvasSymmetryState {
     SymmetrySettings settings;
     SymmetryMode last_on_mode = SymmetryMode::LeftRight;   // o que o atalho de ligar/desligar devolve
     const Canvas* centered_for = nullptr;   // documento para o qual o centro foi posto no meio
-    // Alça que a ferramenta Régua está arrastando: o centro, ou o ângulo do espelho livre.
-    enum class Drag : uint8_t { None, Center, Angle };
+    Vec2 sheet_middle;                      // o meio da folha desse documento
+    // O que a ferramenta Régua está arrastando: o centro, o ângulo do espelho livre, ou uma linha
+    // solta (mover, girar, ou desenhar uma nova a partir de `line_start`).
+    enum class Drag : uint8_t { None, Center, Angle, LineMove, LineTurn, LineNew };
     Drag drag = Drag::None;
+    size_t selected_line = 0;   // linha solta escolhida: a última criada ou pega
+    Vec2 line_start;
 
     std::vector<std::unique_ptr<BrushEngine>> engines;   // um por cópia; reaproveitados entre traços
     std::vector<SymmetryCopy> stroke_copies;             // cópias do traço em andamento (vazio = nenhuma)
@@ -48,6 +54,13 @@ public:
     // Desliga a simetria, ou religa no último modo usado.
     static void Toggle(CanvasWidget& w);
     [[nodiscard]] static const SymmetrySettings& Settings(CanvasWidget& w);
+
+    // F41g, linhas soltas (canvas_symmetry_lines.cpp). Tirar a última desliga a simetria.
+    static void AddLooseLine(CanvasWidget& w);
+    static void RemoveLooseLine(CanvasWidget& w, size_t index);
+    static void RemoveSelectedLooseLine(CanvasWidget& w);
+    // A linha debaixo do ponteiro, com a ferramenta Régua na mão.
+    [[nodiscard]] static std::optional<size_t> LooseLineAt(const CanvasWidget& w, Vec2 canvas_pos);
 
     // Traço: chamados logo depois do passo correspondente do motor principal.
     static void BeginStroke(CanvasWidget& w, const StrokePoint& first);
@@ -72,7 +85,11 @@ public:
     static void DrawOverlay(QPainter& painter, CanvasWidget& w);
 
 private:
-    // Põe o centro no meio da folha quando o documento é outro.
+    static bool PressLooseLines(CanvasWidget& w, Vec2 canvas_pos);
+    static void MoveLooseLine(CanvasWidget& w, Vec2 canvas_pos);
+    static void DrawLooseLines(QPainter& painter, const CanvasWidget& w, double handle_radius);
+    // Põe o centro no meio da folha quando o documento é outro. As linhas soltas ficam onde estavam
+    // em relação ao meio.
     static void EnsureCenter(CanvasWidget& w);
     // Onde fica a alça do ângulo do espelho livre, em px de canvas.
     [[nodiscard]] static Vec2 AngleHandle(const CanvasWidget& w);

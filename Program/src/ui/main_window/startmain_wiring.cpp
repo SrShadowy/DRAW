@@ -107,6 +107,10 @@ void StartMain::ConnectCanvasAndBrushSignals() {
             });
     connect(canvas_widget_, &Draw::CanvasWidget::symmetryChanged, tool_panel_widget_,
             &Draw::ToolPanelWidget::SetSymmetry);
+    connect(tool_panel_widget_, &Draw::ToolPanelWidget::looseLineRequested, canvas_widget_, [this](bool add) {
+        add ? Draw::CanvasSymmetryHandler::AddLooseLine(*canvas_widget_)
+            : Draw::CanvasSymmetryHandler::RemoveSelectedLooseLine(*canvas_widget_);
+    });
     // F22: opções e botões da sessão de liquify.
     connect(tool_panel_widget_, &Draw::ToolPanelWidget::liquifyBrushChanged, canvas_widget_,
             [this](const Draw::LiquifyBrush& brush) { Draw::CanvasLiquifyHandler::SetBrush(*canvas_widget_, brush); });

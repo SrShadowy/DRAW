@@ -267,6 +267,8 @@ void WriteStrokeCopies(Writer& w, const StrokeCopies& copies) {
         w.F64(copy.m11);
         w.U8(copy.reflects ? 1 : 0);
         w.F64(copy.angle_rad);
+        w.F64(copy.offset.x);
+        w.F64(copy.offset.y);
     }
 }
 
@@ -284,8 +286,12 @@ bool ReadStrokeCopies(Reader& r, StrokeCopies& copies, double max_center) {
         copy.m11 = r.F64();
         const uint8_t reflects = r.U8();
         copy.angle_rad = r.F64();
+        copy.offset.x = r.F64();
+        copy.offset.y = r.F64();
         copy.reflects = (reflects != 0);
         valid = r.Ok() && reflects <= 1 && FiniteWithin(copy.angle_rad, kMaxAbsAngle) &&
+                FiniteWithin(copy.offset.x, max_center * kMaxStrokeCopyOffsetFactor) &&
+                FiniteWithin(copy.offset.y, max_center * kMaxStrokeCopyOffsetFactor) &&
                 FiniteWithin(copy.m00, kMaxStrokeCopyCoefficient) &&
                 FiniteWithin(copy.m01, kMaxStrokeCopyCoefficient) &&
                 FiniteWithin(copy.m10, kMaxStrokeCopyCoefficient) &&

@@ -26,7 +26,8 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     QVBoxLayout* parent_layout,
     const std::function<void(GuideKind)>& on_changed,
     const std::function<void(bool all)>& on_remove_rulers,
-    const std::function<void(const SymmetrySettings&)>& on_symmetry_changed) {
+    const std::function<void(const SymmetrySettings&)>& on_symmetry_changed,
+    const std::function<void(bool add)>& on_loose_line) {
     const auto& panel_m = Theme::Active().metrics.panel;
     GuideControls controls;
     controls.container = new QWidget(owner);
@@ -100,9 +101,12 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     controls.symmetry->addItem(UiText::tr("Quatro cantos"), static_cast<int>(SymmetryMode::Quadrants));
     controls.symmetry->addItem(UiText::tr("Radial"), static_cast<int>(SymmetryMode::Radial));
     controls.symmetry->addItem(UiText::tr("Espelho livre"), static_cast<int>(SymmetryMode::FreeLines));
+    controls.symmetry->addItem(UiText::tr("Linhas soltas"), static_cast<int>(SymmetryMode::LooseLines));
     controls.symmetry->setToolTip(UiText::tr("Cada traço de pincel é repetido em volta do centro, num passo só de desfazer.\n"
                                   "Com a Régua, arraste o ponto do centro para mudá-lo de lugar. No espelho\n"
-                                  "livre, arraste o anel para girar as linhas (Shift: de 15 em 15 graus)."));
+                                  "livre, arraste o anel para girar as linhas (Shift: de 15 em 15 graus).\n"
+                                  "Nas linhas soltas, cada uma tem seu lugar e ângulo e copia só o traço original;\n"
+                                  "com a guia desligada, arrastar no vazio desenha mais uma."));
     symmetry_row->addWidget(controls.symmetry, 1);
     layout->addLayout(symmetry_row);
 
@@ -132,6 +136,19 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
     controls.axis_angle->setWrapping(true);
     free_layout->addWidget(controls.axis_angle, 1);
     layout->addWidget(controls.free_row);
+
+    controls.loose_row = new QWidget(controls.container);
+    auto* loose_layout = new QHBoxLayout(controls.loose_row);
+    loose_layout->setContentsMargins(0, 0, 0, 0);
+    controls.add_line = new QPushButton(UiText::tr("Nova Linha"), controls.loose_row);
+    controls.add_line->setToolTip(UiText::tr("Cria mais uma linha de espelho, em pé, perto do meio da folha."));
+    controls.remove_line = new QPushButton(UiText::tr("Excluir Linha"), controls.loose_row);
+    controls.remove_line->setToolTip(UiText::tr("Tira a linha escolhida, a da alça cheia. Sem linhas, a simetria desliga."));
+    loose_layout->addWidget(controls.add_line);
+    loose_layout->addWidget(controls.remove_line);
+    layout->addWidget(controls.loose_row);
+    QObject::connect(controls.add_line, &QPushButton::clicked, owner, [on_loose_line]() { on_loose_line(true); });
+    QObject::connect(controls.remove_line, &QPushButton::clicked, owner, [on_loose_line]() { on_loose_line(false); });
     controls.SyncSymmetry(SymmetrySettings{});
 
     const GuideControls shown = controls;
@@ -139,6 +156,7 @@ ToolPanelSections::GuideControls ToolPanelSections::BuildGuideOptions(
         const SymmetrySettings settings = shown.ReadSymmetry();
         shown.radial_row->setVisible(settings.mode == SymmetryMode::Radial);
         shown.free_row->setVisible(settings.mode == SymmetryMode::FreeLines);
+        shown.loose_row->setVisible(settings.mode == SymmetryMode::LooseLines);
         on_symmetry_changed(settings);
     };
     QObject::connect(controls.symmetry, QOverload<int>::of(&QComboBox::activated), owner, [notify](int) { notify(); });
@@ -180,6 +198,7 @@ void ToolPanelSections::GuideControls::SyncSymmetry(const SymmetrySettings& sett
     axis_angle->setValue(degrees);
     radial_row->setVisible(settings.mode == SymmetryMode::Radial);
     free_row->setVisible(settings.mode == SymmetryMode::FreeLines);
+    loose_row->setVisible(settings.mode == SymmetryMode::LooseLines);
 }
 
 void ToolPanelWidget::SetGuideKind(GuideKind kind) {

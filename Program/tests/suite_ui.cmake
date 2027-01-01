@@ -249,7 +249,7 @@ draw_suite_test(test_suite_ui LiquifyUi test_liquify_ui.cpp)
 draw_suite_test(test_suite_ui ShapeUi test_shape_ui.cpp)
 # F55: o editor de degradê e a ferramenta na janela real.
 draw_suite_test(test_suite_ui GradientUi test_gradient_ui.cpp)
-# F41e: simetria do traço (espelho, quatro cantos, radial) contra os traços feitos um a um.
+# F41e/F41g: simetria do traço (espelho, quatro cantos, radial, linhas soltas) contra os traços feitos um a um.
 draw_suite_test(test_suite_ui SymmetryUi test_symmetry_ui.cpp)
 # F65: "Não atravessar as linhas" no painel (todos os pincéis; Formas ignora), à mão livre e com Shift, num passo de desfazer.
 draw_suite_test(test_suite_ui StrokeAreaUi test_stroke_area_ui.cpp)

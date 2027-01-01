@@ -901,6 +901,13 @@ E. Teste `test_brush_organization`. O resto da F40 está no ROADMAP.
   setinha da Guia. `tools/guide_path_edit.*` virou `tools/ruler_edit.*`, que agora cuida também da reta. "Transformar em
   Régua" acrescenta em vez de trocar. Com uma régua só, e com várias, o traço é igual bit a bit ao feito só com a
   dele. Testes `GuideUi` [6] e `GuidePathUi` [6] e [7]. G7 sem crescimento.
+- **Linhas de espelho soltas (F41g, 2027-01-01).** `SymmetryMode::LooseLines`: até 15 `MirrorLine` (lugar e ângulo).
+  Decisão: cada linha copia só o traço original, então N linhas dão N cópias e o custo segue a medição da F41e.
+  Duas linhas em lugares diferentes não cabem num centro só: `StrokeCopy` ganhou `offset`, zero nos outros modos.
+  Ele vai no `STROKE_BEGIN` (validado na leitura), e por isso o protocolo subiu para 17. Gesto, desenho e exclusão em
+  `ui/canvas/canvas_symmetry_lines.cpp`; botões em Propriedades [Régua], setinha da Simetria e clique direito na linha.
+  Testes: `SymmetryUi` [7] (sala) e [8] (uma linha em pé é igual bit a bit ao espelho comum; três linhas, iguais aos
+  traços feitos à mão; excluir não toca o desenho nem o histórico) e `CoopSymmetry` (mensagem). G7 sem crescimento.
 - **Simetria local (F41e).** Espelhos, quatro cantos, radial (2 a 16) e espelho livre
   (`SymmetryMode::FreeLines`, 1 a 8 linhas) em Propriedades [Régua]; atalho
   `paint.toggle_symmetry`. Cada cópia tem um `BrushEngine` próprio

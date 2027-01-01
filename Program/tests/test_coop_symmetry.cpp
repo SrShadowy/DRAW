@@ -346,6 +346,7 @@ void TestMessage() {
     std::cout << "[mensagem] as cópias vão e voltam iguais; fora da faixa, a mensagem é recusada\n";
     StrokeBeginMsg begin{7, 3, Brush(), kInk};
     begin.copies = Radial(kRadialCount);
+    begin.copies.copies[1].offset = Vec2(-123.25, 80.5);   // linha de espelho solta (F41g)
     const auto back = DecodeStrokeBegin(Encode(begin));
     assert(back && back->copies.copies.size() == begin.copies.copies.size());
     assert(back->copies.center.x == kCenter.x && back->copies.center.y == kCenter.y);
@@ -354,6 +355,7 @@ void TestMessage() {
         const StrokeCopy& got = back->copies.copies[i];
         assert(sent.m00 == got.m00 && sent.m01 == got.m01 && sent.m10 == got.m10 && sent.m11 == got.m11);
         assert(sent.reflects == got.reflects && sent.angle_rad == got.angle_rad);
+        assert(sent.offset.x == got.offset.x && sent.offset.y == got.offset.y);
     }
     const auto plain = DecodeStrokeBegin(Encode(StrokeBeginMsg{7, 3, Brush(), kInk}));
     assert(plain && plain->copies.copies.empty());
@@ -370,6 +372,11 @@ void TestMessage() {
     StrokeBeginMsg far_center = begin;
     far_center.copies.center.y = kMaxCanvasCoord * 2;
     assert(!DecodeStrokeBegin(Encode(far_center)));
+    for (const double bad : {kMaxCanvasCoord * (kMaxStrokeCopyOffsetFactor + 1), std::numeric_limits<double>::quiet_NaN()}) {
+        StrokeBeginMsg far_line = begin;
+        far_line.copies.copies[1].offset.y = bad;
+        assert(!DecodeStrokeBegin(Encode(far_line)));
+    }
 }
 
 } // namespace

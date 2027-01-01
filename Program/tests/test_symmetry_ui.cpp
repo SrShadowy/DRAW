@@ -4,7 +4,9 @@
 // mão nos pontos transformados, que o gesto inteiro é um passo de desfazer, que a alça do centro e
 // o atalho funcionam, que a simetria se combina com a régua, que o espelho livre aceita qualquer
 // ângulo e várias linhas, que a reta com Shift também sai nas cópias, e que numa sala do Draw Coop
-// o anfitrião, refazendo o traço com as cópias, chega aos mesmos pixels da tela (F41f).
+// o anfitrião, refazendo o traço com as cópias, chega aos mesmos pixels da tela (F41f). F41g: linhas
+// de espelho soltas, cada uma com seu lugar e ângulo, que copiam só o original; uma linha só é igual
+// ao espelho comum.
 #include "../src/net/coop_authority.hpp"
 #include "../src/tools/stroke_symmetry.hpp"
 #include "../src/ui/canvas/canvas_guide_handler.hpp"
@@ -18,7 +20,9 @@
 #include <QComboBox>
 #include <QElapsedTimer>
 #include <QKeyEvent>
+#include <QMenu>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <cassert>
@@ -602,6 +606,15 @@ void TestRoomReplaysCopies() {
     assert(copies_sent == 1);
     assert(w.PaintedPixels() > one_gesture && same_pixels());
 
+    // Linhas soltas fora do centro e em ângulos quaisquer (F41g): o deslocamento vai junto.
+    w.Select(ToolId::Ruler);
+    CanvasSymmetryHandler::SetMode(w.canvas, SymmetryMode::LooseLines, kDefaultRadialCount);
+    w.Drag({w.center + Vec2(-130, 60), w.center + Vec2(-20, 97)});
+    w.Drag({w.center + Vec2(110, -90), w.center + Vec2(151, 33)});
+    w.Select(ToolId::Pen);
+    w.Drag(CornerStroke(w.center));
+    assert(copies_sent == 3 && w.PaintedPixels() > one_gesture && same_pixels());
+
     // Simetria desligada: o traço comum de sempre, sem cópias na mensagem.
     CanvasSymmetryHandler::SetMode(w.canvas, SymmetryMode::Off, kDefaultRadialCount);
     w.Drag(CornerStroke(w.center));
@@ -611,6 +624,126 @@ void TestRoomReplaysCopies() {
     while (w.UndoSteps() > 0) {
         w.canvas.Undo();
     }
+}
+
+// Teste 8 — F41g: linhas soltas. Modelo (cada linha no seu lugar, só o original copiado), e na
+// janela: uma linha = espelho comum, desenhar, mover, girar, excluir, e trocar de documento.
+void TestLooseLines() {
+    std::cout << "[8] linhas soltas: cada uma no seu lugar, copiando so o original..." << std::endl;
+    SymmetrySettings model;
+    model.mode = SymmetryMode::LooseLines;
+    model.center = Vec2(100, 50);
+    assert(SymmetryCopies(model).empty());
+    model.loose_lines = {{Vec2(20, 0), kPi / 2}, {Vec2(0, 200), 0}, {Vec2(10, 30), 0.4}};
+    const Vec2 p(130, 40);
+    const std::vector<SymmetryCopy> copies = SymmetryCopies(model);
+    assert(copies.size() == 3);   // sem cópia de cópia
+    Vec2 q = copies[0].Apply(p, model.center);
+    assert(q.x == -90 && q.y == 40);   // exato
+    q = copies[1].Apply(p, model.center);
+    assert(q.x == 130 && q.y == 360);
+    const Vec2 on_line = model.loose_lines[2].at + Vec2(std::cos(0.4), std::sin(0.4)) * 37.0;
+    assert(SamePoint(copies[2].Apply(on_line, model.center), on_line));
+    assert(SamePoint(copies[2].Apply(copies[2].Apply(p, model.center), model.center), p));
+    assert(model.loose_lines[2].DistanceTo(on_line) < kEps && model.loose_lines[0].DistanceTo(p) == 110);
+    model.loose_lines.assign(kMaxLooseLines + 5, MirrorLine{});
+    assert(SymmetryCopies(model).size() == kMaxStrokeCopies);
+
+    Window w;
+    const uint64_t blank = w.Hash();
+    const std::vector<Vec2> path = CornerStroke(w.center);
+    const uint64_t left_right = w.ByHand(path, SymmetrySettings{SymmetryMode::LeftRight, kDefaultRadialCount, w.center});
+    w.Select(ToolId::Ruler);
+    const auto& options = w.panel.GuideOptions();
+    assert(options.loose_row->isHidden());
+    w.ChooseSymmetry(SymmetryMode::LooseLines);
+    assert(!options.loose_row->isHidden() && options.free_row->isHidden());
+    assert(w.Symmetry().loose_lines.size() == 1);   // já começa valendo
+    w.Select(ToolId::Pen);
+    w.Drag(path);
+    assert(w.Hash() == left_right);   // uma linha em pé no meio = o espelho comum
+    w.canvas.Undo();
+
+    // Clique não cria; arrastar no vazio desenha mais uma, na direção do arraste.
+    w.Select(ToolId::Ruler);
+    const Vec2 second = w.center + Vec2(-140, 60);
+    w.Drag({second});
+    assert(w.Symmetry().loose_lines.size() == 1);
+    w.Shift(true);
+    w.Drag({second, second + Vec2(100, 6)});
+    w.Shift(false);
+    const std::vector<MirrorLine>& lines = w.Symmetry().loose_lines;
+    assert(lines.size() == 2 && SamePoint(lines[1].at, second) && std::abs(lines[1].angle_rad) < kEps);
+    w.Drag({w.center, w.center + Vec2(30, 0)});   // pelo meio: muda de lugar
+    assert(SamePoint(lines[0].at, w.center + Vec2(30, 0)) && lines[0].angle_rad == kPi / 2);
+    const Vec2 third = w.center + Vec2(120, 100);
+    w.Drag({third, third + Vec2(50, 0)});
+    w.Drag({third + Vec2(kSymmetryAngleHandleDistancePx, 0), third + Vec2(40, 40)});   // pelo anel: gira
+    assert(lines.size() == 3 && std::abs(lines[2].angle_rad - kPi / 4) < kEps && SamePoint(lines[2].at, third));
+    assert(w.Hash() == blank && CanvasGuideHandler::Guide(w.canvas).kind == GuideKind::Off);
+    const QString shots = qEnvironmentVariable("DRAW_TEST_SHOTS");
+    if (!shots.isEmpty()) {
+        w.main.grab().save(shots + "/symmetry_loose.png");
+    }
+
+    // Três linhas = o original e três cópias dele, num passo de desfazer.
+    const SymmetrySettings three = w.Symmetry();
+    w.Select(ToolId::Pen);
+    CanvasSymmetryHandler::SetMode(w.canvas, SymmetryMode::Off, kDefaultRadialCount);
+    const uint64_t by_hand = w.ByHand(path, three);
+    CanvasSymmetryHandler::SetMode(w.canvas, SymmetryMode::LooseLines, kDefaultRadialCount);
+    assert(w.Symmetry().loose_lines.size() == 3);   // desligar não perde as linhas
+    const size_t undo_steps = w.UndoSteps();
+    w.Drag(path);
+    assert(w.Hash() == by_hand && w.UndoSteps() == undo_steps + 1);
+    w.canvas.Undo();
+    assert(w.Hash() == blank);
+
+    // Com uma guia ligada, o arraste no vazio é da régua.
+    w.Select(ToolId::Ruler);
+    CanvasGuideHandler::SetKind(w.canvas, GuideKind::Ruler);
+    w.Drag({w.center + Vec2(-60, -120), w.center + Vec2(0, -120)});
+    assert(lines.size() == 3 && CanvasGuideHandler::Guide(w.canvas).rulers.size() == 1);
+    CanvasGuideHandler::SetKind(w.canvas, GuideKind::Off);
+
+    // Clique direito em qualquer parte da linha: exclui só ela.
+    const Vec2 at = second + Vec2(-60, 0);
+    const Vec2 s = w.canvas.CanvasToScreen(at, Vec2(w.canvas.width() * 0.5, w.canvas.height() * 0.5));
+    emit w.canvas.canvasContextMenuRequested(w.canvas.mapToGlobal(QPointF(s.x, s.y).toPoint()));
+    QApplication::processEvents();
+    auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+    assert(menu && menu->objectName() == "menuRegua" && menu->actions().size() == 1);
+    menu->actions()[0]->trigger();
+    menu->close();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    assert(lines.size() == 2 && SamePoint(lines[1].at, third));
+
+    // Outro documento: as linhas ficam no mesmo lugar em relação ao meio da folha, na ida e na volta.
+    const std::shared_ptr<Canvas> first_doc = w.canvas.GetCanvas();
+    const Vec2 from_middle = lines[0].at - w.center;
+    w.canvas.SetCanvas(std::make_shared<Canvas>(500, 320, 300.0));
+    assert(SamePoint(w.Symmetry().loose_lines[0].at, Vec2(250, 160) + from_middle));
+    w.canvas.SetCanvas(first_doc);
+    assert(SamePoint(w.Symmetry().loose_lines[0].at, w.center + from_middle));
+
+    // Pelo painel: criar até o teto e tirar todas; sem linha, a simetria desliga e o painel mostra.
+    for (size_t i = 0; i < kMaxLooseLines + 3; ++i) {
+        options.add_line->click();
+    }
+    assert(lines.size() == kMaxLooseLines);
+    for (const MirrorLine& line : lines) {
+        assert(line.at.x < w.canvas.GetCanvas()->Width());
+    }
+    for (size_t i = 0; i < kMaxLooseLines; ++i) {
+        options.remove_line->click();
+    }
+    assert(lines.empty() && w.Symmetry().mode == SymmetryMode::Off && w.PanelMode() == SymmetryMode::Off);
+    options.remove_line->click();   // nada a tirar
+    w.Select(ToolId::Pen);
+    w.Drag(path);
+    assert(w.Hash() != blank);
+    w.canvas.Undo();
+    assert(w.Hash() == blank);
 }
 
 } // namespace
@@ -627,7 +760,8 @@ int main(int argc, char** argv) {
     TestFreeMirror();
     TestShiftLineIsMirrored();
     TestRoomReplaysCopies();
+    TestLooseLines();
 
-    std::cout << "[PASS] SymmetryUi: all 7 checks passed." << std::endl;
+    std::cout << "[PASS] SymmetryUi: all 8 checks passed." << std::endl;
     return 0;
 }

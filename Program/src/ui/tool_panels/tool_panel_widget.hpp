@@ -168,6 +168,7 @@ signals:
     void guideKindChanged(GuideKind kind);                      // F41c/F41d
     void rulerRemovalRequested(bool all);                       // F41g: a escolhida, ou todas
     void symmetryChanged(const SymmetrySettings& settings);     // F41e
+    void looseLineRequested(bool add);                          // F41g: nova linha de espelho, ou excluir a escolhida
     void liquifyBrushChanged(const LiquifyBrush& brush);        // F22
     void liquifyCommandRequested(LiquifyCommand command);       // F22
     void liquifyTargetsChanged(LiquifyTargets targets);         // F22

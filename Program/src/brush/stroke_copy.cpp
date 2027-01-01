@@ -21,7 +21,7 @@ constexpr double kFullTurnDeg = 360;
 
 Vec2 StrokeCopy::Apply(Vec2 point, Vec2 center) const noexcept {
     const Vec2 d = point - center;
-    return Vec2(center.x + m00 * d.x + m01 * d.y, center.y + m10 * d.x + m11 * d.y);
+    return Vec2(center.x + m00 * d.x + m01 * d.y, center.y + m10 * d.x + m11 * d.y) + offset;
 }
 
 double StrokeCopy::ApplyAzimuth(double azimuth_rad) const noexcept {

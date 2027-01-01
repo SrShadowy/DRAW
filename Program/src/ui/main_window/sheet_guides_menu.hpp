@@ -17,7 +17,7 @@ public:
     static void Install(::StartMain& window, Ui::StartMain& ui);
     // Clique direito em cima de uma guia. false = não havia guia ali (vale o menu do canvas).
     static bool ShowForGuideAt(CanvasWidget& canvas, const QPoint& global_pos);
-    // F41g: o mesmo em cima de uma régua do traço, com a ferramenta Régua.
+    // F41g: o mesmo em cima de uma régua do traço ou de uma linha de espelho solta, com a ferramenta Régua.
     static bool ShowForRulerAt(CanvasWidget& canvas, const QPoint& global_pos);
 };
 
