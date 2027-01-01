@@ -10,4 +10,9 @@ namespace Draw {
 [[nodiscard]] Color32 DesaturateColor(Color32 color) noexcept;
 [[nodiscard]] QImage DesaturateImage(const QImage& source);
 
+// F69 — luz e sombra em poucos tons: cada cor vira o cinza da faixa dela.
+inline constexpr int kViewTones = 4;
+[[nodiscard]] Color32 ToneColor(Color32 color) noexcept;
+[[nodiscard]] QImage ToneImage(const QImage& source);
+
 } // namespace Draw

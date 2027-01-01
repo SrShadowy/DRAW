@@ -2,6 +2,7 @@
 #include "../canvas/canvas_key_handler.hpp"
 #include "../canvas/canvas_widget.hpp"
 #include "../canvas/floating_canvas_host.hpp"
+#include "../references/reference_desk.hpp"
 #include "../interface/interface_startup.hpp"
 #include "shortcut_registry.hpp"
 #include "../tool_panels/tool_palette.hpp"
@@ -98,6 +99,12 @@ bool IsTypingText(const QKeyEvent& event) {
     }
     const int key = event.key();
     return key == Qt::Key_Backspace || key == Qt::Key_Delete || (!event.text().isEmpty() && event.text()[0].isPrint());
+}
+
+// Desfazer, colar e apagar são das referências (o quadro e as soltas) enquanto o teclado está nelas.
+bool ReferencesOwnKey(const QKeyEvent& event) {
+    const QWidget* focus = QApplication::focusWidget();
+    return focus && focus->property(kReferenceKeysProperty).toBool() && OwnsReferenceKey(event);
 }
 
 bool SelectToolShortcut(StartMain* window, ToolId tool) {
@@ -312,6 +319,10 @@ bool KeymapManager::eventFilter(QObject* watched, QEvent* event) {
             CanvasKeyHandler::HandleKeyRelease(*window_->GetCanvasWidget(), key_event);
         }
         return true;
+    }
+
+    if (ReferencesOwnKey(*key_event)) {
+        return false;
     }
 
     if (event->type() == QEvent::KeyPress && HandleKeyPress(key_event)) {

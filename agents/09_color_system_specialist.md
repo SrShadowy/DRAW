@@ -48,7 +48,10 @@
 ## Conta-gotas
 
 - É um só: com ele na mão (ou com a tecla temporária), clicar no canvas ou numa imagem do quadro de
-  **Referências** pega a cor. Arrastar mostra a cor ao vivo; soltar escolhe. O quadro volta como estava ao reabrir o programa.
+  **Referências** pega a cor. Arrastar mostra a cor ao vivo; soltar escolhe. Os quadros (um por aba) voltam como estavam ao reabrir o programa.
+  Vale também nas referências soltas em volta do desenho, que voltam com o arquivo.
+  Pôr uma referência solta tira ela do quadro (e vice-versa). "Ver em Quatro Tons" vale para o desenho e as referências, sem mexer na pintura.
+- **Bolinha da cor em uso**: no pé das ferramentas, nas interfaces por zonas (`interface/color_chip.cpp`). O clique abre uma roda ao lado, espelho da do painel Cor; sem altura na coluna, ela some antes dos nomes.
 - **Lupa**: com a ferramenta na mão (ou a tecla temporária segurada), um círculo acompanha a ponta com os pixels ampliados.
   O do meio é o que será escolhido; no anel, a cor nova fica em cima e a atual embaixo, com o código logo abaixo. No canvas,
   segue o giro e o espelho da vista. Some fora da folha. Liga e desliga em "Lupa ao escolher a cor", no menu da roda.

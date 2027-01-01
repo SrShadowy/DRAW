@@ -4,6 +4,7 @@
 #include "startmain.h"
 #include "../interface/interface_startup.hpp"
 #include "../dialogs/reference_window.h"
+#include "../references/reference_desk.hpp"
 #include "../layers/layer_mask_actions.hpp"
 #include "../layers/layer_panel_widget.hpp"
 #include "../canvas/floating_canvas_controller.hpp"
@@ -89,19 +90,28 @@ void StartMain::SetMaskView(Draw::MaskView view, bool on) {
     emit maskViewChanged(view, on);
 }
 
-void StartMain::ToggleReferenceWindow() {
-    if (!reference_window_) {
-        reference_window_ = new reference_window(this);
-        connect(reference_window_, &reference_window::colorPicked,
-                this, &StartMain::OnUserColorPicked);
-        connect(reference_window_, &reference_window::colorPreviewed, this, &StartMain::OnColorChanged);
-        connect(reference_window_, &reference_window::windowClosed, this, [this]() {
-            emit referenceWindowChanged(false);
-        });
-        ShareEyedropperWithReferences();
-        const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
-        reference_window_->KeepBoardIn(data.filePath(QStringLiteral("references")));
+void StartMain::EnsureReferenceWindow() {
+    if (reference_window_) {
+        return;
     }
+    reference_window_ = new reference_window(this);
+    connect(reference_window_, &reference_window::colorPicked,
+            this, &StartMain::OnUserColorPicked);
+    connect(reference_window_, &reference_window::colorPreviewed, this, &StartMain::OnColorChanged);
+    connect(reference_window_, &reference_window::windowClosed, this, [this]() {
+        emit referenceWindowChanged(false);
+    });
+    ShareEyedropperWithReferences();
+    const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+    reference_window_->KeepBoardIn(data.filePath(QStringLiteral("references")));
+    reference_window_->OfferDock(*this, *canvas_widget_);
+    if (reference_desk_) {
+        reference_window_->SetDesk(*reference_desk_);
+    }
+}
+
+void StartMain::ToggleReferenceWindow() {
+    EnsureReferenceWindow();
     if (reference_window_->isVisible()) {
         reference_window_->hide();
         emit referenceWindowChanged(false);
@@ -112,6 +122,42 @@ void StartMain::ToggleReferenceWindow() {
         reference_window_->activateWindow();
         emit referenceWindowChanged(true);
     }
+}
+
+// As referências soltas em volta do desenho seguem o documento à vista e o arquivo dele.
+void StartMain::SyncReferenceDesk() {
+    const int index = doc_tabs_ ? doc_tabs_->currentIndex() : -1;
+    if (!canvas_widget_ || index < 0 || index >= static_cast<int>(docs_.size()) || !docs_[index].canvas ||
+        docs_[index].canvas != canvas_widget_->GetCanvas()) {
+        return;   // no meio de uma troca de aba
+    }
+    if (!reference_desk_) {
+        const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+        reference_desk_ = new Draw::ReferenceDesk(*canvas_widget_, data.filePath(QStringLiteral("references/mesa")));
+        connect(reference_desk_, &Draw::ReferenceDesk::colorPicked, this, &StartMain::OnUserColorPicked);
+        connect(reference_desk_, &Draw::ReferenceDesk::colorPreviewed, this, &StartMain::OnColorChanged);
+        connect(reference_desk_, &Draw::ReferenceDesk::detailWanted, this, [this](bool on) {
+            if (!reference_window_) {   // o Detalhe é dela
+                EnsureReferenceWindow();
+                emit reference_desk_->detailWanted(on);
+            }
+        });
+        connect(this, &StartMain::documentTabClosed, reference_desk_, &Draw::ReferenceDesk::Close);
+        reference_desk_->SetPickProbe([this](Qt::KeyboardModifiers modifiers) {
+            return canvas_widget_->ActiveToolId() == Draw::ToolId::Eyedropper ||
+                   canvas_widget_->ModifierHeld(Draw::ModifierFunction::TempEyedropper, modifiers);
+        });
+        reference_desk_->SetGiveBack([this](const Draw::ReferenceItem& item, std::optional<QPointF> global) {
+            if (!global) {
+                EnsureReferenceWindow();   // pelo botão, mesmo com a janela fechada
+            }
+            return reference_window_ && reference_window_->Receive(item, global);
+        });
+        if (reference_window_) {
+            reference_window_->SetDesk(*reference_desk_);
+        }
+    }
+    reference_desk_->Open(docs_[index].canvas, docs_[index].file_path);
 }
 
 // F41b — um conta-gotas só: a ferramenta e a tecla temporária valem no canvas e nas referências, e o

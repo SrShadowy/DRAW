@@ -125,6 +125,8 @@ public:
     // F28: filtro so da vista; alterna invalida o cache da viewport pelo SameView.
     [[nodiscard]] bool IsGrayscaleView() const noexcept { return view_state_.IsGrayscaleView(); }
     void SetGrayscaleView(bool on);
+    [[nodiscard]] bool IsTonesView() const noexcept { return view_state_.tones_view; }
+    void SetTonesView(bool on);
     void ToggleHorizontalFlip() { ToggleFlip(); }
     void SetHorizontalFlipped(bool f) noexcept { view_state_.SetHorizontalFlipped(f); }
     // F11b: cada janela (principal ou flutuante) guarda a propria vista; ao migrar, reaplica e avisa.
@@ -192,6 +194,9 @@ public:
     void CoopSubmitMoves(const std::vector<std::pair<int, SparseGrid>>& before) const;
     void CoopPasteLayer(const std::shared_ptr<Layer>& content) const;
     // Draw Coop (F14/C1): cursores dos outros participantes.
+    // O que as referências ligadas marcam por cima do desenho, em coordenadas de tela (F69).
+    using ReferenceMarks = std::function<void(QPainter&, const QTransform& canvas_to_screen)>;
+    void SetReferenceMarks(ReferenceMarks marks) { reference_marks_ = std::move(marks); }
     [[nodiscard]] CoopCursorOverlay& CoopCursors() noexcept { return coop_cursors_; }
     // Draw Coop (F14/C2b): preview ao vivo de tracos remotos.
     [[nodiscard]] CoopStrokeOverlay& CoopStrokes() noexcept { return coop_strokes_; }
@@ -389,6 +394,7 @@ private:
     std::unique_ptr<DocumentTransaction> stroke_tx_;
     std::string record_file_path_;
     StrokeSession recorded_session_;
+    ReferenceMarks reference_marks_;
     CoopCursorOverlay coop_cursors_;
     CoopStrokeOverlay coop_strokes_;
     CoopEditHooks coop_hooks_;

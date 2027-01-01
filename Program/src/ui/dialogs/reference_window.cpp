@@ -1,11 +1,14 @@
 #include "reference_window.h"
 #include "reference_window_io.hpp"
+#include "reference_arrange.hpp"
 #include "reference_library_dialog.hpp"
 #include "ui_reference_window.h"
 
 #include "../../io/zip_reader.hpp"
 #include "../../core/base/ui_text_mark.hpp"
+#include "../../io/background_save.hpp"
 #include "../common/ui_text.hpp"
+#include "../references/reference_desk.hpp"
 #include <QClipboard>
 #include <QDir>
 #include <QFileDialog>
@@ -14,7 +17,6 @@
 #include <QImageReader>
 #include <QMimeData>
 #include <QStandardPaths>
-#include <QPushButton>
 #include <QStringList>
 #include <QUrl>
 #include <algorithm>
@@ -76,7 +78,9 @@ QImage LoadArchiveImage(const QString& path) {
 
 } // namespace
 
-QImage LoadImageFile(const QString& path) {
+namespace {
+
+QImage ReadImageFile(const QString& path) {
     const QString suffix = QFileInfo(path).suffix().toLower();
     if (suffix == QStringLiteral("kra") || suffix == QStringLiteral("ora")) {
         return LoadArchiveImage(path);
@@ -84,6 +88,16 @@ QImage LoadImageFile(const QString& path) {
     QImageReader reader(path);
     reader.setAutoTransform(true);
     return reader.read();
+}
+
+} // namespace
+
+QImage LoadImageFile(const QString& path) {
+    QImage image = ReadImageFile(path);
+    if (!image.isNull()) {
+        image.setText(QLatin1String(Draw::kReferenceNameKey), QFileInfo(path).completeBaseName());
+    }
+    return image;
 }
 
 } // namespace ReferenceWindowIo
@@ -128,27 +142,24 @@ reference_window::reference_window(QWidget *parent)
     setAcceptDrops(true);
     ui->imageView->setAcceptDrops(true);
     ui->imageView->setMouseTracking(true);   // a lupa e o cursor acompanham sem botão apertado
+    ui->imageView->setAttribute(Qt::WA_OpaquePaintEvent);   // não faz o desenho embaixo repintar
+    ui->imageView->setProperty(Draw::kReferenceKeysProperty, true);
     ui->imageView->installEventFilter(this);
     save_timer_.setSingleShot(true);
     save_timer_.setInterval(kSaveDelayMs);
     connect(&save_timer_, &QTimer::timeout, this, &reference_window::SaveNow);
+    item_bar_ = new Draw::ReferenceItemBar(
+        ui->imageView, [this](Draw::ReferenceAction action) { Act(action); },
+        [this](const QColor &color) {
+            emit colorPicked(Draw::Color32(static_cast<uint8_t>(color.red()), static_cast<uint8_t>(color.green()),
+                                           static_cast<uint8_t>(color.blue())));
+        });
+    BuildTabs();
+    DressButtons();
     ConnectButtons();
-    RefreshRemoveButton();
+    RefreshButtons();
     const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
     references_folder_ = data.filePath(QStringLiteral("references"));
-}
-
-void reference_window::KeepBoardIn(const QString &folder)
-{
-    references_folder_ = folder;
-    store_.emplace(folder);
-    Draw::ReferenceView view;
-    if (store_->Load(board_, view)) {
-        zoom_ = std::clamp(view.zoom, kMinZoom, kMaxZoom);
-        rotation_deg_ = Draw::NormalizeReferenceAngle(view.rotation_deg);
-        pan_ = view.pan;
-    }
-    update();
 }
 
 void reference_window::BoardChanged()
@@ -156,15 +167,7 @@ void reference_window::BoardChanged()
     if (store_) {
         save_timer_.start();
     }
-    update();
-}
-
-void reference_window::SaveNow()
-{
-    save_timer_.stop();
-    if (store_) {
-        store_->Post(board_, Draw::ReferenceView{zoom_, rotation_deg_, pan_});
-    }
+    RepaintBoard();
 }
 
 reference_window::~reference_window()
@@ -172,35 +175,9 @@ reference_window::~reference_window()
     if (save_timer_.isActive()) {
         SaveNow();
     }
+    // As imagens são gravadas pelo Qt em outra linha: o programa não pode fechá-lo no meio disso.
+    Draw::BackgroundSave::Shared().Wait();
     delete ui;
-}
-
-void reference_window::ConnectButtons()
-{
-    connect(ui->btnOpen, &QPushButton::clicked, this, &reference_window::OpenImages);
-    connect(ui->btnPaste, &QPushButton::clicked, this, &reference_window::PasteFromClipboard);
-    connect(ui->btnZoomOut, &QPushButton::clicked, this,
-            [this]() { ZoomAt(ViewCenter(), 1 / kZoomStep); });
-    connect(ui->btnZoomIn, &QPushButton::clicked, this,
-            [this]() { ZoomAt(ViewCenter(), kZoomStep); });
-    connect(ui->btnFit, &QPushButton::clicked, this, &reference_window::FitToView);
-    connect(ui->btnActualSize, &QPushButton::clicked, this, &reference_window::ResetViewToActualSize);
-    connect(ui->btnRotateCcw, &QPushButton::clicked, this,
-            [this]() { RotateSelectedOrBoard(-kRotationStepDeg); });
-    connect(ui->btnRotateCw, &QPushButton::clicked, this,
-            [this]() { RotateSelectedOrBoard(kRotationStepDeg); });
-    connect(ui->btnPick, &QPushButton::toggled, this, [this](bool on) {
-        SetPickMode(on);
-        emit pickModeChosen(on);
-    });
-    connect(ui->btnRemove, &QPushButton::clicked, this, &reference_window::RemoveSelectedImage);
-    connect(ui->btnClose, &QPushButton::clicked, this, &QWidget::close);
-    // F40e: biblioteca de referências (caminho + miniatura, tags, busca e arrasto).
-    btn_library_ = new QPushButton(Draw::UiText::tr("Biblioteca..."), this);
-    btn_library_->setObjectName(QStringLiteral("btnReferenceLibrary"));
-    btn_library_->setToolTip(Draw::UiText::tr("Abrir a biblioteca de imagens de referência"));
-    ui->toolLayout->insertWidget(2, btn_library_);
-    connect(btn_library_, &QPushButton::clicked, this, &reference_window::OpenLibrary);
 }
 
 void reference_window::OpenLibrary()
@@ -243,6 +220,7 @@ void reference_window::DropMimeData(const QMimeData *mime, const QPointF &view_p
 void reference_window::SetImage(const QImage &image)
 {
     board_ = ReferenceBoard{};
+    undo_.Clear();
     selected_ = -1;
     zoom_ = 1;
     rotation_deg_ = 0;
@@ -253,7 +231,7 @@ void reference_window::SetImage(const QImage &image)
             selected_ = static_cast<int>(*index);
         }
     }
-    RefreshRemoveButton();
+    RefreshButtons();
     BoardChanged();
 }
 
@@ -262,12 +240,13 @@ void reference_window::AddImage(const QImage &image, std::optional<QPointF> at)
     if (image.isNull()) {
         return;
     }
+    undo_.Keep(board_);
     const auto index = board_.Add(image, at ? *at : PlacementForNewImage());
     if (!index) {
         return;
     }
     selected_ = static_cast<int>(*index);
-    RefreshRemoveButton();
+    RefreshButtons();
     BoardChanged();
 }
 
@@ -288,6 +267,7 @@ void reference_window::AddImages(const QList<QImage> &images, std::optional<QPoi
     }
 
     // Lote (abrir vários arquivos): entra em fila, centrado na vista, e o quadro se ajusta no fim.
+    undo_.Keep(board_);
     double total = 0;
     for (const QImage& image : valid) {
         total += static_cast<double>(image.width()) + kImageGap;
@@ -307,7 +287,7 @@ void reference_window::AddImages(const QList<QImage> &images, std::optional<QPoi
         return;
     }
     selected_ = last;
-    RefreshRemoveButton();
+    RefreshButtons();
     FitToView();
 }
 
@@ -321,7 +301,7 @@ void reference_window::SelectImage(int index)
     } else {
         selected_ = -1;
     }
-    RefreshRemoveButton();
+    RefreshButtons();
     BoardChanged();
 }
 
@@ -351,13 +331,42 @@ void reference_window::RemoveSelectedImage()
     if (selected_ < 0) {
         return;
     }
+    undo_.Keep(board_);
     board_.Remove(static_cast<size_t>(selected_));
     selected_ = -1;
-    RefreshRemoveButton();
+    RefreshButtons();
     BoardChanged();
 }
 
-void reference_window::RefreshRemoveButton()
+void reference_window::ArrangeImages()
 {
-    ui->btnRemove->setEnabled(selected_ >= 0);
+    if (board_.Empty()) {
+        return;
+    }
+    undo_.Keep(board_);
+    const QSize view = ImageArea().size();
+    Draw::ArrangeReferences(board_, static_cast<double>(view.width()) / std::max(1, view.height()));
+    rotation_deg_ = 0;
+    SelectImage(-1);
+    FitToView();
+}
+
+void reference_window::Undo()
+{
+    StepHistory(true);
+}
+
+void reference_window::Redo()
+{
+    StepHistory(false);
+}
+
+void reference_window::StepHistory(bool back)
+{
+    ForgetGestures();
+    if (back ? undo_.Undo(board_) : undo_.Redo(board_)) {
+        selected_ = -1;   // a ordem das imagens pode ser outra
+        RefreshButtons();
+        BoardChanged();
+    }
 }

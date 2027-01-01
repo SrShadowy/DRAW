@@ -108,6 +108,9 @@ const char* CanvasGpuView::WhyDocumentNotGpu(const ViewState& view, const Canvas
     if (view.grayscale_view) {
         return DRAW_UI_TEXT("Draw::UiText", "vista em preto e branco");
     }
+    if (view.tones_view) {
+        return DRAW_UI_TEXT("Draw::UiText", "vista em poucos tons");
+    }
     if (canvas.PaperColor().a != Gpu::kOpaqueAlpha) {
         return DRAW_UI_TEXT("Draw::UiText", "papel transparente");
     }

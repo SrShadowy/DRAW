@@ -19,7 +19,8 @@ bool SameView(const ViewState& a, const ViewState& b) noexcept {
            std::abs(a.zoom - b.zoom) <= kViewEpsilon &&
            std::abs(a.rotation_rad - b.rotation_rad) <= kViewEpsilon &&
            a.flip_horizontal == b.flip_horizontal &&
-           a.grayscale_view == b.grayscale_view;
+           a.grayscale_view == b.grayscale_view &&
+           a.tones_view == b.tones_view;
 }
 
 } // namespace

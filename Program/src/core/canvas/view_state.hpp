@@ -19,6 +19,8 @@ struct ViewState {
     // F28: filtro de exibicao (preto e branco). Nao e estado do documento (I7): nao entra em
     // .draw, historico, coop ou exportacao; cada janela guarda o seu via ApplyViewState.
     bool grayscale_view = false;
+    // F69: o mesmo, com a folha em poucos tons de cinza. Vale no lugar do preto e branco.
+    bool tones_view = false;
 
     void SetGrayscaleView(bool on) noexcept { grayscale_view = on; }
     [[nodiscard]] bool IsGrayscaleView() const noexcept { return grayscale_view; }

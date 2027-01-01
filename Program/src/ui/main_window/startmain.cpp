@@ -6,6 +6,7 @@
 //   startmain_settings.cpp    estado inicial, preferências, perfis de layout, atalhos, histórico
 //   startmain_view_modes.cpp  canvas flutuante, preto e branco, referência, modo imersivo
 #include "startmain.h"
+#include "../references/reference_desk.hpp"
 #include "../canvas/canvas_stroke_handler.hpp"
 #include "../color/recent_color_tracker.hpp"
 #include "ui_startmain.h"
@@ -80,6 +81,9 @@ void StartMain::closeEvent(QCloseEvent* event) {
         return;
     }
     autosave_manager_.OnCleanShutdown();
+    if (reference_desk_) {
+        reference_desk_->CloseAll();   // as soltas de um desenho sem arquivo voltam para o quadro
+    }
     layout_store_.SaveLayoutNow(Draw::WindowLayoutBuilder::CaptureSnapshot(*this));
     layout_store_.FlushAll();
     QMainWindow::closeEvent(event);

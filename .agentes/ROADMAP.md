@@ -20,6 +20,8 @@
 **Pincéis, texturas e referências**
 - [x] Biblioteca de texturas e de paletas com nome (F40d)
 - [x] Biblioteca de imagens de referência (F40e)
+- [x] Janela de referências nova: quadros em abas, puxadores, desfazer, presa no canto (F69, parte 1)
+- [x] Referências na mesa: soltas em volta do desenho, ponto ligado ao desenho, Detalhe, notas, espelhar/P&B/recortar (F69, parte 2)
 - [x] Exportar a biblioteca inteira (F40f)
 
 **Réguas e simetria**

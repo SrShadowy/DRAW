@@ -31,6 +31,7 @@ constexpr double kRadius = 80;
 constexpr double kBumpDeg = 90;      // onde a mão "escapou" para fora
 constexpr double kBumpPx = 10;
 constexpr double kStartMs = 1000;
+constexpr double kHeldMs = kDefaultAutoShapeHoldMs + 200;   // mais que o tempo de segurar
 constexpr double kMoveMs = 8;
 
 uint64_t Hash(const Canvas& canvas) {
@@ -151,7 +152,7 @@ void TestHoldMakesCircle(uint64_t freehand) {
     std::cout << "[1] segurar no fim troca o traco pelo circulo; Ctrl+Z volta o livre\n";
     Fixture f(true);
     const uint64_t empty = Hash(*f.canvas);
-    f.Draw(HandCircle(), 800);
+    f.Draw(HandCircle(), kHeldMs);
     assert(Hash(*f.canvas) != freehand);
     assert(!f.Inked(OnCircle(kBumpDeg, kRadius + kBumpPx)));   // a barriga sumiu
     for (double deg : {0.0, 45.0, 135.0, 225.0, 315.0}) {
@@ -194,7 +195,7 @@ void TestShapeOnMask() {
         return layer.MaskGrid().GetPixel(static_cast<int>(bump.x), static_cast<int>(bump.y)).a > 0;
     };
 
-    f.Draw(HandCircle(), 800);
+    f.Draw(HandCircle(), kHeldMs);
     assert(!bump_hidden() && hidden_near(45, kRadius) && hidden_near(225, kRadius));
     assert(Hash(*f.canvas) == pixels);
     f.widget->Undo();
@@ -209,11 +210,11 @@ void TestShapeOnMask() {
 void TestNoChange(uint64_t freehand) {
     std::cout << "[2] desligado ou rabisco: nada muda\n";
     Fixture off(false);
-    off.Draw(HandCircle(), 800);
+    off.Draw(HandCircle(), kHeldMs);
     assert(Hash(*off.canvas) == freehand);
 
     Fixture scribble(true);
-    scribble.Draw(Scribble(), 800);
+    scribble.Draw(Scribble(), kHeldMs);
     scribble.widget->Undo();
     assert(!scribble.widget->History().CanUndo());   // só o traço, sem "Forma Automática"
 }

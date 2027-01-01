@@ -108,7 +108,12 @@ QWidget* PieceBank::MakeToolPiece(const QString& id) {
         connect(chip, &BrushChip::advancedRequested, this, [this]() { emit panelAsked(QStringLiteral("basico")); });
         return chip;
     }
-    return id == "tools" ? new ToolGrid(panel, parking_) : nullptr;
+    if (id == "tools") {
+        auto* grid = new ToolGrid(panel, parking_);
+        grid->AddColorChip(*window_.GetColorWheelWidget());
+        return grid;
+    }
+    return nullptr;
 }
 
 } // namespace Draw::Zones

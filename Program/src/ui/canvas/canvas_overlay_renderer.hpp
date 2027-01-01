@@ -20,10 +20,17 @@ inline constexpr double kEraseRingDashPx = 4;
 
 class CanvasOverlayRenderer {
 public:
+    // Como a folha é mostrada: em cores, em preto e branco ou em poucos tons (canvas_display_filter.hpp).
+    enum class Filter { None, Gray, Tones };
+    [[nodiscard]] static Filter FilterOf(const ViewState& view_state) noexcept;
+
     // Papel da folha (cor ou xadrez de transparência) e, em DrawPaper, o contorno dela.
     // Definidos em canvas_content_painter.cpp, com a costura das emendas.
-    static void FillPaper(QPainter& painter, const Canvas& canvas, bool grayscale = false);
-    static void DrawPaper(QPainter& painter, const Canvas& canvas, bool grayscale = false);
+    static void FillPaper(QPainter& painter, const Canvas& canvas, Filter filter = Filter::None);
+    static void DrawPaper(QPainter& painter, const Canvas& canvas, Filter filter = Filter::None);
+    static void DrawFilteredTiles(QPainter& painter, const std::unordered_map<uint64_t, QImage>& tile_cache,
+                                  const Canvas& canvas, const ViewState& view_state,
+                                  QSizeF viewport_size, const QRect& target);
     static constexpr QRgb kPaperOutlineColor = qRgb(30, 30, 30);
     static constexpr float kPaperOutlineWidth = 1;   // em pixels da folha, centrado na borda dela
     static void DrawPaperOutline(QPainter& painter, const Canvas& canvas);

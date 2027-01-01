@@ -54,6 +54,7 @@ class WorkspaceProfilesUi;
 class ColorPaletteWidget;
 class HistoryPanelWidget;
 class RecentColorTracker;
+class ReferenceDesk;
 }
 
 QT_BEGIN_NAMESPACE
@@ -171,6 +172,7 @@ public:
     // F29: janela de referencia (imagem solta, fora do documento).
     void ToggleReferenceWindow();
     [[nodiscard]] reference_window* GetReferenceWindow() const noexcept { return reference_window_; }   // testes
+    [[nodiscard]] Draw::ReferenceDesk* GetReferenceDesk() const noexcept { return reference_desk_; }         // testes
     [[nodiscard]] bool IsReferenceWindowVisible() const noexcept;
 
     // F51 no clique direito: espelhar/girar a folha (o mesmo caminho do menu Imagem, com desfazer).
@@ -280,6 +282,9 @@ private:
     Draw::HistoryPanelWidget* history_panel_widget_ = nullptr;
     Draw::KeymapManager* keymap_manager_ = nullptr;
     reference_window* reference_window_ = nullptr;
+    Draw::ReferenceDesk* reference_desk_ = nullptr;   // filha do canvas
+    void EnsureReferenceWindow();
+    void SyncReferenceDesk();
     QWidget* canvas_slot_ = nullptr;      // onde o canvas mora quando encaixado
     QLabel* canvas_placeholder_ = nullptr;  // aviso exibido quando TODAS as abas flutuam
     QLabel* empty_document_label_ = nullptr;  // aviso de abertura sem documento ("Nada")

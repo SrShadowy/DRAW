@@ -135,6 +135,7 @@ void StartMain::UpdateDocTitle(int index) {
     if (doc.floating_host) {
         doc.floating_host->SetDocumentTitle(name);
     }
+    SyncReferenceDesk();
 }
 
 void StartMain::MarkDocumentModified(int index) {

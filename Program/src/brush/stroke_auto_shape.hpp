@@ -13,9 +13,9 @@ namespace Draw {
 // O tempo parado vem do `timestamp` dos eventos (o soltar menos a chegada ao ponto final), nunca do
 // relógio (I8): o mesmo traço gravado decide sempre igual.
 
-inline constexpr int kDefaultAutoShapeHoldMs = 600;
-inline constexpr int kMinAutoShapeHoldMs = 200;
-inline constexpr int kMaxAutoShapeHoldMs = 3000;
+inline constexpr int kDefaultAutoShapeHoldMs = 987;
+inline constexpr int kMinAutoShapeHoldMs = 300;
+inline constexpr int kMaxAutoShapeHoldMs = 5000;
 
 struct AutoShapeSettings {
     bool enabled = true;

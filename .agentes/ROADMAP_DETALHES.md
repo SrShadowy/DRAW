@@ -1273,3 +1273,45 @@ o próprio último commit). São trabalho linear ou escopo futuro que **não** b
 >
 > Goldens de pincel só se regeneram com auditoria: causa (commit) + medição antes/depois registradas
 > (ver F13/E4 em [`done.md`](done.md)).
+
+---
+
+## F69 — Referências mais livres [PRONTA]
+
+Pedido do usuário: a janela de referências era fechada demais para dar vontade de usar. O desenho
+aprovado junta um quadro com abas e uma mesa em volta do desenho.
+
+**Parte 1, a janela** (em `src/ui/dialogs/reference_*`):
+
+- **Quadros em abas** (`ReferenceShelf`): a lista fica em `references/boards.json`. O primeiro quadro
+  continua sendo o `board.json` de antes, sem conversão; os outros são `board-<id>.json`. Com a lista
+  estragada, os quadros achados na pasta voltam a aparecer. Só o quadro aberto fica na memória.
+- **Puxadores na imagem** (`ReferenceGrips`), **Arrumar** em fileiras (`ArrangeReferences`, não muda
+  nada se usado duas vezes) e **desfazer** próprio de 40 passos (`ReferenceUndo`), que não entra no
+  histórico do desenho. Com o quadro em uso, Ctrl+Z, Ctrl+V e Delete são dele (`KeymapManager`).
+- **Presa num canto** (`ReferenceDock`) por cima do desenho, ou em janela separada. Sem o alfinete, recolhe.
+- Medido em 2026-12-31 (Debug, sem tela, 1440×900): abrir vazia +1,2 MB; 9 imagens de 1600×1200 +67 MB
+  (66 são os pixels delas); trocar para um quadro vazio devolve, +1,9 MB. Redesenhar mexendo: 0,47 ms.
+
+**Limite conhecido**: num canto de baixo, a janela cobre parte da barra de utilidades das interfaces
+por zonas. De fábrica ela abre em cima, à direita.
+
+**Parte 2, a mesa** (em `src/ui/references/` e `src/ui/dialogs/reference_item*`):
+
+- **Em cada imagem**: espelhar, P&B, recortar (a original fica inteira), trazer para a frente e as cores dela.
+  No quadro, também notas e riscos. Tudo vai no mesmo JSON; quadro antigo abre igual.
+- **Soltas** (`ReferenceDesk`): cartões filhos do canvas, em coordenadas do documento. Recebem mouse e caneta
+  sem passar nada ao desenho, e têm desfazer próprio. Cada arquivo tem a sua mesa em `references/mesa`;
+  documento sem nome só guarda na memória, até ser salvo.
+- **Ligada** (`link`, um retângulo do documento): o mesmo ponto aparece dos dois lados; grade, linhas e
+  a imagem transparente saem por cima do desenho (`CanvasWidget::SetReferenceMarks`), nunca nos pixels dele.
+- **Detalhe** (`ReferenceDetail`): a referência e o desenho na mesma escala; não lê a folha com um traço aberto.
+- Medido em 2026-12-31 (Debug, sem tela, 1600×950): passo de vista 0,21 ms sem soltas, 1,22 ms com 4 de
+  1600×1200 (+30 MB) e 0,18 ms com elas escondidas.
+
+**Segunda volta (igual ao mockup)**: etiqueta com o nome na parte ligada, fio pontilhado, ponto gêmeo com a cor, Detalhe
+com nome, controle e legendas, e "Ver em Quatro Tons" (`ViewState::tones_view`, só a vista; passa pelo processador).
+Pôr solta **muda de lugar**, não copia; ao fechar um desenho sem arquivo, as soltas dele voltam para o quadro.
+A nota é escrita na própria folha (`ReferenceNoteEditor` é só o texto, por cima).
+
+**Ficou de fora**: a lupa em cima das soltas.

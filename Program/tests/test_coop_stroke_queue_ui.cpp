@@ -222,7 +222,7 @@ struct Desk {
 void HoldLine(Desk& desk) {
     constexpr int kMoves = 12;
     constexpr double kShakePx = 4;
-    constexpr int kHoldMs = 900;   // mais que o tempo de segurar
+    constexpr int kHoldMs = kDefaultAutoShapeHoldMs + 300;   // mais que o tempo de segurar
     QPointF at;
     for (int i = 0; i <= kMoves; ++i) {
         const double t = static_cast<double>(i) / kMoves;

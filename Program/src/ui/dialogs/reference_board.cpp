@@ -1,5 +1,7 @@
 #include "reference_board.hpp"
 
+#include <QPainterPath>
+#include <QPainterPathStroker>
 #include <algorithm>
 #include <utility>
 
@@ -9,8 +11,25 @@ std::optional<size_t> ReferenceBoard::Add(const QImage& image, const QPointF& ce
     if (image.isNull()) {
         return std::nullopt;
     }
-    items_.push_back(Item{image, center, 1, 0});
+    Item item;
+    item.image = image;
+    item.name = image.text(QLatin1String(kReferenceNameKey));
+    item.center = center;
+    return Insert(std::move(item));
+}
+
+std::optional<size_t> ReferenceBoard::Insert(Item item) {
+    if (item.Size().isEmpty()) {
+        return std::nullopt;
+    }
+    items_.push_back(std::move(item));
     return items_.size() - 1;
+}
+
+void ReferenceBoard::Replace(size_t index, Item item) {
+    if (index < items_.size()) {
+        items_[index] = std::move(item);
+    }
 }
 
 void ReferenceBoard::Remove(size_t index) {
@@ -57,20 +76,17 @@ void ReferenceBoard::Rotate(size_t index, double degrees) {
     }
 }
 
-bool ReferenceBoard::Contains(const Item& item, const QPointF& board_point) noexcept {
-    if (item.image.isNull() || item.scale <= 0) {
-        return false;
+void ReferenceBoard::Place(size_t index, const QPointF& center, double scale, double degrees) {
+    if (index < items_.size()) {
+        items_[index].center = center;
+        items_[index].scale = std::clamp(scale, kMinItemScale, kMaxItemScale);
+        items_[index].rotation_deg = NormalizeReferenceAngle(degrees);
     }
-    const QPointF local =
-        RotateReferencePoint(-item.rotation_deg, board_point - item.center) / item.scale;
-    const double half_w = static_cast<double>(item.image.width()) / 2;
-    const double half_h = static_cast<double>(item.image.height()) / 2;
-    return std::abs(local.x()) <= half_w && std::abs(local.y()) <= half_h;
 }
 
 int ReferenceBoard::HitTest(const QPointF& board_point) const noexcept {
     for (size_t i = items_.size(); i-- > 0;) {
-        if (Contains(items_[i], board_point)) {
+        if (ReferenceCovers(items_[i], board_point)) {
             return static_cast<int>(i);
         }
     }
@@ -78,54 +94,72 @@ int ReferenceBoard::HitTest(const QPointF& board_point) const noexcept {
 }
 
 QColor ReferenceBoard::ColorAt(const QPointF& board_point) const {
-    for (size_t i = items_.size(); i-- > 0;) {
-        const Item& item = items_[i];
-        if (!Contains(item, board_point)) {
-            continue;
-        }
-        const QPointF local =
-            RotateReferencePoint(-item.rotation_deg, board_point - item.center) / item.scale;
-        const double x = local.x() + static_cast<double>(item.image.width()) / 2;
-        const double y = local.y() + static_cast<double>(item.image.height()) / 2;
-        return item.image.pixelColor(static_cast<int>(x), static_cast<int>(y));
+    const int hit = HitTest(board_point);
+    if (hit < 0) {
+        return {};
     }
-    return {};
+    const Item& item = items_[static_cast<size_t>(hit)];
+    return ReferenceColorAt(item, ReferenceUvAt(item, board_point));
+}
+
+QRectF ReferenceBoard::ItemBounds(size_t index) const noexcept {
+    if (index >= items_.size()) {
+        return {};
+    }
+    const Item& item = items_[index];
+    const double width = item.Size().width() * item.scale;
+    const double height = item.Size().height() * item.scale;
+    const double rad = item.rotation_deg * kReferenceDegToRad;
+    const double cos_a = std::abs(std::cos(rad));
+    const double sin_a = std::abs(std::sin(rad));
+    const QSizeF size(width * cos_a + height * sin_a, width * sin_a + height * cos_a);
+    return QRectF(item.center - QPointF(size.width() / 2, size.height() / 2), size);
 }
 
 QRectF ReferenceBoard::Bounds() const noexcept {
-    bool has_point = false;
-    double min_x = 0;
-    double min_y = 0;
-    double max_x = 0;
-    double max_y = 0;
-    for (const Item& item : items_) {
-        if (item.image.isNull()) {
-            continue;
-        }
-        const double half_w = static_cast<double>(item.image.width()) / 2 * item.scale;
-        const double half_h = static_cast<double>(item.image.height()) / 2 * item.scale;
-        const QPointF corners[4] = {
-            QPointF(-half_w, -half_h), QPointF(half_w, -half_h),
-            QPointF(half_w, half_h),   QPointF(-half_w, half_h)
-        };
-        for (const QPointF& corner : corners) {
-            const QPointF point = item.center + RotateReferencePoint(item.rotation_deg, corner);
-            if (!has_point) {
-                min_x = max_x = point.x();
-                min_y = max_y = point.y();
-                has_point = true;
-            } else {
-                min_x = std::min(min_x, point.x());
-                min_y = std::min(min_y, point.y());
-                max_x = std::max(max_x, point.x());
-                max_y = std::max(max_y, point.y());
-            }
+    QRectF all;
+    for (size_t i = 0; i < items_.size(); ++i) {
+        all = all.united(ItemBounds(i));
+    }
+    for (const Scribble& scribble : scribbles_) {
+        all = all.united(scribble.points.boundingRect());
+    }
+    return all;
+}
+
+void ReferenceBoard::BeginScribble(const QColor& color, double width, const QPointF& at) {
+    scribbles_.push_back({color, width, QPolygonF{at}});
+}
+
+void ReferenceBoard::ExtendScribble(const QPointF& to) {
+    if (!scribbles_.empty()) {
+        scribbles_.back().points.append(to);
+    }
+}
+
+void ReferenceBoard::RemoveScribble(size_t index) {
+    if (index < scribbles_.size()) {
+        scribbles_.erase(scribbles_.begin() + static_cast<std::ptrdiff_t>(index));
+    }
+}
+
+void ReferenceBoard::MoveScribbles(const QPointF& delta) {
+    for (Scribble& scribble : scribbles_) {
+        scribble.points.translate(delta);
+    }
+}
+
+int ReferenceBoard::ScribbleNear(const QPointF& board_point, double reach) const {
+    for (size_t i = scribbles_.size(); i-- > 0;) {
+        QPainterPathStroker thick;
+        thick.setWidth(scribbles_[i].width + 2 * reach);
+        QPainterPath path;
+        path.addPolygon(scribbles_[i].points);
+        if (thick.createStroke(path).contains(board_point)) {
+            return static_cast<int>(i);
         }
     }
-    if (!has_point) {
-        return {};
-    }
-    return QRectF(min_x, min_y, max_x - min_x, max_y - min_y);
+    return -1;
 }
 
 } // namespace Draw

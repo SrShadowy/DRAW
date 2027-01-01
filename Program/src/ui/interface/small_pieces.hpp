@@ -16,6 +16,7 @@ class QToolButton;
 
 namespace Draw {
 class CanvasWidget;
+class ColorWheelWidget;
 class ToolPanelWidget;
 }
 
@@ -41,6 +42,7 @@ struct ViewSwitch {
 void CopyChoices(const QComboBox& source, QComboBox& mirror);
 
 class FavoriteTools;
+class ColorChip;
 
 // As ferramentas fixas em grade: quantas colunas couberem, com ou sem o nome embaixo do ícone. Numa
 // coluna, os pincéis favoritos vêm depois delas.
@@ -55,6 +57,9 @@ public:
     // Uma linha só (barra) ou a largura dada (coluna).
     void SetSingleRow(bool single_row);
     void ShowFavorites(bool shown);
+    // A bolinha da cor em uso, depois de tudo; só numa coluna.
+    void AddColorChip(ColorWheelWidget& wheel);
+    void ShowColorChip(bool shown);
     [[nodiscard]] const FavoriteTools& Favorites() const noexcept { return *favorites_; }
     [[nodiscard]] int HeightFor(int width) const;
 
@@ -72,6 +77,7 @@ private:
     [[nodiscard]] const QToolButton* ToolAt(const QPoint& pos) const;
     [[nodiscard]] bool Accepts(const QDropEvent& event) const;
     [[nodiscard]] int ToolsHeight(int columns) const;
+    [[nodiscard]] int ColorHeight() const;
     [[nodiscard]] QSize Cell() const;
     [[nodiscard]] int Columns(int width) const;
     void PlaceButtons();
@@ -80,6 +86,8 @@ private:
     ToolPanelWidget& panel_;
     std::vector<QToolButton*> buttons_;
     FavoriteTools* favorites_ = nullptr;
+    ColorChip* color_ = nullptr;
+    bool color_shown_ = true;
     bool names_ = true;
     bool single_row_ = false;
 };

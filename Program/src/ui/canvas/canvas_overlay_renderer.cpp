@@ -168,7 +168,7 @@ void CanvasOverlayRenderer::PaintCanvasContent(QPainter& painter,
     painter.translate(-canvas.Width() * 0.5, -canvas.Height() * 0.5);
     SnapTranslationToWholePixels(painter);
 
-    DrawPaper(painter, canvas, view_state.grayscale_view);
+    DrawPaper(painter, canvas, FilterOf(view_state));
 
     // Tiled Blit com isolamento de recorte aos limites da folha (Invariante I6).
     // IntersectClip, não ReplaceClip: o chamador pode ter restringido a pintura
@@ -179,26 +179,8 @@ void CanvasOverlayRenderer::PaintCanvasContent(QPainter& painter,
     // rede de segurança.
     painter.save();
     painter.setClipRect(QRect(0, 0, canvas.Width(), canvas.Height()), Qt::IntersectClip);
-    if (view_state.grayscale_view) {
-        // F28: converte so as imagens que vao para a tela. O cache de ladrilhos e a
-        // composicao canonica continuam intocados (I6) — nada e escrito no documento.
-        int32_t tx_min = 0;
-        int32_t tx_max = 0;
-        int32_t ty_min = 0;
-        int32_t ty_max = 0;
-        GetVisibleTileBounds(view_state, viewport_size, canvas.Width(), canvas.Height(), target,
-                             tx_min, tx_max, ty_min, ty_max);
-        std::unordered_map<uint64_t, QImage> display_tiles;
-        for (int32_t ty = ty_min; ty <= ty_max; ++ty) {
-            for (int32_t tx = tx_min; tx <= tx_max; ++tx) {
-                const auto it = tile_cache.find(MakeTileKey(tx, ty));
-                if (it != tile_cache.end()) {
-                    display_tiles.emplace(it->first, DesaturateImage(it->second));
-                }
-            }
-        }
-        DrawTiledCanvas(painter, display_tiles, tx_min, tx_max, ty_min, ty_max,
-                        NeedsSmoothFilter(view_state));
+    if (view_state.grayscale_view || view_state.tones_view) {
+        DrawFilteredTiles(painter, tile_cache, canvas, view_state, viewport_size, target);
     } else {
         DrawTiledCanvas(painter, tile_cache, view_state, viewport_size,
                         canvas.Width(), canvas.Height(), target);

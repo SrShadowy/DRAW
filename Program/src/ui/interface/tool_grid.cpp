@@ -7,6 +7,8 @@
 #include "../tool_panels/tool_panel_widget.hpp"
 #include "../tool_panels/tool_strip_order.hpp"
 #include "../tool_panels/tool_strip_widget.hpp"
+#include "../color/color_wheel_widget.hpp"
+#include "color_chip.hpp"
 #include "favorite_tools.hpp"
 #include <QDropEvent>
 #include <QToolButton>
@@ -73,6 +75,21 @@ void ToolGrid::ShowFavorites(bool shown) {
     PlaceButtons();
 }
 
+void ToolGrid::AddColorChip(ColorWheelWidget& wheel) {
+    color_ = new ColorChip(wheel, this);
+    connect(&wheel, &ColorWheelWidget::shownColorChanged, color_, qOverload<>(&QWidget::update));
+    PlaceButtons();
+}
+
+void ToolGrid::ShowColorChip(bool shown) {
+    color_shown_ = shown;
+    PlaceButtons();
+}
+
+int ToolGrid::ColorHeight() const {
+    return color_ && color_shown_ && !single_row_ ? color_->sizeHint().height() : 0;
+}
+
 const QToolButton* ToolGrid::ToolAt(const QPoint& pos) const {
     const auto found = std::find_if(buttons_.begin(), buttons_.end(),
                                     [&pos](const QToolButton* button) { return button->geometry().contains(pos); });
@@ -131,7 +148,7 @@ int ToolGrid::Columns(int width) const {
 
 int ToolGrid::HeightFor(int width) const {
     const int columns = Columns(width);
-    return ToolsHeight(columns) + favorites_->HeightFor(columns);
+    return ToolsHeight(columns) + favorites_->HeightFor(columns) + ColorHeight();
 }
 
 int ToolGrid::ToolsHeight(int columns) const {
@@ -164,6 +181,10 @@ void ToolGrid::PlaceButtons() {
     if (favorites_ && favorites_->InUse()) {
         favorites_->setGeometry(0, ToolsHeight(columns), width(), favorites_->HeightFor(columns));
         favorites_->Place(columns, cell_width);
+    }
+    if (color_) {
+        color_->setVisible(ColorHeight() > 0);
+        color_->setGeometry(0, ToolsHeight(columns) + favorites_->HeightFor(columns), width() - 1, ColorHeight());
     }
 }
 

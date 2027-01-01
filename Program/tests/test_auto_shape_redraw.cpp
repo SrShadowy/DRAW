@@ -25,7 +25,7 @@ constexpr int kEvents = 8;
 constexpr double kReach = 0.6;
 constexpr double kShakePx = 4;   // tremor da mão, para a reta sair diferente do traço
 constexpr quint64 kStepMs = 8;
-constexpr quint64 kHoldStepMs = 300;   // três paradas: mais que o tempo de segurar (600 ms)
+constexpr quint64 kHoldStepMs = kDefaultAutoShapeHoldMs / 2;   // três paradas: mais que o tempo de segurar
 constexpr int kHoldEvents = 3;
 
 void Send(StrokeView& view, QEvent::Type type, QPointF pos, Qt::MouseButton button, Qt::MouseButtons buttons,

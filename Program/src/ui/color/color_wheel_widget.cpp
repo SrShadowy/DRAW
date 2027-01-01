@@ -40,6 +40,7 @@ void ColorWheelWidget::resizeEvent(QResizeEvent* event) {
 }
 
 void ColorWheelWidget::SyncHexDisplay() {
+    emit shownColorChanged();
     if (!hex_input_ || hex_input_->hasFocus()) {
         return;
     }
@@ -82,10 +83,12 @@ void ColorWheelWidget::OnHexEdited(const QString& text) {
 void ColorWheelWidget::SetColor(Color32 color) {
     if (color.a == 0) {
         is_transparent_active_ = true;
+        emit shownColorChanged();
         update();
         return;
     }
     is_transparent_active_ = false;
+    emit shownColorChanged();
     if (is_internal_update_ || drag_target_ != ColorWheelDragTarget::None) {
         return;
     }
@@ -116,6 +119,7 @@ void ColorWheelWidget::SetPaletteColors(Color32 primary, Color32 secondary, bool
     is_secondary_active_ = false;
     SetColor(primary);
     is_transparent_active_ = transparent_active;
+    emit shownColorChanged();
     update();
 }
 
@@ -140,6 +144,7 @@ void ColorWheelWidget::SwapColors() noexcept {
 
 void ColorWheelWidget::ToggleTransparent() noexcept {
     is_transparent_active_ = !is_transparent_active_;
+    emit shownColorChanged();
     update();
     is_internal_update_ = true;
     emit colorChanged(CurrentColor());

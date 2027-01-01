@@ -157,6 +157,10 @@ void ConnectViewMenu(StartMain& window, Ui::StartMain* ui) {
     ConnectTriggered(ui->ActionViewGrayscale, &window, &StartMain::SetGrayscaleView);
     QObject::connect(&window, &StartMain::grayscaleViewChanged, ui->ActionViewGrayscale,
                      [act = ui->ActionViewGrayscale](bool on) { act->setChecked(on); });
+    // F69 — o desenho e as referências nos mesmos quatro tons.
+    QObject::connect(ui->actionVerTons, &QAction::triggered, canvas_widget, &CanvasWidget::SetTonesView);
+    QObject::connect(canvas_widget, &CanvasWidget::viewportChanged, ui->actionVerTons,
+                     [canvas_widget, act = ui->actionVerTons]() { act->setChecked(canvas_widget->IsTonesView()); });
     // F25 — a máscara na tela, enquanto se pinta nela.
     for (const auto& [action, view] : {std::pair{ui->actionVerMascaraVermelho, MaskView::Tint},
                                        std::pair{ui->actionVerSoMascara, MaskView::OnlyMask}}) {

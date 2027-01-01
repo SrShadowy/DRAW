@@ -328,6 +328,11 @@ int main(int argc, char* argv[]) {
     guest_window.GetQuickBarWidget()->SetStabilizerLevel(static_cast<int>(StabilizerLevel::L5));
     quint64 ts = 100000;
     QPointF pos(380, 420);
+    // Parada mais que 600 ms, a forma automática endireitaria o traço; aqui só o estabilizador interessa, e
+    // numa máquina lenta ele passa disso.
+    AutoShapeSettings no_auto_shape;
+    no_auto_shape.enabled = false;
+    guest_canvas_w.SetAutoShapeSettings(no_auto_shape);
     MouseAt(guest_canvas_w, QEvent::MouseButtonPress, pos, Qt::LeftButton, ts);
     for (int i = 0; i < 12; ++i) {
         pos += QPointF(6.0, 2.0);

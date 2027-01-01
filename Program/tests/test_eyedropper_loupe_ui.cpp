@@ -178,8 +178,12 @@ void TestReferences(Rig& r) {
         QApplication::sendEvent(view, &ev);
     };
     move_to(QPointF(19.5, 0.5));   // a última coluna da imagem
-    auto* loupe = board->findChild<EyedropperLoupe*>(QStringLiteral("eyedropperLoupe"));
-    assert(loupe && loupe->isVisible());
+    // Presa no desenho, a janela divide com o canvas a mesma dona: esta lupa é a que está à vista.
+    EyedropperLoupe* loupe = nullptr;
+    for (auto* candidate : view->window()->findChildren<EyedropperLoupe*>(QStringLiteral("eyedropperLoupe"))) {
+        loupe = candidate->isVisible() ? candidate : loupe;
+    }
+    assert(loupe);
     assert(loupe->Shown().now == Color32(12, 200, 90, 255) && loupe->Shown().current == kStart);
     assert(loupe->Shown().pixels.pixelColor(kMiddle + 1, kMiddle).alpha() == 0);   // já é fora dela
     const QPointF inside = board->ViewPointOf(QPointF());

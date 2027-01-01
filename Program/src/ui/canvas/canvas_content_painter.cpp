@@ -1,6 +1,7 @@
 // CanvasOverlayRenderer: papel da folha e costura das emendas entre ladrilhos na vista girada.
 // Separado de canvas_overlay_renderer.cpp (teto G5).
 #include "canvas_overlay_renderer.hpp"
+#include "../../render/tile_projection_cache.hpp"
 #include "canvas_display_filter.hpp"
 #include "../../core/tiles/tile.hpp"
 #include <algorithm>
@@ -49,7 +50,7 @@ QRect CanvasAreaOnScreen(const ViewState& view_state, QSizeF viewport_size, cons
 
 // Um trecho do canvas já composto sobre o papel: opaco, pode cobrir o que estiver na tela.
 QImage ComposeOverPaper(const std::unordered_map<uint64_t, QImage>& tile_cache, const Canvas& canvas,
-                        const QRect& region, bool grayscale) {
+                        const QRect& region, CanvasOverlayRenderer::Filter filter) {
     QImage image(region.size(), QImage::Format_ARGB32_Premultiplied);
     image.fill(CanvasOverlayRenderer::WorkspaceColor());
     QPainter painter(&image);
@@ -59,7 +60,14 @@ QImage ComposeOverPaper(const std::unordered_map<uint64_t, QImage>& tile_cache, 
                                            region.left() / Tile::SIZE, region.right() / Tile::SIZE,
                                            region.top() / Tile::SIZE, region.bottom() / Tile::SIZE, false);
     painter.end();
-    return grayscale ? DesaturateImage(image) : image;
+    switch (filter) {
+    case CanvasOverlayRenderer::Filter::Gray:
+        return DesaturateImage(image);
+    case CanvasOverlayRenderer::Filter::Tones:
+        return ToneImage(image);
+    default:
+        return image;
+    }
 }
 
 // Primeira emenda (múltiplo do ladrilho, fora da borda do canvas) em `position` ou depois dela.
@@ -70,11 +78,11 @@ int32_t FirstSeamAtOrAfter(int32_t position) noexcept {
 
 } // namespace
 
-void CanvasOverlayRenderer::FillPaper(QPainter& painter, const Canvas& canvas, bool grayscale) {
+void CanvasOverlayRenderer::FillPaper(QPainter& painter, const Canvas& canvas, Filter filter) {
     QRect canvas_rect(0, 0, canvas.Width(), canvas.Height());
     Color32 pc = canvas.PaperColor();
-    if (grayscale) {
-        pc = DesaturateColor(pc);
+    if (filter != Filter::None) {
+        pc = filter == Filter::Gray ? DesaturateColor(pc) : ToneColor(pc);
     }
     if (pc.a == 0) {
         static QPixmap checker;
@@ -92,8 +100,8 @@ void CanvasOverlayRenderer::FillPaper(QPainter& painter, const Canvas& canvas, b
     }
 }
 
-void CanvasOverlayRenderer::DrawPaper(QPainter& painter, const Canvas& canvas, bool grayscale) {
-    FillPaper(painter, canvas, grayscale);
+void CanvasOverlayRenderer::DrawPaper(QPainter& painter, const Canvas& canvas, Filter filter) {
+    FillPaper(painter, canvas, filter);
     DrawPaperOutline(painter, canvas);
 }
 
@@ -122,7 +130,7 @@ void CanvasOverlayRenderer::DrawTileSeams(QPainter& painter, const std::unordere
          seam <= area.right() + kSeamHalfWidthPx && seam < canvas.Width(); seam += Tile::SIZE) {
         const QRect strip = QRect(seam - kSeamHalfWidthPx, area.top(), strip_width, area.height()).intersected(area);
         if (!strip.isEmpty()) {
-            painter.drawImage(strip.topLeft(), ComposeOverPaper(tile_cache, canvas, strip, view_state.grayscale_view));
+            painter.drawImage(strip.topLeft(), ComposeOverPaper(tile_cache, canvas, strip, FilterOf(view_state)));
         }
     }
     // Emendas horizontais: uma faixa de lado a lado da área em cada y múltiplo do ladrilho.
@@ -130,10 +138,46 @@ void CanvasOverlayRenderer::DrawTileSeams(QPainter& painter, const std::unordere
          seam <= area.bottom() + kSeamHalfWidthPx && seam < canvas.Height(); seam += Tile::SIZE) {
         const QRect strip = QRect(area.left(), seam - kSeamHalfWidthPx, area.width(), strip_width).intersected(area);
         if (!strip.isEmpty()) {
-            painter.drawImage(strip.topLeft(), ComposeOverPaper(tile_cache, canvas, strip, view_state.grayscale_view));
+            painter.drawImage(strip.topLeft(), ComposeOverPaper(tile_cache, canvas, strip, FilterOf(view_state)));
         }
     }
     painter.restore();
+}
+
+CanvasOverlayRenderer::Filter CanvasOverlayRenderer::FilterOf(const ViewState& view_state) noexcept {
+    if (view_state.tones_view) {
+        return Filter::Tones;
+    }
+    return view_state.grayscale_view ? Filter::Gray : Filter::None;
+}
+
+// F28: converte so as imagens que vao para a tela. O cache de ladrilhos e a composicao canonica
+// continuam intocados (I6) — nada e escrito no documento.
+void CanvasOverlayRenderer::DrawFilteredTiles(QPainter& painter, const std::unordered_map<uint64_t, QImage>& tile_cache,
+                                              const Canvas& canvas, const ViewState& view_state,
+                                              QSizeF viewport_size, const QRect& target) {
+    int32_t tx_min = 0;
+    int32_t tx_max = 0;
+    int32_t ty_min = 0;
+    int32_t ty_max = 0;
+    GetVisibleTileBounds(view_state, viewport_size, canvas.Width(), canvas.Height(), target,
+                         tx_min, tx_max, ty_min, ty_max);
+    const Filter filter = FilterOf(view_state);
+    std::unordered_map<uint64_t, QImage> display_tiles;
+    for (int32_t ty = ty_min; ty <= ty_max; ++ty) {
+        for (int32_t tx = tx_min; tx <= tx_max; ++tx) {
+            const auto it = tile_cache.find(MakeTileKey(tx, ty));
+            if (it == tile_cache.end()) {
+                continue;
+            }
+            // Em tons, a tinta transparente conta já misturada ao papel: é a cor que se vê.
+            const QRect tile(tx * Tile::SIZE, ty * Tile::SIZE, Tile::SIZE, Tile::SIZE);
+            display_tiles.emplace(it->first, filter == Filter::Tones
+                                                 ? ComposeOverPaper(tile_cache, canvas, tile, filter)
+                                                 : DesaturateImage(it->second));
+        }
+    }
+    DrawTiledCanvas(painter, display_tiles, tx_min, tx_max, ty_min, ty_max, NeedsSmoothFilter(view_state));
 }
 
 } // namespace Draw

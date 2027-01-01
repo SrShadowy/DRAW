@@ -248,9 +248,14 @@ void ZoneFrame::FitColumn() {
         return;
     }
     grid->SetNames(tool_names_);
+    // Faltando altura, a bolinha da cor sai antes dos nomes; sem os nomes, ela pode caber de novo.
+    grid->ShowColorChip(true);
+    grid->ShowColorChip(MissingHeight() == 0);
     if (tool_names_ && MissingHeight() > 0) {
         grid->SetNames(false);
         names_dropped_ = true;
+        grid->ShowColorChip(true);
+        grid->ShowColorChip(MissingHeight() == 0);
     }
     const int margins = 2 * kColumnMarginPx + (overlay_ ? 2 * kOverlayMarginPx : 0);
     grid->setFixedHeight(grid->HeightFor(std::max(1, width() - margins)));

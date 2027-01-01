@@ -52,7 +52,18 @@ void reference_window::FitToView()
         BoardChanged();
         return;
     }
-    const QRectF bounds = board_.Bounds();
+    FitRect(board_.Bounds());
+}
+
+void reference_window::FitImage(size_t index)
+{
+    if (index < board_.Count()) {
+        FitRect(board_.ItemBounds(index));
+    }
+}
+
+void reference_window::FitRect(const QRectF &bounds)
+{
     const QPointF corners[4] = {bounds.topLeft(), bounds.topRight(),
                                 bounds.bottomRight(), bounds.bottomLeft()};
     double min_x = 0;
@@ -75,7 +86,9 @@ void reference_window::FitToView()
     }
     const double rotated_width = max_x - min_x;
     const double rotated_height = max_y - min_y;
-    const QRectF area = ImageArea();
+    // A barrinha flutua sobre o quadro: o que se quer ver fica acima dela.
+    const double bar = ui->imageView->height() - ui->toolBar->y();
+    const QRectF area = QRectF(ImageArea()).adjusted(0, 0, 0, -bar);
     if (rotated_width <= 0 || rotated_height <= 0) {
         return;
     }
@@ -83,7 +96,7 @@ void reference_window::FitToView()
                                 area.height() / rotated_height) * kFitMargin,
                        kMinZoom, kMaxZoom);
     const QPointF rotated_center((min_x + max_x) / 2, (min_y + max_y) / 2);
-    pan_ = -rotated_center * zoom_;
+    pan_ = -rotated_center * zoom_ - QPointF(0, bar / 2);
     BoardChanged();
 }
 
@@ -93,6 +106,21 @@ void reference_window::ResetViewToActualSize()
     pan_ = board_.Empty() ? QPointF()
                           : -RotateReferencePoint(rotation_deg_, board_.Bounds().center());
     BoardChanged();
+}
+
+std::optional<Draw::ReferenceGrips> reference_window::Grips() const
+{
+    if (selected_ < 0) {
+        return std::nullopt;
+    }
+    const Draw::ReferenceBoard::Item &item = board_.At(static_cast<size_t>(selected_));
+    Draw::ReferenceGrips grips;
+    for (size_t i = 0; i < grips.corners.size(); ++i) {
+        grips.corners[i] = ViewPointOf(Draw::ReferenceCorner(item, i));
+    }
+    const QPointF bottom = (grips.corners[2] + grips.corners[3]) / 2;
+    grips.turn = bottom + RotateReferencePoint(rotation_deg_ + item.rotation_deg, QPointF(0, kTurnGripGapPx));
+    return grips;
 }
 
 QPointF reference_window::ViewCenter() const noexcept

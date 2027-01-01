@@ -119,6 +119,7 @@ struct StrokeView {
         engine.SetActiveColor(Color32(230, 40, 40, 255));
         widget.SetZoom(zoom);
         widget.SetRotationDegrees(rotation_deg);
+        widget.SetViewportPan(Vec2());   // girar segue o ponteiro, e aqui ele é o mouse da pessoa
         widget.RecompositeAll();
         QApplication::processEvents();
     }

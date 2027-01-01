@@ -35,6 +35,7 @@ public:
 
     [[nodiscard]] Color32 PrimaryColor() const noexcept { return primary_color_; }
     [[nodiscard]] Color32 SecondaryColor() const noexcept { return secondary_color_; }
+    [[nodiscard]] bool IsSecondaryActive() const noexcept { return is_secondary_active_; }
     [[nodiscard]] bool IsTransparentActive() const noexcept { return is_transparent_active_; }
 
     [[nodiscard]] Color32 CurrentColor() const noexcept {
@@ -76,6 +77,7 @@ public:
 
 signals:
     void colorChanged(Color32 new_color);
+    void shownColorChanged();   // por qualquer caminho, também quando é o programa que troca a cor
     void loupeEnabledChanged(bool enabled);
     void shapeChanged(Draw::ColorWheelShape shape);
 

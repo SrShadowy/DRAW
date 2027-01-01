@@ -22,6 +22,15 @@ void CanvasWidget::SetGrayscaleView(bool on) {
     update();
 }
 
+void CanvasWidget::SetTonesView(bool on) {
+    if (view_state_.tones_view == on) {
+        return;
+    }
+    view_state_.tones_view = on;
+    NotifyViewportChanged();
+    update();
+}
+
 void CanvasWidget::ZoomIn() {
     const QPoint cursor_pt = mapFromGlobal(QCursor::pos());
     if (rect().contains(cursor_pt)) {

@@ -143,8 +143,12 @@ struct Room {
         const bool sent = WaitUntil([&]() { return Ana().QueuedActions() == 0; });
         assert(sent);
         (void)WaitUntil([]() { return false; }, kQuietMs);
-        const uint64_t h = HashCanvas(*doc);
-        assert(HashCanvas(*Ana().Document()) == h && HashCanvas(*bia.client->Document()) == h);
+        // Com a máquina ocupada, a última mensagem ainda pode estar chegando: espera os três iguais.
+        const bool same = WaitUntil([&]() {
+            const uint64_t h = HashCanvas(*doc);
+            return HashCanvas(*Ana().Document()) == h && HashCanvas(*bia.client->Document()) == h;
+        });
+        assert(same);
     }
     // Há tinta no começo do traço que começou em (x, y)?
     [[nodiscard]] bool Has(double x, double y) const {

@@ -8,6 +8,7 @@
 #
 #   Program/scripts/build_windows_cross.sh            # build + pacote + smoke test
 #   Program/scripts/build_windows_cross.sh --tests    # tambem roda o CTest no Wine
+#   Program/scripts/build_windows_cross.sh --only-tests  # so o CTest no Wine; nao mexe em dist/
 #   Program/scripts/build_windows_cross.sh --clean    # descarta o build do DRAW
 #
 # Com o Inno Setup 7 em $DRAW_CROSS_HOME/innosetup (ou DRAW_ISCC apontando para o ISCC.exe) e o wine,
@@ -39,19 +40,22 @@ ISCC="${DRAW_ISCC:-$CROSS_HOME/innosetup/ISCC.exe}"
 # Ferramentas de diagnostico (sonda de sessao do coop) em zip separado: nao vao para quem so usa o app.
 TOOLS_ZIP_PATH="$ROOT_DIR/dist/DRAW-Windows-x64-cross-ferramentas.zip"
 JOBS="${DRAW_JOBS:-$(nproc)}"   # DRAW_JOBS=4 para nao travar a maquina
+TEST_JOBS="${DRAW_TEST_JOBS:-3}"  # testes ao mesmo tempo; o CTest nao junta dois do mesmo executavel
 
 ZLIB_VERSION="1.4"
 ZLIB_SHA256="02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584"
 
 RUN_TESTS=0
+ONLY_TESTS=0
 CLEAN=0
 SKIP_SMOKE=0
 for arg in "$@"; do
     case "$arg" in
         --tests) RUN_TESTS=1 ;;
+        --only-tests) ONLY_TESTS=1 ;;
         --clean) CLEAN=1 ;;
         --skip-smoke) SKIP_SMOKE=1 ;;
-        -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
         *) echo "Opcao desconhecida: $arg" >&2; exit 2 ;;
     esac
 done
@@ -161,6 +165,40 @@ configure_draw() {   # diretorio tipo_de_build testes(ON/OFF) [args extras...]
         -DZLIB_INCLUDE_DIR="$DEPS_PREFIX/include" -DZLIB_LIBRARY="$DEPS_PREFIX/lib/libzs.a" \
         -DDRAW_BUILD_TESTS="$tests" "$@" >/dev/null
 }
+# Onde ficam as DLLs do Qt e do MinGW (para o pacote e para os testes).
+SEARCH_DIRS=("$QT_PREFIX/bin" "/usr/$TRIPLE/bin" "/usr/$TRIPLE/lib")
+for gcc_dir in /usr/lib/gcc/$TRIPLE/*/; do SEARCH_DIRS+=("$gcc_dir"); done
+
+run_wine_tests() {
+    step "[6b] Testes (Debug, asserts ativos) no Wine..."
+    require wine "Instale o wine para rodar os testes."
+    configure_draw "$TEST_BUILD_DIR" Debug ON -DCMAKE_CROSSCOMPILING_EMULATOR=wine
+    ninja -C "$TEST_BUILD_DIR" -j "$JOBS"
+    export WINEDEBUG=-all WINEPATH="$QT_PREFIX/bin;$(printf '%s;' "${SEARCH_DIRS[@]}")"
+    # O Wine descarta as variaveis QT_* do Linux; com o prefixo WINE elas passam. Sem isto a suite abria
+    # janelas de verdade, e o foco ou outra janela por cima derrubava testes ao acaso.
+    export WINEQT_PLUGIN_PATH="$QT_PREFIX/plugins"
+    # Um Wine parado, aberto durante a suite: sem ele cada teste sobe os servicos do Wine e o CTest
+    # espera eles fecharem, ~5 s por teste. Ele sai sozinho quando a entrada dele fecha.
+    coproc WINE_HOLD { exec wine cmd /c "set /p x=" >/dev/null 2>&1; }
+    local hold_pid="$WINE_HOLD_PID" hold_in="${WINE_HOLD[1]}"
+    WINEQT_QPA_PLATFORM=offscreen \
+        ctest --test-dir "$TEST_BUILD_DIR" -j "$TEST_JOBS" --output-on-failure --timeout 300 || \
+        fail "Testes falharam no Wine."
+    # Sem janela nao ha OpenGL no Windows e estes se pulam: rodam de novo com janela.
+    WINEQT_QPA_PLATFORM=windows \
+        ctest --test-dir "$TEST_BUILD_DIR" -R '^Gpu(Surface|ResidentUi)$' --output-on-failure --timeout 300 || \
+        fail "Testes da placa de video falharam no Wine."
+    exec {hold_in}>&-
+    wait "$hold_pid" || true
+}
+
+if [ "$ONLY_TESTS" -eq 1 ]; then
+    run_wine_tests
+    ok "Testes no Wine passaram (pacote nao refeito)."
+    exit 0
+fi
+
 configure_draw "$BUILD_DIR" Release OFF
 ninja -C "$BUILD_DIR" -j "$JOBS" DRAW
 ok "Binario: $BUILD_DIR/DRAW.exe"
@@ -181,8 +219,6 @@ for plugin in platforms/qwindows.dll styles/qmodernwindowsstyle.dll \
     fi
 done
 # Fechamento de DLLs: tudo que os binarios importam e existe no Qt ou no MinGW.
-SEARCH_DIRS=("$QT_PREFIX/bin" "/usr/$TRIPLE/bin" "/usr/$TRIPLE/lib")
-for gcc_dir in /usr/lib/gcc/$TRIPLE/*/; do SEARCH_DIRS+=("$gcc_dir"); done
 for _round in 1 2 3 4 5 6 7 8; do
     changed=0
     while IFS= read -r -d '' binary; do
@@ -218,20 +254,7 @@ else
 fi
 
 if [ "$RUN_TESTS" -eq 1 ]; then
-    step "[6b] Testes (Debug, asserts ativos) no Wine..."
-    require wine "Instale o wine para rodar os testes."
-    configure_draw "$TEST_BUILD_DIR" Debug ON -DCMAKE_CROSSCOMPILING_EMULATOR=wine
-    ninja -C "$TEST_BUILD_DIR" -j "$JOBS"
-    export WINEDEBUG=-all WINEPATH="$QT_PREFIX/bin;$(printf '%s;' "${SEARCH_DIRS[@]}")"
-    # O Wine descarta as variaveis QT_* do Linux; com o prefixo WINE elas passam. Sem isto a suite abria
-    # janelas de verdade, e o foco ou outra janela por cima derrubava testes ao acaso.
-    export WINEQT_PLUGIN_PATH="$QT_PREFIX/plugins"
-    WINEQT_QPA_PLATFORM=offscreen \
-        ctest --test-dir "$TEST_BUILD_DIR" --output-on-failure --timeout 300 || fail "Testes falharam no Wine."
-    # Sem janela nao ha OpenGL no Windows e estes se pulam: rodam de novo com janela.
-    WINEQT_QPA_PLATFORM=windows \
-        ctest --test-dir "$TEST_BUILD_DIR" -R '^Gpu(Surface|ResidentUi)$' --output-on-failure --timeout 300 || \
-        fail "Testes da placa de video falharam no Wine."
+    run_wine_tests
 fi
 
 # ------------------------------------------------------------------------------

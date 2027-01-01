@@ -354,6 +354,9 @@ void CanvasRenderHandler::DrawOverlays(CanvasWidget& w, QPainter& painter) {
     CanvasBrushDragHandler::DrawReadout(painter, w);   // F36c: tamanho e densidade ao vivo
     CanvasSheetGuideHandler::DrawReadout(painter, w);  // F41h: posição da guia arrastada
 
+    if (w.reference_marks_) {
+        w.reference_marks_(painter, canvas_to_screen);   // F69
+    }
     // 7. Previews de tracos e cursores dos participantes do Draw Coop - em coordenadas de tela
     w.coop_strokes_.Draw(painter, canvas_to_screen, w.canvas_.get());
     w.coop_cursors_.Draw(painter, canvas_to_screen, w.canvas_.get());

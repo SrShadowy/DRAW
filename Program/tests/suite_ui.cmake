@@ -66,6 +66,10 @@ draw_suite_member(test_suite_ui DialogsUi IOFormats test_io_formats.cpp)
 draw_suite_member(test_suite_ui DialogsUi CompositorLayers test_compositor_layers.cpp)
 # F29 — janela de referencia (fora do documento).
 draw_suite_member(test_suite_ui DialogsUi ReferenceImage test_reference_image.cpp)
+# F69 — quadros em abas (e o board.json antigo), desfazer, puxadores, arrumar e a janela presa no canto.
+draw_suite_member(test_suite_ui DialogsUi ReferenceBoardsUi test_reference_boards_ui.cpp)
+# F69 — espelhar, P&B, recortar, notas e riscos no quadro; as soltas em volta do desenho, ligadas, fixadas e com caneta.
+draw_suite_member(test_suite_ui DialogsUi ReferenceDeskUi test_reference_desk_ui.cpp)
 draw_suite_member(test_suite_ui DialogsUi ReferenceEyedropperUi test_reference_eyedropper_ui.cpp)
 draw_suite_member(test_suite_ui DialogsUi EyedropperLoupeUi test_eyedropper_loupe_ui.cpp)
 # F42a/F42b — exportar sem o papel e camada por camada (arquivos, nomes, memória e diálogo).

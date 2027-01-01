@@ -68,6 +68,7 @@ target_sources(draw_ui PRIVATE
     interface/stroke_aids.cpp
     interface/theme_switch.cpp
     interface/tool_grid.cpp
+    interface/color_chip.cpp
     interface/favorite_tools.cpp
     interface/tool_options.cpp
     interface/brush_adjust.cpp
@@ -381,11 +382,43 @@ target_sources(draw_ui PRIVATE
     dialogs/reference_board.cpp
     dialogs/reference_board_store.hpp
     dialogs/reference_board_store.cpp
+    dialogs/reference_shelf.hpp
+    dialogs/reference_shelf.cpp
+    dialogs/reference_undo.hpp
+    dialogs/reference_arrange.hpp
+    dialogs/reference_arrange.cpp
+    dialogs/reference_grips.hpp
+    dialogs/reference_grips.cpp
+    dialogs/reference_dock.hpp
+    dialogs/reference_dock.cpp
+    dialogs/reference_item.hpp
+    dialogs/reference_item.cpp
+    dialogs/reference_item_io.cpp
+    dialogs/reference_item_bar.hpp
+    dialogs/reference_item_bar.cpp
+    dialogs/reference_note_editor.hpp
+    dialogs/reference_window_edit.cpp
     dialogs/reference_window.h
     dialogs/reference_window.cpp
+    dialogs/reference_window_boards.cpp
+    dialogs/reference_window_chrome.cpp
     dialogs/reference_library_dialog.cpp
     dialogs/reference_window_view.cpp
     dialogs/reference_window_input.cpp
+    dialogs/reference_window_paint.cpp
+    dialogs/reference_window_desk.cpp
+    references/desk_pointer.hpp
+    references/desk_pointer.cpp
+    references/reference_card.hpp
+    references/reference_card.cpp
+    references/reference_link_handle.hpp
+    references/reference_desk.hpp
+    references/reference_desk.cpp
+    references/reference_desk_input.cpp
+    references/reference_desk_actions.cpp
+    references/reference_desk_marks.cpp
+    references/reference_detail.hpp
+    references/reference_detail.cpp
     dialogs/reference_window_io.hpp
 )
 

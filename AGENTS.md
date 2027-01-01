@@ -61,7 +61,9 @@ Conflito: funcional define *o quê*, arquitetura define *como*, roadmap define *
   - **Esperar pela condição** (`WaitUntil`), não por tempo fixo.
   - Alguns testes gravam em `/tmp/DRAW`, que o despachante dos grupos cria.
 - **Windows/Wine**: `Program/scripts/build_windows_cross.sh --tests` compila para Windows no Linux e
-  roda a suíte no Wine (cada teste com teto de 300 s; ~5 min ao todo). O Wine ignora `QT_*` do Linux: use `WINEQT_QPA_PLATFORM=offscreen`
+  roda a suíte no Wine (cada teste com teto de 300 s; ~6 min, fora a compilação). `--only-tests` roda só a suíte, sem
+  refazer o pacote em `dist/`. São 3 testes ao mesmo tempo (`DRAW_TEST_JOBS`), nunca dois do mesmo executável, com um
+  Wine parado aberto: sem ele cada teste espera ~5 s os serviços do Wine fecharem. O Wine ignora `QT_*` do Linux: use `WINEQT_QPA_PLATFORM=offscreen`
   (`GpuSurface` e `GpuResidentUi` só valem com `windows`). Rodar depois de mexer em
   caminhos de arquivo, threads, fontes/ícones ou estilo: é onde essas diferenças aparecem. No
   Windows `HOME`/`XDG` não isolam a pasta de dados: o despachante dos grupos apaga
@@ -73,7 +75,7 @@ Conflito: funcional define *o quê*, arquitetura define *como*, roadmap define *
   `brush/`, `render/`, `io/`, `filters/`, `net/`, `tools/`, `ui/`). Flags, dependências e Windows
   ficam em `cmake/` na raiz; a versão, só no `project()` da raiz. Teste com Qt Widgets liga `draw_ui`
   em vez de listar fontes de `src/ui`. `src/core` é dividida por assunto (`base/` tipos e log, `tiles/`, `canvas/`, `layers/`, `effects/` mesclagem, contorno e tinta molhada, `selection/`, `linework/`, `history/` histórico e transação). `src/ui` é dividida por assunto (`canvas/`, `brush/`, `layers/`,
-  `tool_panels/`, `color/`, `coop/`, `dialogs/`, `preferences/`, `shortcuts/`, `workspace/`, `document/`,
+  `tool_panels/`, `color/`, `coop/`, `dialogs/`, `references/`, `preferences/`, `shortcuts/`, `workspace/`, `document/`,
   `qt_bridge/`, `common/`, `main_window/`, `theme/`); os formulários `.ui` ficam em `src/ui/forms/`.
 - **Fonte de verdade**: `Program/`. O `src/` da raiz foi removido (commit `4989dc2`) — não ressuscitar.
 

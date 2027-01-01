@@ -4,6 +4,7 @@
 // peça; bordas abrem com o ponteiro perto e nunca com o botão apertado; Tab recolhe e devolve; o
 // arquivo .interface vai e volta igual e um arquivo ruim não derruba nada.
 #include "../src/ui/canvas/canvas_widget.hpp"
+#include "../src/ui/color/color_wheel_widget.hpp"
 #include "../src/ui/common/app_appearance.hpp"
 #include "../src/ui/document/history_panel_widget.hpp"
 #include "../src/ui/interface/interface_file.hpp"
@@ -17,6 +18,8 @@
 #include "../src/ui/theme/theme_storage.hpp"
 #include "canvas_pixel_hash.hpp"
 #include "event_wait.hpp"
+#include <QFrame>
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
@@ -420,6 +423,56 @@ DockPicture PictureOf(StartMain& window) {
     return picture;
 }
 
+void TestColorChip(StartMain& window, LiveShell& shell) {
+    std::cout << "[cor] a bolinha no pé das ferramentas" << std::endl;
+    window.resize(1600, 1000);
+    shell.SetSpec(*FindFactory("estudio"));
+    QApplication::processEvents();
+    auto* chip = window.findChild<QAbstractButton*>("zoneColorChip");
+    Check(chip && chip->isVisible(), "aparece na coluna das ferramentas");
+    if (!chip) {
+        return;
+    }
+    const auto middle = [chip]() { return QColor(chip->grab().toImage().pixelColor(chip->rect().center())); };
+    emit window.GetColorWheelWidget()->colorChanged(Color32(20, 140, 90, 255));
+    QApplication::processEvents();
+    Check(middle() == QColor(20, 140, 90), "mostra a cor em uso");
+
+    ColorWheelWidget& wheel = *window.GetColorWheelWidget();
+    wheel.SetPaletteColors(Color32(200, 30, 30, 255), Color32(30, 30, 200, 255), false);
+    chip->click();
+    auto* popup = window.findChild<QFrame*>("colorChipPopup");
+    auto* mine = popup ? popup->findChild<ColorWheelWidget*>() : nullptr;
+    Check(mine && popup->isVisible() && mine->CurrentColor() == wheel.CurrentColor(), "o clique abre a roda com a mesma cor");
+    if (!mine) {
+        return;
+    }
+    mine->StepColor(90, 0, 0);
+    Check(wheel.CurrentColor() == mine->CurrentColor() && wheel.CurrentColor() != Color32(200, 30, 30, 255), "escolher ali troca a cor do programa");
+    const Color32 first = wheel.PrimaryColor();
+    mine->SwapColors();
+    Check(wheel.IsSecondaryActive() && wheel.PrimaryColor() == first && wheel.CurrentColor() == Color32(30, 30, 200, 255),
+          "trocar com a segunda cor não perde a primeira");
+    mine->ToggleTransparent();
+    Check(wheel.IsTransparentActive(), "transparente também");
+    mine->ToggleTransparent();
+    Check(!wheel.IsTransparentActive() && wheel.CurrentColor() == Color32(30, 30, 200, 255), "e volta");
+    Shot(window, "cor");
+    const QString folder = qEnvironmentVariable("DRAW_TEST_SHOTS");
+    if (!folder.isEmpty()) {
+        popup->grab().save(QDir(folder).filePath("zonas_cor_roda.png"));
+    }
+    popup->close();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    Check(!window.findChild<QFrame*>("colorChipPopup"), "fechada, a roda sai da memória");
+    wheel.SwapColors();
+
+    window.resize(1024, 560);
+    QApplication::processEvents();
+    Check(!chip->isVisible(), "sem altura, some em vez de empurrar as ferramentas");
+    window.resize(1600, 1000);
+}
+
 void TestDockLayoutSurvives() {
     std::cout << "[7] Abrir por zonas, mexer em tudo e fechar não toca no arranjo de painéis gravado" << std::endl;
     DockPicture before;
@@ -501,6 +554,7 @@ int main(int argc, char** argv) {
             TestViewSwitches(window, *shell);
             TestNarrowToolsGrow(window, *shell);
             TestHiddenColumnHeight(window, *shell);
+            TestColorChip(window, *shell);
         }
         Check(ThemeNow() == theme && window.styleSheet() == style, "o tema não mudou");
     }

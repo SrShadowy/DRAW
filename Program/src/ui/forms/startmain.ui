@@ -211,6 +211,7 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
     <addaction name="menuGirarVista"/>
     <addaction name="separator"/>
     <addaction name="ActionViewGrayscale"/>
+    <addaction name="actionVerTons"/>
     <addaction name="menuMascara"/>
     <addaction name="menuReguasGuias"/>
     <addaction name="separator"/>
@@ -638,6 +639,17 @@ Reencaixe pela janela dele ou pelo menu Visualização.</string>
    </property>
    <property name="statusTip">
     <string>Conferir valores em escala de cinza sem alterar a pintura (Ctrl+Shift+K)</string>
+   </property>
+  </action>
+  <action name="actionVerTons">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Ver em &amp;Quatro Tons</string>
+   </property>
+   <property name="statusTip">
+    <string>Conferir luz e sombra do desenho e das referências em quatro tons de cinza, sem alterar a pintura</string>
    </property>
   </action>
   <action name="actionVerMascaraVermelho">

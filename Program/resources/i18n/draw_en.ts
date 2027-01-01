@@ -5441,12 +5441,56 @@ Undo/Redo history: %3 / %4 MB</translation>
         <translation>The name is empty or already used, or the profile limit was reached.</translation>
     </message>
     <message>
+        <source>Abrir imagens...</source>
+        <translation>Open images...</translation>
+    </message>
+    <message>
+        <source>Prender num canto do desenho</source>
+        <translation>Snap to a corner of the drawing</translation>
+    </message>
+    <message>
+        <source>Apagar este risco</source>
+        <translation>Delete this scribble</translation>
+    </message>
+    <message>
+        <source>Apagar todos os riscos</source>
+        <translation>Delete all scribbles</translation>
+    </message>
+    <message>
         <source>Desfazer</source>
         <translation>Undo</translation>
     </message>
     <message>
         <source>Refazer</source>
         <translation>Redo</translation>
+    </message>
+    <message>
+        <source>Ver tudo</source>
+        <translation>Show everything</translation>
+    </message>
+    <message>
+        <source>Tamanho real (100%)</source>
+        <translation>Actual size (100%)</translation>
+    </message>
+    <message>
+        <source>Girar a imagem para a esquerda</source>
+        <translation>Rotate the image left</translation>
+    </message>
+    <message>
+        <source>Girar o quadro para a esquerda</source>
+        <translation>Rotate the board left</translation>
+    </message>
+    <message>
+        <source>Girar a imagem para a direita</source>
+        <translation>Rotate the image right</translation>
+    </message>
+    <message>
+        <source>Girar o quadro para a direita</source>
+        <translation>Rotate the board right</translation>
+    </message>
+    <message>
+        <source>Tirar a imagem</source>
+        <translation>Remove the image</translation>
     </message>
     <message>
         <source>Sala: só os seus passos · %1 feito(s), %2 desfeito(s)</source>
@@ -6137,6 +6181,10 @@ Undo/Redo history: %3 / %4 MB</translation>
     <message>
         <source>vista em preto e branco</source>
         <translation>black and white view</translation>
+    </message>
+    <message>
+        <source>vista em poucos tons</source>
+        <translation>few-tones view</translation>
     </message>
     <message>
         <source>papel transparente</source>
@@ -6971,22 +7019,8 @@ and %1 more</translation>
         <translation>The reference has no image or thumbnail to open.</translation>
     </message>
     <message>
-        <source>Biblioteca...</source>
-        <translation>Library...</translation>
-    </message>
-    <message>
-        <source>Abrir a biblioteca de imagens de referência</source>
-        <translation>Open the reference image library</translation>
-    </message>
-    <message>
         <source>Imagens de referência</source>
         <translation>Reference images</translation>
-    </message>
-    <message>
-        <source>Arraste imagens (PNG/JPG/KRA) para cá ou use Abrir/Colar.
-Roda: zoom no cursor · Ctrl+roda: tamanho · Ctrl+Shift+roda: girar · Conta-gotas (ou Alt): pegar cor</source>
-        <translation>Drag images (PNG/JPG/KRA) here or use Open/Paste.
-Wheel: zoom at cursor · Ctrl+wheel: size · Ctrl+Shift+wheel: rotate · Eyedropper (or Alt): pick color</translation>
     </message>
     <message>
         <source>Pixels:</source>
@@ -9023,6 +9057,174 @@ The lines are those of the layers marked as Reference; with none marked, the str
         <source>A camada, ou uma pasta em volta dela, está travada. Destrave para usar o filtro.</source>
         <translation>The layer, or a folder around it, is locked. Unlock it to use the filter.</translation>
     </message>
+    <message>
+        <source>Quadro %1</source>
+        <translation>Board %1</translation>
+    </message>
+    <message>
+        <source>Novo quadro de referências</source>
+        <translation>New reference board</translation>
+    </message>
+    <message>
+        <source>Renomear quadro...</source>
+        <translation>Rename board...</translation>
+    </message>
+    <message>
+        <source>Apagar quadro...</source>
+        <translation>Delete board...</translation>
+    </message>
+    <message>
+        <source>Renomear quadro</source>
+        <translation>Rename board</translation>
+    </message>
+    <message>
+        <source>Nome do quadro:</source>
+        <translation>Board name:</translation>
+    </message>
+    <message>
+        <source>Apagar quadro</source>
+        <translation>Delete board</translation>
+    </message>
+    <message>
+        <source>Apagar o quadro &quot;%1&quot; e as imagens dele? Os arquivos originais no computador não mudam, mas o quadro não volta.</source>
+        <translation>Delete the board &quot;%1&quot; and its images? The original files on your computer stay as they are, but the board cannot be brought back.</translation>
+    </message>
+    <message>
+        <source>Arraste imagens para cá ou cole com Ctrl+V.
+
+Roda do mouse: aproximar. Dois cliques numa imagem: ver de perto. Alt+clique: pegar a cor.</source>
+        <translation>Drag images here or paste with Ctrl+V.
+
+Mouse wheel: zoom. Double-click an image: see it up close. Alt+click: pick the color.</translation>
+    </message>
+    <message>
+        <source>Ligar a uma parte do desenho</source>
+        <translation>Link to a part of the drawing</translation>
+    </message>
+    <message>
+        <source>Fixar na tela: não acompanha o zoom do desenho</source>
+        <translation>Pin to the screen: does not follow the drawing zoom</translation>
+    </message>
+    <message>
+        <source>Tirar do quadro e pôr solta ao lado do desenho</source>
+        <translation>Take off the board and place it loose beside the drawing</translation>
+    </message>
+    <message>
+        <source>Guardar no quadro de referências</source>
+        <translation>Keep in the reference board</translation>
+    </message>
+    <message>
+        <source>Ver os detalhes de perto</source>
+        <translation>See the details up close</translation>
+    </message>
+    <message>
+        <source>Espelhar</source>
+        <translation>Flip</translation>
+    </message>
+    <message>
+        <source>Ver em preto e branco</source>
+        <translation>View in black and white</translation>
+    </message>
+    <message>
+        <source>Recortar: arraste sobre a parte que interessa</source>
+        <translation>Crop: drag over the part that matters</translation>
+    </message>
+    <message>
+        <source>Voltar a ver a imagem inteira</source>
+        <translation>Show the whole image again</translation>
+    </message>
+    <message>
+        <source>Grade na referência e na parte ligada do desenho</source>
+        <translation>Grid on the reference and on the linked part of the drawing</translation>
+    </message>
+    <message>
+        <source>Linhas: risque na referência e elas saem iguais no desenho</source>
+        <translation>Lines: draw on the reference and they show up the same on the drawing</translation>
+    </message>
+    <message>
+        <source>Mostrar transparente em cima do desenho</source>
+        <translation>Show see-through over the drawing</translation>
+    </message>
+    <message>
+        <source>Escrever na nota</source>
+        <translation>Write on the note</translation>
+    </message>
+    <message>
+        <source>Trazer para a frente</source>
+        <translation>Bring to front</translation>
+    </message>
+    <message>
+        <source>Tirar (Delete)</source>
+        <translation>Remove (Delete)</translation>
+    </message>
+    <message>
+        <source>Ligar</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <source>Fixar</source>
+        <translation>Pin</translation>
+    </message>
+    <message>
+        <source>Usar a cor %1</source>
+        <translation>Use the color %1</translation>
+    </message>
+    <message>
+        <source>Escreva aqui</source>
+        <translation>Write here</translation>
+    </message>
+    <message>
+        <source>Ir até ela</source>
+        <translation>Go to it</translation>
+    </message>
+    <message>
+        <source>Ver o desenho e as referências</source>
+        <translation>Show the drawing and the references</translation>
+    </message>
+    <message>
+        <source>Dar um nome...</source>
+        <translation>Name it...</translation>
+    </message>
+    <message>
+        <source>Apagar as linhas</source>
+        <translation>Delete the lines</translation>
+    </message>
+    <message>
+        <source>Esconder as soltas</source>
+        <translation>Hide the loose ones</translation>
+    </message>
+    <message>
+        <source>Detalhe</source>
+        <translation>Detail</translation>
+    </message>
+    <message>
+        <source>Aproximação do detalhe</source>
+        <translation>Detail zoom</translation>
+    </message>
+    <message>
+        <source>Fechar o detalhe</source>
+        <translation>Close the detail</translation>
+    </message>
+    <message>
+        <source>Seu desenho</source>
+        <translation>Your drawing</translation>
+    </message>
+    <message>
+        <source>Passe a caneta numa referência. Se ela estiver ligada ao desenho, o mesmo ponto dele aparece ao lado.</source>
+        <translation>Move the pen over a reference. If it is linked to the drawing, the same point of the drawing shows up beside it.</translation>
+    </message>
+    <message>
+        <source>Nome da referência</source>
+        <translation>Reference name</translation>
+    </message>
+    <message>
+        <source>Arraste para a parte certa do desenho. Dois cliques: dar um nome</source>
+        <translation>Drag to the right part of the drawing. Double-click: name it</translation>
+    </message>
+    <message>
+        <source>Cor em uso. Clique para trocar</source>
+        <translation>Current color. Click to change it</translation>
+    </message>
 </context>
 <context>
     <name>FloatingCanvasHost</name>
@@ -9988,6 +10190,14 @@ Dock it back from its window or from the View menu.</translation>
         <translation>Check values in grayscale without changing the painting (Ctrl+Shift+K)</translation>
     </message>
     <message>
+        <source>Ver em &amp;Quatro Tons</source>
+        <translation>View in Four &amp;Tones</translation>
+    </message>
+    <message>
+        <source>Conferir luz e sombra do desenho e das referências em quatro tons de cinza, sem alterar a pintura</source>
+        <translation>Check light and shadow of the drawing and references in four gray tones, without changing the painting</translation>
+    </message>
+    <message>
         <source>Mostrar ou ocultar em vermelho o que a máscara esconde, enquanto o pincel pinta nela</source>
         <translation>Show or hide in red what the mask conceals while the brush paints on it</translation>
     </message>
@@ -10121,96 +10331,68 @@ Dock it back from its window or from the View menu.</translation>
         <translation>References - DRAW</translation>
     </message>
     <message>
-        <source>Abrir</source>
-        <translation>Open</translation>
+        <source>Ver o desenho e as referências em quatro tons, para comparar luz e sombra</source>
+        <translation>View the drawing and references in four tones, to compare light and shadow</translation>
     </message>
     <message>
-        <source>Abrir uma ou várias imagens de referência</source>
-        <translation>Open one or more reference images</translation>
+        <source>Ver o desenho e as referências soltas</source>
+        <translation>View the drawing and the loose references</translation>
     </message>
     <message>
-        <source>Colar</source>
-        <translation>Paste</translation>
+        <source>Mostrar as referências soltas em volta do desenho</source>
+        <translation>Show the loose references around the drawing</translation>
     </message>
     <message>
-        <source>Colar uma imagem ou arquivos da área de transferência</source>
-        <translation>Paste an image or files from the clipboard</translation>
+        <source>Prender no canto do desenho ou abrir numa janela separada</source>
+        <translation>Snap to a corner of the drawing or open in a separate window</translation>
     </message>
     <message>
-        <source>Ajustar</source>
-        <translation>Fit</translation>
+        <source>Deixar sempre aberta. Solto, ela recolhe quando a caneta sai</source>
+        <translation>Keep it open. When off, it folds away when the pen leaves</translation>
+    </message>
+    <message>
+        <source>Fechar as referências</source>
+        <translation>Close the references</translation>
+    </message>
+    <message>
+        <source>Abrir imagens do computador ou colar</source>
+        <translation>Open images from your computer or paste</translation>
+    </message>
+    <message>
+        <source>Adicionar</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>Abrir a biblioteca de imagens de referência</source>
+        <translation>Open the reference image library</translation>
+    </message>
+    <message>
+        <source>Desfazer a última mudança no quadro (Ctrl+Z com o quadro em uso)</source>
+        <translation>Undo the last change to the board (Ctrl+Z while using the board)</translation>
+    </message>
+    <message>
+        <source>Arrumar tudo em fileiras</source>
+        <translation>Arrange everything in rows</translation>
+    </message>
+    <message>
+        <source>Pegar cor: clique na imagem (ou segure Alt)</source>
+        <translation>Pick a color: click the image (or hold Alt)</translation>
+    </message>
+    <message>
+        <source>Escrever uma nota no quadro</source>
+        <translation>Write a note on the board</translation>
+    </message>
+    <message>
+        <source>Riscar no quadro com a cor do pincel</source>
+        <translation>Scribble on the board with the brush color</translation>
+    </message>
+    <message>
+        <source>Detalhe: ver de perto o ponto onde a caneta está</source>
+        <translation>Detail: see the point under the pen up close</translation>
     </message>
     <message>
         <source>Ver todas as imagens do quadro</source>
         <translation>Show all images on the board</translation>
-    </message>
-    <message>
-        <source>100%</source>
-        <translation>100%</translation>
-    </message>
-    <message>
-        <source>Voltar ao tamanho real (zoom 100%)</source>
-        <translation>Back to actual size (100% zoom)</translation>
-    </message>
-    <message>
-        <source>-</source>
-        <translation>-</translation>
-    </message>
-    <message>
-        <source>Diminuir zoom</source>
-        <translation>Zoom out</translation>
-    </message>
-    <message>
-        <source>+</source>
-        <translation>+</translation>
-    </message>
-    <message>
-        <source>Aumentar zoom</source>
-        <translation>Zoom in</translation>
-    </message>
-    <message>
-        <source>Girar -</source>
-        <translation>Rotate -</translation>
-    </message>
-    <message>
-        <source>Girar 15 graus no sentido anti-horário (a imagem selecionada, ou o quadro)</source>
-        <translation>Rotate 15 degrees counterclockwise (the selected image, or the board)</translation>
-    </message>
-    <message>
-        <source>Girar +</source>
-        <translation>Rotate +</translation>
-    </message>
-    <message>
-        <source>Girar 15 graus no sentido horário (a imagem selecionada, ou o quadro)</source>
-        <translation>Rotate 15 degrees clockwise (the selected image, or the board)</translation>
-    </message>
-    <message>
-        <source>Pegar cor</source>
-        <translation>Pick color</translation>
-    </message>
-    <message>
-        <source>O mesmo conta-gotas do canvas: clique ou arraste numa imagem para escolher a cor (ou segure a tecla do conta-gotas, Alt de fábrica)</source>
-        <translation>The same eyedropper as the canvas: click or drag on an image to pick the color (or hold the eyedropper key, Alt by default)</translation>
-    </message>
-    <message>
-        <source>Remover</source>
-        <translation>Remove</translation>
-    </message>
-    <message>
-        <source>Remover a imagem selecionada do quadro</source>
-        <translation>Remove the selected image from the board</translation>
-    </message>
-    <message>
-        <source>Fechar</source>
-        <translation>Close</translation>
-    </message>
-    <message>
-        <source>Ocultar a janela de referências</source>
-        <translation>Hide the reference window</translation>
-    </message>
-    <message>
-        <source>Arraste o fundo para navegar · Roda: zoom no cursor · Arraste uma imagem para mover · Ctrl+roda: tamanho · Ctrl+Shift+roda: girar · Alt+clique: pegar cor</source>
-        <translation>Drag the background to pan · Wheel: zoom at cursor · Drag an image to move it · Ctrl+wheel: size · Ctrl+Shift+wheel: rotate · Alt+click: pick color</translation>
     </message>
 </context>
 </TS>
