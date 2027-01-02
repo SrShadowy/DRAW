@@ -60,6 +60,7 @@ private:
     void OnIconChanged();
     void SyncIconCombo();
     void PickIconImage();
+    void DrawIconImage();
     // F34f: valida o atalho do pincel (único e não reservado) e grava no preset.
     [[nodiscard]] bool ApplyToolbarShortcut();
     void PickInkColor();

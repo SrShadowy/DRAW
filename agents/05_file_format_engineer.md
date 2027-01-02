@@ -26,8 +26,8 @@
 - No `.draw`, o alfa da máscara de camada é **quanto esconde** (0 = nada, 255 = tudo; sem ladrilho
   = tudo à mostra). Máscara desativada vai num apêndice opcional no fim do arquivo; um build antigo
   o ignora e a mostra ativa.
-- Ao salvar em `.sai2`, o Linework é achatado, máscaras de camada não vão junto e modos de
-  mesclagem diferentes de Normal podem divergir. O programa avisa; para não perder nada, use `.draw`.
+- Ao salvar em `.sai2`, o Linework é achatado, a máscara (da camada e da pasta) sai aplicada nos pixels, sem
+  poder ser editada depois, e modos de mesclagem diferentes de Normal podem divergir. O programa avisa; para não perder nada, use `.draw`.
 - Ao salvar em `.psd` vão camadas, pastas (abertas ou fechadas), modos de mesclagem, opacidade,
   recorte, visibilidade, trava de transparência, máscaras, nomes Unicode, DPI e a imagem achatada.
   Não vão: o Linework (só os pixels), o modo Binário (vira Normal), o efeito Cor da Camada e a cor

@@ -225,6 +225,15 @@ void ToolStripWidget::SetShortcutRegistry(const ShortcutRegistry& registry) {
     RefreshShortcutTooltips();
 }
 
+bool ToolStripWidget::SelectFavoriteAt(size_t position) {
+    if (position >= favorite_ids_.size()) {
+        return false;
+    }
+    const QString preset_id = favorite_ids_[position];   // a lista pode mudar durante o sinal
+    emit favoriteSelected(preset_id);
+    return true;
+}
+
 void ToolStripWidget::RefreshShortcutTooltips() {
     for (const StripButtonInfo& info : buttons_) {
         if (info.entry.is_favorite || !info.button) {

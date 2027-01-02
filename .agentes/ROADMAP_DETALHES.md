@@ -123,7 +123,9 @@ testes) está em [`done.md`](done.md), "F25".
 - Linework (máscara desde 2026-12-30, ver `done.md`): não há "Aplicar", porque os pixels saem dos
   traços. Na sala, mover ou transformar leva a máscara, mas o Ctrl+Z de lá só devolve a máscara: a
   edição de traços ainda não se desfaz na sala (F14).
-- `.sai2` continua sem máscara (aviso ao salvar). Um build antigo que abra um `.draw` novo mostra a
+- `.sai2`: a máscara sai aplicada nos pixels (2027-01-01), com aviso. Separada e editável não dá: a
+  `specs/03` só dá o nome dos blocos `mpix`/`mask`, não como são por dentro, e a política de implementação
+  independente encerrou o levantamento do formato. Só muda com documentação pública. Um build antigo que abra um `.draw` novo mostra a
   máscara desativada como ativa.
 - Fita (ribbon) na máscara segue acumulando como preto.
 
@@ -1125,10 +1127,8 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [ ] **F24 (PSD, entregue):** PSB (versão 2) é recusado como versão não suportada; recorte em cima
   de pasta (o "Sylvanas" fica com erro médio 1,8); efeitos de camada e camadas de ajuste não existem
   (desde 2026-12-24 avisa ao abrir, como dos canais ilegíveis e dos modos de mesclagem sem par); o gravador não grava 16 bits, efeitos nem a cor do papel.
-- [ ] **F34 (entregue), extras opcionais:** desenhar o ícone no mini-canvas do editor e a
-  preferência "ao lado / no lugar" da amostra; atalhos de teclado "Favorito 1..N" (o registry da
-  F12 não tem ação por posição). O conflito de atalho entre pincel e programa foi corrigido em
-  2026-12-24, ver `done.md`.
+- [ ] **F34 (entregue), extra opcional:** a preferência "ao lado / no lugar" da amostra do traço. O ícone
+  desenhado à mão e os atalhos "Pincel favorito 1..10" foram entregues em 2027-01-01, ver `done.md`.
 - [ ] **F39 (entregue):** o pico de memória de um gesto grande em várias camadas não foi medido.
 - [ ] **F46 (`.kra`, entregue; leitura de arquivos reais corrigida em 2026-12-24, ver `done.md`):**
   mistura em luz linear não existe no DRAW. A máscara de transparência foi conferida contra o Krita 6

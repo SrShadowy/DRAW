@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>BrushIconDialog</class>
+ <widget class="QDialog" name="BrushIconDialog">
+  <property name="windowTitle">
+   <string>Desenhar Ícone do Pincel</string>
+  </property>
+  <layout class="QVBoxLayout" name="mainLayout" stretch="0,1,0,0,0">
+   <item>
+    <layout class="QHBoxLayout" name="toolsLayout">
+     <item>
+      <widget class="QPushButton" name="btnInk">
+       <property name="text">
+        <string>Cor</string>
+       </property>
+       <property name="toolTip">
+        <string>Cor da caneta</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnEraser">
+       <property name="text">
+        <string>Borracha</string>
+       </property>
+       <property name="toolTip">
+        <string>Apaga o que foi desenhado</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+       <property name="checkable">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnUndo">
+       <property name="text">
+        <string>Desfazer</string>
+       </property>
+       <property name="toolTip">
+        <string>Volta um traço (Ctrl+Z)</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+       <property name="shortcut">
+        <string notr="true">Ctrl+Z</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnClear">
+       <property name="text">
+        <string>Limpar</string>
+       </property>
+       <property name="toolTip">
+        <string>Apaga o desenho inteiro</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="Draw::BrushIconPad" name="pad" native="true"/>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="widthLayout" stretch="0,1">
+     <item>
+      <widget class="QLabel" name="labelWidth">
+       <property name="text">
+        <string>Espessura</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QSlider" name="sliderWidth">
+       <property name="minimum">
+        <number>2</number>
+       </property>
+       <property name="maximum">
+        <number>48</number>
+       </property>
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="previewLayout" stretch="0,0,0,1">
+     <item>
+      <widget class="QLabel" name="labelPreview">
+       <property name="text">
+        <string>No tamanho real:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="labelListSize">
+       <property name="text">
+        <string notr="true"></string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLabel" name="labelBarSize">
+       <property name="text">
+        <string notr="true"></string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="previewSpacer">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+      </spacer>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>Draw::BrushIconPad</class>
+   <extends>QWidget</extends>
+   <header>src/ui/brush/brush_icon_pad.hpp</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

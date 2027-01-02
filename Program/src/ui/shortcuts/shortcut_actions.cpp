@@ -78,6 +78,16 @@ constexpr ShortcutActionInfo kActions[] = {
     {A::BrushDensity80, "paint.brush_density_80", DRAW_UI_TEXT("Draw::UiText", "Densidade do pincel 80%"), C::Painting, {"8", nullptr, nullptr}},
     {A::BrushDensity90, "paint.brush_density_90", DRAW_UI_TEXT("Draw::UiText", "Densidade do pincel 90%"), C::Painting, {"9", nullptr, nullptr}},
     {A::BrushDensity100, "paint.brush_density_100", DRAW_UI_TEXT("Draw::UiText", "Densidade do pincel 100%"), C::Painting, {"0", nullptr, nullptr}},
+    {A::Favorite1, "paint.favorite_1", DRAW_UI_TEXT("Draw::UiText", "Pincel favorito 1"), C::Painting, {}},
+    {A::Favorite2, "paint.favorite_2", DRAW_UI_TEXT("Draw::UiText", "Pincel favorito 2"), C::Painting, {}},
+    {A::Favorite3, "paint.favorite_3", DRAW_UI_TEXT("Draw::UiText", "Pincel favorito 3"), C::Painting, {}},
+    {A::Favorite4, "paint.favorite_4", DRAW_UI_TEXT("Draw::UiText", "Pincel favorito 4"), C::Painting, {}},
+    {A::Favorite5, "paint.favorite_5", DRAW_UI_TEXT("Draw::UiText", "Pincel favorito 5"), C::Painting, {}},
+    {A::Favorite6, "paint.favorite_6", DRAW_UI_TEXT("Draw::UiText", "Pincel favorito 6"), C::Painting, {}},
+    {A::Favorite7, "paint.favorite_7", DRAW_UI_TEXT("Draw::UiText", "Pincel favorito 7"), C::Painting, {}},
+    {A::Favorite8, "paint.favorite_8", DRAW_UI_TEXT("Draw::UiText", "Pincel favorito 8"), C::Painting, {}},
+    {A::Favorite9, "paint.favorite_9", DRAW_UI_TEXT("Draw::UiText", "Pincel favorito 9"), C::Painting, {}},
+    {A::Favorite10, "paint.favorite_10", DRAW_UI_TEXT("Draw::UiText", "Pincel favorito 10"), C::Painting, {}},
 
     {A::FileNew, "file.new", DRAW_UI_TEXT("Draw::UiText", "Novo Canvas"), C::File, {"Ctrl+N", nullptr, nullptr}},
     {A::FileOpen, "file.open", DRAW_UI_TEXT("Draw::UiText", "Abrir"), C::File, {"Ctrl+O", nullptr, nullptr}},
@@ -278,6 +288,21 @@ std::optional<double> DensityOfShortcutAction(ShortcutAction action) noexcept {
         return std::nullopt;
     }
     return (value - first + 1) * kDensityPerAction;
+}
+
+std::optional<size_t> FavoriteOfShortcutAction(ShortcutAction action) noexcept {
+    if (action < A::Favorite1 || action > A::Favorite10) {
+        return std::nullopt;
+    }
+    return static_cast<size_t>(action) - static_cast<size_t>(A::Favorite1);
+}
+
+std::optional<ShortcutAction> ShortcutActionOfFavorite(size_t position) noexcept {
+    const size_t value = static_cast<size_t>(A::Favorite1) + position;
+    if (value > static_cast<size_t>(A::Favorite10)) {
+        return std::nullopt;
+    }
+    return static_cast<ShortcutAction>(value);
 }
 
 std::optional<ToolId> ToolOfShortcutAction(ShortcutAction action) noexcept {

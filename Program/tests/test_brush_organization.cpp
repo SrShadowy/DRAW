@@ -8,7 +8,9 @@
 #include "../src/io/brush_palette_layout.hpp"
 #include "../src/ui/brush/brush_cell_widget.hpp"
 #include "../src/ui/brush/brush_editor_dialog.hpp"
+#include "../src/ui/brush/brush_icon_dialog.hpp"
 #include "../src/ui/brush/brush_icon_factory.hpp"
+#include "../src/ui/brush/brush_icon_pad.hpp"
 #include "../src/ui/brush/brush_icon_options.hpp"
 #include "../src/ui/brush/brush_palette_filter.hpp"
 #include "../src/ui/brush/brush_palette_widget.hpp"
@@ -40,6 +42,7 @@
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPushButton>
 #include <QScrollBar>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -375,7 +378,7 @@ void TestPresetIconChoice() {
     reloaded.icon_key = "eraser";
     assert(BrushIconFactory::GetPresetIcon(reloaded).pixmap(14, 14).toImage() == eraser);
 
-    // O editor abre já em "Imagem importada" e salvar mantém os bytes.
+    // O editor abre já em "Imagem própria" e salvar mantém os bytes.
     TestableEditor image_dlg(custom);
     auto* image_combo = image_dlg.findChild<QComboBox*>(QStringLiteral("comboIcon"));
     assert(image_combo);
@@ -387,6 +390,73 @@ void TestPresetIconChoice() {
     // Acima do teto o arquivo é recusado, em vez de guardar a imagem truncada em silêncio.
     custom.icon_image.assign(kBrushPresetMaxIconBytes + 1, 0);
     assert(!BrushFileBytes(custom, custom_file));
+}
+
+// F34: desenhar o ícone no editor. O desenho vira um PNG no lugar da imagem importada.
+void TestDrawnIcon() {
+    std::cout << "[11b] F34: ícone desenhado à mão\n";
+    const auto send = [](QWidget& pad, QEvent::Type type, QPointF at) {
+        const Qt::MouseButtons held = type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton;
+        QMouseEvent event(type, at, pad.mapToGlobal(at), Qt::LeftButton, held, Qt::NoModifier);
+        QApplication::sendEvent(&pad, &event);
+    };
+    const auto line = [&send](QWidget& pad, QPointF from, QPointF to) {
+        send(pad, QEvent::MouseButtonPress, from);
+        send(pad, QEvent::MouseMove, to);
+        send(pad, QEvent::MouseButtonRelease, to);
+    };
+
+    BrushIconDialog drawing({});
+    drawing.show();
+    QApplication::processEvents();
+    auto* pad = drawing.findChild<BrushIconPad*>(QStringLiteral("pad"));
+    auto* ok = drawing.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
+    auto* undo = drawing.findChild<QPushButton*>(QStringLiteral("btnUndo"));
+    auto* eraser = drawing.findChild<QPushButton*>(QStringLiteral("btnEraser"));
+    assert(pad && ok && undo && eraser);
+    assert(pad->IsBlank() && !ok->isEnabled() && !undo->isEnabled());   // folha vazia não vira ícone
+    const QPointF middle(pad->width() / 2, pad->height() / 2);
+    line(*pad, middle, middle);   // um toque já marca
+    assert(!pad->IsBlank() && ok->isEnabled());
+    line(*pad, middle - QPointF(80, 0), middle + QPointF(80, 0));
+    const QImage drawn = pad->Image();
+    constexpr int kMid = kBrushIconSidePx / 2;
+    assert(qAlpha(drawn.pixel(kMid + 30, kMid)) == 255 && qAlpha(drawn.pixel(kMid, 10)) == 0);
+    eraser->click();
+    line(*pad, middle - QPointF(0, 20), middle + QPointF(0, 20));
+    assert(qAlpha(pad->Image().pixel(kMid, kMid)) == 0 && qAlpha(pad->Image().pixel(kMid + 30, kMid)) == 255);
+    undo->click();
+    assert(pad->Image() == drawn);
+    const QString shots = qEnvironmentVariable("DRAW_TEST_SHOTS");
+    if (!shots.isEmpty()) {
+        drawing.grab().save(shots + "/brush_icon_dialog.png");
+    }
+    const std::vector<uint8_t> png = drawing.PngBytes();
+    assert(BrushIconFactory::IsPresetImageValid(png) && png.size() <= kBrushPresetMaxIconBytes);
+    BrushIconDialog again(png);   // continua de onde parou
+    assert(again.findChild<BrushIconPad*>()->Image() == drawn);
+
+    // Pela lista "Ícone": desistir mantém a escolha de antes; desenhar troca por "Imagem própria".
+    BrushPreset preset;
+    preset.id = "user_drawn_icon";
+    preset.name = "Pincel Desenhado";
+    preset.icon_key = "eraser";
+    TestableEditor editor(preset);
+    auto* combo = editor.findChild<QComboBox*>(QStringLiteral("comboIcon"));
+    const int draw_entry = combo->findData(QStringLiteral("@draw"));
+    assert(draw_entry >= 0);
+    QTimer::singleShot(0, []() { qobject_cast<BrushIconDialog*>(QApplication::activeModalWidget())->reject(); });
+    combo->setCurrentIndex(draw_entry);
+    assert(combo->currentData().toString() == QStringLiteral("eraser"));
+    QTimer::singleShot(0, [&line]() {
+        auto* dialog = qobject_cast<BrushIconDialog*>(QApplication::activeModalWidget());
+        line(*dialog->findChild<BrushIconPad*>(), QPointF(40, 40), QPointF(200, 200));
+        dialog->accept();
+    });
+    combo->setCurrentIndex(draw_entry);
+    assert(combo->currentData().toString() == QStringLiteral("@image"));
+    editor.accept();
+    assert(editor.GetPreset().icon_key.empty() && BrushIconFactory::IsPresetImageValid(editor.GetPreset().icon_image));
 }
 
 // F34a: o drop é enviado como evento sintético (QDrag::exec() abre um loop modal). O MIME leva o
@@ -1021,6 +1091,7 @@ int main(int argc, char** argv) {
     TestEraserPresetDoesNotReplaceDrawingBrush();
     TestEditorOrganizationFields();
     TestPresetIconChoice();
+    TestDrawnIcon();
     TestCellLabelLines();
     TestDropOnToolStrip();
     TestReorderInSubTool();

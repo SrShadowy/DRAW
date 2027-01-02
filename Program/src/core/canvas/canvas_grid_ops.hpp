@@ -30,6 +30,11 @@ void CropSingleLayerGrid(Layer& layer,
                          int32_t new_w,
                          int32_t new_h);
 
+// Alfa que sobra de um pixel quando a máscara esconde `hidden` dele.
+[[nodiscard]] inline uint8_t MaskedAlpha(uint8_t alpha, uint8_t hidden) noexcept {
+    constexpr uint32_t kFullAlpha = 255;
+    return static_cast<uint8_t>(alpha * (kFullAlpha - hidden) / kFullAlpha);
+}
 // F25: apaga de `color` o que `mask` esconde (alfa do pixel × o que a máscara deixa à mostra).
 void BakeMaskTile(Tile& color, const Tile& mask) noexcept;
 // F25: grava a máscara inteira nos pixels da camada e a remove. Sem máscara, não faz nada.

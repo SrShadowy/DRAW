@@ -505,6 +505,11 @@ regenerar); pincel antigo abre igual; prévia e canvas geram os mesmos pixels.
 
 ### F34 — Organizar pincéis e favoritos (F34a–F34f, 2026-12-14 a 2026-12-20)
 Pedido do usuário em 2026-12-09. Só interface e preferências: não muda pixels nem o coop.
+- **Extras (2027-01-01).** Atalhos "Pincel favorito 1" a "10" em Preferências → Atalhos, sem tecla de fábrica
+  (`ShortcutAction::Favorite1..10`): seguem a posição na barra, não o pincel, e a dica do favorito mostra a tecla.
+  Ícone desenhado à mão: "Desenhar ícone..." na aba Barra de ferramentas abre `BrushIconDialog` (folha de 128 px,
+  cor, borracha, espessura, desfazer e prévia no tamanho real). O PNG vai no mesmo chunk `ICON` da imagem importada;
+  abrir de novo continua o desenho. Testes: `BrushFavorites` [15], `ShortcutsUi` [2b], `BrushOrganization` [11b].
 - **F34a** (2026-12-19): arrastar a célula do preset (`application/x-draw-brush-preset-id`) para
   um botão da faixa muda a sub-ferramenta (`BrushPaletteWidget::MovePresetToCategory`); sobre outra
   célula do mesmo tópico, reordena (`BrushManager::MovePreset`, `palette_order.json`).
@@ -704,6 +709,11 @@ Conferido fora do DRAW: ImageMagick, PIL e Krita leem os arquivos (a camada Bin�
 Normal, com aviso). O que falta (PSB, 16 bits na gravação etc.) está no ROADMAP.
 
 ## F25 — Máscara de camada: primeira versão (2026-12-12) e segunda (2026-12-22)
+
+- **Máscara no `.sai2` (2027-01-01).** Antes o arquivo saía como se a máscara não existisse, e o que ela escondia
+  reaparecia. Agora sai aplicada (a da camada e as das pastas em volta; a desativada não esconde), sem mexer no
+  desenho aberto, e o aviso ao salvar diz isso. O `IOFormats` cobrava o pixel sem a máscara; passou a cobrar o pixel
+  com ela, e ganhou o teste 2b.
 
 O usuário avaliou em 2026-12-13 que ainda precisa de muita edição: a frente segue aberta no
 ROADMAP, com as decisões e os limites.

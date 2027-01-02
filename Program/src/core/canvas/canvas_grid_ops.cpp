@@ -79,8 +79,7 @@ void BakeMaskTile(Tile& color, const Tile& mask) noexcept {
     Color32* pixels = color.Data();
     const Color32* hidden = mask.Data();
     for (size_t i = 0; i < Tile::PIXEL_COUNT; ++i) {
-        const uint32_t shown = kOpaqueAlpha - hidden[i].a;
-        pixels[i].a = static_cast<uint8_t>((static_cast<uint32_t>(pixels[i].a) * shown) / kOpaqueAlpha);
+        pixels[i].a = MaskedAlpha(pixels[i].a, hidden[i].a);
     }
     color.MarkDirty();
 }

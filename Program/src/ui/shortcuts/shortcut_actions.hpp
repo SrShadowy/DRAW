@@ -91,6 +91,17 @@ enum class ShortcutAction : uint16_t {
     BrushDensity80,
     BrushDensity90,
     BrushDensity100,
+    // Favoritos da barra pela posição, sem tecla de fábrica (F34)
+    Favorite1,
+    Favorite2,
+    Favorite3,
+    Favorite4,
+    Favorite5,
+    Favorite6,
+    Favorite7,
+    Favorite8,
+    Favorite9,
+    Favorite10,
     // Arquivo (QAction do menu; os 6 primeiros tambem tem o fallback do KeymapManager)
     FileNew,
     FileOpen,
@@ -204,6 +215,10 @@ struct ColorStep {
 [[nodiscard]] std::optional<ColorStep> ColorStepOfShortcutAction(ShortcutAction action) noexcept;
 // Densidade das acoes BrushDensity10..100 em [0.1, 1] (nullopt para as demais).
 [[nodiscard]] std::optional<double> DensityOfShortcutAction(ShortcutAction action) noexcept;
+// Posição (0 = primeiro) do favorito das ações Favorite1..Favorite10, e o caminho de volta (nullopt
+// para as demais ações e para os favoritos depois do décimo).
+[[nodiscard]] std::optional<size_t> FavoriteOfShortcutAction(ShortcutAction action) noexcept;
+[[nodiscard]] std::optional<ShortcutAction> ShortcutActionOfFavorite(size_t position) noexcept;
 // A ação só muda ferramenta, pincel, cor ou vista: não lê nem altera o documento, e por isso não precisa
 // esperar uma pincelada pendente. Ação nova que mexa no documento não entra aqui.
 [[nodiscard]] bool LeavesDocumentAlone(ShortcutAction action) noexcept;

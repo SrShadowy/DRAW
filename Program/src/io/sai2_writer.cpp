@@ -4,6 +4,7 @@
 #include "chunk_tags.hpp"
 #include "atomic_file.hpp"
 #include "../core/base/ui_text_mark.hpp"
+#include "../core/canvas/canvas_grid_ops.hpp"
 #include <algorithm>
 #include <cstring>
 #include <fstream>
@@ -122,8 +123,56 @@ bool SampleSubTile32x32(
     return has_pixel;
 }
 
+// As máscaras que escondem pixels desta camada: a dela e as das pastas em volta.
+std::vector<const SparseGrid*> HidingMasks(const Canvas& canvas, const Layer* layer) {
+    std::vector<const SparseGrid*> masks;
+    for (size_t depth = 0; layer && depth < canvas.LayerCount(); ++depth) {
+        if (layer->MaskHides()) {
+            masks.push_back(&layer->MaskGrid());
+        }
+        layer = canvas.FindLayerById(layer->ParentFolderId());
+    }
+    return masks;
+}
+
+// O .sai2 sai sem máscara separada: o que ela esconde é apagado do subtile. Devolve se sobrou pixel.
+bool HideSubTile(
+    const std::vector<const SparseGrid*>& masks,
+    int rx,
+    int ry,
+    Color32 tile[Sai2Codec::kSaiSubTileSize][Sai2Codec::kSaiSubTileSize]
+) {
+    const int32_t origin_x = rx * Sai2Codec::kSaiSubTileSize;
+    const int32_t origin_y = ry * Sai2Codec::kSaiSubTileSize;
+    for (const SparseGrid* mask : masks) {
+        const Tile* hidden = mask->GetTile(origin_x / Tile::SIZE, origin_y / Tile::SIZE);
+        if (!hidden) {
+            continue;
+        }
+        for (int py = 0; py < Sai2Codec::kSaiSubTileSize; ++py) {
+            const Color32* row = hidden->Data() + (origin_y % Tile::SIZE + py) * Tile::SIZE + origin_x % Tile::SIZE;
+            for (int px = 0; px < Sai2Codec::kSaiSubTileSize; ++px) {
+                tile[py][px].a = MaskedAlpha(tile[py][px].a, row[px].a);
+            }
+        }
+    }
+
+    bool has_pixel = false;
+    for (int py = 0; py < Sai2Codec::kSaiSubTileSize; ++py) {
+        for (int px = 0; px < Sai2Codec::kSaiSubTileSize; ++px) {
+            if (tile[py][px].a == 0) {
+                tile[py][px] = Color32(0, 0, 0, 0);
+            } else {
+                has_pixel = true;
+            }
+        }
+    }
+    return has_pixel;
+}
+
 std::vector<uint8_t> EncodeLpixRow(
     const Layer* layer,
+    const std::vector<const SparseGrid*>& masks,
     int ry,
     int tw,
     int32_t w,
@@ -146,7 +195,7 @@ std::vector<uint8_t> EncodeLpixRow(
 
     for (int rx = 0; rx < tw; ++rx) {
         Color32 tile_32[Sai2Codec::kSaiSubTileSize][Sai2Codec::kSaiSubTileSize] = {};
-        if (!SampleSubTile32x32(layer, rx, ry, w, h, tile_32)) {
+        if (!SampleSubTile32x32(layer, rx, ry, w, h, tile_32) || (!masks.empty() && !HideSubTile(masks, rx, ry, tile_32))) {
             if (run_empty == 0) {
                 run_start_x = rx;
             }
@@ -173,6 +222,7 @@ std::vector<uint8_t> EncodeLpixRow(
 void WriteLayerPixelsChunk(
     std::ofstream& file,
     const Layer* layer,
+    const std::vector<const SparseGrid*>& masks,
     int32_t tw,
     int32_t th,
     int32_t w,
@@ -184,7 +234,7 @@ void WriteLayerPixelsChunk(
     std::vector<std::vector<uint8_t>> row_data(static_cast<size_t>(th));
     std::vector<uint32_t> row_sizes(static_cast<size_t>(th));
     for (int ry = 0; ry < th; ++ry) {
-        row_data[static_cast<size_t>(ry)] = EncodeLpixRow(layer, ry, tw, w, h);
+        row_data[static_cast<size_t>(ry)] = EncodeLpixRow(layer, masks, ry, tw, w, h);
         row_sizes[static_cast<size_t>(ry)] = static_cast<uint32_t>(row_data[static_cast<size_t>(ry)].size());
     }
 
@@ -226,7 +276,9 @@ Sai2CompatibilityReport Sai2Writer::CheckCompatibility(const Canvas& canvas) {
         }
         if (layer->HasMask()) {
             report.is_fully_representable = false;
-            report.warnings.push_back(TranslateUiText("Draw::UiText", "Camada '") + layer->Name() + TranslateUiText("Draw::UiText", "': Máscara de camada não é suportada na exportação .sai2."));
+            report.warnings.push_back(TranslateUiText("Draw::UiText", "Camada '") + layer->Name() + (layer->MaskHides()
+                ? TranslateUiText("Draw::UiText", "': A máscara sai aplicada: o que ela esconde é apagado no .sai2, e lá não dá mais para editá-la.")
+                : TranslateUiText("Draw::UiText", "': A máscara desativada não é guardada no .sai2.")));
         }
         if (layer->Mode() != BlendMode::Normal) {
             report.is_fully_representable = false;
@@ -282,7 +334,7 @@ Status Sai2Writer::SaveToFile(const std::string& filepath, const Canvas& canvas)
         const Layer* layer = canvas.GetLayer(i);
         const uint32_t lid = static_cast<uint32_t>(i + 2);
         index_table[layer_cnt + idx] = {FourCC::LPIX, lid, static_cast<uint64_t>(file.tellp())};
-        WriteLayerPixelsChunk(file, layer, tw, th, w, h);
+        WriteLayerPixelsChunk(file, layer, HidingMasks(canvas, layer), tw, th, w, h);
     }
 
     file.seekp(static_cast<std::streamoff>(index_table_pos), std::ios::beg);

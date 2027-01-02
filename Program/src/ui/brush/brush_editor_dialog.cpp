@@ -71,6 +71,7 @@ BrushEditorDialog::BrushEditorDialog(const BrushPreset& preset, QWidget* parent)
         ui_->comboIcon->addItem(BrushIconFactory::GetIcon(option.tool, kIconComboPx),
                                 UiText::tr(option.label), QString::fromLatin1(option.key));
     }
+    ui_->comboIcon->addItem(tr("Desenhar ícone..."), QString::fromLatin1(kBrushIconDrawData));
     ui_->comboIcon->addItem(tr("Importar imagem..."), QString::fromLatin1(kBrushIconPickData));
     connect(ui_->comboIcon, &QComboBox::currentIndexChanged, this,
             [this](int) { OnIconChanged(); });
@@ -369,7 +370,8 @@ void BrushEditorDialog::accept() {
     const QString icon_data = ui_->comboIcon->currentData().toString();
     if (icon_data == QString::fromLatin1(kBrushIconImageData)) {
         preset_.icon_key.clear();
-    } else if (icon_data != QString::fromLatin1(kBrushIconPickData)) {
+    } else if (icon_data != QString::fromLatin1(kBrushIconPickData) &&
+               icon_data != QString::fromLatin1(kBrushIconDrawData)) {
         preset_.icon_key = icon_data.toStdString();
         preset_.icon_image.clear();
     }

@@ -40,6 +40,17 @@ const BrushPreset* FindPresetByKey(const QString& key) {
     return nullptr;
 }
 
+// A tecla de "Pincel favorito N", que segue a posição e não o pincel. Vazio = ninguém a escolheu.
+QString PositionKeyLine(const ShortcutRegistry* registry, size_t position) {
+    const auto action = ShortcutActionOfFavorite(position);
+    const auto keys = registry && action ? registry->ActiveSequences(*action) : QList<QKeySequence>();
+    if (keys.isEmpty()) {
+        return {};
+    }
+    return QStringLiteral("\n%1: %2").arg(UiText::tr(InfoOf(*action).label),
+                                          QKeySequence::listToString(keys, QKeySequence::NativeText));
+}
+
 } // namespace
 
 void ToolStripWidget::SetFavorites(const std::vector<QString>& preset_ids) {
@@ -58,7 +69,9 @@ void ToolStripWidget::RebuildFavoriteShortcuts() {
     shortcuts_.clear();
 
     std::vector<QKeySequence> used;
+    size_t position = 0;
     for (const StripButtonInfo& info : buttons_) {
+        const size_t favorite = info.entry.is_favorite ? position++ : 0;
         const BrushPreset* preset =
             info.entry.is_favorite ? FindPresetByKey(info.entry.preset_id) : nullptr;
         if (!preset || !info.button) {
@@ -88,6 +101,7 @@ void ToolStripWidget::RebuildFavoriteShortcuts() {
                 shortcuts_.push_back(shortcut);
             }
         }
+        title += PositionKeyLine(shortcut_registry_, favorite);
         info.button->setToolTip(
             title + UiText::tr("\nClique para usar; arraste para reordenar; clique direito abre o menu."));
     }

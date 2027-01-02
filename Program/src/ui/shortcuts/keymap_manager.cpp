@@ -6,6 +6,8 @@
 #include "../interface/interface_startup.hpp"
 #include "shortcut_registry.hpp"
 #include "../tool_panels/tool_palette.hpp"
+#include "../tool_panels/tool_panel_widget.hpp"
+#include "../tool_panels/tool_strip_widget.hpp"
 #include "../main_window/startmain.h"
 #include <QApplication>
 #include <QWidget>
@@ -201,6 +203,10 @@ bool DispatchShortcutAction(StartMain* window, ShortcutAction action) {
     }
     if (const auto nudge = NudgeOfShortcutAction(action)) {
         return DispatchNudgeShortcut(window, *nudge);
+    }
+    if (const auto favorite = FavoriteOfShortcutAction(action)) {
+        auto* panel = window->GetToolPanelWidget();
+        return panel && panel->GetToolStrip()->SelectFavoriteAt(*favorite);
     }
     if (IsBrushShortcut(action)) {
         return DispatchBrushShortcut(window, action);

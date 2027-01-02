@@ -581,6 +581,32 @@ void TestToolbarShortcut() {
     assert(manager.UpdatePreset(static_cast<std::size_t>(oil_idx), oil));
 }
 
+// [15] F34: "Pincel favorito N" segue a posição na barra, não o pincel.
+void TestFavoriteByPosition() {
+    std::cout << "[15] atalho por posição: a tecla mostra na dica e acompanha a ordem\n";
+    assert(FavoriteOfShortcutAction(ShortcutAction::Favorite1) == size_t{0});
+    assert(FavoriteOfShortcutAction(ShortcutAction::Favorite10) == size_t{9});
+    assert(!FavoriteOfShortcutAction(ShortcutAction::BrushDensity100) && !FavoriteOfShortcutAction(ShortcutAction::FileNew));
+    assert(ShortcutActionOfFavorite(1) == ShortcutAction::Favorite2 && !ShortcutActionOfFavorite(10));
+
+    const auto& presets = BrushManager::Instance().Presets();
+    assert(presets.size() >= 2);
+    const QString first = QString::fromStdString(presets[0].id);
+    const QString second = QString::fromStdString(presets[1].id);
+    ShortcutRegistry registry;
+    assert(registry.ActiveSequences(ShortcutAction::Favorite2).isEmpty());   // sem tecla de fábrica
+    assert(registry.Assign(ShortcutAction::Favorite2, 0, QKeySequence(QStringLiteral("Ctrl+Alt+2"))).Ok());
+    ToolStripWidget strip;
+    strip.SetFavorites({first, second});
+    strip.SetShortcutRegistry(registry);
+    const auto shows_key = [&strip](const QString& id) {
+        return strip.FavoriteButton(id)->toolTip().contains(QKeySequence(QStringLiteral("Ctrl+Alt+2")).toString(QKeySequence::NativeText));
+    };
+    assert(!shows_key(first) && shows_key(second));
+    strip.SetFavorites({second, first});
+    assert(shows_key(first) && !shows_key(second));
+}
+
 // Fecha a caixa de aviso que o editor abre ao recusar e guarda o texto dela.
 void DismissWarning(QString& text) {
     QTimer::singleShot(0, [&text]() {
@@ -678,6 +704,7 @@ int main(int argc, char** argv) {
     TestStripOrderNormalize();
     TestToolbarShortcut();
     TestShortcutConflicts();
+    TestFavoriteByPosition();
 
     std::cout << "Favoritos, ordem e atalho da barra (F34c/F34e/F34f): todos os testes passaram." << std::endl;
     return 0;

@@ -190,6 +190,8 @@ target_sources(draw_ui PRIVATE
     brush/brush_settings_dialog_extras.cpp
     brush/brush_editor_dialog.cpp
     brush/brush_editor_icon.cpp
+    brush/brush_icon_dialog.cpp
+    brush/brush_icon_pad.cpp
     brush/brush_shortcuts.cpp
     brush/brush_param_form.cpp
     brush/brush_preview_canvas.cpp
@@ -509,6 +511,7 @@ target_sources(draw_ui PRIVATE
 target_sources(draw_ui PRIVATE
     forms/startmain.ui
     forms/brush_editor_dialog.ui
+    forms/brush_icon_dialog.ui
     forms/brush_mask_panel.ui
     forms/brush_texture_recipe.ui
     forms/brush_tip_recipe.ui

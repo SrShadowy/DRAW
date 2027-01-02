@@ -1,3 +1,4 @@
+#include "canvas_pixel_hash.hpp"
 #include "../src/core/canvas/canvas.hpp"
 #include "../src/io/atomic_file.hpp"
 #include "../src/io/draw_io.hpp"
@@ -13,6 +14,7 @@
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
+#include <algorithm>
 #include <cassert>
 #include <chrono>
 #include <cstring>
@@ -222,7 +224,9 @@ void TestSai2RoundTrip(const std::string& dir_path) {
 
     for (int y = 0; y < 300; y += 7) {
         for (int x = 0; x < 320; x += 7) {
-            const Color32 expected = src.GetLayer(1)->Grid().GetPixel(x, y);
+            Color32 expected = src.GetLayer(1)->Grid().GetPixel(x, y);
+            const int shown = 255 - src.GetLayer(1)->MaskGrid().GetPixel(x, y).a;   // a máscara sai aplicada
+            expected.a = static_cast<uint8_t>(expected.a * shown / 255);
             const Color32 actual = dst.GetLayer(1)->Grid().GetPixel(x, y);
             assert(expected == actual);
         }
@@ -235,6 +239,65 @@ void TestSai2RoundTrip(const std::string& dir_path) {
     }
     Canvas bad(10, 10);
     assert(!IsOk(reader.LoadFromFile(corrupt_sai, bad)));
+}
+
+// F25: o .sai2 não tem a máscara separada, então ela sai aplicada: o que se vê é o que se grava.
+void TestSai2KeepsTheLookOfMasks(const std::string& dir_path) {
+    std::cout << "[Teste 2b] .sai2: mascara da camada e da pasta saem aplicadas; a desativada, nao..." << std::endl;
+    constexpr int kSide = 300;
+    Canvas src(kSide, kSide, 300.0);
+    src.ClearLayers();
+    const LayerPtr folder = src.AddFolder("Pasta");
+    const LayerPtr inside = src.AddLayer("Dentro");
+    inside->SetParentFolderId(folder->Id());
+    const LayerPtr outside = src.AddLayer("Fora");
+    const LayerPtr switched_off = src.AddLayer("Desativada");
+    for (const LayerPtr& layer : {inside, outside, switched_off}) {
+        for (int y = 0; y < kSide; ++y) {
+            for (int x = 0; x < kSide; ++x) {
+                layer->Grid().SetPixel(x, y, Color32(200, 90, 30, 240));
+            }
+        }
+    }
+    const auto hide = [](const LayerPtr& layer, int x0, int x1, uint8_t amount) {
+        layer->EnableMask(true);
+        for (int y = 0; y < kSide; ++y) {
+            for (int x = x0; x < x1; ++x) {
+                layer->MaskGrid().SetPixel(x, y, Color32(0, 0, 0, amount));
+            }
+        }
+    };
+    hide(folder, 0, 40, 255);
+    hide(inside, 30, 70, 100);
+    hide(outside, 250, 280, 255);   // atravessa a borda do ladrilho de 256
+    hide(switched_off, 0, kSide, 255);
+    switched_off->SetMaskActive(false);
+    const uint64_t before = TestHash::HashCanvasPixels(src);
+
+    const Sai2CompatibilityReport report = Sai2Writer::CheckCompatibility(src);
+    const auto warns = [&report](const std::string& text) {
+        return std::count_if(report.warnings.begin(), report.warnings.end(),
+                             [&text](const std::string& w) { return w.find(text) != std::string::npos; });
+    };
+    assert(warns("sai aplicada") == 3 && warns("desativada") == 1);
+
+    const std::string path = dir_path + "/masks.sai2";
+    assert(IsOk(Sai2Writer::SaveToFile(path, src)));
+    assert(TestHash::HashCanvasPixels(src) == before);   // gravar não mexe no desenho aberto
+    assert(inside->HasMask() && folder->HasMask());
+
+    Canvas back(16, 16, 72.0);
+    Sai2Reader reader;
+    assert(IsOk(reader.LoadFromFile(path, back)));
+    const auto alpha = [&](const LayerPtr& layer, int x) {
+        return static_cast<int>(back.GetLayer(static_cast<size_t>(src.FindLayerIndexById(layer->Id())))->Grid().GetPixel(x, 123).a);
+    };
+    constexpr int kHalfHidden = 240 * (255 - 100) / 255;
+    assert(alpha(inside, 10) == 0 && alpha(inside, 35) == 0);   // a pasta esconde, também por cima da dela
+    assert(alpha(inside, 50) == kHalfHidden && alpha(inside, 70) == 240);
+    assert(alpha(outside, 10) == 240 && alpha(outside, 249) == 240);
+    assert(alpha(outside, 250) == 0 && alpha(outside, 260) == 0 && alpha(outside, 280) == 240);
+    assert(alpha(switched_off, 150) == 240);
 }
 
 void TestSai2RejectsHugeCountsAndSkipsFpixTiles(const std::string& dir_path) {
@@ -417,6 +480,7 @@ int main(int argc, char* argv[]) {
 
     TestDrawRoundTrip(temp_dir.path().toStdString());
     TestSai2RoundTrip(temp_dir.path().toStdString());
+    TestSai2KeepsTheLookOfMasks(temp_dir.path().toStdString());
     TestAtomicFileAndLayoutStore(temp_dir.path());
     TestSai2RejectsHugeCountsAndSkipsFpixTiles(temp_dir.path().toStdString());
     TestSai1RejectsInvalidDimensions(temp_dir.path().toStdString());

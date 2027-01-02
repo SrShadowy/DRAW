@@ -30,9 +30,7 @@
 **Outros**
 - [ ] Reamostrador próprio no Ctrl+T, sem depender do Qt (F58, M)
 - [ ] Traço que não atravessa as linhas (F65): pronto em todos os pincéis, também na placa de vídeo; falta o que o uso pedir
-- [ ] Extras dos favoritos: ícone desenhado à mão e atalhos "Favorito 1..N" (F34)
 - [ ] PSD: abrir PSB, gravar 16 bits e efeitos (F24)
-- [ ] `.sai2`: gravar a máscara (F25)
 
 **Interface em inglês** (feita; guia: `Program/resources/i18n/README.md`)
 - [ ] Alguém que fale inglês perfeitamente revisar os textos

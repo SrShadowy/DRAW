@@ -59,6 +59,8 @@ public:
     void RefreshFavorites();
     // Botão direito ou arrastar para fora. Devolve false se o id não era favorito.
     bool RemoveFavorite(const QString& preset_id);
+    // O mesmo do clique no favorito dessa posição. false = não há tantos.
+    bool SelectFavoriteAt(size_t position);
     // Põe o atalho na posição da lista (fim quando `insert_at` < 0). false = nada mudou.
     bool PlaceFavorite(const QString& preset_id, int insert_at);
     // As teclas dos favoritos só valem com o dono delas à vista. Nas interfaces por zonas esta barra fica

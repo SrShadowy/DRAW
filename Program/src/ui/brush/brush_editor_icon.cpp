@@ -1,6 +1,7 @@
 // F34b/F34f — aba "Barra de ferramentas": ícone de identificação do pincel (arte do tema ou imagem
-// própria) e atalho de teclado. Só interface: não muda o traço.
+// própria, importada ou desenhada) e atalho de teclado. Só interface: não muda o traço.
 #include "brush_editor_dialog.hpp"
+#include "brush_icon_dialog.hpp"
 #include "brush_icon_factory.hpp"
 #include "brush_icon_options.hpp"
 #include "brush_shortcuts.hpp"
@@ -19,7 +20,7 @@
 
 namespace Draw {
 
-// F34b: a entrada "Imagem importada" só existe quando o preset tem imagem; a seleção mostra o
+// F34b: a entrada "Imagem própria" só existe quando o preset tem imagem; a seleção mostra o
 // que o preset guarda hoje (chave do tema, imagem própria ou a amostra do traço).
 void BrushEditorDialog::SyncIconCombo() {
     const QSignalBlocker block(ui_->comboIcon);
@@ -31,7 +32,7 @@ void BrushEditorDialog::SyncIconCombo() {
     QString wanted = QString::fromStdString(preset_.icon_key);
     if (!preset_.icon_image.empty() && preset_.icon_key.empty()) {
         ui_->comboIcon->insertItem(1, BrushIconFactory::GetCustomPresetIcon(preset_.icon_image),
-                                   tr("Imagem importada"), image_data);
+                                   tr("Imagem própria"), image_data);
         wanted = image_data;
     }
     const int index = ui_->comboIcon->findData(wanted);
@@ -44,12 +45,16 @@ void BrushEditorDialog::OnIconChanged() {
         PickIconImage();
         return;
     }
+    if (data == QString::fromLatin1(kBrushIconDrawData)) {
+        DrawIconImage();
+        return;
+    }
     if (data == QString::fromLatin1(kBrushIconImageData)) {
-        return;   // a imagem importada já está no preset
+        return;   // a imagem já está no preset
     }
     preset_.icon_key = data.toStdString();
     preset_.icon_image.clear();
-    SyncIconCombo();   // tira a entrada "Imagem importada" quando ela deixou de valer
+    SyncIconCombo();   // tira a entrada "Imagem própria" quando ela deixou de valer
 }
 
 void BrushEditorDialog::PickIconImage() {
@@ -79,6 +84,16 @@ void BrushEditorDialog::PickIconImage() {
     }
     preset_.icon_image = std::move(bytes);
     preset_.icon_key.clear();
+    SyncIconCombo();
+}
+
+// F34: o ícone desenhado é guardado como a imagem importada; abrir de novo continua o desenho.
+void BrushEditorDialog::DrawIconImage() {
+    BrushIconDialog dialog(preset_.icon_image, this);
+    if (dialog.exec() == QDialog::Accepted) {
+        preset_.icon_image = dialog.PngBytes();
+        preset_.icon_key.clear();
+    }
     SyncIconCombo();
 }
 

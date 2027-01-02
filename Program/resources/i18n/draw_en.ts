@@ -243,6 +243,53 @@
     </message>
 </context>
 <context>
+    <name>BrushIconDialog</name>
+    <message>
+        <source>Desenhar Ícone do Pincel</source>
+        <translation>Draw Brush Icon</translation>
+    </message>
+    <message>
+        <source>Cor</source>
+        <translation>Color</translation>
+    </message>
+    <message>
+        <source>Cor da caneta</source>
+        <translation>Pen color</translation>
+    </message>
+    <message>
+        <source>Borracha</source>
+        <translation>Eraser</translation>
+    </message>
+    <message>
+        <source>Apaga o que foi desenhado</source>
+        <translation>Erases what was drawn</translation>
+    </message>
+    <message>
+        <source>Desfazer</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Volta um traço (Ctrl+Z)</source>
+        <translation>Goes back one stroke (Ctrl+Z)</translation>
+    </message>
+    <message>
+        <source>Limpar</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>Apaga o desenho inteiro</source>
+        <translation>Erases the whole drawing</translation>
+    </message>
+    <message>
+        <source>Espessura</source>
+        <translation>Thickness</translation>
+    </message>
+    <message>
+        <source>No tamanho real:</source>
+        <translation>At actual size:</translation>
+    </message>
+</context>
+<context>
     <name>BrushMaskPanel</name>
     <message>
         <source>Pintar</source>
@@ -1430,6 +1477,10 @@
         <translation>No icon (stroke sample)</translation>
     </message>
     <message>
+        <source>Desenhar ícone...</source>
+        <translation>Draw icon...</translation>
+    </message>
+    <message>
         <source>Importar imagem...</source>
         <translation>Import image...</translation>
     </message>
@@ -1458,8 +1509,8 @@
         <translation>Panel</translation>
     </message>
     <message>
-        <source>Imagem importada</source>
-        <translation>Imported image</translation>
+        <source>Imagem própria</source>
+        <translation>Own image</translation>
     </message>
     <message>
         <source>Escolher ícone do pincel</source>
@@ -1496,6 +1547,13 @@
     <message>
         <source>&quot;%1&quot; já é o atalho do pincel &quot;%2&quot;.</source>
         <translation>&quot;%1&quot; is already the shortcut for the brush &quot;%2&quot;.</translation>
+    </message>
+</context>
+<context>
+    <name>Draw::BrushIconDialog</name>
+    <message>
+        <source>Cor do ícone</source>
+        <translation>Icon Color</translation>
     </message>
 </context>
 <context>
@@ -4107,6 +4165,46 @@ Alt+click: view the mask only</translation>
         <translation>Brush density 100%</translation>
     </message>
     <message>
+        <source>Pincel favorito 1</source>
+        <translation>Favorite brush 1</translation>
+    </message>
+    <message>
+        <source>Pincel favorito 2</source>
+        <translation>Favorite brush 2</translation>
+    </message>
+    <message>
+        <source>Pincel favorito 3</source>
+        <translation>Favorite brush 3</translation>
+    </message>
+    <message>
+        <source>Pincel favorito 4</source>
+        <translation>Favorite brush 4</translation>
+    </message>
+    <message>
+        <source>Pincel favorito 5</source>
+        <translation>Favorite brush 5</translation>
+    </message>
+    <message>
+        <source>Pincel favorito 6</source>
+        <translation>Favorite brush 6</translation>
+    </message>
+    <message>
+        <source>Pincel favorito 7</source>
+        <translation>Favorite brush 7</translation>
+    </message>
+    <message>
+        <source>Pincel favorito 8</source>
+        <translation>Favorite brush 8</translation>
+    </message>
+    <message>
+        <source>Pincel favorito 9</source>
+        <translation>Favorite brush 9</translation>
+    </message>
+    <message>
+        <source>Pincel favorito 10</source>
+        <translation>Favorite brush 10</translation>
+    </message>
+    <message>
         <source>Novo Canvas</source>
         <translation>New Canvas</translation>
     </message>
@@ -6027,8 +6125,12 @@ Undo/Redo history: %3 / %4 MB</translation>
         <translation>&apos;: Clipping groups (Clipping Mask) are not supported by the .sai2 format.</translation>
     </message>
     <message>
-        <source>&apos;: Máscara de camada não é suportada na exportação .sai2.</source>
-        <translation>&apos;: Layer masks are not supported when exporting to .sai2.</translation>
+        <source>&apos;: A máscara sai aplicada: o que ela esconde é apagado no .sai2, e lá não dá mais para editá-la.</source>
+        <translation>&apos;: The mask is saved already applied: what it hides is erased in the .sai2, and it can no longer be edited there.</translation>
+    </message>
+    <message>
+        <source>&apos;: A máscara desativada não é guardada no .sai2.</source>
+        <translation>&apos;: The disabled mask is not stored in the .sai2.</translation>
     </message>
     <message>
         <source>&apos;: Modo de mesclagem diferente de Normal pode sofrer divergência ou perda de propriedades no .sai2.</source>

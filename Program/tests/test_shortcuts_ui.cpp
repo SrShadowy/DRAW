@@ -3,6 +3,7 @@
 // (conflito recusado nomeando o ocupante, TAB nao capturavel, busca, restaurar padroes).
 // O nivel puro (tabela + apendice do settings.bin) fica em test_shortcut_registry.cpp.
 #include "../src/brush/brush_manager.hpp"
+#include "../src/ui/brush/brush_palette_widget.hpp"
 #include "../src/ui/preferences/preferences_dialog.hpp"
 #include "../src/ui/shortcuts/shortcut_registry.hpp"
 #include "../src/ui/preferences/shortcuts_preferences_page.hpp"
@@ -11,6 +12,7 @@
 #include "../src/ui/color/color_wheel_widget.hpp"
 #include "../src/ui/canvas/canvas_stroke_handler.hpp"
 #include "../src/ui/tool_panels/tool_panel_widget.hpp"
+#include "../src/ui/tool_panels/tool_strip_widget.hpp"
 #include "canvas_pixel_hash.hpp"
 #include <QMouseEvent>
 #include <cmath>
@@ -147,6 +149,40 @@ void TestThreeBindsOnRealWindow() {
     SendKey(canvas, Qt::Key_B);
     SendKey(canvas, Qt::Key_P);
     assert(CurrentTool(window) == ToolId::Pen);     // P continua
+}
+
+// Teste 2b — F34: a tecla de "Pincel favorito N" escolhe o favorito daquela posição da barra.
+void TestFavoriteByPositionOnRealWindow() {
+    std::cout << "[2b] pincel favorito N pelo teclado, na janela real..." << std::endl;
+    StartMain window;
+    window.SettingsStore().ResetToDefaults();
+    ShowWindow(window);
+    QWidget& canvas = *window.GetCanvasWidget();
+    auto* panel = window.GetToolPanelWidget();
+    const auto active = [&panel]() {
+        const BrushPreset* preset =
+            BrushManager::Instance().GetPreset(static_cast<size_t>(panel->BrushPalette().ActivePresetIdx()));
+        return preset ? QString::fromStdString(preset->id) : QString();
+    };
+    const QString oil = QStringLiteral("builtin_oil");
+    const QString other = QStringLiteral("builtin_marker");
+    panel->GetToolStrip()->SetFavorites({other, oil});
+    ShortcutRegistry registry = window.Shortcuts();
+    assert(registry.Assign(ShortcutAction::Favorite1, 0, Seq("Ctrl+1")).Ok());
+    assert(registry.Assign(ShortcutAction::Favorite2, 0, Seq("Ctrl+2")).Ok());
+    assert(registry.Assign(ShortcutAction::Favorite3, 0, Seq("Ctrl+3")).Ok());
+    ApplyRegistry(window, registry);
+
+    SendKey(canvas, Qt::Key_2, Qt::ControlModifier);
+    assert(active() == oil);
+    SendKey(canvas, Qt::Key_1, Qt::ControlModifier);
+    assert(active() == other);
+    SendKey(canvas, Qt::Key_3, Qt::ControlModifier);   // não há terceiro favorito: nada muda
+    assert(active() == other);
+    panel->GetToolStrip()->SetFavorites({oil, other});   // trocou a ordem: a tecla segue a posição
+    SendKey(canvas, Qt::Key_1, Qt::ControlModifier);
+    assert(active() == oil);
+    window.SettingsStore().ResetToDefaults();
 }
 
 // Teste 3 — fechar e reabrir preserva os binds; "Restaurar padrões" volta exatamente aos de fabrica.
@@ -654,6 +690,7 @@ int main(int argc, char** argv) {
 
     TestDefaultsOnRealWindow();
     TestThreeBindsOnRealWindow();
+    TestFavoriteByPositionOnRealWindow();
     TestPersistAcrossRestart();
     TestPreferencesPage();
     TestPreferencesDialogAppliesOnOk();
@@ -663,6 +700,6 @@ int main(int argc, char** argv) {
     TestCanvasShortcutsFromRegistry();
     TestRemappedUndoOnCanvas();
 
-    std::cout << "[PASS] ShortcutsUi: all 10 checks passed." << std::endl;
+    std::cout << "[PASS] ShortcutsUi: all 11 checks passed." << std::endl;
     return 0;
 }
