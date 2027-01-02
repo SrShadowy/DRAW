@@ -24,7 +24,6 @@ constexpr qint64 kMaxControlBytes = 125;
 constexpr qint64 kMaxMessageBytes = 64 * 1024;   // o maior binário que o contrato aceita
 constexpr int kKeyBytes = 16;
 constexpr size_t kMaskBytes = 4;
-constexpr quint16 kCloseNormal = 1000;
 // Cabeçalho do quadro: bits do primeiro e do segundo byte, e os tamanhos que avisam um campo maior.
 constexpr quint8 kFinBit = 0x80;
 constexpr quint8 kReservedBits = 0x70;
@@ -226,7 +225,7 @@ void WebSocketLink::Pump() {
 void WebSocketLink::PumpFrames() {
     const QPointer<WebSocketLink> alive(this);
     bool got_data = false;
-    while (alive && (stage_ == Stage::Open || stage_ == Stage::Closing)) {
+    while (alive && !hung_up_ && (stage_ == Stage::Open || stage_ == Stage::Closing)) {
         if (!in_frame_ && !ReadHeader()) {
             break;
         }
@@ -350,49 +349,6 @@ bool WebSocketLink::ReadContent(bool& got_data) {
         }
     }
     return true;
-}
-
-void WebSocketLink::OnSocketEnded() {
-    socket_ended_ = true;
-    Pump();   // o que chegou antes do fim ainda vale
-}
-
-void WebSocketLink::Fail(const QString& error) {
-    if (stage_ == Stage::Closed) {
-        return;
-    }
-    error_ = error;
-    Abort();
-}
-
-void WebSocketLink::End() {
-    if (stage_ == Stage::Closed) {
-        return;
-    }
-    stage_ = Stage::Closed;
-    open_timer_.stop();
-    emit Closed();
-}
-
-void WebSocketLink::Finish() {
-    if (stage_ == Stage::Closing) return;
-    if (stage_ != Stage::Open) return Abort();
-    std::array<char, sizeof(quint16)> code{};
-    qToBigEndian(kCloseNormal, code.data());
-    SendFrame(Opcode::Close, code.data(), code.size());
-    stage_ = Stage::Closing;
-    socket_.flush();
-    SchedulePump();   // o que estava retido pelo teto de leitura não pode esconder a resposta
-}
-
-void WebSocketLink::Abort() {
-    if (stage_ == Stage::Closed) {
-        return;
-    }
-    stage_ = Stage::Closed;   // antes do abort: ele emite disconnected
-    open_timer_.stop();
-    socket_.abort();
-    emit Closed();
 }
 
 } // namespace Draw::Coop

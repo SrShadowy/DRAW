@@ -34,9 +34,13 @@ struct RoomInvite {
 [[nodiscard]] std::optional<RoomInvite> ParseInvite(const QString& text);
 [[nodiscard]] QString FormatInvite(const QString& room_id, const QUrl& server);
 
+// Motivo nosso, não do contrato: o anfitrião recebeu a despedida com 1008.
+inline constexpr QLatin1StringView kRoomReplaced{"room_replaced"};
 [[nodiscard]] QByteArray EncodeRoomMessage(const QJsonObject& message);
 // Vazio se não for um objeto JSON.
 [[nodiscard]] QJsonObject DecodeRoomMessage(const QByteArray& text);
+// A despedida do servidor em texto: atrás da hospedagem, o Close dele só chegaria uns 20 s depois.
+[[nodiscard]] bool IsGoodbye(const QJsonObject& message);
 // Texto para o código de erro do contrato.
 [[nodiscard]] QString DescribeRoomError(const QString& code);
 // O código do contrato que equivale à recusa HTTP, ou vazio.

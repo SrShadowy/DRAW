@@ -57,6 +57,7 @@
 
 ## 3. Draw Coop
 
+- [x] Entender a despedida em texto do servidor de salas, sem esperar 20 s pelo fim (F66)
 - [ ] Salas online: medir atraso e tráfego, denunciar sala (F66)
 - [ ] Mostrar na hora o Ctrl+Z do convidado, sem esperar a resposta (F14, se fizer falta)
 - [ ] Desfazer estrutura de camadas e Linework na sala (F14)

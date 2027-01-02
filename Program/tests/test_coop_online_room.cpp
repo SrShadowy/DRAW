@@ -12,6 +12,7 @@
 #include "event_wait.hpp"
 #include "net/coop_client.hpp"
 #include "net/coop_host.hpp"
+#include "net/coop_room_transport.hpp"
 #include "net/coop_room_directory.hpp"
 #include "net/coop_room_server.hpp"
 #include "net/coop_web_socket.hpp"
@@ -222,6 +223,163 @@ void TestRefusals(DrawTest::FakeRoomServer& server) {
     server.refuse_host.clear();
 }
 
+// Uma sala aberta no servidor de mentira que engole o Close, como o Render.
+struct ProxyRoom {
+    DrawTest::FakeRoomServer server;
+    CoopHost host;
+    int invites = 0;
+    int lost = 0;
+    QString ended;
+
+    ProxyRoom() {
+        server.behind_proxy = true;
+        QObject::connect(&host, &CoopHost::inviteReady, &host, [this]() { ++invites; });
+        QObject::connect(&host, &CoopHost::roomServerLost, &host, [this]() { ++lost; });
+        QObject::connect(&host, &CoopSession::ended, &host, [this](const QString& reason) { ended = reason; });
+        QString error;
+        const bool started = host.Start(OnlineConfig(server.Url(), PaintedSheet(), ""), error);
+        assert(started);
+    }
+    void WaitOpen() {
+        const bool open = WaitUntil([this]() { return invites == 1; });
+        assert(open);
+    }
+};
+
+constexpr int kAtOnceMs = 2000;   // no Render, esperar o Close custa uns 20 s
+
+void TestGoodbye() {
+    std::cout << "[despedida] pedida nas três rotas; fecha na hora, e cada lado volta\n";
+    ProxyRoom room;
+    room.WaitOpen();
+    Guest guest;
+    guest.client.Connect(GuestConfig(room.server.Url(), "KXPT7M2Q", ""));
+    const bool joined = WaitUntil([&]() { return guest.joined; });
+    assert(joined);
+    assert(room.server.last_create["goodbye"].toBool() && room.server.last_join["goodbye"].toBool() &&
+           room.server.last_channel["goodbye"].toBool());
+
+    // Servidor reiniciando: as duas pontas da conversa fecham sem esperar o Close, e o convidado volta.
+    const QPointer<DrawTest::ServerSocket> old_guest = room.server.guest;
+    const QPointer<DrawTest::ServerSocket> old_channel = room.server.channel;
+    old_guest->SayGoodbye(1001);
+    old_channel->SayGoodbye(1001);
+    const bool dropped = DrawTest::WaitFor([&]() { return !old_guest && !old_channel; }, kAtOnceMs);
+    assert(dropped);
+    const bool back = WaitUntil([&]() { return guest.client.IsActive() && !guest.client.IsReconnecting() &&
+                                               room.host.Peers().size() == 2; });
+    assert(back && guest.ended.isEmpty());
+
+    // O controle também, e a sala volta com a chave.
+    const QPointer<DrawTest::ServerSocket> old_host = room.server.host;
+    old_host->SayGoodbye(1001);
+    const bool control_dropped = DrawTest::WaitFor([&]() { return !old_host; }, kAtOnceMs);
+    assert(control_dropped);
+    const bool reopened = WaitUntil([&]() { return room.invites == 2; });
+    assert(reopened && room.lost == 1 && room.server.last_create["owner_key"] == "chave");
+    room.host.Leave();
+}
+
+void TestHostReplaced() {
+    std::cout << "[despedida 1008] quem perdeu a sala para outra conexão não a toma de volta\n";
+    ProxyRoom room;
+    room.WaitOpen();
+    room.server.host->SayGoodbye(1008);
+    const bool over = DrawTest::WaitFor([&]() { return !room.ended.isEmpty(); }, kAtOnceMs);
+    assert(over && room.ended == DescribeRoomError(kRoomReplaced));
+    DrawTest::WaitFor([]() { return false; }, 1500);   // mais que a primeira espera para voltar
+    assert(room.server.creates == 1);
+}
+
+void TestControlError() {
+    std::cout << "[erro no controle] vale na hora, sem esperar o Close\n";
+    ProxyRoom room;
+    room.WaitOpen();
+    room.server.host->SendText({{"type", "error"}, {"code", "room_removed"}, {"message", "x"}});
+    const bool over = DrawTest::WaitFor([&]() { return !room.ended.isEmpty(); }, kAtOnceMs);
+    assert(over && room.ended == DescribeRoomError("room_removed") && room.server.creates == 1);
+
+    DrawTest::FakeRoomServer server;
+    server.behind_proxy = true;
+    CoopHost host;
+    QStringList invites;
+    QObject::connect(&host, &CoopHost::inviteReady, &host, [&](const QString& id) { invites << id; });
+    QString error;
+    const bool started = host.Start(OnlineConfig(server.Url(), PaintedSheet(), ""), error);
+    assert(started && WaitUntil([&]() { return invites.size() == 1; }));
+    server.host->SendText({{"type", "error"}, {"code", "owner_key_invalid"}, {"message", "x"}});
+    const bool renewed = WaitUntil([&]() { return invites.size() == 2; });
+    assert(renewed && !server.last_create.contains("id"));   // sala nova, sem a chave velha
+    host.Leave();
+}
+
+// O fim da conversa grudado no último binário, com e sem teto de leitura: os bytes vêm antes do fim.
+void TestGoodbyeKeepsLastBytes() {
+    std::cout << "[despedida grudada] o último binário é entregue antes do fim\n";
+    const QByteArray last(300 * 1024, 'u');
+    for (const qint64 limit : {qint64{0}, qint64{64 * 1024}}) {
+        DrawTest::FakeRoomServer server;
+        server.behind_proxy = true;
+        CoopHost host;
+        QString error;
+        const bool started = host.Start(OnlineConfig(server.Url(), PaintedSheet(), ""), error);
+        assert(started && WaitUntil([&]() { return !host.RoomId().isEmpty(); }));
+        std::unique_ptr<RoomTransport> link(RoomTransport::ForGuest(server.Url(), "KXPT7M2Q"));
+        link->SetReadBufferBytes(limit);
+        QByteArray got;
+        QByteArray at_close;
+        int closed = 0;
+        bool reading = false;
+        QObject::connect(link.get(), &CoopTransport::ReadyRead, link.get(), [&]() {
+            assert(closed == 0);
+            got += reading ? link->Read(16 * 1024) : QByteArray();
+        });
+        QObject::connect(link.get(), &CoopTransport::Closed, link.get(), [&]() {
+            ++closed;
+            at_close = link->Read(last.size());
+        });
+        link->Open();
+        const bool open = WaitUntil([&]() { return link->IsOpen() && server.guest; });
+        assert(open);
+        (void)link->Read(last.size());   // o que o anfitrião já tiver dito não interessa aqui
+        got.clear();
+        reading = true;
+        QByteArray glued;
+        for (qsizetype at = 0; at < last.size(); at += 60 * 1024) {
+            glued += DrawTest::ServerSocket::Frame(0x82, last.mid(at, 60 * 1024));
+        }
+        server.guest->SendRaw(glued + DrawTest::ServerSocket::Goodbye(1000));
+        const bool ended = DrawTest::WaitFor([&]() {
+            got += closed == 0 ? link->Read(16 * 1024) : QByteArray();
+            return closed > 0;
+        }, kAtOnceMs);
+        assert(ended && closed == 1 && link->FailureReason().isEmpty());
+        assert((got + at_close).endsWith(last));
+    }
+}
+
+void TestHostClosedBehindProxy() {
+    std::cout << "[sala encerrada] o aviso grudado na despedida chega, e o convidado não tenta voltar\n";
+    ProxyRoom room;
+    room.WaitOpen();
+    Guest guest;
+    guest.client.Connect(GuestConfig(room.server.Url(), "KXPT7M2Q", ""));
+    const bool joined = WaitUntil([&]() { return guest.joined; });
+    assert(joined);
+    // O servidor junta o último binário do anfitrião com a despedida, numa escrita só.
+    const QPointer<DrawTest::ServerSocket> to = room.server.guest;
+    bool glued = false;
+    room.server.channel->on_binary = [&](const QByteArray& bytes) {
+        glued = true;
+        if (to) {
+            to->SendRaw(DrawTest::ServerSocket::Frame(0x82, bytes) + DrawTest::ServerSocket::Goodbye(1000));
+        }
+    };
+    room.host.Leave();
+    const bool told = DrawTest::WaitFor([&]() { return !guest.ended.isEmpty(); }, kAtOnceMs);
+    assert(glued && told && guest.ended == DescribeReject(RejectReason::HostClosed) && !guest.client.IsReconnecting());
+}
+
 void TestBackpressure() {
     std::cout << "[contrapressão] sem ninguém lendo, quem manda espera e nada se perde\n";
     constexpr qint64 kLimit = 64 * 1024;
@@ -325,6 +483,11 @@ int main(int argc, char** argv) {
     TestWrongPassword(server.Url());
     TestHostComesBack(server);
     TestRefusals(server);
+    TestGoodbye();
+    TestHostReplaced();
+    TestControlError();
+    TestGoodbyeKeepsLastBytes();
+    TestHostClosedBehindProxy();
     TestBackpressure();
     TestHostileServer();
     TestList(server);

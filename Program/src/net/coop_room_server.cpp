@@ -109,6 +109,10 @@ QJsonObject DecodeRoomMessage(const QByteArray& text) {
     return QJsonDocument::fromJson(text).object();
 }
 
+bool IsGoodbye(const QJsonObject& message) {
+    return message["type"] == QStringLiteral("goodbye");
+}
+
 QString DescribeRoomError(const QString& code) {
     if (code == QStringLiteral("room_not_found")) {
         return NetText::tr("Esse convite não vale mais: a sala fechou ou não existe.");
@@ -121,6 +125,9 @@ QString DescribeRoomError(const QString& code) {
     }
     if (code == QStringLiteral("room_removed")) {
         return NetText::tr("A sala foi retirada do ar pelo administrador do servidor.");
+    }
+    if (code == kRoomReplaced) {
+        return NetText::tr("Outra conexão assumiu esta sala no servidor.");
     }
     if (code == QStringLiteral("rate_limited")) {
         return NetText::tr("Muitas tentativas desta internet. Espere um minuto e tente de novo.");

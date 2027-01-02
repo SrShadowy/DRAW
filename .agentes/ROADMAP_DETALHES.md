@@ -883,7 +883,14 @@ contrato (`docs/CONTRATO.md`) e as etapas S5 e S6, que são estas.
 - `DRAW_ROOM_SERVER` troca o padrão. Com ela, `test_suite_net CoopOnlineRoom` roda a sessão completa
   contra um servidor de verdade; passou no Render, com TLS.
 
+- **Despedida em texto** (2027-01-02): o intermediário do Render engole o Close do servidor, e a conexão só caía uns 20 s
+  depois. O DRAW põe `"goodbye": true` na primeira mensagem das três rotas e, ao receber `goodbye`, fecha na hora
+  (`WebSocketLink::HangUp`). O último binário, que pode vir grudado, é entregue antes do fim. No controle do anfitrião,
+  `error` também fecha na hora. `1008` no controle = outra conexão ficou com a sala: encerra, sem disputar. Servidor
+  antigo ignora o pedido. Prova: `CoopOnlineRoom`; passou também no servidor local, na versão nova e na antiga.
+
 **Falta**
+- [ ] Conferir a despedida no Render, depois de publicada a versão nova do servidor
 - [ ] Medir atraso e tráfego por pessoa, e se o cursor fica preso atrás dos ladrilhos no caminho
 - [x] Sessão longa entre duas internets: horas desenhando como convidado, sem problema (2026-12-29)
 - [x] TLS no AppImage (2026-12-29). A primeira v0.2.28_beta falhou num sistema sem o OpenSSL 3 (`TLS initialization failed`; com

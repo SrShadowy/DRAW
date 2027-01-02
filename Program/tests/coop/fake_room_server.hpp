@@ -36,7 +36,9 @@ public:
     void SendText(const QJsonObject& message) {
         SendFrame(0x81, QJsonDocument(message).toJson(QJsonDocument::Compact));
     }
-    void SendFrame(quint8 first, const QByteArray& payload) {
+    void SendFrame(quint8 first, const QByteArray& payload) { socket_->write(Frame(first, payload)); }
+    // Os bytes de um quadro, para juntar vários numa escrita só.
+    static QByteArray Frame(quint8 first, const QByteArray& payload) {
         QByteArray header(1, static_cast<char>(first));
         if (payload.size() < 126) {
             header += static_cast<char>(payload.size());
@@ -51,10 +53,18 @@ public:
             qToBigEndian(static_cast<quint64>(payload.size()), length.data());
             header += length;
         }
-        socket_->write(header + payload);
+        return header + payload;
     }
     void SendRaw(const QByteArray& bytes) { socket_->write(bytes); }
+    static QByteArray Goodbye(int code) {
+        return Frame(0x81, QJsonDocument(QJsonObject{{"type", "goodbye"}, {"code", code}}).toJson(QJsonDocument::Compact));
+    }
+    // Como o servidor atrás do Render: a despedida em texto chega, o Close não.
+    void SayGoodbye(int code) { socket_->write(Goodbye(code)); }
     void Close() {
+        if (swallow_close) {
+            return;
+        }
         SendFrame(0x88, QByteArray("\x03\xE8", 2));
         socket_->disconnectFromHost();
     }
@@ -65,6 +75,8 @@ public:
     std::function<void(const QJsonObject&)> on_text;
     std::function<void(const QByteArray&)> on_binary;
     std::function<void()> on_closed;
+    bool swallow_close = false;   // o intermediário da hospedagem: o Close do servidor não sai
+    bool client_closed = false;   // o cliente mandou o Close dele
     int pongs = 0;
     qint64 largest_message = 0;
 
@@ -128,6 +140,8 @@ private:
         } else if (opcode == 0xA) {
             ++pongs;
         } else if (opcode == 0x8) {
+            client_closed = true;
+            swallow_close = false;   // daqui é o cliente que fecha, e esse passa
             Close();
             return false;
         }
@@ -163,7 +177,12 @@ public:
 
     bool listening = false;
     QPointer<ServerSocket> host;       // o controle da sala
+    QPointer<ServerSocket> guest;      // a última conversa aberta, dos dois lados
+    QPointer<ServerSocket> channel;
     QJsonObject last_create;
+    QJsonObject last_join;
+    QJsonObject last_channel;
+    bool behind_proxy = false;         // engole o Close do servidor
     bool silent = false;               // aceita a conexão e não responde (dormindo)
     bool broken = false;               // responde erro ao /health
     QByteArray health_body = "ok";
@@ -198,6 +217,7 @@ private:
             return;
         }
         socket->Accept();
+        socket->swallow_close = behind_proxy;
         if (socket->path == QStringLiteral("/host")) {
             socket->on_text = [this, socket](const QJsonObject& message) { OnHost(socket, message); };
         } else if (socket->path == QStringLiteral("/join")) {
@@ -222,6 +242,7 @@ private:
         }
     }
     void OnJoin(ServerSocket* socket, const QJsonObject& message) {
+        last_join = message;
         if (!refuse_guest.isEmpty() || message["id"] != QStringLiteral("KXPT7M2Q") || !host) {
             Refuse(socket, refuse_guest.isEmpty() ? QStringLiteral("room_not_found") : refuse_guest);
             return;
@@ -230,8 +251,10 @@ private:
         guests_[ticket] = socket;
         host->SendText({{"type", "knock"}, {"ticket", ticket}, {"visitor", "visita"}});
     }
-    void OnChannel(ServerSocket* channel, const QJsonObject& message) {
-        const QPointer<ServerSocket> guest = guests_.take(message["ticket"].toString());
+    void OnChannel(ServerSocket* socket, const QJsonObject& message) {
+        last_channel = message;
+        channel = socket;
+        guest = guests_.take(message["ticket"].toString());
         if (!guest) {
             Refuse(channel, QStringLiteral("ticket_invalid"));
             return;

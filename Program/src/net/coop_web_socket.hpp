@@ -35,6 +35,9 @@ public:
 
     // Entrega o que falta, se despede e fecha.
     void Finish();
+    // A outra ponta já se despediu: fecha sem esperar por ela. O que chegou antes continua em Read(), e o
+    // ReadyRead dele sai antes do Closed.
+    void HangUp();
     void Abort();
 
     // Por que acabou. O código HTTP só vale se o servidor recusou antes de abrir (senão 0).
@@ -66,6 +69,7 @@ private:
     void OnSocketEnded();
     void Fail(const QString& error);
     void End();
+    void SendClose();
 
     QUrl url_;
     QSslSocket socket_;
@@ -82,6 +86,7 @@ private:
     bool in_message_ = false;
     bool pump_scheduled_ = false;
     bool socket_ended_ = false;
+    bool hung_up_ = false;               // HangUp: nada depois disso é lido
     Stage stage_ = Stage::Idle;
     int http_status_ = 0;
     QString error_;

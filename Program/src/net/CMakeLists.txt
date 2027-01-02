@@ -9,6 +9,7 @@ target_sources(draw_net PRIVATE
     coop_tcp_transport.hpp
     coop_web_socket.cpp
     coop_web_socket.hpp
+    coop_web_socket_close.cpp
     coop_room_server.cpp
     coop_room_transport.cpp
     coop_room_listener.cpp

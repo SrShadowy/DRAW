@@ -767,6 +767,10 @@
         <translation>The room was taken down by the server administrator.</translation>
     </message>
     <message>
+        <source>Outra conexão assumiu esta sala no servidor.</source>
+        <translation>Another connection took over this room on the server.</translation>
+    </message>
+    <message>
         <source>Muitas tentativas desta internet. Espere um minuto e tente de novo.</source>
         <translation>Too many attempts from this connection. Wait a minute and try again.</translation>
     </message>

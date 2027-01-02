@@ -21,11 +21,13 @@ constexpr int kMaxRetryDoublings = 5;
 constexpr qint64 kCreateDeadlineMs = 120 * 1000;
 // Fechar a sala derruba os canais na hora. O aviso de "sala encerrada" precisa chegar antes.
 constexpr int kFarewellMs = 1000;
+// Na despedida do controle: outra conexão, com a chave de dono, ficou com a sala.
+constexpr int kGoodbyeReplaced = 1008;
 
 // Repetir não adianta: o servidor já deu a resposta final.
 bool IsFinalRefusal(const QString& code) {
     return code == QStringLiteral("room_removed") || code == QStringLiteral("unsupported_version") ||
-           code == QStringLiteral("bad_request");
+           code == QStringLiteral("bad_request") || code == kRoomReplaced;
 }
 } // namespace
 
@@ -62,7 +64,8 @@ void RoomListener::OpenControl() {
         QJsonObject create{{"type", "create"},        {"version", kRoomContractVersion},
                            {"name", info_.name},      {"host", info_.host},
                            {"capacity", info_.capacity}, {"locked", info_.locked},
-                           {"listed", info_.listed},  {"protocol", static_cast<int>(kProtocolVersion)}};
+                           {"listed", info_.listed},  {"protocol", static_cast<int>(kProtocolVersion)},
+                           {"goodbye", true}};
         if (!id_.isEmpty()) {
             create["id"] = id_;
             create["owner_key"] = owner_key_;
@@ -92,6 +95,12 @@ void RoomListener::OnText(const QByteArray& text) {
         Answer(message["ticket"].toString(), message["visitor"].toString());
     } else if (type == QStringLiteral("error")) {
         refusal_ = message["code"].toString();
+        control_->HangUp();
+    } else if (IsGoodbye(message)) {
+        if (message["code"].toInt() == kGoodbyeReplaced) {
+            refusal_ = kRoomReplaced;   // voltar seria tirar a sala da outra, que voltaria também
+        }
+        control_->HangUp();
     }
 }
 

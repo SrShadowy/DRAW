@@ -8,12 +8,13 @@ namespace Draw::Coop {
 
 RoomTransport* RoomTransport::ForGuest(const QUrl& server, const QString& room_id) {
     return new RoomTransport(RoomSocketUrl(server, QStringLiteral("/join")),
-                             {{"type", "join"}, {"version", kRoomContractVersion}, {"id", room_id}}, {});
+                             {{"type", "join"}, {"version", kRoomContractVersion}, {"id", room_id}, {"goodbye", true}},
+                             {});
 }
 
 RoomTransport* RoomTransport::ForHost(const QUrl& server, const QString& ticket, const QString& visitor) {
     return new RoomTransport(RoomSocketUrl(server, QStringLiteral("/channel")),
-                             {{"type", "channel"}, {"ticket", ticket}}, visitor);
+                             {{"type", "channel"}, {"ticket", ticket}, {"goodbye", true}}, visitor);
 }
 
 RoomTransport::RoomTransport(const QUrl& url, QJsonObject request, QString visitor)
@@ -36,7 +37,11 @@ void RoomTransport::OnText(const QByteArray& text) {
         emit Opened();
         return;
     }
-    // Recusa, ou texto fora de hora: o contrato só permite binário depois do "pronto".
+    if (IsGoodbye(message)) {
+        link_.HangUp();   // fim comum: o último binário pode ter vindo grudado e ainda precisa ser lido
+        return;
+    }
+    // Recusa, ou texto fora de hora: depois do "pronto" o contrato só permite binário e a despedida.
     error_code_ = ready_ ? QStringLiteral("bad_request") : message["code"].toString(QStringLiteral("bad_request"));
     link_.Abort();
 }
