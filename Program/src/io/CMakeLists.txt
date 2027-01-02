@@ -12,6 +12,9 @@ target_sources(draw_engine PRIVATE
     blend_notes.cpp
     psd_reader.cpp
     psd_writer.cpp
+    psd_zip_channel.cpp
+    psd_descriptor.cpp
+    psd_layer_effects.cpp
     psd_layer_writer.cpp
     psd_layer_record_writer.cpp
     mapped_file.cpp
@@ -56,6 +59,9 @@ target_sources(draw_engine PRIVATE
     user_settings_shape_io.cpp
     user_settings_export_io.cpp
     export_job.cpp
+    pdf_page.cpp
+    pdf_writer.cpp
+    user_settings_export_document_io.cpp
     image_scale.cpp
     user_settings_update_io.cpp
     user_settings_input_io.cpp

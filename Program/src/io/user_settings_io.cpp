@@ -3,6 +3,7 @@
 #include "user_settings_bucket_io.hpp"
 #include "user_settings_pressure_io.hpp"
 #include "gradient_io.hpp"
+#include "user_settings_export_document_io.hpp"
 #include "atomic_file.hpp"
 #include "state_crc32.hpp"
 #include <algorithm>
@@ -166,6 +167,7 @@ bool UserSettingsIO::Save(const std::string& path, const UserSettings& settings)
     UserSettingsStartupIO::Write(writer.Stream(), sane.startup);               // tela inicial
     UserSettingsLineworkIO::Write(writer.Stream(), sane.linework_eraser);
     UserSettingsGuidesIO::Write(writer.Stream(), sane.sheet_guides);           // F41h/F41i
+    UserSettingsExportDocumentIO::Write(writer.Stream(), sane.export_options); // página do PDF, bits do PSD
     return writer.Commit() == Status::Success;
 }
 
@@ -320,6 +322,9 @@ bool UserSettingsIO::Load(const std::string& path, UserSettings& out) {
     const size_t guides_at = eraser_at + UserSettingsLineworkIO::ChunkBytes(bytes.data() + eraser_at,
                                                                             bytes.size() - eraser_at);
     UserSettingsGuidesIO::Read(bytes.data() + guides_at, bytes.size() - guides_at, s.sheet_guides);
+    const size_t document_at = guides_at + UserSettingsGuidesIO::ChunkBytes(bytes.data() + guides_at,
+                                                                            bytes.size() - guides_at);
+    UserSettingsExportDocumentIO::Read(bytes.data() + document_at, bytes.size() - document_at, s.export_options);
     Sanitize(s);
     out = std::move(s);
     return true;

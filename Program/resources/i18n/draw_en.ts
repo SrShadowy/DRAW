@@ -4393,10 +4393,6 @@ Alt+click: view the mask only</translation>
         <translation>Open Canvas (Ctrl+O)</translation>
     </message>
     <message>
-        <source>Todos os Formatos Suportados (*.draw *.sai *.sai2 *.psd *.kra *.png *.jpg *.jpeg *.bmp *.webp);;DRAW Nativo (*.draw);;Adobe Photoshop (*.psd);;Krita (*.kra);;Paint Tool SAI 2 (*.sai2);;Paint Tool SAI 1 (*.sai);;Imagens Raster (*.png *.jpg *.jpeg *.bmp *.webp);;Todos os Arquivos (*.*)</source>
-        <translation>All Supported Formats (*.draw *.sai *.sai2 *.psd *.kra *.png *.jpg *.jpeg *.bmp *.webp);;DRAW Native (*.draw);;Adobe Photoshop (*.psd);;Krita (*.kra);;Paint Tool SAI 2 (*.sai2);;Paint Tool SAI 1 (*.sai);;Raster Images (*.png *.jpg *.jpeg *.bmp *.webp);;All Files (*.*)</translation>
-    </message>
-    <message>
         <source>Abrir Arquivo</source>
         <translation>Open File</translation>
     </message>
@@ -4439,16 +4435,20 @@ O arquivo pode estar aberto em outro programa ou marcado como somente leitura, o
 The file may be open in another program or marked as read-only, or the disk may be full. Choose another place to save.</translation>
     </message>
     <message>
-        <source>DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;SAI 2 Canvas (*.sai2);;Todos (*.*)</source>
-        <translation>DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;SAI 2 Canvas (*.sai2);;All (*.*)</translation>
-    </message>
-    <message>
         <source>Salvar Como</source>
         <translation>Save As</translation>
     </message>
     <message>
         <source>Erro ao Salvar</source>
         <translation>Error Saving</translation>
+    </message>
+    <message>
+        <source>Todos os Formatos Suportados (*.draw *.sai *.sai2 *.psd *.psb *.kra *.png *.jpg *.jpeg *.bmp *.webp);;DRAW Nativo (*.draw);;Adobe Photoshop (*.psd *.psb);;Krita (*.kra);;Paint Tool SAI 2 (*.sai2);;Paint Tool SAI 1 (*.sai);;Imagens Raster (*.png *.jpg *.jpeg *.bmp *.webp);;Todos os Arquivos (*.*)</source>
+        <translation>All Supported Formats (*.draw *.sai *.sai2 *.psd *.psb *.kra *.png *.jpg *.jpeg *.bmp *.webp);;DRAW Native (*.draw);;Adobe Photoshop (*.psd *.psb);;Krita (*.kra);;Paint Tool SAI 2 (*.sai2);;Paint Tool SAI 1 (*.sai);;Raster Images (*.png *.jpg *.jpeg *.bmp *.webp);;All Files (*.*)</translation>
+    </message>
+    <message>
+        <source>DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;Adobe Photoshop, documento grande (*.psb);;SAI 2 Canvas (*.sai2);;Todos (*.*)</source>
+        <translation>DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;Adobe Photoshop, large document (*.psb);;SAI 2 Canvas (*.sai2);;All (*.*)</translation>
     </message>
     <message>
         <source>Falha ao gravar arquivo.</source>
@@ -4497,16 +4497,8 @@ Do you want to recover them now?</translation>
         <translation>Save Canvas (Ctrl+S)</translation>
     </message>
     <message>
-        <source>Undo</source>
-        <translation>Undo</translation>
-    </message>
-    <message>
         <source>Desfazer (Ctrl+Z)</source>
         <translation>Undo (Ctrl+Z)</translation>
-    </message>
-    <message>
-        <source>Redo</source>
-        <translation>Redo</translation>
     </message>
     <message>
         <source>Refazer (Ctrl+Y)</source>
@@ -4673,6 +4665,10 @@ Do you want to recover them now?</translation>
         <translation>PSD (with layers)</translation>
     </message>
     <message>
+        <source>PSB (Photoshop, documento grande)</source>
+        <translation>PSB (Photoshop, large document)</translation>
+    </message>
+    <message>
         <source>Formato:</source>
         <comment>arquivo</comment>
         <translation>Format:</translation>
@@ -4760,6 +4756,10 @@ Do you want to recover them now?</translation>
     <message>
         <source>Vai gravar %1 arquivos: %2</source>
         <translation>Will save %1 files: %2</translation>
+    </message>
+    <message>
+        <source> (%1 páginas, da camada de baixo para a de cima)</source>
+        <translation> (%1 pages, from the bottom layer to the top one)</translation>
     </message>
     <message>
         <source>Propriedades [Balde]</source>
@@ -6085,8 +6085,8 @@ Undo/Redo history: %3 / %4 MB</translation>
         <translation>The file&apos;s layers (the drawing opened as a single layer)</translation>
     </message>
     <message>
-        <source>O canvas passa de 30000 px de lado: o PSD não comporta (só o PSB, que o DRAW não grava).</source>
-        <translation>The canvas is over 30000 px on a side: PSD can&apos;t hold it (only PSB, which DRAW doesn&apos;t write).</translation>
+        <source>O canvas passa de 30000 px de lado: o PSD não comporta. Escolha o PSB, o formato do Photoshop para documentos grandes.</source>
+        <translation>The canvas is over 30000 px on one side, more than PSD can hold. Choose PSB, Photoshop&apos;s format for large documents.</translation>
     </message>
     <message>
         <source>A cor do papel não vai no PSD: as áreas sem pintura ficam transparentes.</source>
@@ -6105,8 +6105,12 @@ Undo/Redo history: %3 / %4 MB</translation>
         <translation>&apos;: Binary mode (1-bit) doesn&apos;t exist in PSD and is saved as Normal.</translation>
     </message>
     <message>
-        <source>&apos;: o efeito Cor da Camada não vai no PSD.</source>
-        <translation>&apos;: the Layer Color effect isn&apos;t saved in the PSD.</translation>
+        <source>&apos;: a Cor da Camada vai já aplicada nos pixels.</source>
+        <translation>&apos;: Layer Color is saved already applied to the pixels.</translation>
+    </message>
+    <message>
+        <source>&apos;: o contorno vai com a borda dura e a largura em pixels inteiros.</source>
+        <translation>&apos;: the outline is saved with a hard edge and a whole-pixel width.</translation>
     </message>
     <message>
         <source>Pasta &apos;</source>
@@ -7385,26 +7389,26 @@ Do you want to continue and save as .sai2 anyway?</translation>
         <translation>SAI 2 Compatibility Warning</translation>
     </message>
     <message>
-        <source>O Photoshop (.psd) não guarda tudo deste documento:
+        <source>O arquivo do Photoshop não guarda tudo deste documento:
 
 </source>
-        <translation>Photoshop (.psd) does not keep everything in this document:
+        <translation>The Photoshop file can&apos;t keep everything in this document:
 
 </translation>
-    </message>
-    <message>
-        <source>Não dá para salvar em PSD</source>
-        <translation>Can&apos;t save as PSD</translation>
     </message>
     <message>
         <source>
 Para não perder nada, salve também uma cópia em .draw.
 
-Salvar em .psd mesmo assim?</source>
+Salvar mesmo assim?</source>
         <translation>
 To avoid losing anything, also save a copy as .draw.
 
-Save as .psd anyway?</translation>
+Save anyway?</translation>
+    </message>
+    <message>
+        <source>Não dá para salvar em PSD</source>
+        <translation>Can&apos;t save as PSD</translation>
     </message>
     <message>
         <source>Aviso de compatibilidade com PSD</source>
@@ -9400,6 +9404,50 @@ Mouse wheel: zoom. Double-click an image: see it up close. Alt+click: pick the c
     <message>
         <source>Cor em uso. Clique para trocar</source>
         <translation>Current color. Click to change it</translation>
+    </message>
+    <message>
+        <source>8 bits por canal</source>
+        <translation>8 bits per channel</translation>
+    </message>
+    <message>
+        <source>16 bits por canal</source>
+        <translation>16 bits per channel</translation>
+    </message>
+    <message>
+        <source>O DRAW pinta em 8 bits: em 16 as cores são as mesmas e o arquivo fica maior. Serve para continuar o trabalho num programa que usa 16.</source>
+        <translation>DRAW paints in 8 bits: in 16 the colors are the same and the file gets bigger. Use it to continue the work in a 16-bit program.</translation>
+    </message>
+    <message>
+        <source>Profundidade:</source>
+        <translation>Depth:</translation>
+    </message>
+    <message>
+        <source>Do tamanho do desenho</source>
+        <translation>Same size as the drawing</translation>
+    </message>
+    <message>
+        <source>Carta</source>
+        <translation>Letter</translation>
+    </message>
+    <message>
+        <source>Numa folha com nome, o desenho entra inteiro e centrado, com a folha deitada ou em pé como ele.</source>
+        <translation>On a named sheet, the whole drawing is fitted and centered, and the sheet turns to match it.</translation>
+    </message>
+    <message>
+        <source>Página:</source>
+        <translation>Page:</translation>
+    </message>
+    <message>
+        <source>Margem:</source>
+        <translation>Margin:</translation>
+    </message>
+    <message>
+        <source>Imagem inteira (uma página)</source>
+        <translation>Whole image (one page)</translation>
+    </message>
+    <message>
+        <source>Camada por camada (uma página por camada)</source>
+        <translation>Layer by layer (one page per layer)</translation>
     </message>
 </context>
 <context>

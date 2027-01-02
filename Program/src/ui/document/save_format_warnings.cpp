@@ -26,12 +26,12 @@ bool ConfirmSai2Compatibility(QWidget* parent, const Canvas& canvas) {
 }
 
 // O PSD não guarda tudo do DRAW: avisa o que se perde (e recusa canvas grande demais).
-bool ConfirmPsdCompatibility(QWidget* parent, const Canvas& canvas) {
-    const PsdCompatibilityReport report = PsdWriter::CheckCompatibility(canvas);
+bool ConfirmPsdCompatibility(QWidget* parent, const Canvas& canvas, PsdVariant variant) {
+    const PsdCompatibilityReport report = PsdWriter::CheckCompatibility(canvas, variant);
     if (report.is_fully_representable) {
         return true;
     }
-    QString msg = UiText::tr("O Photoshop (.psd) não guarda tudo deste documento:\n\n");
+    QString msg = UiText::tr("O arquivo do Photoshop não guarda tudo deste documento:\n\n");
     for (const auto& w : report.warnings) {
         msg += "• " + QString::fromStdString(w) + "\n";
     }
@@ -39,7 +39,7 @@ bool ConfirmPsdCompatibility(QWidget* parent, const Canvas& canvas) {
         QMessageBox::critical(parent, UiText::tr("Não dá para salvar em PSD"), msg);
         return false;
     }
-    msg += UiText::tr("\nPara não perder nada, salve também uma cópia em .draw.\n\nSalvar em .psd mesmo assim?");
+    msg += UiText::tr("\nPara não perder nada, salve também uma cópia em .draw.\n\nSalvar mesmo assim?");
     const auto res = QMessageBox::warning(parent, UiText::tr("Aviso de compatibilidade com PSD"), msg,
                                           QMessageBox::Save | QMessageBox::Cancel, QMessageBox::Cancel);
     return res == QMessageBox::Save;
@@ -47,13 +47,16 @@ bool ConfirmPsdCompatibility(QWidget* parent, const Canvas& canvas) {
 
 } // namespace
 
-// Avisos do formato escolhido antes de gravar (.sai2 e .psd perdem recursos).
+// Avisos do formato escolhido antes de gravar (.sai2, .psd e .psb perdem recursos).
 bool ConfirmFormatCompatibility(QWidget* parent, const QString& path, const Canvas& canvas) {
     if (path.endsWith(".sai2", Qt::CaseInsensitive)) {
         return ConfirmSai2Compatibility(parent, canvas);
     }
     if (path.endsWith(".psd", Qt::CaseInsensitive)) {
-        return ConfirmPsdCompatibility(parent, canvas);
+        return ConfirmPsdCompatibility(parent, canvas, PsdVariant::Psd);
+    }
+    if (path.endsWith(".psb", Qt::CaseInsensitive)) {
+        return ConfirmPsdCompatibility(parent, canvas, PsdVariant::Psb);
     }
     return true;
 }

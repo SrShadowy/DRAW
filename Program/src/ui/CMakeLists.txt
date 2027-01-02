@@ -374,6 +374,7 @@ target_sources(draw_ui PRIVATE
     dialogs/selection_morph_dialog.cpp
     dialogs/export_dialog.cpp
     dialogs/export_dialog_run.cpp
+    dialogs/export_dialog_document.cpp
     dialogs/export_preview.cpp
     dialogs/about_dialog.cpp
     dialogs/update_checker.cpp

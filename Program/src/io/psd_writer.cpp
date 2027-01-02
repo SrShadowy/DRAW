@@ -3,6 +3,7 @@
 #include "big_endian_writer.hpp"
 #include "psd_channel_decoder.hpp"
 #include "psd_format.hpp"
+#include "psd_layer_effects.hpp"
 #include "psd_layer_writer.hpp"
 #include "../core/layers/layer_tree.hpp"
 #include "../render/renderer.hpp"
@@ -25,14 +26,14 @@ constexpr size_t kPsdEmptyResourceNameBytes = 2;    // Pascal vazio, completado 
 constexpr int kPsdResolutionAxes = 2;               // horizontal e vertical
 const Color32 kPaperWhite(255, 255, 255, 255);
 
-void WriteHeader(BigEndianWriter& out, int32_t width, int32_t height) {
+void WriteHeader(BigEndianWriter& out, int32_t width, int32_t height, const PsdWriteOptions& options) {
     out.Tag("8BPS");
-    out.U16(kPsdVersion1);
+    out.U16(static_cast<uint16_t>(options.variant));
     out.Zeros(kPsdHeaderReservedBytes);
     out.U16(kPsdMergedChannels);
     out.U32(static_cast<uint32_t>(height));
     out.U32(static_cast<uint32_t>(width));
-    out.U16(kPsdDepth8);
+    out.U16(options.sixteen_bits ? kPsdDepth16 : kPsdDepth8);
     out.U16(kPsdModeRgb);
 }
 
@@ -55,7 +56,7 @@ void WriteImageResources(BigEndianWriter& out, double dpi) {
 
 // A imagem achatada em PackBits: a composição do canvas (as mesmas camadas visíveis, sem o papel),
 // uma faixa de ladrilhos por vez. A tabela de tamanhos de todas as linhas vem antes dos dados.
-bool WriteMergedImage(BigEndianWriter& out, const Canvas& canvas) {
+bool WriteMergedImage(BigEndianWriter& out, const Canvas& canvas, const PsdWriteOptions& options) {
     const int32_t width = canvas.Width();
     const int32_t height = canvas.Height();
     std::array<PsdRleChannel, kPsdMergedChannels> channels;
@@ -66,6 +67,7 @@ bool WriteMergedImage(BigEndianWriter& out, const Canvas& canvas) {
     std::vector<Color32> band(static_cast<size_t>(width) * Tile::SIZE);
     std::vector<Color32> tile(Tile::PIXEL_COUNT);
     std::vector<TileRef> scratch;
+    std::vector<uint8_t> wide;
     const LayerFilter visible = [&canvas](const Layer& layer) { return IsLayerEffectivelyVisible(canvas, layer); };
 
     for (int32_t ty = 0; ty * Tile::SIZE < height; ++ty) {
@@ -88,16 +90,14 @@ bool WriteMergedImage(BigEndianWriter& out, const Canvas& canvas) {
                 rows[3][x] = line[x].a;
             }
             for (size_t c = 0; c < kPsdMergedChannels; ++c) {
-                channels[c].AddRow(rows[c].data(), static_cast<size_t>(width));
+                channels[c].AddRowAtDepth(rows[c], options.sixteen_bits, wide);
             }
         }
     }
 
     out.U16(kPsdCompressionRle);
     for (const auto& channel : channels) {
-        for (const uint16_t size : channel.row_sizes) {
-            out.U16(size);
-        }
+        channel.WriteRowTable(out, options.variant);
     }
     for (const auto& channel : channels) {
         out.Bytes(channel.data.data(), channel.data.size());
@@ -105,20 +105,20 @@ bool WriteMergedImage(BigEndianWriter& out, const Canvas& canvas) {
     return out.Good();
 }
 
-bool FitsPsd(const Canvas& canvas) {
+bool FitsPsd(const Canvas& canvas, PsdVariant variant) {
     return canvas.Width() > 0 && canvas.Height() > 0
-        && static_cast<size_t>(canvas.Width()) <= kPsdMaxDimensionPx
-        && static_cast<size_t>(canvas.Height()) <= kPsdMaxDimensionPx;
+        && static_cast<size_t>(canvas.Width()) <= PsdMaxDimension(variant)
+        && static_cast<size_t>(canvas.Height()) <= PsdMaxDimension(variant);
 }
 
 } // namespace
 
-PsdCompatibilityReport PsdWriter::CheckCompatibility(const Canvas& canvas) {
+PsdCompatibilityReport PsdWriter::CheckCompatibility(const Canvas& canvas, PsdVariant variant) {
     PsdCompatibilityReport report;
-    if (!FitsPsd(canvas)) {
+    if (!FitsPsd(canvas, variant)) {
         report.is_fully_representable = false;
         report.too_large = true;
-        report.warnings.push_back(TranslateUiText("Draw::UiText", "O canvas passa de 30000 px de lado: o PSD não comporta (só o PSB, que o DRAW não grava)."));
+        report.warnings.push_back(TranslateUiText("Draw::UiText", "O canvas passa de 30000 px de lado: o PSD não comporta. Escolha o PSB, o formato do Photoshop para documentos grandes."));
     }
     if (canvas.PaperColor() != kPaperWhite) {
         report.is_fully_representable = false;
@@ -137,14 +137,18 @@ PsdCompatibilityReport PsdWriter::CheckCompatibility(const Canvas& canvas) {
         }
         if (layer->HasLayerColor()) {
             report.is_fully_representable = false;
-            report.warnings.push_back(TranslateUiText("Draw::UiText", "Camada '") + layer->Name() + TranslateUiText("Draw::UiText", "': o efeito Cor da Camada não vai no PSD."));
+            report.warnings.push_back(TranslateUiText("Draw::UiText", "Camada '") + layer->Name() + TranslateUiText("Draw::UiText", "': a Cor da Camada vai já aplicada nos pixels."));
+        }
+        if (layer->HasBorder() && !PsdKeepsBorderExactly(layer->Border())) {
+            report.is_fully_representable = false;
+            report.warnings.push_back(TranslateUiText("Draw::UiText", "Camada '") + layer->Name() + TranslateUiText("Draw::UiText", "': o contorno vai com a borda dura e a largura em pixels inteiros."));
         }
     }
     return report;
 }
 
-Status PsdWriter::SaveToFile(const std::string& filepath, const Canvas& canvas) {
-    if (!FitsPsd(canvas)) {
+Status PsdWriter::SaveToFile(const std::string& filepath, const Canvas& canvas, const PsdWriteOptions& options) {
+    if (!FitsPsd(canvas, options.variant)) {
         return Status::UnsupportedVersion;
     }
     AtomicFileWriter writer(filepath);
@@ -152,10 +156,11 @@ Status PsdWriter::SaveToFile(const std::string& filepath, const Canvas& canvas) 
         return Status::IOError;
     }
     BigEndianWriter out(writer.Stream());
-    WriteHeader(out, canvas.Width(), canvas.Height());
+    WriteHeader(out, canvas.Width(), canvas.Height(), options);
     out.U32(0);   // dados de modo de cor: nenhum (RGB)
     WriteImageResources(out, canvas.DPI());
-    if (!WritePsdLayerSection(out, canvas) || !WriteMergedImage(out, canvas) || !out.Good()) {
+    if (!WritePsdLayerSection(out, canvas, options.variant, options.sixteen_bits) ||
+        !WriteMergedImage(out, canvas, options) || !out.Good()) {
         writer.Abort();
         return Status::IOError;
     }

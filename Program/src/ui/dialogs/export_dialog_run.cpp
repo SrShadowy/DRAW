@@ -33,7 +33,7 @@ ExportDialog::~ExportDialog() {
 
 bool ExportDialog::ConfirmStart(const ExportJob& job) {
     const std::vector<std::string> paths = ExportJobPaths(job);
-    if (job.settings.format == ExportFormat::Psd &&
+    if (FormatKeepsLayers(job.settings.format) &&
         !ConfirmFormatCompatibility(this, QString::fromStdString(paths.front()), *source_.document)) {
         return false;
     }
@@ -65,9 +65,9 @@ void ExportDialog::StartExport() {
     btn_open_folder_->hide();
     label_result_->hide();
     btn_close_->setText(UiText::tr("Cancelar"));
-    // Um arquivo só não tem meio do caminho para mostrar: a barra fica andando.
-    const int files = static_cast<int>(ExportJobPaths(job).size());
-    progress_->setRange(0, files > 1 ? files : 0);
+    // Um passo só não tem meio do caminho para mostrar: a barra fica andando.
+    const int steps = ExportJobSteps(job);
+    progress_->setRange(0, steps > 1 ? steps : 0);
     progress_->setValue(0);
     progress_->show();
     GrowToFit();

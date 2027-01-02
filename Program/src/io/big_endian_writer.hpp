@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
@@ -22,6 +23,11 @@ public:
         U16(static_cast<uint16_t>(value >> kBitsPerHalf));
         U16(static_cast<uint16_t>(value & kHalfMask));
     }
+    void U64(uint64_t value) {
+        U32(static_cast<uint32_t>(value >> kBitsPerWord));
+        U32(static_cast<uint32_t>(value & kWordMask));
+    }
+    void F64(double value) { U64(std::bit_cast<uint64_t>(value)); }
     void I16(int16_t value) { U16(static_cast<uint16_t>(value)); }
     void I32(int32_t value) { U32(static_cast<uint32_t>(value)); }
 
@@ -44,11 +50,19 @@ public:
         U32(value);
         out_.seekp(end);
     }
+    void PatchU64(std::streamoff at, uint64_t value) {
+        const std::streampos end = out_.tellp();
+        out_.seekp(at);
+        U64(value);
+        out_.seekp(end);
+    }
     [[nodiscard]] bool Good() const { return out_.good(); }
 
 private:
     static constexpr int kBitsPerByte = 8;
     static constexpr int kBitsPerHalf = 16;
+    static constexpr int kBitsPerWord = 32;
+    static constexpr uint64_t kWordMask = 0xFFFFFFFF;
     static constexpr uint32_t kByteMask = 0xFF;
     static constexpr uint32_t kHalfMask = 0xFFFF;
     static constexpr std::streamsize kTagBytes = 4;

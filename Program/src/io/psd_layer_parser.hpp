@@ -2,6 +2,8 @@
 
 #include "../core/canvas/canvas.hpp"
 #include "big_endian_cursor.hpp"
+#include "psd_format.hpp"
+#include "../core/effects/border_effect.hpp"
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -21,7 +23,7 @@ inline constexpr size_t kPsdIndexedPaletteBytes = 768;
 
 struct PsdChannelRef {
     int16_t id = 0;
-    uint32_t data_length = 0;
+    uint64_t data_length = 0;
 };
 
 struct PsdLayerRecord {
@@ -47,6 +49,7 @@ struct PsdLayerRecord {
     uint8_t mask_default_color = kPsdMaxAlpha;
     uint32_t section_type = 0;
     const char* unsupported = nullptr;   // o que a camada tem e o DRAW não faz (PsdUnsupportedFeature)
+    BorderEffect border;   // o traçado externo dos efeitos de camada
     std::string name;
 };
 
@@ -54,7 +57,13 @@ struct PsdLayerRecord {
 // nullopt = o DRAW não tem o modo. "pass" (passar através) é o Normal de uma pasta daqui.
 [[nodiscard]] std::optional<BlendMode> MapPsdBlendMode(std::string_view key) noexcept;
 [[nodiscard]] double ParsePsdResolutionDpi(BigEndianCursor res_cur);
-[[nodiscard]] bool ParsePsdLayerRecord(BigEndianCursor& cur, PsdLayerRecord& rec);
+[[nodiscard]] bool ParsePsdLayerRecord(BigEndianCursor& cur, PsdLayerRecord& rec,
+                                       PsdVariant variant = PsdVariant::Psd);
+// Campo de tamanho que tem 8 bytes no PSB e 4 no PSD.
+[[nodiscard]] bool ReadPsdLength(BigEndianCursor& cur, PsdVariant variant, uint64_t& out) noexcept;
+// O tamanho de um bloco adicional: no PSB, só alguns (e os de assinatura "8B64") têm 8 bytes.
+[[nodiscard]] bool ReadPsdBlockLength(BigEndianCursor& cur, PsdVariant variant, const uint8_t sig[4],
+                                      const uint8_t key[4], uint64_t& out) noexcept;
 
 [[nodiscard]] Color32 PsdPixelFromChannels(uint16_t color_mode,
                                            const std::vector<uint8_t>* ch0,

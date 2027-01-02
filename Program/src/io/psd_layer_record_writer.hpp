@@ -1,6 +1,7 @@
 #pragma once
 
 #include "big_endian_writer.hpp"
+#include "psd_format.hpp"
 #include "../core/layers/layer.hpp"
 #include "../core/base/types.hpp"
 #include <cstddef>
@@ -38,6 +39,10 @@ struct PsdLayerEntry {
 
 // O registro inteiro (retângulo, canais com tamanho provisório, modo, opacidade, flags, máscara,
 // nome e blocos adicionais).
-void WritePsdLayerRecord(BigEndianWriter& out, PsdLayerEntry& entry);
+void WritePsdLayerRecord(BigEndianWriter& out, PsdLayerEntry& entry, PsdVariant variant);
+
+// Campo de tamanho da variante (4 ou 8 bytes). Patch: regrava o que está em `at`; false = não cabe.
+void WritePsdLength(BigEndianWriter& out, PsdVariant variant, uint64_t value);
+[[nodiscard]] bool PatchPsdLength(BigEndianWriter& out, PsdVariant variant, std::streamoff at, uint64_t value);
 
 } // namespace Draw

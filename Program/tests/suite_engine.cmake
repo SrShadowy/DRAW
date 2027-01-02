@@ -93,6 +93,8 @@ draw_suite_member(test_suite_engine FileReaders ZipReader test_zip_reader.cpp)
 # F24 — abertura de documentos .psd (Photoshop) e .kra (Krita).
 draw_suite_member(test_suite_engine FileReaders PsdReader test_psd_reader.cpp)
 draw_suite_member(test_suite_engine FileReaders PsdWriter test_psd_writer.cpp)
+# F42c — exportar PDF: índice do arquivo, pixels iguais aos do desenho, página, margem e uma página por camada.
+draw_suite_member(test_suite_engine FileReaders PdfWriter test_pdf_writer.cpp)
 draw_suite_member(test_suite_engine FileReaders KraReader test_kra_reader.cpp)
 draw_suite_member(test_suite_engine FileReaders HostileFiles test_hostile_files.cpp)
 set_property(SOURCE test_kra_reader.cpp APPEND PROPERTY COMPILE_DEFINITIONS

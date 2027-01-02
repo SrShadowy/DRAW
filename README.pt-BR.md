@@ -89,8 +89,8 @@ A ilustração dos prints abaixo foi pintada pelo próprio motor de pincéis do 
 
 **Arquivos**
 - Formato nativo **`.draw`**, com salvamento automático.
-- Leitura e escrita de **`.sai2`** e **`.psd`**; leitura de **`.kra`** e do **`.sai`** legado. O DRAW avisa o que cada formato não guarda; no `.sai2`, por exemplo, a máscara sai já aplicada.
-- Importação de PNG, JPEG, BMP e WebP; exportação em PNG, JPEG e BMP.
+- Leitura e escrita de **`.sai2`**, **`.psd`** e **`.psb`**; leitura de **`.kra`** e do **`.sai`** legado. O DRAW avisa o que cada formato não guarda; no `.sai2`, por exemplo, a máscara sai já aplicada.
+- Importação de PNG, JPEG, BMP e WebP; exportação em PNG, JPEG, BMP e PDF.
 
 **Draw Coop**
 - Pintura colaborativa em rede local ou VPN (Tailscale, Radmin, Hamachi), com um participante como host.

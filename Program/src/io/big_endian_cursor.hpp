@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -39,6 +40,21 @@ public:
         uint8_t b[4];
         if (!Bytes(b, sizeof(b))) return false;
         v = (uint32_t{b[0]} << 24) | (uint32_t{b[1]} << 16) | (uint32_t{b[2]} << 8) | uint32_t{b[3]};
+        return true;
+    }
+
+    bool U64(uint64_t& v) noexcept {
+        uint32_t high = 0;
+        uint32_t low = 0;
+        if (!U32(high) || !U32(low)) return false;
+        v = (uint64_t{high} << 32) | low;
+        return true;
+    }
+
+    bool F64(double& v) noexcept {
+        uint64_t bits = 0;
+        if (!U64(bits)) return false;
+        v = std::bit_cast<double>(bits);
         return true;
     }
 

@@ -252,6 +252,10 @@ void TestSettingsRoundTrip() {
     settings.export_options.scale_percent = 150;
     settings.export_options.jpeg_quality = 80;
     settings.export_options.folder = "/tmp/Saída";
+    settings.export_options.pdf_page = PdfPageSize::A3;
+    settings.export_options.pdf_margin_mm = 12;
+    settings.export_options.psd_sixteen_bits = true;
+    settings.sheet_guides.rulers = !settings.sheet_guides.rulers;   // o apêndice logo antes do da página
     settings.recent_brushes.paths = {"pincel"};   // o apêndice logo antes do da pasta
     settings.input.pressure_curve = {{0, 0}, {0.3, 0.6}, {1, 1}};   // o apêndice anterior presente
     assert(UserSettingsIO::Save(path, settings));
@@ -259,6 +263,7 @@ void TestSettingsRoundTrip() {
     assert(UserSettingsIO::Load(path, loaded));
     assert(loaded.export_options == settings.export_options);
     assert(loaded.recent_brushes == settings.recent_brushes);
+    assert(loaded.sheet_guides == settings.sheet_guides);
     UserSettings plain;
     assert(UserSettingsIO::Save(path, plain));
     UserSettings plain_loaded;
@@ -305,6 +310,26 @@ void TestDialog() {
     choose(ExportFormat::Psd);
     assert(width->isHidden() && scope->isHidden() && !dialog.Job().settings.per_layer);
     assert(dialog.Job().width == kW && files->text() == "Vai gravar: desenho.psd");
+    auto* depth = dialog.findChild<QComboBox*>("exportDepth");
+    auto* page = dialog.findChild<QComboBox*>("exportPage");
+    auto* dpi = dialog.findChild<QSpinBox*>("exportDpi");
+    assert(!depth->isHidden() && page->isHidden());
+    choose(ExportFormat::Psb);
+    depth->setCurrentIndex(depth->findData(true));
+    assert(dialog.Job().settings.psd_sixteen_bits && files->text() == "Vai gravar: desenho.psb");
+    choose(ExportFormat::Pdf);   // um arquivo só, com uma página por camada
+    assert(depth->isHidden() && !page->isHidden() && !dpi->isHidden() && !width->isHidden());
+    assert(files->text().startsWith("Vai gravar: desenho.pdf (3 páginas") && ExportJobSteps(dialog.Job()) == 3);
+    page->setCurrentIndex(page->findData(static_cast<int>(PdfPageSize::A4)));
+    dialog.findChild<QSpinBox*>("exportMargin")->setValue(10);
+    assert(dpi->isHidden() && dialog.Settings().pdf_page == PdfPageSize::A4 && dialog.Settings().pdf_margin_mm == 10);
+    const QString shots = qEnvironmentVariable("DRAW_TEST_SHOTS");
+    if (!shots.isEmpty()) {
+        dialog.show();
+        QApplication::processEvents();
+        dialog.grab().save(shots + "/export_pdf.png");
+        dialog.hide();
+    }
     choose(ExportFormat::Png);
     auto* model = qobject_cast<QStandardItemModel*>(scope->model());
     assert(!model->item(scope->findData(static_cast<int>(LayerExportScope::Selected)))->isEnabled());

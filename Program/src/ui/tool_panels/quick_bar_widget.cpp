@@ -14,6 +14,22 @@ namespace {
 
 constexpr float kMinShownDegrees = 0.05f;   // abaixo disso a barra mostra 0.0°
 
+// Botão com uma largura de conforto, mas nunca menor que o texto: setMinimumWidth valeria no lugar do
+// texto e, com a barra apertada, cortaria a palavra (que muda com a língua e com a fonte).
+class BarTextButton : public QPushButton {
+public:
+    BarTextButton(const QString& label, int comfortable_width, QWidget* parent)
+        : QPushButton(label, parent), comfortable_width_(comfortable_width) {}
+
+    [[nodiscard]] QSize sizeHint() const override {
+        return QPushButton::sizeHint().expandedTo(QSize(comfortable_width_, 0));
+    }
+    [[nodiscard]] QSize minimumSizeHint() const override { return sizeHint(); }
+
+private:
+    int comfortable_width_;
+};
+
 } // namespace
 
 QuickBarWidget::QuickBarWidget(QWidget* parent)
@@ -36,11 +52,8 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
     };
 
     auto make_text_btn = [this](const QString& label, const QString& tip, int min_w) {
-        auto* btn = new QPushButton(label, this);
+        auto* btn = new BarTextButton(label, min_w, this);
         btn->setFixedHeight(24);
-        if (min_w > 0) {
-            btn->setMinimumWidth(min_w);
-        }
         btn->setStyleSheet(QStringLiteral("QPushButton { padding: 2px 6px; }"));
         if (!tip.isEmpty()) {
             btn->setToolTip(tip);
@@ -73,11 +86,11 @@ QuickBarWidget::QuickBarWidget(QWidget* parent)
     layout->addWidget(btn_save);
     add_sep();
 
-    // 1. Undo / Redo
-    auto* btn_undo = make_text_btn(UiText::tr("Undo"), UiText::tr("Desfazer (Ctrl+Z)"), 42);
+    // 1. Desfazer / Refazer
+    auto* btn_undo = make_text_btn(UiText::tr("Desfazer"), UiText::tr("Desfazer (Ctrl+Z)"), 42);
     connect(btn_undo, &QPushButton::clicked, this, &QuickBarWidget::undoRequested);
 
-    auto* btn_redo = make_text_btn(UiText::tr("Redo"), UiText::tr("Refazer (Ctrl+Y)"), 42);
+    auto* btn_redo = make_text_btn(UiText::tr("Refazer"), UiText::tr("Refazer (Ctrl+Y)"), 42);
     connect(btn_redo, &QPushButton::clicked, this, &QuickBarWidget::redoRequested);
 
     layout->addWidget(btn_undo);

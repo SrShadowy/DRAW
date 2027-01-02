@@ -138,10 +138,15 @@ std::string ParentName(const Canvas& canvas, const Layer& layer) {
     return parent ? parent->Name() : "";
 }
 
-void TestRoundTrip() {
+// As quatro combinações que o gravador faz.
+constexpr PsdWriteOptions kEveryKind[] = {
+    {PsdVariant::Psd, false}, {PsdVariant::Psd, true}, {PsdVariant::Psb, false}, {PsdVariant::Psb, true},
+};
+
+void TestRoundTrip(const PsdWriteOptions& options) {
     const Canvas original = BuildDocument();
     const std::filesystem::path path = TempPath("draw_test_psd_writer.psd");
-    assert(PsdWriter::SaveToFile(path.string(), original) == Status::Success);
+    assert(PsdWriter::SaveToFile(path.string(), original, options) == Status::Success);
     Canvas reopened;
     assert(PsdReader::LoadFromFile(path.string(), reopened) == Status::Success);
 
@@ -184,21 +189,25 @@ void TestEveryBlendModeHasKey() {
     }
 }
 
-void TestMergedImageMatchesComposite() {
+void TestMergedImageMatchesComposite(const PsdWriteOptions& options) {
     const Canvas canvas = BuildDocument();
     const std::filesystem::path path = TempPath("draw_test_psd_writer_merged.psd");
-    assert(PsdWriter::SaveToFile(path.string(), canvas) == Status::Success);
+    assert(PsdWriter::SaveToFile(path.string(), canvas, options) == Status::Success);
     const std::vector<uint8_t> bytes = ReadAll(path);
     std::filesystem::remove(path);
 
     BigEndianCursor cursor(bytes.data(), bytes.size());
     assert(cursor.Skip(kPsdHeaderBytes));
-    for (int section = 0; section < 3; ++section) {   // modo de cor, recursos, camadas e máscaras
+    for (int section = 0; section < 2; ++section) {   // modo de cor e recursos
         uint32_t len = 0;
         assert(cursor.U32(len) && cursor.Skip(len));
     }
+    uint64_t layers = 0;
+    assert(ReadPsdLength(cursor, options.variant, layers) && cursor.Skip(layers));
     std::vector<std::vector<uint8_t>> merged;
-    assert(DecodePsdMergedChannels(cursor, kWidth, kHeight, 4, kPsdDepth8, merged));
+    const uint16_t depth = options.sixteen_bits ? kPsdDepth16 : kPsdDepth8;
+    assert(DecodePsdMergedChannels(cursor, kWidth, kHeight, 4, depth, merged, options.variant));
+    assert(cursor.Remaining() == 0);
     assert(merged.size() == 4);
 
     std::vector<TileRef> scratch;
@@ -262,11 +271,22 @@ void TestCompatibilityAndRefusals() {
 
     Canvas huge(static_cast<int32_t>(kPsdMaxDimensionPx) + 1, 1, kDpi);
     assert(PsdWriter::CheckCompatibility(huge).too_large);
+    assert(!PsdWriter::CheckCompatibility(huge, PsdVariant::Psb).too_large);
     const std::filesystem::path huge_path = TempPath("draw_test_psd_writer_huge.psd");
     assert(PsdWriter::SaveToFile(huge_path.string(), huge) == Status::UnsupportedVersion);
     assert(!std::filesystem::exists(huge_path));
 
+    // O mesmo canvas cabe no PSB, com tinta no último pixel.
+    huge.GetLayer(0)->Grid().SetPixel(huge.Width() - 1, 0, Color32(7, 8, 9, 255));
     FileManager files;
+    const std::filesystem::path psb_path = TempPath("draw_test_psd_writer_huge.psb");
+    assert(FileManager::CanSaveDocumentTo(psb_path.string()));
+    assert(files.SaveDocument(psb_path.string(), huge) == Status::Success);
+    Canvas wide;
+    assert(files.OpenDocument(psb_path.string(), wide) == Status::Success);
+    assert(wide.Width() == huge.Width() && wide.GetLayer(0)->Grid().GetPixel(huge.Width() - 1, 0) == Color32(7, 8, 9, 255));
+    std::filesystem::remove(psb_path);
+
     const std::filesystem::path kra_path = TempPath("draw_test_psd_writer.kra");
     assert(files.SaveDocument(kra_path.string(), plain) == Status::NotImplemented);
     assert(!std::filesystem::exists(kra_path));
@@ -283,12 +303,93 @@ void TestCompatibilityAndRefusals() {
     std::cout << "Teste 4: avisos, recusa de canvas grande e de formato só de leitura. OK" << std::endl;
 }
 
+// O contorno (camada e pasta) vira o Traçado externo do Photoshop e volta; a Cor da Camada vai aplicada.
+void TestBorderAndLayerColor() {
+    Canvas canvas(kWidth, kHeight, kDpi);
+    Layer& layer = *canvas.GetLayer(0);
+    FillRect(layer.Grid(), RectI(40, 40, 80, 80), Color32(0, 0, 0, 255));
+    FillRect(layer.Grid(), RectI(80, 40, 90, 80), Color32(255, 255, 255, 255));
+    layer.SetLayerColorEnabled(true);
+    layer.SetLayerColor(Color32(30, 90, 200, 255));
+    BorderEffect border;
+    border.SetEnabled(true);
+    border.SetColor(Color32(250, 10, 40, 255));
+    border.SetWidthPx(7);
+    border.SetOpacity(0.5);
+    layer.SetBorder(border);
+    LayerPtr folder = canvas.AddFolder("Grupo");
+    BorderEffect soft = border;
+    soft.SetWidthPx(3.4);
+    soft.SetHardness(0);
+    folder->SetBorder(soft);
+
+    const PsdCompatibilityReport report = PsdWriter::CheckCompatibility(canvas);
+    assert(report.warnings.size() == 2);   // a Cor da Camada e a borda suave da pasta; a dura vai exata
+    for (const PsdWriteOptions& options : kEveryKind) {
+        const std::filesystem::path path = TempPath("draw_test_psd_border.psd");
+        assert(PsdWriter::SaveToFile(path.string(), canvas, options) == Status::Success);
+        Canvas back;
+        DrawLoadReport opened;
+        assert(PsdReader::LoadFromFile(path.string(), back, &opened) == Status::Success);
+        std::filesystem::remove(path);
+        assert(opened.unsupported_items.empty() && opened.damaged_items.empty());
+        const Layer& read = *back.GetLayer(0);
+        assert(read.Border() == border);
+        assert(!read.HasLayerColor());
+        for (const int32_t x : {50, 85}) {
+            assert(read.Grid().GetPixel(x, 50) ==
+                   ApplyLayerColor(layer.Grid().GetPixel(x, 50), layer.LayerColor(), layer.SubColor()));
+        }
+        assert(back.GetLayer(1)->Type() == LayerType::Folder);
+        assert(back.GetLayer(1)->Border().WidthPx() == 3 && back.GetLayer(1)->Border().Hardness() == 1);
+    }
+    std::cout << "Teste 5: contorno ida e volta; Cor da Camada aplicada nos pixels. OK" << std::endl;
+}
+
+// Cortado em qualquer ponto, ou com um byte trocado, o arquivo abre o que der ou é recusado: nunca cai.
+void TestDamagedFilesNeverCrash() {
+    Canvas canvas(24, 16, kDpi);
+    FillRect(canvas.GetLayer(0)->Grid(), RectI(2, 2, 20, 12), Color32(9, 90, 190, 255));
+    BorderEffect border;
+    border.SetEnabled(true);
+    canvas.GetLayer(0)->SetBorder(border);
+    const std::filesystem::path path = TempPath("draw_test_psd_damaged.psb");
+    const auto open = [&path](const std::vector<uint8_t>& bytes) {
+        {
+            std::ofstream out(path, std::ios::binary);
+            out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        }
+        Canvas back;
+        FileManager files;
+        return files.OpenDocument(path.string(), back);
+    };
+    for (const PsdWriteOptions& options : {kEveryKind[2], kEveryKind[3]}) {
+        assert(PsdWriter::SaveToFile(path.string(), canvas, options) == Status::Success);
+        const std::vector<uint8_t> whole = ReadAll(path);
+        for (size_t size = 0; size < whole.size(); size += 3) {
+            (void)open(std::vector<uint8_t>(whole.begin(), whole.begin() + static_cast<std::ptrdiff_t>(size)));
+        }
+        for (size_t at = kPsdHeaderBytes; at < whole.size(); at += 2) {
+            std::vector<uint8_t> changed = whole;
+            changed[at] ^= 0xFF;
+            (void)open(changed);
+        }
+        assert(IsOk(open(whole)));
+    }
+    std::filesystem::remove(path);
+    std::cout << "Teste 6: PSB cortado ou com byte trocado não derruba o leitor. OK" << std::endl;
+}
+
 } // namespace
 
 int main(int, char**) {
-    TestRoundTrip();
+    for (const PsdWriteOptions& options : kEveryKind) {
+        TestRoundTrip(options);
+        TestMergedImageMatchesComposite(options);
+    }
     TestEveryBlendModeHasKey();
-    TestMergedImageMatchesComposite();
+    TestBorderAndLayerColor();
+    TestDamagedFilesNeverCrash();
     TestPackBitsMatchesDecoder();
     TestCompatibilityAndRefusals();
     std::cout << "PsdWriter: todos os testes passaram." << std::endl;

@@ -5,12 +5,25 @@
 
 namespace Draw {
 
-// Constantes do formato PSD (versão 1) que o leitor e o gravador dividem.
+// Constantes do formato PSD que o leitor e o gravador dividem.
 
-inline constexpr uint16_t kPsdVersion1 = 1;
+// O PSB ("documento grande") é o PSD com lados maiores e vários campos de tamanho mais largos. O valor é
+// a versão no cabeçalho.
+enum class PsdVariant : uint16_t { Psd = 1, Psb = 2 };
+
 inline constexpr size_t kPsdHeaderBytes = 26;
-// Maior lado do PSD versão 1; acima disso só o PSB (versão 2), que o DRAW não lê nem grava.
-inline constexpr size_t kPsdMaxDimensionPx = 30000;
+inline constexpr size_t kPsdMaxDimensionPx = 30000;   // maior lado do PSD; acima disso, só o PSB
+inline constexpr size_t kPsbMaxDimensionPx = 300000;
+[[nodiscard]] constexpr size_t PsdMaxDimension(PsdVariant variant) noexcept {
+    return variant == PsdVariant::Psb ? kPsbMaxDimensionPx : kPsdMaxDimensionPx;
+}
+// Campos que crescem no PSB: seções de camadas, canais e alguns blocos; e a tabela de linhas do PackBits.
+[[nodiscard]] constexpr size_t PsdLengthBytes(PsdVariant variant) noexcept {
+    return variant == PsdVariant::Psb ? sizeof(uint64_t) : sizeof(uint32_t);
+}
+[[nodiscard]] constexpr size_t PsdRowCountBytes(PsdVariant variant) noexcept {
+    return variant == PsdVariant::Psb ? sizeof(uint32_t) : sizeof(uint16_t);
+}
 inline constexpr uint16_t kPsdMaxChannels = 56;   // da especificação, contando os canais extras
 
 // Recurso de imagem "ResolutionInfo": DPI em ponto fixo 16.16.

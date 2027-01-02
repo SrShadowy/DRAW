@@ -13,7 +13,7 @@ namespace Draw {
 // RunExportJob só lê o documento, então roda em segundo plano sobre um ShareCanvasSnapshot.
 struct ExportJob {
     ExportSettings settings;
-    int32_t width = 0;    // tamanho do arquivo; o PSD sai sempre no tamanho do documento
+    int32_t width = 0;    // tamanho do arquivo; PSD e PSB saem sempre no tamanho do documento
     int32_t height = 0;
     double dpi = 0;       // gravado no arquivo; 0 = não grava
     std::string folder;
@@ -26,7 +26,7 @@ inline constexpr int32_t kMaxExportSidePx = 30000;
 
 // Conversa entre quem espera e a thread que exporta.
 struct ExportControl {
-    std::atomic<int> done{0};          // arquivos já tentados
+    std::atomic<int> done{0};          // passos já tentados (ver ExportJobSteps)
     std::atomic<bool> cancel{false};   // vale antes do próximo arquivo e antes de gravar o atual
 };
 
@@ -38,6 +38,9 @@ struct ExportOutcome {
 
 // Os arquivos que a exportação grava, na ordem (para mostrar e para perguntar antes de sobrescrever).
 [[nodiscard]] std::vector<std::string> ExportJobPaths(const ExportJob& job);
+
+// Quantos passos ela tem para mostrar o andamento: um por arquivo; no PDF, um por página.
+[[nodiscard]] int ExportJobSteps(const ExportJob& job);
 
 // Cada arquivo só aparece na pasta depois de inteiro: cancelar ou falhar não deixa pedaço nem estraga o
 // que já existia com o mesmo nome.

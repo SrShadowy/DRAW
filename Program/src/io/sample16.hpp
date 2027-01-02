@@ -9,4 +9,9 @@ namespace Draw {
     return static_cast<uint8_t>((uint32_t{v} * 255u + 32895u) >> 16);
 }
 
+// O caminho de volta, exato: 0..255 em 0..65535.
+[[nodiscard]] constexpr uint16_t Sample8To16(uint8_t v) noexcept {
+    return static_cast<uint16_t>(uint32_t{v} * 257u);
+}
+
 } // namespace Draw

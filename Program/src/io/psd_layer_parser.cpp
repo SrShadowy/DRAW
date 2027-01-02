@@ -18,15 +18,19 @@ constexpr double kPsdDefaultDpi = 300;
 constexpr size_t kIndexedPaletteEntries = 256;
 constexpr Color32 kPsdMaskHidden(0, 0, 0, kPsdMaxAlpha);
 
-void ParseAdditionalLayerInfo(BigEndianCursor& extra, PsdLayerRecord& rec) {
+// Blocos com tamanho de 8 bytes no PSB, pela especificação.
+constexpr const char* kPsbWideBlocks[] = {
+    "LMsk", "Lr16", "Lr32", "Layr", "Mt16", "Mt32", "Mtrn", "Alph", "FMsk", "lnk2", "FEid", "FXid", "PxSD",
+};
+
+void ParseAdditionalLayerInfo(BigEndianCursor& extra, PsdLayerRecord& rec, PsdVariant variant) {
     while (extra.Remaining() >= 12) {
         uint8_t sig[4]{};
         uint8_t key[4]{};
-        uint32_t len = 0;
-        if (!extra.Bytes(sig, 4) || !extra.Bytes(key, 4) || !extra.U32(len)) {
-            break;
-        }
-        if (!PsdTagEquals(sig, "8BIM") && !PsdTagEquals(sig, "8B64")) {
+        uint64_t len = 0;
+        if (!extra.Bytes(sig, 4) || !extra.Bytes(key, 4)
+            || (!PsdTagEquals(sig, "8BIM") && !PsdTagEquals(sig, "8B64"))
+            || !ReadPsdBlockLength(extra, variant, sig, key, len)) {
             break;
         }
         if (len > extra.Remaining()) {
@@ -54,7 +58,7 @@ void ParseAdditionalLayerInfo(BigEndianCursor& extra, PsdLayerRecord& rec) {
             }
         } else if (PsdTagEquals(key, "iOpa") && len >= 1) {
             block.U8(rec.fill_opacity);
-        } else if (const char* feature = PsdUnsupportedFeature(key, block)) {
+        } else if (const char* feature = PsdUnsupportedFeature(key, block, rec.border)) {
             rec.unsupported = feature;
         }
 
@@ -113,6 +117,24 @@ std::optional<BlendMode> MapPsdBlendMode(std::string_view key) noexcept {
     return std::nullopt;
 }
 
+bool ReadPsdLength(BigEndianCursor& cur, PsdVariant variant, uint64_t& out) noexcept {
+    if (variant == PsdVariant::Psb) {
+        return cur.U64(out);
+    }
+    uint32_t narrow = 0;
+    const bool read = cur.U32(narrow);
+    out = narrow;
+    return read;
+}
+
+bool ReadPsdBlockLength(BigEndianCursor& cur, PsdVariant variant, const uint8_t sig[4], const uint8_t key[4],
+                        uint64_t& out) noexcept {
+    const bool wide = PsdTagEquals(sig, "8B64") ||
+        std::any_of(std::begin(kPsbWideBlocks), std::end(kPsbWideBlocks),
+                    [key](const char* name) { return PsdTagEquals(key, name); });
+    return ReadPsdLength(cur, wide ? variant : PsdVariant::Psd, out);
+}
+
 bool PsdTagEquals(const uint8_t tag[4], const char* lit) noexcept {
     return std::memcmp(tag, lit, 4) == 0;
 }
@@ -153,7 +175,7 @@ double ParsePsdResolutionDpi(BigEndianCursor res_cur) {
     return dpi;
 }
 
-bool ParsePsdLayerRecord(BigEndianCursor& cur, PsdLayerRecord& rec) {
+bool ParsePsdLayerRecord(BigEndianCursor& cur, PsdLayerRecord& rec, PsdVariant variant) {
     uint16_t num_channels = 0;
     if (!cur.I32(rec.top) || !cur.I32(rec.left) || !cur.I32(rec.bottom) || !cur.I32(rec.right)
         || !cur.U16(num_channels)) {
@@ -162,7 +184,7 @@ bool ParsePsdLayerRecord(BigEndianCursor& cur, PsdLayerRecord& rec) {
     rec.channels.resize(num_channels);
     for (uint16_t c = 0; c < num_channels; ++c) {
         uint16_t cid_u16 = 0;
-        if (!cur.U16(cid_u16) || !cur.U32(rec.channels[c].data_length)) {
+        if (!cur.U16(cid_u16) || !ReadPsdLength(cur, variant, rec.channels[c].data_length)) {
             return false;
         }
         rec.channels[c].id = static_cast<int16_t>(cid_u16);
@@ -227,7 +249,7 @@ bool ParsePsdLayerRecord(BigEndianCursor& cur, PsdLayerRecord& rec) {
         return false;
     }
 
-    ParseAdditionalLayerInfo(extra, rec);
+    ParseAdditionalLayerInfo(extra, rec, variant);
     return true;
 }
 

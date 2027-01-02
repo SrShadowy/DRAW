@@ -58,6 +58,9 @@ public slots:
 
 private:
     void BuildImageOptions(const ExportSettings& initial);
+    void BuildDocumentOptions(const ExportSettings& initial);
+    void ReadDocumentOptions(ExportSettings& settings) const;
+    void ShowDocumentOptions(ExportFormat format);
     void BuildLayerOptions(const ExportSettings& initial);
     void BuildDestination();
     void SyncSizeFrom(const QSpinBox* edited);
@@ -79,6 +82,9 @@ private:
     QSpinBox* spin_width_ = nullptr;
     QSpinBox* spin_height_ = nullptr;
     QSpinBox* spin_dpi_ = nullptr;
+    QComboBox* combo_depth_ = nullptr;
+    QComboBox* combo_page_ = nullptr;
+    QSpinBox* spin_margin_ = nullptr;
     QCheckBox* check_transparent_ = nullptr;
     QRadioButton* radio_whole_ = nullptr;
     QRadioButton* radio_layers_ = nullptr;

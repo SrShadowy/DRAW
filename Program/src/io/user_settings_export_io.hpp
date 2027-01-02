@@ -1,6 +1,7 @@
 #pragma once
 
 #include "layer_export.hpp"
+#include "pdf_page.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
@@ -22,6 +23,10 @@ struct ExportSettings {
     int scale_percent = 100;
     int jpeg_quality = kDefaultJpegQualityPercent;
     std::string folder;          // última pasta, em UTF-8; vazia = nunca exportou
+    // Anexo próprio, ver user_settings_export_document_io.hpp.
+    PdfPageSize pdf_page = PdfPageSize::Drawing;
+    int pdf_margin_mm = 0;
+    bool psd_sixteen_bits = false;   // PSD e PSB
     bool operator==(const ExportSettings&) const = default;
 };
 

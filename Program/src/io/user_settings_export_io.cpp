@@ -35,6 +35,16 @@ void CopyExtras(const ExportSettings& from, ExportSettings& to) {
     to.folder = from.folder;
 }
 
+// Página do PDF e profundidade do PSD têm anexo próprio (user_settings_export_document_io.cpp): não
+// contam para decidir se estes são gravados.
+ExportSettings WithoutDocumentOptions(ExportSettings settings) {
+    const ExportSettings standard;
+    settings.pdf_page = standard.pdf_page;
+    settings.pdf_margin_mm = standard.pdf_margin_mm;
+    settings.psd_sixteen_bits = standard.psd_sixteen_bits;
+    return settings;
+}
+
 // v1 congelado; a pasta vem logo depois. O CRC cobre os campos entre a versão e ele, e a pasta.
 struct ExportExtrasV1 {
     char magic[8]{};
@@ -107,7 +117,7 @@ size_t UserSettingsExportIO::ExtrasBytes(const uint8_t* data, size_t size) noexc
 }
 
 void UserSettingsExportIO::Write(std::ostream& out, const ExportSettings& settings) {
-    ExportSettings basic = settings;   // o que este anexo não guarda não conta (WriteExtras)
+    ExportSettings basic = WithoutDocumentOptions(settings);   // o que este anexo não guarda não conta (WriteExtras)
     CopyExtras(ExportSettings{}, basic);
     if (basic == ExportSettings{}) {
         return;

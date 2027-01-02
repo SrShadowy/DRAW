@@ -8,13 +8,18 @@
 
 namespace Draw {
 
-// F42 — formato de arquivo da exportação. Só PNG guarda transparência; o PSD leva as
-// camadas (PsdWriter) e fica de fora do camada por camada.
-enum class ExportFormat : uint8_t { Png = 0, Jpeg = 1, Bmp = 2, Psd = 3 };
-inline constexpr ExportFormat kMaxExportFormat = ExportFormat::Psd;
+// F42 — formato de arquivo da exportação. Só PNG guarda transparência; PSD e PSB levam as
+// camadas (PsdWriter) e ficam de fora do camada por camada; no PDF cada camada vira uma página.
+// Os valores vão para o disco: só cresce no fim.
+enum class ExportFormat : uint8_t { Png = 0, Jpeg = 1, Bmp = 2, Psd = 3, Psb = 4, Pdf = 5 };
+inline constexpr ExportFormat kMaxExportFormat = ExportFormat::Pdf;
 
 [[nodiscard]] constexpr bool FormatKeepsAlpha(ExportFormat format) noexcept {
     return format == ExportFormat::Png;
+}
+// O arquivo leva as camadas do documento, no tamanho dele.
+[[nodiscard]] constexpr bool FormatKeepsLayers(ExportFormat format) noexcept {
+    return format == ExportFormat::Psd || format == ExportFormat::Psb;
 }
 // Extensão com o ponto (".png").
 [[nodiscard]] const char* ExportExtension(ExportFormat format) noexcept;

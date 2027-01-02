@@ -45,9 +45,9 @@ void DocumentController::NewFile(StartMain& window) {
 }
 
 void DocumentController::OpenFile(StartMain& window) {
-    QString filter = UiText::tr("Todos os Formatos Suportados (*.draw *.sai *.sai2 *.psd *.kra *.png *.jpg *.jpeg *.bmp *.webp);;"
+    QString filter = UiText::tr("Todos os Formatos Suportados (*.draw *.sai *.sai2 *.psd *.psb *.kra *.png *.jpg *.jpeg *.bmp *.webp);;"
                      "DRAW Nativo (*.draw);;"
-                     "Adobe Photoshop (*.psd);;"
+                     "Adobe Photoshop (*.psd *.psb);;"
                      "Krita (*.kra);;"
                      "Paint Tool SAI 2 (*.sai2);;"
                      "Paint Tool SAI 1 (*.sai);;"
@@ -239,7 +239,7 @@ bool DocumentController::SaveFileAs(StartMain& window, int doc_index) {
     QString base = doc.file_path.isEmpty() ? doc.title.section(' ', 0, 0) : QFileInfo(doc.file_path).baseName();
     QString def_name = QFileInfo(base).baseName() + ".draw";
 
-    QString filter = UiText::tr("DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;SAI 2 Canvas (*.sai2);;Todos (*.*)");
+    QString filter = UiText::tr("DRAW Canvas (*.draw);;Adobe Photoshop (*.psd);;Adobe Photoshop, documento grande (*.psb);;SAI 2 Canvas (*.sai2);;Todos (*.*)");
     QString path = QFileDialog::getSaveFileName(&window, UiText::tr("Salvar Como"), def_name, filter);
     if (path.isEmpty()) {
         return false;

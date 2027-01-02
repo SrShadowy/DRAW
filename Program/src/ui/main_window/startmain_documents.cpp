@@ -21,7 +21,7 @@ namespace {
 // "Abrir recente" também guarda as imagens importadas como camada. O último trabalho é o desenho mais
 // novo que ainda existe; sem nenhum desenho na lista, a imagem mais nova. Vazio = nada para abrir.
 QString LastWorkPath(const std::vector<std::string>& recent) {
-    static const QStringList kDrawingSuffixes{"draw", "sai", "sai2", "psd", "kra"};
+    static const QStringList kDrawingSuffixes{"draw", "sai", "sai2", "psd", "psb", "kra"};
     QString newest_image;
     for (const std::string& entry : recent) {
         const QFileInfo file(QString::fromStdString(entry));

@@ -667,6 +667,22 @@ void TestQuickBarAndViewportShortcuts() {
     QApplication::processEvents();
     assert(canvas->LayerCount() == layers_before + 1);
 
+    // Janela estreita: a barra rola, mas nenhum botão fica menor que o próprio texto.
+    const QSize wide = window.size();
+    window.resize(window.minimumSizeHint().width(), wide.height());
+    QApplication::processEvents();
+    for (const QPushButton* button : qb->findChildren<QPushButton*>()) {
+        const int text_width = button->fontMetrics().horizontalAdvance(button->text());
+        assert(button->contentsRect().width() >= text_width);
+        assert(button->text().size() <= 2 || button->width() >= button->sizeHint().width());
+    }
+    const QString shots = qEnvironmentVariable("DRAW_TEST_SHOTS");
+    if (!shots.isEmpty()) {
+        qb->grab().save(shots + "/quick_bar_narrow.png");
+    }
+    window.resize(wide);
+    QApplication::processEvents();
+
     // 1. Espelho via QuickBar nao pode dar duplo toggle.
     assert(!cw->IsHorizontalFlipped());
     emit qb->flipToggled();

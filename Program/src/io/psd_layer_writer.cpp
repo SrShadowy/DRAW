@@ -3,11 +3,13 @@
 #include "psd_channel_decoder.hpp"
 #include "psd_layer_parser.hpp"
 #include "psd_layer_record_writer.hpp"
+#include "psd_zip_channel.hpp"
 #include "../core/layers/layer_tree.hpp"
 
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <memory>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -18,10 +20,9 @@ namespace {
 constexpr size_t kPackBitsMaxRun = 128;
 constexpr size_t kPackBitsMinRun = 3;          // corrida mais curta que compensa (2 bytes por corrida)
 constexpr size_t kPsdCompressionHeaderBytes = 2;
-constexpr size_t kPsdRowSizeBytes = 2;
-constexpr uint64_t kPsdMaxLength = std::numeric_limits<uint32_t>::max();
 constexpr size_t kPsdMaxLayerCount = static_cast<size_t>(std::numeric_limits<int16_t>::max());
 constexpr int64_t kLayerInfoAlign = 2;
+constexpr int64_t kBlockAlign = 4;
 
 PsdLayerEntry MakeEntry(const Layer* layer, PsdEntryKind kind) {
     PsdLayerEntry entry;
@@ -98,9 +99,62 @@ void ReadGridRow(const SparseGrid& grid, int32_t y, int32_t x0, int32_t x1, Colo
     }
 }
 
+// Um canal de camada, na compressão da profundidade do arquivo: PackBits em 8 bits, zip em 16.
+class LayerChannel {
+public:
+    LayerChannel(PsdVariant variant, bool sixteen_bits) : variant_(variant) {
+        if (sixteen_bits) {
+            zip_ = std::make_unique<PsdZipChannel>();
+        }
+    }
+
+    void AddRow(const std::vector<uint8_t>& row) {
+        if (zip_) {
+            zip_->AddRow(row.data(), row.size());
+        } else {
+            rle_.AddRow(row.data(), row.size());
+        }
+    }
+
+    // Grava o canal e, em `length_at`, o tamanho dele. false = não cabe no formato ou o zlib falhou.
+    bool Write(BigEndianWriter& out, std::streamoff length_at) {
+        if (zip_ && !zip_->Finish()) {
+            return false;
+        }
+        const std::vector<uint8_t>& data = zip_ ? zip_->Data() : rle_.data;
+        const size_t table_bytes = PsdRowCountBytes(variant_) * rle_.row_sizes.size();   // vazia no zip
+        if (!PatchPsdLength(out, variant_, length_at, kPsdCompressionHeaderBytes + table_bytes + data.size())) {
+            return false;
+        }
+        out.U16(zip_ ? kPsdCompressionZipPredict : kPsdCompressionRle);
+        rle_.WriteRowTable(out, variant_);
+        out.Bytes(data.data(), data.size());
+        return true;
+    }
+
+private:
+    PsdVariant variant_;
+    PsdRleChannel rle_;
+    std::unique_ptr<PsdZipChannel> zip_;
+};
+
+// A Cor da Camada do DRAW usa duas cores e não tem par no PSD: vai aplicada.
+void BakeLayerColor(const Layer& layer, std::vector<Color32>& pixels) {
+    if (!layer.HasLayerColor()) {
+        return;
+    }
+    for (Color32& pixel : pixels) {
+        pixel = ApplyLayerColor(pixel, layer.LayerColor(), layer.SubColor());
+    }
+}
+
 // Os canais -1 (alfa), 0, 1, 2 da camada dentro de `rect`, nesta ordem.
-std::array<PsdRleChannel, kPsdPixelChannels> CompressLayerPixels(const SparseGrid& grid, const RectI& rect) {
-    std::array<PsdRleChannel, kPsdPixelChannels> channels;
+bool WriteLayerPixels(BigEndianWriter& out, const PsdLayerEntry& entry, PsdVariant variant, bool sixteen_bits) {
+    std::vector<LayerChannel> channels;
+    for (size_t c = 0; c < kPsdPixelChannels; ++c) {
+        channels.emplace_back(variant, sixteen_bits);
+    }
+    const RectI& rect = entry.rect;
     const auto width = static_cast<size_t>(rect.Width());
     std::vector<Color32> pixels(width);
     std::array<std::vector<uint8_t>, kPsdPixelChannels> rows;
@@ -108,7 +162,8 @@ std::array<PsdRleChannel, kPsdPixelChannels> CompressLayerPixels(const SparseGri
         row.resize(width);
     }
     for (int32_t y = rect.y0; y < rect.y1; ++y) {
-        ReadGridRow(grid, y, rect.x0, rect.x1, pixels.data());
+        ReadGridRow(entry.layer->Grid(), y, rect.x0, rect.x1, pixels.data());
+        BakeLayerColor(*entry.layer, pixels);
         for (size_t i = 0; i < width; ++i) {
             rows[0][i] = pixels[i].a;
             rows[1][i] = pixels[i].r;
@@ -116,62 +171,78 @@ std::array<PsdRleChannel, kPsdPixelChannels> CompressLayerPixels(const SparseGri
             rows[3][i] = pixels[i].b;
         }
         for (size_t c = 0; c < kPsdPixelChannels; ++c) {
-            channels[c].AddRow(rows[c].data(), width);
+            channels[c].AddRow(rows[c]);
         }
     }
-    return channels;
+    for (size_t c = 0; c < kPsdPixelChannels; ++c) {
+        if (!channels[c].Write(out, entry.length_at[c])) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // Máscara do PSD: 255 = à mostra. A do DRAW guarda o quanto esconde (alfa), então inverte.
-PsdRleChannel CompressLayerMask(const SparseGrid& mask, const RectI& rect) {
-    PsdRleChannel channel;
+bool WriteLayerMask(BigEndianWriter& out, const PsdLayerEntry& entry, std::streamoff length_at, PsdVariant variant,
+                    bool sixteen_bits) {
+    LayerChannel channel(variant, sixteen_bits);
+    const RectI& rect = entry.mask_rect;
     const auto width = static_cast<size_t>(rect.Width());
     std::vector<Color32> pixels(width);
     std::vector<uint8_t> row(width);
     for (int32_t y = rect.y0; y < rect.y1; ++y) {
-        ReadGridRow(mask, y, rect.x0, rect.x1, pixels.data());
+        ReadGridRow(entry.layer->MaskGrid(), y, rect.x0, rect.x1, pixels.data());
         for (size_t i = 0; i < width; ++i) {
             row[i] = static_cast<uint8_t>(kPsdMaxAlpha - pixels[i].a);
         }
-        channel.AddRow(row.data(), width);
+        channel.AddRow(row);
     }
-    return channel;
+    return channel.Write(out, length_at);
 }
 
 // Canal sem pixels: só o cabeçalho de compressão (cru, nenhum byte).
-bool WriteEmptyChannel(BigEndianWriter& out, std::streamoff length_at) {
-    out.PatchU32(length_at, static_cast<uint32_t>(kPsdCompressionHeaderBytes));
+bool WriteEmptyChannel(BigEndianWriter& out, std::streamoff length_at, PsdVariant variant) {
+    const bool fits = PatchPsdLength(out, variant, length_at, kPsdCompressionHeaderBytes);
     out.U16(kPsdCompressionRaw);
-    return true;
+    return fits;
 }
 
-bool WriteChannel(BigEndianWriter& out, std::streamoff length_at, const PsdRleChannel& channel) {
-    const uint64_t bytes = channel.LayerChannelBytes();
-    if (bytes > kPsdMaxLength) {
-        return false;
-    }
-    out.PatchU32(length_at, static_cast<uint32_t>(bytes));
-    channel.WriteAsLayerChannel(out);
-    return true;
-}
-
-bool WriteEntryChannels(BigEndianWriter& out, const PsdLayerEntry& entry) {
-    size_t next = 0;
+bool WriteEntryChannels(BigEndianWriter& out, const PsdLayerEntry& entry, PsdVariant variant, bool sixteen_bits) {
     if (entry.kind != PsdEntryKind::Pixels || entry.rect.IsEmpty()) {
         for (size_t c = 0; c < kPsdPixelChannels; ++c) {
-            WriteEmptyChannel(out, entry.length_at[next++]);
+            WriteEmptyChannel(out, entry.length_at[c], variant);
         }
-    } else {
-        const auto channels = CompressLayerPixels(entry.layer->Grid(), entry.rect);
-        for (const auto& channel : channels) {
-            if (!WriteChannel(out, entry.length_at[next++], channel)) return false;
-        }
+    } else if (!WriteLayerPixels(out, entry, variant, sixteen_bits)) {
+        return false;
     }
-    if (next < entry.length_at.size()) {
-        if (entry.mask_rect.IsEmpty()) {
-            return WriteEmptyChannel(out, entry.length_at[next]);
+    if (entry.length_at.size() == kPsdPixelChannels) {
+        return true;
+    }
+    const std::streamoff mask_at = entry.length_at[kPsdPixelChannels];
+    return entry.mask_rect.IsEmpty() ? WriteEmptyChannel(out, mask_at, variant)
+                                     : WriteLayerMask(out, entry, mask_at, variant, sixteen_bits);
+}
+
+// Completa com zeros até `align` bytes, contados do fim do campo de tamanho, e grava o tamanho nele.
+bool CloseLength(BigEndianWriter& out, PsdVariant variant, std::streamoff length_at, int64_t align) {
+    const auto body_at = length_at + static_cast<std::streamoff>(PsdLengthBytes(variant));
+    while ((out.Tell() - body_at) % align != 0) {
+        out.U8(0);
+    }
+    return PatchPsdLength(out, variant, length_at, static_cast<uint64_t>(out.Tell() - body_at));
+}
+
+// A contagem, os registros e os dados dos canais.
+bool WriteLayerInfo(BigEndianWriter& out, std::vector<PsdLayerEntry>& entries, PsdVariant variant, bool sixteen_bits) {
+    // Negativo: o primeiro canal alfa da imagem achatada é a transparência dela.
+    out.I16(static_cast<int16_t>(-static_cast<int>(entries.size())));
+    for (auto& entry : entries) {
+        WritePsdLayerRecord(out, entry, variant);
+    }
+    for (const auto& entry : entries) {
+        if (!WriteEntryChannels(out, entry, variant, sixteen_bits)) {
+            return false;
         }
-        return WriteChannel(out, entry.length_at[next], CompressLayerMask(entry.layer->MaskGrid(), entry.mask_rect));
     }
     return true;
 }
@@ -206,22 +277,33 @@ void PackBitsEncodeRow(const uint8_t* row, size_t count, std::vector<uint8_t>& o
 void PsdRleChannel::AddRow(const uint8_t* row, size_t count) {
     const size_t before = data.size();
     PackBitsEncodeRow(row, count, data);
-    row_sizes.push_back(static_cast<uint16_t>(data.size() - before));
+    row_sizes.push_back(static_cast<uint32_t>(data.size() - before));
 }
 
-uint64_t PsdRleChannel::LayerChannelBytes() const noexcept {
-    return kPsdCompressionHeaderBytes + kPsdRowSizeBytes * row_sizes.size() + data.size();
-}
-
-void PsdRleChannel::WriteAsLayerChannel(BigEndianWriter& out) const {
-    out.U16(kPsdCompressionRle);
-    for (const uint16_t size : row_sizes) {
-        out.U16(size);
+void PsdRleChannel::AddRowAtDepth(const std::vector<uint8_t>& row, bool sixteen_bits, std::vector<uint8_t>& wide) {
+    if (!sixteen_bits) {
+        AddRow(row.data(), row.size());
+        return;
     }
-    out.Bytes(data.data(), data.size());
+    wide.resize(row.size() * 2);
+    for (size_t i = 0; i < row.size(); ++i) {
+        wide[i * 2] = row[i];
+        wide[i * 2 + 1] = row[i];
+    }
+    AddRow(wide.data(), wide.size());
 }
 
-bool WritePsdLayerSection(BigEndianWriter& out, const Canvas& canvas) {
+void PsdRleChannel::WriteRowTable(BigEndianWriter& out, PsdVariant variant) const {
+    for (const uint32_t size : row_sizes) {
+        if (variant == PsdVariant::Psb) {
+            out.U32(size);
+        } else {
+            out.U16(static_cast<uint16_t>(size));   // 30000 px em 16 bits cabem
+        }
+    }
+}
+
+bool WritePsdLayerSection(BigEndianWriter& out, const Canvas& canvas, PsdVariant variant, bool sixteen_bits) {
     std::vector<PsdLayerEntry> entries = CollectEntries(canvas);
     if (entries.size() > kPsdMaxLayerCount) {
         return false;
@@ -236,30 +318,29 @@ bool WritePsdLayerSection(BigEndianWriter& out, const Canvas& canvas) {
     }
 
     const std::streamoff section_at = out.Tell();
-    out.U32(0);
+    WritePsdLength(out, variant, 0);
     const std::streamoff info_at = out.Tell();
-    out.U32(0);
-    if (!entries.empty()) {
-        // Negativo: o primeiro canal alfa da imagem achatada é a transparência dela.
-        out.I16(static_cast<int16_t>(-static_cast<int>(entries.size())));
-        for (auto& entry : entries) {
-            WritePsdLayerRecord(out, entry);
+    WritePsdLength(out, variant, 0);   // em 16 bits fica zero: as camadas vão no "Lr16"
+    if (!entries.empty() && !sixteen_bits) {
+        if (!WriteLayerInfo(out, entries, variant, sixteen_bits) ||
+            !CloseLength(out, variant, info_at, kLayerInfoAlign)) {
+            return false;
         }
-        for (const auto& entry : entries) {
-            if (!WriteEntryChannels(out, entry)) return false;
-        }
-        if ((out.Tell() - info_at - kPsdLengthFieldBytes) % kLayerInfoAlign != 0) {
-            out.U8(0);
-        }
-        const auto info_len = static_cast<uint64_t>(out.Tell() - info_at - kPsdLengthFieldBytes);
-        if (info_len > kPsdMaxLength) return false;
-        out.PatchU32(info_at, static_cast<uint32_t>(info_len));
     }
     out.U32(0);   // informação global de máscara: nenhuma
-
-    const auto section_len = static_cast<uint64_t>(out.Tell() - section_at - kPsdLengthFieldBytes);
-    if (section_len > kPsdMaxLength) return false;
-    out.PatchU32(section_at, static_cast<uint32_t>(section_len));
+    if (!entries.empty() && sixteen_bits) {
+        out.Tag("8BIM");
+        out.Tag("Lr16");
+        const std::streamoff block_at = out.Tell();
+        WritePsdLength(out, variant, 0);
+        if (!WriteLayerInfo(out, entries, variant, sixteen_bits) ||
+            !CloseLength(out, variant, block_at, kBlockAlign)) {
+            return false;
+        }
+    }
+    if (!CloseLength(out, variant, section_at, 1)) {
+        return false;
+    }
     return out.Good();
 }
 

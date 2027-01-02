@@ -364,7 +364,7 @@ F41d) e várias réguas e linhas de espelho soltas (F41g), em 2027-01-01.
 
 ---
 
-## F42 — Exportação sem drama [EM ANDAMENTO — restam PDF (F42c) e SVG (F42d)]
+## F42 — Exportação sem drama [EM ANDAMENTO — resta SVG (F42d)]
 
 Pedido do usuário em 2026-12-11: "Exportação sem drama. PSD, PNG com transparência, PDF, SVG, e
 'exportar camada por camada' que funcione." Peso G. Não muda o documento, o undo nem o coop: é só
@@ -374,15 +374,12 @@ leitura (snapshot quando preciso). PSD aproveita a F24.
 por camada (F42b); em 2026-12-24, o diálogo único, com prévia, tamanho, DPI, PSD, progresso e cancelar
 (F42e e F42f). Limite declarado da F42b: no arquivo por camada, modo de mesclagem e recorte não saem.
 
-**Ponto de partida do que falta:** não há PDF nem SVG. Formato novo entra em `ExportFormat` e em
+**Ponto de partida do que falta:** não há SVG. Formato novo entra em `ExportFormat` e em
 `RunExportJob` (`io/export_job.cpp`), que já roda em segundo plano sobre um `ShareCanvasSnapshot`; o diálogo
 esconde as opções que não valem para o formato (`ExportDialog::UpdateState`).
 
 **Sub-fases** (nesta ordem):
-- [ ] **F42c — PDF.** PDF raster (uma página por documento, ou uma por camada/página escolhida), com
-  tamanho de página, margem e compressão Flate; escritor em C++ puro em `io/` (sem Qt, G3 = 0), com
-  o documento lido por snapshot. Gate: abre em dois leitores, página e pixels conferidos; sem
-  dependência nova no build Windows.
+- [x] **F42c — PDF** (entregue em 2027-01-02, ver `done.md`).
 - [ ] **F42d — SVG.** Camadas Linework saem como `<path>` vetorial; camadas raster entram como
   `<image>` embutida (base64 PNG) ou ficam de fora, à escolha. Declarar que modos de mesclagem e
   texturas podem não bater em todos os visualizadores. Gate: abre no navegador e no Inkscape; traço
@@ -1124,9 +1121,9 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 - [ ] **Importar brush** (`.sut`, Clip Studio) — peso G. O `.sut` é um arquivo SQLite (tabelas de
   parâmetros + ponta PNG embutida): exige ler SQLite (dependência nova, também no build Windows) e
   mapear parâmetros sem documentação aberta.
-- [ ] **F24 (PSD, entregue):** PSB (versão 2) é recusado como versão não suportada; recorte em cima
-  de pasta (o "Sylvanas" fica com erro médio 1,8); efeitos de camada e camadas de ajuste não existem
-  (desde 2026-12-24 avisa ao abrir, como dos canais ilegíveis e dos modos de mesclagem sem par); o gravador não grava 16 bits, efeitos nem a cor do papel.
+- [ ] **F24 (PSD, entregue; PSB, 16 bits e contorno em 2027-01-02):** recorte em cima de pasta (o "Sylvanas" fica com
+  erro médio 1,8); dos efeitos de camada só existe o contorno por fora, e camadas de ajuste não existem (avisa ao
+  abrir); o gravador não grava a cor do papel. Não conferido no Photoshop. O Krita recusa máscara em PSD de 16 bits.
 - [ ] **F34 (entregue), extra opcional:** a preferência "ao lado / no lugar" da amostra do traço. O ícone
   desenhado à mão e os atalhos "Pincel favorito 1..10" foram entregues em 2027-01-01, ver `done.md`.
 - [ ] **F39 (entregue):** o pico de memória de um gesto grande em várias camadas não foi medido.

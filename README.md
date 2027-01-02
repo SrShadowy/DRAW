@@ -98,8 +98,8 @@ The illustration below was painted by DRAW's own brush engine (airbrush, oil, ma
 
 **Files**
 - Native `.draw` format, with autosave.
-- Reads and writes `.sai2` and `.psd`; reads `.sai` and `.kra`. DRAW warns you about what each format can't keep; in `.sai2`, for example, masks are saved already applied.
-- Imports PNG, JPEG, BMP and WebP; exports PNG, JPEG and BMP.
+- Reads and writes `.sai2`, `.psd` and `.psb`; reads `.sai` and `.kra`. DRAW warns you about what each format can't keep; in `.sai2`, for example, masks are saved already applied.
+- Imports PNG, JPEG, BMP and WebP; exports PNG, JPEG, BMP and PDF.
 
 **Draw Coop**
 - Paint together over a local network or VPN (Tailscale, Radmin, Hamachi), with one person as the host.

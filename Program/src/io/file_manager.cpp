@@ -88,7 +88,7 @@ Status FileManager::ReadDocument(const std::string& filepath, Canvas& out_canvas
             LOG_DEBUG("IO", "Formato identificado: Paint Tool SAI 2 (.sai2)");
             status = sai2_reader_.LoadFromFile(filepath, out_canvas);
         } else if (std::memcmp(magic, "8BPS", 4) == 0) {
-            LOG_DEBUG("IO", "Formato identificado: Adobe Photoshop (.psd)");
+            LOG_DEBUG("IO", "Formato identificado: Adobe Photoshop (.psd/.psb)");
             status = PsdReader::LoadFromFile(filepath, out_canvas, report);
         } else if (static_cast<uint8_t>(magic[0]) == 0x50 && static_cast<uint8_t>(magic[1]) == 0x4B
                    && static_cast<uint8_t>(magic[2]) == 0x03 && static_cast<uint8_t>(magic[3]) == 0x04
@@ -148,6 +148,8 @@ Status FileManager::SaveDocument(const std::string& filepath, const Canvas& canv
         status = Sai2Writer::SaveToFile(filepath, canvas);
     } else if (EndsWithCaseInsensitive(filepath, ".psd")) {
         status = PsdWriter::SaveToFile(filepath, canvas);
+    } else if (EndsWithCaseInsensitive(filepath, ".psb")) {
+        status = PsdWriter::SaveToFile(filepath, canvas, {.variant = PsdVariant::Psb});
     } else if (EndsWithCaseInsensitive(filepath, ".sai")
                || EndsWithCaseInsensitive(filepath, ".kra")
                || EndsWithCaseInsensitive(filepath, ".webp")) {
@@ -178,6 +180,7 @@ bool FileManager::CanSaveDocumentTo(const std::string& filepath) noexcept {
     return EndsWithCaseInsensitive(filepath, ".draw")
         || EndsWithCaseInsensitive(filepath, ".sai2")
         || EndsWithCaseInsensitive(filepath, ".psd")
+        || EndsWithCaseInsensitive(filepath, ".psb")
         || EndsWithCaseInsensitive(filepath, ".png")
         || EndsWithCaseInsensitive(filepath, ".jpg")
         || EndsWithCaseInsensitive(filepath, ".jpeg")

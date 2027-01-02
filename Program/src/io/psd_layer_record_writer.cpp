@@ -1,10 +1,12 @@
 #include "psd_layer_record_writer.hpp"
 #include "psd_format.hpp"
+#include "psd_layer_effects.hpp"
 #include "psd_layer_parser.hpp"
 #include "utf16_text.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <string>
 
 namespace Draw {
@@ -150,7 +152,27 @@ static const char* PsdFolderKey(const Layer& folder) noexcept {
     return folder.IsolatesContent() ? PsdBlendKey(folder.Mode()) : kPsdPassThroughKey;
 }
 
-void WritePsdLayerRecord(BigEndianWriter& out, PsdLayerEntry& entry) {
+void WritePsdLength(BigEndianWriter& out, PsdVariant variant, uint64_t value) {
+    if (variant == PsdVariant::Psb) {
+        out.U64(value);
+    } else {
+        out.U32(static_cast<uint32_t>(value));
+    }
+}
+
+bool PatchPsdLength(BigEndianWriter& out, PsdVariant variant, std::streamoff at, uint64_t value) {
+    if (variant == PsdVariant::Psb) {
+        out.PatchU64(at, value);
+        return true;
+    }
+    if (value > std::numeric_limits<uint32_t>::max()) {
+        return false;
+    }
+    out.PatchU32(at, static_cast<uint32_t>(value));
+    return true;
+}
+
+void WritePsdLayerRecord(BigEndianWriter& out, PsdLayerEntry& entry, PsdVariant variant) {
     const Layer& layer = *entry.layer;
     const bool pixels = entry.kind == PsdEntryKind::Pixels;
     out.I32(entry.rect.y0);
@@ -166,7 +188,7 @@ void WritePsdLayerRecord(BigEndianWriter& out, PsdLayerEntry& entry) {
     for (const int16_t id : channel_ids) {
         out.I16(id);
         entry.length_at.push_back(out.Tell());
-        out.U32(0);
+        WritePsdLength(out, variant, 0);
     }
 
     const bool fill_mode = pixels && PsdUsesFillOpacity(layer.Mode());
@@ -200,6 +222,9 @@ void WritePsdLayerRecord(BigEndianWriter& out, PsdLayerEntry& entry) {
         WriteBlockHeader(out, "iOpa", kPsdFillOpacityBytes);
         out.U8(layer_opacity);
         out.Zeros(kPsdFillOpacityPadding);
+    }
+    if (entry.kind != PsdEntryKind::FolderEnd && layer.HasBorder()) {
+        WritePsdBorderEffect(out, layer.Border());
     }
     if (entry.kind == PsdEntryKind::Folder) {
         WriteBlockHeader(out, "lsct", kPsdLsctFolderBytes);

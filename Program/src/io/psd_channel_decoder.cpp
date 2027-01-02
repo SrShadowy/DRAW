@@ -3,6 +3,7 @@
 #include "sample16.hpp"
 #include <algorithm>
 #include <cstring>
+#include <limits>
 #include <zlib.h>
 
 namespace Draw {
@@ -13,8 +14,12 @@ constexpr size_t kBitsPerByte = 8;
 constexpr size_t kBytesPerSample16 = 2;
 constexpr uint8_t kPackBitsNop = 128;
 constexpr int kPackBitsRepeatBase = 257;
-// Maior lado de um PSD (versão 1) pela especificação; o maior canal é esse quadrado em 16 bits.
-constexpr size_t kMaxChannelBufferBytes = kPsdMaxDimensionPx * kPsdMaxDimensionPx * kBytesPerSample16;
+// O maior canal de um PSD: o maior quadrado, em 16 bits. No PSB, o que o zlib aceita de uma vez (4 GB):
+// um canal maior que isso não caberia na memória de qualquer jeito.
+constexpr size_t kMaxZlibBytes = std::numeric_limits<uInt>::max();
+constexpr size_t MaxChannelBufferBytes(PsdVariant variant) noexcept {
+    return variant == PsdVariant::Psb ? kMaxZlibBytes : kPsdMaxDimensionPx * kPsdMaxDimensionPx * kBytesPerSample16;
+}
 // Quanto cada byte guardado pode render ao descomprimir: o deflate chega a ~1032:1; no PackBits,
 // 2 bytes (cabeçalho + valor) viram no máximo 128. Um canal que pede mais que isso do que há no
 // arquivo é forjado: recusar antes de alocar (o arquivo é entrada não confiável).
@@ -26,7 +31,7 @@ bool InflateZlibBuffer(const uint8_t* src, size_t src_len, std::vector<uint8_t>&
         out.clear();
         return true;
     }
-    if (expected_bytes > kMaxChannelBufferBytes || expected_bytes > src_len * kZlibMaxRatio) {
+    if (src_len > kMaxZlibBytes || expected_bytes > kMaxZlibBytes || expected_bytes > src_len * kZlibMaxRatio) {
         return false;
     }
     out.resize(expected_bytes);
@@ -126,16 +131,30 @@ size_t RowByteCount(int32_t width, uint16_t depth) noexcept {
 
 // A tabela com o tamanho de cada linha comprimida vem inteira antes dos dados: se o que resta do
 // arquivo não a contém, a contagem de linhas é forjada (conferir antes de alocar).
-[[nodiscard]] bool RowTableFits(const BigEndianCursor& cursor, size_t rows) noexcept {
-    return rows <= cursor.Remaining() / sizeof(uint16_t);
+[[nodiscard]] bool ReadRowTable(BigEndianCursor& cursor, size_t rows, PsdVariant variant,
+                                std::vector<uint32_t>& counts) {
+    if (rows > cursor.Remaining() / PsdRowCountBytes(variant)) {
+        return false;
+    }
+    counts.resize(rows);
+    for (uint32_t& count : counts) {
+        if (variant == PsdVariant::Psb) {
+            cursor.U32(count);
+            continue;
+        }
+        uint16_t narrow = 0;
+        cursor.U16(narrow);
+        count = narrow;
+    }
+    return true;
 }
 
 bool DecodeRleRows(BigEndianCursor& cursor,
-                   const std::vector<uint16_t>& row_counts,
+                   const std::vector<uint32_t>& row_counts,
                    size_t row_bytes,
                    std::vector<uint8_t>& out_raw) {
     size_t comp_total = 0;
-    for (const uint16_t count : row_counts) {
+    for (const uint32_t count : row_counts) {
         comp_total += count;
     }
     const size_t raw_total = row_counts.size() * row_bytes;
@@ -197,7 +216,8 @@ bool DecodePsdLayerChannel(BigEndianCursor& cursor,
                            int32_t width,
                            int32_t height,
                            uint16_t depth,
-                           std::vector<uint8_t>& out_8bit) {
+                           std::vector<uint8_t>& out_8bit,
+                           PsdVariant variant) {
     out_8bit.clear();
     if (width <= 0 || height <= 0) {
         return true;
@@ -210,7 +230,7 @@ bool DecodePsdLayerChannel(BigEndianCursor& cursor,
 
     const size_t row_bytes = RowByteCount(width, depth);
     const size_t total_raw_bytes = row_bytes * static_cast<size_t>(height);
-    if (total_raw_bytes > kMaxChannelBufferBytes) {
+    if (total_raw_bytes > MaxChannelBufferBytes(variant)) {
         return false;
     }
 
@@ -224,14 +244,9 @@ bool DecodePsdLayerChannel(BigEndianCursor& cursor,
             return false;
         }
     } else if (compression == kPsdCompressionRle) {
-        if (!RowTableFits(cursor, static_cast<size_t>(height))) {
+        std::vector<uint32_t> row_counts;
+        if (!ReadRowTable(cursor, static_cast<size_t>(height), variant, row_counts)) {
             return false;
-        }
-        std::vector<uint16_t> row_counts(static_cast<size_t>(height));
-        for (int32_t y = 0; y < height; ++y) {
-            if (!cursor.U16(row_counts[static_cast<size_t>(y)])) {
-                return false;
-            }
         }
         if (!DecodeRleRows(cursor, row_counts, row_bytes, raw)) {
             return false;
@@ -259,7 +274,8 @@ bool DecodePsdMergedChannels(BigEndianCursor& cursor,
                              int32_t height,
                              uint16_t channels,
                              uint16_t depth,
-                             std::vector<std::vector<uint8_t>>& out_channels) {
+                             std::vector<std::vector<uint8_t>>& out_channels,
+                             PsdVariant variant) {
     out_channels.clear();
     if (width <= 0 || height <= 0 || channels == 0) {
         return false;
@@ -272,7 +288,7 @@ bool DecodePsdMergedChannels(BigEndianCursor& cursor,
 
     const size_t row_bytes = RowByteCount(width, depth);
     const size_t plane_bytes = row_bytes * static_cast<size_t>(height);
-    if (plane_bytes > kMaxChannelBufferBytes) {
+    if (plane_bytes > MaxChannelBufferBytes(variant)) {
         return false;
     }
 
@@ -297,19 +313,14 @@ bool DecodePsdMergedChannels(BigEndianCursor& cursor,
 
     if (compression == kPsdCompressionRle) {
         const size_t total_rows = static_cast<size_t>(channels) * static_cast<size_t>(height);
-        if (!RowTableFits(cursor, total_rows)) {
+        std::vector<uint32_t> all_row_counts;
+        if (!ReadRowTable(cursor, total_rows, variant, all_row_counts)) {
             return false;
-        }
-        std::vector<uint16_t> all_row_counts(total_rows);
-        for (size_t i = 0; i < total_rows; ++i) {
-            if (!cursor.U16(all_row_counts[i])) {
-                return false;
-            }
         }
         std::vector<uint8_t> raw;
         for (uint16_t c = 0; c < used; ++c) {
             const size_t offset = static_cast<size_t>(c) * static_cast<size_t>(height);
-            std::vector<uint16_t> plane_counts(
+            std::vector<uint32_t> plane_counts(
                 all_row_counts.begin() + static_cast<std::ptrdiff_t>(offset),
                 all_row_counts.begin() + static_cast<std::ptrdiff_t>(offset + static_cast<size_t>(height)));
             if (!DecodeRleRows(cursor, plane_counts, row_bytes, raw)) {

@@ -11,7 +11,6 @@
 - [ ] Texto no canvas (F56, G)
 - [ ] Camadas de ajuste: matiz, brilho, curvas (F32, G)
 - [ ] Modo sem costura, para texturas e estampas (F57, G)
-- [ ] Exportar PDF (F42c, M)
 - [ ] Exportar SVG (F42d, M)
 - [ ] Importar pincel `.sut` do Clip Studio (G)
 
@@ -30,7 +29,7 @@
 **Outros**
 - [ ] Reamostrador próprio no Ctrl+T, sem depender do Qt (F58, M)
 - [ ] Traço que não atravessa as linhas (F65): pronto em todos os pincéis, também na placa de vídeo; falta o que o uso pedir
-- [ ] PSD: abrir PSB, gravar 16 bits e efeitos (F24)
+- [x] PSD: abrir e gravar PSB, gravar 16 bits, contorno como efeito do Photoshop (F24)
 
 **Interface em inglês** (feita; guia: `Program/resources/i18n/README.md`)
 - [ ] Alguém que fale inglês perfeitamente revisar os textos

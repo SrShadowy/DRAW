@@ -708,6 +708,19 @@ descrita abaixo.
 Conferido fora do DRAW: ImageMagick, PIL e Krita leem os arquivos (a camada Binária vai como
 Normal, com aviso). O que falta (PSB, 16 bits na gravação etc.) está no ROADMAP.
 
+- **PSB, 16 bits e contorno (2027-01-02).** O `.psb` abre e salva pelo mesmo leitor e gravador: `PsdVariant` diz quais
+  campos de tamanho têm 8 bytes e que a tabela do PackBits tem 4 por linha. O canvas do DRAW vai a 100000 px, então um PSB
+  maior é recusado. Em 16 bits (só na exportação) os valores são os mesmos de 8 (`v * 257`), os canais vão em zip com
+  previsão e as camadas ficam no bloco "Lr16".
+  - O contorno de camada e de pasta, que antes sumia **sem aviso**, vai como Traçado externo (`lfx2`, descritor em
+    `psd_descriptor`) e volta. Borda suave ou largura quebrada são arredondadas, com aviso. Traçado por dentro, no centro,
+    em degradê ou em outro modo continua avisando como efeito que o DRAW não faz.
+  - A Cor da Camada tem duas cores e nenhum par no PSD: vai aplicada nos pixels (antes o arquivo saía sem ela).
+  - Conferido fora do DRAW: ImageMagick abre os oito arquivos de prova (PSD e PSB, 8 e 16 bits), com camadas iguais em 8 e
+    16; o Krita desenha o contorno igual, mas recusa PSD de 16 bits que tenha máscara e ignora o recorte. Photoshop: não
+    conferido.
+  - Testes: `PsdWriter` (as quatro combinações, contorno, cor, PSB de 30001 px, arquivo cortado e com byte trocado).
+
 ## F25 — Máscara de camada: primeira versão (2026-12-12) e segunda (2026-12-22)
 
 - **Máscara no `.sai2` (2027-01-01).** Antes o arquivo saía como se a máscara não existisse, e o que ela escondia
@@ -1381,6 +1394,18 @@ sai transparente) e a lista do que vai gravar. Só aparece o que vale para o for
   mudou de tamanho, e um build anterior continua achando os favoritos depois dele.
 - `ExportLayersToFolder` saiu: um caminho só de gravação. Teste `ExportUi` [5] a [9]. Conferido na janela real
   (offscreen) com um `.kra` de 16 camadas visíveis. Wine não rodado.
+
+## F42c — Exportar PDF (2027-01-02)
+
+- `io/pdf_writer` (C++ puro, zlib que já existia): uma imagem por página, RGB de 8 bits sem perda, comprimida linha a linha
+  direto no arquivo, com os filtros do PNG. Sem camadas, sem transparência (sai sobre o papel) e sem perfil de cor.
+- Página do tamanho do desenho (pela resolução) ou A5, A4, A3 e Carta, deitada ou em pé como ele; margem de 0 a 50 mm
+  (`io/pdf_page`). "Camada por camada" vira uma página por camada num arquivo só, de baixo para cima.
+- A escolha fica num anexo novo no fim do `settings.bin` (`user_settings_export_document_io`), junto com os 16 bits do PSD.
+- Conferido fora: no Ghostscript a 72 DPI e na imagem extraída pelo poppler, diferença 0 no desenho de prova e na Sumi de
+  Natal (1597 x 1080: 1,1 MB com duas páginas).
+- G7: `io` sobe 1, e é o texto da versão do formato ("%PDF-1.6"), não um número da conta.
+- Testes: `PdfWriter` (índice, pixels, vírgula do idioma do sistema, página gigante, cancelar) e `ExportUi`.
 
 ## Onze modos de mesclagem (2026-12-24)
 

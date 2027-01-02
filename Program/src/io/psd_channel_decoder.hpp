@@ -1,6 +1,7 @@
 #pragma once
 
 #include "big_endian_cursor.hpp"
+#include "psd_format.hpp"
 #include <cstdint>
 #include <vector>
 
@@ -29,7 +30,8 @@ bool DecodePsdLayerChannel(BigEndianCursor& cursor,
                            int32_t width,
                            int32_t height,
                            uint16_t depth,
-                           std::vector<uint8_t>& out_8bit);
+                           std::vector<uint8_t>& out_8bit,
+                           PsdVariant variant = PsdVariant::Psd);
 
 // Canais da imagem achatada que o DRAW usa: até quatro de cor, ou três de cor e o alfa.
 inline constexpr uint16_t kPsdMergedChannelsUsed = 4;
@@ -41,6 +43,7 @@ bool DecodePsdMergedChannels(BigEndianCursor& cursor,
                              int32_t height,
                              uint16_t channels,
                              uint16_t depth,
-                             std::vector<std::vector<uint8_t>>& out_channels);
+                             std::vector<std::vector<uint8_t>>& out_channels,
+                             PsdVariant variant = PsdVariant::Psd);
 
 } // namespace Draw

@@ -107,6 +107,10 @@ const char* ExportExtension(ExportFormat format) noexcept {
         return ".bmp";
     case ExportFormat::Psd:
         return ".psd";
+    case ExportFormat::Psb:
+        return ".psb";
+    case ExportFormat::Pdf:
+        return ".pdf";
     case ExportFormat::Png:
         break;
     }

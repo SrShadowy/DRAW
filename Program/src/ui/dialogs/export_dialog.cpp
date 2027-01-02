@@ -67,6 +67,7 @@ ExportDialog::ExportDialog(const ExportSettings& initial, Source source, QWidget
     form_ = new QFormLayout(options_);
     form_->setContentsMargins(0, 0, 0, 0);
     BuildImageOptions(initial);
+    BuildDocumentOptions(initial);
     BuildLayerOptions(initial);
     BuildDestination();
 
@@ -118,6 +119,8 @@ void ExportDialog::BuildImageOptions(const ExportSettings& initial) {
     combo_format_->addItem("JPEG", static_cast<int>(ExportFormat::Jpeg));
     combo_format_->addItem("BMP", static_cast<int>(ExportFormat::Bmp));
     combo_format_->addItem(UiText::tr("PSD (com as camadas)"), static_cast<int>(ExportFormat::Psd));
+    combo_format_->addItem(UiText::tr("PSB (Photoshop, documento grande)"), static_cast<int>(ExportFormat::Psb));
+    combo_format_->addItem("PDF", static_cast<int>(ExportFormat::Pdf));
     combo_format_->setCurrentIndex(std::max(0, combo_format_->findData(static_cast<int>(initial.format))));
     form_->addRow(UiText::tr("Formato:", "arquivo"), combo_format_);
 
@@ -243,6 +246,7 @@ ExportSettings ExportDialog::Settings() const {
     settings.scope = static_cast<LayerExportScope>(combo_scope_->currentData().toInt());
     settings.scale_percent = spin_percent_->value();
     settings.jpeg_quality = spin_quality_->value();
+    ReadDocumentOptions(settings);
     settings.folder = QDir::fromNativeSeparators(edit_folder_->text().trimmed()).toStdString();
     return settings;
 }
@@ -250,10 +254,10 @@ ExportSettings ExportDialog::Settings() const {
 ExportJob ExportDialog::Job() const {
     ExportJob job;
     job.settings = Settings();
-    const bool psd = job.settings.format == ExportFormat::Psd;
-    job.settings.per_layer = job.settings.per_layer && !psd;   // o PSD já leva as camadas
-    job.width = psd ? source_.document->Width() : spin_width_->value();
-    job.height = psd ? source_.document->Height() : spin_height_->value();
+    const bool whole_document = FormatKeepsLayers(job.settings.format);
+    job.settings.per_layer = job.settings.per_layer && !whole_document;   // as camadas já vão no arquivo
+    job.width = whole_document ? source_.document->Width() : spin_width_->value();
+    job.height = whole_document ? source_.document->Height() : spin_height_->value();
     job.dpi = spin_dpi_->value();
     job.folder = job.settings.folder;
     // "desenho.png" digitado inteiro não vira "desenho.png.png".
@@ -274,18 +278,21 @@ void ExportDialog::UpdateState() {
         return;   // ainda montando
     }
     const auto format = static_cast<ExportFormat>(combo_format_->currentData().toInt());
-    const bool psd = format == ExportFormat::Psd;
+    const bool whole_document = FormatKeepsLayers(format);
+    const bool named_sheet = format == ExportFormat::Pdf &&
+                             static_cast<PdfPageSize>(combo_page_->currentData().toInt()) != PdfPageSize::Drawing;
     label_result_->hide();   // o resultado anterior não é desta escolha
     btn_open_folder_->hide();
-    // Só fica à vista o que vale para a escolha. O PSD leva as camadas, no tamanho e na resolução do
-    // documento.
+    // Só fica à vista o que vale para a escolha. PSD e PSB levam as camadas, no tamanho e na
+    // resolução do documento; numa folha com nome, quem manda no tamanho impresso é ela.
     form_->setRowVisible(spin_quality_, format == ExportFormat::Jpeg);
     form_->setRowVisible(check_transparent_, FormatKeepsAlpha(format));
-    form_->setRowVisible(size_row_, !psd);
-    form_->setRowVisible(spin_dpi_, !psd);
-    form_->setRowVisible(radio_whole_, !psd);
-    form_->setRowVisible(radio_layers_, !psd);
-    form_->setRowVisible(combo_scope_, !psd && radio_layers_->isChecked());
+    form_->setRowVisible(size_row_, !whole_document);
+    form_->setRowVisible(spin_dpi_, !whole_document && !named_sheet);
+    form_->setRowVisible(radio_whole_, !whole_document);
+    form_->setRowVisible(radio_layers_, !whole_document);
+    form_->setRowVisible(combo_scope_, !whole_document && radio_layers_->isChecked());
+    ShowDocumentOptions(format);
     preview_->SetTransparent(FormatKeepsAlpha(format) && check_transparent_->isChecked());
 
     const ExportJob job = Job();
@@ -307,6 +314,10 @@ void ExportDialog::UpdateState() {
         files = paths.size() == 1 ? UiText::tr("Vai gravar: ") + names.front()
                                   : UiText::tr("Vai gravar %1 arquivos: %2").arg(paths.size()).arg(names.join(", "));
         files += static_cast<int>(paths.size()) > kMaxListedFiles ? "…" : "";
+    }
+    const int pages = ExportJobSteps(job);
+    if (ready && format == ExportFormat::Pdf && pages > 1) {
+        files += UiText::tr(" (%1 páginas, da camada de baixo para a de cima)").arg(pages);
     }
     label_files_->setText(files);
     btn_export_->setEnabled(ready);
