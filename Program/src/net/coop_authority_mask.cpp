@@ -31,8 +31,7 @@ bool CoopAuthority::MaskChangeFits(int32_t plane, const MaskChange& change,
         return false;
     }
     // Fora da folha (sobra de um mover) não conta: ninguém vê nem consegue endereçar num pedido.
-    const int32_t cols = (canvas_.Width() + Tile::SIZE - 1) / Tile::SIZE;
-    const int32_t rows = (canvas_.Height() + Tile::SIZE - 1) / Tile::SIZE;
+    const auto [cols, rows] = SheetTiles(canvas_);
     const auto& grid = layer->MaskGrid().Tiles();
     return std::all_of(grid.begin(), grid.end(), [&](const auto& entry) {
         const std::pair<int32_t, int32_t> at{SparseGrid::KeyToTileX(entry.first),

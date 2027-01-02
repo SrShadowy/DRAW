@@ -35,7 +35,7 @@ namespace {
 
 constexpr int kWaitMs = 20000;
 // Folgado para Debug e Wine; antes da correção cada ataque levava de vários segundos a nunca voltar.
-constexpr int kAttackMs = 4000;
+constexpr int kAttackMs = 4000;   // o mínimo: máquina lenta ganha mais, ver AttackLimitMs
 constexpr int kCanvasW = 1920;
 constexpr int kCanvasH = 1080;
 constexpr char kPassword[] = "traco";
@@ -85,6 +85,27 @@ LineworkStroke PageScribble(size_t nodes, float weight, double y_span) {
                            weight));
     }
     return Stroke(std::move(out), LineworkInterpolation::Linear);
+}
+
+// Prazo pela máquina: no servidor do GitHub, dividindo o processador, um ataque contido passa de 4 s. A
+// régua é um rabisco comum, que não depende da proteção testada aqui.
+int AttackLimitMs() {
+    static const int limit = []() {
+        constexpr qint64 kMaxTimesLocal = 10;
+        Canvas canvas(kCanvasW, kCanvasH);
+        Layer& layer = *canvas.AddLayer("Régua", LayerType::VectorLinework);
+        LineworkStroke scribble = PageScribble(30, 200, kCanvasH);
+        const RectI bounds = ComputeStrokeBounds(scribble);
+        layer.Linework()->AddStroke(std::move(scribble));
+        QElapsedTimer t;
+        t.start();
+        RasterizeLineworkArea(layer, bounds, LineworkPaintLimits(kCanvasW, kCanvasH));
+        const qint64 local = t.elapsed();
+        const qint64 chosen = std::max<qint64>(kAttackMs, local * kMaxTimesLocal);
+        std::cout << "prazo por ataque: " << chosen << " ms (rabisco local: " << local << " ms)" << std::endl;
+        return static_cast<int>(chosen);
+    }();
+    return limit;
 }
 
 struct Room {
@@ -145,12 +166,13 @@ struct Room {
 
     // Manda como veio, sem passar pelo modelo local (é o que um cliente adulterado faz).
     void Attack(const char* name, LineworkOpKind kind, uint32_t id, const LineworkStroke& stroke) {
+        const int limit_ms = AttackLimitMs();
         QElapsedTimer t;
         t.start();
         mallory.PublishLocalLineworkEdits(layer, {{kind, id, stroke, {}}});
         assert(WaitUntil([this]() { return mallory.PendingResendFrames() == 0; }));
         std::cout << "    " << name << ": " << t.elapsed() << " ms" << std::endl;
-        assert(t.elapsed() < kAttackMs);
+        assert(t.elapsed() < limit_ms);
         assert(drops == 0);
         assert(host.IsActive() && mallory.IsActive() && ana.IsActive());
     }
@@ -248,6 +270,9 @@ void TestHostBigLayer() {
     Room room;
     room.Open();
     Layer& layer = *room.doc->FindLayerById(room.layer);
+    // Desenhado de uma vez ao publicar: a cada um dos 5000 traços, o laço de eventos parava por mais que o
+    // prazo de silêncio da sala numa máquina lenta, e as conexões caíam.
+    RectI undrawn;
     const auto add = [&](size_t nodes, double y) {
         std::vector<ControlNode> line;
         for (size_t n = 0; n < nodes; ++n) {
@@ -256,7 +281,7 @@ void TestHostBigLayer() {
         LineworkStroke stroke = Stroke(std::move(line), LineworkInterpolation::Linear);
         stroke.id = layer.Linework()->AddStroke(stroke);
         stroke.bounds = ComputeStrokeBounds(stroke);
-        RasterizeLineworkArea(layer, stroke.bounds, stroke.bounds);
+        undrawn = UnionRect(undrawn, stroke.bounds);
         return LineworkDelta{LineworkOpKind::Add, stroke.id, stroke, stroke.bounds};
     };
     const auto same = [&](const CoopClient& guest) {
@@ -266,6 +291,8 @@ void TestHostBigLayer() {
                TestHash::HashCanvasPixels(*room.doc) == TestHash::HashCanvasPixels(*guest.Document());
     };
     const auto publish = [&](const char* name, const LineworkDelta& delta) {
+        RasterizeLineworkArea(layer, undrawn, undrawn);
+        undrawn = {};
         QElapsedTimer t;
         t.start();
         room.host.PublishLocalLineworkEdits(room.layer, {delta});

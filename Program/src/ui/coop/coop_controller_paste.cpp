@@ -60,8 +60,7 @@ void CoopController::FillPastedLayer(int layer_id) {
     pending_pastes_.pop_front();
 
     // So os tiles dentro do canvas: o Host recusa o delta inteiro se houver um de fora.
-    const int32_t cols = (session_canvas_->Width() + Tile::SIZE - 1) / Tile::SIZE;
-    const int32_t rows = (session_canvas_->Height() + Tile::SIZE - 1) / Tile::SIZE;
+    const auto [cols, rows] = Coop::SheetTiles(*session_canvas_);
     std::unordered_map<uint64_t, TilePtr> old_tiles;
     for (int32_t ty = 0; ty < rows; ++ty) {
         for (int32_t tx = 0; tx < cols; ++tx) {

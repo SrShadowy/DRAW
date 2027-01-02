@@ -80,8 +80,7 @@ bool CanvasWidget::CoopSubmitTiles(int plane, const std::unordered_map<uint64_t,
         layer->MaskGrid().Clear();   // outro participante a tirou no meio do gesto: não há o que mandar
         return false;
     }
-    const int32_t cols = (canvas_->Width() + Tile::SIZE - 1) / Tile::SIZE;
-    const int32_t rows = (canvas_->Height() + Tile::SIZE - 1) / Tile::SIZE;
+    const auto [cols, rows] = Coop::SheetTiles(*canvas_);
     std::vector<std::pair<int32_t, int32_t>> coords;
     std::unordered_map<uint64_t, TilePtr> inside;
     coords.reserve(old_tiles.size());

@@ -232,7 +232,6 @@ private:
 
     CommitResult MakeCommit(uint16_t author, uint32_t client_ref, CommitKind kind, int32_t layer_id,
                             const std::vector<std::pair<int32_t, int32_t>>& tiles);
-    [[nodiscard]] std::pair<int32_t, int32_t> SheetTiles() const noexcept;
     [[nodiscard]] bool CommittedSince(int32_t plane, uint64_t seq) const;
     // Desloca o plano oficial e faz o commit dele.
     CommitResult ShiftPlane(uint16_t author, uint32_t client_ref, CommitKind kind, int32_t plane, PlaneMove move);
@@ -243,7 +242,7 @@ private:
     CommitResult ShiftBack(const UndoRecord& record, uint32_t client_ref, CommitKind kind, PlaneMove move);
     CommitResult UndoMove(std::deque<UndoRecord>::iterator it, uint32_t client_ref);
     CommitResult RedoMove(std::deque<RedoRecord>::iterator it, uint32_t client_ref);
-    void RestampPreviousUndo(const UndoRecord& undone, const CommitResult& restored);
+    void RestampPreviousUndo(const UndoRecord& undone, const std::vector<uint32_t>& new_versions);
     // UNDO/REDO mudam a versao do tile: os redos ainda pendentes passam a esperar a nova versao.
     void RestampPendingRedos(int32_t layer_id,
                              const std::vector<std::pair<int32_t, int32_t>>& coords,

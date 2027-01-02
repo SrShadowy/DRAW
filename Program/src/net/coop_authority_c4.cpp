@@ -122,8 +122,7 @@ std::optional<CommitResult> CoopAuthority::ApplyDeltaSubmit(
         return std::nullopt;
     }
     Layer* layer = FindPlaneLayer(canvas_, msg.layer_id);
-    const int32_t max_tx = (canvas_.Width() + Tile::SIZE - 1) / Tile::SIZE;
-    const int32_t max_ty = (canvas_.Height() + Tile::SIZE - 1) / Tile::SIZE;
+    const auto [max_tx, max_ty] = SheetTiles(canvas_);
 
     // 1. Validacao de limites + duplicatas + CAS por tile antes de decodificar/mutar qualquer pixel.
     std::unordered_set<uint64_t> seen_tiles;
@@ -265,7 +264,7 @@ std::optional<CommitResult> CoopAuthority::ApplyUndoRequest(
         MakeCommit(peer, request.client_ref, CommitKind::Undo, undone.layer_id, coords);
     result.header.mask_state = mask.after;
     result.previous = std::move(previous);
-    RestampPreviousUndo(undone, result);
+    RestampPreviousUndo(undone, result.versions);
     // Os redos empilhados antes deste tambem passam a valer para a versao nova.
     RestampPendingRedos(undone.layer_id, coords, result.versions, nullptr);
     redo.seq = result.header.seq;
@@ -364,7 +363,7 @@ void CoopAuthority::RestampPendingRedos(int32_t layer_id,
 
 // O desfazer devolveu o conteudo da versao anterior com um numero novo: o registro que produziu
 // aquele conteudo passa a valer para o numero novo, senao so o primeiro desfazer seria aceito.
-void CoopAuthority::RestampPreviousUndo(const UndoRecord& undone, const CommitResult& restored) {
+void CoopAuthority::RestampPreviousUndo(const UndoRecord& undone, const std::vector<uint32_t>& new_versions) {
     for (size_t i = 0; i < undone.tiles.size(); ++i) {
         const UndoTile& tile = undone.tiles[i];
         for (UndoRecord& record : undo_history_) {
@@ -374,7 +373,7 @@ void CoopAuthority::RestampPreviousUndo(const UndoRecord& undone, const CommitRe
             for (UndoTile& older : record.tiles) {
                 if (older.tx == tile.tx && older.ty == tile.ty &&
                     older.committed_version == tile.previous_version) {
-                    older.committed_version = restored.versions[i];
+                    older.committed_version = new_versions[i];
                 }
             }
         }

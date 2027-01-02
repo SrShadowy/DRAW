@@ -22,44 +22,43 @@ bool CoopReplica::WrittenSince(int32_t plane, uint64_t seq) const {
     return it != written_seq_.end() && it->second > seq;
 }
 
-void CoopReplica::ApplyMove(const CommitMsg& commit, const PendingStroke* confirmed, Layer& layer,
-                            AppliedCommit& result) {
-    const int32_t plane = commit.layer_id;
-    SparseGrid& grid = PlaneGrid(layer, plane);
-    // 1. O conteúdo oficial de antes: o daqui, sem o que ainda é só prévia minha.
-    std::unordered_set<uint64_t> keys;
-    const auto add_keys = [&keys](const std::unordered_map<uint64_t, TilePtr>& tiles) {
+SparseGrid CoopReplica::OfficialPlane(const PendingStroke* confirmed, const Layer& layer, int32_t plane) const {
+    SparseGrid official;
+    const auto add = [&](const std::unordered_map<uint64_t, TilePtr>& tiles) {
         for (const auto& [key, tile] : tiles) {
-            keys.insert(key);
+            if (TilePtr base = OfficialBase(confirmed, layer, plane, key)) {
+                official.SetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key), std::move(base));
+            }
         }
     };
-    add_keys(grid.Tiles());
     const auto add_preview = [&](const PendingStroke& stroke) {
         if (stroke.layer_id != plane) {
             return;
         }
-        add_keys(stroke.old_tiles);
+        add(stroke.old_tiles);
         if (stroke.live_old_tiles) {
-            add_keys(*stroke.live_old_tiles);
+            add(*stroke.live_old_tiles);
         }
     };
+    add(PlaneGrid(layer, plane).Tiles());
     if (confirmed) {
-        add_preview(*confirmed);
+        add_preview(*confirmed);   // um ladrilho que só existe na base: a prévia o apagou daqui
     }
     for (const auto& [ref, stroke] : pending_strokes_) {
         add_preview(stroke);
     }
-    SparseGrid before;
-    for (const uint64_t key : keys) {
-        if (TilePtr tile = OfficialBase(confirmed, layer, plane, key)) {
-            before.SetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key), std::move(tile));
-        }
-    }
+    return official;
+}
 
-    // 2. A mesma conta do anfitrião, e a versão e o CRC de cada ladrilho que mudou.
+void CoopReplica::ApplyMove(const CommitMsg& commit, const PendingStroke* confirmed, Layer& layer,
+                            AppliedCommit& result) {
+    const int32_t plane = commit.layer_id;
+    SparseGrid& grid = PlaneGrid(layer, plane);
+    const SparseGrid before = OfficialPlane(confirmed, layer, plane);
+
+    // A mesma conta do anfitrião, e a versão e o CRC de cada ladrilho que mudou.
     SparseGrid after = before.Translated(commit.move.dx, commit.move.dy);
-    const int32_t cols = (canvas_.Width() + Tile::SIZE - 1) / Tile::SIZE;
-    const int32_t rows = (canvas_.Height() + Tile::SIZE - 1) / Tile::SIZE;
+    const auto [cols, rows] = SheetTiles(canvas_);
     const ShiftResult shift = ClipShifted(before, after, cols, rows);
     const ShiftCrc crc = CrcOfShift(after, shift.changed);
     if (crc.whole != commit.move_crc) {
@@ -75,8 +74,16 @@ void CoopReplica::ApplyMove(const CommitMsg& commit, const PendingStroke* confir
         official_tiles_[{plane, tx, ty}] = {TileVersion(plane, tx, ty) + 1, crc.tiles[i]};
     }
 
-    // 3. Para a camada, menos onde um traço meu mais novo cobre: lá vira a base dele.
-    add_keys(after.Tiles());
+    // Para a camada, menos onde um traço meu mais novo cobre: lá vira a base dele.
+    std::unordered_set<uint64_t> keys;
+    const auto add_keys = [&keys](const SparseGrid& source) {
+        for (const auto& [key, tile] : source.Tiles()) {
+            keys.insert(key);
+        }
+    };
+    add_keys(grid);
+    add_keys(before);
+    add_keys(after);
     for (const uint64_t key : keys) {
         TilePtr tile = after.SharedTile(key);
         const int32_t tx = SparseGrid::KeyToTileX(key);

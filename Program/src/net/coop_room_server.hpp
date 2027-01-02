@@ -36,6 +36,7 @@ struct RoomInvite {
 
 // Motivo nosso, não do contrato: o anfitrião recebeu a despedida com 1008.
 inline constexpr QLatin1StringView kRoomReplaced{"room_replaced"};
+
 [[nodiscard]] QByteArray EncodeRoomMessage(const QJsonObject& message);
 // Vazio se não for um objeto JSON.
 [[nodiscard]] QJsonObject DecodeRoomMessage(const QByteArray& text);

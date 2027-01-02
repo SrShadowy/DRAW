@@ -124,8 +124,7 @@ MoveSent CoopClient::SubmitMove(const MoveBase& base, PlaneMove move) {
         return sent;
     }
     const std::string name = TakeEditName(kEditStepName);
-    const int32_t cols = (doc->Width() + Tile::SIZE - 1) / Tile::SIZE;
-    const int32_t rows = (doc->Height() + Tile::SIZE - 1) / Tile::SIZE;
+    const auto [cols, rows] = SheetTiles(*doc);
     MoveSubmitMsg msg;
     msg.client_ref = next_ref_ + 1;
     msg.move = move;

@@ -152,6 +152,8 @@ private:
     // ou o próprio ladrilho quando não há prévia minha nele. nullptr = ladrilho vazio.
     [[nodiscard]] TilePtr OfficialBase(const PendingStroke* confirmed, const Layer& layer, int32_t plane,
                                        uint64_t key) const;
+    // O plano inteiro como o Host o tem: o daqui, sem o que ainda é só prévia minha.
+    [[nodiscard]] SparseGrid OfficialPlane(const PendingStroke* confirmed, const Layer& layer, int32_t plane) const;
     // O plano inteiro andou por comando (coop_replica_move.cpp). Sem fechar com o CRC (uma ferramenta
     // aberta aqui deixou o plano diferente do oficial), nada muda e a folha toda vai para `result.missing`.
     void ApplyMove(const CommitMsg& commit, const PendingStroke* confirmed, Layer& layer, AppliedCommit& result);

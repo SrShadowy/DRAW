@@ -9,10 +9,6 @@
 
 namespace Draw::Coop {
 
-std::pair<int32_t, int32_t> CoopAuthority::SheetTiles() const noexcept {
-    return {(canvas_.Width() + Tile::SIZE - 1) / Tile::SIZE, (canvas_.Height() + Tile::SIZE - 1) / Tile::SIZE};
-}
-
 bool CoopAuthority::CommittedSince(int32_t plane, uint64_t seq) const {
     constexpr int32_t kFirst = std::numeric_limits<int32_t>::min();
     for (auto it = last_commit_seq_.lower_bound({plane, kFirst, kFirst});
@@ -31,7 +27,7 @@ std::optional<CommitResult> CoopAuthority::CommitLocalMove(int32_t plane, const 
         return std::nullopt;
     }
     Layer* layer = FindPlaneLayer(canvas_, plane);
-    const auto [cols, rows] = SheetTiles();
+    const auto [cols, rows] = SheetTiles(canvas_);
     const ShiftResult shift = ClipShifted(before, PlaneGrid(*layer, plane), cols, rows);
     return CommitShift(kHostId, 0, CommitKind::Delta, plane, move, before, shift);
 }
@@ -59,7 +55,7 @@ CommitResult CoopAuthority::ShiftPlane(uint16_t author, uint32_t client_ref, Com
     if (!IsMaskPlane(plane)) {
         layer->WetGrid() = layer->WetGrid().Translated(move.dx, move.dy);   // a umidade anda com a tinta
     }
-    const auto [cols, rows] = SheetTiles();
+    const auto [cols, rows] = SheetTiles(canvas_);
     const ShiftResult shift = ClipShifted(before, grid, cols, rows);
     layer->BumpRevision();
     return CommitShift(author, client_ref, kind, plane, move, before, shift);
@@ -143,12 +139,12 @@ CommitResult CoopAuthority::UndoMove(std::deque<UndoRecord>::iterator it, uint32
     redo.author = undone.author;
     redo.layer_id = undone.layer_id;
     redo.undone = undone;
-    CommitResult restored;   // as versões na ordem de `undone.tiles`, a que RestampPreviousUndo espera
+    std::vector<uint32_t> new_versions;   // na ordem de `undone.tiles`
     for (const UndoTile& t : undone.tiles) {
-        restored.versions.push_back(TileVersion(undone.layer_id, t.tx, t.ty));
-        redo.tiles.push_back({t.tx, t.ty, nullptr, restored.versions.back()});
+        new_versions.push_back(TileVersion(undone.layer_id, t.tx, t.ty));
+        redo.tiles.push_back({t.tx, t.ty, nullptr, new_versions.back()});
     }
-    RestampPreviousUndo(undone, restored);
+    RestampPreviousUndo(undone, new_versions);
     RestampPendingRedos(undone.layer_id, result.tiles, result.versions, nullptr);
     PushRedoRecord(std::move(redo));
     return result;

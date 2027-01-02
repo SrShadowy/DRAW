@@ -13,10 +13,6 @@ namespace {
 // Folga para tiles parcialmente fora da borda do canvas.
 constexpr int32_t kTileMarginTiles = 1;
 
-int32_t TilesSpanning(int32_t pixels) noexcept {
-    return (pixels + Tile::SIZE - 1) / Tile::SIZE;
-}
-
 } // namespace
 
 CoopReplica::CoopReplica(Canvas& canvas, uint16_t my_peer_id, uint64_t base_seq)
@@ -68,14 +64,14 @@ bool CoopReplica::CanEdit(int32_t layer_id) const {
 }
 
 size_t CoopReplica::MaxTilesPerCommit() const noexcept {
-    const int32_t cols = TilesSpanning(canvas_.Width()) + kTileMarginTiles;
-    const int32_t rows = TilesSpanning(canvas_.Height()) + kTileMarginTiles;
+    const int32_t cols = TilesAlong(canvas_.Width()) + kTileMarginTiles;
+    const int32_t rows = TilesAlong(canvas_.Height()) + kTileMarginTiles;
     return static_cast<size_t>(cols) * static_cast<size_t>(rows);
 }
 
 bool CoopReplica::TileInCanvas(int32_t tx, int32_t ty) const noexcept {
     return tx >= -kTileMarginTiles && ty >= -kTileMarginTiles &&
-           tx <= TilesSpanning(canvas_.Width()) && ty <= TilesSpanning(canvas_.Height());
+           tx <= TilesAlong(canvas_.Width()) && ty <= TilesAlong(canvas_.Height());
 }
 
 bool CoopReplica::BeginCommit(const CommitMsg& commit, std::optional<AppliedCommit>& applied) {

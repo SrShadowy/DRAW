@@ -9,6 +9,7 @@
 #include "../core/layers/layer.hpp"
 
 #include <cstdint>
+#include <utility>
 
 namespace Draw::Coop {
 
@@ -39,6 +40,14 @@ inline constexpr int32_t kMaskPlaneFlag = 1 << 30;   // id de camada nunca chega
 }
 [[nodiscard]] inline const SparseGrid& PlaneGrid(const Layer& layer, int32_t plane) noexcept {
     return IsMaskPlane(plane) ? layer.MaskGrid() : layer.Grid();
+}
+
+// Quantos ladrilhos cobrem um lado de `px` pixels, e a folha inteira (colunas, linhas).
+[[nodiscard]] constexpr int32_t TilesAlong(int32_t px) noexcept {
+    return (px + Tile::SIZE - 1) / Tile::SIZE;
+}
+[[nodiscard]] inline std::pair<int32_t, int32_t> SheetTiles(const Canvas& canvas) noexcept {
+    return {TilesAlong(canvas.Width()), TilesAlong(canvas.Height())};
 }
 
 // O que a camada tem de máscara. Unchanged = a edição não mexe nisso (só nos ladrilhos).

@@ -54,11 +54,8 @@ bool CoopHost::CutIfBacklogged(Peer& peer) {
     constexpr size_t kSheetsAllowed = 2;
     size_t limit = config_.max_backlog_bytes;
     if (config_.document) {
-        const auto tiles_along = [](int32_t px) {
-            return static_cast<size_t>((px + Tile::SIZE - 1) / Tile::SIZE);
-        };
-        limit += kSheetsAllowed * Tile::BYTE_SIZE * tiles_along(config_.document->Width()) *
-                 tiles_along(config_.document->Height());
+        limit += kSheetsAllowed * Tile::BYTE_SIZE * TilesAlong(config_.document->Width()) *
+                 TilesAlong(config_.document->Height());
     }
     const size_t queued = peer.snapshot ? peer.snapshot->queued_bytes : 0;
     if (static_cast<size_t>(peer.conn->BytesToWrite()) + queued <= limit) {

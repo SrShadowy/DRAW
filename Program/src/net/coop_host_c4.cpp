@@ -11,16 +11,6 @@
 
 namespace Draw::Coop {
 
-namespace {
-
-// Grade de ladrilhos da folha: o que não couber nela é delírio do convidado.
-std::pair<int32_t, int32_t> SheetTileGrid(const Canvas& document) {
-    return {(document.Width() + Tile::SIZE - 1) / Tile::SIZE,
-            (document.Height() + Tile::SIZE - 1) / Tile::SIZE};
-}
-
-} // namespace
-
 void CoopHost::StartChecksumTimer() {
     connect(&checksum_timer_, &QTimer::timeout, this, &CoopHost::PublishLayerChecksums);
     checksum_timer_.setInterval(config_.timeouts.layer_checksum_ms);
@@ -229,7 +219,7 @@ void CoopHost::HandleDeltaSubmit(Peer& peer, const Frame& frame) {
     if (!peer.link.partial_delta && IsRepeatedRequest(peer, combined.client_ref)) {
         return;
     }
-    const auto [cols, rows] = SheetTileGrid(*config_.document);
+    const auto [cols, rows] = SheetTiles(*config_.document);
     const size_t sheet_tiles = static_cast<size_t>(cols) * static_cast<size_t>(rows);
     if (combined.tiles.size() > sheet_tiles) {
         Reject(peer, RejectReason::ProtocolError, "partes de delta incoerentes");
@@ -320,7 +310,7 @@ void CoopHost::HandleResyncRequest(Peer& peer, const Frame& frame) {
         if (!asked || !HoldsTiles(*asked, msg->layer_id)) {
             return;
         }
-        const auto [cols, rows] = SheetTileGrid(*config_.document);
+        const auto [cols, rows] = SheetTiles(*config_.document);
         TileList tiles = msg->tiles;
         tiles.erase(std::remove_if(tiles.begin(), tiles.end(),
                                    [cols, rows](const TileList::value_type& pos) {
@@ -345,7 +335,7 @@ void CoopHost::HandleResyncRequest(Peer& peer, const Frame& frame) {
     }
     // Todas as posicoes do canvas, inclusive as vazias aqui: elas apagam sobras na replica.
     TileList tiles;
-    const auto [cols, rows] = SheetTileGrid(*config_.document);
+    const auto [cols, rows] = SheetTiles(*config_.document);
     tiles.reserve(static_cast<size_t>(cols) * static_cast<size_t>(rows));
     for (int32_t ty = 0; ty < rows; ++ty) {
         for (int32_t tx = 0; tx < cols; ++tx) {

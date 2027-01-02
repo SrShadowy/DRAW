@@ -97,10 +97,8 @@ bool CoopAuthority::HasRoomFor(uint16_t peer, size_t new_layers, const Layer* co
         const Layer& layer = *std::as_const(canvas_).GetLayer(i);
         held += OwnerOf(layer.Id()) == peer ? TilesOf(layer) : 0;
     }
-    const auto tiles_along = [](int32_t px) {
-        return static_cast<size_t>((px + Tile::SIZE - 1) / Tile::SIZE);
-    };
-    const size_t sheet = tiles_along(canvas_.Width()) * tiles_along(canvas_.Height());
+    const auto [cols, rows] = SheetTiles(canvas_);
+    const size_t sheet = static_cast<size_t>(cols) * static_cast<size_t>(rows);
     return held <= std::max(guest_copy_tiles_, kGuestCopySheets * sheet);
 }
 
