@@ -134,8 +134,8 @@ bool CoopReplica::PendingStroke::Touches(uint64_t key) const {
     return old_tiles.count(key) != 0 || (live_old_tiles && live_old_tiles->count(key) != 0);
 }
 
-const Tile* CoopReplica::OfficialBase(const PendingStroke* confirmed, const Layer& layer, int32_t plane,
-                                      uint64_t key) const {
+TilePtr CoopReplica::OfficialBase(const PendingStroke* confirmed, const Layer& layer, int32_t plane,
+                                  uint64_t key) const {
     // A base de um traço pendente: a que um commit anterior deixou (rebase), senão o retrato de
     // antes do traço. nullptr = este traço não cobre o ladrilho.
     const auto base_of = [&](const PendingStroke& stroke) -> const TilePtr* {
@@ -154,15 +154,15 @@ const Tile* CoopReplica::OfficialBase(const PendingStroke* confirmed, const Laye
     };
     if (confirmed) {
         if (const TilePtr* base = base_of(*confirmed)) {
-            return base->get();
+            return *base;
         }
     }
     for (const auto& [ref, stroke] : pending_strokes_) {   // do mais antigo ao mais novo
         if (const TilePtr* base = base_of(stroke)) {
-            return base->get();
+            return *base;
         }
     }
-    return PlaneGrid(layer, plane).GetTile(SparseGrid::KeyToTileX(key), SparseGrid::KeyToTileY(key));
+    return PlaneGrid(layer, plane).SharedTile(key);
 }
 
 bool CoopReplica::RebaseIfPreviewed(int32_t layer_id, uint64_t key, const TilePtr& official) {
@@ -212,7 +212,7 @@ bool CoopReplica::ResolveTile(PendingCommit& commit, size_t i, const PendingStro
                               const Layer& layer) const {
     const uint64_t key = SparseGrid::MakeKey(commit.coords[i].first, commit.coords[i].second);
     if (commit.encodings[i] == TileEncoding::ZlibXor) {
-        ApplyTileDiff(*commit.tiles[i], OfficialBase(confirmed, layer, commit.header.layer_id, key));
+        ApplyTileDiff(*commit.tiles[i], OfficialBase(confirmed, layer, commit.header.layer_id, key).get());
         return TileCrc32(*commit.tiles[i]) == commit.content_crcs[i];
     }
     if (commit.encodings[i] != TileEncoding::Same) {
@@ -248,6 +248,9 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
     Layer* layer = FindPlaneLayer(canvas_, plane);
     if (layer) {
         AdoptMaskState(*layer, plane, commit.header.mask_state);   // antes: máscara nova nasce vazia
+        if (commit.header.move.Any()) {
+            ApplyMove(commit.header, confirmed ? &*confirmed : nullptr, *layer, result);
+        }
         SparseGrid& grid = PlaneGrid(*layer, plane);
         for (size_t i = 0; i < commit.coords.size(); ++i) {
             const auto [tx, ty] = commit.coords[i];
@@ -262,13 +265,19 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
                 continue;
             }
             if (i < commit.versions.size()) {
-                tile_versions_[{plane, tx, ty}] = commit.versions[i];
+                const bool has_crc = commit.encodings[i] == TileEncoding::ZlibXor ||
+                                     commit.encodings[i] == TileEncoding::Same;
+                const uint32_t crc = has_crc           ? commit.content_crcs[i]
+                                     : commit.tiles[i] ? TileCrc32(*commit.tiles[i])
+                                                       : 0;
+                official_tiles_[{plane, tx, ty}] = {commit.versions[i], crc};
             }
             // Confirmação: o conteúdo oficial saiu daqui. O que houver a mais no ladrilho é trabalho
             // novo por cima dele (outro traço, a prévia de uma ferramenta) e fica.
             const bool already_here = commit.encodings[i] == TileEncoding::Same;
             if (!RebaseIfPreviewed(plane, key, commit.tiles[i]) && !already_here) {
                 WriteTile(grid, tx, ty, commit.tiles[i]);
+                written_seq_[plane] = commit.header.seq;
             }
             // A umidade não tem prévia: a do Host vale sempre (só muda a pega dos próximos traços).
             if (i < commit.wet_tiles.size() && !IsMaskPlane(plane)) {
@@ -279,7 +288,8 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
         canvas_.SetModified(true);
     }
     const MaskState mask_state = commit.header.mask_state;
-    if (commit.header.author == my_id_ && (!commit.coords.empty() || mask_state != MaskState::Unchanged)) {
+    const bool changed = !commit.coords.empty() || commit.header.move.Any() || mask_state != MaskState::Unchanged;
+    if (commit.header.author == my_id_ && changed) {
         const CommitKind kind = commit.header.kind;
         // Um REDO tambem vira desfazivel; o UNDO do meu proprio commit vira refazivel.
         // Edição de Linework chega como commit de traço, mas o Host não guarda como desfazê-la:
@@ -301,7 +311,7 @@ AppliedCommit CoopReplica::Apply(PendingCommit& commit) {
         own_redo_.Forget(commit.header.client_ref);
         requests_.TakeSent(commit.header.client_ref);
     }
-    if (confirmed) {
+    if (confirmed && !commit.header.move.Any()) {
         UndoLeftovers(*confirmed, commit, result.tiles);
     }
     return result;
@@ -351,8 +361,8 @@ void CoopReplica::BeginLocalStroke(uint32_t client_ref, int32_t layer_id,
 }
 
 uint32_t CoopReplica::TileVersion(int32_t layer_id, int32_t tx, int32_t ty) const {
-    const auto it = tile_versions_.find({layer_id, tx, ty});
-    return (it == tile_versions_.end()) ? 0 : it->second;
+    const auto it = official_tiles_.find({layer_id, tx, ty});
+    return (it == official_tiles_.end()) ? 0 : it->second.version;
 }
 
 } // namespace Draw::Coop

@@ -189,9 +189,9 @@ public:
     // `plane`: a camada ou a máscara dela (coop_plane.hpp).
     bool CoopSubmitTiles(int plane, const std::unordered_map<uint64_t, TilePtr>& old_tiles,
                          bool join_previous = false) const;
-    // Mover: compara a camada com a copia de antes (Moves: várias camadas num gesto só, F39d).
+    // Mover: vai por comando, um gesto só (F39d); o plano que não puder vai pelos ladrilhos (CoopSubmitMove).
     bool CoopSubmitMove(int plane, const SparseGrid& before, bool join_previous = false) const;
-    void CoopSubmitMoves(const std::vector<std::pair<int, SparseGrid>>& before) const;
+    void CoopSubmitMoves(const Coop::MoveBase& before, Coop::PlaneMove move) const;
     void CoopPasteLayer(const std::shared_ptr<Layer>& content) const;
     // Draw Coop (F14/C1): cursores dos outros participantes.
     // O que as referências ligadas marcam por cima do desenho, em coordenadas de tela (F69).
@@ -380,7 +380,7 @@ private:
     PenButtonGesture pen_button_gesture_ = PenButtonGesture::None;
     bool has_last_stroke_point_ = false;
     Vec2 last_stroke_point_{0, 0};
-    std::vector<std::pair<int, SparseGrid>> coop_move_before_;   // planos antes do arrasto (so na sala)
+    Coop::MoveBase coop_move_before_;   // planos antes do arrasto (so na sala)
     bool selection_filled_ = false;
     BucketSettings bucket_options_;   // F23b: opções do balde (painel da ferramenta)
     BucketSettings wand_options_ = DefaultWandSettings();     // F23f: opções da varinha

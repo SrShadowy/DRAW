@@ -1137,11 +1137,13 @@ em [`done.md`](done.md); antes de repetir uma otimização, ler lá a lista "Ten
 
 ### Draw Coop
 
-- [ ] **F14, peso do commit na rede** (traço como diferença e fila limpa entregues em 2026-12-17,
-  protocolos 9 e 10; ver `done.md`). Segue aberto: delta (balde, mover, filtros, liquify, colar)
-  vai inteiro para quem assiste; zlib 6 não foi adotado (medido: 23% a 27% menos em pintura, tempo
-  de compactação não medido); a fila do convidado para o anfitrião não é limpa. Não medido: sala
-  real pelo relay, Wine, tempo do CRC no convidado.
+- [ ] **F14, peso do commit na rede** (traço como diferença e fila limpa em 2026-12-17, protocolos 9 e 10; balde,
+  filtros, liquify, colar e o mover por comando em 2027-01-02, protocolo 18; ver `done.md`). Segue aberto:
+  - **mover que perde desenho na borda**: o mover vai por comando, mas o desfazer dele vai pelos ladrilhos (o que
+    saiu da folha só existe no anfitrião);
+  - **desfoque** também quase não cai (0 a 24%); mesclar camadas vai inteiro;
+  - zlib 6 não foi adotado (23% a 27% menos em pintura, tempo não medido); a fila do convidado para o anfitrião
+    não é limpa. Não medido: sala real pelo relay, Wine.
 - [ ] **F14, desfazer na sala** (corrigido em 2026-12-17, ver `done.md`). Segue sem desfazer na
   sala: estrutura de camadas e Linework (o `Ctrl+Z` passa por cima). Não medido: memória do
   anfitrião com a fila de desfazer cheia numa sala real.
@@ -1177,7 +1179,7 @@ de 2026)".
 - [ ] **Mistura de cor**: o dedo pigmento custava ~1,8× o Normal (não medido de novo depois de
   2026-12-24, quando a conta passou a SSE2 bit a bit). **Tentativa recusada em 2026-12-09**: memo exato de `DecodeMix` teve ~28% de
   acerto, e o custo de montar a chave comeu o ganho.
-- [ ] **Dedo gigante lento**: riscar de ponta a ponta uma folha 3840×2160 com o Óleo Real de
+- [ ] **Dedo gigante lento, sem placa de vídeo** (com o carimbo na placa não trava: SrShadowy, 2027-01-02): riscar de ponta a ponta uma folha 3840×2160 com o Óleo Real de
   5000 px leva 1238 ms (`--bench sweep_oil_real`, 2026-12-24; eram 1363 ms antes do SSE2 e 3225 ms no começo). **Ainda trava**:
   sobram 41 carimbos de folha inteira, ~43 ms cada, e o tempo agora é a conta de pigmento por
   pixel. A tela já acompanha o traço e a janela não fica mais presa (ver `done.md`, "Traço pesado").

@@ -54,6 +54,13 @@ public:
     // Diagnostico e testes: quantas vezes um commit não fechou com o CRC e os ladrilhos foram pedidos
     // de novo, e quantas vezes a conferência periódica pediu a camada inteira.
     [[nodiscard]] size_t DiffResyncRequests() const noexcept { return diff_resync_requests_; }
+    // Idem: os ladrilhos das edições que saíram daqui (balde, mover, filtros), inteiros ou como diferença.
+    struct DeltaCounters {
+        size_t full_tiles = 0;
+        size_t diff_tiles = 0;
+        size_t pixel_bytes = 0;
+    };
+    [[nodiscard]] DeltaCounters SentDeltas() const noexcept { return delta_counters_; }
     [[nodiscard]] size_t ChecksumResyncRequests() const noexcept { return checksum_resync_requests_; }
     [[nodiscard]] std::shared_ptr<Canvas> Document() const override { return document_; }
     [[nodiscard]] RoomMode Mode() const noexcept override;
@@ -76,6 +83,8 @@ public:
     void PublishLocalLineworkEdits(int32_t layer_id, const std::vector<LineworkDelta>& deltas) override;
     void SubmitDelta(int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
                      const OldTiles& old_tiles, bool join_previous = false, const MaskChange& mask = {}) override;
+    [[nodiscard]] uint64_t EditStamp() const override;
+    MoveSent SubmitMove(const MoveBase& base, PlaneMove move) override;
     bool RequestUndo() override;
     [[nodiscard]] bool CanUndoInSession() const override;
     [[nodiscard]] bool CanRedoInSession() const override;
@@ -199,6 +208,7 @@ private:
     int last_snapshot_percent_ = -1;
     int last_rtt_ms_ = -1;
     int last_sync_ms_ = -1;
+    DeltaCounters delta_counters_;
     size_t diff_resync_requests_ = 0;   // diagnostico: commits que não fecharam com o CRC
     double checksum_debt_ms_ = 0.0;     // tempo gasto em conferências e ainda não pago
     QElapsedTimer checksum_clock_;      // desde o último acerto da dívida

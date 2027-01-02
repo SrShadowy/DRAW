@@ -2,7 +2,6 @@
 // Separado de coop_controller.cpp (teto G5).
 
 #include "coop_controller.hpp"
-#include "../canvas/canvas_auto_shape_redraw.hpp"
 #include "../canvas/canvas_busy_overlay.hpp"
 #include "coop_dialogs.hpp"
 #include "../../brush/brush_tile_stamper.hpp"
@@ -122,17 +121,12 @@ void CoopController::InstallEditHooks() {
     hooks.submit_delta = [this](int layer_id, const Coop::TileList& tiles, const Coop::OldTiles& old_tiles,
                                 bool join_previous) {
         if (session_ && joined_ && ShowingSessionCanvas()) {
-            // O passo local já foi gravado (Commit antes do envio): o nome dele vale na sala. A forma
-            // automática é gravada só quando fica pronta, depois do primeiro envio dela.
-            const CanvasWidget& canvas = *window_.GetCanvasWidget();
-            const auto& steps = canvas.History().UndoItems();
-            const bool drawing_shape = CanvasAutoShapeRedraw::Active(canvas);
-            session_->NameNextEdit(drawing_shape    ? CanvasAutoShapeRedraw::kStepName
-                                   : steps.empty() ? std::string()
-                                                   : steps.back().description);
+            NameNextEditFromHistory();
             session_->SubmitDelta(layer_id, tiles, old_tiles, join_previous);
         }
     };
+    hooks.edit_stamp = [this]() { return session_ ? session_->EditStamp() : 0; };
+    hooks.submit_move = [this](const Coop::MoveBase& base, Coop::PlaneMove move) { return SubmitMove(base, move); };
     hooks.request_undo = [this]() {
         if (session_ && joined_ && ShowingSessionCanvas()) {
             if (session_->RequestUndo()) {
@@ -271,7 +265,7 @@ void CoopController::OnTilesChanged(int layer_id, const Coop::TileList& tiles) {
     CanvasWidget* canvas = window_.GetCanvasWidget();
     // F22d: gesto de liquify em andamento nessa camada (ver CanvasLiquifyHandler::RoomChangedTiles).
     CanvasLiquifyHandler::RoomChangedTiles(*canvas, layer_id, tiles, session_ && session_->IsHost());
-    canvas->UpdateCompositeTiles(tiles);
+    canvas->MarkTilesDirty(tiles);   // uma pasta que anda são vários commits: a tela recompõe uma vez, ao repintar
     canvas->update();
     window_.GetLayerPanelWidget()->UpdateThumbnails();
     window_.GetHistoryPanelWidget()->ScheduleRefresh();

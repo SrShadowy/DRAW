@@ -60,7 +60,8 @@
 - [ ] Salas online: medir atraso e tráfego, denunciar sala (F66)
 - [ ] Mostrar na hora o Ctrl+Z do convidado, sem esperar a resposta (F14, se fizer falta)
 - [ ] Desfazer estrutura de camadas e Linework na sala (F14)
-- [ ] Mandar só a diferença em balde, mover, filtros e colar (F14)
+- [x] Mandar só a diferença em balde, mover, filtros e colar (F14)
+- [x] Mover a camada ou a pasta inteira na sala como comando, sem mandar os pixels (F14)
 - [ ] Limpar a fila do convidado para o anfitrião (F14)
 - [ ] Recortar o canvas e desfazer o redimensionamento na sala (F44, se fizer falta)
 - [ ] Liquify com sessão longa na sala (F22e, se fizer falta)
@@ -68,7 +69,7 @@
 
 ## 4. Desempenho
 
-- [ ] Óleo Real de 5000 px: ainda trava (~9% mais rápido em 2026-12-24)
+- [ ] Óleo Real de 5000 px sem placa de vídeo: ainda trava; na placa, não (~9% mais rápido em 2026-12-24)
 - [ ] Óleo Real médio: absorção da tinta
 - [ ] Pincelada em segundo plano: teto de memória, cancelar, e valer com máscara, simetria, régua e sala (continua desligada de fábrica)
 - [ ] Borda esfumada: contas que ainda são por pixel

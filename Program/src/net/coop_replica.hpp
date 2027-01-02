@@ -48,7 +48,7 @@ public:
     [[nodiscard]] bool IsSpectator() const noexcept { return spectator_; }
     [[nodiscard]] uint32_t TileVersion(int32_t layer_id, int32_t tx, int32_t ty) const;
     void SetTileVersion(int32_t layer_id, int32_t tx, int32_t ty, uint32_t version) {
-        tile_versions_[{layer_id, tx, ty}] = version;
+        official_tiles_[{layer_id, tx, ty}] = {version, std::nullopt};
     }
     // C4/F39d: meus commits desfazíveis e refazíveis, agrupados por gesto (CoopUndoUnits).
     // Só com o último gesto inteiro confirmado (todas as camadas dele).
@@ -97,6 +97,12 @@ public:
     // edição também mudou o estado da máscara (F25).
     void RememberPending(uint32_t client_ref, int32_t layer_id,
                          const std::unordered_map<uint64_t, TilePtr>& old_tiles, const MaskChange& mask = {});
+    // O conteúdo de antes de uma edição, se é com certeza o que o Host tem: só então ela pode ir como
+    // diferença. nullptr = vai inteira. Chamar ANTES do RememberPending dela.
+    [[nodiscard]] const Tile* DeltaBase(int32_t plane, int32_t tx, int32_t ty,
+                                        const std::unordered_map<uint64_t, TilePtr>& old_tiles) const;
+    // Um commit mudou pixels deste plano depois do número `seq` (LastSeq)?
+    [[nodiscard]] bool WrittenSince(int32_t plane, uint64_t seq) const;
     void ForgetPending(uint32_t client_ref);
     // Tenho tinta nesta camada que o Host ainda não confirmou?
     [[nodiscard]] bool HasPendingOn(int32_t layer_id) const;
@@ -144,8 +150,11 @@ private:
     // O conteúdo OFICIAL do ladrilho antes do commit que está sendo aplicado: a base do meu traço
     // mais antigo que ainda o cobre com prévia (`confirmed` é o que o commit acabou de confirmar),
     // ou o próprio ladrilho quando não há prévia minha nele. nullptr = ladrilho vazio.
-    [[nodiscard]] const Tile* OfficialBase(const PendingStroke* confirmed, const Layer& layer, int32_t plane,
-                                           uint64_t key) const;
+    [[nodiscard]] TilePtr OfficialBase(const PendingStroke* confirmed, const Layer& layer, int32_t plane,
+                                       uint64_t key) const;
+    // O plano inteiro andou por comando (coop_replica_move.cpp). Sem fechar com o CRC (uma ferramenta
+    // aberta aqui deixou o plano diferente do oficial), nada muda e a folha toda vai para `result.missing`.
+    void ApplyMove(const CommitMsg& commit, const PendingStroke* confirmed, Layer& layer, AppliedCommit& result);
     void WriteTile(SparseGrid& grid, int32_t tx, int32_t ty, const TilePtr& tile);
     [[nodiscard]] static bool DecodeCommitPayload(TileEncoding encoding, const Bytes& data, TilePtr& out);
     void UndoLeftovers(const PendingStroke& confirmed, const PendingCommit& commit,
@@ -158,7 +167,13 @@ private:
     RoomMode mode_ = RoomMode::PerLayer;
     bool spectator_ = false;
     std::map<int32_t, uint16_t> owners_;
-    std::map<std::tuple<int32_t, int32_t, int32_t>, uint32_t> tile_versions_;
+    // O último commit em cada ladrilho: a versão e o CRC do conteúdo (sem CRC = o do documento recebido).
+    struct OfficialTile {
+        uint32_t version = 0;
+        std::optional<uint32_t> crc;
+    };
+    std::map<std::tuple<int32_t, int32_t, int32_t>, OfficialTile> official_tiles_;
+    std::map<int32_t, uint64_t> written_seq_;   // por plano: o último commit que mudou pixels aqui
     std::optional<PendingCommit> pending_commit_;
     LineworkStateJoiner linework_parts_;
     uint64_t last_seq_ = 0;

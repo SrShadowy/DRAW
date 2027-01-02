@@ -15,13 +15,15 @@ inline constexpr size_t kMaxDeltaTilesPerMsg = 4096;
 // Bytes fixos: da mensagem (ref, camada, mais, máscara antes e depois, quantidade) e de cada
 // tile.
 inline constexpr size_t kDeltaHeaderBytes = 15;
-inline constexpr size_t kDeltaTileHeaderBytes = 17;
+inline constexpr size_t kDeltaTileHeaderBytes = 21;
 
 struct DeltaTileEntry {
     int32_t tx = 0;
     int32_t ty = 0;
     uint32_t base_version = 0;
+    // ZlibXor: a diferença para o conteúdo oficial na `base_version`; `content_crc` é o do conteúdo novo.
     TileEncoding encoding = TileEncoding::Empty;
+    uint32_t content_crc = 0;
     Bytes data;
 };
 
@@ -31,6 +33,15 @@ struct DeltaSubmitMsg {
     std::vector<DeltaTileEntry> tiles;
     bool more = false;   // delta maior que um quadro: o Host junta as partes antes de aplicar
     MaskChange mask;     // F25: só no plano da máscara; com ela o delta pode não ter ladrilho nenhum
+};
+
+// Mover por comando: uma mensagem para o gesto inteiro (uma camada, várias ou uma pasta, com as máscaras).
+// O plano `i` responde pelo pedido `client_ref + i`; o Host trata cada um como uma edição.
+inline constexpr size_t kMaxMovePlanes = 4096;
+struct MoveSubmitMsg {
+    uint32_t client_ref = 0;
+    PlaneMove move;
+    std::vector<int32_t> planes;
 };
 
 // Versao oficial de cada tile ja editado: sem isso quem entra depois partiria do zero no CAS.
@@ -68,6 +79,7 @@ struct ResyncRequestMsg {
 };
 
 [[nodiscard]] Bytes Encode(const DeltaSubmitMsg& m);
+[[nodiscard]] Bytes Encode(const MoveSubmitMsg& m);
 [[nodiscard]] Bytes Encode(const TileVersionsMsg& m);
 [[nodiscard]] Bytes Encode(const UndoRequestMsg& m);
 [[nodiscard]] Bytes Encode(const RedoRequestMsg& m);
@@ -75,6 +87,7 @@ struct ResyncRequestMsg {
 [[nodiscard]] Bytes Encode(const ResyncRequestMsg& m);
 
 [[nodiscard]] std::optional<DeltaSubmitMsg> DecodeDeltaSubmit(const Bytes& p);
+[[nodiscard]] std::optional<MoveSubmitMsg> DecodeMoveSubmit(const Bytes& p);
 [[nodiscard]] std::optional<TileVersionsMsg> DecodeTileVersions(const Bytes& p);
 [[nodiscard]] std::optional<UndoRequestMsg> DecodeUndoRequest(const Bytes& p);
 [[nodiscard]] std::optional<RedoRequestMsg> DecodeRedoRequest(const Bytes& p);

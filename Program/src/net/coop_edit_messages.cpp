@@ -109,6 +109,9 @@ Bytes Encode(const CommitMsg& m) {
     w.U32(m.tile_count);
     w.U32(m.wet_clock);
     w.U8(static_cast<uint8_t>(m.mask_state));
+    w.I32(m.move.dx);
+    w.I32(m.move.dy);
+    w.U32(m.move_crc);
     return w.Take();
 }
 
@@ -262,10 +265,14 @@ std::optional<CommitMsg> DecodeCommit(const Bytes& p) {
     m.tile_count = r.U32();
     m.wet_clock = r.U32();
     const uint8_t mask_state = r.U8();
+    m.move.dx = r.I32();
+    m.move.dy = r.I32();
+    m.move_crc = r.U32();
     m.kind = static_cast<CommitKind>(kind);
     m.mask_state = static_cast<MaskState>(mask_state);
     const bool mask_ok = mask_state <= kMaxMaskState && (mask_state == 0 || IsMaskPlane(m.layer_id));
-    return Finish(r, m, kind <= kMaxCommitKind && mask_ok);
+    const bool move_ok = !m.move.Any() || (m.move.Fits() && m.tile_count == 0 && mask_state == 0);
+    return Finish(r, m, kind <= kMaxCommitKind && mask_ok && move_ok);
 }
 
 std::optional<CommitTileMsg> DecodeCommitTile(const Bytes& p) {
@@ -312,6 +319,14 @@ std::optional<CommitTileAddress> PeekCommitTile(const Bytes& frame) {
     (void)r.U32();   // CRC do conteúdo
     a.encoding = static_cast<TileEncoding>(r.U8());
     return r.Ok() ? std::optional<CommitTileAddress>(a) : std::nullopt;
+}
+
+std::optional<int32_t> PeekCommitMove(const Bytes& frame) {
+    if (FrameTypeOf(frame) != MsgType::Commit) {
+        return std::nullopt;
+    }
+    const auto commit = DecodeCommit(Bytes(frame.begin() + kFrameHeaderBytes, frame.end()));
+    return commit && commit->move.Any() ? std::optional<int32_t>(commit->layer_id) : std::nullopt;
 }
 
 std::optional<RejectedMsg> DecodeRejected(const Bytes& p) {

@@ -6,7 +6,6 @@
 #include "coop_tiles.hpp"
 
 #include <algorithm>
-#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -18,15 +17,6 @@ namespace {
 // Abaixo disto esperando na fila, nem tenta trocar a diferença pelo ladrilho inteiro: compactar o
 // ladrilho custaria mais que o que sai da fila.
 constexpr size_t kSupersedeMinBytes = 16 * 1024;
-// Poucos ladrilhos comprimem mais rápido do que as threads acordam.
-constexpr int kParallelEncodeMinTiles = 4;
-constexpr int kMaxEncodeThreads = 8;
-
-int EncodeThreads() {
-    static const int threads =
-        std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, kMaxEncodeThreads);
-    return threads;
-}
 
 SharedFrame TileFrame(const CommitTileMsg& msg) {
     return std::make_shared<const Bytes>(EncodeFrame(MsgType::CommitTile, Encode(msg)));
@@ -89,7 +79,8 @@ void CoopHost::BroadcastCommit(const CommitResult& commit) {
     const int32_t layer_id = commit.header.layer_id;
     const Layer* layer = FindPlaneLayer(std::as_const(*config_.document), layer_id);
     const bool wet_plane = layer && !IsMaskPlane(layer_id);   // a máscara não tem umidade
-    std::vector<CommitTileFrames> tiles(commit.tiles.size());
+    // Mover por comando: só o cabeçalho. `commit.tiles` continua dizendo o que repintar.
+    std::vector<CommitTileFrames> tiles(commit.header.move.Any() ? 0 : commit.tiles.size());
     // Cada ladrilho comprime sozinho: num traço largo são centenas, e um núcleo só levava 70 ms ou mais.
     const int count = static_cast<int>(tiles.size());
     #pragma omp parallel for schedule(dynamic, 1) num_threads(EncodeThreads()) if(count >= kParallelEncodeMinTiles)
@@ -104,7 +95,12 @@ void CoopHost::BroadcastCommit(const CommitResult& commit) {
         t.msg.version = commit.versions[index];
         t.tile = layer ? PlaneGrid(*layer, layer_id).GetTile(tx, ty) : nullptr;
         // Só a diferença, quando o commit traz o conteúdo de antes que todos têm (protocolo 9).
-        EncodeCommitPixels(t.tile, index < commit.previous.size() ? commit.previous[index].get() : nullptr, t.msg);
+        const Tile* previous = index < commit.previous.size() ? commit.previous[index].get() : nullptr;
+        if (commit.header.kind == CommitKind::Stroke) {
+            EncodeCommitPixels(t.tile, previous, t.msg);   // um traço muda pouco: não paga duas compactações
+        } else {
+            EncodeSmallestPixels(t.tile, previous, t.msg.encoding, t.msg.data, t.msg.content_crc);
+        }
         EncodeTilePayload(wet_plane ? layer->WetGrid().GetTile(tx, ty) : nullptr, t.msg.wet_encoding, t.msg.wet_data);
         // Ladrilho que ficou vazio já vai em poucos bytes: não precisa de confirmação.
         t.author_has = index < commit.author_has.size() && commit.author_has[index] != 0 &&
@@ -171,19 +167,30 @@ std::vector<SharedFrame> CoopHost::ChooseCommitFrames(std::vector<CommitTileFram
     // O que ainda espera para este participante em cada ladrilho deste commit. Sem conexão (caiu e
     // pode voltar) a fila é a dos quadros não confirmados.
     const bool backlog = conn ? conn->HasWaiting() : link.outbox.PendingFrames() > 0;
-    std::unordered_map<uint64_t, size_t> waiting_bytes;
+    struct Waiting {
+        size_t bytes = 0;         // tudo o que espera no ladrilho
+        size_t replaceable = 0;   // só o que veio depois do último mover: o que vem antes dele ainda vai andar
+    };
+    std::unordered_map<uint64_t, Waiting> waiting_tiles;
     const auto key_of = [](int32_t tx, int32_t ty) { return SparseGrid::MakeKey(tx, ty); };
     if (backlog && !tiles.empty()) {
         for (const CommitTileFrames& t : tiles) {
-            waiting_bytes.emplace(key_of(t.msg.tx, t.msg.ty), 0);
+            waiting_tiles.emplace(key_of(t.msg.tx, t.msg.ty), Waiting{});
         }
         const int32_t layer_id = tiles.front().msg.layer_id;
         const auto measure = [&](const SharedFrame& frame) {
+            if (PeekCommitMove(*frame) == layer_id) {
+                for (auto& [key, waiting] : waiting_tiles) {
+                    waiting.replaceable = 0;
+                }
+                return frame;
+            }
             const auto address = PeekCommitTile(*frame);
             if (address && address->layer_id == layer_id && CarriesContent(address->encoding)) {
-                const auto it = waiting_bytes.find(key_of(address->tx, address->ty));
-                if (it != waiting_bytes.end()) {
-                    it->second += frame->size();
+                const auto it = waiting_tiles.find(key_of(address->tx, address->ty));
+                if (it != waiting_tiles.end()) {
+                    it->second.bytes += frame->size();
+                    it->second.replaceable += frame->size();
                 }
             }
             return frame;
@@ -196,16 +203,16 @@ std::vector<SharedFrame> CoopHost::ChooseCommitFrames(std::vector<CommitTileFram
     std::unordered_set<uint64_t> superseded;
     for (CommitTileFrames& t : tiles) {
         const uint64_t key = key_of(t.msg.tx, t.msg.ty);
-        const auto it = waiting_bytes.find(key);
-        const size_t waiting = it != waiting_bytes.end() ? it->second : 0;
-        if (is_author && t.author_has && waiting == 0) {
+        const auto it = waiting_tiles.find(key);
+        const Waiting waiting = it != waiting_tiles.end() ? it->second : Waiting{};
+        if (is_author && t.author_has && waiting.bytes == 0) {
             chosen.push_back(t.Confirmation());
             ++commit_counters_.confirmed_tiles;
             continue;
         }
         // Inteiro no lugar de tudo que espera neste ladrilho, quando isso pesa menos.
-        const size_t queued = waiting + t.shared->size();
-        const bool replace = waiting > 0 &&
+        const size_t queued = waiting.replaceable + t.shared->size();
+        const bool replace = waiting.replaceable > 0 &&
                              (t.SelfContained() || (queued >= kSupersedeMinBytes && t.Whole()->size() < queued));
         if (replace) {
             superseded.insert(key);
@@ -221,9 +228,19 @@ std::vector<SharedFrame> CoopHost::ChooseCommitFrames(std::vector<CommitTileFram
 void CoopHost::DropSupersededTiles(int32_t layer_id, const std::unordered_set<uint64_t>& tiles,
                                    LinkState& link, CoopConnection* conn) {
     std::unordered_map<const Bytes*, SharedFrame> swapped;
+    size_t moves_ahead = 0;   // movers do plano ainda na fila: um ladrilho antes deles é o que eles deslocam
+    const auto count_moves = [&](const SharedFrame& frame) {
+        moves_ahead += PeekCommitMove(*frame) == layer_id ? 1 : 0;
+        return frame;
+    };
+    conn ? conn->RewriteWaiting(count_moves) : link.outbox.Rewrite(count_moves);
     const auto replace = [&](const SharedFrame& frame) -> SharedFrame {
+        if (PeekCommitMove(*frame) == layer_id) {
+            --moves_ahead;
+            return frame;
+        }
         const auto address = PeekCommitTile(*frame);
-        if (!address || address->layer_id != layer_id || !CarriesContent(address->encoding) ||
+        if (moves_ahead > 0 || !address || address->layer_id != layer_id || !CarriesContent(address->encoding) ||
             tiles.count(SparseGrid::MakeKey(address->tx, address->ty)) == 0) {
             return frame;
         }

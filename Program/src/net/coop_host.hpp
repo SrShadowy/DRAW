@@ -116,6 +116,8 @@ public:
     void RequestMergeShown(bool flatten) override;
     void SubmitDelta(int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
                      const OldTiles& old_tiles, bool join_previous = false, const MaskChange& mask = {}) override;
+    [[nodiscard]] uint64_t EditStamp() const override;
+    MoveSent SubmitMove(const MoveBase& base, PlaneMove move) override;
     bool RequestUndo() override;
     [[nodiscard]] bool CanUndoInSession() const override;
     bool RequestRedo() override;
@@ -258,6 +260,7 @@ private:
     void HandleLayerEditRequest(Peer& peer, const Frame& frame);
     void HandleLineworkOpRequest(Peer& peer, const Frame& frame);
     void HandleDeltaSubmit(Peer& peer, const Frame& frame);
+    void HandleMoveSubmit(Peer& peer, const Frame& frame);
     void HandleUndoRequest(Peer& peer, const Frame& frame);
     void HandleRedoRequest(Peer& peer, const Frame& frame);
     void HandleResyncRequest(Peer& peer, const Frame& frame);

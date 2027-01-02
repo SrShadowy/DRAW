@@ -74,10 +74,10 @@ void Click(const QWidget& parent, const char* name) {
 void TestList(DrawTest::FakeRoomServer& server) {
     std::cout << "[lista] situação por extenso; cheia ou de outra versão não tem botão; a senha abre na linha\n";
     server.list_json = R"({"version":1,"rooms":[
-        {"id":"KXPT7M2Q","name":"Desenho livre","host":"Sumi","people":3,"capacity":8,"locked":false,"protocol":17},
-        {"id":"AAAA2222","name":"Estudo de <b>cor</b>","host":"Leo","people":2,"capacity":4,"locked":true,"protocol":17},
+        {"id":"KXPT7M2Q","name":"Desenho livre","host":"Sumi","people":3,"capacity":8,"locked":false,"protocol":18},
+        {"id":"AAAA2222","name":"Estudo de <b>cor</b>","host":"Leo","people":2,"capacity":4,"locked":true,"protocol":18},
         {"id":"BBBB2222","name":"Rabiscos","host":"Gil","people":1,"capacity":8,"locked":false,"protocol":14},
-        {"id":"CCCC2222","name":"Lotada","host":"Bia","people":4,"capacity":4,"locked":false,"protocol":17}]})";
+        {"id":"CCCC2222","name":"Lotada","host":"Bia","people":4,"capacity":4,"locked":false,"protocol":18}]})";
     CoopRoomsDialog dialog(CoopRoomsDialog::Page::Home, "Ana", QString(), QString());
     dialog.show();
     const bool filled = WaitUntil([&]() { return dialog.findChildren<CoopRoomRow*>().size() == 4; });
@@ -248,7 +248,7 @@ void TestCreateServer() {
 void TestServer(DrawTest::FakeRoomServer& other) {
     std::cout << "[servidor] trocar mostra as salas do outro; voltar ao padrão também funciona\n";
     other.list_json = R"({"version":1,"rooms":[
-        {"id":"DDDD2222","name":"Da comunidade","host":"Nina","people":1,"capacity":8,"locked":false,"protocol":17}]})";
+        {"id":"DDDD2222","name":"Da comunidade","host":"Nina","people":1,"capacity":8,"locked":false,"protocol":18}]})";
     CoopRoomsDialog dialog(CoopRoomsDialog::Page::Home, "Ana", QString(), QString());
     QStringList chosen;
     QObject::connect(&dialog, &CoopRoomsDialog::ServerChosen, &dialog, [&](const QString& s) { chosen << s; });

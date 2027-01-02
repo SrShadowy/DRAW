@@ -82,13 +82,22 @@ void CoopClient::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldT
     msg.mask = mask;
     const SparseGrid& grid = PlaneGrid(*layer, layer_id);
     size_t bytes = kDeltaHeaderBytes;
-    replica_->RememberPending(msg.client_ref, layer_id, old_tiles, mask);
-    for (const auto& [tx, ty] : tiles) {
-        DeltaTileEntry entry;
+    std::vector<DeltaTileEntry> entries(tiles.size());
+    const int count = static_cast<int>(tiles.size());
+    #pragma omp parallel for schedule(dynamic, 1) num_threads(EncodeThreads()) if(count >= kParallelEncodeMinTiles)
+    for (int i = 0; i < count; ++i) {
+        const auto [tx, ty] = tiles[static_cast<size_t>(i)];
+        DeltaTileEntry& entry = entries[static_cast<size_t>(i)];
         entry.tx = tx;
         entry.ty = ty;
         entry.base_version = replica_->TileVersion(layer_id, tx, ty);
-        EncodeTilePayload(grid.GetTile(tx, ty), entry.encoding, entry.data);
+        EncodeSmallestPixels(grid.GetTile(tx, ty), replica_->DeltaBase(layer_id, tx, ty, old_tiles), entry.encoding,
+                             entry.data, entry.content_crc);
+    }
+    replica_->RememberPending(msg.client_ref, layer_id, old_tiles, mask);
+    for (DeltaTileEntry& entry : entries) {
+        ++(entry.encoding == TileEncoding::ZlibXor ? delta_counters_.diff_tiles : delta_counters_.full_tiles);
+        delta_counters_.pixel_bytes += entry.data.size();
         // Nao cabe no quadro atual: envia a parte e continua na proxima.
         const size_t entry_bytes = kDeltaTileHeaderBytes + entry.data.size();
         if (!msg.tiles.empty() && bytes + entry_bytes > kMaxFramePayload) {
@@ -102,6 +111,51 @@ void CoopClient::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldT
         msg.tiles.push_back(std::move(entry));
     }
     SendReliable(MsgType::DeltaSubmit, Encode(msg));
+}
+
+uint64_t CoopClient::EditStamp() const {
+    return replica_ ? replica_->LastSeq() : 0;
+}
+
+MoveSent CoopClient::SubmitMove(const MoveBase& base, PlaneMove move) {
+    MoveSent sent;
+    const auto doc = Document();
+    if (!SessionAlive() || !doc || !move.Any()) {
+        return sent;
+    }
+    const std::string name = TakeEditName(kEditStepName);
+    const int32_t cols = (doc->Width() + Tile::SIZE - 1) / Tile::SIZE;
+    const int32_t rows = (doc->Height() + Tile::SIZE - 1) / Tile::SIZE;
+    MoveSubmitMsg msg;
+    msg.client_ref = next_ref_ + 1;
+    msg.move = move;
+    for (const auto& [plane, before] : base.planes) {
+        Layer* layer = FindPlaneLayer(*doc, plane);
+        const bool there = layer && HoldsTiles(*layer, plane) && (!IsMaskPlane(plane) || layer->HasMask());
+        // Com tinta de outro no meio do arraste, o que está na tela não é mais o de antes deslocado.
+        if (!there || replica_->WrittenSince(plane, base.stamp) || msg.planes.size() >= kMaxMovePlanes) {
+            sent.as_tiles.push_back(plane);
+            continue;
+        }
+        const ShiftResult shift = ClipShifted(before, PlaneGrid(*layer, plane), cols, rows);
+        if (shift.changed.empty()) {
+            continue;
+        }
+        OldTiles old_tiles(before.Tiles().begin(), before.Tiles().end());
+        for (const auto& [tx, ty] : shift.changed) {
+            old_tiles.emplace(SparseGrid::MakeKey(tx, ty), nullptr);   // posições novas
+        }
+        const uint32_t ref = ++next_ref_;
+        replica_->TagUndoRef(ref, sent.any, {name, LayerOfPlane(plane)});
+        replica_->RememberPending(ref, plane, old_tiles);
+        msg.planes.push_back(plane);
+        sent.any = true;
+    }
+    if (sent.any) {
+        MarkAction();
+        SendReliable(MsgType::MoveSubmit, Encode(msg));
+    }
+    return sent;
 }
 
 bool CoopClient::HasTimeForChecksum() {

@@ -113,7 +113,7 @@ bool CoopHost::HandleEditFrame(Peer& peer, const Frame& frame) {
                          frame.type == MsgType::LayerEditRequest ||
                          frame.type == MsgType::LineworkOpRequest ||
                          frame.type == MsgType::CustomTipData ||
-                         frame.type == MsgType::DeltaSubmit ||
+                         frame.type == MsgType::DeltaSubmit || frame.type == MsgType::MoveSubmit ||
                          frame.type == MsgType::UndoRequest ||
                          frame.type == MsgType::RedoRequest ||
                          frame.type == MsgType::ResyncRequest;
@@ -144,6 +144,9 @@ bool CoopHost::HandleEditFrame(Peer& peer, const Frame& frame) {
             break;
         case MsgType::DeltaSubmit:
             HandleDeltaSubmit(peer, frame);
+            break;
+        case MsgType::MoveSubmit:
+            HandleMoveSubmit(peer, frame);
             break;
         case MsgType::UndoRequest:
             HandleUndoRequest(peer, frame);

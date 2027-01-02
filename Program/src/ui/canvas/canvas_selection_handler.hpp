@@ -2,6 +2,7 @@
 
 #include "../../core/base/types.hpp"
 #include "../../core/canvas/canvas.hpp"
+#include "../../net/coop_move.hpp"
 #include <functional>
 #include <string>
 #include <vector>
@@ -43,7 +44,7 @@ public:
     [[nodiscard]] static bool CoopAllowsTargets(const CanvasWidget& widget, const std::vector<int>& targets);
     // Grade de antes de cada camada do gesto (a ativa, se `targets` vazio) e da máscara dela, pelo
     // plano (coop_plane.hpp), para mandar à sala depois.
-    [[nodiscard]] static std::vector<std::pair<int, SparseGrid>> CoopGridsBefore(
+    [[nodiscard]] static Coop::MoveBase CoopGridsBefore(
         const CanvasWidget& widget, const std::vector<int>& targets);
     static void StartTransform(CanvasWidget& widget);
     static void ConfirmTransform(CanvasWidget& widget);

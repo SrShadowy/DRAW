@@ -308,14 +308,14 @@ bool CanvasToolDispatcher::DispatchToolRelease(CanvasWidget& w, Vec2 c_pos) {
         w.update();   // também quando o arraste volta ao ponto de partida e nada é gravado
         std::vector<std::pair<int32_t, int32_t>> dirty;
         if (w.move_tool_.MouseRelease(*w.canvas_, w.History(), dirty)) {
-            w.CoopSubmitMoves(w.coop_move_before_);
+            w.CoopSubmitMoves(w.coop_move_before_, {w.move_tool_.LastOffset().first, w.move_tool_.LastOffset().second});
             w.CoopSubmitLineworkOfLastStep();
-            w.coop_move_before_.clear();
             w.MarkTilesDirty(dirty);
             emit w.historyChanged();
             emit w.strokeUpdated();
             emit w.strokeFinished();
         }
+        w.coop_move_before_ = {};
         w.UpdateCursorShape();
         return true;
     }

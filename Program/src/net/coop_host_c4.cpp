@@ -169,8 +169,10 @@ void CoopHost::SubmitDelta(int32_t layer_id, const TileList& tiles, const OldTil
         (tiles.empty() && !mask.Any())) {
         return;
     }
-    const CommitResult commit =
-        authority_->CommitLocal(layer_id, tiles, &old_tiles, CommitKind::Delta, nullptr, mask);
+    // `old_tiles` é de quando a ferramenta começou. Se outro mexeu no ladrilho depois, a diferença não fecha no
+    // CRC de quem recebe, que pede só esse ladrilho.
+    const StrokeBase base = authority_->BaseNow();
+    const CommitResult commit = authority_->CommitLocal(layer_id, tiles, &old_tiles, CommitKind::Delta, &base, mask);
     host_join_next_ = join_previous;
     host_step_ = {TakeEditName(kEditStepName), LayerOfPlane(layer_id)};
     RecordHostUndo(commit);

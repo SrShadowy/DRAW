@@ -85,6 +85,8 @@ private:
     void AttachEditSession(Coop::CoopSession* session);
     void AttachParticipantToggle(QAction* act, uint16_t peer_id, bool next_spectator);
     void InstallEditHooks();
+    void NameNextEditFromHistory();
+    Coop::MoveSent SubmitMove(const Coop::MoveBase& base, Coop::PlaneMove move);
     [[nodiscard]] LayerPanelWidget::CoopLayerHooks BuildLayerPanelHooks();
     void RemoveEditHooks();
     void OnTilesChanged(int layer_id, const Coop::TileList& tiles);

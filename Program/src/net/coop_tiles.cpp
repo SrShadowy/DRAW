@@ -1,6 +1,8 @@
 #include "coop_tiles.hpp"
 
 #include <algorithm>
+#include <thread>
+#include <utility>
 #include <zlib.h>
 
 namespace Draw::Coop {
@@ -14,6 +16,7 @@ constexpr int kBitsPerByte = 8;
 // A diferença só vai quando mudou no máximo 1/2 dos bytes do ladrilho: acima disso ela não fica
 // menor que o ladrilho inteiro de forma confiável.
 constexpr size_t kDiffMaxChangedDivisor = 2;
+constexpr int kMaxEncodeThreads = 8;
 
 const uint8_t* PixelBytes(const Tile& tile) noexcept {
     return reinterpret_cast<const uint8_t*>(tile.Data());
@@ -81,6 +84,29 @@ void EncodeCommitPixels(const Tile* tile, const Tile* previous, CommitTileMsg& m
     }
     msg.encoding = TileEncoding::ZlibXor;
     msg.content_crc = TileCrc32(*tile);
+}
+
+void EncodeSmallestPixels(const Tile* tile, const Tile* previous, TileEncoding& encoding, Bytes& data,
+                          uint32_t& content_crc) {
+    content_crc = 0;
+    EncodeTilePayload(tile, encoding, data);
+    if (encoding == TileEncoding::Empty || !previous) {
+        return;
+    }
+    Bytes delta;
+    Bytes packed;
+    XorTiles(*tile, *previous, delta);
+    if (Deflate(delta.data(), packed) && packed.size() < data.size()) {
+        data = std::move(packed);
+        encoding = TileEncoding::ZlibXor;
+        content_crc = TileCrc32(*tile);
+    }
+}
+
+int EncodeThreads() {
+    static const int threads =
+        std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, kMaxEncodeThreads);
+    return threads;
 }
 
 void ApplyTileDiff(Tile& diff, const Tile* base) noexcept {

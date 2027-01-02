@@ -89,7 +89,7 @@ CommitResult CoopAuthority::CommitLocal(int32_t layer_id, const std::vector<std:
                                           CommitKind kind, const StrokeBase* base,
                                           const MaskChange& mask) {
     std::vector<TilePtr> previous;
-    if (old_tiles && base && kind == CommitKind::Stroke) {
+    if (old_tiles && base) {
         previous = SharedPrevious(layer_id, tiles, *old_tiles, *base);
     }
     CommitResult result = MakeCommit(kHostId, 0, kind, layer_id, tiles);

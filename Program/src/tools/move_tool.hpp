@@ -16,6 +16,9 @@ public:
 
     [[nodiscard]] bool IsActive() const noexcept { return is_active_; }
 
+    // Quanto o arraste andou; vale também depois do MouseRelease, até o próximo MousePress.
+    [[nodiscard]] std::pair<int32_t, int32_t> LastOffset() const noexcept { return {last_dx_, last_dy_}; }
+
     // Inicia a movimentação na posição canvas_pos. `target_ids` = camadas que andam juntas (F39:
     // seleção do painel ou conteúdo de um grupo, ver CollectGestureTargets); vazio = só a camada
     // ativa, com as guardas de sempre (visível, desbloqueada, com conteúdo).

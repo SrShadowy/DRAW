@@ -4,6 +4,7 @@
 #include "../../brush/stroke_point.hpp"
 #include "../../core/canvas/canvas.hpp"
 #include "../../core/linework/linework_history.hpp"
+#include "../../net/coop_move.hpp"
 
 #include <QString>
 #include <cstdint>
@@ -32,6 +33,8 @@ struct CanvasCoopHooks {
     std::function<bool()> in_session;
     std::function<void(int layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
                        const std::unordered_map<uint64_t, TilePtr>& old_tiles, bool join_previous)> submit_delta;
+    std::function<uint64_t()> edit_stamp;   // o número da sala agora, para o MoveBase
+    std::function<Coop::MoveSent(const Coop::MoveBase& base, Coop::PlaneMove move)> submit_move;
     std::function<void()> request_undo;
     std::function<void()> request_redo;
     // Colar/soltar imagem na sala: pede a camada ao Host e envia os pixels.

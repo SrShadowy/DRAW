@@ -108,6 +108,12 @@ public:
     std::optional<CommitResult> ApplyDeltaSubmit(
         uint16_t peer, const DeltaSubmitMsg& msg, std::optional<RejectedReason>& rejection,
         std::vector<std::pair<int32_t, int32_t>>& conflict_tiles);
+    // Mover por comando (coop_authority_move.cpp). O do anfitrião já andou na tela: nullopt = outro mexeu no
+    // plano desde `stamp` (ou está riscando nele) e o gesto precisa ir pelos ladrilhos.
+    std::optional<CommitResult> CommitLocalMove(int32_t plane, const SparseGrid& before, PlaneMove move,
+                                                uint64_t stamp);
+    std::optional<CommitResult> ApplyMove(uint16_t peer, uint32_t client_ref, int32_t plane, PlaneMove move,
+                                          std::optional<RejectedReason>& rejection);
     std::optional<CommitResult> ApplyUndoRequest(uint16_t peer, const UndoRequestMsg& request,
                                                  std::optional<RejectedReason>& rejection);
     // Refaz um desfazer: target_seq e o seq do COMMIT de Undo. CAS nas versoes deixadas pelo undo.
@@ -198,6 +204,7 @@ private:
         uint16_t author = 0;
         int32_t layer_id = -1;
         MaskChange mask;   // F25: o commit também mudou o estado da máscara
+        PlaneMove move;    // andou por comando sem perder nada: `tiles` só tem as versões
         std::vector<UndoTile> tiles;
     };
     // O tile que o UNDO tirou: sem ele o Host nao teria o que devolver no REDO.
@@ -225,6 +232,17 @@ private:
 
     CommitResult MakeCommit(uint16_t author, uint32_t client_ref, CommitKind kind, int32_t layer_id,
                             const std::vector<std::pair<int32_t, int32_t>>& tiles);
+    [[nodiscard]] std::pair<int32_t, int32_t> SheetTiles() const noexcept;
+    [[nodiscard]] bool CommittedSince(int32_t plane, uint64_t seq) const;
+    // Desloca o plano oficial e faz o commit dele.
+    CommitResult ShiftPlane(uint16_t author, uint32_t client_ref, CommitKind kind, int32_t plane, PlaneMove move);
+    CommitResult CommitShift(uint16_t author, uint32_t client_ref, CommitKind kind, int32_t plane, PlaneMove move,
+                             const SparseGrid& before, const ShiftResult& shift);
+    // Andar com o plano inteiro só serve se não há tinta fora dos ladrilhos do mover; com tinta nova em
+    // outro lugar (de outro participante), voltam só os ladrilhos dele, pelos pixels.
+    CommitResult ShiftBack(const UndoRecord& record, uint32_t client_ref, CommitKind kind, PlaneMove move);
+    CommitResult UndoMove(std::deque<UndoRecord>::iterator it, uint32_t client_ref);
+    CommitResult RedoMove(std::deque<RedoRecord>::iterator it, uint32_t client_ref);
     void RestampPreviousUndo(const UndoRecord& undone, const CommitResult& restored);
     // UNDO/REDO mudam a versao do tile: os redos ainda pendentes passam a esperar a nova versao.
     void RestampPendingRedos(int32_t layer_id,
@@ -239,6 +257,8 @@ private:
     [[nodiscard]] std::vector<TilePtr> SharedPrevious(
         int32_t layer_id, const std::vector<std::pair<int32_t, int32_t>>& tiles,
         const std::unordered_map<uint64_t, TilePtr>& old_tiles, const StrokeBase& base) const;
+    // `tile` (a diferença já descomprimida) vira o conteúdo novo. false = nenhuma base daqui fecha com o CRC.
+    [[nodiscard]] bool ResolveDeltaDiff(int32_t plane, const DeltaTileEntry& entry, TilePtr& tile) const;
     void RecordUndo(const CommitResult& result, const std::unordered_map<uint64_t, TilePtr>& old_tiles,
                     const MaskChange& mask = {});
     // Guarda o registro e tira os que passam da cota do autor ou do teto de ladrilhos.

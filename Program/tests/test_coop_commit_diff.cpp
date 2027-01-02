@@ -9,6 +9,9 @@
 //  - quem entra na sala com um traço pela metade recebe esse traço inteiro;
 //  - se o ladrilho de alguém não é o do anfitrião, a diferença não fecha, ele pede a camada de novo
 //    e termina igual.
+//  - balde, mover e filtro (protocolo 18), de convidado e de anfitrião: a menor das duas formas, nos dois
+//    sentidos; e vai inteiro quando a base é duvidosa (dois seguidos, desfazer a caminho, retrato velho, traço
+//    de outro por cima). Base errada que escapa disso é recusada e o convidado recebe o ladrilho certo.
 // E, sem rede: a diferença vai e volta, a troca grande vai inteira, e a mensagem guarda o CRC.
 
 #include "brush/brush_engine.hpp"
@@ -245,7 +248,7 @@ void TestStrokesGoAsDiff() {
     assert(room.host.CommitCounters().diff_tiles > guest_stroke.diff_tiles);
     assert(room.host.CommitCounters().full_tiles == 0);
 
-    // Desfazer manda o ladrilho inteiro, como antes, e todos voltam.
+    // Desfazer: todos voltam.
     room.host.RequestUndo();
     assert(WaitUntil([&]() { return room.AllAre(after_first); }));
     assert(room.Resyncs() == 0);
@@ -328,6 +331,157 @@ void TestWrongBaseAsksForTheLayer() {
     room.host.Leave();
 }
 
+// --- Edições que não são traço (protocolo 18) ---
+
+constexpr int kPatch = 40;   // lado do quadrado que o "balde" pinta
+const Color32 kPatchColor(200, 30, 90, 255);
+
+void FillPatch(Canvas& doc, int32_t layer_id, int left, int top, Color32 color) {
+    Layer& layer = *doc.FindLayerById(layer_id);
+    for (int y = top; y < top + kPatch; ++y) {
+        for (int x = left; x < left + kPatch; ++x) {
+            layer.Grid().SetPixel(x, y, color);
+        }
+    }
+}
+
+OldTiles Shot(const Canvas& doc, int32_t layer_id, const TileList& tiles) {
+    OldTiles old_tiles;
+    for (const auto& [tx, ty] : tiles) {
+        old_tiles[SparseGrid::MakeKey(tx, ty)] =
+            std::make_shared<Tile>(*doc.FindLayerById(layer_id)->Grid().GetTile(tx, ty));
+    }
+    return old_tiles;
+}
+
+// Um balde no ladrilho (0, 0), como a tela manda: pinta aqui e envia com o retrato de antes.
+void Bucket(CoopSession& session, int32_t layer_id, int left, int top, Color32 color = kPatchColor) {
+    const TileList tiles = {{0, 0}};
+    const OldTiles old_tiles = Shot(*session.Document(), layer_id, tiles);
+    FillPatch(*session.Document(), layer_id, left, top, color);
+    session.SubmitDelta(layer_id, tiles, old_tiles);
+}
+
+size_t WholeTileBytes(const Canvas& doc, int32_t layer_id) {
+    TileEncoding encoding = TileEncoding::Empty;
+    Bytes data;
+    EncodeTilePayload(doc.FindLayerById(layer_id)->Grid().GetTile(0, 0), encoding, data);
+    return data.size();
+}
+
+bool Settled(const Room& room, const Canvas& expected) {
+    return room.ana.client->CanUndoInSession() && room.AllAre(Hash(expected));
+}
+
+void TestBucketGoesAsDiff() {
+    std::cout << "[balde] convidado e anfitrião: só a diferença, nos dois sentidos; desfazer também\n";
+    const auto untouched = BuildDocument();
+    auto reference = BuildDocument();
+    Room room;
+    const size_t whole = WholeTileBytes(*room.doc, room.layer);
+    FillPatch(*reference, room.layer, 10, 10, kPatchColor);
+    Bucket(*room.ana.client, room.layer, 10, 10);
+    assert(WaitUntil([&]() { return Settled(room, *reference); }));
+    const CoopClient::DeltaCounters sent = room.ana.client->SentDeltas();
+    const CoopHost::CommitTileCounters spread = room.host.CommitCounters();
+    std::cout << "  ladrilho inteiro " << whole << " B; convidado mandou " << sent.pixel_bytes
+              << " B, anfitrião repassou " << spread.pixel_bytes << " B\n";
+    assert(sent.diff_tiles == 1 && sent.full_tiles == 0 && sent.pixel_bytes * kMinGain < whole);
+    assert(spread.diff_tiles == 1 && spread.full_tiles == 0 && spread.pixel_bytes * kMinGain < whole);
+
+    const bool asked = room.ana.client->RequestUndo();
+    assert(asked && WaitUntil([&]() { return room.AllAre(Hash(*untouched)); }));
+    FillPatch(*untouched, room.layer, 90, 90, kPatchColor);
+    Bucket(room.host, room.layer, 90, 90);
+    assert(WaitUntil([&]() { return room.AllAre(Hash(*untouched)); }));
+    assert(room.host.CommitCounters().full_tiles == 0 && room.Resyncs() == 0);
+    room.host.Leave();
+}
+
+void TestWholeWhenSmaller() {
+    std::cout << "[mover] o que muda o ladrilho todo vai da forma menor, mesmo mudando menos da metade dos bytes\n";
+    Tile before;
+    Tile after;
+    for (int y = 0; y < Tile::SIZE; ++y) {
+        for (int x = 0; x < Tile::SIZE / 4; ++x) {   // um desenho de ruído que anda para o lado
+            const auto at = static_cast<size_t>(y) * Tile::SIZE + static_cast<size_t>(x);
+            before.Data()[at] = Noise(x, y);
+            after.Data()[at + Tile::SIZE / 2] = Noise(x, y);
+        }
+    }
+    CommitTileMsg stroke_rule;
+    EncodeCommitPixels(&after, &before, stroke_rule);
+    TileEncoding encoding = TileEncoding::Empty;
+    Bytes data;
+    uint32_t crc = 0;
+    EncodeSmallestPixels(&after, &before, encoding, data, crc);
+    assert(stroke_rule.encoding == TileEncoding::ZlibXor);
+    assert(encoding == TileEncoding::Zlib && crc == 0 && data.size() < stroke_rule.data.size());
+}
+
+void TestDoubtfulBaseGoesWhole() {
+    std::cout << "[balde] base duvidosa vai inteira e é aceita: dois seguidos, desfazer a caminho, retrato velho\n";
+    Room room;
+    auto reference = BuildDocument();
+    FillPatch(*reference, room.layer, 10, 10, kPatchColor);
+    FillPatch(*reference, room.layer, 30, 30, kInk);
+    Bucket(*room.ana.client, room.layer, 10, 10);
+    Bucket(*room.ana.client, room.layer, 30, 30, kInk);
+    assert(WaitUntil([&]() { return Settled(room, *reference); }));
+    assert(room.ana.client->SentDeltas().full_tiles == 1);
+
+    const bool asked = room.ana.client->RequestUndo();
+    Bucket(*room.ana.client, room.layer, 120, 120);
+    assert(asked && room.ana.client->SentDeltas().full_tiles == 2);
+    assert(WaitUntil([&]() { return room.ana.client->CanUndoInSession() && room.AllAre(Hash(*room.doc)); }));
+
+    // A ferramenta da Ana começou antes de o balde da Bia chegar.
+    const TileList tiles = {{0, 0}};
+    const OldTiles stale = Shot(room.ana.Doc(), room.layer, tiles);
+    Bucket(*room.bia.client, room.layer, 180, 10, kInk);
+    assert(WaitUntil([&]() { return room.bia.client->CanUndoInSession() && room.AllAre(Hash(*room.doc)); }));
+    int refused = 0;
+    QObject::connect(room.ana.client.get(), &CoopSession::editRejected, [&]() { ++refused; });
+    FillPatch(room.ana.Doc(), room.layer, 180, 180, kPatchColor);
+    const uint64_t expected = Hash(room.ana.Doc());
+    room.ana.client->SubmitDelta(room.layer, tiles, stale);
+    assert(room.ana.client->SentDeltas().full_tiles == 3);
+    assert(WaitUntil([&]() { return room.AllAre(expected); }));
+    assert(refused == 0 && room.Resyncs() == 0);
+    room.host.Leave();
+}
+
+void TestBucketUnderOpenStroke() {
+    std::cout << "[balde] no ladrilho em que outro está no meio de um traço: aceito, e todos terminam iguais\n";
+    Room room;
+    int refused = 0;
+    QObject::connect(room.ana.client.get(), &CoopSession::editRejected, [&]() { ++refused; });
+    LiveStroke bia(*room.bia.client, room.layer, Line(Vec2(30, 30), Vec2(220, 200)));
+    bia.Advance(kStrokePoints / 2);
+    DrawTest::PumpEventsFor(60);   // o anfitrião já tem a metade do traço no documento dele
+    assert(Hash(*room.doc) != Hash(room.ana.Doc()));
+    Bucket(*room.ana.client, room.layer, 200, 10);
+    assert(room.ana.client->SentDeltas().diff_tiles == 1);
+    assert(WaitUntil([&]() { return room.ana.client->CanUndoInSession() || refused > 0; }));
+    assert(refused == 0);
+    bia.Finish();
+    assert(WaitUntil([&]() { return room.bia.client->CanUndoInSession() && room.AllAre(Hash(*room.doc)); }));
+    assert(room.doc->FindLayerById(room.layer)->Grid().GetPixel(210, 20) == kPatchColor);
+    room.host.Leave();
+}
+
+void TestWrongBaseIsRefused() {
+    std::cout << "[balde] base que não é a do anfitrião: recusa sem mexer no desenho e manda o ladrilho certo\n";
+    Room room;
+    const uint64_t official = Hash(*room.doc);
+    FillPatch(room.ana.Doc(), room.layer, 100, 100, Color32(255, 0, 255, 255));   // a sala não sabe disto
+    int refused = 0;
+    QObject::connect(room.ana.client.get(), &CoopSession::editRejected, [&]() { ++refused; });
+    Bucket(*room.ana.client, room.layer, 10, 10);
+    assert(WaitUntil([&]() { return refused == 1 && room.AllAre(official); }));
+    room.host.Leave();
+}
+
 void TestEncoding() {
     std::cout << "[codificacao] a diferença vai e volta; troca grande ou sem base vai inteira\n";
     const auto doc = BuildDocument();
@@ -381,6 +535,11 @@ int main(int argc, char** argv) {
     TestTwoGuestsOnTheSameTile();
     TestJoinDuringStroke();
     TestWrongBaseAsksForTheLayer();
+    TestBucketGoesAsDiff();
+    TestWholeWhenSmaller();
+    TestDoubtfulBaseGoesWhole();
+    TestBucketUnderOpenStroke();
+    TestWrongBaseIsRefused();
     std::cout << "CoopCommitDiff OK\n";
     return 0;
 }

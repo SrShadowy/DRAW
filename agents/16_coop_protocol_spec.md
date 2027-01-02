@@ -37,7 +37,7 @@ Cabeçalho fixo de **12 bytes**, seguido de `payload_len` bytes:
 | Campo | Tipo | Valor |
 |---|---|---|
 | `magic` | `u32` | `0x504F4344` (`"DCOP"`) |
-| `version` | `u16` | `17` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
+| `version` | `u16` | `18` (`kProtocolVersion`; a lista de cada versão está em `net/coop_protocol.hpp`) |
 | `type` | `u16` | tabela §5 |
 | `payload_len` | `u32` | `≤ kMaxFramePayload` |
 
@@ -105,18 +105,19 @@ alterado, repetido, fora de ordem ou em claro derruba a conexão; quem caiu volt
 | 30 | `STROKE_BEGIN` | C→H, H→* (prévia) | `client_ref u32`, `target_layer_id i32`, `BrushParams` **completo**, `Color32` | C2 |
 | 31 | `STROKE_POINTS` | C→H, H→* | `client_ref`, `n ≤ kMaxPointsPerFrame` × `StrokePoint` (6 × f64) | C2 |
 | 32 | `STROKE_END` | C→H, H→* | `client_ref` | C2 |
-| 40 | `COMMIT` | H→* | `seq`, `author`, `client_ref`, `kind`, `layer_id`, `tile_count` | C2 |
+| 40 | `COMMIT` | H→* | `seq`, `author`, `client_ref`, `kind`, `layer_id`, `tile_count`, `wet_clock`, `mask_state`, `dx`, `dy`, `crc` do mover | C2 |
 | 41 | `COMMIT_TILE` | H→* | `seq`, `tx,ty i32`, `version u32`, `enc u8`, dados | C2 |
 | 42 | `REJECTED` | H→C | `client_ref`, motivo | C2 |
 | 50–51 | `LAYER_OP_REQUEST` / `LAYER_OP` | C→H / H→* | `Add` (C2, com `layer_type` desde C3b); `MergeDown` e `Duplicate` (C3a: o Host responde com `LAYER_TREE` + `COMMIT` dos tiles) | C2/C3a/C3b |
 | 52 | `LINEWORK_OP` | H→* | `seq u64`, `author u16`, `client_ref u32`, `layer_id i32`, **`n × LineworkStroke` com id definitivo** — estado completo do modelo vetorial, não diferença (§6d). Vai em pedaços de até 512 KiB (`último u8`, bytes), seguidos e na ordem (protocolo 16) | C3b |
 | 57 | `LINEWORK_OP_REQUEST` | C→H | `client_ref`, `layer_id`, `kind` (Add/Remove/Replace), `stroke_id`, `more_follow u8` (protocolo 14: há mais operações do mesmo gesto; o Host só difunde na última), `LineworkStroke` (nós, cor, flags) | C3b |
-| 60 | `DELTA_SUBMIT` | C→H | `client_ref`, `layer_id`, tiles com `base_version` | C4 |
+| 60 | `DELTA_SUBMIT` | C→H | `client_ref`, `layer_id`, tiles com `base_version`, `enc u8`, `crc u32` e dados | C4 |
 | 61 | `UNDO_REQUEST` | C→H | `seq` do próprio commit | C4 |
 | 62–63 | `LAYER_CHECKSUM` / `RESYNC_REQUEST` | H→* / C→H | `layer_id`, `crc32` | C4 |
 | 64 | `CUSTOM_TIP_DATA` | ambos | hash + imagem da ponta | C2 |
 | 65 | `TILE_VERSIONS` | H→C | até 4096 `(layer_id, tx, ty, versão)` por quadro, depois do snapshot | C4 |
 | 66 | `REDO_REQUEST` | C→H | `client_ref`, `target_seq` = seq do `COMMIT` de Undo a refazer | C4 |
+| 75 | `MOVE_SUBMIT` | C→H | `client_ref`, `dx`, `dy`, lista de planos | C4 |
 | 67 | `ACK` | ambos | `received u64`: quantos quadros **confiáveis** do outro lado já chegaram (§6f) | F35 |
 | 68 | `RESUME` | C→H | no lugar do `JOIN`: `nick`, `session_token[16]`, `received u64` | F35 |
 | 69 | `RESUMED` | H→C | `received u64`, `snapshot u8` (1 = documento inteiro a seguir), `document_replaced u8` (1 = o canvas mudou de tamanho enquanto ele estava fora: a fila dele não vale mais), lista de peers | F35 |
@@ -178,16 +179,28 @@ como **uma** atualização atômica.
   oferece o desfazer (ou o refazer) quando todos os commits do último gesto foram confirmados.
 - **Commit de traço só com a diferença (protocolo 9)**: `COMMIT_TILE` leva o CRC-32 do conteúdo
   (`u32`, depois da versão) e os pixels podem vir como `ZlibXor` (2): zlib da diferença (XOR) para o
-  conteúdo que o ladrilho tinha antes do commit. O Host só usa isso em **traço, desfazer e refazer**
-  e só no ladrilho em que todos os participantes têm o conteúdo de antes: nenhum commit
+  conteúdo que o ladrilho tinha antes do commit. O Host só usa isso em **traço, delta, desfazer e
+  refazer** e só no ladrilho em que todos os participantes têm o conteúdo de antes: nenhum commit
   nesse ladrilho desde que o traço começou, nenhum outro traço aberto por cima dele, nenhum
-  documento ou ladrilho avulso enviado a alguém desde então, e menos da metade do ladrilho mudou.
-  Fora disso, e em delta, mesclar e reenvio, o ladrilho vai inteiro (`Zlib`).
+  documento ou ladrilho avulso enviado a alguém desde então e, no traço, menos da metade do ladrilho
+  mudou; nos outros, vai a menor das duas formas. Fora disso, e em mesclar e reenvio, o ladrilho vai inteiro (`Zlib`).
   Quem recebe aplica a diferença sobre o conteúdo oficial que tem (o próprio ladrilho, ou a base
   do traço dele ainda não confirmado que cobre o ladrilho) e confere o CRC. Se não bate, o ladrilho
   e a versão dele ficam como estavam e ele pede de novo **só os ladrilhos que não fecharam**
   (`RESYNC_REQUEST` com a lista; lista vazia = a camada inteira). A umidade nunca vai como
   diferença.
+- **Delta como diferença (protocolo 18)**: o `DELTA_SUBMIT` também pode levar `ZlibXor`, com o CRC do conteúdo
+  novo. O convidado só usa quando a base é com certeza a oficial na `base_version`: nada dele sem confirmação
+  no ladrilho, nenhum pedido de desfazer ou refazer sem resposta, e o retrato de antes com o CRC do último
+  commit. O Host aplica sobre o próprio ladrilho ou, com traço aberto por cima, sobre o retrato de antes desse
+  traço, e confere o CRC. Se nenhuma base fecha, `REJECTED(conflito)` + o ladrilho atual, sem mexer no desenho.
+- **Mover por comando (protocolo 18)**: `MOVE_SUBMIT` leva o deslocamento e a lista de planos (camadas e máscaras,
+  sem repetir; até 4096). O plano `i` responde pelo pedido `client_ref + i`, com permissão conferida um a um. O Host
+  desloca o plano oficial, descarta o que saiu da folha e manda um `COMMIT` com `dx i32`, `dy i32`, `crc u32` e
+  `tile_count = 0`. Quem recebe faz a mesma conta sobre o conteúdo oficial (sem as próprias prévias) e soma 1 à
+  versão de cada ladrilho que tinha ou passou a ter desenho. O CRC cobre esses ladrilhos em ordem de (tx, ty): posição
+  e CRC de cada um. Não fechou → nada muda e `RESYNC_REQUEST` do plano. Com traço aberto no plano o Host manda os
+  ladrilhos no lugar (`dx = dy = 0`). Um ladrilho na fila antes de um mover não pode ser trocado por um de depois.
 - **Confirmação ao autor (protocolo 10)**: o convidado que fez um traço ou um delta já tem os
   pixels. No lugar deles recebe `Same` (3): o endereço, a versão e o CRC, menos de 64 bytes por
   ladrilho. Ele confere contra o conteúdo que mandou, guardado até a confirmação (dividido com a
@@ -315,7 +328,7 @@ queda. Para retomar sem aplicar nada duas vezes nem fora de ordem, cada sentido 
 confiável**:
 
 - **Quadros confiáveis** (`coop_reliable.hpp`). C→H: traço (`BEGIN/POINTS/END`), `CUSTOM_TIP_DATA`,
-  pedidos de camada, Linework, delta, desfazer e refazer. H→C: `COMMIT`, `COMMIT_TILE`, `REJECTED`,
+  pedidos de camada, Linework, delta, mover, desfazer e refazer. H→C: `COMMIT`, `COMMIT_TILE`, `REJECTED`,
   `LAYER_OP`, `LINEWORK_OP`, `LAYER_TREE`, `LAYER_OWNER(S)`, `ROOM_SETTINGS`, `TILE_VERSIONS`. O resto
   é efêmero (cursor, ping, prévia do traço dos outros, presença, checksum) e nunca é reenviado.
 - **Contagem**: cada lado numera na ordem de envio os quadros confiáveis que manda (o número não

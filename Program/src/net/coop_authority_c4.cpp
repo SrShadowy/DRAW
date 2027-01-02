@@ -79,6 +79,35 @@ void CoopAuthority::RecordUndo(const CommitResult& result,
     PushUndoRecord(std::move(rec));
 }
 
+bool CoopAuthority::ResolveDeltaDiff(int32_t plane, const DeltaTileEntry& entry, TilePtr& tile) const {
+    const uint64_t key = SparseGrid::MakeKey(entry.tx, entry.ty);
+    const auto closes_on = [&](const Tile* base) {
+        TilePtr content = CloneTileData(*tile);
+        ApplyTileDiff(*content, base);
+        if (TileCrc32(*content) != entry.content_crc) {
+            return false;
+        }
+        tile = std::move(content);
+        return true;
+    };
+    const auto closes_on_old = [&](const std::unordered_map<uint64_t, TilePtr>& old_tiles) {
+        const auto old = old_tiles.find(key);
+        return old != old_tiles.end() && closes_on(old->second.get());
+    };
+    if (closes_on(PlaneGrid(*FindPlaneLayer(canvas_, plane), plane).GetTile(entry.tx, entry.ty))) {
+        return true;
+    }
+    // Traço aberto por cima: o ladrilho daqui tem tinta que o convidado ainda não recebeu, e a base dele é o
+    // retrato de antes do traço. Com mais de um traço, a do primeiro que tocou o ladrilho; o CRC diz qual.
+    for (const auto& [author, stroke] : strokes_) {
+        if (stroke.layer_id == plane &&
+            closes_on_old(stroke.copy_engines.empty() ? stroke.engine->StrokeOldTiles() : stroke.gesture_old_tiles)) {
+            return true;
+        }
+    }
+    return host_live_tiles_ && host_live_layer_ == plane && closes_on_old(*host_live_tiles_);
+}
+
 std::optional<CommitResult> CoopAuthority::ApplyDeltaSubmit(
     uint16_t peer, const DeltaSubmitMsg& msg, std::optional<RejectedReason>& rejection,
     std::vector<std::pair<int32_t, int32_t>>& conflict_tiles) {
@@ -133,11 +162,19 @@ std::optional<CommitResult> CoopAuthority::ApplyDeltaSubmit(
             continue;
         }
         TilePtr temp = std::make_shared<Tile>();
-        if (!DecodeTilePayload(entry.encoding, entry.data, *temp)) {
+        const bool is_diff = entry.encoding == TileEncoding::ZlibXor;
+        if (!DecodeTilePayload(is_diff ? TileEncoding::Zlib : entry.encoding, entry.data, *temp)) {
             rejection = RejectedReason::Invalid;
             return std::nullopt;
         }
+        if (is_diff && !ResolveDeltaDiff(msg.layer_id, entry, temp)) {
+            conflict_tiles.emplace_back(entry.tx, entry.ty);   // a base dele não é a daqui: recebe a certa
+        }
         decoded.push_back(std::move(temp));
+    }
+    if (!conflict_tiles.empty()) {
+        rejection = RejectedReason::Conflict;
+        return std::nullopt;
     }
 
     // 3. Captura old_tiles para undo cooperativo, aplica ao Grid oficial e gera CommitResult.
@@ -154,7 +191,9 @@ std::optional<CommitResult> CoopAuthority::ApplyDeltaSubmit(
     }
     ApplyMaskState(*layer, msg.mask.after);
 
+    std::vector<TilePtr> previous = SharedPrevious(msg.layer_id, coords, old_tiles, BaseNow());
     CommitResult result = MakeCommit(peer, msg.client_ref, CommitKind::Delta, msg.layer_id, coords);
+    result.previous = std::move(previous);
     result.header.mask_state = msg.mask.after;
     result.author_has.assign(coords.size(), 1);   // são os bytes que ele acabou de mandar
     RecordUndo(result, old_tiles, msg.mask);
@@ -193,6 +232,9 @@ std::optional<CommitResult> CoopAuthority::ApplyUndoRequest(
     if (!MaskChangeFits(it->layer_id, mask, coords)) {
         rejection = RejectedReason::Conflict;
         return std::nullopt;
+    }
+    if (it->move.Any()) {
+        return UndoMove(it, request.client_ref);
     }
     Layer* layer = FindPlaneLayer(canvas_, it->layer_id);
     SparseGrid& grid = PlaneGrid(*layer, it->layer_id);
@@ -267,6 +309,9 @@ std::optional<CommitResult> CoopAuthority::ApplyRedoRequest(
     if (!MaskChangeFits(it->layer_id, mask, coords)) {
         rejection = RejectedReason::Conflict;
         return std::nullopt;
+    }
+    if (it->undone.move.Any()) {
+        return RedoMove(it, request.client_ref);
     }
     Layer* layer = FindPlaneLayer(canvas_, it->layer_id);
     SparseGrid& grid = PlaneGrid(*layer, it->layer_id);

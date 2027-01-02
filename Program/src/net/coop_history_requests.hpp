@@ -65,6 +65,7 @@ public:
     void DropWaiting() { waiting_.clear(); }
 
     void RememberSent(uint32_t client_ref, Sent sent) { sent_[client_ref] = std::move(sent); }
+    [[nodiscard]] bool AwaitingReply() const noexcept { return !sent_.empty(); }
     // A resposta do Host chegou (commit ou recusa).
     std::optional<Sent> TakeSent(uint32_t client_ref) {
         const auto it = sent_.find(client_ref);

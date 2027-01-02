@@ -392,12 +392,17 @@ static void TestC4Messages() {
     DeltaSubmitMsg delta;
     delta.client_ref = 11;
     delta.layer_id = 3;
-    delta.tiles.push_back({1, 2, 5, TileEncoding::Empty, {}});
-    delta.tiles.push_back({0, 0, 0, TileEncoding::Zlib, {1, 2, 3, 4}});
+    delta.tiles.push_back({1, 2, 5, TileEncoding::Empty, 0, {}});
+    delta.tiles.push_back({0, 0, 0, TileEncoding::Zlib, 0, {1, 2, 3, 4}});
+    delta.tiles.push_back({3, 1, 6, TileEncoding::ZlibXor, 0xCAFEF00Du, {5, 6}});
     const auto d_dec = DecodeDeltaSubmit(Encode(delta));
-    assert(d_dec && d_dec->client_ref == 11 && d_dec->layer_id == 3 && d_dec->tiles.size() == 2);
+    assert(d_dec && d_dec->client_ref == 11 && d_dec->layer_id == 3 && d_dec->tiles.size() == 3);
     assert(d_dec->tiles[0].base_version == 5 && d_dec->tiles[1].data == Bytes({1, 2, 3, 4}));
+    assert(d_dec->tiles[2].encoding == TileEncoding::ZlibXor && d_dec->tiles[2].content_crc == 0xCAFEF00Du);
     AssertStrict(Encode(delta), DecodeDeltaSubmit);
+    DeltaSubmitMsg no_pixels = delta;
+    no_pixels.tiles[2].data.clear();
+    assert(!DecodeDeltaSubmit(Encode(no_pixels)));
 
     const UndoRequestMsg undo{22, 999};
     const auto u_dec = DecodeUndoRequest(Encode(undo));

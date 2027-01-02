@@ -2,6 +2,7 @@
 // Separado de coop_replica.cpp (teto G5).
 
 #include "coop_replica.hpp"
+#include "coop_tiles.hpp"
 
 #include "../core/tiles/sparse_grid.hpp"
 
@@ -33,6 +34,27 @@ void CoopReplica::RememberPending(uint32_t client_ref, int32_t layer_id,
             }
         }
     }
+}
+
+const Tile* CoopReplica::DeltaBase(int32_t plane, int32_t tx, int32_t ty,
+                                   const std::unordered_map<uint64_t, TilePtr>& old_tiles) const {
+    const uint64_t key = SparseGrid::MakeKey(tx, ty);
+    const auto old = old_tiles.find(key);
+    if (old == old_tiles.end() || !old->second) {
+        return nullptr;
+    }
+    // Com algo meu a caminho, o que o Host terá na hora de aplicar depende da resposta dele.
+    const bool unconfirmed = std::any_of(pending_strokes_.begin(), pending_strokes_.end(), [&](const auto& entry) {
+        return entry.second.layer_id == plane && entry.second.Touches(key);
+    });
+    if (unconfirmed || requests_.AwaitingReply()) {
+        return nullptr;
+    }
+    // O retrato é de quando a ferramenta começou: um commit de outro pode ter chegado depois.
+    const auto official = official_tiles_.find({plane, tx, ty});
+    const bool current = official == official_tiles_.end() || !official->second.crc ||
+                         *official->second.crc == TileCrc32(*old->second);
+    return current ? old->second.get() : nullptr;
 }
 
 bool CoopReplica::HasPendingOn(int32_t layer_id) const {

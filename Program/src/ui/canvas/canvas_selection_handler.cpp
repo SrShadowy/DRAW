@@ -300,7 +300,7 @@ void CanvasSelectionHandler::MoveActiveLayer(CanvasWidget& widget, int32_t dx, i
     }
     const auto before = CoopGridsBefore(widget, targets);
     if (MoveTool::Nudge(*widget.canvas_, widget.History(), dx, dy, dirty, targets)) {
-        widget.CoopSubmitMoves(before);
+        widget.CoopSubmitMoves(before, {dx, dy});
         widget.CoopSubmitLineworkOfLastStep();
         widget.MarkTilesDirty(dirty);
         widget.update();

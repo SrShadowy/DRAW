@@ -2,6 +2,7 @@
 // CanvasWidget: traco observado/vetado, edicoes nao sincronizadas travadas.
 // LayerPanelWidget: "Nova camada" vira pedido, operacoes estruturais travadas, faixa do dono.
 
+#include "net/coop_plane.hpp"
 #include "../src/brush/brush_engine.hpp"
 #include "../src/render/renderer.hpp"
 #include "../src/ui/canvas/canvas_widget.hpp"
@@ -13,6 +14,7 @@
 #include <QLabel>
 #include <QMouseEvent>
 #include <QTemporaryDir>
+#include <algorithm>
 #include <cassert>
 #include <iostream>
 #include <vector>
@@ -317,10 +319,10 @@ static void TestCatchUpSyncsWithRemoteEngine() {
     assert(local_hash == remote_hash);
 }
 
-// F39d: mover em várias camadas na sala manda um delta por camada, marcados como o mesmo gesto; com
-// uma camada que não posso editar, o gesto nem acontece.
+// F39d/F14: mover uma pasta na sala (com subpasta e máscaras) é um comando só; o que a sala não aceita por
+// comando vai por delta, no mesmo gesto; com uma camada que não posso editar, nada acontece.
 static void TestGroupMoveInRoom() {
-    std::cout << "[Teste 6] Mover em grupo na sala: um delta por camada, num gesto so..." << std::endl;
+    std::cout << "[Teste 6] Mover em grupo na sala: um comando para a pasta inteira..." << std::endl;
     auto canvas = std::make_shared<Canvas>(256, 256, 300.0);
     canvas->AddLayer("B", LayerType::Raster);
     const int a = canvas->GetLayer(0)->Id();
@@ -333,16 +335,41 @@ static void TestGroupMoveInRoom() {
     widget.resize(400, 400);
     widget.show();
     QApplication::processEvents();
-    CanvasSelectionHandler::SetLayerSelectionProvider(widget, [a, b]() { return std::vector<int>{a, b}; });
+    canvas->AddLayer("Subpasta", LayerType::Folder);
+    canvas->AddLayer("Pasta", LayerType::Folder);
+    const int inner = canvas->GetLayer(2)->Id();
+    const int folder = canvas->GetLayer(3)->Id();
+    canvas->FindLayerById(a)->SetParentFolderId(inner);
+    canvas->FindLayerById(inner)->SetParentFolderId(folder);
+    canvas->FindLayerById(b)->SetParentFolderId(folder);
+    for (const int id : {b, folder}) {
+        canvas->FindLayerById(id)->EnableMask();
+        canvas->FindLayerById(id)->MaskGrid().SetPixel(90, 90, Color32(0, 0, 0, 255));
+    }
+    canvas->SetActiveLayerIndex(3);   // só a pasta escolhida: o que está dentro vai junto
 
     StrokeLog log;
     CanvasWidget::CoopEditHooks hooks = RecordingHooks(log, true, false);
     hooks.in_session = []() { return true; };
+    int commands = 0;
+    std::vector<int> planes;
+    hooks.submit_move = [&](const Coop::MoveBase& base, Coop::PlaneMove move) {
+        ++commands;
+        assert(move.dx == 5 && move.dy == 0);
+        for (const auto& [plane, before] : base.planes) {
+            planes.push_back(plane);
+        }
+        return Coop::MoveSent{true, {b}};   // a sala não aceitou a camada B por comando
+    };
     widget.SetCoopEditHooks(hooks);
     widget.MoveActiveLayer(5, 0);
     QApplication::processEvents();
-    std::cout << "  deltas=" << log.deltas << " juntos=" << log.joined_deltas << std::endl;
-    assert(log.deltas == 2 && log.joined_deltas == 1);
+    std::cout << "  comandos=" << commands << " planos=" << planes.size() << " deltas=" << log.deltas << std::endl;
+    std::sort(planes.begin(), planes.end());
+    std::vector<int> expected{a, b, Coop::MaskPlaneOf(b), Coop::MaskPlaneOf(folder)};
+    std::sort(expected.begin(), expected.end());
+    assert(commands == 1 && planes == expected);
+    assert(log.deltas == 1 && log.joined_deltas == 1 && log.delta_layers.front() == b);
     assert(canvas->FindLayerById(a)->Grid().GetPixel(45, 40).a == 255);
     assert(canvas->FindLayerById(b)->Grid().GetPixel(85, 80).a == 255);
 

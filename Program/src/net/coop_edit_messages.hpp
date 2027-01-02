@@ -3,6 +3,7 @@
 // Mensagens de EDICAO do Draw Coop (F14/C2): tracos, commits de tiles, camadas e permissoes.
 // Contrato em agents/16_coop_protocol_spec.md §5, §6 e §6b. Codificacao pura (sem Qt).
 
+#include "coop_move.hpp"
 #include "coop_plane.hpp"
 #include "coop_protocol.hpp"
 
@@ -104,6 +105,9 @@ struct CommitMsg {
     uint32_t wet_clock = 0;
     // F25 (protocolo 11): como a máscara da camada fica depois deste commit (só no plano dela).
     MaskState mask_state = MaskState::Unchanged;
+    // Protocolo 18: o plano inteiro andou isto. Não vem ladrilho nenhum: quem recebe desloca o que tem.
+    PlaneMove move;
+    uint32_t move_crc = 0;   // CrcOfShift do resultado: não fechou = o que havia aqui não era o oficial
 };
 
 struct CommitTileMsg {
@@ -183,6 +187,8 @@ struct CommitTileAddress {
     TileEncoding encoding = TileEncoding::Empty;
 };
 [[nodiscard]] std::optional<CommitTileAddress> PeekCommitTile(const Bytes& frame);
+// O plano que este quadro faz andar por comando. nullopt = não é um commit de mover.
+[[nodiscard]] std::optional<int32_t> PeekCommitMove(const Bytes& frame);
 [[nodiscard]] std::optional<RejectedMsg> DecodeRejected(const Bytes& p);
 [[nodiscard]] std::optional<LayerOpRequestMsg> DecodeLayerOpRequest(const Bytes& p);
 [[nodiscard]] std::optional<LayerOpMsg> DecodeLayerOp(const Bytes& p);

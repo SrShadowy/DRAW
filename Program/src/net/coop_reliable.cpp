@@ -14,6 +14,7 @@ bool IsReliableFromGuest(MsgType type) noexcept {
         case MsgType::LayerEditRequest:
         case MsgType::LineworkOpRequest:
         case MsgType::DeltaSubmit:
+        case MsgType::MoveSubmit:
         case MsgType::UndoRequest:
         case MsgType::RedoRequest:
             return true;

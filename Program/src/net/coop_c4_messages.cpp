@@ -1,11 +1,13 @@
 #include "coop_c4_messages.hpp"
 #include "coop_wire.hpp"
 
+#include <algorithm>
+
 namespace Draw::Coop {
 
 namespace {
 
-constexpr uint8_t kMaxEncoding = static_cast<uint8_t>(TileEncoding::Zlib);
+constexpr uint8_t kMaxEncoding = static_cast<uint8_t>(TileEncoding::ZlibXor);
 
 // As duas pontas juntas ou nenhuma, e só na máscara.
 bool ReadMaskChange(Reader& r, int32_t plane, MaskChange& change) {
@@ -35,12 +37,47 @@ Bytes Encode(const DeltaSubmitMsg& m) {
         tw.I32(tile.ty);
         tw.U32(tile.base_version);
         tw.U8(static_cast<uint8_t>(tile.encoding));
+        tw.U32(tile.content_crc);
         tw.U32(static_cast<uint32_t>(tile.data.size()));
         const Bytes hdr = tw.Take();
         out.insert(out.end(), hdr.begin(), hdr.end());
         out.insert(out.end(), tile.data.begin(), tile.data.end());
     }
     return out;
+}
+
+Bytes Encode(const MoveSubmitMsg& m) {
+    Writer w;
+    w.U32(m.client_ref);
+    w.I32(m.move.dx);
+    w.I32(m.move.dy);
+    w.U16(static_cast<uint16_t>(m.planes.size()));
+    for (const int32_t plane : m.planes) {
+        w.I32(plane);
+    }
+    return w.Take();
+}
+
+std::optional<MoveSubmitMsg> DecodeMoveSubmit(const Bytes& p) {
+    Reader r(p);
+    MoveSubmitMsg m;
+    m.client_ref = r.U32();
+    m.move.dx = r.I32();
+    m.move.dy = r.I32();
+    const uint16_t count = r.U16();
+    if (!r.Ok() || m.client_ref == 0 || !m.move.Any() || !m.move.Fits() || count == 0 || count > kMaxMovePlanes) {
+        return std::nullopt;
+    }
+    for (uint16_t i = 0; r.Ok() && i < count; ++i) {
+        m.planes.push_back(r.I32());
+    }
+    std::vector<int32_t> sorted = m.planes;
+    std::sort(sorted.begin(), sorted.end());
+    const bool repeated = std::adjacent_find(sorted.begin(), sorted.end()) != sorted.end();
+    if (!r.Done() || repeated) {   // repetido: poucos bytes custariam milhares de deslocamentos ao anfitrião
+        return std::nullopt;
+    }
+    return m;
 }
 
 Bytes Encode(const TileVersionsMsg& m) {
@@ -128,6 +165,7 @@ std::optional<DeltaSubmitMsg> DecodeDeltaSubmit(const Bytes& p) {
         entry.ty = r.I32();
         entry.base_version = r.U32();
         const uint8_t enc = r.U8();
+        entry.content_crc = r.U32();
         const uint32_t data_len = r.U32();
         if (!r.Ok() || enc > kMaxEncoding || data_len > kMaxFramePayload) {
             return std::nullopt;
@@ -136,7 +174,7 @@ std::optional<DeltaSubmitMsg> DecodeDeltaSubmit(const Bytes& p) {
         if (entry.encoding == TileEncoding::Empty && data_len != 0) {
             return std::nullopt;
         }
-        if (entry.encoding == TileEncoding::Zlib && data_len == 0) {
+        if (entry.encoding != TileEncoding::Empty && data_len == 0) {
             return std::nullopt;
         }
         entry.data.reserve(data_len);

@@ -102,10 +102,16 @@ bool CanvasWidget::CoopSubmitTiles(int plane, const std::unordered_map<uint64_t,
     return true;
 }
 
-void CanvasWidget::CoopSubmitMoves(const std::vector<std::pair<int, SparseGrid>>& before) const {
-    bool sent = false;
-    for (const auto& [plane, grid] : before) {
-        sent = CoopSubmitMove(plane, grid, sent) || sent;
+void CanvasWidget::CoopSubmitMoves(const Coop::MoveBase& before, Coop::PlaneMove move) const {
+    if (!CoopInSession() || !coop_hooks_.submit_move) {
+        return;
+    }
+    const Coop::MoveSent result = coop_hooks_.submit_move(before, move);
+    bool sent = result.any;
+    for (const auto& [plane, grid] : before.planes) {
+        if (std::find(result.as_tiles.begin(), result.as_tiles.end(), plane) != result.as_tiles.end()) {
+            sent = CoopSubmitMove(plane, grid, sent) || sent;
+        }
     }
 }
 
@@ -116,7 +122,7 @@ bool CanvasWidget::CoopSubmitMove(int plane, const SparseGrid& before, bool join
     }
     std::unordered_map<uint64_t, TilePtr> old_tiles;
     for (const auto& [key, tile] : before.Tiles()) {
-        old_tiles.emplace(key, std::make_shared<Tile>(*tile));
+        old_tiles.emplace(key, tile);
     }
     for (const auto& [key, tile] : Coop::PlaneGrid(*layer, plane).Tiles()) {
         old_tiles.emplace(key, nullptr);   // posicoes novas; as que ja existiam ficam como estavam

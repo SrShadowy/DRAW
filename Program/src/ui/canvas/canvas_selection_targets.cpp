@@ -43,21 +43,22 @@ bool CanvasSelectionHandler::CoopAllowsTargets(const CanvasWidget& widget, const
     return true;
 }
 
-std::vector<std::pair<int, SparseGrid>> CanvasSelectionHandler::CoopGridsBefore(const CanvasWidget& widget,
-                                                                              const std::vector<int>& targets) {
-    std::vector<std::pair<int, SparseGrid>> grids;
+Coop::MoveBase CanvasSelectionHandler::CoopGridsBefore(const CanvasWidget& widget, const std::vector<int>& targets) {
+    Coop::MoveBase base;
     if (!widget.canvas_ || !widget.CoopInSession()) {
-        return grids;
+        return base;
     }
-    const auto add = [&grids](const Layer* layer) {
+    base.stamp = widget.coop_hooks_.edit_stamp ? widget.coop_hooks_.edit_stamp() : 0;
+    const auto add = [&base](const Layer* layer) {
         if (!layer) {
             return;
         }
-        if (!layer->IsLinework()) {   // os traços do Linework vão por CoopSubmitLineworkOfLastStep
-            grids.emplace_back(layer->Id(), layer->Grid());
+        // Pasta só tem a máscara; os traços do Linework vão por CoopSubmitLineworkOfLastStep.
+        if (!layer->IsLinework() && layer->Type() != LayerType::Folder) {
+            base.planes.emplace_back(layer->Id(), layer->Grid().ShareTiles());
         }
         if (layer->HasMask()) {
-            grids.emplace_back(Coop::MaskPlaneOf(layer->Id()), layer->MaskGrid());
+            base.planes.emplace_back(Coop::MaskPlaneOf(layer->Id()), layer->MaskGrid().ShareTiles());
         }
     };
     if (targets.empty()) {
@@ -66,7 +67,7 @@ std::vector<std::pair<int, SparseGrid>> CanvasSelectionHandler::CoopGridsBefore(
     for (const int id : targets) {
         add(widget.canvas_->FindLayerById(id));
     }
-    return grids;
+    return base;
 }
 
 } // namespace Draw

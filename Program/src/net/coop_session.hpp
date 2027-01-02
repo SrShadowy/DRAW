@@ -102,6 +102,10 @@ public:
                              const std::vector<std::pair<int32_t, int32_t>>& /*tiles*/,
                              const OldTiles& /*old_tiles*/, bool /*join_previous*/ = false,
                              const MaskChange& /*mask*/ = {}) {}
+    // Mover camadas inteiras (F14, protocolo 18), já movidas no Document(). `base` guarda cada plano antes de
+    // andar; o EditStamp dela é o da hora em que foi tirada. O que voltar em `as_tiles` vai por SubmitDelta.
+    [[nodiscard]] virtual uint64_t EditStamp() const { return 0; }
+    virtual MoveSent SubmitMove(const MoveBase& /*base*/, PlaneMove /*move*/) { return {}; }
     // Vale para o gesto mais novo, mesmo que o Host ainda não o tenha confirmado: aí o pedido espera
     // por ele. false = não há nada meu para desfazer (refazer).
     virtual bool RequestUndo() { return false; }

@@ -21,6 +21,13 @@ void EncodeTilePayload(const Tile* tile, TileEncoding& encoding, Bytes& data);
 // participantes têm) vai só a diferença, quando ela compensa; sem ele, ou se mudou mais da metade
 // do ladrilho, vai o ladrilho inteiro. Preenche `encoding`, `data` e `content_crc`.
 void EncodeCommitPixels(const Tile* tile, const Tile* previous, CommitTileMsg& msg);
+// A menor das duas formas, comparadas depois de compactar: para edições que mudam ladrilhos de qualquer jeito
+// (balde, mover, filtros, desfazer). A diferença nem sempre ganha: mover a camada inteira pesa menos inteiro.
+void EncodeSmallestPixels(const Tile* tile, const Tile* previous, TileEncoding& encoding, Bytes& data,
+                          uint32_t& content_crc);
+// Cada ladrilho comprime sozinho, em vários núcleos; poucos comprimem antes de as threads acordarem.
+inline constexpr int kParallelEncodeMinTiles = 4;
+[[nodiscard]] int EncodeThreads();
 // `diff` (já descomprimido) vira o conteúdo novo: XOR com `base` (nullptr = ladrilho vazio).
 void ApplyTileDiff(Tile& diff, const Tile* base) noexcept;
 [[nodiscard]] uint32_t TileCrc32(const Tile& tile) noexcept;

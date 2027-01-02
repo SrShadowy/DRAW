@@ -45,7 +45,10 @@ inline constexpr uint32_t kFrameMagic = 0x504F4344u;   // "DCOP" em little-endia
 //     pintura e os nós levam as direções fixas, quando têm. A camada de Linework ganha o plano de máscara (F25).
 //     O estado dela (LineworkOp) vai em pedaços e pode passar de um quadro. SnapshotBegin diz quanto o desenho andou.
 // 17 (F41g): cada cópia da simetria leva também um deslocamento (espelho cuja linha não passa pelo centro das cópias).
-inline constexpr uint16_t kProtocolVersion = 17;
+// 18: balde, mover, filtros, liquify e colar também vão como diferença, nos dois sentidos: cada ladrilho do
+//     DeltaSubmit leva o CRC-32 do conteúdo e pode vir como `ZlibXor`. Mover camada, várias ou pasta vai por
+//     comando (MoveSubmit, e o deslocamento no Commit), sem pixels.
+inline constexpr uint16_t kProtocolVersion = 18;
 // Versao exigida no HELLO (P2 item 9). Host e Cliente usam o MESMO valor por padrao: um par de
 // outra versao e recusado com RejectReason::VersionMismatch. Nao depende de QApplication, para
 // valer tambem em sondas, testes e usos programaticos.
@@ -171,6 +174,7 @@ enum class MsgType : uint16_t {
     LayerEditRequest = 56,
     // Ferramentas não-traço, desfazer e checksum (C4) — payloads em coop_c4_messages.hpp
     DeltaSubmit = 60,
+    MoveSubmit = 75,     // C→H (protocolo 18): mover camadas inteiras por comando
     UndoRequest = 61,
     LayerChecksum = 62,
     ResyncRequest = 63,

@@ -1777,6 +1777,44 @@ era recusado e o passo do anterior se perdia; o `Ctrl+Y` logo depois do `Ctrl+Z`
 
 ---
 
+## Balde, mover e filtros como diferença na sala (F14, protocolo 18, 2027-01-02)
+
+Só o traço ia como diferença; o resto mandava cada ladrilho inteiro, do convidado ao anfitrião e dele aos outros.
+
+- Nos dois sentidos vai a **menor** das duas formas, comparadas já compactadas (`EncodeSmallestPixels`). Aproveitar
+  a regra do traço (diferença quando muda menos da metade) pioraria: mover a camada inteira pesaria ~50% a mais. O
+  desfazer e o refazer, que usavam essa regra, passaram para a nova. O traço continua na dele.
+- O convidado só manda diferença quando o retrato de antes é com certeza o do anfitrião (`CoopReplica::DeltaBase`):
+  nada dele a caminho no ladrilho, nenhum desfazer sem resposta e o CRC do último commit batendo. Senão vai inteiro.
+- O anfitrião confere o CRC antes de mexer no desenho. Com traço aberto por cima, a base é o retrato de antes dele.
+  Se nenhuma fecha, recusa e manda o ladrilho certo (`ResolveDeltaDiff`).
+- Medido nas camadas da Sumi de Natal, inteiro → agora: balde de 180 px em geral 2 a 5 vezes menos; brilho 1,3 a 6
+  vezes; mover seleção de 1 a 7; desfoque 0 a 24%; mover a camada inteira, nada. Balde sobre textura (`CoopCommitDiff`):
+  281 KB → 9 KB.
+- Compactar 205 ladrilhos no convidado: 41 → 12 ms, mesmo comparando as duas formas (agora em vários núcleos).
+- Testes: cinco casos novos no `CoopCommitDiff`; `NetEditProtocol` com a forma nova. Não medido: sala pela internet, Wine.
+
+## Mover camada e pasta como comando na sala (F14, protocolo 18, 2027-01-02)
+
+Mover muda quase todo pixel e a diferença não ajudava. Agora vai só "estes planos andaram dx, dy", e cada um
+desloca o conteúdo **oficial** que já tem, com a mesma conta (`coop_move.hpp`).
+
+- Um gesto é uma mensagem só (`MOVE_SUBMIT`), com todas as camadas e máscaras de dentro da pasta, e um `Ctrl+Z` só.
+  O anfitrião responde com um `COMMIT` por plano, sem ladrilhos. Vale também para as setas seguidas e para quem
+  move com tinta ainda a caminho: a conta parte sempre do oficial, não da prévia.
+- O `COMMIT` leva o CRC do resultado. Não fechou (uma ferramenta aberta deixou o plano diferente do oficial): nada
+  muda ali e quem recebeu pede o plano de novo.
+- Cai nos ladrilhos, como antes: traço aberto de alguém no plano, ou commit de outro no meio do arraste.
+- Desfazer e refazer também vão por comando quando nada saiu da folha, e aí o anfitrião não guarda os pixels de
+  antes. Com desenho perdido na borda, ou tinta nova de outra pessoa fora dos ladrilhos do mover, vão pelos ladrilhos.
+- Fila de quem está lento ou caiu: um ladrilho de antes de um mover não é mais descartado por outro de depois dele.
+- A tela recompõe uma vez por repintura, e não uma por camada, quando a pasta de outro anda.
+- Peso: o pedido de uma pasta de 40 camadas tem 174 B e cada `COMMIT`, 52 B de quadro. Antes, uma camada de 30
+  ladrilhos pesava 307 KB, e isso para cada participante.
+- Traços de Linework seguem pelo caminho deles. Ctrl+T também.
+- Teste: `CoopMoveCommand` (pasta, borda, a caminho, tinta de outro, arraste junto, entrada no meio, queda,
+  permissão e mensagem inválida) e o `CoopEditUi` com pasta dentro de pasta. Não medido: sala pela internet, Wine.
+
 ## Tela inicial nas preferências (2026-12-29)
 
 Nova aba **Preferências → Tela inicial** com a pergunta "O que abrir na próxima inicialização?" e
