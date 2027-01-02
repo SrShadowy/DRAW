@@ -69,11 +69,13 @@ The illustration below was painted by DRAW's own brush engine (airbrush, oil, ma
 - Stroke stabilizer, pen pressure (with an adjustable curve) and tilt.
 - Brush editor with tip, texture and sensors, and a live test area.
 - Brush import from Photoshop (`.abr`), GIMP (`.gbr`, `.gih`) and Krita (`.kpp`, `.bundle`).
+- Favorite brushes on the toolbar, each with its own shortcut and an icon you can draw yourself.
+- Shared texture library.
 
 **Layers and color**
 - 28 blend modes, opacity, clipping, folders, and masks on layers and folders.
 - Vector line layers (*Linework*) with editable nodes.
-- Color wheel in several shapes; RGB, HSV, LAB, CMYK and grayscale sliders; palette and recent colors.
+- Color wheel in several shapes; RGB, HSV, LAB, CMYK and grayscale sliders; named palettes and recent colors.
 - Eyedropper with a magnifier that compares the new color with the current one.
 
 **Tools**
@@ -81,17 +83,22 @@ The illustration below was painted by DRAW's own brush engine (airbrush, oil, ma
 - Bucket with gap closing, reference layer and drag-to-fill.
 - Shapes: line, rectangle, ellipse, triangle, polygon, star, arrow, heart and more.
 - Auto shape: hold the pen still at the end of a stroke and it becomes a line, ellipse, rectangle or triangle.
-- Symmetry (mirror and radial) and perspective guides.
+- Symmetry: mirror, radial, or loose mirror lines, each with its own place and angle.
+- Rulers the stroke follows: straight (parallel strokes, or right on the ruler), ellipse and curve. Place several and the stroke takes the nearest one.
+- Perspective guides with 1, 2 or 3 vanishing points.
+- Rulers on the canvas edges, guide lines and sheet margins that tools snap to.
 - Filters: Gaussian blur, hue/saturation and brightness/contrast.
 
 **View and interface**
-- Zoom, rotate and flip the view, navigator, and a reference board that holds several images.
-- Document tabs, a detachable canvas and an immersive mode (Tab hides the panels).
+- Zoom, rotate and flip the view, a navigator and a black-and-white view.
+- Reference board with tabs and a saved library; references can also sit loose around your drawing, with notes, crop, mirror and black-and-white.
+- Four interface layouts (Classic, Studio, Essential and Immersive), dark and light themes, and a creator to build your own.
+- Document tabs, a detachable canvas, and Tab to hide the panels.
 - Custom shortcuts, layout profiles and a theme editor.
 
 **Files**
 - Native `.draw` format, with autosave.
-- Reads and writes `.sai2` and `.psd`; reads `.sai` and `.kra`.
+- Reads and writes `.sai2` and `.psd`; reads `.sai` and `.kra`. DRAW warns you about what each format can't keep; in `.sai2`, for example, masks are saved already applied.
 - Imports PNG, JPEG, BMP and WebP; exports PNG, JPEG and BMP.
 
 **Draw Coop**

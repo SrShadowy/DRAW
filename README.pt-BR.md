@@ -60,28 +60,36 @@ A ilustração dos prints abaixo foi pintada pelo próprio motor de pincéis do 
 - Estabilizador de traço em vários níveis, pressão e inclinação da caneta digitalizadora.
 - Editor de pincel com ponta, textura e sensores, e área de teste ao vivo.
 - Importação de pincéis do Photoshop (`.abr`), GIMP (`.gbr`, `.gih`) e Krita.
+- Pincéis favoritos na barra, com atalho próprio e um ícone que você mesmo pode desenhar.
+- Biblioteca de texturas compartilhadas.
 
 **Camadas e cor**
 - Camadas com 28 modos de mesclagem, opacidade, recorte, máscara (também em pasta), pastas e cor de camada.
 - Camadas vetoriais de traço (*Linework*) com nós editáveis.
-- Roda de cores HSV, sliders, paleta, cores recentes e uma área de rascunho para misturar tinta.
+- Roda de cores HSV, sliders, paletas com nome, cores recentes e uma área de rascunho para misturar tinta.
 
 **Ferramentas**
 - Seleção (retângulo, laço, varinha mágica), transformação livre, liquify, recorte e degradê com várias cores.
 - Formas: linha, retângulo, elipse, triângulo, polígono, estrela, seta, coração e outras.
-- Conta-gotas com lupa, no canvas e nas referências; simetria e guias de perspectiva.
+- Conta-gotas com lupa, no canvas e nas referências.
+- Simetria: espelho, radial ou linhas de espelho soltas, cada uma com seu lugar e ângulo.
+- Réguas que o traço segue: reta (traços paralelos ou em cima dela), elipse e curva. Dá para pôr várias, e o traço segue a mais próxima.
+- Guias de perspectiva com 1, 2 ou 3 pontos de fuga.
+- Réguas nas bordas do canvas, linhas-guia e margens da folha, com encaixe das ferramentas.
 - Balde com fechamento de vãos, camada de referência e preenchimento por arraste.
 - Forma automática: segure a caneta no fim do traço e ele vira reta, elipse, retângulo ou triângulo.
 - Filtros: desfoque gaussiano, matiz/saturação e brilho/contraste.
 
 **Vista e interface**
-- Zoom, giro e espelho da vista, navegador, vista em preto e branco e quadro de referências com várias imagens.
-- Várias abas de documento, canvas destacável em janela própria e modo imersivo (TAB esconde os painéis).
+- Zoom, giro e espelho da vista, navegador e vista em preto e branco.
+- Quadro de referências em abas, com biblioteca guardada; elas também podem ficar soltas em volta do desenho, com notas, recorte, espelho e preto e branco.
+- Quatro interfaces (Clássico, Estúdio, Essencial e Imersivo), temas escuro e claro, e um criador para montar a sua.
+- Várias abas de documento, canvas destacável em janela própria e TAB para esconder os painéis.
 - Atalhos personalizáveis, perfis de layout e editor de tema.
 
 **Arquivos**
 - Formato nativo **`.draw`**, com salvamento automático.
-- Leitura e escrita de **`.sai2`** e **`.psd`**; leitura de **`.kra`** e do **`.sai`** legado.
+- Leitura e escrita de **`.sai2`** e **`.psd`**; leitura de **`.kra`** e do **`.sai`** legado. O DRAW avisa o que cada formato não guarda; no `.sai2`, por exemplo, a máscara sai já aplicada.
 - Importação de PNG, JPEG, BMP e WebP; exportação em PNG, JPEG e BMP.
 
 **Draw Coop**
